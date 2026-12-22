@@ -124,13 +124,30 @@ def _check(compiled):
         if not all(isinstance(x, list) for x in (pts, rts, pgs)) or len(pts) > MAX_POINTS or len(rts) > MAX_ROUTES or len(pgs) > MAX_PAGES:
             err(f'{k} : points, routes ou consignes mal formés ou trop nombreux.')
             continue
+        srcs=a.get('sources')
+        if srcs is not None:
+            if len(_dump(a))>2000000:
+                err(k+': VFR JSON bound.');continue
+            if not isinstance(srcs,list) or not 1<=len(srcs)<=2 or any(not isinstance(r,dict) or not re.fullmatch('[a-f0-9]{64}',str(r.get('sha256',''))) or not isinstance(r.get('chartKinds'),list) or not 1<=len(r['chartKinds'])<=2 or any(x not in ('VAC','VACH')for x in r['chartKinds'])for r in srcs):
+                err(k+': invalid original sources.');continue
+            known={r['sha256']for r in srcs}
+            if len(known)!=len(srcs) or any(set(r)-{'sha256','file','chartKinds','cycle','cycleStatus'} or not _text(r.get('file'),160) or '/'in r['file'] or '\\'in r['file'] or r['chartKinds']!=sorted(set(r['chartKinds'])) or r.get('cycleStatus')not in ('read','unread','conflict') or (r.get('cycleStatus')=='read' and _cycle(r.get('cycle')) is None) or (r.get('cycleStatus')!='read' and r.get('cycle')is not None) for r in srcs):
+                err(k+': invalid original metadata.');continue
+            expected={'schema':1,'reader':{'name':'vfr_core','version':compiled.get('parserVersion')},'sources':[{'sha256':r['sha256'],'cycle':r.get('cycle'),'cycleStatus':r['cycleStatus']}for r in sorted(srcs,key=lambda r:r['sha256'])]}
+            if a.get('readerStamp')!=expected or a.get('inputStamp')!=[compiled.get('parserVersion'),sorted([[kind,r['sha256']]for r in srcs for kind in r['chartKinds']])]:err(k+': invalid VFR input stamp.')
+            if any(not isinstance(a.get(name,[]),list) or len(a.get(name,[]))>300 for name in ('unresolvedCoordinateRows','pointConflicts')):err(k+': invalid VFR unread bound.')
+            for row in [*pts,*rts,*pgs]:
+                if not isinstance(row,dict):err(k+': invalid provenance row.');continue
+                refs=row.get('sources')
+                if not isinstance(refs,list) or not 1<=len(refs)<=128 or any(not isinstance(r,dict) or not {'sha256','chartKind'}<=set(r)<={'sha256','page','chartKind'} or not isinstance(r['sha256'],str) or r['sha256']not in known or ('page'in r and (type(r['page'])is not int or not 1<=r['page']<=2000)) or r['chartKind']not in next(s['chartKinds']for s in srcs if s['sha256']==r['sha256'])for r in refs):err(k+': invalid row provenance.');continue
+                if not any(all(field not in row or row[field]==ref.get(field) for field in ('sha256','page','chartKind'))for ref in refs):err(k+': mismatched row provenance.');continue
         codes = {k, 'AD'}  # le terrain lui-même : son code OACI (1.x) ou « AD » (2.x)
         for p in pts:
             if not isinstance(p, dict) or not isinstance(p.get('code'), str) or not CODE.fullmatch(p['code']):
                 err(f'{k} : point sans code valide ({str(p)[:60]}).')
             elif not _lonlat(p.get('coordinates')):
                 err(f"{k} {p['code']} : coordonnées [longitude, latitude] invalides.")
-            elif p.get('pdfPage') is not None and not _num(p.get('pdfPage'), 1, 999):
+            elif p.get('pdfPage') is not None and not _num(p.get('pdfPage'), 1, 2000):
                 err(f"{k} {p['code']} : page invalide.")
             elif p.get('usageRestrictions') is not None and not (isinstance(p['usageRestrictions'], list) and len(p['usageRestrictions']) <= 10
                                                                 and all(_text(x, 300) for x in p['usageRestrictions'])):
@@ -156,7 +173,7 @@ def _check(compiled):
             elif not _text(r.get('sourceText', ''), 2000) or not _text(r.get('key', ''), 80):
                 err(f'{k} : texte ou nom de séquence trop long.')
         for g in pgs:
-            if not isinstance(g, dict) or not _num(g.get('pdfPage'), 1, 999) or not _text(g.get('text'), MAX_TEXT):
+            if not isinstance(g, dict) or not _num(g.get('pdfPage'), 1, 2000) or not _text(g.get('text'), MAX_TEXT):
                 err(f'{k} : page de consignes mal formée.')
     return errors
 
@@ -232,7 +249,9 @@ def plan(compiled, data_dir, keep_others=False):
                 'lon': round(lon, 6),
                 'role': role,  # reporting_point, aerodrome_reference_point, intermediate_waypoint (sommet de tracé)
                 'origin': p.get('origin') or 'published',
-                'page': p.get('pdfPage'),
+                'page': p.get('page',p.get('pdfPage')),
+                **({name:p[name]for name in ('sha256','chartKind','sources')if name in p}),
+                **({'chartKinds':sorted({r['chartKind']for r in p['sources']})}if p.get('sources')else {}),
                 'text': str(p.get('sourceText') or p.get('reason') or '')[:200],
                 # usage restreint (panne radio, sur instruction du contrôle, hélicoptères…), tel que lu dans la VAC
                 'restrictions': [str(x) for x in p.get('usageRestrictions') or []],
@@ -248,9 +267,10 @@ def plan(compiled, data_dir, keep_others=False):
             pages = r.get('sourcePages') if isinstance(r.get('sourcePages'), list) else [r.get('pdfPage')] if r.get('pdfPage') else []
             out_rts.append({
                 'key': r.get('key') or None,
+                **({name:r[name]for name in ('sha256','page','chartKind','sources')if name in r}),
                 'codes': r['pointCodes'],
                 'vrps': [vrp_of.get(c) for c in r['pointCodes']],
-                'pages': [x for x in pages if _num(x, 1, 999)],
+                'pages': [x for x in pages if _num(x, 1, 2000)],
                 'text': str(r.get('sourceText') or ''),
                 'fragment': bool(r.get('isFragmentPossible')),
                 'status': 'interpreted' if r.get('status') == 'interpreted' else 'candidate',
@@ -263,7 +283,7 @@ def plan(compiled, data_dir, keep_others=False):
                 'partial': bool(r.get('geometryPartial')),
                 'omission': str(r.get('geometryOmission') or '')[:300] or None
             })
-        notes = [{'page': g['pdfPage'], 'title': _title(g['text']), 'text': g['text']} for g in sorted(pgs, key=lambda g: g['pdfPage'])]
+        notes = [{'page': g['pdfPage'], 'title': _title(g['text']), 'text': g['text'],**({name:g[name]for name in ('sha256','chartKind','sources')if name in g})} for g in sorted(pgs, key=lambda g: g['pdfPage'])]
         it = a.get('interpretation') if isinstance(a.get('interpretation'), dict) else {}
         analysis = {
             'status': a.get('status') if isinstance(a.get('status'), str) and a.get('status') != 'unreviewed' else None,
@@ -271,7 +291,8 @@ def plan(compiled, data_dir, keep_others=False):
             'notes': [str(n)[:400] for n in it.get('notes') or [] if isinstance(n, str)][:20]
         }
         n_int += analysis['status'] == 'interprété'
-        files['/'.join(VFR_DIR + (f'{k}.json', ))] = _dump({
+        output_path='/'.join(VFR_DIR + (f'{k}.json', ))
+        files[output_path] = _dump({
             'schema': 2,
             'ad': k,
             'status': 'candidate',
@@ -281,11 +302,13 @@ def plan(compiled, data_dir, keep_others=False):
                        'sha256': src.get('sha256') or a.get('fingerprint'), 'cycle': cyc,
                        'baseCycle': base_cycle, 'baseMatch': base_match},      # SOG-0863 : le cycle de la base dont viennent les rapprochements, et s'il est celui de la carte
             'parserVersion': parser,
+            **({name:a[name]for name in ('sources','readerStamp','inputStamp','unresolvedCoordinateRows','pointConflicts')if name in a}),
             'generatedAt': compiled.get('generatedAt'),
             'points': out_pts,
             'routes': out_rts,
             'notes': notes
         })
+        if len(files[output_path])>2000000:return {'ok':False,'errors':[k+': VFR file bound.'],'files':{},'changed':[],'remove':[],'summary':{}}
         index.append({'ad': k, 'points': sum(1 for p in out_pts if p['role'] == 'reporting_point'), 'routes': len(out_rts),
                       'notes': len(notes), 'unmatched': sum(1 for p in out_pts if p['role'] == 'reporting_point' and not p['vrp']),
                       'analysis': analysis['status'], 'cycle': cyc, 'baseCycle': base_cycle, 'baseMatch': base_match})
@@ -306,6 +329,7 @@ def plan(compiled, data_dir, keep_others=False):
         'generatedAt': compiled.get('generatedAt'),
         'sourceSchema': str(compiled.get('schemaVersion')),
         'parserVersion': parser,
+
         'datasetStatus': compiled.get('datasetStatus'),
         # SOG-0191 : le cycle de chaque part. `cycle` est le PLUS ANCIEN (un jeu n'est à jour que si toutes ses parts le sont) ; None dès qu'une part n'a pas de cycle connu ; `cycles` : combien de terrains par cycle ; `complete` : faux = compilation partielle
         'cycle': None if unknown or not cycles else min(cycles),
@@ -328,7 +352,8 @@ def plan(compiled, data_dir, keep_others=False):
         'changed': changed,
         'remove': remove,
         'summary': {'aerodromes': len(index), 'compiled': n_compiled, 'kept': len(kept), 'cycles': dict(sorted(cycles.items())), 'unknown': unknown, 'points': n_pts, 'routes': n_rts, 'notes': n_notes, 'interpreted': n_int,
-                    'unmatched': unmatched[:40], 'unmatchedCount': len(unmatched), 'baseNewest': newest[:40], 'baseNewestCount': len(newest), 'parserVersion': parser, 'changed': len(changed), 'remove': len(remove),
+                    'unmatched': unmatched[:40], 'unmatchedCount': len(unmatched), 'baseNewest': newest[:40], 'baseNewestCount': len(newest), 'parserVersion': parser,
+ 'changed': len(changed), 'remove': len(remove),
                     'bytes': sum(len(b) for b in files.values()), 'base': n_base}
     }
 

@@ -5462,3 +5462,34 @@ style inside the actual mask and the existing length/work limits. A reporting
 triangle may mask at most 20 degrees of end-tangent deviation; other masks keep
 the existing 12-degree rule (aircraft terminal proofs remain unchanged). No nearby map point supplies an endpoint, and an unlabelled circle or
 an angled/crossing stroke supplies no continuation.
+
+
+#### Joint VAC/VACH reporting-point compilation
+
+The VFR assembler consumes the retained AD-2 and AD-3 originals of each
+four-letter aerodrome identifier. Text caches are separate per chart kind and
+are keyed by original sha256, vfr_core.PARSER_VERSION and source parameters.
+A newly retained VACH invalidates an existing same-cycle VAC-only build.
+No chart-kind attribute establishes an aircraft category.
+
+Pure extraction consumes only supplied physical page texts and parameters.
+Its bounds are 2,000 pages, 200,000 characters per page, 4,000,000 characters
+per original, 300 points/unread rows, 400 text sequences and 60 instructions
+per assembled aerodrome; assembled/installed JSON is limited to 2,000,000
+UTF-8 bytes. Original hashing streams at most the shared VAC source-byte
+limit. One refused original prevents partial publication of that aerodrome.
+
+Each point, sequence and instruction retains sources with sha256, chartKind
+and its known physical page (1..2000). A manual fact without a known page
+refers only to the original. Same-code/same-position points unite source
+references; conflicting positions refuse assembly. Identical original bytes
+are one document with multiple chart-kind attributes. readerStamp records
+the extraction version, source hashes and source-read AIRAC status; an
+acquisition-folder cycle never becomes a source-read cycle in that stamp.
+
+An interpretation bound to the VAC hash cannot complete a newly added VACH.
+The assembler may match the facts to AeroDB after extraction. AeroDB serves
+the retained source references unchanged, and the Map does not collapse a
+sourced identifier into a different nearby identifier. Legacy unsourced
+records retain their previous matching behaviour. No drawn track or hand
+is created from a textual point sequence.

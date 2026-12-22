@@ -261,36 +261,41 @@ def fonts_line(read, fonts):
     return f'{read} document(s) lu(s)'
 
 
+_SOURCE_HASHES={}
 def file_stamp(data, cycle, icao):
-    """(taille, date en ns) de la carte AD-2.<OACI>.pdf du cache d'un cycle, ou None : ce qui dit qu'un PDF a changé depuis qu'on l'a essayé."""
+    """Private source inventory; result reuse includes original hashes and reader version."""
+    if REPORT_VFR not in sys.path:sys.path.insert(0,REPORT_VFR)
+    import vfr_core
+    if len(_SOURCE_HASHES)>4096:_SOURCE_HASHES.clear()
+    pairs=[]
     try:
-        st = os.stat(os.path.join(cache_dir(data, cycle), f'AD-2.{icao}.pdf'))
-    except OSError:
-        return None
-    return (st.st_size, st.st_mtime_ns)
+        for prefix,kind in [('AD-2','VAC'),('AD-3','VACH')]:
+            path=os.path.join(cache_dir(data,cycle),prefix+'.'+icao+'.pdf')
+            if not os.path.exists(path):continue
+            if os.path.islink(path) or not os.path.isfile(path):return None
+            st=os.stat(path);key=(path,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+            if key not in _SOURCE_HASHES:_SOURCE_HASHES[key]=vfr_core.digest(__import__('pathlib').Path(path))
+            pairs.append((kind,_SOURCE_HASHES[key]))
+    except (OSError,ValueError):return None
+    return (vfr_core.PARSER_VERSION,tuple(sorted(pairs))) if pairs else None
 
 
 def arrivals(data, cycle, skip=None, limit=ARRIVALS_MAX):
-    """SOG-0953 : les terrains dont la VAC est dans le cache du cycle (data/local/vac/<cycle>/AD-2.<OACI>.pdf, cliquée ou téléchargée) et dont les points VFR ne sont pas construits à ce cycle : leurs codes, triés, `limit` au plus.
-    Le code est celui du module (ICAO : jamais un nom qui ne le serait pas) ; `skip` : { (cycle, OACI) : file_stamp } les terrains déjà essayés par ce lanceur, sautés tant que leur PDF n'a pas changé (un PDF illisible ne
-    bloque pas les autres, et rien ne boucle). Rien n'est écrit ; ne lève jamais."""
-    skip = skip or {}
+    """VAC and VACH arrivals; a new original invalidates a same-cycle compilation."""
+    skip=skip or {}
     try:
-        names = sorted(os.listdir(cache_dir(data, cycle)))[:5000]
-        built = built_cycles(data)
-    except OSError:
-        return []
-    out = []
-    for n in names:
-        m = re.fullmatch(r'AD-2\.([A-Z]{4})\.pdf', n)
-        if not m or not ICAO.fullmatch(m[1]) or built.get(m[1]) == cycle:
-            continue
-        stamp = file_stamp(data, cycle, m[1])
-        if stamp is None or skip.get((cycle, m[1])) == stamp:
-            continue
-        out.append(m[1])
-        if len(out) >= limit:
-            break
+        names=sorted(os.listdir(cache_dir(data,cycle)))[:5000]
+        built=built_cycles(data,details=True)
+    except OSError:return []
+    codes=sorted({m[1] for n in names if (m:=re.fullmatch(r'AD-[23]\.([A-Z]{4})\.pdf',n)) and ICAO.fullmatch(m[1])})
+    out=[]
+    for code in codes:
+        stamp=file_stamp(data,cycle,code)
+        if stamp is None or skip.get((cycle,code))==stamp:continue
+        old=built.get(code,{})
+        if old.get('cycle')==cycle and old.get('inputStamp')==[stamp[0],[list(pair)for pair in stamp[1]]]:continue
+        out.append(code)
+        if len(out)>=limit:break
     return out
 
 
@@ -455,8 +460,8 @@ def build(job, args, ctx):
         return {'ok': False, 'cycle': cycle, 'reason': 'no-pypdf', 'message': str(e)}
     folder = cache_dir(data, cycle)
     only = set(args.get('icaos') or [])      # SOG-0953 : les terrains demandés seuls (l'arrivée d'une carte) ; vide : tout le cache
-    names = {f'AD-2.{k}.pdf' for k in only} if only else None
-    if not os.path.isdir(folder) or not any(n.startswith('AD-2.') and (names is None or n in names) for n in os.listdir(folder)):
+    names = {f'{prefix}.{k}.pdf' for k in only for prefix in ('AD-2','AD-3')} if only else None
+    if not os.path.isdir(folder) or not any(re.fullmatch(r'AD-[23]\.[A-Z]{4}\.pdf',n) and (names is None or n in names) for n in os.listdir(folder)):
         view.set(state='failed', error='no-cache')
         return {'ok': False, 'cycle': cycle, 'reason': 'no-cache', 'message': f'no VAC of {cycle} on this workstation: download them first'}
     if REPORT_VFR not in sys.path:
@@ -624,7 +629,7 @@ MAX_BUILT = 2000      # fichiers de sia/vfr/ lus au plus (l'état est borné)
 MAX_BUILT_BYTES = 2_000_000      # octets lus par fichier : au-delà, le fichier compte comme « cycle inconnu »
 
 
-def built_cycles(data):
+def built_cycles(data,details=False):
     """Les points VFR construits (sia/vfr/LF??.json) : { OACI: cycle de la carte lue, ou None (fichier d'avant que le cycle soit gardé, ou illisible) } ; {} sans dossier."""
     folder = os.path.join(data, 'sia', 'vfr')
     try:
@@ -633,16 +638,18 @@ def built_cycles(data):
         return {}
     out = {}
     for n in names:
-        cycle = None
+        cycle = None;doc={}
         try:
             if os.path.getsize(os.path.join(folder, n)) <= MAX_BUILT_BYTES:
                 with open(os.path.join(folder, n), encoding='utf-8') as f:
-                    src = (json.load(f) or {}).get('source')
+                    doc=json.load(f)
+                    if not isinstance(doc,dict):doc={}
+                    src=doc.get('source')
                 c = src.get('cycle') if isinstance(src, dict) else None
                 cycle = c if isinstance(c, str) and CYCLE.fullmatch(c) else None
         except (OSError, ValueError, AttributeError):
             cycle = None
-        out[n[:4]] = cycle
+        out[n[:4]] = {'cycle':cycle,'inputStamp':doc.get('inputStamp')} if details else cycle
     return out
 
 

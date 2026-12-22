@@ -380,15 +380,14 @@ function reportPoints(icao) {
   // n'est pas toujours celui du terrain : LFQN → « QT-N ») ; sinon le plus proche à 0,6 NM au plus, un code écrit autrement
   // (une compilation importée avant le rapprochement des points hélicoptères)
   const near = (p, f, max) => base.filter(f).map(b => [b, nm(b, p)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1])[0]?.[0],
-    twin = p => (p.vrp && ids.has(p.vrp) ? base.find(b => b.id === p.vrp) : null) || near(p, b => key(b.code) === key(p.code), 5) || near(p,
-      () => true,
-      .6),
+    twin = p => (p.vrp && ids.has(p.vrp) ? base.find(b => b.id === p.vrp) : null) || near(p, b => key(b.code) === key(p.code), 5) || (!p
+      .sources?.length ? near(p, () => true, .6) : null),
     byId = new Map(),
     extra = [];
   for (const p of byCode.values()) {
     const t = twin(p);
     if (t && !byId.has(t.id)) byId.set(t.id, p);
-    else if (!t) extra.push(p);
+    else if (!t || p.sources?.length) extra.push(p);
   }
   return [...base.map(b => {
     const p = byId.get(b.id),
@@ -398,11 +397,19 @@ function reportPoints(icao) {
       // un nom égal au code n'est pas une description
       name: key(b.name) === key(b.code) ? '' : b.name,
       vacCode: p?.code || '',
+      sources: p?.sources || [],
+      chartKinds: p?.chartKinds || [],
+      sha256: p?.sha256,
+      page: p?.page,
       restrictions: p?.restrictions || [],
       vacNm: d > .5 ? Math.round(d * 10) / 10 : 0
     };
   }), ...extra.map(p => ({
     id: p.vrp || `${icao.slice(2)}-${p.code}`,
+    sources: p.sources || [],
+    chartKinds: p.chartKinds || [],
+    sha256: p.sha256,
+    page: p.page,
     code: p.code,
     name: '',
     lat: +p.lat,

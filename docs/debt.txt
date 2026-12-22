@@ -85,3 +85,5 @@ documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées j
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
 
 VAC: document entry-sign details, category uncertainty and source-symbol interruption proofs in four-language manuals before the next alpha.
+
+VACH: document combined source provenance, same-cycle reconstruction and partial interpretation scope in the four-language manuals.
