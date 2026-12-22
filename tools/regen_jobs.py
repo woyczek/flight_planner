@@ -411,6 +411,34 @@ def _gap_free(key, a):
     return key == ('weather', 'world') and isinstance(a, dict) and a.get('action') == 'status'
 
 
+SCRUB_DEPTH = 12
+
+
+def scrub(value, data=''):
+    """The result of a job, cleaned AT THE EXIT (ALPHA 7, Sécurisation 22 Dec 2026): every string of it that can hold a path (a slash, a bar, an « @ ») goes through data_sync.clean_text — the data folder → « data », the suite → « suite », any user folder
+    → « ~ », no identifier in an address — so that a verb that returns `str(e)` of an OSError (a file name, the account of the workstation) never sends it to the page or to the file of the last job, whatever the verb. A new structure (dict, list, tuple), the
+    other values as they are; deeper than SCRUB_DEPTH the branch is dropped (None): a path never passes by being deep. Never raises."""
+    try:
+        import data_sync
+        return _scrub(value, data, 0, data_sync.clean_text)
+    except Exception:  # noqa: BLE001 — a cleaner that fails must not lose the result, but nothing is said that it did not clean: the plain text is kept only without a slash
+        return _scrub(value, data, 0, lambda t, d: t if not re.search(r'[\\/@]', t) else '')
+
+
+def _scrub(value, data, depth, clean):
+    if isinstance(value, str):
+        return clean(value, data) if len(value) > 2 and re.search(r'[\\/@]', value) else value
+    if isinstance(value, (dict, list, tuple)) and depth >= SCRUB_DEPTH:
+        return None
+    if isinstance(value, dict):
+        return {k: _scrub(v, data, depth + 1, clean) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_scrub(v, data, depth + 1, clean) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_scrub(v, data, depth + 1, clean) for v in value)
+    return value
+
+
 def clean_error(text, ctx=None):
     """Texte d'une erreur sans secret, avant le journal du travail et la page : les identifiants d'EAD Basic du poste (s'il y en a),
     les jetons, identifiants de session et adresses de courriel (proc_ead.sanitize), puis les « utilisateur:mot de passe@ » et les
@@ -612,7 +640,7 @@ class Jobs:
                 if job.released:       # SOG-0432 : libérée (Jobs._sweep) pendant qu'elle tournait : ce qu'elle rend maintenant est perdu
                     return
                 job.data['state'] = 'cancelled' if job.cancelled() else 'done'
-                job.data['result'] = res
+                job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')
             except Exception as e:      # la lecture échoue : l'erreur est dite à la page, nettoyée ; le lanceur continue
                 if job.released:
                     return
@@ -759,7 +787,7 @@ class Jobs:
                     job.data['result'] = {'ok': False, 'reason': 'yielded'}
                 else:      # un travail qui a fini ses écritures finit « done », même si la place lui était demandée
                     job.data['state'] = 'done' if gave_way else 'cancelled' if job.cancelled() else 'done'
-                    job.data['result'] = res
+                    job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')
             except Exception as e:  # le travail s'arrête, le lanceur continue : l'erreur est dite à la page, nettoyée
                 if job.released:
                     return

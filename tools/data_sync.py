@@ -171,7 +171,8 @@ def clean_text(text, data=''):
             for b in sorted(slashed | {f.replace('\\', '\\\\') for f in full}, key=len, reverse=True):
                 s = re.sub(re.escape(b), name, s, flags=re.I)
     # tout autre dossier d'utilisateur (un chemin d'un autre poste ou d'un autre compte, dans un message d'ssh ou de git)
-    for pattern in (r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s'\"]+", r"(?<![\w.~-])/[A-Za-z]/Users/[^/\s'\"]+", r"(?<![\w.~-])/Users/[^/\s'\"]+", r"(?<![\w.~-])/home/[^/\s'\"]+"):  # pas au milieu d'une adresse (« https://hôte/home/page »)
+    # the name of the account, with a SPACE in it (« Jean Dupont ») when a separator follows it: the whole name goes, never a fragment of it (ALPHA 7)
+    for pattern in (r"[A-Za-z]:[\\/]+Users[\\/]+(?:[^\\/'\"\r\n]+(?=[\\/])|[^\\/\s'\"]+)", r"(?<![\w.~-])/[A-Za-z]/Users/(?:[^/'\"\r\n]+(?=/)|[^/\s'\"]+)", r"(?<![\w.~-])/Users/(?:[^/'\"\r\n]+(?=/)|[^/\s'\"]+)", r"(?<![\w.~-])/home/(?:[^/'\"\r\n]+(?=/)|[^/\s'\"]+)"):  # pas au milieu d'une adresse (« https://hôte/home/page »)
         s = re.sub(pattern, '~', s, flags=re.I)
     return s
 

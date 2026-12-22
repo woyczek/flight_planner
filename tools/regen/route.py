@@ -37,7 +37,7 @@ FAULTS = {'no_base': 'No aeronautical base on this workstation.', 'invalid': 'Th
 
 def _fault(e, reason, job, ctx):
     code = getattr(e, 'code', None)
-    if code not in FAULTS:
+    if not isinstance(code, str) or code not in FAULTS:
         code = 'no_base' if isinstance(e, ValueError) and str(e).startswith('Base introuvable') else reason
     try:
         job.log(f'route : {regen_jobs.clean_error(f"{type(e).__name__}: {e}", ctx)[:300]}')

@@ -1865,7 +1865,7 @@ def k1871(c):
         ids = []
         for _ in range(3):
             ids.append(jobs.start('base', 'status', {})['job'])
-            jobs.cur.thread.join(5)
+            (jobs.reads.get(ids[-1]) or jobs.cur).thread.join(5)      # the READ's own thread (a read never is `cur`): the result of 8 Mio is cleaned at the exit, which takes a moment
         jobs.start('base', 'build', {})
         jobs.cur.thread.join(5)
         c.eq([jobs.view(i).get('state') for i in ids], [None, None, 'done'], 'the heavy results are bounded by their weight: the last one kept stays, the older ones leave', what='weight')
@@ -6079,6 +6079,40 @@ def k2442(c):
     want = {'old engine': (False, 'no_base', 'invalid', False, False), 'new engine': (False, 'no_base', 'invalid', False, False), 'os error': (False, 'failed', 'failed', False, False),
             'value error': (False, 'invalid', 'invalid', False, False), 'other': (False, 'failed', 'failed', False, False)}
     c.eq(seen, want, 'a refused or failed computation answers a code of the closed list and a constant sentence: no drive letter, no « Users », no file name, no folder of the data in the body or in the journal of the job', what='answers')
+
+
+@case('K2443', 'ALPHA 7 (Sécurisation, 22 Dec 2026): the result of EVERY job is cleaned at the exit, whatever the verb: a verb that returns `str(e)` of an OSError (a file name, the account of the workstation) in any nested field of its result — a dict, a list, a tuple, deeper than the bound — gives the page and the file of the last job a result with no drive letter, no « Users », no folder of the data (`regen_jobs.scrub`, read by the job runners); the other values (numbers, booleans, strings without a slash) come back as they were',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 22 Dec 2026: « nettoie le résultat À LA SORTIE : à l\'endroit où le lanceur sérialise l\'état d\'un travail ; une seule fonction ferme les ~30 sites sans les toucher un à un »')
+def k2443(c):
+    import importlib
+    import json
+    import os
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    J = importlib.import_module('regen_jobs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        leak = os.path.join(data, 'sia', 'base', 'x.json')
+        deep = {'a': 1}
+        for _ in range(J.SCRUB_DEPTH + 3):
+            deep = {'k': [deep, leak]}
+
+        def verb(job, a, ctx):
+            return {'ok': False, 'reason': 'failed', 'message': str(OSError(13, 'denied', leak)), 'rows': [{'error': repr(PermissionError(leak))}, ('t', leak), 'C:\\Users\\bob\\x\\y', '/Users/alice/z'], 'n': 3, 'flag': True,
+                    'plain': 'no slash here', 'deep': deep, 'ctxpath': leak}
+        for kind, registry in (('read', {('t', 'v'): (verb, lambda a: {})}), ):
+            jobs = J.Jobs(registry, ctx={'data': data, 'secrets': data}, auto_resume=False)
+            got = jobs.start('t', 'v', {})
+            job = jobs.reads.get(got['job']) or jobs.cur
+            job.thread.join(20)
+            body = json.dumps(jobs.view(got['job']), ensure_ascii=False)
+            res = job.data['result']
+        bad = re.search(r'[A-Za-z]:[\\/]|/Users/|\\Users\\|Users|bob|alice', body) or td in body or td.replace('\\', '\\\\') in body
+        c.eq((bool(bad), res['n'], res['flag'], res['plain'], res['ok'], isinstance(res['rows'][1], tuple)), (False, 3, True, 'no slash here', False, True), 'the result of the job is clean in every field (nested, tuple, deep) and keeps what is not a path', what='exit')
+    c.eq(J.scrub({'a': ['C:\\Users\\bob\\f']}, ''), {'a': ['~\\f']}, 'the function alone: a user folder becomes « ~ »', what='scrub')
+    c.eq(J.scrub(['C:\\Users\\Jean Dupont\\AppData\\x', '/Users/Jean Dupont/sog/x', '/home/ann marie/q', 'C:\\Users\\bob failed', 'C:\\Users\\bob\\f and C:\\Users\\al\\g'], ''), ['~\\AppData\\x', '~/sog/x', '~/q', '~ failed', '~\\f and ~\\g'], 'an account whose name holds a SPACE goes whole, never a fragment (« ~ Dupont »); a name followed by no separator goes up to its first space', what='space')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '

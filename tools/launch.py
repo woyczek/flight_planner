@@ -265,7 +265,7 @@ def sample_data():
                            encoding='utf-8', errors='replace', timeout=300, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     except (OSError, subprocess.SubprocessError) as e:
         return False, _clean(e)
-    log = _clean((r.stdout + r.stderr).strip()[-3000:])
+    log = _clean((r.stdout + r.stderr).strip())[-3000:]
     return r.returncode == 0 and has_data(), log or ('Jeu d’essai installé.' if r.returncode == 0 else 'Échec du jeu d’essai.')
 
 
@@ -1998,7 +1998,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'defa_reference.py'), tmp,
                                     '--out=' + os.path.join(DATA, 'references', 'defa_reference.js')], cwd=ROOT,
                                    capture_output=True, text=True, encoding='utf-8', errors='replace')
-                return self._json({'ok': r.returncode == 0, 'message': _clean((r.stdout + r.stderr).strip()[-1500:]) or 'Référence mise à jour.'})
+                return self._json({'ok': r.returncode == 0, 'message': _clean((r.stdout + r.stderr).strip())[-1500:] or 'Référence mise à jour.'})
             return self._json({'ok': False, 'message': 'Type de fichier inconnu.'}, 400)
         finally:
             try:
@@ -3843,7 +3843,7 @@ def defa_refresh(force=False, auto=False, pages=None):
                 p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out)],
                                    cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
-                r.update(ok=p.returncode == 0, message=_clean((p.stdout + p.stderr).strip()[-600:]))
+                r.update(ok=p.returncode == 0, message=_clean((p.stdout + p.stderr).strip())[-600:])
             except (OSError, ValueError, subprocess.SubprocessError) as e:
                 r.update(ok=False, message=_clean(e)[:300])
             finally:
