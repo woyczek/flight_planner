@@ -1237,15 +1237,10 @@ export const TX = {
     '{s}-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
     'Carta {s} aún no en este equipo: ábrala y el lanzador la guarda y la lee.'
   ],
-  // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). La CAUSE seule (flNoAutoWhy) est
-  // celle que la page Cartes de Maintenance reprend mot pour mot (un cas les confronte) ; la phrase de la Carte y ajoute le sujet et le geste
-  flNoAutoWhy: ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
-    'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
-  ],
-  flCauseNoAuto: ['{s} non superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans {link}.',
-    '{s} chart cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference it by hand in {link}.',
-    '{s}-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter {link}.',
-    '{s} no superponible: sin georreferenciación automática para este tipo de carta. Georreferénciela a mano en {link}.'
+  // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). {cause} : la cause de la table commune
+  // (frame/lib/kept_charts.js, no-auto ; l'ergonome, 22 déc. 2026 : plus de phrase jumelle ici), suivie du geste « Caler à la main » (flight_charts.js noAutoHtml)
+  flCauseNoAuto: ['{s} non superposable : {cause}.', '{s} chart cannot be overlaid: {cause}.', '{s}-Karte nicht überlagerbar: {cause}.',
+    '{s} no superponible: {cause}.'
   ],
   // les causes répétées (l'ergonome, 15/12) : quand deux cartes ou plus d'un même groupe ont la même cause, chaque ligne dit la cause courte, en gris, et la phrase
   // et son geste viennent UNE fois au pied du groupe, au pluriel ; une carte seule garde la phrase entière
@@ -1286,10 +1281,9 @@ export const TX = {
       '{s}-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
       'Cartas {s} no superponibles: su georreferenciación automática ha fallado. Georreferéncielas a mano en {link}.'
     ],
-    noauto: ['Cartes {s} non superposables : pas de calage automatique pour ce genre de carte. Calez-les à la main dans {link}.',
-      '{s} charts cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference them by hand in {link}.',
-      '{s}-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter {link}.',
-      'Cartas {s} no superponibles: sin georreferenciación automática para este tipo de carta. Georreferéncielas a mano en {link}.'
+    noauto: ['Cartes {s} non superposables : {cause}.', '{s} charts cannot be overlaid: {cause}.',
+      '{s}-Karten nicht überlagerbar: {cause}.',
+      'Cartas {s} no superponibles: {cause}.'
     ],
     bad: ['Cartes {s} non superposables : leur calage a été jugé faux. Calez-les à la main dans {link}.',
       '{s} charts cannot be overlaid: their georeferencing was judged wrong. Georeference them by hand in {link}.',

@@ -17956,17 +17956,17 @@ def k1786(c):
         c.shot(f'K1786_standard_{c.width}_fr_echoues.png')
     c.check_errors()
 
-_K1787 = {   # [the sentence of one chart, the foot of two, the short cause] — written by hand
-    'fr': ('SID non superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans Maintenance › Cartes.',
-           'Cartes SID non superposables : pas de calage automatique pour ce genre de carte. Calez-les à la main dans Maintenance › Cartes.', 'pas de calage automatique'),
-    'en': ('SID chart cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference it by hand in Maintenance › Charts.',
-           'SID charts cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference them by hand in Maintenance › Charts.', 'no automatic georeferencing'),
-    'de': ('SID-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
-           'SID-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
-           'keine automatische Georeferenzierung'),
-    'es': ('SID no superponible: sin georreferenciación automática para este tipo de carta. Georreferénciela a mano en Mantenimiento › Cartas.',
-           'Cartas SID no superponibles: sin georreferenciación automática para este tipo de carta. Georreferéncielas a mano en Mantenimiento › Cartas.',
-           'sin georreferenciación automática')}
+_K1787 = {   # [the sentence of one chart, the foot of two, the short cause, the gesture] — written by hand; the gesture « Caler à la main » follows the sentence (the ergonomist, 22 Dec 2026)
+    'fr': ('SID non superposable : pas de calage automatique pour ce genre de carte. Caler à la main',
+           'Cartes SID non superposables : pas de calage automatique pour ce genre de carte. Caler à la main', 'pas de calage automatique', 'Caler à la main'),
+    'en': ('SID chart cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand',
+           'SID charts cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand', 'no automatic georeferencing', 'Calibrate by hand'),
+    'de': ('SID-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
+           'SID-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
+           'keine automatische Georeferenzierung', 'Von Hand kalibrieren'),
+    'es': ('SID no superponible: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
+           'Cartas SID no superponibles: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
+           'sin georreferenciación automática', 'Calibrar a mano')}
 # the rows of the fold of the departures of the card: [its cause, its words, short or not, the links of the row]
 _K1787_SID = r"""() => { const d = document.querySelector('[data-ad-charts] details[data-sub=sid]'); if (!d) return null; if (!d.open) d.querySelector('summary').click();
   const T = x => x.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -18000,20 +18000,19 @@ _K1788_TAP = """() => { const a = document.querySelector('[data-ad-charts] detai
 
 
 @case('K1787', 'A departure chart (SID, STAR) read on this workstation and not calibrated: no automatic calage is attempted for this kind of chart (AeroDB) — its row says « SID non '
-      'superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans Maintenance › Cartes. », the link on ITS page, never « son calage automatique a '
+      'superposable : pas de calage automatique pour ce genre de carte. Caler à la main » (the ergonomist, 22 Dec 2026: the gesture of kept_charts.js), on ITS page, never « son calage automatique a '
       'échoué »; two of them: the short cause, the sentence once at the foot; an absent SID says nothing', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
       langs4=True,
       rule='The relay and the ergonomist, 15 Dec 2026: AeroDB counts 0 calibrated SID of 583 and 0 STAR of 176, the reader attempts none — the cause 3 would be false; the cause '
            'apart from the gesture (TX.flNoAutoWhy), the words the page Cartes takes again')
 def k1787(c):
-    one, many, short = _K1787[c.lang]
-    link = _K1780[c.lang][1]
+    one, many, short, link = _K1787[c.lang]
     o = _k178x_open(c)
     # one chart of three departures, read here, not calibrated
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readFile': [{'t': 'SID27', 'genres': ['SID']}]})
-    c.eq(c.js(_K1787_SID), [['noauto', one, False, [_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64]]],
-         'its cause and its link on ITS page (red before: the row of a SID said nothing)', what='one')
-    c.eq(c.js("() => document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why] a').textContent.trim()"), link, 'the words of the link', what='link')
+    c.eq(c.js(_K1787_SID), [['noauto', one, False, [_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64 + '&hand=1']]],
+         'its cause, then « Caler à la main » on ITS page, opened by hand (red before: « Calez-la à la main dans Maintenance › Cartes. »)', what='one')
+    c.eq(c.js("() => document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why] a').textContent.trim()"), link, 'the words of the gesture (kept_charts.js, the common table)', what='link')
     c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under it: the row says its own cause (red before: both sentences, contradicting)', what='one: group line')
     if c.lang == 'fr':
         c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
@@ -18023,7 +18022,7 @@ def k1787(c):
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': 'two', 'readFile': [{'t': 'SID27', 'genres': ['SID']}, {'t': 'SID27A', 'genres': ['SID']}]})
     c.eq([r[:3] for r in c.js(_K1787_SID)], [['noauto', short, True], ['noauto', short, True]], 'two of them: the short cause, grey, on each row', what='rows')
     c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-cause-foot='noauto']"), [[many, [[_K1780_HREF + '&icao=LFXA', link]]]],
-         'the sentence once at the foot, in the plural, its link on the Cartes of LFXA', what='foot')
+         'the sentence once at the foot, in the plural, « Caler à la main » on the Cartes of LFXA', what='foot')
     c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under the foot', what='two: group line')
     if c.lang == 'fr':
         c.js("() => { document.querySelector(\"[data-ad-charts] [data-cause-foot='noauto']\").scrollIntoView({ block: 'center' }); return true }")
@@ -18033,10 +18032,11 @@ def k1787(c):
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True})
     c.eq([r[:2] for r in c.js(_K1787_SID)], [['absent', _K1788[c.lang]['absent'][0]]], 'an absent departure: its cause of absence, as an IAC (K1788)', what='absent')
     c.eq(c.js(_K1787_GROUP), None, 'never « pas encore superposables » (the ergonomist, 16 Dec: it announced a lot instead of saying a cause)', what='absent: group line')
-    # the cause alone, the words the page Cartes takes again (its own case compares them)
-    c.eq(c.js("async () => { const T = (await import('/modules/maps/texts.js')).TX.flNoAutoWhy; return T }"),
-         ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
-          'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'], 'the cause alone, four languages', what='cause')
+    # the cause is the row of the common table, no twin on the Map (the ergonomist, 22 Dec 2026)
+    c.eq(c.js("async () => { const T = (await import('/modules/maps/texts.js')).TX, K = await import('/frame/lib/kept_charts.js'); return [T.flNoAutoWhy ?? null, ['fr', 'en', 'de', 'es'].map(l => K.uncalCause('no-auto', l))] }"),
+         [None, ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
+                 'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta']],
+         'the twin TX.flNoAutoWhy is gone; the cause is the row no-auto of kept_charts.js, four languages', what='cause')
     c.check_errors()
 
 
@@ -19319,8 +19319,8 @@ def k1892(c):
          'its plan failed: the line of the VAC says it once (the rule of 14/12), the pages set aside silent, no mark on the row', what=str([vac, rows]))
     c.eq(rows.get('ADC'), ['noauto', None, False], 'the ADC (no-auto, by the table of Cartes): its own sentence, and no mark beside it (one reason, the ergonomist, 17/12)',
          what=str(rows))
-    c.eq(see.last['words'].get('ADC'), 'ADC non superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans Maintenance › Cartes.',
-         'the sentence names the ADC (red before: « IAC non superposable »)', what=str(see.last['words']))
+    c.eq(see.last['words'].get('ADC'), 'ADC non superposable : pas de calage automatique pour ce genre de carte. Caler à la main — Sur le poste du lanceur',
+         'the sentence names the ADC, then « Caler à la main » greyed with its reason: no launcher here (red before: « IAC non superposable »)', what=str(see.last['words']))
     c.eq(rows.get('APDC'), [None, 'gardée sur ce poste', False], 'the APDC all set aside: « gardée sur ce poste » alone, no « non calée », no line of cause', what=str(rows))
     c.shot(f'K1892_standard_{c.width}_fr_causes.png')
     # the cause is that of the page, never that of the kind of the row: an ADC whose calage failed says it failed; a VAC without cause nor calage, the failed sentence
@@ -19328,7 +19328,7 @@ def k1892(c):
     c.eq([rows.get('ADC')[0], rows.get('APDC')[0]], ['failed', 'noauto'], 'the ADC failed, the APDC no-auto: the page says it, not the kind', what=str(rows))
     # two direct rows of the same cause: the short cause on each, the sentence once at the foot, naming both
     see([], ['no-auto'], ['no-auto'])
-    c.eq(see.last['foot'], [['noauto', 'Cartes ADC, APDC non superposables : pas de calage automatique pour ce genre de carte. Calez-les à la main dans Maintenance › Cartes.']],
+    c.eq(see.last['foot'], [['noauto', 'Cartes ADC, APDC non superposables : pas de calage automatique pour ce genre de carte. Caler à la main — Sur le poste du lanceur']],
          'the ADC and the APDC without automatic calage: the foot names both (red before: « Cartes IAC »)', what=str(see.last))
     see([], ['bad'], ['bad'])
     c.eq(see.last['foot'], [['bad', 'Cartes ADC, APDC non superposables : leur calage a été jugé faux. Calez-les à la main dans Maintenance › Cartes.']],
