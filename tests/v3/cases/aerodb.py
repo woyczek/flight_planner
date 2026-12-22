@@ -10759,7 +10759,8 @@ def k206(c):
       return { why, parts: Object.fromEntries(['pt', 'es', 'us', 'no', 'fr', 'de', 'xx'].map(z => [z, C.partNamesOf(z)])), ptFr: C.partNamesOf('PT').map(n => n[0]), mutate: (() => { const a = C.partNamesOf('pt'); a[0][0] = 'x'; return C.partNamesOf('pt')[0][0]; })() }; }""")
     withWhy = sorted(k for k, v in r['why'].items() if v)
     # SOG-0368 (94b18b2b4): Iceland (Avians) has its known reason — the site does not answer or refuses the launcher, the pages of the eAIP are saved by hand — in four languages: the sixth
-    c.eq(withWhy, ['adds', 'avians', 'dircam', 'navpt', 'sia', 'ukmil'], 'the six sources with a known reason have `why` (Avians since SOG-0368); the others (NATS, LFV, Naviair, NAV CANADA, EUROCONTROL, VAC) have none', what='which')
+    # c43ce146fa (the user, 22 Dec 2026): the list of the SIA of the hospital heliports (`sia_helistations`) is a source of the catalogue that is taken by hand, with its known reason (the base file of the SIA gives the names of those heliports, not their codes): the seventh
+    c.eq(withWhy, ['adds', 'avians', 'dircam', 'navpt', 'sia', 'sia_helistations', 'ukmil'], 'the seven sources with a known reason have `why` (Avians since SOG-0368, the SIA list of the heliports since c43ce146fa); the others (NATS, LFV, Naviair, NAV CANADA, EUROCONTROL, VAC) have none', what='which')
     c.ok(all(isinstance(v, list) and len(v) == 4 and all(isinstance(t, str) and len(t.strip()) > 20 for t in v) for v in r['why'].values() if v), str(r['why'])[:200], 'each reason in four languages')
     c.eq((r['ptFr'], r['parts']['fr'], r['parts']['de'], r['parts']['xx'], len(r['parts']['pt']), len(r['parts']['es']), len(r['parts']['us']), len(r['parts']['no'])), (['continent', 'Madère', 'Açores'], None, None, None, 3, 2, 3, 4),
          'PT: continent, Madère, Açores; a zone in one piece or with unnamed parts (DE, FR with its overseas, an unknown code): null', what='parts')

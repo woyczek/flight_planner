@@ -430,11 +430,12 @@ def l2(c):
     c.eq([x['open'] for x in m['groups']], [False] * 5, 'nothing is unfolded by default (D4), even a set that needs attention: its state is on the line', what='open groups')
     for x in m['groups']:
         c.le(len(x['visible']), 7, f'group {x["id"]}', what='visible rows')
-    c.eq(len(g['sources']['visible']), 7, 'the base has twelve used sets (eleven before enr51): seven visible', what='base rows visible')
+    c.eq(len(g['sources']['visible']), 7, 'the base has thirteen used sets (twelve before the SIA list of the heliports, eleven before enr51): seven visible', what='base rows visible')
     # SOG-0462 lot B (AeroDB, 90189a70c): the source enr51 (the P / R / D zones of France) joined the catalogue: five used sets under the fold, not four
     # lot A (403b0ec41): Naviair is a USED source of Denmark since the Danish ENR 3.2 is deposited; Denmark is not in the coverage of this case, so Naviair has NO row (a source that feeds no zone of the coverage has none): five under the fold, not six
-    c.eq(g['sources']['more']['text'], norm(tx(TX, 'moreSets', lang).replace('{n}', '5')), 'five more under the fold: the five used sets (Naviair, used since the lot A, feeds no zone of this coverage: no row)', what=f"base fold {g['sources']['more']['rows']}")
-    c.ok(sum(r.endswith(':used') for r in g['sources']['more']['rows']) == 5 and all(r.endswith((':used', ':candidate')) for r in g['sources']['more']['rows']), g['sources']['more']['rows'], 'the surplus of the base: the used sets, then the candidates after them (Naviair is a candidate of the catalogue)')
+    # c43ce146fa (AeroDB, the user's word of 22 Dec 2026): the SIA list of the hospital heliports (`sia_helistations`, used, feeds France, which is in the coverage of this case) is a set of the base like the others: it has its row, so six under the fold
+    c.eq(g['sources']['more']['text'], norm(tx(TX, 'moreSets', lang).replace('{n}', '6')), 'six more under the fold: the six used sets (Naviair, used since the lot A, feeds no zone of this coverage: no row; the SIA list of the heliports feeds France: a row)', what=f"base fold {g['sources']['more']['rows']}")
+    c.ok(sum(r.endswith(':used') for r in g['sources']['more']['rows']) == 6 and all(r.endswith((':used', ':candidate')) for r in g['sources']['more']['rows']), g['sources']['more']['rows'], 'the surplus of the base: the used sets, then the candidates after them (Naviair is a candidate of the catalogue)')
     c.eq(g['proc']['visible'], ['eaip', 'cifp', 'route'], 'procedures: eAIP and CIFP visible, then the route row (SOG-0125: one row more)', what='proc rows')
     c.eq(g['proc']['more']['rows'], ['ead:candidate', 'xpcifp:candidate', 'eurocontrol:abandoned'], 'candidates, then set-aside sources: only in the fold, no state', what='proc fold')
     # the states of the rows (stale base for France, the parser constant 3 against UK zone at 2)
