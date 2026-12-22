@@ -1,5 +1,28 @@
 # Reader completion ledger by country
 
+## Current expansion: Poland ENR 3.2 through shared IndSub
+
+| Country | AWY | Points | SID | STAR | APP |
+| --- | --- | --- | --- | --- | --- |
+| Poland | 1-I | 1-I | 1-U | 1-I | 1-U |
+
+Retained AMDT 12/2026, effective 26 November: **137/137** indexed route tables,
+**605** source-distance-confirmed segments, all with read direction/minimums,
+vertical limits and RNAV/RNP requirement, **774** points. Three unread events
+remain (one source-coordinate error, two at a published foreign continuation).
+This is author reading, not active installation or all-AIP completeness.
+[Declaration, original proof, limits and owner gates](EAIP_POLAND_HTML_REUSE.md).
+The common context notes, including high-level series, remain source evidence,
+not operational permissions. The old Dutch and Georgian variants and the common
+France/UK conversions retain identical outputs. 322 targeted units and 36 full
+preservation comparisons pass; no browser or noreg.
+
+SID/STAR/RNP EPWA originals contain coding but need a controlled physical-column
+variant: the broad SIA detector is not proof of safe reuse. No new procedure
+registration was made; the existing conventional STAR draft keeps its prior stage. Resume those shared layouts and same-original coordinate
+annexes next, with invented tests and original replay. LFSB stays technical debt.
+
+
 ## Current lot: source cotes and independent controls
 
 France VAC/VACH remains **2/4**. Structured observations retain each source
@@ -27,7 +50,7 @@ LFSB stays technical debt. No active source, base write, browser, noreg or push.
 | France HTML ENR 3.2/4.4 | 1-I | 337 joined routes, 1,261 confirmed segments, 246 U-name segments; candidate declaration and byte-source provenance. Six unread events, one distance mismatch, one multi-distance row remain. ENR 3.1 reference and ENR 3.3 VFR/context are retained, not falsely marked NIL/read. |
 | UK HTML ENR 3.2/3.3/4.4 | 1-I | 215 joined routes, 1,212 segments, explicit source series/max-min direction bands; retained October edition only. 13 unknown directions, other gaps retained. |
 | Kazakhstan | unchanged | No new unique route gain: existing ENR 3.1 already contains RNAV tables, repeated under ENR 3.2. Keep the existing declaration. |
-| Poland | 0 for this new HTML source | 137 route pages listed by the actual menu; L132 retained and matched structurally to IndSub. Common header-NM/minimum-FL/identity rules still needed; no country parser copy. |
+| Poland ENR 3.2 | 1-I | 137 retained route tables, 605 segments and 774 points; source direction/minimums, limits and capability read. Candidate integration and refreshed-inventory checks remain owner gates. |
 | Estonia HTML SID/STAR/IAC | existing 1-I | Replayed 8 originals through the existing reader: 26/18/31 coding tables; no new registration or national completeness claim. |
 
 `I` means author-readable, integration pending; these are source-family stages,

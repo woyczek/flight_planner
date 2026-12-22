@@ -5369,3 +5369,25 @@ Retained and final converted JSON each have a 16000000-character ceiling.
 Bounds refuse the whole result rather than return a successful prefix.
 Duplicate route tables refuse. Source interpretation is pure, deterministic,
 independent of an old output or AeroDB, and installs nothing.
+
+
+#### Declaring a country on the subsection IndSub variant
+
+A matching country supplies its source identity, dated output template,
+closed layout choice, complete explicit member lists and its own invented
+positive/damaged-source cases. More than 64 route members use routes2/routes3
+without relaxing the common source-profile schema. A different physical
+structure is not admitted by renaming a file or copying a country parser.
+
+A candidate declaration outside the active source catalogue is not a source
+registration or an automatic download permission. Its first integration,
+assigned country cases, publisher-host review, normal intake and retention of
+the new source metadata belong to the owning integration path. An original
+replay may use a locally constructed container of unmodified publisher members;
+that container is identified as a replay, never presented as a publisher ZIP.
+
+Coverage is measured against the retained edition's published route inventory.
+A finite member list must be reconciled with each refreshed edition's inventory;
+one successful table does not establish national completeness. Context,
+connecting-route rules and procedure-source layouts have separate coverage.
+A procedure detector match alone never establishes usable procedure facts.

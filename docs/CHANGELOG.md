@@ -89,6 +89,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Launcher jobs: the end phrase of a job that reads charts says the pages it left unread, last: « Base · Lire : terminé — 3 cartes lues, 12 non lues, 2 pages non lues. » (`result.unreadPages` of `base/charts-build { kept: true }`, a positive integer the job writes itself; absent when there is none; one page is singular, French 0 and 1 too; four languages; `frame/lib/jobs_view.js`, case K2132).
 - Extend the existing IndSub family with closed subsection tables, header-owned NM, published minimum-FL/series direction, separate navigation accuracy and RNAV/RNP requirements, and actual-byte source/context evidence. Preserve classic and banded results; bound both reader and converted JSON.
 
+- Supply a Poland ENR 3.2 candidate declaration and its own invented cases: 137 retained route tables yield 605 directed, level-qualified segments and 774 points through the common converter. Keep the candidate unregistered and record the incompatible SID/STAR/RNP coding layouts for the next shared extension.
+
 - Preserve VACH reporting-point identifiers beside printed arrow marks and joined altitude columns, retain actual source/page identity and account for a refused automatic text page without discarding the PDF.
 
 - Carry each VAC/VACH vertical observation with its own source box, reference and aircraft category; never construct a compact pair from independent legends or grouped fragments.

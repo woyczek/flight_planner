@@ -1,5 +1,19 @@
 # Shared reader reuse inventory
 
+## Shared IndSub checkpoint and Polish coding counterproof
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| indsub_package | Classic inline-point, banded-inline and eight-column subsection IndSub tables. | Closed routeLayout, source-role member lists, ownership/datum inputs and geographic bounds; users remain derived from declarations. | Arbitrary reordered structures, operational availability, uninterpreted chapter restrictions, or procedures from an AWY declaration. |
+
+The retained EPWA SID/STAR/RNP examples contain genuine sequence coding, but a
+sia-code detection loses route ownership or constraints on those physical
+layouts. It grants no procedure reuse. The eleven-column serial-grid family
+needs a controlled shared variant for these different columns/headers and
+same-original coordinate annexes, not a copied national reader.
+[Source replay and integration boundary](EAIP_POLAND_HTML_REUSE.md).
+
+
 VAC semantic sharing checkpoint: the native dash/legend role interpreter and compound
 glider glyph family contain no country, host or filename dispatch. VAC/VACH kind is
 an explicit source parameter; native phase, width and symbols remain per original.
