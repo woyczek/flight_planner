@@ -37421,3 +37421,30 @@ def k2406(c):
     entry = entry[:entry.index("id: 'airnav'")]
     gives = re.findall(r"'((?:[^'\\]|\\.)*)'", entry[entry.index('gives: ['):entry.index('pub:')])[:4]
     c.ok(len(gives) == 4 and all('ENR 3.2' in t and 'ENR 4.4' in t for t in gives), str([t[-80:] for t in gives]), 'the catalogue of the source says it in the four languages as well', what='catalogue')
+
+
+@case('K2407', "A zone with TWO profiles keeps its primary source (BUGS, written accord, 22 Dec 2026): `aero_cycles.ZONE_SOURCE` takes the FIRST source of each zone in the order of the ids, whatever the order the profiles are loaded in (before: the last one won, and the second source of France, the routes of the eAIP, would have taken the place of `sia` for `zone_cycle('fr')` and for the verbs of the launcher that read the cycle of the zone); a zone with one profile gives the same table as before",
+      'K', static=True, tags=('aerodb',),
+      rule="BUGS, 22 Dec 2026: « première source de chaque zone, par id trié : ne compte pas sur l'ordre de chargement des profils »")
+def k2407(c):
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from aip import sources
+    real = sources.load()
+    ref = importlib.util.spec_from_file_location('aero_cycles_k2407_ref', ROOT / 'tools' / 'aero_cycles.py')
+    one = importlib.util.module_from_spec(ref)
+    ref.loader.exec_module(one)
+    c.eq(one.ZONE_SOURCE['fr'], 'sia', 'one profile for France: `sia` is its source', what='one profile')
+    twin = dict(real['sia'], id='sia_second')
+    original = sources.load
+    sources.load = lambda *a, **k: {**real, 'sia_second': twin}      # the second source of the zone is loaded LAST (the order that made the last one win)
+    try:
+        spec = importlib.util.spec_from_file_location('aero_cycles_k2407', ROOT / 'tools' / 'aero_cycles.py')
+        two = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(two)
+    finally:
+        sources.load = original
+    c.eq((two.CYCLED['sia_second'], two.ZONE_SOURCE['fr']), ('fr', 'sia'), 'two profiles for France: `sia` stays the source of the zone, though the second one is loaded last', what='two profiles')
+    c.eq({z: s for z, s in two.ZONE_SOURCE.items() if z != 'fr'}, {z: s for z, s in one.ZONE_SOURCE.items() if z != 'fr'}, 'the other zones (one profile each) give the same table', what='others')
+    c.eq(two.zone_cycle('fr', {'sia': {'cycle': '2026-11-26'}, 'sia_second': {'cycle': '2026-12-24'}}), '2026-11-26', 'the cycle of the zone is the one of its primary source', what='zone_cycle')

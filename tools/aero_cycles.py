@@ -21,7 +21,9 @@ from aip import sources as _profiles  # noqa: E402
 PROFILES = _profiles.load()      # SOG-0741 (0b): the sources with a profile (frame/aerodb/sources/<id>.json) are DERIVED, not written here; a new State adds a profile and no line of this file
 RULES = {_sid: _profiles.rule_of(_p) for _sid, _p in PROFILES.items()}      # the rule of the dated file of each (aip/sets.py)
 CYCLED.update({_sid: _p['zone'] for _sid, _p in PROFILES.items()})      # source cyclée → sa zone
-ZONE_SOURCE = {z: s for s, z in CYCLED.items()}
+ZONE_SOURCE = {}      # the zone → its PRIMARY source: the first of its sources by id, whatever the order the profiles were loaded in (a zone with two sources, K2407)
+for _sid, _z in sorted(CYCLED.items()):
+    ZONE_SOURCE.setdefault(_z, _sid)
 _VALID = re.compile(rb'<gml:validTime>\s*<gml:TimePeriod[^>]*>\s*<gml:beginPosition>(\d{4})-(\d{2})-(\d{2})')
 ENAIRE_MAX = 64 * 1024 * 1024  # un jeu ENAIRE fait une dizaine de Mo : au-delà, il n'est pas lu pour son cycle
 

@@ -301,6 +301,7 @@ RULES = [
     ('frame/aerodb/chart_pages.js', ['K1677', 'K1576', 'K1577', 'K2285'], 'SOG-0917 lot 2: circuitText, the circuit written in an AD 4 sheet, revalidated by the page.'),
     ('frame/aerodb/aerodb.js', ['K2208'], 'status().outdated: the publication of the cycle in force is missing (most recent published cycle over all the zones older than the cycle in force); null when unknown'),
     ('frame/aerodb/airac.js', ['K2208'], 'AeroAirac.outdated: the one rule of the frame for « the publication of the cycle in force is missing »'),
+    ('tools/aero_cycles.py', ['K2407'], 'ZONE_SOURCE keeps the primary source of a zone with two profiles (BUGS accord, 22 Dec 2026).'),
     ('shared/aero_zones.js', ['K2406'], 'The source enr51 names the SIA and the five pages of the routes in the four languages (the ergonomist, 22 Dec 2026).'),
     ('frame/aerodb/catalogue.js', ['K2406'], 'The catalogue of enr51 says the routes and points of the eAIP in the four languages.'),
     ('frame/aerodb/aerodb.js', ['K2404'], 'AeroDB.chartsState / chartsOn: what the reads of the charts are doing, through the public API, valid before the reader is loaded.'),
