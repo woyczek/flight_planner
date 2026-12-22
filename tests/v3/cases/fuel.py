@@ -18122,6 +18122,7 @@ _K257_WANT = {'fr': 'Pas de route calculée : le vol est compté en ligne droite
       rule="The ergonomist, 22 Dec 2026: « Route directe » — the fact first: with an empty route the quote is computed on the straight line, the Map draws it, the plan carries DCT, so no button; "
            "the sentence loses « la case 15 porte DCT »; invented aerodromes LFXC, LFXD (the shipped list of K2365)")
 def k2447(c):
+    c.context.add_init_script("window.AeroDBBaseAbsent = async () => null")   # WITH a base: the orange sentence is said; without one the line of the step Route says it (K2467)
     c.context.route('**/frame/aerodb/airports_extract.json', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_K2365_LIST)))
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
               'route': {'text': '', 'dep': '', 'arr': '', 'altn': ''}, 'level': {'ft': 5000}}
@@ -18182,7 +18183,7 @@ def _k258_open(c, stub=False):
     c.wait(600)
 
 
-@case('K2458', 'Fuel, the step Route on a bare launcher (no base): ONE cause on the screen — the block of the base, under it « Sans base, le vol est compté en ligne droite de LFXC à LFXD. »; '
+@case('K2458', 'Fuel, the step Route on a bare launcher (no base): ONE cause on the screen — the block of the base, and NO « en ligne droite » line while the distance does not resolve (K2466); '
       'no « Aucune procédure de … » line even after the gestures, no « calculez-en une »; « Auto » and « Calculer A → B » greyed off (aria-disabled), a touch on them does nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), night=False, rule=_K258_RULE)
 def k2458(c):
@@ -18193,7 +18194,7 @@ def k2458(c):
     c.wait(1500)
     r = c.js(_K258_READ)
     c.eq([r['inRoute'], r['card']], [True, True], 'the block of the base is in the step Route, the line under it (the same block as at the step Vol)', what='block')
-    c.eq(r['line'], 'Sans base, le vol est compté en ligne droite de LFXC à LFXD.', 'the line under the block, its words', what='line')
+    c.eq(r['line'], '', 'LFXC and LFXD are unknown here, the distance does not resolve: NO « compté en ligne droite » line (it would contradict « la route ne se résout pas »)', what='line')
     c.eq(r['off'], [True, True], '« Auto » and « Calculer A → B » greyed off (aria-disabled)', what='buttons off')
     c.eq([r['noproc'], r['said']], [0, False], 'no « Aucune procédure de … » line, no « calculez-en une » after a touch on the buttons', what='no consequence lines')
     c.check_errors()
@@ -18265,3 +18266,55 @@ def k2465(c):
     c.shot(f'K2465_controler_eteint_{c.width}.png')
     c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
     c.until(f"['rauto', 'rcompute', 'rcheck'].every(k => document.querySelector('{FUEL} [data-do=\"' + k + '\"]')?.getAttribute('aria-disabled') !== 'true')", timeout=10000, what='the three buttons lit again')
+
+
+_K2466_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('{FUEL}'), s1 = M.querySelector('.fu-step[data-s="1"]'),
+  nb = M.querySelector('[data-nobaseline]'), dist = s1.querySelector('[data-rinfo]'), man = s1.querySelector('[data-do="rmanual"]');
+  return {{ nb: nb && !nb.hidden ? n(nb.textContent) : '', direct: [...M.querySelectorAll('[data-fpldirect]')].filter(e => e.offsetParent).map(e => n(e.textContent)),
+    dist: dist ? n(dist.textContent) : '', manual: !!man && !!man.offsetParent, all: /ligne droite/.test(n(s1.textContent)) && /ne se résout pas/.test(n(s1.textContent)) }} }}"""
+
+
+def _k2466_open(c, dep, arr, absent):
+    """The Route step of a flight dep → arr without a typed route; absent=True: no base (the switchable answer of AeroDB.baseAbsent, K2249), else a base."""
+    _route_launcher(c, ['route/compute'])
+    c.context.add_init_script("window.__absent = %s; window.AeroDBBaseAbsent = async () => window.__absent ? { text: ['A: no base.', 'A: no base.', 'A: no base.', 'A: no base.'], action: null } : null" % ('true' if absent else 'false'))
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': '', 'dep': dep, 'arr': arr, 'altn': ''}, 'level': {'ft': 5000}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']])
+    to_step(c, 1)
+    c.wait(2500)
+
+
+@case('K2466', 'Fuel, the step Route without a base, LFXC → LFXD (unknown here, the distance does not resolve): « Distance et route vraie : la route ne se résout pas encore. » with « Saisir à la main » ALONE — '
+      'neither « Sans base, … en ligne droite » nor « Pas de route calculée … en ligne droite » (they would contradict it)', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (K2465 at 390): never « compté en ligne droite » beside « ne se résout pas »")
+def k2466(c):
+    _k2466_open(c, 'LFXC', 'LFXD', True)
+    r = c.js(_K2466_READ)
+    c.shot(f'K2466_sans_base_inconnus_{c.width}.png')
+    c.eq([r['nb'], r['direct']], ['', []], 'no « en ligne droite » line, neither the one of the base nor the orange one', what='no straight line')
+    c.eq([r['dist'], r['manual']], ['Distance et route vraie : la route ne se résout pas encore.', True], 'the sentence « ne se résout pas » with its gesture « Saisir à la main »', what='unresolved')
+
+
+@case('K2467', 'Fuel, the step Route without a base, LFRN → LFRS (the flight of the tutorial; the distance resolves): « Sans base, le vol est compté en ligne droite de LFRN à LFRS. » ALONE, the line of the distance below; '
+      'with a base and no route the orange « Pas de route calculée … » alone (counter-proof)', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026: the distance resolves: without a base the line of the base, with a base the orange one, never both")
+def k2467(c):
+    _k2466_open(c, 'LFRN', 'LFRS', True)
+    r = c.js(_K2466_READ)
+    c.shot(f'K2467_sans_base_{c.width}.png')
+    c.eq([r['nb'], r['direct']], ['Sans base, le vol est compté en ligne droite de LFRN à LFRS.', []], 'without a base: the line of the base alone, no orange duplicate', what='no base')
+    c.ok(bool(__import__('re').match(r'^\d+ NM · route vraie \d{3}° · ', r['dist'].replace('\u00a0', ' '))), r['dist'], 'the line of the distance « {d} NM · route vraie {r}° · … » follows', what='distance')
+    c.eq(r['all'], False, 'never « en ligne droite » beside « ne se résout pas »', what='no contradiction')
+
+
+@case('K2468', 'Fuel, the step Route WITH a base and no route, LFRN → LFRS: the orange « Pas de route calculée : le vol est compté en ligne droite de LFRN à LFRS. » ALONE (no line of the base), the distance below', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026, counter-proof of K2467: with a base the sentence of the flight plan stays, once")
+def k2468(c):
+    _k2466_open(c, 'LFRN', 'LFRS', False)
+    r = c.js(_K2466_READ)
+    c.shot(f'K2468_avec_base_{c.width}.png')
+    c.eq(r['nb'], '', 'with a base: no line « Sans base, … »', what='no base line')
+    c.eq(len(r['direct']), 1, 'the orange sentence is there, once', what='orange once')
+    c.ok(r['direct'] and r['direct'][0].startswith('Pas de route calculée : le vol est compté en ligne droite de LFRN à LFRS.'), str(r['direct']), 'its words', what='words')

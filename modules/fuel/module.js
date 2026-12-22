@@ -5404,8 +5404,10 @@ function netDraw(C, F) {
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
  *  sinon sa longueur seulement (« un direct de … NM ; les directs sont limités par Eurocontrol selon la région »), jamais une prédiction.
  *  [] pour une vraie route. */
+const distOk = r => ((r.points || []).length >= 2 || !!r.manual) && r.distanceNm >
+  0; // la distance se résout : deux points lus, ou saisie à la main
 function fplDirectNotes(m) {
-  if (!m?.notes?.direct) return [];
+  if (!m?.notes?.direct || S.noBase) return []; // sans base : la ligne de l'étape Route (no_base.js) la dit seule
   const r = S.flight.route || {},
     nm = +S.C?.nm,
     rc = S.rcheck && S.rcheck.text === String(r.text || '') ? S.rcheck : null,
@@ -5413,10 +5415,11 @@ function fplDirectNotes(m) {
       segments: rc.segments,
       errors: rc.errors
     }).slice(0, 3).map(l => [l.seg, l.text].filter(Boolean).join(' : ')).filter(Boolean) : [];
-  return [tt(TX.fplDirect, {
+  // l'ergonome, 23 déc. 2026 : « compté en ligne droite » ne se dit que si la distance se résout
+  return [distOk(r) ? tt(TX.fplDirect, {
     dep: String(r.dep || '').toUpperCase(),
     arr: String(r.arr || '').toUpperCase()
-  }), ...(judged.length ? judged : [Number.isFinite(nm) && nm > 0 ? tt(TX.fplDirectLong, {
+  }) : '', ...(judged.length ? judged : [Number.isFinite(nm) && nm > 0 ? tt(TX.fplDirectLong, {
     d: Math.round(nm)
   }) : ''])].filter(Boolean);
 }
@@ -7536,6 +7539,7 @@ function renderRinfo() {
     gesture: open || resolved ? null : gesture(tt(TX.rmanual), 'rmanual')
   }));
   S.body.querySelector('[data-rmanual]')?.classList.toggle('fu-hide', !open);
+  S.NB?.draw(S, tt, distOk); // la ligne « sans base » suit la distance
 }
 /** Liste des points (ordre, niveau facultatif, monter, descendre, retirer) ; le niveau ne se règle pas au départ ni à
  *  l'arrivée. L'indication d'un point sans niveau est celui qu'il continue. */
@@ -9266,7 +9270,8 @@ function refresh(now = false) {
   openInLinks(C);
   staleDraw(C); // SOG-0533 : la route calculée pour un autre niveau
   rboundDraw(); // SOG-0721 : les bornes suivent le devis et le niveau (renderRinfo ne dessine qu'au dessin de l'étape ; train 11, F354)
-  S.NB?.draw(S, tt); // l'ergonome, 23 déc. 2026 : sans base, la ligne de l'étape Route et « Auto », « Calculer », « Contrôler » éteints
+  S.NB?.draw(S, tt,
+    distOk); // l'ergonome, 23 déc. 2026 : sans base, la ligne de l'étape Route et « Auto », « Calculer », « Contrôler » éteints
   fplDraw(C);
   altnChkDraw(C); // SOG-0398 : la ligne du dégagement suit le terrain, la fiche, la durée du vol
   wxAutoSoon(); // SOG-0527 (2) : la météo qui manque ou a vieilli est demandée d'elle-même

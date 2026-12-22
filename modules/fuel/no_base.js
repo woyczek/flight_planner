@@ -65,14 +65,14 @@ export function home(body, step) {
 /** Ce que l'absence de base change à l'étape Route : la ligne sous le bloc (le vol compté en ligne droite), les boutons « Auto », « Calculer A → B » et « Contrôler »
  *  grisés (aria-disabled, sans raison de plus : le bloc au-dessus la dit, avec son geste ; « Contrôler » : le moteur du lanceur lit la base, sans elle il ne peut rien juger),
  *  et la réserve « Points non vérifiés » retirée. Ils se rallument seuls quand l'état quitte « absent ». */
-export function draw(S, tt) {
+export function draw(S, tt, distOk) {
   const b = S.body,
     r = S.flight?.route || {},
     dep = String(r.dep || '').toUpperCase().trim(),
     arr = String(r.arr || '').toUpperCase().trim(),
     line = b?.querySelector('[data-nobaseline]');
   if (line) {
-    line.hidden = !(S.noBase && dep && arr);
+    line.hidden = !(S.noBase && dep && arr && distOk?.(r)); // jamais « en ligne droite » à côté de « la route ne se résout pas »
     line.textContent = line.hidden ? '' : tt(TX.line, {
       dep,
       arr
