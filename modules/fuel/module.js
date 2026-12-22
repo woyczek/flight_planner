@@ -127,6 +127,7 @@ import {
 import {
   createRouteComplete
 } from './routecomplete.js'; // la complétion au curseur du champ de route (§ 10.31)
+import * as IC from './isa_calc.js'; // l'écart ISA du METAR et l'altitude-densité (sorti de ce fichier : plafond I65)
 import * as KP from './keep.js'; // SOG-0874 : la page gardée (suspend, resume)
 import {
   svg
@@ -3021,6 +3022,7 @@ function renderPlanBody() {
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
       <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
+      <p class="f-muted" data-nobaseline hidden></p>
       <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
       <div data-routealts></div>
       <div data-lines-box="route"></div>
@@ -3072,7 +3074,8 @@ function renderPlanBody() {
     <div class="f-card fu-hide" data-progcard><h2>${esc(tt(TX.progTitle))}</h2><div data-prog></div><p class="f-muted">${esc(tt(TX.progHint))}</p></div>
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
-  import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc)).then(a => a && S && (S.noBase = true, refresh())); // S nul : quitté
+  import('./no_base.js').then(m => S && (S.NB = m, m.home(S.body, S.step), m.card(S.ctx, S.body, tt, esc))).then(a => a && S && (S.noBase =
+    true, refresh())); // S nul : quitté
   // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
   import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()))));
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
@@ -3521,6 +3524,7 @@ function revertAd(el, hits = 0) {
 }
 /** Clic dans Devis : SimBrief, niveau pris sur la courbe ou par un bouton. */
 function onPlanClick(e) {
+  if (e.target.closest('[data-nboff]')) return; // « Auto » et « Calculer » éteints sans base : le bloc de la base dit pourquoi
   const st = e.target.closest('[data-step]');
   if (st) return goStep(+st.dataset.step);
   if (e.target.closest('[data-do="showmap"]')) return showMap();
@@ -4409,38 +4413,9 @@ function wxDateParts() {
   return k > 0 ? [t.slice(0, k), t.slice(k + 2).replace(/\)\s*$/, '')] : [t, ''];
 }
 // ---------------------------------------------------------------- écart ISA et altitude-densité
-/** Altitude-densité (ft) d'une altitude pression h (ft) à ISA + dT : l'altitude standard de même densité
- *  (FlightPerfModel.isa, inversée par dichotomie). */
-function densityAlt(h, dT) {
-  const isa = window.FlightPerfModel.isa,
-    sigma = isa(h, dT).sigma;
-  let lo = -5000,
-    hi = 60000;
-  for (let i = 0; i < 50; i++) {
-    const mid = (lo + hi) / 2;
-    isa(mid, 0).sigma > sigma ? lo = mid : hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-/** Proposition d'écart ISA d'après le METAR du départ : température − (15 − 1,98 × altitude du terrain en milliers de
- *  ft) ; altitude du terrain d'aerodb (ft), sinon du METAR (m). Sortie : { id, dT, t, elev, qnh } ou null. */
-function isaProposal() {
-  const id = String(S.flight.route?.dep || '').toUpperCase(),
-    m = S.wx?.metar?.[id];
-  if (!m || !Number.isFinite(+m.temp)) return null;
-  const ad = S.wxAd?.[id],
-    elev = Number.isFinite(+ad?.elev) ? +ad.elev : Number.isFinite(+m.elev) ? +m.elev * 3.28084 : null;
-  if (elev == null) return null;
-  return {
-    id,
-    dT: Math.round(+m.temp - (15 - 1.98 * elev / 1000)),
-    t: +m.temp,
-    elev: Math.round(elev),
-    qnh: Number.isFinite(+m.altim) ? +m.altim : null
-  };
-}
-/** Écart ISA signé (« +3 », « −2 », « 0 »). */
-const signed = d => d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '0';
+const densityAlt = IC.densityAlt,
+  signed = IC.signed,
+  isaProposal = () => IC.isaProposal(S);
 /** Ligne de proposition sous les champs du vent : l'écart ISA du METAR du départ et « Utiliser ». */
 function isaHint() {
   const box = S.body?.querySelector('[data-isahint]');
@@ -6868,7 +6843,8 @@ function noProcPaint() {
   const box = S?.body?.querySelector('[data-rnoproc]');
   if (!box) return;
   const r = S.flight?.route || {},
-    ads = S.noProcAsked ? [...new Set([r.dep, r.arr].map(x => String(x || '').toUpperCase()).filter(x => /^[A-Z]{4}$/.test(x)))] : [],
+    ads = S.noProcAsked && !S.noBase ? [...new Set([r.dep, r.arr].map(x => String(x || '').toUpperCase()).filter(x => /^[A-Z]{4}$/.test(
+      x)))] : [],
     html = ads.map(k => {
       const h = procHave(k),
         part = !!h?.part && k === String(r.dep || '').toUpperCase() && PP.farDep(S.ralts?.list?.length ? S.ralts.list : S.rkeep?.R?.list,
@@ -7711,6 +7687,7 @@ function goStep(i) {
   if (S.step === 1) atisRead(); // SOG-0090 : l'ATIS est lue à l'ouverture de l'étape des procédures
   S.ctx.data.put(UI_PATH, S.ui);
   for (const sec of S.body.querySelectorAll('.fu-step')) sec.hidden = +sec.dataset.s !== S.step;
+  S.NB?.home(S.body, S.step); // le bloc de la base suit l'étape montrée (une seule cause à l'écran)
   S.body.querySelectorAll('.fu-steps button').forEach((b, k) => k === S.step ? b.setAttribute('aria-current', 'step') : b.removeAttribute(
     'aria-current'));
   refresh();
@@ -9286,7 +9263,10 @@ function refresh(now = false) {
   S.P.sync(); // choix, terrains, vol démarré : la carte des procédures est redessinée (sur place quand seules les listes changent)
   openInLinks(C);
   staleDraw(C); // SOG-0533 : la route calculée pour un autre niveau
-  rboundDraw(); // SOG-0721 : les bornes suivent le devis et le niveau (renderRinfo ne dessine qu'au dessin de l'étape ; train 11, F354)
+  rboundDraw(); // SOG-0721 : les bornes suivent le devis et le niveau
+  S.NB?.draw(S,
+    tt
+  ); // l'ergonome, 23 déc. 2026 : sans base, la ligne de l'étape Route et « Auto », « Calculer » éteints (renderRinfo ne dessine qu'au dessin de l'étape ; train 11, F354)
   fplDraw(C);
   altnChkDraw(C); // SOG-0398 : la ligne du dégagement suit le terrain, la fiche, la durée du vol
   wxAutoSoon(); // SOG-0527 (2) : la météo qui manque ou a vieilli est demandée d'elle-même

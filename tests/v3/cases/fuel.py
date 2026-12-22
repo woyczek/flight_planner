@@ -18155,3 +18155,60 @@ def k2447(c):
     c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
     c.until("() => !!window.__mp.S.drawn && (window.__mp.S.route?.points || []).length >= 2", timeout=15000, what='the Map draws the direct')
     c.check_errors()
+
+
+# ---- the Route step on a BARE launcher (a launcher answers, no base: AeroDB's state `absent`) — the ergonomist, 23 Dec 2026, first-user defects seen by Essais ----
+_K258_RULE = ("The ergonomist, 23 Dec 2026 (Essais, the bare launcher): at the step Route with no base, ONE cause on the screen — the block of the base, the same as at the step Vol — and under it "
+              "« Sans base, le vol est compté en ligne droite de {dep} à {arr}. »; no « Aucune procédure de … » line (a consequence, its link leads nowhere); « Auto » and « Calculer A → B » "
+              "greyed off (aria-disabled), their reason said once by the block above; they light again when the state leaves `absent`; invented aerodromes LFXC, LFXD")
+_K258_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('{FUEL}'), s1 = M.querySelector('.fu-step[data-s="1"]'),
+  box = M.querySelector('[data-nobase]'), card = box && box.querySelector('.f-card'), line = M.querySelector('[data-nobaseline]'),
+  off = ['rauto', 'rcompute'].map(k => {{ const b = M.querySelector('[data-do="' + k + '"]'); return b ? b.getAttribute('aria-disabled') === 'true' : null }});
+  return {{ inRoute: !!box && s1.contains(box) && box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false, card: !!card && n(card.textContent).length > 0,
+    line: line && !line.hidden ? n(line.textContent) : '', off, noproc: M.querySelectorAll('[data-noprocad]').length, said: /Aucune procédure de|calculez-en une/.test(n(s1.textContent)) }} }}"""
+
+
+def _k258_open(c, stub=False):
+    """Opens the Route step of an invented flight LFXC → LFXD on a station with a launcher that answers (the route engine) and NO base."""
+    _route_launcher(c, ['route/compute'])
+    if stub:   # the answer of AeroDB.baseAbsent() switched by window.__absent (K2249): the state can then leave « absent » without a build
+        c.context.add_init_script("""(() => { window.__absent = true; window.AeroDBBaseAbsent = async () => window.__absent ? {
+          text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'], action: null } : null })()""")
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': 5000}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']])
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-nobase] .f-card')", timeout=20000, what='the block of the base at the step Route (red before: it is at the step Vol only)')
+    c.wait(600)
+
+
+@case('K2458', 'Fuel, the step Route on a bare launcher (no base): ONE cause on the screen — the block of the base, under it « Sans base, le vol est compté en ligne droite de LFXC à LFXD. »; '
+      'no « Aucune procédure de … » line even after the gestures, no « calculez-en une »; « Auto » and « Calculer A → B » greyed off (aria-disabled), a touch on them does nothing', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, rule=_K258_RULE)
+def k2458(c):
+    _k258_open(c)
+    c.shot(f'K2458_route_sans_base_{c.width}.png')
+    # the gestures: a touch on each greyed button (red before: « Auto » asks the route, the line « Aucune procédure de LFXC … » is written, a computation starts)
+    c.js(f"() => {{ for (const k of ['rauto', 'rcompute']) document.querySelector('{FUEL} [data-do=\"' + k + '\"]')?.click(); return true }}")
+    c.wait(1500)
+    r = c.js(_K258_READ)
+    c.eq([r['inRoute'], r['card']], [True, True], 'the block of the base is in the step Route, the line under it (the same block as at the step Vol)', what='block')
+    c.eq(r['line'], 'Sans base, le vol est compté en ligne droite de LFXC à LFXD.', 'the line under the block, its words', what='line')
+    c.eq(r['off'], [True, True], '« Auto » and « Calculer A → B » greyed off (aria-disabled)', what='buttons off')
+    c.eq([r['noproc'], r['said']], [0, False], 'no « Aucune procédure de … » line, no « calculez-en une » after a touch on the buttons', what='no consequence lines')
+    c.check_errors()
+
+
+@case('K2459', 'Fuel, the step Route: « Auto » and « Calculer A → B » light again by themselves when the state of the base leaves `absent` (no reload); the line under the block goes', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, rule=_K258_RULE)
+def k2459(c):
+    _k258_open(c, stub=True)
+    c.eq(c.js(_K258_READ)['off'], [True, True], 'no base: both greyed', what='off before')
+    c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
+    c.until(f"['rauto', 'rcompute'].every(k => document.querySelector('{FUEL} [data-do=\"' + k + '\"]')?.getAttribute('aria-disabled') !== 'true')", timeout=10000,
+            what='both buttons lit again, without a reload')
+    c.shot(f'K2459_route_base_{c.width}.png')
+    r = c.js(_K258_READ)
+    c.eq([r['off'], r['line']], [[False, False], ''], 'lit again, the line under the block gone', what='lit')
+    c.eq(c.js("() => location.hash.split('?')[0]"), '#fuel', 'on the same screen', what='screen')
+    c.check_errors()

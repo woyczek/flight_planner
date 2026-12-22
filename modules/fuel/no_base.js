@@ -1,9 +1,17 @@
 // V3 fuel — « base absente » (les bêta-testeurs, l'ergonome, 14 déc. 2026) : la phrase et le geste d'AeroDB (baseAbsent), les mêmes que Données, en tête de la première étape du devis.
-// Aucun texte ici ; rien tant qu'une base de ce cycle existe. Rend la réponse d'AeroDB SEULEMENT quand aucune base n'existe (null : une base existe, même ancienne), que Carburant garde (S.noBase).
+// Les mots du bloc sont ceux d'AeroDB ; ici seulement la ligne de l'étape Route (TX.line). Rien tant qu'une base de ce cycle existe. Rend la réponse d'AeroDB SEULEMENT quand aucune base n'existe (null : une base existe, même ancienne), que Carburant garde (S.noBase).
 // Le bloc complet (21 déc. 2026, accord écrit de Features, l'ergonome) : `baseAbsent({ home })` (home = le terrain habituel de l'Identité) répond aussi pour une base ANCIENNE ou incomplète ;
 // l'état « périmée », et « absente » avec un terrain connu, sont dessinés par `AeroDBBaseAbsent.paint` (mise à jour, avancement, arrêt, sources à la main) ; les autres, par la phrase et le geste.
 // Sous le bouton d'un état SANS base, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la maquette validée) :
 // texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois ; jamais sous une base périmée.
+/** La ligne de l'étape Route sans base (l'ergonome, 23 déc. 2026 : UNE cause à l'écran, le bloc de la base ; sous lui, ce que devient le vol). */
+export const TX = {
+  line: ['Sans base, le vol est compté en ligne droite de {dep} à {arr}.',
+    'Without a base, the flight is counted on the straight line from {dep} to {arr}.',
+    'Ohne Datenbasis wird der Flug auf der Geraden von {dep} nach {arr} gerechnet.',
+    'Sin base, el vuelo se cuenta en línea recta de {dep} a {arr}.'
+  ]
+};
 /** La réponse d'AeroDB pour ce poste : baseAbsent({ home }), home = le terrain habituel de l'Identité ('' sans). */
 function ask(ctx) {
   const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
@@ -38,7 +46,38 @@ export function card(ctx, body, tt, esc) {
  *  (baseAbsent({ home }), comme card, sans redessiner le bloc : il garde ce qu'AeroDB y a écrit) et `onState(réponse ou null)` la rend à
  *  Carburant, qui lâche « pas de base » sans quitter l'écran (l'ergonome, 21 déc. 2026). Rend la fonction qui retire l'écouteur. */
 export function watch(ctx, onState) {
-  const h = () => ask(ctx).then(a => onState(a && a.state !== 'stale' ? a : null), () => {});
+  const h = () => ask(ctx).then(a => onState(a && a.state !== 'stale' ? a : null), () => {}),
+    off = ctx.aerodb?.on?.('state', h) || (() => {}); // l'état d'AeroDB (on('state')) : l'écran le suit sans rechargement
   window.addEventListener('aerodb:basestate', h);
-  return () => window.removeEventListener('aerodb:basestate', h);
+  return () => (window.removeEventListener('aerodb:basestate', h), off());
+}
+/** Le bloc de la base est UN seul : à l'étape Route d'un module étroit (une étape à la fois) il passe en tête de cette étape, sinon il reste en tête du Vol
+ *  (le même nœud : ses gestes et son avancement le suivent). step : l'étape montrée. */
+export function home(body, step) {
+  const box = body?.querySelector('[data-nobase]'),
+    s0 = body?.querySelector('.fu-step[data-s="0"]'),
+    to = step === 1 && s0 && !s0.getClientRects().length ? body.querySelector('.fu-step[data-s="1"]') : s0;
+  if (box && to && box.parentElement !== to) to.prepend(box);
+}
+/** Ce que l'absence de base change à l'étape Route : la ligne sous le bloc (le vol compté en ligne droite) et les deux boutons éteints — « Auto » et « Calculer
+ *  A → B » : grisés, aria-disabled, sans raison de plus (le bloc au-dessus la dit, avec son geste) ; ils se rallument seuls quand l'état quitte « absent ». */
+export function draw(S, tt) {
+  const b = S.body,
+    r = S.flight?.route || {},
+    dep = String(r.dep || '').toUpperCase().trim(),
+    arr = String(r.arr || '').toUpperCase().trim(),
+    line = b?.querySelector('[data-nobaseline]');
+  if (line) {
+    line.hidden = !(S.noBase && dep && arr);
+    line.textContent = line.hidden ? '' : tt(TX.line, {
+      dep,
+      arr
+    });
+  }
+  for (const x of b?.querySelectorAll('[data-reng] [data-do="rcompute"], [data-do="rauto"]') || []) {
+    const was = x.hasAttribute('data-nboff');
+    x.toggleAttribute('data-nboff', !!S.noBase);
+    if (S.noBase) x.setAttribute('aria-disabled', 'true');
+    else if (was && x.dataset.do === 'rauto') x.removeAttribute('aria-disabled'); // « Calculer » : rboundDraw (le niveau) vient de décider
+  }
 }
