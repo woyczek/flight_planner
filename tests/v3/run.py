@@ -435,7 +435,9 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             'journeys': None if touched is None else [{'id': j, 'title': journeys.JOURNEYS[j]['title'], 'files': f, 'e2e': journeys.JOURNEYS[j]['e2e']} for j, f in touched.items()],
             'options': {k: v for k, v in vars(args).items() if v not in (None, False, [], '')},
             # a figure of time taken beside another heavy job is declared: who held the other place when this pass took its own, and who holds one now
-            'heavy': HL.beside_report()}
+            'heavy': HL.beside_report(),
+            # the network is cut (G1) and, when the guard tells its attempts (G2), a run that tried a real host is an ERROR: false = this pass could not keep G2
+            'net_cut': True, 'net_attempts_checked': lib.attempts_known()}
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
@@ -500,6 +502,7 @@ def main():
     ap.add_argument('--resume', nargs='?', const='', default=None, metavar='JOURNAL', help='continue the pass of the latest journal of tests/v3/runs/ of the SAME head, tracked files and selection (or the file named): the runs that passed are kept, the others are played; --jobs may change')
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
     args = ap.parse_args()
+    lib.net_guard()      # the network of this pass is cut before anything is read or imported (G1, 22 Dec 2026); the workers cut theirs (lib.worker_init)
 
     # BEFORE the cases are imported (some resolve paths at import): a throw-away profile, inherited by every process of the pass
     profile_guard.isolate(lib.CHROME, TG.ledger_path().parent)

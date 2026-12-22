@@ -2456,6 +2456,56 @@ def i115(c):
         c.eq(D.app_level_cases(str(root / 'nowhere'), ['frame/app.js'], 'HEAD~1'), {}, 'a root that cannot be read: nothing, never an exception', what='unreadable')
 
 
+@case('I113', 'The bench keeps the network CUT (Sécurisation and BUGS, 22 Dec 2026, after ten real requests to the SIA by two cases): the pass cuts the network of its process before it reads anything (run.py: lib.net_guard) and every worker cuts its own; '
+      'a run that TRIED to reach a real host is an ERROR « réseau tenté : <hôte> » even if the case swallowed the exception (G2), a run that tried nothing is left as it was, and a run already red keeps what it said under `before`', 'I', static=True,
+      rule="G1 and G2 of the grid of Sécurisation, asked by BUGS through the relay, 22 Dec 2026: the bench is RED at the least attempt on a real host, and nothing leaves the computer")
+def i113(c):
+    import socket
+    import types
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    import lib as L
+    # G1: this very pass is cut (run.py did it at its start): a real name is refused, this computer is not
+    try:
+        socket.getaddrinfo('real-host.example.invalid', 443)
+        refused = False
+    except OSError:
+        refused = True
+    c.eq((refused, bool(socket.getaddrinfo('127.0.0.1', 80))), (True, True), 'the network of the pass is cut: a real name is refused, this computer answers', what='cut')
+    # G2: the attempts of the guard end the run in ERROR; a fake guard stands for the one of BUGS (net_guard.attempts) so that the rule is kept whatever the guard says
+    seen = []
+    fake = types.ModuleType('net_guard')
+    fake.attempts = lambda clear=False: (list(seen), seen.clear())[0] if clear else list(seen)
+    kept = sys.modules.get('net_guard')
+    sys.modules['net_guard'] = fake
+    made = []
+    try:
+        def static_case(cid, fn):
+            made.append(cid)
+            L.REGISTRY[cid] = types.SimpleNamespace(id=cid, static=True, fn=fn, rule='', title='t', tags=())
+        static_case('ZZ_QUIET', lambda ctx: None)
+        static_case('ZZ_TRIED', lambda ctx: seen.extend(['www.sia.aviation-civile.gouv.fr', 'www.sia.aviation-civile.gouv.fr', 'aip.example.org']))
+        static_case('ZZ_SWALLOWED', lambda ctx: (seen.append('s3.openaip.net'), [x for x in ()]) and None)
+
+        def red(ctx):
+            seen.append('a.example.org')
+            raise AssertionError('the case failed by itself')
+        static_case('ZZ_RED', red)
+        run = lambda cid: L.run_one(None, '', cid, 0, '-', '-', '-')
+        quiet, tried, swallowed, redone = run('ZZ_QUIET'), run('ZZ_TRIED'), run('ZZ_SWALLOWED'), run('ZZ_RED')
+        c.eq(quiet['status'], 'PASS', 'a run that tried nothing is left as it was', what='quiet')
+        c.ok(tried['status'] == 'ERROR' and tried['measured'] == 'réseau tenté : aip.example.org, www.sia.aviation-civile.gouv.fr' and 'G2' in tried['expected'], str(tried), 'a run that tried a real host is an ERROR that names the hosts (once each, in order)')
+        c.eq((swallowed['status'], swallowed['measured']), ('ERROR', 'réseau tenté : s3.openaip.net'), 'even if the case went on without saying (the exception swallowed): the attempt is told by the guard, not by the case', what='swallowed')
+        c.ok(redone['status'] == 'ERROR' and redone.get('before', {}).get('status') == 'ERROR' and 'a.example.org' in redone['measured'], str(redone), 'a run already red keeps what it said (`before`) and also says the network was tried')
+        c.eq(seen, [], 'the list of attempts is cleared at the start of each run: the attempts of one run are never put on the next', what='cleared')
+        c.eq(L.attempts_known(), True, 'the bench knows whether the guard tells its attempts (the report says it: meta.net_attempts_checked)', what='known')
+    finally:
+        for cid in made:
+            L.REGISTRY.pop(cid, None)
+        if kept is None:
+            sys.modules.pop('net_guard', None)
+        else:
+            sys.modules['net_guard'] = kept
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):

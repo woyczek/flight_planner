@@ -965,7 +965,51 @@ def _client_without_early_polls(route):
     route.fulfill(response=r, body=body)
 
 
+# ------------------------------------------------------------------------------------------------------ the network is cut (BUGS / Sécurisation, 22 Dec 2026, after ten real requests to the SIA)
+def net_guard():
+    """tools/net_guard.py (Sécurisation) once the network of THIS process is cut: nothing but this computer answers, and the processes it starts inherit the cut through their
+    environment.  Done at the start of a pass (run.py) and of every worker (worker_init: a spawned process does not inherit the patch of Python, only the environment)."""
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    import net_guard as NG
+    NG.cut(())
+    return NG
+
+
+def _attempts(clear=False):
+    """The hosts this process tried to reach and was refused (net_guard.attempts, written by BUGS: the host alone), [] while the function does not exist yet."""
+    try:
+        import net_guard as NG
+    except ImportError:
+        return []
+    fn = getattr(NG, 'attempts', None)
+    return list(fn(clear=clear)) if fn else []
+
+
+def attempts_known():
+    """Does the guard tell the attempts (the rule G2 below can be kept)?  The report says it, so that a pass without it is not taken for a pass that tried nothing."""
+    try:
+        import net_guard as NG
+    except ImportError:
+        return False
+    return callable(getattr(NG, 'attempts', None))
+
+
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
+    """One run, then G2: a run that TRIED to reach a real host fails, even if the case swallowed the exception (the guard refused it, nothing left the computer)."""
+    _attempts(clear=True)
+    res = _run_one(browser, base, case_id, width, design, lang, tone, timeout)
+    tried = sorted(set(_attempts(clear=True)))
+    if tried:
+        before = {k: res.get(k) for k in ('status', 'measured') if res.get('status') in ('FAIL', 'ERROR')}
+        res.update(status='ERROR', measured='réseau tenté : ' + ', '.join(str(h)[:100] for h in tried[:10]) + (f' (+{len(tried) - 10})' if len(tried) > 10 else ''),
+                   expected='aucune tentative vers un hôte réel (G2) : rien ne sort du poste, même si le cas a avalé l\'exception', rule='G2, Sécurisation, 22 Dec 2026')
+        if before:
+            res['before'] = before
+    return res
+
+
+def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """Executes one combination of one case in a fresh browser context; returns a result dict."""
     case = REGISTRY[case_id]
     res = {'id': case_id, 'width': width, 'design': design, 'lang': lang, 'tone': tone, 'status': 'PASS'}
@@ -1059,6 +1103,7 @@ def worker_init(base, parent=None):
     """Starts a Playwright browser in a worker process (one browser per worker, one fresh context per run).  `parent`: the pass that owns this worker;
     when that process is gone (killed the hard way) the worker closes its browser and exits (parent_watch.py), it never lives on alone."""
     from playwright.sync_api import sync_playwright
+    net_guard()                                   # before anything else of this worker: the environment is inherited, the patch of Python is not
     load_cases()
     pw = sync_playwright().start()
     _W.update(pw=pw, base=base, browser=pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']) if CHROME else pw.chromium.launch(args=['--no-sandbox', '--force_low_power_gpu']))
