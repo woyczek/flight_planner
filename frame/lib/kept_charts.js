@@ -11,6 +11,10 @@
        o { pdf: 'absent' | 'old' | 'new' | null } (pdfReady().cause : la cause de la bibliothèque, hors liste elle n'est pas dite) ;
        line : le rang de la ligne ({s} à remplir), cause : le rang d'une seconde ligne (la cause de la bibliothèque, ou celle d'une carte non calée) ou null,
        gesture : { code: 'read' | 'retry' | 'calibrate', label: rang } ou null (un état qui se lève seul, ou dont le geste est celui de la phrase de la bibliothèque) ;
+       entry { uncal: code, at: { icao, sha, page, drawing } } avec o { level, launcher: 'up' | 'down' | 'lan' | 'none' } (l'ergonome, 22 déc. 2026 : « Caler à la main » suit la cause no-auto et ouvre le calage de CETTE carte) :
+         gesture porte alors aussi `href` (l'adresse de la carte dans Maintenance › Cartes, la forme de modules/maps/charts_link.js chartsHref : le terrain, le sha de 64 hexadécimaux, la page > 1, drawing 'plan', puis « &hand=1 » (Cartes, 22 déc. 2026 : ouvre CETTE carte en « Caler à la main », une fois ;
+         sans sha valide rien ne s'ouvre : l'adresse reste celle de chartsHref) ; une valeur mal formée n'est pas écrite) et `off` (null, ou le rang de la raison : « Au niveau Courant (Réglages) » sous le niveau 2, « Sur le poste du lanceur » sans lanceur ou appairé ; éteint : href null) ;
+         sans `at` ou sans `level` ni `launcher`, le geste garde sa forme { code, label } ;
        entrée mal formée : null, jamais une exception.
      keptList(local, o) → { items: [{ icao, kind, cycle, why, state }], cut, reading } : les lignes de `unread` d'une réponse de chartsLocal() ; liste absente ou d'une autre forme : vide.
      keptReadGesture(n, lang) → le rang du geste UNIQUE de la liste (« Lire cette carte » pour une, « Lire ces cartes » pour plusieurs, par le pluriel du cadre).
@@ -200,9 +204,51 @@ const GESTURE = {
 };
 deepFreeze(LINE);
 deepFreeze(GESTURE);
+/** Les raisons d'un geste éteint : celles des autres gestes fermés (frame/app.js appNeeds, la liste des fiches « Créer la fiche ») ; le niveau où Maintenance › Cartes s'ouvre. */
+const NEEDS = ['Au niveau {l} (Réglages)', 'At the {l} level (Settings)', 'Auf der Stufe {l} (Einstellungen)', 'En el nivel {l} (Ajustes)'];
+const LEVEL_NAME = ['Courant', 'Everyday', 'Alltag', 'Habitual'];
+const OFF_LEVEL = NEEDS.map((w, i) => w.replace('{l}', LEVEL_NAME[i]));
+const OFF_LAUNCHER = ['Sur le poste du lanceur', 'On the launcher computer', 'Auf dem Rechner mit dem Launcher',
+  'En el ordenador del lanzador'
+];
+const CALIBRATE_LEVEL = 2;
+const MAINT_CHARTS = '?app=maintenance#data?view=planches';
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const ICAO = /^[A-Z0-9]{4,5}$/,
   KIND = /^[A-Z]{2,6}$/;
+
+/** L'adresse de Maintenance › Cartes sur une carte : la même que modules/maps/charts_link.js chartsHref (une seule forme, vérifiée par K2319) ; une valeur mal formée n'est pas écrite. */
+function chartsAddress(at) {
+  const icao = ICAO.test(at?.icao || '') ? at.icao : '',
+    sha = icao && /^[0-9a-f]{64}$/.test(at?.sha || '') ? at.sha : '',
+    page = sha && Number.isInteger(at?.page) && at.page > 1 ? at.page : 0,
+    plan = sha && at?.drawing === 'plan';
+  return MAINT_CHARTS + (icao ? `&icao=${icao}` : '') + (sha ? `&sha=${sha}` : '') + (page ? `&page=${page}` : '') + (plan ? '&drawing=plan' : '');
+}
+
+/** L'adresse de la carte, ouverte en « Caler à la main » : celle de chartsHref et « &hand=1 » (Cartes : sans sha valide rien ne s'ouvre, l'adresse reste celle de chartsHref). */
+function handAddress(at) {
+  const a = chartsAddress(at);
+
+  return a.includes('&sha=') ? `${a}&hand=1` : a;
+}
+
+/** Le geste « Caler à la main » : { code, label } ; avec l'adresse de la carte et le contexte de l'écran, aussi { href, off } (voir l'en-tête). */
+function calibrateGesture(at, o) {
+  const g = {
+    code: 'calibrate',
+    label: [...GESTURE.calibrate]
+  };
+  if (!plain(at) || !plain(o) || o.level === undefined && o.launcher === undefined) return g;
+  const off = (Number(o.level) || 1) < CALIBRATE_LEVEL ? [...OFF_LEVEL] : o.launcher === 'up' || o.launcher === 'down' ? null : [...
+    OFF_LAUNCHER
+  ]; // le niveau d'abord : il se change sur place
+  return {
+    ...g,
+    href: off ? null : handAddress(at),
+    off
+  };
+}
 
 /** L'état d'UNE carte gardée : voir l'en-tête. */
 export function keptState(entry, o = {}) {
@@ -214,10 +260,7 @@ export function keptState(entry, o = {}) {
       state: 'uncalibrated',
       line: why,
       cause,
-      gesture: {
-        code: 'calibrate',
-        label: [...GESTURE.calibrate]
-      }
+      gesture: calibrateGesture(entry.at, o)
     } : null;
   }
   if (!CODES.includes(entry.why) || !ICAO.test(entry.icao) || !KIND.test(entry.kind)) return null;

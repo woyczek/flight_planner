@@ -490,7 +490,7 @@ RULES = [
     ('tools/regen/vatspy.py', ['K1634', 'K1636'], "SOG-0914: the verb base/vatspy"),
     ('tools/eaip_fr_package.py', ['K1801', 'K1729', 'K1537', 'K1539', 'K1546', 'K1552', 'K1553', 'K1615', 'K1623', 'K1625', 'K1626', 'K1697'], 'The SIA eAIP package left in Downloads (France): recognised by its form, taken into the cycle cache for the procedure readers (take) and for the chart file (take_charts)'),
     ('frame/aerodb/chart_pages.js', ['K1705'], 'SOG-0855: the preferred hand of a circuit, served only when the reader gives it'),
-    ('frame/lib/kept_charts.js', ['K2062', 'K2060', 'K2061', 'K2063', 'K2064', 'K2078', 'K2285', 'K2310'], 'SOG-0843: the state, the cause and the gesture of a chart kept on this computer (the four closed causes of chartsLocal().unread, the cause of a chart read with no calage), one function in four languages, read by Maintenance › Cartes'),
+    ('frame/lib/kept_charts.js', ['K2062', 'K2060', 'K2061', 'K2063', 'K2064', 'K2078', 'K2285', 'K2310', 'K2319'], 'SOG-0843: the state, the cause and the gesture of a chart kept on this computer (the four closed causes of chartsLocal().unread, the cause of a chart read with no calage), one function in four languages, read by Maintenance › Cartes'),
     ('frame/lib/pdf_cause.js', ['K1706', 'D417', 'K2078', 'K2062'], 'SOG-0843: the cause of an unready PDF reading and the gesture that lifts it, one function in four languages, read by the Map and the source atlas'),
     ('tools/pdf_guard.py', ['K1706'], 'SOG-0843: cause_of, the closed code of a PDF reading that is not ready (pdf/status cause)'),
     ('tools/source_atlas.py', ['K1706'], 'SOG-0843: a refused preview gives a closed code, never the text of a child'),

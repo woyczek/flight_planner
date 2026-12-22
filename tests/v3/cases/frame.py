@@ -23036,3 +23036,44 @@ def k2318(c):
     ids = c.js(f"[...document.querySelectorAll('{pane} [data-wz-results] button')].map(b => b.dataset.id)")
     c.eq([i for i in ids if 'EXEMPLE' in i.upper() or 'EXAMPLE' in i.upper()], [], 'no example in the list of the fleet step', what='no example')
     c.ok('A320' in ids, ids, 'the stored sheet stays')
+
+@case('K2319', 'A chart read with no calage that has NO automatic one (no-auto) is offered « Caler à la main » with the ADDRESS of its card in Maintenance › Cartes (the one of charts_link.js), switched off with its reason under the level Courant and where no launcher of this computer is reachable — ONE place, frame/lib/kept_charts.js keptState', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 22 Dec 2026 (alpha 7): wherever a screen says « pas de calage automatique pour ce genre de carte », « Caler à la main » follows the sentence and opens THIS chart's hand calibration in Maintenance › Cartes; the same reasons as the other closed gestures (« Au niveau Courant (Réglages) », « sur le poste du lanceur »)")
+def k2319(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('.f-doc, [data-help-index], #fView')", timeout=20000, what='the frame')
+    sha = 'ab' * 32
+    got = c.js("""async sha => { const K = await import(new URL('lib/kept_charts.js', document.baseURI).href), L = await import(new URL('../modules/maps/charts_link.js', document.baseURI).href);
+      const at = { icao: 'LFXC', sha, page: 2, drawing: 'plan' };
+      const g = (entry, o) => K.keptState(entry, o)?.gesture;
+      const on = g({ uncal: 'no-auto', at }, { level: 3, launcher: 'up' });
+      const down = g({ uncal: 'no-auto', at }, { level: 2, launcher: 'down' });
+      const low = g({ uncal: 'no-auto', at }, { level: 1, launcher: 'up' });
+      const none = g({ uncal: 'no-auto', at }, { level: 3, launcher: 'none' });
+      const lan = g({ uncal: 'no-auto', at }, { level: 3, launcher: 'lan' });
+      const odd = g({ uncal: 'no-auto', at }, { level: 3, launcher: 'weird' });
+      const lowNone = g({ uncal: 'no-auto', at }, { level: 1, launcher: 'none' });
+      const plain = g({ uncal: 'no-auto' });
+      const noAt = g({ uncal: 'no-auto' }, { level: 3, launcher: 'up' });
+      const same = [at, { icao: 'LFXC', sha, page: 1 }, { icao: 'LFXC', sha }, { icao: 'LFXC' }, { icao: 'LF418', sha, page: 3 }, { icao: 'LFXC', sha: 'zz', page: 2 }, { icao: 'lfxc&x=1', sha }, { icao: 'LFXC', sha, page: '2', drawing: 'x' }, {}]
+        .map(a => [K.keptState({ uncal: 'no-auto', at: a }, { level: 3, launcher: 'up' })?.gesture?.href, L.chartsHref(a) + (/^[0-9a-f]{64}$/.test(a?.sha || '') && /^[A-Z0-9]{4,5}$/.test(a?.icao || '') ? '&hand=1' : '')]);
+      const other = K.keptState({ why: 'failed', icao: 'LFXC', kind: 'IAC', reason: 'unreadable' }, { level: 1, launcher: 'none' })?.gesture;
+      return { on, down, low, none, lan, odd, lowNone, plain, noAt, same, other, cause: K.uncalCause('no-auto'), why: K.uncalWhy('no-auto') } }""", sha)
+    href = '?app=maintenance#data?view=planches&icao=LFXC&sha=' + sha + '&page=2&drawing=plan&hand=1'   # Cartes (09ab487d27): hand=1 opens THIS card in « Caler à la main », once
+    on = got['on']
+    c.eq((on['code'], on['label'][0], on['href'], on['off']), ('calibrate', 'Caler à la main', href, None), 'no-auto at Courant or more with a launcher: « Caler à la main » with the address of THIS card, not switched off', what='on')
+    c.eq(len(on['label']), 4, 'the label has the four languages')
+    c.eq((got['down']['href'], got['down']['off']), (href, None), 'a launcher of this computer that is down still reaches Maintenance (the same test as the link of the cause)', what='launcher down')
+    c.eq(got['low']['href'], None, 'under the level Courant the gesture has no address (switched off)', what='low href')
+    c.eq(got['low']['off'], ['Au niveau Courant (Réglages)', 'At the Everyday level (Settings)', 'Auf der Stufe Alltag (Einstellungen)', 'En el nivel Habitual (Ajustes)'], 'its reason: the words of the other closed gestures (« Au niveau Courant (Réglages) »), four languages', what='level reason')
+    want = ['Sur le poste du lanceur', 'On the launcher computer', 'Auf dem Rechner mit dem Launcher', 'En el ordenador del lanzador']
+    c.eq([got[k]['off'] for k in ('none', 'lan', 'odd')], [want] * 3, 'no launcher here, a paired device, or a value that is not of the closed list: « Sur le poste du lanceur »', what='launcher reason')
+    c.eq([got[k]['href'] for k in ('none', 'lan', 'odd')], [None] * 3, 'switched off: no address', what='launcher href')
+    c.eq(got['lowNone']['off'][0], 'Au niveau Courant (Réglages)', 'both reasons: the level first (it can be changed on the spot)', what='both')
+    c.eq(sorted(got['plain']), ['code', 'label'], 'without an address nor a context the gesture keeps its old form (Maintenance › Cartes, which is already there)', what='legacy')
+    c.eq(sorted(got['noAt']), ['code', 'label'], 'a context without an address: the old form too (nothing to open)', what='no address')
+    c.eq([[a, b] for a, b in got['same'] if a != b], [], 'the address is the one of charts_link.js chartsHref plus « &hand=1 » when it names a card (a valid sha), for every form of address, the badly formed ones included (never a text copied)', what='same address')
+    c.eq(sorted(got['other']), ['code', 'label'], 'another state (« Retry ») is not touched', what='retry')
+    c.ok(got['cause'] and got['why'], got, 'the cause is still said in the closed table (no-auto)')
+    c.check_errors()

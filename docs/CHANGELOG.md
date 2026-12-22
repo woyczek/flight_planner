@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Charts kept on this computer: `keptState` gives the « Calibrate by hand » gesture of a chart read with no calage (`no-auto`, « no automatic georeferencing for this kind of chart ») the ADDRESS of its card in Maintenance › Cartes (`gesture.href`, the form of `chartsHref` plus `&hand=1`, which opens that card in « Calibrate by hand ») and its reason when it is switched off (`gesture.off`: « At the Everyday level (Settings) », « On the launcher computer »), in four languages; one place for every screen that says that cause (case K2319).
 - **22 Dec 2026 — « Cartes » : `&hand=1` in the address opens the chart it names in the hand calibration** (the ergonomist, α7): `#data?view=planches&icao=…&sha=…&page=…&hand=1`, one address, no second entry. Case L1408.
 - Settings › Display at 390 px: the three level rows lose the padding left over from the old level card (12 px each) and the block is a little tighter (14 px), so « Status », « Display » and « Company » take 1 000 px again (case A185, red since the level block of 21 Dec).
 - Folds: the three folds written by hand in the alpha 7 first-start work (the table of contents and the level groups of the help, the « Set the suite to my hand » card of the tutorial, the three level rows) go through `frame/lib/fold.js` again; the `<details` ceiling of I66 is back to 66 (it had risen to 69).
