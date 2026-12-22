@@ -687,7 +687,7 @@ PDF_TYPES = ('application/pdf', 'application/octet-stream')
 
 
 def fixed_document(data, rel, url, limit, magic, types, once=None):
-    """UN document à adresse fixe, posé à `path` (atomique ; contenu identique : rien n'est réécrit). Rend (entrée | None, erreur | None) ; l'entrée est { name, folder, bytes, unchanged }. UNE requête, aucune reprise ; une redirection est refusée,
+    """UN document à adresse fixe, posé à `path` (atomique ; contenu identique : rien n'est réécrit). Rend (entrée | None, erreur | None) ; l'entrée est { name, folder, bytes, unchanged }. UNE requête, aucune reprise (deux seulement si le serveur redirige vers le même hôte : l'ouvreur la suit, `get` la refuse après coup) ; une redirection est refusée,
     le type doit être l'un de `types`, le corps commence par `magic` et tient dans `limit` : sinon rien n'est écrit et le fichier présent est gardé. Un 403, un 404 ou un 429 s'arrête net (« HTTP n » : classify le range en 'http'). `once` : une date (secondes) au-dessus de
     laquelle un fichier présent suffit (une prise par cycle) : alors aucune requête. `rel` : le chemin sous data/ (jamais hors de data/local/)."""
     path = os.path.join(data, *rel.split('/'))
