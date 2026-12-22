@@ -5,7 +5,7 @@ capture of a mock-up or of a tutorial, a diagnostic.  Ten workers of each of two
 loaded computer is not a measure.  So they take THIS lock, the one entry point of the sessions' scripts, and when both places are held the
 script WAITS: it does not run beside the others, and it never runs « anyway ».  A train and the cases of a session can run together.
 
-The places: two lock files in the computer's temp folder, `sog-heavy.lock` and `sog-heavy-2.lock` (SLOTS = 2; SOG_HEAVY_SLOTS=1 can only LOWER it, back to one
+The places: two lock files in the computer's temp folder, `sog-heavy.lock` and `sog-heavy-2.lock` (SLOTS = 2, and `-3`, `-4` while the user's grant of 22-23 Dec 2026 lasts, see GRANT; SOG_HEAVY_SLOTS=1 can only LOWER it, back to one
 place).  A job takes the first free one.  Three conditions of the ergonomist (20 Dec 2026), kept here:
   A. A MEASURE OF TIME does not share the computer.  A job that gives figures of time (the perf loop, a case that compares durations) takes BOTH places
      (`exclusive=True`, `--measure` on the command line and on run.py): nobody takes a place beside it, and it waits until nobody holds one.  A job that
@@ -53,8 +53,21 @@ _HELD = {}                  # what this process knows of the lock it holds: { la
 # the name changed with the format (an older run.py reads another file, and the old format said `at`: it would have taken ours for a stale one)
 LOCK = Path(tempfile.gettempdir()) / 'sog-heavy.lock'
 _REAL_LOCK = LOCK          # the real lock of this computer (a case that points LOCK elsewhere, or takes another file, leaves no line in the journal)
-_ENV_SLOTS = os.environ.get('SOG_HEAVY_SLOTS', '2')
-SLOTS = max(1, min(2, int(_ENV_SLOTS))) if _ENV_SLOTS.isdigit() else 2      # the heavy places: two (the environment can only LOWER them, never raise)
+BASE_SLOTS = 2              # the heavy places of this computer: two (the ergonomist 24 Nov, the user 20 Dec 2026)
+# A GRANT of the user, written here WITH HIS WORDS AND ITS END, never read from the environment nor a file of the temp folder (anyone could write that): more places for a time.
+# 22 Dec 2026, the user: « on double les sessions d'essais lourds pendant 24h » (typed in the chat of Essais, 17:57 local): four places until 23 Dec 2026 18:00 local; after that, two again, by itself.
+GRANT = {'slots': 4, 'until': 1798045200, 'words': "the user, 22 Dec 2026: « on double les sessions d'essais lourds pendant 24h »"}
+
+
+def slots_at(now=None, env=None):
+    """The heavy places at this moment: BASE_SLOTS, or the GRANT's while it lasts.  The environment (SOG_HEAVY_SLOTS) can only LOWER the number, never raise it."""
+    now = time.time() if now is None else now
+    top = GRANT['slots'] if now < GRANT['until'] else BASE_SLOTS
+    env = os.environ.get('SOG_HEAVY_SLOTS', '') if env is None else env
+    return max(1, min(top, int(env))) if str(env).isdigit() else top
+
+
+SLOTS = slots_at()         # fixed when the module is loaded (a job that lasts past the end of the grant keeps the places it took)
 POLL = 10                   # seconds between two looks at a held lock
 SAY_EVERY = 60              # the one that waits tells who holds the lock this often
 LONG = 2 * 3600             # past this, a live holder is said to be long (never freed)

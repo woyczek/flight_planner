@@ -2242,7 +2242,11 @@ def i111(c):
 
     try:
         HL.POLL = .1
-        c.eq(HL.SLOTS, 2, 'the computer has TWO heavy places', what='places')
+        c.eq((HL.BASE_SLOTS, HL.slots_at(HL.GRANT['until'] + 1, env=''), HL.slots_at(HL.GRANT['until'] - 1, env='')), (2, 2, HL.GRANT['slots']),
+             'the computer has TWO heavy places, and the places of the user\'s grant (22 Dec 2026, 24 h) only until its end', what='places')
+        c.eq((HL.slots_at(HL.GRANT['until'] - 1, env='1'), HL.slots_at(HL.GRANT['until'] - 1, env='9'), HL.slots_at(HL.GRANT['until'] + 1, env='9')), (1, HL.GRANT['slots'], 2),
+             'the environment can only LOWER the places, never raise them (also under the grant)', what='environment')
+        c.eq([p.name for p in HL.places(base, 4)], ['heavy.lock', 'heavy-2.lock', 'heavy-3.lock', 'heavy-4.lock'], 'four places are four lock files (`-3`, `-4`)', what='four files')
         # two jobs hold the lock at the same time: one of another worktree is there, this one takes the second place
         other(base, 'pass of the train', 'E:/other-a')
         c.eq(HL.beside(path=base, slots=2), ['pass of the train'], 'the job that runs beside is known by its label (a number taken beside another job can say so)', what='beside')
