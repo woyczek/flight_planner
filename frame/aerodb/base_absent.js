@@ -75,7 +75,17 @@
     failed: ['La mise à jour de la base n’a pas abouti.', 'The base update did not complete.',
       'Die Aktualisierung der Basis ist nicht abgeschlossen.', 'La actualización de la base no se completó.'
     ],
-    // la cause, seulement quand le lanceur donne un code de sa liste fermée (`reason`) ; jamais un texte du lanceur
+    // la cause d'un échec de téléchargement (l'ergonome, 23 déc. 2026), seulement quand le lanceur la donne par un code de sa liste fermée (`offline`, `network`, `http` d'une source de `fetched.failed`) ; jamais un texte du lanceur
+    failedNever: [`La base n’a pas été construite${NB}: pas de réseau.`, 'The base was not built: no network.', 'Die Basis wurde nicht aufgebaut: kein Netz.',
+      'La base no se construyó: no hay red.'
+    ],
+    failedOffline: [`La mise à jour de la base n’a pas abouti${NB}: pas de réseau. La base en place reste.`, 'The base update did not complete: no network. The base in place stays.',
+      'Die Aktualisierung der Basis ist nicht abgeschlossen: kein Netz. Die vorhandene Basis bleibt.',
+      'La actualización de la base no se completó: no hay red. La base actual se conserva.'
+    ],
+    failedSite: h => [`La mise à jour de la base n’a pas abouti${NB}: ${h} ne répond pas.`, `The base update did not complete: ${h} does not answer.`,
+      `Die Aktualisierung der Basis ist nicht abgeschlossen: ${h} antwortet nicht.`, `La actualización de la base no se completó: ${h} no responde.`
+    ],
     causes: {
       cancelled: ['Arrêtée : ce qui est téléchargé est gardé.', 'Stopped: what was downloaded is kept.',
         'Angehalten: Heruntergeladenes bleibt erhalten.', 'Detenida: lo descargado se conserva.'
@@ -153,6 +163,31 @@
   const CLOSED = (x, o) => typeof x === 'string' && Object.hasOwn(o, x) ? x :
     null; // un code du lanceur n'entre que s'il est de la liste fermée
 
+  // le dernier échec de téléchargement dont la cause est connue (vit avec la page : Carburant et la Carte relisent le même bloc, le même mot)
+  let lastFail = null;
+  const HOSTNAME = /^[a-z0-9](?:[a-z0-9.-]{0,78}[a-z0-9])?$/i;
+  /** La cause d'un échec de « Mettre à jour » d'après ce que le lanceur rend (`result.fetched.failed` : [{ zone, source, error: 'offline' | 'network' | 'http' | …, host? }]) : { code: 'offline' } (pas de réseau : le lanceur le dit,
+   *  ou le navigateur le dit pour une source qui ne répond pas) | { code: 'site', host } (le ou les sites qui ne répondent pas, un à trois : celui que le lanceur nomme, sinon le seul site du plan) | null (cause inconnue : la phrase d'avant). */
+  const causeOf = (end, a) => {
+    const list = (Array.isArray(end?.result?.fetched?.failed) ? end.result.fetched.failed : []).filter(e => e && typeof e === 'object')
+      .slice(0, 60),
+      net = list.filter(e => ['offline', 'network', 'http'].includes(e.error));
+    if (!net.length) return null;
+    if (net.some(e => e.error === 'offline') || (net.some(e => e.error === 'network') && typeof navigator !== 'undefined' && navigator
+        .onLine === false)) return {
+      code: 'offline'
+    };
+    const named = [...new Set(net.map(e => e.host).filter(h => typeof h === 'string' && HOSTNAME.test(h)))].slice(0, 3),
+      planned = Array.isArray(a?.sites?.hosts) && a.sites.hosts.length === 1 && typeof a.sites.hosts[0] === 'string' && HOSTNAME.test(a
+        .sites.hosts[0]) ? [a.sites.hosts[0]] : [],
+      hosts = named.length ? named : planned;
+    return hosts.length ? {
+      code: 'site',
+      host: hosts.join(', ')
+    } : null;
+  };
+  /** La phrase d'un échec dont la cause est connue ({ code, host?, held }) : [fr, en, de, es]. */
+  const failText = f => f.code === 'offline' ? f.held ? W.failedOffline : W.failedNever : W.failedSite(f.host);
   /** Le bloc d'un poste avec lanceur : ce qu'il faut mettre à jour (`ids`), la phrase, la ligne des sites (base/hosts : lecture, rien d'écrit, aucun réseau), les sources à la main.
    *  `ead: false` pour le terrain habituel (jamais lu d'un réglage ni d'une page : écrit ici). */
   async function plan(api, launcher, info, {
@@ -406,6 +441,10 @@
   window.AeroDBBaseAbsent = async (...args) => {
     const a = await answer(...args);
     if (a && typeof a === 'object') a.radShown = !(await dataClosed(args[3]));
+    if (a && lastFail && ['absent', 'stale'].includes(a.state) && a.canUpdate) a.label = W.retry, a.text = failText({
+      ...lastFail,
+      held: a.state === 'stale'
+    }); // un échec dont la cause est connue : le bloc relu (Carburant, la Carte) dit la même chose que celui qui a lancé le travail
     return a;
   };
   window.AeroDBBaseAbsent.W = W;
@@ -471,8 +510,13 @@
       }
     }));
     const failed = end => {
-      const why = CLOSED(end?.reason ?? end?.result?.reason, W.causes);
-      draw(`<p data-state="failed">${esc(tt(W.failed))}${why ? ' ' + esc(tt(W.causes[why])) : ''}</p>${full('data-update', W.retry)}`);
+      const why = CLOSED(end?.reason ?? end?.result?.reason, W.causes),
+        cause = why ? null : causeOf(end, a);
+      lastFail = cause ? {
+        ...cause,
+        held: a.state === 'stale'
+      } : null; // gardée tant que la page vit : la Carte et Carburant disent la même chose (le bloc relu part de là)
+      draw(`<p data-state="failed">${cause ? esc(tt(failText(lastFail))) : esc(tt(W.failed)) + (why ? ' ' + esc(tt(W.causes[why])) : '')}</p>${full('data-update', W.retry)}`);
     };
     /** Lance un travail du lanceur (la mise à jour, ou la prise d'un fichier téléchargé), suit son avancement, puis dit l'état VRAI relu après. */
     const run = async (verb, args, hand) => {
@@ -507,6 +551,7 @@
       if (end?.cancelled || end?.state === 'cancelled')
         return view(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
+      lastFail = null;
       api.refresh?.();
       // « Prendre » : aucun fichier au nom attendu dans Téléchargements (`missing`, rien de pris, rien d'échoué) n'est PAS un échec : la ligne, et les deux boutons restent
       const r = end.result;

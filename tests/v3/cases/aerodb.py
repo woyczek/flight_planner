@@ -36530,3 +36530,46 @@ def k2430(c):
     c.ok(r['hereOpen'][1] != 'noaccess' and r['none'][0] == 'noaccess' and r['none'][1] == 'noaccess' and r['noneOpen'][0] == 'idle', str(r), 'WITHOUT a launcher and without access: `noaccess` before and after (the only case where the note is right); the access given by the profile alone is `idle`', what='no launcher')
     c.ok(r['absent'] != 'online' and r['absentNone'] == 'online', str(r), '`baseAbsent` of the workstation of the launcher says `absent`, the SAME word as `state()` (one judgement read by both), never `online`; without a launcher it stays the online notice', what='block')
     c.eq(r['absent'], 'absent', 'and its state is `absent`', what='same word')
+
+
+@case('K2433', "The cause of a failed update of the base, said in the block when the launcher knows it (the ergonomist, 23 Dec 2026, an alpha 7 defect: without a network « La mise à jour de la base n'a pas abouti. » and « Réessayer », without the cause): `offline` (the launcher), or `network` while the browser is offline: « La base n'a pas été construite : pas de réseau. » when none was ever built, « La mise à jour de la base n'a pas abouti : pas de réseau. La base en place reste. » when one is in place; a site that refuses or does not answer (`http`, `network`): « … : {site} ne répond pas. », the site that the launcher names or the only site of the plan, never a guessed one; an unknown cause (`parse`, no code, several sites and none named): the sentence as before; « Réessayer » stays; and the block read again afterwards (the Map, Fuel: the same block) says the SAME sentence, until an update succeeds",
+      'K', tags=('aerodb',), phone=True,
+      rule="The ergonomist, 23 Dec 2026 (the words, four languages, in the block, when the launcher knows the cause by a code of its closed list; the criterion of 22 Dec: when Fuel says « n'a pas abouti » the Map says the same)")
+def k2433(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/[ \\t\\r\\n]+/g, ' ').trim()).join(' ');
+      const paint = async (o, opts = { home: '' }) => { const s = scene(o); await s.db.baseAbsent(); const a = await s.db.baseAbsent(opts), box = document.createElement('div'); document.body.append(box);
+        window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); return { s, a, box }; };
+      const failing = failed => async () => ({ state: 'done', result: { ok: false, fetched: { ok: false, failed } } });
+      const out = {};
+      const run = async (o, opts, failed) => { const x = await paint({ ...o, onJob: failing(failed) }, opts); x.box.querySelector('[data-update]').click(); await wait(60); return x; };
+      let x = await run({}, { home: 'LFXC' }, [{ zone: 'fr', source: 'sia', error: 'offline' }]);
+      out.never = txt(x.box); out.neverBtn = [...x.box.querySelectorAll('button')].map(b => b.textContent);
+      const again = await x.s.db.baseAbsent({ home: 'LFXC' }); out.neverAgain = tt(again.text); out.neverAgainState = again.state;
+      const box2 = document.createElement('div'); document.body.append(box2); window.AeroDBBaseAbsent.paint(box2, again, { tt, esc, api: x.s.db, launcher: x.s.launcher }); out.neverPainted = txt(box2);
+      x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'offline' }]); out.held = txt(x.box);
+      x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'http', status: 403, host: 'www.sia.aviation-civile.gouv.fr' }]); out.site = txt(x.box);
+      x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'network', host: 'bad host/with path' }]); out.badHost = txt(x.box);
+      x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'parse' }]); out.parse = txt(x.box);
+      x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'network' }]); out.noHost = txt(x.box);
+      const was = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
+      Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false });
+      try { x = await run({ fr: old, items: [auto()] }, { home: '' }, [{ zone: 'fr', source: 'sia', error: 'network' }]); out.browserOffline = txt(x.box); } finally { Object.defineProperty(Navigator.prototype, 'onLine', was); }
+      x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', result: { ok: false } }) }); x.box.querySelector('[data-update]').click(); await wait(60); out.noCode = txt(x.box);
+      let s2; x = await paint({ fr: old, items: [auto()], onJob: async () => { Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return { state: 'done', result: { ok: true } }; } });
+      s2 = x.s; x.box.querySelector('[data-update]').click(); await wait(80); out.afterOk = txt(x.box);
+      const later = await scene({ fr: old, items: [auto()] }).db.baseAbsent({ home: '' }); out.laterText = tt(later.text);
+      const W = window.AeroDBBaseAbsent.W; out.four = [W.failedNever, W.failedOffline, W.failedSite('x.test')].map(t => t.length === 4 && new Set(t).size === 4 && t.every(s => s.length > 20));
+      return out;
+    }""")
+    NB = '\u202f'
+    c.eq(r['never'], f'La base n’a pas été construite{NB}: pas de réseau. Réessayer', 'no base ever built, no network: « La base n’a pas été construite : pas de réseau. », « Réessayer » stays', what='never built')
+    c.ok(r['neverAgain'] == f'La base n’a pas été construite{NB}: pas de réseau.' and r['neverPainted'].startswith(f'La base n’a pas été construite{NB}: pas de réseau. Réessayer ') and 'Mettre à jour ma base' not in r['neverPainted'], r, 'the block read again afterwards (the Map, Fuel) says the SAME sentence, with « Réessayer » for its button', what='same on the other screen')
+    c.eq(r['held'], f'La mise à jour de la base n’a pas abouti{NB}: pas de réseau. La base en place reste. Réessayer', 'a base in place: it stays, said', what='held')
+    c.eq(r['site'], f'La mise à jour de la base n’a pas abouti{NB}: www.sia.aviation-civile.gouv.fr ne répond pas. Réessayer', 'a site that refuses (403): the site named by the launcher', what='site')
+    c.eq((r['badHost'], r['noHost']), ('La mise à jour de la base n’a pas abouti. Réessayer',) * 2, 'a host that is not a host name is never said; no site named and several in the plan: the sentence as before (the cause is not guessed)', what='no guess')
+    c.eq((r['parse'], r['noCode']), ('La mise à jour de la base n’a pas abouti. Réessayer',) * 2, 'an unreadable answer or no code: the sentence as before', what='unknown')
+    c.eq(r['browserOffline'], f'La mise à jour de la base n’a pas abouti{NB}: pas de réseau. La base en place reste. Réessayer', '`network` while the browser says it is offline: no network', what='browser offline')
+    c.eq(r['four'], [True, True, True], 'the three sentences exist in the four languages (fr, en, de, es), each different', what='four languages')
+    c.ok('pas de réseau' not in r['afterOk'] and 'pas abouti' not in r['afterOk'] and 'pas de réseau' not in r['laterText'], (r['afterOk'], r['laterText']), 'an update that succeeds forgets the failure: the block read afterwards does not say it any more')
