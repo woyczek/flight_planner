@@ -551,7 +551,6 @@ def enr17(data, today=None):
 # Les CINQ pages de l'eAIP de France que la lecture des routes HTML demande (22 déc. 2026, l'ergonome ; membres du profil sia_eaip_html), relatives au dossier du cycle : une LISTE FERMÉE,
 # jamais un nom pris d'une page ni d'une requête (pas la 3.3). Le plafond d'une page est celui du lecteur (aip.package.MAX_MEMBER), celui du total le double.
 SIA_PAGES = ('html/FR-cover-fr-FR.html', 'html/eAIP/FR-GEN-0.1-fr-FR.html', 'html/eAIP/FR-GEN-2.1-fr-FR.html', 'html/eAIP/FR-ENR-4.4-fr-FR.html', 'html/eAIP/FR-ENR-3.2-fr-FR.html')
-SIA_PAGES_PROFILE = 'sia_eaip_html'      # l'identifiant de la source que la case « personnel » porte pour ces cinq pages (le profil des routes HTML d'AeroDB)
 SIA_PAGE_BYTES = 8 * 1024 * 1024
 SIA_PAGES_BYTES = 16 * 1024 * 1024
 SIA_PAGE_WALL = 120      # secondes : le temps MURAL d'UNE page (un serveur qui la goutte à goutte tient la socket sans jamais dépasser TIMEOUT : TooSlow, la prise s'arrête)
@@ -636,13 +635,13 @@ def sia_pages(data, today=None):
         shutil.rmtree(tmp, ignore_errors=True)      # ce qui reste du temporaire (un arrêt) ; vide quand le dossier a été posé
 
 
-def enr51_pages(data, today=None, pages=False):
+def enr51_pages(data, today=None):
     """Les pages de l'eAIP de France d'un cycle que la suite lit (même hôte, une page chacune, une fois par cycle) : l'ENR 5.1 (enr51) puis l'ENR 1.7 (enr17, SOG-0530 : le tableau des niveaux de croisière), puis les cinq pages des routes HTML (sia_pages, 22 déc. 2026). UN seul appel pour le dispatcher
     (fetch) ET pour base/fetch (tools/regen/base_sources.py) : SOG-0568, base/fetch n'appelait que enr51 et ne lisait jamais l'ENR 1.7 (route/levels_fr.json restait absent). L'une qui échoue ne retient pas l'autre."""
     files, errors = enr51(data, today)
     more, more_errors = enr17(data, today)
-    taken, taken_errors = sia_pages(data, today) if pages else ([], [])      # `pages` : SEULEMENT quand la case « personnel » nomme le profil des routes (SIA_PAGES_PROFILE ; la licence `personal` du profil est un choix de l'utilisateur, l'ergonome 22 déc. 2026) : sinon aucune requête pour elles. 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
-    return files + more + taken, errors + more_errors + taken_errors
+    pages, pages_errors = sia_pages(data, today)      # 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
+    return files + more + pages, errors + more_errors + pages_errors
 
 
 # the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen
