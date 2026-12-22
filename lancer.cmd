@@ -22,7 +22,7 @@ if not defined PY goto :nopython
 
 rem Lecture des PDF (bibliotheques Python facultatives) : UNE proposition, dans CETTE fenetre, avec un terminal seulement ; la reponse "o" est la votre
 rem (tools\install_libs.py : la question, la liste, les deux origines). Aucun argument n'est transmis (jamais %*). -I : ni le dossier courant ni PYTHON* ne sont lus.
-rem Elle ne retarde pas et n'empeche jamais le demarrage : son code de sortie n'est pas lu.
+rem Elle n'empeche jamais le demarrage (elle ne le retient que le temps de la question, 120 s au plus, et de pip si vous acceptez) : son code de sortie n'est pas lu.
 %PY% -I tools\install_libs.py --propose
 
 %PY% tools\launch.py %*

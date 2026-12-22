@@ -19,7 +19,7 @@ Avec `--propose` (lancer.cmd / lancer.sh, avis de Sécurisation du 22/12/2026, c
   e. « une seule fois » : le refus s'écrit dans `.launcher/libs_declined` (hors data/, hors git, jamais servi), lu comme simple PRÉSENCE : rien de son contenu n'est cru ;
   f. seulement par lancer.cmd / lancer.sh (donc lancer.command), ouverts à la main : jamais par le lanceur, le lanceur d'essai, launch_bare ni un appareil ;
   g. rien d'autre que la lecture des PDF.
-Ce mode ne retarde ni n'empêche jamais le démarrage : il rend toujours 0 et avale toute erreur.
+Ce mode n'EMPÊCHE jamais le démarrage (il rend toujours 0 et avale toute erreur) ; il le retient seulement le temps de la question (120 s au plus) et, si l'utilisateur accepte, de pip.
 Quatre langues (fr, en, de, es : la langue du système, ou --lang). Bibliothèque standard seulement."""
 import argparse
 import os
@@ -128,10 +128,10 @@ M = {      # [fr, en, de, es]
                    'Nothing is installed. This offer will not be made again; to install later: installer_bibliotheques (.cmd on Windows, .command on macOS, .sh on Linux).',
                    'Es wird nichts installiert. Dieses Angebot wird nicht wiederholt; zum späteren Installieren: installer_bibliotheques (.cmd unter Windows, .command unter macOS, .sh unter Linux).',
                    'No se instala nada. Esta propuesta no se repetirá; para instalar más tarde: installer_bibliotheques (.cmd en Windows, .command en macOS, .sh en Linux).'),
-    'prop_failed': ('La lecture des PDF n’est pas prête : le lanceur démarre quand même. Relancez installer_bibliotheques pour réessayer.',
-                    'PDF reading is not ready: the launcher starts anyway. Run installer_bibliotheques to try again.',
-                    'PDF-Lesen ist nicht bereit: der Starter startet trotzdem. Starten Sie installer_bibliotheques, um es erneut zu versuchen.',
-                    'La lectura de PDF no está lista: el lanzador arranca igualmente. Lance installer_bibliotheques para reintentar.'),
+    'prop_failed': ('La lecture des PDF n’est pas prête : le lanceur démarre quand même. Le prochain démarrage reproposera ; ou lancez installer_bibliotheques.',
+                    'PDF reading is not ready: the launcher starts anyway. The next start will offer again; or run installer_bibliotheques.',
+                    'PDF-Lesen ist nicht bereit: der Starter startet trotzdem. Der nächste Start bietet es erneut an; oder starten Sie installer_bibliotheques.',
+                    'La lectura de PDF no está lista: el lanzador arranca igualmente. El próximo arranque lo volverá a proponer; o lance installer_bibliotheques.'),
 }
 
 
@@ -249,7 +249,7 @@ def decline_once(path=None):
 
 
 def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT):
-    """La proposition du premier lancement (--propose, conditions a à g de Sécurisation) : rend toujours 0 et avale toute erreur, pour ne jamais retarder ni empêcher le démarrage du lanceur."""
+    """La proposition du premier lancement (--propose, conditions a à g de Sécurisation) : rend toujours 0 et avale toute erreur, pour ne jamais empêcher le démarrage du lanceur."""
     try:
         return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait)
     except Exception:
