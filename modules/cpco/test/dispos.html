@@ -260,6 +260,46 @@
     cfg.length === 2 && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte|On call|Astreinte|Astreinte' && !(
       'couleur' in cfg[0]) &&
     !('color' in cfg[0]) && cfg[1].retired === true, cfg);
+  // ---- les mots courts (liste fermée) et la règle de « libre »
+  const shortCfg = D.categoriesOf({
+    categories: [{
+      id: 'sans_court',
+      groupe: 'dispo',
+      label: ['Astreinte de nuit', 'Night duty']
+    }, {
+      id: 'hostile',
+      groupe: 'dispo',
+      label: ['Hostile'],
+      short: ['<b onclick=x>SOG</b> {SOG}', 'x'.repeat(500), 42, {}]
+    }, {
+      id: 'sans_ouverts',
+      groupe: 'dispo',
+      label: ['Sans thèmes'],
+      ouverts: 12
+    }]
+  });
+  ck('shortLabel : la liste fermée — « Disponible pour tout » → « Pour tout », « Vol hors compagnie (IVAO / VATSIM) » → « Vol hors cie », en anglais « Outside flight »',
+    D.shortLabel(D.catById(null, 'tout'), 'fr') === 'Pour tout' && D.shortLabel(D.catById(null, 'vol_hors'), 'fr') === 'Vol hors cie' && D
+    .shortLabel(D.catById(null, 'vol_hors'), 'en') === 'Outside flight' && D.DEFAULT_CATEGORIES.every(c => c.short.length === 4 && c.short
+      .every(x => typeof x === 'string' && x)), [D.shortLabel(D.catById(null, 'tout'), 'fr'), D.shortLabel(D.catById(null, 'vol_hors'),
+      'fr')]);
+  ck('shortLabel : une catégorie de config sans `short` → son libellé entier (jamais une coupe), dans chaque langue',
+    D.shortLabel(D.catById(shortCfg, 'sans_court'), 'fr') === 'Astreinte de nuit' && D.shortLabel(D.catById(shortCfg, 'sans_court'),
+      'en') ===
+    'Night duty', D.catById(shortCfg, 'sans_court'));
+  ck('shortLabel : un `short` hostile (non-texte, 500 signes, balise) est nettoyé comme le libellé — un non-texte prend le français, 80 signes au plus, « {SOG} » retiré, la balise reste du texte (échappée à l’écran)',
+    (() => {
+      const h = D.catById(shortCfg, 'hostile');
+      return !!h && h.short.length === 4 && h.short.every(x => typeof x === 'string' && x.length <= 80) && D.shortLabel(h, 'fr') ===
+        '<b onclick=x>SOG</b>' && D.shortLabel(h, 'en') === 'x'.repeat(80) && D.shortLabel(h, 'de') === '<b onclick=x>SOG</b>' && D
+        .shortLabel(h,
+          'es') === '<b onclick=x>SOG</b>';
+    })(), D.catById(shortCfg, 'hostile'));
+  ck('opensMission : vrai pour tout, secu, exercice_vol ; faux pour vol_hors, sol, indispo, et pour une catégorie de config sans thèmes ouverts lisibles',
+    ['tout', 'secu', 'exercice_vol'].every(id => D.opensMission(D.catById(null, id))) && !['vol_hors', 'sol', 'indispo'].some(id => D
+      .opensMission(D.catById(null, id))) && !D.opensMission(D.catById(shortCfg, 'sans_ouverts')) && !D.opensMission(null), D.catById(
+      shortCfg,
+      'sans_ouverts'));
   ck('categoriesOf : 40 catégories lues au plus', D.categoriesOf({
     categories: Array.from({
       length: 60

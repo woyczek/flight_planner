@@ -22,6 +22,8 @@
 //   minuteOf(text) / textOf(ms)  → « AAAA-MM-JJTHH:MM » ↔ ms (à la minute ; illisible : NaN / '').
 //   GROUPS, DEFAULT_CATEGORIES   → les quatre groupes et les quinze catégories de la V2 (libellés [fr, en, de, es], thèmes ouverts, codes ODV).
 //   categoriesOf(config)         → la liste des catégories : celle de config/disponibilites.json, assainie et bornée, sinon les quinze.
+//   shortLabel(cat, lang)        → le mot court d'une catégorie (« Pour tout », « Vol hors cie »), sinon son libellé entier.
+//   opensMission(cat)            → une plage de cette catégorie ouvre-t-elle un thème de mission (la règle de « libre ») ?
 //   readWeek(doc, { tri, week, cats }) → { pilot, week, ranges, keep, dropped } ou null (document absent, d'un autre pilote, d'une autre semaine).
 //   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
 //   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
@@ -133,57 +135,84 @@ export const GROUPS = Object.freeze([{
 }].map(g => Object.freeze(g)));
 const GROUP_IDS = GROUPS.map(g => g.id);
 
-/** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 retiré : la V3 sert plusieurs compagnies), thèmes ouverts (le lot 3 les
+/** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 retiré : la V3 sert plusieurs compagnies),
+ *  libellé court [fr, en, de, es] (une liste fermée, écrite mot à mot dans chaque langue : jamais une coupe mécanique ; une case étroite
+ *  le montre, le libellé entier reste dans le volet et en `title`), thèmes ouverts (le lot 3 les
  *  lira : « all », « none », « domain:<d> », « prefs:<d> » ou une liste de thèmes), codes du classeur ODV. */
 export const DEFAULT_CATEGORIES = Object.freeze([
-  ['tout', 'dispo', 'dispo', ['Disponible pour tout', 'Available for everything', 'Für alles verfügbar', 'Disponible para todo'], 'all',
+  ['tout', 'dispo', 'dispo', ['Disponible pour tout', 'Available for everything', 'Für alles verfügbar', 'Disponible para todo'],
+    ['Pour tout', 'Everything', 'Für alles', 'Para todo'], 'all',
     ['O']
   ],
   ['secu', 'dispo', 'dispo', ['Disponible sécurité civile', 'Available civil security', 'Verfügbar Zivilschutz',
       'Disponible seguridad civil'
     ],
+    ['Sécu. civile', 'Civil sec.', 'Zivilschutz', 'Seg. civil'],
     'domain:secu', ['SC']
   ],
   ['defense', 'dispo', 'dispo', ['Disponible défense', 'Available defence', 'Verfügbar Verteidigung', 'Disponible defensa'],
+    ['Défense', 'Defence', 'Verteidigung', 'Defensa'],
     'domain:defense', []
   ],
   ['secu_perso', 'dispo', 'dispo', ['Sécurité civile personnalisée', 'Custom civil security', 'Zivilschutz nach Wahl',
-    'Seguridad civil personalizada'
-  ], 'prefs:secu', []],
+      'Seguridad civil personalizada'
+    ],
+    ['Sécu. civile perso.', 'Civil sec. custom', 'Zivilschutz (Wahl)', 'Seg. civil pers.'], 'prefs:secu', []
+  ],
   ['defense_perso', 'dispo', 'dispo', ['Défense personnalisée', 'Custom defence', 'Verteidigung nach Wahl', 'Defensa personalizada'],
+    ['Défense perso.', 'Defence custom', 'Verteidigung (Wahl)', 'Defensa pers.'],
     'prefs:defense', ['C', 'T', 'N']
   ],
   ['exercice_vol', 'exercice', 'dispo', ['Vol en exercice', 'Exercise flight', 'Übungsflug', 'Vuelo en ejercicio'],
+    ['Vol exercice', 'Exercise flight', 'Übungsflug', 'Vuelo ejercicio'],
     ['EXERCICE'],
     ['S']
   ],
   ['exercice_ctrl', 'exercice', 'atc', ['Contrôle en exercice', 'Exercise control', 'Lotsendienst in der Übung',
       'Control en ejercicio'
     ],
+    ['Contrôle exercice', 'Exercise control', 'Übungslotse', 'Control ejercicio'],
     ['CONTROLE'],
     ['AM']
   ],
   ['vol_hors', 'occupe', 'occupe', ['Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the airline (IVAO / VATSIM)',
-    'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
-    'Vuelo fuera de la compañía (IVAO / VATSIM)'
-  ], 'none', ['G']],
-  ['dcs', 'occupe', 'occupe', ['DCS', 'DCS', 'DCS', 'DCS'], 'none', ['DC']],
+      'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
+      'Vuelo fuera de la compañía (IVAO / VATSIM)'
+    ],
+    ['Vol hors cie', 'Outside flight', 'Flug extern', 'Vuelo externo'], 'none', ['G']
+  ],
+  ['dcs', 'occupe', 'occupe', ['DCS', 'DCS', 'DCS', 'DCS'],
+    ['DCS', 'DCS', 'DCS', 'DCS'], 'none', ['DC']
+  ],
   ['sol', 'occupe', 'occupe', ['Disponible au sol seulement', 'Available on the ground only', 'Nur am Boden verfügbar',
-    'Disponible solo en tierra'
-  ], 'none', []],
+      'Disponible solo en tierra'
+    ],
+    ['Sol seulement', 'Ground only', 'Nur Boden', 'Solo tierra'], 'none', []
+  ],
   ['ctrl_hors', 'occupe', 'atc', ['Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the airline (IVAO / VATSIM)',
-    'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)',
-    'Control fuera de la compañía (IVAO / VATSIM)'
-  ], 'none', ['AT']],
-  ['indispo', 'indispo', 'indispo', ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'], 'none', ['IN']],
-  ['conges', 'indispo', 'indispo', ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'], 'none', ['V']],
-  ['recup', 'indispo', 'indispo', ['Récupération', 'Time off', 'Ausgleich', 'Descanso'], 'none', ['Q']],
-  ['irl', 'indispo', 'indispo', ['Activité réelle', 'Real-life activity', 'Termin im echten Leben', 'Actividad real'], 'none', ['IR']]
-].map(([id, group, type, label, open, odv]) => Object.freeze({
+      'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)',
+      'Control fuera de la compañía (IVAO / VATSIM)'
+    ],
+    ['Contrôle hors cie', 'Outside control', 'Lotse extern', 'Control externo'], 'none', ['AT']
+  ],
+  ['indispo', 'indispo', 'indispo', ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'],
+    ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'], 'none', ['IN']
+  ],
+  ['conges', 'indispo', 'indispo', ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'],
+    ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'], 'none', ['V']
+  ],
+  ['recup', 'indispo', 'indispo', ['Récupération', 'Time off', 'Ausgleich', 'Descanso'],
+    ['Récupération', 'Time off', 'Ausgleich', 'Descanso'], 'none', ['Q']
+  ],
+  ['irl', 'indispo', 'indispo', ['Activité réelle', 'Real-life activity', 'Termin im echten Leben', 'Actividad real'],
+    ['Activité réelle', 'Real life', 'Privat', 'Vida real'], 'none', ['IR']
+  ]
+].map(([id, group, type, label, short, open, odv]) => Object.freeze({
   id,
   group,
   type,
   label: Object.freeze(label),
+  short: Object.freeze(short),
   open: Array.isArray(open) ? Object.freeze(open) : open,
   odv: Object.freeze(odv),
   retired: false
@@ -224,6 +253,7 @@ function categoryOf(c) {
     group,
     type: TYPES.includes(type) ? type : group === 'indispo' ? 'indispo' : group === 'occupe' ? 'occupe' : 'dispo',
     label: Object.freeze(label),
+    short: Object.freeze(labelOf(own(c, 'short')) || label), // relu comme le libellé ; absent : le libellé entier
     open: openOf(own(c, 'ouverts') ?? own(c, 'open')),
     odv: Object.freeze(Array.isArray(odv) ? odv.slice(0, 10).filter(x => typeof x === 'string' && ODV.test(x)) : []),
     retired: own(c, 'retiree') === true || own(c, 'retired') === true
@@ -252,6 +282,22 @@ export const catById = (cats, id) => (cats || DEFAULT_CATEGORIES).find(c => c.id
 
 /** Le groupe d'un identifiant, ou null. */
 export const groupById = id => GROUPS.find(g => g.id === id) || null;
+
+/** Le mot court d'une catégorie dans la langue lang ('fr', 'en', 'de', 'es' ou son indice) : son champ `short` (la liste fermée de
+ *  DEFAULT_CATEGORIES, ou celui de config/disponibilites.json), sinon son libellé entier — jamais une coupe ; '' sans catégorie. */
+export function shortLabel(cat, lang = 0) {
+  const i = typeof lang === 'number' ? lang : Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang)),
+    pick = row => Array.isArray(row) ? row[i] || row[0] || '' : '';
+  return String(pick(cat?.short) || pick(cat?.label));
+}
+
+/** Une plage de cette catégorie ouvre-t-elle un thème de mission ? Vrai quand ses thèmes ouverts (`open` : « all », « domain:… »,
+ *  « prefs:… », une liste de thèmes) ne sont ni « none » ni vides. C'est la règle de « libre » de la semaine du centre : au moins une
+ *  plage d'une telle catégorie, et aucune mission ce jour-là (jour UTC). */
+export function opensMission(cat) {
+  const o = cat?.open;
+  return Array.isArray(o) ? o.length > 0 : typeof o === 'string' && o !== '' && o !== 'none';
+}
 
 // ---------------------------------------------------------------- relecture bornée
 
