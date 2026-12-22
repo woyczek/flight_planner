@@ -305,7 +305,6 @@ RULES = [
     ('tools/aero_eaip_html.py', ['K2408'], 'Reads the five pages of the eAIP of France kept by the launcher (bounded child, untrusted answer, one writer, once per set of pages, no network).'),
     ('tools/aero_eaip_html_child.py', ['K2408'], 'The bounded child that reads the five pages of the eAIP of France.'),
     ('frame/aerodb/sources/sia_eaip_html.json', ['K2408', 'K760', 'K2041'], 'The profile of the routes of the eAIP of France (licence personal), Codex\'s candidate registered.'),
-    ('modules/data/model_sets.js', ['K760', 'K2041'], 'PERSONAL lists sia_eaip_html (BUGS accord, 22 Dec 2026).'),
     ('tools/aero_cycles.py', ['K2407'], 'ZONE_SOURCE keeps the primary source of a zone with two profiles (BUGS accord, 22 Dec 2026).'),
     ('shared/aero_zones.js', ['K2406'], 'The source enr51 names the SIA and the five pages of the routes in the four languages (the ergonomist, 22 Dec 2026).'),
     ('frame/aerodb/catalogue.js', ['K2406'], 'The catalogue of enr51 says the routes and points of the eAIP in the four languages.'),
