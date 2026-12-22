@@ -7028,3 +7028,100 @@ def k2492(c):
     finally:
         S.time_now = real_clock
         S.forget_answers()
+
+
+@case('K2399', "the fast channel keeps ONE of its two places for a GESTURE (the ergonomist, 22 Dec 2026: « cliquée = lue et calée tout de suite » is a defect today; the number of reads at once stays TWO, the bound of the pool and of Sécurisation): automatic reads (the sheet of an aerodrome, the launcher's own queue) never hold both places, so with automatic reads waiting only ONE runs; a gesture on another chart then STARTS AT ONCE on the place that stayed free (it does not wait for an automatic read to end), a second gesture waits for a place and passes in front of the waiting automatic reads, and two gestures may still run together (K2150); the real Jobs.start and the real regen_fast, the verb invented",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="the ergonomist, 22 Dec 2026 (the user's words: « le mécanisme de lecture auto des cartes associées à un AD est fragile, les lectures mettent du temps à arriver »): « la cliquée d'abord » = lue et calée tout de suite, « une place réservée aux gestes »; the bench of 22 Dec: two automatic reads running, a click waited for the end of one (no preemption, no reserved place)")
+def k2399(c):
+    J, _ = _imports()
+    J.load_verbs()
+    check = J.REGISTRY[('base', 'charts-build')][1]
+    sha = lambda ch: ch * 64
+    order, hold, lock = [], {}, threading.Lock()
+
+    def fn(job, a, ctx):
+        mark = a['again'][0]
+        with lock:
+            order.append((mark, bool(a.get('auto'))))
+            ev = hold.setdefault(mark, threading.Event())
+        ev.wait(10)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
+        try:
+            for ch in 'abe':      # three automatic reads: the sheets of three aerodromes
+                c.eq(go(ch, auto=True).get('ok'), True, 'an automatic read is taken', what=f'auto {ch}')
+            time.sleep(0.4)
+            c.eq([m for m, _ in order], ['a'], 'ONE automatic read runs: the second place stays free for a gesture, the others wait', what='one auto')
+            c.eq(go('c').get('ok'), True, 'the click is taken', what='click')
+            c.ok(_lane_until(lambda: [m for m, _ in order] == ['a', 'c'], 1.0), order, 'the click STARTS AT ONCE, on the place kept for it, while the automatic read still runs', what='click at once')
+            c.eq(order[1:], [('c', False)], 'it runs as a gesture; the waiting automatic reads did not take the place', what='reserved')
+            c.eq(go('d').get('ok'), True, 'a second click is taken', what='second click')
+            time.sleep(0.3)
+            c.eq([m for m, _ in order], ['a', 'c'], 'a second gesture waits: both places are held (one automatic, one gesture)', what='second waits')
+            hold['a'].set()
+            c.ok(_lane_until(lambda: [m for m, _ in order][2:3] == ['d'], 1.0), order, 'a place frees: the waiting gesture passes in front of the waiting automatic reads (`d`, not `b`)', what='gesture first')
+            for ch in 'cdbe':
+                hold.setdefault(ch, threading.Event()).set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')
+            c.eq(sorted(m for m, _ in order[3:]), ['b', 'e'], 'the automatic reads come after, in their turn', what='then autos')
+        finally:
+            for ev in list(hold.values()):
+                ev.set()
+            for ch in 'abcde':
+                hold.setdefault(ch, threading.Event()).set()
+            time.sleep(0.5)
+
+
+@case('K2400', "never TWO reads of the SAME chart in the fast channel (the ergonomist, 22 Dec 2026: « le clic REJOINT la lecture auto en vol de la même carte »): a gesture on a chart whose AUTOMATIC read is running is the SAME job (the same identifier, the verb called ONCE for that chart: no second reading when the first ends), a gesture on a chart whose gesture runs is also the same job, an automatic read on a chart that runs (either rank) joins it, and a gesture on a chart that only WAITS as an automatic read still takes it over (K2151); the answer of the joined read is the one that ends; the real Jobs.start and the real regen_fast, the verb invented",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="the ergonomist, 22 Dec 2026: « jamais deux lectures de la même carte en vol »; the bench of 22 Dec: a click on a chart read by an automatic read waited for its end (3 s) and read it again in full (3 s more) — today `Lane.submit` joins a running read only when the arriving request is an automatic one or the running one is a gesture")
+def k2400(c):
+    J, _ = _imports()
+    J.load_verbs()
+    check = J.REGISTRY[('base', 'charts-build')][1]
+    sha = lambda ch: ch * 64
+    calls, hold, lock = [], {}, threading.Lock()
+
+    def fn(job, a, ctx):
+        mark = a['again'][0]
+        with lock:
+            calls.append((mark, bool(a.get('auto'))))
+            ev = hold.setdefault(mark, threading.Event())
+        ev.wait(10)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
+        try:
+            auto = go('a', auto=True)
+            time.sleep(0.3)
+            click = go('a')      # the pilot clicks the chart that the sheet is reading
+            c.eq((auto.get('ok'), click.get('ok'), click.get('job')), (True, True, auto.get('job')), 'a click on a chart whose automatic read runs is the SAME job (it joins, it does not queue a second read)', what='click joins auto')
+            again = go('a')      # and a second click, and an automatic request, join it as well
+            sheet = go('a', auto=True)
+            c.eq((again.get('job'), sheet.get('job')), (auto.get('job'), auto.get('job')), 'a second click and an automatic request on the same chart: still the same job', what='all join')
+            hold['a'].set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')
+            time.sleep(0.3)
+            c.eq(calls, [('a', True)], 'the chart is read ONCE: the verb was called once, no second reading after the first ended', what='once')
+            for ch in 'bc':
+                hold[ch] = threading.Event()
+            g = go('b')
+            time.sleep(0.2)
+            c.eq((go('b').get('job'), go('b', auto=True).get('job')), (g.get('job'), g.get('job')), 'a click on a chart whose click runs, and an automatic read of it: the same job (unchanged)', what='gesture running')
+            hold['b'].set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties again', what='empty b')
+            c.eq([m for m, _ in calls], ['a', 'b'], 'one call for each chart', what='two charts')
+        finally:
+            for ev in list(hold.values()):
+                ev.set()
+            for ch in 'abc':
+                hold.setdefault(ch, threading.Event()).set()
+            time.sleep(0.5)
