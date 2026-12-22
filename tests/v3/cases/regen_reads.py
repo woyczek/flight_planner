@@ -6602,6 +6602,80 @@ def k2412(c):
     c.ok('sia_pages' not in (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'the launcher itself never takes them (not at start, not in the background, not by the automatic read)')
 
 
+@case('K2415', 'The sites the screen names for « Mettre à jour » of France ARE the sites that base/update fetch:true can contact, the five SIA pages included (the ergonomist, 22 Dec 2026): every source of France is fetched with NO real network (each address and each name asked is only recorded and refused), and the hosts it tried equal the hosts of base/hosts; a host more on either side is red',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026: the sentence « seront téléchargées depuis {sites} » is derived from the table that drives the taking (net_hosts.BASE_SOURCES by base/hosts), never written by hand; a case proves it for France with the five pages of the SIA')
+def k2415(c):
+    import importlib
+    import socket
+    import tempfile
+    import urllib.parse
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'regen'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, _ = RJ.REGISTRY[('base', 'fetch')]
+    BS = types.SimpleNamespace(**fn.__globals__)
+    AF = importlib.import_module('aero_fetch')
+    tried = set()
+
+    def host_of(x):
+        return (urllib.parse.urlsplit(x).hostname if '//' in str(x) else str(x)) or ''
+
+    class Refused(OSError):
+        pass
+
+    def deny_get(url, *a, **k):
+        tried.add(host_of(url))
+        raise Refused('no network (K2415)')
+
+    def deny_open(req, *a, **k):
+        tried.add(host_of(getattr(req, 'full_url', req)))
+        raise Refused('no network (K2415)')
+
+    def deny_name(host, *a, **k):
+        if host not in (None, '', 'localhost', '127.0.0.1', '::1'):
+            tried.add(str(host))
+            raise Refused('no network (K2415)')
+        return real_name(host, *a, **k)
+
+    def deny_connect(self, address):
+        if self.family in (socket.AF_INET, socket.AF_INET6) and str(address[0]) not in ('127.0.0.1', '::1', '0.0.0.0'):
+            tried.add(str(address[0]))
+            raise Refused('no network (K2415)')
+        return real_connect(self, address)
+    real_name, real_connect, saved = socket.getaddrinfo, socket.socket.connect, (AF.get, AF._open)
+    AF.get, AF._open = deny_get, deny_open
+    socket.getaddrinfo, socket.socket.connect = deny_name, deny_connect
+
+    class Job:
+        data = {}
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            pass
+
+        def step(self, *a, **k):
+            pass
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            for s in BS.sources_of('fr'):
+                if BS.SOURCES[s]['kind'] == 'download' and not BS.SOURCES[s]['personal']:
+                    try:
+                        BS._fetch_source(Job(), td, 'fr', s)
+                    except Exception:
+                        pass
+    finally:
+        AF.get, AF._open = saved
+        socket.getaddrinfo, socket.socket.connect = real_name, real_connect
+    from_job = types.SimpleNamespace(**RJ.REGISTRY[('base', 'hosts')][0].__globals__)
+    said = from_job.hosts(None, {'zones': ['fr'], 'ead': False}, {'secrets': None})['zones']['fr']['hosts']
+    c.eq((sorted(tried), 'www.sia.aviation-civile.gouv.fr' in said), (sorted(said), True), 'the hosts France tries on « Mettre à jour » (each recorded and refused, nothing sent) are exactly the sites base/hosts names, the SIA among them: a host more on one side is red', what='hosts')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
