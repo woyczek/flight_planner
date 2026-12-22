@@ -21222,7 +21222,7 @@ def k2460(c):
     c.check_errors()
 
 
-@case('K2428', 'Fuel, « Démarrer le vol »: « La carte s\'ouvre sur ce vol » is true at ANY width (390, 900, 1280): after the gesture the Map of the flight is on screen', 'K',
+@case('K2461', 'Fuel, « Démarrer le vol »: « La carte s\'ouvre sur ce vol » is true at ANY width (390, 900, 1280): after the gesture the Map of the flight is on screen', 'K',
       tags=('fuel',), designs=('standard',), night=False,
       rule="The ergonomist, 23 Dec 2026 (a first-user defect: at 900 px the screen stayed on Carburant after « Démarrer le vol »); the hint under the button says the Map opens on this flight")
 def k2428(c):
@@ -21234,14 +21234,14 @@ def k2428(c):
     c.tap(f'{FUEL} [data-startrow] [data-do="start"]')
     cf_doc(c, lambda d: bool((d.get('started') or {}).get('at')), 'the flight is written started', timeout=10000)
     c.wait(2500)
-    c.shot(f'K2428_apres_demarrer_{c.width}.png')
+    c.shot(f'K2461_apres_demarrer_{c.width}.png')
     r = c.js("""() => { const m = document.querySelector('[data-module="maps"]'), shown = e => !!e && !!e.getClientRects().length && e.offsetWidth > 100 && e.offsetHeight > 100;
       return { map: shown(m), hash: location.hash.split('?')[0] } }""")
     c.ok(r['map'], str(r), 'after « Démarrer le vol » the Map of the flight is on screen, whatever the width')
     c.check_errors()
 
 
-@case('K2429', 'Fuel, « Démarrer le vol » on a station without a base (a bare launcher, the flight LFXC → LFXD): the Map of the flight is on screen at 900 and 390', 'K',
+@case('K2462', 'Fuel, « Démarrer le vol » on a station without a base (a bare launcher, the flight LFXC → LFXD): the Map of the flight is on screen at 900 and 390', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), night=False,
       rule="The ergonomist, 23 Dec 2026 (first-user defect: at 900 px the screen stayed on Carburant after « Démarrer le vol »): the first-start station has no base; the hint says the Map opens on this flight")
 def k2429(c):
@@ -21249,10 +21249,10 @@ def k2429(c):
     _k258_open(c, route=json.loads(json.dumps(_K245_ROUTE)))   # two points: the start is refused on a route with less than two
     to_step(c, 4)
     c.until(f"!!document.querySelector('{FUEL} [data-startrow] [data-do=start]')", what='« Démarrer le vol »')
-    c.shot(f'K2429_avant_demarrer_{c.width}.png')
+    c.shot(f'K2462_avant_demarrer_{c.width}.png')
     c.tap(f'{FUEL} [data-startrow] [data-do="start"]')
     c.wait(4000)
-    c.shot(f'K2429_apres_demarrer_{c.width}.png')
+    c.shot(f'K2462_apres_demarrer_{c.width}.png')
     r = c.js("""() => { const m = document.querySelector('[data-module="maps"]'), shown = e => !!e && !!e.getClientRects().length && e.offsetWidth > 100 && e.offsetHeight > 100;
       return { map: shown(m), hash: location.hash, started: !!document.querySelector('[data-module="fuel"] [data-do="cancelstart"]') } }""")
     c.ok(r['map'], str(r), 'after « Démarrer le vol » the Map of the flight is on screen, whatever the width')
