@@ -3709,7 +3709,10 @@ def _ground_open(c, aerodb=True):
     # SOG-0353 (16 Nov): the Map keeps the view it was left in (cache/maps/state.json) and takes it back at the next mounting; a programmatic jumpTo of a case counts as the user's move, so a case that
     # opens the Map twice would start its second opening on the view of the first — at the ground zoom, asking the ground (and saying « no ground data ») BEFORE the case has set its stand-ins.
     # Every opening starts without a kept view: an empty document replaces the one of the previous opening.
-    c.open('maps', docs=fdocs(_ground_flight()) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    # LFPO in the base at the bench's position: without it, AeroDB c37c9d4dde / 7ef22d48c4 (21 Dec 2026): a code the base lacks is answered by the shipped list, at its REAL position (1.7 km
+    # away), and the departure's mark is no longer where the case touches (D208 at zoom 10)
+    c.open('maps', docs=fdocs(_ground_flight()) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFPO', 'name': 'LFPO TEST', 'lat': 48.7233, 'lon': 2.3794, 'elev': 300}], 'cells': {'48': [[2, 3]]}})
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     hook_map(c)
@@ -16549,6 +16552,10 @@ def _d414_docs(f):
     return fdocs(f) + [['aircraft/sheets/C30J.json', _D414_SHEET, 'document'],
                        ['sia/base/index.json', {'zones': {'fr': {'cycle': AERO_CYCLE, 'prefixes': ['LF'], 'kb': {},
                                                                  'cells': {str(y): [[-2, 6]] for y in range(43, 50)}}}}, 'reference'],
+                       # the flight's aerodromes at its positions: without them, AeroDB c37c9d4dde / 7ef22d48c4 (21 Dec 2026): a code the base lacks is answered by the shipped list, at its REAL position,
+                       # which Fuel writes in the flight (the bearings of the plan move by a degree, D414)
+                       kind('aerodromes', [{'icao': p['id'], 'name': p['id'] + ' TEST', 'lat': p['lat'], 'lon': p['lon'], 'elev': 100}
+                                           for p in f['route']['points'] if p['id'] in ('LFRS', 'LFML')]),
                        kind('meta', {}), kind('airspaces', []), kind('magvar', [{'lat': y, 'lon': x, 'magVar': 1.5} for y in range(43, 50) for x in range(-2, 7)])]
 
 

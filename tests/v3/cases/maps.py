@@ -1679,7 +1679,9 @@ def pinch(c, cx, cy, d0, d1, steps=8):
 
 def zoom_start(c, nm=12, factor=8):
     """Opens the map on the seeded flight and pinches the profile around `nm`; returns (whole state, zoomed state)."""
-    c.open('maps', flight=True, forecast=True)
+    # the base holds the flight's aerodromes at the flight's positions (airfields): without them, AeroDB c37c9d4dde / 7ef22d48c4 (21 Dec 2026): a code the base lacks is answered by the shipped list, at its REAL position, and Fuel
+    # writes it in the flight when it is opened (D23's round trip) — the route of the bench would change under the case
+    c.open('maps', flight=True, forecast=True, airfields=True)
     hide_notes(c)
     c.wait(1500)
     c.settle()
