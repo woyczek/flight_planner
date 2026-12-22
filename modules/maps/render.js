@@ -31,27 +31,7 @@
   // deux lettres et trois chiffres) ; une fiche de la base le porte dans icao (l'indicateur OACI), sinon dans id (« LF354 », une hélistation
   // hospitalière sans indicateur) : adCode le rend, en capitales, ou '' (l'utilisateur, 16 déc. 2026 : « ces zones devraient être cliquables »)
   const AD_CODE = /^(?:[A-Z0-9]{4}|[A-Z]{2}[0-9]{3})$/,
-    // l'ANCIEN code d'une hélistation hospitalière (LFH12, LFH123 : l'alias de la liste du SIA, AeroDB heli.js) quand la base du poste ne tient que celui-là : le
-    // NOUVEAU code (LF901) que la liste lui donne (setHeliAliases, lu une fois par la Carte d'aerodb.hospitalHeliports()) — sa fiche et sa VACH (AD-3.LF901,
-    // jamais l'alias : AeroDB, 22 déc. 2026) ; sans la liste, aucun code (l'utilisateur, 22 déc. 2026 : « impossible de cliquer … sur l'heliport hospitalier de Caen »)
-    HELI_ALIAS = /^LFH[0-9]{1,3}$/,
-    heliAlias = new Map(),
-    adCode = a => {
-      const v = [a?.icao, a?.id].map(x => String(x ?? '').trim().toUpperCase());
-      return v.find(x => AD_CODE.test(x)) || v.map(x => HELI_ALIAS.test(x) ? heliAlias.get(x) : '').find(Boolean) || '';
-    },
-    /** Les alias de la liste du SIA : [[ancien, nouveau]] ; seuls les nouveaux codes au motif AD_CODE sont gardés (une réponse non fiable). Rend le nombre gardé. */
-    setHeliAliases = pairs => {
-      heliAlias.clear();
-      for (const [o, n] of Array.isArray(pairs) ? pairs.slice(0, 2000) : []) {
-        const k = String(o ?? '').trim().toUpperCase(),
-          v = String(n ?? '').trim().toUpperCase();
-        if (HELI_ALIAS.test(k) && AD_CODE.test(v)) heliAlias.set(k, v);
-      }
-      return heliAlias.size;
-    },
-    /** Vrai pour l'ancien code d'une hélistation (LFH…) : la Carte demande alors la liste du SIA (draw.js). */
-    isHeliAlias = a => [a?.icao, a?.id].some(x => HELI_ALIAS.test(String(x ?? '').trim().toUpperCase()));
+    adCode = a => [a?.icao, a?.id].map(v => String(v ?? '').trim().toUpperCase()).find(v => AD_CODE.test(v)) || '';
   const nearLon = (lon, ref) => +lon + 360 * Math.round((ref - lon) / 360),
     wrapLon = lon => lon >= -180 && lon < 180 ? +lon : ((((+lon + 180) % 360) + 360) % 360) - 180;
 
@@ -1996,8 +1976,6 @@
     dedupeVrp,
     /** Le code d'une fiche de terrain : son indicateur OACI, sinon son code de liste (une hélistation du SIA), en capitales ; '' sans code de terrain. */
     adCode,
-    setHeliAliases,
-    isHeliAlias,
     zoneKey,
     visibleAt,
     atZoom,

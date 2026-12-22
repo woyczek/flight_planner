@@ -413,21 +413,6 @@ function keptAds(route, altn) {
   wantAdRecs([...codes.keys()]);
   return [...codes].map(([k, f]) => S.adRecs?.get(k) || f).filter(Boolean);
 }
-/** L'ancien code d'une hélistation hospitalière (LFH12, LFH123) dessinée : la base du poste peut ne tenir que celui-là, que la Carte ne reconnaît pas (ni étiquette ni
- *  prise : l'utilisateur, 22 déc. 2026, l'hélistation de l'hôpital de Caen). La liste du SIA (aerodb.hospitalHeliports(), le nouveau code et l'ancien en alias) est
- *  demandée UNE fois, au premier dessin qui en montre une ; MapsRender.adCode rend alors le nouveau code (LF901), celui de sa fiche et de sa VACH (AeroDB, 22 déc. :
- *  « AD-3.LF901.pdf, jamais AD-3.LFH12.pdf »). Sans la liste, rien ne change. Le dessin est refait à l'arrivée si un alias est connu. */
-function wantHeliAliases(hits) {
-  const A = S?.ctx?.aerodb;
-  if (S.heliAliases !== undefined || !A?.hospitalHeliports || !(hits || []).some(h => MapsRender.isHeliAlias?.(h.a))) return;
-  S.heliAliases = null; // demandée
-  const me = S;
-  Promise.resolve().then(() => A.hospitalHeliports()).then(r => {
-    if (S !== me || !r?.ok || !Array.isArray(r.items)) return;
-    S.heliAliases = MapsRender.setHeliAliases(r.items.map(x => [x?.alias, x?.id]));
-    if (S.heliAliases) schedule();
-  }, () => {});
-}
 /** Les fiches des terrains gardés : une demande à aerodb par code (S.adRecs : undefined demandée, null introuvable), le dessin refait à l'arrivée. */
 function wantAdRecs(codes) {
   const A = S?.ctx?.aerodb;
@@ -1046,8 +1031,7 @@ function draw() {
       drawVfr(c, toC, 'signs');
     }),
     runwayLabels: rwys.length ? screen((c, pl) => reserveRunways(c, rwys, pl)) : null,
-    // le libellé de près sous le code de la fiche : le nouveau d'une hélistation tenue sous son ancien code (LFH12 → LF901)
-    adName: !mission && !pick && zReal >= S.runwayZoom ? a => adTitle(a, MapsRender.adCode(a) || a.icao) : null,
+    adName: !mission && !pick && zReal >= S.runwayZoom ? a => adTitle(a, a.icao) : null,
     top: screen(pick ? c => pick.top(c) : procs ? c => drawProcLabels(c, procs) : null),
     // TOC et TOD : leurs noms dans la passe (rang route), glissés le long de la trace ; pas pendant le choix sur la carte
     plan: pick ? null : planMarks(ctx, toCs),
@@ -1089,8 +1073,6 @@ function draw() {
   stat(got0.zoom);
   S.zoneHits = back(got0.zoneLabels);
   S.adHits = back(got0.aerodromes);
-  // une hélistation de la base sous son ancien code (LFH12) : la liste du SIA lui donne le nouveau, son étiquette et sa prise
-  wantHeliAliases(S.adHits);
   if (!mission && !pick) wantDrawnRunways(zReal); // les pistes des terrains dessinés, de près
   S.navHits = back(got0.navaids);
   S.vrpHits = back(got0.vrps);

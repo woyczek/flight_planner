@@ -329,12 +329,6 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   (`vfr.js` `adAt`: every drawn aerodrome, its record's code in `icao`; `endAt`, `vfrShown`, `adPos`, `vrpAt`), the runways (`procs.js` `wantRunways`,
   `wantDrawnRunways`, `runwayArrows`), the coverage (`coverage.js`), the choosing pane (`choose.js` `askOf`), the circuits and their sheets (`circuits.js`), the
   alternates proposed by Fuel (`altn.js`).
-- **A heliport held under its FORMER code** (the user, 22 Dec 2026, the hospital of Caen: « impossible de cliquer … pour en avoir la vach »): a base may hold a
-  hospital heliport under the alias of the SIA list, `LFH` and one to three digits (`LFH12`, `LFH123`), which `AD_CODE` refuses (no name, no tap). When a drawn
-  aerodrome has such a code, `draw.js` `wantHeliAliases` asks `aerodb.hospitalHeliports()` ONCE (`S.heliAliases`: `null` asked, then the number kept) and gives
-  the pairs [alias, new code] to `MapsRender.setHeliAliases` (an untrusted answer: the forms checked, 2,000 pairs at most); `adCode` then gives the NEW code
-  (`LF901`), the one of its sheet and of its VACH (AeroDB, 22 Dec: « AD-3.LF901.pdf, jamais AD-3.LFH12.pdf »), and the near label (`adName`) is written under it.
-  Without the SIA list on the workstation, nothing changes. Case K2377.
 - **The kept aerodromes** (`draw.js` `keptAds`, render.js `drawFrame` option `kept`): the ends of the route, the alternate, the aerodrome whose sheet is
   open (`S.vfrPin`, a search's « Fiche du terrain » included) and the consulted one (`S.consult`) are drawn whatever their kind and the layers, before the
   others and outside the cap of their number (`end: true`, `lib/aero_symbols.js` `drawPoints`: a V3 divergence); their record is the one read for the view,
