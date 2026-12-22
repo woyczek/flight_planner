@@ -1,0 +1,55 @@
+"""Pure visible short-year covers and four-column amendment registers.
+READS: supplied original HTML members and declared country/publisher parameters.
+WRITES: none; identity facts for data/sia/<zone>/<filename>.geojson assembly.
+"""
+import re
+from aip.common import Refusal,lines_of
+from aip.html_tables import BlockTables,text_of
+from aip.scoped_annex import Head
+import eaip_annexe15 as core
+MAX_REGISTER_ROWS=1024
+
+def issue(members,profile):
+ box=profile['layout'];cover=members['cover'];gen=members['gen']
+ owner=' '.join(lines_of(text_of(gen)))
+ if any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=120 or profile[k].casefold()not in owner.casefold() for k in ('country','publisher')):raise Refusal('not-enr','printed authority required')
+ if box['coverStyle']=='visible-short-year':
+  shown=' '.join(lines_of(text_of(cover)))
+  if profile['country'].casefold()not in shown.casefold():raise Refusal('not-enr','cover country mismatch')
+  dates=re.findall(r'Effective date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$|[ .])',shown)
+  amdt=re.findall(r'(?<![A-Za-z])Amendment ([0-9]{1,3})/([0-9]{2})(?=$|[ (:.])',shown)
+  if len(dates)!=1 or len(amdt)!=1 or int(amdt[0][0])==0:raise Refusal('no-amendment','unambiguous visible cover required')
+  d=core.date_of(*dates[0])
+  if not d or amdt[0][1]!=d[2:4]:raise Refusal('no-amendment','cover year mismatch')
+  return {'date':d,'amdt':str(int(amdt[0][0]))+'/'+d[:4]}
+ if box['coverStyle']!='amendment-register':raise Refusal('bad-values','closed publication identity required')
+ head=Head(cover);own=Head(gen)
+ if head.fields!=own.fields or head.values!=own.values or len(head.values)!=1:raise Refusal('no-amendment','register identity mismatch')
+ if 'GEN 0.2'not in lines_of(text_of(cover))[:12]:raise Refusal('not-enr','GEN amendment register required')
+ editions=[];rows=0;selected=0
+ for table in BlockTables(cover).tables:
+  visible=[r for r in table['rows']if not r['deleted']]
+  if not visible:continue
+  def cells(row):
+   if any(len(c['parts'])>=2000 for c in row['cells']):raise Refusal('bad-values','register cell parts bound')
+   values=[' '.join(''.join(c['parts']).split())for c in row['cells']]
+   if any(len(v)>512 for v in values):raise Refusal('bad-values','register cell bound')
+   return values
+  if cells(visible[0])!=['NR/Year','Publication Date','Effective date','Inserted by']:continue
+  selected+=1
+  for row in visible[1:]:
+   rows+=1
+   if rows>MAX_REGISTER_ROWS:raise Refusal('too-many-objects','register row bound')
+   v=cells(row)
+   if len(v)!=4 or any(c['attrs'].get('rowspan','1')!='1' or c['attrs'].get('colspan','1')!='1'for c in row['cells']):raise Refusal('no-amendment','register physical row unread')
+   n=re.fullmatch(r'([0-9]{1,3})/(20[0-9]{2})',v[0]);ds=[]
+   for s in v[1:3]:
+    m=re.fullmatch(r'([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})',s);d=core.date_of(*m.groups())if m else None
+    if not d:raise Refusal('no-amendment','register date unread')
+    ds.append(d)
+   if not n or int(n[1])==0 or ds[0]>ds[1] or ds[1][:4]!=n[2]:raise Refusal('no-amendment','register row inconsistent')
+   editions.append((ds[1],str(int(n[1]))+'/'+n[2]))
+ if selected!=1 or not editions or len({d for d,n in editions})!=len(editions) or len({n for d,n in editions})!=len(editions):raise Refusal('no-amendment','register ambiguous or absent')
+ latest=max(editions)
+ if head.values!=[latest[0]]:raise Refusal('no-amendment','register and source effective dates disagree')
+ return {'date':latest[0],'amdt':latest[1]}

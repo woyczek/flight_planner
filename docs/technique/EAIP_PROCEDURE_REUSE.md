@@ -23,6 +23,22 @@ selection. This extension adds no procedure-country declaration or AeroDB wiring
 VAC source-panel checkpoint: vac_source_frames is a country-free native drawing family; source edge/tick settings are measured grammar constants, with no country dispatch or duplicated reader. This VAC extension adds no procedure-country declaration. EETN HTML compatibility and its next generic grammar remain as documented below.
 
 
+## New shared HTML checkpoint
+
+The published-column Annex family now reads both measured seven/ten-column
+row-type and Choice-row structures. Declaration settings select the physical
+header, table/point spans and source publication identity; no country, host or
+filename branches inside the reader. Actual users and their case scopes still
+come from declarations, never this document's country list.
+
+The retained nine-column SID/STAR coding form is **not** the existing ten-column
+compact departure or eleven-column serial grid. Its Path Term / Waypoint Name /
+Fly-Over / Course MAG(TRUE) / NM / Turn / Altitude / Speed / Navigation Spec
+columns need a separately qualified adapter, encoded A/FL/K value semantics and
+coordinate ownership. Shared value/geometry kernels remain the preferred reuse;
+there is no new procedure reader or country registration in this lot.
+[Original assessment and country candidates](EAIP_SINGAPORE_HONGKONG_REUSE.md).
+
 ## Current structural checkpoint: retained EETN HTML
 
 The retained AD2.22 HTML contains 12 real coding tables. Their physical header is
@@ -161,7 +177,7 @@ No dedicated publisher reader is copied or renamed for this family.
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
-| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates; source-qualified published seven/ten-column structures. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year, gen-amendment or full-year-parts; routeLayout rnav, mixed-enroute, metric-nine or published-columns; the latter also declares pointSpans, publishedColumns, coordinateFormat and source identity/datum modes; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
+| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates; source-qualified published seven/ten-column structures. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year, gen-amendment or full-year-parts; routeLayout rnav, mixed-enroute, metric-nine or published-columns; the latter also declares pointSpans, publishedColumns, coordinateFormat, row-types/choice-rows tableStyle, standard/icao-nm headerStyle, declared/by-header pointLayout and source identity/datum modes (including exact datumArea and visible-short-year/amendment-register covers); bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
 
 Users are derived from declarations by reader_reuse_usage.py. The Armenian
 proposal is deliberately outside that live list until normal intake is proved;

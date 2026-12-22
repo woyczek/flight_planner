@@ -91,3 +91,5 @@ VACH: document combined source provenance, same-cycle reconstruction and partial
 VAC: document explicit source-font degree recovery and the automatic calibration review state.
 
 AWY: document the shared subsection-inline declaration, original-member provenance and Polish candidate scope before active intake.
+
+documentation | frame/aerodb/SPEC.md | changed | Variantes HTML Annex partagées, registre publié et portée de datum explicite | eAIP

@@ -45,12 +45,15 @@ def flat(s):return ''.join(s.upper().split())
 
 def layout(profile):
  box=profile.get('layout',{});bounds=box.get('bounds');columns=box.get('publishedColumns')
- if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment')
+ if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register')
      or not isinstance(columns,list) or not columns or len(columns)>2 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in (7,10) for v in columns)
      or not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans'])
      or not isinstance(bounds,list) or len(bounds)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds)
      or not -90<=bounds[0]<bounds[1]<=90 or not -180<=bounds[2]<bounds[3]<=180):raise Refusal('bad-values','closed published HTML column layout required')
  if box['datumOwner']=='authority' and (not isinstance(box.get('sourceAuthority'),str) or not re.fullmatch(r'[A-Z]{2}',box['sourceAuthority'])):raise Refusal('bad-values','declared source authority required')
+ if 'datumArea'in box and (not isinstance(box['datumArea'],str) or not re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}',box['datumArea'])):raise Refusal('bad-values','bounded datum scope required')
+ if box.get('headerStyle','standard')not in ('standard','icao-nm') or box.get('pointLayout','declared')not in ('declared','by-header'):raise Refusal('bad-values','closed physical header grammar required')
+ if box.get('tableStyle','row-types')not in ('row-types','choice-rows'):raise Refusal('bad-values','closed row grammar required')
  parts=box.get('parts')
  if not isinstance(parts,list) or not 1<=len(parts)<=3 or len(set(parts))!=len(parts) or any(v not in ('3.1','3.2','3.3') for v in parts):raise Refusal('not-enr','declared HTML sections required')
  return box
@@ -63,9 +66,12 @@ def identify(members,profile):
  try:sizes=[len(s.encode('utf-8')) for s in texts]
  except UnicodeError:raise Refusal('bad-values','invalid HTML text') from None
  if max(sizes)>MAX_MEMBER or sum(sizes)>MAX_TOTAL:raise Refusal('too-many-objects','HTML source byte bound')
- # The old cover interpreter remains the single visible date/amendment reader.
+ # Publication identity is source-read through the explicitly declared cover grammar.
  first=box['parts'][0]
- if box.get('coverStyle')=='section-amendment':
+ if box.get('coverStyle')in ('visible-short-year','amendment-register'):
+  from aip.publication_identity import issue
+  info={'latest':issue(members,profile)}
+ elif box.get('coverStyle')=='section-amendment':
   from aip.package import text_of
   shown=' '.join(text_of(members['cover']).split());meta=authority_head(routes[0])
   dates=re.findall(r'Effective date *: *([0-9]{1,2}) ([A-Za-z]{3}) (20[0-9]{2})(?=$|[ .,;])',shown)
@@ -119,8 +125,12 @@ def shape(row,count):
  if len(row['cells'])!=count:return False
  return all(c['attrs'].get('rowspan','1')=='1' and c['attrs'].get('colspan','1')==('2' if i==0 else '1') for i,c in enumerate(row['cells']))
 
-def header(v):
+def header(v,extended=False):
  a=[flat(s) for s in v]
+ if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','(COP)','UPPERLIMITLOWERLIMIT','MNMFLTALT','LATERALLIMITSNM','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (10,'attached-nm')
+ if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','UPPERLIMITLOWERLIMIT','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (7,'attached-nm')
+ if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DIST(NM)','(COP)','UPPERLIMITLOWERLIMIT','MINIMUMFLIGHTALTITUDE','LATERALLIMITS(NM)','FLSERIES','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (10,'header-nm')
+ if extended and a==['{RNPTYPE}','INITIALTRACKMAG↓↑','GREATCIRCLEDIST(NM)','UPPERLIMITLOWERLIMIT','FLSERIES','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (7,'header-nm')
  if a==['{RNP}','ROUTEMAG⇓⇑','DIST(NM)','(COP)','SUPÉRIEUREINFÉRIEURE','MOCA','LIMITESLATERALES(KM)','SÉRIEFL',"ORGANISMEDECONTRÔLE{CLASSED'ESPACEAÉRIEN}REMARQUES"]:return (10,'header-nm')
  if len(a)==6 and a[1] in ('MAGTRACK','TRACKMAG↓↑','INITIALTRACKMAG') and a[2] in ('DIST','DIST(NM)','GEODESICDISTANCE','GREATCIRCLEDIST(NM)') and a[3] in ('UPPERLIMITLOWERLIMIT','UPPERLIMITSLOWERLIMITS') and a[4] in ('FLSERIES','IFRCRUISINGLEVELSMAXMIN'):return (7,'bands' if a[4]=='IFRCRUISINGLEVELSMAXMIN' else 'series')
  if len(a)==9 and a[1] in ('MAGTRACK','TRACKMAG↓↑') and a[2] in ('DIST','DIST(NM)') and a[4]=='UPPERLIMITLOWERLIMIT' and a[7]=='FLSERIES':return (10,'series')
@@ -149,7 +159,7 @@ def header_shape(row,count,mode):
   elif down not in (('2','3') if i==len(expected)-1 else ('2',)):return False
  return True
 
-def point_row(v,row,bounds,spelling,style):
+def point_row(v,row,bounds,spelling,style,qualifiers=False):
  if len(v)!=5 or any(c['attrs'].get('rowspan','1')!='1' for c in row['cells']):return None
  try:spans=[int(c['attrs'].get('colspan','1')) for c in row['cells']]
  except ValueError:return None
@@ -159,10 +169,12 @@ def point_row(v,row,bounds,spelling,style):
  suffix=m[3].strip()
  if suffix and (suffix!=v[3].strip() or COORD.search(suffix)):return None
  name=v[1]
+ boundary=re.fullmatch(r'([A-Z]{5}) \(([A-Za-z][A-Za-z ]{0,39})/([A-Za-z][A-Za-z ]{0,39}) FIR BDRY\)',name)if qualifiers else None
+ if boundary:name=boundary[1]
  qualifier=re.fullmatch(r"([A-Z]{5}) +(?:[0-9]{3}(?:/[0-9]{3})? +[A-Z]{2,3}(?: +NDB *[0-9]{3})?|SIV +[A-Z /]{1,60} +BDRY|Point d[’']entrée/sortie RVSM EUR)",name)
  if qualifier:name=qualifier[1]
  result=source_point(name+' '+m[1]+' '+m[2],bounds)
- if result and qualifier:result['remarks']=v[1]
+ if result and (qualifier or boundary):result['remarks']=v[1]
  return result
 
 def bands(text):
@@ -198,7 +210,8 @@ def read(members,profile):
     if retained.used+size-old>MAX_OUTPUT:raise Refusal('too-many-objects','HTML point facts bound')
     retained.used+=size-old;remembered[point['id']]=size
   registry.remember(point)
- for table in BlockTables(members['points'],{'ENR-table'}).tables:
+ table_classes={'ICAOH1C3B1withrows'}if box.get('tableStyle')=='choice-rows'else{'ENR-table'}
+ for table in BlockTables(members['points'],table_classes).tables:
   for row in table['rows']:
    if row['deleted']:continue
    v=cells(row)
@@ -208,15 +221,20 @@ def read(members,profile):
     else:stats['unread']+=1
  pages=members['routes'];pages=[pages] if isinstance(pages,str) else pages
  for member,page in enumerate(pages):
-  for ti,table in enumerate(BlockTables(page,{'ENR-table'}).tables):
-   parsed=[(ri,row,cells(row)) for ri,row in enumerate(table['rows']) if not row['deleted']];notes=[v[0] for ri,row,v in parsed if len(v)==1 and v[0].startswith(('Route Remarks:','Point/Segment Remarks:','Remarques sur Points/Segments:'))]
+  for ti,table in enumerate(BlockTables(page,table_classes).tables):
+   parsed=[(ri,row,cells(row)) for ri,row in enumerate(table['rows']) if not row['deleted']];notes=[v[0] for ri,row,v in parsed if len(v)==1 and v[0].startswith(('Route Remarks:','Point/Segment Remarks:','Remarques sur Points/Segments:')+(('Route remarks:',)if box.get('tableStyle')=='choice-rows'else()))]
    if len(notes)>MAX_NOTES or sum(map(len,notes))>MAX_CONTEXT:raise Refusal('too-many-objects','HTML table note bound')
    mode=None;labels=None;header_evidence=None;arrow_evidence=None;route=prev=pending=None;point_location=None;route_title=None
    for ri,row,v in parsed:
     budget+=1;stats['rows']+=1
     if budget>100000:raise Refusal('too-many-objects','HTML row bound')
     classes=row['attrs'].get('class','').split();kinds=[int(t[-1]) for t in classes if re.fullmatch(r'Table-row-type-[1-4]',t)];kind=kinds[0] if len(kinds)==1 else None
-    if kind==3 and (h:=header(v)):
+    if box.get('tableStyle')=='choice-rows':
+     if 'ChoiceRouteRow'in classes:kind=1
+     elif 'ChoiceSegmentPointRow'in classes:kind=2
+     elif header(v,box.get('headerStyle')=='icao-nm') or v in (['↓','↑'],['↑','↓']) or mode and shape(row,mode[0]) and v and (not v[0] or re.fullmatch(r'\((?:[0-9]{1,3})\)',v[0]) or re.fullmatch(r'\(?((?:RNAV|RNP) [1-9][0-9]?)\)?',v[0])):kind=3
+     else:kind=None
+    if kind==3 and (h:=header(v,box.get('headerStyle')=='icao-nm')):
      if pending is not None:stats['unread']+=1
      route=prev=pending=None;point_location=None
      mode=h if h[0] in box['publishedColumns'] and header_shape(row,h[0],h[1]) else None;labels=None;arrow_evidence=None
@@ -232,7 +250,8 @@ def read(members,profile):
      else:stats['headers']+=1
      continue
     if route and kind==2:
-     pt=point_row(v,row,box['bounds'],box['pointSpans'],box.get('coordinateFormat','compact'));remember(pt)
+     spelling=([1,1,3,5,1]if mode[0]==10 else[1,1,2,3,1])if box.get('pointLayout')=='by-header'else box['pointSpans']
+     pt=point_row(v,row,box['bounds'],spelling,box.get('coordinateFormat','compact'),box.get('headerStyle')=='icao-nm');remember(pt)
      if prev and pt and pending:
       if prev['id']!=pt['id'] and abs(nm(prev,pt)-pending['nm'])<=max(.25,pending['nm']*.02):
        if len(segments)>=core.MAX_SEGMENTS:raise Refusal('too-many-objects','HTML segment bound')
@@ -248,11 +267,11 @@ def read(members,profile):
      pending=None
      if prev is None:stats['unread']+=1;continue
      if not shape(row,mode[0]):stats['unread']+=1;prev=None;continue
-     m=re.fullmatch(r'((?:[0-9]{1,4}(?:[.][0-9]{1,2})?|[.][0-9]{1,2}))'+('' if mode[1]=='header-nm' else ' NM'),v[2])
+     m=re.fullmatch(r'((?:[0-9]{1,4}(?:[.][0-9]{1,2})?|[.][0-9]{1,2}))'+((r'(?: *NM)?'if box.get('headerStyle')=='icao-nm'else'') if mode[1]=='header-nm' else r' *NM' if mode[1]=='attached-nm' else ' NM'),v[2])
      if not m or not 0<float(m[1])<=MAX_NM:stats['published_gaps']+=1;prev=None;continue
      lower,upper=bands(v[3 if mode[0]==7 else 4]);facts=flow_facts(v,mode[0],mode[1],labels)
      nav=re.fullmatch(r'(?:((?:RNAV|RNP) [1-9][0-9]?)|\(((?:RNAV|RNP) [1-9][0-9]?)\))',v[0])
-     pending={'navSpec':(nav[1] or nav[2]) if nav else None,'nm':float(m[1]),'lower':lower,'upper':upper,'trueTracks':[],'remarks':v[-1],'incomplete':['track','availability','aircraft-eligibility','other-published-constraints']+(['vertical-limits'] if lower is None else [])+([] if facts.get('dir') else ['direction']),**facts,'htmlSource':{'memberIndex':member,'tableIndex':ti,'rowIndex':ri,'rawCells':list(v),'verticalReference':'published-text-only','header':header_evidence,'directionHeader':arrow_evidence,'distanceUnit':{'unit':'NM','basis':'same-table-header' if mode[1]=='header-nm' else 'own-cell','column':2,'raw':v[2]}}}
+     pending={'navSpec':(nav[1] or nav[2]) if nav else None,'nm':float(m[1]),'lower':lower,'upper':upper,'trueTracks':[],'remarks':v[-1],'incomplete':['track','availability','aircraft-eligibility','other-published-constraints']+(['navigation-specification']if box.get('headerStyle')=='icao-nm'and nav is None else[])+(['vertical-limits'] if lower is None else [])+([] if facts.get('dir') else ['direction']),**facts,'htmlSource':{'memberIndex':member,'tableIndex':ti,'rowIndex':ri,'rawCells':list(v),'verticalReference':'published-text-only','header':header_evidence,'directionHeader':arrow_evidence,'distanceUnit':{'unit':'NM','basis':'same-table-header' if mode[1]=='header-nm' else 'own-cell','column':2,'raw':v[2]}}}
      continue
     if len(v)==1 and v[0] in notes:continue
     if route and any(v):stats['unread']+=1;prev=pending=None

@@ -5193,6 +5193,52 @@ Invented cases cover the exact member, member-byte and cell bounds and one
 over; exact serialized-result threshold and one under; both orientations,
 positions, units, ownership and replay independence.
 
+#### Declared physical ICAO headers and source publication registers
+
+`published-columns` additionally accepts the closed `headerStyle: icao-nm`.
+The seven/ten physical columns retain their existing span checks and arrow
+ownership. Complete literal headers qualify either an own-cell NM suffix or
+an explicit `Dist (NM)` / `Great Circle Dist (NM)` header; a bare number never
+acquires a unit from a declaration. `pointLayout: by-header` selects only the
+measured five-cell point spans `[1,1,2,3,1]` or `[1,1,3,5,1]` after that header.
+The default remains `declared`. `tableStyle` is `row-types` (default) or
+`choice-rows`; the latter requires the exact ICAOH1C3B1withrows table class,
+ChoiceRouteRow headings and ChoiceSegmentPointRow points. A leg must have the
+qualified physical shape and a blank, literal RNAV/RNP requirement or bounded
+parenthesized numeric reference in its first cell. A numeric reference is not
+a navigation specification: keep it raw, set navSpec null and mark the missing
+specification. Unknown rows cut the sequence and are counted. The extended
+point-name grammar accepts a bounded, fully spelled `FIX (area/area FIR BDRY)`;
+it preserves the whole printed name as a remark. Existing default grammars do
+not acquire these extensions implicitly.
+
+`coverStyle: visible-short-year` binds one positive short-year amendment to
+one fully printed effective date and the declared authority's visible GEN
+identity. The printed amendment year must agree with the date; no clock or
+address supplies the century. `coverStyle: amendment-register` instead requires
+GEN 0.2 with a unique four-column NR/Year / Publication Date / Effective date /
+Inserted by table. Every row has four physical cells with no merged cells,
+valid dates, publication no later than effectivity and an amendment year matching
+the latter. Duplicate effective dates or amendment identities refuse. The latest
+record must agree with the source metadata; GEN 0.1 and GEN 0.2 authority metadata
+must agree. The register is bounded to 1,024 rows inclusive, 512 normalized
+characters per cell inclusive and fewer than 2,000 cell text parts. Exceeding a
+bound refuses the input, never a successful prefix. Both cover modes share the
+ordinary source-member byte, markup, output and provenance bounds.
+
+Optional `datumArea` is a literal area name of 1..80 ASCII letters, spaces or
+hyphens. It only compares the captured area in a complete published statement
+that **all** published geographical coordinates within that area use the
+WGS-84 geodetic reference datum. The assertion must come from the supplied,
+qualified GEN 2.1 original. A statement about only airport locations, an
+ellipsoid alone, another area or a named conflicting datum does not qualify.
+No expression is built from a profile. Printed source prose and limitations
+remain available, and these facts never establish operational availability.
+Invented cases cover both widths in both row grammars, both source orientations,
+positions and broken sequences, exact byte/register/cell bounds and one over,
+short-year ambiguity, duplicate register identities and unchanged replay with
+or without preceding products. Every new country also has its own invented cases.
+
 #### Actual member bytes at the common package boundary
 
 `package.read_members` preserves its role-to-text dictionary interface and

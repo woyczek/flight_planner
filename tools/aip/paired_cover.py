@@ -125,6 +125,9 @@ def datum(members, profile, issue):
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
+        area=box.get('datumArea')
+        global_statement=re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?All published geographical co-?ordinates (?:in the|within) ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of (?:the )?World Geodetic System *[-–—] *1984 \(WGS-84\) geodetic reference datum[.]',text)
+        if isinstance(area,str) and global_statement and global_statement[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
     if statement not in ('paragraph','horizontal-table'):
         raise Refusal('bad-values','closed datum statement layout required')
