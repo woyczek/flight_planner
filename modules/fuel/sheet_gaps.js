@@ -18,7 +18,12 @@
 //   carry(C, calc, S) → ce que la Carte garde dans le vol pour dire la phrase sans la fiche (quote.nav.missing) : { fields, labels, sheet: { id,
 //     name } } ou null ; sayRaw(calc, k, tt, link) → { main, link } depuis lui (calc 'time' : « Temps indisponibles : … »), null sans manque.
 //   editLink(id) → l'adresse de l'éditeur de la fiche id (la Carte) ; '' : la liste des appareils.
-//   gapHtml(C, calc, tt, S, link, esc) → la phrase d'une fiche à soi incomplète pour ce calcul, en HTML ; '' sinon (pas de fiche, rien ne manque).
+//   gapHtml(C, calc, tt, S, link, esc, bare) → la phrase d'une fiche à soi incomplète pour ce calcul, en HTML ; '' sinon (pas de fiche, rien ne manque) ; bare : sans le lien.
+//   noSheetHtml(C, tt, S, esc) → « Pas de devis : pas de fiche pour {type}. » (le devis d'un type sans fiche ni estimation), '' sinon.
+//   gestureHtml(C, S, tt, link, esc, o) → LE geste de la ligne d'aéronef du bloc Vol, un seul à la fois (l'ergonome, 22 déc. 2026) : pas de fiche →
+//     « Créer la fiche {TYPE} — Maintenance › Fiches » (la création, le type rempli) ; fiche incomplète → « Compléter la fiche {nom} — Maintenance › Fiches »
+//     (CETTE fiche, sur son premier champ manquant) ; sous le niveau Courant : éteint, « — Au niveau Courant (Réglages) » (o : { level, need, reason, where,
+//     create } — le niveau de l'écran, celui du geste, la raison, « Maintenance › Fiches » et « Créer la fiche {code} » du champ d'aéronef commun) ; '' sinon.
 
 import {
   FIELD_TX
@@ -44,6 +49,19 @@ export const TX = {
   quote: ['Pas de devis\u202f: la fiche {name} n’a pas de {fields}.', 'No quote: the sheet {name} has no {fields}.',
     'Keine Berechnung: dem Datenblatt {name} fehlt {fields}.', 'Sin cálculo: la ficha {name} no tiene {fields}.'
   ],
+  // le devis d'un type sans fiche ni estimation (l'ergonome, 22 déc. 2026) : une ligne, sans bouton — le geste est sur la ligne de l'aéronef
+  quoteNoSheet: ['Pas de devis\u202f: pas de fiche pour {type}.', 'No quote: no sheet for {type}.',
+    'Keine Berechnung: kein Datenblatt für {type}.',
+    'Sin cálculo: ninguna ficha para {type}.'
+  ],
+  // la barre du résultat sans distance : les mots de noDistance (module.js), précédés de « Pas de devis : »
+  quoteNoDistance: ['Pas de devis\u202f: distance inconnue, renseignez la route ou la distance.',
+    'No quote: unknown distance, fill in the route or the distance.',
+    'Keine Berechnung: Entfernung unbekannt, Route oder Entfernung angeben.',
+    'Sin cálculo: distancia desconocida, indique la ruta o la distancia.'
+  ],
+  // le geste de la ligne de l'aéronef : une fiche incomplète (la création reprend « Créer la fiche {code} » du champ d'aéronef commun)
+  fillSheet: ['Compléter la fiche {name}', 'Complete the sheet {name}', 'Datenblatt {name} ergänzen', 'Completar la ficha {name}'],
   and: [' et ', ' and ', ' und ', ' y '],
   others: [' et {n} autres', ' and {n} others', ' und {n} weitere', ' y {n} más'],
   fill: ['Compléter la fiche', 'Complete the sheet', 'Datenblatt ergänzen', 'Completar la ficha'],
@@ -119,6 +137,17 @@ export function say(C, calc, tt, S, link, fallback) {
   if (m.kind === 'none' || m.kind === 'base') return null;
   if (m.kind === 'type') {
     const code = codeOf(sheet) || String(type || '').toUpperCase();
+    // le devis : la ligne seule (« Pas de devis : pas de fiche pour ZZ01. »), sans modèle de vol ; le geste est sur la ligne de l'aéronef
+    if (calc === 'quote' && !C?.perf && code) return {
+      main: tt(TX.quoteNoSheet, {
+        type: code
+      }),
+      link: null
+    };
+    if (calc === 'quote') return {
+      main: h.fallback,
+      link: null
+    };
     return {
       main: h.fallback,
       link: code ? {
@@ -168,11 +197,61 @@ export function sayRaw(calc, k, tt, link) {
 }
 
 /** La phrase et son lien, en HTML (le devis). */
-export function html(said, esc) {
-  return !said ? '' : `<span class="f-warn" data-sheetgapline>${esc(said.main)}</span>${said.link ? ` <a class="fu-linkbtn" href="${esc(said.link.href)}" ${said.link.attr}>${esc(said.link.label)}</a>` : ''}`;
+export function html(said, esc, bare = false) {
+  return !said ? '' : `<span class="f-warn" data-sheetgapline>${esc(said.main)}</span>${said.link && !bare ? ` <a class="fu-linkbtn" href="${esc(said.link.href)}" ${said.link.attr}>${esc(said.link.label)}</a>` : ''}`;
 }
 
 /** La phrase d'une fiche à soi incomplète pour ce calcul, en HTML ; '' sinon (voir l'en-tête). */
-export function gapHtml(C, calc, tt, S, link, esc) {
-  return missing(C, calc).kind === 'gaps' ? html(say(C, calc, tt, S, link, ''), esc) : '';
+export function gapHtml(C, calc, tt, S, link, esc, bare = false) {
+  return missing(C, calc).kind === 'gaps' ? html(say(C, calc, tt, S, link, ''), esc, bare) : '';
+}
+
+/** « Pas de devis : pas de fiche pour {type}. » (un type sans fiche ni estimation), en HTML ; '' sinon (voir l'en-tête). */
+export function noSheetHtml(C, tt, S, esc) {
+  return missing(C, 'quote', S).kind === 'type' && !C?.perf ? html(say(C, 'quote', tt, S, editLink, ''), esc, true) : '';
+}
+
+/** Le geste de la ligne d'aéronef du bloc Vol (voir l'en-tête). */
+export function gestureHtml(C, S, tt, link, esc, o) {
+  const m = missing(C, 'quote', S);
+  let kind = '',
+    label = '',
+    href = '';
+  if (m.kind === 'type') {
+    const code = (codeOf(C?.sheet) || String(S?.flight?.aircraft?.type || '')).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!code) return '';
+    kind = 'create';
+    label = tt(o.create).replace('{code}', code);
+    href = `${link('')}?new=${encodeURIComponent(code)}`;
+  } else {
+    // la fiche est incomplète pour le devis ou, sinon, pour le niveau (le modèle de performances)
+    const calc = m.kind === 'gaps' ? 'quote' : !C?.perf && missing(C, 'level', S).kind === 'gaps' ? 'level' : '',
+      said = calc && sayRaw(calc, carry(C, calc, S), tt, link),
+      k = calc && carry(C, calc, S);
+    if (!said || !k) return '';
+    kind = 'fill';
+    label = tt(TX.fillSheet).replace('{name}', String(k.sheet.name || k.sheet.id || ''));
+    href = said.link.href;
+  }
+  if ((Number(o.level) || 1) >= o.need) return `<a class="fu-linkbtn" data-acgesture="${kind}" href="${esc(href)}">${esc(`${label} — ${tt(o.where)}`)}</a>`;
+  // sous le niveau : éteint, sa raison écrite à la suite (un téléphone n'a pas d'infobulle)
+  return `<span class="f-muted" data-acgesture="${kind}" data-locked="level" aria-disabled="true">${esc(label)}</span> <span class="f-muted" data-lockwhy>— ${esc(o.reason)}</span>`;
+}
+
+/** Le niveau où l'on crée ou complète une fiche (Maintenance › Fiches : level 2, comme « Créer la fiche » du champ d'aéronef commun). */
+const SHEET_LEVEL = 2;
+/** Dessine le geste dans [data-acgesture-box] de l'écran (voir gestureHtml) : rien tant que rien n'est choisi, que la base manque ou que rien ne manque à
+ *  la fiche ; levelReason : la raison d'un geste éteint du champ d'aéronef commun. */
+export function gestureBox(S, tt, link, esc, levelReason) {
+  const box = S.body?.querySelector('[data-acgesture-box]');
+  if (!box) return;
+  const html = S.C?.sheet ? gestureHtml(S.C, S, tt, link, esc, {
+    level: S.ctx.level,
+    need: SHEET_LEVEL,
+    reason: levelReason(SHEET_LEVEL, tt),
+    where: S.ACF.texts.where,
+    create: S.ACF.texts.createSheet
+  }) : '';
+  box.hidden = !html;
+  box.innerHTML = html;
 }

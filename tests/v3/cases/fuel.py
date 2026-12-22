@@ -9893,13 +9893,14 @@ def f288(c):
     c.js(f"document.querySelector('{FUEL} [data-fpl] details[data-fplfold]').open = true")
     text = c.text(f'{FUEL} [data-fpl] [data-fpltext]') or ''
     c.ok(any(re.fullmatch(r'-N\d{4}F\d{3} DCT', l.strip()) for l in text.split('\n')), text, 'the review fold: item 15 « DCT », never empty')
-    want = {'fr': ('Aucune route calculée entre LFRS et LFML : calculez-en une ou saisissez-la',
+    want = {'fr': ('Pas de route calculée : le vol est compté en ligne droite de LFRS à LFML.',
                    'les directs sont limités par Eurocontrol selon la région'),
-            'en': ('No route computed between LFRS and LFML: compute one or type it',
+            'en': ('No route computed: the flight is counted on the straight line from LFRS to LFML.',
                    'directs are limited by Eurocontrol according to the region'),
-            'de': ('Keine Route zwischen LFRS und LFML berechnet: berechnen oder eingeben',
+            'de': ('Keine Route berechnet: der Flug wird auf der Geraden von LFRS nach LFML gerechnet.',
                    'Direktflüge sind von Eurocontrol je nach Region begrenzt'),
-            'es': ('Ninguna ruta calculada entre LFRS y LFML: calcule una o escríbala', 'Eurocontrol limita los directos según la región')}[c.lang]
+            'es': ('Ninguna ruta calculada: el vuelo se cuenta en línea recta de LFRS a LFML.',
+                   'Eurocontrol limita los directos según la región')}[c.lang]
     # SOG-0734: said BEFORE the copy, as a warning line (red before: only in the closed fold), no longer repeated in the fold
     line = norm(c.text(f'{FUEL} [data-fpl] [data-fpldirect]') or '')
     c.ok(all(norm(w) in line for w in want), line, 'the line before the copy says what to do, and the length of the direct (no prediction)')
@@ -17079,7 +17080,7 @@ def _f444_open(c, aircraft, sheet=None):
 
 
 @case('F447', 'No aeronautical base, the first cause: the card at the top says it alone, the result bar is not drawn and no « Aucune fiche » is said; '
-      'with a base and no sheet, the bar « Aucune fiche… » and its gesture come back (F443 unchanged)', 'F', tags=('fuel',),
+      'with a base and a type with no sheet, the bar comes back with its one line « Pas de devis : pas de fiche pour ZZ01. » (22 Dec 2026; nothing chosen: nothing said, F443)', 'F', tags=('fuel',),
       designs=('standard',), night=False,
       rule="The ergonomist's BON, 15 Dec 2026, lot B (first screen), through the relay: on a station without a base the bottom of Fuel said « Aucune fiche : créez-en une dans "
            "Maintenance › Fiches… » with « Créer dans Maintenance », a second call on the first screen; the rule is in the common function « ce qui manque à ce calcul » "
@@ -17089,7 +17090,7 @@ def f447(c):
     c.context.add_init_script("""(() => { window.__absent = !/absent=0/.test(document.cookie); window.AeroDBBaseAbsent = async () => window.__absent ? {
       text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'],
       action: { label: ['Inventé construire', 'Invented build', 'Erfunden bauen', 'Inventado construir'], href: '?app=maintenance#data?base=build' } } : null })()""")
-    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.open('fuel', docs=_k245_ac_docs() + [['device/level.json', {'level': 2}, 'cache']])   # an aircraft chosen (a type with no sheet): the bar would speak, were there a base
     c.settle()
     c.until("!!document.querySelector('[data-module=fuel] [data-nobase] .f-card')", timeout=15000, what='the card at the top says there is no base')
     # the line « Vous rejoignez une compagnie ? » of the help, laid under the button when the help is loaded, is K1743's (Frame): left out of « top » here
@@ -17098,17 +17099,18 @@ def f447(c):
       return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), nosheet: n(M.textContent).includes('Aucune fiche'),
                go: M.querySelectorAll('[data-nosheet-go]').length } }""")
     c.eq(r, {'top': ['Inventé : pas de base.', 'Inventé construire'], 'bar': False, 'nosheet': False, 'go': 0},
-         'no base: the card at the top alone; no result bar, no « Aucune fiche », no « Créer dans Maintenance » (red before: the bar said « Aucune fiche… » with its gesture)', what='no base')
+         'no base: the card at the top alone; no result bar, no sentence of the sheet, no « Créer dans Maintenance » (red before: the bar said « Aucune fiche… » with its gesture)', what='no base')
     c.shot(f'F447_fuel_nobase_{c.width}.png')
-    # a base exists (AeroDB answers null): the sheet is the cause again, the bar and its gesture are back
+    # a base exists (AeroDB answers null): the sheet is the cause again, the bar is back with its one line (the gesture is on the aircraft line)
     c.context.add_cookies([{'name': 'absent', 'value': '0', 'url': c.base}])
-    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.open('fuel', docs=_k245_ac_docs() + [['device/level.json', {'level': 2}, 'cache']])
     c.settle()
-    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=15000, what='the bar and its gesture')
+    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] [data-sheetgapline]')", timeout=15000, what='a base: the bar says the sheet')
+    c.wait(500)
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
-      return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res] span').textContent) } }""")
-    c.eq(r, {'top': [], 'bar': True, 'res': 'Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).'},
-         'a base: no card at the top, the bar says « Aucune fiche… » again', what='base')
+      return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res]').textContent) } }""")
+    c.eq(r, {'top': [], 'bar': True, 'res': 'Pas de devis : pas de fiche pour ZZ01.'},
+         'a base: no card at the top, the bar says its one line (22 Dec 2026; red before: « Aucune fiche… » with its button)', what='base')
     c.check_errors()
 
 
@@ -17129,9 +17131,8 @@ def f444(c):
          '« Auto » greyed says which fields of the sheet are missing, by their labels of the sheet screen, and opens that sheet on the first one '
          '(red before: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) », a sheet that exists)', what='auto')
     c.eq([g['quote'], g['quoteLink']],
-         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».',
-          ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.tasKt']],
-         'the quote says the TAS and the fuel flow are missing and opens the sheet on the first (red before: « Aucun débit connu : pas de devis. »)', what='quote')
+         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».', None],
+         'the quote says the TAS and the fuel flow are missing, in one line without a button (22 Dec 2026: the gesture is on the aircraft line, K2452; red before: « Aucun débit connu : pas de devis. »)', what='quote')
     c.js(f"() => {{ document.querySelector('{FUEL} [data-lvlwhy]').scrollIntoView({{ block: 'center' }}); return true }}")
     c.wait(300)
     c.shot(f'F444_standard_{c.width}_fr_auto.png')
@@ -17178,11 +17179,10 @@ def f445(c):
     auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».'
     c.eq([g['auto'], g['autoLink']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt']],
          '« Auto » refused: the sheet has no cruise TAS (red before: « Auto » computed at 300 kt)', what='auto')
-    c.eq([g['quote'], g['quoteLink']], ['Pas de devis : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».',
-                                        ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt']],
-         'no quote: the times and the fuel are never made at an invented speed (red before: a quote at 300 kt)', what='quote')
-    dec = c.js(f"() => (document.querySelector('{FUEL} [data-dec] [data-sheetgapline]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
-    c.eq(dec, auto, 'the level decision says the same phrase (red before: a decision drawn at 300 kt)', what='decision')
+    c.eq([g['quote'], g['quoteLink']], ['Pas de devis : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».', None],
+         'no quote: the times and the fuel are never made at an invented speed, one line without a button (red before: a quote at 300 kt)', what='quote')
+    dec = c.js(f"() => (document.querySelector('{FUEL} [data-dec]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.eq(dec, '', 'the level decision does not repeat the sentence (22 Dec 2026; red before: the phrase of « Auto » said there too, at 300 kt before 14 Dec)', what='decision')
     # the alternate (LFMT, the flight's): its weather is judged at the arrival time, made from the flight time — not checked, the common phrase
     c.until(f"!!document.querySelector('{FUEL} [data-altnchk] li[data-crit=wx]')", timeout=15000, what='the criteria of the alternate')
     wx = c.js(f"() => document.querySelector('{FUEL} [data-altnchk] li[data-crit=wx] > span:last-child').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
@@ -17255,40 +17255,22 @@ def f446(c):
     c.eq([r['type'], r['sheet']], ['type', True], 'no sheet of one\'s own (a type estimate): « Auto » refused on both sides', what='no sheet')
 
 
-@case('F443', 'No sheet at all: « Aucune fiche : créez-en une dans Maintenance › Fiches… » carries the gesture « Créer dans Maintenance », under the level decision and in the '
-      'result bar; at the level « Courant » (Maintenance absent from the switcher) the gesture opens Maintenance › Fiches all the same', 'F', tags=('fuel',),
+@case('F443', 'Nothing chosen (no aircraft): the level decision and the result bar are EMPTY — no « Aucune fiche… », no « Créer dans Maintenance » (22 Dec 2026: the gesture lives on the aircraft '
+      'line, K2451 / K2452; it opens Maintenance › Fiches at the level « Courant », K2455)', 'F', tags=('fuel',),
       designs=('standard',), night=False,
-      rule="The relay, 15 Dec 2026, for the alpha: « Pour un testeur au niveau Courant, Maintenance est grisée et la phrase n'a pas de lien … « Créer dans Maintenance » "
-           "(TX.createInMaint, sans texte neuf) sous noSheet, aux deux endroits, avec un cas » — the existing gesture of the list of sheets, no new text")
+      rule="The relay, 15 Dec 2026, put the gesture « Créer dans Maintenance » under noSheet at both places; the ergonomist, 22 Dec 2026: the « bandeau » was two places saying the same thing "
+           "with a button — nothing chosen, nothing said (the Aircraft field says « Aucun aéronef : cherchez-le. »)")
 def f443(c):
     c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']], aero=True)  # a base on the station: without one, the card at the top speaks alone (F447)
     c.settle()
-    c.until("!!document.querySelector('[data-module=fuel] [data-dec] [data-nosheet-go] a')", timeout=15000,
-            what='the gesture under « Aucune fiche » of the level decision (red before: the sentence alone, no gesture)')
+    c.wait(800)
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'),
-      d = M.querySelector('[data-dec]'), res = M.querySelector('[data-block="result"] > [data-res]'), a = d.querySelector('[data-nosheet-go] a'), b = res?.querySelector('a[data-nosheet-go]');
-      return { dec: [n(d.querySelector('p').textContent), n(a.textContent), a.getAttribute('href')], res: res ? [n(res.querySelector('span').textContent), b && n(b.textContent), b && b.getAttribute('href')] : null } }""")
-    said = 'Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).'
-    c.eq(r, {'dec': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets'], 'res': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets']},
-         'the sentence, then the gesture of the list of sheets with its words, to the Sheets view of Maintenance › Aéronefs (?view=sheets), at both places', what='gesture')
-    c.js("() => { document.querySelector('[data-module=fuel] [data-dec]').scrollIntoView({ block: 'center' }); return true }")
-    c.wait(300)
+      d = M.querySelector('[data-dec]'), bar = M.querySelector('[data-block="result"]');
+      return { dec: n(d.textContent), decLinks: d.querySelectorAll('a, button').length, bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), go: M.querySelectorAll('[data-nosheet-go]').length,
+        said: n(M.textContent).includes('Aucune fiche') } }""")
+    c.eq(r, {'dec': '', 'decLinks': 0, 'bar': False, 'go': 0, 'said': False},
+         'nothing chosen: the decision block empty, no bar, no sentence, no button (red before: « Aucune fiche : créez-en une dans Maintenance… » and « Créer dans Maintenance » at both places)', what='empty')
     c.shot(f'F443_fuel_nosheet_{c.width}.png')
-    # level « Courant »: Maintenance is not in the switcher, the gesture opens it all the same (its floor, Complet) on Aéronefs
-    c.js("() => { document.querySelector('[data-module=fuel] [data-dec] [data-nosheet-go] a').click(); return true }")
-    c.until("() => /app=maintenance/.test(location.search) && !!document.querySelector('[data-module=aircraft]')", timeout=20000,
-            what='Maintenance › Aéronefs opened by the gesture at the level « Courant »')
-    c.settle()
-    c.wait(600)
-    # where the gesture lands: the Sheets view alone, its « Nouvelle fiche » seen WITHOUT scrolling (the ergonomist, 15 Dec: the condition of the gesture)
-    c.until("() => !!document.querySelector('[data-module=aircraft] [data-sheets]')", timeout=20000, what='the Sheets view of Aéronefs (red before: the Fleet tab)')
-    c.settle()
-    c.wait(600)
-    seen = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
-      const b = [...document.querySelectorAll('[data-module=aircraft] button')].find(e => e.offsetParent && n(e.textContent) === 'Nouvelle fiche'), r = b?.getBoundingClientRect();
-      return b ? r.top >= 0 && r.bottom <= innerHeight : null }""")
-    c.eq(seen, True, '« Nouvelle fiche » is on screen without scrolling', what='new sheet seen')
-    c.shot(f'F443_aeronefs_sheets_{c.width}.png')
     c.check_errors()
 
 
@@ -17515,7 +17497,7 @@ def k2100(c):
 
 
 @case('K2249', 'A base built from the card of Fuel, without leaving the screen: at the end of the job (AeroDB\'s `aerodb:basestate`, state ok), '
-      'Fuel reads the state of the base again and lets go of « no base »: the result bar and its gesture come back, and a departure typed then finds its name', 'F',
+      'Fuel reads the state of the base again and lets go of « no base »: the result bar and its line come back, and a departure typed then finds its name', 'F',
       tags=('fuel',), designs=('standard',), night=False, screens=False,
       rule="The ergonomist, 21 Dec 2026 (AeroDB's lot C, a new station, a successful build from the card of Fuel): Fuel kept « no base » until the next entry, a false state; "
            "on `aerodb:basestate` passed to ok, Fuel reads `baseAbsent({ home })` again and lets go of S.noBase; the words of the card are AeroDB's")
@@ -17524,7 +17506,7 @@ def k2249(c):
     c.context.add_init_script("""(() => { window.__absent = true; window.AeroDBBaseAbsent = async () => window.__absent ? {
       text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'], action: null } : null })()""")
     # the base the job built, already in the store: only AeroDB's answer (invented) still says « no base » until the end of the job
-    c.open('fuel', aero=True, airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.open('fuel', aero=True, airfields=True, docs=_k245_ac_docs() + [['device/level.json', {'level': 2}, 'cache']])   # a type with no sheet: the bar speaks once the base exists
     c.settle()
     c.until("!!document.querySelector('[data-module=fuel] [data-nobase] .f-card')", timeout=15000, what='the card at the top says there is no base')
     c.wait(500)
@@ -17532,8 +17514,8 @@ def k2249(c):
     c.eq(c.js(bar), False, 'no base: the result bar is not drawn (F447)', what='bar before')
     # the job ends without error: AeroDB answers « a base exists » and announces it on window, the screen stays
     c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
-    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=8000,
-            what='the bar « Aucune fiche… » and its gesture come back without leaving the screen (red before: « no base » kept until the next entry)')
+    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] [data-sheetgapline]')", timeout=8000,
+            what='the bar says its line (the sheet of the type) without leaving the screen (red before: « no base » kept until the next entry)')
     c.eq([c.js(bar), c.js("() => location.hash.split('?')[0]")], [True, '#fuel'], 'the bar is drawn, on the same screen', what='bar after')
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFMT')
     c.until(f"(document.querySelector('{FUEL} [data-adline=dep]')?.textContent || '').toLowerCase().includes('lfmt test')", timeout=8000, what='the departure typed finds its name in the base')
@@ -17979,3 +17961,197 @@ def k2368(c):
     c.eq(r[0], 'Pas de fiche : dégagements proposés sans vérifier la piste.', 'no sheet at all: the sentence without its hole (red before: « Pas de fiche pour : »)', what='null sheet')
     c.eq(r[1], 'Longueur de piste minimale absente de la fiche ZZ01 : dégagements proposés sans vérifier la piste. Compléter la fiche', 'a sheet without a name: its code (its id) fills the sentence', what='nameless sheet')
     c.eq(r[2], 'Pas de fiche pour ZZZC : dégagements proposés sans vérifier la piste. Créer la fiche', 'a type: its code in the sentence', what='type')
+
+
+# ---- the « bandeau » of Fuel (the ergonomist, 22 Dec 2026): ONE sentence in the result bar, never a button there; the gesture on the aircraft line; an empty route is a direct ----
+_K245_RULE = ("The ergonomist, 22 Dec 2026 (she read the essai code): the « bandeau » was two places (the decision block and the result bar) saying the same thing with a button; "
+              "nothing chosen: both empty; an aircraft with no quote possible: ONE line in the bar « Pas de devis : {cause} », no button; the gesture « Créer la fiche {TYPE} » / "
+              "« Compléter la fiche {nom} » — Maintenance › Fiches lives on the aircraft line, one at a time, greyed under the level Courant with its reason; invented sheets")
+_K245_SHEET = {'id': 'ZZX1', 'name': 'Inventé ZZX1', 'icao': 'ZZX1', 'unit': 'kg', 'usableFuel': 900, 'cruise': {'refAltFt': 9000}}   # no cruise TAS nor fuel flow
+_K245_FULL = {'id': 'ZZ01', 'name': 'ZZ01', 'icao': 'ZZ01', 'usableFuel': 2000, 'cruise': {'tasKt': 141, 'fuelFlowPerHour': 650}}
+_K245_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('{FUEL}'), bar = M.querySelector('[data-block="result"]'),
+  res = bar?.querySelector('[data-res]'), dec = M.querySelector('[data-dec]'), box = M.querySelector('[data-acgesture-box]'), g = [...M.querySelectorAll('[data-acgesture]')],
+  a = g.find(e => e.tagName === 'A');
+  return {{ bar: !!bar && !!(bar.offsetWidth || bar.offsetHeight), res: res ? n(res.textContent) : null, resLinks: res ? res.querySelectorAll('a, button').length : 0,
+    dec: dec ? n(dec.textContent) : null, decLinks: dec ? dec.querySelectorAll('a, button').length : 0, gestures: g.length, boxText: box && !box.hidden ? n(box.textContent) : '',
+    href: a ? a.getAttribute('href') : null, locked: g.filter(e => e.dataset.locked === 'level' && e.getAttribute('aria-disabled') === 'true').length,
+    nosheetGo: M.querySelectorAll('[data-nosheet-go]').length, acline: n(M.querySelector('[data-acline]')?.textContent) }} }}"""
+
+
+def _k245_ac_docs():
+    """The documents of an invented flight whose aircraft is the type ZZ01 with no sheet (the bar then says « Pas de devis : pas de fiche pour ZZ01. »)."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'ZZ01', 'sheetId': '', 'registration': ''}
+    return docs
+
+
+def _k245_open(c, aircraft=None, sheet=None, level=2, route=True):
+    """Opens Fuel with an invented flight: `aircraft` (None: no aircraft at all), `sheet` its sheet document, `route` False: no departure nor arrival."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            if aircraft is None:
+                d[1].pop('aircraft', None)
+            else:
+                d[1]['aircraft'] = aircraft
+            if not route:
+                d[1]['route'] = {'text': '', 'dep': '', 'arr': '', 'altn': ''}
+    c.open('fuel', docs=docs + ([['aircraft/sheets/%s.json' % sheet['id'], sheet, 'document']] if sheet else []), aero=True, level=level)
+    to_step(c, 0)
+    c.settle()
+
+
+@case('K2450', 'Fuel, nothing chosen (no aircraft): the result bar and the decision block are EMPTY — no sentence, no button; the Aircraft field says « Aucun aéronef : cherchez-le. »',
+      'K', tags=('fuel',), designs=('standard',), night=False, rule=_K245_RULE)
+def k2440(c):
+    _k245_open(c, aircraft=None)
+    c.wait(800)
+    c.shot(f'K2450_vide_{c.width}.png')
+    r = c.js(_K245_READ)
+    c.eq([r['bar'], r['res'] or '', r['dec'], r['resLinks'], r['decLinks'], r['nosheetGo'], r['gestures']], [False, '', '', 0, 0, 0, 0],
+         'no bar drawn, the decision block empty, no « Créer dans Maintenance », no gesture (red before: « Aucune fiche : créez-en une dans Maintenance… » at both places)', what='empty')
+    c.eq(r['acline'], 'Aucun aéronef : cherchez-le.', 'the Aircraft field already says what to do', what='field')
+    c.check_errors()
+
+
+@case('K2451', 'Fuel, a type with NO sheet: ONE line in the bar « Pas de devis : pas de fiche pour ZZ01. » without a button, the decision block silent, and the gesture « Créer la fiche ZZ01 — '
+      'Maintenance › Fiches » on the aircraft line (the creation, the type already filled)', 'K', tags=('fuel',), designs=('standard',), night=False, rule=_K245_RULE)
+def k2441(c):
+    _k245_open(c, {'type': 'ZZ01', 'sheetId': '', 'registration': ''})
+    c.until(f"(document.querySelector('{FUEL} [data-block=result] [data-res]')?.textContent || '').trim().length > 0", timeout=15000, what='the bar says something (red before: a sentence and a button; the measure below)')
+    c.wait(500)
+    c.shot(f'K2451_sans_fiche_{c.width}.png')
+    r = c.js(_K245_READ)
+    c.eq([r['res'], r['resLinks'], r['dec'], r['decLinks'], r['nosheetGo']], ['Pas de devis : pas de fiche pour ZZ01.', 0, '', 0, 0],
+         'one sentence in the bar, no button, nothing in the decision block (red before: a distance said unknown, a button « Créer dans Maintenance »)', what='bar')
+    c.eq([r['gestures'], r['boxText'], r['href']], [1, 'Créer la fiche ZZ01 — Maintenance › Fiches', '?app=maintenance#aircraft?new=ZZ01'],
+         'ONE gesture on the aircraft line: its words and the creation of the type', what='gesture')
+    c.check_errors()
+
+
+@case('K2452', 'Fuel, an INCOMPLETE sheet: ONE line in the bar « Pas de devis : la fiche « Inventé ZZX1 » n’a pas de … » without a button, the decision block silent, and the gesture '
+      '« Compléter la fiche Inventé ZZX1 — Maintenance › Fiches » on the aircraft line (that sheet, on its first missing field)', 'K', tags=('fuel',), designs=('standard',), night=False,
+      rule=_K245_RULE)
+def k2442(c):
+    _k245_open(c, {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-GXXX'}, _K245_SHEET)
+    c.until(f"(document.querySelector('{FUEL} [data-block=result] [data-res]')?.textContent || '').trim().length > 0", timeout=15000, what='the bar says something (red before: its sentence with « Compléter la fiche »; the measure below)')
+    c.wait(500)
+    c.shot(f'K2452_incomplete_{c.width}.png')
+    r = c.js(_K245_READ)
+    c.eq([r['res'], r['resLinks'], r['dec'], r['decLinks']],
+         ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».', 0, '', 0],
+         'the sentence of the table, once, in the bar; no button there; the decision block does not repeat it', what='bar')
+    c.eq([r['gestures'], r['boxText'], r['href']], [1, 'Compléter la fiche Inventé ZZX1 — Maintenance › Fiches', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.tasKt'],
+         'ONE gesture: THAT sheet, on its first missing field', what='gesture')
+    c.check_errors()
+
+
+@case('K2453', 'Fuel below the level « Courant »: the gesture of the aircraft line is greyed off, « — Au niveau Courant (Réglages) », never a link to a closed screen — for a type with no sheet and for an incomplete sheet',
+      'K', tags=('fuel',), designs=('standard',), night=False, rule=_K245_RULE)
+def k2443(c):
+    for what, ac, sheet, label in (('create', {'type': 'ZZ01', 'sheetId': '', 'registration': ''}, None, 'Créer la fiche ZZ01'),
+                                   ('fill', {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-GXXX'}, _K245_SHEET, 'Compléter la fiche Inventé ZZX1')):
+        _k245_open(c, ac, sheet, level=1)
+        c.until(f"(document.querySelector('{FUEL} [data-block=result] [data-res]')?.textContent || '').trim().length > 0", timeout=15000, what='the bar says something (the measure below)')
+        c.wait(500)
+        c.shot(f'K2453_{what}_niveau_{c.width}.png')
+        r = c.js(_K245_READ)
+        c.eq([r['gestures'], r['locked'], r['href'], r['boxText']], [1, 1, None, f'{label} — Au niveau Courant (Réglages)'],
+             f'{what}: one gesture, greyed (aria-disabled), no address, its reason written after it (red before: no gesture)', what=what)
+    c.check_errors()
+
+
+@case('K2454', 'Fuel, an aircraft with its sheet but no departure nor arrival: ONE line « Pas de devis : distance inconnue, renseignez la route ou la distance. » in the bar, no button, the decision block silent, no gesture',
+      'K', tags=('fuel',), designs=('standard',), night=False, rule=_K245_RULE)
+def k2444(c):
+    _k245_open(c, {'type': 'ZZ01', 'sheetId': 'ZZ01', 'registration': 'F-GXXX'}, _K245_FULL, route=False)
+    c.until(f"(document.querySelector('{FUEL} [data-block=result] [data-res]')?.textContent || '').trim().length > 0", timeout=15000, what='the bar says something (red before: « Distance inconnue : … » without « Pas de devis »; the measure below)')
+    c.wait(500)
+    c.shot(f'K2454_distance_{c.width}.png')
+    r = c.js(_K245_READ)
+    c.eq([r['res'], r['resLinks'], r['dec'], r['gestures']], ['Pas de devis : distance inconnue, renseignez la route ou la distance.', 0, '', 0],
+         'the words of « distance inconnue » preceded by « Pas de devis : », once; nothing else', what='bar')
+    c.check_errors()
+
+
+@case('K2455', 'Fuel, the gesture of the aircraft line at the level « Courant » opens Maintenance › Fiches: « Créer la fiche ZZ01 » the creation of the type (to review), « Compléter la fiche » THAT sheet on its first missing field',
+      'K', tags=('fuel', 'aircraft'), designs=('standard',), night=False, rule=_K245_RULE)
+def k2445(c):
+    _k245_open(c, {'type': 'ZZ01', 'sheetId': '', 'registration': ''})
+    c.until(f"!!document.querySelector('{FUEL} a[data-acgesture=create]')", timeout=15000, what='the creation gesture')
+    c.js(f"() => {{ document.querySelector('{FUEL} a[data-acgesture=create]').click(); return true }}")
+    c.until("() => /app=maintenance/.test(location.search) && !!document.querySelector('[data-module=aircraft] [data-sheets] [data-review] [data-do=apply]')", timeout=25000,
+            what='the creation of ZZ01 shown for review in Maintenance › Fiches')
+    c.eq(c.js("() => /^#aircraft/.test(location.hash) || /aircraft/.test(location.hash)"), True, 'on the aircraft screen of Maintenance', what='screen')
+    _k245_open(c, {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-GXXX'}, _K245_SHEET)
+    c.until(f"!!document.querySelector('{FUEL} a[data-acgesture=fill]')", timeout=15000, what='the completion gesture')
+    c.js(f"() => {{ document.querySelector('{FUEL} a[data-acgesture=fill]').click(); return true }}")
+    c.until("() => /app=maintenance/.test(location.search) && !!document.querySelector('[data-module=aircraft] [data-sheets] input[data-path=\"cruise.tasKt\"]')", timeout=25000,
+            what='the editor of ZZX1 on the field « Croisière · TAS (kt) »')
+    c.check_errors()
+
+
+_K245_UNIT = r"""async () => { const SG = await import('/modules/fuel/sheet_gaps.js'), out = {};
+  const tt = i => (a, v = {}) => String(a[i] ?? a[0]).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  const C = { sheet: { id: 'TYPE_ZZ01', icao: 'ZZ01' }, source: {}, perf: null, qIn: {} }, S = { flight: { aircraft: { type: 'ZZ01' } } };
+  out.noSheet = [0, 1, 2, 3].map(i => SG.say(C, 'quote', tt(i), S, SG.editLink, '').main.replace(/[\u202f]/g, ' '));
+  return out }"""
+
+
+@case('K2456', 'The new sentence of the table sheet_gaps: « Pas de devis : pas de fiche pour {type}. » in the four languages', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule=_K245_RULE)
+def k2446(c):
+    c.open('fuel', docs=[], aero=True)
+    c.settle()
+    u = c.js(_K245_UNIT)
+    c.eq(u['noSheet'], ['Pas de devis : pas de fiche pour ZZ01.', 'No quote: no sheet for ZZ01.', 'Keine Berechnung: kein Datenblatt für ZZ01.', 'Sin cálculo: ninguna ficha para ZZ01.'],
+         'the entry of the table, in each language, the type filled in', what='four languages')
+    c.check_errors()
+
+
+_K257_WANT = {'fr': 'Pas de route calculée : le vol est compté en ligne droite de LFXC à LFXD.',
+              'en': 'No route computed: the flight is counted on the straight line from LFXC to LFXD.',
+              'de': 'Keine Route berechnet: der Flug wird auf der Geraden von LFXC nach LFXD gerechnet.',
+              'es': 'Ninguna ruta calculada: el vuelo se cuenta en línea recta de LFXC a LFXD.'}
+
+
+@case('K2457', 'Fuel, an EMPTY route between two aerodromes already counts as a direct everywhere (the distance of the quote, the Map, « DCT » in the flight plan): no « Route directe » button, '
+      'and the sentence says it without jargon: « Pas de route calculée : le vol est compté en ligne droite de LFXC à LFXD. »', 'K', tags=('fuel', 'maps'), designs=('standard',), langs4=True,
+      rule="The ergonomist, 22 Dec 2026: « Route directe » — the fact first: with an empty route the quote is computed on the straight line, the Map draws it, the plan carries DCT, so no button; "
+           "the sentence loses « la case 15 porte DCT »; invented aerodromes LFXC, LFXD (the shipped list of K2365)")
+def k2447(c):
+    c.context.route('**/frame/aerodb/airports_extract.json', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_K2365_LIST)))
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': '', 'dep': '', 'arr': '', 'altn': ''}, 'level': {'ft': 5000}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']])
+    c.until(f"!!document.querySelector('{FUEL} input[data-k=arr]')", timeout=10000, what='step Flight')
+    for k, v in (('dep', 'LFXC'), ('arr', 'LFXD')):
+        c.page.fill(f'{FUEL} input[data-k={k}]', v)
+    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    wait_quote(c)
+    # the fact: the straight line carries the quote, the flight and the flight plan (a text of the route stays empty)
+    d = c.until_doc('pilot/ABC/current_flight.json', lambda d: len(((d or {}).get('route') or {}).get('points') or []) >= 2 and ((d or {}).get('route') or {}).get('distanceNm', 0) > 0,
+                    'the flight carries its two points and a distance')
+    # measured, not guessed: the route field is never left empty — Fuel itself writes « LFXC LFXD » (the two codes) once the departure and the arrival are known
+    c.eq([d['route'].get('text', ''), [p['id'] for p in d['route']['points']]], ['LFXC LFXD', ['LFXC', 'LFXD']], 'the flight has the departure and the arrival as its two points; the route field holds the two codes by itself', what='points')
+    c.ok(30 <= d['route']['distanceNm'] <= 80, d['route']['distanceNm'], 'the distance is the straight line LFXC → LFXD (about 53 NM)')
+    to_step(c, 1)   # the Route step, where the line of the flight plan is seen (F288)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fpldirect]')", timeout=10000, what='the line of the direct before « Copier pour Eurocontrol »')
+    c.js(f"document.querySelector('{FUEL} [data-fpl] details[data-fplfold]').open = true")
+    c.eq(bool(re.search(r'DCT', c.text(f'{FUEL} [data-fpl] [data-fpltext]') or '')), True, 'the flight plan carries DCT', what='DCT')
+    c.js(f"document.querySelector('{FUEL} [data-fpl] [data-fpldirect]').scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2457_route_vide_{c.width}_{c.lang}.png')
+    line = norm(c.text(f'{FUEL} [data-fpl] [data-fpldirect]') or '')
+    want = _K257_WANT[c.lang]
+    c.ok(line.startswith(norm(want)), line, 'the sentence: no route computed, counted on the straight line from LFXC to LFXD (red before: « Aucune route calculée … la case 15 porte « DCT »)')
+    c.ok('DCT' not in line and not re.search(r'\b15\b', line[:len(norm(want))]), line, 'no jargon: neither « DCT » nor « case 15 » in the sentence')
+    c.eq(c.js(f"[...document.querySelectorAll('{FUEL} button, {FUEL} a.f-btn')].filter(b => /Route directe|Direct route|Direktroute|Ruta directa/i.test(b.textContent)).length"), 0,
+         'no « Route directe » button: nothing is missing without a typed route', what='no button')
+    # the Map draws the direct
+    c.open('maps', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
+    c.until("() => !!window.__mp.S.drawn && (window.__mp.S.route?.points || []).length >= 2", timeout=15000, what='the Map draws the direct')
+    c.check_errors()

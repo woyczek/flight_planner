@@ -260,7 +260,7 @@ tienen.
 ## Fichas de rendimiento <a id="fuel-sheets"></a>
 
 La pestaña «Fichas» empieza con la misma búsqueda de aeronave que el paso Vuelo (el campo «Ficha, matrícula, indicativo o tipo»: un resultado tocado pasa a ser la aeronave del vuelo). Luego lista las fichas de la compañía (primero las de los tipos de la flota de la compañía actual, las demás plegadas en «Otras fichas»; la búsqueda también da primero sus matrículas), compartidas con todos sus dispositivos, **en solo lectura**: se
-modifican en Mantenimiento › Aeronaves, pestaña «Fichas». Están ordenadas por categoría (helicópteros, turbohélices,
+modifican en Mantenimiento › Fichas. Están ordenadas por categoría (helicópteros, turbohélices,
 reactores, pistón, otros); cada tipo que usa la compañía (flota, referencia) y aún no tiene ficha figura también,
 «rendimientos por completar», con «Crear en Mantenimiento». Cada ficha dice lo que le falta, por familia («Por completar:
 regímenes, velocidades, crucero, rodaje, pista»); «completa» cuando no falta nada; la del vuelo lleva «usada para este vuelo».

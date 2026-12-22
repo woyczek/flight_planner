@@ -207,7 +207,7 @@ Flugfläche, Steig- und Sinkprofil — wird geteilt: Karte und Bericht haben ihn
 ## Leistungsdatenblätter <a id="fuel-sheets"></a>
 
 Der Reiter „Datenblätter“ beginnt mit derselben Luftfahrzeugsuche wie der Schritt Flug (das Feld „Datenblatt, Kennzeichen, Rufzeichen oder Typ“: ein angetipptes Ergebnis wird das Luftfahrzeug des Flugs). Danach listet er die Datenblätter der Gesellschaft (zuerst die der Typen der Flotte der aktuellen Gesellschaft, die übrigen eingeklappt unter „Weitere Datenblätter“; auch die Suche nennt ihre Kennzeichen zuerst), geteilt mit allen ihren Geräten, **nur lesbar**: Sie
-werden in Wartung › Luftfahrzeuge, Reiter „Datenblätter“ bearbeitet. Sie sind nach Kategorie sortiert (Hubschrauber,
+werden in Wartung › Datenblätter bearbeitet. Sie sind nach Kategorie sortiert (Hubschrauber,
 Turboprops, Strahlflugzeuge, Kolbenmotoren, Andere); jeder von der Gesellschaft genutzte Typ (Flotte, Referenz) ohne
 Datenblatt steht ebenfalls dort, „Leistungen einzutragen“, mit „In der Wartung anlegen“. Jedes Datenblatt sagt, was fehlt,
 nach Familie („Zu ergänzen: Drehzahlen, Geschwindigkeiten, Reiseflug, Rollen, Piste“); „vollständig“, wenn nichts fehlt;

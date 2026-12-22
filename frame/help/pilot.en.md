@@ -254,7 +254,7 @@ it.
 ## Performance sheets <a id="fuel-sheets"></a>
 
 The "Sheets" tab starts with the same aircraft search as the Flight step (the field "Sheet, registration, callsign or type": a result tapped becomes the flight’s aircraft). It then lists the company’s sheets (those of the types of the current airline’s fleet first, the others in "Other sheets", folded; the search also gives its registrations first), shared with all its devices, **read-only**: they are edited in
-Maintenance › Aircraft, "Sheets" tab. They are sorted by category (helicopters, turboprops, jets, piston engines, others);
+Maintenance › Sheets. They are sorted by category (helicopters, turboprops, jets, piston engines, others);
 every type used by the company (fleet, reference) that has no sheet yet is listed too, "performance to fill in", with
 "Create in Maintenance". Each sheet says what it lacks, by family ("To complete: rpm, speeds, cruise, taxi, runway"),
 "complete" when nothing is missing; the sheet of the flight reads "used for this flight".

@@ -327,6 +327,16 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   « <nom> » n'a pas de <champ>. » (the name of the sheet: a sheet belongs to a type) / « Pas de devis : … », the fields by their labels of the sheet screen word for word (PROFILE_FIELDS
   translated by FIELD_TX), three at most then « et n autres », then « Compléter la fiche » (the editor of THAT sheet, `field=` the first
   one). No sheet (a type estimate): the phrase of today, then « Créer la fiche ».
+  **The « bandeau » (the ergonomist, 22 Dec 2026; K2450–K2457)**: ONE place, the result bar stuck at the bottom, and never a button there. Nothing
+  chosen (no aircraft): the bar is not drawn and the decision block is empty (the Aircraft field says « Aucun aéronef : cherchez-le. »). An aircraft
+  with no quote possible: ONE line « Pas de devis : {cause courte} » — the sentence of `sheet_gaps.js` (« … la fiche {nom} n'a pas de {champs}. »; a type
+  with no sheet, `quoteNoSheet`: « … pas de fiche pour {type}. »; no departure or arrival: « … distance inconnue, renseignez la route ou la distance. »);
+  the decision block does not repeat it. The gesture lives on the aircraft line of the Vol block, below the field, at the place of « Créer la fiche
+  ZZZC — Maintenance › Fiches » of the common field, ONE at a time (`SG.gestureHtml`, `acGesture` in module.js): no sheet → « Créer la fiche {TYPE} —
+  Maintenance › Fiches » (`?new=<type>`); incomplete sheet → « Compléter la fiche {nom} — Maintenance › Fiches » (`?sheet=<id>&field=<first>`); under the
+  level « Courant »: greyed off (`data-locked="level"`), « — Au niveau Courant (Réglages) », never a link to a closed screen. An EMPTY route already counts as a
+  direct everywhere (the route field is filled with the two codes by Fuel itself; the distance, the Map and item 15 « DCT » follow): no « Route directe »
+  button; the line before « Copier pour Eurocontrol » says « Pas de route calculée : le vol est compté en ligne droite de {dep} à {arr}. » and the length.
 - **Aerodromes**: departure, arrival, alternate. Each field is a search (F48): from two characters, seven aerodromes with a
   four-character code at most, in this order (SOG-0158, after the refusal at acceptance of 10 Nov, F121). What `aerodb.suggest` finds
   across every published zone without opening it (its light index): the codes that start with the text (« LFP »); a **country** by its

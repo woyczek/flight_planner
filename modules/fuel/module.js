@@ -118,6 +118,7 @@ import {
 } from './procedures.js'; // la carte « Procédures » (choix, lecture, OFP) : voir l'interface en tête de ce fichier
 import {
   createAircraftField,
+  levelReason,
   ORIGINS
 } from '../../frame/lib/aircraft_field.js'; // alpha 7 (l'ergonome, 21 déc. 2026) : le champ d'aéronef commun
 import {
@@ -200,6 +201,7 @@ const TX = {
     estimate: ['estimation du type', 'type estimate', 'Typschätzung', 'estimación del tipo']
   },
   otherType: ['Autre type (code OACI)…', 'Other type (ICAO code)…', 'Anderer Typ (ICAO-Code)…', 'Otro tipo (código OACI)…'],
+  // plus lu par l'écran (l'ergonome, 22 déc. 2026 : rien n'est choisi, rien n'est dit) ; gardé seulement parce que M41 (tests/v3/cases/aircraft.py) lit ses mots
   noSheet: ['Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).',
     'No sheet: create one in Maintenance › Sheets, or choose a type (estimate).',
     'Kein Datenblatt: eines in Wartung › Datenblätter anlegen oder einen Typ wählen (Schätzung).',
@@ -670,11 +672,12 @@ const TX = {
   fplStaleLevel: ['Route calculée pour le FL{c} : le vol est au FL{f}.', 'Route computed for FL{c}: the flight is at FL{f}.',
     'Route für FL{c} berechnet: der Flug ist auf FL{f}.', 'Ruta calculada para el FL{c}: el vuelo está en el FL{f}.'
   ],
-  // SOG-0529 (2) : une route qui n'est qu'un direct (case 15 « DCT ») — ce qu'il faut faire ; puis sa longueur
-  fplDirect: ['Aucune route calculée entre {dep} et {arr} : calculez-en une ou saisissez-la (la case 15 porte « DCT »).',
-    'No route computed between {dep} and {arr}: compute one or type it (item 15 carries « DCT »).',
-    'Keine Route zwischen {dep} und {arr} berechnet: berechnen oder eingeben (Feld 15 enthält „DCT“).',
-    'Ninguna ruta calculada entre {dep} y {arr}: calcule una o escríbala (la casilla 15 lleva «DCT»).'
+  // SOG-0529 (2) : une route qui n'est qu'un direct — la route vide porte déjà départ → arrivée : le devis, la Carte et le plan de vol (« DCT »)
+  // la comptent en ligne droite ; la phrase le dit, puis sa longueur (l'ergonome, 22 déc. 2026 : pas de bouton « Route directe », ni « case 15 » ni « DCT »)
+  fplDirect: ['Pas de route calculée\u202f: le vol est compté en ligne droite de {dep} à {arr}.',
+    'No route computed: the flight is counted on the straight line from {dep} to {arr}.',
+    'Keine Route berechnet: der Flug wird auf der Geraden von {dep} nach {arr} gerechnet.',
+    'Ninguna ruta calculada: el vuelo se cuenta en línea recta de {dep} a {arr}.'
   ],
   // sa longueur seulement, sans prédiction (le relais : rien d'inventé) ; le jugement, s'il existe, est celui du contrôle de route
   fplDirectLong: ['Un direct de {d} NM ; les directs sont limités par Eurocontrol selon la région.',
@@ -2845,6 +2848,8 @@ const STYLE = `
 /* le champ d'aéronef commun (alpha 7) : un champ, son appareil dit dessous, sa liste posée par-dessus ; le texte d'exemple en casse normale */
 [data-module="fuel"] .fu-acfield{position:relative;grid-template-columns:minmax(0,26em);margin-bottom:8px}
 [data-module="fuel"] .fu-acfield input::placeholder{text-transform:none}
+/* le geste de la fiche (« Créer la fiche … — Maintenance › Fiches » / « Compléter la fiche … ») : sous la ligne de l'aéronef, à la ligne au lieu de se couper */
+[data-module="fuel"] .fu-acgesture{font-size:var(--sog-fs-small,.9em);line-height:1.35}
 /* la liste dit « Aucun aéronef ne correspond. » : la ligne d'état sous le champ (« Aucun aéronef : cherchez-le. ») se tait le temps qu'elle est ouverte (l'ergonome, 21 déc. 2026) */
 [data-module="fuel"] .fu-acfield:has([data-acsug]:not([hidden]) [data-note="none"]) [data-acline]{visibility:hidden}
 [data-module="fuel"] .fu-svg{display:block;max-width:100%;height:auto;touch-action:manipulation}
@@ -3005,6 +3010,7 @@ function renderPlanBody() {
       <!-- SOG-0131 (a) : l'aéronef en premier (rien ne se calcule sans lui) -->
       <div class="f-grid fu-acfield" data-block="aircraft">
         <label class="f-field">${esc(tt(TX.aircraft))}<input data-k="ac" class="fu-code" value="${esc(acValue())}" placeholder="${esc(tt(TX.acSearch))}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-acsug"><small class="fu-acname" data-acline></small></label>
+        <div class="fu-acgesture" data-acgesture-box hidden></div>
         <div class="fu-sug" id="fu-acsug" data-acsug role="listbox" aria-label="${esc(tt(S.ACF?.texts.listLabel || TX.aircraft))}" hidden></div>
       </div>
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
@@ -4389,6 +4395,7 @@ function acSelected() {
   line.textContent = sheet ? [...new Set([a.type || sheet.icao, a.callsign].filter(x => x && x !== acValue()))].concat(TX.origins[origin] ?
     tt(TX
       .origins[origin]) : [], via ? tt(TX.via[via]) : []).join(' · ') : tt(TX.acNone);
+  SG.gestureBox(S, tt, maintenanceLink, esc, levelReason); // l'ergonome, 22 déc. 2026 : LE geste de la fiche, sous la ligne de l'aéronef
 }
 
 /** Le libellé de la date du vol : « Date du vol » et sa précision « (heure locale de l'appareil) » dans un span que le module étroit ne
@@ -9299,9 +9306,8 @@ function refresh(now = false) {
   })));
   // décision du niveau
   const dec = $('[data-dec]');
-  if (!sheet) dec.innerHTML = nb ? '' : `<p class="f-muted">${esc(tt(TX.noSheet))}</p><p data-nosheet-go><a class="f-btn" href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a></p>`;
-  else if (!C.perf) dec.innerHTML = SG.gapHtml(C, 'level', tt, S, maintenanceLink, esc) || `<p class="f-muted">${esc(tt(TX.noModel))}</p>`;
-  else if (!q) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.noDistance))}</p>`;
+  // l'ergonome, 22 déc. 2026 : la phrase du devis est dite UNE fois, dans la barre du résultat ; ici rien (ni phrase, ni bouton) tant que le devis manque
+  if (!sheet || !q) dec.innerHTML = '';
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
   else dec.innerHTML = decisionSvg(C, dec) + `<div class="fu-legend">
       <span><span class="f-dot" style="background:var(--sog-chart-3)"></span>${esc(tt(TX.leastFuel, { fl: flTxt(D.best.h), f: fuelTxt(D.best.fuel, unit) }))}</span>
@@ -9313,9 +9319,13 @@ function refresh(now = false) {
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
   const res = $('[data-block="result"] > [data-res]');
-  res.parentElement.hidden = nb && !q; // résultat collant (SOG-0048) ; sans base, pas de barre (lot B)
-  if (!q) res.innerHTML = nb ? '' : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc) || `<span class="f-muted">${esc(tt(sheet ? TX.noDistance : TX.noSheet))}</span>${sheet ? '' : ` <a class="f-btn" data-nosheet-go href="?app=maintenance#aircraft?view=sheets">${esc(tt(TX.createInMaint))}</a>`}`;
-  else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc); // le champ manquant nommé
+  // résultat collant (SOG-0048) ; sans base, pas de barre (lot B) ; sans aéronef non plus (le champ le dit)
+  res.parentElement.hidden = !q && (nb || !sheet);
+  // l'ergonome, 22 déc. 2026 : rien de choisi, rien de dit ; sinon UNE ligne « Pas de devis : {cause courte} », sans bouton (le geste est sur la ligne de l'aéronef)
+  if (!q) res.innerHTML = nb || !sheet ? '' : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc, true) || SG.noSheetHtml(C, tt, S, esc) ||
+    `<span class="f-warn" data-nodistance>${esc(tt(SG.TX.quoteNoDistance))}</span>`;
+  else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc,
+    true); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
         .blockHigh),
