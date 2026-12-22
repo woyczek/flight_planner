@@ -847,6 +847,17 @@ def l1408(c):
     c.ok(c.text('[data-planches] [data-groups]').strip() != '', c.text('[data-planches] [data-groups]'), 'an airfield without a chart: the list says so')
     if c.lang == 'fr':
         c.until("/ni aucune autre carte de LFXZ/.test(document.body.textContent)", what='and the note says it')
+    # `&hand=1` with a chart: it opens in the hand calibration (once); without the flag, or without a chart, nothing is opened by hand
+    plain = [card('vac', 'LFXC', 'ADC', 'uncalibrated', cause='no-auto', name='Plan de sol inventé')]
+    for suffix, opened in (('&hand=1', True), ('', False), ('&hand=2', False)):
+        _open(c, cards=plain, path=f'data?view=planches&icao=LFXC&sha={SHA["vac"]}&page=1{suffix}')
+        c.settle()
+        c.eq(c.js("!!document.querySelector('[data-planches] [data-scale]')"), opened, f'the address {suffix or "without hand"}: the hand calibration is {"open" if opened else "not open"}')
+        if opened:
+            _shot(c, 'L1408_calage_a_la_main')
+    _open(c, cards=plain, path='data?view=planches&icao=LFXC&hand=1')
+    c.settle()
+    c.eq(c.js("!!document.querySelector('[data-planches] [data-scale]')"), False, 'an airfield alone never opens a calibration by hand')
     # a value of the wrong form is ignored
     _open(c, path='data?view=planches&icao=%3Cb%3E&sha=zz&page=-1')
     got = c.js("""() => ({ q: document.querySelector('[data-planches] [data-q]').value, ads: [...document.querySelectorAll('[data-planches] .pl-ad b')].map(b => b.textContent) })""")

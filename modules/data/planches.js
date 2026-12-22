@@ -1434,6 +1434,7 @@ async function load() {
   me.kept = await readKept(A);
   if (V !== me) return;
   drawKept();
+  let handKey = ''; // la carte que l'adresse a fait choisir, si elle est à ouvrir à la main
   if (me.linked) {
     // l'adresse désignait une carte (le lien de la Carte) : sa puce, son terrain et elle-même, y compris sous « Vérifiées » ou « Refusées » ;
     // absente de la file : le terrain filtré, sa première puce non vide et UNE note qui le dit (jamais une liste vide sans phrase)
@@ -1443,6 +1444,7 @@ async function load() {
     if (w) {
       me.chip = M.chipOf(w);
       me.key = M.keyOf(w);
+      if (me.hand) handKey = me.key;
       me.detail = true;
       if (w.status === 'nogrid') me.open.add(w.icao);
     } else {
@@ -1456,7 +1458,7 @@ async function load() {
       });
     }
     me.want = '';
-  }
+  } else me.hand = false; // l'adresse ne désignait pas de carte du lien : rien à ouvrir à la main
   const list = shownList(),
     kept = list.some(c => M.keyOf(c) === me.key) ? me.key : list[0] ? M.keyOf(list[0]) : '';
   me.key = '';
@@ -1465,6 +1467,10 @@ async function load() {
     open: me.detail
   });
   else draw();
+  // l'adresse demandait le calage à la main de CETTE carte : il s'ouvre une fois, si la carte l'offre et si c'est bien elle qui est choisie
+  const byHandNow = me.hand && V === me && me.key === handKey && M.gesturesOf(cardOf(me.key) || {}).includes('byHand');
+  me.hand = false;
+  if (byHandNow) await byHand();
 }
 
 /** Le vol en cours du pilote (pour mettre ses terrains en tête) : lu du document du poste, rien n'en est écrit. */
@@ -1478,7 +1484,7 @@ async function flightOf(ctx) {
   } : null;
 }
 
-/** Ce que l'adresse désigne : `&icao=LFXA` (le terrain filtré) et, avec `&sha=<64 hex>` et `&page=2` (1 par défaut), la carte choisie (`&drawing=plan` : le plan du terrain de cette page). Une valeur qui n'a
+/** Ce que l'adresse désigne : `&icao=LFXA` (le terrain filtré) et, avec `&sha=<64 hex>` et `&page=2` (1 par défaut), la carte choisie (`&drawing=plan` : le plan du terrain de cette page ; `&hand=1` : ouverte en calage à la main). Une valeur qui n'a
  *  pas la forme attendue est ignorée sans un mot (l'adresse n'est pas une donnée fiable) ; une carte qui n'est plus dans la file laisse la page sur le terrain. */
 function wantOf(query) {
   const icao = String(query?.icao ?? '').toUpperCase(),
@@ -1487,11 +1493,14 @@ function wantOf(query) {
     plan = query?.drawing === 'plan' ? ':plan' : '';
   if (!/^[A-Z0-9]{2,5}$/.test(icao)) return {
     icao: '',
-    key: ''
+    key: '',
+    hand: false
   };
+  const key = /^[0-9a-f]{64}$/.test(sha) && Number.isInteger(page) && page >= 1 && page <= 2000 ? `${sha}:${page}:${icao}${plan}` : '';
   return {
     icao,
-    key: /^[0-9a-f]{64}$/.test(sha) && Number.isInteger(page) && page >= 1 && page <= 2000 ? `${sha}:${page}:${icao}${plan}` : ''
+    key,
+    hand: !!key && query?.hand === '1' // le calage à la main ne s'ouvre que sur UNE carte désignée, jamais sur un terrain seul
   };
 }
 
@@ -1513,6 +1522,7 @@ export async function mountPlanches(el, ctx) {
     type: 'all',
     q: want.icao, // le terrain de l'adresse (&icao=), dans le champ de recherche
     want: want.key, // la carte de l'adresse (&sha=&page=), choisie à la première lecture de la file
+    hand: want.hand, // `&hand=1` : une fois choisie, la carte s'ouvre en calage à la main (une seule fois, à l'ouverture)
     linked: !!want.icao, // l'adresse désigne un terrain : la première lecture de la file s'y place
     open: new Set(),
     key: '',
