@@ -681,10 +681,12 @@
       provider: 'enr51',
       args: [],
       readable: true,
-      label: L4('ENR 5.1 de l’AIP de France (SIA) : nature du danger, organisme et conditions des zones P, R, D',
-        'AIP France ENR 5.1 (SIA): nature of the danger, authority and conditions of the P, R, D areas',
-        'AIP Frankreich ENR 5.1 (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete',
-        'ENR 5.1 del AIP de Francia (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D'),
+      label: L4(
+        'ENR 5.1 et 1.7, et les cinq pages des routes de l’eAIP de France (SIA) : nature du danger, organisme et conditions des zones P, R, D, tableau des niveaux, routes',
+        'ENR 5.1 and 1.7, and the five route pages of the French eAIP (SIA): nature of the danger, authority and conditions of the P, R, D areas, table of levels, routes',
+        'ENR 5.1 und 1.7 sowie die fünf Streckenseiten des französischen eAIP (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete, Tabelle der Flugflächen, Strecken',
+        'ENR 5.1 y 1.7, y las cinco páginas de rutas del eAIP de Francia (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D, tabla de niveles, rutas'
+      ),
       gives: L4(
         'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et la page ENR 1.7 (SOG-0530) : le tableau des niveaux de croisière, lu pour le contrôle du niveau.',
         'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and the ENR 1.7 page (SOG-0530): the table of cruising levels, read for the level check.',

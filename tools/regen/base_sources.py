@@ -178,10 +178,10 @@ SOURCES = {
             'UK Mil AIP — ENR 5.2: Tiefflug, VATA, Luftbetankung (AARA)',
             'UK Mil AIP — ENR 5.2: baja altura, VATA, reabastecimiento (AARA)'), link='https://www.aidu.mod.uk/aip/aipVolumes.html', provider='ukmil'),
     'enr51': _src('download', (
-            'ENR 5.1 de l’AIP de France (SIA) : nature du danger, organisme et conditions des zones P, R, D',
-            'AIP France ENR 5.1 (SIA): nature of the danger, authority and conditions of the P, R, D areas',
-            'AIP Frankreich ENR 5.1 (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete',
-            'ENR 5.1 del AIP de Francia (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D'), link='https://www.sia.aviation-civile.gouv.fr/', provider='enr51'),
+            'ENR 5.1 et 1.7, et les cinq pages des routes de l’eAIP de France (SIA) : nature du danger, organisme et conditions des zones P, R, D, tableau des niveaux, routes',
+            'ENR 5.1 and 1.7, and the five route pages of the French eAIP (SIA): nature of the danger, authority and conditions of the P, R, D areas, table of levels, routes',
+            'ENR 5.1 und 1.7 sowie die fünf Streckenseiten des französischen eAIP (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete, Tabelle der Flugflächen, Strecken',
+            'ENR 5.1 y 1.7, y las cinco páginas de rutas del eAIP de Francia (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D, tabla de niveles, rutas'), link='https://www.sia.aviation-civile.gouv.fr/', provider='enr51'),
     'dfs': _src('download', (
             'DFS — routes ATS, points, balises, espaces, terrains et pistes de l’Allemagne (AIXM 5.1, jeux « ED Routes », « ED Waypoints », « ED Navaids », « ED Airspace », « ED AirportHeliport », « ED Runway »)',
             'DFS — Germany ATS routes, points, navaids, airspaces, aerodromes and runways (AIXM 5.1, datasets “ED Routes”, “ED Waypoints”, “ED Navaids”, “ED Airspace”, “ED AirportHeliport”, “ED Runway”)',
