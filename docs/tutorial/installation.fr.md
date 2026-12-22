@@ -3,326 +3,355 @@
 *[English version](installation.en.md) · [Mac et Linux](installation.mac-linux.fr.md)*
 
 Cette page vous mène de rien à votre premier vol tracé sur la carte. Il ne vous faut **aucun compte**, **aucun mot de
-passe**, et vous **ne tapez aucune commande**. Chaque étape est une seule chose à faire. Après elle, la page dit ce que
-vous devez voir, et quoi faire si vous ne le voyez pas.
+passe**, et vous **ne tapez aucune commande** : au plus une **lettre** (« o », pour dire oui), suivie de la touche
+Entrée, quand une fenêtre noire vous pose une question. Chaque étape est une seule chose à faire. Après elle, la page
+dit ce que vous devez voir, et quoi faire si vous ne le voyez pas.
 
-Certaines étapes font attendre. La page dit ce que vous verrez pendant l’attente. Elle ne donne aucune durée : le temps
-dépend de votre ordinateur et de votre connexion à Internet, et personne ne l’a encore mesuré.
+Certaines étapes font attendre. La page dit ce que vous verrez pendant l'attente. Elle ne donne aucune durée : le temps
+dépend de votre ordinateur et de votre connexion à Internet, et personne ne l'a encore mesuré.
 
-## Ce qu’il vous faut
+## Ce qu'il vous faut
 
 - Un ordinateur sous **Windows 10 ou Windows 11**. (Sous Mac ou Linux, lisez plutôt
   [cette page](installation.mac-linux.fr.md).)
 - Un **navigateur**. Un navigateur est le programme qui sert à visiter des sites web : Chrome, Edge, Firefox… La suite
-  s’y ouvre. Testé avec Chrome et Edge.
+  s'y ouvre. Testé avec Chrome et Edge.
 - Une **connexion à Internet**.
-- Vous pouvez vous arrêter après n’importe quelle étape et revenir plus tard, sauf au milieu d’une attente.
+- Vous pouvez vous arrêter après n'importe quelle étape et revenir plus tard, sauf au milieu d'une attente.
 
 ## Étape 1. Télécharger le fichier
 
-Ouvrez la page de téléchargement du projet, celle qu’on vous a donnée. Repérez le fichier dont le nom commence par
+Ouvrez la page de téléchargement du projet, celle qu'on vous a donnée. Repérez le fichier dont le nom commence par
 `xplane-web-suite-` et finit par `.zip`, par exemple `xplane-web-suite-6.0.0-alpha.7.zip`. Cliquez dessus. Votre
-navigateur l’enregistre, le plus souvent dans le dossier **Téléchargements** (un dossier est un endroit où des fichiers
+navigateur l'enregistre, le plus souvent dans le dossier **Téléchargements** (un dossier est un endroit où des fichiers
 sont rangés ensemble).
 
 Un fichier `.zip` est un dossier écrasé dans un seul fichier, comme des habits pressés dans un sac.
 
-**Prenez ce fichier, pas les deux qui s’appellent « Source code ».** La page liste aussi « Source code (zip) » et
+**Prenez ce fichier, pas les deux qui s'appellent « Source code ».** La page liste aussi « Source code (zip) » et
 « Source code (tar.gz) » : ce ne sont pas la suite et elles ne démarreront pas.
 
-**Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur. Si votre navigateur demande s’il
-faut le conserver, conservez-le. Si vous ne le trouvez pas : ouvrez l’**Explorateur de fichiers** (l’icône de dossier
-dans la barre en bas de l’écran), puis **Téléchargements** dans la colonne de gauche.
+**Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur. Si votre navigateur demande s'il
+faut le conserver, conservez-le. Si vous ne le trouvez pas : ouvrez l'**Explorateur de fichiers** (l'icône de dossier
+dans la barre en bas de l'écran), puis **Téléchargements** dans la colonne de gauche.
 
 ## Étape 2. Dézipper le fichier
 
 « Dézipper » veut dire sortir le dossier de son sac. Dans **Téléchargements**, faites un **clic droit** sur le fichier
 zip (un clic avec le bouton droit de la souris), choisissez **Extraire tout…**, puis cliquez sur **Extraire**.
 
-**Vous devez voir** un nouveau dossier nommé `xplane-web-suite-6.0.0-alpha.7` s’ouvrir tout seul, avec des fichiers et
-des dossiers dedans.
+**Vous devez voir** un nouveau dossier nommé `xplane-web-suite-6.0.0-alpha.7` s'ouvrir tout seul, avec des fichiers et
+des dossiers dedans. **Vous devez voir le fichier `lancer` dans cette fenêtre.** Si vous ne voyez qu'un seul dossier
+(du même nom), ouvrez-le : c'est dedans.
 
-Si vous ne voyez que le fichier zip et une fenêtre qui ressemble à un dossier mais s’appelle encore « Dossier
+Si vous ne voyez que le fichier zip et une fenêtre qui ressemble à un dossier mais s'appelle encore « Dossier
 compressé », vous avez ouvert le sac sans rien en sortir : revenez en arrière et choisissez **Extraire tout…**.
-Ne lancez rien depuis l’intérieur du sac : le lanceur de l’étape suivante ne trouverait pas ses autres fichiers.
+Ne lancez rien depuis l'intérieur du sac : le lanceur de l'étape suivante ne trouverait pas ses autres fichiers.
 
 ## Étape 3. Démarrer le lanceur
 
-Le **lanceur** est le petit programme qui démarre la suite à votre place. Dans le dossier que vous venez d’ouvrir,
+Le **lanceur** est le petit programme qui démarre la suite à votre place. Dans le dossier que vous venez d'ouvrir,
 repérez le fichier nommé `lancer` (Windows peut cacher sa fin `.cmd` ; son type dit « Script de commande Windows »).
 **Double-cliquez** dessus (deux clics rapides avec le bouton gauche).
 
-**Vous devez voir** soit une fenêtre noire avec du texte blanc (passez à l’étape 5), soit une fenêtre de Windows qui
-pose une question (passez à l’étape 4).
+**Vous devez voir** soit une fenêtre noire avec du texte blanc (passez à l'étape 5), soit une fenêtre de Windows qui
+pose une question (passez à l'étape 4).
 
 Si rien ne se passe au bout de quelques secondes, double-cliquez une seule fois de plus : deux fenêtres noires se
 gêneraient.
 
-## Étape 4. Répondre à Windows, s’il pose une question
+## Étape 4. Répondre à Windows, s'il pose une question
 
-Votre fichier vient d’Internet : Windows peut donc demander si vous lui faites confiance. C’est Windows qui veille sur
-vous. Le fichier est celui que vous avez téléchargé à l’étape 1.
+Votre fichier vient d'Internet : Windows peut donc demander si vous lui faites confiance. C'est Windows qui veille sur
+vous. Le fichier est celui que vous avez téléchargé à l'étape 1.
 
 - Si une fenêtre dit que Windows **a protégé votre ordinateur** : cliquez sur **Informations complémentaires**, puis
   sur **Exécuter quand même**.
 - Si une fenêtre demande si vous voulez ouvrir ou exécuter ce fichier : cliquez sur **Ouvrir** ou **Exécuter**.
-- Si aucune fenêtre ne demande rien, passez à l’étape 5.
+- Si aucune fenêtre ne demande rien, passez à l'étape 5.
 
-Nous n’avons pas relevé les mots exacts sur chaque version de Windows. Si votre fenêtre dit autre chose, dites-nous ce
-qu’elle dit.
+Nous n'avons pas relevé les mots exacts sur chaque version de Windows. Si votre fenêtre dit autre chose, dites-nous ce
+qu'elle dit.
 
-## Étape 5. Attendre, et laisser la fenêtre noire ouverte
+## Étape 5. Répondre à la fenêtre noire, si elle pose une question
 
-Une fenêtre noire affiche des lignes de texte blanc. C’est le lanceur au travail : ses lignes sont écrites en français,
-et la page que vous allez utiliser suit la langue de votre navigateur. Ne faites rien. Laissez défiler les lignes.
+La fenêtre noire affiche des lignes de texte blanc : c'est le lanceur au travail. Dans deux cas, **elle s'arrête et vous
+pose une question** : elle ne fait rien sans votre accord. Si elle n'en pose aucune, passez à l'étape 6. Voici quoi
+répondre :
+
+- **Python** (la question parle de Python et de winget) : répondez **o**. La suite en a besoin.
+- **Lecture des PDF** (la question parle des PDF) : répondez **o** si vous voulez voir les cartes d'aérodromes sur la
+  Carte. Sinon, appuyez seulement sur Entrée.
+
+Une fenêtre noire ne se clique pas : on lui répond au clavier. Tapez la **lettre du oui**, puis appuyez sur la touche
+**Entrée**. La lettre dépend de la langue : **o** en français, **y** en anglais, **j** en allemand, **s** en espagnol.
+Toute autre réponse, ou aucune réponse, veut dire non. La lettre en capitale dans la question (« N ») est la réponse
+prise si vous appuyez seulement sur Entrée, c'est-à-dire non.
+
+**Si votre ordinateur n'a pas Python.** La suite a besoin d'un programme appelé Python (c'est le langage dans lequel la
+suite est écrite). S'il manque, la fenêtre écrit « Python n'est pas installe sur ce poste. La suite en a besoin. », puis
+« L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ? », puis la question « [o/N - y/N - j/N -
+s/N] ». La fenêtre écrit la question quatre fois, une par langue : lisez celle de votre langue. Si vous tapez **o** puis
+Entrée, Windows installe Python pour vous.
+
+**Pour la lecture des PDF.** Si les petits programmes qui lisent les fichiers PDF manquent, la fenêtre écrit « Lecture des
+PDF : des bibliothèques Python facultatives manquent (cartes VAC, procédures du Royaume-Uni). Cette proposition n'est
+faite qu'une fois. » (une carte VAC est la carte d'approche à vue d'un aérodrome, un fichier PDF). Elle dit ce qui serait
+installé et d'où il viendrait (PyPI, le magasin public des programmes Python), puis pose la question : « Vous seul
+répondez, dans cette fenêtre. Installer la lecture des PDF maintenant ? … [o/N] ». Si vous répondez non, ou ne répondez
+pas, rien n'est installé et la proposition n'est pas refaite : la deuxième partie de cette page vous permet d'installer
+la lecture des PDF plus tard.
+
+**Vous devez voir** la lettre que vous avez tapée après la question, puis des lignes qui défilent. Si la fenêtre se termine
+par une erreur au lieu de continuer, recopiez ce qu'elle dit et dites-le-nous.
+
+> **Si vous avez répondu non pour Python.** La fenêtre écrit « Rien n'a ete installe. », puis où prendre Python
+> vous-même (python.org). Sur cette page, cliquez sur **Download Python**, ouvrez le fichier qui se télécharge,
+> **cochez la case « Add python.exe to PATH »** en bas de la première fenêtre de son installateur, cliquez sur
+> **Install Now**, puis reprenez à l'étape 3.
+
+## Étape 6. Attendre, et laisser la fenêtre noire ouverte
+
+Ne faites rien. Laissez défiler les lignes : elles sont écrites en français, et la page que vous allez utiliser suit
+la langue de votre navigateur. Si Python vient d'être installé, beaucoup de lignes défilent pendant un moment : c'est
+normal. Le lanceur ne demande aucun mot de passe.
 
 **Fermer cette fenêtre noire arrête la suite.** Vous pouvez cliquer sur une autre fenêtre, ou réduire celle-ci (le
 bouton « – » en haut à droite), mais ne la fermez pas pendant que vous utilisez la suite.
 
-**Si votre ordinateur n’a pas Python.** La suite a besoin d’un programme appelé Python (c’est le langage dans lequel la
-suite est écrite). S’il manque, la première ligne dit « Python est introuvable : installation… » et le lanceur
-l’installe tout seul. Beaucoup de lignes défilent pendant un moment : c’est normal. Il ne demande aucun mot de passe.
-
-**Si le lanceur n’a pas pu installer Python.** Il écrit alors « Python n’a pas pu etre installe automatiquement » et
-une page web s’ouvre : python.org. Sur cette page, cliquez sur **Download Python** et ouvrez le fichier qui se
-télécharge. Dans la première fenêtre de son installateur, **cochez la case « Add python.exe to PATH »** en bas, puis
-cliquez sur **Install Now**. Quand il dit que c’est fini, fermez la fenêtre noire et reprenez à l’étape 3.
-
 **Vous devez voir**, à la fin des lignes, « Suite servie sur http://127.0.0.1:8000/ » puis « Laissez cette fenêtre
-ouverte pendant l’utilisation ». La suite tourne.
+ouverte pendant l'utilisation ». La suite tourne.
 
-## Étape 6. Trouver la première page
+## Étape 7. Trouver la première page
 
-Votre navigateur s’ouvre tout seul sur une page de votre propre ordinateur, dont l’adresse commence par
-`http://127.0.0.1:8000/frame/`. Rien ne sort de votre ordinateur pour l’afficher.
+Votre navigateur s'ouvre tout seul sur une page de votre propre ordinateur, dont l'adresse commence par
+`http://127.0.0.1:8000/frame/`. Rien ne sort de votre ordinateur pour l'afficher.
 
-![La première page : pas encore de base aéronautique](img/install_1_first_screen.fr.png)
+**Vous devez voir** une petite carte posée sur la page, qui dit « Bienvenue dans Pilote » et, en haut à droite, « Carte 1
+sur 3 ». Elle a un menu « Langue » (celle de votre navigateur est déjà choisie), trois courtes phrases, et deux boutons :
+**Passer** et **Suivant**. Pour changer de langue, choisissez-la dans le menu : la page se recharge dans cette langue, sur
+la même carte. Quand la langue vous convient, cliquez sur **Suivant**.
 
-**Vous devez voir** les mots « Base aéronautique pas encore construite sur ce poste. » et un bouton bleu « Construire une base ».
+![La première carte du premier démarrage : la langue, trois lignes, deux boutons](img/install_07_card1.fr.png)
 
-Si aucun navigateur ne s’est ouvert : prenez l’adresse écrite après « Suite servie sur » dans la fenêtre noire, tapez-la
+Si aucun navigateur ne s'est ouvert : prenez l'adresse écrite après « Suite servie sur » dans la fenêtre noire, tapez-la
 dans la barre en haut de votre navigateur et ajoutez `frame/` à la fin. Le nombre après les deux-points peut ne pas être
-8000 : si un autre programme l’utilise déjà, le lanceur prend le numéro libre suivant (8001, 8002…) et l’écrit dans la
+8000 : si un autre programme l'utilise déjà, le lanceur prend le numéro libre suivant (8001, 8002…) et l'écrit dans la
 fenêtre noire.
 
-> **Point d’étape : la suite est ouverte.** Si vous vous arrêtez ici, rien n’est perdu. La carte est le bouton
-> **Carte** en haut de la page : il ouvre un panneau qui dit « Aucun vol prévu : préparez-le dans Carburant ». La carte
-> ne trace une route que lorsqu’un vol existe : c’est l’étape 21.
->
-> ![Le panneau Carte, avant tout vol](img/install_0_map.fr.png)
+Si vous cliquez sur **Passer**, la carte part et la page est libre : le bouton « ? » en haut de la page la rouvre plus
+tard (« Revoir le tutoriel »).
 
-## Étape 7. Cliquer sur « Construire une base »
+## Étape 8. Donner votre trigramme
 
-Une **base aéronautique** est la liste des aérodromes, des espaces aériens et des balises d’un pays. La suite en a
-besoin pour préparer un vol, et elle arrive vide. Cliquez sur le bouton bleu **Construire une base**.
+La carte « Votre trigramme » (« Carte 2 sur 3 ») apparaît. Un **trigramme** est le petit code de
+trois lettres qui vous représente (le vôtre, ou celui qu'on vous a donné, par exemple `ABC`). Tapez-le dans le champ
+« Trigramme », puis cliquez sur **Suivant**.
 
-**Vous devez voir** une nouvelle page nommée **Données**, avec un menu « Ajouter un pays ».
+**Vous devez voir** sous le champ : « Trois lettres qui signent vos documents. Sans lui, ils restent sur cet appareil.
+Vous pouvez le régler plus tard : ⚙ Réglages › Identité. » Vous n'avez pas encore de trigramme ? Laissez le champ vide et
+cliquez sur **Suivant** : rien n'est perdu. Si la carte dit « Deux à cinq lettres ou chiffres. », ce que vous avez tapé
+n'a pas la bonne forme : tapez-le de nouveau.
 
-![La page Données, avec le menu « Ajouter un pays »](img/install_2_data.fr.png)
+![La deuxième carte : le champ du trigramme, rempli avec ABC](img/install_08_card2.fr.png)
 
-## Étape 8. Choisir votre pays
+## Étape 9. Choisir votre terrain habituel, puis « Préparer un vol »
 
-Cliquez sur le menu **Ajouter un pays** et cliquez sur **France (métropole et outre-mer)**. (Tout autre pays de la
-liste fonctionne de la même façon.)
+La carte « Votre terrain habituel » (« Carte 3 sur 3 ») dit : « Les aérodromes et une liste d'aéronefs sont déjà là, sans
+compte : tapez un code ou un nom, choisissez dans la liste. » Dans le champ « Terrain habituel », tapez le **code OACI**
+de l'aérodrome d'où vous partez le plus souvent (quatre lettres, par exemple `LFRN`), ou son nom (`Rennes`), puis
+**cliquez sur la ligne** qui l'accompagne dans la liste.
 
-**Vous devez voir** la fiche du pays s’ouvrir à droite de la page (sous la page sur un téléphone). Elle liste les
-sources du pays, c’est-à-dire ce que le bouton va prendre, et d’où.
+**Vous devez voir** sous le champ le nom de l'aérodrome que vous avez choisi, puis une phrase qui dit ce qui va se passer
+avant que ça se passe : « Les données de … seront téléchargées depuis … puis préparées en fond, sans compte. » Elle dit
+où la suite ira chercher les données de ce pays (ses aérodromes, ses espaces aériens, ses balises) : sur des sites
+publics, sans compte. Elle ne part pas toute seule : c'est vous qui la lancez, à l'étape suivante. Pour ce tutoriel,
+donnez un terrain : c'est lui qui dit quel pays préparer.
 
-![La fiche de la France, avec le bouton « Construire ce pays »](img/install_3_card.fr.png)
+![La troisième carte : le terrain LFRN choisi, avec la phrase sur les données de son pays](img/install_09_card3.fr.png)
 
-Lisez-la. C’est la seule étape qui fait chercher quelque chose sur Internet à la suite, et la fiche dit quoi, et dans
-quelles sources, avant que vous disiez oui.
+Cliquez sur **Préparer un vol**. La carte part, et la page s'ouvre sur **Pilote › Carburant**.
 
-Si la fiche dit qu’un fichier du SIA est « à prendre à la main » : c’est la source plus détaillée, et elle demande un
-compte. Vous pouvez la laisser pour plus tard (voir « Pour aller plus loin », à la fin). L’étape suivante marche sans
-elle.
+Si la ligne sous le champ dit « Terrain inconnu : choisissez-le dans la liste. », ce que vous avez tapé n'est pas un
+aérodrome de la liste : cliquez sur une des lignes proposées.
 
-## Étape 9. Cliquer sur « Construire ce pays »
+> **Point d'étape : la suite est ouverte.** Si vous vous arrêtez ici, rien n'est perdu : vous êtes sur la page
+> « Carburant et niveau », prête à recevoir un vol.
 
-Cliquez sur le bouton bleu **Construire ce pays**.
+## Étape 10. Lancer la préparation des données, puis choisir votre aéronef
 
-**Vous devez voir** le haut de la page dire « Construction en cours : … » suivi de ce qu’elle fait à cet instant. La
-suite lit des sources publiques sur Internet (dont openAIP, dont les données sont libres pour un usage non commercial)
-et écrit votre base. **Attendez que la page dise « Base construite. »** Ne fermez pas la fenêtre noire, et ne fermez
-pas la page.
+En tête de la page Carburant, le bloc de la base aéronautique dit « Base aéronautique pas encore construite sur ce
+poste. » et propose un bouton bleu **Mettre à jour ma base** ; dessous, une phrase dit d'où viennent les données et que
+rien n'est envoyé. (Si vous avez passé la carte 3, le bouton dit « Indiquer mon terrain habituel » : cliquez dessus,
+choisissez votre terrain, puis revenez ici.) Cliquez sur **Mettre à jour ma base**. Le bloc dit alors « Base
+aéronautique en construction… » avec un bouton **Arrêter** (ne le cliquez pas), puis « Base aéronautique en construction : …
+pays sur … » (le premier nombre est celui des pays déjà faits). La suite prépare les données de votre pays **en fond** :
+vous n'avez pas à l'attendre. Continuez : les étapes 10 à 15 n'ont pas besoin d'elle. Si le bloc dit « La mise à jour de
+la base n’a pas abouti. », c'est souvent faute de connexion à Internet : cliquez sur **Réessayer** quand elle est
+revenue ; le reste de cette page se suit sans la base.
 
-Si la page dit qu’une source n’a pas répondu, attendez un peu et cliquez de nouveau sur **Construire ce pays**.
+Sous « Vol », la ligne sous le champ **Aéronef** dit « Aucun aéronef : cherchez-le. » Cliquez dans le champ (il dit
+« Fiche, immatriculation, indicatif ou type »), tapez `C172`, et cliquez sur la ligne « C172 — Cessna 172S Skyhawk SP ·
+exemple ». C'est une **fiche d'exemple** : elle est livrée avec la suite, vous n'avez rien à télécharger ni à construire.
 
-## Étape 10. Ouvrir la partie « Aéronefs »
+**Vous devez voir** la ligne « Aucun aéronef : cherchez-le. » remplacée par le mot « exemple » sous votre aéronef. La
+liste propose aussi « C172 — Cessna 172 Skyhawk · type publié » : c'est une estimation, pas une fiche ; prenez la ligne
+« exemple ». D'autres fiches d'exemple sont livrées avec la suite (un Airbus A319, un Robin DR400, un hélicoptère H145…).
 
-Le plan de carburant a besoin de connaître votre aéronef. Toujours sur la page **Données**, descendez jusqu’à la ligne
-**Aéronefs** et cliquez dessus pour la déplier.
+![Le champ Aéronef avec la fiche d’exemple C172 choisie](img/install_10_aircraft.fr.png)
 
-**Vous devez voir** un cadre « Aéronefs : télécharger, construire, purger », avec un champ « Types OACI, séparés par des
-virgules ou des espaces », et trois boutons **Télécharger**, **Construire** et **Purger**.
+## Étape 11. Taper les deux aérodromes
 
-![La partie Aéronefs, dépliée](img/install_4_aircraft.fr.png)
+Dans **Départ**, tapez les quatre lettres de l'aérodrome que vous quittez, par exemple `LFRN`. Dans **Arrivée**, tapez
+celui où vous allez, par exemple `LFRS`.
 
-## Étape 11. Taper le code de votre aéronef
+**Vous devez voir** les deux champs garder vos lettres quand vous cliquez ailleurs. Si un aérodrome est inconnu de la
+suite, l'étape suivante ne peut pas mesurer la route : vérifiez les lettres.
 
-Un **type OACI** est le code court d’un modèle d’aéronef, quatre signes au plus : `C172` pour un Cessna 172, `A320`
-pour un Airbus A320. Cliquez dans le champ et tapez le code de votre aéronef, par exemple `C172`. Pour plusieurs,
-séparez-les par une espace.
-
-## Étape 12. Cliquer sur « Télécharger »
-
-Cliquez sur **Télécharger**. La suite va chercher la description de chaque type dans des listes publiques (aucun
-compte). La page montre qu’elle travaille. **Attendez qu’elle ait fini de travailler.**
-
-## Étape 13. Cliquer sur « Construire »
-
-Cliquez sur **Construire**. **Attendez qu’elle ait fini de travailler.** Ne cliquez sur **Construire** qu’une fois
-**Télécharger** terminé : « Construire » seul donne une base sans types.
-
-Si les listes ne répondent pas pour votre type, vous pouvez saisir à la main les chiffres de votre aéronef, d’après son
-manuel de vol : voir « Pour aller plus loin ».
-
-## Étape 14. Cliquer sur « Préparer un vol »
-
-Cliquez sur **Préparer un vol** en haut de la page. Vous revenez sur **Pilote › Carburant**.
-
-**Vous devez voir** la page « Carburant et niveau », avec une étape **Vol**, et plus la ligne « Aucune base
-aéronautique ».
-
-## Étape 15. Choisir votre aéronef
-
-Sous « Vol », cliquez sur **Changer** (avec la loupe), tapez votre aéronef (son type, `C172`), et cliquez dessus dans la
-liste.
-
-![L’étape Vol : aéronef, aérodromes et niveau](img/install_6_flight_1.fr.png)
-
-## Étape 16. Taper les deux aérodromes
-
-Dans **Départ**, tapez les quatre lettres de l’aérodrome que vous quittez, par exemple `LFPO`. Dans **Arrivée**, tapez
-celui où vous allez, par exemple `LFRN`.
-
-## Étape 17. Taper un niveau, puis cliquer sur « Suivant · Route »
+## Étape 12. Taper un niveau, puis cliquer sur « Suivant · Route »
 
 Dans **Niveau (FL)**, tapez un niveau de vol : la hauteur à laquelle vous volez, en centaines de pieds. Pour un avion
 léger, `060` est un bon premier essai. Cliquez ensuite sur **Suivant · Route**.
 
-Si votre fenêtre est très large, les cinq parties du vol s’affichent sur une seule page et il n’y a pas de bouton
-**Suivant** : remplissez-les de haut en bas, et sautez les clics sur « Suivant » des étapes 17 à 20.
+Si votre fenêtre est très large, les cinq parties du vol s'affichent sur une seule page et il n'y a pas de bouton
+**Suivant** : remplissez-les de haut en bas, et sautez les clics sur « Suivant » des étapes 12 à 15.
 
-**Vous devez voir** l’étape **Route** : un champ « Route », et un bouton **Calculer A → B**.
+**Vous devez voir** l'étape **Route** : un champ nommé « Route (points, voies, niveaux : LFBO/32L TOU UN460 NTS/F280
+LFRN/28) », déjà rempli par la suite avec `LFRN LFRS` (dès que le départ et l'arrivée sont connus), et trois boutons
+**grisés** : **Auto**, **Calculer A → B** et **Contrôler**. Ils sont éteints tant que la base aéronautique n'est pas
+construite (le bloc en tête de page le dit) et s'allument seuls ensuite : ne cherchez pas à les cliquer. Une route calculée
+se prend plus tard (voir « Pour aller plus loin »).
 
-![L’étape Route](img/install_6_flight_2.fr.png)
+## Étape 13. Lire la route directe, puis cliquer sur « Suivant · Météo »
 
-## Étape 18. Cliquer sur « Calculer A → B », puis « Suivant · Météo »
+Il n'y a rien à taper. Sans route calculée, la suite compte le vol en ligne droite d'un aérodrome à l'autre : sous **Auto**,
+la page dit « Sans base, le vol est compté en ligne droite de LFRN à LFRS. » C'est une route **directe**.
 
-**Calculer A → B** écrit une route droite entre vos deux aérodromes. Cliquez dessus, puis cliquez sur
-**Suivant · Météo**.
+**Vous devez voir** sous le champ la ligne « 55 NM · route vraie 175° · d'après la route » (ces chiffres sont ceux de LFRN
+vers LFRS ; les vôtres dépendent de vos aérodromes) et le pli **Points (2)**. Cliquez ensuite sur **Suivant · Météo**.
 
-**Vous devez voir** la route écrite dans le champ, et sa distance juste dessous.
+## Étape 14. Cocher la météo réelle, puis cliquer sur « Suivant · Résultat »
 
-## Étape 19. Cliquer sur « Suivant · Résultat »
+Sur l'étape **Météo**, avec votre connexion à Internet, cochez **Météo réelle : vent le long de la route** : les champs du
+vent prennent le vent prévu à votre niveau. Cliquez ensuite sur **Suivant · Résultat**.
 
-Sur l’étape **Météo**, avec votre connexion à Internet, le vent est lu pour vous. Cliquez sur **Suivant · Résultat**.
+**Vous devez voir** les champs du vent remplis et, dessous, une ligne par aérodrome du trajet (son vent sur la piste, son
+plafond, sa visibilité). Si rien ne se remplit, vous n'avez pas de connexion à Internet : tapez vous-même un vent dans les
+champs, ou continuez. Sans connexion, la ligne de chaque aérodrome dit « pas de METAR ni de TAF ».
 
-![L’étape Météo](img/install_6_flight_3.fr.png)
+## Étape 15. Lire votre résultat, puis cliquer sur « Suivant · Départ »
 
-## Étape 20. Lire votre résultat, puis cliquer sur « Suivant · Départ »
+L'étape **Résultat** est votre plan de carburant : le carburant à embarquer, la durée du vol, et l'endroit où commencer la
+descente.
 
-L’étape **Résultat** est votre plan de carburant : le carburant à embarquer, la durée du vol, et l’endroit où commencer
-la descente. Lisez-le, puis cliquez sur **Suivant · Départ**.
+**Vous devez voir** un dessin (le carburant en trait plein et le temps en tirets, pour chaque niveau, un point vert marquant
+le plus économique) et, en bas de l'écran, une barre avec le carburant au bloc, le carburant du trajet, la durée du vol et
+l'endroit où commence la descente. Lisez-la, puis cliquez sur **Suivant · Départ**.
 
-![L’étape Résultat](img/install_6_flight_4.fr.png)
-
-## Étape 21. Cliquer sur « Démarrer le vol »
+## Étape 16. Cliquer sur « Démarrer le vol »
 
 La dernière étape donne un résumé sur une seule fiche. Cliquez sur **Démarrer le vol**.
 
-![L’étape Départ, avec « Démarrer le vol »](img/install_6_flight_5.fr.png)
+**Vous devez voir la Carte s'ouvrir sur votre route directe.** Ce que la Carte montre autour dépend de la construction
+des données de votre pays (étape 10), qui a pu finir ou non :
 
-**Vous devez voir la Carte s’ouvrir sur votre route.** C’est votre première carte. Vous avez terminé.
+- **Si elle est finie** (le bloc dit « Base aéronautique à jour… »), la Carte montre les espaces aériens, les terrains et
+  les balises : c'est votre première carte.
+- **Si elle n'est pas finie**, la Carte ne montre que votre route. Son bloc de données dit « Base aéronautique en
+  construction… » (ou « Base aéronautique pas encore construite sur ce poste. » si vous n'avez pas cliqué sur **Mettre
+  à jour ma base**) et, dessous : « La carte ne montre que la route. » Attendez la fin de la construction ; vous
+  n'avez rien à refaire pour votre vol.
+
+La première partie est finie ; la deuxième, plus bas, ajoute les cartes d'aérodromes, et « Pour aller plus loin » parle
+des routes calculées.
+
+## Deuxième partie : voir vos cartes d'aérodromes
+
+Pour voir sur la Carte les **cartes** des aérodromes (la VAC, carte d'approche à vue, qui est un fichier PDF), la suite a
+besoin des petits programmes qui lisent les PDF. Si vous avez répondu **o** à l'étape 5, ils sont déjà là : passez à
+l'étape 21. Sinon, cette partie les installe. C'est le seul endroit de cette page, avec l'étape 5, où vous tapez quelque
+chose : **une lettre**.
+
+## Étape 17. Ouvrir le dossier de la suite et double-cliquer sur « installer_bibliotheques »
+
+Dans l'**Explorateur de fichiers**, ouvrez le dossier de la suite (celui de l'étape 3), puis double-cliquez sur le fichier
+**`installer_bibliotheques.cmd`**.
+
+**Vous devez voir** une fenêtre noire s'ouvrir. Windows ne demande pas le mot de passe de l'administrateur. La fenêtre
+écrit où se trouve Python, puis la ligne « Groupe « lecture des PDF » » suivie de la liste des paquets prévus, puis une
+ligne disant que les paquets viennent de `https://pypi.org/simple` (PyPI, le magasin public des programmes Python). Si la fenêtre dit que
+Python est introuvable, double-cliquez d'abord sur `lancer.cmd` (il propose de l'installer), puis revenez à cette étape.
+
+## Étape 18. Répondre à la question : taper la lettre, puis la touche Entrée
+
+La fenêtre noire pose une question : « Installer le groupe « lecture des PDF » ? [o/N] ». Cette question est **votre
+accord** pour le téléchargement : rien n'est téléchargé avant que vous disiez oui. Tapez la **lettre du oui** (celle de
+l'étape 5), puis appuyez sur **Entrée**.
+
+**Vous devez voir** la lettre que vous avez tapée après la question, puis, quand vous avez appuyé sur Entrée, des lignes
+qui défilent.
+
+## Étape 19. Attendre « prêt »
+
+La fenêtre montre maintenant le travail de l'installateur, avec des lignes comme « Downloading… » puis « Successfully
+installed… ». **Attendez que la fenêtre écrive que le groupe « lecture des PDF » est prêt.** Elle liste ensuite les
+versions qu'elle voit.
+
+Si, sous Python 3.11 ou 3.12, la fenêtre pose une **seconde question**, sur le groupe « OCR », elle ne sert pas à voir les
+cartes : appuyez sur **Entrée** seule, ce qui répond non.
+
+**Vous devez voir** la ligne « Groupe « lecture des PDF » : prêt. », puis la phrase « Si le lanceur tourne déjà, fermez sa
+fenêtre puis relancez-le (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la
+page. » Ce que la fenêtre dit de l'OCR ne compte pas pour ce tutoriel. Si la fenêtre se termine plutôt par une erreur,
+recopiez ce qu'elle dit et dites-le-nous.
+
+## Étape 20. Appuyer sur une touche, puis relancer la suite
+
+En bas de la fenêtre noire, « Appuyez sur une touche » : appuyez sur une touche, la fenêtre se ferme. Fermez maintenant la
+**première** fenêtre noire, celle de la suite (celle que vous avez laissée ouverte depuis l'étape 6). Double-cliquez
+ensuite de nouveau sur **`lancer.cmd`**.
+
+**Vous devez voir** la suite s'ouvrir de nouveau dans votre navigateur, sur la page que vous aviez laissée.
+
+## Étape 21. Ouvrir la carte de votre aérodrome de départ
+
+Sur la Carte, dans le panneau de votre vol, trouvez **Cartes du vol**. Ouvrez le pli **Départ** : la carte VAC de
+l'aérodrome est la première ligne. Cliquez sur son titre.
+
+**Vous devez voir** la carte s'ouvrir dans un nouvel onglet de votre navigateur. Si le panneau dit « Cartes VAC pas
+encore sur ce poste : ouvrez-en une, le lanceur la garde. », c'est ce que vous venez de faire : la suite garde la carte
+pour la prochaine fois. Revenez à l'onglet de la suite.
+
+S'il n'y a aucune ligne de cartes pour votre aérodrome, la suite n'a pas de carte pour lui : dites-nous lequel.
+
+## Étape 22. Cliquer sur « Superposer »
+
+Après un moment, le lanceur a lu la carte et trouvé où elle se pose sur la Terre. La ligne de la carte montre alors un
+bouton **Superposer** (deux carrés, l'un sur l'autre). Cliquez dessus.
+
+**Vous devez voir** la carte posée sur la carte du monde, au bon endroit, avec un curseur pour son opacité. Une carte
+calée par la suite elle-même porte les mots « calage automatique, à vérifier » : vérifiez que la piste de la carte est sur
+la piste de la Carte. **C'est votre carte sur la Carte.** Vous avez terminé.
+
+![Une carte posée sur la Carte. Le dessin jaune est une carte d’exemple inventée : chez vous, ce sera la vraie carte de votre aérodrome.](img/install_22_laid.fr.png)
+
+Si le bouton **Superposer** ne vient pas, la ligne en dit la raison avec des mots : suivez ce qu'elle dit.
 
 ## Pour aller plus loin
 
-- **Avec un compte au SIA** (le service français de l’information aéronautique ; le compte est gratuit), la base de la
-  France est plus détaillée. Sur la fiche de la France, ouvrez la page du SIA, ajoutez « La base XML du SIA (AIXM 4.5) du
-  cycle » au panier, validez le panier (il ne coûte rien) et téléchargez le fichier `export_xml_bd_SIA_….zip`. Laissez-le
-  dans votre dossier **Téléchargements**, puis cliquez sur **Prendre le fichier téléchargé** sur la fiche. La suite ne
-  voit jamais votre mot de passe.
-- **Une fiche à la main pour un aéronef**, avec les chiffres de votre manuel de vol : dans Carburant, sous le message
-  « Aucune fiche : créez-en une dans Maintenance › Aéronefs… », cliquez sur **Créer dans Maintenance**, puis sur
-  **Nouvelle fiche**, saisissez le code OACI du type et « Appliquer la sélection ». Ouvrez la fiche et remplissez au
-  moins **Croisière** (vitesse et débit de carburant) et, dans **Carburant et exploitation**, le carburant utilisable,
-  le roulage et la réserve ; puis **Enregistrer** et « Appliquer la sélection ». Si vous avez une fiche Little Navmap
-  (`.lnmperf`), « Importer un fichier » la prend.
-- **Les cartes en PDF** (cartes VAC et eAIP, plans au sol, procédures) : voir « Pour lire les cartes PDF » plus bas.
-- **Votre nom et votre langue** : la roue dentée en haut de la page (**Réglages**) contient votre trigramme (trois
-  lettres qui vous représentent), que le compte rendu emploie pour vous reconnaître, et la langue (la suite suit votre
-  navigateur). La pastille « Trigramme ? » peut attendre.
-- **Vous rejoignez une compagnie ?** Utilisez le lien « Vous rejoignez une compagnie ? Commencez ici » sous le bouton
-  de la première page.
+- **Des routes calculées** (une route qui suit les routes aériennes publiées, au lieu d'une ligne droite) : elles
+  demandent des données de plus, que la suite ne prend pas seule. À la fin de la construction des données de votre
+  pays, le bloc de la base (en tête de **Carburant**, et sur la **Carte**) les liste sous « Il reste à prendre à la
+  main » : chaque ligne dit lesquelles et comment les prendre. Sans elles, les parties précédentes de cette page restent
+  telles quelles.
+- **Une fiche à la main pour un aéronef**, avec les chiffres de votre manuel de vol : elle se crée dans Maintenance ›
+  Fiches, au niveau Courant (⚙ Réglages).
+- **Les cartes en PDF** (cartes VAC et eAIP, plans au sol, procédures), **rattacher un dépôt**, **signaler un défaut**,
+  **les sites que la suite contacte** et **couper la météo au démarrage** : le § 9 du fichier `INSTALL.md`, dans le dossier de la suite (en anglais).
+- **Votre nom et votre langue** : la roue dentée en haut de la page (**Réglages**) contient votre trigramme et la langue
+  (la suite suit votre navigateur) ; le bouton « ? » rouvre le tutoriel de la première page (« Revoir le tutoriel »).
+- **Vous rejoignez une compagnie ?** Le lien « Vous rejoignez une compagnie ? Commencez ici » est sur la carte « Votre
+  terrain habituel » de la première page et, tant que la base n'est pas là, sous le bloc de la base en tête de
+  **Carburant**.
 - **Vos prochains vols** : le bouton « ? » en haut de la page ouvre le manuel et les courts tutoriels, dont
   « Préparer un vol ».
-- **Vous avez déjà lancé une version de la suite sur cet ordinateur ?** Votre navigateur a gardé vos réglages et vos
-  données. Si la page annonce une erreur d’accès : Réglages › Où vivent vos données › « Couper l’accès ». Pour repartir
-  d’un poste neuf, effacez les données du site 127.0.0.1:8000 dans les réglages de votre navigateur : vos réglages, vos
-  brouillons et vos envois en attente sur ce navigateur sont alors perdus.
-
-## Pour lire les cartes PDF
-
-La base se construit sans rien de plus. Pour que la suite lise en plus les PDF (cartes VAC et eAIP avec leur calage,
-points VFR des cartes VAC, plans au sol, procédures, fiches PDF), double-cliquez une fois sur
-`installer_bibliotheques.cmd` (Mac et Linux : `sh installer_bibliotheques.sh`), répondez `o` à la lecture des PDF (l’OCR est
-facultatif), puis relancez la suite. Sans ces bibliothèques, ces cartes restent non lues.
-
-## Rattacher un dépôt plus tard
-
-Construisez la base aéronautique avant de rattacher votre dépôt : une base d’aéronefs construite seule est alors mise
-de côté, sans être effacée.
-
-## Signaler un défaut
-
-Touchez le bouton en forme d’insecte, en haut de l’écran (« Signaler un problème ou une demande »). Dites ce que vous
-avez fait, ce que vous avez vu et ce que vous attendiez : la première ligne sert de résumé. Puis, sur tout appareil :
-
-- « Ouvrir un ticket GitHub » : la page des tickets du projet (compte GitHub gratuit) s’ouvre, déjà remplie ; relisez et
-  validez. Un texte trop long est copié : collez-le dans la page.
-- « Copier le signalement » : le même texte, pour l’envoyer autrement ; son titre porte en plus `[SOG-VIRTUAL]`, le repère de la suite.
-
-Le titre du ticket commence par la sorte choisie entre crochets (`[BUG]`, `[REQUEST]`…), puis le module et votre titre. **Le ticket est public** : n’y mettez ni mot de passe, ni jeton, ni donnée
-personnelle. Les captures d’écran se glissent dans la page GitHub. Le bouton « Envoyer » n’apparaît que si un dépôt de
-données est rattaché : il écrit dans ce dépôt, pas chez nous.
-
-## Les sites contactés
-
-Liste lue dans le code, pas mesurée sur le réseau : elle n’est pas exhaustive, surtout pour les anciennes pages.
-
-| Site | Pour quoi, et quand |
-|---|---|
-| nomads.ncep.noaa.gov | La météo mondiale, au démarrage du lanceur puis toutes les 6 heures (voir ci-dessous pour la couper) |
-| tiles.openfreemap.org | Le fond de carte, dès qu’une carte s’affiche |
-| s3.amazonaws.com | Le relief, avec le fond de carte |
-| tiles.versatiles.org, opentopomap.org | Un autre fond de carte, seulement si vous le choisissez |
-| nms.aim.faa.gov | Les routes de l’Atlantique, à l’ouverture de Carburant |
-| aviationweather.gov | La météo des terrains de votre vol (METAR, TAF) |
-| api.open-meteo.com | Les vents et températures de votre vol |
-| overpass-api.de | Le plan au sol d’un terrain, après la lecture de ses procédures |
-| api.ivao.aero | Votre dernier vol, votre position, les contrôleurs : seulement avec votre identifiant IVAO |
-| api.vatsim.net, data.vatsim.net | Les mêmes usages sur VATSIM, seulement avec votre identifiant |
-| simbrief.com | Votre dernier plan SimBrief, au bouton ; et les consommations, au bouton « Télécharger » des aéronefs |
-| doc8643.icao.int (secours : cfapps.icao.int) | Les types d’aéronefs de l’OACI, au bouton « Télécharger » |
-| learningzone.eurocontrol.int | Les performances des types, au bouton « Télécharger » |
-| www.wikidata.org, en.wikipedia.org | Un type dont la fiche OACI est incomplète, au bouton « Télécharger » |
-| www.aviationfanatic.com | En dernier recours pour un type, au bouton « Télécharger » |
-| www.sia.aviation-civile.gouv.fr | Les procédures des terrains français (eAIP), aux boutons « Télécharger » et « Construire » et à la lecture des procédures d’un terrain ; dans ces mêmes travaux, la liste des cartes VAC du cycle, demandée une fois par cycle (jamais par terrain) |
-| s3.openaip.net | La base aéronautique, au bouton « Construire » (openAIP, licence non commerciale) |
-| services6.arcgis.com, aip.enaire.es, aip.dfs.de | La base des États-Unis, de l’Espagne ou de l’Allemagne, au bouton « Construire » |
-| www.ead.eurocontrol.int | Les publications d’un pays lu par l’EAD, au geste « Lire avec l’EAD », seulement avec vos identifiants EAD |
-| metar.vatsim.net, avwx.rest | La météo sans lanceur ; avwx.rest seulement avec une clé saisie |
-| cdn.jsdelivr.net | La base mondiale des aérodromes, quand une ancienne page rencontre un terrain inconnu |
-| flotte.defa-virtual.fr | Le site d’une compagnie, seulement si une compagnie est réglée |
-| api.github.com, gitlab.com, framagit.org | Le dépôt de données d’une compagnie ou les mises à jour, seulement si vous les réglez |
-
-Les **anciennes pages** en contactent d’autres, parfois dès l’ouverture : le Planificateur va chercher sur les sites
-des aéronefs ci-dessus un type qui n’a pas de fiche ici ; d’autres pages utilisent tile.openstreetmap.org,
-vector.openstreetmap.org, server.arcgisonline.com, unpkg.com, atc-bookings.vatsim.net et archive-api.open-meteo.com
-(relevé dans le code, sans vérifier quand).
-Le rafraîchissement complet des types, dans l’ancien Planificateur, contacte aussi airframedb.com.
-
-**Couper la météo du démarrage** : dans PowerShell, ouvert dans le dossier de la suite, tapez
-`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac et Linux : `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). Elle reste coupée tant que la
-suite est lancée ainsi.

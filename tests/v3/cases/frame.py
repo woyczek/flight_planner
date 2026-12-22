@@ -22345,17 +22345,19 @@ def a618(c):
     c.check_errors()
 
 
-@case('A619', 'The installation tutorial: the steps are numbered 1…n with none missing, the French and English pages have the same steps and the same pictures, every picture exists, the Windows page holds no command-line block, and the HTML pages are what the builder makes of the Markdown', 'A',
+@case('A619', 'The installation tutorial: the steps are numbered 1…n with none missing, the French, English, German and Spanish pages have the same steps and the same pictures, every picture exists, the Windows page holds no command-line block, and the HTML pages are what the builder makes of the Markdown', 'A',
       static=True, rule='18 Dec 2026 (the ergonomist, Relay, help.9: « une étape égale un geste, numérotée » ; « aucune ligne de commande sur le chemin Windows » ; « les captures sont celles de nos écrans » ; « quatre langues avant la version »)')
 def a619(c):
     tut = ROOT / 'docs' / 'tutorial'
     spec = importlib.util.spec_from_file_location('build_html_t', tut / 'build_html.py')
     bh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bh)
-    head = {'fr': r'^## Étape (\d+)\. ', 'en': r'^## Step (\d+)\. '}
+    head = {'fr': r'^## Étape (\d+)\. ', 'en': r'^## Step (\d+)\. ', 'de': r'^## Schritt (\d+)\. ', 'es': r'^## Paso (\d+)\. '}
+    see = {'fr': 'Vous devez voir', 'en': 'You should see', 'de': 'Sie sollten', 'es': 'Debe ver'}
     steps, pics = {}, {}
     for stem in ('installation', 'installation.mac-linux'):
-        for lang in ('fr', 'en'):
+        # the Windows page is in four languages (22 Dec 2026), the Mac and Linux page in two for now
+        for lang in (('fr', 'en', 'de', 'es') if stem == 'installation' else ('fr', 'en')):
             md = (tut / f'{stem}.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
             n = [int(m) for m in re.findall(head[lang], md, re.M)]
             steps[stem, lang] = n
@@ -22363,13 +22365,167 @@ def a619(c):
             c.eq(n, list(range(1, len(n) + 1)), f'{stem}.{lang}: the steps are numbered 1…{len(n)}, none missing, none twice', what=f'{stem} {lang} numbering')
             c.eq([p for p in pics[stem, lang] if not (tut / 'img' / p).is_file()], [], f'{stem}.{lang}: every picture exists', what=f'{stem} {lang} pictures')
             if stem == 'installation':
+                # rule a (18 Dec 2026): after each gesture, what one should see; step 4 is the one conditional step (« if Windows asks »), it says what to do either way
+                lacking = [int(m.group(1)) for part in re.split(r'(?m)^## ', md)[1:] for m in [re.match(r'(?:Étape|Step|Schritt|Paso) (\d+)\.', part)] if m and see[lang] not in part and int(m.group(1)) != 4]
+                c.eq(lacking, [], f'{stem}.{lang}: every step says what one should see', what=f'{stem} {lang} should-see')
                 c.ok('```' not in md, '', f'{stem}.{lang}: no command-line block on the Windows path', what=f'{stem} {lang} no command')
             bh.LANG = lang
             html = (tut / f'{stem}.{lang}.html').read_text(encoding='utf-8').replace('\r\n', '\n')
             c.ok(html == bh.page(str(tut / f'{stem}.{lang}.md'), lang, stem), '', f'{stem}.{lang}.html is the page the builder makes of the Markdown (python docs/tutorial/build_html.py)', what=f'{stem} {lang} html')
     for stem in ('installation', 'installation.mac-linux'):
-        c.eq(steps[stem, 'fr'], steps[stem, 'en'], f'{stem}: the French and English pages have the same steps', what=f'{stem} parity')
-        c.eq([p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'fr']], [p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'en']], f'{stem}: the same pictures, in the same order', what=f'{stem} pictures parity')
+        for lang in (('en', 'de', 'es') if stem == 'installation' else ('en',)):
+            c.eq(steps[stem, 'fr'], steps[stem, lang], f'{stem}: the French and {lang} pages have the same steps', what=f'{stem} {lang} parity')
+            c.eq([re.sub(r'\.(fr|en|de|es)\.', '.', p) for p in pics[stem, 'fr']], [re.sub(r'\.(fr|en|de|es)\.', '.', p) for p in pics[stem, lang]], f'{stem}: the same pictures, in the same order ({lang})', what=f'{stem} {lang} pictures parity')
+
+
+@case('K2322', 'The installation tutorial quotes what the screens really say: every phrase between « » on the French page is a text of the app (or of the launcher, or a named word of Windows or of an outside site), and the English, German and Spanish pages carry the SAME text, in their language, in the same step', 'K',
+      static=True,
+      rule='22 Dec 2026 (the ergonomist, Relay: « chaque phrase citée après « Vous devez voir » est une phrase que l\'écran dit VRAIMENT : un cas les compare aux tables de textes, dans les 4 langues »). A text of the app is a row [fr, en, de, es] of a table of the sources (frame/, modules/, tools/); a template ({n}, ${…}) matches any value. The launcher window prints its Python question in the four languages (lancer.cmd) and the rest in French only; the words of Windows and of outside sites are named below.')
+def k2322(c):
+    tut = ROOT / 'docs' / 'tutorial'
+    langs = ('fr', 'en', 'de', 'es')
+    head = {'fr': r'^## Étape (\d+)\. ', 'en': r'^## Step (\d+)\. ', 'de': r'^## Schritt (\d+)\. ', 'es': r'^## Paso (\d+)\. '}
+    # words of Windows and of outside sites: no table exists, the page says them as the system does (named here, so that a new one is a decision)
+    outside = {
+        'Source code', 'Source code (zip)', 'Source code (tar.gz)', 'Dézipper', 'Dossier compressé', 'Script de commande Windows',
+        'Appuyez sur une touche', 'Add python.exe to PATH', 'Downloading…', 'Successfully installed…', 'installer_bibliotheques',
+        'Download Python', 'Install Now', 'Extraire tout…', 'Informations complémentaires', 'Exécuter quand même',
+        # the page's own heading (« Pour aller plus loin ») and the one word « prêt » of the line « Groupe « lecture des PDF » : prêt. », which the same step quotes in full
+        'Pour aller plus loin', 'prêt'
+    }
+
+    def norm(s):
+        s = s.replace('’', "'").replace('\u202f', ' ').replace('\u00a0', ' ').replace("\\'", "'").replace('\\"', '"')
+        s = s.replace('\\u202f', ' ').replace('\\u00a0', ' ')   # a narrow no-break space written as an escape in a source row (« Pas de route calculée\u202f: … »)
+        s = re.sub(r'[«»“”„]', '"', s)
+        return re.sub(r'\s*"\s*', '"', re.sub(r'\s+', ' ', s)).strip()
+
+    marks = {'fr': ('«', '»'), 'es': ('«', '»'), 'en': ('“', '”'), 'de': ('„', '“')}
+
+    def quotes(text, lang='fr'):
+        opening, closing = marks[lang]
+        out, depth, start = [], 0, 0
+        for i, ch in enumerate(text):
+            if ch == opening:
+                if depth == 0:
+                    start = i + 1
+                depth += 1
+            elif ch == closing and depth:
+                depth -= 1
+                if depth == 0:
+                    out.append(re.sub(r'\s+', ' ', text[start:i]).strip())
+        return [q for q in out if len(q) >= 4]
+
+    def steps_of(lang):
+        md = (tut / f'installation.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+        parts = re.split(r'(?m)^(?=## )', md)
+        got = {}
+        for part in parts:
+            m = re.match(head[lang].replace('^', ''), part)
+            if m:
+                got[int(m.group(1))] = part
+        return got
+
+    wild = re.compile(r'\$\{[^}]*\}|\{[a-zA-Z_][a-zA-Z_0-9]*(?::[^}]*)?\}')
+
+    # the rows [fr, en, de, es] of the sources: four string literals in a row (an array, a tuple)
+    one = r"""(?:'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`)"""
+    four = re.compile(r'\s*'.join([one, ',', one, ',', one, ',', one]), re.S)
+    rows = []
+    for base in ('frame', 'modules', 'tools'):
+        for f in (ROOT / base).rglob('*'):
+            if f.suffix not in ('.js', '.py') or '/tests/' in f.as_posix() or '/test/' in f.as_posix() or f.stat().st_size > 3_000_000:
+                continue
+            src = f.read_text(encoding='utf-8', errors='ignore')
+            if 'é' not in src and 'è' not in src:
+                continue
+            for m in four.finditer(src):
+                g = m.groups()
+                row = [next(x for x in g[3 * k:3 * k + 3] if x is not None) for k in range(4)]
+                # a row made of placeholders (« {id} {t} ») matches anything: only rows with words of their own
+                if all(len(wild.sub('', norm(x))) >= (5 if i == 0 else 3) for i, x in enumerate(row)):
+                    rows.append(row)
+
+    def as_regex(text):
+        parts = wild.split(norm(text))
+        return re.compile('.*?'.join(re.escape(p) for p in parts))
+
+    def as_sample(text):
+        return wild.sub('X', norm(text))
+
+    def q_matches(text, q):
+        """The quote q says (all or the pieces around its « … ») what the table text says."""
+        qn = norm(q)
+        if as_regex(text).fullmatch(qn):
+            return True
+        sample, pos, pieces = as_sample(text), 0, [x.strip() for x in qn.split('…') if x.strip()]
+        if len(''.join(pieces)) < 8:
+            return False
+        for x in pieces:
+            pos = sample.find(x, pos)
+            if pos < 0:
+                return False
+            pos += len(x)
+        return '…' in qn or sample.startswith(qn)
+
+    # what the launcher window says: its Python question in four languages, one after the other (lancer.cmd), the rest in French only (tools/launch.py)
+    cmd = [norm(x) for x in re.findall(r'(?m)^echo (.+)$', (ROOT / 'lancer.cmd').read_text(encoding='utf-8', errors='ignore').replace('\r\n', '\n'))]
+    launch = norm((ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8', errors='ignore'))
+    pair = {"Python n'est pas installe sur ce poste. La suite en a besoin.": 2, "L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ?": 2}
+    single = {"Rien n'a ete installe.": 1}
+    same = {'[o/N - y/N - j/N - s/N]'}
+    french_only = {'Suite servie sur http://127.0.0.1:8000/': 'Suite servie sur http://127.0.0.1:{port}/', 'Suite servie sur': 'Suite servie sur', "Laissez cette fenêtre ouverte pendant l'utilisation": "Laissez cette fenêtre ouverte pendant l'utilisation"}
+    pages = {lang: steps_of(lang) for lang in langs}
+    unknown, missing = [], []
+    for k, fr_text in pages['fr'].items():
+        for q in quotes(fr_text):
+            qn = norm(q)
+            tag = f'step {k}: « {q} »'
+            if q in outside or q.rstrip('.') in outside:
+                continue
+            if q in same:
+                miss = [lang for lang in langs[1:] if norm(q) not in norm(pages[lang].get(k, ''))]
+                missing += [f'{tag} ({lang})' for lang in miss]
+                continue
+            if q in french_only:
+                if norm(french_only[q]).replace('{port}', '8000') not in launch.replace('{port}', '8000') and french_only[q] not in launch:
+                    unknown.append(tag + ' (launcher)')
+                missing += [f'{tag} ({lang})' for lang in langs[1:] if qn not in norm(pages[lang].get(k, ''))]
+                continue
+            if q in pair or q in single:
+                idx = [i for i, ln in enumerate(cmd) if qn.rstrip('.') in ln]
+                if not idx:
+                    unknown.append(tag + ' (lancer.cmd)')
+                    continue
+                for n, lang in enumerate(langs[1:], 1):
+                    line = cmd[idx[0] + (pair.get(q) or single.get(q)) * n]
+                    first = re.split(r'(?<=[.?]) ', line)[0].rstrip('.')
+                    if norm(first) not in norm(pages[lang].get(k, '')):
+                        missing.append(f'{tag} ({lang}: « {first} »)')
+                continue
+            # composite : « Suivant · Route » (next-label · step name), « C172 — … · exemple » (badge)
+            m = re.match(r'(.+?) · (.+)$', q)
+            hit = [r for r in rows if q_matches(r[0], q)]
+            if not hit and m:
+                a = [r for r in rows if norm(r[0]) == norm(m.group(1))]
+                b = [r for r in rows if norm(r[0]) == norm(m.group(2))]
+                if a and b:
+                    hit = [[f'{x[i]} · {y[i]}' for i in range(4)] for x in a for y in b]
+                elif b and not a:  # a datum (an aircraft, « C172 — Cessna 172S Skyhawk SP ») then the badge of the line: the datum is the same in every language
+                    hit = [[f'{m.group(1)} · {y[i]}' for i in range(4)] for y in b]
+            if not hit:
+                unknown.append(tag)
+                continue
+            cands = {lang: quotes(pages[lang].get(k, ''), lang) for lang in langs[1:]}
+
+            def says(r, i, lang):
+                return any(q_matches(r[i], cq) for cq in cands[lang])
+            if not any(all(says(r, i, lang) for i, lang in enumerate(langs) if i) for r in hit):
+                r = hit[0]
+                missing += [f'{tag} ({lang}: « {r[i]} »)' for i, lang in enumerate(langs) if i and not says(r, i, lang)]
+    c.ok(len(pages['fr']) > 10 and all(len(pages[lang]) == len(pages['fr']) for lang in langs), '', 'the four pages have their steps (A619 numbers them)', what='steps read')
+    c.eq(unknown, [], 'every phrase between « » on the French page is a text of the app, of the launcher, or a named word of Windows or of an outside site', what='quotes known')
+    c.eq(missing, [], 'the English, German and Spanish pages carry the same text, in their language, in the same step', what='quotes in four languages')
 
 
 @case('K2134', 'First start (alpha 7, frame/lib/first_start.js): a NEW device (no identity, no welcome card seen, no level chosen) starts at the Discovery level and is marked « first start » (device/tutorial.json); a device that was already used is marked passed and KEEPS the level it had, level.json written BEFORE anything else changes', 'K',

@@ -3,8 +3,9 @@
 *[Version française](installation.fr.md) · [Mac and Linux](installation.mac-linux.en.md)*
 
 This page takes you from nothing to your first flight drawn on the map. You need **no account**, **no password**, and
-you **type no command**. Each step is one thing to do. After it, the page tells you what you should see, and what to do
-if you do not see it.
+you **type no command**: at most one **letter** (“y”, to say yes), followed by the Enter key, when a black window asks
+you a question. Each step is one thing to do. After it, the page tells you what you should see, and what to do if you
+do not see it.
 
 Some steps make you wait. The page says what you will see while you wait. It gives no duration: the time depends on your
 computer and on your Internet connection, and nobody has measured it yet.
@@ -26,28 +27,30 @@ saves it, most often in the **Downloads** folder (a folder is a place where file
 
 A `.zip` file is a folder squeezed into one single file, like clothes pressed into a bag.
 
-**Take this file, not the two called "Source code".** The page also lists "Source code (zip)" and "Source code
-(tar.gz)": they are not the suite and will not start.
+**Take this file, not the two called “Source code”.** The page also lists “Source code (zip)” and “Source code
+(tar.gz)”: they are not the suite and will not start.
 
-**You should see** the file in your browser’s list of downloads. If your browser asks whether to keep the file, keep
+**You should see** the file in your browser's list of downloads. If your browser asks whether to keep the file, keep
 it. If you cannot find it: open **File Explorer** (the folder icon in the bar at the bottom of your screen), then
 **Downloads** in the left column.
 
 ## Step 2. Unzip the file
 
-"Unzip" means taking the folder out of its bag. In **Downloads**, **right-click** the zip file (click with the right
+“Unzip” means taking the folder out of its bag. In **Downloads**, **right-click** the zip file (click with the right
 button of your mouse), choose **Extract All…**, then click **Extract**.
 
 **You should see** a new folder named `xplane-web-suite-6.0.0-alpha.7` open by itself, with files and folders inside.
+**You should see the file `lancer` in this window.** If you see only one folder (of the same name), open it: it is
+inside.
 
-If you see only the zip file and a window that looks like a folder but is still called "Compressed (zipped) folder",
+If you see only the zip file and a window that looks like a folder but is still called “Compressed (zipped) Folder”,
 you opened the bag but did not take anything out: go back and choose **Extract All…**. Do not start anything from
 inside the bag: the launcher of the next step would not find its other files.
 
 ## Step 3. Start the launcher
 
 The **launcher** is the small program that starts the suite for you. In the folder you just opened, find the file called
-`lancer` (Windows may hide its ending `.cmd`; its type says "Windows Command Script"). **Double-click** it (two quick
+`lancer` (Windows may hide its ending `.cmd`; its type says “Windows Command Script”). **Double-click** it (two quick
 clicks with the left button).
 
 **You should see** either a black window with white text (go to step 5), or a window from Windows asking a question
@@ -68,248 +71,276 @@ is the one you downloaded in step 1.
 We have not recorded the exact words on every version of Windows. If your window says something else, tell us what
 it says.
 
-## Step 5. Wait, and leave the black window open
+## Step 5. Answer the black window, if it asks a question
 
-A black window shows lines of white text. This is the launcher at work: its lines are written in French, and the page
-you are going to use follows the language of your browser. Do nothing. Let the lines go by.
+The black window shows lines of white text: this is the launcher at work. In two cases, **it stops and asks you a
+question**: it does nothing without your agreement. If it asks none, go to step 6. Here is what to answer:
 
-**Closing this black window stops the suite.** You may click on another window, or minimise this one (the "–" button at
-its top right), but do not close it while you use the suite.
+- **Python** (the question is about Python and winget): answer **y**. The suite needs it.
+- **PDF reading** (the question is about PDFs): answer **y** if you want to see the airfield charts on the Map.
+  Otherwise, just press Enter.
+
+A black window cannot be clicked: you answer it with the keyboard. Type the **letter of yes**, then press the **Enter**
+key. The letter depends on the language: **o** in French, **y** in English, **j** in German, **s** in Spanish. Any other
+answer, or no answer, means no. The letter in capitals in the question (“N”) is the answer taken if you only press
+Enter, which means no.
 
 **If your computer has no Python.** The suite needs a program called Python (it is the language the suite is written
-in). If it is missing, the first line says "Python est introuvable : installation…" and the launcher installs it by
-itself. Many lines scroll for a while: that is normal. It asks for no password.
+in). If it is missing, the window writes “Python is not installed on this computer. The suite needs it.”, then “Install
+it now with winget, the Windows tool (source: Microsoft)?”, then the question “[o/N - y/N - j/N - s/N]”. The window
+writes the question four times, once per language: read the one in your language. If you type **y** then Enter, Windows
+installs Python for you.
 
-**If the launcher could not install Python.** It then writes "Python n’a pas pu etre installe automatiquement" and a web
-page opens: python.org. On that page, click **Download Python** and open the file that is downloaded. In the first
-window of its installer, **tick the box "Add python.exe to PATH"** at the bottom, then click **Install Now**. When it
-says it is finished, close the black window, and start again at step 3.
+**For PDF reading.** If the small programs that read PDF files are missing, the window writes “PDF reading: optional
+Python libraries are missing (VAC charts, UK procedures). This offer is made only once.” (a VAC chart is the visual
+approach chart of an airfield, a PDF file). It says what would be installed and where it would come from (PyPI, the
+public store of Python programs), then asks the question: “Only you answer, in this window. Install PDF reading now?
+… [y/N]”. If you answer no, or do not answer, nothing is installed and the offer is not made again: the second part of
+this page lets you install PDF reading later.
 
-**You should see**, at the end of the lines, "Suite servie sur http://127.0.0.1:8000/" then "Laissez cette fenêtre
-ouverte pendant l’utilisation". The suite is running.
+**You should see** the letter you typed after the question, then lines that scroll by. If the window ends with an error
+instead of going on, copy what it says and tell us.
 
-## Step 6. Find the first page
+> **If you answered no for Python.** The window writes “Nothing was installed.”, then where to get Python yourself
+> (python.org). On that page, click **Download Python**, open the file that is downloaded, **tick the box “Add
+> python.exe to PATH”** at the bottom of the first window of its installer, click **Install Now**, then start again at
+> step 3.
+
+## Step 6. Wait, and leave the black window open
+
+Do nothing. Let the lines go by: those of the suite are written in French, and the page you are going to use follows the
+language of your browser. If Python has just been installed, many lines scroll for a while: that is normal. The launcher
+asks for no password.
+
+**Closing this black window stops the suite.** You may click on another window, or minimise this one (the “–” button at
+its top right), but do not close it while you use the suite.
+
+**You should see**, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre
+ouverte pendant l'utilisation” (these two lines are written in French only). The suite is running.
+
+## Step 7. Find the first page
 
 Your browser opens by itself on a page of your own computer, whose address begins with `http://127.0.0.1:8000/frame/`.
 Nothing leaves your computer to show it.
 
-![The first page: no aeronautical base yet](img/install_1_first_screen.en.png)
+**You should see** a small card laid on the page, which says “Welcome to Pilot” and, at the top right, “Card 1 of 3”.
+It has a “Language” menu (the language of your browser is already chosen), three short sentences, and two buttons:
+**Skip** and **Next**. To change the language, choose it in the menu: the page reloads in that language, on the same
+card. When the language suits you, click **Next**.
 
-**You should see** the words "Aeronautical base not built yet on this computer." and a blue button "Build a base".
+![The first card of the first start: the language, three lines, two buttons](img/install_07_card1.en.png)
 
-If no browser opened: take the address written after "Suite servie sur" in the black window, type it in the bar at
-the top of your browser and add `frame/` at its end. The number after the colon may not be 8000: if another program
-already uses it, the launcher takes the next free number (8001, 8002…) and writes it in the black window.
+If no browser opened: take the address written after “Suite servie sur” in the black window, type it in the bar at the
+top of your browser and add `frame/` at its end. The number after the colon may not be 8000: if another program already
+uses it, the launcher takes the next free number (8001, 8002…) and writes it in the black window.
 
-> **Milestone: the suite is open.** If you stop here, nothing is lost. The map is the button **Map** at the top of the
-> page: it opens a panel that says "No planned flight: prepare it in Fuel". The map draws a route only once a flight
-> exists: that comes in step 21.
->
-> ![The Map panel, before any flight](img/install_0_map.en.png)
+If you click **Skip**, the card goes away and the page is free: the “?” button at the top of the page opens it again
+later (“Watch the tutorial again”).
 
-## Step 7. Click "Build a base"
+## Step 8. Give your trigram
 
-An **aeronautical base** is the list of the airfields, airspaces and beacons of a country. The suite needs it to
-plan a flight, and it comes empty. Click the blue button **Build a base**.
+The card “Your trigram” (“Card 2 of 3”) appears. A **trigram** is the small code of three letters that stands for you
+(yours, or the one you were given, for example `ABC`). Type it in the field “Trigram”, then click **Next**.
 
-**You should see** a new page called **Data**, with a menu "Add a country".
+**You should see** under the field: “Three letters that sign your documents. Without it they stay on this device. You
+can set it later: ⚙ Settings › Identity.” You do not have a trigram yet? Leave the field empty and click **Next**:
+nothing is lost. If the card says “Two to five letters or digits.”, what you typed does not have the right shape: type
+it again.
 
-![The Data page, with the menu "Add a country"](img/install_2_data.en.png)
+![The second card: the trigram field, filled in with ABC](img/install_08_card2.en.png)
 
-## Step 8. Choose your country
+## Step 9. Choose your home airfield, then “Prepare a flight”
 
-Click the menu **Add a country** and click **France (mainland and overseas)**. (Any other country in the list works
-the same way.)
+The card “Your home airfield” (“Card 3 of 3”) says: “The airfields and a list of aircraft are already there, no account
+needed: type a code or a name, pick from the list.” In the field “Home airfield”, type the **ICAO code** of the
+airfield you leave from most often (four letters, for example `LFRN`), or its name (`Rennes`), then **click the line**
+that goes with it in the list.
 
-**You should see** the card of the country open on the right of the page (below the page on a phone). It lists the
-sources of the country, which is what the button will take, and from where.
+**You should see** under the field the name of the airfield you chose, then a sentence that says what is going to happen
+before it happens: “The data of … will be downloaded from … then prepared in the background, with no account.” It says
+where the suite will fetch the data of that country (its airfields, its airspaces, its beacons): from public sites, with
+no account. It does not start by itself: you start it, in the next step. For this tutorial, give an airfield: it is what
+says which country to prepare.
 
-![The card of France, with the button "Build this country"](img/install_3_card.en.png)
+![The third card: the airfield LFRN chosen, with the sentence about the data of its country](img/install_09_card3.en.png)
 
-Read it. This is the only step that makes the suite fetch something from the Internet, and the card says what, and from
-which sources, before you say yes.
+Click **Prepare a flight**. The card goes away, and the page opens on **Pilot › Fuel**.
 
-If the card says that a file from the SIA is "to be taken by hand": that is the more detailed source, and it needs an
-account. You can leave it for later (see "To go further", at the end). The next step works without it.
+If the line under the field says “Unknown airfield: choose it from the list.”, what you typed is not an airfield of the
+list: click one of the lines offered.
 
-## Step 9. Click "Build this country"
+> **Milestone: the suite is open.** If you stop here, nothing is lost: you are on the page “Fuel and level”, ready to
+> receive a flight.
 
-Click the blue button **Build this country**.
+## Step 10. Start the preparation of the data, then choose your aircraft
 
-**You should see** the top of the page say "Building: …" followed by what it is doing now. The suite is reading public
-sources on the Internet (among them openAIP, whose data is free for non-commercial use) and writing your base. **Wait
-until the page says "Base built."** Do not close the black window, and do not close the page.
+At the top of the Fuel page, the block of the aeronautical base says “Aeronautical base not built yet on this computer.”
+and offers a blue button **Update my base**; under it, a sentence says where the data comes from and that nothing is sent.
+(If you skipped card 3, the button says “Set my home aerodrome”: click it, choose your airfield, then come back here.)
+Click **Update my base**. The block then says “Aeronautical base being built…” with a **Stop** button (do not click it),
+then “Aeronautical base being built: … of … countries…” (the first number is the number of countries already done).
+The suite prepares the data of your country **in the background**: you do not have to wait for it. Go on: steps 10 to
+15 do not need it. If the block says “The base update did not complete.”, it is often for lack of an Internet
+connection: click **Try again** when it is back; the rest of this page can be followed without the base.
 
-If the page tells you that a source did not answer, wait a little and click **Build this country** again.
+Under “Flight”, the line under the **Aircraft** field says “No aircraft: search for it.” Click in the field (it says
+“Sheet, registration, callsign or type”), type `C172`, and click the line “C172 — Cessna 172S Skyhawk SP · example”.
+This is an **example sheet**: it comes with the suite, you have nothing to download or build.
 
-## Step 10. Open the "Aircraft" part
+**You should see** the line “No aircraft: search for it.” replaced by the word “example” under your aircraft. The list
+also offers “C172 — Cessna 172 Skyhawk · published type”: it is an estimate, not a sheet; take the “example” line. Other
+example sheets come with the suite (an Airbus A319, a Robin DR400, an H145 helicopter…).
 
-The fuel plan needs to know your aircraft. Still on the **Data** page, scroll down to the line **Aircraft** and
-click it to unfold it.
+![The aircraft field with the example sheet C172 chosen](img/install_10_aircraft.en.png)
 
-**You should see** a box "Aircraft: download, build, purge", with a field "ICAO types, separated by commas or
-spaces", and three buttons **Download**, **Build** and **Purge**.
+## Step 11. Type the two airfields
 
-![The Aircraft part, unfolded](img/install_4_aircraft.en.png)
+In **Departure**, type the four letters of the airfield you leave, for example `LFRN`. In **Arrival**, type the one you
+go to, for example `LFRS`.
 
-## Step 11. Type the code of your aircraft
+**You should see** the two fields keep your letters when you click elsewhere. If an airfield is unknown to the suite,
+the next step cannot measure the route: check the letters.
 
-An **ICAO type** is the short code of an aircraft model, four signs at most: `C172` for a Cessna 172, `A320` for an
-Airbus A320. Click in the field and type the code of your aircraft, for example `C172`. For several, separate them with
-a space.
+## Step 12. Type a level, then click “Next · Route”
 
-## Step 12. Click "Download"
-
-Click **Download**. The suite fetches the description of each type from public lists (no account). The page shows that it is working. **Wait until it has stopped working.**
-
-## Step 13. Click "Build"
-
-Click **Build**. **Wait until it has stopped working.** Click **Build** only after **Download** has ended: "Build" alone gives a base
-without types.
-
-If the lists do not answer for your type, you may enter the figures of your aircraft by hand, from its flight manual;
-see "To go further".
-
-## Step 14. Click "Plan a flight"
-
-Click **Plan a flight** at the top of the page. You are back on **Pilot › Fuel**.
-
-**You should see** the page "Fuel and level", with a **Flight** step, and no more "No aeronautical base" line.
-
-## Step 15. Choose your aircraft
-
-Under "Flight", click **Change** (with the magnifying glass), type your aircraft (its type, `C172`), and click it in the
-list.
-
-![The Flight step: aircraft, airfields and level](img/install_6_flight_1.en.png)
-
-## Step 16. Type the two airfields
-
-In **Departure** type the four letters of the airfield you leave, for example `LFPO`. In **Arrival** type the one you go
-to, for example `LFRN`.
-
-## Step 17. Type a level, then click "Next · Route"
-
-In **Level (FL)** type a flight level: the height you fly at, in hundreds of feet. For a light aircraft, `060` is a good
-first try. Then click **Next · Route**.
+In **Level (FL)**, type a flight level: the height you fly at, in hundreds of feet. For a light aircraft, `060` is a
+good first try. Then click **Next · Route**.
 
 If your window is very wide, the five parts of the flight show on one page and there is no **Next** button: fill them
-from top to bottom, and skip the "Next" clicks of steps 17 to 20.
+from top to bottom, and skip the clicks on “Next” of steps 12 to 15.
 
-**You should see** the **Route** step: a field "Route", and a button **Compute A → B**.
+**You should see** the **Route** step: a field named “Route (points, airways, levels: LFBO/32L TOU UN460 NTS/F280
+LFRN/28)”, already filled in by the suite with `LFRN LFRS` (as soon as the departure and the arrival are known), and three
+**greyed-out** buttons: **Auto**, **Compute A → B** and **Check**. They stay off until the aeronautical database is built (the
+block at the top of the page says so) and light up by themselves afterwards: do not try to click them. A computed route comes
+later (see “Going further”).
 
-![The Route step](img/install_6_flight_2.en.png)
+## Step 13. Read the direct route, then click “Next · Weather”
 
-## Step 18. Click "Compute A → B", then "Next · Weather"
+There is nothing to type. With no computed route, the suite counts the flight on the straight line from one airfield to the
+other: under **Auto**, the page says “Without a base, the flight is counted on the straight line from LFRN to LFRS.” This is
+a **direct** route.
 
-**Compute A → B** writes a straight route between your two airfields. Click it, and then click **Next · Weather**.
+**You should see** under the field the line “55 NM · true track 175° · from the route” (these figures are those of LFRN
+to LFRS; yours depend on your airfields) and the fold **Points (2)**. Then click **Next · Weather**.
 
-**You should see** the route written in the field, and its distance just under it.
+## Step 14. Tick the real weather, then click “Next · Result”
 
-## Step 19. Click "Next · Result"
+On the **Weather** step, with your Internet connection, tick **Real weather: wind along the route**: the wind fields
+take the forecast wind at your level. Then click **Next · Result**.
 
-On the **Weather** step, with your Internet connection, the wind is read for you. Click **Next · Result**.
+**You should see** the wind fields filled and, below them, one line per airfield of the trip (its wind on the runway, its
+ceiling, its visibility). If nothing fills, you have no Internet connection: type a wind in the fields yourself, or go
+on. Without a connection, the line of each airfield says “no METAR or TAF”.
 
-![The Weather step](img/install_6_flight_3.en.png)
-
-## Step 20. Read your result, then click "Next · Departure"
+## Step 15. Read your result, then click “Next · Departure”
 
 The **Result** step is your fuel plan: the fuel to put on board, the time of the flight, and where to start the descent.
-Read it, then click **Next · Departure**.
 
-![The Result step](img/install_6_flight_4.en.png)
+**You should see** a drawing (the fuel as a solid line and the time as dashes, for each level, a green dot marking the
+most economical one) and, at the bottom of the screen, a bar with the block fuel, the trip fuel, the flight time and
+where the descent starts. Read it, then click **Next · Departure**.
 
-## Step 21. Click "Start the flight"
+## Step 16. Click “Start the flight”
 
 The last step gives a summary in one card. Click **Start the flight**.
 
-![The Departure step, with "Start the flight"](img/install_6_flight_5.en.png)
+**You should see the Map open on your direct route.** What the Map shows around it depends on the building of the data
+of your country (step 10), which may or may not be finished:
 
-**You should see the Map open on your route.** That is your first map. You have finished.
+- **If it is finished** (the block says “Aeronautical base up to date…”), the Map shows the airspaces, the airfields and
+  the beacons: this is your first map.
+- **If it is not finished**, the Map shows only your route. Its data block says “Aeronautical base being built…” (or
+  “Aeronautical base not built yet on this computer.” if you did not click **Update my base**) and, under it: “The map
+  shows the route only.” Wait for the building to end; you have nothing to redo for your flight.
 
-## To go further
+The first part is finished; the second part, below, adds the airfield charts, and “Going further” is about computed
+routes.
 
-- **With an account at the SIA** (the French aeronautical information service; the account is free), the base of France is more detailed. On the card of France, open the SIA
-  page, add "La base XML du SIA (AIXM 4.5) du cycle" to the basket, confirm the basket (it costs nothing) and download
-  the file `export_xml_bd_SIA_….zip`. Leave it in your **Downloads** folder, then click **Take the downloaded file** on
-  the card. The suite never sees your password.
-- **A sheet by hand for an aircraft**, with the figures from your flight manual: in Fuel, under the message "No sheet:
-  create one in Maintenance › Aircraft…", click **Create in Maintenance**, then **New sheet**, enter the ICAO code of
-  the type and "Apply the selection". Open the sheet and fill in at least **Cruise** (speed and fuel flow) and, in **Fuel
-  and operation**, the usable fuel, the taxi and the reserve; then **Save** and "Apply the selection". If you have a
-  Little Navmap sheet (`.lnmperf`), "Import a file" takes it in.
-- **The charts in PDF** (VAC and eAIP charts, ground plans, procedures): see "To read the PDF charts" below.
-- **Your name and your language**: the cogwheel at the top of the page (**Settings**) holds your trigram (three letters that stand for you), which the
-  report uses to recognise you, and the language (the suite follows your browser). The "Trigram?" pill can wait.
-- **Joining an airline?** Use the link "Joining an airline? Start here" under the button of the first page.
-- **Your next flights**: the "?" button at the top of the page opens the manual and the short tutorials, among them
-  "Prepare a flight".
-- **Already ran a version of the suite on this computer?** Your browser kept your settings and your data. If the page
-  announces an access error: Settings › Where your data lives › "Cut access". To start again from a fresh computer,
-  clear the site data for 127.0.0.1:8000 in your browser settings: your settings, your drafts and your waiting sends on
-  this browser are then lost.
+## Part two: see your airfield charts
 
-## To read the PDF charts
+To see the **charts** of the airfields on the Map (the VAC, the visual approach chart, which is a PDF file), the suite
+needs the small programs that read PDFs. If you answered **y** in step 5, they are already there: go to step 21.
+Otherwise, this part installs them. It is the only place of this page, with step 5, where you type something: **one
+letter**.
 
-The base is built without anything more. For the suite to also read PDFs (VAC and eAIP charts with their calibration,
-VFR points of the VAC charts, ground plans, procedures, PDF sheets), double-click once on
-`installer_bibliotheques.cmd` (Mac and Linux: `sh installer_bibliotheques.sh`), answer `o` to the PDF reading (OCR is
-optional), then restart the suite. Without these libraries, these charts stay unread.
+## Step 17. Open the folder of the suite and double-click “installer_bibliotheques”
 
-## Attach a repository later
+In **File Explorer**, open the folder of the suite (the one of step 3), then double-click the file
+**`installer_bibliotheques.cmd`**.
 
-Build the aeronautical base before attaching your repository: an aircraft base built on its own is then set
-aside, not erased.
+**You should see** a black window open. Windows does not ask for the administrator's password. The window writes where
+Python is, then the line “Group “reading PDFs”” followed by the list of the packages planned, then a line saying that the
+packages come from `https://pypi.org/simple` (PyPI, the public store of Python programs). If the window says that Python
+cannot be found, double-click `lancer.cmd` first (it offers to install it), then come back to this step.
 
-## Report a defect
+## Step 18. Answer the question: type the letter, then press Enter
 
-Tap the bug-shaped button at the top of the screen ("Report a problem or make a request"). Say what you did, what you
-saw and what you expected: the first line is used as the summary. Then, on any device:
+The black window asks a question: “Install the group “reading PDFs”? [y/N]”. This question is **your agreement** for the
+download: nothing is downloaded before you say yes. Type the **letter of yes** (the one of step 5), then press
+**Enter**.
 
-- "Open a GitHub ticket": the project’s issue page (free GitHub account) opens, already filled in; read it again and
-  submit. A text that is too long is copied instead: paste it into the page.
-- "Copy the report": the same text, to send it another way; its title also carries `[SOG-VIRTUAL]`, the mark of the suite.
+**You should see** the letter you typed after the question, then, once you pressed Enter, lines that scroll by.
 
-The ticket title starts with the kind you chose in brackets (`[BUG]`, `[REQUEST]`…), then the module and your title. **The ticket is public**: put no password, no token and no personal data in
-it. Screenshots are dragged into the GitHub page. The "Send" button appears only when a data repository is attached: it
-writes into that repository, not to us.
+## Step 19. Wait for “ready”
 
-## The sites contacted
+The window now shows the work of the installer, with lines such as “Downloading…” then “Successfully installed…”.
+**Wait until the window writes that the group “reading PDFs” is ready.** Then it lists the versions it sees.
 
-List read from the code, not measured on the network: it is not exhaustive, especially for the old pages.
+If, on Python 3.11 or 3.12, the window asks a **second question**, about the group “OCR”, it is not needed to see the
+charts: press **Enter** alone, which answers no.
 
-| Site | What for, and when |
-|---|---|
-| nomads.ncep.noaa.gov | Worldwide weather, when the launcher starts and then every 6 hours (see below to turn it off) |
-| tiles.openfreemap.org | The base map, as soon as a map is displayed |
-| s3.amazonaws.com | The terrain, with the base map |
-| tiles.versatiles.org, opentopomap.org | Another base map, only if you choose it |
-| nms.aim.faa.gov | The Atlantic tracks, when Fuel opens |
-| aviationweather.gov | The weather of the airfields of your flight (METAR, TAF) |
-| api.open-meteo.com | The winds and temperatures of your flight |
-| overpass-api.de | The ground plan of an airfield, after reading its procedures |
-| api.ivao.aero | Your last flight, your position, the controllers: only with your IVAO ID |
-| api.vatsim.net, data.vatsim.net | The same uses on VATSIM, only with your ID |
-| simbrief.com | Your last SimBrief plan, on the button; and the fuel consumptions, on the "Download" button of the aircraft |
-| doc8643.icao.int (fallback: cfapps.icao.int) | The ICAO aircraft types, on the "Download" button |
-| learningzone.eurocontrol.int | The performance of the types, on the "Download" button |
-| www.wikidata.org, en.wikipedia.org | A type whose ICAO sheet is incomplete, on the "Download" button |
-| www.aviationfanatic.com | As a last resort for a type, on the "Download" button |
-| www.sia.aviation-civile.gouv.fr | The procedures of the French aerodromes (eAIP), on the "Download" and "Build" buttons and when an aerodrome’s procedures are read; in the same jobs, the list of the VAC charts of the cycle, asked once per cycle (never per aerodrome) |
-| s3.openaip.net | The aeronautical base, on the "Build" button (openAIP, non-commercial licence) |
-| services6.arcgis.com, aip.enaire.es, aip.dfs.de | The base for the United States, Spain or Germany, on the "Build" button |
-| www.ead.eurocontrol.int | The publications of a country read through the EAD, on the "Read with the EAD" button, only with your EAD credentials |
-| metar.vatsim.net, avwx.rest | Weather without the launcher; avwx.rest only with a key you entered |
-| cdn.jsdelivr.net | The worldwide base of aerodromes, when an old page meets an unknown airfield |
-| flotte.defa-virtual.fr | A company’s website, only if a company is set |
-| api.github.com, gitlab.com, framagit.org | A company’s data repository or the updates, only if you set them |
+**You should see** the line “Group “reading PDFs”: ready.”, then the sentence “If the launcher is already running, close
+its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page
+starts.” What the window says about OCR does not matter for this tutorial. If the window ends with an error instead,
+copy what it says and tell us.
 
-The **old pages** contact others, sometimes as soon as they open: the Planner looks on the aircraft sites above for a
-type that has no sheet here; other pages use tile.openstreetmap.org, vector.openstreetmap.org,
-server.arcgisonline.com, unpkg.com, atc-bookings.vatsim.net and archive-api.open-meteo.com (taken from the code,
-without checking when).
-The full refresh of the types, in the old Planner, also contacts airframedb.com.
+## Step 20. Press a key, then start the suite again
 
-**Turn off the weather at startup**: in PowerShell, opened in the suite folder, type
-`$env:SOG_NO_WEATHER_AUTO='1'; .\lancer.cmd` (Mac and Linux: `SOG_NO_WEATHER_AUTO=1 sh lancer.sh`). It stays off as long as the
-suite is started this way.
+At the bottom of the black window, “Press any key to continue . . .”: press a key, and the window closes. Now close the
+**first** black window, the one of the suite (the one you left open since step 6). Then double-click **`lancer.cmd`**
+again.
+
+**You should see** the suite open in your browser again, on the page you left.
+
+## Step 21. Open the chart of your departure airfield
+
+On the Map, in the panel of your flight, find **Flight charts**. Open the fold **Departure**: the VAC chart of the
+airfield is the first line. Click its title.
+
+**You should see** the chart open in a new tab of your browser. If the panel says “VAC charts not yet on this
+workstation: open one and the launcher keeps it.”, that is what you just did: the suite keeps the chart for next time. Go
+back to the tab of the suite.
+
+If there is no line of charts for your airfield, the suite has no chart for it: tell us which airfield.
+
+## Step 22. Click “Overlay”
+
+After a moment, the launcher has read the chart and found where it goes on the Earth. The line of the chart then shows an
+**Overlay** button (two squares, one over the other). Click it.
+
+**You should see** the chart laid over the map, at the right place, with a slider for its opacity. A chart placed by the
+suite itself carries the words “automatic georeferencing, to be checked”: check that the runway of the chart is on the
+runway of the Map. **That is your chart on the Map.** You have finished.
+
+![A chart laid on the Map. The yellow drawing is an invented example chart: on your own device, it will be the real chart of your airfield.](img/install_22_laid.en.png)
+
+If the **Overlay** button does not come, the line says why in words: follow what it says.
+
+## Going further
+
+- **Computed routes** (a route that follows the published air routes, instead of a straight line): they need more data,
+  which the suite does not take by itself. When the building of the data of your country ends, the base block (at the
+  top of **Fuel**, and on the **Map**) lists them under “Still to take by hand:”: each line says which ones and how to
+  take them. Without them, the earlier parts of this page stay as they are.
+- **A sheet by hand for an aircraft**, with the figures from your flight manual: it is created in Maintenance › Sheets,
+  at the Everyday level (⚙ Settings).
+- **The charts in PDF** (VAC and eAIP charts, ground plans, procedures), **attaching a repository**, **reporting a
+  defect**, **the sites the suite contacts** and **turning off the weather at startup**: section 9 of the file `INSTALL.md`, in the suite's folder.
+- **Your name and your language**: the cogwheel at the top of the page (**Settings**) holds your trigram and the
+  language (the suite follows your browser); the “?” button opens the tutorial of the first page again (“Watch the
+  tutorial again”).
+- **Joining an airline?** The link “Joining an airline? Start here” is on the card “Your home airfield” of the first page
+  and, as long as the base is not there, under the base block at the top of **Fuel**.
+- **Your next flights**: the “?” button at the top of the page opens the manual and the short tutorials, among them
+  “Prepare a flight”.

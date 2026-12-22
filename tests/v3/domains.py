@@ -361,6 +361,7 @@ RULES = [
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
     ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/entry_level.js', FRAME_ALL + ['K2301'], 'the level of a menu entry: the module that shows several views at several levels (Données: « » at 3, planches at 2) gives meta.levels.views'),
+    ('docs/tutorial/installation.*', ['A619', 'K2322'], 'The Windows installation tutorial in four languages: the steps and the pictures, and every phrase it quotes is a text of the app, of the launcher or a named word of Windows'),
     ('frame/lib/home_field.js', FRAME_ALL + ['K2303', 'K2308', 'K2311', 'K2312', 'K2313'], 'Home airfield: the common aerodrome field, kept with the identity; a verified aerodrome adds its country, an unverified one only offers it'),
     ('frame/lib/lang_pref.js', FRAME_ALL + ['K2304', 'K2305'], 'The language of the screen chosen on the device: one function for Settings and the first-start tutorial'),
     ('frame/help/tutorial_start.js', FRAME_ALL + ['K2304', 'K2305', 'K2306', 'K2307', 'K2308', 'K2311', 'K2324'], 'The first-start tutorial: three cards, Skip always there, never twice, the card rank survives the language reload'),
