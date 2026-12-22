@@ -202,6 +202,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- Tests: F346 types the invented LFXC, the code the shared base hold of the case answers since 9b549c96bb (LFQQ is a real aerodrome, answered by the shipped list).
 - Maps: the VFR itineraries are drawn at 2 px on a halo of the background in the ratio of the hand arrows (about 4.3 px), one token shared by the painter and the arrows; the traffic circuit stays 2.4 px and « check » 3.5 px (case K2423).
 - Map: a late answer for the pinned aerodrome (its circuit line, coverage, procedures) never takes the sheet back from « Sol » or any content opened over the card (D374, one run in three since 836267bf9d).
 - Map: the sheet of a heliport without code carries AeroDB's block « code d'une hélistation »; once the SIA list gives its code (linked by name or taken), the sheet becomes the aerodrome's of that code (K2378).
