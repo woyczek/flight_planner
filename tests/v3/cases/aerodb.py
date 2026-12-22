@@ -37537,6 +37537,19 @@ def k2408(c):
         finally:
             pdf_guard._run_child = kept
         c.eq((seen, (data4 / 'sia').exists()), ([([], 1)] * len(bad), False), 'the answer of the child is an untrusted input: an unexpected key, a text for a number, a date that is not a date, a list for the file, a bare list, nothing: refused, ONE sentence, nothing written', what='untrusted')
+        import base_upload
+        data5, folder5, _ = fresh()
+        writer = base_upload._write_pdf_enr
+        try:
+            for fault in (AttributeError('directionAudit is not an object'), TypeError('x'), ValueError('x')):
+                base_upload._write_pdf_enr = lambda *a, _f=fault, **k: (_ for _ in ()).throw(_f)
+                files5, errors5 = E.take(str(data5), day)
+                c.eq((files5, len(errors5), (folder5 / '.read.json').exists()), ([], 1, False), f'a writer that raises {type(fault).__name__} (an answer of a shape that it does not know): ONE sentence, never an exception into the take, no mark (the next call reads again)', what='writer ' + type(fault).__name__)
+        finally:
+            base_upload._write_pdf_enr = writer
+        data6, folder6, _ = fresh()
+        c.eq([f['unchanged'] for f in E.take(str(data6), day.isoformat())[0]], [False], 'the day may be given as AAAA-MM-JJ (the launcher passes a text or a date, or nothing: then the day is the UTC day, like the take of the pages)', what='day as text')
+        c.eq(sorted(n for n in os.listdir(folder6) if n.startswith('.')), ['.read.json'], 'the mark is written through a temporary file: no part left in the folder of the cycle', what='no part')
     finally:
         socket.socket.connect, socket.create_connection = real
     c.eq(opened, [], 'no network is opened by the reading', what='no network')

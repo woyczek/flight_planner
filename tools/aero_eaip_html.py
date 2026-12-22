@@ -82,7 +82,7 @@ def take(data, today=None):
     profile = sources.load().get(SOURCE)
     if profile is None:
         return [], []
-    day = today or datetime.date.today()
+    day = datetime.date.fromisoformat(today) if isinstance(today, str) else today.date() if isinstance(today, datetime.datetime) else today or datetime.datetime.now(datetime.timezone.utc).date()      # the day in UTC, as `sia_pages` takes it (a cycle begins at 00 h UTC): the folder of the cycle and the day of the deposit are the same
     cycle = aero_cycles.airac_start(day)
     base = os.path.realpath(data)
     folder = os.path.join(base, 'local', 'sia-pages', cycle)
@@ -125,12 +125,19 @@ def take(data, today=None):
         base_upload._write_pdf_enr(base, packet, got['size'], signature, SOURCE)
     except base_upload.Refused as r:
         return [], [f'{LABEL} : {r.message or r.reason} ({r.code or r.reason})']
-    except OSError:
-        return [], [f'{LABEL} : le fichier n’a pas pu être écrit (disque)']
+    except (OSError, AttributeError, TypeError, ValueError):      # an answer of a shape that the writer does not know (a `directionAudit` that is not an object…): one sentence, the other files of the same take are kept
+        return [], [f'{LABEL} : le fichier n’a pas pu être écrit']
     out = os.path.join(base, 'sia', 'zones', profile['zone'], name)
+    part = os.path.join(folder, f'.read-{os.getpid()}.part')      # a temporary file then a replace: never through a link put there
     try:
-        with open(mark, 'w', encoding='utf-8') as f:
+        if os.path.islink(mark) or os.path.lexists(part):
+            os.remove(mark if os.path.islink(mark) else part)
+        with open(part, 'x', encoding='utf-8') as f:
             json.dump({'signature': signature, 'name': name}, f)
+        os.replace(part, mark)
     except OSError:
-        pass      # without the marker the next call reads again: slower, never wrong
+        try:
+            os.remove(part)
+        except OSError:
+            pass      # without the marker the next call reads again: slower, never wrong
     return [{'name': name, 'bytes': os.path.getsize(out) if os.path.isfile(out) else 0, 'features': got['points'] + got['segments'], 'edition': got['effective'], 'unchanged': False}], []
