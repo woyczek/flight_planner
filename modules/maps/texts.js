@@ -1170,6 +1170,8 @@ export const TX = {
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
   // SOG-0850 (l'ergonome, 09/12) : le titre de la fiche d'un terrain, son code et son nom (le code seul sans nom) ; « Points de report VFR » en intertitre
   adCardTitle: ['{ad} · {n}', '{ad} · {n}', '{ad} · {n}', '{ad} · {n}'],
+  // le genre d'une hélistation sans code, en tête de sa fiche (ad_bare.js : son nom pour titre, ce mot et sa position)
+  adHeliKind: ['Hélistation', 'Heliport', 'Hubschrauberlandeplatz', 'Helipuerto'],
   vfrSub: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
   // SOG-0946 (l'ergonome, 18/12) : la case « Points de report VFR » décochée, la fiche liste toujours les points et dit pourquoi la carte ne les dessine pas ;
   // la forme de lgCorr, le nom de la case lu dans sa clé (layerNames.vrp), jamais recopié

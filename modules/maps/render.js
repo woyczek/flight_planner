@@ -1975,6 +1975,7 @@
     vrpNorm,
     dedupeVrp,
     /** Le code d'une fiche de terrain : son indicateur OACI, sinon son code de liste (une hélistation du SIA), en capitales ; '' sans code de terrain. */
+    geoLabel, // « 49°12′N 000°21′W » : la position d'une hélistation sans code (ad_bare.js)
     adCode,
     zoneKey,
     visibleAt,

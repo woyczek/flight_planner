@@ -69,6 +69,9 @@ import {
   previewAd,
   vrpTap
 } from './vfr.js';
+import {
+  bareTap
+} from './ad_bare.js'; // une hélistation sans code : sa fiche (SPEC § 3.3)
 
 // ---------------------------------------------------------------- infobulle
 /** Infobulle de survol : deux lignes, plus la ligne grisée « Aussi ici : … » des espaces écartés. */
@@ -373,6 +376,8 @@ export function tapAt(x, y, lat, lon) {
   if (!onMission() && groundTap(x, y)) return; // un trait ou un point du sol touché : sa ligne dans le panneau (§ 10.40)
   const ad = onMission() ? null : adAt(x, y) || fieldAt(x, y); // le terrain : son point, ou n'importe où dans son emprise (au zoom du sol)
   if (ad) return pinAd(ad, null, true);
+  // une hélistation sans code (son nom pour id) : sa fiche, jamais un clic inerte (l'ergonome, 22 déc. 2026)
+  if (!onMission() && bareTap(x, y)) return;
   if (!S.cardEl.hidden) return hideTips();
   if (tipAt(x, y, null, null, true)) return mapTip(lat, lon, x, y);
   const s = S.prof && projNow() ? MapsProfile.nearest(S.prof, projNow(), x, y) :

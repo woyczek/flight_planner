@@ -329,6 +329,12 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   (`vfr.js` `adAt`: every drawn aerodrome, its record's code in `icao`; `endAt`, `vfrShown`, `adPos`, `vrpAt`), the runways (`procs.js` `wantRunways`,
   `wantDrawnRunways`, `runwayArrows`), the coverage (`coverage.js`), the choosing pane (`choose.js` `askOf`), the circuits and their sheets (`circuits.js`), the
   alternates proposed by Fuel (`altn.js`).
+- **A heliport WITHOUT code** (the user, 22 Dec 2026, the hospital of Caen: its record read on his workstation is `{ icao: '', id: 'CAEN CENTRE HOSPITALIER',
+  type: 'HP' }`, the click showed the airspaces; the ergonomist: « Le clic n'est JAMAIS inerte »): a drawn `HP` whose `adCode` is empty, with a name and a
+  position, is taken by `ad_bare.js` `bareTap` (in `tips.js` `tapAt`, after the aerodromes; the same TAP_R). It opens THE sheet of an aerodrome (the `ad` block,
+  `openData`): for title the name the base writes (`adLabel`), for body its kind « Hélistation » (`TX.adHeliKind`) and its position (`MapsRender.geoLabel`).
+  Nothing else is read without a code (no reporting point, procedure or chart); no label is invented beside its symbol, no aerodrome is pinned (`S.vfrPin`
+  stays empty). Case K2378.
 - **The kept aerodromes** (`draw.js` `keptAds`, render.js `drawFrame` option `kept`): the ends of the route, the alternate, the aerodrome whose sheet is
   open (`S.vfrPin`, a search's « Fiche du terrain » included) and the consulted one (`S.consult`) are drawn whatever their kind and the layers, before the
   others and outside the cap of their number (`end: true`, `lib/aero_symbols.js` `drawPoints`: a V3 divergence); their record is the one read for the view,

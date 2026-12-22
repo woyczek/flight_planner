@@ -22844,3 +22844,39 @@ def k2376(c):
     c.eq(got, ['IAC non superposable : son calage automatique a échoué. Caler à la main — Au niveau Courant (Réglages)', 0, 'true'],
          'at Discovery: greyed, the reason after it, no link', what='Discovery')
     c.check_errors()
+
+
+# The user, 22 Dec 2026: the hospital heliport of Caen drawn (its H) but a click on it showed the airspaces. Read on his workstation: its record has no code at all,
+# `{ icao: '', id: 'CAEN CENTRE HOSPITALIER', type: 'HP' }`. An invented hospital heliport without code, the SIA list absent.
+_K2378_HELI = [{'icao': '', 'id': 'HOPITAL INVENTE DE TESTVILLE', 'type': 'HP', 'public': True, 'name': 'HOPITAL INVENTE DE TESTVILLE', 'lat': 47.05,
+                'lon': -1.30, 'elev': 30}]
+
+
+@case('K2378', 'A heliport WITHOUT code (its id is its name) drawn on the Map: a mouse click on its symbol opens THE sheet of an aerodrome — for title the name the '
+      'base writes, for kind « Hélistation », its position — never the airspaces; no label is invented beside its symbol', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True,
+      rule="The user, 22 Dec 2026: « impossible de cliquer … sur l'heliport hospitalier de Caen » (« le clic sur le (H) est sans effet. à part afficher les couches "
+           "d'espaces aériens »); the ergonomist, by the relay: « Le clic n'est JAMAIS inerte […] Pas d'écran jumeau, pas d'étiquette inventée sur la Carte. »")
+def k2378(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K2378_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'HOPITAL INVENTE DE TESTVILLE')", timeout=15000, what='the heliport is drawn (its H)')
+    c.wait(300)
+    h = c.js(_K184X_HIT, 'HOPITAL INVENTE DE TESTVILLE')
+    c.eq(c.js("(k) => { const h = window.__mp.S.adHits.find(h => h.a.id === k); return [MapsRender.adCode(h.a), h.a.label || null] }", 'HOPITAL INVENTE DE TESTVILLE'),
+         ['', None], 'no code and no label invented beside its symbol', what='no label')
+    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+    c.until("() => window.__mp.S.dpanel === 'ad' && !!window.__mp.S.dbodyEl?.querySelector('[data-ad-bare]')", timeout=5000,
+            what='the click opens its sheet (red before: the airspaces at the point)')
+    r = c.js(r"""() => { const S = window.__mp.S, T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      return { head: T(S.dheadEl), body: T(S.dbodyEl), tip: !!S.tipEl && !S.tipEl.hidden && !!T(S.tipEl), pin: S.vfrPin || null } }""")
+    c.ok('Hopital Invente De Testville' in (r['head'] or ''), r['head'], 'for title, the name the base writes (the name rule of the sheets)', what='title')
+    kind = {'fr': 'Hélistation', 'en': 'Heliport', 'de': 'Hubschrauberlandeplatz', 'es': 'Helipuerto'}[c.lang]
+    c.eq(r['body'], f'{kind} · 47°03′N 001°18′W', 'its kind and its position, nothing else (no code: no chart, no procedure, no reporting point)', what='body')
+    c.eq((r['tip'], r['pin']), (False, None), 'no airspace tip, no aerodrome pinned under a code', what='no tip')
+    c.shot(f'K2378_heliport_no_code_{c.width}.png')
+    c.check_errors()
