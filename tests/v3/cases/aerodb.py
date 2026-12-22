@@ -37393,3 +37393,31 @@ def k2404(c):
     c.eq(r['before'], {'loaded': False, 'state': {'reading': [], 'waiting': []}}, 'before the load: the reader is not there and the state is empty, not an error', what='before')
     c.eq((r['stopEarly'], r['loaded'], r['done']), (True, True, True), 'chartsOn gives a function at once; once the reader is loaded, a listener is plugged to `AeroDBChartUnread.on` and its stop reaches the stop of that', what='on')
     c.eq(r['after'], {'reading': [], 'waiting': []}, 'after the load, with nothing read: the state is still empty (hashes only)', what='after')
+
+
+@case('K2406', "The gesture « Mettre à jour » of France NAMES the SIA and what it now takes (the ergonomist, 22 Dec 2026, « le geste NOMME le SIA à l'écran »): the source `enr51` (label, `howto`, `gives` in `shared/aero_zones.js`, `gives` and the name in `frame/aerodb/catalogue.js`) says in the FOUR languages that the update takes the pages of the eAIP of the SIA — ENR 5.1 and ENR 1.7, then the routes and points (ENR 3.2, ENR 4.4) — once per cycle, and `howto` says that the five pages are all or nothing (if one fails none is taken and the base is built without these routes); no address is written in these sentences (the sites of the sentence of the card are derived from base/hosts, K2415)",
+      'K', static=True, tags=('aerodb', 'catalogue'),
+      rule="the ergonomist, 22 Dec 2026: la règle est par SITE ; « la phrase doit nommer le SIA, pas les pages » ; four languages (FR first); « sans adresse »")
+def k2406(c):
+    import re
+    zones = (ROOT / 'shared' / 'aero_zones.js').read_text(encoding='utf-8')
+    block = zones[zones.index('    enr51: {'):]
+    block = block[:block.index('      licence:')]
+
+    def quoted(text, key):
+        head = text[text.index(key + ': L4(') + len(key) + 5:]
+        return re.findall(r"'((?:[^'\\]|\\.)*)'", head)[:4]
+    for key in ('label', 'gives', 'howto'):
+        texts = quoted(block, key)
+        c.eq(len(texts), 4, f'`{key}` has its four languages', what=f'{key} 4')
+        c.ok(all('5.1' in t and '1.7' in t for t in texts), str(texts)[:120], f'`{key}` names the pages that the update takes in every language')
+        c.ok(all('ENR 3.2' in t and 'ENR 4.4' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` says that the routes and points of the eAIP (ENR 3.2, ENR 4.4) come with the update, in every language', what=f'{key} routes')
+        c.ok(not any('http' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` writes no address', what=f'{key} no address')
+    howto = quoted(block, 'howto')
+    c.ok(all('SIA' in t and ('GEN 0.1' in t and 'GEN 2.1' in t) for t in howto), str([t[:60] for t in howto]), '`howto` names the SIA and the five pages (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2) in every language', what='howto five')
+    c.ok(all(w in howto[i] for i, w in enumerate(('aucune', 'none', 'keine', 'ninguna'))), str([t[-90:] for t in howto]), '`howto` says in every language that if one of the five fails none is taken (all or nothing)', what='all or nothing')
+    cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
+    entry = cat[cat.index("id: 'enr51'"):]
+    entry = entry[:entry.index("id: 'airnav'")]
+    gives = re.findall(r"'((?:[^'\\]|\\.)*)'", entry[entry.index('gives: ['):entry.index('pub:')])[:4]
+    c.ok(len(gives) == 4 and all('ENR 3.2' in t and 'ENR 4.4' in t for t in gives), str([t[-80:] for t in gives]), 'the catalogue of the source says it in the four languages as well', what='catalogue')

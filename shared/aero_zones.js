@@ -681,25 +681,23 @@
       provider: 'enr51',
       args: [],
       readable: true,
-      label: L4(
-        'ENR 5.1 et 1.7, et les cinq pages des routes de l’eAIP de France (SIA) : nature du danger, organisme et conditions des zones P, R, D, tableau des niveaux, routes',
-        'ENR 5.1 and 1.7, and the five route pages of the French eAIP (SIA): nature of the danger, authority and conditions of the P, R, D areas, table of levels, routes',
-        'ENR 5.1 und 1.7 sowie die fünf Streckenseiten des französischen eAIP (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete, Tabelle der Flugflächen, Strecken',
-        'ENR 5.1 y 1.7, y las cinco páginas de rutas del eAIP de Francia (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D, tabla de niveles, rutas'
-      ),
+      label: L4('AIP de France (SIA) : ENR 5.1 et ENR 1.7, et les routes et points de l’eAIP (ENR 3.2, ENR 4.4)',
+        'AIP France (SIA): ENR 5.1 and ENR 1.7, and the routes and points of the eAIP (ENR 3.2, ENR 4.4)',
+        'AIP Frankreich (SIA): ENR 5.1 und ENR 1.7 sowie die Strecken und Punkte des eAIP (ENR 3.2, ENR 4.4)',
+        'AIP de Francia (SIA): ENR 5.1 y ENR 1.7, y las rutas y los puntos del eAIP (ENR 3.2, ENR 4.4)'),
       gives: L4(
-        'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et la page ENR 1.7 (SOG-0530) : le tableau des niveaux de croisière, lu pour le contrôle du niveau.',
-        'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and the ENR 1.7 page (SOG-0530): the table of cruising levels, read for the level check.',
-        'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt); und die Seite ENR 1.7 (SOG-0530): die Tabelle der Reiseflugebenen, gelesen für die Prüfung der Flugfläche.',
-        'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos); y la página ENR 1.7 (SOG-0530): la tabla de niveles de crucero, leída para el control del nivel.'
+        'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et la page ENR 1.7 (SOG-0530) : le tableau des niveaux de croisière, lu pour le contrôle du niveau ; et les routes et les points de l’eAIP (ENR 3.2 et ENR 4.4), qui complètent le fichier XML du SIA : ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ».',
+        'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and the ENR 1.7 page (SOG-0530): the table of cruising levels, read for the level check; and the routes and points of the eAIP (ENR 3.2 and ENR 4.4), which complete the SIA XML file: those that only the eAIP gives are marked “in progress – to check”.',
+        'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt); und die Seite ENR 1.7 (SOG-0530): die Tabelle der Reiseflugebenen, gelesen für die Prüfung der Flugfläche; und die Strecken und Punkte des eAIP (ENR 3.2 und ENR 4.4), die die XML-Datei des SIA ergänzen: Was nur das eAIP liefert, ist mit „in Arbeit – zu prüfen“ markiert.',
+        'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos); y la página ENR 1.7 (SOG-0530): la tabla de niveles de crucero, leída para el control del nivel; y las rutas y los puntos del eAIP (ENR 3.2 y ENR 4.4), que completan el archivo XML del SIA: los que solo da el eAIP se marcan «en curso – por verificar».'
       ),
       src: 'enr51',
       link: 'https://www.sia.aviation-civile.gouv.fr/',
       howto: L4(
-        'Page publique du SIA (la même que les procédures), lue par le lanceur à chaque cycle AIRAC ; deux pages (ENR 5.1 et ENR 1.7), jamais d’aspiration.',
-        'Public SIA page (the same site as the procedures), read by the launcher at each AIRAC cycle; two pages (ENR 5.1 and ENR 1.7), never a bulk download.',
-        'Öffentliche Seite des SIA (dieselbe Site wie die Verfahren), vom Starter bei jedem AIRAC-Zyklus gelesen; nur zwei Seiten (ENR 5.1 und ENR 1.7), nie ein Massen-Download.',
-        'Página pública del SIA (el mismo sitio que los procedimientos), leída por el lanzador en cada ciclo AIRAC; dos páginas (ENR 5.1 y ENR 1.7), nunca una descarga masiva.'
+        'Pages publiques de l’eAIP du SIA (le même site que les procédures), lues par le lanceur à chaque cycle AIRAC : ENR 5.1 et ENR 1.7, puis cinq pages pour les routes et les points (couverture, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2), jamais d’aspiration. Si l’une des cinq échoue, aucune n’est prise et la base se construit sans ces routes.',
+        'Public pages of the SIA eAIP (the same site as the procedures), read by the launcher at each AIRAC cycle: ENR 5.1 and ENR 1.7, then five pages for the routes and points (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2), never a bulk download. If one of the five fails, none is taken and the base is built without these routes.',
+        'Öffentliche Seiten des eAIP des SIA (dieselbe Site wie die Verfahren), vom Starter bei jedem AIRAC-Zyklus gelesen: ENR 5.1 und ENR 1.7, dann fünf Seiten für die Strecken und Punkte (Deckblatt, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2), nie ein Massen-Download. Schlägt eine der fünf fehl, wird keine übernommen und die Basis entsteht ohne diese Strecken.',
+        'Páginas públicas del eAIP del SIA (el mismo sitio que los procedimientos), leídas por el lanzador en cada ciclo AIRAC: ENR 5.1 y ENR 1.7, y cinco páginas para las rutas y los puntos (portada, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2), nunca una descarga masiva. Si una de las cinco falla, no se toma ninguna y la base se construye sin estas rutas.'
       ),
       licence: 'SIA (source citée)',
       hand: 'none',

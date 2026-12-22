@@ -662,13 +662,15 @@
     publish: true,
     no: 23,
     status: 'used',
-    n: ['SIA (France, AIP ENR 5.1)', 'SIA (France, AIP ENR 5.1)', 'SIA (Frankreich, AIP ENR 5.1)', 'SIA (Francia, AIP ENR 5.1)'],
+    n: ['SIA (France, AIP : ENR 5.1, ENR 1.7, routes et points)', 'SIA (France, AIP: ENR 5.1, ENR 1.7, routes and points)',
+      'SIA (Frankreich, AIP: ENR 5.1, ENR 1.7, Strecken und Punkte)', 'SIA (Francia, AIP: ENR 5.1, ENR 1.7, rutas y puntos)'
+    ],
     url: 'https://www.sia.aviation-civile.gouv.fr/',
     gives: [
-      'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits).',
-      'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated).',
-      'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt).',
-      'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos).'
+      'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et les routes et les points de l’eAIP (ENR 3.2 et ENR 4.4), qui complètent le fichier XML du SIA : ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ».',
+      'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and the routes and points of the eAIP (ENR 3.2 and ENR 4.4), which complete the SIA XML file: those that only the eAIP gives are marked “in progress – to check”.',
+      'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt); und die Strecken und Punkte des eAIP (ENR 3.2 und ENR 4.4), die die XML-Datei des SIA ergänzen: Was nur das eAIP liefert, ist mit „in Arbeit – zu prüfen“ markiert.',
+      'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos); y las rutas y los puntos del eAIP (ENR 3.2 y ENR 4.4), que completan el archivo XML del SIA: los que solo da el eAIP se marcan «en curso – por verificar».'
     ],
     pub: 'SIA (France)',
     credit: ['Source : SIA, AIP de France, ENR 5.1', 'Source: SIA, AIP France, ENR 5.1', 'Quelle: SIA, AIP Frankreich, ENR 5.1',
