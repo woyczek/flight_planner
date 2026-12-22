@@ -5315,3 +5315,57 @@ bounds, 4096 source words of 500 characters, 256 arrows, 256 output fragments,
 Excess refuses rather than returns a successful prefix. Geography qualification,
 source-complete capture and national assembly remain separate unfinished work;
 these fragments are not a completed chart integration.
+
+
+#### Shared subsection IndSub package variant
+
+The existing indsub_package family selects subsection-inline by declaration,
+with coverStyle amendment-register, parts ['3.2'] and integer geographic bounds.
+These four layout keys are closed; a country, host or filename is never tested
+by the reader. Classic and banded-inline behavior is unchanged. Family reading
+version is defined once in indsub_package.READING.
+
+Required supplied original roles are cover (GEN 0.2 amendment register), gen
+(published owner), datum (GEN 2.1), context (ENR 3.2 source notes), points (ENR 4.4)
+and routes. routes2 and routes3 are optional additional groups; every group has
+at most 64 texts, 192 route texts total. The register owns publication/effective
+date columns; the latest unambiguous registered AIRAC effective date and number
+identify the retained issue. No cycle comes from a path, clock or menu title.
+GEN must print the declared country and publisher and qualify the coordinate
+datum. Explicit foreign/unresolved datum assertions in GEN, points or route
+pages refuse. An omitted route datum uses only that supplied GEN declaration.
+
+Each ENR_3_2_1/2 table owns exactly one matching route-class/printed heading.
+Physical eight-column headings establish the magnetic-track/NM column, vertical
+limits, two minimum-FL ODD/EVEN subcolumns, accuracy and remarks. A heading can
+supply RNAV/RNP navSpec; navigationAccuracy retains its separate printed cell.
+No bearing supplies traffic direction. A forward or reverse magnetic bearing
+alone is retained in its own role; both absent is no leg. Bare distance is read
+only under its own Length (NM) header. A leg requires its own previous-point
+row id, two source coordinates and the common 2 percent/0.25 NM concordance.
+Invalid rows, missing distance, published discontinuities and missing positions
+never bridge. A quoted beacon identifier is read only in the complete explicit
+beacon/name/coordinate grammar. Unsupported facts are counted, not guessed.
+
+Minimum-FL arrows own F/B in printed point order, series labels and feet
+directionFloors. Unsupported signs or unequal per-series minima in one
+direction remain directionUnread. Raw minimum cells, physical row, heading,
+role/index and actual original sha256 are retained in htmlSource. Points retain
+their own source evidence. HTML never receives a guessed PDF page. The full
+bounded visible source context is retained in routeContext with its own sha256
+and uninterpreted status; above-FL410 series definitions and other restrictions
+are not silently converted into permissions. Availability and other published
+constraints stay incomplete. No course-derived parity or activation is invented.
+
+The common package boundary supplies byte provenance; the common converter
+retains source evidence and adds name/version/schema/source-read cycle plus all
+role/index/sha256 references to readerStamp. A leading UTF-8 BOM is syntax only; it remains part of original byte identity.
+Each member is at most 8000000
+UTF-8 bytes, aggregate 64000000. Context is at most 16000 visible characters.
+Cells are at most 400 normalized characters and fewer than 2000 captured parts.
+Aggregate route rows are at most 100000, checked before grid expansion;
+existing 20000-point, 60000-leg and HTML parser/depth/span bounds still apply.
+Retained and final converted JSON each have a 16000000-character ceiling.
+Bounds refuse the whole result rather than return a successful prefix.
+Duplicate route tables refuse. Source interpretation is pure, deterministic,
+independent of an old output or AeroDB, and installs nothing.

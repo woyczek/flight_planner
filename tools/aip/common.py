@@ -117,7 +117,7 @@ def convert_package(reader, profile, rule, members, deposit):
     info = reader.identify(members, profile)
     eff, dep = dated(info, deposit)
     got=reader.read(members,profile)
-    if (profile.get('layout') or {}).get('routeLayout')=='published-columns':
+    if (profile.get('layout') or {}).get('routeLayout') in ('published-columns','subsection-inline'):
         origins=getattr(members,'origins',None)
         if not isinstance(origins,dict) or set(origins)!=set(members):
             raise Refusal('bad-values','original member byte provenance required')
@@ -132,8 +132,25 @@ def convert_package(reader, profile, rule, members, deposit):
                 sources.append({'role':role,'index':index,'sha256':source['sha256']})
         route_sources=origins['routes'] if isinstance(origins['routes'],list) else [origins['routes']]
         for segment in got['segments']:
-            evidence=segment['htmlSource'];evidence['sha256']=route_sources[evidence['memberIndex']]['sha256']
+            evidence=segment['htmlSource']
+            if (profile.get('layout') or {}).get('routeLayout')=='subsection-inline':
+                own=origins.get(evidence['memberRole']);own=own if isinstance(own,list) else [own]
+                evidence['sha256']=own[evidence['memberIndex']]['sha256']
+            else:
+                evidence['sha256']=route_sources[evidence['memberIndex']]['sha256']
         result=_finish(profile,rule,info,got,eff,dep,sum(1 if isinstance(x,str) else len(x) for x in members.values()))
+        if (profile.get('layout') or {}).get('routeLayout')=='subsection-inline':
+            point_sources={p['id']:p.get('htmlSource') for p in got['points']}
+            for f in result[0]['features']:
+                if f['properties'].get('sog')=='point' and point_sources.get(f['properties']['id']):
+                    f['properties']['htmlSource']=point_sources[f['properties']['id']]
         result[0]['readerStamp']={'name':reader.FAMILY,'version':reader.READING,'schema':1,'cycle':info['latest']['date'],'sources':sources}
+        if (profile.get('layout') or {}).get('routeLayout')=='subsection-inline':
+            from aip_fact_encoding import measure
+            from aip.indsub_sections import MAX_OUTPUT
+            try:
+                measure(result[0],MAX_OUTPUT)
+            except ValueError:
+                raise Refusal('too-many-objects','converted source-fact JSON bound') from None
         return result
     return _finish(profile, rule, info, got, eff, dep, sum(1 if isinstance(x, str) else len(x) for x in members.values()))

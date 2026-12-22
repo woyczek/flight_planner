@@ -2,7 +2,7 @@
 WRITES: none; returns JSON for data/sia/<zone>/<filename>.geojson assembly.
 
 The shared family of inline-point eAIP route tables. The default IndSub grammar
-is unchanged; the closed banded-inline variant is captured by aip.banded_route_rows.
+is unchanged; banded-inline and subsection-inline are closed shared variants.
 
 Contract `v1-package` (frame/aerodb/SPEC.md § 5 octies): the reader is given the TEXT of the members that the profile names, by role (`cover`, `gen`, `points`, `routes`), and says what the package holds: `identify(members, profile)` the edition, `read(members, profile)` the points and the legs. The archive, its bounds, the names and the writing of the set are the common part (`aip.package`, `aip.common`, `aip.sets`).
 
@@ -13,7 +13,7 @@ The layout of an ENR 3.2 page of this family: one table a route, its class says 
 Everything the layout needs is in the profile: `layout.bounds` (south, north, west, east), `legSuffix`, `columns` (the number of cells of a leg row), `trackColumn`, `bandColumn`, `navColumn`, `remarksColumn`, `pointHeaders` (the ids of the header rows of the table of the points), `directionMode`, `directionLabels` and `directionColumns` (the columns of the direction, as in the families of PDF). No State is named here.
 """
 
-DECLARATION = {'contract': 'v1-package', 'cases': ['aip_indsub_package'], 'note': 'the eAIP packages with one table per route (the Netherlands, SOG-0743 lot B)'}
+DECLARATION = {'contract': 'v1-package', 'cases': ['aip_indsub_package'], 'note': 'the eAIP packages with one inline-point table per route'}
 import os
 import re
 import sys
@@ -25,7 +25,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'indsub_package'
-READING = 2
+READING = 3
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _POS = re.compile(r'\b(\d{6}(?:\.\d+)?[NS])\s*(\d{7}(?:\.\d+)?[EW])\b', re.A)
@@ -59,6 +59,9 @@ def _direction(box):
 
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR 3.2, no-amendment when the date or the amendment is unreadable or of another year."""
+    if (profile.get('layout') or {}).get('routeLayout') == 'subsection-inline':
+        from aip.indsub_sections import identify as identify_sections
+        return identify_sections(members, profile)
     if (profile.get('layout') or {}).get('routeLayout') == 'banded-inline':
         from aip.banded_route_rows import identify as identify_banded
         return identify_banded(members, profile)
@@ -69,6 +72,9 @@ def read(members, profile):
     """{ points, segments, extra, stats } of the package; a layout of the profile that does not fit the pages (a column outside the row, an unknown direction mode) is a Refusal `not-enr`, never an error up to the server."""
     try:
         choice = (profile.get('layout') or {}).get('routeLayout', 'indsub')
+        if choice == 'subsection-inline':
+            from aip.indsub_sections import read as read_sections
+            return read_sections(members, profile)
         if choice == 'banded-inline':
             from aip.banded_route_rows import read as read_banded
             return read_banded(members, profile)
