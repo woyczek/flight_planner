@@ -16242,6 +16242,65 @@ _TMA381 = [
     {'type': 'TMA', 'cls': 'D', 'name': 'TMA EXEMPLE 3', 'lower': '3500 FT', 'upper': 'FL065', 'rings': _box381(46.74, 46.88, -1.40, -0.80)},
 ]
 _APP381 = {'callsign': 'ZZEX_APP', 'atcSession': {'frequency': 120.5}}
+
+
+# K2425: the invented ZZEX (its IVAO approach, the TMA family of _TMA381) and the invented ZZEY east of it (its VATSIM tower, an invented CTR): the flight
+# inside TMA EXEMPLE 2 heading south-east, entering the CTR in the next minutes — each network's band and its label's cartouche drawn at once
+_ZZEY = {'icao': 'ZZEY', 'name': 'EXEMPLE EST', 'lat': 46.58, 'lon': -0.68, 'elev': 90}
+_CTR2425 = {'type': 'CTR', 'cls': 'D', 'name': 'CTR EXEMPLE EST', 'lower': 'SFC', 'upper': 'FL065', 'rings': _box381(46.48, 46.70, -0.79, -0.56)}
+# the colours the label painter writes on the raw context: [text, fill colour] of each line of a cartouche, and the stroke colours of the frames
+_K2425_SPY = """() => { const P = CanvasRenderingContext2D.prototype; window.__k2425 = { text: [], frame: [] };
+  if (!P.__k2425) { P.__k2425 = 1; const ft = P.fillText, sr = P.strokeRect, st = P.stroke;
+    P.fillText = function (t) { if (window.__k2425 && /ZZE[XY]_/.test(String(t))) window.__k2425.text.push([String(t), String(this.fillStyle)]); return ft.apply(this, arguments) } }
+  return true }"""
+
+
+@case('K2425', 'P3, the label and the band of each network on the Map (the ergonomist, 22 Dec 2026, with her OUI on the chips): an IVAO approach and a VATSIM tower, '
+      'both labels\' cartouches drawn at once (the flight inside the one, entering the other), each frame and band in its network\'s tint, the TEXT of every label '
+      'in the theme\'s ink, never the tint — by night on the deep blue and by day, side by side', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The relay, 22 Dec 2026 (the ergonomist): « UNE capture de plus, à 390, nuit et jour côte à côte : le CARTOUCHE ouvert d'un contrôleur IVAO et d'un VATSIM (le "
+           "cadre à la teinte, le texte à l'encre du thème, jamais à la teinte), et une BANDE DE SECTEUR de chaque réseau, sur le fond bleu profond. » Invented "
+           "ZZEX, ZZEY, their airspaces and controllers")
+def k2425(c):
+    if c.width > 600:
+        return
+    inks = {}
+    for tone in ('night', 'day'):
+        f = _legs_flight(start=now() - datetime.timedelta(minutes=12))
+        f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 2340,
+                         'actual': {'at': iso(now()), 'lat': 46.60, 'lon': -0.82, 'altFt': 4500, 'gsKt': 150, 'trackDeg': 120, 'source': 'gps'}}
+        c.page.set_viewport_size({'width': 390, 'height': 844})
+        c.open('maps?view=-1.45,46.35,-0.45,46.85', docs=fdocs(f), flight=False, airfields=True, tone=tone, airspaces=_TMA381 + [_CTR2425],
+               aero_extra={'aerodromes': [_ZZEX, _ZZEY], 'cells': {'46': [[-2, 4]]}}, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        hook_map(c)
+        c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn)", timeout=20000, what='the map')
+        c.js("""() => { const ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } }),
+          iv = { clients: { atcs: [{ callsign: 'ZZEX_APP', atcSession: { frequency: 120.5 } }] } }, va = { controllers: [{ callsign: 'ZZEY_TWR', frequency: '118.300', facility: 4 }], atis: [] };
+          window.__iv = iv; window.__va = va; const N = window.SogFrame.net, f0 = N.fetch.bind(N);
+          N.fetch = async (url, o) => /api\\.ivao\\.aero/.test(String(url)) ? ok(iv) : /data\\.vatsim\\.net/.test(String(url)) ? ok(va) : f0(url, o); return true }""")
+        c.js("""async () => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), A = await import('/modules/maps/atc.js');
+          S.layers = { ...(S.layers || {}), [L.modeKey()]: { ...((S.layers || {})[L.modeKey()] || {}), atc: true } };
+          A.atcTake({ at: Date.now(), items: A.atcParse(window.__iv, window.__va), ok: { ivao: true, vatsim: true } }); return true }""")
+        c.until("() => { const P = window.__mp.S.atcPer; return !!P && P.size >= 2 && [...P.values()].every(Boolean) }", timeout=10000, what='both perimeters read')
+        if tone == 'night':   # the bench's base map is a plain stub: its background painted the deep blue of the ergonomist's board (#0b1f4a)
+            c.js("() => { const m = window.__mp.S.map; for (const l of m.getStyle().layers) if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#0b1f4a'); return true }")
+        c.js(_K2425_SPY)
+        c.js("async () => { (await import('/modules/maps/draw.js')).schedule(); return true }")
+        c.wait(1200)
+        c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.shot(f'K2425_cartouches_{tone}_390.png')
+        got = c.js("() => { const S = window.__mp.S; return { text: window.__k2425.text, fg: S.theme.fg, labels: (S.atcLabHits || S.atcLabels || []).length } }")
+        inks[tone] = got
+        lines = sorted(set(t for t, _ in got['text']))
+        c.ok(any(t.startswith('ZZEX_APP') for t in lines) and any(t.startswith('ZZEY_TWR') for t in lines), str(got['text'][:6]),
+             f'{tone}: both labels written (the IVAO approach and the VATSIM tower)', what=f'labels {tone}')
+        c.eq(sorted(set(col for t, col in got['text'])), [got['fg']], f'{tone}: every controller line in the theme\'s ink {got["fg"]}, never the tint (red before: '
+             'the line of the controller in the network\'s tint)', what=f'ink {tone}')
+    c.check_errors()
+
+
 _NB = '\u00a0'
 
 
