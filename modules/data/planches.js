@@ -101,7 +101,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-row .pl-w-hand{white-space:nowrap;max-width:100%;overflow:hidden}
 [data-planches] .pl-w-hand[data-tight] .pl-cause{display:none}
 [data-planches] .pl-w-hand .pl-spacer{visibility:hidden}
-[data-planches] .pl-rowwrap .pl-handlink{position:absolute;right:9px;bottom:5px;min-width:44px;min-height:0;height:auto;padding:0;margin:0;border:0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-align:right;text-decoration:underline;cursor:pointer;white-space:nowrap}
+[data-planches] .pl-rowwrap .pl-handlink{position:absolute;right:9px;bottom:5px;min-width:0;min-height:0;height:auto;padding:0;margin:0;border:0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-align:right;text-decoration:underline;cursor:pointer;white-space:nowrap}
 [data-planches] .pl-row[aria-current=true]{border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
 [data-planches] .pl-dot{width:10px;height:10px;border-radius:50%;background:var(--sog-muted);flex:none}
 [data-planches] .pl-dot[data-s=pending]{background:var(--sog-warn)}
@@ -268,7 +268,7 @@ function drawList() {
       if (c.status === 'uncalibrated' && c.cause === 'no-auto' && !c.readFailed && c.box && word) {
         const go = esc(t(TXP.byHand));
         return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${esc(word)} · </span><span class="pl-spacer" aria-hidden="true">${go}</span></span>`,
-          `<button type="button" class="pl-handlink" data-hand="${esc(k)}">${go}</button>`)}</div>`;
+          `<button type="button" class="pl-handlink f-tap" data-hand="${esc(k)}">${go}</button>`)}</div>`;
       }
       return line(word ? `<span class="pl-w">${esc(word)}</span>` : '');
     };

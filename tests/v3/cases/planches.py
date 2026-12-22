@@ -4688,7 +4688,15 @@ def k2380(c):
     got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => { const r = b.getBoundingClientRect(), s = b.parentElement.querySelector('.pl-spacer').getBoundingClientRect();
       return [b.dataset.hand, b.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(Math.abs(r.left - s.left) + Math.abs(r.top - s.top))] })""")
     c.eq([(k, t) for k, t, *_ in got], [(f'{SHA["vac"]}:1:LFXC', go)], 'ONE line carries the link: the chart whose cause is no-auto, with the word of the gesture')
-    c.ok(got and got[0][2] >= 44 and got[0][3] >= 14, got, 'the target is at least 44 px wide and as high as its line of text')
+    c.ok(got and got[0][3] >= 14, got, 'the link is as high as its line of text')
+    # the INVISIBLE touch zone (class f-tap of the frame): at least 44 x 44 around the link, 2 px at most above the text (it never covers the title), no height added to the line
+    zone = c.js("""() => { const h = document.querySelector('[data-planches] [data-groups] [data-hand]'), r = h.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      const on = (x, y) => document.elementFromPoint(x, y) === h; let up = cy, down = cy, left = cx, right = cx;
+      while (on(cx, up - 1)) up--; while (on(cx, down + 1)) down++; while (on(left - 1, cy)) left--; while (on(right + 1, cy)) right++;
+      return { fTap: h.classList.contains('f-tap'), zone: [Math.round(right - left), Math.round(down - up)], above: Math.round(r.top - up), below: Math.round(down - r.bottom), cx, bottom: r.bottom } }""")
+    c.ok(zone['fTap'] and zone['zone'][0] >= 44 and zone['zone'][1] >= 44, zone, 'the touch zone of the link measures 44 x 44 at least (class f-tap of the frame)')
+    c.ok(zone['above'] <= 3, zone['above'], 'the zone reaches at most 3 px above the text: it never covers the title of the line')
+    c.ok(zone['below'] >= 15, zone['below'], 'the zone reaches well under the text: a touch 15 px under the link still opens it')
     c.ok(got and got[0][4] <= 3, got, 'the link lies exactly over its place in the line (no more than 3 px away)')
     h = lambda sha: c.js(f"Math.round(document.querySelector('{row(sha)}').getBoundingClientRect().height)")
     c.eq(h('vac'), h('ils'), 'the line with the link is as high as the line of a neighbour with another cause')
