@@ -138,6 +138,9 @@ def read(objects,records,*,bounds,sha256,page,table=None):
   if len(pairs)!=1:strip['unread']='heading-association-unresolved';stats['unresolved']+=1;continue
   for index,(heading,r) in enumerate(pairs[0]):
    a,b=ends[index],ends[1-index];opposite=pairs[0][1-index][0];names=[v['runway'] for v in table_rows if v['qfuValue']==heading];method='source-table';runway_evidence=[{'runway':v['runway'],'source':v['source']} for v in table_rows if v['qfuValue']==heading]
+   # Parallel runway names in a table do not identify this drawn strip.
+   # An incomplete table must not turn a main runway into the only suffix read.
+   if len({v['runway'] for v in table_rows if v['qfuValue'] in (heading,opposite)})>2 and not(len(strips)==2 and len(names)==2 and all(n.endswith(('L','R')) for n in names)):names=[];runway_evidence=[]
    if not names and heading not in bad_headings:
     found=[]
     for label in labels:

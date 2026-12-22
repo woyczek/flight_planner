@@ -15,6 +15,10 @@ class RunwayAxes(unittest.TestCase):
   filled={'ref':'C0','fill':True,'stroke':False,'non_stroking_color':[0,0,0],'path':[['m',[100,108.5]],['l',[160,108.5]],['l',[160,111.5]],['l',[100,111.5]],['h']]};r=read([filled]);self.assertEqual({a['runways'][0] for a in r['axes']},{'09','27'});self.assertEqual(r['strips'][0]['method'],'filled-strip');p=filled['path'];filled['path']=[['m',p[3][1]],['l',p[2][1]],['l',p[1][1]],['l',p[0][1]],['h']];self.assertEqual({(tuple(a['runways']),a['publishedHeading']) for a in read([filled])['axes']},{(('09',),91),(('27',),271)})
  def test_parallel_source_table_assigns_left_right_in_both_directions(self):
   table={'sha256':'a'*64,'page':2,'rows':[{'runway':n,'qfuValue':q} for n,q in [('09L',91),('09R',91),('27L',271),('27R',271)]]};r=read([line('L0',105),line('L1',115)],labels()[:2],table);axes={a['runways'][0]:a for a in r['axes']};self.assertEqual(axes['09L']['diagramPdfXY'][0],[100,105]);self.assertEqual(axes['27R']['diagramPdfXY'][0],[160,105]);self.assertEqual(axes['09R']['diagramPdfXY'][0],[100,115]);self.assertEqual(axes['27L']['diagramPdfXY'][0],[160,115])
+ def test_partial_parallel_table_does_not_rename_the_main_runway(self):
+  table={'sha256':'a'*64,'page':2,'rows':[{'runway':n,'qfuValue':q} for n,q in [('09',91),('09R',91),('27L',271)]]}
+  r=read(table=table);self.assertEqual({a['runways'][0]for a in r['axes']},{'09','27'})
+  r=read(records=labels()[:2],table=table);self.assertTrue(all(not a['runways'] for a in r['axes']))
  def test_missing_caption_wrong_reciprocal_or_foreign_table_cannot_resolve(self):
   for rows in (labels()[1:], [dict(r,text='272°') if r['text']=='271°' else r for r in labels()]):self.assertEqual(read(records=rows)['axes'],[])
   with self.assertRaises(ValueError):read(table={'sha256':'b'*64,'page':2,'rows':[]})

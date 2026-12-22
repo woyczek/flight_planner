@@ -5408,3 +5408,11 @@ A finite member list must be reconciled with each refreshed edition's inventory;
 one successful table does not establish national completeness. Context,
 connecting-route rules and procedure-source layouts have separate coverage.
 A procedure detector match alone never establishes usable procedure facts.
+#### Parallel runway names require a diagram identity
+
+An incomplete same-heading runway table cannot identify a lone drawn strip by
+the only suffix that happened to be read. Reciprocal map designators must resolve
+it when the table includes more than one pair of names. A complete L/R table may
+still identify two separately measured strips under the existing parallel-strip
+orientation and separation proof. Missing labels stay unresolved; no base or
+nearest-runway lookup repairs a reader result.
