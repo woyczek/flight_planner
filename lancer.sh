@@ -56,4 +56,7 @@ install_python() {
 }
 
 find_python || { install_python; find_python || { echo "Python 3.11 à 3.14 toujours introuvable : https://www.python.org/downloads/"; exit 1; }; }
+# Lecture des PDF (bibliothèques Python facultatives) : UNE proposition, dans CETTE fenêtre, avec un terminal seulement ; la réponse « o » est la vôtre (tools/install_libs.py : la question, la liste, les deux origines).
+# Aucun argument n'est transmis (jamais "$@"). -I : ni le dossier courant ni PYTHON* ne sont lus. Elle ne retarde pas et n'empêche jamais le démarrage : son code de sortie n'est pas lu.
+"$PY" -I tools/install_libs.py --propose
 exec "$PY" tools/launch.py "$@"

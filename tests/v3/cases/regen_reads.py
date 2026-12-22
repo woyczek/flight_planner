@@ -6229,6 +6229,119 @@ console.log(JSON.stringify({ vars: out, bare: [lang4(TX.sumFailedBare), lang4(TX
     c.eq((out['bare'], out['noBraces']), ([True, True], True), '« Base non construite. » and the bare sentence of the other sets exist in the four languages, without braces', what='bare')
 
 
+@case('K2359', 'The first-start offer of PDF reading (`tools/install_libs.py --propose`, called by lancer.cmd and lancer.sh, so by lancer.command; Sécurisation, 22 Dec 2026, conditions a to g): one question, only in a real terminal, only the exact letter accepts, a refusal is written once as a presence-only file, nothing is passed from the launcher, and the start is never delayed',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation (22 Dec 2026): a. the state is the one pdf_guard reads (no network, no import); b. the question and the answer live in install_libs.py, only « o » accepts, empty/end of input/another word/delay refuse, no --yes, lancer.* never passes its arguments; c. no terminal, no question; d. the list before the answer (interpreter, packages and bounds, destination, the TWO origins, wheels only); e. once, a presence-only file outside data/ and git; f. only by lancer.* opened by hand, the three variants together; g. nothing but PDF reading')
+def k2359(c):
+    import importlib
+    import subprocess
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    IL = importlib.import_module('install_libs')
+    OL = importlib.import_module('optional_libs')
+    PG = importlib.import_module('pdf_guard')
+    pdf = [p for g in OL.load() if g['id'] == 'pdf' for p in g['packages']]
+    ok = {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': None}
+    gone = {k: None for k in ok}
+    td = Path(tempfile.mkdtemp(prefix='k2359-'))
+
+    def play(answer, lang='fr', versions=(gone, ok), tty=True, state=None, wait=5, version=(3, 12, 8)):
+        out, asked, runs, reads = [], [], [], []
+        seq = iter(versions)
+
+        def ask(q):
+            asked.append((q, list(out)))
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+
+        def have_of(names):
+            reads.append(list(names))
+            return next(seq, ok)
+        rc = IL.propose(lang=lang, ask=ask, out=out.append, have_of=have_of, run=lambda cmd, **kw: (runs.append((cmd, kw)), subprocess.CompletedProcess(cmd, 0))[1], admin=False,
+                        version=version, managed=False, tty=tty, state=str(state or (td / 'declined')), wait=wait)
+        return rc, out, asked, runs, reads
+    # c: no terminal, no question, nothing written, nothing run, the start goes on
+    st = td / 'c'
+    rc, out, asked, runs, reads = play('o', tty=False, state=st)
+    c.eq((rc, out, asked, runs, reads, st.exists()), (0, [], [], [], [], False), 'no terminal (a pipe, a sub-process): nothing is said, asked, read, run or written', what='no terminal')
+    # a: PDF reading already ready: nothing is proposed; the state is read for the PDF group only, through pdf_guard (the child runs under -I)
+    st = td / 'a'
+    rc, out, asked, runs, reads = play('o', versions=(ok,), state=st)
+    c.eq((rc, out, asked, runs, reads == [[p[0] for p in pdf]]), (0, [], [], [], True), 'PDF reading ready: nothing is proposed; only the packages of the PDF group are read (no OCR)', what='ready')
+    guard = (c.root / 'tools' / 'pdf_guard.py').read_text(encoding='utf-8')
+    body = guard[guard.index('def versions('):guard.index('def _nums(')]
+    c.ok("'-I'" in body and 'import importlib.metadata' in body and 'timeout=VERSION_TIMEOUT' in body, body[:200], 'the state is read by pdf_guard in an isolated child (-I), without importing the libraries, with a bounded delay')
+    # b: only the exact letter accepts; everything else refuses and is written once (e)
+    for lang in IL.LANGS:
+        yes = IL.YES_ONE[lang]
+        for refusal in ('', ' ', IL.YES[lang][-1] if len(IL.YES[lang][-1]) > 1 else 'oui', 'oo', 'n', 'yes ok', EOFError(), KeyboardInterrupt()):
+            st = td / f'b-{lang}-{abs(hash(repr(refusal)))}'
+            rc, out, asked, runs, reads = play(refusal, lang=lang, state=st)
+            c.eq((rc, len(asked), runs, st.exists()), (0, 1, [], True), f'{lang}: {refusal!r} refuses: nothing is run, the refusal is written, the start goes on', what=f'refusal {lang}')
+        st = td / f'yes-{lang}'
+        rc, out, asked, runs, reads = play(yes, lang=lang, state=st)
+        c.eq((rc, len(runs), st.exists()), (0, 1, False), f'{lang}: « {yes} » accepts: pip is run once, nothing is written', what=f'accept {lang}')
+        cmd = runs[0][0]
+        c.ok('--only-binary' in cmd and ':all:' in cmd and '--isolated' in cmd and '--yes' not in cmd and not any('rapidocr' in x for x in cmd) and runs[0][1].get('stdin') == subprocess.DEVNULL,
+             cmd, f'{lang}: roues seulement, --isolated, no --yes, pip stdin closed, the OCR is not part of it (g)')
+    # the delay: no answer is a refusal (the question is not waited for)
+    import threading
+    st = td / 'delay'
+    never = threading.Event()
+    IL._asked['timed_out'] = False
+    out, runs = [], []
+    rc = IL.propose(lang='fr', ask=lambda q: never.wait(30), out=out.append, have_of=lambda names: gone, run=lambda *a, **k: runs.append(a), admin=False, version=(3, 12, 8), managed=False, tty=True, state=str(st), wait=0.3)
+    c.eq((rc, runs, st.exists(), IL._asked['timed_out']), (0, [], True, True), 'no answer within the delay is a refusal: nothing is run, the refusal is written, the process leaves without waiting for the typed line', what='delay')
+    IL._asked['timed_out'] = False
+    never.set()
+    # d: the list BEFORE the answer, four languages
+    for lang in IL.LANGS:
+        st = td / f'd-{lang}'
+        rc, out, asked, runs, reads = play('', lang=lang, state=st)
+        before = '\n'.join(asked[0][1])
+        c.ok(sys.executable in before and all(p[0] in before for p in pdf) and all(('>=' + p[1]) in before for p in pdf) and 'pypi.org' in before and 'files.pythonhosted.org' in before,
+             before[-400:], f'{lang}: before the answer: the interpreter, each package with its bound, the destination and the TWO origins')
+        c.ok(('--user' in before) or ('pylibs' in before), before[-400:], f'{lang}: the destination is said')
+    # a ready or partly ready state with a library too new alone proposes nothing (never a lowering)
+    rc, out, asked, runs, reads = play('o', versions=(dict(ok, pypdf='99.0.0'),), state=td / 'new')
+    c.eq((rc, asked, runs), (0, [], []), 'a library newer than its bound is left as it is: nothing to propose', what='new')
+    # e: the presence is enough, its content is never believed
+    st = td / 'e'
+    st.write_text('garbage \x00 {"declined": false}', encoding='utf-8')
+    rc, out, asked, runs, reads = play('o', state=st)
+    c.eq((rc, out, asked, runs, reads), (0, [], [], [], []), 'a file of any content means « already refused »: nothing is read, said or asked', what='presence')
+    root = c.root
+    gi = (root / '.gitignore').read_text(encoding='utf-8')
+    L = importlib.import_module('launch')
+    c.eq((IL.STATE_FILE.startswith(str(root / '.launcher')), re.search(r'^\.launcher/$', gi, re.M) is not None, L.hidden(['.launcher', 'libs_declined']), 'data' in Path(IL.STATE_FILE).relative_to(root).parts),
+         (True, True, True, False), 'the refusal is in .launcher/ (outside data/, ignored by git, never served)', what='state place')
+    # an error never blocks the start
+    c.eq(IL.propose(lang='fr', ask=lambda q: 1 / 0, out=lambda *_: None, have_of=lambda n: 1 / 0, admin=False, version=(3, 12, 8), managed=False, tty=True, state=str(td / 'boom'), wait=1), 0, 'an error inside the offer is swallowed: the exit code is 0', what='never blocks')
+    # the failure and the restart: « ready » only when the check afterwards proves it
+    rc, out, asked, runs, reads = play('o', versions=(gone, gone), state=td / 'f1')
+    c.eq((any('prêt.' in l and 'pas prêt' not in l for l in out), any('pas prêt' in l for l in out), any('Contrôle fait' in l for l in out)), (False, True, False), 'pip says nothing is ready: the offer says « pas prêt », never « prêt », never the restart sentence', what='proof')
+    # f: the three variants ask together; nothing else calls the offer; no argument passes
+    cmd = (root / 'lancer.cmd').read_text(encoding='utf-8')
+    sh = (root / 'lancer.sh').read_text(encoding='utf-8')
+    com = (root / 'lancer.command').read_text(encoding='utf-8')
+    lines = lambda t, rx: [ln.strip() for ln in t.splitlines() if re.search(rx, ln) and not ln.lstrip().lower().startswith(('rem', '#'))]
+    c.eq((lines(cmd, r'install_libs'), lines(sh, r'install_libs')), ([r'%PY% -I tools\install_libs.py --propose'], ['"$PY" -I tools/install_libs.py --propose']),
+         'lancer.cmd and lancer.sh call the offer with -I and the one fixed flag, and nothing else (no %*, no "$@", no --yes, no --allow-pip-config)', what='calls')
+    c.ok(re.search(r'exec sh \./lancer\.sh "\$@"', com) is not None, com, 'lancer.command hands over to lancer.sh: the three variants offer together')
+    code_of = lambda t: [ln.strip() for ln in t.splitlines() if ln.strip() and not ln.lstrip().lower().startswith(('rem', '#'))]
+    pos = lambda t, w: next(i for i, ln in enumerate(code_of(t)) if w in ln)
+    c.ok(pos(cmd, 'install_libs.py') < pos(cmd, 'launch.py') and pos(sh, 'install_libs.py') < pos(sh, 'launch.py'), '', 'the offer comes BEFORE the launcher starts, so it never delays a running launcher')
+    callers = []
+    for f in sorted((root / 'tools').rglob('*.py')) + sorted(root.glob('*.cmd')) + sorted(root.glob('*.sh')) + sorted(root.glob('*.command')):
+        if f.name in ('install_libs.py', 'lancer.cmd', 'lancer.sh') or '/test' in f.as_posix():
+            continue
+        if re.search(r'--propose|install_libs\.propose|IL\.propose', f.read_text(encoding='utf-8', errors='replace')):
+            callers.append(f.relative_to(root).as_posix())
+    c.eq(callers, [], 'nothing else asks for the offer: not the launcher, not the trial launcher, not launch_bare, not an update, not a device', what='callers')
+    shutil.rmtree(td, ignore_errors=True)
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

@@ -11,6 +11,15 @@ Pourquoi un script et pas un bouton : une page ou le lanceur qui installeraient 
   · jamais de descente de version : une bibliothèque déjà PLUS RÉCENTE que le maximum du fichier est laissée telle quelle ; seules celles qui manquent ou sont trop anciennes sont passées à pip ;
   · le script dit l'interpréteur et sa version, les paquets et les versions prévus, d'où ils viennent, demande o/N (par défaut non), propose --dry-run (rien n'est lancé), et relit à la fin les versions réellement visibles ;
   · le groupe « pdf » est proposé d'abord ; le groupe « ocr » (lourd) À PART, par une seconde question ; la réponse par défaut est « non » aux deux.
+Avec `--propose` (lancer.cmd / lancer.sh, avis de Sécurisation du 22/12/2026, conditions a à g) : UNE proposition de la lecture des PDF seulement (jamais l'OCR), avant le démarrage du lanceur :
+  a. l'état est celui que lit déjà pdf_guard (versions lues dans un sous-processus `-I`, jugées contre les bornes du fichier) : ni réseau ni import des bibliothèques ; ce script est lui-même lancé sous `-I` ;
+  b. la question et la réponse vivent ICI (ask) : seule la lettre exacte (o, y, j, s) accepte ; ligne vide, fin de saisie, autre mot ou délai sans réponse = refus ; aucun --yes ; lancer.* ne transmet jamais ses arguments ;
+  c. stdin ET stdout sous un terminal, sinon rien n'est proposé et le lanceur démarre ; aucune session ne répond à la place de l'utilisateur ;
+  d. la liste AVANT la réponse : interpréteur, chaque paquet avec sa borne et son état, la destination, les DEUX origines (pypi.org et files.pythonhosted.org), roues seulement ;
+  e. « une seule fois » : le refus s'écrit dans `.launcher/libs_declined` (hors data/, hors git, jamais servi), lu comme simple PRÉSENCE : rien de son contenu n'est cru ;
+  f. seulement par lancer.cmd / lancer.sh (donc lancer.command), ouverts à la main : jamais par le lanceur, le lanceur d'essai, launch_bare ni un appareil ;
+  g. rien d'autre que la lecture des PDF.
+Ce mode ne retarde ni n'empêche jamais le démarrage : il rend toujours 0 et avale toute erreur.
 Quatre langues (fr, en, de, es : la langue du système, ou --lang). Bibliothèque standard seulement."""
 import argparse
 import os
@@ -19,6 +28,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -35,6 +45,10 @@ PIP_FLAGS = ('--only-binary', ':all:', '--index-url', INDEX, '--no-input', '--di
 TITLES = {'pdf': ('lecture des PDF', 'reading PDFs', 'Lesen von PDF', 'lectura de PDF'),
           'ocr': ('OCR des constructeurs de poste (lourd)', 'OCR for the workstation builders (heavy)', 'OCR für die Rechner-Builder (schwer)', 'OCR de los constructores del equipo (pesado)')}
 YES = {'fr': ('o', 'oui'), 'en': ('y', 'yes'), 'de': ('j', 'ja'), 'es': ('s', 'si', 'sí')}
+YES_ONE = {'fr': 'o', 'en': 'y', 'de': 'j', 'es': 's'}      # la proposition du premier lancement (--propose) : SEULE cette lettre accepte, jamais « oui », « yes »…
+PROPOSE_WAIT = 120      # secondes : sans réponse, c'est un refus (la proposition ne retient jamais le démarrage du lanceur)
+STATE_FILE = os.path.join(os.path.dirname(HERE), '.launcher', 'libs_declined')      # le refus, écrit une fois : hors de data/, ignoré par git (.launcher/), jamais servi (un dossier « . ») ; lu comme simple présence
+_asked = {'timed_out': False}
 LANGS = ('fr', 'en', 'de', 'es')
 M = {      # [fr, en, de, es]
     'python': ('Python : {py} (version {v})', 'Python: {py} (version {v})', 'Python: {py} (Version {v})', 'Python: {py} (versión {v})'),
@@ -90,8 +104,34 @@ M = {      # [fr, en, de, es]
     'after': ('Versions visibles maintenant :', 'Versions visible now:', 'Jetzt sichtbare Versionen:', 'Versiones visibles ahora:'),
     'ready': ('Groupe « {title} » : prêt.', 'Group “{title}”: ready.', 'Gruppe „{title}“: bereit.', 'Grupo «{title}»: listo.'),
     'notready': ('Groupe « {title} » : pas prêt.', 'Group “{title}”: not ready.', 'Gruppe „{title}“: nicht bereit.', 'Grupo «{title}»: no listo.'),
-    'restart': ('Relancez maintenant le lanceur (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la page.', 'Now restart the launcher (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
-                'Starten Sie jetzt den Starter neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.', 'Vuelva a lanzar ahora el lanzador (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
+    'restart': ('Contrôle fait à l’instant : ce que vous avez demandé est prêt. Si le lanceur tourne déjà, fermez sa fenêtre puis relancez-le (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la page.',
+                'Checked just now: what you asked for is ready. If the launcher is already running, close its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
+                'Gerade geprüft: Was Sie verlangt haben, ist bereit. Läuft der Starter schon, schließen Sie sein Fenster und starten Sie ihn neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.',
+                'Comprobado ahora mismo: lo que pidió está listo. Si el lanzador ya está en marcha, cierre su ventana y vuelva a lanzarlo (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
+    'prop_head': ('Lecture des PDF : des bibliothèques Python facultatives manquent (cartes VAC, procédures du Royaume-Uni). Cette proposition n’est faite qu’une fois.',
+                  'PDF reading: optional Python libraries are missing (VAC charts, UK procedures). This offer is made only once.',
+                  'PDF-Lesen: optionale Python-Bibliotheken fehlen (VAC-Karten, Verfahren des Vereinigten Königreichs). Dieses Angebot wird nur einmal gemacht.',
+                  'Lectura de PDF: faltan bibliotecas Python opcionales (cartas VAC, procedimientos del Reino Unido). Esta propuesta se hace una sola vez.'),
+    'dest_user': ('Elles seraient posées pour votre compte seulement (--user), sans droits d’administrateur.', 'They would be put in place for your account only (--user), without administrator rights.',
+                  'Sie würden nur für Ihr Konto abgelegt (--user), ohne Administratorrechte.', 'Se pondrían solo para su cuenta (--user), sin derechos de administrador.'),
+    'dest_venv': ('Elles seraient posées dans l’environnement virtuel actif.', 'They would be put in place in the active virtual environment.',
+                  'Sie würden in der aktiven virtuellen Umgebung abgelegt.', 'Se pondrían en el entorno virtual activo.'),
+    'origins': ('Elles viennent des DEUX origines de PyPI : pypi.org (https://pypi.org/simple) et files.pythonhosted.org ; roues précompilées seulement : aucun code de construction n’est exécuté.',
+                'They come from the TWO origins of PyPI: pypi.org (https://pypi.org/simple) and files.pythonhosted.org; prebuilt wheels only: no build code is run.',
+                'Sie kommen von den ZWEI Herkunftsorten von PyPI: pypi.org (https://pypi.org/simple) und files.pythonhosted.org; nur fertige Wheels: kein Build-Code wird ausgeführt.',
+                'Vienen de los DOS orígenes de PyPI: pypi.org (https://pypi.org/simple) y files.pythonhosted.org; solo ruedas precompiladas: no se ejecuta ningún código de construcción.'),
+    'prop_ask': ('Vous seul répondez, dans cette fenêtre. Installer la lecture des PDF maintenant ? Tapez « o » puis Entrée ; toute autre réponse, une ligne vide ou {wait} secondes sans réponse la refuse. [o/N] ',
+                 'Only you answer, in this window. Install PDF reading now? Type “y” then Enter; any other answer, an empty line or {wait} seconds without an answer refuses it. [y/N] ',
+                 'Nur Sie antworten, in diesem Fenster. PDF-Lesen jetzt installieren? Tippen Sie „j“ und Enter; jede andere Antwort, eine leere Zeile oder {wait} Sekunden ohne Antwort lehnen es ab. [j/N] ',
+                 'Solo usted responde, en esta ventana. ¿Instalar la lectura de PDF ahora? Escriba «s» y Intro; cualquier otra respuesta, una línea vacía o {wait} segundos sin respuesta la rechaza. [s/N] '),
+    'prop_later': ('Rien n’est installé. Cette proposition ne sera pas refaite ; pour installer plus tard : installer_bibliotheques (.cmd sous Windows, .command sous macOS, .sh sous Linux).',
+                   'Nothing is installed. This offer will not be made again; to install later: installer_bibliotheques (.cmd on Windows, .command on macOS, .sh on Linux).',
+                   'Es wird nichts installiert. Dieses Angebot wird nicht wiederholt; zum späteren Installieren: installer_bibliotheques (.cmd unter Windows, .command unter macOS, .sh unter Linux).',
+                   'No se instala nada. Esta propuesta no se repetirá; para instalar más tarde: installer_bibliotheques (.cmd en Windows, .command en macOS, .sh en Linux).'),
+    'prop_failed': ('La lecture des PDF n’est pas prête : le lanceur démarre quand même. Relancez installer_bibliotheques pour réessayer.',
+                    'PDF reading is not ready: the launcher starts anyway. Run installer_bibliotheques to try again.',
+                    'PDF-Lesen ist nicht bereit: der Starter startet trotzdem. Starten Sie installer_bibliotheques, um es erneut zu versuchen.',
+                    'La lectura de PDF no está lista: el lanzador arranca igualmente. Lance installer_bibliotheques para reintentar.'),
 }
 
 
@@ -179,13 +219,110 @@ def scripts_directory():
     return sysconfig.get_path('scripts', scheme=scheme)
 
 
+def ask_within(question, seconds, ask=input):
+    """La réponse tapée, ou « » : fin de saisie, interruption, ou `seconds` sans réponse (un refus). La saisie est lue dans un fil à part, jamais attendue au-delà du délai (`_asked['timed_out']` le dit : le processus se
+    termine alors sans attendre ce fil, __main__)."""
+    box = []
+
+    def read():
+        try:
+            box.append(ask(question))
+        except (EOFError, KeyboardInterrupt, OSError, ValueError):
+            box.append('')
+    th = threading.Thread(target=read, daemon=True, name='libs-propose-ask')
+    th.start()
+    th.join(seconds)
+    if th.is_alive():
+        _asked['timed_out'] = True
+        return ''
+    return box[0] if box else ''
+
+
+def decline_once(path=None):
+    """Écrit le refus : un fichier VIDE, créé s'il n'existe pas (jamais suivi s'il est un lien) ; une erreur d'écriture est avalée (la proposition se refera au prochain lancement)."""
+    path = path or STATE_FILE
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600))
+    except OSError:
+        pass
+
+
+def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT):
+    """La proposition du premier lancement (--propose, conditions a à g de Sécurisation) : rend toujours 0 et avale toute erreur, pour ne jamais retarder ni empêcher le démarrage du lanceur."""
+    try:
+        return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait)
+    except Exception:
+        return 0
+
+
+def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait):
+    if not ((sys.stdin.isatty() and sys.stdout.isatty()) if tty is None else tty):      # c : pas de question hors terminal (un tube, un sous-processus) : rien n'est proposé
+        return 0
+    version = tuple(version or sys.version_info)
+    if version[:2] < python_floor.MIN_PYTHON or (is_admin() if admin is None else admin):
+        return 0      # le lanceur démarre et dit ce qui manque ; ce script n'installe jamais pour l'administrateur
+    path = state or STATE_FILE
+    if os.path.lexists(path):      # e : la présence seule (rien de son contenu n'est cru)
+        return 0
+    try:
+        groups = optional_libs.load()
+    except ValueError:
+        return 0
+    group = next((g for g in groups if g['id'] == 'pdf'), None)      # g : la lecture des PDF et rien d'autre (jamais l'OCR)
+    if group is None:
+        return 0
+    have = (have_of or pdf_guard.versions)([p[0] for p in group['packages']])      # a : l'état que lit pdf_guard (sous-processus -I), sans réseau ni import
+    rows = plan(group, have)
+    if not any(todo in ('install', 'upgrade') for *_x, todo in rows):
+        return 0
+    L = LANGS.index(lang if lang in LANGS else 'fr')
+    title = TITLES['pdf'][L]
+    say = lambda key, **kw: out(M[key][L].format(**kw))
+    target = optional_libs.suite_libs_dir(version) if (externally_managed() if managed is None else managed) else None
+    out('')
+    say('prop_head')
+    out(M['python'][L].format(py=sys.executable, v='.'.join(map(str, version[:3]))))      # d : l'interpréteur, chaque paquet et sa borne, la destination, les deux origines, roues seulement
+    say('group', title=title)
+    for pkg, ver, _state, todo in rows:
+        out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
+    if target:
+        say('managed', target=target)
+    else:
+        say('dest_venv' if in_venv() else 'dest_user')
+    say('origins')
+    answer = ask_within(M['prop_ask'][L].format(wait=wait), wait, ask).strip().lower()      # b : la question et la réponse vivent ICI ; seule la lettre exacte accepte
+    if answer != YES_ONE[lang if lang in LANGS else 'fr']:
+        decline_once(path)
+        say('prop_later')
+        return 0
+    specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
+    work = tempfile.mkdtemp(prefix='suite-libs-')
+    try:
+        r = run(pip_command(specs, version=version, target=target), cwd=work, env=clean_env(), stdin=subprocess.DEVNULL)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if r.returncode != 0:
+        say('pip_failed', title=title, code=r.returncode)
+    after = (have_of or pdf_guard.versions)([p[0] for p in group['packages']])      # « prêt » seulement si le contrôle le prouve après coup
+    if r.returncode == 0 and all(pdf_guard.judge(p[0], after.get(p[0])) == 'ok' for p in group['packages']):
+        say('ready', title=title)
+    else:
+        say('notready', title=title)
+        say('prop_failed')
+    return 0
+
+
 def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None):
     ap = argparse.ArgumentParser(description='Installe les bibliothèques Python en option de la suite (tools/requirements-optional.txt).')
     ap.add_argument('--dry-run', action='store_true', help='affiche ce qui serait lancé, ne lance rien')
     ap.add_argument('--allow-pip-config', action='store_true', help='lève --isolated : pip lit alors sa configuration et ses variables PIP_*')
     ap.add_argument('--lang', choices=LANGS)
+    ap.add_argument('--propose', action='store_true', help='la proposition UNIQUE du premier lancement (lancer.cmd / lancer.sh) : la lecture des PDF seulement, dans un terminal')
     args = ap.parse_args(argv)
     lang = language(args.lang)
+    if args.propose:
+        return propose(lang=lang, ask=ask, out=out, have_of=have_of, run=run, admin=admin, version=version, managed=managed)
     L = LANGS.index(lang)
 
     def say(key, **kw):
@@ -226,6 +363,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     have = (have_of or pdf_guard.versions)(names)
     isolated = not args.allow_pip_config
     code = 0
+    proven = set()      # les groupes lancés dont le contrôle d'après PROUVE qu'ils sont prêts : seul « Contrôle fait à l'instant… prêt » les nomme
     tried = set()      # les groupes dont pip a été lancé : un groupe facultatif refusé n'est pas un échec, un groupe lancé qui n'est pas prêt en est un
     not_offered = set()      # les groupes que ce Python ne permet pas d'installer (l'OCR sous 3.13 et plus)
     for g in groups:
@@ -291,13 +429,16 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
                 continue
             say('ready' if ok else 'notready', title=title)
             if ok:
+                if g['id'] in tried:
+                    proven.add(g['id'])
                 continue
             word = {'missing': M['none'][L], 'old': M['st_old'][L], 'new': M['st_new'][L]}
             problems.append(M['alert_group'][L].format(title=title, why=', '.join(f'{n} {word[s]}' for n, s in states if s != 'ok')))
             if any(s in ('missing', 'old') for _n, s in states):
                 code = 1      # un groupe proposé qui n'est pas prêt à la fin (refusé à la question, ou pip a échoué) : pas un succès ; une version plus récente que la borne, que le script ne descend jamais, n'est pas un échec de sa part
-        out('')
-        say('restart')
+        if proven:
+            out('')
+            say('restart')      # jamais sans la preuve d'après coup : ni après un refus, ni quand rien n'a été lancé
         if problems:
             out('')
             banner(problems)
@@ -309,4 +450,9 @@ if __name__ == '__main__':
         sys.stdout.reconfigure(errors='replace')
     except Exception:
         pass
-    raise SystemExit(main())
+    rc = main()
+    if _asked['timed_out']:      # la saisie du délai dépassé tient encore un fil : on sort sans l'attendre (sinon l'interpréteur peut bloquer ou se plaindre à l'arrêt)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(rc)
+    raise SystemExit(rc)
