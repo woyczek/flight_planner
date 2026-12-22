@@ -64,7 +64,8 @@ import {
 import {
   atcEval,
   atcCall,
-  atcWhen
+  atcWhen,
+  atcChip
 } from './atc.js'; // SOG-0381 lot 1 : « Dans » / « Bientôt », le périmètre d'un contrôleur en ligne
 import * as SG from '../fuel/sheet_gaps.js'; // la phrase commune d'une fiche incomplète (l'ergonome, 14/12 : aucun temps inventé)
 import {
@@ -186,13 +187,13 @@ function fullHtml(s) {
   <div class="mp-fl-inst" data-follow-inst hidden></div>
   <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
 }
-/** SOG-0381 lot 1 : sous le prochain point, « Dans : ZZEX_APP 120.500 (IVAO) » puis « Bientôt : … · 2 min » (teinte d'avertissement) ; rien sans
- *  contrôleur tenu autour du vol ni à son altitude. */
+/** SOG-0381 lot 1 : sous le prochain point, « Dans : ZZEX_APP 120.500 (IVAO) » puis « Bientôt : … · 2 min » (en gras) ; chacune à l'encre du
+ *  thème, précédée de la pastille du réseau (P3, l'ergonome, 22 déc. 2026) ; rien sans contrôleur tenu autour du vol ni à son altitude. */
 function atcLines() {
   const n = S.atcNow;
-  return `${n?.inn ? `<div class="mp-fl-s mp-fl-atc" data-atc="in">${esc(tt(TX.atcIn, {
+  return `${n?.inn ? `<div class="mp-fl-s mp-fl-atc" data-atc="in">${atcChip(n.inn.c)}${esc(tt(TX.atcIn, {
     c: atcCall(n.inn.c)
-  }))}</div>` : ''}${n?.soon ? `<div class="mp-fl-s mp-fl-atc mp-fl-warn" data-atc="soon">${esc(tt(TX.atcSoon, {
+  }))}</div>` : ''}${n?.soon ? `<div class="mp-fl-s mp-fl-atc" data-atc="soon">${atcChip(n.soon.c)}${esc(tt(TX.atcSoon, {
     c: atcCall(n.soon.c),
     t: atcWhen(n.soon)
   }))}</div>` : ''}`;
@@ -359,7 +360,7 @@ export function followRender() {
   else if (why) html = `<p class="mp-fl-line mp-fl-why f-muted" data-why="${why}" role="status">${esc(tt(TX.followWhy, {
     r: tt(TX.followWhyOf[why])
   }))}</p>`;
-  else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}${S.atcNow?.soon && !(open && !folded) ? `<span class="mp-fl-atcs" data-atc="short">${esc(`${S.atcNow.soon.c.callsign} ${atcWhen(S.atcNow.soon)}`)}</span>` : ''}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
+  else if (s) html = `<button type="button" class="mp-fl-line" data-follow-toggle aria-expanded="${open && !folded}">${lineHtml(s)}${s.gps ? '' : `<span class="mp-fl-gps">${esc(tt(TX.followPlan))}</span>`}${S.atcNow?.soon && !(open && !folded) ? `<span class="mp-fl-atcs" data-atc="short">${atcChip(S.atcNow.soon.c)}${esc(`${S.atcNow.soon.c.callsign} ${atcWhen(S.atcNow.soon)}`)}</span>` : ''}<span class="mp-fl-ch" aria-hidden="true">${open && !folded ? '▾' : '▴'}</span></button>${open && !folded ? `<div class="mp-fl-full">${fullHtml(s)}</div>` : ''}`;
   // le suivi déplié dit la cause d'un vol sans temps : la tête du plan de navigation ne la répète pas (l'ergonome, 14/12, D433) ; la vue
   // du plan ouverte est redessinée quand cela change (nav_view.js pose S.navRedraw)
   const gap = !other && !why && !!s && open && !folded && s.next.min == null;

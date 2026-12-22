@@ -218,6 +218,10 @@ const perKey = c => `${c.icao}:${c.kind === 'DEP' ? 'APP' : c.kind}`;
 export const atcCall = c => callOf(c, tt);
 /** Le temps ou la distance d'une entrée, insécables (l'ergonome, retouche 1) : « 2 min », « < 1 min », sinon « 5 NM ». */
 export const atcWhen = whenOf;
+/** La pastille du réseau devant un texte (le suivi : « Dans », « Bientôt », la forme courte ; l'ergonome, 22 déc. 2026 : aucun texte à la teinte
+ *  d'un réseau, nulle part — le texte à l'encre du thème, précédé de LA pastille de la Carte, qui dit le réseau) : la teinte, la lettre de la
+ *  position (C pour un centre) et le liseré blancs ; la lettre écrite par la feuille de style (hors du texte de la ligne), le réseau dit aux lecteurs d'écran. */
+export const atcChip = c => `<span class="mp-atc-chip" data-net="${c.net === 'vatsim' ? 'vatsim' : 'ivao'}" data-letter="${LETTER[c.kind] || (c.kind === 'CTR' ? 'C' : '·')}" style="background:${TINT[c.net] || TINT.ivao}" role="img" aria-label="${c.net === 'vatsim' ? 'VATSIM' : 'IVAO'}"></span>`;
 
 /** Les côtés EXTÉRIEURS d'une famille (géographiques, une fois par famille) : un morceau de côté est extérieur quand l'un de ses deux
  *  flancs n'est dans aucune partie ; une limite entre deux parties (ses deux flancs dans la famille) n'en est pas. [[[lat, lon]…]…] */

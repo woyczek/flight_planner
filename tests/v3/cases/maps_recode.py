@@ -16304,7 +16304,7 @@ def k2425(c):
 _NB = '\u00a0'
 
 
-def _atc381(c, pos, alt=4500, atcs=(_APP381,), spaces=_TMA381, read=True):
+def _atc381(c, pos, alt=4500, atcs=(_APP381,), spaces=_TMA381, read=True, tone=None):
     """The Map at 390, a started flight whose real position is `pos` (track 140°, 150 kt, `alt` ft), the invented TMA family, the fake
     feed; the controllers' layer on and read once (read=False: the feed only).  window.__notes: the notes said since."""
     start = now() - datetime.timedelta(minutes=12)
@@ -16313,7 +16313,7 @@ def _atc381(c, pos, alt=4500, atcs=(_APP381,), spaces=_TMA381, read=True):
                      'actual': {'at': iso(now()), 'lat': pos[0], 'lon': pos[1], 'altFt': alt, 'gsKt': 150, 'trackDeg': 140, 'source': 'gps'}}
     c.page.set_viewport_size({'width': 390, 'height': 844})
     c.open('maps?view=-1.75,46.40,-0.70,47.05', docs=fdocs(f), flight=False, airfields=True, airspaces=list(spaces), aero_extra={'aerodromes': [_ZZEX], 'cells': {'46': [[-2, 4]]}},
-           wait=False)
+           wait=False, tone=tone)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     hook_map(c)
@@ -16359,8 +16359,8 @@ def d_atc_soon(c):
     st = c.js(_ATC381_LINES)
     c.eq(st['soon'], f'Bientôt\u202f: ZZEX_APP 120.500 (IVAO) · 2{_NB}min', 'unfolded: the line under the next point', what='soon')
     c.eq(st['in'], None, 'not « Dans » before the entry', what='in')
-    tint = c.js("() => { const e = document.querySelector('.mp-follow [data-atc=soon]'), w = document.createElement('i'); w.style.color = 'var(--sog-warn,#7d4e00)'; e.appendChild(w); const r = [getComputedStyle(e).color, getComputedStyle(w).color]; w.remove(); return r }")
-    c.eq(tint[0], tint[1], 'the « Bientôt » line is in the warning tint', what='tint')
+    tint = c.js("() => { const e = document.querySelector('.mp-follow [data-atc=soon]'), w = document.createElement('i'); w.style.color = 'var(--sog-fg)'; e.appendChild(w); const r = [getComputedStyle(e).color, getComputedStyle(w).color]; w.remove(); return r }")
+    c.eq(tint[0], tint[1], 'the « Bientôt » line is in the theme\'s ink, never a tint (P3, the ergonomist, 22 Dec 2026, K2427)', what='ink')
     c.js("() => { window.__mp.S.onAtc && window.__mp.S.onAtc(); return true }")  # a second evaluation: the note is not said again
     c.eq(c.js("() => window.__notes"), [f'ZZEX_APP 120.500 (IVAO)\u202f: entrée dans 2{_NB}min.'], 'one note, once per controller', what='notes')
     # the band: drawn, on the outer contour only (the limits between parts are not in it)
@@ -16370,6 +16370,39 @@ def d_atc_soon(c):
                ms: window.__mp.S.atcBandMs } }""", _TMA381)
     c.ok(e['outerW'] and e['outerN'] and not e['shared12'] and not e['shared13'], e, 'the band follows the outer contour; the limits between parts are not in it')
     c.ok(isinstance(e['ms'], (int, float)), e, 'the band is drawn (its cost measured)')
+    c.check_errors()
+
+
+# the computed colour of each controller text of the follow-up (the short form folded, « Bientôt » and « Dans » unfolded), the theme's ink beside it, and the
+# network chip before each text (its network and background)
+_K2427_INKS = """() => { const F = document.querySelector('.mp-follow'), ink = e => { const w = document.createElement('i'); w.style.color = 'var(--sog-fg)'; e.appendChild(w);
+    const r = getComputedStyle(w).color; w.remove(); return r };
+  return [...F.querySelectorAll('[data-atc]')].map(e => { const ch = e.querySelector('.mp-atc-chip');
+    return [e.dataset.atc, getComputedStyle(e).color === ink(e), ch ? [ch.dataset.net, getComputedStyle(ch).backgroundColor, ch.dataset.letter, ch.getAttribute('aria-label')] : null] }) }"""
+
+
+@case('K2427', 'P3, the follow-up\'s controller lines (« ZZEX_APP 2 min » folded, « Bientôt » and « Dans » unfolded): the text in the theme\'s ink, by day and by night, '
+      'never the tint of a network nor the warning tint; before it, the network\'s chip of the Map (cyan IVAO, its position\'s letter), which says the network',
+      'K', tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule="The relay, 22 Dec 2026 (the ergonomist, P3): « La ligne de suivi « ZZEY_TWR < 1 min » : la règle vaut pour elle […] le texte à l'encre du thème, précédé de "
+           "la PASTILLE du réseau (la même T/i/G que la Carte), qui dit le réseau. Aucun texte à la teinte d'un réseau, nulle part. »")
+def k2427(c):
+    if c.width > 600:
+        return
+    want = ['ivao', 'rgb(0, 160, 198)', 'A', 'IVAO']   # the approach's letter, A, on the cyan of IVAO (atc.js TINT, LETTER)
+    for tone in ('day', 'night'):
+        _atc381(c, (46.93, -1.43), tone=tone)
+        folded = c.js(_K2427_INKS)
+        _atc381_open(c)
+        c.wait(300)
+        soon = c.js(_K2427_INKS)
+        _atc381(c, (46.80, -1.20), tone=tone)
+        _atc381_open(c)
+        c.wait(300)
+        inn = c.js(_K2427_INKS)
+        c.eq([folded, soon, inn], [[['short', True, want]], [['soon', True, want]], [['in', True, want]]],
+             f'{tone}: each controller text in the theme\'s ink, its network\'s chip before it (red before: the short form and « Bientôt » in the warning tint, no chip)',
+             what=f'follow-up inks, {tone}')
     c.check_errors()
 
 

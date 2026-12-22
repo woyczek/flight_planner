@@ -923,7 +923,7 @@ base. ».
 - **The label**: under the name the map wrote for the part, the controller's line « ZZEX_APP 120.500 · IVAO »; when the map wrote no
   name, for the part the flight is in or enters, a cartouche: its name, its limits by the single writer (`MapsRender.siaPair`), the line.
 - **The follow-up** (during a started flight, from the real position): « Dans : ZZEX_APP 120.500 (IVAO) » inside a part at its altitude;
-  « Bientôt : … · 2 min » (warning tint) when the path at the current track enters a part within 2 min or 5 NM, the longer; folded,
+  « Bientôt : … · 2 min » (bold; every controller text of the follow-up in the theme's ink, preceded by the network's chip of the Map, `atcChip` — P3, the ergonomist, 22 Dec 2026, K2427: never the tint of a network) when the path at the current track enters a part within 2 min or 5 NM, the longer; folded,
   the short form « ZZEX_APP 2 min » before the chevron. « 2 min » and « 5 NM » are unbreakable. An altitude outside every part says
   nothing. A ground speed under 30 kt: the distance only.
 - **The note** (`ctx.notify`, warning, `key` per controller, `ms: 8000`, `tap`: the map frames the family): « ZZEX_APP 120.500 (IVAO) :
