@@ -154,15 +154,19 @@ def _listed(values, allowed):
 
 
 def _cotes(rows):
-    """(altitudeFt, heightFt) of a track from the altitude readings that the reader gave it, each an integer from 0 to 60 000 feet or None.
+    """(altitudeFt, heightFt) of a track from the readings that the reader gave it, each an integer from 0 to 60 000 feet or None.
 
-    The pair of the Map (« 1 100 (1 000) ») is ONE published line, so it comes from ONE row and nowhere else: a pair whose height is not under its altitude is read by no
-    line, and an altitude and a height that two different lines gave are never put together. A value read alone stays alone, a second value of the same kind that
-    differs is no choice to make: none is served."""
+    The altitude (AMSL) and the height (AGL) are TWO attributes of the track (R6 lifted, 22 Dec 2026): each is kept as soon as it is read for THIS track, together or apart. A height that is not under the altitude
+    is read by no line (a row that says both, or the two values once they are put together: which of the two is wrong is not known, so neither is served). Two values of the SAME kind read for the same aircraft types and the
+    same hand are no choice to make: none is served. Values that differ by type or by hand belong to other attributes: the record has one cote, so none is put on it. Nothing is composed between two tracks
+    (the attachment is judged once, at the source)."""
     def feet(v):
         return v if type(v) is int and 0 <= v <= META_FEET else None
 
-    seen = []
+    def listed(v):
+        return tuple(sorted(x for x in v if isinstance(x, str))) if isinstance(v, list) else ()
+
+    groups = {}
     for r in rows if isinstance(rows, list) else []:
         if not isinstance(r, dict):
             continue
@@ -171,24 +175,24 @@ def _cotes(rows):
         impossible = a is not None and h is not None and h >= a
 
         if not nothing and not impossible:
-            seen.append((a, h))
+            seen = groups.setdefault((listed(r.get('aircraftTypes')), listed(r.get('hands'))), ([], []))
+            if a is not None:
+                seen[0].append(a)
+            if h is not None:
+                seen[1].append(h)
 
-    pairs = {r for r in seen if None not in r}
-    alone_a = {a for a, h in seen if h is None}
-    alone_h = {h for a, h in seen if a is None}
+    served = []
+    for alts, heights in groups.values():
+        a = alts[0] if len(set(alts)) == 1 else None
+        h = heights[0] if len(set(heights)) == 1 else None
 
-    if pairs:
-        if len(pairs) > 1:
-            return None, None
+        if a is not None and h is not None and h >= a:
+            a = h = None
 
-        a, h = next(iter(pairs))
+        if (a, h) != (None, None):
+            served.append((a, h))
 
-        return (a, h) if alone_a <= {a} and alone_h <= {h} else (None, None)
-
-    if alone_a and alone_h:
-        return None, None
-
-    return (next(iter(alone_a)) if len(alone_a) == 1 else None), (next(iter(alone_h)) if len(alone_h) == 1 else None)
+    return served[0] if len(groups) == 1 and len(served) == 1 else (None, None)
 
 
 def meta_of(f):

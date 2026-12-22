@@ -538,7 +538,7 @@ RULES = [
     ('tools/aero_chart_local.py', ['K2202'], 'The attribute `sight` of a page revalidated (check_auto, auto_of) and carried to the entry of the index'),
     ('tools/aero_charts.py', ['K2202'], 'The attribute `sight` of an index entry: a closed label, outside the print of a page'),
     ('frame/aerodb/chart_pages.js', ['K2202'], 'The page accepts the closed label `sight` of a VAC or VACH entry'),
-    ('tools/pdf_vac_child.py', ['K2184'], 'The pair altitude (height) of a track found comes from ONE line of the chart, with the height under the altitude'),
+    ('tools/pdf_vac_child.py', ['K2184'], 'The altitude (AMSL) and the height (AGL) of a track found are two attributes, each kept once read for this track, the height under the altitude, two values of one kind for one type and hand none'),
     ('tools/pdf_vac_child.py', ['K1712', 'K1543', 'K1574', 'K1583'], "The bounded child that runs the author's automatic calage of a VAC (vac_auto) on one owned copy (launched by pdf_guard only)"),
     ('tools/regen/base_charts.py', ['K1709', 'K2211', 'K1449', 'K1450', 'K1453', 'K1543', 'K1546', 'K1548', 'K1555', 'K1556', 'K1557', 'K1676'], "the launcher's verbs of the per-page chart file: base/charts-build (a work verb) and base/charts (read only, parallel)"),
     ('tests/v3/cases/chart_pages.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448', 'K1449', 'K1450', 'K1451', 'K1452', 'K1453', 'K1542', 'K1543', 'K1544', 'K1545', 'K1546', 'K1549', 'K1550', 'K1552', 'K1553', 'K1554', 'K1555', 'K1556', 'K1557', 'K1583', 'K1584'], 'Chart pages: shape and bounds, strict reading, the three sources, the merge, the stale pages, the links, the reader, what the build writes'),

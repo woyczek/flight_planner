@@ -12844,23 +12844,33 @@ def k2218(c):
     c.eq(r['bad'], [['ok', None]] * 9, 'a `failed` outside the closed forms (a why outside the list, a reason that is not a code, too long, a missing key, an extra key, a text, null, an array, a number) is ignored: the answer is still accepted', what='ignored')
 
 
-@case('K2184', 'The pair « altitude (height) » of a track found comes from ONE line of the chart (R6, the ergonomist, 20 Dec 2026): the child keeps `altitudeFt` and `heightFt` together only when ONE reading holds '
-      'both and the height is under the altitude; an altitude and a height that two different lines gave are never put together (a pair nobody published), an impossible pair is read by no line, a value read alone '
-      'stays alone, and two different readings of one kind leave none', 'K', tags=('chart-pages',), static=True,
-      rule='The ergonomist, 20 Dec 2026 (the user\'s capture: a pair that no chart prints, made of two captions): « la paire ne sort que de la MÊME ligne, avec hauteur < altitude; '
-           'une cote lue seule reste servie seule, jamais une paire composée de deux lignes ». Invented readings')
+@case('K2184', 'The cotes of a track found, ALTITUDE (AMSL) and HEIGHT (AGL), are TWO attributes (R6 lifted, the ergonomist, 22 Dec 2026, on the user\'s words: « agl et amsl sont censés être sur deux attributs dudit tdp pour le type donné », '
+      '« à la seule et unique condition que ce soient des valeurs avec des attributs différents : soit le type d\'aéronef, soit la main, soit agl/amsl »): the child serves what the reader gave, each kept as soon as it is read for THIS track, '
+      'together or apart; a height that is not under the altitude is read by no line; two values of the SAME kind for the same aircraft type and the same hand are no choice to make: none is served; values that differ by type or hand belong to '
+      'other attributes and are not put on this one; nothing is composed between two tracks (the attachment is judged once, at the source)', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 22 Dec 2026 (R6 lifted; the user: AMSL and AGL are two attributes of the track for a given type; two values with different attributes are both kept, two of the same kind for the same type and hand are '
+           'not chosen between). Invented readings')
 def k2184(c):
     import pdf_vac_child as C
-    row = lambda a, h: {'altitudeFt': a, 'heightFt': h}  # noqa: E731
+    row = lambda a, h, types=(), hands=(): {'altitudeFt': a, 'heightFt': h, 'aircraftTypes': list(types), 'hands': list(hands)}  # noqa: E731
     cotes = C._cotes
     c.eq([cotes([row(1100, 1000)]), cotes([row(1100, 1000), row(1100, 1000)]), cotes([row(1100, 1000), row(1100, None)]), cotes([row(1100, 1000), row(None, 1000)])],
          [(1100, 1000)] * 4, 'one line that holds both, with the height under the altitude: the pair, whatever repeats it', what='the pair')
-    c.eq([cotes([row(300, None), row(None, 1200)]), cotes([row(1500, None), row(None, 900)]), cotes([row(1100, 1000), row(2000, None)])],
-         [(None, None)] * 3, 'an altitude of one line and a height of another are never a pair (red before: (300, 1200), (1500, 900)); a pair contradicted by a lone value is no pair', what='two lines')
-    c.eq([cotes([row(300, 1200)]), cotes([row(1000, 1000)]), cotes([row(500, 1100)])], [(None, None)] * 3, 'a height that is not under the altitude is read by no line (red before: (300, 1200))', what='impossible')
+    c.eq([cotes([row(1500, None), row(None, 900)]), cotes([row(2500, None), row(None, 1200)]), cotes([row(None, 1000), row(1100, None)])], [(1500, 900), (2500, 1200), (1100, 1000)],
+         'an altitude read on one line and a height read on another are TWO attributes of the same track: both are kept (red before: none)', what='two lines')
     c.eq([cotes([row(1500, None)]), cotes([row(None, 900)]), cotes([row(1500, None), row(1500, None)])], [(1500, None), (None, 900), (1500, None)], 'a value read alone stays alone, once or repeated', what='alone')
+    c.eq([cotes([row(300, 1200)]), cotes([row(1000, 1000)]), cotes([row(500, 1100)]), cotes([row(300, None), row(None, 1200)]), cotes([row(80, None), row(None, 7600)])], [(None, None)] * 5,
+         'a height that is not under the altitude is read by no line, whether one line says both or two lines say one each', what='impossible')
     c.eq([cotes([row(1500, None), row(2500, None)]), cotes([row(None, 900), row(None, 800)]), cotes([row(1100, 1000), row(1500, 900)])], [(None, None)] * 3,
-         'two different readings of one kind: no choice is made, none is served', what='two readings')
+         'two values of the SAME kind for the same type and hand: no choice is made, none is served', what='same kind')
+    c.eq([cotes([row(1100, 1000), row(2000, None)]), cotes([row(1100, 1000), row(None, 900)])], [(None, 1000), (1100, None)],
+         'each kind is judged on its own: a second altitude leaves the height alone (the altitude is none), a second height leaves the altitude alone', what='kinds apart')
+    # the attributes that differ: the type and the hand of the reading
+    c.eq([cotes([row(1500, None, ['helicopter']), row(2500, None)]), cotes([row(1500, None, hands=['MD']), row(2500, None, hands=['MG'])]),
+          cotes([row(None, 900, ['glider']), row(None, 800, ['jet'])])], [(None, None)] * 3,
+         'values that differ by aircraft type or by hand are other attributes: none is put on the track (the record has one cote; none is chosen)', what='other attributes')
+    c.eq([cotes([row(1500, None, ['helicopter']), row(None, 900, ['helicopter'])]), cotes([row(1500, None, hands=['MD']), row(None, 900, hands=['MD'])]), cotes([row(1500, 900, ['glider']), row(1500, None, ['glider'])])],
+         [(1500, 900)] * 3, 'an altitude and a height of the same type and hand are both kept', what='same attributes')
     c.eq([cotes([row(90000, -3)]), cotes([row(True, None)]), cotes([row(1.5, None)]), cotes([]), cotes(None), cotes([None, 'x'])], [(None, None)] * 6, 'out of bounds, not whole, nothing: none', what='bounds')
 
 
