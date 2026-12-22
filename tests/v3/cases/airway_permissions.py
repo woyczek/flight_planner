@@ -3,7 +3,7 @@
 The series (`levelDirections`), the floors (`directionFloors`) and the bands (`directionBands`) that the readers keep in the data (SOG-0742) are now READ by the engine: F and B refer to the order of the points of the source, never to the magnetic track; a band is intersected with the original bounds (an exclusive bound is moved inward by one foot); records with different permissions are not merged; a malformed field closes the permission and the check of a written route says « unverifiable »; a record with no such field keeps the legacy behaviour. The cases are the user's offline witnesses, kept as they were written (the same invented published base and the same expected values), moved from `tests/test_airway_permissions.py` to the frame of the suite: every airport, point and airway is INVENTED (`ZZAA`, `ZZBB`, `ABCDE`, `FGHIJ`, `A1`, `B1`).
 
 Rules covered
-  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there.
+  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there. K2090 a data folder without a navigation base: a typed error with its code, never a path.
 """
 import copy
 import gzip
@@ -668,3 +668,22 @@ def k1326(c):
 
     c.eq([gaps(v) for v in (None, 100, '100')], [1, 1, 1], 'a gateway whose floor cannot be reached from the ground is said, the elevation absent, a number or its text', what='gaps witness')
     c.eq([gaps(v) for v in (huge, -huge, -1000000, 'high')], [0, 0, 0, 0], 'a refused elevation proves nothing about the gateways: nothing is said of their floor, and nothing is raised', what='gaps refused')
+
+
+@case('K2090', 'Route engine on a NEW workstation (no navigation base in the data folder): the calculation fails with a typed error and its CODE (`no_base`), its sentence constant — '
+      'never the path of the disk, which carried the name of the Windows account up to the Fuel screen', 'K', static=True, tags=('fra-tools',),
+      rule='The relay and Sécurisation, 22 Dec 2026 (route of Essais on a new workstation): « une erreur TYPÉE, sans chemin dans le message » ; a closed code, never a path nor a free text. '
+           'Red before: ValueError « Base introuvable : <path of the data folder>/sia/base »')
+def k2090(c):
+    _A, _E, _fra, _level_rule, plan = _tools()
+    with tempfile.TemporaryDirectory(prefix='K2090_Users_') as td:
+        data = Path(td) / 'data'
+        (data / 'sia').mkdir(parents=True)      # a data folder of a new workstation: nothing built, no sia/base
+        got = None
+        try:
+            plan.compute(request(), str(data), str(data / 'rad.json'), None)
+        except ValueError as e:
+            got = e
+        c.eq((type(got).__name__, getattr(got, 'code', None)), ('NoBase', 'no_base'), 'an empty data folder: the typed error, with its code for the screen', what='typed')
+        leaks = [w for w in (td, str(data), Path(td).name, 'Users', ':\\', ':/', 'sia/base', 'sia\\base', 'K2090') if w in str(got)]
+        c.eq(leaks, [], 'its sentence names no path: no drive, no folder of the account, no folder of the data', what='no path')

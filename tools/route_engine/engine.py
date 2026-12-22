@@ -32,6 +32,15 @@ class NoRouteAtLevel(ValueError):
     level_free = False      # SOG-0652 : vrai quand la cause n'est PAS le niveau (un passage imposé qui n'est sur aucune voie, à aucun niveau) : un autre niveau ne change rien, la reprise à d'autres niveaux ne se tente pas
 
 
+class NoBase(ValueError):
+    """La base de navigation du dossier de données (sia/base) manque : un poste neuf, rien de construit (relais et Sécurisation, 22 déc. 2026). Un CODE, que l'écran dit dans sa langue,
+    et un texte CONSTANT : jamais le chemin du disque, qui portait le nom du compte Windows jusqu'à l'écran de Carburant. Un ValueError : le calcul est impossible, l'appelant le dit comme tel."""
+    code = 'no_base'
+
+    def __init__(self):
+        super().__init__('Base de navigation absente sur ce poste.')
+
+
 class Interrupted(Exception):
     """SOG-0524 : le garde-fou de TEMPS a joué (le poste est trop lent) : le calcul n'a pas été mené à son terme — ce n'est PAS une absence de route (jamais un ValueError : aucun `except ValueError` ne le prend pour une route introuvable)."""
 
@@ -200,7 +209,7 @@ class Nav:
         self.data_dir=Path(DATA_DIR) if DATA_DIR else self.root/'data'   # SOG-0081 : DATA_DIR
         self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
         base=self.data_dir/'sia/base'   # SOG-0081 : data_dir
-        if not base.is_dir(): raise ValueError('Base introuvable : '+str(base))
+        if not base.is_dir(): raise NoBase()
         for zone in sorted(base.iterdir()):
             if not zone.is_dir(): continue
             datasets=nav_data.Zone(zone,date)
