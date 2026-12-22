@@ -147,14 +147,17 @@ def _process(allowed):
     def through_proxy(conn, target):
         # par un mandataire, la connexion va au mandataire (souvent sur le poste) : c'est la CIBLE qui est jugée. La porte fermée
         # passe : rien n'y écoute, et le témoin d'un essai voit la demande
-        name = urllib.parse.urlsplit(target).hostname or ''
+        try:
+            name = urllib.parse.urlsplit(target).hostname or ''
+        except ValueError:      # une adresse mal formée : jamais jugée « locale » ; la porte fermée la laisse passer comme avant, ailleurs elle est refusée
+            name = None
         if (conn.host, conn.port) == (DOOR_HOST, DOOR_PORT):
-            if not (_local(name) or opened(name)):
+            if name is not None and not (_local(name) or opened(name)):
                 refused(name)      # seulement NOTÉ (le banc le voit) : la porte fermée passe comme avant, rien n'y écoute
             return
-        if not (_local(name) or opened(name)):
+        if name is None or not (_local(name) or opened(name)):
             # URLError (un OSError) : urllib pose le tunnel hors de son propre try, l'appelant attend cette erreur-là
-            raise urllib.error.URLError(str(refused(name)))
+            raise urllib.error.URLError(str(refused(name if name is not None else '?')))
 
     def set_tunnel(self, host, port=None, headers=None):
         through_proxy(self, '//' + host)
