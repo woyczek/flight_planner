@@ -79,6 +79,8 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0}
 /* une ligne par carte, 38 px au téléphone : le titre (le lien, la cible : toute la ligne hors du symbole) coupé à la fin, « périmé », le symbole */
 [data-module="maps"] .mp-fl-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:38px;box-sizing:border-box;padding:0 4px 0 10px;border-bottom:1px solid var(--sog-border)}
+/* « Caler à la main » (f-tap du cadre, sa zone de 44) : la zone s'arrête au bas de SA ligne — un toucher sur la ligne suivante n'ouvre jamais le calage de celle-ci (l'ergonome, 22/12, K2420) */
+[data-module="maps"] :is(.mp-fl-row,.mp-fl-say):has(a.f-tap[data-calibrate]){clip-path:inset(-8px -8px 0 -8px)}
 [data-module="maps"] .mp-fl-row>.mp-fl-open{flex:1 1 0;min-width:0;align-self:stretch;display:flex;align-items:center;color:var(--sog-accent);text-decoration:none}
 /* SOG-0903 : la ligne de la carte que le lanceur garde, sous son titre */
 [data-module="maps"] .mp-fl-kept{flex:0 0 100%;order:9;box-sizing:border-box;padding:0 0 6px;font-size:12px;color:var(--sog-muted)}

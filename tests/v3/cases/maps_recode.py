@@ -22859,6 +22859,38 @@ def k2376(c):
     c.check_errors()
 
 
+# What a point of the screen opens: the link « Caler à la main » or not (elementFromPoint, the target a finger gets at that point).
+_K2420_AT = r"""([x, y]) => { const e = document.elementFromPoint(x, y); return e ? !!e.closest('[data-calibrate]') : null }"""
+_K2420_GEO = r"""() => { const box = document.querySelector('[data-ad-charts] details[data-sub=app]'), R = e => (r => [r.left, r.top, r.width, r.height])(e.getBoundingClientRect());
+  const rows = [...box.querySelectorAll('li.mp-fl-row')].map(li => ({ t: li.querySelector('.mp-fl-open').textContent.trim(), title: R(li.querySelector('.mp-fl-open')), row: R(li),
+    cal: li.querySelector('a[data-calibrate]') ? R(li.querySelector('a[data-calibrate]')) : null, cls: li.querySelector('a[data-calibrate]')?.className || null }));
+  return rows }"""
+
+
+@case('K2420', 'On the Map, « Caler à la main » (lit) carries the frame\'s invisible touch zone (f-tap, at least 44 × 44): a touch just under its words still opens it; a '
+      'touch on the title of the procedure BELOW never opens it, nor one on the title of the chart ABOVE (its own row, and the row before)', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule="The relay, 22 Dec 2026 (Frame's class f-tap, 7fc7eb5298): class=\"f-tap\" on the link [data-calibrate] of the Map, only when the gesture is lit; the ergonomist: at "
+           "Cartes the zone of 44 px overflowed (a touch on the top of the next line opened the calage of the line above) — the same control here, red first if it overflows. "
+           "Invented approaches of LFXA")
+def k2420(c):
+    o = _k178x_open(c)
+    _d431_card(c, {**o, 'only': ['ILS RWY 27', 'RNP RWY 27', 'VOR RWY 09']})
+    c.until("() => !!document.querySelector(\"[data-ad-charts] details[data-sub=app] a[data-calibrate]\")", timeout=8000, what='the lit link « Caler à la main »')
+    rows = c.js(_K2420_GEO)
+    i = next(k for k, r in enumerate(rows) if r['cal'])
+    c.ok(0 < i < len(rows) - 1, str([r['t'] for r in rows]), 'the failed approach has a row above and a row below (the bench)', what='bench')
+    a, me, up, down = rows[i]['cal'], rows[i], rows[i - 1], rows[i + 1]
+    c.eq(rows[i]['cls'], 'f-tap', 'the lit link carries the frame\'s touch zone (red before: no class)', what='class')
+    mid = lambda r: [r[0] + min(r[2], 60) / 2, r[1] + min(r[3], 18) / 2]   # the first words of a title, on its first line
+    c.eq(c.js(_K2420_AT, [a[0] + a[2] / 2, a[1] + a[3] + 4]), True, 'a touch just under its words opens it (the zone of 44)', what='under')
+    c.eq([c.js(_K2420_AT, mid(down['title'])), c.js(_K2420_AT, [down['title'][0] + 4, down['row'][1] + 2])], [False, False],
+         'a touch on the title of the procedure BELOW (its first words, the top of its row) never opens the calage of the row above', what='below')
+    c.eq([c.js(_K2420_AT, mid(me['title'])), c.js(_K2420_AT, mid(up['title']))], [False, False],
+         'a touch on the title of its own chart, or of the row before, never opens it', what='above')
+    c.check_errors()
+
+
 # The user, 22 Dec 2026: the hospital heliport of Caen drawn (its H) but a click on it showed the airspaces. Read on his workstation: its record has no code at all,
 # `{ icao: '', id: 'CAEN CENTRE HOSPITALIER', type: 'HP' }`. An invented hospital heliport without code, the SIA list absent.
 _K2378_HELI = [{'icao': '', 'id': 'HOPITAL INVENTE DE TESTVILLE', 'type': 'HP', 'public': True, 'name': 'HOPITAL INVENTE DE TESTVILLE', 'lat': 47.05,

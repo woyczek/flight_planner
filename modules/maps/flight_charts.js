@@ -704,7 +704,8 @@ function calibrateHtml(at) {
     });
   if (!g?.label) return '';
   const word = esc(tt(g.label));
-  if (!g.off && g.href) return ` <a href="${esc(g.href)}" data-calibrate data-nocal-go>${word}</a>`;
+  // allumé : la zone de toucher invisible du cadre (f-tap, au moins 44 × 44, aucune hauteur de plus sur la ligne ; Frame 7fc7eb5298) ; éteint, ce n'est pas une cible
+  if (!g.off && g.href) return ` <a class="f-tap" href="${esc(g.href)}" data-calibrate data-nocal-go>${word}</a>`;
   const why = esc(tt(g.off || []));
   return ` <span class="f-muted" data-calibrate data-locked aria-disabled="true" title="${why}">${word}</span> <span class="f-muted" data-calibrate-why>— ${why}</span>`;
 }
