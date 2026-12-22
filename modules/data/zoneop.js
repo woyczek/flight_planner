@@ -32,6 +32,7 @@ import {
   zoneState
 } from './status.js';
 import {
+  greyBusyHtml,
   refuseBusy
 } from './busy.js';
 import {
@@ -215,7 +216,7 @@ const signHtml = ok => `<span class="d-tk" role="img" aria-label="${esc(tt(TX.zx
 /** La liste des étapes d'un fil (celle de la marche comme celle du fil fini). `current` : l'étape en cours (elle porte data-current). */
 function stepsHtml(t, current = '', retry = true) {
   const failed = t.steps.filter(s => s.st === 'fail').pop();
-  return `<ol class="d-thr" data-thread-steps>${t.steps.map(s => `<li data-thread-step="${esc(s.k)}" data-ok="${okOf(s)}" data-st="${esc(s.st)}"${s.k === current ? ' data-current' : ''}>${signHtml(okOf(s))} <span data-thread-text>${esc(stepText(s, t))}</span>${retry && s === failed && (s.k !== 'ead' || eadRetry(t.zone)) ? ` <button type="button" class="d-link" data-act="zop-retry" data-zone="${esc(t.zone)}"${busyNow() ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>${busyNow() ? ` <span class="f-muted" data-grey="busy">${esc(tt(TX.zx.greyBusy))}</span>` : ''}` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="d-thr" data-thread-steps>${t.steps.map(s => `<li data-thread-step="${esc(s.k)}" data-ok="${okOf(s)}" data-st="${esc(s.st)}"${s.k === current ? ' data-current' : ''}>${signHtml(okOf(s))} <span data-thread-text>${esc(stepText(s, t))}</span>${retry && s === failed && (s.k !== 'ead' || eadRetry(t.zone)) ? ` <button type="button" class="d-link" data-act="zop-retry" data-zone="${esc(t.zone)}"${busyNow() ? ' disabled' : ''}>${esc(tt(TX.upd.retry))}</button>${busyNow() ? ` <span class="f-muted" data-grey="busy">${greyBusyHtml('sheet')}</span>` : ''}` : ''}</li>`).join('')}</ol>`;
 }
 /** La phrase du bilan d'un fil fini, d'après l'état du pays tel que le lanceur le dit maintenant : { level, text, why } ; why : la raison dite, pour ne pas la redire sous l'état. */
 function bilanOf(t) {

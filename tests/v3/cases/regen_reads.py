@@ -6188,6 +6188,47 @@ console.log(JSON.stringify({ rows, out, hosts: [hostOf('a.b-c.org'), hostOf('a b
     c.eq((out['hosts'], out['four'], out['h']), (['a.b-c.org', '', '', '', ''], [True, True], True), 'hostOf reads a plain host name only; « pas de réseau » and « {h} ne répond pas » are written in the four languages', what='phrases')
 
 
+@case('K2449', 'ALPHA 7 (the ergonomist, 23 Dec 2026): a text of Données with a placeholder « {op} », « {failed} »… is never drawn without its values (« Une opération est en cours : {op}. » under « Réessayer »), and the end of a build that failed with nothing to name says « Base non construite. », never « … : 0 en échec () »: a static sweep of every `tt(TX.<path>)` of the module, and the bare sentences in the four languages',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026 (ALPHA 7, b and c): « Jamais d\'accolades à l\'écran » ; « Base non construite. seule quand rien n\'a échoué ; « … : {n} en échec ({liste}) » seulement si n > 0 et la liste non vide »')
+def k2449(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the texts were not read')
+        return
+    script = r"""
+import { TX } from './modules/data/texts.js';
+const out = {};
+(function walk(o, path) {
+  if (Array.isArray(o)) {
+    const first = typeof o[0] === 'string' ? o : Array.isArray(o[0]) && typeof o[0][0] === 'string' ? o[0] : null;
+    if (first) { const m = /\{(\w+)\}/g, vars = []; let r; while ((r = m.exec(first[0]))) vars.push(r[1]); if (vars.length) out[path] = vars; }
+    return;
+  }
+  if (o && typeof o === 'object') for (const k of Object.keys(o)) walk(o[k], path ? path + '.' + k : k);
+})(TX, 'TX');
+const lang4 = (row) => Array.isArray(row) && row.length === 4 && row.every(t => typeof t === 'string' && t.length > 3);
+console.log(JSON.stringify({ vars: out, bare: [lang4(TX.sumFailedBare), lang4(TX.setSum.buildFailedBare)], noBraces: [TX.sumFailedBare, TX.setSum.buildFailedBare.map(t => t.replace('{s}', 'x'))].flat().every(t => !/[{}]/.test(t)) }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in out, out.get('error'), 'the texts of Données are read by Node')
+    if 'error' in out:
+        return
+    bare = []
+    for f in sorted((ROOT / 'modules' / 'data').glob('*.js')):
+        if f.name == 'texts.js':
+            continue
+        for m in re.finditer(r'\btt\(\s*(TX(?:\.\w+)+)\s*\)', f.read_text(encoding='utf-8')):
+            if m.group(1) in out['vars']:
+                bare.append((f.name, m.group(1)))
+    c.eq(bare, [], 'no text that has a {placeholder} is drawn by `tt(TX.…)` without values', what='placeholders')
+    c.eq((out['bare'], out['noBraces']), ([True, True], True), '« Base non construite. » and the bare sentence of the other sets exist in the four languages, without braces', what='bare')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

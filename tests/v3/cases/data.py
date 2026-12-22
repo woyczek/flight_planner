@@ -1246,7 +1246,7 @@ def l8(c):
     st['views'], st['i'], st['start'], st['current'] = [bad], 0, (200, {'job': 'o9'}), None
     c.tap('[data-verb=build]')
     c.until("!!document.querySelector('[data-build-result][data-result]')", timeout=10000, what='the end is said')
-    sent = _trow('sumFailed', 'fr').replace('{failed}', '0').replace('{zones}', '')
+    sent = _trow('sumFailedBare', 'fr')      # ALPHA 7 (the ergonomist, 23 Dec 2026): nothing failed, no zone to name: « Base non construite. », never « … : 0 en échec () »
     c.eq([c.attr('[data-build-result]', 'data-result'), norm(c.text('[data-build-result] [data-result-text]'))], ['failed', norm(sent)], 'reason « constructor »: the generic failure sentence, data-result is the plain fallback string', what='constructor reason')
     c.check_errors()
 
@@ -8419,6 +8419,11 @@ def l99(c):
     c.until("!!document.querySelector('[data-sheet=gb] [data-busy-card]')", timeout=10000, what='the card on the sheet for the refused retry')
     c.eq([c.count('[data-sheet=gb] [data-busy-card]'), c.count('[data-other]')], [1, 0], 'a retry refused because an operation runs: THE card, on the sheet', what='retry busy')
     c.eq([c.count('[data-sheet=gb] [data-sheet-thread]'), c.count('[data-sheet=gb] [data-act=zop-retry]')], [1, 1], 'the refused retry did nothing: the failed thread is still there, with its « Réessayer »', what='thread kept')
+    # ALPHA 7 (the ergonomist, 23 Dec 2026; measured by Essais: the grey « Réessayer » is RIGHT, the name was missing): the failed thread of the sheet with ANOTHER operation running — the grey line under « Réessayer » says the operation (or « Une opération est en cours. »), never the braces « {op} »
+    grey = c.js("(el => el ? el.textContent.replace(/\\s+/g, ' ').trim() : '')(document.querySelector('[data-sheet=gb] [data-thread-steps] [data-grey=busy]'))")
+    head = norm(ZX('greyBusy')).split('{')[0].rstrip(' :')
+    c.ok(bool(grey) and '{' not in grey and '}' not in grey and norm(grey).startswith(head), grey, 'the grey line under « Réessayer », an operation running: it names the operation (or says « Une opération est en cours. »), no « {op} »')
+    c.eq(c.js("document.querySelector('[data-sheet=gb] [data-act=zop-retry]').disabled"), True, 'the « Réessayer » is grey while the other operation runs', what='retry grey')
     c.check_errors()
 
 

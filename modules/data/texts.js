@@ -2433,6 +2433,9 @@ export const TX = {
   sumPartial: ['Base construite : {built} ; {failed} en échec ({zones})', 'Base built: {built}; {failed} failed ({zones})',
     'Basis erstellt: {built}; {failed} fehlgeschlagen ({zones})', 'Base construida: {built}; {failed} con fallo ({zones})'
   ],
+  sumFailedBare: ['Base non construite.', 'Base not built.', 'Basis nicht erstellt.',
+    'Base no construida.'
+  ], // rien n'a échoué (ou aucune zone n'est nommée) : jamais « 0 en échec () » (ALPHA 7, l'ergonome, 23 déc. 2026)
   sumFailed: ['Base non construite : {failed} en échec ({zones})', 'Base not built: {failed} failed ({zones})',
     'Basis nicht erstellt: {failed} fehlgeschlagen ({zones})', 'Base no construida: {failed} con fallo ({zones})'
   ],
@@ -2985,6 +2988,7 @@ export const TX = {
       '{s}: Aufbau abgeschlossen ({built}); {failed} fehlgeschlagen ({items})',
       '{s}: construcción terminada ({built}); {failed} con fallo ({items})'
     ],
+    buildFailedBare: ['{s} : rien de construit', '{s}: nothing built', '{s}: nichts erstellt', '{s}: nada construido'],
     buildFailed: ['{s} : rien de construit, {failed} en échec ({items})', '{s}: nothing built, {failed} failed ({items})',
       '{s}: nichts erstellt, {failed} fehlgeschlagen ({items})', '{s}: nada construido, {failed} con fallo ({items})'
     ],

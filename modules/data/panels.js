@@ -471,8 +471,10 @@ export function summary(out, set = 'base') {
     },
     known = M.own(SUM_KINDS, out.kind),
     row = known?.text[i] ? known : SUM_KINDS.failed,
+    bare = row === SUM_KINDS.failed && !(v.failed > 0 && (base ? v.zones : v
+      .items)), // un échec sans zone en échec à nommer : « 0 en échec () » ne s'écrit jamais
     sm = {
-      text: tt(row.text[i], v),
+      text: tt(bare ? (base ? TX.sumFailedBare : TX.setSum.buildFailedBare) : row.text[i], v),
       level: row.level,
       ...(row.advice ? {
         advice: (base ? TX.advice : TX.setAdvice)[row.advice]
