@@ -19,6 +19,7 @@ import ipaddress
 import os
 import re
 import socket
+import threading
 import urllib.error
 import urllib.parse
 
@@ -30,7 +31,19 @@ LOCAL_NAMES = ('localhost', '127.0.0.1', '::1')
 HOST = re.compile(r'(?=.{3,253}$)[a-z0-9]([a-z0-9-]{0,62})?(\.[a-z0-9]([a-z0-9-]{0,62})?)+')
 
 _cut = None      # l'ensemble des hôtes ouverts une fois la garde posée ; None avant
+ATTEMPTS = []    # les hôtes que la garde a refusés depuis la dernière remise à zéro (l'hôte seul, jamais une adresse complète) : le banc la lit après chaque cas
+_attempts_lock = threading.Lock()
+MAX_ATTEMPTS = 64
 _names = set()   # les variables d'environnement que la garde a posées (les travaux du lanceur les gardent : inherited)
+
+
+def attempts(clear=False):
+    """Les hôtes refusés par la garde (une fois chacun, 64 au plus) : un tuple, COPIE de la liste ; `clear` la remet à zéro après l'avoir lue. Le banc l'appelle avant (clear) et après chaque cas : une liste non vide rend le cas rouge, même si l'appelant a avalé l'erreur. Vide tant que cut() n'a pas été appelé."""
+    with _attempts_lock:
+        got = tuple(ATTEMPTS)
+        if clear:
+            del ATTEMPTS[:]
+    return got
 
 
 def hosts_of(values):
@@ -102,6 +115,10 @@ def _process(allowed):
         return name_of(host).strip().lower().rstrip('.') in allowed
 
     def refused(host):
+        name = name_of(host).strip().lower().split('/')[0].split('?')[0][:100]      # le nom ou l'adresse seuls : jamais un chemin, une requête ni un jeton
+        with _attempts_lock:
+            if name not in ATTEMPTS and len(ATTEMPTS) < MAX_ATTEMPTS:
+                ATTEMPTS.append(name)
         return OSError(f'réseau coupé (lanceur d’essai) : {name_of(host)[:100]}')
 
     def getaddrinfo(host, port, *a, **k):
@@ -130,9 +147,11 @@ def _process(allowed):
     def through_proxy(conn, target):
         # par un mandataire, la connexion va au mandataire (souvent sur le poste) : c'est la CIBLE qui est jugée. La porte fermée
         # passe : rien n'y écoute, et le témoin d'un essai voit la demande
-        if (conn.host, conn.port) == (DOOR_HOST, DOOR_PORT):
-            return
         name = urllib.parse.urlsplit(target).hostname or ''
+        if (conn.host, conn.port) == (DOOR_HOST, DOOR_PORT):
+            if not (_local(name) or opened(name)):
+                refused(name)      # seulement NOTÉ (le banc le voit) : la porte fermée passe comme avant, rien n'y écoute
+            return
         if not (_local(name) or opened(name)):
             # URLError (un OSError) : urllib pose le tunnel hors de son propre try, l'appelant attend cette erreur-là
             raise urllib.error.URLError(str(refused(name)))

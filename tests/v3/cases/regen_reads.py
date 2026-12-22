@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import urllib.parse
 from pathlib import Path
 
@@ -6387,6 +6388,117 @@ def k2410(c):
     for p in ('docs/INSTALL.md', 'docs/MANUEL_ADMINISTRATEUR.md', 'docs/en/MANUEL_ADMINISTRATEUR.md', 'docs/de/MANUEL_ADMINISTRATEUR.md', 'docs/es/MANUEL_ADMINISTRATEUR.md'):
         t = (root / p).read_text(encoding='utf-8')
         c.ok('winget' in t and 'lancer.cmd' in t, p, f'{p} says the question before winget')
+
+
+@case('K2413', 'The network guard of the bench (the ergonomist and Sécurisation G1–G6, 22 Dec 2026, after a first `sia_pages` that called `_open` by itself and sent real requests): tools/net_guard.py is THE single exit point, it RECORDS every real host it refuses (host only), and it never opens anything; proved in a child process by counter-test: the first form of `sia_pages` is refused with ZERO connection passed and the host recorded, the corrected form is clean when only `get` is simulated, a loopback connection still passes, and without cut() nothing is replaced',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 22 Dec 2026: « une tentative de réseau réel rend le banc ROUGE, sans jamais rien partir »; Sécurisation G2 (the list is read after every case even if the caller swallowed the error), G3 (before DNS, loopback only), G5 (counter-test with zero connection) and N1–N4 (a copy, host only, once per host at most 64, production unchanged)')
+def k2413(c):
+    import subprocess
+    prog = r"""
+import json, socket, sys, threading, urllib.request
+sys.path.insert(0, sys.argv[1])
+orig = (socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex)
+import net_guard, aero_fetch as AF
+mode = sys.argv[2]
+out = {}
+if mode == 'plain':
+    out['originals'] = [socket.getaddrinfo is orig[0], socket.socket.connect is orig[1], socket.socket.connect_ex is orig[2]]
+    out['attempts'] = list(net_guard.attempts())
+else:
+    passed = []
+    real_connect = socket.socket.connect
+    def counting(self, address):
+        passed.append(list(address[:2]) if isinstance(address, tuple) else [str(address)])
+        return real_connect(self, address)
+    socket.socket.connect = counting      # BELOW the guard: it counts only what the guard lets through
+    srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(5)
+    accepted = []
+    def accept():
+        try:
+            while True:
+                accepted.append(srv.accept()[0])
+        except OSError:
+            pass
+    threading.Thread(target=accept, daemon=True).start()
+    out['cut'] = net_guard.cut(())
+    # the FIRST form of sia_pages: it opened the request by itself, beside get; the error is swallowed as the code did (OSError -> « réseau »)
+    try:
+        with AF._open(urllib.request.Request('https://www.sia.aviation-civile.gouv.fr/media/dvd/x?token=SECRET', headers=dict(AF.UA)), AF.TIMEOUT, ()) as r:
+            r.read(1)
+        out['first_error'] = None
+    except OSError as e:
+        out['first_error'] = type(e).__name__
+    out['first'] = list(net_guard.attempts(clear=True))
+    out['first_passed'] = passed[:]      # what the guard let through: only the CLOSED DOOR (loopback, port 9, where nothing listens), never an outside address
+    # the corrected form: only get is simulated, nothing real is reached
+    asked = []
+    AF.get = lambda url, **k: (asked.append(url), b'<html>x</html>')[1]
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        AF.sia_pages(td, '2026-12-22')
+    out['corrected'] = list(net_guard.attempts())
+    out['corrected_asked'] = len(asked)
+    # a loopback connection passes (the guard only closes)
+    n0 = len(passed)
+    cl = socket.create_connection(('127.0.0.1', srv.getsockname()[1]), 5)
+    cl.close()
+    for name in ('localhost', '127.0.0.1', '::1'):
+        socket.getaddrinfo(name, 80)
+    out['loopback_new'] = passed[n0:]
+    out['listener_port'] = srv.getsockname()[1]
+    out['loopback_attempts'] = list(net_guard.attempts())
+    # a name given twice is noted once, a long name is cut, the list is a copy, a clear empties it
+    for _ in range(3):
+        try: socket.getaddrinfo('Example.ORG/path?q=1', 80)
+        except OSError: pass
+    got = net_guard.attempts(); got2 = list(got)
+    out['once'] = got2
+    out['copy'] = isinstance(got, tuple)
+    net_guard.attempts(clear=True)
+    out['cleared'] = list(net_guard.attempts())
+    srv.close()
+print(json.dumps(out))
+"""
+    def play(mode):
+        r = subprocess.run([sys.executable, '-I', '-c', prog, str(c.root / 'tools'), mode], capture_output=True, text=True, timeout=120, cwd=str(c.root))
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {'error': (r.stderr or r.stdout)[-300:]}
+    plain, cut = play('plain'), play('cut')
+    c.eq(plain, {'originals': [True, True, True], 'attempts': []}, 'without cut() (production: only launch.py and launch_bare.py with --no-sim call it) the resolver and the connect are the originals and the list never moves', what='production')
+    c.eq((cut.get('first_error'), cut.get('first'), [p for p in cut.get('first_passed', [1]) if p != ['127.0.0.1', 9]]), ('URLError', ['www.sia.aviation-civile.gouv.fr'], []), 'the first form of sia_pages is REFUSED, the host alone is recorded (never the path or the token) and NO connection passed the guard but the closed door (loopback port 9, nothing listens): nothing left the machine', what='first form')
+    c.eq((cut.get('corrected'), cut.get('corrected_asked')), ([], 5), 'the corrected form, with only `get` simulated, reaches nothing: the list stays empty', what='corrected')
+    c.eq((cut.get('loopback_new'), cut.get('loopback_attempts')), ([['127.0.0.1', cut.get('listener_port')]], []), 'the loopback is not closed (one connection passed, to the local listener; localhost, 127.0.0.1 and ::1 resolve) and nothing is recorded', what='loopback')
+    c.eq((cut.get('once'), cut.get('copy'), cut.get('cleared')), (['example.org'], True, []), 'a name asked three times is recorded once, lower case, without path or query; the list is a tuple (a copy); clear empties it', what='record')
+
+
+@case('K2414', 'No module of tools/ opens the network by itself outside the closed list admitted on 22 Dec 2026 (G6 of Sécurisation): a module that imports urllib.request, http.client, socket, ssl, ftplib, smtplib, http.server or socketserver and is not in the list is red; the list may only shrink',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation G6, 22 Dec 2026: no new module of tools/ opens the network outside outbound.py and the closed list already admitted; every new exit goes through the single guard')
+def k2414(c):
+    admitted = {
+        'aero_fetch', 'airnav_eaip', 'build_aero_packs', 'build_aero_zones', 'build_airports_extract', 'build_fuel_poll_schumann', 'build_world_weather',
+        'chart_cache', 'device_access', 'ead_probe', 'faa_nasr', 'framagit_release', 'launch', 'launch_bare', 'net_guard', 'net_hosts', 'net_relay', 'outbound',
+        'pkg_fetch', 'proc_ead', 'proc_national', 'proc_roadmap', 'proc_sia', 'regen_jobs', 'route_matrix', 'save_textures', 'sim_position', 'source_atlas',
+        'update_cities_geonames', 'vac_index', 'vatspy', 'vac_server', 'compile_core',
+        'test_mission_objects_http'}      # the last one: a demo test that only talks to its own server on 127.0.0.1
+    names = {'urllib.request', 'http.client', 'socket', 'ssl', 'ftplib', 'smtplib', 'http.server', 'socketserver'}
+    found = {}
+    for f in sorted((c.root / 'tools').rglob('*.py')):
+        if any(part in ('__pycache__',) for part in f.parts):
+            continue
+        try:
+            tree = ast.parse(f.read_text(encoding='utf-8'))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        for n in ast.walk(tree):
+            mods = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ''] + [f'{n.module}.{a.name}' for a in n.names] if isinstance(n, ast.ImportFrom) else []
+            if any(m in names for m in mods):
+                found[f.stem] = str(f.relative_to(c.root)).replace('\\', '/')
+    new = sorted(set(found) - admitted)
+    c.eq(new, [], 'every module of tools/ that imports a network module is in the closed list: a new one goes through outbound.py (or its owner asks Sécurisation to admit it)', what='closed list')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
