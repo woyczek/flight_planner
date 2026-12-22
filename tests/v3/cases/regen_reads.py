@@ -6342,10 +6342,10 @@ def k2359(c):
     shutil.rmtree(td, ignore_errors=True)
 
 
-@case('K2360', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov: a script installs code taken from the network only if the person runs it AND answers yes): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing, naming what installs and from where, the same letters (o, y, j, s), the default is NO, a refusal says where to take Python by hand and stops without installing',
+@case('K2410', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov: a script installs code taken from the network only if the person runs it AND answers yes): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing, naming what installs and from where, the same letters (o, y, j, s), the default is NO, a refusal says where to take Python by hand and stops without installing',
       'K', static=True, tags=('launcher', 'security'),
       rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; the letters of installer_bibliotheques (o, y, j, s), default no; on no, a sentence on where to take Python by hand, then the script stops, never a loop')
-def k2360(c):
+def k2410(c):
     import os
     import subprocess
     import tempfile
@@ -6376,7 +6376,7 @@ def k2360(c):
     c.ok("read -r answer || answer=\"\"" in fn and fn.count('exit 1') == 1 and 'while' not in fn and 'until' not in fn, fn[-300:], 'end of input is a refusal, a refusal exits, no loop')
     shexe = shutil.which('sh')
     if shexe:
-        f = Path(tempfile.mkdtemp(prefix='k2360-')) / 'ai.sh'
+        f = Path(tempfile.mkdtemp(prefix='k2410-')) / 'ai.sh'
         f.write_text(fn + '\n( ask_install pkg ); echo rc=$?\n', encoding='utf-8', newline='\n')
         play = lambda lang, ans: int(re.search(r'rc=(\d+)', subprocess.run([shexe, str(f)], input=ans.encode(), capture_output=True, env=dict(os.environ, LANG=lang, LC_ALL='', LC_MESSAGES='')).stdout.decode('utf-8', 'replace')).group(1))
         for lang, yes in (('fr_FR.UTF-8', 'o'), ('en_US.UTF-8', 'y'), ('de_DE.UTF-8', 'j'), ('es_ES.UTF-8', 's')):
