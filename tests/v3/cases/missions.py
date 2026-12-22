@@ -19039,3 +19039,152 @@ def n317(c):
     c.shot(f'N317_{c.design}_{c.width}_fr_semaine.png')
     c.eq(c.doc('disponibilites/XYZ/2026-W52.json'), other, 'the file of another pilot is never written', what='other pilot, at the end')
     c.check_errors()
+
+
+# ---- Coordination › Semaine (modules/cpco/week.js, week_view.js, SOG-0826 lot L2): who is available when, what is already assigned, read only.
+def _cw_week(tri, ranges):
+    """A week file of disponibilites/ (schema 3 of the V2) for the pilot tri, week 2026-W52: ranges [(start, end, cat)]."""
+    return {'schema': 3, 'pilot': tri, 'week': '2026-W52', 'tz': 'UTC', 'updated_at': '2026-12-20T10:00:00Z', 'by': tri,
+            'ranges': [{'start': a, 'end': b, 'cat': k} for a, b, k in ranges]}
+
+
+def _cw_docs():
+    """The invented week 2026-W52 of the case and of the captures: seven pilots (MNO has declared nothing but has a mission), three missions of
+    the week and one of the next; every category of the list appears at least once (the longest short words of the four languages)."""
+    d = '2026-12-'
+    weeks = {
+        'ABC': [(d + '21T18:00', d + '21T22:00', 'tout'), (d + '25T18:00', d + '25T22:00', 'vol_hors'), (d + '26T00:00', d + '27T00:00', 'dcs')],
+        'DEF': [(d + '21T19:00', d + '21T23:00', 'vol_hors'), (d + '22T18:00', d + '22T21:00', 'exercice_ctrl'),
+                (d + '22T21:00', d + '22T23:00', 'secu_perso')],
+        'GHI': [(d + '21T18:00', d + '21T23:00', 'tout'), (d + '23T19:00', d + '23T22:00', 'vol_hors')],
+        'JKL': [(d + '21T00:00', d + '22T00:00', 'conges'), (d + '22T18:00', d + '22T23:00', 'irl')],
+        'PQR': [(d + '21T08:00', d + '21T12:00', 'defense_perso'), (d + '22T19:00', d + '22T22:00', 'exercice_ctrl'),
+                (d + '23T19:00', d + '23T22:00', 'ctrl_hors'), (d + '24T18:30', d + '24T22:00', 'secu_perso'), (d + '25T18:00', d + '25T23:00', 'irl'),
+                (d + '26T14:00', d + '26T18:00', 'sol'), (d + '27T00:00', d + '28T00:00', 'indispo')],
+        'STU': [(d + '21T20:00', d + '21T23:30', 'exercice_vol'), (d + '22T22:00', d + '23T01:00', 'tout'), (d + '23T09:00', d + '23T12:00', 'recup'),
+                (d + '24T19:00', d + '24T22:00', 'secu'), (d + '26T00:00', d + '27T00:00', 'conges'), (d + '27T18:00', d + '27T22:00', 'defense')],
+    }
+    assignments = {'schema': 1, 'assignments': [
+        {'mission': 'X-901A', 'pilot': 'GHI', 'role': 'mission', 'title': 'Recherche en mer', 'takeoff': '2026-12-21T19:00:00Z',
+         'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'}},
+        {'mission': 'X-907A', 'pilot': 'MNO', 'role': 'mission', 'title': 'Patrouille côtière', 'takeoff': '2026-12-24T15:00:00Z',
+         'aircraft': {'type': 'F406'}},
+        {'mission': 'X-905A', 'pilot': 'JKL', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-22T09:00:00Z', 'status': 'annulée'},
+        {'mission': 'X-909A', 'pilot': 'GHI', 'role': 'mission', 'title': 'Semaine suivante', 'takeoff': '2027-01-06T14:00:00Z'}]}
+    return [[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in weeks.items()] + \
+        [['missions/affectations.json', assignments, 'document']]
+
+
+@case('N318', 'Coordination bench: the « Semaine » (modules/cpco/week.js) — the files of a week (the path made again from the trigram, 200 at most), '
+      'the assignments of the week read by Missions (assigned.js lineOf), « libre » (a slot of a category that opens a mission theme, no mission that '
+      'day: IVAO, holidays no; exercise yes), the order of a day, « Libres seulement » for the day and for the week, a slot across midnight cut in '
+      'two days, the whole day, hostile inputs (not an object, « ../x », 10 000 slots, crazy dates, __proto__)', 'N', tags=('missions',),
+      designs=('standard',), screens=False,
+      rule='SOG-0826 lot L2 (brief of 23/12): free = at least one slot of a category whose opensMission is true and no mission that UTC day; order of a '
+      'day: free, with a mission, something else declared, nothing declared; every input untrusted (own(), triOf, bounded numbers, MAX_FILES = 200)')
+def n318(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/week.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/week.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 17, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (17 at least)')
+
+
+# what the table of the week measures in one language: every short word and every mission id on ONE line (the distinct tops of the line boxes
+# of its text), the seven day columns of equal width, the table no wider than its place, the whole day written as a word
+_CW_MEASURE = """() => {
+  const root = document.querySelector('[data-module="cpco"] .cw-desk');
+  if (!root) return null;
+  const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size };
+  const two = [...root.querySelectorAll('.cw-cell .cw-w, .cw-c a.cw-m .cw-mi')].filter(e => lines(e) > 1).map(e => e.textContent);
+  const ths = [...root.querySelectorAll('.cw-grid thead th')].slice(1).map(th => Math.round(th.getBoundingClientRect().width));
+  const t = root.querySelector('.cw-grid');
+  const side = root.querySelector('[data-side]'), tds = [...root.querySelectorAll('.cw-grid td')];
+  return { words: root.querySelectorAll('.cw-cell .cw-w').length, two, ths,
+    wide: Math.max(...tds.map(td => td.scrollWidth - td.clientWidth), Math.round(t.getBoundingClientRect().right - (side ? side.getBoundingClientRect().left : root.getBoundingClientRect().right))),
+    side: !!root.querySelector('[data-side] [data-det="DEF"]'),
+    whole: root.querySelector('tr[data-p="JKL"] td .cw-h')?.textContent || '',
+    chip: (() => { const a = root.querySelector('tr[data-p="GHI"] a.cw-m'); return a ? { dot: getComputedStyle(a.querySelector('.cw-dot')).display, two: a.querySelector('.cw-mi').getBoundingClientRect().top < a.querySelector('.cw-mt').getBoundingClientRect().top, href: a.getAttribute('href') } : null })() };
+}"""
+
+
+@case('N319', 'Coordination › Semaine: at 390 the row of the seven days, the pilots of the day (free, with a mission, something else, nothing), '
+      '« Libres seulement », a pilot opened in place, MNO « rien de déclaré » under his name and his mission, the mission chip « X-901A · 19:00Z » '
+      'leads to #missions?open=X-901A; at 1280 the week in a table, a day opened in the side panel, and in the FOUR languages no short word on two '
+      'lines and seven equal columns with the panel open', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-0826 lot L2, mock-up L2b validated by the ergonomist (23/12) with four retouches: a short word never wraps (14 signs at most, '
+      'dispos.js SHORT_MAX), the chip of a mission on two lines in a cell (id, then the hour, no middle dot), « journée » for a whole day, the chip '
+      'leads to the sheet of the mission; read only: nothing written')
+def n319(c):
+    docs = _cw_docs()
+    # the page's clock frozen on Monday 21 December 2026 (week 2026-W52): the week and the day shown are the same on every run
+    c.page.clock.set_fixed_time('2026-12-21T10:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco?view=week', wait=False, app='company', docs=docs)
+    c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine, week 2026-W52 read')
+    c.settle()
+    c.eq([c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))")],
+         [['dispos:false', 'week:true']], 'the tabs: « Mes disponibilités » first, « Semaine » pressed', what='tabs')
+    if c.width < 760:
+        c.eq(c.count(f'{CP} .cw-dow button'), 7, 'the row of the seven days', what='.cw-dow')
+        c.eq(c.js(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d"), '0', 'today (Monday) is the day shown', what='day pressed')
+        order = c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p + ':' + r.dataset.k)")
+        c.eq(order, ['ABC:free', 'PQR:free', 'STU:free', 'GHI:mission', 'DEF:other', 'JKL:other', 'MNO:none'], 'the order of the day', what='Monday')
+        c.eq(norm(c.text(f'{CP} .cw-row[data-p=GHI] a.cw-m')), 'X-901A · 19:00Z', 'the chip of the mission on one line at 390', what='chip')
+        c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=JKL] .cw-h')?.textContent"), 'journée', 'a whole day says « journée »', what='JKL')
+        c.shot(f'N319_{c.design}_{c.width}_fr_jour.png')
+        c.page.locator(f'{CP} .cw-chk input').check()
+        c.until(f"document.querySelectorAll('{CP} .cw-list > .cw-row').length === 3", what='« Libres seulement »: the free pilots of Monday')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p)"), ['ABC', 'PQR', 'STU'], 'free only', what='free')
+        c.page.locator(f'{CP} .cw-chk input').uncheck()
+        c.tap(f'{CP} .cw-dow [data-d="3"]')
+        c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] a.cw-m')", what='Thursday 24: MNO and his mission')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
+             'MNO: « rien de déclaré » under his name', what='MNO')
+        c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=MNO]').dataset.k"), 'mission', 'MNO: with a mission that day', what='MNO rank')
+        c.tap(f'{CP} .cw-row[data-p=MNO] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] [data-det=MNO]')", what='MNO opened in place')
+        c.ok('X-907A Patrouille côtière' in norm(c.text(f'{CP} [data-det=MNO]')), norm(c.text(f'{CP} [data-det=MNO]')),
+             'the opened line gives the mission, its title and its take-off')
+        c.shot(f'N319_{c.design}_{c.width}_fr_pilote.png')
+        c.tap(f'{CP} .cw-dow [data-d="0"]')
+        c.until(f"!!document.querySelector('{CP} .cw-row[data-p=GHI] a.cw-m')", what='Monday again')
+        c.check_errors()
+        c.tap(f'{CP} .cw-row[data-p=GHI] a.cw-m')
+        c.until("location.hash.startsWith('#missions?open=X-901A')", what='the chip leads to #missions?open=X-901A')
+        return
+    # 1280: the week in a table, Tuesday 22 of DEF in the side panel; then the same in the four languages
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-grid tbody tr')].map(r => r.dataset.p)"), ['ABC', 'DEF', 'GHI', 'JKL', 'PQR', 'STU', 'MNO'],
+         'one line per pilot of the week: those who declared, then those with a mission only', what='rows')
+    c.page.locator(f'{CP} .cw-chk input').check()
+    c.until(f"document.querySelectorAll('{CP} .cw-grid tbody tr').length === 4", what='« Libres seulement » on the week')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-grid tbody tr')].map(r => r.dataset.p)"), ['ABC', 'DEF', 'PQR', 'STU'], 'free at least one day',
+         what='free week')
+    c.page.locator(f'{CP} .cw-chk input').uncheck()
+    c.until(f"document.querySelectorAll('{CP} .cw-grid tbody tr').length === 7", what='every pilot again')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré', 'rien de déclaré'],
+         'MNO: « rien de déclaré » under his name and under his mission', what='MNO')
+    words = {'fr': 'journée', 'en': 'all day', 'de': 'ganztägig', 'es': 'todo el día'}
+    tabs = {'fr': 'Semaine', 'en': 'Week', 'de': 'Woche', 'es': 'Semana'}
+    for lang in ('fr', 'en', 'de', 'es'):
+        if lang != 'fr':
+            c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
+            c.page.reload(wait_until='load')
+            c.until(f"(t) => !!document.querySelector('{CP} [data-view=week][data-loaded]') && document.querySelector('{CP} .cp-tabs [data-tab=week]')?.textContent.trim() === t",
+                    arg=tabs[lang], timeout=30000, what=f'Semaine in {lang}')
+        c.tap(f'{CP} tr[data-p=DEF] [data-do=cell][data-d="1"]')
+        c.until(f"!!document.querySelector('{CP} [data-side] [data-det=DEF]')", what=f'DEF Tuesday 22 in the side panel ({lang})')
+        c.settle()
+        m = c.js(_CW_MEASURE)
+        c.ok(m and m['words'] >= 20, m, f'the short words of the cells are drawn ({lang})')
+        c.eq(m['two'], [], f'no short word nor mission id on two lines ({lang}, panel open)', what=f'{lang} wraps')
+        c.ok(max(m['ths']) - min(m['ths']) <= 1, m['ths'], f'seven equal day columns ({lang})')
+        c.ok(m['wide'] <= 1, m, f'no cell wider than its column, the table left of the panel ({lang})')
+        c.eq(m['whole'], words[lang], f'a whole day writes the word of the day ({lang})', what=f'{lang} whole')
+        c.eq(m['chip'], {'dot': 'none', 'two': True, 'href': '#missions?open=X-901A'}, f'the chip in a cell: id, then the hour below, no dot ({lang})',
+             what=f'{lang} chip')
+        c.shot(f'N319_{c.design}_{c.width}_{lang}_semaine.png')
+    c.check_errors()

@@ -11,3 +11,12 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   BEFORE `ranges` (`dispos_timeline.js` fromData); a background kept as it was would bring back in the V2 an unavailability removed here.
 - **22 Dec 2026 — four languages for every text of the screen** (the ergonomist through the relay, 22 Dec): no line of translation debt.
 - **22 Dec 2026 — « {SOG} » of the V2 labels said « SO »**: the V3 has no short name of the airline to put there; the mock-up says « SO ».
+- **23 Dec 2026 — the « Semaine » reads every pilot's file of the week, listed by `data.list`, 200 at most**: the V3 has no list of the
+  airline's pilots (none in the frame, the settings or the website module), so the pilots shown are those who declared or have a
+  mission this week. The bound keeps a hostile repository from making the screen read thousands of files.
+- **23 Dec 2026 — the assignments read through Missions' `lineOf`, imported, not copied**: one reader of a line of
+  `missions/affectations.json` for the whole suite; the file of Missions is not touched.
+- **23 Dec 2026 — a short word on one line, guaranteed by the list, not by the layout** (the ergonomist, retouches of L2b): every short
+  word fits in 14 signs (`SHORT_MAX`) in the four languages; « Activité réelle » becomes « Activ. réelle », « External flight » (15)
+  « Ext. flight ». The table does not use `nowrap`: a word too long would wrap and case N319 would see it.
+- **23 Dec 2026 — a whole day says « journée » in the « Semaine »**, the word of « Mes disponibilités », never « 0–24Z ».

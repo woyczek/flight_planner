@@ -1,0 +1,248 @@
+<!doctype html>
+<!-- Banc de la « Semaine » de la Coordination (modules/cpco/week.js, SOG-0826 lot L2) : les fichiers d'une semaine (chemin refait du
+     trigramme, la borne MAX_FILES), les affectations de la semaine (relues par Missions assigned.js lineOf), « libre » (une plage qui ouvre
+     un thème de mission, aucune mission ce jour-là), l'ordre des rangs, les filtres du jour et de la semaine, une plage à cheval sur minuit,
+     « journée », les entrées hostiles. Trigrammes, missions et plages inventés. Fonctions pures ; page nue ;
+     window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>week — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">week.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as K from '../week.js?v=0';
+  import * as D from '../dispos.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  const W = '2026-W52', // lundi 21 décembre 2026
+    MON = Date.UTC(2026, 11, 21),
+    DAY = 864e5;
+  /** Une plage. */
+  const r = (start, end, cat = 'tout') => ({
+    start,
+    end,
+    cat
+  });
+  /** La semaine relue d'un pilote, ses plages données. */
+  const wk = (tri, ranges) => D.readWeek({
+    schema: 3,
+    pilot: tri,
+    week: W,
+    tz: 'UTC',
+    ranges
+  }, {
+    tri,
+    week: W
+  });
+  /** Une ligne d'affectation. */
+  const as = (mission, pilot, takeoff, extra = {}) => ({
+    mission,
+    pilot,
+    takeoff,
+    role: 'mission',
+    title: 'Recherche en mer',
+    aircraft: {
+      type: 'EC25'
+    },
+    ...extra
+  });
+
+  // ---- les fichiers d'une semaine
+  const files = K.weekFiles(['disponibilites/GHI/2026-W52.json', 'disponibilites/ABC/2026-W52.json', 'disponibilites/../x/2026-W52.json',
+    'disponibilites/abc/2026-W52.json', 'disponibilites/DEF/2026-W51.json', 'disponibilites/ABCD/2026-W52.json', 42, null,
+    'disponibilites/ABC/2026-W52.json', 'disponibilites/JKL/2026-W52.json/x'
+  ], W);
+  ck('weekFiles : un fichier par trigramme valide de CETTE semaine, par trigramme ; « ../x », minuscules, autre semaine, non-texte écartés',
+    files.map(f => f.tri).join() === 'ABC,GHI' && files[0].path === 'disponibilites/ABC/2026-W52.json', files);
+  const many = Array.from({
+    length: 260
+  }, (_, i) => `disponibilites/${String.fromCharCode(65 + Math.floor(i / 26) % 26)}${String.fromCharCode(65 + i % 26)}Z/2026-W52.json`);
+  ck('weekFiles : MAX_FILES (200) fichiers au plus par semaine', K.MAX_FILES === 200 && K.weekFiles(many, W).length === 200, K.weekFiles(
+    many,
+    W).length);
+  ck('weekFiles : une semaine invalide, une liste qui n\'en est pas une : rien', K.weekFiles(many, '2027-W53').length === 0 && K.weekFiles(
+    null, W).length === 0);
+
+  // ---- les affectations de la semaine
+  const doc = {
+    assignments: [as('X-905A', 'JKL', '2026-12-21T20:30:00Z'), as('X-901A', 'ghi', '2026-12-21T19:00:00Z'), as('X-907A', 'MNO',
+        '2026-12-28T15:00:00Z'), as('X-903A', 'ABC', '2026-12-22T10:00:00Z', {
+        status: 'annulée'
+      }), as('X-904A', '../x', '2026-12-22T10:00:00Z'), as('../../x', 'ABC', '2026-12-22T10:00:00Z'), JSON.parse(
+        '{"__proto__":{"mission":"X-909A","pilot":"ABC","takeoff":"2026-12-22T10:00:00Z"}}'), 'texte', null, as('X-908A', 'DEF',
+        '2026-12-20T23:00:00Z'),
+      as('X-906A', 'DEF', '', {
+        alert: {
+          ready_at_utc: '2026-12-23T08:00:00Z'
+        }
+      })
+    ]
+  };
+  const ms = K.missionsOfWeek(doc, W);
+  ck('missionsOfWeek : les lignes de la semaine seulement, par heure ; annulée, pilote « ../x », identifiant « ../../x », __proto__, autre semaine écartés',
+    ms.map(m => `${m.mission}:${m.pilot}`).join() === 'X-901A:GHI,X-905A:JKL,X-906A:DEF', ms);
+  ck('missionsOfWeek : l\'objet, l\'aéronef, le décollage ; une astreinte sans décollage garde l\'heure où elle est prête', ms[0].title ===
+    'Recherche en mer' && ms[0].type === 'EC25' && ms[0].takeoff === true && ms[0].at === Date.UTC(2026, 11, 21, 19) && ms[2].takeoff ===
+    false && ms[2].at === Date.UTC(2026, 11, 23, 8), ms);
+  const hostileDocs = safe(() => [K.missionsOfWeek('x', W), K.missionsOfWeek(null, W), K.missionsOfWeek({
+    assignments: 'x'
+  }, W), K.missionsOfWeek({
+    assignments: Array.from({
+      length: 10000
+    }, (_, i) => as('X-901A', 'ABC', '2026-12-21T19:00:00Z'))
+  }, W).length]);
+  ck('missionsOfWeek : un index qui n\'est pas un objet, des lignes qui ne sont pas une liste : rien ; 10 000 lignes : 5 000 lues au plus, jamais une exception',
+    hostileDocs.ok && hostileDocs.v[0].length === 0 && hostileDocs.v[1].length === 0 && hostileDocs.v[2].length === 0 && hostileDocs.v[
+      3] ===
+    5000, hostileDocs);
+
+  // ---- « libre », les rangs, les filtres
+  const models = new Map([
+    ['ABC', wk('ABC', [r('2026-12-21T18:00', '2026-12-21T22:00', 'tout')])], // libre lundi
+    ['DEF', wk('DEF', [r('2026-12-21T19:00', '2026-12-21T23:00', 'vol_hors')])], // IVAO : pas libre
+    ['GHI', wk('GHI', [r('2026-12-21T18:00', '2026-12-21T23:00', 'tout')])], // une mission lundi : pas libre
+    ['JKL', wk('JKL', [r('2026-12-21T00:00', '2026-12-22T00:00', 'conges')])], // congés : pas libre
+    ['MNO', wk('MNO', [r('2026-12-21T19:00', '2026-12-21T22:00', 'exercice_vol')])], // exercice : libre
+    ['PQR', wk('PQR', [r('2026-12-23T19:00', '2026-12-23T22:00', 'tout')])], // rien lundi
+    ['../x', wk('ABC', [r('2026-12-21T18:00', '2026-12-21T22:00', 'tout')])], // une clé qui n'est pas un trigramme
+    ['STU', null] // un fichier illisible
+  ]);
+  const missions = K.missionsOfWeek({
+    assignments: [as('X-901A', 'GHI', '2026-12-21T19:00:00Z'), as('X-907A', 'VWX', '2026-12-24T15:00:00Z')]
+  }, W);
+  const wrows = K.weekRows({
+    week: W,
+    models,
+    missions
+  });
+  const mon = Object.fromEntries(wrows.map(x => [x.p, x.days[0]]));
+  ck('libre : « Disponible pour tout » et « Vol en exercice » sans mission ; pas libre : IVAO, congés, une mission le même jour',
+    mon.ABC.free && mon.MNO.free && !mon.DEF.free && !mon.JKL.free && !mon.GHI.free, Object.fromEntries(Object.entries(mon).map(([k,
+      v
+    ]) => [k,
+      v.free
+    ])));
+  ck('les pilotes de la semaine : ceux qui ont déclaré une plage, plus ceux qui ont une mission ; une clé « ../x », un fichier illisible : rien',
+    wrows.map(x => x.p).join() === 'ABC,DEF,GHI,JKL,MNO,PQR,VWX' && wrows.find(x => x.p === 'VWX').none === true, wrows.map(x => x.p));
+  ck('l\'ordre du jour : libres, puis avec une mission, puis a déclaré autre chose, puis rien de déclaré (par trigramme dans un rang)', K
+    .dayList(wrows, 0).map(i => `${i.p}${i.rank}`).join() === 'ABC0,MNO0,GHI1,DEF2,JKL2,PQR3,VWX3', K.dayList(wrows, 0).map(i =>
+      `${i.p}${i.rank}`));
+  ck('« Libres seulement » : le jour (libres ce jour-là), la semaine (libres au moins un jour)', K.dayList(wrows, 0, true).map(i => i.p)
+    .join() === 'ABC,MNO' && K.weekList(wrows, true).map(x => x.p).join() === 'ABC,MNO,PQR', [K.dayList(wrows, 0, true).map(i => i.p), K
+      .weekList(wrows, true).map(x => x.p)
+    ]);
+  ck('un pilote qui a une mission un jour où il n\'a rien déclaré : rang « avec une mission », sans plage', wrows.find(x => x.p === 'VWX')
+    .days[3].rank === 1 && wrows.find(x => x.p === 'VWX').days[3].pieces.length === 0);
+
+  // ---- les plages d'un jour : minuit, journée, heures courtes
+  const cross = wk('ABC', [r('2026-12-22T22:00', '2026-12-23T01:30', 'tout'), r('2026-12-24T00:00', '2026-12-25T00:00', 'conges'), r(
+    '2026-12-25T18:30', '2026-12-25T22:00', 'tout')]);
+  const tue = K.piecesOfDay(cross, MON + DAY),
+    wed = K.piecesOfDay(cross, MON + 2 * DAY),
+    thu = K.piecesOfDay(cross, MON + 3 * DAY),
+    fri = K.piecesOfDay(cross, MON + 4 * DAY);
+  ck('une plage à cheval sur minuit compte dans les deux jours, coupée à minuit : « 22–24Z » le mardi, « 0–1:30Z » le mercredi', K.hoursOf(
+    tue[
+      0], MON + DAY) === '22–24Z' && K.hoursOf(wed[0], MON + 2 * DAY) === '0–1:30Z', [tue, wed]);
+  ck('une journée entière : whole, sans heure (l\'écran dit « journée ») ; une demi-heure : « 18:30–22Z »', thu[0].whole === true && K
+    .hoursOf(
+      thu[0], MON + 3 * DAY) === '' && !fri[0].whole && K.hoursOf(fri[0], MON + 4 * DAY) === '18:30–22Z', [thu, fri]);
+  ck('la pastille : l\'identifiant, l\'heure, l\'adresse de la fiche', JSON.stringify(K.chipOf(missions[0])) === JSON.stringify({
+    id: 'X-901A',
+    time: '19:00Z',
+    href: '#missions?open=X-901A'
+  }), K.chipOf(missions[0]));
+
+  // ---- les entrées hostiles d'un fichier de disponibilités
+  const crazy = safe(() => D.readWeek({
+    schema: 3,
+    pilot: 'ABC',
+    week: W,
+    ranges: [r('99999-12-21T18:00', '99999-12-21T22:00'), r('2026-12-21T25:00', '2026-12-21T26:00'), r('2026-12-21T22:00',
+      '2026-12-21T18:00'), r(1e15, 2e15), r('2026-12-21T18:00', '2026-12-21T19:00', '__proto__')]
+  }, {
+    tri: 'ABC',
+    week: W
+  }));
+  ck('dates folles (an 99999, 25 h, fin avant début, nombres), catégorie « __proto__ » : aucune plage, jamais une exception', crazy.ok &&
+    crazy
+    .v.ranges.length === 0, crazy);
+  const big = wk('ABC', Array.from({
+    length: 10000
+  }, (_, i) => r(new Date(MON + (i % 7) * DAY + 60e3 * (i % 600)).toISOString().slice(0, 16), new Date(MON + (i % 7) * DAY + 60e3 * (
+    i %
+    600) + 60e3).toISOString().slice(0, 16))));
+  ck('10 000 plages : 200 lues au plus (dispos.js MAX_RANGES), la semaine reste lisible', big && big.ranges.length <= 200 && big.dropped >=
+    9800, big && [big.ranges.length, big.dropped]);
+  const odd = safe(() => K.weekRows({
+    week: W,
+    models: new Map([
+      ['ABC', 'texte'],
+      ['DEF', {
+        ranges: 'x'
+      }],
+      ['GHI', D.readWeek('x', {
+        tri: 'GHI',
+        week: W
+      })]
+    ]),
+    missions: []
+  }));
+  ck('un fichier qui n\'est pas un objet, des plages qui ne sont pas une liste : le pilote n\'apparaît pas, jamais une exception', odd.ok &&
+    odd
+    .v.length === 0, odd);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

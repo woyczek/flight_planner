@@ -1,4 +1,4 @@
-# cpco — specification (V3, lot L1, 22 Dec 2026)
+# cpco — specification (V3, lots L1 and L2, 23 Dec 2026)
 
 « Coordination », the module of the Company application (`?app=company`) that brings to V3 the assignment of missions the V2 kept in
 its Centre (CPCO; SOG-0099). Written by the session « Affectation des missions » from the user's word of 22 Dec 2026 (« porte en v3 les
@@ -8,8 +8,8 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 
 | Lot | What | State |
 | --- | --- | --- |
-| L1 | « Mes disponibilités »: the pilot declares HIS availability of the week | this lot |
-| L2 | « Semaine » of the centre: the planning of every pilot's week | to come |
+| L1 | « Mes disponibilités »: the pilot declares HIS availability of the week | done |
+| L2 | « Semaine » of the centre: the planning of every pilot's week, read only | done (23 Dec) |
 | L3 | the assignment from that week (the open themes of each category) | to come |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
@@ -29,6 +29,34 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 - 390 px first (one list by day, 44 px targets); from 760 px of width (a container query: a pane counts its own width) the week in
   seven columns with « + plage » at the foot of each day.
 - Four languages (fr, en, de, es).
+
+## 2b. « Semaine » (`#cpco?view=week`, the second tab)
+
+Who is available when, and what is already assigned, for one ISO week; READ ONLY (nothing is written). The mock-up L2b validated by the
+ergonomist on 23 Dec 2026, with its four retouches.
+
+- The pilots of the week: those who declared at least one slot this week, plus those with a mission this week (the V3 has no list of the
+  airline's pilots). Those who declared first, then by trigram.
+- A pilot is **free** a day (UTC) when he has at least one slot of a category that opens a mission theme (`opensMission`: the groups
+  « dispo » and « exercice » of the default list) and no mission that day. The order of a day: free, with a mission, something else
+  declared, nothing declared (by trigram inside a rank).
+- A slot is cut at the UTC bounds of each day it covers (22:00Z → 01:30Z: « 22–24Z » one day, « 0–1:30Z » the next); a whole day writes
+  « journée » (all day, ganztägig, todo el día) instead of the hours; hours in the short form of the V2 (« 18–22Z », « 18:30–22Z »).
+- 390 px: the row of the seven days (« L 21 … D 27 », the frame's tabs block), « Libres seulement », the title of the day (« Lundi 21
+  déc. »), the pilots of the day; a pilot touched opens in place (every slot with its full label, then the missions: id, title,
+  take-off or standby, aircraft). The chip « X-901A · 19:00Z » leads to the sheet of the mission (`#missions?open=X-901A`).
+- From 760 px: the week in a table (a line per pilot, seven equal columns); every slot on two fixed lines: the short word of the
+  category, then the hour or « journée »; at most three slots, then « +n »; « libre »; the chip of a mission on two lines (id, hour
+  below, no middle dot). A cell touched opens the day in a side panel — the same detail as the opened line of the phone.
+- MNO, who declared nothing but has a mission: « rien de déclaré » under his name and under his mission.
+- « Libres seulement » acts on what is shown: the day at 390 (free that day), the week from 760 (free at least one day).
+- A short word never wraps: the list of short words (`short`, `dispos.js` DEFAULT_CATEGORIES) keeps every word within 14 signs
+  (`SHORT_MAX`) in the four languages; case N319 measures it at 1280 with the panel open in fr, en, de and es.
+
+Sources, all untrusted: the list of `disponibilites/` (frame `data.list`), the files of the week shown — one per trigram, rebuilt from
+the trigram (`triOf`), 200 at most (`week.js` MAX_FILES) — read by `readWeek`; `missions/affectations.json` read line by line by
+`modules/missions/assigned.js` `lineOf` (5 000 lines at most, a cancelled line ignored) with the Monday of the week as « now »; the
+hour of a mission is its take-off, else the hour its standby is ready. An unreadable file is ignored; the week stays readable.
 
 ## 3. The file
 
