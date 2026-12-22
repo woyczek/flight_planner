@@ -19,6 +19,13 @@
 // écriture dans le DOM si la valeur ne change pas ; aucun minuteur de rattrapage (le délai de 120 ms ne sert qu'à un changement de
 // taille venu d'ailleurs : settle()).
 //
+// Indice de suite : quand le contenu d'une zone qui défile (`.f-sheet-body`) dépasse la feuille, la zone perd son bord bas et ses coins
+// bas, et une ligne de dégradé (une hauteur de ligne du texte, vers --f-sheet-fade, le fond de la feuille) dit qu'il y a de la suite ;
+// bord et dégradé disparaissent en fin de course et quand tout tient. Le module n'a rien à faire : la feuille pose `data-more` sur la
+// zone (écrit si la valeur change) et lui donne son remplissage bas en variable ; le dessin est celui de la feuille de style. Mesuré au
+// défilement, au changement de taille de la zone ou de ses enfants directs (ResizeObserver), à l'ajout ou au retrait d'un bloc dans la
+// zone (MutationObserver, enfants directs seulement : il ne réécrit rien) et à la fin d'un mouvement ; jamais pendant un glisser.
+//
 // Poignée nue : quand le contenu est un dessin, le module pose la classe `f-sheet-head-bare` sur `head` (une ligne de 28 px, pas de
 // titre, les boutons à droite ; frame/INTEGRATION.md § 11). La primitive n'a rien à savoir de plus : la hauteur de la position
 // réduite et le plancher du glisser sont la hauteur mesurée de l'en-tête, pas une constante.
@@ -137,6 +144,48 @@ export function createSheet({
     if (panel.style.getPropertyValue(k) !== v) panel.style.setProperty(k, v);
   };
 
+  // ---- l'indice de suite : `data-more` sur la zone qui défile tant qu'il reste du contenu sous ce qu'on voit
+  /** Pose ou retire `data-more` sur une zone (seulement si cela change). `scrolls` : la zone défile-t-elle (overflow-y), déjà connu
+   *  quand c'est son défilement qui nous appelle. */
+  function hintOne(b, scrolls = true) {
+    const more = scrolls && b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 1;
+    if (b.hasAttribute('data-more') !== more) b.toggleAttribute('data-more', more);
+  }
+  /** Le bas de la zone qui défile compte son remplissage : le texte passe dessous et la bande collante ne descend pas jusqu'au bord (un
+   *  sticky `bottom: 0` s'arrête au bord du contenu). Le remplissage bas de la zone est donc donné à la feuille de style
+   *  (--f-sheet-pad-b), que la bande retranche de son `bottom` ; écrit seulement s'il change. Rend vrai si la zone défile. */
+  function padOne(b) {
+    const cs = getComputedStyle(b);
+    if (!/auto|scroll/.test(cs.overflowY)) return false;
+    const pad = cs.paddingBottom;
+    if (b.style.getPropertyValue('--f-sheet-pad-b') !== pad) b.style.setProperty('--f-sheet-pad-b', pad);
+    return true;
+  }
+  /** L'indice de toutes les zones qui défilent de la feuille ; rien pendant un mouvement (la taille change à chaque pas : la fin du
+   *  mouvement mesure). */
+  function hint() {
+    if (!moving)
+      for (const b of panel.querySelectorAll('.f-sheet-body')) hintOne(b, padOne(b));
+  }
+  // la taille d'une zone ou de ses enfants directs change : l'indice change peut-être. Les enfants sont ceux d'aujourd'hui : l'ajout
+  // ou le retrait d'un bloc dans la zone (ou d'une zone dans la feuille) relance l'observation.
+  const sizes = new ResizeObserver(hint),
+    blocks = new MutationObserver(() => {
+      watch();
+      hint();
+    });
+
+  function watch() {
+    sizes.disconnect();
+    for (const b of panel.querySelectorAll('.f-sheet-body')) {
+      sizes.observe(b);
+      for (const k of b.children) sizes.observe(k);
+      blocks.observe(b, {
+        childList: true
+      });
+    }
+  }
+
   // ---- le mouvement : une variable, la taille de la feuille
   /** Commence : la feuille a la taille `h`, portée par --f-sheet-live (hauteur, ou largeur d'une colonne). */
   function pin(side, h) {
@@ -238,6 +287,7 @@ export function createSheet({
   function flush() {
     clearTimeout(timer);
     timer = 0;
+    hint();
     onSettle(cur);
   }
   /** Après un changement de taille venu d'ailleurs : onSettle, en une fois, 120 ms plus tard ; pendant un mouvement, rien (la fin
@@ -361,9 +411,23 @@ export function createSheet({
     set(cur, true);
   });
 
+  // le défilement d'une zone (l'événement ne remonte pas : écoute à la descente) change l'indice de cette zone seulement
+  panel.addEventListener('scroll', e => {
+    if (!moving && e.target.matches?.('.f-sheet-body')) hintOne(e.target, true);
+  }, {
+    capture: true,
+    passive: true,
+    signal: ac.signal
+  });
+  blocks.observe(panel, {
+    childList: true
+  });
+  watch();
+
   // placement de départ : sans glissement et sans onSettle (rien n'a changé pour la vue)
   set(cur, true);
   clearTimeout(timer);
+  hint();
 
   return {
     get pos() {
@@ -374,6 +438,8 @@ export function createSheet({
     stop() {
       ac.abort();
       clearTimeout(timer);
+      sizes.disconnect();
+      blocks.disconnect();
       unpin();
     }
   };

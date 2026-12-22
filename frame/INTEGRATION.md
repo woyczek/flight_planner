@@ -962,6 +962,17 @@ const sheet = createSheet({
 - `.f-sheet-body` is the scrolling area (`flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain`). A module
   that draws something else (a chart that sizes itself) gives it its own `overflow`; a rule of two classes or more wins.
 - **Collapsed**, every child of the panel but the header is `display: none` (neither seen nor reached by the keyboard).
+- **There is more below** (the sheet is cut by its height): while the content of a `.f-sheet-body` goes past what is shown, the zone
+  has **no bottom edge and no rounded bottom corners** (an open box reads « it goes on »; only the colour of the bottom hairline turns
+  transparent, nothing changes in height), and a fade of `--f-sheet-hint` (**one line height** of the zone's text: `1lh`, not a number)
+  at the bottom of the zone, transparent at the top and solid `--f-sheet-fade` (the sheet's background: `--sog-surface`, so it follows
+  the design, day and night) on the last row of pixels, says so: a started line is wiped whole, not sliced. No handle, no chip, no room
+  taken, no touch. At the end of the travel the edge and its corners come back and the fade is gone; likewise when everything fits and
+  when the sheet is folded. The rule is the primitive's (`.f-sheet .f-sheet-body[data-more]`, three classes: it wins over the frame a
+  module draws on its zone, with no change in the module). The primitive writes `data-more` (and the zone's bottom padding, `--f-sheet-pad-b`,
+  that the sticky fade subtracts so as to reach the edge) only when the value changes; it measures at a scroll, when the zone or its direct
+  children change size, when a block is added to or removed from the zone, and at the end of a movement, never during a drag. A zone a
+  module draws with its own `overflow` keeps the hint if it scrolls (`overflow-y: auto | scroll`).
 
 ### Options and what the primitive does
 

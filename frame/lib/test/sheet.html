@@ -529,6 +529,127 @@
   await tap(A.grip);
   eq('stop : plus d\'écouteurs (clavier, toucher)', a.pos, 'expanded');
 
+  // ---- l'indice de suite (P2b) : un dégradé de 20 px au bas de la zone qui défile, tant qu'il reste du contenu dessous
+  {
+    const hs2 = createSheet({
+      root: A.root,
+      panel: A.panel,
+      head: A.head,
+      grip: A.grip,
+      pos: 'default'
+    });
+    const body = A.body,
+      more = () => body.hasAttribute('data-more'),
+      lines = n => {
+        body.replaceChildren();
+        for (let i = 0; i < n; i++) body.insertAdjacentHTML('beforeend', `<p>Ligne ${i}</p>`);
+      };
+    await wait(120);
+    body.scrollTop = 0;
+    await wait(80);
+    check('indice : zone coupée, en haut : présent', more(), `data-more=${more()} scrollH=${body.scrollHeight} clientH=${body.clientHeight}`);
+    const after = getComputedStyle(body, '::after');
+    eq('indice : collé au bas (sticky), sans toucher', [after.position, after.pointerEvents], ['sticky', 'none']);
+    near('indice : UNE hauteur de ligne du texte de la zone (le jeton 1lh, pas un nombre)', parseFloat(after.height), parseFloat(
+      getComputedStyle(body).lineHeight), 1);
+    // le cadre : tant qu'il reste du contenu dessous, pas de bord bas ni de coins bas ; en fin de course, il revient (la hauteur ne change pas)
+    const frameCss = document.createElement(
+      'style'); // un cadre posé par « le module » (deux classes : moins lourd que la règle de la feuille)
+    frameCss.textContent = '.rt .f-sheet-body{border:1px solid rgb(10, 20, 30);border-radius:8px}';
+    document.head.append(frameCss);
+    await wait(60);
+    const edge = () => {
+      const s = getComputedStyle(body);
+      return [s.borderBottomColor, s.borderBottomLeftRadius, s.borderBottomRightRadius, s.borderBottomWidth];
+    };
+    eq('indice : zone coupée : le bord bas est transparent, sans coins arrondis, de la même épaisseur', edge(), ['rgba(0, 0, 0, 0)', '0px',
+      '0px', '1px'
+    ]);
+    eq('indice : le bord haut et ses coins restent', [getComputedStyle(body).borderTopColor, getComputedStyle(body).borderTopLeftRadius], [
+      'rgb(10, 20, 30)', '8px'
+    ]);
+    const hCut = H(body);
+    body.scrollTop = body.scrollHeight;
+    await wait(80);
+    eq('indice : fin de course : le bord bas et ses coins sont revenus, la hauteur n\'a pas changé', [edge(), H(body)], [
+      ['rgb(10, 20, 30)', '8px', '8px', '1px'], hCut
+    ]);
+    body.scrollTop = 0;
+    await wait(80);
+    frameCss.remove();
+    check('indice : un dégradé qui va vers le fond de la feuille', /linear-gradient/.test(after.backgroundImage) && after.backgroundImage
+      .includes(getComputedStyle(A.panel).backgroundColor), after.backgroundImage);
+    // il ne prend aucune place : la hauteur du contenu est la même avec et sans lui
+    const h1 = body.scrollHeight;
+    body.removeAttribute('data-more');
+    const h0 = body.scrollHeight;
+    body.setAttribute('data-more', '');
+    near('indice : ne prend aucune place (hauteur du contenu inchangée)', h1, h0, .5);
+    // au défilement : une écriture seulement quand la valeur change
+    const writes = [];
+    const mo2 = new MutationObserver(ms => ms.forEach(m => writes.push(m.attributeName)));
+    mo2.observe(body, {
+      attributes: true,
+      attributeFilter: ['data-more']
+    });
+    body.scrollTop = 60;
+    await wait(60);
+    body.scrollTop = 120;
+    await wait(60);
+    eq('indice : à mi-course, présent et aucune écriture (la valeur ne change pas)', [more(), writes.length], [true, 0]);
+    body.scrollTop = body.scrollHeight;
+    await wait(60);
+    check('indice : en fin de course, absent', !more(), `scrollTop=${body.scrollTop} scrollH=${body.scrollHeight} clientH=${body.clientHeight}`);
+    eq('indice : une seule écriture pour la disparition', writes.length, 1);
+    body.scrollTop = body.scrollTop - 40;
+    await wait(60);
+    check('indice : on remonte : il revient', more());
+    mo2.disconnect();
+    // le contenu change sans que la zone change de taille ni que rien ne défile : l'ajout ou le retrait d'un bloc relance la mesure
+    lines(2);
+    await wait(80);
+    check('indice : un contenu qui tient dans la feuille : absent', !more(), `scrollH=${body.scrollHeight} clientH=${body.clientHeight}`);
+    lines(40);
+    await wait(80);
+    check('indice : un contenu long remis à la place : présent (sans défilement ni changement de taille de la zone)', more());
+    // la position : réduite, tout est caché ; agrandie, plus de place
+    hs2.set('collapsed', true);
+    await wait(80);
+    check('indice : feuille réduite (zone cachée) : absent', !more());
+    hs2.set('expanded', true);
+    await wait(320);
+    check('indice : feuille agrandie, 40 lignes : présent encore', more(), `scrollH=${body.scrollHeight} clientH=${body.clientHeight}`);
+    lines(12);
+    await wait(80);
+    const fits = body.scrollHeight - body.clientHeight <= 1;
+    check('indice : agrandie, 12 lignes (elles tiennent) : absent', fits ? !more() : more(), `scrollH=${body.scrollHeight} clientH=${body.clientHeight}`);
+    hs2.set('default', true);
+    await wait(320);
+    check('indice : retour à la position normale : suit le contenu', more() === (body.scrollHeight - body.scrollTop - body.clientHeight >
+      1));
+    // pendant un glisser : aucune mesure (la taille change à chaque pas), à la fin : une
+    lines(40);
+    await wait(80);
+    const during = [];
+    const mo3 = new MutationObserver(() => during.push(more()));
+    mo3.observe(body, {
+      attributes: true,
+      attributeFilter: ['data-more']
+    });
+    await drag(A.grip, {
+      panel: A.panel
+    }, 400, -120, 8, 25);
+    await wait(320);
+    eq('indice : après un glisser, la feuille est agrandie et la zone coupée garde son indice', [hs2.pos, more()], ['expanded', true]);
+    check('indice : le glisser n\'a fait ni retirer ni reposer l\'indice en route', during.length === 0, JSON.stringify(during));
+    mo3.disconnect();
+    hs2.stop();
+    // la colonne (paysage) : même indice
+    body.scrollTop = body.scrollHeight;
+    lines(40);
+    body.removeAttribute('data-more');
+  }
+
   // ---- feuille B : poignée <div>, position de départ, labels en objet
   const B = {
     root: $('rootB'),
