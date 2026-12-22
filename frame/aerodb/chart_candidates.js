@@ -149,7 +149,9 @@
     TOGETHER =
     4, // les pages d'une VAC sont demandées par lots de quatre, ensemble (le bassin du lanceur a quatre enfants : tools/pdf_pool.py MAX_WORKERS), et servies dans l'ordre des pages
     MAX_FOUND = 256,
-    RETRIES = 3, // fois qu'une page refusée `busy` est redemandée, une par une (le lanceur n'analyse qu'une page à la fois)
+    IDLE_PASSES =
+    10, // passes de suite SANS qu'aucune page refusée `busy` ne soit servie (le lanceur est pris par autre chose) avant de rendre la réponse entière `busy` ; l'ergonome, 22 déc. 2026 : tant qu'une page aboutit, `found` ATTEND
+    PAUSE_MS = 200, // l'attente entre deux passes sans progrès : la seule minuterie, jamais tant qu'une page aboutit
     ICAO = /^[A-Z0-9]{4,5}$/;
 
   /** Un point de la page (espace utilisateur PDF, cadre 'bl') en [lon, lat] par les quatre coins du calage ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) : interpolation bilinéaire ; null hors de la terre. */
@@ -558,14 +560,21 @@
       answers = [];
     for (let i = 0; i < pages.length; i += TOGETHER) answers.push(...await Promise.all(pages.slice(i, i + TOGETHER).map(p => read(job, p
       .sha256, p.page, true))));
-    // le lanceur n'analyse qu'une page à la fois et refuse les autres sans attendre (`busy`) : les pages refusées sont redemandées UNE PAR UNE, RETRIES fois au plus ; une page encore refusée
-    // rend la réponse entière `busy` (la Carte redemande) : un `ok` veut toujours dire « complet », jamais les pages qui ont gagné le verrou au hasard
-    for (let n = 0; n < RETRIES && answers.some(a => a.state === 'busy'); n++)
+    // le lanceur n'analyse qu'une page à la fois et refuse les autres sans attendre (`busy`) : les pages refusées sont redemandées UNE PAR UNE, chacune quand la réponse de la précédente est arrivée (l'événement, pas une minuterie), et `found` ATTEND
+    // tant qu'une page aboutit à chaque passe ; sans aucun progrès pendant IDLE_PASSES passes (une pause PAUSE_MS entre elles), la réponse entière est `busy` (la Carte redemande) : un `ok` veut toujours dire « complet », jamais les pages qui ont gagné le verrou au hasard
+    for (let idle = 0; answers.some(a => a.state === 'busy');) {
+      let served = false;
       for (const [i, p] of pages.entries())
-        if (answers[i].state === 'busy') answers[i] = await read(job, p.sha256, p.page, true);
-    if (answers.some(a => a.state === 'busy')) return {
-      state: 'busy'
-    };
+        if (answers[i].state === 'busy') {
+          answers[i] = await read(job, p.sha256, p.page, true);
+          served ||= answers[i].state !== 'busy';
+        }
+      if (served) idle = 0;
+      else if (++idle >= IDLE_PASSES) return {
+        state: 'busy'
+      };
+      else if (answers.some(a => a.state === 'busy')) await new Promise(ok => setTimeout(ok, PAUSE_MS));
+    }
     for (const [i, p] of pages.entries()) {
       const res = answers[i],
         plan = planOf(p);

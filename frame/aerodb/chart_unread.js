@@ -18,6 +18,12 @@
     2, // les lectures AUTOMATIQUES en vol pour la page (l'ouverture d'une fiche : la VAC, puis ses procédures) : leur propre borne, jamais prise sur les PAGE_MAX places des gestes
     flying = new Map(), // une demande en vol, et une attente, par carte (sha256) ; `all` : le geste sans carte
     autoFlying = new Map(), // une demande automatique en vol par carte (sha256)
+    AUTO_QUEUE_MAX =
+    6, // les demandes automatiques qui ATTENDENT une place : la file de la page est bornée et évince (l'ergonome, 22 déc. 2026)
+    AUTO_TRIES =
+    24, // les reprises d'une demande automatique que le lanceur refuse `busy` sans qu'aucune lecture de la page n'en soit la cause : au-delà (une minute) elle est rendue `busy`, la fiche redemandera à sa prochaine ouverture
+    queue = [], // { sha, o, job, sleep, p, resolve, tries } : les demandes automatiques en attente, dans l'ordre d'arrivée
+    watchers = new Set(),
     plain = v => !!v && typeof v === 'object' && !Array.isArray(v),
     line = x => plain(x) && Object.keys(x).length === (x.reason === undefined ? 4 : 5) && /^[A-Z0-9]{4,5}$/.test(x.icao) && /^[A-Z]{2,6}$/
     .test(x.kind) && /^\d{4}-\d{2}-\d{2}$/.test(x.cycle) &&
@@ -37,6 +43,30 @@
     unreadCut: Number.isInteger(res?.unreadCut) && res.unreadCut >= 0 && res.unreadCut <= 1e6 ? res.unreadCut : 0
   });
 
+  /** Ce que la page lit et ce qui attend : { reading: [sha256], waiting: [sha256] } (les hachages seulement : jamais un chemin ni un nom) ; `on(fn)` dit chaque changement et rend de quoi s'arrêter. La fiche d'un terrain y lit l'état de CHAQUE carte (« lecture en cours… »). */
+  function state() {
+    return {
+      reading: [...new Set([...flying.keys(), ...autoFlying.keys()].filter(k => k !== 'all'))],
+      waiting: queue.map(e => e.sha)
+    };
+  }
+
+  function on(fn) {
+    if (typeof fn !== 'function') return () => {};
+    watchers.add(fn);
+    return () => watchers.delete(fn);
+  }
+
+  function changed() {
+    const s = state();
+    for (const fn of [...watchers])
+      try {
+        fn(s);
+      } catch {
+        /* un observateur qui échoue ne gêne ni la lecture ni les autres */
+      }
+  }
+
   /** Le geste « relire » : le travail `base/charts-build { kept: true, again }` (le même que celui d'un clic, sans l'adresse). `job` : le travail du lanceur de CE poste, ou ce qui l'empêche.
    *  `o.sha256` : relire CETTE carte (une page de « Planches » ouverte, sa boîte manquante) ; sans lui : les cartes ouvertes non lues, leurs échecs oubliés. Le geste ATTEND son tour derrière un travail du lanceur, sans limite de durée (jamais refusé :
    *  la règle du 16 déc.), jusqu'à ce que `o.signal` (AbortSignal) soit levé : la demande tombe alors sans rien dire (`aborted`) ; une seule demande en vol par carte (la même promesse est rendue), PAGE_MAX au plus pour la page, et on ne répète que sur le refus fermé `busy`, 2,5 s au moins entre deux demandes. `sleep` (les essais) remplace l'attente.
@@ -51,29 +81,119 @@
     if (flying.size >= PAGE_MAX) return Promise.resolve({
       state: 'busy'
     });
-    const p = run(job, o, sleep).finally(() => flying.delete(key));
+    const p = run(job, o, sleep).finally(() => {
+      flying.delete(key);
+      pump();
+      changed();
+    });
     flying.set(key, p);
+    changed();
     return p;
   }
 
   /** La lecture AUTOMATIQUE d'UNE carte (`o.auto === true` avec `o.sha256`, l'ouverture d'une fiche : l'utilisateur, 20 déc. 2026) : la même demande `base/charts-build { kept: true, again: <sha256>, auto: true }`, d'un rang plus BAS que le geste, jamais plus haut.
-   *  Le champ est fermé (`true` et une carte : `false`, `1`, `'true'`, `null`, sans carte → `refused` `bad-auto`, aucune demande : une forme mauvaise ne gagne aucun rang) ; un geste n'envoie jamais la clé. Elle n'attend pas : un lanceur occupé → `busy` tout de suite
-   *  (la fiche redemandera à sa prochaine ouverture, aucune minuterie), elle ne prend aucune des PAGE_MAX places des gestes (AUTO_MAX à elle), une demande en vol par carte, et la carte qu'un geste lit déjà est LA SIENNE (pas de demande de rang plus bas à côté) ;
-   *  un geste pour la même carte part, lui, avec sa propre demande : le lanceur lui donne la place. */
+   *  Le champ est fermé (`true` et une carte : `false`, `1`, `'true'`, `null`, sans carte → `refused` `bad-auto`, aucune demande : une forme mauvaise ne gagne aucun rang) ; un geste n'envoie jamais la clé.
+   *  Elle ne prend aucune des PAGE_MAX places des gestes (AUTO_MAX à elle), une demande en vol par carte, et la carte qu'un geste lit déjà est LA SIENNE (pas de demande de rang plus bas à côté) ; un geste pour la même carte part, lui, avec sa propre demande :
+   *  le lanceur lui donne la place. L'ergonome, 22 déc. 2026 : une demande qui n'a pas de place ou que le lanceur refuse `busy` n'est NI perdue NI dite : elle ATTEND dans la file de la page (AUTO_QUEUE_MAX, bornée), et repart sur l'ÉVÉNEMENT de fin d'une lecture de la page,
+   *  jamais sur une minuterie ; la seule attente de sûreté est celle des gestes (WAIT_MS), quand AUCUNE lecture de la page n'est en vol pour y mettre fin, au plus AUTO_TRIES fois (`busy`, la fiche redemandera à sa prochaine ouverture). `o.open` (une fonction : la fiche du
+   *  terrain est ouverte ?) : à chaque place libre la première demande dont la fiche est OUVERTE passe, puis la plus ancienne ; file pleine, la plus ancienne dont la fiche est FERMÉE est lâchée sans bruit (`aborted`), sinon la plus ancienne. `o.signal` levé pendant l'attente : `aborted`. */
   function retryAuto(job, o, sleep) {
     const sha = o.sha256;
     if (o.auto !== true || !(typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha))) return Promise.resolve({
       state: 'refused',
       reason: 'bad-auto'
     });
+    if (o.signal?.aborted) return Promise.resolve({
+      state: 'aborted'
+    });
     if (flying.has(sha)) return flying.get(sha);
     if (autoFlying.has(sha)) return autoFlying.get(sha);
-    if (autoFlying.size >= AUTO_MAX) return Promise.resolve({
-      state: 'busy'
+    const waiting = queue.find(e => e.sha === sha);
+    if (waiting) {
+      if (typeof o.open === 'function') waiting.o = {
+        ...waiting.o,
+        open: o.open
+      };
+      return waiting.p;
+    }
+    let resolve;
+    const e = {
+      sha,
+      o,
+      job,
+      sleep,
+      tries: 0,
+      p: new Promise(r => resolve = r)
+    };
+    e.resolve = resolve;
+    if (queue.length >= AUTO_QUEUE_MAX) {
+      const gone = queue.splice(Math.max(0, queue.findIndex(x => !isOpen(x))), 1)[0];
+      gone.resolve({
+        state: 'aborted'
+      });
+    }
+    queue.push(e);
+    o.signal?.addEventListener?.('abort', () => {
+      const i = queue.indexOf(e);
+      if (i >= 0) {
+        queue.splice(i, 1);
+        e.resolve({
+          state: 'aborted'
+        });
+        changed();
+      }
+    }, {
+      once: true
     });
-    const p = run(job, o, sleep).finally(() => autoFlying.delete(sha));
-    autoFlying.set(sha, p);
-    return p;
+    pump();
+    changed();
+    return e.p;
+  }
+
+  const isOpen = e => {
+    try {
+      return typeof e.o.open === 'function' ? !!e.o.open() : true;
+    } catch {
+      return true;
+    }
+  };
+
+  /** Une place automatique est libre : la première demande dont la fiche est ouverte part, puis la plus ancienne. Appelée à la fin de TOUTE lecture de la page et à l'arrivée d'une demande, jamais par une minuterie
+   *  (sauf la sûreté de `later`). */
+  function pump() {
+    while (autoFlying.size < AUTO_MAX && queue.length) {
+      const i = queue.findIndex(isOpen),
+        [e] = queue.splice(i < 0 ? 0 : i, 1);
+      if (e.o.signal?.aborted) {
+        e.resolve({
+          state: 'aborted'
+        });
+        continue;
+      }
+      if (flying.has(e.sha)) {
+        e.resolve(flying.get(e.sha));
+        continue;
+      }
+      autoFlying.set(e.sha, e.p);
+      run(e.job, e.o, e.sleep).then(res => {
+        autoFlying.delete(e.sha);
+        if (res.state === 'busy' && !e.o.signal?.aborted && ++e.tries <
+          AUTO_TRIES) { // le lanceur refuse : la demande reste, en tête, et repart à la fin d'une lecture de la page
+          queue.unshift(e);
+          later(e);
+        } else {
+          e.resolve(res);
+          pump();
+        }
+        changed();
+      });
+    }
+  }
+
+  /** Rien de la page n'est en vol pour mettre fin à l'attente d'une demande refusée `busy` (le lanceur est pris par autre chose) : UNE attente de sûreté, la même que celle des gestes, puis elle repart. */
+  function later(e) {
+    if (autoFlying.size || flying.size) return;
+    e.sleep(WAIT_MS).then(pump);
   }
 
   async function run(job, o, sleep) {
@@ -223,6 +343,8 @@
   window.AeroDBChartUnread = {
     of,
     retry,
+    state,
+    on,
     triedOk,
     extrasOk,
     controlOk,

@@ -10490,6 +10490,30 @@ def k2126(c):
     c.ok(out['stuck']['asked'] <= 3 + 3 * 4, out['stuck']['asked'], '<= 15', 'the questions asked again are bounded')
 
 
+@case('K2402', '`found()` WAITS for a launcher that is busy and no longer gives up after three asks (the ergonomist, 22 Dec 2026: « `found` ne rend plus `busy` après 3 reprises : il attend »): a page that the launcher refuses `busy` SIX times in a row, then answers, is served: the three pages are `ok`, nothing is lost; the asks go one page at a time, the next one when the answer of the previous one has arrived (no wait while a page is served); '
+      'a launcher that refuses a page for good still ends in `busy` after a bounded number of passes WITHOUT any progress (K2126), the pause between two such passes is the only wait', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (22 Dec 2026): « la lecture met du temps à arriver » ; un busy n'est jamais un échec montré tant que le lanceur répond; red first: three asks used to end in `busy`; invented values")
+def k2402(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD 2 LFXA VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000, 'georef': geo}
+    pages = [{**base, 'sha256': ch * 64, 'page': n} for ch, n in (('a', 1), ('a', 2), ('b', 1))]
+    meta = {'runways': ['21'], 'hands': ['MD'], 'phase': 'unknown', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const pages=" + json.dumps(pages) + ",meta=" + json.dumps(meta) + ";"
+              "let refused=0,asked=0;const job=async b=>{if(b.args.action==='page')return {ok:true,present:true,built:'2026-12-19T10:00:00Z',pages};asked++;"
+              "if(b.args.sha256==='b'.repeat(64)&&refused<6){refused++;return {ok:false,reason:'busy'}}"
+              "return {ok:true,state:'ok',traces:[{id:'t'+b.args.sha256[0]+b.args.page,segments:[[[75,100+b.args.page*150],[160,190+b.args.page*150]]],meta}]};};"
+              "(async()=>{const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');process.stdout.write(JSON.stringify({state:r.state,ids:(r.traces||[]).map(t=>t.id).sort(),asked,refused}))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    c.eq((out['state'], out['ids'], out['refused']), ('ok', ['ta1', 'ta2', 'tb1'], 6), 'a page refused `busy` six times is served at the seventh ask: the three pages are `ok`, nothing is lost', what='waits')
+
+
 @case('K2127', 'A VAC and the VACH of the same aerodrome that draw the SAME circuit (the heliport chart recalls the aeroplane circuit) give ONE track: the track of the VACH that coincides once placed (same runway, same hand, within a distance bound tied to the two calages) with a track of the VAC is the recall and is not served; '
       'a track of the VACH without a twin stays; with no VAC calibrated nothing is removed', 'K', tags=('chart-pages', 'aerodb'), static=True,
       rule="the user (19 Dec 2026, on essai ec9c7f95e9): « la double carte HVAC / VAC donne deux tracés … à toi de comprendre comment éviter le doublon d'affichage »; invented values")
@@ -11518,19 +11542,19 @@ def k2144(c):
         # 2. a closed field
         "out.bad=[];for(const o of [{auto:true},{sha256:sha(1),auto:false},{sha256:sha(1),auto:1},{sha256:sha(1),auto:'true'},{sha256:sha(1),auto:null},{sha256:sha(1),auto:{}}]) out.bad.push(await U.retry(job,o,never));out.badSeen=seen.splice(0);"
         # 3. a busy launcher: said at once, never waited for
-        "let slept=0;out.busy=await U.retry(async b=>{seen.push(1);return {ok:false,reason:'busy'}},{sha256:sha(4),auto:true},async()=>{slept++});out.busyCalls=seen.splice(0).length;out.busySlept=slept;"
+        "let slept=0,nb=0;out.busy=await U.retry(async b=>{nb++;return nb===1?{ok:false,reason:'busy'}:{ok:true,added:2,failed:0}},{sha256:sha(4),auto:true},async()=>{slept++});out.busyCalls=nb;out.busySlept=slept;"
         "out.refused=await U.retry(async()=>({ok:false,reason:'merge-pending'}),{sha256:sha(4),auto:true},never);out.thrown=await U.retry(async()=>{throw new Error('x')},{sha256:sha(4),auto:true},never);"
         # 4. a page that lets go
         "const ac=new AbortController();ac.abort();out.aborted=await U.retry(job,{sha256:sha(5),auto:true,signal:ac.signal},never);out.abortedSeen=seen.splice(0).length;"
         # 5. the rank: automatic reads never take the place of the gestures
         "const held=[];const hold=async b=>{seen.push(JSON.parse(JSON.stringify(b.args)));return new Promise(r=>held.push(r))};"
         "const A1=U.retry(hold,{sha256:sha(6),auto:true},never),A1b=U.retry(hold,{sha256:sha(6),auto:true},never);out.sameAuto=A1===A1b;"
-        "const A2=U.retry(hold,{sha256:sha(7),auto:true},never);const A3=await U.retry(hold,{sha256:sha(8),auto:true},never);out.thirdAuto=A3;"
+        "const A2=U.retry(hold,{sha256:sha(7),auto:true},never);const A3=U.retry(hold,{sha256:sha(8),auto:true},never);out.thirdAuto=await Promise.race([A3,new Promise(r=>setTimeout(()=>r('queued'),30))]);"
         "out.inFlight=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
         "const Gsame=U.retry(hold,{sha256:sha(6)},never);out.gestureOwnRequest=Gsame!==A1;out.afterGesture=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
         "const G=[21,22,23].map(n=>U.retry(hold,{sha256:sha(n)},never));const G5=await U.retry(hold,{sha256:sha(24)},never);out.fifthGesture=G5;out.gestureRequests=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
         "const Aover=U.retry(hold,{sha256:sha(21),auto:true},never);out.autoOnGesture=Aover===G[0];out.noRequestForIt=seen.length;"
-        "held.forEach(r=>r(ok));await Promise.all([A1,A2,Gsame,...G]);out.afterAll=await U.retry(job,{sha256:sha(26)},never);"
+        "held.forEach(r=>r(ok));await Promise.all([A1,A2,Gsame,...G]);await new Promise(r=>setTimeout(r,30));out.thirdSent=seen.splice(0).map(a=>a.again.slice(0,2));held.forEach(r=>r(ok));out.thirdEnd=await A3;out.afterAll=await U.retry(job,{sha256:sha(26)},never);"
         "clearTimeout(T);process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
@@ -11542,11 +11566,13 @@ def k2144(c):
          'an automatic read of ONE chart: `base/charts-build { kept: true, again: <sha256>, auto: true }`', what='auto body')
     c.eq([sorted(b['args']) for b in o['gestureBodies']], [['again', 'kept']] * 3, 'a gesture never carries `auto` (the key is absent, not `false`), with a chart or without', what='gesture')
     c.eq((o['bad'], o['badSeen']), ([{'state': 'refused', 'reason': 'bad-auto'}] * 6, []), '`auto` is closed: `true` with a sha256 and nothing else; a refused field sends NO request (an ill-formed field gains no rank)', what='closed')
-    c.eq((o['busy'], o['busyCalls'], o['busySlept']), ({'state': 'busy'}, 1, 0), 'a launcher that is busy: `busy` at once, one request, never waited for (the card asks again when it is opened again, no timer)', what='busy')
+    c.eq((o['busy'], o['busyCalls'], o['busySlept']), ({'state': 'ok', 'added': 2, 'failed': 0}, 2, 1), 'a launcher that is busy: the request STAYS in the queue (never `busy` told to the page, never lost: the ergonomist, 22 Dec 2026) and goes again; with no read of the page in flight to end, the one safety wait of the gestures (2.5 s) is the only wake', what='busy')
     c.eq((o['refused'], o['thrown']), ({'state': 'refused', 'reason': 'merge-pending'}, {'state': 'unavailable'}), 'a refusal says its reason, an error says `unavailable`, as the gesture does', what='others')
     c.eq((o['aborted'], o['abortedSeen']), ({'state': 'aborted'}, 0), 'a page that let go stops it before any request', what='aborted')
     c.ok(o['sameAuto'], 'one request in flight per chart for the automatic reads', 'a second automatic read of the same chart is the same promise', what='one per chart')
-    c.eq(o['thirdAuto'], {'state': 'busy'}, 'the automatic reads have their own bound (two at once for the page): the third is `busy`, no request', what='auto bound')
+    c.eq(o['thirdAuto'], 'queued', 'the automatic reads have their own bound (two at once for the page): the third WAITS in the queue (no `busy`, no request yet)', what='auto bound')
+    c.eq(o['thirdSent'], ['88'], 'it goes the moment a read of the page ends (the event, no timer): its request is sent then', what='third goes')
+    c.eq(o['thirdEnd'], {'state': 'ok', 'added': 1, 'failed': 0}, 'and its answer reaches the page', what='third ends')
     c.eq(o['fifthGesture'], {'state': 'busy'}, 'with two automatic reads in flight the gestures still have their four places: the fifth is `busy`', what='gesture bound')
     c.eq(o['inFlight'], [[True, '66'], [True, '77']], 'two automatic requests reached the launcher, the third did not', what='in flight')
     c.eq(o['gestureRequests'], [[False, '21'], [False, '22'], [False, '23']], 'three more gestures reached the launcher (four with the one that took over), the fifth did not', what='gestures in flight')
@@ -13143,3 +13169,59 @@ def k2285(c):
         c.eq(L.iac_page(1, flat, {}, here[3], here[4])['why'], 'no-points', 'a built base with no point of the aerodrome: `no-points`, true', what='no points')
     finally:
         d.close()
+
+
+@case('K2401', 'The automatic reads of the sheets wait in a QUEUE of the page, they are never lost (the ergonomist, 22 Dec 2026: « un busy n\'est plus ni perdu ni montré: la demande reste en file et repart sur l\'événement de fin d\'une lecture, jamais sur une minuterie »; « la file de la page est BORNÉE et elle ÉVINCE: la fiche OUVERTE passe d\'abord, et la demande auto d\'un terrain dont la fiche est fermée est lâchée sans bruit »): '
+      'two automatic reads in flight, the others wait (`AeroDBChartUnread.state()` says `reading` and `waiting`, `on(fn)` tells every change and gives back the way to stop); when a read ends the next one is the first whose sheet is OPEN (`o.open()` true, default true), then the oldest; a request whose `signal` is aborted while it waits answers `aborted` and never reaches the launcher; '
+      'the queue holds six: a seventh request puts out the oldest one whose sheet is closed (`aborted`, silently), else the oldest; a launcher that answers `busy` while a read of the page is in flight keeps the request in the queue and asks again when that read ENDS, with no wait at all (no timer); a gesture and its chart are not in the queue; invented data, the real file',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (22 Dec 2026): jamais perdu, jamais montré, repart sur l'événement de fin, file bornée qui évince, la fiche ouverte d'abord; red case first")
+def k2401(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = (
+        "global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;const sha=n=>String(n).repeat(64).slice(0,64);const T=setTimeout(()=>{console.error('a request that nobody answers');process.exit(4)},8000);"
+        "(async()=>{const out={};const never=async()=>{throw new Error('slept')};const ok={ok:true,added:1,failed:0};const tick=()=>new Promise(r=>setTimeout(r,20));"
+        "const held={},seen=[];const hold=async b=>{const k=b.args.again.slice(0,1);seen.push(k);return new Promise(r=>{held[k]=r})};"
+        "const ev=[];const off=typeof U.on==='function'?U.on(s=>ev.push(JSON.stringify(s))):null;"
+        "const P={};const ask=(n,o={})=>P[n]=U.retry(hold,{sha256:sha(n),auto:true,...o},never);"
+        # 1. two in flight, three wait (one open)
+        "ask(1);ask(2);ask(3,{open:()=>false});ask(4,{open:()=>true});ask(5,{open:()=>false});await tick();"
+        "out.seen1=seen.splice(0);out.state1=typeof U.state==='function'?U.state():null;"
+        # 2. a read ends: the OPEN sheet goes first (4, not 3)
+        "held[1](ok);await tick();out.seen2=seen.splice(0);"
+        # 3. aborted while it waits
+        "const ac=new AbortController();ask(6,{signal:ac.signal});ac.abort();out.aborted=await Promise.race([P[6],new Promise(r=>setTimeout(()=>r('pending'),200))]);"
+        "held[2](ok);await tick();out.seen3=seen.splice(0);"
+        # 4. the bound: six wait, the next puts out the oldest one whose sheet is closed (5)
+        "for(const n of [11,12,13,14,15])ask(n,{open:()=>true});await tick();out.stateFull=typeof U.state==='function'?U.state():null;"
+        "ask(16,{open:()=>true});await tick();out.evicted=await Promise.race([P[5],new Promise(r=>setTimeout(()=>r('pending'),200))]);out.stateAfter=typeof U.state==='function'?U.state():null;"
+        "clearTimeout(T);process.stdout.write(JSON.stringify(out));if(off)off();process.exit(0)})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq((o['seen1'], o['state1']), (['1', '2'], {'reading': [sha for sha in ('1' * 64, '2' * 64)], 'waiting': ['3' * 64, '4' * 64, '5' * 64]}), 'two reads in flight, the three others wait; the state says which (hashes only)', what='state')
+    c.eq(o['seen2'], ['4'], 'a read ends: the next is the first whose sheet is OPEN (4), before the older one whose sheet is closed (3)', what='open first')
+    c.eq(o['aborted'], {'state': 'aborted'}, 'a request whose signal is aborted while it waits answers `aborted`', what='aborted')
+    c.eq(o['seen3'], ['3'], 'and it never reaches the launcher (the next to go is the oldest that is left)', what='never sent')
+    c.eq(len(o['stateFull']['waiting']), 6, 'the queue holds six', what='bound')
+    c.eq(o['evicted'], {'state': 'aborted'}, 'a seventh request puts out the oldest one whose sheet is closed (5: `aborted`, silently)', what='evicted')
+    c.eq(len(o['stateAfter']['waiting']), 6, 'six wait after the eviction', what='after')
+    script2 = (
+        "global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;const sha=n=>String(n).repeat(64).slice(0,64);const T=setTimeout(()=>{console.error('nobody answers');process.exit(4)},8000);"
+        "(async()=>{const out={};let slept=0;const sleep=async()=>{slept++};const ok={ok:true,added:1,failed:0};const tick=()=>new Promise(r=>setTimeout(r,20));"
+        "let held=null,nb=0;const job=async b=>{if(b.args.again[0]==='9'){nb++;return nb===1?{ok:false,reason:'busy'}:ok}return new Promise(r=>{held=r})};"
+        "const A=U.retry(job,{sha256:sha(1),auto:true},sleep);const R=U.retry(job,{sha256:sha(9),auto:true},sleep);await tick();out.calls=nb;out.pending=await Promise.race([R,new Promise(r=>setTimeout(()=>r('pending'),50))]);"
+        "held(ok);await A;out.end=await R;out.callsEnd=nb;out.slept=slept;clearTimeout(T);process.stdout.write(JSON.stringify(out));process.exit(0)})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run2 = subprocess.run([node, '-e', script2, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run2.returncode, 0, run2.stderr[-600:], what='runs 2')
+    if run2.returncode != 0:
+        return
+    o2 = json.loads(run2.stdout)
+    c.eq((o2['calls'], o2['pending']), (1, 'pending'), 'a launcher that says `busy` while a read of the page is in flight: the request STAYS (not answered `busy`, not lost)', what='busy kept')
+    c.eq((o2['end'], o2['callsEnd'], o2['slept']), ({'state': 'ok', 'added': 1, 'failed': 0}, 2, 0), 'it is asked again when that read ENDS, and answers: no wait, no timer (the event)', what='asked at the end')
