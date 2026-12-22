@@ -312,6 +312,73 @@
       'MILAIP: nichtkommerzielle Nutzung, Herkunft genannt', 'MILAIP: reutilización no comercial, origen citado'
     ]
   }, {
+    id: 'sia_helistations',
+    rhythm: 'editions',
+    group: 'base',
+    steps: {
+      why: [
+        'les hélistations d\'hôpital n\'ont pas de code dans le fichier de la base du SIA, seulement leur nom : la liste du SIA donne leur code',
+        'the hospital heliports have no code in the SIA base file, only their name: the SIA list gives their code',
+        'die Krankenhaus-Hubschrauberlandeplätze haben in der SIA-Basisdatei keinen Code, nur ihren Namen: die SIA-Liste gibt ihren Code',
+        'los helipuertos de hospital no tienen código en el archivo de la base del SIA, solo su nombre: la lista del SIA da su código'
+      ],
+      page: {
+        url: 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf',
+        home: 'https://www.sia.aviation-civile.gouv.fr/'
+      },
+      files: [{
+        name: 'code_helistations_m_tropole_12_juin_2025.pdf',
+        link: 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf',
+        what: ['La liste des codes des hélistations de la métropole, éditée par le SIA',
+          'The list of the codes of the heliports of mainland France, published by the SIA',
+          'Die Liste der Codes der Hubschrauberlandeplätze des französischen Festlands, vom SIA herausgegeben',
+          'La lista de los códigos de los helipuertos de la Francia metropolitana, publicada por el SIA'
+        ],
+        where: [
+          'SIA › la liste des codes des hélistations (le lien ci-dessus ; si la page n\'existe plus, le dire par un signalement)',
+          'SIA › the list of the heliport codes (the link above; if the page no longer exists, report it)',
+          'SIA › die Liste der Hubschrauberlandeplatz-Codes (der Link oben; existiert die Seite nicht mehr, bitte melden)',
+          'SIA › la lista de los códigos de helipuertos (el enlace de arriba; si la página ya no existe, avisarlo con un informe)'
+        ],
+        verified: true,
+        gives: ['Les codes des hélistations des hôpitaux : fiche et carte.',
+          'The codes of the hospital heliports: sheet and chart.',
+          'Die Codes der Krankenhaus-Hubschrauberlandeplätze: Blatt und Karte.',
+          'Los códigos de los helipuertos de hospital: ficha y carta.'
+        ]
+      }]
+    },
+    zones: ['fr'],
+    fetch: {
+      how: 'pick',
+      glob: 'code_helistations_*.pdf'
+    },
+    build: {
+      runtime: 'python',
+      id: 'helistations'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['SIA : liste des codes des hélistations', 'SIA: list of the heliport codes', 'SIA: Liste der Hubschrauberlandeplatz-Codes',
+      'SIA: lista de códigos de helipuertos'
+    ],
+    url: 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf',
+    gives: [
+      'Le code des hélistations d\'hôpital de la France métropolitaine : sans lui, leur symbole sur la Carte n\'ouvre ni fiche ni carte.',
+      'The code of the hospital heliports of mainland France: without it, their symbol on the Map opens neither sheet nor chart.',
+      'Der Code der Krankenhaus-Hubschrauberlandeplätze des französischen Festlands: ohne ihn öffnet ihr Symbol auf der Karte weder Blatt noch Karte.',
+      'El código de los helipuertos de hospital de la Francia metropolitana: sin él, su símbolo en el Mapa no abre ni ficha ni carta.'
+    ],
+    pub: 'SIA (Service de l’information aéronautique)',
+    credit: ['Source : SIA, liste des codes des hélistations', 'Source: SIA, list of the heliport codes',
+      'Quelle: SIA, Liste der Hubschrauberlandeplatz-Codes', 'Fuente: SIA, lista de códigos de helipuertos'
+    ],
+    localOnly: false,
+    lic: ['Licence ouverte du SIA (origine citée)', 'SIA open licence (origin named)', 'Offene Lizenz des SIA (Herkunft genannt)',
+      'Licencia abierta del SIA (origen citado)'
+    ]
+  }, {
     id: 'ukmil',
     rhythm: 'editions',
     group: 'base',

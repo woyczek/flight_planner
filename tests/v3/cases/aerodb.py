@@ -36271,3 +36271,27 @@ def k2299(c):
     c.eq(r['cycleName'], 'Fichier attendu\u202f: RAD_' + cyc + '_v….xlsx', 'the RAD file in the list after a build', what='cycle name')
     c.eq(r['words'], [True] * 7, 'the new sentences exist in the four languages', what='four languages')
     c.eq(r['distinct'], 4, 'the four languages are four different sentences', what='distinct')
+
+
+@case('K2395', 'The SIA list of the hospital heliports is a SOURCE of the catalogue like the others (the user, 22 Dec 2026: « j\'avais demandé de tout stocker dans la base des données à indexer »): its name in four languages, the whole address of the document that the user gave on 7 Dec (Q-0322), the file that '
+      'the launcher\'s job `helistations/import` reads, what it gives (four languages, without the format), « pick » as the way it arrives (the page first, then « Prendre »), the editions rhythm', 'K', static=True, tags=('aerodb',),
+      rule='The user, 7 Dec 2026 (Q-0322: the address of the list) and 22 Dec 2026 (everything is stored in the catalogue of the sources); the ergonomist\'s rule of 21 Dec: the link of the page first, then the file, then « Prendre »; the list is never asked for by a sentence that sends the user to download it without a source')
+def k2395(c):
+    text = (c.root / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    a = text.find("    id: 'sia_helistations',")
+    c.ok(a >= 0, 'absent', 'the catalogue has the source « sia_helistations »')
+    b = text.find("\n  }, {\n    id: '", a + 10)
+    seg = text[a:b if b > 0 else len(text)]
+    addr = 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf'
+    page = re.search(r"page: \{\n\s+url: '([^']*)',\n\s+home: '([^']*)'", seg)
+    c.eq(page.groups() if page else None, (addr, 'https://www.sia.aviation-civile.gouv.fr/'), 'the page is the whole address of the document that the user gave, its home the SIA', what='page')
+    c.eq(re.search(r"^    url: '([^']*)',", seg, re.M).group(1) if re.search(r"^    url: '([^']*)',", seg, re.M) else None, addr, 'the address of the source', what='url')
+    c.ok(f"link: '{addr}'" in seg, '', 'the direct link of the page is there for every automatic address (the user, 22 Dec 2026): the pilot can check that the page still exists, and report it when it does not')
+    c.ok("'Les codes des hélistations des hôpitaux : fiche et carte.'" in seg, '', 'what the file gives, in the words of the ergonomist (the benefit, never the format)')
+    c.ok("name: 'code_helistations_m_tropole_12_juin_2025.pdf'" in seg and "how: 'pick'" in seg and "glob: 'code_helistations_*.pdf'" in seg, seg[:300], 'the file by its name, taken from the downloads (« pick »), by a pattern that follows the editions')
+    c.ok("rhythm: 'editions'" in seg and "group: 'base'" in seg and "zones: ['fr']" in seg and 'localOnly: false' in seg, '', 'the editions rhythm, the base group, France, published like the other lists')
+    gives = re.search(r"^    gives: \[((?:.|\n)*?)\],\n    pub:", seg, re.M)
+    four = re.findall(r"'((?:[^'\\]|\\.)*)'", gives.group(1)) if gives else []
+    c.eq(len(four), 4, 'what the list gives, in four languages', what='gives count')
+    c.ok(len(set(four)) == 4 and all(len(x) > 20 for x in four) and not re.search(r'PDF|\.pdf|CSV|XML', ' '.join(four)), four, 'four different sentences, the benefit and never the format')
+    c.ok('Q-0322' not in seg and '<' not in seg.replace("<cycle>", ''), '', 'no placeholder on screen, no internal ticket in the words')
