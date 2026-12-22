@@ -9821,7 +9821,7 @@ def d387(c):
     c.eq([m['each'], m['kept']], [[['arr', want[1], True]], None], 'LFRS here and read: no line of absence in the departure, and the chart gives ONE reason, the cause at the foot of '
          'the aerodrome; the VAC of LFML is not here: the arrival says its own line, without « Données »', what='cause alone')
     if c.lang == 'fr':
-        c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', 'the cause, as the ergonomist wrote it', what='cause')
+        c.eq(m['cause'], 'VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur', 'the cause, as the ergonomist wrote it', what='cause')
         if c.width < 1000:
             c.js("() => { document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]').scrollIntoView({ block: 'center' }); return true }")
             c.wait(300)
@@ -9834,7 +9834,7 @@ def d387(c):
         c.js(set_pages, {**_D380_PAGES, 'pages': [page(n) for n in (1, 2, 3, 4)]})
         _d38x_redraw(c, fold=False)
         c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] [data-cause=vac]')", timeout=10000, what='no page calibrated: the cause')
-        c.eq(c.js(said), ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'four pages, none calibrated: ONE sentence', what='once')
+        c.eq(c.js(said), ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur'], 'four pages, none calibrated: ONE sentence', what='once')
         c.js(set_pages, {**_D380_PAGES, 'pages': [page(1, georef=_D388_GEO, bytes=1000), page(2), page(3), page(4)]})
         _d38x_redraw(c, fold=False)
         c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC] [data-lay]')", timeout=10000, what='the calibrated plan')
@@ -10198,7 +10198,7 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], [None, None, None], False],
+         [['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur'], [None, None, None], False],
          'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated; no line at the bottom of any fold (K1788: each chart says its cause); the approaches have no line any more, each row says its own cause (SOG-0843 lot B, case D431); no « Superposer »', what='nothing calibrated')
     if c.width < 1000:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
@@ -16934,7 +16934,7 @@ def d417(c):
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True]]})
     c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', False], [a[0], 2, 'Atterrissage à vue', 'page', False]]})
-    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']],
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']],
          'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
     c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
@@ -16944,9 +16944,9 @@ def d417(c):
         sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': cause, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
         c.eq(sec['nolay'], [line], f'the reading of the PDF {cause}: its cause and what to do, one line, never the name of a library', what=f'pdf {cause}')
     sec = card({'kinds': ['VAC'], 'pdf': False, 'cause': None, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur'], 'the reading not ready and the launcher giving no cause: the line of the PDF is not said (only the three causes are)', what='pdf no cause')
     sec = card({'kinds': ['VAC'], 'pdf': True, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
-    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
+    c.eq(sec['nolay'], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur'], 'the reading of the PDF installed: that cause is not said', what='pdf here')
     c.eq(c.js("() => /rien à superposer/.test(document.body.innerText)"), False, '« rien à superposer » is said nowhere on the screen', what='nowhere')
     # 3b. a launcher WITHOUT the reading of the PDF reads no sheet at all: the terrain is « unread » and no sheet is read; the cause of the PDF is the ONE line (« Cartes pas encore lues. » gives way to it)
     sec = card({'kinds': ['VAC'], 'pdf': False, 'unread': True, 'sheets': []})
@@ -17185,7 +17185,7 @@ def d434(c):
          ['Dégagement LF418 · 1', [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf', None]]],
          'the heliport LF418 as the alternate: its fold, its VACH named by the words of its kind (the page names only its file « AD-3.LF418 »: never shown), no « Superposer »', what='alternate')
     c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=altn] [data-cause]')].map(e => [e.dataset.cause, e.textContent])"),
-         [['vach', 'VACH non superposable\u202f: son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']],
+         [['vach', 'VACH non superposable\u202f: son calage automatique a échoué. Caler à la main']],
          'its VACH read on this workstation and no page calibrated: the cause, one line', what='alternate cause')
     c.js("() => { document.querySelector('.mp-follow [data-follow-charts]').scrollIntoView({ block: 'start' }); return true }")   # the folds on screen for the shot (at 390 they are below the fold)
     c.shot(f'D434_standard_{c.width}_fr_vach.png')
@@ -17651,12 +17651,11 @@ def d431(c):
 
 
 # the sentence of a failed automatic calage and its link, as each language says it (written by hand, 15 Dec 2026)
-_K1780 = {
-    'fr': ('{s} non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', 'Maintenance › Cartes'),
-    'en': ('{s} chart cannot be overlaid: its automatic georeferencing failed. Georeference it by hand in Maintenance › Charts.', 'Maintenance › Charts'),
-    'de': ('{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
-           'Wartung › Karten'),
-    'es': ('{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en Mantenimiento › Cartas.', 'Mantenimiento › Cartas')}
+_K1780 = {   # since 22 Dec 2026 (the user, the ergonomist): the cause, then the gesture « Caler à la main » of the common table (kept_charts.js), which opens THIS chart by hand
+    'fr': ('{s} non superposable : son calage automatique a échoué. Caler à la main', 'Caler à la main'),
+    'en': ('{s} chart cannot be overlaid: its automatic georeferencing failed. Calibrate by hand', 'Calibrate by hand'),
+    'de': ('{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Von Hand kalibrieren', 'Von Hand kalibrieren'),
+    'es': ('{s} no superponible: su georreferenciación automática ha fallado. Calibrar a mano', 'Calibrar a mano')}
 _K1780_HREF = '?app=maintenance#data?view=planches'
 # the sentence and its link in an element: [words, [href, link words] of each link]
 _K1780_READ = r"""(sel) => [...document.querySelectorAll(sel)].map(e => [e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
@@ -17664,7 +17663,7 @@ _K1780_READ = r"""(sel) => [...document.querySelectorAll(sel)].map(e => [e.textC
 
 
 @case('K1780', '« {s} non superposable : son calage automatique a échoué. » leads somewhere: on the workstation of the launcher (the only place it is said: it needs the index '
-      'of the pages read here) it goes on « Calez-la à la main dans Maintenance › Cartes. », the link to that entry of Maintenance (#data?view=planches); one key, four '
+      'of the pages read here) it goes on « Caler à la main » (since 22 Dec 2026: the gesture of kept_charts.js, THIS chart by hand, &hand=1); one key, four '
       'languages, the row of an approach (IAC) and the line of a VAC/VACH alike', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
       rule='The relay, 15 Dec 2026: the ergonomist refuses a cause without a way out; the page Cartes enters the alpha 7 (Frame 2cd6ded40b: the entry Maintenance › Cartes, '
            'launcher of the workstation only); no provisional sentence; invented data')
@@ -17672,7 +17671,7 @@ def k1780(c):
     import base64
     say, link = _K1780[c.lang]
     # the phrase a (15 Dec): the link opens Cartes ON the chart — its aerodrome and the SHA-256 of its PDF from the index (page 1: no page key)
-    want = lambda s, at: [say.replace('{s}', s), [[_K1780_HREF + at, link]]]
+    want = lambda s, at: [say.replace('{s}', s), [[_K1780_HREF + at + ('&hand=1' if '&sha=' in at else ''), link]]]
     # 1. the row of an approach whose automatic calage failed, in the card of an aerodrome (the bench of D431)
     pdf = _d384_pdf()
     f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
@@ -17750,11 +17749,11 @@ _K178X = {
                     'IAC-Karten vom Flug genannt: Sie werden im gültigen Zyklus nicht mehr veröffentlicht.', 'nicht mehr veröffentlicht'),
              'es': ('Carta IAC citada por el vuelo: ya no se publica en el ciclo vigente.',
                     'Cartas IAC citadas por el vuelo: ya no se publican en el ciclo vigente.', 'ya no publicada')},
-    'failed': {'fr': (None, 'Cartes IAC non superposables : leur calage automatique a échoué. Calez-les à la main dans Maintenance › Cartes.', 'calage automatique échoué'),
-               'en': (None, 'IAC charts cannot be overlaid: their automatic georeferencing failed. Georeference them by hand in Maintenance › Charts.', 'automatic georeferencing failed'),
-               'de': (None, 'IAC-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
+    'failed': {'fr': (None, 'Cartes IAC non superposables : leur calage automatique a échoué. Caler à la main', 'calage automatique échoué'),
+               'en': (None, 'IAC charts cannot be overlaid: their automatic georeferencing failed. Calibrate by hand', 'automatic georeferencing failed'),
+               'de': (None, 'IAC-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Von Hand kalibrieren',
                       'automatische Georeferenzierung fehlgeschlagen'),
-               'es': (None, 'Cartas IAC no superponibles: su georreferenciación automática ha fallado. Georreferéncielas a mano en Mantenimiento › Cartas.',
+               'es': (None, 'Cartas IAC no superponibles: su georreferenciación automática ha fallado. Calibrar a mano',
                       'georreferenciación automática fallida')},
     'nolink': {'fr': ('Carte IAC lue sur ce poste, mais reliée à aucune procédure : elle ne se superpose pas.',
                       'Cartes IAC lues sur ce poste, mais reliées à aucune procédure : elles ne se superposent pas.', 'reliée à aucune procédure'),
@@ -17901,7 +17900,7 @@ def k1784(c):
     _d431_card(c, {**o, 'only': ['ILS RWY 27', 'VPT RWY 09'], 'readFile': [{'t': 'VPT09'}]})
     c.eq([[r[0], r[1], r[3]] for r in c.js(_K178X_WHY) if r[1]], [['VPT RWY 09', 'failed', False]],
          'read, not calibrated: the failed calage, its whole sentence (red before: « absente de ce poste »)', what='failed')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='failed']")[0][1], [[_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64, link]],
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='failed']")[0][1], [[_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64 + '&hand=1', link]],
          'its link on ITS page in Maintenance › Cartes', what='its page')
     c.eq('reliée à aucune' in (c.js(_D431_ROWS)['all'] or ''), False, '« reliée à aucune procédure » said nowhere', what='no no-link')
     # three departures on ONE chart, read and calibrated: one row, one « Superposer », laid once
@@ -18178,7 +18177,7 @@ def d437(c):
       sec.scrollIntoView({ block: 'center' });
       return { rows: [...sec.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('a').getAttribute('href').split('/').pop()]),
         causes: [...sec.querySelectorAll('[data-cause]')].map(e => [e.dataset.cause, T(e)]) } }""")
-    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.']]},
+    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']]},
          'the heliport card: its VACH (named by the words of its kind: its page names only its file), its link from AeroDB, its cause once', what='card')
     c.wait(300)
     c.shot(f'D437_heliport_card_{c.width}.png')
@@ -19315,7 +19314,7 @@ def k1892(c):
     _d38x_open(c)
     rows, kinds, vac = see(['few-graduations', 'not-a-map', 'not-a-map', 'not-a-map'], ['no-auto'], ['not-a-map', 'not-a-map'], first=True)
     c.eq(kinds.count('VAC'), 1, 'a VAC of one plan and three pages set aside: one row, one sheet', what=str(kinds))
-    c.eq([vac, rows.get('VAC')], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', [None, None, False]],
+    c.eq([vac, rows.get('VAC')], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur', [None, None, False]],
          'its plan failed: the line of the VAC says it once (the rule of 14/12), the pages set aside silent, no mark on the row', what=str([vac, rows]))
     c.eq(rows.get('ADC'), ['noauto', None, False], 'the ADC (no-auto, by the table of Cartes): its own sentence, and no mark beside it (one reason, the ergonomist, 17/12)',
          what=str(rows))
@@ -19331,11 +19330,11 @@ def k1892(c):
     c.eq(see.last['foot'], [['noauto', 'Cartes ADC, APDC non superposables : pas de calage automatique pour ce genre de carte. Caler à la main — Sur le poste du lanceur']],
          'the ADC and the APDC without automatic calage: the foot names both (red before: « Cartes IAC »)', what=str(see.last))
     see([], ['bad'], ['bad'])
-    c.eq(see.last['foot'], [['bad', 'Cartes ADC, APDC non superposables : leur calage a été jugé faux. Calez-les à la main dans Maintenance › Cartes.']],
+    c.eq(see.last['foot'], [['bad', 'Cartes ADC, APDC non superposables : leur calage a été jugé faux. Caler à la main — Sur le poste du lanceur']],
          'both judged false: the sentence once at the foot (red before: no foot, the short cause alone)', what=str(see.last))
     # the only plan judged « faux » (AeroDB f32aa1d4b4: the page stays, georef null, cause bad): the verdict, never « absente de ce poste : ouvrez-la »
     rows, _, vac = see(['bad', 'not-a-map'], ['bad'], [], sid=['bad'])
-    c.eq(vac, 'VAC non superposable : son calage a été jugé faux. Calez-la à la main dans Maintenance › Cartes.', 'the VAC judged false: its sentence', what=str([vac, rows]))
+    c.eq(vac, 'VAC non superposable : son calage a été jugé faux. Caler à la main — Sur le poste du lanceur', 'the VAC judged false: its sentence', what=str([vac, rows]))
     c.eq([rows.get('ADC')[0], rows.get('SID')[0]], ['bad', 'bad'], 'the ADC and the SID judged false: the same cause (red before: the SID « absente de ce poste »)',
          what=str(rows))
     c.shot(f'K1892_standard_{c.width}_fr_faux.png')
@@ -22812,4 +22811,36 @@ def k2375(c):
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
     c.eq(lines, [['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante']],
          'one cote for two types: said, no « plusieurs valeurs »', what='same cote')
+    c.check_errors()
+
+
+@case('K2376', 'On the Map, a chart whose automatic calage FAILED (an invented approach of LFXA, few graduations): its row says the cause AND offers « Caler à la main » '
+      'right after it, a link that opens Maintenance › Cartes on THIS chart in hand calibration (&hand=1); at Discovery the gesture is greyed with its reason; no second tool '
+      'of calage on the Map', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule='The user, 22 Dec 2026: « sur cartes, on peut vérifier un calage (via l\'encadré), mais pas faire un calage, si le calage auto a échoué »; the ergonomist: every '
+           'chart not calibrated for which the common table knows the gesture (kept_charts.js calibrateGesture) shows it after its cause, greyed with gesture.off. Invented data')
+def k2376(c):
+    o = _k178x_open(c)
+    _d431_card(c, {**o, 'only': ['ILS RWY 27', 'RNP RWY 27']})
+    row = "[data-ad-charts] details[data-sub=app] [data-chart-why='failed']"
+    c.until(f"() => !!document.querySelector(\"{row}\")", timeout=8000, what='the row of the failed approach')
+    got = c.js(_K1780_READ, row)
+    c.eq(got, [['IAC non superposable : son calage automatique a échoué. Caler à la main',
+                [[_K1780_HREF + '&icao=LFXA&sha=' + 'd' * 64 + '&hand=1', 'Caler à la main']]]],
+         'the cause, then « Caler à la main » to THIS chart by hand (red before: « Calez-la à la main dans Maintenance › Cartes. », the page of Cartes without the hand)', what='row')
+    c.js(f"() => {{ document.querySelector(\"{row}\").scrollIntoView({{ block: 'center' }}); return true }}")
+    c.wait(300)
+    c.shot(f'K2376_caler_a_la_main_{c.width}.png')
+    # the gesture opens Maintenance › Cartes on this chart, in hand calibration
+    c.js(f"() => {{ document.querySelector(\"{row} a[data-calibrate]\").click(); return true }}")
+    c.until("() => /[?&]app=maintenance/.test(location.search) && /&sha=d{64}&hand=1/.test(location.hash)", timeout=8000, what='Maintenance › Cartes on THIS chart, by hand')
+    # at Discovery (the level under Courant): greyed, its reason after it, no address
+    o = _k178x_open(c)
+    c.js("() => { const S = window.__mp.S; S.ctx = { ...S.ctx, level: 1 }; return true }")
+    _d431_card(c, {**o, 'only': ['ILS RWY 27', 'RNP RWY 27']})
+    c.until(f"() => !!document.querySelector(\"{row}\")", timeout=8000, what='the row at Discovery')
+    got = c.js(f"""() => {{ const e = document.querySelector("{row}"), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+      return [n(e.textContent), e.querySelectorAll('a').length, e.querySelector('[data-calibrate]')?.getAttribute('aria-disabled')] }}""")
+    c.eq(got, ['IAC non superposable : son calage automatique a échoué. Caler à la main — Au niveau Courant (Réglages)', 0, 'true'],
+         'at Discovery: greyed, the reason after it, no link', what='Discovery')
     c.check_errors()

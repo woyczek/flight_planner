@@ -66,6 +66,7 @@ import {
 } from './charts_link.js'; // SOG-0961 : le lien vers Maintenance › Cartes, une seule fonction pour la Carte
 import {
   keptState,
+  calibrateGesture,
   uncalCause,
   PLAN_WORD
 } from '../../frame/lib/kept_charts.js'; // l'état d'une carte gardée non lue (lecture échouée, pas encore lue), les mots de Maintenance › Cartes
@@ -681,38 +682,31 @@ function oldCycle(rows) {
  *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). at : la carte que le lien ouvre dans Cartes (charts_link.js chartsHref) ; many : la phrase
  *  au pluriel du pied d'un groupe (flCauseMany.failed, le lien sur le terrain seul). */
 export function noCalHtml(s, at = null, many = false, why = 'failed') {
-  // why : 'failed' (le calage automatique a échoué) ou 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR) — la même phrase, sa cause seule change
-  // 'bad' : son calage jugé faux (le verdict de l'utilisateur ou un verdict livré, sans dire lequel ; l'ergonome, 17/12)
-  if (why === 'noauto') return noAutoHtml(s, at, many);
-  const one = why === 'bad' ? TX.flCauseBad : TX.flCauseNoCal,
-    [a, b] = esc(tt(many ? TX.flCauseMany[why] : one, {
+  // why : 'failed' (le calage automatique a échoué, toute cause), 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR ; la cause de la table commune,
+  // frame/lib/kept_charts.js), 'bad' (son calage jugé faux, sans dire qui l'a jugé ; l'ergonome, 17/12) — la phrase de la cause, puis le geste « Caler à la main »
+  const key = many ? TX.flCauseMany[why] || TX.flCauseMany.failed : why === 'noauto' ? TX.flCauseNoAuto : why === 'bad' ? TX.flCauseBad : TX
+    .flCauseNoCal,
+    said = esc(tt(key, {
       s,
-      link: '\u0001'
-    })).split('\u0001');
-  return `${a}${chartsAnchor(tt(TX.flNoCalWhere), at)}${b ?? ''}`; // le lien, ou le texte nu là où Cartes n'est pas atteignable (SOG-0961)
+      cause: why === 'noauto' ? tt(uncalCause('no-auto')) : ''
+    }));
+  return `${said}${calibrateHtml(at)}`;
 }
-/** « pas de calage automatique pour ce genre de carte » (l'ergonome, 22 déc. 2026, α7) : la cause est celle de la table commune (frame/lib/kept_charts.js, no-auto :
- *  la même sur la Carte et dans Maintenance › Cartes), puis le geste « Caler à la main » de keptState, dans la phrase (aucune hauteur en plus) : l'adresse de CETTE
- *  carte (le pied d'un groupe : les Cartes du terrain), ou éteint avec sa raison (« — Au niveau Courant (Réglages) », « — Sur le poste du lanceur »), le motif des
- *  gestes fermés. */
-function noAutoHtml(s, at, many) {
+/** « Caler à la main » (l'utilisateur, 22 déc. 2026 : « sur cartes, on peut vérifier un calage, mais pas faire un calage, si le calage auto a échoué » ; l'ergonome) :
+ *  toute carte NON CALÉE l'offre juste après sa cause, DANS la phrase (aucune hauteur en plus). Le geste est celui de la table commune (kept_charts.js
+ *  calibrateGesture) : l'adresse de CETTE carte dans Maintenance › Cartes en calage à la main (&hand=1 ; le pied d'un groupe : les Cartes du terrain), ou éteint
+ *  avec sa raison (« — Au niveau Courant (Réglages) », « — Sur le poste du lanceur »), le motif des gestes fermés. Pas de second outil de calage sur la Carte. */
+function calibrateHtml(at) {
   const ctx = S.ctx,
-    g = keptState({
-      uncal: 'no-auto',
-      at: at || {}
-    }, {
+    g = calibrateGesture(at || {}, {
       level: Number(ctx?.level) || 1,
       launcher: ctx?.launcherState?.() || 'none'
-    })?.gesture,
-    said = esc(tt(many ? TX.flCauseMany.noauto : TX.flCauseNoAuto, {
-      s,
-      cause: tt(uncalCause('no-auto'))
-    }));
-  if (!g?.label) return said;
+    });
+  if (!g?.label) return '';
   const word = esc(tt(g.label));
-  if (!g.off && g.href) return `${said} <a href="${esc(g.href)}" data-calibrate data-nocal-go>${word}</a>`;
+  if (!g.off && g.href) return ` <a href="${esc(g.href)}" data-calibrate data-nocal-go>${word}</a>`;
   const why = esc(tt(g.off || []));
-  return `${said} <span class="f-muted" data-calibrate data-locked aria-disabled="true" title="${why}">${word}</span> <span class="f-muted" data-calibrate-why>— ${why}</span>`;
+  return ` <span class="f-muted" data-calibrate data-locked aria-disabled="true" title="${why}">${word}</span> <span class="f-muted" data-calibrate-why>— ${why}</span>`;
 }
 
 /** Une phrase dont {link} est « Maintenance › Cartes » en lien vers Cartes (charts_link.js chartsAnchor, at : { icao, sha, page, drawing }), HTML échappé — le lien des cartes non superposables,

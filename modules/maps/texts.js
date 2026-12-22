@@ -1189,16 +1189,16 @@ export const TX = {
   // UNE phrase pour toute carte dont le calage automatique a échoué, le sigle en paramètre (l'ergonome, 14 déc. : pas de textes jumeaux) : VAC, VACH, IAC
   // le relais, 15 déc. (l'ergonome : une cause sans sortie est refusée) : la phrase mène à Maintenance › Cartes (#data?view=planches, l'entrée du cadre 2cd6ded40b) ;
   // elle n'est dite que sur le poste du lanceur (l'index des pages lu ici : `known`), là où l'entrée existe ; {link} : le lien (flNoCalWhere)
-  flCauseNoCal: ['{s} non superposable : son calage automatique a échoué. Calez-la à la main dans {link}.',
-    '{s} chart cannot be overlaid: its automatic georeferencing failed. Georeference it by hand in {link}.',
-    '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
-    '{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en {link}.'
+  flCauseNoCal: ['{s} non superposable : son calage automatique a échoué.',
+    '{s} chart cannot be overlaid: its automatic georeferencing failed.',
+    '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
+    '{s} no superponible: su georreferenciación automática ha fallado.'
   ],
   // le calage de la carte jugé « faux » (f32aa1d4b4 ; l'ergonome, 17/12) : vrai pour un verdict de l'utilisateur comme pour un verdict livré, sans dire qui a jugé
-  flCauseBad: ['{s} non superposable : son calage a été jugé faux. Calez-la à la main dans {link}.',
-    '{s} chart cannot be overlaid: its georeferencing was judged wrong. Georeference it by hand in {link}.',
-    '{s}-Karte nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt. Georeferenzieren Sie sie von Hand unter {link}.',
-    '{s} no superponible: su georreferenciación se juzgó errónea. Georreferénciela a mano en {link}.'
+  flCauseBad: ['{s} non superposable : son calage a été jugé faux.',
+    '{s} chart cannot be overlaid: its georeferencing was judged wrong.',
+    '{s}-Karte nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt.',
+    '{s} no superponible: su georreferenciación se juzgó errónea.'
   ],
   flNoCalWhere: ['Maintenance › Cartes', 'Maintenance › Charts', 'Wartung › Karten', 'Mantenimiento › Cartas'],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
@@ -1276,19 +1276,19 @@ export const TX = {
       '{s}-Karten vom Flug genannt: Sie werden im gültigen Zyklus nicht mehr veröffentlicht.',
       'Cartas {s} citadas por el vuelo: ya no se publican en el ciclo vigente.'
     ],
-    failed: ['Cartes {s} non superposables : leur calage automatique a échoué. Calez-les à la main dans {link}.',
-      '{s} charts cannot be overlaid: their automatic georeferencing failed. Georeference them by hand in {link}.',
-      '{s}-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
-      'Cartas {s} no superponibles: su georreferenciación automática ha fallado. Georreferéncielas a mano en {link}.'
+    failed: ['Cartes {s} non superposables : leur calage automatique a échoué.',
+      '{s} charts cannot be overlaid: their automatic georeferencing failed.',
+      '{s}-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen.',
+      'Cartas {s} no superponibles: su georreferenciación automática ha fallado.'
     ],
     noauto: ['Cartes {s} non superposables : {cause}.', '{s} charts cannot be overlaid: {cause}.',
       '{s}-Karten nicht überlagerbar: {cause}.',
       'Cartas {s} no superponibles: {cause}.'
     ],
-    bad: ['Cartes {s} non superposables : leur calage a été jugé faux. Calez-les à la main dans {link}.',
-      '{s} charts cannot be overlaid: their georeferencing was judged wrong. Georeference them by hand in {link}.',
-      '{s}-Karten nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt. Georeferenzieren Sie sie von Hand unter {link}.',
-      'Cartas {s} no superponibles: su georreferenciación se juzgó errónea. Georreferéncielas a mano en {link}.'
+    bad: ['Cartes {s} non superposables : leur calage a été jugé faux.',
+      '{s} charts cannot be overlaid: their georeferencing was judged wrong.',
+      '{s}-Karten nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt.',
+      'Cartas {s} no superponibles: su georreferenciación se juzgó errónea.'
     ]
   },
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
