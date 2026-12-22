@@ -113,7 +113,20 @@ def masks(captions,glyphs,fragments,budget,native=(),sha256=None,page=None):
         from vac_trace_geometry import _paint
         ink=next((v for v in ('black','green','purple') if _paint(obj.get('non_stroking_color'),v)),None)
         b=bbox(pts)
+        if ink is None and obj.get('stroke'):
+            ink=next((v for v in ('black','green','purple') if _paint(obj.get('stroking_color'),v)),None)
         if ink and hit(b):add({'id':'triangle-'+obj['ref'],'kind':'source-triangle-mask','ink':ink,'box':b,'wordIds':[],'text':'','source':{'sha256':sha256,'page':page,'objectRef':obj['ref'],'pointsPdf':pts}})
+    from vac_cartographic_symbols import _circle
+    for obj in native:
+        budget.charge();circle=_circle(obj)
+        if not circle:continue
+        x,y=circle['centerPdf'];r=circle['radiusPdfPt'];b=[x-r,y-r,x+r,y+r]
+        if not hit(b):continue
+        labels=[]
+        for c in captions:
+            budget.charge()
+            if re.fullmatch('[A-Z][A-Z0-9]{0,5}',c['text']) and all(math.dist(p,[x,y])<=r+1 for p in ([c['box'][0],c['box'][1]],[c['box'][2],c['box'][3]])):labels.append(c)
+        if len(labels)==1:add({'id':'point-circle-'+obj['ref'],'kind':'source-reporting-point-mask','ink':'black','box':b,'wordIds':labels[0]['wordIds'],'text':labels[0]['text'],'source':{'sha256':sha256,'page':page,'objectRef':obj['ref']}})
     if len(out)>MAX_MASKS:raise ValueError('VAC mask count bound')
     return out
 

@@ -5450,3 +5450,15 @@ Unknown category is displayed as unread. Entry details never become vertices.
 A classified branch cannot introduce an additional public runway/hand row: its
 details attach only to a hand independently returned by the existing source
 runway-turn stage. Unresolved branch/runway associations stay in the source audit.
+
+
+#### Reporting symbols as bounded interruption masks
+
+A native stroked reporting-code circle is a source mask only with exactly one
+bounded A-Z/0-9 label enclosed by it. A filled native triangle may use its own
+black/green/purple outline when its fill is grey. These are source masks only:
+continuation still needs unique facing endpoints of the same complete stroke
+style inside the actual mask and the existing length/work limits. A reporting
+triangle may mask at most 20 degrees of end-tangent deviation; other masks keep
+the existing 12-degree rule (aircraft terminal proofs remain unchanged). No nearby map point supplies an endpoint, and an unlabelled circle or
+an angled/crossing stroke supplies no continuation.

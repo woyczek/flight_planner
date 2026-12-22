@@ -26,6 +26,19 @@ class EntryDelivery(unittest.TestCase):
  def test_no_junction_no_borrowed_arrow(self):
   objects=[stroke('C0',[['m',[100,100]],['c',[155,100],[200,145],[200,200]],['l',[200,250]]]),dart('C1',[200,255],[0,1]),stroke('C2',[['m',[245,210]],['c',[225,210],[210,225],[210,240]]])]
   r=M.read(**inputs(objects));self.assertEqual(len(r['traces']),1);self.assertEqual(len(r['entryIndications']),1)
+ def test_named_source_circle_masks_only_facing_continuation(self):
+  from test_vac_cartographic_symbols import circle
+  for label,want in [('EA',1),('',2)]:
+   objects=[line('L0',[20,100],[90,100]),line('L1',[110,100],[180,100]),circle('C0',(100,100),9)]
+   d=inputs(objects,[word(label,[96,97,104,103])] if label else []);d['native']=objects;r=M.read(**d);self.assertEqual(len(r['traces']),want)
+   if label:self.assertEqual(r['traces'][0]['reconstructions'][0]['mask']['text'],'EA')
+ def test_reporting_triangle_can_mask_a_small_bend_but_not_a_crossing(self):
+  import math
+  for angle,want in [(15,1),(20,1),(25,2)]:
+   x=100+math.sin(math.radians(angle))*50;y=104+math.cos(math.radians(angle))*50
+   tri=stroke('C0',[['m',[96,96]],['l',[104,96]],['l',[100,103]],['h']]);tri.update(fill=True,non_stroking_color=[0,0,0],linewidth=.5)
+   objects=[line('L0',[100,40],[100,95]),line('L1',[100,104],[x,y]),tri];d=inputs(objects);d['native']=objects;r=M.read(**d);self.assertEqual(len(r['traces']),want)
+   if want==1:self.assertEqual(r['traces'][0]['reconstructions'][0]['kind'],'source-triangle-mask')
  def test_distinct_source_categories_and_cotes_survive_parent(self):
   rows=[]
   for typ,alt,hgt in [('glider',1600,1100),('powered-aircraft',1900,1400)]:

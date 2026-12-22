@@ -122,7 +122,9 @@ def chains(fragments,masks,budget):
                 for mask in masks:
                     budget.charge()
                     if mask.get('ink',fragments[a['fragment']]['ink'])!=fragments[a['fragment']]['ink']:continue
-                    gate=ANGLE_DEG
+                    # A published reporting triangle can hide a small bend,
+                    # not a crossing: both ends must still lie in its real mask.
+                    gate=20 if mask['kind']=='source-triangle-mask' else ANGLE_DEG
                     if min(ca,cb)<math.cos(math.radians(gate)):
                         terminals=mask.get('source',{}).get('terminalsPdf')
                         if mask['kind']!='aircraft-symbol-mask' or not isinstance(terminals,list) or len(terminals)!=2 or not all(point(v) for v in terminals):continue

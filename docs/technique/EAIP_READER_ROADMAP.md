@@ -1676,3 +1676,41 @@ Read fresh origin/v3 specs and both roadmaps. Germany's new point/indication/rou
 ## Status updates and close-out
 
 For each work item record: status (`pending`, `in progress`, `author-ready`, `integration pending`, `verified through AeroDB`), next executable action, acceptance evidence and remaining dependency. When scope or a contract changes, amend this file instead of appending contradictory instructions. Keep delivery history short; retain detailed private reproductions in the local checkpoint. Never mark an entire State complete from one working example or an empty error list.
+
+
+### VAC correction checkpoint: LFBI/LFMV and source reporting symbols
+
+Reader correction in progress: native entry branches stay metadata, small dashed
+unqualified boxes stay audited rather than plotted, and independent source
+categories/cotes reach the Map card. Incomplete parallel-runway tables require
+source diagram identity. A dash alone never establishes an ultralight category.
+The twelve reference PDFs were replayed against the prior reader: calibrations
+and existing hands unchanged; LFBI additionally corrects a false suffix binding.
+LFTW and LFBD remove small unqualified shapes; no completeness claim follows.
+LFSB remains technical debt. The retained VACH compilation/LFML rebuild and AWY
+extension are still pending; this correction does not close those tasks.
+
+
+Reference replay status for this correction (original PDFs; no noreg):
+
+| AD | Calibration and previously read hands | Drawn candidates before/after |
+| --- | --- | --- |
+| LFRN | preserved | 14 / 14 |
+| LFRS | preserved | 10 / 10 |
+| LFST | preserved | 23 / 23 |
+| LFTW | preserved | 9 / 7 |
+| LFPN | preserved | 21 / 21 |
+| LFBD | preserved | 19 / 18 |
+| LFLJ | preserved | 9 / 9 |
+| LFLC | preserved | 14 / 14 |
+| LFMI | preserved | 41 / 41 |
+| LFMD | preserved | 19 / 19 |
+| LFLE | preserved | 3 / 3 |
+| LFMX | preserved | 8 / 8 |
+
+LFBI/LFMV were additionally replayed with the final reader and compact transport.
+LFBI EA joins the two actual source sections across a 7.651 pt reporting-symbol
+mask (15.085 degrees); the fabricated 25-degree counterexample remains separate.
+The active defa-new clone was restored; this delivery belongs to the Codex branch
+only and is not installed there. No inferred ULM category or borrowed cote was
+added where the source association remains unread.
