@@ -1,0 +1,14 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const box={window:{},console,setTimeout,clearTimeout};vm.createContext(box);vm.runInContext(fs.readFileSync('frame/aerodb/chart_pages.js','utf8'),box);
+const detail={aircraftTypes:['glider'],aircraftBasis:'trace',altitudeFt:1400,heightFt:1000};
+const response={ok:true,icao:'ZZZZ',cycle:'2032-01-22',outdated:false,sha256:'a'.repeat(64),reading:1,epoch:51,validated:false,pages:2,read:2,rows:[{runway:'23',hand:'MG',page:2,handMethod:'published_final_turn_glyph',status:'check',family:'fixed',details:[detail]}],unread:[],onTrace:[]};
+const api=box.window.AeroDBChartPages;
+const r=await api.circuits(async()=>response,'ZZZZ',{},async()=>[{id:'23',approx:false},{id:'05',approx:false}]);assert.equal(r.state,'ok');assert.equal(r.rows[0].details[0].altitudeFt,1400);
+const bad=structuredClone(response);bad.rows[0].details[0].aircraftTypes=['fake'];assert.equal((await api.circuits(async()=>bad,'ZZZZ')).state,'refused');
+box.S={};box.TX=new Proxy({}, {get:(_,key)=>key});box.tt=(key,o={})=>({circuitRwMg:(o.r||'')+' MG',circuitRwMd:(o.r||'')+' MD',traceGlider:'glider',circuitVacLine:'VAC '+(o.l||'')}[key]||key);box.esc=x=>String(x);box.isCode=()=>true;
+let source=fs.readFileSync('modules/maps/circuits.js','utf8').replace(/^import[\s\S]*?;[ \t]*(?:\/\/[^\n]*)?$/gm,'').replace(/\bexport /g,'');
+vm.runInContext(source+'\nglobalThis.testMap={vacCircuitsSanitize,vacLine};',box);
+const clean=box.testMap.vacCircuitsSanitize(r);assert.equal(clean.runways.find(x=>x.runway==='23').entryDetails[0].aircraftTypes[0],'glider');
+const html=box.testMap.vacLine(clean.runways,false);assert.match(html,/1400 ft \(1000\)/);assert.match(html,/glider/);
+const hostile=structuredClone(r);hostile.rows[0].details[0].heightFt=Infinity;assert.equal(box.testMap.vacCircuitsSanitize(hostile),null);
+console.log('VAC entry metadata: launcher response, AeroDB guard, Map sanitizer and rendered card OK');

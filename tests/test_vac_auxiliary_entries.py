@@ -61,7 +61,7 @@ class AuxiliaryEntries(unittest.TestCase):
  def test_qualified_entries_are_metadata_not_tracks(self):
   d,_=fixture();r=model(d,read(d));self.assertEqual(r['traces'],[]);self.assertEqual(len(r['entryIndications']),2);self.assertEqual({(tuple(e['runways']),e['hand'],tuple(e['metadata']['aircraftTypes'])) for e in r['entryIndications']},{(('08R',),'MD',('ultralight',)),(('26L',),'MG',('ultralight',))});self.assertTrue(all(not e['drawable'] and 'pointsPdf' not in e for e in r['entryIndications']))
  def test_without_qualification_the_same_dashes_remain_partial_tracks(self):
-  d,_=fixture();data=model(d,None);self.assertEqual(data['entryIndications'],[]);self.assertEqual(len(data['traces']),2);self.assertTrue(all(t['geometryCompleteness']=='partial' for t in data['traces']))
+  d,_=fixture();data=model(d,None);self.assertEqual(data['traces'],[]);self.assertEqual(len(data['entryIndications']),2);self.assertTrue(all(e['hand'] is None and e['reason']=='entry-role-unqualified' for e in data['entryIndications']))
  def test_context_must_name_a_published_reciprocal_pair(self):
   for line in ['RWY 08R/26L only.', 'RWY 08R/26R strip reserved for authorized ULM.','RWY 08R/26L strip NOT reserved for authorized ULM.','RWY 08R/26L strip reserved for authorized GLD.']:
    d,_=fixture();d['context']=A.context([line],sha256=SHA);self.assertEqual(read(d)['rows'],[])
@@ -188,7 +188,7 @@ class AuxiliaryEntries(unittest.TestCase):
   with tempfile.TemporaryDirectory() as name:
    p=pathlib.Path(name)/'invented.pdf';p.write_bytes(whole_pdf(False))
    with patch.object(V,'automatic_calibration',side_effect=invented_calibration):r=V.extract_automatic({'icao':'ZZZZ','sources':{'VAC':{'file':str(p)}}})
-   self.assertEqual(r['vac']['entryIndications'],[]);self.assertEqual(len(r['vac']['traceModels']['VAC'][0]['traces']),2)
+   self.assertTrue(all(e['hand'] is None for e in r['vac']['entryIndications']));self.assertEqual(len(r['vac']['traceModels']['VAC'][0]['traces']),0)
  def test_missing_optional_helper_is_explicit_unread_not_whole_pdf_failure(self):
   import vac_auto as V,builtins
   real=builtins.__import__
@@ -198,7 +198,7 @@ class AuxiliaryEntries(unittest.TestCase):
   with tempfile.TemporaryDirectory() as name:
    p=pathlib.Path(name)/'invented.pdf';p.write_bytes(whole_pdf())
    with patch.object(V,'automatic_calibration',side_effect=invented_calibration),patch('builtins.__import__',side_effect=missing):r=V.extract_automatic({'icao':'ZZZZ','sources':{'VAC':{'file':str(p)}}})
-   model=r['vac']['traceModels']['VAC'][0];self.assertEqual(len(model['traces']),2);self.assertEqual(model['entryIndications'],[]);self.assertIn('auxiliary-context-unread',model['unread']);self.assertEqual(model['auxiliaryContextDetail'],'auxiliary-reader-unavailable')
+   model=r['vac']['traceModels']['VAC'][0];self.assertEqual(model['traces'],[]);self.assertTrue(all(e['hand'] is None for e in model['entryIndications']));self.assertIn('auxiliary-context-unread',model['unread']);self.assertEqual(model['auxiliaryContextDetail'],'auxiliary-reader-unavailable')
  def test_two_map_page_is_explicitly_outside_auxiliary_qualification(self):
   import vac_auto as V
   from test_vac_map_panels import pdf_two_maps

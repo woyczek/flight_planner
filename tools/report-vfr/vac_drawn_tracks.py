@@ -6,7 +6,7 @@ No IO, prior product/base, source clock or country/airport dispatch.
 import copy,json,math,re
 from vac_trace_geometry import FRAME
 from vac_trace_roles import pattern,legend_key
-from vac_track_geometry import Budget,point,unit,dot,path_turn,chains,simplify,bbox
+from vac_track_geometry import Budget,point,unit,dot,distance,path_turn,chains,simplify,bbox
 from vac_track_metadata import captions,masks,associate,observation
 
 SCHEMA=1
@@ -221,7 +221,12 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         if landing:
             chain={'parts':[(i,False)],'points':f['points'],'closed':f['closed'],'joins':[]}
             metadata=associate(f['points'],cs,glyphs,f['ink'],kind,text,budget)
-            entry=_entry(chain,fragments,arrows,metadata,budget,allow_thin=f['id'] in qualified and f['captureFamily']=='thin-dash')
+            entry=_entry(chain,fragments,arrows,metadata,budget,allow_thin=f['captureFamily']=='thin-dash' and sum(math.dist(a,z) for a,z in zip(f['points'],f['points'][1:]))<=65)
+            if entry is not None and f['captureFamily']=='thin-dash' and f['id'] not in qualified:
+                # Shape alone is not a runway/category proof. Keep the symbol
+                # candidate apart from plots and do not manufacture a hand row.
+                entry['hand']=None;entry['runways']=[];entry['reason']='entry-role-unqualified'
+                metadata['unread'].append('entry-role-unqualified')
             if f['id'] in qualified and entry is not None:
                 q=qualified[f['id']]
                 if entry['hand']!=q['hand'] or q['arrowRef'] not in entry['arrowRefs'] or entry['runways'] and entry['runways']!=[q['runway']] or metadata['aircraftScope']=='explicit' and metadata['aircraftTypes']!=['ultralight']:entry=None
@@ -243,7 +248,37 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         _entry_runway_binding(entry,metadata,{f['id']},turns,sha256,page,kind,objects,budget)
         source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':[f['id']],'ink':f['ink'],'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']}]}
         pre_entries.append({'kind':'entry-indication','drawable':False,**entry,'metadata':metadata,'chartKind':kind,'source':source})
-    fragments=remaining
+    # A published fork has separate native paths meeting the terminal shaft.
+    # Classify its short curved branches as metadata using a unique directed
+    # junction to an already proven entry; never add a flight-geometry edge.
+    by_id={f['id']:f for f in fragments}
+    seeds=[(e,by_id[e['source']['fragments'][0]]) for e in pre_entries]
+    still=[]
+    for f in remaining:
+        total,counter,length=path_turn(f['points'],budget)
+        if f['closed'] or f['ink']=='purple' or not 40<=abs(total)<=125 or counter>12 or length>65:
+            still.append(f);continue
+        hits=[]
+        for reverse in (False,True):
+            points=list(reversed(f['points'])) if reverse else f['points'];tangent=unit(points[-2],points[-1])
+            if tangent is None:continue
+            for e,target in seeds:
+                if target['ink']!=f['ink'] or target['styleKey']!=f['styleKey']:continue
+                q=list(reversed(target['points'])) if e.get('sourceOrientationReversed') else target['points']
+                for a,z in zip(q,q[1:]):
+                    budget.charge();direction=unit(a,z)
+                    if direction is not None and math.dist(a,z)>=4 and dot(tangent,direction)>=math.cos(math.radians(20)) and distance(points[-1],a,z)<=min(2,f['strokeWidthPt']+target['strokeWidthPt']/2):
+                        hits.append((reverse,e,target));break
+        choices={(rev,tuple(e['runways']),tuple(e['arrowRefs']),target['id']) for rev,e,target in hits}
+        if len(choices)!=1:
+            still.append(f);continue
+        reverse,e,target=hits[0];signed=-total if reverse else total
+        metadata=associate(f['points'],cs,glyphs,f['ink'],kind,text,budget)
+        hand='MD' if signed>0 else 'MG';metadata.update(hands=[hand],runways=list(e['runways']))
+        metadata['unread'].append('entry-branch-conditions-unread')
+        if len(pre_entries)>=MAX_ENTRIES:raise ValueError('VAC entry-indication bound')
+        pre_entries.append({'kind':'entry-indication','drawable':False,'hand':hand,'runways':list(e['runways']),'arrowRefs':list(e['arrowRefs']),'signedTurnDegrees':signed,'sourceOrientationReversed':reverse,'reason':None,'metadata':metadata,'chartKind':kind,'source':{'sha256':sha256,'page':page,'cycle':cycle,'fragments':[f['id']],'ink':f['ink'],'junctionTo':target['id'],'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']}]}})
+    fragments=still
     ms=masks(cs,glyphs,fragments,budget,native=native or (),sha256=sha256,page=page);paths,unresolved=chains(fragments,ms,budget)
     out={'schema':SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'cycle':cycle,'reader':{'name':'vac_auto','version':reader_version,'schema':SCHEMA},'traces':[],'entryIndications':pre_entries,'legends':legends,'unresolved':unresolved+unqualified_marks,'unread':[],'requiresReview':True,'stats':{'inputNodes':nodes,'inputCharacters':chars,'sourceFragments':source_fragment_count,'sourcePoints':source_sample_count,'sourceWords':len(words['words']),'unreadWords':len(rejected),'masks':len(ms),'traces':0,'entryIndications':0,'reconstructions':0,'work':0}}
     if native is not None:

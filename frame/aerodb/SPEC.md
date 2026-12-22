@@ -5416,3 +5416,37 @@ it when the table includes more than one pair of names. A complete L/R table may
 still identify two separately measured strips under the existing parallel-strip
 orientation and separation proof. Missing labels stay unresolved; no base or
 nearest-runway lookup repairs a reader result.
+
+
+#### Native entry signs, small dashed boxes and their retained details
+
+A landing-page curved entry sign is metadata, never a flight polyline. A short
+thin-dash curve with a native terminal dart is retained apart from drawable
+tracks; without the published auxiliary-strip qualification its hand and runway
+remain unknown (entry-role-unqualified). No ULM permission follows from a dash.
+A separate curved fork branch may join a uniquely directed existing entry shaft
+only with the same ink and complete stroke style, a 40..125 degree turn, at most
+12 degrees of counter-turn, length at most 65 pt, direction agreement within
+20 degrees and a junction distance bounded by both measured widths and 2 pt.
+Each comparison spends the shared work budget. Multiple junctions remain unread.
+No reconstructed flight edge is added for this entry-symbol association.
+
+A closed orthogonal thin-dash black rectangle with no associated dart is kept as
+unqualified cartography rather than a flown loop: sides 4..12 and 10..25 pt,
+aspect 1..4, stroke 0.4..0.65 pt and the existing [4,2] dash tolerance. Its original
+vertices and any cross marks remain in cartographicSymbols. A larger loop, a
+non-rectangle or a rectangle with its own direction evidence is not excluded by
+this rule. Forward pictogram evidence can qualify only its own source fragment;
+it cannot supply a different runway or propagate a category to other branches.
+
+Circuit rows may additionally carry details: 1..8 distinct records exactly
+{aircraftTypes,aircraftBasis,altitudeFt,heightFt}. Types use the existing sorted
+closed vocabulary (1..8), basis is trace|heading|none, values are null or integer
+feet 1..100000 and a complete pair cannot have height greater than altitude.
+Each row still names its original sha256 and physical page. Independent source
+categories and pairs remain separate records; no union supplies a synthetic
+pair. The launcher, AeroDB guard, Map guard and card retain the same form.
+Unknown category is displayed as unread. Entry details never become vertices.
+A classified branch cannot introduce an additional public runway/hand row: its
+details attach only to a hand independently returned by the existing source
+runway-turn stage. Unresolved branch/runway associations stay in the source audit.

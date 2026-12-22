@@ -507,6 +507,15 @@
     MAX_ON_TRACK = 64;
 
   /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'newer-reader' | 'obsolete' | 'unreadable' } | l'état d'accept (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
+  const entryDetailsOk = v => Array.isArray(v) && v.length >= 1 && v.length <= 8 && v.every(d => plain(d) &&
+    Object.keys(d).length === 4 && ['aircraftTypes', 'aircraftBasis', 'altitudeFt', 'heightFt'].every(k => own(d, k)) &&
+    Array.isArray(d.aircraftTypes) && d.aircraftTypes.length >= 1 && d.aircraftTypes.length <= 8 &&
+    d.aircraftTypes.every((x, i) => ['all', 'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight']
+      .includes(x) && (!i || d.aircraftTypes[i - 1] < x)) && ['trace', 'heading', 'none'].includes(d.aircraftBasis) && [d.altitudeFt, d
+      .heightFt
+    ].every(x => x === null || int(x, 1, 100000)) &&
+    (d.altitudeFt === null || d.heightFt === null || d.heightFt <= d.altitudeFt));
+
   function acceptCircuits(res, icao) {
     if (!plain(res)) return accept(res, '');
     if (res.ok === false) return plain(res) && Object.keys(res).length === 2 && CIRCUIT_REASONS.includes(res.reason) ? {
@@ -534,8 +543,10 @@
     const seen = new Set();
     for (const r of res.rows) {
       // `preferred: true` : la main que la carte marque comme préférée (deux mains, comme LFMI ou LFLE) ; absente quand le lecteur ne la donne pas
-      if (!plain(r) || Object.keys(r).length !== 5 + (own(r, 'preferred') ? 1 : 0) + (own(r, 'family') ? 1 : 0) || own(r, 'preferred') &&
-        r.preferred !== true || own(r, 'family') && !['fixed', 'rotary'].includes(r.family) || ![
+      if (!plain(r) || Object.keys(r).length !== 5 + (own(r, 'preferred') ? 1 : 0) + (own(r, 'family') ? 1 : 0) + (own(r, 'details') ? 1 :
+          0) || own(r, 'preferred') &&
+        r.preferred !== true || own(r, 'details') && !entryDetailsOk(r.details) || own(r, 'family') && !['fixed', 'rotary'].includes(r
+          .family) || ![
           'runway', 'hand', 'page', 'handMethod', 'status'
         ].every(k => own(r, k)) ||
         typeof r.runway !== 'string' || !RUNWAY.test(r.runway) || !CIRCUIT_HANDS.includes(r.hand) ||
@@ -557,6 +568,12 @@
         runway: r.runway,
         hand: r.hand,
         page: r.page,
+        ...(own(r, 'details') ? {
+          details: r.details.map(d => ({
+            ...d,
+            aircraftTypes: [...d.aircraftTypes]
+          }))
+        } : {}),
         ...(own(r, 'family') ? {
           family: r.family
         } : {}),

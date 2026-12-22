@@ -607,6 +607,18 @@ export function vacCircuitsSanitize(r) {
     newer: true
   };
   if (r?.state !== 'ok' || !Array.isArray(r.runways) || r.runways.length > 24) return null;
+  const detailOk = d => d && typeof d === 'object' && Object.keys(d).length === 4 && ['aircraftTypes', 'aircraftBasis', 'altitudeFt',
+      'heightFt'
+    ].every(k => Object.hasOwn(d, k)) &&
+    Array.isArray(d.aircraftTypes) && d.aircraftTypes.length >= 1 && d.aircraftTypes.length <= 8 && d.aircraftTypes.every((x, i) => ['all',
+      'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight'
+    ].includes(x) && (!i || d.aircraftTypes[i - 1] < x)) && ['trace', 'heading', 'none'].includes(d.aircraftBasis) && [d.altitudeFt, d
+      .heightFt
+    ].every(x => x === null || Number.isInteger(x) && x >= 1 && x <= 100000) &&
+    (d.altitudeFt === null || d.heightFt === null || d.heightFt <= d.altitudeFt);
+  if (Array.isArray(r.rows) && r.rows.length > 384) return null;
+  if ((Array.isArray(r.rows) ? r.rows : []).some(x => Object.hasOwn(x, 'details') && (!Array.isArray(x.details) || !x.details.length || x
+      .details.length > 8 || !x.details.every(detailOk)))) return null;
   const out = [],
     seen = new Set(),
     // (d) SOG-0957 : les mains d'une piste lues sur une ligne d'hélicoptères (`rows[].family`, AeroDB 55d60d59db) ; une ligne sans famille, ou une famille inconnue : l'avion
@@ -635,6 +647,11 @@ export function vacCircuitsSanitize(r) {
       verdict: w.verdict,
       preferred: pref,
       rotary: hands.filter(h => rotary.has(`${id}:${h}`)),
+      entryDetails: (Array.isArray(r.rows) ? r.rows : []).filter(x => x.runway === id && hands.includes(x.hand)).flatMap(x => (Array
+        .isArray(x.details) ? x.details : []).slice(0, 8).map(d => ({
+        hand: x.hand,
+        ...d
+      }))),
       // maps.16 (AeroDB, chart_pages.js) : les tracés dessinés de la VAC qui portent UNE main pour cette piste, { hand, id, page } ; une entrée d'une autre forme est
       // laissée (jamais réparée) — handArrows n'en tire qu'une flèche de moins, jamais une main
       onTrace: (Array.isArray(w.onTrace) ? w.onTrace.slice(0, 64) : []).filter(x => x && ['MG', 'MD'].includes(x.hand) && typeof x
@@ -1109,7 +1126,29 @@ function vacLine(rows, ok) {
     } [w.verdict] || []),
     fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
       ' · ');
-  const one = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
+  const detailLine = w => (w.entryDetails || []).map(d => {
+    const hand = tt(d.hand === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
+        r: ''
+      }).trim(),
+      category = d.aircraftBasis === 'none' ? tt(TX.entryAircraftUnread) : d.aircraftTypes.map(t => tt(({
+        glider: TX.traceGlider,
+        helicopter: TX.circuitRotary,
+        'powered-aircraft': TX.entryPowered,
+        ultralight: TX.entryUltralight,
+        towing: TX.entryTowing,
+        jet: TX.entryJet,
+        turboprop: TX.entryTurboprop,
+        all: TX.entryAll
+      })[t])).join(', '),
+      cote = foundCote(d);
+    return [hand, category, cote].filter(Boolean).join(' \u00b7 ');
+  }).filter((v, i, a) => a.indexOf(v) === i).join(' / ');
+  const one = w => {
+    const base = baseLine(w),
+      detail = detailLine(w);
+    return detail ? `${base} (${detail})` : base;
+  };
+  const baseLine = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
     .verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
     .circuitRwUnread : w.preferred === 'MG' ?
     TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {

@@ -493,7 +493,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=51
+CIRCUIT_READING=52
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -1277,6 +1277,16 @@ def automatic_seed(entry):
                     if LANDING.search(text) or re.search(r'VISUAL\s+APPROACH|APPROCHE\s+[AÀ]\s+VUE',text,re.I):
                         if p.images:raise ValueError('page-image')
                         trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'],auxiliary_context=auxiliary_context if not multi_map else None,auxiliary_objects=native+[dict(o,ref='R'+str(i)) for i,o in enumerate(p.rects)],auxiliary_bounds=axis_bounds,classify_symbols=True)
+                        # Same-fragment pictogram evidence supplies category, not a
+                        # guessed runway or permission. Preserve conflicting evidence.
+                        for entry_row in trace_model['entryIndications']:
+                            refs=set(entry_row['source']['fragments']);matches=[r for r in forward_categories['rows'] if r['fragment'] in refs]
+                            types=sorted({r['family'] for r in matches})
+                            if len(types)==1:
+                                m=entry_row['metadata']
+                                if m['aircraftScope']=='explicit' and m['aircraftTypes']!=types:m['unread'].append('aircraft-category-conflict')
+                                else:m.update(aircraftTypes=types,aircraftScope='explicit',aircraftBasis='trace')
+                                m['aircraftEvidence'].extend({'kind':'forward-pictogram','source':r['source'],'symbolId':r['symbolId']} for r in matches)
                         if auxiliary_context_error:trace_model['unread'].append('auxiliary-context-unread');trace_model['auxiliaryContextDetail']=auxiliary_context_error
                         if track_words.get('detail'):trace_model['unread'].append('track-words-unread');trace_model['wordDetail']=track_words['detail']
                         encoded_size=len(json.dumps(trace_model,ensure_ascii=False,allow_nan=False,separators=(',',':')))

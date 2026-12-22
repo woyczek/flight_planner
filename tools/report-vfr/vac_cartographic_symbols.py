@@ -64,7 +64,7 @@ def _rectangle(f,arrows,cs,charge):
     if f['ink']!='black' or not f['closed'] or len(p)!=5 or math.dist(p[0],p[-1])>.02 or not .4<=f['strokeWidthPt']<=.65 or len(dash)!=2 or not 3.8<=dash[0]<=4.2 or not 1.8<=dash[1]<=2.2:return None
     if any(f['id'] in a['fragments'] for a in arrows.values()):return None
     lengths=[math.dist(a,b) for a,b in zip(p,p[1:])];small,big=min(lengths),max(lengths)
-    if not 4<=small<=10 or not 12<=big<=25 or not 1.5<=big/small<=4:return None
+    if not 4<=small<=12 or not 10<=big<=25 or not 1<=big/small<=4:return None
     directions=[unit(a,b) for a,b in zip(p,p[1:])]
     if any(v is None for v in directions) or any(abs(dot(directions[i],directions[(i+1)%4]))>.035 for i in range(4)) or abs(lengths[0]-lengths[2])>.1 or abs(lengths[1]-lengths[3])>.1:return None
     i=lengths.index(big);u=directions[i];center=[sum(z[k] for z in p[:4])/4 for k in (0,1)];marks=[]
@@ -73,7 +73,10 @@ def _rectangle(f,arrows,cs,charge):
         if c['text'] not in ('x','X'):continue
         b=c['box'];q=[(b[k]+b[k+2])/2-center[k] for k in (0,1)];along=dot(q,u);aside=cross(u,q)
         if abs(along)<=big/2+12 and abs(aside)<=small*2:marks.append((along,aside,c))
-    if len(marks)<2 or max(x[0] for x in marks)-min(x[0] for x in marks)<big*.4 or any(m[1]*marks[0][1]<0 for m in marks):return None
+    qualified=len(marks)>=2 and max(x[0] for x in marks)-min(x[0] for x in marks)>=big*.4 and not any(m[1]*marks[0][1]<0 for m in marks)
+    # A tiny dashed rectangle without a flight arrow is unqualified cartography.
+    # Keep its source geometry in the audit, never promote it to a flown loop.
+    if not qualified:return {'role':'cartographic-box-unqualified','reason':'small-dashed-box-without-flight-evidence','drawable':False,'fragment':f['id'],'pointsPdf':copy.deepcopy(p),'marks':[]}
     return {'role':'cartographic-box-unqualified','reason':'small-dashed-box-with-cross-marks','drawable':False,'fragment':f['id'],'pointsPdf':copy.deepcopy(p),'marks':[copy.deepcopy(m[2]) for m in marks]}
 
 

@@ -48,14 +48,29 @@ def circuits_of(p, reading):
     The source of a row (PDF coordinates, references, paths) is dropped here."""
     if type(reading) is not int or not isinstance(p, dict):
         return None
-    rows, seen = [], set()
-    for r in (p.get('circuits') or [])[:MAX_ROWS]:
-        if not isinstance(r, dict):
-            continue
-        runway, hand, key = r.get('runway'), r.get('hand'), (r.get('runway'), r.get('hand'))
-        if isinstance(runway, str) and RUNWAY.fullmatch(runway) and hand in HANDS and key not in seen and r.get('handMethod') == METHOD and r.get('status') == 'check'                 and type(r.get('page')) is int and isinstance(r.get('sha256'), str) and SHA.fullmatch(r['sha256']) and isinstance(r.get('id'), str) and len(r['id']) <= 40:
-            seen.add(key)
-            rows.append({'id': r['id'], 'runway': runway, 'hand': hand, 'page': r['page'], 'sha256': r['sha256'], 'handMethod': METHOD, 'status': 'check'})
+    rows, by_key = [], {}
+    entries=(p.get('traceModel')or{}).get('entryIndications',[])
+    observed=[]
+    known={(r.get('runway'),r.get('hand')) for r in p.get('circuits',[]) if isinstance(r,dict)}
+    for e in entries if isinstance(entries,list) else []:
+        if e.get('hand') not in HANDS:continue
+        for runway in e.get('runways',[]):
+            if (runway,e['hand'])not in known:continue  # a classified branch cannot manufacture a publishable runway hand
+            observed.append({'id':f"ZZZZ:{runway}:{e['hand']}:auto-p{p.get('pdfPage',1)}",'runway':runway,'hand':e['hand'],'page':p.get('pdfPage'),'sha256':e.get('source',{}).get('sha256'),'handMethod':METHOD,'status':'check','entry':e})
+    for r in [*(p.get('circuits') or []),*observed]:
+        if not isinstance(r,dict):continue
+        runway,hand=r.get('runway'),r.get('hand');key=(runway,hand)
+        if not(isinstance(runway,str) and RUNWAY.fullmatch(runway) and hand in HANDS and r.get('handMethod')==METHOD and r.get('status')=='check' and type(r.get('page'))is int and isinstance(r.get('sha256'),str) and SHA.fullmatch(r['sha256']) and isinstance(r.get('id'),str) and len(r['id'])<=40):continue
+        if key not in by_key:
+            if len(rows)>=MAX_ROWS:return {'reading':reading,'rows':[],'unread':['circuit-unread']}
+            row={k:r[k] for k in ('id','runway','hand','page','sha256','handMethod','status')};rows.append(row);by_key[key]=row
+        row=by_key[key];e=r.get('entry')
+        if e:
+            m=meta_of({'metadata':e['metadata']});detail={k:m[k] for k in ('aircraftTypes','aircraftBasis','altitudeFt','heightFt')}
+            details=row.setdefault('details',[])
+            if detail not in details:
+                if len(details)>=8:return {'reading':reading,'rows':[],'unread':['circuit-unread']}
+                details.append(detail)
     why = [x if x in UNREAD else ('page-bound' if 'bound' in str(x) else 'failed') for x in (p.get('circuitUnread') or [])[:4] if isinstance(x, str)]
     return {'reading': reading, 'rows': rows, 'unread': sorted(set(why))}
 

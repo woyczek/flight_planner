@@ -76,7 +76,7 @@ class Symbols(unittest.TestCase):
   a=stroke('C0',[['m',[100,100]],['l',[107,100]],['l',[107,118]],['l',[100,118]],['l',[100,100]],['h']]);a.update(linewidth=.48,dash=([4,2],0));words=[word('x',[112,100,118,106]),word('x',[112,112,118,118])]
   d=inputs([a],words);d['native']=[a];d['additional']=[{'ink':'black','family':'thin-dash','report':T.read([a],[],'VISUAL LANDING',sha256=SHA,page=2,size=[500,500],kind='VAC',stroke_family='thin-dash',styles='published')}]
   r=M.read(**d);self.assertFalse(r['traces']);self.assertEqual(len(r['cartographicSymbols']),1);self.assertFalse(r['cartographicSymbols'][0]['drawable']);self.assertEqual(len(r['cartographicSymbols'][0]['marks']),2);self.assertEqual(r['cartographicSymbols'][0]['source'],{'sha256':SHA,'page':2,'fragment':'C0:0'})
-  d['words']['words']=[];r=M.read(**d);self.assertTrue(r['traces']);self.assertFalse(r['cartographicSymbols'])
+  d['words']['words']=[];r=M.read(**d);self.assertFalse(r['traces']);self.assertEqual(r['cartographicSymbols'][0]['reason'],'small-dashed-box-without-flight-evidence')
  def test_rectangle_with_own_direction_is_not_excluded(self):
   f={'id':'C0:0','ink':'black','closed':True,'points':[[100,100],[107,100],[107,118],[100,118],[100,100]],'strokePattern':{'array':[4,2]},'strokeWidthPt':.48};marks=[{'text':'x','box':[112,100,118,106]},{'text':'x','box':[112,112,118,118]}]
   self.assertIsNotNone(S._rectangle(f,{},marks,lambda n=1:None));self.assertIsNone(S._rectangle(f,{('black','C1'):{'fragments':['C0:0']}},marks,lambda n=1:None))

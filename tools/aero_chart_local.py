@@ -74,7 +74,7 @@ MAX_TEXT = 10_000
 # served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
 # never gates the display; any OTHER epoch is a reader that this build does not know: the calage is kept, no hand, and the answer says `newer-reader`, never `not-read`.
 CIRCUIT_VALIDATED = (1, 8, 9)          # 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026), 9 (6f5f1f02b): `circuit_rows`, the stage of the rows of a page, is the same in the three (SOG-0863)
-CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50, 51)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
 # 46: the same circuit rows; unqualified altitude/height order remains raw evidence, not a read cote.
 # 45: the same circuit rows, with trace/heading/none provenance for aircraft type; readable for review.
 # 44: source reference signs are separate from tracks; existing final-turn rows unchanged, readable for review.
@@ -333,11 +333,20 @@ def check_circuits(c):
         raise A.Refused('bad-shape')
     seen = set()
     for r in c['rows']:
-        A._exact(r, ('id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status'), ('preferred',))      # `preferred: True`: the hand that the chart marks as preferred (FORMAT-VAC.md), when the reader gives it
+        A._exact(r, ('id', 'runway', 'hand', 'page', 'sha256', 'handMethod', 'status'), ('preferred','details'))      # `preferred: True`: the hand that the chart marks as preferred (FORMAT-VAC.md), when the reader gives it
         if not isinstance(r['runway'], str) or not CIRCUIT_RUNWAY.fullmatch(r['runway']) or r['hand'] not in CIRCUIT_HANDS or (r['runway'], r['hand']) in seen:
             raise A.Refused('bad-value')
         if r.get('preferred', True) is not True or r['handMethod'] != CIRCUIT_METHOD or r['status'] != 'check' or not isinstance(r['id'], str) or not CIRCUIT_ID.fullmatch(r['id']):
             raise A.Refused('bad-value')
+        if 'details' in r:
+            if not isinstance(r['details'],list) or not 1<=len(r['details'])<=8:raise A.Refused('bad-value')
+            for d in r['details']:
+                A._exact(d,('aircraftTypes','aircraftBasis','altitudeFt','heightFt'))
+                if not d['aircraftTypes'] or not _closed_list(d['aircraftTypes'],META_TYPES,8):raise A.Refused('bad-value')
+                if d['aircraftBasis'] not in META_BASES:raise A.Refused('bad-value')
+                for name in ('altitudeFt','heightFt'):
+                    if d[name] is not None:A._int(d[name],1,100000)
+                if d['altitudeFt'] is not None and d['heightFt'] is not None and d['heightFt']>d['altitudeFt']:raise A.Refused('bad-value')
         A._int(r['page'], 1, AUTO_PAGES)
         A._text(r['sha256'], A.SHA, 64)
         seen.add((r['runway'], r['hand']))
@@ -788,7 +797,7 @@ def circuits(data, icao, today):
         if c is None:      # a page whose circuits were not understood (another epoch of the tool): said, never an absence
             unread.add('failed')
             continue
-        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], 'family': family, **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
+        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], 'family': family, **({'details':x['details']} if 'details' in x else {}), **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
     return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale and rel.startswith('vac/'), 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,

@@ -1617,6 +1617,13 @@ export const TX = {
   circuitRight: ['droite', 'right', 'Rechtsrunde', 'derecha'],
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
   // le type écrit sur le trait d'un tracé (l'ergonome, 19 déc. 2026, A4) : le seul que le lecteur lise aujourd'hui
+  entryAircraftUnread: ['catégorie non lue', 'category unread', 'Kategorie nicht gelesen', 'categoría sin leer'],
+  entryPowered: ['avion à moteur', 'powered aircraft', 'Motorflugzeug', 'avión con motor'],
+  entryUltralight: ['ULM', 'microlight', 'Ultraleichtflugzeug', 'ultraligero'],
+  entryTowing: ['remorqueur', 'towing aircraft', 'Schleppflugzeug', 'remolcador'],
+  entryJet: ['réacteur', 'jet', 'Strahlflugzeug', 'reactor'],
+  entryTurboprop: ['turbopropulseur', 'turboprop', 'Turboprop', 'turbohélice'],
+  entryAll: ['tous appareils', 'all aircraft', 'alle Luftfahrzeuge', 'todas las aeronaves'],
   traceGlider: ['planeur', 'glider', 'Segelflugzeug', 'planeador'],
   // SOG-0917 (lot 3) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (AeroDB, circuitText) : un côté publié n'est JAMAIS une main ; une ligne de faits (vocabulaire fermé), la source
   // dite avec l'amendement de la PAGE lue, un pli « Texte publié » portant la phrase telle qu'imprimée (en anglais, jamais traduite)
