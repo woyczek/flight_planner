@@ -154,16 +154,46 @@ def _listed(values, allowed):
     return sorted({v for v in values if isinstance(v, str) and v in allowed}) if isinstance(values, list) else []
 
 
-def _height_summary(rows):
-    """One observation owns a pair; never assemble two independent legends."""
-    found=set()
-    for r in rows if isinstance(rows,list) else []:
-        if not isinstance(r,dict):continue
-        a,h=(r.get(k) if type(r.get(k))is int and 0<=r[k]<=META_FEET else None for k in ('altitudeFt','heightFt'))
-        if a is not None or h is not None:found.add((a,h,r.get('altitudeReference'),r.get('heightReference')))
-    if len(found)!=1:return None,None
-    a,h,_,_=next(iter(found))
-    return (None,None) if a is not None and h is not None and h>a else (a,h)
+def _cotes(rows):
+    """(altitudeFt, heightFt) of a track from the readings that the reader gave it, each an integer from 0 to 60 000 feet or None.
+
+    The altitude (AMSL) and the height (AGL) are TWO attributes of the track (R6 lifted, 22 Dec 2026): each is kept as soon as it is read for THIS track, together or apart. A height that is not under the altitude
+    is read by no line (a row that says both, or the two values once they are put together: which of the two is wrong is not known, so neither is served). Two values of the SAME kind read for the same aircraft types and the
+    same hand are no choice to make: none is served. Values that differ by type or by hand belong to other attributes: the record has one cote, so none is put on it. Nothing is composed between two tracks
+    (the attachment is judged once, at the source)."""
+    def feet(v):
+        return v if type(v) is int and 0 <= v <= META_FEET else None
+
+    def listed(v):
+        return tuple(sorted(x for x in v if isinstance(x, str))) if isinstance(v, list) else ()
+
+    groups = {}
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict):
+            continue
+        a, h = feet(r.get('altitudeFt')), feet(r.get('heightFt'))
+        nothing = (a, h) == (None, None)
+        impossible = a is not None and h is not None and h >= a
+
+        if not nothing and not impossible:
+            seen = groups.setdefault((listed(r.get('aircraftTypes')), listed(r.get('hands'))), ([], []))
+            if a is not None:
+                seen[0].append(a)
+            if h is not None:
+                seen[1].append(h)
+
+    served = []
+    for alts, heights in groups.values():
+        a = alts[0] if len(set(alts)) == 1 else None
+        h = heights[0] if len(set(heights)) == 1 else None
+
+        if a is not None and h is not None and h >= a:
+            a = h = None
+
+        if (a, h) != (None, None):
+            served.append((a, h))
+
+    return served[0] if len(groups) == 1 and len(served) == 1 else (None, None)
 
 
 def vertical_of(metadata):
@@ -188,7 +218,7 @@ def meta_of(f):
     m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
     runways = sorted({r for r in m['runways'] if isinstance(r, str) and META_RUNWAY.fullmatch(r)}) if isinstance(m.get('runways'), list) else []
     rows = m.get('altitudes')
-    altitude,height=_height_summary(rows)
+    altitude,height=_cotes(rows)
     if altitude is not None and height is not None and height>altitude:altitude=height=None
     return {'runways': runways[:MAX_META_RUNWAYS], 'hands': _listed(m.get('hands'), META_HANDS), 'phase': m['phase'] if m.get('phase') in META_PHASES else 'unknown',
             'aircraftTypes': _listed(m.get('aircraftTypes'), META_TYPES), 'aircraftScope': m['aircraftScope'] if m.get('aircraftScope') in META_SCOPES else 'default-all',

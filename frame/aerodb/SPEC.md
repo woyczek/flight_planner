@@ -5213,10 +5213,14 @@ null/AGL/ASFC/AAL. aircraftBasis is caption/trace/unknown. A sole explicit
 trace category may qualify an otherwise untyped caption; categories are never
 unioned between independent legends. Source is exactly {sha256,page,box}, with
 a physical page 1..2000 and four finite PDF coordinates bounded to 10000.
-Unknown references stay null. The existing compact scalar pair is available
-only from one coherent observation; an altitude-only legend and a different
-height-only legend never form a pair, including when source fragments are
-grouped. Every typed observation survives child, parent, service and Map intake.
+Unknown references stay null. An altitude-only legend and a different
+height-only legend never form a PAIR OBSERVATION, including when source fragments are
+grouped. The compact scalar `altitudeFt` / `heightFt` of the track is another
+thing (the user, 22 Dec 2026: « on peut afficher une valeur, l'autre, ou les deux »):
+each is served as soon as it is read for the track, alone or together, by
+`pdf_vac_child._cotes` (see « The altitude (AMSL) and the height (AGL) of a track are
+TWO attributes »); two different values of one kind give none there, and the
+legends stay available apart, with their type and source, in verticalObservations. Every typed observation survives child, parent, service and Map intake.
 An exceeded observation budget prevents grouping rather than truncating facts.
 
 
