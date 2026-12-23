@@ -228,7 +228,7 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
 ## Sonderfälle
 
 - Ohne Luftfahrtbasis auf diesem Rechner kündigt der Bildschirm es an und bietet „Eine Basis aufbauen“ an, das Daten öffnet.
-- In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: zum Ansehen. Um einen Flug vorzubereiten, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
+- In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: Die Berechnung funktioniert hier als Luftlinie. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
 - **Ohne Datenblatt**: Die Berechnung beruht auf einer Schätzung des Typs, markiert „ungefähr“; importieren oder
   erstellen Sie so bald wie möglich ein Datenblatt.
 - **Ohne bekannten Verbrauch**: Die Berechnung sagt es, statt eine irreführende Null anzuzeigen.

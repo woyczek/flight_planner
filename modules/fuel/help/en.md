@@ -215,7 +215,7 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
 ## Special cases
 
 - Without an aeronautical base on this computer, the screen says so and offers “Build a base”, which opens Data.
-- On the online version (no launcher, no data access), the screen says “Online version: for looking around. To prepare a flight, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
+- On the online version (no launcher, no data access), the screen says “Online version: the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
 - **No sheet**: the quote rests on an estimate of the type, marked “approximate”; import or create a sheet as soon as
   you can.
 - **No known fuel flow**: the quote says so rather than showing a misleading zero.

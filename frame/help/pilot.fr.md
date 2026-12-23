@@ -275,7 +275,7 @@ altitudes et les distances à l’écran ; les niveaux restent des niveaux de vo
 ## Cas particuliers
 
 - Sans base aéronautique sur ce poste, l’écran l’annonce et propose « Construire une base », qui ouvre Données.
-- Sur la version en ligne (ni lanceur ni accès réglé), l’écran dit « Version en ligne : pour regarder. Pour préparer un vol, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d’installation, dans un nouvel onglet.
+- Sur la version en ligne (ni lanceur ni accès réglé), l’écran dit « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d’installation, dans un nouvel onglet.
 - **Sans fiche** : le devis repose sur une estimation du type, marquée « approché » ; importez ou créez une fiche dès
   que possible.
 - **Sans consommation connue** : le devis le dit plutôt que d’afficher un zéro trompeur.

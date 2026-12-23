@@ -145,7 +145,7 @@ Quand « Construire » finit, ou quand un téléchargement (procédures, VAC, un
 ## Cas particuliers
 
 - Sans base aéronautique sur ce poste, l'écran l'annonce ; sur un poste avec le lanceur, la base du pays de votre terrain habituel se construit d'elle-même, et « Construire une base » (qui ouvre Données) sert à préparer un autre pays ou à forcer une mise à jour.
-- Sur la version en ligne (ni lanceur ni accès réglé), l'écran dit « Version en ligne : pour regarder. Pour préparer un vol, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d'installation, dans un nouvel onglet.
+- Sur la version en ligne (ni lanceur ni accès réglé), l'écran dit « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d'installation, dans un nouvel onglet.
 - **Sans lanceur** : l'écran se lit de la même façon ; il montre ce qui est publié.
 - **Une lecture qui échoue** : la section le dit en une ligne, le reste de l'écran s'affiche.
 

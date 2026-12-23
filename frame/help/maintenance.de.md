@@ -145,7 +145,7 @@ Wenn « Construire » endet oder ein Download (Verfahren, VAC, ein Flugplatz) mi
 ## Sonderfälle
 
 - Ohne Luftfahrtbasis auf diesem Rechner kündigt der Bildschirm es an; auf einem Rechner mit Starter baut sich die Basis des Landes Ihres Heimatflugplatzes von selbst auf, und „Eine Basis aufbauen“ (das Daten öffnet) bereitet ein anderes Land vor oder erzwingt eine Aktualisierung.
-- In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: zum Ansehen. Um einen Flug vorzubereiten, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
+- In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: Die Berechnung funktioniert hier als Luftlinie. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
 - **Ohne Starter**: Der Bildschirm wird genauso gelesen; er zeigt, was veröffentlicht ist.
 - **Ein Lesevorgang schlägt fehl**: Der Abschnitt sagt es in einer Zeile, der Rest des Bildschirms wird gezeichnet.
 

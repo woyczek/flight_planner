@@ -122,7 +122,7 @@ When « Construire » ends, or when a download (procedures, VAC, one aerodrome) 
 ## Special cases
 
 - Without an aeronautical base on this computer, the screen says so; on a computer with the launcher, the base of the country of your home airfield builds itself, and “Build a base” (which opens Data) prepares another country or forces an update.
-- On the online version (no launcher, no data access), the screen says “Online version: for looking around. To prepare a flight, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
+- On the online version (no launcher, no data access), the screen says “Online version: the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
 - **Without a launcher**: the screen reads the same way; it shows what is published.
 - **A read that fails**: the section says so in one line, the rest of the screen is drawn.
 

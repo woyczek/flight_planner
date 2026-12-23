@@ -18,8 +18,8 @@
     // en ligne (ni lanceur ni accès réglé) : le devis marche (fiches d'exemple, terrains embarqués, ligne droite) ; le calcul d'une route (voies aériennes, départs et arrivées) se fait sur un ordinateur ; rien sur la météo tant qu'elle n'est pas établie (l'ergonome, 23 déc. 2026, à la place de « pour regarder »)
     online: [
       'Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.',
-      'Online version: the quote works here, along a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.',
-      'Online-Version: Die Berechnung funktioniert hier, auf der Geraden. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.',
+      'Online version: the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.',
+      'Online-Version: Die Berechnung funktioniert hier als Luftlinie. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.',
       'Versión en línea: el cálculo funciona aquí, en línea recta. Para calcular una ruta, con las aerovías, las salidas y las llegadas, instale la suite en un ordenador.'
     ]
   };

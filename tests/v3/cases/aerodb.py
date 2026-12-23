@@ -37174,8 +37174,8 @@ def k2644(c):
     text = o.get('text') or []
     c.eq(len(text), 4, 'the sentence is written in the four languages', what='four')
     want = (('Version en ligne', 'le devis marche ici', 'en ligne droite', 'calculer une route, avec les voies aériennes, les départs et les arrivées', 'installez la suite sur un ordinateur'),
-            ('Online version', 'the quote works here', 'along a straight line', 'calculate a route, with the airways, the departures and the arrivals', 'install the suite on a computer'),
-            ('Online-Version', 'Die Berechnung funktioniert hier', 'auf der Geraden', 'eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren', 'installieren Sie die Suite auf einem Computer'),
+            ('Online version', 'the quote works here', 'in a straight line', 'calculate a route, with the airways, the departures and the arrivals', 'install the suite on a computer'),
+            ('Online-Version', 'Die Berechnung funktioniert hier', 'als Luftlinie', 'eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren', 'installieren Sie die Suite auf einem Computer'),
             ('Versión en línea', 'el cálculo funciona aquí', 'en línea recta', 'calcular una ruta, con las aerovías, las salidas y las llegadas', 'instale la suite en un ordenador'))
     gone = ('pour regarder', 'pour préparer un vol', 'for looking around', 'to prepare a flight', 'zum Ansehen', 'einen Flug vorzubereiten', 'para mirar', 'para preparar un vuelo')
     for lang, t, words in zip(('fr', 'en', 'de', 'es'), text, want):

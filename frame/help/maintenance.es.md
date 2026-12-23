@@ -145,7 +145,7 @@ Cuando termina « Construire », o cuando una descarga (procedimientos, VAC, un 
 ## Casos particulares
 
 - Sin base aeronáutica en este equipo, la pantalla lo anuncia; en un equipo con el lanzador, la base del país de su aeródromo habitual se construye sola, y «Construir una base» (que abre Datos) sirve para preparar otro país o para forzar una actualización.
-- En la versión en línea (sin lanzador ni acceso configurado), la pantalla dice «Versión en línea: para mirar. Para preparar un vuelo, instale la suite en un ordenador.» y propone «Cómo instalar la suite (en inglés)», la guía de instalación, en una pestaña nueva.
+- En la versión en línea (sin lanzador ni acceso configurado), la pantalla dice «Versión en línea: el cálculo funciona aquí, en línea recta. Para calcular una ruta, con las aerovías, las salidas y las llegadas, instale la suite en un ordenador.» y propone «Cómo instalar la suite (en inglés)», la guía de instalación, en una pestaña nueva.
 - **Sin lanzador**: la pantalla se lee igual; muestra lo que está publicado.
 - **Una lectura que falla**: la sección lo dice en una línea y el resto de la pantalla se dibuja.
 
