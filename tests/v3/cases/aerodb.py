@@ -37907,6 +37907,12 @@ def k2640(c):
     }""")
     c.eq(r['out'], {'absent': 'absent', 'data': 'data', 'write': 'ecriture', 'text': 'launcher', 'message': 'launcher', 'bare': 'launcher', 'sync': ['error', 'failed']},
          'the answers of the launcher reach the screen as CODES of a closed list (the text of the launcher and the text of an exception stay out of it)', what='codes')
+    src = (ROOT / 'frame' / 'aerodb' / 'lnmperf.js').read_text(encoding='utf-8')
+    c.ok('m: r.error' not in src and 'm: s.message' not in src, 'raw', 'the screen never receives a code as its text: `T.failed` gets the WORDS of the code (the launcher gives the code, the screen has the words)')
+    codes = re.search(r"ERR_CODES = \[([^\]]*)\]", src).group(1).replace("'", '').replace(' ', '').split(',')
+    block = src[src.index('    why: {'):src.index('\n    failed: [')]
+    words = {k: len(re.findall(r"'[^']+'", m.group(1))) for k in codes if k not in ('absent', 'data') for m in [re.search(k + r": \[([^\]]*)\]", block)] if m}
+    c.eq(words, {k: 4 for k in codes if k not in ('absent', 'data')}, 'every code of the closed list (but absent and data, which have their own sentence) has its words in the four languages', what='words')
 
 
 @case('K2641', 'The UK military AIP (ENR 5.2) is read by an ISOLATED, bounded child, never inside the launcher (the third audit of Sécurisation, 23 Dec 2026, n° 1: a 97-byte file made the launcher freeze, at every restart): an invented PDF whose stream makes the old regex exponential is given up after the time ceiling, the file stays on the disk, the screen gets a FIXED sentence (no exception text), the launcher answers; a good invented PDF gives the SAME three results and the same edition as the in-process reader; the answer of the child is re-checked',

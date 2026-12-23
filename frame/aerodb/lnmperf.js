@@ -106,6 +106,21 @@
     done: ['Fiches et fichiers .lnmperf comparés.', 'Sheets and .lnmperf files compared.', 'Profile und .lnmperf-Dateien verglichen.',
       'Fichas y archivos .lnmperf comparados.'
     ],
+    // les mots des codes de ERR_CODES (le lanceur donne le code, l'écran a les mots ; absent et data ont leur propre phrase)
+    why: {
+      launcher: ['le lanceur ne répond pas', 'the launcher does not answer', 'der Starter antwortet nicht', 'el lanzador no responde'],
+      nosim: ['réglage refusé par le lanceur d’essai', 'setting refused by the test launcher',
+        'Einstellung vom Testlauf-Starter abgelehnt', 'ajuste rechazado por el lanzador de prueba'
+      ],
+      ecriture: ['écriture impossible (fichier occupé ?)', 'write impossible (file busy?)', 'Schreiben nicht möglich (Datei belegt?)',
+        'escritura imposible (¿archivo ocupado?)'
+      ],
+      read: ['lecture d’un fichier impossible', 'a file cannot be read', 'eine Datei ist nicht lesbar', 'no se puede leer un archivo'],
+      write: ['écriture d’un fichier impossible', 'a file cannot be written', 'eine Datei ist nicht schreibbar',
+        'no se puede escribir un archivo'
+      ],
+      failed: ['erreur du service', 'service error', 'Dienstfehler', 'error del servicio']
+    },
     failed: ['Synchronisation .lnmperf impossible : {m}', '.lnmperf synchronisation failed: {m}',
       '.lnmperf-Abgleich fehlgeschlagen: {m}',
       'Sincronización .lnmperf imposible: {m}'
@@ -636,7 +651,7 @@ ${f.suggestions?.length ? `<p class="f-muted">${esc(t(T.found))}</p><div class="
         if (act === 'save' || act === 'off') {
           const r = await setFolder(act === 'off' ? '' : input.value);
           if (!r.ok) return notify(t(r.error === 'absent' ? T.absent : r.error === 'data' ? T.dataRefused : T.failed, {
-            m: r.error
+            m: t(T.why[r.error] || T.why.failed)
           }), 'err');
           if (act === 'off') input.value = '';
           emit({
@@ -650,7 +665,7 @@ ${f.suggestions?.length ? `<p class="f-muted">${esc(t(T.found))}</p><div class="
         // « Exporter les fiches » : l'export seul (SOG-0023, § 10.35) ; un fichier changé dans Little Navmap est dit, jamais repris
         const s = await exportNow();
         if (s.state === 'error') notify(t(T.failed, {
-          m: s.message
+          m: t(T.why[s.message] || T.why.failed)
         }), 'warn');
         else if (s.state !== 'off') notify(t(T.exported), 'info');
       });
