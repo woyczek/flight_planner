@@ -5863,7 +5863,7 @@ def _chart_review_batch(td):
     return data, name
 
 
-@case('K2572', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): the route of the chart workbench on the launcher (/__setup/chart-review/…, the handler of the user\'s own vac_server) renders to the page NO exception text and NO path of the workstation — an error that carried `str(exc)` (a 400 from a ValueError, a 500 from an OSError) is answered with a CODE of the closed list (FAULTS: `invalid`, `failed`) and the constant sentence of that code; the cleaned text goes to the console of the launcher',
+@case('K2670', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): the route of the chart workbench on the launcher (/__setup/chart-review/…, the handler of the user\'s own vac_server) renders to the page NO exception text and NO path of the workstation — an error that carried `str(exc)` (a 400 from a ValueError, a 500 from an OSError) is answered with a CODE of the closed list (FAULTS: `invalid`, `failed`) and the constant sentence of that code; the cleaned text goes to the console of the launcher',
       'K', static=True, tags=('launcher',),
       rule='ALPHA 7 (the ergonomist, 22 Dec 2026): a code of a closed list and a constant sentence, never the text of an exception or a path; tools/report-vfr/vac_server.py is the user\'s file, so the boundary (tools/launch.py) closes it')
 def k2572(c):
@@ -5890,7 +5890,7 @@ def k2572(c):
         c.ok(len(said) == 2 and all(secret in m for m in said) and not any(str(Path(td).resolve()) in m for m in said), str(said)[:300], 'the console of the launcher has the detail of each failure, cleaned of the path of the workstation')
 
 
-@case('K2573', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): what the route of the chart workbench answers when nothing failed is unchanged — the page, a retained original (bytes and length), the constant refusals (403, 404, 409) as written by the handler — and the write that succeeds keeps its fields (`revision`, `patch`, `savedPoints`, `savedFields`) with the path of the file written given relative to the data folder (« data/… »), never as a path of the workstation',
+@case('K2671', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): what the route of the chart workbench answers when nothing failed is unchanged — the page, a retained original (bytes and length), the constant refusals (403, 404, 409) as written by the handler — and the write that succeeds keeps its fields (`revision`, `patch`, `savedPoints`, `savedFields`) with the path of the file written given relative to the data folder (« data/… »), never as a path of the workstation',
       'K', static=True, tags=('launcher',),
       rule='ALPHA 7: closing the leak at the boundary changes no success; `path` stays for the line « Écrit : … » of the workbench, as `data/local/chart-review/corrections/<ICAO>.json`')
 def k2573(c):
@@ -5937,7 +5937,7 @@ def _chart_review_fake(L, td, status, header, body, ctype='application/json; cha
         return _chart_review_ask(L, td, '/__setup/chart-review/api/ad/LFXX', said=[])
 
 
-@case('K2574', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): an answer of the chart workbench that DECLARES JSON but is not readable (a 400 whose body is a text) is passed on as it is — the page receives an answer, the handler of the launcher raises nothing — and no answer is invented in its place',
+@case('K2672', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): an answer of the chart workbench that DECLARES JSON but is not readable (a 400 whose body is a text) is passed on as it is — the page receives an answer, the handler of the launcher raises nothing — and no answer is invented in its place',
       'K', static=True, tags=('launcher',),
       rule='Sécurisation, 23 Dec 2026: `json.loads` of an unreadable body cut the connection; the raw answer goes through unchanged')
 def k2574(c):
@@ -5950,7 +5950,7 @@ def k2574(c):
                 c.eq((st, got, hd.get('content-length')), (status, body, str(len(body))), 'the raw answer reaches the page unchanged (status, bytes, length)', what=f'unreadable {status} {body[:6]!r}')
 
 
-@case('K2578', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): the boundary of the chart workbench reads the headers of the answer without regard to case — a `content-length` or `content-type` in lower case still has its length rewritten when the 400 / 500 answer is replaced by its code, so the page never receives a length that is not the one of the body',
+@case('K2673', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): the boundary of the chart workbench reads the headers of the answer without regard to case — a `content-length` or `content-type` in lower case still has its length rewritten when the 400 / 500 answer is replaced by its code, so the page never receives a length that is not the one of the body',
       'K', static=True, tags=('launcher',),
       rule='headers are case-insensitive (RFC 9110); vac_server writes `Content-Length` but the boundary must not depend on it')
 def k2578(c):
