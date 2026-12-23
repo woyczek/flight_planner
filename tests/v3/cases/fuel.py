@@ -17728,7 +17728,7 @@ def k2017(c):
     # 3. a refused computation: the previous result goes, the cause takes its place
     st['delay'], st['delay_alt'] = 0, 0
     # a launcher fault in the shape of the launcher (its closed `code`, an English text beside it: tools/launch.py FAULTS)
-    st['extra'] = {'ok': False, 'code': 'invalid', 'reason': 'invalid', 'message': 'Route impossible entre ces deux terrains.'}
+    st['extra'] = {'ok': False, 'code': 'failed', 'reason': 'failed', 'message': 'Route impossible entre ces deux terrains.'}
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!document.querySelector('{FUEL} [data-rbusy]')", timeout=10000, what='the answer of the refused computation')
     g = c.js(_K2017_GEO)

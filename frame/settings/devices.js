@@ -62,7 +62,21 @@
       'Code für {n}, 10 Minuten und nur einmal gültig, im lokalen Netz wie über das Relais — geben Sie ihn dem Piloten: Er gibt ihn auf der Kopplungsseite ein.',
       'Código para {n}, válido 10 minutos y una sola vez, en la red local como por el relé — déselo al piloto: lo introduce en la página de vinculación.'
     ],
-    failed: ['Refusé : {m}', 'Refused: {m}', 'Abgelehnt: {m}', 'Rechazado: {m}']
+    // le statut au plus, jamais la phrase du lanceur (une réponse sans code de la liste ne dessine aucun texte du lanceur)
+    failed: ['Refusé : {m}', 'Refused: {m}', 'Abgelehnt: {m}', 'Rechazado: {m}'],
+    refusedBare: ['Refusé.', 'Refused.', 'Abgelehnt.', 'Rechazado.'],
+    // l'identifiant réservé (ANON, quelle que soit la casse) : la phrase vient SOUS le champ marqué, en encre ordinaire ; {x} : la saisie en majuscules
+    reservedTri: ['{x} est réservé : indiquez le trigramme du pilote.', '{x} is reserved: enter the pilot’s trigram.',
+      '{x} ist reserviert: Geben Sie das Kürzel des Piloten an.',
+      '{x} está reservado: indique el trigrama del piloto.'
+    ],
+    // la ligne d'un appareil appairé sous ANON avant la règle (l'ergonome, 23 déc. 2026) : la cause, la sortie, et ce qu'il garde ; en encre ordinaire
+    reservedDevice: [
+      '{x} est réservé : cet appareil ne synchronise plus. Révoquez-le, puis appairez-le sous le trigramme de son pilote, puis réglez ce trigramme sur l’appareil (Réglages › Identité). Ce qu’il n’a pas encore envoyé reste sur lui.',
+      '{x} is reserved: this device no longer synchronises. Revoke it, then pair it again under its pilot’s trigram, then set that trigram on the device (Settings › Identity). What it has not sent yet stays on it.',
+      '{x} ist reserviert: Dieses Gerät synchronisiert nicht mehr. Widerrufen Sie es, koppeln Sie es dann unter dem Kürzel seines Piloten neu und legen Sie dieses Kürzel auf dem Gerät fest (Einstellungen › Identität). Was es noch nicht gesendet hat, bleibt auf ihm.',
+      '{x} está reservado: este dispositivo ya no sincroniza. Revóquelo, vincúlelo de nuevo con el trigrama de su piloto y establezca ese trigrama en el dispositivo (Ajustes › Identidad). Lo que aún no ha enviado se queda en él.'
+    ]
   };
   const TRI = /^[A-Z0-9]{2,5}$/;
 
@@ -76,9 +90,22 @@
       return;
     }
     const day = iso => iso ? FrameDayText(String(iso).slice(0, 10), t) : '';
-    const refused = (v, act) => window.SogSettingsKit.faultLine(ctx, t, v, act) ?? t(T.failed, {
-      m: v?.message || v?.status || ''
-    });
+    const refused = (v, act) => window.SogSettingsKit.faultLine(ctx, t, v, act) ?? (v?.status ? t(T.failed, {
+      m: v.status
+    }) : t(T.refusedBare));
+    // un champ MARQUÉ (frame/design/primitives.css : .f-bad) et sa phrase dessous, en encre ordinaire (.f-field-say) ; la saisie est gardée ; marquer ne fait rien de plus s'il l'est déjà
+    const mark = (input, say, text) => {
+      if (input.getAttribute('aria-invalid') !== 'true') input.setAttribute('aria-invalid', 'true');
+      input.classList.add('f-bad');
+      if (say.textContent !== text) say.textContent = text;
+      input.addEventListener('input', () => {
+        input.removeAttribute('aria-invalid');
+        input.classList.remove('f-bad');
+        say.textContent = '';
+      }, {
+        once: true
+      });
+    };
     async function draw(fresh = null) {
       const s = await R.call('devices');
       if (!view.isConnected) return;
@@ -97,11 +124,11 @@
         <h3>${esc(t(K.lanDevices))}</h3>${devs.length ? `<ul class="f-list" data-devices-list>${devs.map(d => `<li data-device="${esc(d.id)}" data-channel="${esc(d.channel)}">${who(d)} ${esc(d.label)}
           <span class="f-tag" data-channel-name>${esc(t(T.channels[d.channel] || [d.channel, d.channel, d.channel, d.channel]))}</span>
           <span class="f-muted">${esc([t(T.since, { d: day(d.at) }), d.last ? t(K.used, { d: day(d.last) }) : '', d.expires ? t(K.expires, { d: day(d.expires) }) : ''].filter(Boolean).join(' · '))}</span>
-          <button type="button" data-act="revoke" data-id="${esc(d.id)}" data-name="${esc(d.trigram || t(K.lanConsole))}">${esc(t(K.revoke))}</button></li>`).join('')}</ul>
+          <button type="button" data-act="revoke" data-id="${esc(d.id)}" data-name="${esc(d.trigram || t(K.lanConsole))}">${esc(t(K.revoke))}</button>${/^anon$/i.test(String(d.trigram || '')) ? `<p class="f-field-say" data-reserved-device>${esc(t(T.reservedDevice, { x: String(d.trigram).toUpperCase() }))}</p>` : ''}</li>`).join('')}</ul>
           <div class="f-row">${tris.map(x => `<button type="button" data-act="revokeAll" data-name="${esc(x)}">${esc(t(T.revokeAll))} (${esc(x)})</button>`).join('')}</div>` : `<p class="f-muted">${esc(t(T.none))}</p>`}
         <h3>${esc(t(T.code))}</h3>
         <label class="f-field">${esc(t(K.cfgPilot))}<input data-f="tri" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5"></label>
-        <p class="f-msg" data-msg></p><div class="f-row"><button type="button" class="primary" data-act="make">${esc(t(T.make))}</button></div>`;
+        <p class="f-msg f-field-say" data-msg></p><div class="f-row"><button type="button" class="primary" data-act="make">${esc(t(T.make))}</button></div>`;
       // le code ne vit que dans ce dessin : effacé en quittant l'écran ou au dessin suivant, jamais gardé
       if (fresh) {
         const wipe = () => {
@@ -145,6 +172,21 @@
             id: b.dataset.id,
             trigram: tri
           });
+          if (v?.code === 'reserved') {
+            const inp = body.querySelector(`[data-f="name"][data-id="${CSS.escape(b.dataset.id)}"]`),
+              li = inp.closest('li');
+            let say = li.querySelector('[data-say]');
+            if (!say) {
+              say = document.createElement('p');
+              say.className = 'f-field-say';
+              say.dataset.say = '';
+              say.setAttribute('role', 'status');
+              li.append(say);
+            }
+            return mark(inp, say, t(T.reservedTri, {
+              x: tri
+            }));
+          }
           if (v?.ok === false) return ctx.notify?.(refused(v, 'devName'), 'err');
           ctx.notify?.(t(T.named, {
             n: tri
@@ -158,6 +200,9 @@
           const v = await R.call('devices', {
             trigram: tri
           });
+          if (v?.code === 'reserved') return mark(body.querySelector('[data-f=tri]'), msg, t(T.reservedTri, {
+            x: tri
+          }));
           if (v?.ok === false) return void(msg.textContent = refused(v, 'devCode'));
           return draw(v);
         }

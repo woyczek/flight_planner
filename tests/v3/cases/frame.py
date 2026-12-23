@@ -23774,23 +23774,28 @@ def k2328(c):
     c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
     got = json.loads(out.stdout)
     A = ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave']
-    c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed', 'shelf-failed'], 'the closed list of codes, in the launcher\'s order, then the refusal of the publication guard (A1d)', what='codes')
+    c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed', 'reserved', 'shelf-failed'], 'the closed list of codes, in the launcher\'s order, then the refusal of the publication guard (A1d)', what='codes')
     fr = {'denied': f'L’enregistrement de la clé{NB}: accès refusé à un fichier de ce poste.', 'missing': f'L’enregistrement de la clé{NB}: un fichier ou un dossier manque.',
-          'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'}
-    fr['failed'] = fr['invalid']
+          'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: une valeur saisie n’est pas acceptée. Vérifiez la saisie.',
+          'reserved': f'L’enregistrement de la clé n’a pas abouti{NB}: un identifiant saisi est réservé. Choisissez-en un autre.'}
+    fr['failed'] = f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'
     fr['shelf-failed'] = f'L’enregistrement de la clé n’a pas abouti{NB}: rien n’a été envoyé. Le détail est dans la fenêtre noire du lanceur.'   # A1d (the ergonomist, 30 Dec 2026): the send stopped before it left
     for code, row in got['rows'].items():
         c.eq(len(row), 4, f'{code}: one sentence per language', what=f'{code} rank')
         c.eq(row[0], fr[code], f'{code}: the French sentence of the ergonomist, the action first', what=f'{code} fr')
         c.ok(all(a in r for a, r in zip(A, row)), str(row), f'{code}: every language names the action of the screen')
         c.eq([b for b in banned for r in row if b.lower() in r.lower()], [], f'{code}: none of the launcher\'s English sentences, in any language', what=f'{code} no launcher text')
-    c.ok(got['rows']['invalid'] == got['rows']['failed'], str(got['rows']['invalid']), 'invalid and failed say the same: an error of the launcher, the detail is in the Journal')
+    # a REFUSAL is not a breakdown (the ergonomist, 23 Dec 2026): « invalid » says the cause then the way out, never « erreur du lanceur » nor the black window; only the real breakdown (failed) keeps them
+    for k in ('invalid', 'reserved'):
+        c.ok(not any(re.search(r'erreur|fenêtre noire|launcher|black window|Starter|Fenster|lanzador|ventana', r) for r in got['rows'][k]), str(got['rows'][k]), f'{k}: neither « erreur du lanceur » nor the black window, in any language')
+    c.eq(got['rows']['invalid'][1:], [A[1] + ' did not complete: a value you entered is not accepted. Check what you entered.', A[2] + ' ist nicht gelungen: Ein eingegebener Wert wird nicht akzeptiert. Prüfen Sie Ihre Eingabe.',
+                                      A[3] + ' no se completó: un valor introducido no se acepta. Revise lo que ha introducido.'], 'invalid: the cause then the way out, in en, de, es', what='invalid words')
     c.eq(got['rows']['failed'][1:], [A[1] + ' did not complete: launcher error. The detail is in the launcher’s black window.', A[2] + ' ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
                                     A[3] + ' no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'], 'invalid and failed: the detail is in the launcher\'s window — « la fenêtre noire », the word of the installation tutorial — in each language', what='window')
     c.eq(got['paired'][0], f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est sur le poste du lanceur.', 'a paired device has no launcher window: the detail is on the launcher\'s workstation', what='paired fr')
     c.ok(all(a in r for a, r in zip(A, got['paired'])) and 'workstation' in got['paired'][1] and 'Rechner' in got['paired'][2] and 'equipo' in got['paired'][3] and not any('Fenster' in r or 'window' in r or 'ventana' in r for r in got['paired'][1:]), str(got['paired']), 'paired: the workstation, in each language, no window')
     c.ok(got['pairedNet'][0] == 'GitLab ne répond pas.' and got['pairedDenied'] == got['rows']['denied'], str((got['pairedNet'], got['pairedDenied'])), 'paired changes only the sentence that points to the detail')
-    c.eq(len({tuple(v) for v in got['rows'].values()}), 5, 'denied, missing, network, « error of the launcher » and « nothing was sent » are five different sentences', what='distinct')
+    c.eq(len({tuple(v) for v in got['rows'].values()}), 7, 'the seven codes say seven different sentences', what='distinct')
     c.eq(got['site'][0], 'GitLab ne répond pas.', 'network with the site named: « {site} ne répond pas. »', what='site fr')
     c.ok(len(got['site']) == 4 and all('GitLab' in r for r in got['site']) and not any(a in r for a, r in zip(A, got['site'])), str(got['site']), 'network with the site named: the site, in each language, and no action')
     for k, row in got['odd'].items():
@@ -23842,6 +23847,82 @@ def k2329(c):
         c.ok(norm(expected[code][c.lang]) in words, words, f'{code}: the sentence of the code, in the language of the run')
         c.ok(norm(action) in words, words, f'{code}: the action of the screen is named')
         c.eq(message in c.text('body'), False, f'{code}: the launcher\'s English sentence is nowhere on the screen', what=f'{code} no launcher text')
+    c.check_errors()
+
+@case('K3386', 'Settings › Devices, the reserved identifier (« anon », « Anon », « ANON »): the launcher answers the closed code `reserved`; the field at fault is MARKED (the common class .f-bad, aria-invalid, the border in --sog-err), what was typed is kept, the sentence comes UNDER it in ordinary ink (« ANON est réservé : indiquez le trigramme du pilote. »), and the row of an old device paired under ANON says the cause, the way out and what it keeps, no floating note, nothing paired, never the launcher\'s sentence; and a refusal without a code says the status at most', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher', 'settings'),
+      rule="The ergonomist (relay), 23 Dec 2026: ANON is reserved; no test in the field, the launcher gives `reserved` (400), the screen has the words; the field is marked and the typing kept; `v.message` leaves devices.js (a free sentence of the launcher on the screen, against K2537)")
+def k3386(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    table = {'routes': [{'method': m, 'path': '/__setup/' + p, 'public': 'poste', 'relay': False} for m, p in (('GET', 'devices'), ('POST', 'devices'), ('POST', 'devices/revoke'), ('POST', 'devices/name'))]}
+    posts = []
+    leak = 'LANCEUR-PHRASE-ANGLAISE'
+    said = {'body': {'ok': False, 'code': 'reserved', 'message': 'This identifier is reserved.'}}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        if path.endswith('/__setup/devices') and route.request.method == 'POST' or path.endswith('/__setup/devices/name'):
+            posts.append(path)
+            return route.fulfill(status=400, content_type='application/json', body=json.dumps(said['body']))
+        if path.endswith('/__setup/devices'):
+            body = {'devices': [{'id': 'd1', 'trigram': '', 'label': 'console', 'channel': 'lan', 'at': '2026-12-01T10:00:00Z'}, {'id': 'd2', 'trigram': 'Anon', 'label': 'téléphone', 'channel': 'lan', 'at': '2026-11-01T10:00:00Z'}], 'pending': [], 'lan': {'on': False}, 'relay': {'on': False, 'host': ''}}
+        else:
+            body = status if path.endswith('/__setup/status') else table if path.endswith('/__setup/routes') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    code = name = ['ANON est réservé : indiquez le trigramme du pilote.', 'ANON is reserved: enter the pilot’s trigram.', 'ANON ist reserviert: Geben Sie das Kürzel des Piloten an.', 'ANON está reservado: indique el trigrama del piloto.'][i]
+    row = ['ANON est réservé : cet appareil ne synchronise plus. Révoquez-le, puis appairez-le sous le trigramme de son pilote, puis réglez ce trigramme sur l’appareil (Réglages › Identité). Ce qu’il n’a pas encore envoyé reste sur lui.',
+           'ANON is reserved: this device no longer synchronises. Revoke it, then pair it again under its pilot’s trigram, then set that trigram on the device (Settings › Identity). What it has not sent yet stays on it.',
+           'ANON ist reserviert: Dieses Gerät synchronisiert nicht mehr. Widerrufen Sie es, koppeln Sie es dann unter dem Kürzel seines Piloten neu und legen Sie dieses Kürzel auf dem Gerät fest (Einstellungen › Identität). Was es noch nicht gesendet hat, bleibt auf ihm.',
+           'ANON está reservado: este dispositivo ya no sincroniza. Revóquelo, vincúlelo de nuevo con el trigrama de su piloto y establezca ese trigrama en el dispositivo (Ajustes › Identidad). Lo que aún no ha enviado se queda en él.'][i]
+    c.open('devices', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-devices] [data-f=tri]')", what='the screen is drawn')
+    probe = """(sel) => { const e = document.querySelector(sel), cs = getComputedStyle(e), t = document.createElement('i'); t.style.color = 'var(--sog-err)'; document.body.append(t); const err = getComputedStyle(t).color; t.remove();
+      return { value: e.value, invalid: e.getAttribute('aria-invalid'), bad: e.classList.contains('f-bad'), border: cs.borderTopColor === err, shadow: cs.boxShadow !== 'none' } }"""
+    c.eq([norm(c.text('[data-reserved-device]')), c.count('[data-reserved-device]'), c.js("() => document.querySelector('[data-reserved-device]').hasAttribute('data-kind')")], [norm(row), 1, False],
+         'the row of an old device paired under ANON says the cause, the way out and what it keeps, in ordinary ink, once', what='ANON row')
+    for typed in ('anon', 'Anon', 'ANON'):
+        c.js("() => { const e = document.querySelector('[data-f=tri]'); e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })) }")
+        c.js("(v) => { const e = document.querySelector('[data-f=tri]'); e.value = v }", typed)
+        c.tap('[data-act="make"]')
+        c.until("!!document.querySelector('[data-msg]')?.textContent", what=f'the sentence under the field ({typed})')
+        c.eq(norm(c.text('[data-msg]')), code, f'« {typed} »: the sentence under the code field, ordinary ink', what=f'{typed} sentence')
+        got = c.js(probe, '[data-f=tri]')
+        c.eq([got['value'], got['invalid'], got['bad'], got['border'], got['shadow']], [typed, 'true', True, True, True], f'« {typed} »: the field is marked (class, aria-invalid, the border in --sog-err) and the typing kept', what=f'{typed} field')
+        c.eq(c.js("() => document.querySelector('[data-msg]').hasAttribute('data-kind')"), False, 'the sentence is in ordinary ink (no coloured kind)', what='ordinary ink')
+        c.eq(c.count('[data-devices-new]'), 0, 'nothing is paired: no code is shown', what='no code')
+    c.eq(c.js("() => !!document.querySelector('[data-f=tri]').closest('.f-field') && [...document.querySelectorAll('.f-note, [data-note]')].filter(n => n.getClientRects().length).length"), 0, 'no floating note', what='no note')
+    # the name of a device of the console: the same, under the field
+    c.tap('[data-act="name"]')
+    c.until("!!document.querySelector('[data-f=name]')", what='the name field')
+    c.js("() => { document.querySelector('[data-f=name]').value = 'aNoN' }")
+    c.tap('[data-act="nameOk"]')
+    c.until("!!document.querySelector('[data-say]')?.textContent", what='the sentence under the name field')
+    c.eq(norm(c.text('[data-say]')), name, 'the name: the sentence under the field, « un autre nom »', what='name sentence')
+    got = c.js(probe, '[data-f=name]')
+    c.eq([got['value'], got['invalid'], got['bad'], got['border']], ['aNoN', 'true', True, True], 'the name field is marked and the typing kept', what='name field')
+    c.js("() => { const e = document.querySelector('[data-f=name]'); e.value = 'AN'; e.dispatchEvent(new Event('input', { bubbles: true })) }")
+    c.eq(c.js("() => [document.querySelector('[data-f=name]').hasAttribute('aria-invalid'), document.querySelector('[data-say]').textContent]"), [False, ''], 'typing again clears the mark and the sentence', what='cleared')
+    c.eq('This identifier' in c.text('body'), False, 'the launcher\'s sentence is nowhere on the screen', what='no launcher text')
+    # a code the screen does not know yet (a launcher newer than the page), and a reply without a code (an older launcher): never the launcher's sentence (the relay, 23 Dec 2026)
+    for body in ({'ok': False, 'code': 'zz-future', 'message': leak}, {'ok': False, 'message': leak}):
+        said['body'] = body
+        c.js("() => { const e = document.querySelector('[data-f=tri]'); e.value = 'XYZ' }")
+        before = len(posts)
+        c.tap('[data-act="make"]')
+        for _ in range(50):
+            if len(posts) > before:
+                break
+            c.page.wait_for_timeout(100)
+        c.page.wait_for_timeout(400)
+        c.ok(len(posts) == before + 1 and bool(c.js("() => document.querySelector('[data-msg]')?.textContent")), str(len(posts)), 'the refusal was asked and something is said')
+        c.eq([leak in c.text('body'), c.count('[data-devices-new]')], [False, 0], f'{body.get("code", "no code")}: the launcher\'s sentence is nowhere, nothing is paired', what='unknown code')
+    c.eq(len(posts), 6, 'the launcher was asked three times for a code and once for a name, then twice for the unknown refusals (nothing is tested in the field)', what='posts')
+    src = (ROOT / 'frame' / 'settings' / 'devices.js').read_text(encoding='utf-8')
+    c.ok('.message' not in re.sub(r'//[^\n]*', '', src), 'message', 'devices.js never reads a sentence of the launcher (`.message`): a refusal without a code says the status at most')
+    css = (ROOT / 'frame' / 'design' / 'primitives.css').read_text(encoding='utf-8')
+    c.ok('.f-bad' in css and 'aria-invalid="true"' in css and '--sog-err' in css, 'css', 'the common class of the marked fields is in the design (the border in --sog-err)')
     c.check_errors()
 
 

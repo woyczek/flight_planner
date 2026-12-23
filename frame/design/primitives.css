@@ -247,6 +247,17 @@ textarea[readonly]:not(:disabled) {
 .f-err {
   color: var(--sog-err)
 }
+/* un champ MARQUÉ : la valeur saisie est refusée ; la classe commune est .f-bad (ou aria-invalid="true", que posent déjà les champs qui le disent : home_field) ; le bord et un filet en --sog-err, jamais la couleur seule : la phrase qui explique vient dessous, en encre ordinaire (.f-field-say) */
+.f-bad,
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--sog-err);
+  box-shadow: 0 0 0 1px var(--sog-err)
+}
+.f-field-say {
+  margin: 4px 0 0
+}
 
 /* ---- section repliée : la ligne de titre entière est la cible (44 px), chevron du cadre */
 summary {
