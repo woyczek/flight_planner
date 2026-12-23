@@ -1,0 +1,170 @@
+# Build farm, desktop (docs/technique/BUILD_FARM.md): the V3 Pilot application in its Tauri 2 shell (desktop/), built
+# for Windows, Linux and macOS and left as workflow artifacts for 7 days. Nothing is published or released.
+#  - what the shell carries is the include list of desktop/stage_web.py, embedded in the executable, and nothing
+#    else: no data, no launcher; the page gets no native access (no capability, no plugin, no updater);
+#  - the bundles are UNSIGNED: no certificate, no notarisation, and no step that touches the macOS quarantine;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
+#    the Rust and npm dependencies are the locked ones (Cargo.lock, package-lock.json).
+# Runs on demand (Actions > Bureau (appli) > Run workflow) and on a push to the farm's own branch that touches the
+# shell. Never on v3, essai, develop or a tag.
+name: Bureau (appli)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/ferme-builds-82648c']
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'desktop/**'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  bundle:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-2025
+            args: ''
+            target_dir: desktop/src-tauri/target/release
+          - os: linux
+            runner: ubuntu-22.04
+            args: ''
+            target_dir: desktop/src-tauri/target/release
+          - os: macos
+            runner: macos-15
+            args: '--target universal-apple-darwin'
+            target_dir: desktop/src-tauri/target/universal-apple-darwin/release
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      TAURI_ARGS: ${{ matrix.args }}
+      TARGET_DIR: ${{ matrix.target_dir }}
+      SHELL_OS: ${{ matrix.os }}
+    steps:
+      # only what the shell carries and what builds it (the scope of desktop/stage_web.py, which refuses a carried
+      # file absent from this list): the rest of the repository is not even on the runner
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /frame/
+            /modules/
+            /assets/
+            /config/
+            /docs/tutorial/
+            /docs/VERSION.md
+            /LICENSE.md
+            /LICENSES/
+            /mobile/
+            /desktop/
+            /shared/airac.js
+            /shared/carto/aero_symbols.js
+            /shared/sia_base.js
+            /tools/build_pages.py
+            /tools/version_stamps.py
+            /tools/csp_policy.py
+            /tools/publish_dist.py
+      - name: Git LFS files of the carried folders only
+        run: |
+          git lfs install --local
+          git lfs pull --include="frame/**,modules/**,assets/**,docs/tutorial/**"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Stage the application (include list) and check it
+        run: |
+          python desktop/stage_web.py check-conf
+          python desktop/stage_web.py stage desktop/web
+      - name: System libraries of the Linux webview (Ubuntu archive)
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
+      - name: Rust toolchain (the runner's rustup, stable)
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          if [ "$SHELL_OS" = macos ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
+          rustc --version && cargo --version
+      - name: Tauri CLI and icons (from assets/favicon-flight.svg)
+        working-directory: desktop
+        run: |
+          npm ci
+          npx --no-install tauri icon ../assets/favicon-flight.svg --output src-tauri/icons
+      - name: Build the bundles, unsigned, with the locked dependencies
+        working-directory: desktop
+        run: npx --no-install tauri build $TAURI_ARGS -- --locked
+      - name: The staged folder is still the checked one
+        run: python desktop/stage_web.py check-dir desktop/web --manifest desktop/web.manifest.txt
+      - name: Collect, and nothing forbidden in the packages that can be listed
+        run: |
+          mkdir out
+          B="$TARGET_DIR/bundle"
+          case "$SHELL_OS" in
+            windows)
+              cp "$B"/nsis/*.exe "$B"/msi/*.msi out/
+              for f in out/*.exe out/*.msi; do
+                7z l -ba -slt "$f" | sed -n 's/^Path = //p' > listing.txt
+                python desktop/stage_web.py check-list < listing.txt
+              done
+              ;;
+            linux)
+              cp "$B"/deb/*.deb "$B"/rpm/*.rpm "$B"/appimage/*.AppImage out/
+              dpkg-deb -c out/*.deb | awk '{print $6}' > listing.txt
+              python desktop/stage_web.py check-list < listing.txt
+              ;;
+            macos)
+              cp "$B"/dmg/*.dmg out/
+              (cd "$B/macos" && find . -type f) > listing.txt
+              python desktop/stage_web.py check-list < listing.txt
+              (cd "$B/macos" && ditto -c -k --sequesterRsrc --keepParent "SOG Pilote.app" "$GITHUB_WORKSPACE/out/SOG-Pilote-macos-app.zip")
+              codesign -dv "$B/macos/SOG Pilote.app" 2>&1 | sed 's/^/codesign: /' || true
+              ;;
+          esac
+          cp desktop/web.manifest.txt out/bundle_manifest.txt
+          if command -v sha256sum >/dev/null; then SUM=sha256sum; else SUM='shasum -a 256'; fi
+          (cd out && $SUM -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+          {
+            echo "### Desktop bundles, $SHELL_OS (unsigned)"
+            echo '```'
+            (cd out && ls -l && cat SHA256SUMS.txt)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke, informative - the executable starts and is still up after 20 s
+        continue-on-error: true
+        run: |
+          case "$SHELL_OS" in
+            windows) "$TARGET_DIR/sog-pilote.exe" & ;;
+            linux) xvfb-run -a "$TARGET_DIR/sog-pilote" & ;;
+            macos) "$TARGET_DIR/bundle/macos/SOG Pilote.app/Contents/MacOS/sog-pilote" & ;;
+          esac
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "smoke ($SHELL_OS): still running after 20 s" | tee -a "$GITHUB_STEP_SUMMARY"
+            kill "$pid" 2>/dev/null || true
+          else
+            wait "$pid"; code=$?
+            echo "smoke ($SHELL_OS): the executable stopped by itself, exit code $code" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sog-pilote-desktop-${{ matrix.os }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
