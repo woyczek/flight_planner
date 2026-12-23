@@ -13200,6 +13200,36 @@ def k2818(c):
     c.check_errors()
 
 
+@case('K2868', 'The Map opened before the flight is readable (Fuel writes it a moment later): the pane fills as soon as the flight arrives — with its points, and for a flight written without points (the straight line)', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Parcours (C172 of the example, LFBO → LFBD, step 4 right after the three entries, behind the bare launcher): the pane said « Aucun vol prévu » 5 times in 19 and stayed so, re-read every 2 s for 12 s. Cause: the flight Fuel had written there had departure and arrival but NO route points (the route is only computed by step 2), and the Map read route.points only: nothing to draw, for ever; the file watch itself did re-read the flight (the first part of this case, green before the fix). With the straight line (directLine) the pane fills as soon as the flight is readable')
+def k2868(c):
+    def put(g, dt):
+        c.js("""async ([f, dt]) => { const S = window.__mp.S, p = 'pilot/ABC/current_flight.json'; f.updated_at = new Date(Date.now() + dt).toISOString(); await S.ctx.data.put(p, f); return true }""", [g, dt])
+    # the Map first: no flight yet
+    c.open('maps', docs=fdocs(_nf_flight(dep='', arr='', dist=None)), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
+    # the flight arrives with its points: the Map fills
+    put(_nf_pts_flight(), 0)
+    c.until("() => window.__mp.S.route.points.length >= 2", timeout=15000, what='the route, a flight with its points')
+    c.wait(800)
+    c.ok(c.js("() => (e => !!e && e.getBoundingClientRect().width > 0)(document.querySelector('[data-module=maps] .mp-empty'))") is False, 'card still there', 'a flight with its points: the card is gone')
+    # a new pilot: departure and arrival, no points (the route is not computed): the Map fills too, with the straight line
+    c.open('maps', docs=fdocs(_nf_flight(dep='', arr='', dist=None)), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
+    put(_nf_flight(), 0)
+    c.until("() => window.__mp.S.route.points.length === 2", timeout=15000, what='the straight line once the flight is readable')
+    c.wait(1500)
+    r = c.js(_NF_JS)
+    c.ok(r['empty'] is None and r['direct'] and r['prof'], str(r), 'the pane filled as soon as the flight arrived: the line and its profile, no « Aucun vol prévu »')
+    c.shot(f'K2868_filled_after_late_read_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),
