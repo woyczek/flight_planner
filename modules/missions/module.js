@@ -19,6 +19,8 @@ import * as MOVE from './move.js';
 import * as RG from './registry.js'; // l'écran « Registre » : le calcul pur (SOG-0021)
 import * as SE from './search.js'; // la recherche dans le contenu des missions (SOG-0288) : le calcul pur
 import * as CH from './choice.js'; // la ligne de choix « durée · aéronefs · théâtre » (SOG-0455) : le calcul pur
+import *
+as MDR from './mdread.js'; // couloir B (23/12) : le Markdown d'une mission, lu par add.js ; ici, seulement pour reconnaître le texte autour des blocs
 import * as PS from './paste.js'; // « Coller la réponse » (SOG-0460) : les blocs de code d'un texte collé, le calcul pur
 import {
   init as edInit,
@@ -353,6 +355,20 @@ const TX = {
   pastedBlock: ['texte collé, bloc {n}', 'pasted text, block {n}', 'eingefügter Text, Block {n}', 'texto pegado, bloque {n}'],
   addOutside: ['Le texte autour des blocs de code n’est pas lu.', 'The text around the code blocks is not read.',
     'Der Text um die Codeblöcke wird nicht gelesen.', 'El texto alrededor de los bloques de código no se lee.'
+  ],
+  pastedMd: ['texte collé, Markdown de la mission', 'pasted text, the mission’s Markdown', 'eingefügter Text, Markdown der Mission',
+    'texto pegado, Markdown de la misión'
+  ],
+  addMissing: ['L’opération annonce encore : {l}. Les coller ou les ajouter : elles rejoindront l’opération.',
+    'The operation still announces: {l}. Paste or add them: they will join the operation.',
+    'Die Operation kündigt noch an: {l}. Einfügen oder hinzufügen: sie schließen sich der Operation an.',
+    'La operación aún anuncia: {l}. Pégalas o añádelas: se unirán a la operación.'
+  ],
+  addSame: ['identique à la mission rangée : rien à remplacer', 'same as the stored mission: nothing to replace',
+    'gleich wie die gespeicherte Mission: nichts zu ersetzen', 'igual que la misión guardada: nada que reemplazar'
+  ],
+  addDiff: ['nouvelle version — différences : {l}', 'new version — differences: {l}', 'neue Version — Unterschiede: {l}',
+    'nueva versión — diferencias: {l}'
   ],
   pasted: ['texte collé', 'pasted text', 'eingefügter Text', 'texto pegado'],
   addRead: ['Lire', 'Read', 'Lesen', 'Leer'],
@@ -2178,17 +2194,18 @@ function addHtml(s) {
     head = `<h2>${esc(s.tt(TX.add))}</h2>`;
   if (!a.items) return `<div class="f-card" data-pane="add">${head}<p class="f-muted">${esc(s.tt(TX.addHint))}</p>
     <section class="ms-promptstep" data-promptstep hidden></section>
-    <label class="f-field"><span>${esc(s.tt(TX.addFiles))}</span><input type="file" data-k="addfiles" accept=".yaml,.yml,text/yaml,application/yaml" multiple></label>
+    <label class="f-field"><span>${esc(s.tt(TX.addFiles))}</span><input type="file" data-k="addfiles" accept=".yaml,.yml,.md,.markdown,text/yaml,application/yaml,text/markdown" multiple></label>
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.addPaste))}</span><textarea data-k="addtext" rows="8" spellcheck="false" placeholder="${esc(s.tt(TX.addPaste))}"></textarea></label>
     <div class="f-row"><button type="button" class="primary" data-do="addread">${esc(s.tt(TX.addRead))}</button><button type="button" data-do="addcancel">${esc(s.tt(TX.back))}</button></div></div>`;
   const lang = s.ctx.lang?.() || 'fr',
     n = toWrite(s).length,
-    item = i => `<div class="f-item" data-add="${esc(i.id)}"><span><b>${esc(i.id)}</b> ${esc(i.title)}</span><span class="f-muted">${esc([familyText(i.family, lang), i.series, i.airline || s.tt(TX.personal)].filter(Boolean).join(' · '))}</span>${i.exists ? `<label class="f-check"><input type="checkbox" data-replace="${esc(i.id)}"${a.replace.has(i.id) ? ' checked' : ''}> ${esc(s.tt(TX.exists))}</label>` : ''}</div>`,
+    item = i => `<div class="f-item" data-add="${esc(i.id)}"><span><b>${esc(i.id)}</b> ${esc(i.title)}</span><span class="f-muted">${esc([familyText(i.family, lang), i.series, i.airline || s.tt(TX.personal)].filter(Boolean).join(' · '))}</span>${i.exists && i.diff ? `<span class="f-muted" data-diff="${esc(i.diff.length ? 'new' : 'same')}">${esc(i.diff.length ? s.tt(TX.addDiff, { l: i.diff.join(', ') }) : s.tt(TX.addSame))}</span>` : ''}${i.exists ? `<label class="f-check"><input type="checkbox" data-replace="${esc(i.id)}"${a.replace.has(i.id) ? ' checked' : ''}> ${esc(s.tt(TX.exists))}</label>` : ''}</div>`,
     why = r => s.tt(TX[`why_${r.reason}`] || TX.why_noMission, {
       l: r.line || '?',
       m: r.msg || ''
     });
   return `<div class="f-card" data-pane="add">${head}<p class="f-muted" data-found>${esc(s.tt(TX.addFound, { n: a.items.length }))}</p>
+    ${a.missing?.length ? `<p class="f-muted" data-missing>${esc(s.tt(TX.addMissing, { l: a.missing.join(', ') }))}</p>` : ''}
     ${a.outside ? `<p class="f-muted" data-outside>${esc(s.tt(TX.addOutside))}</p>` : ''}
     <div class="f-list" data-addlist>${a.items.map(item).join('')}</div>
     ${s.co?.filter && a.items.length ? `<label class="f-field"><span>${esc(s.tt(TX.addAs))}</span>${coSelect(s, 'addas', a.as || '', `<option value=""${a.as ? '' : ' selected'}>${esc(s.tt(TX.asInFile))}</option>`)}</label>` : ''}
@@ -2218,6 +2235,13 @@ async function addRead(s) {
     text: b.text,
     at: b.line - 1
   }));
+  // le Markdown d'une mission collé avec son YAML en bloc : le texte hors des blocs est lu (add.js l'unit au YAML de sa mission)
+  const mdRest = P.fenced && P.rest && MDR.isMissionMd(P.rest);
+  if (mdRest) sources.push({
+    name: s.tt(TX.pastedMd),
+    text: P.rest,
+    at: 0
+  });
   if (!sources.length) return s.ctx.notify(s.tt(TX.addNothing), 'warn');
   // une indentation par tabulation : refusée par sa phrase (jamais convertie : une conversion peut changer une structure)
   const tabs = [];
@@ -2243,6 +2267,21 @@ async function addRead(s) {
       paths
     }),
     at = new Map(sources.map(x => [x.name, x.at || 0]));
+  // un identifiant déjà là : le fichier rangé relu, pour dire « identique » ou les clés qui diffèrent (le texte rangé reste, rien n'est écrit)
+  for (const i of got.items)
+    if (i.exists) {
+      const old = await Promise.resolve().then(() => s.ctx.data.read(i.path, {
+        wait: true
+      })).then(x => x ? x.value ?? x.text ?? null : null).catch(() => null);
+      try {
+        if (typeof old === 'string' && old.trim()) i.diff = MDR.diffOf(globalThis.jsyaml.load(old, {
+          schema: globalThis.jsyaml.CORE_SCHEMA
+        }), i.doc);
+      } catch {
+        /* un fichier rangé illisible : pas de comparaison, le choix « remplacer ? » reste */
+      }
+    }
+  if (S !== s || !s.add) return;
   s.add = {
     ...got,
     // la ligne d'une erreur YAML : celle du texte collé (un bloc commence plus bas que la ligne 1)
@@ -2250,7 +2289,7 @@ async function addRead(s) {
       ...r,
       line: r.line + (at.get(r.name) || 0)
     } : r)],
-    outside: P.outside,
+    outside: P.outside && !mdRest,
     replace: new Set()
   };
   draw(s);

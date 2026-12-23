@@ -6,8 +6,8 @@
 //
 // API :
 //   LIMITS : bytes (au-delà, aucune découpe), blocks (au-delà, on s'arrête : add.js refuse « trop à la fois »).
-//   blocksOf(text) → { blocks: [{ text, line }], fenced, outside } — line : la ligne (1…) du texte collé où le bloc commence ; fenced :
-//     des blocs ont été pris ; outside : du texte (autre que des blancs) est resté hors des blocs pris.
+//   blocksOf(text) → { blocks: [{ text, line }], fenced, outside, rest } — line : la ligne (1…) du texte collé où le bloc commence ; fenced :
+//     des blocs ont été pris ; outside : du texte (autre que des blancs) est resté hors des blocs pris ; rest : ce texte (jamais lu comme YAML).
 //   tabsLine(text) → la première ligne (1…) dont l'indentation porte une tabulation (le YAML s'indente avec des espaces), 0 sinon.
 
 export const LIMITS = Object.freeze({
@@ -56,7 +56,9 @@ export function blocksOf(text) {
   }
   const yaml = found.filter(b => b.lang === 'yaml' || b.lang === 'yml'),
     bare = found.filter(b => b.lang === ''),
-    pick = (yaml.length ? yaml : bare).slice(0, LIMITS.blocks);
+    // couloir B (23/12) : un bloc « markdown » est le Markdown d'une mission (summary<ID>.md), lu avec le YAML des blocs : add.js (mdread.js) le reconnaît
+    md = found.filter(b => b.lang === 'md' || b.lang === 'markdown'),
+    pick = [...(yaml.length ? yaml : bare), ...md].sort((a, b) => a.from - b.from).slice(0, LIMITS.blocks);
   if (!pick.length) return {
     blocks: [{
       text: t,
@@ -74,7 +76,9 @@ export function blocksOf(text) {
       line: b.line
     })),
     fenced: true,
-    outside: lines.some((x, k) => !kept.has(k) && x.trim() !== '')
+    outside: lines.some((x, k) => !kept.has(k) && x.trim() !== ''),
+    // le texte hors des blocs : un Markdown de mission collé AVEC son YAML en bloc (« # Mission … », « ## Summary », puis ```yaml) ; borné
+    rest: lines.filter((x, k) => !kept.has(k)).join('\n').trim().slice(0, LIMITS.bytes)
   };
 }
 

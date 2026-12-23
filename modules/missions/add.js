@@ -11,11 +11,15 @@
 //     items    [{ id, family, title, series, airline, path, text, doc, exists }] — path : celui d'une mission déjà là (même identifiant),
 //              sinon missions/<lettre>_<FAMILLE>/<ID>/mission<ID>.yaml ; text : le texte du fichier quand il ne porte qu'une mission (ses
 //              commentaires gardés), sinon la mission réécrite ; airline '' : personnelle (MS.ownerOf)
+//              (couloir B, 23/12) un Markdown de mission (summary<ID>.md, mdread.js) est lu comme un document ; accompagné d'un YAML de la même
+//              mission, il le complète (le YAML prime) ; les risques et objectifs écrits à la main sont remis en forme (mdread.tidy)
+//     missing  [id] — les missions que l'opération (operation.missions) annonce et que ni la lecture ni la liste ne portent encore
 //     refused  [{ name, id, reason, line?, msg? }] — reason : tooMany, tooBig, yaml (line, msg), noMission, badId, badFamily,
 //              organisation, twice, alias (ancres YAML : jamais dépliées par Y.dump, audit 186)
 //   Formes lues (un « pool ») : plusieurs documents séparés par « --- », une liste `missions:` de missions, une liste au premier niveau,
 //   ou une seule mission (`mission: { id, type }`, la forme du CPCO).
 import * as MS from '../../frame/lib/mission.js';
+import * as MD from './mdread.js';
 
 export const LIMITS = Object.freeze({
   files: 20,
@@ -55,10 +59,49 @@ export function read(sources, {
 } = {}) {
   const items = [],
     refused = [],
-    seen = new Set();
-  for (const [i, src] of(Array.isArray(sources) ? sources : []).entries()) {
-    const name = clean(src?.name, 120),
-      text = String(src?.text ?? '');
+    seen = new Set(),
+    list = (Array.isArray(sources) ? sources : []).map(src => ({
+      name: clean(src?.name, 120),
+      text: String(src?.text ?? '')
+    })),
+    // un Markdown de mission n'est pas du YAML (« # Mission … » est un commentaire YAML) : il est lu à part, puis rejoint le YAML de sa mission
+    isMd = x => x.text.length <= LIMITS.bytes && MD.isMissionMd(x.text) && !/^\s*(schema|mission)\s*:/m.test(x.text),
+    mds = list.map((x, i) => isMd(x) ? {
+      i,
+      doc: MD.fromMarkdown(x.text)
+    } : null).filter(Boolean),
+    asDoc = new Map(); // index d'une source → { docs, single } déjà lus (Markdown, ou YAML complété par son Markdown)
+  for (const m of mds) asDoc.set(m.i, {
+    docs: [m.doc],
+    single: false
+  });
+  // le Markdown d'une mission dont un YAML (une des sources) porte le même identifiant : fusionné sous le YAML, source du Markdown retirée
+  for (const m of mds) {
+    const id = clean(m.doc.mission?.id, 40);
+    if (!id) continue;
+    for (const [i, x] of list.entries()) {
+      if (asDoc.has(i) && mds.some(o => o.i === i)) continue;
+      let got = asDoc.get(i);
+      if (!got) {
+        try {
+          got = docsOf(Y, x.text);
+        } catch {
+          continue;
+        }
+      }
+      const at = got.docs.findIndex(d => clean(d?.mission?.id ?? d?.id, 40) === id);
+      if (at < 0) continue;
+      got.docs[at] = MD.mergeDoc(m.doc, got.docs[at]);
+      got.single = false;
+      asDoc.set(i, got);
+      asDoc.delete(m.i);
+      break;
+    }
+  }
+  for (const [i, src] of list.entries()) {
+    if (!asDoc.has(i) && mds.some(m => m.i === i)) continue;
+    const name = src.name,
+      text = src.text;
     if (i >= LIMITS.files) {
       refused.push({
         name,
@@ -77,7 +120,10 @@ export function read(sources, {
     }
     let got;
     try {
-      got = docsOf(Y, text);
+      got = asDoc.get(i) || docsOf(Y, text);
+      // les risques et objectifs écrits à la main : un texte à une seule mission n'est réécrit que si la remise en forme a changé quelque chose
+      for (const d of got.docs)
+        if (MD.tidy(d)) got.single = false;
     } catch (e) {
       refused.push({
         name,
@@ -134,8 +180,14 @@ export function read(sources, {
       }
     }
   }
+  // les missions que l'opération annonce (operation.missions) : celles que la lecture ou la liste ne portent pas encore
+  const have = new Set([...items.map(i => i.id), ...known.keys()]),
+    missing = [...new Set(items.flatMap(i => Array.isArray(i.doc?.operation?.missions) ? i.doc.operation.missions : []).map(x => clean(x,
+        40))
+      .filter(x => MISSION_ID.test(x)))].filter(x => !have.has(x)).slice(0, 40);
   return {
     items,
-    refused
+    refused,
+    missing
   };
 }
