@@ -1,0 +1,229 @@
+<!doctype html>
+<!-- Banc du « Journal » de la Coordination (modules/cpco/journal.js, SOG-0826 lot L5) : la dernière action de chaque ligne de
+     missions/affectations.json (affectée ou retirée, par qui, quand ; qui avait affecté une ligne retirée), relue par Missions assigned.js
+     lineOf, la plus récente d'abord, une date illisible en dernier, la borne LINES_MAX, les entrées hostiles. Trigrammes, missions et heures
+     inventés ; terrains LFXC et LFXD seulement. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>journal — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">journal.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as J from '../journal.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  /** Une ligne d'affectation. */
+  const as = (mission, pilot, updated_at, extra = {}) => ({
+    mission,
+    pilot,
+    role: 'mission',
+    status: 'affectée',
+    title: 'Recherche en mer',
+    takeoff: '2026-12-24T19:00:00Z',
+    departure: 'LFXC',
+    aircraft: {
+      type: 'EC25',
+      registration: 'F-ZXCA'
+    },
+    updated_at,
+    by: 'ABC',
+    ...extra
+  });
+  const T = iso => Date.parse(iso);
+  const doc = {
+    updatedAt: '2026-12-23T15:42:00Z',
+    assignments: [
+      as('X-901A', 'GHI', '2026-12-23T14:05:00Z', {
+        callsign: 'SAR31'
+      }),
+      as('X-901A', 'DEF', '2026-12-23T14:05:00Z', {
+        role: 'convoyage',
+        for_pilot: 'GHI',
+        departure: 'LFXD',
+        destination: 'LFXC',
+        takeoff: '2026-12-24T15:00:00Z'
+      }),
+      as('X-905A', 'JKL', '2026-12-23T15:40:00Z', {
+        status: 'annulée',
+        by: 'GHI',
+        assigned_by: 'ABC'
+      }),
+      as('X-905A', 'STU', '2026-12-23T15:42:00Z', {
+        by: 'GHI'
+      }),
+      as('X-907A', 'MNO', '2026-12-22T09:30:00Z', {
+        takeoff: undefined,
+        alert: {
+          ready_at_utc: '2026-12-22T18:00:00Z',
+          window_end_utc: '2026-12-22T22:00:00Z'
+        },
+        by: 'DEF'
+      }),
+      as('X-903A', 'PQR', '2026-12-22T08:10:00Z', {
+        status: 'annulée',
+        by: 'PQR'
+      }),
+      as('X-909A', 'VWX', 'hier'),
+      // une ligne passée depuis longtemps : lineOf l'écarterait pour « Mes missions », le journal la garde
+      as('X-800A', 'ABC', '2026-01-02T10:00:00Z', {
+        takeoff: '2026-01-03T10:00:00Z'
+      })
+    ]
+  };
+  const j = safe(() => J.journalOf(doc));
+  ck('journalOf ne lève pas sur un index ordinaire', j.ok, j);
+  const L = j.ok ? j.v : [];
+  ck('une ligne par ligne lisible (huit)', L.length === 8, L.length);
+  ck('la plus récente d\'abord : STU, JKL, puis GHI et DEF (même instant), MNO, PQR, ABC (2 janvier), VWX (date illisible) en dernier',
+    L.map(e => e.pilot).join(',') === 'STU,JKL,GHI,DEF,MNO,PQR,ABC,VWX', L.map(e => e.pilot));
+  ck('même instant : la ligne de mission avant celle du convoyage', L[2]?.role === 'mission' && L[3]?.role === 'convoyage', L.slice(2, 4));
+  ck('l\'instant de l\'action : updated_at en millisecondes', L[0]?.at === T('2026-12-23T15:42:00Z'), L[0]);
+  ck('une date illisible : at null', L[7]?.at === null, L[7]);
+  ck('une ligne affectée : action « assigned », by le poste qui l\'a faite', L[0]?.action === 'assigned' && L[0]?.by === 'GHI', L[0]);
+  ck('une ligne annulée : action « withdrawn », by le poste qui l\'a retirée, assignedBy celui qui l\'avait affectée', L[1]?.action ===
+    'withdrawn' && L[1]?.by === 'GHI' && L[1]?.assignedBy === 'ABC', L[1]);
+  ck('une ligne retirée sans assigned_by : assignedBy vide', L[5]?.action === 'withdrawn' && L[5]?.assignedBy === '', L[5]);
+  ck('une ligne affectée ne dit jamais assignedBy', L.filter(e => e.action === 'assigned').every(e => e.assignedBy === ''), L);
+  ck('une ligne passée depuis longtemps est gardée (le journal n\'a pas de fenêtre de temps)', L[6]?.mission === 'X-800A', L[6]);
+  ck('les champs lus par lineOf : titre, indicatif, type, immatriculation, départ', L[2]?.title === 'Recherche en mer' && L[2]?.callsign ===
+    'SAR31' && L[2]?.type === 'EC25' && L[2]?.registration === 'F-ZXCA' && L[2]?.departure === 'LFXC', L[2]);
+  ck('le convoyage : pour qui, le départ et la destination', L[3]?.forPilot === 'GHI' && L[3]?.departure === 'LFXD' && L[3]
+    ?.destination === 'LFXC', L[3]);
+  ck('le décollage en millisecondes', L[2]?.takeoff === T('2026-12-24T19:00:00Z'), L[2]);
+  ck('une astreinte sans décollage : takeoff null, readyAt l\'heure où elle est prête', L[4]?.takeoff === null && L[4]?.readyAt === T(
+    '2026-12-22T18:00:00Z'), L[4]);
+  ck('la clé d\'une ligne : mission|pilote|rôle', L[3]?.key === 'X-901A|DEF|convoyage', L[3]);
+  ck('la forme exacte d\'une entrée', JSON.stringify(Object.keys(L[0] || {})) === JSON.stringify(['key', 'pilot', 'mission', 'title',
+    'role', 'action', 'at', 'by', 'assignedBy', 'forPilot', 'callsign', 'type', 'registration', 'departure', 'destination', 'takeoff',
+    'readyAt'
+  ]), Object.keys(L[0] || {}));
+
+  // ---- les entrées hostiles
+  for (const [name, v] of [
+      ['null', null],
+      ['un texte', 'x'],
+      ['un nombre', 42],
+      ['une liste', []],
+      ['assignments n\'est pas une liste', {
+        assignments: 'x'
+      }],
+      ['assignments hérité', Object.create({
+        assignments: [as('X-901A', 'GHI', '2026-12-23T14:05:00Z')]
+      })]
+    ]) {
+    const r = safe(() => J.journalOf(v));
+    ck(`un index illisible (${name}) : [] sans exception`, r.ok && Array.isArray(r.v) && r.v.length === 0, r);
+  }
+  const bad = safe(() => J.journalOf({
+    assignments: [
+      'pas un objet',
+      ['X-901A'],
+      null,
+      as('X-901A', 'GH1', '2026-12-23T14:05:00Z'), // pas un trigramme
+      as('../x', 'GHI', '2026-12-23T14:05:00Z'), // pas un identifiant de mission
+      {
+        pilot: 'BCD',
+        status: 'annulée',
+        updated_at: '2026-12-23T15:55:00Z'
+      }, // annulée sans mission
+      JSON.parse('{"__proto__": {"mission": "X-913A"}, "pilot": "EFG", "updated_at": "2026-12-23T15:56:00Z"}'),
+      as('X-911A', 'YZA', '2026-12-23T15:50:00Z', {
+        by: '<b>x</b>',
+        title: '<img src=x onerror=alert(1)>',
+        assigned_by: 'ABC',
+        takeoff: 12345,
+        status: 'affectée'
+      }),
+      as('X-912A', 'YZB', 1e300, {
+        status: 'annulée',
+        by: {
+          toString: () => 'ABC'
+        },
+        assigned_by: ['ABC']
+      })
+    ]
+  }));
+  ck('des lignes hostiles : aucune exception', bad.ok, bad);
+  const B = bad.ok ? bad.v : [];
+  ck('écartées : pas un objet, une liste, null, un pilote qui n\'est pas un trigramme, une mission illisible, annulée sans mission, une mission héritée de __proto__',
+    B.map(e => e.pilot).join(',') === 'YZA,YZB', B.map(e => e.pilot));
+  ck('un by qui n\'est pas un trigramme : by vide', B[0]?.by === '', B[0]);
+  ck('un titre avec du balisage : un texte borné, jamais interprété ici (l\'écran l\'échappe)', B[0]?.title ===
+    '<img src=x onerror=alert(1)>',
+    B[0]);
+  ck('assigned_by sur une ligne affectée : ignoré', B[0]?.assignedBy === '', B[0]);
+  ck('un décollage qui n\'est pas une date ISO : null', B[0]?.takeoff === null, B[0]);
+  ck('updated_at qui n\'est pas un texte : at null, en dernier', B[1]?.at === null, B[1]);
+  ck('by et assigned_by qui ne sont pas des textes : vides', B[1]?.by === '' && B[1]?.assignedBy === '', B[1]);
+
+  // ---- les bornes
+  const many = {
+    assignments: Array.from({
+      length: 10000
+    }, (_, k) => as(`X-${String(100 + (k % 900)).padStart(3, '0')}A`, ['ABC', 'DEF', 'GHI'][k % 3], new Date(Date.UTC(2026, 11, 1) + k *
+      60e3).toISOString()))
+  };
+  const m = safe(() => J.journalOf(many));
+  ck(`10 000 lignes : ${J.LINES_MAX} lues au plus`, m.ok && m.v.length === J.LINES_MAX, m.ok ? m.v.length : m);
+  ck('10 000 lignes : la plus récente des lignes LUES d\'abord (la 5 000e)', m.ok && m.v[0]?.at === Date.UTC(2026, 11, 1) + (J.LINES_MAX -
+    1) * 60e3, m.ok ? m.v[0] : m);
+  ck('les lignes montrées d\'un coup : 50', J.PAGE === 50, J.PAGE);
+  ck('LINES_MAX est celui de Missions (5 000)', J.LINES_MAX === 5000, J.LINES_MAX);
+  ck('l\'index lu n\'est pas modifié', doc.assignments[2].status === 'annulée' && doc.assignments.length === 8 && Object.keys(doc)
+    .join() ===
+    'updatedAt,assignments', doc);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>
