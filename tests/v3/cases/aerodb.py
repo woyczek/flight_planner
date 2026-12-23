@@ -6332,8 +6332,8 @@ def k101(c):
         c.ok(refused, '', 'a workbook with a DOCTYPE (entities) is refused')
 
 
-@case('K102', 'Job route/import-rad (SOG-0081): the plan shows what Downloads holds, the pilot picks, the books are compiled into data/route/, committed once, a changed file is refused', 'K', static=True,
-      rule='SOG-0081: like base/pickup the plan (dry, the default) lists the EUROCONTROL workbooks of Downloads (name, size, kind, cycle) and writes nothing; the run takes ONLY the books the plan showed and refuses a file that is no longer the one shown; the compiled rad.json.gz and fra.json.gz keep the other cycles; one commit; nothing outside data/route/')
+@case('K102', 'Job route/import-rad (SOG-0081): the plan shows what Downloads holds, the pilot picks, the RAD is compiled into data/local/rad/ (one file per cycle, no commit), the FRA points into data/route/ (committed once), a changed file is refused', 'K', static=True,
+      rule='SOG-0081: like base/pickup the plan (dry, the default) lists the EUROCONTROL workbooks of Downloads (name, size, kind, cycle) and writes nothing; the run takes ONLY the books the plan showed and refuses a file that is no longer the one shown; the compiled RAD (data/local/rad/rad_<cycle>.json.gz, D5 of 23 Dec 2026) and fra.json.gz keep the other cycles; the FRA points alone are committed, never the RAD; nothing outside data/local/rad/ and data/route/')
 def k102(c):
     import json
     import os
@@ -6366,32 +6366,39 @@ def k102(c):
         res = run(dry=False)
         c.eq((res['ok'], res['reason'], res['taken']), (False, 'not-shown', []), 'a run without the books the plan showed takes nothing', what='not shown')
         res = run(dry=False, books=[dict(shown[0], size=shown[0]['size'] + 1)])
-        c.eq((res['taken'], [f['error'] for f in res['failed'] if f['name'] == shown[0]['name']], os.path.exists(os.path.join(data, 'route', 'rad.json.gz'))), ([], ['changed'], False), 'a file that is no longer the one shown (another size): refused, nothing written', what='changed')
+        c.eq((res['taken'], [f['error'] for f in res['failed'] if f['name'] == shown[0]['name']], os.path.exists(os.path.join(data, 'local', 'rad'))), ([], ['changed'], False), 'a file that is no longer the one shown (another size): refused, nothing written', what='changed')
         res = run(dry=False, books=shown)
         c.eq((res['ok'], res['taken'], res['rad'], res['fra']), (True, [s['name'] for s in shown], ['2026-10-29'], ['2026-10-29']), 'the two books chosen are taken', what='taken')
-        rad, fra = I.load(os.path.join(data, 'route', 'rad.json.gz')), I.load(os.path.join(data, 'route', 'fra.json.gz'))
-        c.eq(([(b['start'], b['title']) for b in rad], [(b['start'], len(b['rows'])) for b in fra]), ([('2026-10-29', 'RAD 2611 V1.0 (Rolling RAD Document)')], [('2026-10-29', 2)]), 'compiled in data/route/rad.json.gz and fra.json.gz', what='compiled')
-        c.eq(sorted(os.listdir(data)), ['route'], 'nothing else is written in data/ (the workbooks are not copied: licence)', what='only route')
+        rad, fra = I.load(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz')), I.load(os.path.join(data, 'route', 'fra.json.gz'))
+        c.eq(([(b['start'], b['title']) for b in rad], [(b['start'], len(b['rows'])) for b in fra]), ([('2026-10-29', 'RAD 2611 V1.0 (Rolling RAD Document)')], [('2026-10-29', 2)]), 'the RAD compiled in data/local/rad/rad_2026-10-29.json.gz (one file per cycle), the FRA points in data/route/fra.json.gz', what='compiled')
+        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, 'route', 'rad.json.gz'))), (['local', 'route'], False), 'nothing else is written in data/ (the workbooks are not copied: licence); no RAD in data/route/ any more', what='only local/rad and route')
         ix = json.load(open(os.path.join(data, 'route', 'index.json'), encoding='utf-8'))
-        c.eq((ix['rad'], ix['fra'], bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', ix['at']))), (['2026-10-29'], ['2026-10-29'], True), 'data/route/index.json lists the cycles present (the page reads it, not the .gz) and the time of the import', what='index')
+        c.eq((ix['rad'], ix['fra'], bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', ix['at']))), ([], ['2026-10-29'], True), 'data/route/index.json lists the cycles of the PUBLISHED files (the page reads it, not the .gz) and the time of the import: the RAD of the workstation is not in it', what='index')
         # a second cycle arrives: the first stays
         RF.write_xlsx(os.path.join(dl, 'RAD_2612_v1_0.xlsx'), [(n, rows if n != 'Cover' else [['RAD 2612 V1.0 (Rolling RAD Document)'], ['Valid From 26/11/2026']]) for n, rows in RF.rad_sheets()])
         plan = run()
         pick = [{'name': f['name'], 'size': f['size']} for f in plan['files'] if f['name'] == 'RAD_2612_v1_0.xlsx']
         res = run(dry=False, books=pick)
-        c.eq(([b['start'] for b in I.load(os.path.join(data, 'route', 'rad.json.gz'))], res['rad']), (['2026-10-29', '2026-11-26'], ['2026-11-26']), 'a later cycle is added, the first stays (never purged)', what='second cycle')
-        c.eq(json.load(open(os.path.join(data, 'route', 'index.json'), encoding='utf-8'))['rad'], ['2026-10-29', '2026-11-26'], 'the index follows: both cycles', what='index 2')
+        c.eq((sorted(os.listdir(os.path.join(data, 'local', 'rad'))), [b['start'] for b in I.load(os.path.join(data, 'local', 'rad', 'rad_2026-11-26.json.gz'))], res['rad']), (['rad_2026-10-29.json.gz', 'rad_2026-11-26.json.gz'], ['2026-11-26'], ['2026-11-26']),
+             'a later cycle is added as its own file, the first stays (never purged)', what='second cycle')
+        c.eq(json.load(open(os.path.join(data, 'route', 'index.json'), encoding='utf-8'))['rad'], [], 'the index is the published one: still no RAD cycle (a RAD alone does not rewrite it)', what='index 2')
         c.ok(res['commit'] is None, str(res), 'without a data repository there is no commit (and no error)')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         DS = importlib.import_module('data_sync')
         data, fake = _d5_scene(td)
         os.makedirs(os.path.join(td, 'dl'))
         RF.write_xlsx(os.path.join(td, 'dl', 'RAD_2611_v1_0.xlsx'), RF.rad_sheets())
+        RF.write_xlsx(os.path.join(td, 'dl', 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), RF.fra_sheets())
         ctx = {'data': str(data), 'secrets': td, 'git_cmd': DS.git_cmd, 'git_env': DS.git_env, 'downloads': lambda: [os.path.join(td, 'dl')]}
-        size = os.path.getsize(os.path.join(td, 'dl', 'RAD_2611_v1_0.xlsx'))
-        r = RJ.REGISTRY[('route', 'import-rad')][0](RJ.Job('route', 'import-rad', {}, author='TST'), {'dry': False, 'books': [{'name': 'RAD_2611_v1_0.xlsx', 'size': size}]}, ctx)
-        c.eq((r['ok'], bool(re.fullmatch(r'[0-9a-f]{40}', r.get('commit') or ''))), (True, True), 'with a data repository: the books are committed (one commit)', what='commit')
-        c.ok('route/rad.json.gz' in _d5_git(data, 'show', '--name-only', '--format=', '-1') and _d5_git(data, 'show', '-s', '--format=%an', '-1').strip() == 'TST', _d5_git(data, 'show', '--name-only', '--format=%an', '-1'), 'it holds route/index.json too, and route/rad.json.gz and is the page\'s author\'s')
+        take = lambda *names: RJ.REGISTRY[('route', 'import-rad')][0](RJ.Job('route', 'import-rad', {}, author='TST'), {'dry': False, 'books': [{'name': n, 'size': os.path.getsize(os.path.join(td, 'dl', n))} for n in names]}, ctx)
+        head = _d5_git(data, 'rev-parse', 'HEAD').strip()
+        r = take('RAD_2611_v1_0.xlsx')
+        c.eq((r['ok'], r['commit'], os.path.isfile(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz')), _d5_git(data, 'rev-parse', 'HEAD').strip() == head), (True, None, True, True),
+             'with a data repository, a RAD alone is written under data/local/rad/ and NOT committed (D5: it is not a file of the data repository)', what='rad no commit')
+        r = take('eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx')
+        names = _d5_git(data, 'show', '--name-only', '--format=', '-1').split()
+        c.eq((r['ok'], bool(re.fullmatch(r'[0-9a-f]{40}', r.get('commit') or '')), sorted(names), _d5_git(data, 'show', '-s', '--format=%an', '-1').strip()), (True, True, ['route/fra.json.gz', 'route/index.json'], 'TST'),
+             'the FRA points are committed (one commit, the page\'s author\'s): route/fra.json.gz and route/index.json, no RAD file', what='fra commit')
 
 
 @case('K103', 'Job route/compute (SOG-0081): the route of the README example (LFPO SITET KEPAD EIDW) on a small base, the mandatory passages kept, a RAD segment rule that makes the plan impossible, a closed request, a bounded answer', 'K', static=True,
@@ -11687,7 +11694,7 @@ def k266(c):
         calls = []
         state = {'sig': 'S1', 'res': {'ok': True, 'alternatives': [{'id': 1, 'name': 'A', 'nat': None}], 'segments': []}}
         was = (G['_compute_fresh'], RC.signature)
-        G['_compute_fresh'] = lambda job, args, ctx: (calls.append(dict(args)), state['res'])[1]
+        G['_compute_fresh'] = lambda job, args, ctx, decided=None: (calls.append(dict(args)), state['res'])[1]
         RC.signature = lambda d, r, f: state['sig']
         try:
             job = lambda: RJ.Job('route', 'compute', {})
@@ -41383,3 +41390,238 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq((o['rereadWhole'], o['rereadSlices']), ({'retry': True, 'cause': True}, {'retry': False, 'cause': True}), 'the block read again by another screen (Fuel, the Map) says the same: the cause always, « Réessayer » only after a job it replays', what='read again')
     c.ok(w['started'] == 1 and w['failed'] == 1 and w['update'] == 1 and 'Réessayer' in w['text'], w, 'a job the block STARTS itself that fails keeps its behaviour: the cause and « Réessayer »', what='own job')
 
+
+
+# ----------------------------------------------------------------------------------------------------------------------- the RAD of the workstation: data/local/rad/, one decision per calculation, radState (cases K2630-K2634)
+def _rad_req():
+    return {'dep': 'LFPO', 'arr': 'EIDW', 'route': 'LFPO SITET KEPAD EIDW', 'fl': 90, 'date': '2026-11-09T12:00', 'enable_fra': False}
+
+
+def _rad_day():
+    """The results cache of the case is frozen on the day of the departure (it must not depend on the day it is played), as K1977 does; rend la fonction qui la remet."""
+    import datetime as _dt
+    import types
+    from route_engine import results_cache as RC
+
+    class _Day(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 9, 11, 0, tzinfo=tz)
+    real = RC.dt
+    RC.dt = types.SimpleNamespace(**{**{k: getattr(_dt, k) for k in dir(_dt) if not k.startswith('__')}, 'datetime': _Day})
+
+    def back():
+        RC.dt = real
+    return back
+
+
+def _rad_book(td, forbid=False):
+    """The book of the RAD 2611 (cycle 2026-10-29, 28 days) of the test fixture; `forbid`: with a rule that forbids A1 between SITET and KEPAD."""
+    import os
+    import route_fixture as RF
+    from route_engine import import_books as I
+    path = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+    RF.write_xlsx(path, RF.rad_sheets(forbid))
+    return I.read_book(path)[1]
+
+
+def _rad_put(data, td, where, forbid=False, name='rad_2026-10-29.json.gz'):
+    """Puts the book in the workstation's folder (`local`, one file per cycle) or in the old place (`legacy`, data/route/rad.json.gz); rend le chemin."""
+    import os
+    from route_engine import import_books as I
+    book = _rad_book(td, forbid)
+    if where == 'legacy':
+        path = os.path.join(data, 'route', 'rad.json.gz')
+        I.write(path, I.merge([], [book]))
+    else:
+        path = os.path.join(data, 'local', 'rad', name)
+        I.write(path, [book])
+    return path
+
+
+@case('K2630', 'RAD automatique, the compute (the ergonomist, 23 Dec 2026): the book is decided ONCE per calculation — a RAD that lands between the key of the cache and the calculation does not store a CHECKED result under the key of the UNCHECKED one: the answer is the unchecked one, coherent (`noRad`, no RAD quoted, the issue), kept under its own key, and the next calculation is the checked one',
+      'K', static=True, tags=('route', 'rad'),
+      rule='cadrage RAD auto n° 7: `_book` was called at the key of the cache and again in `_compute_fresh`: a RAD arriving between the two made a checked result that was kept under the `noRad` key and served as « unchecked » once the RAD was gone; now one decision (compute() hands it to _compute_fresh)')
+def k2630(c):
+    import os
+    import tempfile
+    from route_engine import results_cache as RC
+    back = _rad_day()
+    real = RC.signature
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            fn = RJ.REGISTRY[('route', 'compute')][0]
+            run = lambda r: fn(RJ.Job('route', 'compute', {}, author='TST'), r, ctx)
+            landed = []
+
+            def landing(*a, **k):      # the signature is the last thing the key needs: the RAD lands right after it
+                out = real(*a, **k)
+                if not landed:
+                    landed.append(1)
+                    add_rad()
+                return out
+            RC.signature = landing
+            r1 = run(_rad_req())
+            RC.signature = real
+            p1 = r1['plan']['primary']
+            c.eq((landed, r1.get('noRad'), r1.get('rad'), r1['cache']['hit'], p1['status'].startswith('CONTR'), any('contrôle RAD indisponible' in i['text'] for i in p1['issues'])), ([1], True, None, False, True, True),
+                 'a RAD lands after the key was made: the answer is the UNCHECKED one all through (noRad, no book quoted, the issue, a partial status)', what='unchecked')
+            r2 = run(_rad_req())
+            c.eq(('noRad' in r2, r2['cache']['hit'], r2['rad'] is not None, any('contrôle RAD indisponible' in i['text'] for i in r2['plan']['primary']['issues'])), (False, False, True, False),
+                 'the next calculation sees the RAD: calculated again (not the kept unchecked one), checked, no `noRad`', what='checked')
+            os.remove(os.path.join(data, 'route', 'rad.json.gz'))
+            r3 = run(_rad_req())
+            c.eq((r3.get('noRad'), r3['cache']['hit'], r3['plan']['primary']['status'].startswith('CONTR'), r3['rad']), (True, True, True, None),
+                 'the RAD gone again: the entry under the `noRad` key is the UNCHECKED result (it was never a checked one), served as such', what='key')
+    finally:
+        RC.signature = real
+        back()
+
+
+@case('K2631', 'RAD automatique, radState (the ergonomist, 23 Dec 2026): a kept answer carries the state of the RAD AT THE READING, never the one of its calculation — an unchecked kept result read after a RAD landed says `held` beside `noRad: true` (the page offers « Recalculer »), read again after the RAD is gone it says `absent`; the kept entry holds no `radState`',
+      'K', static=True, tags=('route', 'rad'),
+      rule='cadrage RAD auto n° 7: `radState` is attached AFTER the cache, as `_nat_attach` does; the value is read from the files of the workstation when the answer is given (rad_state), nothing of it is written in data/local/route-cache')
+def k2631(c):
+    import os
+    import tempfile
+    from route_engine import results_cache as RC
+    back = _rad_day()
+    real = RC.lookup
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            fn = RJ.REGISTRY[('route', 'compute')][0]
+            run = lambda r: fn(RJ.Job('route', 'compute', {}, author='TST'), r, ctx)
+            r1 = run(_rad_req())
+            c.eq((r1.get('noRad'), r1['cache']['hit'], r1.get('radState')), (True, False, 'absent'), 'no RAD file: the answer is unchecked and says `absent`', what='absent')
+            folder = os.path.join(data, 'local', 'route-cache')
+            held = [open(os.path.join(folder, n), encoding='utf-8').read() for n in os.listdir(folder) if n.endswith('.json')]
+            c.ok(held and all('radState' not in t for t in held), str(len(held)), 'the kept entry holds no radState (it is read, never kept)')
+            landed = []
+
+            def lookup_then_land(*a, **k):      # the entry is found (the decision was « no book »), then the RAD lands before the answer is read
+                out = real(*a, **k)
+                if not landed:
+                    landed.append(1)
+                    add_rad()
+                return out
+            RC.lookup = lookup_then_land
+            r2 = run(_rad_req())
+            RC.lookup = real
+            c.eq((r2.get('noRad'), r2['cache']['hit'], r2.get('radState')), (True, True, 'held'), 'the kept unchecked answer, read after a RAD landed: still `noRad`, and the state AT THE READING is `held` (not the `absent` of its calculation)', what='held at reading')
+            os.remove(os.path.join(data, 'route', 'rad.json.gz'))
+            r3 = run(_rad_req())
+            c.eq((r3.get('noRad'), r3['cache']['hit'], r3.get('radState')), (True, True, 'absent'), 'the RAD gone: the same kept answer says `absent` again (the state of this reading)', what='absent again')
+    finally:
+        RC.lookup = real
+        back()
+
+
+@case('K2632', 'RAD automatique, where the compute reads (the ergonomist, 23 Dec 2026, D5): the file of the cycle under data/local/rad/ is read BEFORE the old data/route/rad.json.gz; the old one is still read when it is alone, or when no file of the cycle covers the date; the old file is never written',
+      'K', static=True, tags=('route', 'rad'),
+      rule='D5: « le moteur lit d\'abord data/local/rad/, puis l\'ancien emplacement tant qu\'il existe » : the per-cycle file is `rad_<start of the cycle>.json.gz` (a list of one book), found by its NAME for the date of the flight; nothing is deleted in data/route/')
+def k2632(c):
+    import hashlib
+    import os
+    import tempfile
+    back = _rad_day()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            fn = RJ.REGISTRY[('route', 'compute')][0]
+            run = lambda: fn(RJ.Job('route', 'compute', {}, author='TST'), _rad_req(), ctx)
+            sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
+            legacy = _rad_put(data, td, 'legacy')
+            old = (sha(legacy), os.stat(legacy).st_mtime_ns)
+            r = run()
+            c.eq(('noRad' in r, r['rad'], r['plan']['primary']['status'].startswith('ERREURS')), (False, {'title': 'RAD 2611 V1.0 (Rolling RAD Document)', 'start': '2026-10-29'}, False), 'the old file ALONE is still read (the pilots who have it), the route is checked and free of error', what='legacy alone')
+            _rad_put(data, td, 'local', forbid=True)
+            r = run()
+            c.eq((r['plan']['primary']['status'], r['rad']['start'], r['radState']), ('ERREURS DÉTECTÉES', '2026-10-29', 'held'), 'the file of the cycle under data/local/rad/ is read FIRST: its rule that forbids A1 breaks the route, though the old file would let it through', what='local first')
+            c.eq((sha(legacy), os.stat(legacy).st_mtime_ns), old, 'the old file is the same bytes and the same date after the calculations: nothing the compute did touched data/route/', what='old untouched')
+            os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz'))
+            _rad_put(data, td, 'local', forbid=True, name='rad_2026-12-03.json.gz')
+            r = run()
+            c.eq((r['plan']['primary']['status'].startswith('ERREURS'), r['radState']), (False, 'held'), 'a file of ANOTHER cycle (the one of 3 December, 28 days) does not cover the date of the flight: the old file is read', what='other cycle')
+            os.remove(legacy)
+            os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-12-03.json.gz'))
+            _rad_put(data, td, 'local', forbid=True)
+            r = run()
+            c.eq((r['plan']['primary']['status'], r['radState'], os.path.exists(legacy)), ('ERREURS DÉTECTÉES', 'held', False), 'the file of the cycle ALONE serves (no data/route/ needed), and the compute writes no old file', what='local alone')
+    finally:
+        back()
+
+
+@case('K2633', 'RAD automatique, the manual import (the ergonomist, 23 Dec 2026, D5): the RAD workbook is compiled into data/local/rad/rad_<cycle>.json.gz by the atomic write, NO commit, and NOTHING is written elsewhere (data/route/ of a pilot is not touched, an unsafe folder refuses); the engine then reads it',
+      'K', static=True, tags=('route', 'rad'),
+      rule='D5: « l\'import à la main écrit au même endroit … sans commit » ; ce qui est déjà dans data/route/ d\'un pilote : on n\'y touche pas (rien n\'est supprimé chez lui) ; the FRA points keep data/route/ and their commit (K102)')
+def k2633(c):
+    import hashlib
+    import os
+    import tempfile
+    import route_fixture as RF
+    from route_engine import import_books as I
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        RJ = _regen()
+        import importlib
+        R = importlib.import_module('regen.route')
+        dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(os.path.join(data, 'route'))
+        RF.write_xlsx(os.path.join(dl, 'RAD_2611_v1_0.xlsx'), RF.rad_sheets())
+        old = os.path.join(data, 'route', 'rad.json.gz')
+        I.write(old, [{'start': '2026-09-03', 'end_exclusive': '2026-10-01', 'file': 'pilot-has-it'}])
+        tree = lambda: sorted((os.path.relpath(os.path.join(d, n), data).replace('\\', '/'), hashlib.sha256(open(os.path.join(d, n), 'rb').read()).hexdigest()) for d, _, ns in os.walk(data) for n in ns)
+        before = tree()
+        ctx = {'data': data, 'secrets': td, 'downloads': lambda: [dl]}
+        check = RJ.REGISTRY[('route', 'import-rad')][1]
+        run = lambda **a: RJ.REGISTRY[('route', 'import-rad')][0](RJ.Job('route', 'import-rad', {}, author='TST'), check(a), ctx)
+        shown = [{'name': f['name'], 'size': f['size']} for f in run()['files']]
+        res = run(dry=False, books=shown)
+        after = tree()
+        added = [n for n, _ in after if n not in {m for m, _ in before}]
+        c.eq((res['ok'], res['rad'], res['commit'], added), (True, ['2026-10-29'], None, ['local/rad/rad_2026-10-29.json.gz']), 'the RAD is taken: one new file, data/local/rad/rad_2026-10-29.json.gz, no commit, nothing else new in data/ (no data/route/index.json, no temporary file)', what='written')
+        c.eq([x for x in after if x[0] == 'route/rad.json.gz'], [x for x in before if x[0] == 'route/rad.json.gz'], 'the old data/route/rad.json.gz of the pilot is the same bytes (nothing is written or deleted there)', what='old untouched')
+        c.eq((R._paths(data, '2026-11-09')[0].replace('\\', '/').endswith('local/rad/rad_2026-10-29.json.gz'), [b['start'] for b in I.load(R._paths(data, '2026-11-09')[0])], R.rad_state(data, '2026-11-09')), (True, ['2026-10-29'], 'held'), 'the compute reads that file for a date of the cycle, and the state is `held`', what='read')
+        # an unsafe folder is refused and nothing is written
+        kept = before
+        real = R.regen_jobs.inside
+        os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz'))
+        R.regen_jobs.inside = lambda *a, **k: False
+        try:
+            res = run(dry=False, books=shown)
+        finally:
+            R.regen_jobs.inside = real
+        c.eq((res['ok'], res['message'], tree() == kept), (False, 'unsafe path', True), 'a data folder that does not resolve under data/ is refused (« unsafe path ») and nothing is written', what='unsafe')
+
+
+@case('K2634', 'RAD automatique, the closed list of `radState` (the ergonomist, 23 Dec 2026): `absent` (no RAD file), `held` (a book covers the date: the file of the cycle, or the old file that holds one), `stale` (a file is there, no book covers the date) — on route/compute and route/levels, a refused request carries none',
+      'K', static=True, tags=('route', 'rad'),
+      rule='cadrage RAD auto n° 7 and 9: a CODE of a closed list, attached after the cache; `held` / `absent` are the cadrage\'s words, `stale` is the third case the engine already knows (« contrôle RAD indisponible » with a file present: noRad is false then); the old file is read once per change, never per answer')
+def k2634(c):
+    import importlib
+    import os
+    import tempfile
+    back = _rad_day()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            R = importlib.import_module('regen.route')
+            levels = RJ.REGISTRY[('route', 'levels')][0]
+            comp = RJ.REGISTRY[('route', 'compute')][0]
+            lv = {'adep': 'LFPO', 'adest': 'EIDW', 'date': '2026-11-09T12:00', 'enable_fra': False, 'levels': [90]}
+            run_l = lambda a: levels(RJ.Job('route', 'levels', {}, author='TST'), a, ctx)
+            run_c = lambda a: comp(RJ.Job('route', 'compute', {}, author='TST'), a, ctx)
+            c.eq((R.rad_state(data, '2026-11-09'), run_c(_rad_req())['radState'], run_l(lv)['radState']), ('absent', 'absent', 'absent'), 'no file: `absent`, on the compute and on the levels', what='absent')
+            _rad_put(data, td, 'local')
+            c.eq((R.rad_state(data, '2026-11-09'), R.rad_state(data, '2026-12-20'), run_c(_rad_req())['radState'], run_l(lv)['radState']), ('held', 'absent', 'held', 'held'), 'the file of the cycle: `held` for a date of the cycle, and for a date of the following cycle nothing covers it (no old file: `absent`)', what='local')
+            os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz'))
+            add_rad()
+            c.eq((R.rad_state(data, '2026-11-09'), R.rad_state(data, '2026-11-26'), R.rad_state(data, '2026-10-28'), R.rad_state(data, '2027-03-01')), ('held', 'stale', 'stale', 'stale'),
+                 'the old file holds the cycle of 29 Oct (28 days): `held` inside, `stale` the day after its last day and the day before its first, and a date months later', what='legacy')
+            r = run_c(dict(_rad_req(), date='2026-11-26T12:00'))
+            c.eq((r['ok'], r.get('noRad'), r['radState']), (True, None, 'stale'), 'a flight of the next cycle: the compute is not refused, noRad is not set (a file is there), the state says `stale` — the page knows a RAD is wanted', what='stale answer')
+            c.eq('radState' in R._rad_attach({'ok': False, 'reason': 'invalid'}, data, '2026-11-09'), False, 'an answer that did not succeed carries no radState', what='refused')
+    finally:
+        back()

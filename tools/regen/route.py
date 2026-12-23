@@ -4,15 +4,17 @@ Le moteur est RouteSim 2 (tools/route_engine : engine, fra, procedures, flight_p
 
   · `route/compute` { dep, arr, route?, via?, fl, date?, mode?, radius?, dep_runway?, arr_runway?, speed_kt?, terminal_speed_kt?, climb_fpm?, descent_fpm?, allow_levels?, alternatives?, alternative_levels?, enable_fra?,
     level_strategy? } (demande FERMÉE : tout autre champ est refusé, voir route_engine/plan.py check_request ; le contrat de sortie est dans frame/aerodb/INTEGRATION.md « Route computation ») : le plan (route calculée ou
-    contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc) et les fichiers compilés data/route/rad.json.gz et fra.json.gz.
-    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée).
+    contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc), le RAD du cycle du vol (data/local/rad/rad_<cycle>.json.gz D'ABORD, puis l'ancien data/route/rad.json.gz tant qu'il existe : on n'y touche pas) et data/route/fra.json.gz.
+    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true, radState } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée) ; `radState` : l'état du RAD du poste pour la date du vol, LU À LA RÉPONSE (jamais gardé avec le
+    résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer.
   · `route/import-rad` { dry?: vrai (par défaut), books?: [{ name, size }] } : lit les classeurs RAD (RAD_<cycle>_v….xlsx) et les points FRA (eurocontrol-airac-<cycle>-fra-points-….xlsx) de Téléchargements (comme base/pickup : le plan
-    montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE dans data/route/rad.json.gz et data/route/fra.json.gz (un cycle du classeur remplace le même cycle ;
-    les autres restent : une donnée compilée n'est jamais purgée), UN commit. Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
+    montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE : un RAD dans data/local/rad/rad_<cycle>.json.gz (un fichier par cycle, local au poste, SANS commit : jamais dans le dépôt des données), les points FRA dans data/route/fra.json.gz (un cycle du classeur
+    remplace le même cycle ; les autres restent : une donnée compilée n'est jamais purgée) avec l'index et UN commit (les points FRA seuls). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
   · `route/fra-points` { date? } (SOG-0153, lecture seule) : les points du classeur FRA en vigueur à cette date, pour la LECTURE LOCALE de la page : { ok, cycle, count, _points: [[id, lat, lon, FIR]] } (« _points » : pour la page seule, jamais écrit) ; sans classeur { ok: False, reason: 'no-fra' }.
 Licence des classeurs : EUROCONTROL NM (RAD et points FRA), usage de la compagnie, publiés dans son dépôt privé seulement ; la page le dit avant la prise (SOURCES, frame/aerodb/DECISIONS.md).
 Python : bibliothèque standard (le lecteur de classeurs route_engine/xlsx.py ; pas d'openpyxl).
 """
+import datetime
 import json
 import os
 import re
@@ -27,6 +29,9 @@ MAX_BOOKS = 12
 _STAND_IN = []      # [dossier, fichier] : l'unique livre vide de ce processus (voir _book)
 BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
+RAD_REL = ('local', 'rad')      # D5 (the ergonomist, 23 Dec 2026): the RAD lives on the workstation, never in the data repository: one file per cycle, `rad_<start of the cycle>.json.gz` = [ the book of that cycle ]
+CYCLE_FILE = re.compile(r'rad_(\d{4}-\d\d-\d\d)\.json\.gz')
+MAX_CYCLE_FILES = 256      # the folder is a workstation's: never walked past this many entries
 
 
 # ALPHA 7 (the ergonomist, 22 Dec 2026): the answer of a route computation that is refused or fails carries ONE code of this closed list and a constant sentence, NEVER the text of the exception (it may name a file or a path of the workstation:
@@ -49,15 +54,57 @@ def _fault(e, reason, job, ctx):
     return {'ok': False, 'reason': reason, 'code': code, 'message': FAULTS[code]}
 
 
-def _paths(data):
+def _legacy_paths(data):
+    """(rad.json.gz, fra.json.gz) de data/route/ : le RAD y est l'ANCIEN emplacement (on n'y touche pas), les points FRA y restent."""
     folder = os.path.join(data, *DATA_REL)
     return os.path.join(folder, 'rad.json.gz'), os.path.join(folder, 'fra.json.gz')
 
 
-def _book(rad_file):
+def cycle_file(data, start):
+    """Le chemin du fichier RAD d'un cycle (AAAA-MM-JJ, le « Valid From » du livre) sous data/local/rad/."""
+    return os.path.join(data, *RAD_REL, f'rad_{start}.json.gz')
+
+
+def flight_date(args):
+    """La date UTC (AAAA-MM-JJ) du vol de la demande, celle que le moteur donne à son RAD (plan.request_instant) ; sans date, ou illisible, aujourd'hui."""
+    from route_engine import plan
+    try:
+        return plan.request_instant({'date': args.get('date') if isinstance(args, dict) else None})[0].date().isoformat()
+    except (ValueError, TypeError, AttributeError):
+        return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+
+def _cycle_file(data, date):
+    """Le fichier RAD du cycle qui contient `date`, ou None : lu au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, au plus MAX_CYCLE_FILES entrées."""
+    try:
+        day = datetime.date.fromisoformat(date)
+        with os.scandir(os.path.join(data, *RAD_REL)) as it:
+            best = None
+            for n, e in enumerate(it):
+                m = CYCLE_FILE.fullmatch(e.name)
+                if n >= MAX_CYCLE_FILES:
+                    break
+                if not m:
+                    continue
+                start = datetime.date.fromisoformat(m.group(1))
+                if start <= day < start + datetime.timedelta(days=28) and e.is_file(follow_symlinks=False) and not e.is_symlink() and (best is None or start > best[0]):
+                    best = (start, e.path)
+            return best[1] if best else None
+    except (OSError, ValueError):
+        return None
+
+
+def _paths(data, date=None):
+    """(le RAD à lire, les points FRA) : pour un vol à `date`, le fichier du cycle sous data/local/rad/ D'ABORD ; sinon (ou sans date) l'ancien data/route/rad.json.gz, qu'il existe ou non (D5 : le chemin qui n'existe pas dit « aucun livre »)."""
+    rad_file, fra_file = _legacy_paths(data)
+    return (_cycle_file(data, date) if date else None) or rad_file, fra_file
+
+
+def _book(data, date):
     """(le fichier à lire, sans_rad) : le livre RAD du poste s'il y est ; SANS livre, un livre VIDE (la liste vide : aucun classeur ne couvre la date, le moteur le sait déjà et dit « contrôle RAD indisponible »)
     posé dans un dossier temporaire PRIVÉ hors de data/ (un seul par processus, supprimé à sa sortie : le chemin reste le même, le contexte gardé du moteur aussi). Le moteur n'est pas touché : il ouvre
     toujours un fichier. Le calcul sans RAD n'est jamais refusé ; sa réponse porte `noRad: true` (route/compute) et sa clé de cache n'est pas celle d'un calcul contrôlé."""
+    rad_file = _paths(data, date)[0]
     if os.path.isfile(rad_file):
         return rad_file, False
     if not _STAND_IN or not os.path.isfile(_STAND_IN[1]):
@@ -72,6 +119,52 @@ def _book(rad_file):
             f.write('[]')
         _STAND_IN[:] = [folder, path]
     return _STAND_IN[1], True
+
+
+def _decide(data, date):
+    """(le RAD à lire, sans_rad, les points FRA à lire ou None) : décidé UNE FOIS par calcul. La clé du cache, la signature et le calcul lisent ce même livre : un RAD qui arrive pendant le calcul ne range jamais un résultat contrôlé sous la clé du non contrôlé (il est vu au calcul suivant)."""
+    book, no_rad = _book(data, date)
+    fra_file = _paths(data, date)[1]
+    return book, no_rad, fra_file if os.path.isfile(fra_file) else None
+
+
+_COVERS = {}      # ancien fichier → (empreinte, [débuts de cycle]) : le fichier n'est relu que s'il change
+
+
+def _legacy_covers(path, date):
+    """Vrai si un livre de l'ancien fichier couvre `date` (début <= date < début + 28 j) ; relu seulement quand le fichier change (date, taille), jamais par réponse."""
+    try:
+        st = os.stat(path)
+        sig = (st.st_mtime_ns, st.st_size)
+        if _COVERS.get(path, (None,))[0] != sig:
+            from route_engine import import_books as I
+            _COVERS.clear()
+            _COVERS[path] = (sig, [b['start'] for b in I.load(path) if isinstance(b, dict) and isinstance(b.get('start'), str)])
+        day = datetime.date.fromisoformat(date)
+        for start in _COVERS[path][1]:
+            if datetime.date.fromisoformat(start) <= day < datetime.date.fromisoformat(start) + datetime.timedelta(days=28):
+                return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def rad_state(data, date):
+    """L'état du RAD du poste pour la date d'un vol, LU MAINTENANT (closed list) : `held` un livre couvre la date (le fichier du cycle, ou l'ancien fichier qui en porte un), `absent` aucun fichier RAD, `stale` un fichier est là mais aucun livre
+    ne couvre la date (le moteur dit « contrôle RAD indisponible »)."""
+    if _cycle_file(data, date):
+        return 'held'
+    legacy = _legacy_paths(data)[0]
+    if not os.path.isfile(legacy):
+        return 'absent'
+    return 'held' if _legacy_covers(legacy, date) else 'stale'
+
+
+def _rad_attach(res, data, date):
+    """`radState` sur une copie d'une réponse qui a abouti, APRÈS le cache (comme _nat_attach) : l'état à la LECTURE de la réponse, jamais celui du moment du calcul ; rien n'est gardé avec le résultat."""
+    if not isinstance(res, dict) or res.get('ok') is not True:
+        return res
+    return {**res, 'radState': rad_state(data, date)}
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/compute
@@ -93,38 +186,40 @@ def compute(job, args, ctx):
     """Le calcul, AVEC le cache des résultats (SOG-0296, route_engine/results_cache.py) : une demande identique, sur la même base, rend le résultat gardé avec `cache: { hit, computedAt, until }` ; un échec n'est jamais gardé."""
     from route_engine import results_cache as RC
     data = ctx['data']
-    rad_file, fra_file = _paths(data)
     if args.get('action') == 'parity':      # SOG-0908 b : aucune recherche, aucun graphe, ni cache ni relecture NAT : le contexte (gardé) et le tableau des niveaux de la France
         return _parity(job, args, ctx)
+    date = flight_date(args)
     info, req = _nat_before(args, data, ctx)      # SOG-0394 lot C : la source des routes NAT est relue AVANT la réponse (et avant la clé du cache : l'empreinte change à l'écriture) quand rien ne couvre le passage du vol
-    asked = sig = None
+    asked = sig = decided = None
     if not regen_jobs.merge_pending(ctx):
-        book, no_rad = _book(rad_file)      # sans livre RAD : un calcul NON contrôlé, gardé sous une autre clé (un livre importé ensuite ne le sert jamais)
+        decided = _decide(data, date)      # the book is decided HERE, once: the key, the signature and the calculation below all read it (a RAD that lands meanwhile is seen by the next calculation, never stored under the key of this one)
+        book, no_rad, fra_book = decided      # sans livre RAD : un calcul NON contrôlé, gardé sous une autre clé (un livre importé ensuite ne le sert jamais)
         try:
-            asked, sig = ({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_file if os.path.isfile(fra_file) else None)
+            asked, sig = ({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_book)
         except (OSError, ValueError, TypeError):
             asked = sig = None
     if sig:
         hit = RC.lookup(data, asked, sig)      # l'entrée à fenêtre du départ demandé, sinon celle de la demande entière (results_cache.py)
         if hit:
             job.step('route : résultat gardé', 1, 1, 'cache')
-            return _nat_attach({**hit[0], 'cache': {'hit': True, **hit[1]}}, info, req, data)
-    res = _compute_fresh(job, args, ctx)
+            return _rad_attach(_nat_attach({**hit[0], 'cache': {'hit': True, **hit[1]}}, info, req, data), data, date)
+    res = _compute_fresh(job, args, ctx, decided)
     if sig and isinstance(res, dict) and res.get('ok') is True:
         meta = RC.keep(data, asked, sig, res)
         if meta:
             res = {**res, 'cache': {'hit': False, **meta}}
-    return _nat_attach(res, info, req, data)
+    return _rad_attach(_nat_attach(res, info, req, data), data, date)      # radState AFTER the cache: it is the state of the workstation when the answer is read, never kept with the result
 
 
 def _parity(job, args, ctx):
     """route/compute { action: 'parity', adep, adest, fl, date? } : { ok: True, parity: 'odd' | 'even' | 'undecided', track_mag, margin, cut, zone, why } (route_engine/level_rule.py parity) ou { ok: False, reason: 'invalid' | 'failed', message } (jamais refusée faute de RAD : elle n'en dépend pas)."""
     from route_engine import plan
     data = ctx['data']
-    rad_file, fra_file = _paths(data)
+    date = flight_date(args)
+    fra_file = _paths(data, date)[1]
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    rad_file, _no_rad = _book(rad_file)      # the level series of the direct track does not depend on the RAD: no mark, never refused
+    rad_file, _no_rad = _book(data, date)      # the level series of the direct track does not depend on the RAD: no mark, never refused
     try:
         return plan.parity(args, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
     except ValueError as e:
@@ -168,19 +263,19 @@ def _nat_attach(res, info, req, data):
         return res
 
 
-def _compute_fresh(job, args, ctx):
+def _compute_fresh(job, args, ctx, decided=None):
+    """Le calcul sans cache. `decided` : (RAD, sans_rad, FRA) que compute() a décidé et dont il a tiré la clé du cache ; sans lui (appel direct), décidé ici."""
     from route_engine import engine, fra, plan
     data = ctx['data']
-    rad_file, fra_file = _paths(data)
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    rad_file, no_rad = _book(rad_file)
+    rad_file, no_rad, fra_book = decided or _decide(data, flight_date(args))
     job.step('route : lecture de la base et calcul', 0, 1, 'calcul')
     from route_engine import view
     screen = 'action' in args                                          # la forme de l'écran de Carburant (view.py), sinon celle du moteur (plan.py)
     try:
         request = view.to_request(args) if screen else args
-        res = plan.compute(request, data, rad_file, fra_file if os.path.isfile(fra_file) else None, stop=job.cancelled)
+        res = plan.compute(request, data, rad_file, fra_book, stop=job.cancelled)
     except engine.Cancelled:      # la page a arrêté ce calcul (une nouvelle demande du pilote) : le moteur s'est arrêté à un point sûr ; rien n'est rendu ni gardé
         return {'ok': False, 'reason': 'cancelled', 'message': 'stopped: a new request replaced it'}
     except ValueError as e:
@@ -253,22 +348,22 @@ def levels(job, args, ctx):
     ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD, chaque niveau est calculé SANS contrôle RAD ; `levels` : de 1 à 12 entiers, dans l'ordre des préférences de l'appelant ; `first_valid` : on s'arrête au premier niveau valide (une route trouvée, un contrôle sans erreur, aucune limite de raccord dépassée)."""
     from route_engine import plan, view
     data = ctx['data']
-    rad_file, fra_file = _paths(data)
+    date = flight_date(args)
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    rad_file, no_rad = _book(rad_file)
+    rad_file, no_rad, fra_book = _decide(data, date)
     wanted = args['levels']
     from route_engine import results_cache as RC
     k = sig = None
     try:      # SOG-0557 : une demande identique (même vol, même date, mêmes niveaux, même état des données) rend le résultat gardé ; il s'éteint à la fin du jour UTC (les routes NAT du jour), à un changement de la base ou du code du moteur (la signature de results_cache), et seuls les appels COMPLETS sont gardés
-        k, sig = RC.key({'verb': 'levels', **args, **({'noRad': True} if no_rad else {})}), RC.signature(data, rad_file, fra_file if os.path.isfile(fra_file) else None)
+        k, sig = RC.key({'verb': 'levels', **args, **({'noRad': True} if no_rad else {})}), RC.signature(data, rad_file, fra_book)
     except (OSError, ValueError, TypeError):
         k = sig = None
     if k:
         hit = RC.load(data, k, sig)
         if hit:
             job.step('route : niveaux (résultat gardé)', len(wanted), len(wanted), 'niveau')
-            return {**hit[0], 'kept': [], 'cache': {'hit': True, **hit[1]}}      # `kept` est celui de l'appel qui a écrit l'entrée : il ne dit rien de l'appel présent (aucun niveau relu un à un : l'appel entier est relu)
+            return _rad_attach({**hit[0], 'kept': [], 'cache': {'hit': True, **hit[1]}}, data, date)      # `kept` est celui de l'appel qui a écrit l'entrée : il ne dit rien de l'appel présent (aucun niveau relu un à un : l'appel entier est relu)
     known = {}      # SOG-0586 (Auto 2) : les niveaux déjà jugés d'une demande qui ne diffère que par la liste des niveaux (une entrée PAR NIVEAU) : relus, jamais recalculés
     if sig:
         for level in wanted:
@@ -278,7 +373,7 @@ def levels(job, args, ctx):
     job.step('route : niveaux', 0, len(wanted), 'niveau')
     try:
         template = view.to_request(_level_args(args, wanted[0]))
-        res = plan.levels(template, wanted, data, rad_file, fra_file if os.path.isfile(fra_file) else None, bool(args.get('first_valid')), stop=job.cancelled, on_level=lambda done, total: job.step('route : niveaux', done, total, 'niveau'), known=known, judged=(lambda level, row: _keep_level(data, args, level, sig, row)) if sig else None)
+        res = plan.levels(template, wanted, data, rad_file, fra_book, bool(args.get('first_valid')), stop=job.cancelled, on_level=lambda done, total: job.step('route : niveaux', done, total, 'niveau'), known=known, judged=(lambda level, row: _keep_level(data, args, level, sig, row)) if sig else None)
     except ValueError as e:
         return _fault(e, 'invalid', job, ctx)
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:
@@ -289,7 +384,7 @@ def levels(job, args, ctx):
         meta = RC.store(data, k, sig, out, until=RC.day_end())
         if meta:
             out = {**out, 'cache': {'hit': False, **meta}}
-    return out
+    return _rad_attach(out, data, date)
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/import-rad
@@ -331,7 +426,7 @@ def write_index(data, now=None):
     """data/route/index.json : { rad: [cycles], fra: [cycles], at } — les cycles des classeurs compilés (une date AAAA-MM-JJ par classeur, triées), relus des fichiers eux-mêmes ; `at` : l'heure de cet import (UTC). Rend son chemin relatif à data/."""
     import datetime
     from route_engine import import_books as I
-    rad_file, fra_file = _paths(data)
+    rad_file, fra_file = _legacy_paths(data)      # the cycles of the PUBLISHED files (data/route/): the RAD of the workstation (data/local/rad/) is never listed, never committed
     index = {'rad': sorted({b['start'] for b in I.load(rad_file)}), 'fra': sorted({b['start'] for b in I.load(fra_file)}),
              'at': (now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ')}
     path = os.path.join(os.path.dirname(rad_file), 'index.json')
@@ -375,21 +470,20 @@ def import_rad(job, args, ctx):
                 continue
             (rad_new if got[0] == 'rad' else fra_new).append(got[1])
             taken.append(b['name'])
-        rad_file, fra_file = _paths(data)
+        fra_file = _legacy_paths(data)[1]
         base = os.path.realpath(data)
         if rad_new or fra_new:
-            if not regen_jobs.inside(os.path.dirname(rad_file), base):
+            if (rad_new and not regen_jobs.inside(os.path.join(data, *RAD_REL), base)) or (fra_new and not regen_jobs.inside(os.path.dirname(fra_file), base)):
                 return {'ok': False, 'reason': 'failed', 'dry': dry, 'message': 'unsafe path', 'files': files, 'taken': [], 'failed': failed}
-            if rad_new:
-                I.write(rad_file, I.merge(I.load(rad_file), rad_new))
-            if fra_new:
+            for entry in rad_new:      # D5: the RAD goes to data/local/rad/ (one file per cycle, replacing the same cycle), by the same atomic write; NO commit: it is not a file of the data repository
+                I.write(cycle_file(data, entry['start']), [entry])
+            if fra_new:      # the FRA points keep their place in data/route/ and their commit (the ergonomist's D5 speaks of the RAD only)
                 I.write(fra_file, I.merge(I.load(fra_file), fra_new))
-            paths = [f'route/{n}' for n, new in (('rad.json.gz', rad_new), ('fra.json.gz', fra_new)) if new]
-            paths.append(write_index(data))            # le petit index des cycles présents, que la page lit (publication().route) sans ouvrir les .gz
-            done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), paths, f":card_file_box: RAD et points FRA d'EUROCONTROL compilés ({', '.join(sorted({e['start'] for e in rad_new + fra_new}))})")
-            commit = done.get('commit')
-            if done.get('warning'):
-                job.log('git: ' + done['warning'])
+                paths = ['route/fra.json.gz', write_index(data)]            # le petit index des cycles présents, que la page lit (publication().route) sans ouvrir les .gz
+                done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), paths, f":card_file_box: Points FRA d'EUROCONTROL compilés ({', '.join(sorted({e['start'] for e in fra_new}))})")
+                commit = done.get('commit')
+                if done.get('warning'):
+                    job.log('git: ' + done['warning'])
     chosen = {b['name'] for b in (args.get('books') or [])}
     relevant = [f for f in failed if f['name'] in chosen]       # un classeur illisible de Téléchargements que le pilote n'a pas choisi n'est pas un échec de la prise
     reason = 'cancelled' if job.cancelled() else 'failed' if relevant and not taken and not dry else 'partial' if relevant and not dry else None
@@ -415,7 +509,7 @@ def fra_points(job, args, ctx):
     l'écrit pas dans tools/.regen_last.json) et ces points n'entrent jamais dans data/sia/base (licence : voir l'en-tête du module). Sans classeur : { ok: False, reason: 'no-fra' }."""
     import datetime as dt
     from route_engine import fra as fra_module, import_books
-    _, fra_file = _paths(ctx['data'])
+    _, fra_file = _legacy_paths(ctx['data'])
     if not os.path.isfile(fra_file):
         return {'ok': False, 'reason': 'no-fra', 'message': 'no EUROCONTROL FRA points imported on this workstation (job route/import-rad)'}
     try:

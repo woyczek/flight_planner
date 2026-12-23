@@ -867,7 +867,7 @@ def k2083(c):
                 'alternatives': []}
     # the real _compute_fresh: the answer goes through the screen's form (view.to_view) or the engine's ({ plan }), as on the launcher
     saved = (G['_compute_fresh'], G['_book'], RC.signature, plan.check_request, plan.plan, plan.bound_result)
-    G['_book'] = lambda rad_file: (rad_file, state['no_rad'])
+    G['_book'] = lambda data, date: (str(data) + '/route/rad.json.gz', state['no_rad'])
     RC.signature = lambda d, r, f: state['sig']
     plan.check_request, plan.plan, plan.bound_result = (lambda r: r), judged, (lambda r: r)
     rad_flight._clock_memo.cache_clear()
