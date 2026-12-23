@@ -30538,3 +30538,73 @@ def k3504(c):
     c.page.press('[data-cost="jet"]', 'Tab')
     c.until("document.querySelector('[data-cost=\"jet\"]').getAttribute('aria-invalid') === 'true'", what='a density out of the bounds is refused')
     c.eq(((c.doc('airline/settings.json') or {}).get('fuel') or {}).get('density'), None, 'no density is written', what='refused density')
+
+
+@case('K2761', 'Settings › Company › « Migrate »: when the migration is REAL and the launcher could not carry the confirmed host (`site: none`) of a company that HAS a website, the screen says the host is still to be confirmed (one information note, no screen named, no new gesture promised); nothing is said for a dry plan, for `confirmed`, or for a company without a website',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('airline',),
+      rule='BUGS, 24 Dec 2026 (airline/migrate answers `site: confirmed | none`): with `none`, only a reading of the website asked by a gesture of this computer confirms the host; the screen says it only when there is a website to confirm, and names no button the V3 does not have yet')
+def k2761(c):
+    import os
+    import tempfile
+    from pathlib import Path
+    lang = c.lang
+    T = lambda k: tx('frame/settings/access.js', k, lang, after='const TA = {')
+    sentence = ''     # read from the frame (FrameNeedWords.siteConfirmFor): the ONE sentence, written in frame/lib/need_words.js
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        (data / 'airline').mkdir(parents=True)
+        (data / 'airline' / 'settings.json').write_text(json.dumps({'name': 'DEFA Virtual', 'networks': {'ivao': True}}), encoding='utf-8')
+        st = _prio_launcher(c, Path(td), verb=('airline', 'migrate'), ctx={'data': str(data)})
+        docs = LEVEL3 + [['airline/settings.json', {'name': 'DEFA Virtual', 'networks': {'ivao': True}}, 'document'],
+                         ['airline/withsite/settings.json', {'schema': 1, 'name': 'With Site', 'site': 'https://sog.example/flotte'}, 'document'],
+                         ['airline/nosite/settings.json', {'schema': 1, 'name': 'No Site'}, 'document']]
+        box = '[data-card="onboard"] [data-mig]'
+        plan_btn, go_btn = f'{box} [data-act="companyPlan"]', f'{box} [data-act="companyMigrate"]'
+        c.open('settings?card=company', docs=docs)
+        c.until("(() => { const b = document.querySelector('" + plan_btn + "'); return !!b && !b.closest('[data-mig]').hidden })()", timeout=15000, what='the migration block')
+
+        # the frame's own words for the state (frame/lib/need_words.js, the one copy), read as the Settings screen reads them: the translator of the frame, the launcher of this workstation (not a paired device)
+        sentence = c.js('() => window.FrameNeedWords.siteConfirmFor(window.SogFrame.t, false).text')
+        c.ok(bool(sentence), sentence, 'the frame gives the sentence (the only copy of it)')
+
+        def answer(code, site, dry=False):
+            st['raw'] = {'ok': True, 'dry': dry, 'code': code, 'name': 'X', 'files': [{'name': 'settings.json', 'bytes': 10}], 'conflicts': [], 'fleet': 'empty', 'index': 'updated', 'site': site}
+
+        def go(code, site):
+            """A real migration with this answer; the notes asked after the tap (the ones before are not counted)."""
+            answer(code, site)
+            c.page.fill(f'{box} [data-f="mig-code"]', code)
+            c.tap(plan_btn)
+            c.until("!!document.querySelector('" + go_btn + "')", timeout=15000, what='the plan and its button')
+            n0 = c.js("window.__notes.length")
+            c.tap(go_btn)
+            done = norm(T('migDone').replace('{c}', code))
+            c.until(f"window.__notes.slice({n0}).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(done)}))", timeout=15000, what='the notification « migrated »')
+            c.wait(800)
+            got = [x.replace('\u00a0', ' ').replace('\u202f', ' ') for x in c.js(f"window.__notes.slice({n0})")]
+            # the notes stay until the pilot closes them (as they must) and the frame shows them ONE AFTER THE OTHER (a queue): at 390 the next one covers the button of the next migration, so the case closes them with their ✕ (`[data-x]`, never the action button of a note), until none is left, as the pilot would
+            for _ in range(4):
+                c.js("document.querySelectorAll('.f-note [data-x]').forEach(b => b.click())")
+                c.wait(400)
+            return got
+        said = lambda notes: any(norm(sentence) in norm(x) for x in notes)
+        # a dry plan, even with `none`, says nothing about the host
+        answer('withsite', 'none', dry=True)
+        c.page.fill(f'{box} [data-f="mig-code"]', 'withsite')
+        n_plan = c.js("window.__notes.length")
+        c.tap(plan_btn)
+        c.until("!!document.querySelector('" + go_btn + "')", timeout=15000, what='the plan')
+        c.wait(500)
+        c.eq(said(c.js(f"window.__notes.slice({n_plan})")), False, 'a plan that writes nothing says nothing about the host', what='dry')
+        # a real migration, `none`, a company with a website: the sentence
+        c.eq(said(go('withsite', 'none')), True, 'a real migration that could not carry the confirmed host of a company that has a website: the screen says it is still to be confirmed', what='none + site')
+        # `confirmed`: nothing more to say
+        c.eq(said(go('withsite', 'confirmed')), False, 'the host was carried (`confirmed`): nothing to say', what='confirmed')
+        # a company without a website: nothing to confirm
+        c.eq(said(go('nosite', 'none')), False, 'a company without a website: no sentence about a host to confirm', what='none, no site')
+        # said ONCE, after the migration: opening the Settings again says nothing about it
+        c.open('settings?card=company', docs=docs)
+        c.until("!!document.querySelector('[data-card=\"company\"] [data-airlines] [data-airline]')", timeout=15000, what='the card again')
+        c.wait(1500)
+        c.eq(said(c.js('window.__notes')), False, 'opening the Settings again does not say it again', what='once')
+    c.check_errors()
