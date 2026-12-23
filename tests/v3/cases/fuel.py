@@ -18892,3 +18892,33 @@ def k2798(c):
         dep = c.js("document.querySelector('[data-module=fuel] input[data-k=dep]')?.value")
         c.eq(dep, 'LFXC', f'[{by}] the screen shows the example\'s departure', what='departure field')
     c.check_errors()
+
+
+@case('K2799', 'Fuel, « Voir la démo »: the gesture opens Fuel on the step « 4 Résultat » (#fuel?step=result, the address key Frame calls) with the quote of the example flight '
+      'computed and shown in figures, never on the form of the step 1; the key is taken once and leaves the address; a step that does not exist leaves the step kept',
+      'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, the demo of the first start (23 Dec 2026): the demo lands on the result, the figures first; invented LFXC → LFXD, sheet XT01')
+def k2799(c):
+    c.open('fuel', docs=[['aircraft/sheets/XT01.json', _K10_SHEET, 'document']], airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(2500)
+    to_step(c, 0)
+    c.js(_K10_PUT, [k10_example(), 'demo'])
+    c.go('fuel?step=result')
+    c.until("document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=15000, what='the quote of the example flight in figures')
+    c.settle()
+    step = c.js("() => { const M = document.querySelector('[data-module=fuel]'); return [[...M.querySelectorAll('.fu-step')].filter(s => !s.hidden).map(s => s.dataset.s), "
+                "M.querySelector('.fu-steps button[aria-current=step]')?.dataset.step ?? null] }")
+    c.eq(step, [['3'], '3'], 'the step shown is « 4 Résultat », the only one, and the step bar says so (red before: the step 1, the form)', what='step shown')
+    tiles = k8_tiles(c)
+    c.ok(len(tiles) == 3 and all(re.search(r'\d', t) for t in tiles), tiles, 'the result bar has its three tiles in figures')
+    c.ok('step=' not in c.js('location.hash'), c.js('location.hash'), 'the key is taken once: it leaves the address')
+    c.shot(f'K2799_{c.design}_{c.width}_{c.lang}_resultat.png')
+    # a key that names no step: the step kept on the device (the pilot's last one, the step 3 here), nothing else
+    to_step(c, 2)
+    c.wait(500)
+    c.go('fuel?step=zzz')
+    c.until("document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=15000, what='the quote again')
+    c.settle()
+    step = c.js("() => [...document.querySelectorAll('[data-module=fuel] .fu-step')].filter(s => !s.hidden).map(s => s.dataset.s)")
+    c.eq(step, ['2'], 'an unknown step: the step kept is shown', what='unknown step')
+    c.check_errors()

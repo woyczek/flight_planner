@@ -244,6 +244,8 @@ report and maps never write nor erase it.
 - Query read by fuel: `focus=route` (above) and, since 24 Oct 2026, `view=sheets` (`#fuel?view=sheets` opens the Sheets
   screen). Without it the module always opens on the Plan screen (the first tab, "Quote"), whatever the last screen used: `cache/fuel/ui.json` no
   longer holds `view`.
+- `step=flight | route | weather | result | departure` (K2799, 23 Dec 2026; the frame's « Voir la démo » opens `#fuel?step=result`): the step shown at
+  opening, consumed once (it leaves the address); another word keeps the step kept on the device; `focus` wins over it.
 - The Quote / Sheets switch of the module writes the address with `history.replaceState` (`?view=sheets` for the Sheets, no `view` for the
   Quote; other keys kept; no navigation, no new mount), so the frame's popover marks Carburant or Fiches. A `mount()` whose address changed
   while it was reading writes nothing (its state object is its token, `unmount()` invalidates it).

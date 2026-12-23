@@ -7565,6 +7565,8 @@ function goLevel() {
     preventScroll: true
   });
 }
+/** K2799 : les noms des pas dans l'adresse (#fuel?step=result), dans leur ordre. */
+const STEP_KEYS = ['flight', 'route', 'weather', 'result', 'departure'];
 /** Va au pas i (0 Vol, 1 Route, 2 Météo, 3 Résultat, 4 Départ) : un seul pas visible sur téléphone et dans un volet ;
  *  dans un module large tous le sont (CSS @container) et la barre de pas est cachée. Pas gardé sur l'appareil. */
 function goStep(i) {
@@ -9671,7 +9673,8 @@ export async function mount(el, ctx) {
   // prises une fois, ensemble, et retirées de l'adresse (frame/INTEGRATION.md § 6.1)
   const PROPOSAL_KEYS = ['rwy', 'sid', 'star', 'app', 'apptrans'],
     // SOG-0398 lot 2 : « altn », un terrain proposé touché sur la Carte seule (INTEGRATION § 3 ter)
-    q = ctx.consume ? ctx.consume('focus', 'mission', 'new', 'ralt', 'altn', 'direct', 'lat', 'lon', ...PROPOSAL_KEYS) : ctx.query || {},
+    q = ctx.consume ? ctx.consume('focus', 'mission', 'new', 'ralt', 'altn', 'direct', 'lat', 'lon', 'step', ...PROPOSAL_KEYS) : ctx
+    .query || {},
     asked = q.focus;
   if (q.direct) S.directAsk = { // SOG-0088 : #fuel?direct=<ID>[&lat=&lon=], traité une fois le vol lu (completeMount)
     direct: q.direct,
@@ -9703,7 +9706,11 @@ export async function mount(el, ctx) {
   S.raltAsked = q.ralt ?? ''; // #fuel?ralt=<index> : un itinéraire choisi sur la Carte seule (INTEGRATION § 3 bis)
   S.altnAsked = /^[A-Z]{4}$/i.test(String(q.altn || '')) ? String(q.altn).toUpperCase() : ''; // SOG-0398 : #fuel?altn=<ICAO> (§ 3 ter)
   if (S.focus === 'arr') S.P.focus('arr'); // la première liste de l'arrivée prend le focus dès qu'elle est dessinée
-  S.step = S.focus === 'route' ? 1 : S.focus ? (kept.started?.at ? 4 : 1) : Math.max(0, Math.min(4, +S.ui.step || 0));
+  // K2799 : #fuel?step=flight | route | weather | result | departure (« Voir la démo » du cadre : result, le devis en chiffres) ; un autre
+  // mot laisse le pas gardé
+  const stepAsked = STEP_KEYS.indexOf(String(q.step || ''));
+  S.step = S.focus === 'route' ? 1 : S.focus ? (kept.started?.at ? 4 : 1) : stepAsked >= 0 ? stepAsked : Math.max(0, Math.min(4, +S.ui
+    .step || 0));
   el.innerHTML = `<style>${STYLE}</style><h1>${esc(ctx.t(meta.title))}</h1>
     <div class="f-row fu-top"><div class="f-tabs" role="group"><button type="button" data-view="plan">${esc(tt(TX.plan))}</button><button type="button" data-view="sheets">${esc(tt(TX.sheets))}</button></div><span class="fu-mchipslot" data-mchip></span><button type="button" data-do="newflight">${esc(tt(TX.newFlight))}</button></div>
     <p class="f-muted" data-wait role="status" hidden></p>
