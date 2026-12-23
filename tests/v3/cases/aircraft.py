@@ -748,7 +748,7 @@ def m28(c):
          'three curves: three folded groups, the rows without altitude first', what='groups')
     c.eq(c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"0\"][data-rk=tasKt]')?.value"), '150', 'the TAS of a row, in its column', what='tasKt')
     c.js("document.querySelector('[data-module=aircraft] details[data-rpmgroup=\"8000\"]').open = true")
-    c.tap(f'{M} {SHEETS} [data-do="rpmadd"]')
+    c.tap(f'{M} {SHEETS} [data-do="rpmaddalt"]')   # « + Altitude » (the ergonomist, 23 Dec 2026: the « + Ligne » of the bottom of the card)
     c.until(f"document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=rpm]').length === 6", what='a row is added')
     g = c.js(groups)
     c.eq([x[:2] for x in g], [['', True], ['4000', False], ['8000', True]], 'the 8000 ft group stays open; the group of the new empty row opens', what='after redraw')
@@ -1881,3 +1881,104 @@ def k2242(c):
     c.settle(quiet=800)
     c.eq(c.count(fleet), 1, 'Compagnie opened from Découverte is at its floor, the Everyday level: the Fleet is there (red before f4176b7e51 would '
          'have been 0: the case judged a level the application no longer has)', what='Fleet in Compagnie at its floor')
+
+
+# ---- the RPM table: « + Ligne » per altitude group, « + Altitude », the read table on a phone (the ergonomist, 23 Dec 2026)
+XRPM = dict(EC25, id='XRPM', name='XRPM', icao='XRPM', unit='kg', cruise={'tasKt': 140, 'fuelFlowPerHour': 40, 'rpmNominal': 2400},
+            rpmFuelCurve=[{'rpm': 2200, 'altFt': 4000, 'fuelFlowPerHour': 34, 'tasKt': 135}, {'rpm': 2400, 'altFt': 4000, 'fuelFlowMin': 38, 'fuelFlowPerHour': 40, 'fuelFlowMax': 42, 'tasKt': 142},
+                          {'rpm': 2600, 'altFt': 4000, 'fuelFlowPerHour': 47, 'tasKt': 150}, {'rpm': 2200, 'altFt': 8000, 'fuelFlowPerHour': 31},
+                          {'rpm': 2400, 'altFt': 8000, 'fuelFlowPerHour': 37}, {'rpm': 2600, 'altFt': 8000, 'fuelFlowPerHour': 43}])
+XRPM.pop('_fields', None)
+
+
+def _rpm_card(c):
+    return (f"[...document.querySelectorAll('{M} {SHEETS} details.f-card')].find(d => d.querySelector('details.ac-rpmgroup, .f-table'))")
+
+
+def _open_xrpm(c, width=None):
+    """The Maintenance application, the editor of the invented sheet XRPM (two curves: 4000 ft and 8000 ft, three rows each)."""
+    if width:
+        c.page.set_viewport_size({'width': width, 'height': 844})
+    no_examples(c)
+    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, XRPM)]
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + docs + [TYPES, ['cache/aircraft/ui.json', {'view': 'sheets'}, 'cache']],
+           wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list')
+    help_placed(c)
+    edit_sheet(c, 'XRPM')
+    clear_notes(c)
+
+
+_RPM_ROWS = (f"[...document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=altFt]')].map(i => "
+             "[+i.dataset.rpm, i.closest('details[data-rpmgroup]')?.dataset.rpmgroup ?? null, i.value, "
+             "document.querySelector(`[data-module=aircraft] [data-sheets] input[data-rpm=\"${i.dataset.rpm}\"][data-rk=rpm]`).value])")
+
+
+@case('K2710', 'Sheets: « + Ligne » under each altitude group puts the new row IN that group (its altitude filled); « + Altitude », on its own line with '
+      '« Proposer depuis les mesures », opens a row without altitude; the row typed reaches the sheet',
+      'M', tags=('aircraft',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026, mockup 2 of the RPM table): « + Ligne » only under each group and it puts the row in its group, at both '
+      'widths; the « + Ligne » of the bottom of the card becomes « + Altitude », on its line with « Proposer depuis les mesures » (it opens a new '
+      'altitude: a row without group, the altitude to type). Before: one « + Ligne » at the bottom, a row without altitude, retyped « ft » each time')
+def k2710(c):
+    _open_xrpm(c)
+    c.until(f"!!document.querySelector('{M} {SHEETS} details[data-rpmgroup=\"8000\"] [data-do=rpmadd]')", timeout=3000,
+            what='a « + Ligne » under the 8000 ft group')
+    c.eq(c.text(f'{M} {SHEETS} details[data-rpmgroup="8000"] [data-do=rpmadd]').strip(), '+ Ligne', 'the word that exists', what='the button of the group')
+    c.tap(f'{M} {SHEETS} details[data-rpmgroup="8000"] [data-do=rpmadd]')
+    c.until(f"document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=rpm]').length === 7", what='a row is added')
+    rows = c.js(_RPM_ROWS)
+    c.eq(rows[6], [6, '8000', '8000', ''], 'the new row is in the 8000 ft group, its altitude 8000, its RPM to type', what='new row')
+    c.eq([r[1] for r in rows], ['4000', '4000', '4000', '8000', '8000', '8000', '8000'], 'no group of its own for the new row', what='groups')
+    new = rows[6][0]
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{new}"][data-rk="rpm"]', '2800')
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{new}"][data-rk="fuelFlowPerHour"]', '49')
+    # « + Altitude »: on the line of « Proposer depuis les mesures », outside every group; a row without altitude
+    alt = f'{M} {SHEETS} [data-do=rpmaddalt]'
+    c.eq(c.js(f"(() => {{ const b = document.querySelector('{alt}'); return b ? [b.textContent.trim(), !b.closest('details[data-rpmgroup]'), "
+              f"!!b.parentElement.querySelector('[data-do=measure]')] : null }})()"), ['+ Altitude', True, True],
+         '« + Altitude », outside the groups, beside « Proposer depuis les mesures »', what='+ Altitude')
+    c.tap(alt)
+    c.until(f"document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=rpm]').length === 8", what='a row is added')
+    rows = sorted(r[1:] for r in c.js(_RPM_ROWS))   # [group, altitude, rpm] (the rows are sorted again by the drawing: their index moves)
+    c.eq(rows, [['', '', ''], ['4000', '4000', '2200'], ['4000', '4000', '2400'], ['4000', '4000', '2600'], ['8000', '8000', '2200'],
+                ['8000', '8000', '2400'], ['8000', '8000', '2600'], ['8000', '8000', '2800']],
+         'the row typed before is kept in its group; the new row has no altitude (its own group « sans altitude »), the altitude to type', what='rows')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XRPM.json', lambda d: d and len(d['rpmFuelCurve']) == 7, 'the sheet is written with its seventh row')
+    got = [[r['rpm'], r.get('altFt'), r.get('fuelFlowPerHour')] for r in d['rpmFuelCurve'] if r.get('altFt') == 8000]
+    c.eq(sorted(got), [[2200, 8000, 31], [2400, 8000, 37], [2600, 8000, 43], [2800, 8000, 49]], 'the 8000 ft curve has its fourth row; the empty row is dropped', what='stored 8000 ft curve')
+
+
+def _read_heads(c):
+    """The read table of each altitude group on a phone: [group, [header texts], [left of each header]]."""
+    c.js(f"(() => {{ const d = [...document.querySelectorAll('{M} {SHEETS} details.f-card')].find(d => d.querySelector('details.ac-rpmgroup')); d.open = true }})()")
+    return c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup]')].map(g => [g.dataset.rpmgroup, "
+                "[...g.querySelectorAll('thead th')].map(h => h.textContent.trim()), [...g.querySelectorAll('thead th')].map(h => Math.round(h.getBoundingClientRect().left))])")
+
+
+@case('K2711', 'Sheets on a phone: the columns of the RPM table are the same in every altitude group (fixed widths), « kg/h » at the same place',
+      'M', tags=('aircraft',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026, on the capture of the day at 390): « kg/h » on the right in the 4000 ft group, in the middle in the 8000 ft one; '
+      'fixed widths, the same for every group')
+def k2711(c):
+    _open_xrpm(c, 390)
+    h = _read_heads(c)
+    c.eq(len(h), 2, 'two groups', what='groups')
+    c.eq(h[0][2], h[1][2], 'the headers of the 8000 ft group start where those of the 4000 ft group do', what='columns 4000 / 8000')
+    c.eq(c.js('document.documentElement.scrollWidth'), 390, 'no horizontal overflow', what='page width')
+
+
+@case('K2712', 'Sheets on a phone: the read RPM table has no « ft » column (the group says « 4000 ft »): RPM, flow, TAS',
+      'M', tags=('aircraft',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026): at 390 « ft » leaves the reading, the group already says the altitude; it stays in the computer table '
+      'and in the pane of a row')
+def k2712(c):
+    _open_xrpm(c, 390)
+    h = _read_heads(c)
+    c.eq([[g, t] for g, t, _ in h], [['4000', ['RPM', 'kg/h', 'TAS kt']], ['8000', ['RPM', 'kg/h', 'TAS kt']]], 'three columns, no « ft »', what='headers')
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
+         [['2200', '34', '135'], ['2400', '38 / 40 / 42', '142'], ['2600', '47', '150']], 'the rows of 4000 ft: rpm, flow (min / nominal / max), TAS', what='rows')

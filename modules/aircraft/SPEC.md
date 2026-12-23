@@ -150,7 +150,10 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   mal lue ? »; a lower flow at a higher altitude is no fault (M26; M24 for the curve without altitude). With more than one curve
   the table is one folding group per altitude, the rows without altitude first (« 8000 ft · 4 régimes »; folded when there are more
   than two, a group holding the warned row or a new empty row open; the state kept from one drawing to the next of the same sheet);
-  one curve, the flat table as before. Each row has an optional TAS (`tasKt`, kt), read by Fuel when present (M28).
+  one curve, the flat table as before. Each row has an optional TAS (`tasKt`, kt), read by Fuel when present (M28). « + Ligne » is
+  under each group (and under the flat table) and puts the new row in that group, its altitude filled; « + Altitude », on its own
+  line with « Proposer depuis les mesures » at the bottom of the card, adds a row without altitude, the one that opens a new
+  altitude (the ergonomist, 23 Dec 2026; K2710).
 - **« Courbes »** (SOG-0055): a fold at the head of the RPM table's card (no new card, rule 13), drawn when two rows have a flow: the
   flow against the rpm in the unit of reading, one line per altitude in the frame's chart colours (`--sog-chart-1…6`), a legend naming
   each altitude; the level points of « Proposer depuis les mesures » over it as squares, in their curve's colour when at its altitude,

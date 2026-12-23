@@ -55,6 +55,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-hide{display:none}
 [data-module="aircraft"] details.ac-rpmgroup>summary{cursor:pointer;margin:6px 0 2px;font-weight:600}
 [data-module="aircraft"] details.ac-curves>summary{cursor:pointer;margin:4px 0;font-weight:600}
+[data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
 [data-module="aircraft"] .ac-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 8px;font-size:var(--sog-size-s)}
@@ -498,11 +499,13 @@ export function createSheetsView(host) {
       case 'back':
         drawList();
         return host.back?.();
-      case 'rpmadd': {
-        const d = readEditor(p, true);
+      case 'rpmadd': // « + Ligne » d'un groupe : la ligne neuve dans ce groupe, son altitude posée (data-alt ; vide : sans altitude)
+      case 'rpmaddalt': { // « + Altitude » : une ligne sans altitude, l'altitude à saisir (l'ergonome, 23 déc. 2026)
+        const d = readEditor(p, true),
+          h = b.dataset.do === 'rpmadd' ? num(b.dataset.alt) : null;
         d.rpmFuelCurve.push({
           rpm: null,
-          altFt: null,
+          altFt: h,
           fuelFlowPerHour: null
         });
         return editor(p.id, F.normalize(d));
@@ -1211,19 +1214,21 @@ export function createSheetsView(host) {
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
           `<tr><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(r.altFt ?? '')}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
-          table = list => `<div class="f-scroll"><table class="f-table"><thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>`,
+          // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
+          add = h => edit ? `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>` : '',
+          table = (list, h) => `<div class="f-scroll"><table class="f-table"><thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>${add(h)}`,
           group = h => {
             const list = rows.filter(x => x.h === h),
               key = h === null ? '' : String(h),
               fresh = list.some(x => x.r.rpm === null || x.r.rpm === ''), // une ligne neuve, encore vide : son groupe s'ouvre toujours
               open = fresh || (st.rpmOpen?.has(key) ? st.rpmOpen.get(key) : keys.length <= 2 || list.some(x => warnRow(nm, x.r))),
               n = list.length;
-            return `<details class="ac-rpmgroup" data-rpmgroup="${esc(key)}"${open ? ' open' : ''}><summary>${esc(`${h === null ? tt(TX.rpmNoAlt) : `${h} ft`} · ${tt(n === 1 ? TX.rpmN1 : TX.rpmN, { n })}`)}</summary>${table(list)}</details>`;
+            return `<details class="ac-rpmgroup" data-rpmgroup="${esc(key)}"${open ? ' open' : ''}><summary>${esc(`${h === null ? tt(TX.rpmNoAlt) : `${h} ft`} · ${tt(n === 1 ? TX.rpmN1 : TX.rpmN, { n })}`)}</summary>${table(list, h)}</details>`;
           },
-          body = keys.length > 1 ? keys.map(group).join('') : table(rows);
+          body = keys.length > 1 ? keys.map(group).join('') : table(rows, keys[0] ?? null);
         // SOG-0385 : le pli de la table dit sa source, comme les autres
         const srcLine = (src => src ? ` <small class="f-muted ac-sources" data-rpmsources>${esc(src)}</small>` : '')(sourcesOf(p, ['rpmFuelCurve']));
-        if (edit) return `<details class="f-card" open><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<button type="button" data-do="rpmadd">${esc(tt(TX.rpmAdd))}</button> <button type="button" data-do="measure">${esc(tt(TX.measure))}</button><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
+        if (edit) return `<details class="f-card" open><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<div class="f-row ac-rpmfoot"><button type="button" data-do="rpmaddalt">${esc(tt(TX.rpmAddAlt))}</button><button type="button" data-do="measure">${esc(tt(TX.measure))}</button></div><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
         return rows.length ? `<details class="f-card"><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}</details>` : '';
       },
       // SOG-0055 : « Courbes », le débit selon le régime, une couleur par altitude (les lignes de même altFt), la légende, et les points

@@ -115,6 +115,8 @@ export const TX = {
     'Datenblatt „{n}“ aus der gemeinsamen Datenbank löschen?', '¿Eliminar la ficha «{n}» de la base compartida?'
   ],
   rpmAdd: ['+ Ligne', '+ Row', '+ Zeile', '+ Fila'],
+  // « + Ligne » pose la ligne dans son groupe d'altitude ; « + Altitude », en bas de la carte, une ligne sans altitude (l'ergonome, 23 déc. 2026)
+  rpmAddAlt: ['+ Altitude', '+ Altitude', '+ Höhe', '+ Altitud'],
   // la ligne « Sources » d'une carte de l'éditeur (SOG-0057) : les sources distinctes de ses champs ; « ? » : l'aide d'un champ
   sourcesLine: ['Sources : {l}', 'Sources: {l}', 'Quellen: {l}', 'Fuentes: {l}'],
   hintHelp: ['Aide', 'Help', 'Hilfe', 'Ayuda'],
