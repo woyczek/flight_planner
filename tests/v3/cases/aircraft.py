@@ -751,7 +751,9 @@ def m28(c):
     c.tap(f'{M} {SHEETS} [data-do="rpmaddalt"]')   # « + Altitude » (the ergonomist, 23 Dec 2026: the « + Ligne » of the bottom of the card)
     c.until(f"document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=rpm]').length === 6", what='a row is added')
     g = c.js(groups)
-    c.eq([x[:2] for x in g], [['', True], ['4000', False], ['8000', True]], 'the 8000 ft group stays open; the group of the new empty row opens', what='after redraw')
+    # the row of « + Altitude » stays under the last group until its altitude is typed (the ergonomist, 23 Dec 2026; K2710): no group opens for it
+    c.eq([x[:2] for x in g], [['', False], ['4000', False], ['8000', True]], 'the 8000 ft group stays open; the others keep their state', what='after redraw')
+    c.eq(c.count(f'{M} {SHEETS} [data-rpmfresh] input[data-rk=rpm]'), 1, 'the new empty row under the last group', what='new row')
 
 
 _LAUNCHER_STATUS = {'server': True, 'root': '', 'git': True, 'data': False, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True,
@@ -1942,10 +1944,25 @@ def k2710(c):
          '« + Altitude », outside the groups, beside « Proposer depuis les mesures »', what='+ Altitude')
     c.tap(alt)
     c.until(f"document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=rpm]').length === 8", what='a row is added')
-    rows = sorted(r[1:] for r in c.js(_RPM_ROWS))   # [group, altitude, rpm] (the rows are sorted again by the drawing: their index moves)
-    c.eq(rows, [['', '', ''], ['4000', '4000', '2200'], ['4000', '4000', '2400'], ['4000', '4000', '2600'], ['8000', '8000', '2200'],
-                ['8000', '8000', '2400'], ['8000', '8000', '2600'], ['8000', '8000', '2800']],
-         'the row typed before is kept in its group; the new row has no altitude (its own group « sans altitude »), the altitude to type', what='rows')
+    rows = c.js(_RPM_ROWS)   # [index, group, altitude, rpm] in the order of the screen
+    c.eq(sorted(r[1:] for r in rows if r[1] is not None), [['4000', '4000', '2200'], ['4000', '4000', '2400'], ['4000', '4000', '2600'], ['8000', '8000', '2200'],
+                                                     ['8000', '8000', '2400'], ['8000', '8000', '2600'], ['8000', '8000', '2800']],
+         'the row typed before is kept in its group', what='rows in groups')
+    # the ergonomist (23 Dec 2026): the row born of « + Altitude » is UNDER THE LAST GROUP, where the button is, the cursor in its
+    # « Altitude » field; it joins its rank only once the altitude is typed and the field left (nothing jumps while typing)
+    c.eq(rows[-1][1:], [None, '', ''], 'the new row: last on the screen, under the last group, in no group, its altitude to type', what='new altitude row')
+    c.eq(c.js("[document.activeElement?.dataset?.rk, document.activeElement?.dataset?.rpm]"), ['altFt', str(rows[-1][0])], 'the cursor in its « Altitude » field',
+         what='focus after + Altitude')
+    c.js(f"document.querySelector('{M} {SHEETS} [data-rpmfresh]').scrollIntoView({{block: 'center'}})")
+    c.settle(quiet=300)
+    c.shot('K2710_new_altitude_1280_fr.png')
+    c.page.keyboard.type('6000')
+    c.eq(c.js(_RPM_ROWS)[-1][1:], [None, '6000', ''], 'while typing, the row stays where it is', what='row while typing')
+    c.page.keyboard.press('Tab')
+    c.until(f"!!document.querySelector('{M} {SHEETS} details[data-rpmgroup=\"6000\"]')", what='the field left: the row joins its rank, a group 6000 ft')
+    c.eq([r[1] for r in c.js(_RPM_ROWS)], ['4000', '4000', '4000', '6000', '8000', '8000', '8000', '8000'], 'the groups in the order of the altitudes', what='groups after')
+    c.eq(c.js("[document.activeElement?.dataset?.rk, document.activeElement?.closest('details[data-rpmgroup]')?.dataset.rpmgroup]"), ['fuelFlowMin', '6000'],
+         'the cursor goes on to the next field of the same row', what='focus after the field is left')
     c.tap(f'{M} {SHEETS} [data-do="save"]')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
     clear_notes(c)

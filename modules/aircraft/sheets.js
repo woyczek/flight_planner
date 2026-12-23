@@ -514,7 +514,13 @@ export function createSheetsView(host) {
           altFt: h,
           fuelFlowPerHour: null
         });
-        await editor(p.id, F.normalize(d));
+        const nd = F.normalize(d),
+          k = nd.rpmFuelCurve.length - 1;
+        // la ligne de « + Altitude » reste sous le dernier groupe, là où est le bouton, tant que son altitude n'est pas saisie et le
+        // champ quitté (rpmLeave) : rien ne saute pendant la frappe (l'ergonome, 23 déc. 2026)
+        if (b.dataset.do === 'rpmaddalt') st.rpmFresh = nd.rpmFuelCurve[k]._rowId;
+        await editor(p.id, nd);
+        if (rpmEditable()) return void body()?.querySelector(`[data-rpm="${k}"][data-rk="${h === null ? 'altFt' : 'rpm'}"]`)?.focus();
         // au téléphone, la ligne neuve s'ouvre dans sa boîte ; le focus revient ensuite au même geste
         if (!rpmEditable() && st.edit?.id === p.id) rpmOpen(st.edit, st.edit.rpmFuelCurve.findIndex(r => r.rpm === null && num(r
             .altFt) === h),
@@ -1197,6 +1203,7 @@ export function createSheetsView(host) {
     } else {
       st.rpmOpen = new Map();
       st.rpmCard = false;
+      st.rpmFresh = null;
     }
     if (st.output?.id !== id && rpmEditable()) {
       st.output = {
@@ -1216,11 +1223,14 @@ export function createSheetsView(host) {
       // SOG-0028 (3) et (4) : la table groupée par altitude (une courbe par altitude, repliable ; une seule courbe : la table à plat,
       // comme avant) et une colonne TAS facultative par ligne ; l'état ouvert / fermé de chaque groupe est gardé d'un dessin à l'autre
       rpmTablesHtml = () => {
-        const rows = p.rpmFuelCurve.map((r, i) => ({
+        const all = p.rpmFuelCurve.map((r, i) => ({
             r,
             i,
             h: r.altFt === null || r.altFt === undefined || r.altFt === '' || !Number.isFinite(+r.altFt) ? null : +r.altFt
           })),
+          // la ligne née de « + Altitude », encore sans altitude : hors des groupes, sous le dernier (voir le geste rpmaddalt)
+          freshRows = all.filter(x => x.h === null && st.rpmFresh && x.r._rowId === st.rpmFresh),
+          rows = all.filter(x => !freshRows.includes(x)),
           keys = [...new Set(rows.map(x => x.h))].sort((a, b) => a === null ? -1 : b === null ? 1 : a - b),
           edit = rpmEditable(),
           head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">ft</th><th class="f-num">${esc(FLOW[vu])} min</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">${esc(FLOW[vu])} max</th><th class="f-num">TAS kt</th><th></th></tr>` :
@@ -1237,7 +1247,8 @@ export function createSheetsView(host) {
           // à droite dans un groupe, au milieu dans l'autre, quand chaque table prenait la largeur de ses chiffres)
           cols = edit ? '' :
           '<colgroup><col style="width:30%"><col style="width:45%"><col style="width:25%"></colgroup>',
-          table = (list, h) => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>${add(h)}`,
+          grid = list => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>`,
+          table = (list, h) => grid(list) + add(h),
           group = h => {
             const list = rows.filter(x => x.h === h),
               key = h === null ? '' : String(h),
@@ -1247,7 +1258,9 @@ export function createSheetsView(host) {
             return `<details class="ac-rpmgroup" data-rpmgroup="${esc(key)}"${open ? ' open' : ''}><summary>${esc(`${h === null ? tt(TX.rpmNoAlt) : `${h} ft`} · ${tt(n === 1 ? TX.rpmN1 : TX.rpmN, { n })}`)}</summary>${table(list, h)}</details>`;
           },
           // une seule courbe : la table à plat, sauf lue avec une altitude (la colonne « ft » ôtée, son groupe la dit)
-          body = keys.length > 1 || (!edit && keys[0] != null) ? keys.map(group).join('') : table(rows, keys[0] ?? null);
+          body = (keys.length > 1 || (!edit && keys[0] != null) ? keys.map(group).join('') : rows.length || !freshRows.length ? table(
+            rows, keys[0] ??
+            null) : '') + (freshRows.length ? `<div data-rpmfresh>${grid(freshRows)}</div>` : '');
         // SOG-0385 : le pli de la table dit sa source, comme les autres
         const srcLine = (src => src ? ` <small class="f-muted ac-sources" data-rpmsources>${esc(src)}</small>` : '')(sourcesOf(p, ['rpmFuelCurve']));
         return `<details class="f-card" data-rpmcard${edit || st.rpmCard ? ' open' : ''}><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<div class="f-row ac-rpmfoot"><button type="button" data-do="rpmaddalt">${esc(tt(TX.rpmAddAlt))}</button><button type="button" data-do="measure">${esc(tt(TX.measure))}</button></div><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
@@ -1389,10 +1402,24 @@ export function createSheetsView(host) {
     if (!remove) readRpm(q, d, el);
     const row = remove ? null : d.rpmFuelCurve[i];
     if (remove || num(row?.rpm) === null) d.rpmFuelCurve.splice(i, 1);
+    if (remove || num(row?.altFt) !== null || num(row?.rpm) === null) st.rpmFresh = null; // la ligne de « + Altitude » a pris son rang
     await editor(q.id, F.normalize(d));
     const b = body(),
       j = row && num(row.rpm) !== null ? st.edit?.rpmFuelCurve.findIndex(r => rpmKey(r) === rpmKey(row)) : -1;
     (j >= 0 ? b?.querySelector(`[data-do="rpmrow"][data-i="${j}"]`) : opener ? b?.querySelector(opener) : null)?.focus();
+  }
+  /** La ligne née de « + Altitude » (table de l'ordinateur) rejoint son rang quand son altitude est saisie et le champ quitté : l'éditeur
+   *  est redessiné, le curseur rendu au champ où il allait (même ligne et même clé, ou le même geste). */
+  async function rpmLeave(e) {
+    const i = e.target?.matches?.('input[data-rk="altFt"][data-rpm]') ? +e.target.dataset.rpm : -1,
+      p = st.edit;
+    if (i < 0 || !p || !st.rpmFresh || p.rpmFuelCurve[i]?._rowId !== st.rpmFresh || num(e.target.value) === null) return;
+    const to = e.relatedTarget,
+      sel = to?.dataset?.rpm !== undefined ? `[data-rpm="${to.dataset.rpm}"][data-rk="${to.dataset.rk}"]` : to?.dataset?.do ? `[data-do="${to
+        .dataset.do}"]${to.dataset.alt !== undefined ? `[data-alt="${to.dataset.alt}"]` : ''}` : '';
+    st.rpmFresh = null;
+    await editor(p.id, readEditor(p, true));
+    if (sel) body()?.querySelector(sel)?.focus();
   }
   /** Fiche de l'éditeur avec les valeurs des champs (nombres lus, vides → null). */
   function readEditor(p, keepEmpty = false) {
@@ -1527,7 +1554,10 @@ export function createSheetsView(host) {
       return NF.onKey(e);
     },
     onFocusIn: e => NF.onFocusIn(e),
-    onFocusOut: e => NF.onFocusOut(e),
+    onFocusOut: e => {
+      rpmLeave(e);
+      return NF.onFocusOut(e);
+    },
     onPointerDown: e => NF.onPointerDown(e),
     /** Nombre de fiches et de types de la compagnie sans fiche (la ligne d'état) ; ready faux tant que rien n'est lu. */
     counts: () => ({
