@@ -9449,6 +9449,17 @@ def k164(c):
 @case('K407', 'The launcher keeps the world forecast up to date BY ITSELF (SOG-0525 (3)): one attempt at start and at each new GFS run, after a failure ONE attempt at the end of a growing wait (1 h, 2 h, 3 h at most), a floor kept across restarts, never a burst; a busy launcher is not an attempt; weather/world status says the next one', 'K', static=True,
       rule='SOG-0525 (3) (the user: need to be sure it ends up updating, launcher first): the launcher never started a GFS read by itself, the page had to press the button, and a countdown with no reason came back. tools/weather_keep.py: decide(now, published_run, state) is pure (due when the published run is older than the run expected 4 h 30 after its hour, or nothing is published; own limit last_start stamped BEFORE the start, floor 30 min, doubled after each failure up to 3 h; a clock that jumped back is clamped); Keeper.tick() starts weather/world through the jobs, writes data/local/weather_auto.json (a restart keeps the wait and a download interrupted is a failure that does not lengthen it), counts a refusal busy as no attempt, opt-out SOG_NO_WEATHER_AUTO=1; weather/world status says auto { next, fails, last_start }. Red before: the module does not exist.')
 def k407(c):
+    # the bench cuts the network of its processes (net_guard.cut sets SOG_NO_WEATHER_AUTO=1, which stops the keeper): this case is about the keeper itself, whose starts are fakes, so it runs with the variable absent
+    import os
+    off = os.environ.pop('SOG_NO_WEATHER_AUTO', None)
+    try:
+        _k407(c)
+    finally:
+        if off is not None:
+            os.environ['SOG_NO_WEATHER_AUTO'] = off
+
+
+def _k407(c):
     import importlib
     import json
     import os
