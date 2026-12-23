@@ -24,7 +24,8 @@ export const meta = {
     'reader_view.js', // l'enveloppe et la liseuse de MA mission (SOG-0441, lot T3), à la session « Affectation des missions »
     'drawers.js', 'drawers_view.js',
     'export.js',
-    'export_view.js', // couloir C : « Exporter » (YAML, Markdown) — le calcul pur et l'écran, importés par drawers_view.js (I26)
+    'export_view.js',
+    'export_pdf.js', // couloir C : « Exporter » (YAML, Markdown) — le calcul pur et l'écran, importés par drawers_view.js (I26)
     'drawers_run.js', // SOG-0617 : le juge des tiroirs (Création), importé par drawers_view.js
     'planned.js', // SOG-0620 lot 3 : le bloc « Prévu » du pilote (Création), importé par drawers_view.js
     'watch.js', // SOG-0617 : le veilleur de la mission en vol (meta.watch)
