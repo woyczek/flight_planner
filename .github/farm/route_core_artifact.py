@@ -1,6 +1,6 @@
 """Build farm, compiled module of the route engine: what goes out beside the module, and the checks before it goes.
 
-Used by .github/workflows/route_core.yml (docs/technique/BUILD_FARM.md, section 10). Standard library only. It reads
+Used by .github/workflows/route_core.yml (docs/technique/BUILD_FARM.md, section 11). Standard library only. It reads
 tools/route_core/ and changes nothing there.
 
     python .github/farm/route_core_artifact.py sources                # the sources are git's own bytes; their fingerprints

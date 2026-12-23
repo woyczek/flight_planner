@@ -275,7 +275,7 @@ again at each run). `pages.yml` publishes only from the branches it names. It gi
 on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
 branch. *Repository access* of the token should stay limited to this repository, and its expiry short.
 
-## 10. The compiled module of the route engine: `route_core.yml`
+## 11. The compiled module of the route engine: `route_core.yml`
 
 Status: **second step, started on 23 December 2026 on its own branch, for after the tag.** The route engine has a
 compiled module (`tools/route_core/py`, PyO3: `route_core_native`), loaded by `tools/route_engine/rust_core.py` when
