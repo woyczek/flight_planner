@@ -58,10 +58,14 @@ def open_zip(path):
     return zipfile.ZipFile(path)
 
 
-def open_zip_bytes(data):
-    """open_zip pour un zip reçu en mémoire (GeoNames) : les mêmes plafonds lus par le même code (`_directory`), la même erreur ; rien n'est écrit sur disque."""
-    f = io.BytesIO(data)
-    info = _directory(f)
+def check_bytes(data):
+    """Le contrôle de `open_zip_bytes` SANS ouvrir le zip : TooManyMembers au-delà des plafonds, rien sinon ; pour qui veut refuser avant toute autre lecture (faa_nasr.rows)."""
+    info = _directory(io.BytesIO(data))
     if info and (info[0] > MAX_MEMBERS or info[1] > CD_MAX):
         raise TooManyMembers('trop de membres')
-    return zipfile.ZipFile(f)
+
+
+def open_zip_bytes(data):
+    """open_zip pour un zip reçu en mémoire (GeoNames, FAA) : les mêmes plafonds lus par le même code (`_directory`), la même erreur ; rien n'est écrit sur disque."""
+    check_bytes(data)
+    return zipfile.ZipFile(io.BytesIO(data))

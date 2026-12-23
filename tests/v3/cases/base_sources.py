@@ -7776,3 +7776,73 @@ def k2984(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         r = subprocess.run([sys.executable, '-I', '-c', code, str(tools), 'pkg_wheel', 'pkg_build', 'pkg_relock'], cwd=td, capture_output=True, text=True, timeout=120)
     c.eq((r.returncode, r.stdout.split('\n')[:3]), (0, ['pkg_wheel True', 'pkg_build True', 'pkg_relock True']), 'each file, loaded by path from another folder in an isolated interpreter, imports tools/zip_guard.py (the first line of the error output, if any, is the cause)', what='import resolves ' + r.stderr.strip()[-200:].replace('\n', ' '))
+
+
+def _nasr_member_zip(entries=1):
+    """A small zip in memory (the shape of an FAA CSV set): `entries` files, the first one `A.csv` of two rows."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('A.csv', 'ID,V\nx,1\ny,2\n')
+        for i in range(entries - 1):
+            z.writestr(f'f{i}.txt', '')
+    return buf.getvalue()
+
+
+@case('K2985', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the FAA zip in memory): faa_nasr.rows opens its zip by the common guard first — a zip whose directory announces more members than zip_guard.MAX_MEMBERS (lowered here) is refused with faa_nasr\'s own error (ValueError, « trop de fichiers ») BEFORE `_end_record` is called and before any zip is built; an ordinary zip is read as before',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: the guard that the downloaded archives and the GeoNames zip go through also stands in front of the zip in memory of the FAA (tools/faa_nasr.py), WITHOUT removing the protections of its own `_end_record` (zip64 refused, 500 entries, 512 KiB of directory), which stay after it; the refusal is the error that the callers of faa_nasr already catch (ValueError), no trace, nothing written. Spies on `_end_record` and on the library opening prove the order')
+def k2985(c):
+    import zipfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('faa_nasr')
+    import zip_guard
+    hostile = _nasr_member_zip(5)                       # five members: over a bound lowered to 3, under every bound of faa_nasr
+    normal = _nasr_member_zip(1)
+    kept = (zip_guard.MAX_MEMBERS, N._end_record, zipfile.ZipFile)
+    calls = {'end': 0, 'open': 0}
+
+    def spy_end(blob):
+        calls['end'] += 1
+        return kept[1](blob)
+
+    class SpyZip(kept[2]):
+        def __init__(self, *a, **k):
+            calls['open'] += 1
+            super().__init__(*a, **k)
+    try:
+        N._end_record, zipfile.ZipFile = spy_end, SpyZip
+        zip_guard.MAX_MEMBERS = 3
+        try:
+            list(N.rows(hostile, 'A.csv'))
+            said = None
+        except ValueError as e:
+            said = str(e)
+        except Exception as e:      # noqa: BLE001
+            said = 'LEAK ' + type(e).__name__
+        c.ok(said is not None and 'LEAK' not in said and 'trop de fichiers' in said and said.startswith('A.csv'), str(said), 'a zip that announces 5 members over a bound of 3: refused by faa_nasr\'s own error (ValueError « A.csv : … trop de fichiers »), no other exception')
+        c.eq(calls, {'end': 0, 'open': 0}, 'refused BEFORE `_end_record` was called and before any zip was built (the spy counts)', what='order')
+        zip_guard.MAX_MEMBERS = kept[0]
+        got = list(N.rows(normal, 'A.csv'))
+        c.eq((got, calls['end'] >= 1), ([{'ID': 'x', 'V': '1'}, {'ID': 'y', 'V': '2'}], True), 'an ordinary zip is read as before, and the protections of its own end record still run (the spy sees the call)', what='normal')
+    finally:
+        zip_guard.MAX_MEMBERS, N._end_record, zipfile.ZipFile = kept
+
+
+@case('K2986', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the FAA zip in memory): no `zipfile.ZipFile(` call in tools/faa_nasr.py — its zips are opened by tools/zip_guard only (`open_zip` for the subscription on disk, `open_zip_bytes` for the zip in memory) — and the protections of its own end record are still there (`_end_record` called in `rows`, the bounds MAX_INNER_ENTRIES and MAX_INNER_DIRECTORY, the zip64 refusal); a source that brings the library call back is caught',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: the `ast` sweep of K2959 / K2983 (same `_zip_openers`) extended to tools/faa_nasr.py, with the count of the guarded openings (one on disk, one in memory) so that deleting an opening is no way to pass, and a check that the guard was an addition, not a replacement: the old protections are still called')
+def k2986(c):
+    import ast
+    src = (c.root / 'tools' / 'faa_nasr.py').read_text(encoding='utf-8')
+    c.eq(_zip_openers(src), [], 'no call of `ZipFile` in tools/faa_nasr.py (the lines found)', what='no library opening')
+
+    def guarded(s, attr):
+        return [n.lineno for n in ast.walk(ast.parse(s)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == attr
+                and isinstance(n.func.value, ast.Name) and n.func.value.id == 'zip_guard']
+    c.eq((len(guarded(src, 'open_zip')), len(guarded(src, 'open_zip_bytes')), len(guarded(src, 'check_bytes'))), (1, 1, 1), 'one opening on disk by `zip_guard.open_zip(` (sub_blobs), one in memory by `zip_guard.open_zip_bytes(` (rows) after the one check `zip_guard.check_bytes(` that comes first', what='guarded openings')
+    rows = [f for f in ast.walk(ast.parse(src)) if isinstance(f, ast.FunctionDef) and f.name == 'rows'][0]
+    names = sorted({n.func.id for n in ast.walk(rows) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)})
+    c.ok('_end_record' in names and 'MAX_INNER_ENTRIES' in ast.unparse(rows) and 'MAX_INNER_DIRECTORY' in ast.unparse(rows), str(names), 'rows still calls `_end_record` and tests MAX_INNER_ENTRIES and MAX_INNER_DIRECTORY: the guard was added, nothing removed')
+    c.eq(_zip_openers('import io, zipfile\ndef f(d):\n    return zipfile.ZipFile(io.BytesIO(d))\n'), [3], 'simulated red: the library call that rows used to hold is found', what='sweep sees a call')
