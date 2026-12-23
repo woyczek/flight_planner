@@ -9391,13 +9391,13 @@ def d384(c):
     red, blue = [255, 0, 0], [0, 0, 255]
     near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
     k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
-    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 1],
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 1],
          'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one chart drawn, at 100 % (the start of the Map, the '
          'ergonomist, 21 Dec 2026: between the base and the pilot)', what='laid')
     c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
     c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
          'of the page as pdf.js draws it put each corner of the box on its corner of the map', what='corner pixels')
-    c.ok(m['titleW'] >= 100 and m['titleIn'], m, 'the title of the chip is read (at least 100 px), before « × »; the marks go under it when room lacks', what='title')
+    c.ok(m['titleW'] >= 60 and m['titleIn'], m, 'the title of the chip is read (« LFRS · VAC », at least 60 px since K2753: a VAC of one sheet says no more), before « × »; the marks go under it when room lacks', what='title')
     c.ok(m['h'] > m['w'] and m['w'] * m['h'] <= 16e6, m, 'the box (400 x 200 points) turned by /Rotate 90 is drawn upright (taller than wide), within 16 Mpx', what='rotation')
     c.eq(c.js(_D384_ROWS)[0], ['VAC', 'Retirer', 'true'], 'its row says « Retirer »', what='row laid')
     c.eq(c.js("() => [window.__d384.calls.length, window.__d384.calls[0][0], window.__d384.calls[0][1], window.__d384.calls[0][2], window.__d384pwn ?? null]"),
@@ -9696,12 +9696,10 @@ def d385(c):
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid on the screen')
     c.wait(800)
     m = c.js(_D385_VIEW)
-    c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, 'Approche à vue (VAC)'],
-         'the chip starts with what tells the chart apart, whole, then its name (red before: the name alone); a VAC is named in the words of the suite, its long '
-         'index title is not the name (SOG-0850, the ergonomist, 9 Dec)', what='head')
-    if c.width < 1000:
-        c.ok(m['nameCut'], m, 'at 390 the ellipsis eats the name, never the head', what='name cut')
-    else:
+    c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, None],
+         'the chip starts with what tells the chart apart, whole; a VAC of one sheet says nothing more — the words « Approche à vue (VAC) » repeat its kind (the '
+         'ergonomist, 23 Dec 2026, K2753; its long index title is not the name, SOG-0850)', what='head')
+    if c.width >= 1000:
         c.ok(m['oneLine'], m, '« périmé » and « calage automatique, à vérifier » on one line when they fit', what='marks one line')
     c.eq([m['center'], m['told'], m['note']], [before, [], None], 'laid on the screen: the view does not move, no note', what='on screen')
     c.tap('.mp-lay-chip [data-lay-off]')
@@ -21533,7 +21531,7 @@ _K2715_SET = r"""([sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'ht
 # the rows of the chart section (title, key of its gesture, pressed), the chip of the chart laid (its name, its page)
 _K2715_SEEN = r"""() => ({ rows: [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.querySelector('.mp-fl-t')?.textContent.replace(/\s+/g, ' ').trim(),
     li.querySelector('[data-lay]')?.dataset.lay.split(':').slice(1).join(':') || null, li.querySelector('[data-lay]')?.getAttribute('aria-pressed') || null]),
-  chip: document.querySelector('.mp-lay-chip .mp-lay-n')?.textContent.replace(/\s+/g, ' ').trim() || null, page: window.__mp.S.laid?.page ?? null })"""
+  chip: document.querySelector('.mp-lay-chip .mp-lay-t')?.textContent.replace(/\s+/g, ' ').trim() || null, page: window.__mp.S.laid?.page ?? null })"""
 
 
 @case('K2715', 'A sheet of a VAC is named by its PAGE NUMBER in the PDF (« Approche à vue (VAC) · page 3 », the number of Maintenance › Cartes), never by its rank among '
@@ -21558,20 +21556,20 @@ def k2715(c):
     c.eq(c.js(_K2715_SEEN)['rows'], [[f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'false']],
          'pages 2 and 3 calibrated: each row named by its page number in the PDF (red before: « feuille 1 », « feuille 2 »)', what='rows')
     c.tap(f'[data-ad-charts] [data-lay="{s}:3"]')
-    c.until("() => window.__k2715.calls.length === 1 && !!document.querySelector('.mp-lay-chip .mp-lay-n')", timeout=8000, what='page 3 laid')
-    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__k2715.calls")], [f'{v} · page 3', [3]], 'the chip names the page laid; the original of page 3 asked', what='chip')
+    c.until("() => window.__k2715.calls.length === 1 && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='page 3 laid')
+    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__k2715.calls")], ['LFXC · VAC · page 3', [3]], 'the chip names the page laid; the original of page 3 asked', what='chip')
     # page 1 is calibrated now: the index read again (the section's stamp, as watchIndex does)
     c.js("() => { window.__k2715.cal = [1, 2, 3]; const S = window.__mp.S; S.chStamp = (S.chStamp || 0) + 1; S.adCharts?.done?.(); return true }")
     c.until("() => document.querySelectorAll('[data-ad-charts] li[data-chart-kind]').length === 3", timeout=8000, what='three rows')
     got = c.js(_K2715_SEEN)
-    c.eq(got, {'rows': [[f'{v} · page 1', '1', 'false'], [f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'true']], 'chip': f'{v} · page 3', 'page': 3},
+    c.eq(got, {'rows': [[f'{v} · page 1', '1', 'false'], [f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'true']], 'chip': 'LFXC · VAC · page 3', 'page': 3},
          'page 1 calibrated: the chart laid stays page 3, its row says « Retirer » and keeps its name, the chip too (red before: « feuille 3 » for the row, « feuille 2 » on the chip)',
          what='after')
     c.shot(f'K2715_page_numbers_{c.width}.png')
     # the next mount lays it again by its key (view_state.js → layAgain): the chip says the page
     c.js(f"""async () => {{ const O = await import('/modules/maps/chart_overlay.js'); O.unlay(); await O.layAgain({{ icao: 'LFXC', sha256: '{s}', page: 3, drawing: '' }}); return true }}""")
-    c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-n')", timeout=8000, what='laid again')
-    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__mp.S.laid?.id")], [f'{v} · page 3', f'{s}:3'],
+    c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='laid again')
+    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__mp.S.laid?.id")], ['LFXC · VAC · page 3', f'{s}:3'],
          'laid again at the mount: the same sheet, the same name (red before: « Approche à vue (VAC) », no page)', what='layAgain')
     c.check_errors()
 
@@ -21643,6 +21641,64 @@ def k2716(c):
          'no calibrated sheet: the cause of before, unchanged; no grouped line', what='none')
     c.check_errors()
 
+
+# the VAC of LFXC: two pages of one file without a title of their own, and in a second file a page with a long published title and its aerodrome plan
+_K2753_SET = r"""([a, b]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/VAC.pdf';
+  window.__k2753 = [];
+  const geo = n => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300],
+    corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
+  const page = (sha, n, title, from, extra = {}) => ({ sha256: sha, page: n, aerodrome: 'LFXC', genres: ['VAC'], title, titleFrom: from, genreFrom: 'published',
+    state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo(n), ...extra });
+  const long = 'Atterrissage à vue sur la grande piste inventée de LFXC, édition longue';
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
+    pages: [page(a, 1, 'AD-2.LFXC', 'file'), page(a, 2, 'AD-2.LFXC', 'file'), page(b, 1, long, 'page'),
+      page(b, 1, long, 'page', { drawing: 'plan', drawingBox: [120, 120, 300, 260], georef: { ...geo(4), box: [120, 120, 300, 260] } })] };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async (s, n) => { window.__k2753.push(n); return new Promise(() => {}) };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+# the chip: its whole text, and whether its END is readable — the last part of its title not cut (no ellipsis) and left of « × »
+_K2753_CHIP = r"""() => { const t = document.querySelector('.mp-lay-chip .mp-lay-t'), x = document.querySelector('.mp-lay-chip [data-lay-off]');
+  if (!t) return null;
+  const last = [...t.children].at(-1), r = last.getBoundingClientRect();
+  return { text: t.textContent.replace(/\s+/g, ' ').trim(), end: last.textContent.trim(), whole: last.scrollWidth <= last.clientWidth + 1 && r.right <= x.getBoundingClientRect().left + 1 } }"""
+_K2753_WORDS = {'fr': ('page', 'plan du terrain'), 'en': ('page', 'aerodrome plan'), 'de': ('Seite', 'Flugplatzplan'), 'es': ('página', 'plano del aeródromo')}
+
+
+@case('K2753', 'The chip of a laid VAC says the aerodrome, the kind, then what tells the sheet apart: « LFXC · VAC · page 2 » (the words « Approche à vue (VAC) » repeat the '
+      'kind: not on the chip); a sheet with a title of its own keeps it, and when the chip must cut, it cuts the title, NEVER its end (« plan du terrain », « page n »): at '
+      '390, in the four languages', 'K', tags=('maps',), langs4=True, designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (lane C7, before the tag): « une pastille dit le terrain, le genre, puis CE QUI DISTINGUE la feuille » ; for a VAC the title repeats the '
+           'kind; « si une pastille doit couper, elle ne coupe JAMAIS sa fin » ; one function of the label (sheetParts / sheetTitle). Before: « LFXC · VAC Approche à vue (VAC) · … »')
+def k2753(c):
+    import hashlib
+    a, b = hashlib.sha256(b'k2753-a').hexdigest(), hashlib.sha256(b'k2753-b').hexdigest()
+    pg, plan = _K2753_WORDS[c.lang]
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')
+    c.js(_K2753_SET, [a, b])
+    c.js(_K2714_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+    c.wait(300)
+    c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
+    c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='page 2 laid')
+    c.wait(300)
+    c.eq(c.js(_K2753_CHIP), {'text': f'LFXC · VAC · {pg} 2', 'end': f'LFXC · VAC · {pg} 2', 'whole': True},
+         'page 2 of a VAC: the aerodrome, the kind, the page — whole (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
+    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}.png')
+    c.tap(f'[data-ad-charts] [data-lay="{b}:1:plan"]')
+    c.until("() => window.__k2753.length === 2", timeout=8000, what='the plan laid')
+    c.wait(300)
+    got = c.js(_K2753_CHIP)
+    c.eq([got['text'].startswith('LFXC · VAC Atterrissage à vue'), got['end'], got['whole']], [True, f'· {plan}', True],
+         'the plan of a sheet with a long title: the title kept and cut if it must, its end « plan du terrain » whole and readable', what=str(got))
+    c.check_errors()
 
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)
 # and `onTrace` on the verdict of each runway (vacCircuits). Three found tracks of LFXA, their points given COUNTER-clockwise (east, north, west: left turns):

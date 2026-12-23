@@ -56,6 +56,7 @@ import {
 import {
   overlaysOf,
   sheetTitle,
+  sheetParts,
   canLay,
   whyNot
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
@@ -134,13 +135,15 @@ function sheetRows(row, lays) {
     ...row,
     lay: lays[0] || null,
     ...(lays[0] ? {
-      title: sheetTitle(row.title, lays[0], true, row.kind)
+      title: sheetTitle(row.title, lays[0], true, row.kind),
+      parts: sheetParts(row.title, lays[0], true, row.kind) // la pastille de la carte posée (chart_overlay.js chipDraw)
     } : {})
   }];
   return lays.map(l => ({
     ...row,
     lay: l,
-    title: sheetTitle(row.title, l, false, row.kind)
+    title: sheetTitle(row.title, l, false, row.kind),
+    parts: sheetParts(row.title, l, false, row.kind)
   }));
 }
 /** Les autres pages d'une VAC dont au moins une feuille est calée (l'ergonome, 23 déc. 2026) : ni silence, ni une ligne par page (une VAC a des pages de texte

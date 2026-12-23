@@ -188,11 +188,23 @@ export function overlaysOf(read, kind, rec) {
  *  « feuille n », son rang parmi les feuilles calées) ; seule, les mots de la carte, avec « · page {n} » pour une VAC (VACH) dont le fichier a d'autres pages-cartes.
  *  Le plan d'une page : le nom de sa page, puis « · plan du terrain ». */
 export function sheetTitle(title, l, alone, kind) {
-  const page = () => `${title} · ${tt(TX.flSheet, {
+  const p = sheetParts(title, l, alone, kind);
+  return [p.lead, p.tail].filter(Boolean).join(' · ');
+}
+/** Les deux parts du nom d'une feuille (sheetTitle les joint) : `lead`, son titre lu dans l'index ou les mots de la carte ; `tail`, ce qui la distingue de ses
+ *  sœurs — « page {n} », « plan du terrain » — que la pastille ne coupe jamais ; `generic`, vrai quand `lead` n'est que les mots de la carte (la pastille d'une VAC
+ *  les tait : son genre est déjà dit, l'ergonome, 23 déc. 2026). */
+export function sheetParts(title, l, alone, kind) {
+  const page = tt(TX.flSheet, {
       n: l.page
-    })}`,
-    base = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') ? page() : title : l.name || (l.sheets > 1 ? page() : title);
-  return l.drawing === 'plan' ? `${base} · ${tt(PLAN_WORD)}` : base;
+    }),
+    lead = !alone && l.name ? l.name : title,
+    num = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') : !l.name && l.sheets > 1;
+  return {
+    lead,
+    tail: [num ? page : '', l.drawing === 'plan' ? tt(PLAN_WORD) : ''].filter(Boolean).join(' · '),
+    generic: lead === title
+  };
 }
 
 /** Superposer est offert : AeroDB sait donner l'original (le poste, non appairé : chartPages l'a déjà dit en répondant « ok »). */
@@ -214,6 +226,8 @@ function lay(row, done) {
   const L = {
     ...row.lay,
     title: row.title,
+    parts: row.parts || null, // les parts de son nom (sheetParts) : la pastille les prend telles quelles
+    kind: row.kind,
     icao: row.icao, // la carte dans Cartes (le lien de la marque, SOG-0961)
     url: row.url, // le lien d'origine : « rouvrez » d'un original absent (fail)
     row, // la ligne, reposée par « Réessayer » de la note du lanceur (fail 'down')
@@ -268,7 +282,10 @@ export async function layAgain(key) {
     lay: one,
     icao: key.icao,
     kind,
-    title: proc ? one.name || words : sheetTitle(words, all.find(l => l.id === one.id) || one, all.length < 2, kind)
+    title: proc ? one.name || words : sheetTitle(words, all.find(l => l.id === one.id) || one, all.length < 2, kind),
+    ...(proc ? {} : {
+      parts: sheetParts(words, all.find(l => l.id === one.id) || one, all.length < 2, kind)
+    })
   }, () => {});
 }
 
@@ -536,7 +553,14 @@ export function chipDraw() {
   }
   const marks =
     `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? chartsAnchor(tt(reserveOf(L)), { icao: L.icao, sha: L.sha256, page: L.page, drawing: L.drawing }, { cls: 'mp-lay-auto', data: 'data-lay-cal' }) : ''}`, // SOG-0961 : la marque EST le lien vers cette carte dans Maintenance › Cartes, pas un mot de plus ; le texte nu là où Cartes n'est pas atteignable
-    html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${L.head ? `<span class="mp-lay-k">${esc(L.head)}</span> ` : ''}<span class="mp-lay-n">${esc(L.title)}</span></button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
+    // le terrain, le genre, puis ce qui distingue la feuille (l'ergonome, 23 déc. 2026) : une VAC (VACH) sans titre propre tait les mots de son genre (« LFXC · VAC ·
+    // page 2 ») ; la fin (« page n », « plan du terrain ») ne se coupe jamais (mp-lay-k), seul le titre se coupe (mp-lay-n)
+    P = L.parts,
+    bare = !!P && P.generic && (L.kind === 'VAC' || L.kind === 'VACH'),
+    head = bare ? [L.head, P.tail].filter(Boolean).join(' · ') : L.head,
+    name = bare ? '' : P ? P.lead : L.title,
+    tail = bare || !P?.tail ? '' : `· ${P.tail}`,
+    html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${head ? `<span class="mp-lay-k">${esc(head)}</span> ` : ''}${name ? `<span class="mp-lay-n">${esc(name)}</span>` : ''}${tail ? `<span class="mp-lay-k">${esc(tail)}</span>` : ''}</button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
   const row = el.querySelector(':scope > .mp-lay-r');
   if (row.dataset.html !== html) {
