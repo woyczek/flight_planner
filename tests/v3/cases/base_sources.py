@@ -11544,7 +11544,7 @@ def k2731(c):
     # a path written WITHOUT url() is not seen by the rule, so it is refused: the image would not leave, in silence (an attribute selector such as [href$=".png"] is refused too, by the same string rule)
     raw = {'image-set': b'.a { background: image-set("invente-design/a.webp" 1x); }', 'image-set single quotes': b".a { background: image-set('invente-design/a.webp' 1x); }",
            'content': b'.a::before { content: "invente-design/a.png"; }', 'cursor': b'.a { cursor: "invente-design/a.png?v=0", auto; }',
-           'attribute selector': b'a[href$=".png"] { color: red; }', 'import': b'@import "invente-design/a.png";'}
+           'attribute selector': b'a[href$=".png"] { color: red; }'}
     with tempfile.TemporaryDirectory() as tmp:
         shown = {}
         for what, css in raw.items():
@@ -11553,6 +11553,21 @@ def k2731(c):
             shown[what] = (len(refused), all('image citée hors url()' in x and 'invente-design.css' in x for x in refused), sorted(got - {f'{d}/CREDITS.md'}))
         entries, read = _dimg_tree(tmp, {f'{d}/a.webp': _DIMG_WEBP, 'frame/design/invente-design.css': b'.a { background: image-set(url("invente-design/a.webp") 1x); }\n/* "b.png" */'})
         ok_got, ok_refused = pd.design_images(entries, read)
+    # any @import: the imported sheet would not leave and its rules would be lost in silence (a comment that speaks of one is not an import)
+    imports = {'string': '@import "x.css";', 'url': '@import url(x.css);', 'url layer': '@import url("x.css") layer(base);', 'string supports': '@import "x.css" supports(display: grid);',
+               'upper case': '@IMPORT "x.css";', 'two': '@import "a.css";\n.a { color: red; }\n@import url(b.css);'}
+    with tempfile.TemporaryDirectory() as tmp:
+        seen = {}
+        for what, css in imports.items():
+            entries, read = _dimg_tree(tmp, {'frame/design/invente-design.css': css.encode('utf-8')})
+            seen[what] = [x.split(' : ', 1)[1] for x in pd.design_images(entries, read)[1]]
+        entries, read = _dimg_tree(tmp, {'frame/design/invente-design.css': b'/* @import "x.css"; */\n.a { color: red; }'})
+        quiet = pd.design_images(entries, read)
+    said = lambda *st: ['@import non livré : la feuille importée ne partirait pas : ' + x for x in st]
+    c.eq(seen, {'string': said('@import "x.css";'), 'url': said('@import url(x.css);'), 'url layer': said('@import url("x.css") layer(base);'), 'string supports': said('@import "x.css" supports(display: grid);'),
+                'upper case': said('@IMPORT "x.css";'), 'two': said('@import "a.css";', '@import url(b.css);')},
+         'every @import is refused with its own sentence, once per import (no second refusal for the address inside it)', what='imports')
+    c.eq(quiet, (set(), []), 'a comment that speaks of @import triggers nothing', what='comment')
     c.eq(shown, {k: (1, True, []) for k in raw}, 'an image path written without url(): one refusal « image citée hors url() », nothing delivered', what='without url()')
     c.eq((sorted(ok_got), ok_refused), ([f'{d}/a.webp'], []), 'url() inside image-set() passes, and a string in a comment triggers nothing', what='url in image-set')
     # the build: stops before the archive is written

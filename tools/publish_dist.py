@@ -169,6 +169,7 @@ def forbidden(path):
 # ---- les images d'un design : celles que sa feuille de style cite, sous frame/design/<design>/ (23 déc. 2026, l'ergonome : une règle, pas une seconde liste de noms)
 DESIGN_DIR, DESIGN_IMAGE_EXT, DESIGN_IMAGE_MAX = 'frame/design/', ('.webp', '.png'), 2 * 1024 * 1024  # jamais .svg ni .html (ils peuvent porter un script) ; 2 Mio l'image (un panneau fait ~60 Kio)
 CSS_COMMENT = re.compile(r'/\*.*?\*/', re.S)
+CSS_IMPORT = re.compile(r'@import\b[^;{}]*;?', re.I)  # une feuille importée ne partirait pas : ses règles se perdraient en silence
 CSS_FONT_FACE = re.compile(r'@font-face\s*\{[^}]*\}', re.I)  # les polices (shared/fonts) sont déjà dans ALLOW : hors du périmètre de la règle
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)""", re.I)
 CSS_STRING = re.compile(r"""\"((?:[^"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'""")  # une chaîne de la feuille : hors url(), une image qui s'y cache ne partirait pas
@@ -188,12 +189,15 @@ def design_images(entries, read):
     entries : { chemin : mode git } des fichiers de l'arbre à livrer ('120000' : un lien) ; read(chemin) : ses octets. Rend (chemins livrés, refus). Un refus (adresse non
     relative simple, hors du dossier du design, extension autre que .webp / .png, image absente, lien, dossier, trop grosse) arrête la construction : rien n'est livré en silence.
     Une feuille sans dossier du même nom, ou sans url(), ne livre rien ; un dossier sans feuille non plus ; « url(#x) » ne cite aucun fichier. Une chaîne qui se termine par une extension
-    d'image hors de tout url() (image-set("a.webp"), content, cursor, et aussi un sélecteur [href$=".png"]) est refusée : l'image ne partirait pas. Les premiers octets doivent être ceux d'un
+    d'image hors de tout url() (image-set("a.webp"), content, cursor, et aussi un sélecteur [href$=".png"]) est refusée : l'image ne partirait pas. Tout @import est refusé. Les premiers octets doivent être ceux d'un
     PNG ou d'un WebP ; un pointeur Git LFS garde son traitement (check_package le refuse s'il reste)."""
     out, refused = set(), []
     for sheet in sorted(p for p in entries if re.fullmatch(re.escape(DESIGN_DIR) + r'[^/]+\.css', p)):
         folder = f'{DESIGN_DIR}{sheet[len(DESIGN_DIR):-4]}/'
         text = CSS_FONT_FACE.sub('', CSS_COMMENT.sub('', read(sheet).decode('utf-8', 'replace')))
+        for m in CSS_IMPORT.finditer(text):
+            refused.append(f'{sheet} : @import non livré : la feuille importée ne partirait pas : {m.group(0).strip()[:80]}')
+        text = CSS_IMPORT.sub(lambda u: ' ' * len(u.group(0)), text)  # l'adresse d'un @import ne se compte pas une seconde fois
         for m in CSS_STRING.finditer(CSS_URL.sub(lambda u: ' ' * len(u.group(0)), text)):
             if IMAGE_ENDING.search(m.group(1) if m.group(1) is not None else m.group(2)):
                 refused.append(f'{sheet} : image citée hors url() : {m.group(0)[:80]}')
