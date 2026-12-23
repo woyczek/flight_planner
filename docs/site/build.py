@@ -118,6 +118,26 @@ def switch(root):
     return with_csp(page)
 
 
+# La liste FERMÉE de ce qui a le droit de tourner, par classe de page (Sécurisation, 23/12) : la balise est calculée d'après le contenu,
+# donc un script venu d'un .md ou d'un gabarit recevrait sa propre empreinte ; c'est cette liste qui le refuse. Changer un script du
+# site demande de changer son empreinte ICI (le défaut de --check donne la nouvelle), et de la faire relire.
+ALLOWED = {
+    # l'aiguillage : exactement un script, celui de SWITCH (racine du site publié ; /site/), aucun gestionnaire
+    'switch': {'scripts': ("'sha256-2eD0wvEFDe1aYt80ZlO334XTh+GTReSGbaSBPlLpAgo='", "'sha256-mcQnEUM1NcCsYxJBBTrRO4/sVe6ggC5zg7Fl+vca2LY='"), 'count': 1,
+               'handlers': ()},
+    # la plaquette : exactement un script, le clic qui retient « présentation vue » (index.fr.html ; index.en.html), aucun gestionnaire
+    'page': {'scripts': ("'sha256-ti5sEA9+NUTqnaH0xoxsrU37SkjWK+dAp79YlOTsQ8E='", "'sha256-H2T+bqTW+SIXVeN0KpeXJTmehOAnMqFnjRaMf7Q8IL8='"), 'count': 1,
+             'handlers': ()},
+    # un tutoriel : aucun script ; au plus un gestionnaire, `location.href=this.value` du choix de langue (docs/tutorial/build_html.py)
+    'tutorial': {'scripts': (), 'count': 0, 'handlers': ("'sha256-ttDBKOzA7yyY60ZoSyD/O3IQD3C0cFpPtVHqkEMvNAs='",)},
+}
+
+
+def page_class(name):
+    """La classe d'une page du site d'après son nom : 'tutorial' (tutorial/…), 'page' (index.<langue>.html), 'switch' (index.html)."""
+    return 'tutorial' if name.startswith('tutorial/') else 'page' if re.fullmatch(r'index\.[a-z]{2}\.html', name) else 'switch'
+
+
 def sha(text):
     """L'empreinte CSP d'un texte en ligne : sha256 de l'UTF-8, fins de ligne LF (ce que l'analyseur HTML donne au navigateur)."""
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.replace('\r\n', '\n').encode('utf-8')).digest()).decode('ascii') + "'"
@@ -151,10 +171,11 @@ def with_csp(page):
     return page.replace(CHARSET, CHARSET + '\n' + csp_meta(page), 1)
 
 
-def csp_faults(page, name):
+def csp_faults(page, name, kind=None):
     """Les défauts de la CSP d'une page CONSTRUITE : balise absente, en double, placée après un script ou un gestionnaire, script d'une
     forme que l'empreinte ne couvre pas (attributs, src), ou balise qui n'est pas celle que le contenu de la page demande (un caractère
-    changé dans un script, un style ou un gestionnaire change son empreinte)."""
+    changé dans un script, un style ou un gestionnaire change son empreinte) ; et tout script ou gestionnaire qui n'est pas dans la
+    liste fermée de sa classe de page (ALLOWED), même correctement couvert par la balise."""
     found = re.findall(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', page)
     if len(found) != 1:
         return [f'{name} : pas de balise CSP' if not found else f'{name} : plusieurs balises CSP']
@@ -167,6 +188,13 @@ def csp_faults(page, name):
         out.append(f'{name} : un script n’est pas un script en ligne simple (attribut ou src) : son empreinte ne le couvre pas')
     if found[0].strip() != csp_meta(bare):
         out.append(f'{name} : la balise CSP n’est pas celle du contenu de la page (empreinte d’un script, d’un style ou d’un gestionnaire)')
+    allowed, (scripts, _, handlers) = ALLOWED[kind or page_class(name)], inline_hashes(bare)
+    if len(scripts) != allowed['count']:
+        out.append(f'{name} : {len(scripts)} script(s) en ligne, {allowed["count"]} attendu(s) pour cette classe de page')
+    for what, got, ok in (('script', scripts, allowed['scripts']), ('gestionnaire', handlers, allowed['handlers'])):
+        out += [f'{name} : {what} hors de la liste fermée (ALLOWED), empreinte {h}' for h in got if h not in ok]
+    if len(re.findall(r'\son[a-z]+="', bare)) > len(allowed['handlers']):
+        out.append(f'{name} : plus de gestionnaires d’attribut que la liste fermée n’en admet')
     return out
 
 
@@ -273,9 +301,9 @@ def build(out, root=None, pointers=False):
     built = [(os.path.join(out, name), name) for name in sorted(pages)] + ([(os.path.join(root, 'index.html'), 'racine index.html')] if root else [])
     for path, name in built:
         with open(path, encoding='utf-8', newline='') as f:
-            faults += csp_faults(f.read(), name)
+            faults += csp_faults(f.read(), name, None if name in pages else 'switch')
     if not root:
-        faults += csp_faults(switch(True), 'racine index.html (non écrite)')
+        faults += csp_faults(switch(True), 'racine index.html (non écrite)', 'switch')
     return pages, images, faults
 
 
