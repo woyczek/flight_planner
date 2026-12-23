@@ -542,12 +542,14 @@
             author: cfg.identity.trigram
           });
           b.disabled = false;
-          if (!r?.ok) return say([r?.message || '?', h.confirmOpen(r) ? t([
-            'Cherchez la fenêtre de confirmation derrière les autres.',
-            'Look for the confirmation window behind the others.',
-            'Suchen Sie das Bestätigungsfenster hinter den anderen.',
-            'Busque la ventana de confirmación detrás de las demás.'
-          ]) : ''].filter(Boolean).join(' '));
+          if (!r?.ok) return say([window.SogSettingsKit.faultLine(h.c, t, r, 'repoTake') ?? (r?.message || '?'), h.confirmOpen(r) ?
+            t([
+              'Cherchez la fenêtre de confirmation derrière les autres.',
+              'Look for the confirmation window behind the others.',
+              'Suchen Sie das Bestätigungsfenster hinter den anderen.',
+              'Busque la ventana de confirmación detrás de las demás.'
+            ]) : ''
+          ].filter(Boolean).join(' '));
           await h.c.redetect?.();
         }
         if (f) f.value = ''; // le jeton ne reste pas dans la page

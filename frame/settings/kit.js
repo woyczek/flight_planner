@@ -250,7 +250,40 @@
 
   /** LA fonction qui écrit une taille : celle du cadre (frame/lib/size_text.js), une seule pour tout le cadre ; `t` : la traduction du cadre, `lang` : sa langue. */
   const size = (n, t, lang) => window.FrameSizeText.size(n, t, lang);
+  // la faute du lanceur, dite par l'écran (frame/lib/fault_text.js, alpha 7) : le lanceur donne le CODE, l'écran a les MOTS ; jamais la phrase constante du lanceur.
+  // `ACTS` : ce que l'écran faisait (un groupe nominal à majuscule, [fr, en, de, es]) ; `faultLine(c, t, r, act)` : la phrase de la réponse `r` du lanceur si elle porte un code de la liste, sinon `null`
+  // (la réponse garde alors son propre texte) ; `paired` : un appareil relié n'a pas la fenêtre du lanceur, le détail est « sur le poste du lanceur »
+  let FT = null;
+  const ftReady = import(new URL('frame/lib/fault_text.js', ROOT).href).then(m => FT = m).catch(() => null),
+    ACTS = {
+      devList: ['L’affichage des appareils', 'Listing the devices', 'Das Anzeigen der Geräte', 'La visualización de los dispositivos'],
+      devRevoke: ['Le retrait de l’accès', 'Removing the access', 'Das Entziehen des Zugangs', 'La retirada del acceso'],
+      devName: ['L’enregistrement du nom', 'Saving the name', 'Das Speichern des Namens', 'El guardado del nombre'],
+      devCode: ['La création du code d’appairage', 'Creating the pairing code', 'Das Erstellen des Kopplungscodes',
+        'La creación del código de vinculación'
+      ],
+      upCheck: ['La recherche de mise à jour', 'Checking for an update', 'Das Suchen nach einer Aktualisierung',
+        'La búsqueda de actualización'
+      ],
+      upGo: ['La mise à jour', 'The update', 'Das Aktualisieren', 'La actualización'],
+      keySave: ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave'],
+      keyErase: ['L’effacement de la clé', 'Erasing the key', 'Das Löschen des Schlüssels', 'El borrado de la clave'],
+      folderOpen: ['L’ouverture du dossier', 'Opening the folder', 'Das Öffnen des Ordners', 'La apertura de la carpeta'],
+      histResume: ['La reprise de l’historique', 'Resuming the history', 'Das Wiederaufnehmen des Verlaufs',
+        'La reanudación del historial'
+      ],
+      ivaoConnect: ['La connexion à IVAO', 'Connecting to IVAO', 'Das Verbinden mit IVAO', 'La conexión con IVAO'],
+      repoTake: ['La prise du dépôt des données', 'Taking over the data repository', 'Das Übernehmen des Datenrepositorys',
+        'La toma del repositorio de datos'
+      ]
+    };
+  const faultLine = (c, t, r, act) => FT?.isFault(r) ? t(FT.faultWords(r, ACTS[act] || ACTS.upGo, {
+    paired: !!c?.launcher?.()?.lan
+  })) : null;
+
   window.SogSettingsKit = {
+    ftReady,
+    faultLine,
     teReady,
     recordOwn,
     expiry: () => TE,

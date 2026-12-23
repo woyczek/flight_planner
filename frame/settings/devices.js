@@ -76,14 +76,14 @@
       return;
     }
     const day = iso => iso ? FrameDayText(String(iso).slice(0, 10), t) : '';
-    const refused = v => t(T.failed, {
+    const refused = (v, act) => window.SogSettingsKit.faultLine(ctx, t, v, act) ?? t(T.failed, {
       m: v?.message || v?.status || ''
     });
     async function draw(fresh = null) {
       const s = await R.call('devices');
       if (!view.isConnected) return;
       if (s?.ok === false) {
-        body.innerHTML = `<p class="f-msg" data-kind="err" data-devices-error>${esc(refused(s))}</p>`;
+        body.innerHTML = `<p class="f-msg" data-kind="err" data-devices-error>${esc(refused(s, 'devList'))}</p>`;
         return;
       }
       const devs = s.devices || [],
@@ -126,7 +126,7 @@
           } : {
             id: b.dataset.id
           });
-          if (v?.ok === false) return ctx.notify?.(refused(v), 'err');
+          if (v?.ok === false) return ctx.notify?.(refused(v, 'devRevoke'), 'err');
           ctx.notify?.(t(T.revoked, {
             k: v?.removed ?? 0
           }), 'ok');
@@ -145,7 +145,7 @@
             id: b.dataset.id,
             trigram: tri
           });
-          if (v?.ok === false) return ctx.notify?.(refused(v), 'err');
+          if (v?.ok === false) return ctx.notify?.(refused(v, 'devName'), 'err');
           ctx.notify?.(t(T.named, {
             n: tri
           }), 'ok');
@@ -158,7 +158,7 @@
           const v = await R.call('devices', {
             trigram: tri
           });
-          if (v?.ok === false) return void(msg.textContent = refused(v));
+          if (v?.ok === false) return void(msg.textContent = refused(v, 'devCode'));
           return draw(v);
         }
       };

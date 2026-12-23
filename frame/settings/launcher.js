@@ -17,7 +17,8 @@
     AIRLINE,
     airlineDoc,
     howtoHtml,
-    link
+    link,
+    faultLine
   } = window.SogSettingsKit;
   // textes de ce fichier, ajoutés aux textes communs des Réglages (window.SogSettingsT)
   Object.assign(T, {
@@ -764,7 +765,7 @@
       .upPlan, {
         t: p.target,
         n: p.commits
-      }) : p.message || '', p?.ok ? 'ok' : 'warn');
+      }) : faultLine(env.c, t, p, 'upCheck') ?? (p.message || ''), p?.ok ? 'ok' : 'warn');
     box.dataset.target = p?.target || '';
     box.dataset.sha = p?.sha || ''; // « Mettre à jour » écrit cette version-là, ou refuse (changed)
     return p;
@@ -870,7 +871,7 @@
       service: o.service,
       values: o.erase ? Object.fromEntries(Object.keys(o.values).map(k => [k, ''])) : o.values
     });
-    if (!r?.ok) return say(o.card, r?.message || o.fail || t(T.launcherOld));
+    if (!r?.ok) return say(o.card, faultLine(c, t, r, o.erase ? 'keyErase' : 'keySave') ?? (r?.message || o.fail || t(T.launcherOld)));
     c.notify(t(o.erase ? o.erased : o.saved), 'ok');
     return o.paint ? o.paint(r) : paintSecretState(env, o.service, r.app?.[o.service]);
   }
@@ -1124,7 +1125,8 @@
           c.notify(t(T.upDone, {
             v: r.current?.version || ''
           }), 'ok');
-        } else say('update', r?.reason && T.upWhy[r.reason] ? t(T.upWhy[r.reason]) : r?.message || '', 'warn');
+        } else say('update', r?.reason && T.upWhy[r.reason] ? t(T.upWhy[r.reason]) : faultLine(c, t, r, 'upGo') ?? (r?.message || ''),
+          'warn');
       } finally {
         if (act === 'upCheck') b.disabled = false;
       }
@@ -1135,7 +1137,7 @@
       const r = await setup('folders/open', {
         id: b.dataset.id
       });
-      if (!r?.ok) say('folders', t(T.folderFail, {
+      if (!r?.ok) say('folders', faultLine(c, t, r, 'folderOpen') ?? t(T.folderFail, {
         m: r?.message || ''
       }), 'err');
       return;
@@ -1209,7 +1211,8 @@
       if (!tri) return say('hist', t(T.histNoTri), 'warn');
       say('hist', t(T.histReading), 'warn');
       const plan = await setup('sync-rewritten');
-      if (!plan?.ok || !plan.rewritten) return say('hist', plan?.message || t(T.launcherOld), plan?.ok ? 'ok' : 'err');
+      if (!plan?.ok || !plan.rewritten) return say('hist', faultLine(c, t, plan, 'histResume') ?? (plan?.message || t(T.launcherOld)),
+        plan?.ok ? 'ok' : 'err');
       say('hist', '');
       const k = plan.kept?.length ? t(T.histKept, {
         k: plan.kept.length
@@ -1224,7 +1227,7 @@
       const r = await setup('sync-rewritten', {
         author: tri
       });
-      if (!r?.ok) return say('hist', r?.message || t(T.launcherOld), 'err');
+      if (!r?.ok) return say('hist', faultLine(c, t, r, 'histResume') ?? (r?.message || t(T.launcherOld)), 'err');
       c.notify(t(T.histDone, {
         n: r.moved || 0
       }), r.sync?.ok ? 'ok' : 'warn');

@@ -23448,3 +23448,38 @@ def k2328(c):
             hits += [f'{f.relative_to(ROOT).as_posix()}: {b}' for b in banned if b in text]
     c.eq(hits, [], 'no screen source carries a sentence of the launcher\'s FAULTS: they are said by frame/lib/fault_text.js', what='sources')
 
+@case('K2329', 'A launcher that refuses with a CODE (HTTP 500, { code, message }): the screen says the sentence of the code with its action, in the language of the run — never the launcher\'s English sentence (Settings › Devices: the list; denied, then failed)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule='Alpha 7 (the ergonomist, 23 Dec 2026): the launcher gives the CODE, the screen has the WORDS (frame/lib/fault_text.js); frame/lib/launcher.js passes the code of a refusal on, frame/settings/kit.js faultLine puts it into words')
+def k2329(c):
+    NB = '\u202f'
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    table = {'routes': [{'method': 'GET', 'path': '/__setup/devices', 'public': 'poste', 'relay': False},
+                        {'method': 'POST', 'path': '/__setup/devices/revoke', 'public': 'poste', 'relay': False},
+                        {'method': 'POST', 'path': '/__setup/devices/name', 'public': 'poste', 'relay': False}]}
+    fault = {'code': 'denied', 'message': 'Access was refused.'}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        if path.endswith('/__setup/devices'):
+            return route.fulfill(status=500, content_type='application/json', body=json.dumps({'ok': False, **fault}))
+        body = status if path.endswith('/__setup/status') else table if path.endswith('/__setup/routes') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    action = {'fr': f'L’affichage des appareils{NB}', 'en': 'Listing the devices', 'de': 'Das Anzeigen der Geräte', 'es': 'La visualización de los dispositivos'}[c.lang]
+    expected = {
+        'denied': {'fr': 'accès refusé à un fichier de ce poste.', 'en': 'access to a file on this computer was refused.', 'de': 'Zugriff auf eine Datei dieses Rechners verweigert.',
+                   'es': 'acceso denegado a un archivo de este equipo.'},
+        'failed': {'fr': 'n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.', 'en': 'did not complete: launcher error. The detail is in the launcher’s black window.',
+                   'de': 'ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                   'es': 'no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'}}
+    for code, message in (('denied', 'Access was refused.'), ('failed', 'The operation failed.')):
+        fault.update(code=code, message=message)
+        c.open('devices', app='maintenance', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-devices-error]')", what=f'the refusal ({code}) is said')
+        words = norm(c.text('[data-devices-error]'))
+        c.ok(norm(expected[code][c.lang]) in words, words, f'{code}: the sentence of the code, in the language of the run')
+        c.ok(norm(action) in words, words, f'{code}: the action of the screen is named')
+        c.eq(message in c.text('body'), False, f'{code}: the launcher\'s English sentence is nowhere on the screen', what=f'{code} no launcher text')
+    c.check_errors()
+

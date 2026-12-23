@@ -22,7 +22,8 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
   SCOPE = new URL('./', self.location).pathname, // …/frame/
   ROOT = new URL('../', self.location).pathname, // racine de la suite
   SHELL = ['./', 'app.js', 'frame.css', 'design/tokens.css', 'design/primitives.css', 'design/metro.css', 'design/swiss.css',
-    'design/cupertino.css', 'design/material.css', 'design/aqua.css', 'lib/icons.js', 'lib/plural.js', 'lib/signal_image.js',
+    'design/cupertino.css', 'design/material.css', 'design/aqua.css', 'lib/icons.js', 'lib/plural.js', 'lib/fault_text.js',
+    'lib/signal_image.js',
     'lib/hit_target.js', 'lib/opacity_slider.js', 'lib/recette_verdicts.js', 'lib/recette_paths.js', 'lib/search_words.js',
     'lib/untrusted.js',
     'manifest.webmanifest',

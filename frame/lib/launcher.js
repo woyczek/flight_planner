@@ -269,6 +269,7 @@ export function launcherClient({
           wait: res.body.wait
         } : {}),
         ...expectedOf(res.body),
+        ...codeOf(res.body),
         ...runningOf(res.body)
       };
       return res.body && typeof res.body === 'object' && !Array.isArray(res.body) ? res.body : {

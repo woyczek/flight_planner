@@ -4,7 +4,8 @@
   // Il ne dessine que des messages et redemande le dessin par env.again ; il ne construit aucune carte (cards.js) et ne choisit ni l'ordre ni la place des cartes (settings.js).
   const {
     now,
-    T
+    T,
+    faultLine
   } = window.SogSettingsKit;
   const P = window.SogSettingsParts || {}; // cartes du lanceur, accès et transport, diagnostic, administration
 
@@ -264,7 +265,7 @@
         app: false,
         relay: r.relay
       });
-      return say('ivao', t(T.ivaoErr, {
+      return say('ivao', faultLine(c, t, r, 'ivaoConnect') ?? t(T.ivaoErr, {
         e: r.message || r.status || '?'
       }), 'err');
     }

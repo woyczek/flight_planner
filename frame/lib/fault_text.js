@@ -8,6 +8,9 @@ export const FAULT_CODES = ['denied', 'missing', 'network', 'invalid', 'failed']
 
 const NB = '\u202f'; // l'espace fine insécable du français avant les deux-points (écrite à la source)
 
+/** Vrai pour la réponse du lanceur qui porte un code de la liste (`{ code: 'denied', message }`) : c'est elle que `faultWords` dit ; toute autre réponse garde son propre texte. */
+export const isFault = r => !!r && typeof r === 'object' && FAULT_CODES.includes(r.code);
+
 /** La phrase d'un code, en rang [fr, en, de, es].
  *  - `code` : un code de FAULT_CODES, ou la réponse du lanceur ({ code, message } : seul le code est lu, jamais le message) ; tout autre (inconnu, absent, une réponse sans code) dit
  *    « erreur du lanceur » comme `failed` — jamais un texte recopié.
