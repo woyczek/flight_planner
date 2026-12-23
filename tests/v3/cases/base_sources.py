@@ -11231,3 +11231,45 @@ def k2564(c):
     words = 'The file could not be written on this computer.'
     c.eq(got, {'console': (words, [AF.SCREEN_FAILED, 'own sentence']), 'cleaning': (words, [AF.SCREEN_FAILED, AF.SCREEN_FAILED])},
          'the constant sentences come out whatever fails after the failure; a sentence of the suite that cannot be cleaned is not trusted: it becomes the constant too', what='answers')
+
+
+
+@case('K2496', 'ALPHA 7 (the ergonomist, 23 Dec 2026): the screen of an upload that the launcher did not recognise never draws the text the launcher gave (an exception can carry a path of the workstation, a zip or ISO error text, a token of the file): the closed reason and the words of the suite, in four languages; the suite\'s own phrases of a refused Belgian ENR (a closed list of codes) stay; the launcher writes the text, cleaned, in ITS window',
+      'K', static=True, tags=('launcher',),
+      rule='V3 relay, 23 Dec 2026 (the ergonomist): « un chemin du poste peut-il passer ? si oui, le correctif est alpha 7 : motif fermé + mots, l\'inconnu dit « Fichier non reconnu : ce n\'est pas un format que cette version sait lire. » »')
+def k2496(c):
+    import shutil
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (ROOT / 'modules' / 'data').as_uri()
+    script = ("Promise.all([import(process.argv[2]+'/state.js'),import(process.argv[2]+'/upload.js'),import(process.argv[2]+'/texts.js')]).then(([St,U,T])=>{const o={};"
+              "const out=[];for(const lang of ['fr','en','de','es']){St.setState({ctx:{lang:()=>lang,t:(row,v)=>{const r=Array.isArray(row)?row[['fr','en','de','es'].indexOf(lang)]??row[0]:row;return String(r).replace(/\\{(\\w+)\\}/g,(m,k)=>v&&k in v?v[k]:m)}},d:{zones:[]}});"
+              "const path='lecture impossible : C:\\\\Users\\\\pilot\\\\secret\\\\run.part';"
+              "const a=U.outcome({ok:false,status:422,body:{ok:false,reason:'unrecognised',message:path,expected:['navpt']}});"
+              "const b=U.outcome({ok:false,status:422,body:{ok:false,reason:'unrecognised',message:path}});"
+              "const c2=U.outcome({ok:false,status:422,body:{ok:false,reason:'unrecognised',code:'no-routes',message:'Aucune voie lisible dans ces pages.',expected:['aimbe']}});"
+              "const d=U.outcome({ok:false,status:422,body:{ok:false,reason:'unrecognised',message:'HTTP 422'}});"
+              "out.push({lang,a,b,c2,d});}"
+              "o.out=out;o.unreadable=T.TX.up.unreadable;process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'u.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'upload.js runs in node', what='node')
+    got = json.loads(out.stdout)
+    row = got.get('unreadable')
+    c.ok(isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) and x for x in row), str(row), 'the words of the unreadable file exist in each of the four languages')
+    c.ok('Fichier non reconnu' in row[0], row[0], 'in French, the sentence the ergonomist wrote')
+    for o in got['out']:
+        lang = o['lang']
+        for key in ('a', 'b'):
+            blob = json.dumps(o[key], ensure_ascii=False)
+            c.ok('secret' not in blob and 'Users' not in blob and 'lecture impossible' not in blob, blob[:300], f'[{lang}] a launcher text with a path of the workstation (case {key}) is drawn nowhere: not in the text, not in the detail', what=f'no path {key} {lang}')
+            c.eq(o[key]['detail'], row[['fr', 'en', 'de', 'es'].index(lang)], f'[{lang}] the detail line says the closed words of the suite (case {key})', what=f'closed detail {key} {lang}')
+        c.ok('Aucune voie lisible' in json.dumps(o['c2'], ensure_ascii=False) or o['c2'].get('code') == 'no-routes', json.dumps(o['c2'], ensure_ascii=False)[:300], f'[{lang}] a refusal of the Belgian ENR keeps its code and its detail (the suite\'s own closed list)', what=f'be {lang}')
+        c.eq(o['d']['detail'], '', f'[{lang}] a bare « HTTP 422 » of the library is no reason and no detail', what=f'bare {lang}')
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    i = src.index("def _post_base_upload")
+    body = src[i:src.index('@route(', i)]
+    c.ok("say(" in body and "'message'" in body and "unrecognised" in body, body[-600:], 'the route of the upload writes the text of an unrecognised file in the window of the launcher (say), beside the refusal')

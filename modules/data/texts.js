@@ -838,6 +838,12 @@ export const TX = {
       'Dieses Land wird nicht über ein PDF übernommen: Legen Sie das vollständige eAIP-Paket ab (das Zip von der Seite des Herausgebers).',
       'Este país no se toma de un PDF: deposite el paquete completo del eAIP (el zip del sitio del editor).'
     ],
+    // ALPHA 7 : un fichier que le lanceur n'a pas su lire ; la page ne dessine JAMAIS le texte du lanceur (il peut porter un chemin du poste, un texte d'exception ou un mot lu dans le fichier) : ces mots-là, fermés, et le texte est dans la fenêtre du lanceur
+    unreadable: ['Fichier non reconnu : ce n’est pas un format que cette version sait lire.',
+      'File not recognised: this is not a format that this version can read.',
+      'Datei nicht erkannt: Dieses Format kann diese Version nicht lesen.',
+      'Archivo no reconocido: no es un formato que esta versión sepa leer.'
+    ],
     // le lanceur ne dit aucune source prise par l'envoi (`expected` absent) : la phrase n'en nomme aucune
     whyNone: {
       unrecognised: ['Ce fichier ne ressemble à aucune source prise ici.', 'This file looks like no source taken here.',

@@ -174,10 +174,11 @@ export function outcome(r) {
       row = packageOnly ? TX.up.packageOnly : directionUnread ? TX.up.directionUnread : !expected && Object.hasOwn(TX.up.whyNone, reason) ?
       TX.up.whyNone[reason] : TX.up.why[
         reason],
-      said = !directionUnread && !packageOnly && reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) ? said0
-      .replace(
-        /[\p{Cc}\p{Zl}\p{Zp}]/gu,
-        ' ').trim().slice(0, 240) : '';
+      free = !directionUnread && !packageOnly && reason === 'unrecognised' && typeof said0 === 'string' && !/^HTTP \d+$/.test(said0) &&
+      said0.trim(),
+      // ALPHA 7 : la phrase du lanceur n'est dessinée que pour un code de la liste fermée du PDF de Belgique (ses phrases à lui) ; sinon elle peut porter un chemin du poste ou un texte d'exception : les mots fermés de la suite, et le texte est dans la fenêtre du lanceur
+      said = !free ? '' : BE_CODES.includes(r?.code ?? body.code) ? said0.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, 240) : tt(
+        TX.up.unreadable);
     return {
       kind: 'fail',
       cause: directionUnread ? 'unread-direction' :
@@ -185,7 +186,7 @@ export function outcome(r) {
       running: reason === 'busy' ? M.runningOf(r?.running ?? body.running) : null, // l'opération qui tourne, dite par le lanceur (SOG-0245)
       code: reason === 'unrecognised' && BE_CODES.includes(r?.code ?? body.code) ? r?.code ?? body.code :
       '', // un PDF de l'AIP de Belgique reconnu et refusé, avec son détail (SOG-0541)
-      detail: said, // « unrecognised » : la raison que le lanceur donne en clair (un eAIP qui n'est pas celui du Portugal, une image illisible…)
+      detail: said, // « unrecognised » : le motif du PDF de Belgique (ses phrases fermées), sinon les mots fermés « Fichier non reconnu… »
       text: tt(row, {
         s: expected
       })
