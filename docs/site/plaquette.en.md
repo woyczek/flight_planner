@@ -50,7 +50,7 @@ tools as you need them. You change level whenever you want, in Settings.
 | --- | --- | --- |
 | Windows computer | An archive to unzip, a double-click on “lancer”. | A one-step installer, no black window. |
 | macOS or Linux computer | The same archive; path not yet confirmed by a tester. | The same installer. |
-| Phone, tablet | In the browser, linked to your computer by a code. | An iPhone and Android app. |
+| Phone, tablet | In the browser, linked to your computer by a code. | An iPhone and Android application. |
 
 ## Open source
 

@@ -23,7 +23,7 @@ livrés avec l’application ; des fiches d’exemple permettent d’essayer tou
 | | |
 | --- | --- |
 | **Préparer** | Carburant bloc, délestage, temps de vol, début de descente. Un dessin compare chaque niveau de vol : le plus économique, le plus rapide, le vôtre. |
-| **Carte** | Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces aériens, terrains, balises et voies au fil de la base aéronautique, qui se construit seule à mesure que vous utilisez l’appli. |
+| **Carte** | Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces aériens, terrains, balises et voies au fil de la base aéronautique, qui se construit seule à mesure que vous utilisez l’application. |
 | **Météo** | La météo des terrains du trajet et le vent prévu le long de la route, à votre niveau. |
 | **Compte rendu** | Le vol terminé se raconte en quelques champs, préremplis depuis votre préparation et, si vous volez en réseau, depuis IVAO ou VATSIM. |
 | **Mes vols** | Votre carnet : chaque vol préparé, volé, rendu. |
