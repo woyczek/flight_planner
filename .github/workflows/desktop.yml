@@ -129,7 +129,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file \
-            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth
       - name: Rust toolchain (the runner's rustup, stable)
         run: |
           rustup update stable --no-self-update
@@ -203,7 +203,7 @@ jobs:
             echo "smoke ($SHELL_OS): still running after 20 s" | tee -a "$GITHUB_STEP_SUMMARY"
             kill "$pid" 2>/dev/null || true
           else
-            wait "$pid"; code=$?
+            code=0; wait "$pid" || code=$?
             echo "smoke ($SHELL_OS): the executable stopped by itself, exit code $code" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
