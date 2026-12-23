@@ -666,6 +666,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K2821'], 'AeroDB.demoFlight: the shipped demo flight (LFBO to LFBD on the example sheet of the C172), read closed, served offline.'),
     ('frame/aerodb/demo_flight.js', ['K2821'], 'the closed reader of the shipped demo flight (4 KB, closed shape, an example sheet of the same type).'),
     ('frame/sw.js', ['K2821'], 'the demo flight and its reader are in the offline list (Frame granted the two lines).'),
+    ('frame/aerodb/procedures.js', ['K357'], 'runwayTable moved here from aerodb.js (I65 ceiling): the table of the runways of an aerodrome from the files and the placed list, the same body.'),
     ('frame/aerodb/aerodb.js', ['K2642'], 'AeroDB.zoneBuilt(entry): a zone is built when its base has at least one cycle (one function, for the coverage, the stale state and Données).'),
     ('frame/aerodb/aerodb.js', ['K2295', 'K2293', 'K2289'], 'AeroDB.stationCoverage(): the zones the station defines, read-only, untrusted'),
     ('frame/aerodb/suggest.js', ['K2288', 'K2264', 'K126', 'K1568'], 'the shipped list of aerodromes answers the search too: code, name, city, seven at most, the base wins by code, `origin`'),

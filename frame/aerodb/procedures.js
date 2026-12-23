@@ -433,6 +433,59 @@
   /** Le TRACÉ d'une procédure (la Carte, le profil, les distances) : TOUS les points positionnés dans l'ordre de vol, arcs développés compris. */
   const pathOf = points => arr(points).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
+  /** Pistes d'un terrain (§ 10.20) à partir des fichiers et de la liste placée : voir `runways()`. */
+  async function runwayTable(valueOf, src, recs, adOf) {
+    const byId = new Map();
+    for (const r of [...(valueOf(src.pub)?.runways || []), ...(valueOf(src.man)?.runways || []), ...(valueOf(src.loc)?.runways || [])])
+      if (r && r.id && !byId.has(r.id)) byId.set(r.id, {
+        ...r,
+        approx: false
+      });
+    for (const rec of recs)
+      for (const p of rec.points) {
+        const m = /^RW(\d\d)([LRC]?)$/.exec(p.id || '');
+        if (!m || p.lat == null || byId.has(m[1] + m[2])) continue;
+        const ad = await adOf();
+        byId.set(m[1] + m[2], {
+          id: m[1] + m[2],
+          lat: p.lat,
+          lon: p.lon,
+          elev: ad && Number.isFinite(+ad.elev) ? +ad.elev : null,
+          qfu: +m[1] * 10,
+          displaced: null,
+          length: null,
+          width: null,
+          source: rec.source?.kind || null,
+          approx: true
+        });
+      }
+    // les pistes que les fiches nomment (`runways`) sans que la table en donne le seuil (le SIA renvoie les seuils à la page AD 2.12) :
+    // sans position (lat, lon null), QFU du numéro ; jamais « ALL » (ni RWALL) ; une forme « 16B » (les deux parallèles) est coupée en 16L et 16R
+    for (const rec of recs)
+      for (const name of rec.runways || []) {
+        const m = /^(?:RW)?(\d\d)([LRCB]?)$/.exec(String(name).trim().toUpperCase());
+        if (!m || +m[1] < 1 || +m[1] > 36) continue;
+        const ids = m[2] === 'B' ? [m[1] + 'L', m[1] + 'R'] : [m[1] + m[2]]; // « 16B » : les deux parallèles
+        for (const id of ids)
+          if (!byId.has(id)) byId.set(id, {
+            id,
+            lat: null,
+            lon: null,
+            elev: null,
+            qfu: +m[1] * 10,
+            displaced: null,
+            length: null,
+            width: null,
+            source: rec.source?.kind || null,
+            approx: true
+          });
+      }
+    // « 14 » d'une STAR commune aux deux parallèles n'est pas une piste de plus quand 14L / 14R sont là (sans position, seulement)
+    for (const [id, r] of byId)
+      if (/^\d\d$/.test(id) && r.lat == null && [...byId.keys()].some(o => o.length === 3 && o.startsWith(id))) byId.delete(id);
+    return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  }
+
   window.AeroDBProcedures = {
     setDistance: fn => {
       if (typeof fn === 'function') distNm = fn;
