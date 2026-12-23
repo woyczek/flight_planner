@@ -1570,15 +1570,23 @@ SCREEN_FAILED = 'The download failed (the detail is on the console of the launch
 def for_screen(result, data=''):
     """`fetch()` as the launcher answers a page (POST /__setup/aero-fetch; ALPHA 7, « le lanceur donne le CODE, l'écran a les MOTS »): a `Failure` (a sentence written by the suite) goes through, cleaned (the data folder is « data », any user folder « ~ ») ;
     any other error is the text of an exception (« ENAIRE : [Errno 13] … 'C:\\Users\\…' ») : the page gets ONE constant sentence and the console of the launcher the detail, cleaned."""
-    import console_log
-    import data_sync
     errors = []
     for item in result.get('errors') or []:
-        if isinstance(item, Failure):
-            errors.append(data_sync.clean_text(str(item), data))
-        else:
-            console_log.emit(data_sync.clean_text(f'aero-fetch : {item}', data))
+        try:      # never a way to lose the answer: whatever fails here (an import, the cleaning, the console), the constant sentence comes out
+            import data_sync
+            text = data_sync.clean_text(str(item), data)
+        except Exception:
             errors.append(SCREEN_FAILED)
+            continue
+        if isinstance(item, Failure):
+            errors.append(text)
+            continue
+        try:
+            import console_log
+            console_log.emit(f'aero-fetch : {text}')
+        except Exception:
+            pass
+        errors.append(SCREEN_FAILED)
     return {**result, 'errors': errors}
 
 

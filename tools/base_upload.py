@@ -89,6 +89,9 @@ def _directory(path):
     return zip_guard.directory(path)
 
 
+EAIP_OWN = re.compile(r'(?:aucune page de |la page |trop d’objets|trop de fichiers|page trop grande|plusieurs images ISO|image ISO refusée|ni zip, ni image|fichier de plus de|ISO illisible : pas une image)')      # the sentences of tools/eaip_annexe15.read_package that carry no text of an exception (a closed list by their stem: a new sentence stays on the console until it is added here)
+
+
 def _eaip_package(path, names, kind):
     """Un eAIP pris à la main (SOG-0244) reconnu par son CONTENU : un zip qui porte une image ISO ou le dossier de l'eAIP (kind 'zip', `names` : ses membres), ou une image ISO seule (kind 'iso'). Rend { source: 'navpt', zone: 'pt', name, cycle (l'édition lue dans le titre des pages) }
     ou None si ce n'est pas un paquet d'eAIP ; lève Refused avec la raison EN CLAIR si c'en est un qui n'est pas celui du Portugal ou qui ne se lit pas (« ISO illisible : … »). Rien n'est extrait : tools/eaip_annexe15.read_package lit les pages par leur titre."""
@@ -100,7 +103,8 @@ def _eaip_package(path, names, kind):
     try:
         page44, routes, issue = core.read_package(core.PROFILES['pt'], path)
     except ValueError as e:
-        raise Refused('unrecognised', f'eAIP pris à la main non reconnu : {e}', EXPECTED) from None
+        _said('eaip', e)      # the reader's text can carry the name of a member or a path (« ISO illisible : … ») : console only ; its FIXED sentences (SOG-0244 : « aucune page de « AIP for PORTUGAL » ») are the reason in clear and stay, cleaned
+        raise Refused('unrecognised', (_own(e) if EAIP_OWN.match(str(e)) else '') or WORDS['eaip'], EXPECTED) from None
     return {'source': 'navpt', 'zone': 'pt', 'name': 'navpt_eaip.zip' if kind == 'zip' else 'navpt_eaip.iso', 'cycle': issue}
 
 
@@ -126,7 +130,7 @@ def _pdf_first(path, data):
         result = pdf_guard.read_text(data, path, count=201, timeout=AIP_BE_TIMEOUT)
         return result['texts'], result['pages']
     except pdf_guard.PdfError as e:
-        raise Refused('unrecognised', f'PDF non lu : {str(e)[:200]}', EXPECTED, code=f'pdf-{e.reason}') from None
+        raise Refused('unrecognised', f'PDF non lu : {_own(e, data)}', EXPECTED, code=f'pdf-{e.reason}') from None
 
 
 def _pdf_rest(path, data, texts, total):
@@ -147,7 +151,7 @@ def _pdf_rest(path, data, texts, total):
                 raise Refused('unrecognised', 'lecture incomplète', EXPECTED, code='pdf-output')
             texts.extend(part['texts'])
     except pdf_guard.PdfError as e:
-        raise Refused('unrecognised', f'PDF non lu : {str(e)[:200]}', EXPECTED, code=f'pdf-{e.reason}') from None
+        raise Refused('unrecognised', f'PDF non lu : {_own(e, data)}', EXPECTED, code=f'pdf-{e.reason}') from None
     return texts
 
 
@@ -164,9 +168,10 @@ def _direction_native(path,data,keep=8):
         with open(path,'rb') as file:body=file.read(32*1024*1024+1)
         return capture(body,data,keep=keep)
     except pdf_guard.PdfError as error:
-        raise Refused('unrecognised',str(error)[:200],EXPECTED,code='pdf-'+error.reason) from None
+        raise Refused('unrecognised',_own(error,data),EXPECTED,code='pdf-'+error.reason) from None
     except ValueError as error:
-        raise Refused('unrecognised',str(error)[:200],EXPECTED,code='bad-values') from None
+        _said('direction', error, data)
+        raise Refused('unrecognised',WORDS['bad-values'],EXPECTED,code='bad-values') from None
 
 
 def _profiled_pdf(path, data, today, texts, total):
@@ -988,14 +993,26 @@ def _drop(path):
 
 
 # ALPHA 7 (BUGS, 23 Dec 2026): « le lanceur donne le CODE, l'écran a les MOTS » : `disk` and `type` say ONE constant sentence each, never the text of the exception (a path of the workstation, a system message); the detail goes to the console of the launcher, cleaned
-WORDS = {'disk': 'The file could not be written on this computer.', 'type': 'The file could not be read.'}
+WORDS = {'disk': 'The file could not be written on this computer.', 'type': 'The file could not be read.', 'eaip': 'This is not the eAIP package that this source takes.', 'bad-values': 'The positioned text of the ENR was refused.'}
 
 
-def _said(where, error, data):
-    """The detail of a failure, on the console of the launcher only: the kind of exception and its text, the data folder written « data » and any user folder « ~ » (data_sync.clean_text, the one function of the launcher)."""
-    import console_log
-    import data_sync
-    console_log.emit(data_sync.clean_text(f'upload ({where}) : {type(error).__name__} : {error}', data))
+def _said(where, error, data=''):
+    """The detail of a failure, on the console of the launcher only: the kind of exception and its text, the data folder written « data » and any user folder « ~ » (data_sync.clean_text, the one function of the launcher). Never a way to lose the answer: whatever fails here (an import, the console), the caller answers its constant sentence."""
+    try:
+        import console_log
+        import data_sync
+        console_log.emit(data_sync.clean_text(f'upload ({where}) : {type(error).__name__} : {error}', data))
+    except Exception:
+        pass
+
+
+def _own(error, data=''):
+    """The sentence of a refusal written by the suite (a PdfError of pdf_guard: every one is a fixed sentence), cleaned of any path; '' when it cannot be cleaned (the answer then says the reason alone)."""
+    try:
+        import data_sync
+        return data_sync.clean_text(str(error)[:200], data)
+    except Exception:
+        return ''
 
 
 def _refusal_codes():

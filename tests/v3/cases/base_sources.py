@@ -11049,3 +11049,125 @@ def k2561(c):
     c.eq(seen[1][1].get('errors'), ['fournisseur inconnu : nowhere'], 'a sentence written by the suite (a `Failure`) still reaches the screen', what='own sentence')
     out = con.getvalue()
     c.ok(MARK in out and 'bob' not in out and 'x.xml' in out, out[:300], 'the detail is on the console of the launcher, with the account of the workstation cleaned out')
+
+@case('K2562', 'ALPHA 7 (BUGS, 23 Dec 2026): base_upload.receive — a hand-taken eAIP package that its reader refuses with an exception carrying a path of the workstation or the name of a member answers ONE constant sentence under `unrecognised` (422); the text of the reader, cleaned, is on the console of the launcher',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (remark r1 on 2a4b8672c5): « base_upload.py l.100 f\'eAIP pris à la main non reconnu : {e} » : le texte d\'une exception de lecteur (nom de membre, chemin) sort dans `message` des Refused »')
+def k2562(c):
+    import contextlib
+    import io
+    import zipfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    U = importlib.import_module('base_upload')
+    core = importlib.import_module('eaip_annexe15')
+    console_log = importlib.import_module('console_log')
+    MARK = 'LEAKMARK-77d0'
+    zbody = io.BytesIO()
+    with zipfile.ZipFile(zbody, 'w') as z:
+        z.writestr('eaip/html/eaip-invented.html', '<html></html>')
+    body = zbody.getvalue()
+    with tempfile.TemporaryDirectory() as tmp:
+        data = os.path.join(tmp, 'data')
+        os.makedirs(data)
+        member = 'MEMBER-NAME-ab12.html'
+
+        def reader(*a, **k):
+            raise ValueError(f'ISO illisible : [Errno 2] {MARK} {os.path.join(data, "x", member)} {member}')
+
+        def fixed(*a, **k):
+            raise ValueError('aucune page de « AIP for INVENTED » : ce n’est pas cet eAIP')
+        keep = core.read_package
+        core.read_package = reader
+        con = io.StringIO()
+        console_log._state.update(last=None, count=0)
+        try:
+            with contextlib.redirect_stdout(con):
+                status, out = U.receive(io.BytesIO(body), len(body), 'invented.zip', data)
+            core.read_package = fixed
+            with contextlib.redirect_stdout(io.StringIO()):
+                own = U.receive(io.BytesIO(body), len(body), 'invented.zip', data)[1]
+        finally:
+            core.read_package = keep
+    shown = json.dumps(out, ensure_ascii=False)
+    c.eq((status, out.get('reason')), (422, 'unrecognised'), 'the package is refused as not recognised: ' + shown[:200], what='refusal')
+    c.ok(not re.search(r'LEAKMARK|MEMBER-NAME|Errno|bob|' + re.escape(tmp.replace('\\', '\\\\')) + '|' + re.escape(tmp), shown), shown[:300], 'the answer carries neither the text of the reader nor a member name nor a path')
+    c.eq(out.get('message'), 'This is not the eAIP package that this source takes.', 'ONE constant sentence', what='constant')
+    c.eq(own.get('message'), 'aucune page de « AIP for INVENTED » : ce n’est pas cet eAIP', 'a FIXED sentence of the reader (the reason in clear, SOG-0244) stays', what='fixed sentence')
+    text = con.getvalue()
+    c.ok(MARK in text and member in text and tmp not in text, text[:300], 'the detail of the reader is on the console, the data folder written « data »')
+
+
+@case('K2563', 'ALPHA 7 (BUGS, 23 Dec 2026): base_upload._direction_native — the text of a ValueError of the positioned reader (a path, a member) is replaced by ONE constant sentence under the code `bad-values`, its detail on the console; a PdfError of pdf_guard (a sentence written by the suite) keeps its sentence',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (remark r1 on 2a4b8672c5): « l.164-166 str(error)[:200] (PdfError et ValueError de `capture`) »')
+def k2563(c):
+    import contextlib
+    import io
+    sys.path.insert(0, str(c.root / 'tools'))
+    U = importlib.import_module('base_upload')
+    pg = importlib.import_module('pdf_guard')
+    dirs = importlib.import_module('aip_pdf_directions')
+    console_log = importlib.import_module('console_log')
+    MARK = 'LEAKMARK-31ac'
+    seen = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        data = os.path.join(tmp, 'data')
+        os.makedirs(data)
+        path = os.path.join(data, 'x.pdf')
+        with open(path, 'wb') as f:
+            f.write(b'%PDF-1.4\n')
+        keep = dirs.capture
+        con = io.StringIO()
+        try:
+            for name, error in (('value', ValueError(f'{MARK} {os.path.join(data, "x")} member-ZZ9.xml')), ('pdf', pg.PdfError('timeout', 'lecture abandonnée après 5 s'))):
+                def capture(*a, **k):
+                    raise error
+                dirs.capture = capture
+                console_log._state.update(last=None, count=0)
+                with contextlib.redirect_stdout(con):
+                    try:
+                        U._direction_native(path, data)
+                        seen[name] = None
+                    except U.Refused as r:
+                        seen[name] = (r.reason, r.code, r.message)
+        finally:
+            dirs.capture = keep
+    c.eq(seen['value'], ('unrecognised', 'bad-values', 'The positioned text of the ENR was refused.'), 'a reader that raises a ValueError with a path and a member: ONE constant sentence and the same code as before', what='value')
+    c.eq(seen['pdf'], ('unrecognised', 'pdf-timeout', 'lecture abandonnée après 5 s'), 'a refusal of pdf_guard is a sentence of the suite: it stays', what='pdf')
+    text = con.getvalue()
+    c.ok(MARK in text and 'member-ZZ9' in text and tmp not in text, text[:300], 'the detail of the reader is on the console, cleaned')
+
+
+@case('K2564', 'ALPHA 7 (BUGS, 23 Dec 2026): the console and the cleaning are never a way to lose the answer — receive (disk) and aero_fetch.for_screen answer their constant sentence even when console_log or data_sync raises',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (remark r2 on 2a4b8672c5 and ad81061777): `_said` and `for_screen` import console_log and data_sync AT THE TIME of the failure; if one fails the answer must still come out')
+def k2564(c):
+    import contextlib
+    import io
+    sys.path.insert(0, str(c.root / 'tools'))
+    U = importlib.import_module('base_upload')
+    AF = importlib.import_module('aero_fetch')
+    console_log = importlib.import_module('console_log')
+    data_sync = importlib.import_module('data_sync')
+
+    def broken(*a, **k):
+        raise RuntimeError('simulated console failure')
+    body = b'%PDF-1.4\n'
+    got = {}
+    saved = (console_log.emit, data_sync.clean_text, os.replace)
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            for name, (emit, clean) in {'console': (broken, saved[1]), 'cleaning': (saved[0], broken)}.items():
+                console_log.emit, data_sync.clean_text = emit, clean
+
+                def gone(*a, **k):
+                    raise OSError(13, 'Permission denied', tmp)
+                os.replace = gone
+                with contextlib.redirect_stdout(io.StringIO()):
+                    got[name] = (U.receive(io.BytesIO(body), len(body), 'x.pdf', tmp)[1].get('message'),
+                                 AF.for_screen({'ok': False, 'files': [], 'errors': [OSError('ENAIRE : ' + tmp), AF.failure('own sentence')]}, tmp)['errors'])
+        finally:
+            console_log.emit, data_sync.clean_text, os.replace = saved
+    words = 'The file could not be written on this computer.'
+    c.eq(got, {'console': (words, [AF.SCREEN_FAILED, 'own sentence']), 'cleaning': (words, [AF.SCREEN_FAILED, AF.SCREEN_FAILED])},
+         'the constant sentences come out whatever fails after the failure; a sentence of the suite that cannot be cleaned is not trusted: it becomes the constant too', what='answers')
