@@ -76,7 +76,7 @@ export const meta = {
     '../missions/pilot_state.js',
     '../cpco/free.js', '../cpco/dispos.js', // SOG-0826 L3 : importés par assign_view.js (accord écrit de Features SOG, 23/12 ; I26)
     '../missions/assigned.js', '../missions/drawers.js', '../missions/drawers_run.js', '../missions/drawers_view.js',
-    '../missions/add.js',
+    '../missions/add.js', '../missions/mdread.js',
     '../missions/export.js', '../missions/export_view.js', '../missions/export_pdf.js',
     '../missions/reader.js', '../missions/reader_view.js', '../missions/planned.js',
     '../../frame/lib/route_text.js', '../../frame/lib/current_flight.js', '../../frame/lib/flight_time.js',
