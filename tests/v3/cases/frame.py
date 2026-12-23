@@ -24440,3 +24440,27 @@ def k2531(c):
     c.eq(got, {'launcher': {'lan': False}, 'said': 'no route to …', 'readFailures': [{'at': 1, 'head': 'GET', 'raw': 'boom … and https://example.org/a/b', 'file': 'data/x.json'}], 'n': 3, 'ok': True},
          'the filter removes the name, replaces a path of the computer, keeps an address of the web, a repository path, numbers and booleans', what='filter')
     c.check_errors()
+
+
+@case('K2538', 'Settings › About: the version line never shows the name of a branch or of an internal tag — a « git describe » that took a backup tag shows its short SHA; a real version, with or without its SHA, stays',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('diagnostic',),
+      rule='User / ergonome, 23 Dec 2026 (the captures of the walk-through): « SOG backup/v3-avant-refactoring-2026-11-11-5272-g8e5d2fdbc6 » was shown; the line says the version of VERSION.md and the short SHA, never a branch or an internal tag (the launcher says it at the source; this is the net on the screen).')
+def k2538(c):
+    diag = 'frame/settings/diagnostic.js'
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False,
+              'version': {'version': 'backup/v3-avant-refactoring-2026-11-11-5272-g8e5d2fdbc6', 'date': '2026-12-23'}}
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.fulfill(status=200, content_type='application/json',
+                                                                   body=json.dumps(status if urllib.parse.urlparse(r.request.url).path.endswith('/__setup/status') else {})))
+    shown = lambda: norm(c.text('[data-card="about"] [data-version]'))
+    for given, want in (('backup/v3-avant-refactoring-2026-11-11-5272-g8e5d2fdbc6', '8e5d2fd'), ('8e5d2fdbc6a1', '8e5d2fd'), ('6.0.0-alpha.6+8e5d2fd', '6.0.0-alpha.6+8e5d2fd'),
+                        ('6.0.0-alpha.2-25-g1a2b3c4', '6.0.0-alpha.2-25-g1a2b3c4'), ('6.0.0-alpha.6', '6.0.0-alpha.6')):
+        status['version']['version'] = given
+        c.open('settings?card=about', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-card=\"about\"] [data-version]')", timeout=15000, what='the About card with its version')
+        c.eq(shown(), norm(tx(diag, 'aboutVersion', c.lang).replace('{v}', want).replace('{d}', _dt('2026-12-23', c.lang))), f'« {given} » is shown as « {want} »', what=given)
+        c.ok('backup' not in shown() and 'refactoring' not in shown(), shown(), 'no branch name, no internal tag')
+    status['version']['version'] = 'backup/sans-sha'
+    c.open('settings?card=about', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"about\"] [data-card-title], [data-card=\"about\"] h2')", timeout=15000, what='the About card')
+    c.eq(c.count('[data-card="about"] [data-version]'), 0, 'a string with no version and no SHA shows no version line at all', what='no line')
+    c.check_errors()
