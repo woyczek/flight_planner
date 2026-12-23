@@ -256,7 +256,9 @@
   let FT = null;
   const ftReady = import(new URL('frame/lib/fault_text.js', ROOT).href).then(m => FT = m).catch(() => null),
     ACTS = {
-      devList: ['L’affichage des appareils', 'Listing the devices', 'Das Anzeigen der Geräte', 'La visualización de los dispositivos'],
+      devList: ['L’affichage des appareils connectés', 'Listing the devices', 'Das Anzeigen der Geräte',
+        'La visualización de los dispositivos'
+      ],
       devRevoke: ['Le retrait de l’accès', 'Removing the access', 'Das Entziehen des Zugangs', 'La retirada del acceso'],
       devName: ['L’enregistrement du nom', 'Saving the name', 'Das Speichern des Namens', 'El guardado del nombre'],
       devCode: ['La création du code d’appairage', 'Creating the pairing code', 'Das Erstellen des Kopplungscodes',

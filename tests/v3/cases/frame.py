@@ -23466,7 +23466,7 @@ def k2329(c):
         body = status if path.endswith('/__setup/status') else table if path.endswith('/__setup/routes') else {}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), launcher)
-    action = {'fr': f'L’affichage des appareils{NB}', 'en': 'Listing the devices', 'de': 'Das Anzeigen der Geräte', 'es': 'La visualización de los dispositivos'}[c.lang]
+    action = {'fr': f'L’affichage des appareils connectés{NB}', 'en': 'Listing the devices', 'de': 'Das Anzeigen der Geräte', 'es': 'La visualización de los dispositivos'}[c.lang]
     expected = {
         'denied': {'fr': 'accès refusé à un fichier de ce poste.', 'en': 'access to a file on this computer was refused.', 'de': 'Zugriff auf eine Datei dieses Rechners verweigert.',
                    'es': 'acceso denegado a un archivo de este equipo.'},
