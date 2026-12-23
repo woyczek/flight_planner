@@ -7432,3 +7432,31 @@ def k2735(c):
     c.eq(sum(n for *_, n in started), 0, 'no sign-in is left pending by a refusal', what='pending')
     c.eq(meta, good, 'a document whose points are on api.ivao.aero / opensso.ivao.aero passes', what='good document')
     c.eq(no_rev.get('revocation_endpoint'), '', 'the revocation point stays optional (absent: no revocation)', what='no revocation point')
+
+
+@case('K2736', 'Security audit (BUGS SOG, 23 Dec 2026): every `fetch` of shared/mission_core/core.js that carries a header SET BY THE PILOT (the report sending: `config.header` = X-API-Key or Authorization) says `redirect: \'error\'` — Fetch strips only `Authorization` when a redirection leaves the host, so an `X-API-Key` would follow it to ANOTHER host; the constant-header fetch to the launcher is left alone; the check itself is proved by a copy of the file with the line removed',
+      'K', static=True, tags=('launcher',),
+      rule='Audit launch.py/core.js 23 Dec 2026 (Sécurisation), written agreement of FEATURES (option a): « redirect: \'error\' » on the report sending')
+def k2736(c):
+    src = (c.root / 'shared' / 'mission_core' / 'core.js').read_text(encoding='utf-8')
+
+    def calls(text):
+        out = []
+        for m in re.finditer(r'\bfetch\(', text):
+            depth, i = 0, m.end() - 1
+            while i < len(text):
+                depth += (text[i] == '(') - (text[i] == ')')
+                i += 1
+                if depth == 0:
+                    break
+            out.append(text[m.start():i])
+        return out
+
+    def unsafe(text):
+        """The fetch calls that hand a variable `headers` (not an object literal of constants) and do not refuse a redirection."""
+        return [x[:60] for x in calls(text) if re.search(r'\bheaders\s*[,}]|headers\s*:\s*[^\s{]', x) and "redirect: 'error'" not in x]
+
+    found = [x for x in calls(src) if re.search(r'\bheaders\s*[,}]', x)]
+    c.ok(len(found) >= 1 and 'config.header' in src, len(found), 'the sending of the report (headers from config.header) is found: the check is not empty')
+    c.eq(unsafe(src), [], 'every fetch that carries a header of the pilot refuses a redirection (redirect: \'error\')', what='fetch without redirect: error')
+    c.ok(unsafe(src.replace("redirect: 'error'", '')) != [], 'the same check on a copy without the line is RED', 'the check holds the line')

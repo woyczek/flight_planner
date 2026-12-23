@@ -2573,6 +2573,7 @@
         const response = await fetch(config.url, {
           method: 'POST',
           headers,
+          redirect: 'error', // X-API-Key (set by the pilot) must never follow a redirection to another host
           body: JSON.stringify(body)
         });
         const text = (await response.text().catch(() => '')).trim();
