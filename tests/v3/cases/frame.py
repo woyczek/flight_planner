@@ -24323,9 +24323,10 @@ def k2744(c):
     c.until("!!window.FramePresentation", timeout=15000, what='the constant of the frame')
     got = c.js("""() => { const P = FramePresentation, ok = { root: 'https://pages.example/flight_planner/v3/', launcher: false, protocol: 'https:' };
       return { published: P.href(ok), launcher: P.href({ ...ok, launcher: true }), http: P.href({ ...ok, protocol: 'http:' }), notV3: P.href({ ...ok, root: 'https://pages.example/flight_planner/' }),
-        local: P.href({ root: 'http://127.0.0.1:8000/', launcher: false, protocol: 'http:' }), bad: P.href({ root: 'not an address', launcher: false, protocol: 'https:' }), none: P.href(), label: P.LABEL } }""")
+        local: P.href({ root: 'http://127.0.0.1:8000/', launcher: false, protocol: 'http:' }), reach: [P.reachable(ok), P.reachable({ ...ok, launcher: true }), P.reachable()], bad: P.href({ root: 'not an address', launcher: false, protocol: 'https:' }), none: P.href(), label: P.LABEL } }""")
     c.eq(got['published'], 'https://pages.example/flight_planner/site/?presentation', 'on the published site: the site folder next to /v3/, from the root of the suite', what='published')
     c.eq([got[k] for k in ('launcher', 'http', 'notV3', 'local', 'bad', 'none')], ['', '', '', '', '', ''], 'no link with a launcher, off https, outside /v3/, on a local address, on an unreadable root, or with no argument', what='no link')
+    c.eq(got['reach'], [True, False, False], 'reachable() is the one test that both entries read: true on the published site, false under a launcher and with no argument', what='reachable')
     c.eq(got['label'], ['Présentation de Pilote', 'Presentation of Pilote', 'Präsentation von Pilote', 'Presentación de Pilote'], 'the label, in four languages, of the constant', what='label')
     # on this page (http, a local address): the menu has no line and no error
     c.until("!!document.querySelector('.f-docbar')", timeout=15000, what='the help screen')

@@ -34,9 +34,13 @@
     }
   }
 
+  /** « Ici, la présentation est joignable » : LA fonction que lisent les deux entrées (le menu « ? » et la carte « À propos » des Réglages), jamais un test recopié. Vrai seulement sur le site publié. */
+  const reachable = where => href(where) !== '';
+
   window.FramePresentation = Object.freeze({
     PATH,
     LABEL,
-    href
+    href,
+    reachable
   });
 })();

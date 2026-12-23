@@ -98,11 +98,12 @@
   /** La ligne « Présentation de Pilote » du menu « ? » : un lien du site publié, dans le MÊME onglet (frame/lib/presentation_link.js : l'adresse est relative, rien ne sort d'ici sans geste) ; rien sur une suite
    *  installée (servie par un lanceur) ou hors du site publié : href rend ''. */
   const presentationLink = c => {
-    const to = window.FramePresentation?.href({
-      root: c.root,
-      launcher: !!c.launcherInfo?.(),
-      protocol: location.protocol
-    });
+    const where = {
+        root: c.root,
+        launcher: !!c.launcherInfo?.(),
+        protocol: location.protocol
+      },
+      to = window.FramePresentation?.reachable(where) ? window.FramePresentation.href(where) : '';
 
     return to ? `<p class="f-rm-link"><a href="${esc(to)}" data-presentation>${esc(c.t(T.presentation))}</a></p>` : '';
   };
