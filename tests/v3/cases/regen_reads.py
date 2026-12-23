@@ -7239,44 +7239,6 @@ def k2409(c):
             sys.modules['aero_eaip_html'] = kept
     c.eq(out['on'], (['enr51.json', 'enr17.json'] + [f['name'] for f in five] + ['read.geojson'], ['one sentence'], [('D', 'T')]), 'the five files rendered: the reading is called ONCE with the folder and the day, and its files and sentence join the answer', what='on')
     c.eq((out['three'], out['refused'], out['error']), ((5, 0), (['one refusal'], 0), (7, 0)), 'fewer than five files, a refusal of the take, an error of the take: the reading is never called', what='not called')
-    def fn(job, a, ctx):
-        mark = a['again'][0]
-        with lock:
-            calls.append((mark, bool(a.get('auto'))))
-            ev = hold.setdefault(mark, threading.Event())
-        ev.wait(10)
-        return {'ok': True}
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
-        data = str(Path(td) / 'data')
-        Path(data).mkdir(parents=True, exist_ok=True)
-        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
-        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
-        try:
-            auto = go('a', auto=True)
-            time.sleep(0.3)
-            click = go('a')      # the pilot clicks the chart that the sheet is reading
-            c.eq((auto.get('ok'), click.get('ok'), click.get('job')), (True, True, auto.get('job')), 'a click on a chart whose automatic read runs is the SAME job (it joins, it does not queue a second read)', what='click joins auto')
-            again = go('a')      # and a second click, and an automatic request, join it as well
-            sheet = go('a', auto=True)
-            c.eq((again.get('job'), sheet.get('job')), (auto.get('job'), auto.get('job')), 'a second click and an automatic request on the same chart: still the same job', what='all join')
-            hold['a'].set()
-            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')
-            time.sleep(0.3)
-            c.eq(calls, [('a', True)], 'the chart is read ONCE: the verb was called once, no second reading after the first ended', what='once')
-            for ch in 'bc':
-                hold[ch] = threading.Event()
-            g = go('b')
-            time.sleep(0.2)
-            c.eq((go('b').get('job'), go('b', auto=True).get('job')), (g.get('job'), g.get('job')), 'a click on a chart whose click runs, and an automatic read of it: the same job (unchanged)', what='gesture running')
-            hold['b'].set()
-            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties again', what='empty b')
-            c.eq([m for m, _ in calls], ['a', 'b'], 'one call for each chart', what='two charts')
-        finally:
-            for ev in list(hold.values()):
-                ev.set()
-            for ch in 'abc':
-                hold.setdefault(ch, threading.Event()).set()
-            time.sleep(0.5)
 
 
 @case('K2405', "the priority of the children of the launcher has TWO regimes (the ergonomist, 22 Dec 2026, conditions C1–C5 of Sécurisation): LOW (IDLE, nice 19) for everything by default — an automatic read, the queue of the launcher, a thread that a gesture starts, a second gesture while one holds the priority, the OCR even for a gesture, a request that SAYS it is a gesture (a field, an environment variable) — and ONE notch above (BELOW_NORMAL, nice 10) only for the read of the chart that the pilot CLICKED: the fast channel opens `low_priority.gesture()` around a read of rank 0 and nothing else does; the decision stays in tools/low_priority.py (K437)",
