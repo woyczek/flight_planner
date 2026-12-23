@@ -336,7 +336,8 @@ def sheets_of_zip(zf, only=None):
     """Les feuilles d'un classeur DÉJÀ OUVERT (`zf` : un zipfile.ZipFile, par exemple sur un io.BytesIO d'une archive lue en mémoire) : ce que sheets() rend, sous les MÊMES bornes
     (le budget du classeur entier, la mémoire d'un élément ouvert, la profondeur) et les MÊMES codes fermés (XlsxError). C'est la SEULE entrée de ce lecteur pour un autre module que
     sheets() et sheet_names() : les fonctions en _ sont privées, aucun module ne les appelle ni ne recopie la lecture des cellules (une seule lecture des classeurs dans la suite).
-    `only` : comme pour sheets(). Le classeur n'est pas fermé ici : il est à l'appelant."""
+    `only` : comme pour sheets(). Le classeur n'est pas fermé ici : il est à l'appelant. L'appelant borne le NOMBRE d'entrées du zip : l'annuaire central est lu à
+    l'ouverture du ZipFile, avant tout code d'ici (Sécurisation, 23/12/2026)."""
     return _guarded(lambda: _from_zip(zf, None if only is None else set(only)))
 
 
