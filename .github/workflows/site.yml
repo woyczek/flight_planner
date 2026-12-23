@@ -23,9 +23,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Relecture de Sécurisation (23/12). Le jeton ne reste pas dans le dépôt extrait : rien ici ne pousse. Et les images
+      # du site seules sont tirées de Git LFS : « lfs: true » tirerait tout le LFS du commit à chaque poussée (quota).
       - uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+          persist-credentials: false
+      - name: Images du site (Git LFS, ces dossiers seuls)
+        run: git lfs pull --include="docs/tutorial/img,docs/site"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
