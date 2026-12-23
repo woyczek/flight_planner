@@ -2714,6 +2714,9 @@
       stationCoverage: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent.covered(api, reader,
         zones,
         valueOf, launcher)),
+      /** Les pays de codes d'aérodromes (A7, 23 déc. 2026 ; frame/aerodb/flight_need.js) : `await zonesOfAerodromes(codes)` → { zones: [identifiants de zones, triés, sans doublon, 60 au plus], unknown: [codes sans pays] } ;
+       *  codes en majuscules, 100 au plus, doublons ignorés ; le pays vient de `reference.preview` (la liste livrée, la base du poste), jamais d'un préfixe ; sans réseau, n'écrit rien ; ne rejette que si flight_need.js ne se charge pas (comme les autres renvois). */
+      zonesOfAerodromes: codes => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.zonesOfAerodromes(api, codes)),
       zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
       /** Le vol d'exemple livré (demo_flight.json, à côté de demo_sheets.json ; le geste « Voir la démo » du premier démarrage, Frame) : LFBO → LFBD sur la fiche d'exemple du C172, sans immatriculation, sans niveau, sans profil (Carburant les calcule).
        *  `{ ok: true, flight: { aircraft: { sheetId, type }, route: { text, dep, arr, points: [{ id, lat, lon }], distanceNm, trackDeg }, example: true } }` ou `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }` ('no-sheet' : la fiche d'exemple n'est pas visible, le pilote a déjà sa fiche de ce type) ; jamais d'exception ; rien n'est écrit. */

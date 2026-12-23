@@ -40117,3 +40117,163 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('busy'), o.get('busyThen')), ([{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'busy'}]}, []], ['fr']), 'a job already running: nothing asked and NOT remembered (the next flight asks)', what='busy')
     c.eq(o.get('notList'), [{'started': [], 'waiting': [], 'skipped': []}] * 4 + [[]], 'not a list, an empty list, nothing: nothing, never an exception', what='not a list')
     c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
+
+
+def _node_json(c, script):
+    """Runs a script in Node (the page code needs `window`), returns what it prints as JSON; None when Node is not here (the case then says SKIPPED)."""
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: flight_need.js was not run')
+        return None
+    res = subprocess.run([node], input='globalThis.window = {}; globalThis.document = {};\n' + (c.root / 'frame' / 'aerodb' / 'flight_need.js').read_text(encoding='utf-8') + '\n' + script,
+                         capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        return json.loads(res.stdout)
+    except ValueError:
+        raise Fail(f'node did not answer JSON: {(res.stdout + res.stderr)[-600:]}')
+
+
+@case('K2516', "The countries of a flight (A7, 23 Dec 2026, decision no. 38 (1b); the user: « Utilité = soit adep, adest, altn, ou route passant par les espaces ; on limite au maximum les impacts sur les serveurs upstream »): `AeroDBFlightNeed.zonesOfAerodromes(api, codes)` gives { zones, unknown } from `reference.preview` only (codes upper-cased, 100 at most, duplicates ignored, zones sorted without duplicate, 60 at most, no « nat », a code neither source knows is `unknown`, never guessed from a prefix, never an exception); `need(flight, ctx)` answers, for each country the flight has the USE of (dep, arr, altn, route), `{ zone, why, also, idents, state: built | stale | missing | building | unbuildable, reason?, held, nm? }` in closed codes: dep, arr and altn come from `zonesOfAerodromes` (one call per distinct code, no country table of its own), the route from the contours (the smallest contour wins: an enclave is itself; a graze of a few miles is not a crossing; the NAT zone is no country); ONE country to ask at a time (`ask`, the others in `later`), none while a job runs, a flight wholly in built countries asks nothing, an unknown aerodrome proposes nothing, and a malformed flight, context or contour never throws", 'K', tags=('aerodb',), static=True,
+      rule="the user (relayed, 23 Dec 2026): « la construction de ce pays se fait dès que c'est renseigné », « en mode débutant, on ne va les chercher qu'à l'utilisation. pas question de faire les refresh de 300 pays tous les mois si on n'en a pas l'utilité », « cette donnée est très chère » ; the ergonomist's decision no. 38 (1b); BUGS' accord on `zonesOfAerodromes`")
+def k2516(c):
+    src = (c.root / 'frame' / 'aerodb' / 'flight_need.js').read_text(encoding='utf-8')
+    code = re.sub(r'//[^\n]*', '', src)
+    c.ok(not re.search(r"""['"](LF|EG|EB|ED|LE|LI|EH|LS)['"]""", code) and not re.search(r'\b(fetch|XMLHttpRequest|setTimeout|setInterval|MutationObserver|localStorage|innerHTML)\b', code)
+         and '.job(' not in code.replace('typeof launcher.job', '') and 'verb:' not in code and code.count("'regen/") == 3 and "'regen/verbs'" in code and "'regen/job'" in code,
+         '', 'no table of countries or prefixes, no network, no timer, no observer, no write, no job started: the two reads `regen/verbs` and `regen/job` only', what='source')
+    out = _node_json(c, r"""
+const N = window.AeroDBFlightNeed;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const outlines = { xa: { rings: [sq(0, 0, 10, 10)] }, xb: { rings: [sq(10, 0, 20, 10)] }, xc: { rings: [sq(20, 0, 30, 10)] }, xd: { rings: [sq(10, 10, 20, 20)] }, xf: { rings: [sq(14, 2, 16, 4)] }, nat: { rings: [sq(0, 20, 30, 30)] } };
+const country = { LFXC: 'xa', EGXX: 'xc', LFXD: 'xb', LFXE: 'xe' }, at = { LFXC: { lat: 5, lon: 5 }, EGXX: { lat: 5, lon: 25 }, LFXD: { lat: 5, lon: 15 } };
+const calls = [];
+const zonesOfAerodromes = async codes => { calls.push(codes); const zones = [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(); return { zones, unknown: codes.filter(c => !country[c]) }; };
+const NOW = '2026-12-10', OLD = '2026-11-12', cyc = d => ({ cycles: { [d]: {} } });
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base: { xa: cyc(NOW), xb: cyc(OLD) }, ...o });
+const view = r => r.zones.map(z => [z.zone, z.why, z.also.join('+'), z.state, z.reason || '', z.idents.join('+')].filter(x => x !== '').join(' '));
+const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { points: [{ id: 'LFXC', lat: 5, lon: 5 }, { id: 'WPT1', lat: 13, lon: 14 }, { id: 'EGXX', lat: 5, lon: 25 }] } };
+(async () => {
+  const R = {};
+  const a = await N.need(flight, ctx());
+  R.a = { zones: view(a), ask: a.ask, later: a.later, open: a.open, busy: a.busy, unknown: a.unknown, route: a.route, calls: calls.map(x => x.join(',')), frozen: Object.isFrozen(a) && Object.isFrozen(a.zones[0]), held: a.zones.map(z => z.held) };
+  const job = (o = {}) => ({ id: 'j1', set: 'base', verb: 'update', state: 'running', args: { zones: ['xc'] }, ...o });
+  const b = await N.need(flight, ctx({ job: job() }));
+  R.busy = { zones: b.zones.map(z => z.state), ask: b.ask, later: b.later, busy: b.busy, open: b.open };
+  const b2 = await N.need(flight, ctx({ job: job({ state: 'done' }) })), b3 = await N.need(flight, ctx({ job: job({ verb: 'status', args: {} }) })), b4 = await N.need(flight, ctx({ job: job({ args: {}, data: { zones: { xe: { state: 'building' } } } }) }));
+  R.jobs = { done: [b2.busy, b2.ask], read: [b3.busy, b3.ask], byData: [b4.busy, b4.zones.find(z => z.zone === 'xe').state] };
+  const n = await N.need(flight, ctx({ can: false }));
+  R.nolauncher = { states: n.zones.map(z => [z.zone, z.state, z.reason || '', String(z.held)].filter(x => x !== '').join(' ')), ask: n.ask, later: n.later };
+  const all = await N.need(flight, ctx({ base: Object.fromEntries(['xa', 'xb', 'xc', 'xd', 'xe'].map(z => [z, cyc(NOW)])) }));
+  R.built = { ask: all.ask, later: all.later, open: all.open, states: [...new Set(all.zones.map(z => z.state))] };
+  const nc = await N.need(flight, ctx({ notCovered: ['xc'] }));
+  R.notCovered = { xc: nc.zones.find(z => z.zone === 'xc').reason, ask: nc.ask, later: nc.later };
+  calls.length = 0;
+  const u = await N.need({ dep: 'LFXC', arr: 'LFZZ' }, ctx());
+  R.unknown = { zones: view(u), unknown: u.unknown, ask: u.ask, calls: calls.map(x => x.join(',')), route: u.route };
+  const nocont = await N.need(flight, ctx({ outlines: null }));
+  R.nocontours = { zones: nocont.zones.map(z => z.zone), route: nocont.route };
+  const dr = await N.need({ dep: 'LFXC', arr: 'EGXX' }, ctx());
+  R.direct = { zones: view(dr), route: dr.route, nm: dr.zones.find(z => z.zone === 'xb').nm };
+  const en = await N.need({ route: [{ lat: 3, lon: 12 }, { lat: 3, lon: 18 }] }, ctx());
+  R.enclave = en.zones.map(z => [z.zone, z.nm]);
+  const gr = [await N.need({ route: [{ lat: 11, lon: 9 }, { lat: 11, lon: 10.03 }] }, ctx()), await N.need({ route: [{ lat: 11, lon: 9 }, { lat: 11, lon: 10.2 }] }, ctx())];
+  R.graze = gr.map(r => r.zones.map(z => [z.zone, z.nm]));
+  R.nat = (await N.need({ route: [{ lat: 25, lon: 5 }, { lat: 25, lon: 25 }] }, ctx())).zones;
+  R.current = view(await N.need({ route: { dep: 'LFXC', arr: 'EGXX', altn: 'LFXD', points: flight.route.points } }, ctx())).slice(0, 3);
+  // malformed everything: never an exception
+  const junk = [null, undefined, 42, 'LFXC', [], { dep: 12, arr: {}, altn: [null, 'x'], route: 'abc' }, { route: [{ lat: NaN, lon: 2 }, { lat: 1e9, lon: 0 }, 7, null, 'LFXC'] },
+    { dep: 'LFXC', route: { points: 'x' } }, { dep: { toString() { throw new Error('x'); } } }, JSON.parse('{"__proto__": {"x": 1}, "dep": "LFXC"}')];
+  const bad = [];
+  for (const j of junk) for (const x of [ctx(), undefined, null, 5, { zonesOfAerodromes: async () => { throw new Error('no'); } }, { zonesOfAerodromes: () => { throw new Error('no'); }, place: () => { throw new Error('no'); } },
+    { outlines: { xa: { rings: [[['a', 1], [2, 2]]] }, __proto__x: null, bz: { rings: null }, cc: { rings: [[[0, 0], [1, 1], [0, 1]]] } }, base: 'x', job: 7, inForce: 5, notCovered: 'x', covered: 3 },
+    { outlines: JSON.parse('{"__proto__": {"rings": []}}'), base: JSON.parse('{"__proto__": {"cycles": {"2026-12-10": 1}}}') }, { outlines: [] }]) {
+    try { const r = await N.need(j, x); if (!r || typeof r.ok !== 'boolean' || !Array.isArray(r.zones)) bad.push('shape'); } catch (e) { bad.push(String(e)); }
+  }
+  R.junk = { bad, shape: await N.need(null, ctx()).then(r => [r.ok, r.reason, r.ask]), bads: (await N.need(junk[5], ctx())).bad, unplaced: (await N.need(junk[6], ctx())).route.unplaced };
+  // zonesOfAerodromes: the one source of the country of a code
+  const asked = [], api = { reference: { ready: async () => { throw new Error('late'); }, preview: c => { asked.push(c); return { LFXC: { zone: 'xa' }, EGXX: { zone: 'xc' }, LFXE: { zone: 'xe' }, LFXF: { zone: 'nat' }, LFXG: { zone: null }, LFXH: { zone: '__proto__' } }[c] || null; } } };
+  R.zo = await N.zonesOfAerodromes(api, ['lfxc', 'LFXC', ' egxx ', 'LFZZ', 'xx', 12, null, 'LFXE', 'LFXF', 'LFXG', 'LFXH', { x: 1 }]);
+  R.zoAsked = asked;
+  const many = Array.from({ length: 150 }, (_, i) => 'L' + String(i).padStart(3, '0')), seen = [];
+  const big = await N.zonesOfAerodromes({ reference: { preview: c => (seen.push(c), { zone: 'z' + String(seen.length).padStart(3, '0') }) } }, many);
+  R.zoBig = { zones: big.zones.length, asked: seen.length, sorted: big.zones.join() === [...big.zones].sort().join(), unknown: big.unknown.length };
+  R.zoNone = [await N.zonesOfAerodromes(undefined, ['LFXC']), await N.zonesOfAerodromes({}, 'LFXC'), await N.zonesOfAerodromes({ reference: { preview: () => { throw new Error('x'); } } }, ['LFXC'])];
+  R.codes = N.CODES;
+  process.stdout.write(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['a']['zones'], ['xa dep route built LFXC', 'xc arr route missing EGXX', 'xb altn route stale LFXD', 'xe altn missing LFXE', 'xd route missing'],
+         'the five countries of the flight, in the order of the flight (dep, arr, the two alternates, then what only the route crosses), merged by country (`also`), each with its state', what='zones')
+    c.eq((out['a']['ask'], out['a']['later'], out['a']['open'], out['a']['busy'], out['a']['held']), ('xc', ['xe', 'xd', 'xb'], 4, False, ['2026-12-10', None, '2026-11-12', None, None]),
+         'ONE country to ask now (the first to build, in the order of the flight), the others later (to build, then to update); the old country is `stale` with its cycle held', what='ask')
+    c.eq((out['a']['calls'], out['a']['frozen']), (['LFXC', 'EGXX', 'LFXD', 'LFXE'], True), 'the countries of the codes come from `zonesOfAerodromes`, one call per distinct code; the answer is frozen', what='calls')
+    c.eq(out['a']['route'], {'checked': True, 'direct': False, 'unplaced': 0}, 'the route was read from the contours', what='route')
+    c.eq(out['busy'], {'zones': ['built', 'building', 'stale', 'missing', 'missing'], 'ask': None, 'later': ['xe', 'xd', 'xb'], 'busy': True, 'open': 4},
+         'a job of the base is running: its country is `building`, nothing is asked (at most one request at a time), the others wait', what='busy')
+    c.eq(out['jobs'], {'done': [False, 'xc'], 'read': [False, 'xc'], 'byData': [True, 'building']},
+         'a job that is over, or a read-only verb of the base, does not hold the place; the zones of a running job come from `args.zones` or the keys of `data.zones`', what='jobs')
+    c.eq(out['nolauncher'], {'states': ['xa built 2026-12-10', 'xc unbuildable no-launcher null', 'xb unbuildable no-launcher 2026-11-12', 'xe unbuildable no-launcher null', 'xd unbuildable no-launcher null'], 'ask': None, 'later': []},
+         'a device that cannot launch base/update asks nothing: the countries are `unbuildable`, reason `no-launcher`', what='no launcher')
+    c.eq(out['built'], {'ask': None, 'later': [], 'open': 0, 'states': ['built']}, 'a flight wholly in built countries asks nothing', what='built')
+    c.eq(out['notCovered'], {'xc': 'not-covered', 'ask': 'xe', 'later': ['xd', 'xb']}, 'a country base/cycle says the suite does not cover is `unbuildable` (`not-covered`) and is skipped', what='not covered')
+    c.eq(out['unknown'], {'zones': ['xa dep built LFXC'], 'unknown': [{'ident': 'LFZZ', 'why': 'arr', 'reason': 'no-zone'}], 'ask': None, 'calls': ['LFXC', 'LFZZ'],
+                          'route': {'checked': False, 'direct': False, 'unplaced': 0, 'reason': 'no-route'}}, 'an aerodrome with no country proposes nothing and is told `unknown`; no country is guessed from its first letters', what='unknown')
+    c.eq(out['nocontours'], {'zones': ['xa', 'xc', 'xb', 'xe'], 'route': {'checked': False, 'direct': False, 'unplaced': 0, 'reason': 'no-contours'}}, 'without the contours the route says so and dep, arr, altn still answer', what='no contours')
+    c.eq((out['direct']['zones'], out['direct']['route']['direct'], abs(out['direct']['nm'] - 598) <= 4), (['xa dep route built LFXC', 'xc arr route missing EGXX', 'xb route stale'], True, True),
+         'no point at all: the direct from the departure to the arrival (the loxodrome) is what the route crosses', what='direct')
+    c.eq([z[0] for z in out['enclave']], ['xb', 'xf'], 'the smallest contour wins: the enclave is itself', what='enclave')
+    c.ok(235 <= dict(out['enclave'])['xb'] <= 243 and 117 <= dict(out['enclave'])['xf'] <= 123, out['enclave'], 'the miles inside each country: about 240 in xb (the two legs outside the enclave) and 120 in xf (the enclave)', what='nm')
+    c.eq((out['graze'][0], [z[0] for z in out['graze'][1]], 9 <= out['graze'][1][0][1] <= 15), ([], ['xd'], True), 'a graze of two miles is not a crossing, a crossing of twelve miles is', what='graze')
+    c.eq(out['nat'], [], 'the NAT zone is no country', what='nat')
+    c.eq(out['current'], ['xa dep route built LFXC', 'xc arr route missing EGXX', 'xb altn route stale LFXD'], 'the shape of `current_flight` (dep, arr, altn, points inside `route`) is read the same', what='current flight')
+    c.eq(out['junk']['bad'], [], 'a malformed flight, context, contour or answer never throws', what='junk')
+    c.eq((out['junk']['shape'], out['junk']['bads'], out['junk']['unplaced']), ([False, 'bad-flight', None], 3, 4), 'a flight that is no object is `bad-flight`; the codes that are no codes are counted `bad`, the points that cannot be placed `unplaced`, none guessed', what='counts')
+    c.eq((out['zo'], out['zoAsked']), ({'zones': ['xa', 'xc', 'xe'], 'unknown': ['LFZZ', 'LFXF', 'LFXG', 'LFXH']}, ['LFXC', 'EGXX', 'LFZZ', 'LFXE', 'LFXF', 'LFXG', 'LFXH']),
+         '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
+    c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
+    c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
+    c.eq(out['codes'], {'why': ['dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+         'the closed lists of codes (no text of the screen in aerodb)', what='codes')
+
+
+@case('K2517', "A flight over the real contours and through AeroDB (A7, 23 Dec 2026): on a station with invented aerodromes (LFXC in France, EBXA in Belgium, EGXX in Great Britain, LFZZ unknown) `aerodb.zonesOfAerodromes` answers the zones of the shipped list and the base of the station and `AeroDBFlightNeed.of` reads only (the list, the publication, the contours, the coverage, `regen/verbs`, `regen/job`: never a job started, no other route) and finds the countries a route crosses (Luxembourg and Germany between two French and Belgian points); the loxodrome of the file is the one of `frame/lib/geo.js`; one country is asked, the others wait", 'K', tags=('aerodb',), phone=False,
+      rule="the user (relayed, 23 Dec 2026): « on limite au maximum les impacts sur les serveurs upstream »; BUGS' accord: `aerodb.zonesOfAerodromes(codes)` -> { zones, unknown }; aerodb.js is at its ceiling (I65): the code is in frame/aerodb/flight_need.js")
+def k2517(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const S = { zone, index, inForce, old };
+      return (async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const geo = await import('/frame/lib/geo.js');
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 49.0, 2.6, 'AD', 'S'], ['EBXA', 'Ardenne Test Field', 'Ardenne', 'BE', 50.6, 5.6, 'AD', 'S'], ['EGXX', 'Fenland Test Field', 'Fenland', 'GB', 52.4, 0.3, 'AD', 'S']];
+      const airports = { schema: 2, source: { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 3, kept: 3 } }, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
+      const files = { ...S.zone('fr', S.inForce), ...S.zone('be', S.old), 'sia/base/index.json': S.index([['fr', S.inForce, 'LF'], ['be', S.old, 'EB']]) };
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const routes = [], launcher = { info: () => ({ lan: false }), request: async route => (routes.push(route), route === 'regen/verbs' ? { body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : route === 'regen/job' ? { body: {} } : null),
+        job: async () => { routes.push('JOB'); return { state: 'done', result: { ok: true } }; }, call: undefined };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, airports, now: () => Date.parse(S.inForce + 'T12:00:00Z'), readWait: 60 });
+      const zo = await db.zonesOfAerodromes(['lfxc', 'EBXA', 'EGXX', 'LFZZ', 'LFXC']);
+      const flight = { dep: 'LFXC', arr: 'EBXA', altn: 'EGXX', route: { points: [{ id: 'LFXC', lat: 49.0, lon: 2.6 }, { id: 'P1', lat: 49.5, lon: 5.0 }, { id: 'P2', lat: 49.9, lon: 7.0 }, { id: 'EBXA', lat: 50.6, lon: 5.6 }] } };
+      routes.length = 0;
+      const N = window.AeroDBFlightNeed, a = await N.of(db, launcher, flight);
+      const later = await N.of(db, launcher, { dep: 'LFXC', arr: 'LFZZ' });
+      const busy = await N.of(db, { ...launcher, request: async route => route === 'regen/job' ? { body: { id: 'j9', set: 'base', verb: 'update', state: 'running', args: { zones: ['gb'] } } } : launcher.request(route) }, flight);
+      const none = await N.of(db, null, flight);
+      const pairs = [[{ lat: 49, lon: 2.6 }, { lat: 50.6, lon: 5.6 }], [{ lat: 60, lon: -30 }, { lat: 45, lon: -60 }], [{ lat: -33, lon: 170 }, { lat: -20, lon: -175 }], [{ lat: 10, lon: 20 }, { lat: 10, lon: 40 }]];
+      const drift = pairs.map(([p, q]) => [N.rhumbNm(p, q) - geo.rhumbNm(p, q), ...[0, .3, .77, 1].map(f => { const x = N.rhumbAt(p, q, f), y = geo.rhumbAt(p, q, f); return Math.abs(x.lat - y.lat) + Math.abs(x.lon - y.lon); })]).flat();
+      return { zo, a: a.zones.map(z => [z.zone, z.why, z.state, z.nm ? 'nm' : ''].join(' ')), ask: a.ask, later: a.later, routes: [...new Set(routes)].sort(), route: a.route, un: later.unknown, laterAsk: later.ask, busy: [busy.busy, busy.ask, busy.zones.find(z => z.zone === 'gb').state], none: [none.ask, none.zones.map(z => z.state)],
+        drift: Math.max(...drift.map(Math.abs)), prefs: await db.zonesOfAerodromes(['EGXX', 'EBXA']) };
+      })();
+    }""")
+    c.eq(r['zo'], {'zones': ['be', 'fr', 'gb'], 'unknown': ['LFZZ']}, '`aerodb.zonesOfAerodromes`: the zones of the shipped list and of the base of the station, an unknown code unknown (« LF » is France, and LFZZ is still no one)', what='zonesOfAerodromes')
+    c.ok(r['a'][:3] == ['fr dep built nm', 'be arr stale nm', 'gb altn missing '] and {'lu route missing nm', 'de route missing nm'} <= set(r['a'][3:]), r['a'], 'dep, arr, altn first with their states (France built at the cycle in force, Belgium at an older one, Great Britain not built; the route runs through the first two), then the countries only the route crosses (Luxembourg, Germany)', what='route')
+    c.eq((r['ask'], r['later'][-1], r['route']['checked']), ('gb', 'be', True), 'one country is asked, the first to build in the order of the flight (the alternate); the stale one waits last', what='ask')
+    c.ok('regen/job' in r['routes'] and 'regen/verbs' in r['routes'] and set(r['routes']) <= {'regen/job', 'regen/verbs', 'aero/lite'}, r['routes'], '`of` only reads: `regen/verbs` and `regen/job` of its own, `aero/lite` being the read of the base by AeroDB itself; never a job started (no `JOB`), no other route', what='reads')
+    c.eq((r['un'], r['laterAsk']), ([{'ident': 'LFZZ', 'why': 'arr', 'reason': 'no-zone'}], None), 'an unknown arrival proposes no country (nothing built is missing for the departure)', what='unknown')
+    c.eq(r['busy'], [True, None, 'building'], 'a running job of the base: its country is `building`, no request', what='busy')
+    c.eq(r['none'][0], None, 'a device with no launcher asks nothing', what='no launcher')
+    c.ok(r['drift'] < 1e-9, r['drift'], 'the loxodrome of flight_need.js is the one of frame/lib/geo.js (rhumbAt, rhumbNm), across the date line too', what='geo')
