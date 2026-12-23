@@ -5383,3 +5383,24 @@ def k2540(c):
         L.DATA = saved[0]
         L._frame_memo.clear()
         L._frame_memo.update(saved[1])
+
+
+@case('K2541', 'Security audit of tools/launch.py, n° 1, against drift: every write prefix that a module or the frame declares (`prefix:` in modules/*/meta.js, frame/aerodb/aerodb.js, frame/app.js, frame/settings/access.js…; the device-only `cache/` and `device/` never leave the device) is accepted by `batch_path_ok` of the launcher; a new prefix outside its closed list turns the case red',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026 (after the OK of Sécurisation on 6b5af136e0): the closed list BATCH_ROOTS of tools/launch.py is deduced from what the modules declare; a module that declares a new folder must add it there, or its batch is refused (400) on the user\'s screen')
+def k2541(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    found = {}
+    for sub in ('frame', 'modules'):
+        for f in sorted((c.root / sub).rglob('*.js')):
+            if 'test' in f.relative_to(c.root).parts or 'node_modules' in f.parts:
+                continue
+            for m in re.finditer(r"\bprefix:\s*(['\"`])([^'\"`\n]+)\1", f.read_text(encoding='utf-8', errors='replace')):
+                p = re.sub(r'\$\{[^}]*\}', 'ABC', m.group(2))
+                if not p.startswith(('cache/', 'device/')):
+                    found.setdefault(p, f.relative_to(c.root).as_posix())
+    c.ok(len(found) >= 20 and {'pilot/', 'missions/', 'airline/', 'sia/base/'} <= set(found), sorted(found), 'the declared prefixes are found (a reading that finds nothing would pass for nothing)')
+    refused = {p: src for p, src in found.items() if not L.batch_path_ok(p + ('x.json' if p.endswith('/') else ''))}
+    c.eq(refused, {}, 'every prefix a module declares is accepted by batch_path_ok: add its folder to BATCH_ROOTS in tools/launch.py', what='refused prefixes')
