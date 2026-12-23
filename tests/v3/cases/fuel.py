@@ -12084,10 +12084,11 @@ def f315(c):
 
 # SOG-0562: the words, written in clear (the ergonomist, 23 Nov)
 _CEIL_WORDS = {
-    'fr': {'line': 'Au-dessus du plafond du C30J (FL200).', 'card': 'au-dessus du plafond (FL200)'},
-    'en': {'line': 'Above the ceiling of the C30J (FL200).', 'card': 'above the ceiling (FL200)'},
-    'de': {'line': 'Über der Dienstgipfelhöhe der C30J (FL200).', 'card': 'über der Dienstgipfelhöhe (FL200)'},
-    'es': {'line': 'Por encima del techo del C30J (FL200).', 'card': 'por encima del techo (FL200)'},
+    # K2858: above the DECLARED ceiling the line is the result bar's (« Pas de devis : … »), said once; the field carries the mark
+    'fr': {'line': 'Pas de devis : au-dessus du plafond du C30J (FL200).', 'card': 'au-dessus du plafond (FL200)'},
+    'en': {'line': 'No quote: above the ceiling of the C30J (FL200).', 'card': 'above the ceiling (FL200)'},
+    'de': {'line': 'Keine Berechnung: über der Dienstgipfelhöhe der C30J (FL200).', 'card': 'über der Dienstgipfelhöhe (FL200)'},
+    'es': {'line': 'Sin cálculo: por encima del techo del C30J (FL200).', 'card': 'por encima del techo (FL200)'},
 }
 
 
@@ -12115,9 +12116,8 @@ def f314(c):
     c.open('fuel', docs=proc_docs() + docs + [['aircraft/sheets/C30J.json', sheet, 'document']], airfields=True)
     c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
     to_step(c, 0)
-    c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000,
-            what='the level above the ceiling said under the Level field (red before: nothing)')
-    c.eq(norm(c.text(f'{FUEL} [data-lvlceil]') or ''), norm(W['line']), 'the type and its ceiling', what='line')
+    c.eq(norm(c.text(f'{FUEL} [data-overceil]') or ''), norm(W['line']), 'the type and its ceiling, said once: in the result bar (K2858)', what='line')
+    c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=fl]').getAttribute('aria-invalid')"), 'true', 'the Level field carries the mark (K2858)', what='mark')
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
         c.settle()
@@ -12825,9 +12825,9 @@ def f330(c):
     # FL610: above the declared ceiling — the ceiling of the sheet
     c.open('fuel', docs=docs_at(61000), airfields=True)
     c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
-    to_step(c, 0)
-    c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
-    c.eq(norm(c.text(f'{FUEL} [data-lvlceil]') or ''), W[2], 'above the declared ceiling: the ceiling the sheet declares', what='declared')
+    # K2858: said once, in the result bar (« Pas de devis : » and the words of the line, its first letter lowered)
+    bar = {'fr': 'Pas de devis : ', 'en': 'No quote: ', 'de': 'Keine Berechnung: ', 'es': 'Sin cálculo: '}[c.lang] + W[2][0].lower() + W[2][1:]
+    c.eq(norm(c.text(f'{FUEL} [data-overceil]') or ''), norm(bar), 'above the declared ceiling: the ceiling the sheet declares, in the result bar', what='declared')
 
 
 @case('F331', 'Load my OFP: an ERROR answer of SimBrief is read and its cause said in French — « aucun plan », « utilisateur inconnu », '
@@ -19060,6 +19060,189 @@ def k8_invalid(c, k):
     return c.js("(k) => document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`)?.getAttribute('aria-invalid')", k)
 
 
+@case('K2598', 'Fuel, step 1: an invalid entry NEVER enters the calculation — a level « abc », empty, 0 or 999, a wind direction 400 or a wind « abc », a departure ZZZZ the base '
+      'does not know: the field is marked (aria-invalid), the sentence is said (« Terrain inconnu : choisissez-le dans la liste. » for the aerodrome), the flight and the quote '
+      'keep the last valid value; a valid entry takes the mark off', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026): wrong figures — level « abc » emptied the quote, an unknown departure was written; ONE function judges the entries (modules/fuel/entry_check.js)')
+def k2598(c):
+    k8_open(c)
+    base = k8_tiles(c)
+    c.eq(k8_flight(c)['level']['ft'], 6000, 'the flight opens at FL060', what='level')
+    for bad in ('abc', '', '0', '999'):
+        k8_type(c, 'fl', bad)
+        c.eq(k8_invalid(c, 'fl'), 'true', f'the level « {bad} » marks its field (aria-invalid)', what=f'mark {bad!r}')
+        c.eq(k8_flight(c)['level']['ft'], 6000, f'the level « {bad} » is not written: the flight keeps FL060 (red before: the level is lost or FL999)', what=f'flight {bad!r}')
+        c.eq(k8_tiles(c), base, f'and the quote keeps its figures after « {bad} »', what=f'quote {bad!r}')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok('Niveau invalide' in notes, notes, 'the sentence of the level is said')
+    k8_type(c, 'fl', '80')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=fl]')?.getAttribute('aria-invalid') === null", what='a valid level takes the mark off')
+    cf_doc(c, lambda d: d['route'] and d['level']['ft'] == 8000, 'FL080 written')
+    # the wind
+    k8_type(c, 'wdir', '400')
+    c.eq(k8_invalid(c, 'wdir'), 'true', 'a wind direction of 400° marks its field', what='mark wdir')
+    k8_type(c, 'wdir', '134')
+    k8_type(c, 'wkt', 'abc')
+    c.eq(k8_invalid(c, 'wkt'), 'true', 'a wind speed « abc » marks its field', what='mark wkt')
+    c.ok(k8_flight(c).get('wind') in (None, {}) or k8_flight(c)['wind'].get('speedKt') is None, k8_flight(c).get('wind'), 'and no wind speed is written')
+    k8_type(c, 'wkt', '30')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=wkt]')?.getAttribute('aria-invalid') === null", what='a valid wind takes the mark off')
+    cf_doc(c, lambda d: (d.get('wind') or {}).get('speedKt') == 30, 'the wind 134° 30 kt written')
+    # the aerodrome
+    c.page.fill(f'{FUEL} input[data-k="dep"]', 'ZZZZ')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=dep]')?.getAttribute('aria-invalid') === 'true'", timeout=10000, what='the unknown departure marks its field')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=dep]').blur()")
+    c.wait(800)
+    c.eq(k8_flight(c)['route']['dep'], 'LFXC', 'the unknown departure ZZZZ is not written: the flight keeps LFXC (red before: ZZZZ written)', what='dep')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok(norm('Terrain inconnu : choisissez-le dans la liste.') in notes, notes, 'the sentence that already exists for an unknown aerodrome is said')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('Terrain inconnu'))", timeout=40000, what='the sentence of the aerodrome is on screen')
+    c.shot(f'K2598_invalide_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+def k8_start(c):
+    """[disabled?, the note under the button] of « Démarrer le vol » on the step 5."""
+    to_step(c, 4)
+    return c.js("() => { const b = document.querySelector('[data-module=fuel] [data-do=start]'); const n = document.querySelector('[data-module=fuel] [data-startnote]');"
+                " return [b ? b.disabled : null, (n?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b?.title || ''] }")
+
+
+@case('K2599', 'Fuel, the review of steps 1 to 5 (the Departure step): « Démarrer le vol » is OFF with its reason while the departure, the arrival or a route of two points is missing '
+      '(the Map\'s words « la route a moins de deux points »); the first and the last point of the route are the departure and the arrival (no ↑ on the second point, no ↓ on the '
+      'second-to-last); the title of the settings card follows the unit of the banner', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026): gestures without effect — the button started a flight with no arrival; an arrow moved a point past the departure; '
+           'the title said « kg/h » beside a banner in lb/h')
+def k2599(c):
+    # e. no arrival
+    docs = k8_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': '', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}]}
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(1500)
+    off, note, title = k8_start(c)
+    c.eq(off, True, 'no arrival: « Démarrer le vol » is off (red before: on)', what='disabled, no arrival')
+    c.ok('Démarrage impossible : l’arrivée n’est pas choisie.' in note, note, 'and the reason is said under it: the arrival is not chosen')
+    # an arrival but a route of one point (the route text names no other place: the points stay one)
+    docs = k8_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}], 'manual': True}
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(1500)
+    off, note, title = k8_start(c)
+    c.ok(off and 'la route a moins de deux points' in note, [off, note], 'an arrival but one point: off, and the words of the Map « la route a moins de deux points »')
+    c.shot(f'K2599_demarrer_{c.width}_{c.lang}.png')
+    # the Map's words, the same
+    c.eq(tx('modules/maps/texts.js', 'short', c.lang, after='followWhyOf'), tx('modules/fuel/entry_check.js', 'short', c.lang), 'the words are the Map\'s (4 languages)', what='same words')
+    # f. the first and the last point ARE the departure and the arrival: no arrow moves them past, they change through their own fields
+    pts = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XTM1', 'lat': 46.10, 'lon': -0.40}, {'id': 'XTM2', 'lat': 45.85, 'lon': 0.0}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    k8_open(c, points=pts)
+    to_step(c, 1)
+    c.js("() => { const d = document.querySelector('[data-module=fuel] [data-ptsn]'); d?.closest('details')?.setAttribute('open', '') }")
+    c.until("document.querySelectorAll('[data-module=fuel] [data-do=ptup]').length === 4", what='the four points are listed')
+    st = c.js("() => [...document.querySelectorAll('[data-module=fuel] [data-do=ptup]')].map((b, i) => [b.disabled, document.querySelectorAll('[data-module=fuel] [data-do=ptdown]')[i].disabled])")
+    c.eq(st, [[True, True], [True, False], [False, True], [True, True]],
+         'per point [↑ off, ↓ off]: the departure moves nowhere, the 2nd point has no ↑, the second-to-last no ↓, the arrival moves nowhere (red before: the 2nd ↑ and the 1st ↓ are on)', what='arrows')
+    c.js("() => document.querySelector('[data-module=fuel] [data-pts]').scrollIntoView({block: 'center'})")
+    c.wait(300)
+    c.shot(f'K2599_fleches_{c.width}_{c.lang}.png')
+    # g. the title of the settings card says the unit the banner says (the same function)
+    k8_open(c)
+    to_step(c, 3)
+    c.js("() => { const d = document.querySelector('[data-module=fuel] [data-settingssum]')?.closest('details'); if (d) d.open = true }")
+    c.js("() => { const s = document.querySelector('[data-module=fuel] select[data-k=unit]'); s.value = 'lb'; s.dispatchEvent(new Event('change', { bubbles: true })) }")
+    c.wait(1200)
+    title = norm(c.text(f'{FUEL} [data-settingssum]') or '')
+    banner = norm(c.text(f'{FUEL} [data-ctxunit]') or '')
+    c.ok(title.endswith('· lb/h') and banner == 'lb · lb/h', [title, banner], 'unit lb: the banner says « lb · lb/h » and the title of the settings « … · lb/h » (red before: « kg/h »)')
+    k8_type(c, 'fl', '90')
+    title = norm(c.text(f'{FUEL} [data-settingssum]') or '')
+    c.ok(title.endswith('· lb/h'), title, 'and the title keeps it after another change of the screen')
+    c.js("() => document.querySelector('[data-module=fuel] [data-settingssum]').scrollIntoView({block: 'center'})")
+    c.wait(300)
+    c.shot(f'K2599_unite_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+# c. a level above the aircraft's ceiling: said, never calculated; the decision curve stops at the ceiling (the red line)
+_K2756_SHEET = dict(_K8_SHEET, id='XT02', cruise=dict(_K8_SHEET['cruise'], ceilingFt=25000))
+_K2756_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+  const d = M.querySelector('[data-dec]'), pick = d?.querySelector('[data-pick]'), ceil = d?.querySelector('line.fu-ceil'), line = M.querySelector('[data-lvlceil]');
+  const x = h => +pick.dataset.x0 + h / +pick.dataset.max * (+pick.dataset.x1 - +pick.dataset.x0);
+  const beyond = pick ? [...d.querySelectorAll('path.fu-line-f, path.fu-line-t')].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || [])
+    .map(s => +s.split(',')[0]).filter(v => v > x(25000) + 0.5).length : null;
+  return { tiles: M.querySelectorAll('.fu-result .f-tiles b').length, res: n(M.querySelector('.fu-result [data-res]')?.textContent),
+    line: line && !line.closest('[hidden]') ? n(line.textContent) : null, ceilX: ceil ? Math.round(+ceil.getAttribute('x1')) : null,
+    x25: pick ? Math.round(x(25000)) : null, beyond } }"""
+
+
+@case('K2756', 'Fuel, a level above the aircraft\'s ceiling is SAID and never calculated: no figure in the result bar (« Pas de devis : au-dessus du plafond… »), the line '
+      'under the Level field says it; the red line of the decision chart is the ceiling of the type, and the curves are not drawn beyond it', 'K', tags=('fuel',),
+      designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026), point c: a quote figured at FL300 for an aircraft whose ceiling is FL250 (the climb stopped at the '
+           'ceiling, the cruise counted at FL300) is a wrong figure; an invented sheet (ceiling 25 000 ft), LFXC → LFXD')
+def k2756(c):
+    docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT02.json', _K2756_SHEET, 'document'] for d in k8_docs(20000)]
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT02'
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='the level decision drawn')
+    g = c.js(_K2756_READ)
+    c.ok(g['tiles'] > 0, g, 'at FL200 the quote has its figures')
+    c.eq(g['ceilX'], g['x25'], 'the red line of the decision chart is the ceiling of the type, 25 000 ft', what='red line')
+    c.eq(g['beyond'], 0, 'no point of the curves beyond the ceiling (red before: the extrapolated part, dotted, past the red line)', what='curves beyond')
+    to_step(c, 0)
+    k8_type(c, 'fl', '300')
+    cf_doc(c, lambda d: d['level']['ft'] == 30000, 'FL300 written as typed (said, never refused)')
+    c.wait(800)
+    g = c.js(_K2756_READ)
+    c.eq(g['line'], None, 'no line under the Level field: the result bar says it, once (K2858)', what='line')
+    c.eq(g['tiles'], 0, 'no figure at FL300 (red before: a block, a trip and a time figured above the ceiling)', what='tiles')
+    c.eq(g['res'], 'Pas de devis : au-dessus du plafond du C30J (FL250).', 'the result bar says why there is no quote', what='result bar')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2756_{c.design}_{c.width}_{c.lang}_plafond.png')
+    k8_type(c, 'fl', '240')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=10000, what='under the ceiling, the quote is figured again')
+    c.check_errors()
+
+
+@case('K2757', 'Fuel, the level decision: « Prendre FL… » is absent when the plan is already at that level (as « Plus rapide » is when it is the same level as « Le moins '
+      'de carburant »); taken, its button goes, the other one stays', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026), point d: a gesture without effect — « Prendre FL… » offered the level the plan already had; '
+           'an invented sheet, LFXC → LFXD')
+def k2757(c):
+    k8_open(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] button[data-do=level]')", timeout=15000, what='the level decision drawn')
+    take = "() => [...document.querySelectorAll('[data-module=fuel] [data-dec] button[data-do=level]')].map(b => +b.dataset.ft)"
+    before = c.js(take)
+    h = before[0]
+    c.ok(h != 6000, before, 'the plan at FL060 is not the proposed level')
+    c.tap(f'{FUEL} [data-dec] button[data-do=level][data-ft="{h}"]')
+    cf_doc(c, lambda d: d['level']['ft'] == h, f'the level {h} taken')
+    c.until(f"() => !document.querySelector('[data-module=fuel] [data-dec] button[data-do=level][data-ft=\"{h}\"]')", timeout=10000,
+            what='« Prendre » of the level the plan has is absent (red before: still offered)')
+    after = c.js(take)
+    c.eq(after, [x for x in before if x != h], 'the other proposal keeps its button', what='buttons left')
+    c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2757_{c.design}_{c.width}_{c.lang}_prendre.png')
+    c.check_errors()
+
+
+# « Voir la démo » (Frame, frame/lib/demo_flight.js): the example flight written as the current flight while Fuel is mounted
+def k10_example(trigram='ABC'):
+    """The example flight as the frame writes it (exampleDoc: Fuel's empty shape, the route and the aircraft of the example, no registration,
+    no level, example: true), on the invented LFXC → LFXD and the invented sheet."""
+    return {'schema': 1, 'aircraft': {'type': 'C30J', 'sheetId': 'XT01'},
+            'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': '',
+                      'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}], 'distanceNm': 62, 'trackDeg': 134},
+            'level': {'ft': None}, 'wind': None, 'isaDev': 0, 'planned_at': None, 'ofp': None, 'theme': '', 'series': '', 'example': True}
+
 
 _K10_SHEET = dict(_K8_SHEET, cruise=dict(_K8_SHEET['cruise'], refAltFt=6000))     # a reference level: the example flight has none, the quote takes it
 _K10_PUT = """async ([doc, by, tri = 'ABC']) => { const d = FrameData.adapter({ id: 'frame', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
@@ -23531,4 +23714,36 @@ def k2757(c):
     c.eq(after, [x for x in before if x != h], 'the other proposal keeps its button', what='buttons left')
     c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
     c.shot(f'K2757_{c.design}_{c.width}_{c.lang}_prendre.png')
+    c.check_errors()
+
+
+@case('K2858', 'Fuel, a level above the DECLARED ceiling: the cause is written ONCE on the screen — in the result bar, seen at the five steps (« Pas de devis : au-dessus du plafond du '
+      'C30J (FL250). ») —; the Level field carries the mark of the marked fields (aria-invalid) and no sentence under it; the RÉSERVES block does not repeat it', 'K', tags=('fuel',),
+      designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist (23 Dec 2026), retouch c1 of the ceiling: never twice the same sentence on a screen; an invented sheet (ceiling 25 000 ft), LFXC → LFXD')
+def k2858(c):
+    docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT02.json', _K2756_SHEET, 'document'] for d in k8_docs(20000)]
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT02'
+            d[1]['planned_at'] = '2027-06-12T10:00:00Z'     # the invented date of the captures
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 0)
+    k8_type(c, 'fl', '300')
+    cf_doc(c, lambda d: d['level']['ft'] == 30000, 'FL300 written as typed')
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-overceil]')", timeout=10000, what='the result bar says why there is no quote')
+    c.wait(800)
+    said = c.js("() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' '); const M = document.querySelector('[data-module=fuel]');"
+                " return [...M.querySelectorAll('*')].filter(e => window.__t.shown(e) && [...e.childNodes].some(t => t.nodeType === 3 && /plafond du C30J/.test(n(t.textContent)))).map(e => n(e.textContent).trim()) }")
+    c.eq(len(said), 1, f'the ceiling is said once on the screen (red before: twice, under the Level field and in the bar): {said}', what='times said')
+    c.ok('Pas de devis' in said[0], said, 'and that once is the result bar')
+    c.eq(c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').getAttribute('aria-invalid')"), 'true', 'the Level field carries the mark (red before: none)', what='mark')
+    c.eq(c.js("() => { const l = document.querySelector('[data-module=fuel] [data-lvlceil]'); return l && window.__t.shown(l) ? l.textContent : null }"), None,
+         'no sentence under the Level field', what='line under the field')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2858_{c.design}_{c.width}_{c.lang}_plafond.png')
+    k8_type(c, 'fl', '240')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=10000, what='under the ceiling, the quote again')
+    c.eq(c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').getAttribute('aria-invalid')"), None, 'under the ceiling: the mark goes', what='mark gone')
     c.check_errors()

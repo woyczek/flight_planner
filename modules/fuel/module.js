@@ -6633,8 +6633,9 @@ const ceilType = C => String(C?.sheet?.icao || C?.sheet?.type || S.flight?.aircr
 /** SOG-0562 (l'ergonome) : sous le champ Niveau, la ligne du plafond (ceiling.js ceilLine) ; masquée sans elle. */
 function lvlCeil(C) {
   if (!S?.body) return;
-  const text = CEIL.ceilLine(C, +C?.levelFt || 0, ceilType(C), tt);
-  setLine('lvlceil', said('reserve', text));
+  // K2858 : au-dessus du plafond DÉCLARÉ (pas de devis), la cause est dite une fois, dans la barre ; le champ porte la marque, sans phrase
+  CEIL.markLevel(S.body.querySelector('input[data-k="fl"]'), !!C?.overCeil);
+  setLine('lvlceil', said('reserve', C?.overCeil ? '' : CEIL.ceilLine(C, +C?.levelFt || 0, ceilType(C), tt)));
   setLine('lvlfloor', said('reserve', AL.floorLine(S.flight?.route?.constraints, TFL.floorFt(), +C?.levelFt || 0, tt))); // pris, dit
 }
 /** Les niveaux posés sur les points de la route (hors départ et arrivée) qui ne sont pas celui du plan : une ligne près du niveau, avec

@@ -8,7 +8,7 @@
 //   profileCeilings(C) → { declaredCeilingFt?, climbLimitFt? } (ce que Carburant écrit dans profile du vol). TX : les textes (profCeil et
 //   profCalc : les mots du bord haut du profil vertical de la Carte, qui les importe d'ici : une seule source). overLine(C, levelFt, type, tt) →
 //   « Pas de devis : au-dessus du plafond du {type} (FL…). » (la barre du résultat : un niveau au-dessus du plafond n'est jamais chiffré,
-//   quote_calc.js) ou « ».
+//   quote_calc.js) ou « ». markLevel(el, over) : la marque du champ Niveau au-dessus du plafond déclaré (K2858).
 
 export const TX = {
   lvlCeil: ['Au-dessus du plafond du {type} (FL{c}).', 'Above the ceiling of the {type} (FL{c}).',
@@ -119,6 +119,16 @@ export function ceilMotif(C, fl, tt) {
   return calc && fl * 100 > calc ? tt(TX.rAboveCalc, {
     c: fl3(calc)
   }) : '';
+}
+
+/** K2858 (l'ergonome, 23 déc. 2026 : jamais deux fois la même phrase) : le champ Niveau d'un niveau au-dessus du plafond déclaré porte la
+ *  marque des champs marqués (aria-invalid), sans phrase dessous — la barre du résultat dit la cause ; la marque posée ici seulement est
+ *  retirée ici (data-ceilmark : jamais celle d'une saisie invalide, entry_check.js). */
+export function markLevel(el, over) {
+  if (!el || !over && !el.hasAttribute('data-ceilmark')) return;
+  el.toggleAttribute('data-ceilmark', over);
+  if (over) el.setAttribute('aria-invalid', 'true');
+  else el.removeAttribute('aria-invalid');
 }
 
 /** L'ergonome (23 déc. 2026, point c) : la barre du résultat d'un niveau au-dessus du plafond — « Pas de devis : » et la ligne du plafond
