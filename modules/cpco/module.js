@@ -4,8 +4,9 @@
 //   · « Mes disponibilités » (#cpco?view=dispos, la vue par défaut, le premier onglet) — le pilote déclare SES disponibilités de la
 //     semaine (lot L1, dispos_view.js ; le calcul pur dans dispos.js) ;
 //   · « Semaine » (#cpco?view=week) — la semaine du centre : qui est disponible quand, ce qui est déjà affecté, en lecture seule (lot L2,
-//     week_view.js ; le calcul pur dans week.js).
-// L'affectation depuis la semaine est le lot suivant.
+//     week_view.js ; le calcul pur dans week.js) ;
+//   · « Journal » (#cpco?view=journal) — qui a affecté ou retiré quel pilote, sur quelle mission, quand, par quel poste, la plus récente
+//     d'abord, en lecture seule (lot L5, journal_view.js ; le calcul pur dans journal.js).
 import {
   meta
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
@@ -17,6 +18,10 @@ import {
   createWeekView,
   TX as WTX
 } from './week_view.js';
+import {
+  createJournalView,
+  TX as JTX
+} from './journal_view.js';
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
@@ -29,13 +34,15 @@ const esc = globalThis.FrameEsc;
 /** Les vues du module (?view=) ; « Mes disponibilités » est celle par défaut. */
 const VIEWS = {
   dispos: createDisposView,
-  week: createWeekView
+  week: createWeekView,
+  journal: createJournalView
 };
 
 /** Les onglets, dans l'ordre de l'écran : [vue, libellé]. */
 const TABS = [
   ['dispos', DTX.heading],
-  ['week', WTX.tab]
+  ['week', WTX.tab],
+  ['journal', JTX.tab]
 ];
 
 /** La coque du module : les onglets sous le titre de la vue. La vue dessine son h1 dans son propre bloc ; ce bloc s'efface de la mise en
