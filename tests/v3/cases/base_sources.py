@@ -7949,7 +7949,22 @@ SITE = 'https://flotte.example.org/'
 PAGE = {'flotte': 'https://flotte.example.org/flotte.php', 'log': 'https://flotte.example.org/log_vols.php'}
 
 
-@case('K2674', 'The site of the company (decision J, 23 Dec 2026): `pages` that name another host than the airline setting read by the LAUNCHER are refused closed (`denied`) before any call — no open, no child process, nothing kept; the host of the setting is read (the control)',
+def _company_state(L):
+    return json.loads(Path(L.DEFA_STATE).read_text(encoding='utf-8'))
+
+
+def _company_new_day(L):
+    """Forget the attempt of today (the reading of its own accord is once a day: the case asks twice)."""
+    s = _company_state(L)
+    s['last'] = ''
+    Path(L.DEFA_STATE).write_text(json.dumps(s), encoding='utf-8')
+
+
+def _company_set(L, site):
+    Path(L.DATA, 'airline', 'settings.json').write_text(json.dumps({'name': 'Invented Virtual', 'site': site}), encoding='utf-8')
+
+
+@case('K2674', 'The site of the company (decision J, 23 Dec 2026): `pages` that name another host than the airline setting read by the LAUNCHER are refused closed (`denied`) before any call — no open, no child process, nothing kept; the host of the setting is read (the control); a read of its own accord reads only the host that a gesture of THIS workstation confirmed (`confirmed_host`), and says `changed` when the synchronised setting moved to another host',
       'K', static=True, tags=('launcher',),
       rule='the ergonomist, decision J of 23 Dec 2026: « l\'hôte demandé doit être CELUI du réglage lu par le lanceur (pas une adresse libre venue de la page) »; the faults of the closed list (denied), a constant sentence, the detail to the console')
 def k2674(c):
@@ -7971,17 +7986,46 @@ def k2674(c):
              [(False, c_, L.FAULTS[c_]) for c_ in ('denied', 'denied', 'invalid', 'denied', 'denied', 'denied')], 'each refusal carries a code of the closed list and its constant sentence (a user part is not an exact host: `invalid`)', what='codes')
         c.ok('evil' not in json.dumps([bad, lured, subdomain]) and not any('evil' in ln for ln in w['console']), json.dumps(bad)[:200], 'neither the answer nor the console says the address that the page gave')
         c.eq(sorted(os.listdir(w['out'])) + sorted(os.listdir(w['tmp'])), [], 'nothing is kept: no file written for the pages, no temporary file', what='nothing kept')
+    # the gesture of THIS workstation confirms the host (then reads: a read that fails leaves it confirmed); of its own accord only a confirmed host is read; the setting is synchronised, a poisoned one is never read
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        mode = {'fail': True}
+        L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer(code=500, body=b'') if mode['fail'] else answer())
+        pa, pb = {'flotte': 'https://a.example.org/flotte.php', 'log': ''}, {'flotte': 'https://b.example.org/flotte.php', 'log': ''}
+        seen = []
+        try:
+            r = L.defa_refresh(force=True, pages=pa)
+            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host')))
+            mode['fail'] = False
+            _company_new_day(L)
+            w['opens'].clear()
+            r = L.defa_refresh(auto=True, pages=pa)
+            seen.append((len(w['opens']), r['pages']['flotte'].get('ok')))
+            _company_set(L, 'https://b.example.org/')
+            _company_new_day(L)
+            w['opens'].clear()
+            r = L.defa_refresh(auto=True, pages=pb)
+            f = r['pages']['flotte']
+            seen.append((len(w['opens']), f.get('ok'), f.get('code'), f.get('why'), f.get('host'), _company_state(L).get('confirmed_host')))
+            _company_new_day(L)
+            r = L.defa_refresh(force=True, pages=pb)
+            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host')))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(seen, [(1, False, 'a.example.org'), (1, True), (0, False, 'denied', 'changed', 'b.example.org', 'a.example.org'), (1, True, 'b.example.org')],
+             'the gesture to A confirms A even when its read fails; a read of its own accord reads A; the setting moved to B: no call, `denied` + `changed` + the host B, A still the confirmed one; the gesture to B reads B and confirms it', what='confirmation')
 
 
-@case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`)',
+@case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`) and says why (`unset`, no host); a company set but never confirmed by a gesture of this workstation is read by no read of its own accord (`unconfirmed`, with the host)',
       'K', static=True, tags=('launcher',),
       rule='decision J of 23 Dec 2026: « un poste sans compagnie ne contacte rien »; the launcher reads the setting, the page only says which pages')
 def k2675(c):
-    seen = {}
+    seen, own = {}, {}
     for label, site in (('no file', None), ('no site', ''), ('local site', 'https://192.168.1.20/'), ('http site', 'http://flotte.example.org/'), ('no dot', 'https://intranet/')):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             L, CS, w = _company_world(td, site, lambda url, answer: answer())
             try:
+                a = L.defa_refresh(auto=True, pages=dict(PAGE))      # of its own accord, first (it is once a day)
+                own[label] = (w['opens'][:], [(a['pages'][p].get('code'), a['pages'][p].get('why'), a['pages'][p].get('host', 'no host')) for p in ('flotte', 'log')])
                 r = L.defa_refresh(force=True, pages=dict(PAGE))
                 old = L.defa_refresh(force=True)      # an older page: no addresses, the defaults of DEFA_SITE
                 blank = L.defa_refresh(force=True, pages={'flotte': '', 'log': ''})
@@ -7992,6 +8036,15 @@ def k2675(c):
     c.eq({k: v[2] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'the answer is closed: `denied` for each page', what='codes')
     c.eq({k: v[3] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'an older page that sends no addresses does not make the launcher fall back on the address of the code', what='older page')
     c.eq({k: v[4] for k, v in seen.items()}, {k: [False, False] for k in seen}, 'a page with no address is not imported (as before)', what='blank')
+    c.eq(own, {k: ([], [('denied', 'unset', 'no host')] * 2) for k in seen}, 'a read of its own accord with no setting read by the launcher (the V2 setting of the browser alone, a local, private, http or dotless site): no call, `denied` and `unset`, and no host said', what='unset')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            a = L.defa_refresh(auto=True, pages=dict(PAGE))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq((w['opens'], w['children'], [(a['pages'][p].get('code'), a['pages'][p].get('why'), a['pages'][p].get('host')) for p in ('flotte', 'log')]), ([], [], [('denied', 'unconfirmed', 'flotte.example.org')] * 2),
+             'a public site set but never confirmed by a gesture of this workstation: no read of its own accord, `denied` + `unconfirmed` + the host (the screen can say it)', what='unconfirmed')
 
 
 @case('K2676', 'The site of the company: http, a user part, a port, an address that is local or private (loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10, a name without a dot, .local…, a number written in decimal or hexadecimal) is refused BEFORE the call, even when the setting says that very host',
@@ -8020,6 +8073,7 @@ def k2676(c):
         finally:
             _company_restore(L, CS, w)
     c.eq({k: v for k, v in got.items() if v not in ('denied', 'invalid')}, {}, 'every form is refused with a code of the closed list (`denied` or `invalid`), none is read', what='refused')
+    c.eq({label: CS.check(url, host)[1] for label, url, host in forms if CS.check(url, host)[1] not in ('denied', 'invalid')}, {}, 'and the rule of the ADDRESS refuses each of them by itself, the setting naming that very host (the gesture is not the only barrier)', what='address rule')
     c.eq(ref, (['https://FLOTTE.Example.org/flotte.php'], 1), 'before the call nothing was opened for them; the capitals of the same host are read (the control: the only open of the whole case)', what='no call')
     c.eq(upper['pages']['flotte'].get('ok'), True, 'the control is read and kept', what='control')
     c.ok(CS.public('93.184.216.34') and not CS.public('100.64.0.1') and not CS.public('') and CS.public('flotte.example.org'), CS.public('100.64.0.1'), 'a global address and a public name are public; the shared address space, an empty name are not')
@@ -8087,6 +8141,16 @@ def k2679(c):
             finally:
                 _company_restore(L, CS, w)
             seen[label] = v.get('company')
-    c.eq(seen['set'], {'host': 'flotte.example.org', 'name': CS.NAME}, 'the host that the pilot set, with its name on the screen', what='set')
+    c.eq(seen['set'], {'host': 'flotte.example.org', 'name': CS.NAME, 'confirmed': False}, 'the host that the pilot set, with its name on the screen, not yet confirmed by a gesture of this workstation', what='set')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            L.defa_refresh(force=True, pages=dict(PAGE))
+            after = L.sites_view()['company']['confirmed']
+            _company_set(L, 'https://autre.example.org/')
+            moved = L.sites_view()['company']
+        finally:
+            _company_restore(L, CS, w)
+        c.eq((after, moved['host'], moved['confirmed']), (True, 'autre.example.org', False), '`confirmed` is true after the gesture and false once the synchronised setting names another host', what='confirmed')
     c.ok(len(CS.NAME) == 4 and all(isinstance(x, str) and x.strip() for x in CS.NAME) and CS.NAME[0] == 'Le site de votre compagnie', CS.NAME, 'the name is said in four languages, French first')
     c.eq({k: v for k, v in seen.items() if k != 'set'}, {k: None for k in seen if k != 'set'}, 'no site set, or one that is not public: the line is absent', what='absent')

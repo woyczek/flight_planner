@@ -3325,13 +3325,13 @@ def user_sites():
 def sites_view():
     """Les sites que les pages peuvent contacter, LUS des tables qui existent (SOG-0121 : aucune table de plus) : `fixed` (la liste du code, csp_policy.CONNECT), `config` (les adresses de la
     configuration), `user` (ajoutés sur ce poste), `modules` ({ module : les hôtes de sa meta.net }, {} si une meta n'est pas lisible : la politique garde alors la précédente), `pages`
-    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur) ; `company` (absent sans site réglé) : { host, name } le site de la compagnie que le pilote a réglé, nommé en quatre langues (company_site.NAME)."""
+    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur) ; `company` (absent sans site réglé) : { host, name, confirmed } le site de la compagnie que le pilote a réglé, nommé en quatre langues (company_site.NAME), confirmé ou non par un geste de ce poste."""
     try:
         mods = cspmod.module_hosts_by(ROOT)
     except OSError:
         mods = {}
     return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS),
-            **({'company': {'host': airline_host(), 'name': company_site.NAME}} if company_site.public(airline_host()) else {})}
+            **company_site.view(airline_host(), defa_state())}
 
 
 # ---- V3 frame : transport « lanceur » de la couche de données (frame/store/transport_launcher.js). Le dossier data/ du
@@ -3860,9 +3860,9 @@ DEFA_LOCK = threading.Lock()
 
 
 def defa_state():
-    """{ auto, last (dernière tentative, heure locale ISO), pages: { flotte|log: { at, ok, message } } }."""
+    """{ auto, last (dernière tentative, heure locale ISO), pages: { flotte|log: { at, ok, message } }, confirmed_host (l'hôte que le geste de ce poste a confirmé : company_site.gate) }."""
     s = _read_json(DEFA_STATE)
-    return {'auto': s.get('auto', True), 'last': str(s.get('last') or ''), 'pages': s.get('pages') or {}}
+    return {'auto': s.get('auto', True), 'last': str(s.get('last') or ''), 'pages': s.get('pages') or {}, 'confirmed_host': str(s.get('confirmed_host') or '')}
 
 
 def _defa_save(s):
@@ -3887,7 +3887,7 @@ def defa_refresh(force=False, auto=False, pages=None):
     et qu'aucune tentative n'a eu lieu aujourd'hui (échec compris) ; une passe à la fois. pages : adresses réglées par la
     page ({ flotte, log } : site de la compagnie, RepositoryNav.vaUrl) ; adresse vide : page non importée (compagnie sans
     site réglé : jamais la flotte d'une autre) ; sans pages (page ancienne) : adresses par défaut de DEFA_SITE. Dans tous les cas l'hôte lu doit être CELUI du réglage du lanceur
-    (airline_host : data/airline/settings.json, site) : sinon, ou sans réglage, refus fermé (denied, invalid) et aucun appel (tools/company_site.py)."""
+    (airline_host : data/airline/settings.json, site) : sinon, ou sans réglage, refus fermé (denied, invalid) et aucun appel ; une lecture d'office (auto) ne lit que l'hôte confirmé par un geste de ce poste (force), sinon denied + why (company_site.gate)."""
     s = defa_state()
     if auto and not force and (not s['auto'] or s['last'][:10] == datetime.date.today().isoformat()):
         return {**s, 'skipped': True}
@@ -3897,6 +3897,7 @@ def defa_refresh(force=False, auto=False, pages=None):
         return {**s, 'busy': True}
     try:
         s['last'] = datetime.datetime.now().isoformat(timespec='seconds')
+        refusal = company_site.gate(s, airline_host(), force)      # le geste de ce poste confirme l'hôte (puis lit) ; une lecture d'office ne lit que l'hôte confirmé
         _defa_save(s)  # les autres onglets voient la tentative du jour
         for page, (url, script, out) in DEFA_SITE.items():
             r = {'at': s['last']}
@@ -3906,10 +3907,10 @@ def defa_refresh(force=False, auto=False, pages=None):
                 if not url:
                     s['pages'][page] = {**r, 'ok': False, 'message': 'adresse du site de la compagnie non réglée (Paramètres › Installation › Sources et dossiers)'}
                     continue
-            raw, code, why = company_site.fetch(url, airline_host())      # l'hôte du réglage du lanceur, jamais celui de la page ; https, forme de l'adresse, redirections, plafond, type : tools/company_site.py
+            raw, code, why = company_site.fetch(url, airline_host(), refusal)      # l'hôte du réglage du lanceur, jamais celui de la page ; https, forme de l'adresse, redirections, plafond, type : tools/company_site.py
             if code:
                 say(f'defa_refresh : {page} : {why}')      # la raison à la console ; la réponse porte le code et la phrase constante
-                s['pages'][page] = {**r, 'ok': False, 'code': code, 'message': FAULTS[code]}
+                s['pages'][page] = {**r, 'ok': False, 'code': code, 'message': FAULTS[code], **(refusal or {})}
                 continue
             r['url'] = url
             try:

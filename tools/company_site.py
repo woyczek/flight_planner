@@ -5,6 +5,9 @@ une ligne de table : il est BORNÉ par des règles, toutes tenues AVANT le moind
 l'ergonome, 23 déc. 2026) :
 
   · l'hôte demandé est CELUI du réglage lu par le lanceur ; sans réglage de compagnie, rien n'est demandé ;
+  · une lecture d'office (`auto`) ne lit que l'hôte CONFIRMÉ par un GESTE de ce poste (`force` : « Relire maintenant ») : `confirmed_host`, gardé dans tools/.defa_site.json,
+    hors des données. Le réglage est synchronisé (data/airline/settings.json est dans le dépôt des données) : un réglage empoisonné n'est jamais contacté d'office, puis retenu.
+    Le refus n'est pas muet : le code `denied` et un motif fermé `why` (`unset`, `unconfirmed`, `changed`) avec l'hôte du réglage s'il est public ;
   · https seul, l'hôte exact (net_hosts.host_of : ni identifiant, ni fragment, ni port autre que 443, ni nom internationalisé) ;
   · une adresse locale ou privée est refusée, d'après sa FORME : la boucle locale, le réseau privé, le lien local, l'adresse unique locale, un nom sans point,
     un nom de réseau local (.local, .lan, .internal…), une adresse écrite en chiffres autrement qu'en notation pointée (2130706433, 0x7f.0.0.1) ;
@@ -13,7 +16,8 @@ l'ergonome, 23 déc. 2026) :
     tôt), une échéance de MAX_SECONDS pour l'ensemble.
 
 CE QUE CELA NE COUVRE PAS : aucun appel réseau ni DNS ici. Un nom public qui RÉSOUT vers une adresse privée (ou qui change de réponse entre deux résolutions) n'est
-pas vu par la forme du nom ; la barrière en dessous est celle du lanceur d'essai (net_guard), et le relais des pages a la sienne (launch._RelayHTTPS).
+pas vu par la forme du nom : https + certificat valide pour ce nom comme barrière (avis de Sécurisation) ; le lanceur d'essai a la sienne (net_guard), et le relais des pages la sienne
+(launch._RelayHTTPS).
 Bibliothèque standard seulement ; rien ici ne touche le réseau sauf `fetch`, par l'ouvreur de `OPENER`."""
 import ipaddress
 import time
@@ -32,7 +36,8 @@ NAME = ['Le site de votre compagnie', 'Your airline’s website', 'Die Website I
 
 def public(host):
     """Vrai pour un hôte qui peut être le site public d'une compagnie, d'après sa forme seule : une adresse globale, ou un nom d'au moins deux étiquettes dont la
-    dernière est faite de lettres et qui n'est pas un nom de réseau local."""
+    dernière est faite de lettres et qui n'est pas un nom de réseau local. Aucun DNS : un nom public qui résout vers une adresse privée n'est pas vu ; https + certificat
+    valide pour ce nom comme barrière."""
     h = str(host or '').strip().lower()
     try:
         a = ipaddress.ip_address(h)
@@ -42,6 +47,27 @@ def public(host):
         return (getattr(a, 'ipv4_mapped', None) or a).is_global
     labels = h.split('.')
     return len(labels) >= 2 and all(labels) and labels[-1].isalpha() and h != 'localhost' and not h.endswith(LOCAL_SUFFIXES)
+
+
+def gate(state, setting, force):
+    """Le geste de CE poste confirme l'hôte du réglage ; une lecture d'office ne lit que l'hôte confirmé. `state` : l'état de tools/.defa_site.json (modifié : `confirmed_host`) ;
+    `setting` : l'hôte du réglage lu par le lanceur ; `force` : le geste. Rend None (la lecture peut avoir lieu) ou { why, host? } : `unset` (aucun réglage public lu par le lanceur,
+    par exemple le réglage de la V2 gardé par le navigateur seul), `unconfirmed` (jamais confirmé par un geste), `changed` (le réglage a changé depuis) ; `host` : le réglage, seulement
+    s'il est public. Le geste confirme PUIS lit : une lecture qui échoue laisse l'hôte confirmé."""
+    if not public(setting):
+        return {'why': 'unset'}
+    host = str(setting).lower()
+    if force:
+        state['confirmed_host'] = host
+        return None
+    confirmed = str(state.get('confirmed_host') or '')
+    return None if confirmed == host else {'why': 'changed' if confirmed else 'unconfirmed', 'host': host}
+
+
+def view(setting, state):
+    """La ligne « le site de votre compagnie » de la liste des sites contactés (GET /__setup/sites) : { company: { host, name, confirmed } } quand un site public est réglé, {} sinon."""
+    host = str(setting or '').lower()
+    return {'company': {'host': host, 'name': NAME, 'confirmed': str(state.get('confirmed_host') or '') == host}} if public(host) else {}
 
 
 def check(url, setting):
@@ -72,9 +98,11 @@ def _opener(host):
 OPENER = _opener
 
 
-def fetch(url, setting):
-    """(octets, code, raison) de la page : `check` d'abord (rien n'est ouvert sans lui), puis la lecture bornée ; octets None dès qu'un code est rendu, jamais une page
-    coupée. Codes : `denied` et `invalid` (check, ou un type ou une taille hors des bornes), `network` (le site n'a pas répondu, une redirection refusée, l'échéance)."""
+def fetch(url, setting, refusal=None):
+    """(octets, code, raison) de la page : le refus de `gate` s'il y en a un (`denied`), `check` ensuite (rien n'est ouvert sans eux), puis la lecture bornée ; octets None dès qu'un
+    code est rendu, jamais une page coupée. Codes : `denied` et `invalid` (check, ou un type ou une taille hors des bornes), `network` (le site n'a pas répondu, une redirection refusée, l'échéance)."""
+    if refusal:
+        return None, 'denied', refusal['why']
     host, code, why = check(url, setting)
     if code:
         return None, code, why
