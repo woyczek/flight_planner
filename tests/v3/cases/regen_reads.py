@@ -5586,8 +5586,7 @@ def k2214(c):
     import socket
     import subprocess
     tools = str(ROOT / 'tools')
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
+    sys.path[:] = [tools] + [p for p in sys.path if p != tools]      # tools/ FIRST, always: K1980 leaves tools/regen at the head of the path, and `vatspy` then resolved to tools/regen/vatspy.py (no HOSTS)
     L = importlib.import_module('launch')
     B = importlib.import_module('launch_bare')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:

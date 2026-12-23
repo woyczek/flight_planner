@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Test bench: case K2214 now puts tools/ first on the import path whatever a previous case left there (K1980 leaves tools/regen at the head, where `vatspy` resolved to the wrong module).
 - Données: a country of a package source (Portugal, the Netherlands, Estonia) whose file is seen in Downloads is counted as waiting for a file in the three classifications (update plan, download plan, balance), like its badge and its sheet say, instead of « a complete package to take »; a package country with no file seen, or with `source-missing` alone, still takes the package (case K2987).
 - Test bench: case K2545 (the sandbox of the pages of data/) now serves its `--data` layout from a folder of its own instead of the checkout, so it no longer reads the workstation's data/ (the data guard, in refuse mode, stays silent).
 - Tests: cases K2214 (trial launcher, bare installation) and K1980 (aircraft build commands) no longer name the `data/` of the workstation: K2214 runs the trial launcher from a disposable copy of the tools with invented marks and an invented page, K1980 builds its commands on a disposable data folder; same assertions.
