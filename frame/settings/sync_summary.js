@@ -111,10 +111,8 @@
     lastSend: ['Dernier envoi au dépôt', 'Last send to the repository', 'Letzter Versand an das Repository',
       'Último envío al repositorio'
     ],
-    syncNeedTrigram: ['Indiquez votre trigramme : Réglages › Identité', 'Enter your trigram: Settings › Identity',
-      'Geben Sie Ihr Kürzel an: Einstellungen › Identität',
-      'Indique su trigrama: Ajustes › Identidad'
-    ],
+    // UNE source : frame/lib/need_words.js (le cadre, les Réglages et les modules la lisent)
+    syncNeedTrigram: window.FrameNeedWords.TRIGRAM,
     // avec un lanceur : ce que le dépôt de data/ attend
     // ce qui vient de partir (FrameData.lastPushed, SOG-0029) : une ligne, la liste repliée dessous
     // le temps d'une synchronisation (SOG-0149 : data_sync.run, timings de data/local/sync.json)
@@ -611,7 +609,7 @@
     if (hint && hint.textContent !== t(lb.hint)) hint.textContent = t(lb.hint);
     if (hint && hint.hidden !== !lb.gesture) hint.hidden = !lb.gesture;
     if (need) {
-      put(need, lb.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : '');
+      put(need, lb.noTrigram ? needLink(t) : '');
       if (need.hidden !== !lb.noTrigram) need.hidden = !lb.noTrigram;
     }
     const out = view.querySelector('[data-pushed-box]');
@@ -625,6 +623,13 @@
     put(box, groups.map(g => `<details data-kind-list="${g.kind}"${open.has(g.kind) ? ' open' : ''}><summary>${esc(t(T.kind[g.kind]))} (${g.total})</summary><ul class="f-queue">${g.shown.map(it => itemHtml(it, titled.get(it), env)).join('')}${g.more ? `<li class="f-muted" data-more>${esc(t(T.queueMore, { n: g.more }))}</li>` : ''}</ul></details>`).join(''));
   }
 
+  /** La phrase « Indiquez votre trigramme : Réglages › Identité » : UNE source, lue par la carte de synchronisation et par les autres écrans des Réglages qui la disent (jamais recopiée). */
+  const needTrigram = t => window.FrameNeedWords.trigramFor(t).text;
+  /** La même phrase en lien vers l'écran où on règle le trigramme (le texte et l'adresse viennent du cadre, `frame/lib/need_words.js`). */
+  const needLink = t => {
+    const w = window.FrameNeedWords.trigramFor(t);
+    return `<a href="${esc(w.href)}">${esc(w.text)}</a>`;
+  };
   window.SogSyncSummary = Object.freeze({
     KINDS,
     MAX_VISIBLE,

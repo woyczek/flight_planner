@@ -4028,13 +4028,15 @@
       needLauncher: ({
         retry
       } = {}) => {
-        const st = launcherState(),
-          c = st === 'up' && meta.launcher ? launcherClient() : null;
-        if (c) return moduleLauncher();
-        if (st === 'up') console.error(`needLauncher: the module ${entry.id} declares no meta.launcher`);
-        sayLauncher(st === 'up' ? 'undeclared' : st, retry);
+        const why = FrameNeedWords.launcherKey(launcherState(), !!meta.launcher);
+        if (!why) return moduleLauncher();
+        if (why === 'undeclared') console.error(`needLauncher: the module ${entry.id} declares no meta.launcher`);
+        sayLauncher(why, retry);
         return null;
       },
+      // la même raison en texte, sans notification ni geste ('' quand le lanceur peut servir) ; needTrigram() : { text, href } de « Indiquez votre trigramme », null une fois réglé
+      needLauncherText: () => (k => k ? t(T.need[k]) : '')(FrameNeedWords.launcherKey(launcherState(), !!meta.launcher)),
+      needTrigram: () => identity.trigram ? null : FrameNeedWords.trigramFor(t),
       // publication de fichiers générés par l'accès GitHub de l'appareil (INTEGRATION § 15.2) : chemins de meta.publish
       publish: (groups, opts) => publishFor(entry.id, meta, groups, opts),
       get identity() {

@@ -1762,6 +1762,10 @@ A button that goes through the launcher must not test `ctx.launcher` and silentl
   launcher » (`lan`, no button). `none` and `down` carry a **Retry** button: it looks for the launcher again; found, it says so and
   calls your `retry()` (the gesture again); not found, it says why again, with its button. A missing declaration is
   logged and said as a developer's message (`undeclared`).
+- **The same reasons as text, to say them BEFORE the gesture** (Features' request, 23 Dec 2026; `frame/lib/need_words.js`): `ctx.needLauncherText()` returns the sentence of
+  the reason (`none`, `down`, `lan`, `undeclared`: the very row `ctx.needLauncher` posts) or `''` when the launcher can serve; `ctx.needTrigram()` returns `{ text, href }` — « Enter
+  your trigram: Settings › Identity » and its link `#settings?card=identity` — or `null` once the trigram is set. Neither posts a note nor does the gesture: a module
+  shows the sentence beside its button, **never copies it**. The trigram sentence is written once, in `need_words.js`; the Settings (`SogSyncSummary.needTrigram`) read it there.
 - `ctx.sayLauncher('down', { retry })` → `true`: for a module whose own call just failed (`unavailable`, or threw) while the frame still believes the launcher `up`, so that `ctx.needLauncher` would say nothing. It says the same note (« the launcher of the workstation does not answer… », with **Retry**), **once**: one key, never a second note beside « launcher gone » (SOG-0692) nor one per call when several overlays fail together; the `retry` of every caller is kept and **each is called once** when Retry finds the launcher again (the card is placed again with no other gesture); not found, the note stays. Only `'down'` is accepted (any other code: `false`, nothing said, one console warning). Case K2075.
 - Use it as the first line of the handler: `const L = ctx.needLauncher({ retry: compute }); if (!L) return;`, then `L.call(…)` or
   `L.job(…)`. A call that fails with `{ offline: true }` after that is the launcher gone in the middle: the state is already `down` (header,
