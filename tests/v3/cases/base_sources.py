@@ -5698,3 +5698,41 @@ def k2550(c):
     finally:
         L.SECRETS, L.say = kept, kept_say
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2551', 'Security audit of tools/launch.py (23 Dec 2026, n. 6): POST /__setup/ivao/oauth/start is for the workstation and the relay only — a paired device of the local network is refused (403) and no request is created; the workstation and a relay device still get theirs',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit, 23 Dec 2026 (n. 6): « POST /__setup/ivao/oauth/start, accepté du réseau local, crée une demande device=\'\' identique à celle du poste : un appareil peut faire passer son propre code IVAO au poste et trois demandes saturent le quota du poste (429 pendant 10 min). Restreindre au poste »')
+def k2551(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    kept = L.ivao_oauth_start, dict(L._ivao_oidc)
+    made = []
+    L.ivao_oauth_start = lambda device, redirect: (made.append((device, redirect)), {'ok': True, 'url': 'https://auth.example.test/?state=x'})[1]
+
+    class Fake:
+        relay_device = None
+        out = None
+
+        def __init__(self, lan=False, relay=False, dev=None):
+            self._lan, self._relay = (lambda: lan), (lambda: relay)
+            self.relay_device = dev
+            self._ivao_redirect = lambda: 'https://relay.example.test/cb' if relay else 'http://127.0.0.1:8000/cb'
+
+        def _json(self, out, code=200):
+            self.out = (code, out)
+
+    def start(**k):
+        f = Fake(**k)
+        L.Setup._post_ivao_oauth(f, '/__setup/ivao/oauth/start', b'{}')
+        return f.out
+    try:
+        got = {'lan': start(lan=True), 'lan again': start(lan=True), 'poste': start(), 'relay': start(relay=True, dev={'id': 'dev-1', 'trigram': 'TST'})}
+        c.eq(got['lan'][0], 403, 'a paired device of the local network is refused: ' + json.dumps(got['lan']), what='lan refused')
+        c.eq(got['lan again'][0], 403, 'every time', what='lan refused again')
+        c.eq(made, [('', 'http://127.0.0.1:8000/cb'), ('dev-1', 'https://relay.example.test/cb')], 'the refused requests created nothing; the workstation (device empty) and the relay device (its own id) each got one', what='requests made')
+        c.eq((got['poste'][0], got['relay'][0]), (200, 200), 'the workstation and the relay still answer 200', what='allowed')
+    finally:
+        L.ivao_oauth_start = kept[0]
+        L._ivao_oidc.clear()
+        L._ivao_oidc.update(kept[1])

@@ -1363,7 +1363,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     @route('POST', '/__setup/ivao/oauth/start', '/__setup/ivao/oauth/revoke', public='lan', relay=True)
     def _post_ivao_oauth(self, path, body):
         # OpenID d'IVAO par le relais (R1b) : start → l'adresse d'autorisation (PKCE S256, état lié à cet appareil) ;
-        # revoke { token } → révoqué chez IVAO (Délier) ; aucun jeton journalisé. Le renouvellement (refresh) reviendra avec
+        # start : le poste et le relais seulement (un appareil du réseau local : 403) ; revoke { token } → révoqué chez IVAO (Délier) ; aucun jeton journalisé. Le renouvellement (refresh) reviendra avec
         # le lecteur du tracker qui en aura besoin (R-C3 : sans lecteur, retiré)
         try:
             a = json.loads(body or b'{}')
@@ -1371,6 +1371,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
         a = a if isinstance(a, dict) else {}
         dev = getattr(self, 'relay_device', None) if self._relay() else None
+        if self._lan() and path.endswith('/start'):      # le retour d'IVAO n'arrive qu'au poste ou au relais : une demande d'un appareil du réseau local (device '') serait celle du poste (audit du 23 déc. 2026, n. 6)
+            return self._json({'error': 'réservé au poste'}, 403)
         if path.endswith('/revoke'):
             v = ivao_oauth_revoke(a.get('token'))
         else:
