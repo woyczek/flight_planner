@@ -27,4 +27,9 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **23 Dec 2026 — « libre » to the HOUR for « Affecter »** (the ergonomist on L2: « la finesse à l'heure viendra avec L3 »): `freeOn`
   takes the instant of the take-off (`at`) and says which free pilots cover it (`covers`, [start, end[), those first. Without `at` nothing
   changes (the Week).
+- **23 Dec 2026 — L4: occupations as INTERVALS, not « a mission that day »** (the ergonomist's rule, page of the perimeter L4): a pilot is
+  occupied by a mission (take-off to two hours after), a standby (ready to its end), a ferry (its take-off to the take-off of the
+  mission). `freeOn` takes `occupied` in place of `busy`: free = a slot that opens a theme not covered WHOLE; available at the hour = a
+  slot covers it and no occupation does. The intervals are computed ONCE, by `occupationsOf` of Missions (the reader of an assignment
+  line is theirs); `free.js` only reads them again (own keys, finite numbers, from < to, 5 000 per pilot) and sorts them.
 

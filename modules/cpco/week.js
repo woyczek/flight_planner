@@ -94,7 +94,11 @@ export function missionsOfWeek(doc, week) {
 export function dayOf(p, model, missions, day, cats) {
   const pieces = piecesOfDay(model, day),
     mine = (missions || []).filter(m => m.pilot === p && m.at >= day && m.at < day + DAY),
-    free = isFreeDay(pieces, mine.length > 0, cats);
+    // la règle de L2 gardée tant que la Semaine ne lit pas les occupations (L4) : un jour avec une mission est occupé en entier
+    free = isFreeDay(pieces, mine.length ? [{
+      from: day,
+      to: day + DAY
+    }] : [], cats);
   return {
     p,
     pieces,

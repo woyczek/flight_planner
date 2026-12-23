@@ -1,9 +1,10 @@
 <!doctype html>
-<!-- Banc de « libre » un jour donné (modules/cpco/free.js, SOG-0826 lot L3), le CONTRAT avec « Affecter » de Missions : weekFilesFor
-     (les chemins d'une semaine, refaits du trigramme, la borne), freeOn (libre et pas libre : IVAO, congés, exercice, déjà en mission ;
-     l'ordre ; une plage à cheval sur minuit ; « journée » dans les quatre langues ; les catégories de la compagnie ; les entrées
-     hostiles ; la borne MAX_PILOTS ; la forme EXACTE du retour). Trigrammes et plages inventés. Fonctions pures ; page nue ;
-     window.__bench = { done, pass, fail, rows }. -->
+<!-- Banc de « libre » un jour donné (modules/cpco/free.js, SOG-0826 lots L3 et L4), le CONTRAT avec « Affecter » de Missions :
+     weekFilesFor (les chemins d'une semaine, refaits du trigramme, la borne), freeOn (libre et pas libre : IVAO, congés, exercice ; les
+     OCCUPATIONS en intervalles [de, à[ — mission, astreinte, convoyage — : une plage couverte en entier n'est plus libre, une heure
+     couverte n'est plus disponible ; l'ordre ; une plage à cheval sur minuit ; « journée » dans les quatre langues ; les catégories de
+     la compagnie ; les entrées et les intervalles hostiles ; les bornes MAX_PILOTS et OCC_MAX ; la forme EXACTE du retour).
+     Trigrammes, plages et occupations inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -115,24 +116,111 @@
     200 && F
     .weekFilesFor(many, W).length === 200 && F.weekFilesFor(many, '2027-W53').length === 0 && F.weekFilesFor('x', W).length === 0);
 
+  // ---- les occupations (L4) : des intervalles [from, to[ en ms, ceux d'occupationsOf de Missions ({ TRI: [{ from, to, kind, mission,
+  // label }] }) ; ici inventés
+  const H = h => MON + h * 3600e3, // une heure du lundi 21, en ms (19.5 : 19:30Z)
+    occ = (from, to, kind = 'mission', mission = 'X-901A') => ({
+      from,
+      to,
+      kind,
+      mission,
+      label: ''
+    });
+  // GHI : sa plage 17–23Z entièrement couverte (une mission 17–19Z, son astreinte 19–23Z, bout à bout)
+  const OCC = {
+    GHI: [occ(H(17), H(19)), occ(H(19), H(23), 'standby')]
+  };
+
   // ---- libre, pas libre, l'ordre
   const mon = F.freeOn(weeks, MON, {
-    busy: new Set(['GHI']),
+    occupied: OCC,
     lang: 'fr'
   });
-  ck('libre : « Pour tout » et « Vol exercice » ; pas libre : IVAO (vol hors cie), congés, déjà en mission (busy), rien ce jour', mon.map(
-    x => x
-    .pilot).join() === 'MNO,ABC,STU', mon.map(x => x.pilot));
+  ck('libre : « Pour tout » et « Vol exercice » ; pas libre : IVAO (vol hors cie), congés, plage couverte EN ENTIER par des occupations bout à bout (GHI), rien ce jour',
+    mon.map(x => x.pilot).join() === 'MNO,ABC,STU', mon.map(x => x.pilot));
   ck('l\'ordre : par l\'heure de la première plage du jour (MNO 08:00), puis par trigramme (ABC et STU à 18:00)', mon[0].pilot === 'MNO' &&
-    mon[1]
-    .pilot === 'ABC' && mon[2].pilot === 'STU');
-  ck('busy : une liste vaut un ensemble ; minuscules et blancs ramenés au trigramme ; sans busy, GHI (17:00) revient à son rang', F.freeOn(
-    weeks, MON, {
-      busy: [' ghi ']
-    }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON).map(x => x.pilot).join() === 'MNO,GHI,ABC,STU');
+    mon[1].pilot === 'ABC' && mon[2].pilot === 'STU');
+  ck('sans occupied, GHI (17:00) revient à son rang ; une occupation qui ne couvre qu\'une partie de la plage (GHI 17–19Z sur 17–23Z) le laisse libre',
+    F.freeOn(weeks, MON).map(x => x.pilot).join() === 'MNO,GHI,ABC,STU' && F.freeOn(weeks, MON, {
+      occupied: {
+        GHI: [occ(H(17), H(19))]
+      }
+    }).map(x => x.pilot).join() === 'MNO,GHI,ABC,STU');
   ck('un instant du jour vaut son minuit ; un autre jour, d\'autres libres (mardi : personne)', F.freeOn(weeks, MON + 15 * 3600e3, {
-    busy: ['GHI']
+    occupied: OCC
   }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON + DAY).length === 0);
+
+  // ---- L4 : la règle des intervalles (décision de l'ergonome du 23/12)
+  const one = (ranges, occupied, at) => F.freeOn({
+    ABC: doc('ABC', ranges)
+  }, MON, {
+    occupied: {
+      ABC: occupied
+    },
+    at
+  });
+  const sb = one([
+    ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+  ], [occ(H(19), H(23), 'standby')], H(19.5));
+  ck('plage 18–22Z, astreinte 19–23Z : 18–19Z reste, libre le jour ; mais PAS disponible à 19:30Z (covers faux)', sb.length === 1 && sb[0]
+    .covers === false, sb);
+  const sb18 = one([
+    ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+  ], [occ(H(19), H(23), 'standby')], H(18.5));
+  ck('… et disponible à 18:30Z, avant l\'astreinte (covers vrai) ; 19:00Z, début de l\'astreinte, est couvert par elle ([de, à[)',
+    sb18[0]?.covers === true && one([
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+    ], [occ(H(19), H(23), 'standby')], H(19))[0]?.covers === false, sb18);
+  const full = one([
+    ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
+  ], [occ(H(18), H(20))]);
+  ck('plage 18–20Z couverte par une mission 18–20Z : pas libre', full.length === 0, full);
+  const wider = one([
+    ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
+  ], [occ(H(17), H(21))]);
+  ck('une occupation plus large que la plage (17–21Z sur 18–20Z) la couvre : pas libre', wider.length === 0, wider);
+  const fy = one([
+    ['2026-12-21T14:00', '2026-12-21T18:00', 'tout']
+  ], [occ(H(15), H(19), 'ferry')], H(16));
+  ck('convoyage 15:00Z → 19:00Z (décollage de la mission) sur une plage 14–18Z : 14–15Z reste, libre le jour ; pas disponible à 16:00Z',
+    fy.length === 1 && fy[0].covers === false, fy);
+  const fy14 = one([
+    ['2026-12-21T14:00', '2026-12-21T18:00', 'tout']
+  ], [occ(H(15), H(19), 'ferry')], H(14.5));
+  ck('… disponible à 14:30Z, avant le convoyage', fy14[0]?.covers === true, fy14);
+  const chain = one([
+    ['2026-12-21T15:00', '2026-12-21T21:00', 'tout']
+  ], [occ(H(19), H(21)), occ(H(15), H(19), 'ferry')]);
+  ck('convoyage 15–19Z puis mission 19–21Z, donnés dans le désordre : leur union couvre la plage 15–21Z, pas libre', chain.length === 0,
+    chain);
+  const gap = one([
+    ['2026-12-21T15:00', '2026-12-21T21:00', 'tout']
+  ], [occ(H(15), H(18), 'ferry'), occ(H(19), H(21))], H(18.5));
+  ck('un trou de 18 à 19Z entre deux occupations : libre, et disponible à 18:30Z', gap.length === 1 && gap[0].covers === true, gap);
+  const two = one([
+    ['2026-12-21T08:00', '2026-12-21T10:00', 'tout'],
+    ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
+  ], [occ(H(18), H(20))]);
+  ck('deux plages, la seconde couverte : libre par la première ; toutes ses plages restent dites', two.length === 1 && two[0].pieces
+    .length === 2, two);
+  const night = F.freeOn({
+    ABC: doc('ABC', [
+      ['2026-12-22T00:00', '2026-12-22T02:00', 'tout']
+    ])
+  }, MON + DAY, {
+    occupied: {
+      ABC: [occ(H(22), H(26), 'standby')]
+    }
+  });
+  const prev = one([
+    ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
+  ], [occ(H(-24 + 18), H(-24 + 20)), occ(H(24 + 18), H(24 + 20))]);
+  ck('une astreinte qui passe minuit (lundi 22Z → mardi 02Z) couvre la plage 0–2Z du mardi ; une occupation d\'un AUTRE jour ne compte pas',
+    night.length === 0 && prev.length === 1, [night, prev]);
+  const noOcc = one([
+    ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+  ], [], H(19));
+  ck('sans occupation : libre et disponible à 19:00Z', noOcc.length === 1 && noOcc[0].covers === true, noOcc);
 
   // ---- la forme EXACTE du retour : le contrat
   ck('le contrat : [{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }], ces clés et pas d\'autres, toutes les plages du jour ; sans at, covers faux',
@@ -156,30 +244,30 @@
       }]
     }), mon[0]);
   const en = F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     lang: 1
   });
   ck('lang : 1 (ou « en ») donne les mots anglais', en[0].pieces[1].short === 'Ex. flight' && JSON.stringify(F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     lang: 'en'
   })) === JSON.stringify(en), en[0]);
 
   // ---- l'heure du décollage (at) : covers, l'ordre
   const at19 = F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     at: MON + 19 * 3600e3
   });
   ck('at 19:00Z : ABC (18–22Z), MNO (exercice 19–22:30Z) et STU (18–22Z) couvrent, en tête ; covers vrai pour eux seuls', at19.map(x =>
     `${x.pilot}:${x.covers}`).join() === 'MNO:true,ABC:true,STU:true', at19.map(x => `${x.pilot}:${x.covers}`));
   const at9 = F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     at: MON + 9 * 3600e3
   });
   ck('at 09:00Z : MNO n\'y a qu\'une récupération (qui n\'ouvre pas de mission) : personne ne couvre, l\'ordre du jour reste', at9.every(
     x => !x
     .covers) && at9.map(x => x.pilot).join() === 'MNO,ABC,STU', at9.map(x => `${x.pilot}:${x.covers}`));
   const at22 = F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     at: MON + 22 * 3600e3
   });
   ck('la fin est exclue : à 22:00Z, ABC et STU (18–22Z) ne couvrent plus, MNO (jusqu\'à 22:30Z) couvre et passe en tête', at22.map(x =>
@@ -199,14 +287,14 @@
   ck('à cheval sur minuit : la plage 22:00Z → 01:30Z couvre 00:45Z le lendemain (ABC) ; DEF (0–0:30Z) non', at0045.map(x =>
     `${x.pilot}:${x.covers}`).join() === 'ABC:true,DEF:false', at0045.map(x => `${x.pilot}:${x.covers}`));
   const noAt = [NaN, 'texte', '2026-12-21T19:00Z', null, {}, Infinity].map(at => F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     at
   }));
   ck('at absent ou hostile (NaN, un texte, une date en texte, null, un objet, Infinity) : covers faux pour tous, l\'ordre du jour', noAt
     .every(
       r => r.map(x => `${x.pilot}:${x.covers}`).join() === 'MNO:false,ABC:false,STU:false'), noAt.map(r => r.map(x => `${x.pilot}:${x.covers}`)));
   ck('at hors du jour (le lendemain 19:00Z) : personne ne couvre', F.freeOn(weeks, MON, {
-    busy: ['GHI'],
+    occupied: OCC,
     at: MON + DAY + 19 * 3600e3
   }).every(x => !x.covers));
 
@@ -266,16 +354,58 @@
   ck('hostiles : « __proto__ », « ../x », minuscules, un texte, null, une liste, un document d\'un autre pilote, dates folles, catégorie « __proto__ » : personne, jamais une exception',
     hostile.ok && hostile.v.length === 0, hostile);
   const bad = safe(() => [F.freeOn(null, MON), F.freeOn('x', MON), F.freeOn([weeks.ABC], MON), F.freeOn(weeks, NaN), F.freeOn(weeks,
-      'lundi'),
-    F.freeOn(weeks, MON, {
-      busy: 'GHI'
-    }).length, F.freeOn(weeks, MON, {
-      busy: [42, null, {}]
-    }).length
-  ]);
-  ck('weeks qui n\'est pas un objet, un jour qui n\'est pas un nombre : [] ; busy illisible : ignoré', bad.ok && bad.v.slice(0, 5).every(
-    v => Array
-    .isArray(v) && v.length === 0) && bad.v[5] === 4 && bad.v[6] === 4, bad);
+    'lundi')]);
+  ck('weeks qui n\'est pas un objet, un jour qui n\'est pas un nombre : []', bad.ok && bad.v.every(v => Array.isArray(v) && v.length === 0),
+    bad);
+
+  // ---- les occupations hostiles : chacune est ignorée, GHI (17–23Z) reste libre — 4 libres : MNO, GHI, ABC, STU
+  const n = occupied => {
+    const r = safe(() => F.freeOn(weeks, MON, {
+      occupied,
+      at: H(20)
+    }));
+    return r.ok ? r.v.map(x => x.pilot).join() : `exception ${r.e}`;
+  };
+  const four = 'MNO,GHI,ABC,STU';
+  const shapes = ['GHI', 42, null, [occ(H(0), H(24))], new Set(['GHI'])].map(n);
+  ck('occupied qui n\'est pas un objet (un texte, un nombre, null, une liste, un ensemble) : ignoré', shapes.every(v => v === four),
+    shapes);
+  const hostileIv = [{
+    GHI: 'texte'
+  }, {
+    GHI: occ(H(17), H(23))
+  }, {
+    GHI: [null, 42, 'x', [], {}]
+  }, {
+    GHI: [occ(H(23), H(17))]
+  }, {
+    GHI: [occ(H(17), H(17))]
+  }, {
+    GHI: [occ(NaN, H(23)), occ(H(17), NaN)]
+  }, {
+    GHI: [occ(-Infinity, Infinity), occ(H(17), Infinity)]
+  }, {
+    GHI: [occ('2026-12-21T17:00:00Z', '2026-12-21T23:00:00Z')]
+  }, {
+    GHI: [Object.create({
+      from: H(0),
+      to: H(24)
+    })]
+  }, {
+    ghi: [occ(H(0), H(24))],
+    ' GHI': [occ(H(0), H(24))]
+  }, JSON.parse(`{"__proto__":[{"from":${H(0)},"to":${H(24)}}],"constructor":[{"from":${H(0)},"to":${H(24)}}]}`)].map(n);
+  ck('intervalles hostiles : une liste qui n\'en est pas une, des entrées qui ne sont pas des objets, from ≥ to, NaN, Infinity, des dates en texte, des bornes HÉRITÉES, « ghi », « __proto__ », « constructor » : ignorés, jamais une exception',
+    hostileIv.every(v => v === four), hostileIv);
+  const t0 = performance.now(),
+    flood = n({
+      GHI: Array.from({
+        length: 10000
+      }, (_, i) => occ(H(17) + i * 60e3, H(17) + (i + 1) * 60e3))
+    }),
+    ms = performance.now() - t0;
+  ck(`10 000 intervalles d'une minute bout à bout depuis 17:00Z : OCC_MAX (${F.OCC_MAX}) lus au plus, ils couvrent 17–23Z (GHI pas libre), en moins de 200 ms`,
+    F.OCC_MAX === 5000 && flood === 'MNO,ABC,STU' && ms < 200, [flood, Math.round(ms)]);
   const big = safe(() => F.freeOn({
     ABC: doc('ABC', Array.from({
       length: 10000

@@ -47,11 +47,18 @@ Missions (« Affecter cette mission », `modules/missions/assign_view.js`) impor
 
 - The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day. `weekFilesFor(paths, week)` → `[{ tri, path }]`
   from `data.list('disponibilites/')`: one per valid trigram, the path made again from the trigram, 200 at most (`MAX_PILOTS`).
-- `freeOn(weeks, dayMs, { busy, lang, config, at })` → `[{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]`: `weeks` is
-  `{ TRI: document as read }` (each read again by `readWeek`, untrusted); `dayMs` the UTC day (any instant of it); `busy` the trigrams
-  already on a mission that day — for Missions, assigned to ANY mission that day (`missions/affectations.json`), not only the one shown; `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document
-  `config/disponibilites.json` as read (optional); `at` the instant of the take-off in ms (optional; not a finite number: no hour).
-  Free pilots only, every slot of their day cut at the UTC bounds. `covers`: a slot that opens a mission covers `at`, [start, end[
-  (false for all without `at`). Those that cover first, then the others; inside each, by the hour of the first slot then trigram;
-  200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día).
+- `freeOn(weeks, dayMs, { occupied, lang, config, at })` → `[{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]`:
+  `weeks` is `{ TRI: document as read }` (each read again by `readWeek`, untrusted); `dayMs` the UTC day (any instant of it);
+  `occupied` is `{ TRI: [{ from, to, … }] }`, the OCCUPATIONS of each pilot as intervals [from, to[ in ms (finite numbers, from < to;
+  other keys allowed and ignored) — what `occupationsOf(index, { from: day, to: day + 24 h })` of `modules/missions/assigned.js` gives
+  (a mission from its take-off to two hours after, a standby from ready to its end, a ferry from its take-off to the take-off of the
+  mission), for ANY mission, not only the one shown; untrusted: own keys only, an unreadable interval is ignored, `OCC_MAX` (5 000)
+  read per pilot; `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document `config/disponibilites.json` as read (optional);
+  `at` the instant of the take-off in ms (optional; not a finite number: no hour).
+  Free (the ergonomist, 23/12): a slot of a category that opens a mission theme that no occupation covers WHOLE (occupations end to
+  end add up) — a slot 18–22Z with a standby 19–23Z is free that day. Free pilots only, every slot of their day cut at the UTC bounds.
+  `covers`: a slot that opens a mission covers `at` AND no occupation covers `at`, both [start, end[ (false for all without `at`) — the
+  same pilot is not available at 19:30Z. Those that cover first, then the others; inside each, by the hour of the first slot then
+  trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
+  (L4; alpha: no backward compatibility).
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).
