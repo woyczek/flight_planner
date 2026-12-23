@@ -1238,6 +1238,16 @@ export const TX = {
   // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon
   // « page n », le numéro de page du PDF, le mot de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant, « feuille n », un rang qui changeait)
   flSheet: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
+  // les autres pages d'une VAC dont des feuilles sont calées, lues et pas calées (sauf celles jugées « pas un plan ») : UNE ligne groupée sous ses feuilles, en lien vers
+  // cette VAC dans Maintenance › Cartes (l'ergonome, 23 déc. 2026) ; [singulier, pluriel], l'accord par frame/lib/plural.js
+  flPagesUncal: [
+    ['{n} autre page de cette VAC n’est pas calée.', '{n} other page of this VAC is not georeferenced.',
+      '{n} weitere Seite dieser VAC ist nicht georeferenziert.', '{n} página más de esta VAC no está georreferenciada.'
+    ],
+    ['{n} autres pages de cette VAC ne sont pas calées.', '{n} other pages of this VAC are not georeferenced.',
+      '{n} weitere Seiten dieser VAC sind nicht georeferenziert.', '{n} páginas más de esta VAC no están georreferenciadas.'
+    ]
+  ],
   // UNE phrase pour toute carte dont le calage automatique a échoué, le sigle en paramètre (l'ergonome, 14 déc. : pas de textes jumeaux) : VAC, VACH, IAC
   // le relais, 15 déc. (l'ergonome : une cause sans sortie est refusée) : la phrase mène à Maintenance › Cartes (#data?view=planches, l'entrée du cadre 2cd6ded40b) ;
   // elle n'est dite que sur le poste du lanceur (l'index des pages lu ici : `known`), là où l'entrée existe ; {link} : le lien (flNoCalWhere)

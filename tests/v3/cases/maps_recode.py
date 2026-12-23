@@ -17777,7 +17777,8 @@ def d417(c):
         return c.js(_D417_CARD)
     # 1. two calibrated sheets (and a page of text without calage): two rows, named by their title, one gesture each
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True], [a[0], 2, 'Atterrissage à vue', 'page', True], [a[0], 3, 'AD-2.LFXA', 'file', False]]})
-    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue', U, 'Superposer'], ['VAC', 'Atterrissage à vue', U, 'Superposer']], []],
+    # page 3 (a page of text no one has judged « pas un plan » yet) is said in the grouped line under the sheets (K2716: the reader does not tell a text page by itself)
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue', U, 'Superposer'], ['VAC', 'Atterrissage à vue', U, 'Superposer'], [None, None, None, None]], []],
          'two calibrated sheets: ONE ROW each, named by its title read in the index, « Superposer » beside its link; no number of page, no line of cause (red before: no row offered, « rien à superposer »)', what='two sheets')
     c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
@@ -21572,6 +21573,74 @@ def k2715(c):
     c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-n')", timeout=8000, what='laid again')
     c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__mp.S.laid?.id")], [f'{v} · page 3', f'{s}:3'],
          'laid again at the mount: the same sheet, the same name (red before: « Approche à vue (VAC) », no page)', what='layAgain')
+    c.check_errors()
+
+
+# a VAC of LFXC on five pages of one invented PDF: o.cal the pages calibrated, o.text the pages judged « pas un plan » in Cartes (cause not-a-map); the others are
+# read and not calibrated. The launcher of this workstation is up (Maintenance › Cartes reachable: the line is a link)
+_K2716_SET = r"""([sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/VAC.pdf';
+  window.__k2716 = { cal: [1, 2], text: [4] };
+  S.ctx.launcherState = () => 'up';
+  const geo = n => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300],
+    corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => { const o = window.__k2716; return icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
+    pages: [1, 2, 3, 4, 5].map(page => ({ sha256: sha, page, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
+      state: 'current', cycle: '2026-11-26', bytes: 1000, georef: o.cal.includes(page) ? geo(page) : null, ...(o.text.includes(page) ? { cause: 'not-a-map' } : {}) })) } };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async () => new Promise(() => {});
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+# the lines of the section: each row (title, its gesture) and any other line under a row (its text, its link)
+_K2716_SEEN = r"""() => { const T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null, sec = document.querySelector('[data-ad-charts]');
+  return { lines: [...sec.querySelectorAll(':scope > .mp-fl-in > ul > li')].map(li => li.dataset.chartKind ? [T(li.querySelector('.mp-fl-t')), li.querySelector('[data-lay]') ? 'lay' : null]
+    : [T(li), li.querySelector('a')?.getAttribute('href') || null]), cause: [...sec.querySelectorAll('[data-cause]')].map(T) } }"""
+
+
+@case('K2716', 'A VAC with calibrated sheets and other pages not calibrated says so in ONE grouped line under its sheets, in ordinary ink: « {n} autres pages de cette VAC ne '
+      'sont pas calées. » (« 1 autre page … n’est pas calée. »), a link to this VAC in Maintenance › Cartes, no « Superposer »; pages judged « pas un plan » are not '
+      'counted and the line is silent at zero; with no page calibrated, the words of before', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (lane C7): no silence for a sheet that is not calibrated, but no row per page either (a VAC has text pages that will never be '
+           'calibrated); the reader does not tell a text page by itself — only the verdict « pas un plan » of Cartes (cause not-a-map) does: those are not counted. Invented LFXC')
+def k2716(c):
+    import hashlib
+    s = hashlib.sha256(b'k2716').hexdigest()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')
+    c.js(_K2716_SET, [s])
+    c.js(_K2714_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+    c.wait(300)
+    v, href = 'Approche à vue (VAC)', f'?app=maintenance#data?view=planches&icao=LFXC&sha={s}&page=3'
+
+    def again(cal, text):
+        c.js("([cal, text]) => { Object.assign(window.__k2716, { cal, text }); const S = window.__mp.S; S.chStamp = (S.chStamp || 0) + 1; S.adCharts?.done?.(); return true }", [cal, text])
+        c.wait(800)
+        return c.js(_K2716_SEEN)
+    # 1. pages 1 and 2 calibrated, page 4 judged « pas un plan », pages 3 and 5 read and not calibrated: ONE line, two pages, the link to the first of them in Cartes
+    got = c.js(_K2716_SEEN)
+    c.eq(got['lines'], [[f'{v} · page 1', 'lay'], [f'{v} · page 2', 'lay'], ['2 autres pages de cette VAC ne sont pas calées.', href]],
+         'the two sheets, then ONE grouped line under them, its link to this VAC in Cartes (red before: nothing said of pages 3 and 5)', what='two')
+    c.eq(c.js("() => { const li = document.querySelector('[data-ad-charts] li:not([data-chart-kind])'); return [!!li?.querySelector('[data-lay]'), !!li?.closest('.f-muted, .mp-fl-say') || !!li?.querySelector('.f-muted')] }"),
+         [False, False], 'no « Superposer » on that line; it is not in the muted ink of a cause', what='line')
+    c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K2716_grouped_line_{c.width}.png')
+    # 2. page 5 judged « pas un plan » too: one page left, the singular
+    got = again([1, 2], [4, 5])
+    c.eq(got['lines'][2:], [['1 autre page de cette VAC n’est pas calée.', href]], 'one page left: the singular of the common plural', what='one')
+    # 3. page 3 judged too: nothing left to say, the line is silent
+    got = again([1, 2], [3, 4, 5])
+    c.eq(got['lines'], [[f'{v} · page 1', 'lay'], [f'{v} · page 2', 'lay']], 'every page not calibrated judged « pas un plan »: no line at zero', what='zero')
+    # 4. no page calibrated: the words of before (one line of cause for the VAC), no grouped line
+    got = again([], [4])
+    c.eq([got['lines'], got['cause']], [[[v, None]], ['VAC non superposable : son calage automatique a échoué. Caler à la main']],
+         'no calibrated sheet: the cause of before, unchanged; no grouped line', what='none')
     c.check_errors()
 
 

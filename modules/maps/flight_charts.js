@@ -73,6 +73,9 @@ import {
 import {
   isCode
 } from '../../frame/lib/adnames.js'; // le code d'un terrain, celui du champ commun : quatre signes, ou cinq pour une hélistation (LF418)
+import {
+  plural
+} from '../../frame/lib/plural.js'; // l'accord d'un nom avec son nombre, la règle commune
 
 const SAFE = /^https:\/\/[^\s"'<>]+$/;
 /** Les sortes de chaque pli, dans l'ordre décidé (la maquette, la VAC en tête de chacun). SOG-0843 (l'ergonome, 14 déc.) : la carte d'hélistation de
@@ -139,6 +142,26 @@ function sheetRows(row, lays) {
     lay: l,
     title: sheetTitle(row.title, l, false, row.kind)
   }));
+}
+/** Les autres pages d'une VAC dont au moins une feuille est calée (l'ergonome, 23 déc. 2026) : ni silence, ni une ligne par page (une VAC a des pages de texte
+ *  qui ne se caleront jamais). Les pages entières courantes de la VAC lues sur ce poste, SANS calage, sauf celles jugées « pas un plan » dans Cartes (cause
+ *  not-a-map : le lecteur seul ne distingue pas une page de texte) : leur nombre sur la DERNIÈRE ligne VAC calée (`more` : { n, at }, la ligne groupée de rowHtml,
+ *  son lien sur la première de ces pages dans Maintenance › Cartes) ; rien à zéro, rien quand aucune feuille n'est calée (la cause de la VAC le dit). */
+function vacMore(rows, read, icao) {
+  const vac = rows.filter(r => r.kind === 'VAC' && r.lay);
+  if (!vac.length || read?.state !== 'ok' || !Array.isArray(read.pages)) return;
+  const left = read.pages.filter(p => p?.state === 'current' && Array.isArray(p.genres) && p.genres.includes('VAC') && p.drawing !==
+      'plan' && !p
+      .georef && p.cause !== 'not-a-map' && typeof p.sha256 === 'string' && Number.isInteger(p.page)).sort((x, y) => x.page - y.page),
+    n = new Set(left.map(p => `${p.sha256}:${p.page}`)).size;
+  if (n) vac[vac.length - 1].more = {
+    n,
+    at: {
+      icao,
+      sha: left[0].sha256,
+      page: left[0].page
+    }
+  };
 }
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */
 const MAX_PLAIN = 7;
@@ -483,6 +506,7 @@ export async function foldData(A, side, icao, p, localP) {
       rows: got
     });
   }
+  vacMore(rows, pages, icao);
   // « gardée sur ce poste » se relit de l'index à chaque lecture du bloc : une page de l'index EST la carte (son fichier lu ici, filePages). Jamais d'une variable de la
   // session seule : revenir sur la page la redit (le relais, 17/12, sur le Mac de l'utilisateur : LFRN, K1881)
   for (const r of [...rows, ...subs.flatMap(s => s.rows)]) r.here = filePages(pages, r.url, r.cycle).length > 0;
@@ -904,7 +928,11 @@ export function rowHtml(r, said = false, rep = null) {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
-  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
+  // la ligne groupée des autres pages de la VAC (vacMore), juste sous sa dernière feuille : l'encre ordinaire, le lien vers cette VAC dans Cartes, aucun geste
+  const more = r.more ? `<li class="mp-fl-row" data-vac-more="${r.more.n}">${chartsAnchor(tt(plural(S.ctx?.lang?.() || 'fr', r.more.n, TX.flPagesUncal), {
+    n: r.more.n
+  }), r.more.at)}</li>` : '';
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>${more}`;
 }
 
 /** Le geste de keptState sur la ligne d'une carte (l'ergonome, 19 déc. 2026 : un geste, une place — la ligne de la carte, pas celle du tour de piste) : « Réessayer » relit
