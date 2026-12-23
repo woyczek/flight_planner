@@ -143,15 +143,17 @@
       'not-found': ['Dépôt introuvable à cette adresse.', 'Repository not found at this address.',
         'Unter dieser Adresse wurde kein Repository gefunden.', 'No se encuentra ningún repositorio en esta dirección.'
       ],
-      'not-empty': ['Le dossier data/ existe déjà et n’est pas vide : il est laissé tel quel.',
-        'The data/ folder already exists and is not empty: it is left as it is.',
-        'Der Ordner data/ existiert bereits und ist nicht leer: Er bleibt unverändert.',
-        'La carpeta data/ ya existe y no está vacía: se deja tal cual.'
+      // {a} : le libellé EXACT du bouton de la reprise (T.adopt), tel qu'il est à l'écran : le geste que la phrase nomme y est offert (la carte est redessinée après l'échec)
+      'not-empty': [
+        'Des données existent déjà sur ce poste : elles sont laissées telles quelles. Pour continuer avec elles, choisissez « {a} ».',
+        'Data already exists on this workstation: it is left as it is. To go on with it, choose “{a}”.',
+        'Auf diesem Rechner gibt es bereits Daten: Sie bleiben unverändert. Um damit weiterzumachen, wählen Sie „{a}“.',
+        'Ya hay datos en este puesto: se dejan tal cual. Para continuar con ellos, elija «{a}».'
       ],
-      'no-git': ['Git n’est pas installé sur cet ordinateur : utilisez l’archive des données.',
-        'Git is not installed on this computer: use the data archive.',
-        'Git ist auf diesem Rechner nicht installiert: Verwenden Sie das Datenarchiv.',
-        'Git no está instalado en este equipo: use el archivo de datos.'
+      'no-git': ['Git n’est pas installé sur cet ordinateur : installez-le (git-scm.com), puis recommencez.',
+        'Git is not installed on this computer: install it (git-scm.com), then try again.',
+        'Git ist auf diesem Rechner nicht installiert: Installieren Sie es (git-scm.com) und versuchen Sie es erneut.',
+        'Git no está instalado en este equipo: instálelo (git-scm.com) y vuelva a intentarlo.'
       ],
       url: ['L’adresse du dépôt manque ou n’est pas valide (elle ne doit contenir ni mot de passe ni jeton).',
         'The repository address is missing or not valid (it must not contain a password or a token).',
@@ -159,6 +161,14 @@
         'Falta la dirección del repositorio o no es válida (no debe contener contraseña ni token).'
       ]
     },
+    // le succès d'une récupération ou d'une reprise : une phrase CONSTANTE de l'écran (le `message` du lanceur porte le nom de la branche du dépôt distant, un texte non fiable, et le nom interne du dossier)
+    cloneOk: ['Les données sont récupérées.', 'The data has been fetched.', 'Die Daten wurden geholt.',
+      'Los datos se han recuperado.'
+    ],
+    adoptOk: ['Les données de ce poste sont reprises dans le dépôt.', 'This computer’s data has been taken into the repository.',
+      'Die Daten dieses Rechners wurden in das Repository übernommen.',
+      'Los datos de este equipo se han retomado en el repositorio.'
+    ],
     // un autre dépôt que celui des données : la confirmation se fait là où le lanceur la pose (blackWhere : la fenêtre noire du lanceur, ou le poste du lanceur pour un appareil relié)
     remoteOther: ['Autre dépôt que celui des données : le changement se confirme {w}.',
       'Another repository than the data one: the change is confirmed {w}.',
@@ -1129,7 +1139,9 @@
     n
   });
   /** L'échec d'un « Récupérer » ou d'un « Reprendre » : la phrase du `reason` fermé du lanceur, sinon « … n’a pas abouti. Le détail est … » ; jamais son texte. */
-  const gitRefused = (c, t, r, act) => typeof r?.reason === 'string' && Object.hasOwn(T.gitReason, r.reason) ? t(T.gitReason[r.reason]) :
+  const gitRefused = (c, t, r, act) => typeof r?.reason === 'string' && Object.hasOwn(T.gitReason, r.reason) ? t(T.gitReason[r.reason], {
+      a: t(T.adopt)
+    }) :
     refusalLine(c, t, r, act === 'gitClone' ? 'clone' : 'adopt');
   const refused = (c, t, r, act, cause) => !r || r.status === 404 ? t(T.launcherOld) : refusalLine(c, t, r, act, cause);
   /** Actions des cartes du lanceur. */
@@ -1352,16 +1364,22 @@
       say('access', t(act === 'gitAdopt' && needsConfirm(body.url, 'adopt') ? T.confirmWait : T.gitWorking), 'warn');
       const r = await setup(act === 'gitClone' ? 'clone' : 'adopt', body);
       r0.querySelectorAll('button').forEach(x => x.disabled = false);
-      // réussi : la phrase constante du lanceur ; échoué : jamais son texte (message, journal de git) mais le `reason` fermé, dit par l'écran
-      say('access', [!r || r.status === 404 ? t(T.launcherOld) : r.ok ? r.message || t(T.saved) : gitRefused(c, t, r, act), confirmOpen(
-          r) ? t(T.confirmOpen) : ''].filter(Boolean).join(' '), r?.ok ?
-        'ok' : 'err');
+      // réussi : une phrase constante de l'écran (jamais le `message` du lanceur : il porte le nom de la branche, non fiable) ; échoué : jamais son texte (message, journal de git) mais le `reason` fermé, dit par l'écran
+      const text = !r || r.status === 404 ? t(T.launcherOld) : r.ok ? t(act === 'gitClone' ? T.cloneOk : T.adoptOk) : gitRefused(c, t,
+        r, act);
+      say('access', [text, confirmOpen(r) ? t(T.confirmOpen) : ''].filter(Boolean).join(' '), r?.ok ? 'ok' : 'err');
       if (r?.ok) {
         await c.redetect?.();
-        c.notify(r.message || t(T.saved), 'ok');
-        // carte redessinée depuis le nouvel état, le compte rendu du lanceur y reste lisible
+        c.notify(text, 'ok');
+        // carte redessinée depuis le nouvel état, le compte rendu y reste lisible
         await again();
-        return say('access', r.message || t(T.saved), 'ok');
+        return say('access', text, 'ok');
+      }
+      // des données existent déjà : la carte est redessinée d'après l'état (data/ sans dépôt : la porte de la reprise), pour que le geste que la phrase nomme y soit offert
+      if (r?.reason === 'not-empty') {
+        await c.redetect?.();
+        await again();
+        say('access', text, 'err');
       }
       return;
     }

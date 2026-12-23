@@ -24209,17 +24209,20 @@ def k2878(c):
         'access': ['Accès refusé : identifiant, mot de passe, jeton ou clé incorrect, ou accès au dépôt pas encore donné.', 'Access refused: wrong user name, password, token or key, or access to the repository not granted yet.',
                    'Zugriff verweigert: Benutzername, Passwort, Token oder Schlüssel falsch, oder der Zugriff auf das Repository wurde noch nicht erteilt.', 'Acceso denegado: identificador, contraseña, token o clave incorrectos, o acceso al repositorio aún no concedido.'],
         'not-found': ['Dépôt introuvable à cette adresse.', 'Repository not found at this address.', 'Unter dieser Adresse wurde kein Repository gefunden.', 'No se encuentra ningún repositorio en esta dirección.'],
-        'not-empty': ['Le dossier data/ existe déjà et n’est pas vide : il est laissé tel quel.', 'The data/ folder already exists and is not empty: it is left as it is.', 'Der Ordner data/ existiert bereits und ist nicht leer: Er bleibt unverändert.', 'La carpeta data/ ya existe y no está vacía: se deja tal cual.'],
-        'no-git': ['Git n’est pas installé sur cet ordinateur : utilisez l’archive des données.', 'Git is not installed on this computer: use the data archive.', 'Git ist auf diesem Rechner nicht installiert: Verwenden Sie das Datenarchiv.', 'Git no está instalado en este equipo: use el archivo de datos.'],
+        'not-empty': ['Des données existent déjà sur ce poste : elles sont laissées telles quelles. Pour continuer avec elles, choisissez « Reprendre data/ dans ce dépôt ».', 'Data already exists on this workstation: it is left as it is. To go on with it, choose “Take data/ into this repository”.',
+                      'Auf diesem Rechner gibt es bereits Daten: Sie bleiben unverändert. Um damit weiterzumachen, wählen Sie „data/ in dieses Repository übernehmen“.', 'Ya hay datos en este puesto: se dejan tal cual. Para continuar con ellos, elija «Retomar data/ en este repositorio».'],
+        'no-git': ['Git n’est pas installé sur cet ordinateur : installez-le (git-scm.com), puis recommencez.', 'Git is not installed on this computer: install it (git-scm.com), then try again.', 'Git ist auf diesem Rechner nicht installiert: Installieren Sie es (git-scm.com) und versuchen Sie es erneut.', 'Git no está instalado en este equipo: instálelo (git-scm.com) y vuelva a intentarlo.'],
         'url': ['L’adresse du dépôt manque ou n’est pas valide (elle ne doit contenir ni mot de passe ni jeton).', 'The repository address is missing or not valid (it must not contain a password or a token).', 'Die Adresse des Repositorys fehlt oder ist ungültig (sie darf weder Passwort noch Token enthalten).', 'Falta la dirección del repositorio o no es válida (no debe contener contraseña ni token).']}
     act_name = {'gitClone': ['La récupération des données', 'Fetching the data', 'Das Abholen der Daten', 'La obtención de los datos'],
                 'gitAdopt': ['La reprise des données de ce poste', 'Taking over this computer’s data', 'Das Übernehmen der Daten dieses Rechners', 'La toma de los datos de este equipo']}
-    for state, act, reasons in (('absent', 'gitClone', ['access', 'not-found', 'not-empty', 'no-git', 'url', 'zz-new', None]), ('plain', 'gitAdopt', ['access', 'url', 'zz-new', None])):
+    for state, act, reasons in (('absent', 'gitClone', ['access', 'not-found', 'no-git', 'url', 'zz-new', None, 'not-empty']), ('plain', 'gitAdopt', ['access', 'url', 'zz-new', None])):
         remote['state'] = state
         remote['repo'] = False
         c.open('settings?card=access', docs=LEVEL3, trigram='ABC')
         c.until(f"!!document.querySelector('[data-act={act}]')", timeout=10000, what=f'the door of {act}')
         for rs in reasons:
+            if rs == 'not-empty':      # data/ is there now: the launcher says so, the door is redrawn with the gesture of the take-up
+                remote['state'] = 'plain'
             git['reply'] = {'ok': False, 'message': leak, 'log': leak, **({'reason': rs} if rs else {})}
             c.js("() => { document.querySelector('[data-card=access] [data-msg]').textContent = '' }")
             c.tap(f'[data-act={act}]')
@@ -24227,14 +24230,31 @@ def k2878(c):
             want = REASON[rs][i] if rs in REASON else f"{act_name[act][i]} {ok_[i]}. {detail}"
             c.eq(norm(c.text('[data-card=access] [data-msg]')), norm(want), f'{act}, reason {rs}: the sentence of the screen, never the text received', what=f'{act} {rs}')
             c.eq('LANCEUR-TEXTE' in c.text('body') or 'secret.txt' in c.text('body'), False, 'and the path of the workstation is nowhere on the screen', what=f'no leak {act} {rs}')
+            if rs == 'not-empty':
+                c.until("!!document.querySelector('[data-act=gitAdopt]')", timeout=8000, what='the gesture the sentence names is offered on the same card')
+                c.eq(norm(c.text('[data-act=gitAdopt]')), norm(['Reprendre data/ dans ce dépôt', 'Take data/ into this repository', 'data/ in dieses Repository übernehmen', 'Retomar data/ en este repositorio'][i]), 'and it carries the exact label that the sentence quotes', what='adopt label')
+    # the SUCCESS of the clone and of the take-up: a sentence of the screen, never the message of the launcher (it carries the name of the branch of the remote repository: untrusted text, and the internal name of the folder)
+    evil = '<img src=x onerror=window.__pwn=1>'
+    OKS = {'gitClone': ['Les données sont récupérées.', 'The data has been fetched.', 'Die Daten wurden geholt.', 'Los datos se han recuperado.'],
+           'gitAdopt': ['Les données de ce poste sont reprises dans le dépôt.', 'This computer’s data has been taken into the repository.', 'Die Daten dieses Rechners wurden in das Repository übernommen.', 'Los datos de este equipo se han retomado en el repositorio.']}
+    for state, act in (('absent', 'gitClone'), ('plain', 'gitAdopt')):
+        remote['state'] = state
+        c.open('settings?card=access', docs=LEVEL3, trigram='ABC')
+        c.until(f"!!document.querySelector('[data-act={act}]')", timeout=10000, what=f'the door of {act}')
+        git['reply'] = {'ok': True, 'message': f'data/ est un clone du dépôt (branche {evil}) : 3 fichier(s) du poste repris', 'branch': evil}
+        c.tap(f'[data-act={act}]')
+        c.until("!!document.querySelector('[data-card=access] [data-msg]') && document.querySelector('[data-card=access] [data-msg]').textContent.trim() !== '' && !/En cours|In progress|Wird|En curso|…/.test(document.querySelector('[data-card=access] [data-msg]').textContent)", timeout=8000, what=f'{act}: the success is said')
+        c.wait(600)
+        c.eq(norm(c.text('[data-card=access] [data-msg]')), norm(OKS[act][i]), f'{act}: the success sentence of the screen, not the message of the launcher', what=f'{act} success')
+        c.eq(c.js("() => [document.querySelectorAll('[data-card=access] img').length, window.__pwn === undefined, document.body.textContent.includes('data/ est un clone')]"), [0, True, False], 'a branch name with « < »: drawn nowhere as markup, and the message of the launcher is not on the screen', what=f'{act} untrusted branch')
     src = (ROOT / 'frame' / 'settings' / 'launcher.js').read_text(encoding='utf-8')
     gone = [x for x in ('plan?.message', 'r?.saved?.message', 'ck.message', 'r.sync.message', "(r?.message || '')") if x in src]
     c.eq(gone, [], 'the five sites no longer read the text of the launcher', what='sources')
     # the table of the sites that still read `.message`, CLOSED (it only shrinks): upCheck, the keys, the folder, and the SUCCESS of the clone and the take-up (a constant sentence of the launcher; never on failure)
-    allowed = ("p.message || ''", 'r?.message || o.fail', "r?.message || ''", 'r.ok ? r.message ||', 'c.notify(r.message ||', "say('access', r.message ||")
+    allowed = ("p.message || ''", 'r?.message || o.fail', "r?.message || ''")
     sites = [ln.strip() for ln in src.split('\n') if re.search(r'\.message\b', ln)]
     stray = [ln[:90] for ln in sites if not any(a in ln for a in allowed)]
-    c.eq((stray, len(sites) <= 6), ([], True), 'the sites of launcher.js that still read `.message` are a closed table (6: upCheck, the keys, the folder, the success of the clone and of the take-up ×3): it only shrinks', what='.message table')
+    c.eq((stray, len(sites) <= 3), ([], True), 'the sites of launcher.js that still read `.message` are a closed table (3: upCheck, the keys, the folder; the clone and the take-up read none, their success is a sentence of the screen): it only shrinks', what='.message table')
     c.check_errors()
 
 
