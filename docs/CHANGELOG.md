@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, the ATIS of the flight's networks: read through the frame's one feed reader (ctx.feeds.read), never fetched by Fuel itself; a second read within the publisher's period asks nothing (K2693).
 
 - Published site and tutorials: the download link was missing. The overview (fr, en) has a "Download" button at the top and in step 1 of "Start", and the installation, Mac and Linux and update tutorials (fr, en, de, es) link the download page instead of "the one you were given": the list of versions on GitHub, the most recent at the top. One address, `DOWNLOAD` in `docs/site/build.py`, whose check refuses any other download address; the file name examples no longer carry a version number.
 

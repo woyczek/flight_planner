@@ -5099,6 +5099,29 @@ def _atis_open(c, networks):
     wait_rows(c, 'arr')
 
 
+@case('K2693', 'Fuel, the ATIS of the flight\'s networks read through the ONE reader of the frame (ctx.feeds.read, frame/lib/net_feeds.js): « Lire la météo » just '
+      'after the opening read asks the IVAO and VATSIM feeds NOTHING more — the copy of the frame serves it; Fuel never fetches the feeds itself', 'K', tags=('fuel', 'weather'),
+      designs=('standard',), screens=False, langs4=False,
+      rule="The user, 23 Dec 2026, through the relay: « Cette donnée est très chère. on limite au maximum les impacts sur les serveurs upstream. Bloquant. »; Frame's common "
+           "reader (50a32070b1); invented feeds (_atis_feeds); red before: each « Lire la météo » fetched both whole feeds again")
+def k2693(c):
+    route_metar(c, {'LFML': (310, 12)})
+    st = _atis_feeds(c, ['MARSEILLE INFORMATION F', 'RWY IN USE 13R'], ivao_lines=['LFML_TWR'])
+    _atis_open(c, {'vatsim': True, 'ivao': True})
+    line = f'{FUEL} [data-proc="arr"] [data-rwyprob] [data-atisline=vatsim]'
+    c.until(f"!!document.querySelector('{line}')", timeout=20000, what='the ATIS line, read at the opening of the step')
+    c.settle()
+    first = sorted(u.split('/')[2] for u in st['calls'])
+    c.eq(first, ['api.ivao.aero', 'data.vatsim.net'], 'the opening: one read of each feed', what='opening')
+    c.js(f"document.querySelector('{FUEL} [data-do=wx]').click()")  # « Lire la météo » reads the ATIS again (atisRead(true))
+    c.wait(2500)
+    c.settle()
+    c.eq(sorted(u.split('/')[2] for u in st['calls']), first, 'the gesture just after: no request more, the copy of the frame (red before: both feeds fetched again)',
+         what='gesture')
+    c.ok(c.js(f"!!document.querySelector('{line}')"), '', 'the ATIS line still said')
+    c.check_errors()
+
+
 @case('F152', 'Procedures: the runway in use from the ATIS of the flight\'s networks, its gesture the only one (the wind suggestion only without an ATIS '
       'runway; SOG-0325), its letter, QNH and wind; the traps of the survey give no runway; an offline company reads nothing; an ATIS over 90 min is not said',
       'F', tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,

@@ -10085,11 +10085,6 @@ async function sendFlight() {
 }
 
 // ---------------------------------------------------------------- l'ATIS des réseaux du vol (SOG-0090, second lot)
-/** Les deux flux publics que la suite lit déjà (la couche ATC de la Carte, le plan de vol du compte rendu) : aucun hôte neuf. */
-const ATIS_FEEDS = {
-  ivao: 'https://api.ivao.aero/v2/tracker/whazzup',
-  vatsim: 'https://data.vatsim.net/v3/vatsim-data.json'
-};
 /** Une lecture de moins de cinq minutes sert telle quelle (l'étape rouverte) ; « Lire la météo » la refait. */
 const ATIS_FRESH_MS = 5 * 60e3;
 /** Les réseaux du vol (SOG-0090, Q-0038 : « ceux de la compagnie du vol ») : ceux que la compagnie courante — celle du vol, que
@@ -10105,18 +10100,15 @@ async function flightNetworks(s = S) {
     id = s.ctx.identity || {};
   return ['ivao', 'vatsim'].filter(k => n[k] === true && String(id[k] || '').trim());
 }
-/** Un flux public par ctx.net, réduit à ce qui porte une ATIS (indicatif, lettre, heure, lignes) : ni nom ni identifiant de personne
- *  n'est gardé ; null hors ligne ou en erreur. */
-async function atisFeed(url, net, s = S) {
+/** Un flux public par le lecteur UNIQUE du cadre (ctx.feeds.read, frame/lib/net_feeds.js : la copie tenue pour la période de l'éditeur,
+ *  zéro demande page cachée ; « Cette donnée est très chère », l'utilisateur, 23 déc. 2026 — Carburant ne demande plus rien lui-même), réduit à
+ *  ce qui porte une ATIS (indicatif, lettre, heure, lignes) : ni nom ni identifiant de personne n'est gardé ; null hors de l'état « ok ». */
+async function atisFeed(net, s = S) {
   try {
     if (gone(s)) return null; // SOG-0317 : jamais une lecture lancée pour un Carburant quitté
-    const r = await s.ctx.net.fetch(url, {
-      headers: {
-        accept: 'application/json'
-      }
-    });
-    if (!r.ok || r.headers?.get?.('x-sog-offline') || r.headers?.get?.('x-sog-unreachable')) return null;
-    const j = await r.json();
+    const r = await s.ctx.feeds.read(net),
+      j = r?.state === 'ok' ? r.json : null;
+    if (!j) return null;
     return net === 'vatsim' ? {
       atis: (Array.isArray(j?.atis) ? j.atis : []).map(a => ({
         callsign: a?.callsign,
@@ -10202,7 +10194,7 @@ async function arrInfoKeep() {
 }
 async function atisRead(force = false) {
   const s = S;
-  if (!s?.ctx?.net?.fetch || s.atisBusy || (!force && s.atis && Date.now() - s.atis.at < ATIS_FRESH_MS)) return;
+  if (typeof s?.ctx?.feeds?.read !== 'function' || s.atisBusy || (!force && s.atis && Date.now() - s.atis.at < ATIS_FRESH_MS)) return;
   s.atisBusy = true;
   try {
     // SOG-0317 : chaque étape relit l'état qu'elle a reçu ; Carburant quitté entre-temps, la lecture s'ignore
@@ -10210,7 +10202,7 @@ async function atisRead(force = false) {
       feeds = {};
     if (gone(s)) return;
     await Promise.all(nets.map(async n => {
-      feeds[n] = await atisFeed(ATIS_FEEDS[n], n, s);
+      feeds[n] = await atisFeed(n, s);
     }));
     if (S !== s) return;
     s.atis = {
