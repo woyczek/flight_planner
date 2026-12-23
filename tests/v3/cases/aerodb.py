@@ -37152,3 +37152,35 @@ def k2663(c):
                 c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: nothing held, ONE request, nothing broken', what=name)
     finally:
         RJ.commit_outputs = real_commit
+
+@case('K2644', 'The online version (no launcher, no access) says what WORKS and what needs the computer (the ergonomist, 23 Dec 2026, a first complete quote was made behind the wall: example sheet C172, LFBO to LFBD, the block, the level decision; the old sentence « pour regarder / pour préparer un vol, installez la suite » was false): `AeroDB.baseAbsent()` in the state `noaccess` writes, in the four languages, that the QUOTE is made here along a straight line and that calculating a route, with the airways, the departures and the arrivals, needs the suite installed on a computer; the words of the old sentence (« pour regarder », « to prepare a flight ») are gone; the gesture « Comment installer la suite » stays, unchanged',
+      'K', tags=('aerodb', 'base-absent'), static=True,
+      rule="the ergonomist, 23 Dec 2026: « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur » (the first proposal « le devis marche ici… la base aéronautique et vos données » was refused: a workshop word for a newcomer, « vos données » is vague), adjusted to the exact fact of what is missing online (Features' reading: 7 example sheets and the aerodromes shipped with the suite work; the route engine, the base by zone, the procedures do not)")
+def k2644(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src +
+              "\nconst api = { state: () => Promise.resolve({ state: 'noaccess' }), offline: { zones: () => Promise.resolve([]) }, publication: () => Promise.resolve(null) };"
+              "\nwindow.AeroDBBaseAbsent(api, null).then(r => process.stdout.write(JSON.stringify(r)));")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    text = o.get('text') or []
+    c.eq(len(text), 4, 'the sentence is written in the four languages', what='four')
+    want = (('Version en ligne', 'le devis marche ici', 'en ligne droite', 'calculer une route, avec les voies aériennes, les départs et les arrivées', 'installez la suite sur un ordinateur'),
+            ('Online version', 'the quote works here', 'along a straight line', 'calculate a route, with the airways, the departures and the arrivals', 'install the suite on a computer'),
+            ('Online-Version', 'Die Berechnung funktioniert hier', 'auf der Geraden', 'eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren', 'installieren Sie die Suite auf einem Computer'),
+            ('Versión en línea', 'el cálculo funciona aquí', 'en línea recta', 'calcular una ruta, con las aerovías, las salidas y las llegadas', 'instale la suite en un ordenador'))
+    gone = ('pour regarder', 'pour préparer un vol', 'for looking around', 'to prepare a flight', 'zum Ansehen', 'einen Flug vorzubereiten', 'para mirar', 'para preparar un vuelo')
+    for lang, t, words in zip(('fr', 'en', 'de', 'es'), text, want):
+        c.eq([w for w in words if w not in t], [], f'{lang}: the sentence says what works and what needs the computer', what=f'words {lang}')
+        c.eq([w for w in gone if w.lower() in t.lower()], [], f'{lang}: the words of the old sentence are gone', what=f'gone {lang}')
+    act = o.get('action') or {}
+    c.eq((act.get('label'), act.get('newTab')), (['Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)'], True), 'the gesture « How to install the suite » stays, in a new tab', what='gesture')
+

@@ -19732,7 +19732,7 @@ Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(
   .then(r => process.stdout.write(JSON.stringify(r)));"""
     out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
     online = out[0] or {}
-    c.eq(online.get('text', [''])[0], 'Version en ligne : pour regarder. Pour préparer un vol, installez la suite sur un ordinateur.', 'no launcher and no access: the online sentence', what='online')
+    c.eq(online.get('text', [''])[0], 'Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.', 'no launcher and no access: the online sentence', what='online')
     act = online.get('action') or {}
     c.eq((act.get('label'), act.get('newTab'), act.get('href')),
          (['Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)'], True,

@@ -15,11 +15,12 @@
       'Keine Luftfahrtbasis: Sie wird auf einem Rechner mit Starter erstellt.',
       'Ninguna base aeronáutica: se construye en un equipo con el lanzador.'
     ],
-    // en ligne (ni lanceur ni accès réglé) : pour regarder ; la base se prépare sur un ordinateur
-    online: ['Version en ligne : pour regarder. Pour préparer un vol, installez la suite sur un ordinateur.',
-      'Online version: for looking around. To prepare a flight, install the suite on a computer.',
-      'Online-Version: zum Ansehen. Um einen Flug vorzubereiten, installieren Sie die Suite auf einem Computer.',
-      'Versión en línea: para mirar. Para preparar un vuelo, instale la suite en un ordenador.'
+    // en ligne (ni lanceur ni accès réglé) : le devis marche (fiches d'exemple, terrains embarqués, ligne droite) ; le calcul d'une route (voies aériennes, départs et arrivées) se fait sur un ordinateur ; rien sur la météo tant qu'elle n'est pas établie (l'ergonome, 23 déc. 2026, à la place de « pour regarder »)
+    online: [
+      'Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.',
+      'Online version: the quote works here, along a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.',
+      'Online-Version: Die Berechnung funktioniert hier, auf der Geraden. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.',
+      'Versión en línea: el cálculo funciona aquí, en línea recta. Para calcular una ruta, con las aerovías, las salidas y las llegadas, instale la suite en un ordenador.'
     ]
   };
   // le geste en ligne : la notice d'installation (elle n'existe qu'en français et en anglais : de et es l'ouvrent en anglais, et le disent)

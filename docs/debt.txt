@@ -377,3 +377,5 @@ documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées j
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
 
 documentation | docs/technique/EAIP_POLAND_HTML_REUSE.md | new | Readers: document shared subsection IndSub/Poland ENR sources and source-context metadata; first registration/acquisition remain owner gates; EPWA SID/STAR/RNP require a shared physical-column/coordinate-annex variant (EAIP_POLAND_HTML_REUSE.md). LFSB unchanged.
+
+documentation | frame/aerodb/base_absent.js | changed | Aide de Carburant, de Données, de Maintenance et du pilote (16 fichiers, 4 langues) : la phrase de la version en ligne n'est plus « pour regarder » ; elle dit « le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur »
