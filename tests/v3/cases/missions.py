@@ -19343,7 +19343,7 @@ def n319(c):
       'N', tags=('missions',), designs=('standard',), screens=False,
       rule='SOG-0826 lots L3 and L4 (briefs of 23/12; the ergonomist\'s rule of the occupations, 23/12): one definition of « libre » for the Week '
       'and for « Affecter cette mission »; freeOn(weeks, dayMs, { occupied, lang, config, at }) → [{ pilot, covers, pieces: [{ cat, short, label, '
-      'hours, whole, color }] }]; free = a piece of a slot of a category that opens a mission theme left uncovered for at least CONFLICT_MS (2 h, the measure '
+      'hours, whole, color }] }]; free = a piece of a slot of a category that opens a mission theme left uncovered for at least OCCUPY_MS (2 h, the measure '
       'of the ergonomist, 23/12), a take-off possible that day; covers = [at, at + 2 h[ inside such a slot and '
       'touched by no occupation; those covering at first, then by the hour of the first slot then trigram, MAX_PILOTS = 200, OCC_MAX = '
       '5000; no `busy` kept (alpha: no backward compatibility); a change of this form replays the cases of « Affecter »')

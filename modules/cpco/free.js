@@ -29,7 +29,7 @@
 //       · lang : 'fr' | 'en' | 'de' | 'es' ou 0..3 — la langue des mots (short, label, hours d'une journée entière) ;
 //       · config : le document config/disponibilites.json tel que lu (facultatif : les catégories de la compagnie, sinon celles de la V2) ;
 //       · at : l'instant du décollage, en ms (facultatif) ; un nombre qui n'est pas fini (NaN, un texte, absent) vaut « pas d'heure ».
-//       Libre (décision de l'ergonome du 23/12, avec sa MESURE) = il reste un morceau DÉCOUVERT d'au moins CONFLICT_MS (deux heures) des
+//       Libre (décision de l'ergonome du 23/12, avec sa MESURE) = il reste un morceau DÉCOUVERT d'au moins OCCUPY_MS (deux heures) des
 //       plages d'une catégorie qui ouvre un thème de mission (dispos.js opensMission), et un décollage de deux heures peut y commencer
 //       ce jour-là. Les plages qui ouvrent un thème bout à bout s'additionnent (18–19Z « Pour tout » + 19–20Z « Vol exercice » : deux
 //       heures) ; les occupations aussi ; une plage qui passe minuit compte entière (22:00Z → 01:30Z : libre le jour de 22:00Z, pas le
@@ -40,12 +40,12 @@
 //       libellé entier ; hours : « 18–22Z », « 18:30–22Z », « 0–1:30Z », « 22–24Z », ou le mot de la journée entière (« journée »,
 //       « all day », « ganztägig », « todo el día ») ; whole : vrai pour une journée entière ; color : le jeton de couleur du groupe
 //       (« var(--sog-ok) »…), jamais une couleur d'un fichier.
-//       covers : vrai quand [at, at + CONFLICT_MS[ est ENTIER dans les plages qui ouvrent un thème et n'est touché par aucune
+//       covers : vrai quand [at, at + OCCUPY_MS[ est ENTIER dans les plages qui ouvrent un thème et n'est touché par aucune
 //       occupation — le morceau découvert qui contient `at` commence au plus tard à `at` et va jusqu'à `at` + deux heures au moins. Bornes
 //       [début, fin[ partout (une plage 18–22Z rend disponible à 20:00Z, deux heures pile, pas à 20:30Z ; une occupation qui finit à
 //       18:00Z ne touche pas 18:00Z) ; une plage qui passe minuit compte entière (22:00Z → 02:00Z : disponible à 23:00Z). Sans `at`, ou
 //       `at` hors du jour : false pour tous. Exemple : plage 18–22Z sans occupation : disponible à 19:00Z, pas à 21:00Z.
-//   CONFLICT_MS : deux heures (2 × 3 600 000 ms), exporté ici — la durée d'une mission et la mesure de « libre ».
+//   OCCUPY_MS : deux heures (2 × 3 600 000 ms), exporté ici — la durée d'une mission et la mesure de « libre ».
 //       Ordre : ceux qui couvrent `at` d'abord, puis les autres libres du jour ; dans chaque groupe, par l'heure de la première plage du
 //       jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
 //
@@ -63,9 +63,9 @@ export const MAX_PILOTS = 200;
 /** Les intervalles d'occupation lus au plus pour UN pilote : cinq mille (occupationsOf en rend quelques-uns par jour). */
 export const OCC_MAX = 5000;
 
-// CONFLICT_MS de missions/assigned.js : import à poser dès l'accord de Création
+// OCCUPY_MS de missions/assigned.js (Création, 951519c6be, pas encore sur cette base) : import à poser dès l'accord de Création
 /** Deux heures : ce qu'occupe une mission, et la mesure de « libre » (un morceau découvert d'au moins cette durée). */
-export const CONFLICT_MS = 2 * 3600e3;
+export const OCCUPY_MS = 2 * 3600e3;
 
 /** Les mots de l'écran que porte ce contrat, [fr, en, de, es] : la journée entière (celui de « Mes disponibilités »). */
 export const TX = {
@@ -177,19 +177,19 @@ export function gapsOf(ranges, spans, cats) {
 }
 
 /** Un morceau découvert rend-il libre le jour day : deux heures au moins, et un décollage de deux heures peut y commencer ce jour-là. */
-const freeGap = (g, day) => g.b - g.a >= CONFLICT_MS && g.a < day + DAY && g.b - CONFLICT_MS >= day;
+const freeGap = (g, day) => g.b - g.a >= OCCUPY_MS && g.a < day + DAY && g.b - OCCUPY_MS >= day;
 
-/** LA règle (ergonome, 23/12, avec sa mesure) : libre = un morceau découvert d'au moins CONFLICT_MS des plages qui ouvrent un thème.
+/** LA règle (ergonome, 23/12, avec sa mesure) : libre = un morceau découvert d'au moins OCCUPY_MS des plages qui ouvrent un thème.
  *  spans : les occupations du pilote, triées par from (spansOf). Avec day et model (la semaine relue) : les plages entières, et un
  *  décollage possible ce jour-là ; sans eux, les morceaux du jour (pieces) seuls. */
 export function isFreeDay(pieces, spans, cats, day, model) {
   const whole = Number.isFinite(day) && model,
     gaps = gapsOf(whole ? rangesOf(model) : pieces, spans, cats);
-  return whole ? gaps.some(g => freeGap(g, day)) : gaps.some(g => g.b - g.a >= CONFLICT_MS);
+  return whole ? gaps.some(g => freeGap(g, day)) : gaps.some(g => g.b - g.a >= OCCUPY_MS);
 }
 
-/** Disponible à l'heure at (dans le jour day) : [at, at + CONFLICT_MS[ entier dans un morceau découvert. */
-const coversAt = (gaps, at, day) => at >= day && at < day + DAY && gaps.some(g => g.a <= at && at + CONFLICT_MS <= g.b);
+/** Disponible à l'heure at (dans le jour day) : [at, at + OCCUPY_MS[ entier dans un morceau découvert. */
+const coversAt = (gaps, at, day) => at >= day && at < day + DAY && gaps.some(g => g.a <= at && at + OCCUPY_MS <= g.b);
 
 /** L'heure courte de la V2 (hShort de shared/dispos_timeline.js) : « 18 », « 8:30 », « 0 » ; minuit du lendemain : « 24 ». */
 function hShort(ms, day) {

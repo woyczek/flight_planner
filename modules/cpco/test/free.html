@@ -150,9 +150,9 @@
     occupied: OCC
   }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON + DAY).length === 0);
 
-  // ---- L4 : la mesure (décision de l'ergonome du 23/12, sur objection) — libre = un morceau découvert d'au moins CONFLICT_MS (2 h) ;
-  // disponible à l'heure at = [at, at + CONFLICT_MS[ entier dans une plage qui ouvre un thème, touché par aucune occupation
-  ck('CONFLICT_MS : deux heures, visible dans le contrat', F.CONFLICT_MS === 2 * 3600e3, F.CONFLICT_MS);
+  // ---- L4 : la mesure (décision de l'ergonome du 23/12, sur objection) — libre = un morceau découvert d'au moins OCCUPY_MS (2 h) ;
+  // disponible à l'heure at = [at, at + OCCUPY_MS[ entier dans une plage qui ouvre un thème, touché par aucune occupation
+  ck('OCCUPY_MS : deux heures, visible dans le contrat', F.OCCUPY_MS === 2 * 3600e3, F.OCCUPY_MS);
   const one = (ranges, occupied, at) => F.freeOn({
     ABC: doc('ABC', ranges)
   }, MON, {

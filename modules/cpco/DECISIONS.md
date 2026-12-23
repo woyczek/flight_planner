@@ -33,7 +33,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   slot covers it and no occupation does. The intervals are computed ONCE, by `occupationsOf` of Missions (the reader of an assignment
   line is theirs); `free.js` only reads them again (own keys, finite numbers, from < to, 5 000 per pilot) and sorts them.
 - **23 Dec 2026 — L4: the MEASURE of « libre »** (the ergonomist, on the objection of the coordinator: one hour left is not a free
-  pilot): free = an uncovered piece of at least `CONFLICT_MS` (two hours, the time a mission occupies its pilot); available at `at` =
-  [at, at + two hours[ uncovered. The slots are taken whole (a slot across midnight is not cut for the measure). `CONFLICT_MS` is
-  declared in `free.js` until Création agrees to its import from Missions.
+  pilot): free = an uncovered piece of at least `OCCUPY_MS` (two hours, the time a mission occupies its pilot); available at `at` =
+  [at, at + two hours[ uncovered. The slots are taken whole (a slot across midnight is not cut for the measure). `OCCUPY_MS` is
+  declared in `free.js` until Création agrees to its import from Missions (`modules/missions/assigned.js` exports it, 951519c6be).
 
