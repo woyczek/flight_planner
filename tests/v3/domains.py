@@ -759,7 +759,7 @@ RULES = [
     ('tools/regen_jobs.py', ['K3271', 'I49'], 'The same question asked while it runs JOINS it (one job, no place more, a stop by one page does not cut the others); a question signs nothing without a cause or from the opening of a screen (31 Dec 2026)'),
     ('tools/regen_jobs.py', ['I8', 'K408', 'K1461', 'K3366', 'K1462', 'K1470', 'K1471', 'K1472', 'K1473', 'K1474', 'K1475', 'K1476', 'K1477', 'L250', 'D372', 'A250', 'I', 'K1548', 'K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1665', 'K1666', 'K1667', 'K1870', 'K1871', 'K1999', 'K2157', 'K2158', 'K2159', 'K2211', 'K2213', 'K2529', 'K1555', 'K1764', 'K1766', 'K1776', 'K2900', 'K2520', 'K2521', 'K2524', 'K3363'], "the launcher's jobs base (Data module): the lanes (SOG-0841: the reads beside a long job)"),
     ('tools/regen_pair.py', ['K2520', 'K2524', 'K3363'], "the pair of the click on an aerodrome: the ground beside the procedures (the ergonomist, 23 Dec 2026)"),
-    ('tools/host_gate.py', ['K2522', 'K2523', 'K2524'], "the gate per host of the launcher: one request at a time to the SIA, the chart of a gesture first"),
+    ('tools/host_gate.py', ['K2522', 'K2523', 'K2524', 'K2659'], "the gate per host of the launcher: one request at a time to the SIA, the chart of a gesture first"),
     ('tools/outbound.py', ['K2522', 'K2523', 'K2524'], "the one opener of the launcher, where the gate per host is taken"),
     ('tools/weather_keep.py', ['K407', 'K2680', 'K3069'], "the keeper of the world forecast: at most one edition by 6 h, restarts included"),
     ('tools/regen_answer.py', ['K2080', 'K2081'], "the launcher: the answer of a QUESTION inside the response of its POST (answer: true), bounded"),

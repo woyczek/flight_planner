@@ -16,6 +16,10 @@ RÈGLE :
   fois) et rend la porte avec la dernière.
 · Transparente pour tout le reste : outbound garde l'User-Agent, les lignes de console, les erreurs et les redirections ; net_guard (le réseau
   coupé du lanceur d'essai) agit plus bas, au niveau de la connexion, inchangé.
+· LIMITES (Sécurisation) : la porte est celle de l'hôte de DÉPART (urlsplit) ; une requête vers un autre hôte, redirigée vers le SIA, n'est pas
+  comptée (les redirections sont bornées par la table de net_hosts). Ce n'est pas un contrôle de sécurité : un hôte voisin n'a pas de porte.
+  La ré-entrance va par l'identifiant du fil ; un fil neuf qui reprend l'identifiant d'un fil mort, dont la réponse n'est pas fermée, passe
+  sans attendre jusqu'à HOLD_S : borné, bénin.
 
 Bibliothèque standard seulement ; rien ici ne touche le réseau."""
 import threading
@@ -119,8 +123,8 @@ def gate_of(url):
 
 
 class _Held:
-    """Une réponse qui rend la porte à sa fin : le dernier octet lu, close(), la sortie d'un `with`, ou son oubli (le ramasse-miettes).
-    Tout le reste est celui de la réponse d'urllib."""
+    """Une réponse qui rend la porte à sa fin : le dernier octet lu (read, read1, readline, readlines, readinto, l'itération), close(), la sortie
+    d'un `with`, ou son oubli (le ramasse-miettes). Tout le reste est celui de la réponse d'urllib. Sans fin ni fermeture, la porte expire après HOLD_S."""
 
     def __init__(self, resp, gate, token):
         self._resp, self._gate, self._token, self._done = resp, gate, token, False
@@ -142,6 +146,32 @@ class _Held:
             self._release()
         return data
 
+    def _call(self, name, *a, **k):
+        """Une lecture de la réponse ; la porte est rendue sur une erreur et à la fin (rien de lu : b'', 0 ou [])."""
+        try:
+            data = getattr(self._resp, name)(*a, **k)
+        except BaseException:
+            self._release()
+            raise
+        if not data:
+            self._release()
+        return data
+
+    def read1(self, *a, **k):
+        return self._call('read1', *a, **k)
+
+    def readline(self, *a, **k):
+        return self._call('readline', *a, **k)
+
+    def readinto(self, *a, **k):
+        return self._call('readinto', *a, **k)
+
+    def readlines(self, *a, **k):
+        try:
+            return self._resp.readlines(*a, **k)      # jusqu'à la fin, sauf une borne `hint` : rendue dans les deux cas, la suite se lit sans porte
+        finally:
+            self._release()
+
     def close(self):
         try:
             self._resp.close()
@@ -156,7 +186,7 @@ class _Held:
         return False
 
     def __iter__(self):
-        return iter(self._resp)
+        return iter(self.readline, b'')      # ligne à ligne, la porte rendue à la dernière
 
     def __getattr__(self, name):
         return getattr(self._resp, name)

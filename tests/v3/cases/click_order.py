@@ -485,3 +485,58 @@ def k2524(c):
     c.eq(got, {'marks': 'ok', 'overlaps': 0, 'asked again': [], 'B vac before A docs left': True, 'B ground before A procedures': True, 'A before B': True,
                'all done': ['A ground done', 'A procedures done', 'A vac kept', 'B ground done', 'B procedures done', 'B vac kept']},
          'one request at a time to the SIA, nothing asked twice, the VAC of B first, the ground of B beside, A resumed before B', what='bench')
+
+
+# ------------------------------------------------------------------------------------------------------------------- K2659 : la porte rendue à la fin, quelle que soit la lecture
+@case('K2659', 'The gate of a SIA host is given back at the end of the answer whatever the way it is read (read, read1, readline, readinto, readlines, '
+      'the iteration), on an error of the read, and by its time bound when the answer is never read to its end nor closed (tools/host_gate._Held); '
+      'the gate is taken by another thread, as a second request would',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, remark r3 on f878e88d01: « un lecteur qui boucle sur readline/readinto/read1 et ne ferme pas la tient jusqu\'à la fermeture ou HOLD_S »')
+def k2659(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import host_gate as G
+    url = 'https://' + sorted(G._serial())[0] + '/x'
+
+    def other_waits(g):
+        """The time another thread waits for the gate (it gives it back at once)."""
+        out = []
+
+        def run():
+            t0 = time.monotonic(); tok = g.take(False); out.append(time.monotonic() - t0); g.release(tok)
+        t = threading.Thread(target=run); t.start(); t.join(10)
+        return out[0] if out else 99.0
+
+    def held(body):
+        g = G.gate_of(url)
+        return G._Held(io.BytesIO(body), g, g.take(False)), g
+    ends = {}
+    for name, use in (('read', lambda r: (r.read(3), r.read(100), r.read(100))), ('read1', lambda r: (r.read1(100), r.read1(100))),
+                      ('readline', lambda r: (r.readline(), r.readline(), r.readline())), ('readinto', lambda r: (r.readinto(bytearray(100)), r.readinto(bytearray(100)))),
+                      ('readlines', lambda r: r.readlines()), ('iter', lambda r: list(r))):
+        r, g = held(b'one\ntwo\n')
+        use(r)
+        ends[name] = other_waits(g) < 1.0
+        r.close()
+    c.eq(ends, {k: True for k in ends}, 'the gate is given back at the end of the answer, for every way of reading it', what='end')
+
+    class Bad(io.BytesIO):
+        def readline(self, *a):
+            raise OSError('cut')
+    g = G.gate_of(url)
+    r = G._Held(Bad(b'x'), g, g.take(False))
+    try:
+        r.readline()
+    except OSError:
+        pass
+    w = other_waits(g)
+    c.ok(w < 1.0, round(w, 2), 'an error of the read gives the gate back', 'given back on an error', what='error')
+    saved = G.HOLD_S, G.WAIT_S
+    G.HOLD_S, G.WAIT_S = 0.8, 5.0
+    try:
+        keep = G._Held(io.BytesIO(b'never read'), g, g.take(False))
+        w = other_waits(g)
+    finally:
+        G.HOLD_S, G.WAIT_S = saved
+    c.ok(0.4 < w < 3.0, round(w, 2), 'an answer never read nor closed holds the gate until HOLD_S only (0.8 s here)', 'expired at HOLD_S', what='expiry')
+    keep.close()
