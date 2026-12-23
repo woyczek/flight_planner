@@ -13325,6 +13325,46 @@ def k2880(c):
     c.check_errors()
 
 
+@case('K2885', 'The Map on a device without a base: where the notes of the sheet are not shown (390, default position) the floating note carries AeroDB\'s SHORT answer with its gesture and stays until the gesture; where they are shown (1280, or the sheet dragged up) no floating note, the block is in the notes', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026, final): the Map has no text of its own for the missing base; the floating note is AeroDB\'s baseAbsent() as it answers (its sentence and « Indiquer mon terrain habituel »), said once per visit, kept until the gesture or the cross, withdrawn when the notes are shown or the base is ready')
+def k2885(c):
+    import json as _json, re as _re, urllib.parse as _up
+
+    def launcher(route):
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=_json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(_re.compile(r'/__setup/'))
+    c.context.route(_re.compile(r'/__setup/'), launcher)
+    f = _nf_flight()   # LFXC → LFXD, two points with their positions (invented aerodromes)
+    f['route']['points'] = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    c.open('maps', docs=fdocs(f), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=15000, what='the block of the base in the notes')
+    note = "() => [...document.querySelectorAll('#fNotes .f-note')].filter(n => /Base aéronautique/.test(n.textContent)).map(n => ({ text: n.querySelector('span').textContent.replace(/[ \\t\\n]+/g, ' ').trim(), btn: n.querySelector('[data-act]')?.textContent.trim() || '' }))"
+    if c.width < 1000:
+        c.wait(500)
+        got = c.js(note)
+        c.eq(got, [{'text': 'Base aéronautique pas encore construite sur ce poste.', 'btn': 'Indiquer mon terrain habituel'}], 'the short answer of AeroDB, with its gesture', what='floating note')
+        c.wait(8000)
+        c.eq(len(c.js(note)), 1, 'a note with a button does not go away by itself (still there after 8 s)', what='kept')
+        c.shot(f'K2885_note_kept_{c.width}.png')
+        # the sheet dragged up (a real pointer drag): the notes are shown, the floating note goes, the block is there
+        c.drag('.mp-grip', -300)
+        pos = c.js("() => [document.querySelector('[data-sheet]')?.dataset.sheet, window.__mp.S.sh.pos]")
+        r = c.js("() => { const n = document.querySelector('[data-module=maps] .mp-notes'), b = document.querySelector('[data-module=maps] .mp-notes [data-nobase]'); return { h: n ? Math.round(n.getBoundingClientRect().height) : -1, block: !!b && b.getBoundingClientRect().height > 0 } }")
+        c.shot(f'K2885_sheet_dragged_{c.width}.png')
+        c.ok(pos[1] == 'expanded' and r['h'] > 0 and r['block'], str([pos, r]), 'dragged up: the sheet is expanded, the notes have a height, the block of the base is visible', what='drag')
+        c.eq(c.js(note), [], 'the notes are shown: the floating note is withdrawn', what='withdrawn')
+    else:
+        c.wait(1500)
+        c.eq(c.js(note), [], 'the notes are shown: no floating note', what='no note')
+        c.ok(c.js("() => !!document.querySelector('[data-module=maps] [data-nobase] a, [data-module=maps] [data-nobase] button')"), '', 'the block with its gesture is there', what='block')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

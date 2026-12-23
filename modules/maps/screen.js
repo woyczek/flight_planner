@@ -318,6 +318,32 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
   S.noted[k] = true;
   S.ctx.notify?.(text, kind, o);
 }
+/** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
+ *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
+ *  par visite (la variable du module survit au remontage de la Carte) et se retire seule quand les notes sont affichées ou quand la base est prête. */
+let baseSaid = false;
+const BASE_KEY = 'maps-nobase';
+export async function baseNote() {
+  const me = S;
+  if (!S?.ctx?.notify) return;
+  const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded';
+  if (!S.baseAb || shown) return S.ctx.dismissNote?.(BASE_KEY);
+  if (baseSaid) return;
+  const ab = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.()).catch(() => null);
+  if (S !== me || !ab?.text || baseSaid) return;
+  baseSaid = true;
+  S.ctx.notify(tt(ab.text), 'warn', {
+    key: BASE_KEY,
+    ...(ab.action ? {
+      action: {
+        label: tt(ab.action.label),
+        run: () => {
+          location.hash = ab.action.href;
+        }
+      }
+    } : {})
+  });
+}
 /** Notes de la feuille (SPEC § 7.6) : la progression du vol, puis les manques, puis l'information ; écrites seulement si elles
  *  changent. */
 export function writeNotes() {
@@ -412,6 +438,7 @@ export async function status() {
     const st = await read,
       now = await a.state?.().catch(() => null);
     if (!S) return;
+    S.baseAb = null; // redit plus bas si la base est toujours absente
     const rs = a.readStatus?.();
     if (rs?.pending > 0) { // une lecture lente ou tenue : dite, et redite toutes les 2 s tant qu'elle dure (le compte à rebours)
       warn.push(readLine(rs));
@@ -440,7 +467,6 @@ export async function status() {
         S.baseAb = ab && ab.state !== 'stale' ? ab : null;
         if (S.baseAb) {
           warn.push('<div data-nobase-slot></div>');
-          noteOnce('noBase', tt(ab.text));
           // sa conséquence ici, ligne propre de la Carte sous le bloc (l'ergonome, 21 déc. 2026 : info retirée, remise ailleurs)
           warn.push(`<p class="f-muted" data-routeonly>${esc(tt(TX.routeOnly))}</p>`);
         }
@@ -475,6 +501,8 @@ export async function status() {
     if (!S) return;
     soft.push(`<p>${esc(tt(TX.direct))}${ba?.state === 'online' ? '' : ` <button type="button" class="f-btn" data-go="fuel?focus=route">${esc(tt(TX.directGo))}</button>`}</p>`);
   }
+  S.baseNote = baseNote;
+  baseNote(); // la note flottante de la base absente : dite, ou retirée
   const html = empty.join('');
   S.warnHtml = warn.join('');
   S.softHtml = soft.join('');

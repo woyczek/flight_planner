@@ -294,6 +294,8 @@ function onSheetSettled() {
   S.sheetBusyAt = 0; // la taille est arrêtée : le prochain dessin relit si la vue sort de ce qui est lu
   sheetFit(); // une vue d'une autre taille : la moitié change (un jeton changé relance la feuille, puis ce passage)
   fitTitle(); // une autre largeur : le titre reprend ses éléments, ou en perd (SOG-0792)
+  S.baseNote?.
+    (); // la feuille agrandie montre les notes (le bloc de la base y est) : la note flottante se retire ; réduite, elle revient dite une fois
   S.onSheetPos?.(S.sh.pos); // le volet ouvert (par un geste ou par le code) : le suivi du vol se replie (SOG-0363)
   const key = [S.box, S.dbodyEl, S.profBox].map(e => `${e.clientWidth}x${e.clientHeight}`).join(' ') +
     ` ${S.sh.pos} ${document.documentElement.classList.contains('f-land')}`;
