@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Pages workflow: the Git LFS objects of develop and v3 are kept in the Actions cache, so a run with no new image asks nothing of the LFS server (228 MB a run before); a pointer file left in a tree or in the site stops the run before it publishes.
 
 ## [6.0.0-alpha.7] — 2026-12-24
 

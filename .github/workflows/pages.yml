@@ -9,6 +9,21 @@
 # quota) ; la publication d'avant est reprise tant qu'elle vient du dernier run ; aucun appareil ne demande rien hors de
 # la grille de son vol ; ne fait jamais échouer le déploiement. Toutes les 6 h en plus des poussées (runs de GFS 00, 06, 12, 18 Z, disponibles 4 h après environ ;
 # GitHub ne lance les tâches planifiées que depuis la branche par défaut).
+# Images Git LFS (23 déc. 2026, quota LFS du mois épuisé : une exécution téléchargeait 228 Mo, 93 de develop et 135 de
+# v3, à chaque poussée ET quatre fois par jour) : les deux branches sont extraites SANS leurs images
+# (GIT_LFS_SKIP_SMUDGE), les objets LFS de chacune sont gardés dans le cache des Actions (clé = empreinte de la liste
+# `git lfs ls-files -l`) ; clé retrouvée : rien n'est demandé au serveur LFS (`git lfs checkout`, local) ; clé neuve :
+# le cache le plus proche est repris et `git lfs pull` ne prend que les objets qui manquent. Un fichier-pointeur resté
+# dans l'arbre ou dans le site ARRÊTE l'exécution avant la publication : jamais un site publié sans ses images.
+# Droits : `contents: read` pour tout le workflow ; `pages: write` et `id-token: write` pour le seul job « deploy ».
+# Portée d'un cache des Actions : la branche qui l'a écrit, plus la branche par défaut du dépôt. Une poussée qui
+# apporte une image neuve la télécharge donc pour sa branche, et la planification (branche par défaut) une fois encore
+# pour la sienne : l'économie est « plus jamais tout », pas « une seule fois ». Tant que le quota LFS du mois est
+# épuisé et que les caches sont vides, TOUT déploiement échoue (avant de publier) : la première exécution doit tout
+# prendre une fois. Le jeton de l'extraction est retiré de la configuration git dès que les images sont là.
+# Actions : RESTENT À ÉPINGLER par SHA, toutes les cinq, sur un SHA PROUVÉ chez l'éditeur (l'étiquette, puis le commit
+# qu'elle pointe) : deploy-pages d'abord (il porte id-token: write), puis checkout, cache, upload-pages-artifact,
+# setup-python. Un SHA non prouvé n'est pas écrit ici (Sécurisation, 23 déc. 2026).
 # Réglage à faire une fois : Settings › Pages › Source : « GitHub Actions » ; Settings › Environments › github-pages :
 # branches autorisées : develop et v3.
 name: Pages (appli)
@@ -20,8 +35,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -29,19 +42,72 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: V2 (develop)
-        uses: actions/checkout@v4
+      - name: V2 (develop), sans ses images
+        uses: actions/checkout@v4      # à épingler par SHA
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
         with:
           ref: develop
           path: v2
-          lfs: true
-      - name: V3 (v3)
-        uses: actions/checkout@v4
+      - name: V3 (v3), sans ses images
+        uses: actions/checkout@v4      # à épingler par SHA
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
         with:
           ref: v3
           path: v3
-          lfs: true
-      - uses: actions/setup-python@v5
+      - name: Liste des objets LFS de chaque branche (la clé des caches)
+        run: |
+          set -euo pipefail
+          for d in v2 v3; do
+            git -C "$d" lfs ls-files -l | cut -d' ' -f1 | sort -u > "lfs-$d.txt"
+            echo "$d : $(wc -l < "lfs-$d.txt") objets LFS"
+          done
+      - name: Cache des objets LFS de la V2
+        id: lfs_v2
+        uses: actions/cache@v4      # à épingler par SHA
+        with:
+          path: v2/.git/lfs
+          key: lfs-v2-${{ hashFiles('lfs-v2.txt') }}
+          restore-keys: lfs-v2-
+      - name: Cache des objets LFS de la V3
+        id: lfs_v3
+        uses: actions/cache@v4      # à épingler par SHA
+        with:
+          path: v3/.git/lfs
+          key: lfs-v3-${{ hashFiles('lfs-v3.txt') }}
+          restore-keys: lfs-v3-
+      - name: Images LFS (le serveur n'est sollicité que pour les objets absents du cache)
+        env:
+          HIT_V2: ${{ steps.lfs_v2.outputs.cache-hit }}
+          HIT_V3: ${{ steps.lfs_v3.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          pointers() {      # les fichiers de $1 (hors .git) qui sont encore un pointeur LFS : au plus 512 octets, première ligne = la signature
+            find "$1" -name .git -prune -o -type f -size -2 -exec sh -c 'head -n 1 "$1" | grep -q -x "version https://git-lfs.github.com/spec/v1"' _ {} \; -print
+          }
+          take() {      # $1 dossier, $2 « true » si la clé exacte du cache a été retrouvée
+            if [ "$2" = "true" ]; then
+              echo "$1 : cache complet, rien n'est demandé au serveur LFS"
+              git -C "$1" lfs checkout
+            else
+              echo "$1 : objets neufs, seuls ceux qui manquent sont pris"
+              git -C "$1" lfs pull
+            fi
+            git -C "$1" lfs fsck --objects      # chaque objet présent et entier (un cache abîmé ou incomplet arrête ici)
+            left=$(pointers "$1")
+            if [ -n "$left" ]; then
+              echo "::error::$1 : $(echo "$left" | wc -l) image(s) LFS encore à l'état de pointeur (quota LFS ou cache incomplet) : rien n'est publié"
+              echo "$left" | head -n 20
+              exit 1
+            fi
+          }
+          take v2 "$HIT_V2"
+          take v3 "$HIT_V3"
+          for d in v2 v3; do      # le jeton de l'extraction ne sert plus : la construction qui suit ne l'a pas
+            git -C "$d" config --local --unset-all http.https://github.com/.extraheader || true
+          done
+      - uses: actions/setup-python@v5      # à épingler par SHA
         with:
           python-version: '3.12'
       - name: Construire le site (V2 à la racine, V3 sous /v3/)
@@ -62,15 +128,30 @@ jobs:
             rsvg-convert -w $s -h $s v2/assets/favicon-flight.svg -o _site/assets/app-$s.png
             rsvg-convert -w $s -h $s v3/assets/favicon-flight.svg -o _site/v3/assets/app-$s.png
           done
-      - uses: actions/upload-pages-artifact@v3
+      - name: Aucun fichier-pointeur LFS dans le site (sinon rien n'est publié)
+        run: |
+          set -euo pipefail
+          pointers() {      # les fichiers de $1 (hors .git) qui sont encore un pointeur LFS : au plus 512 octets, première ligne = la signature
+            find "$1" -name .git -prune -o -type f -size -2 -exec sh -c 'head -n 1 "$1" | grep -q -x "version https://git-lfs.github.com/spec/v1"' _ {} \; -print
+          }
+          bad=$(pointers _site)
+          if [ -n "$bad" ]; then
+            echo "::error::fichiers-pointeurs LFS dans le site : rien n'est publié"
+            echo "$bad" | head -n 20
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v3      # à épingler par SHA
         with:
           path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v4      # à épingler par SHA
