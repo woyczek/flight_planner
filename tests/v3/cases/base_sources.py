@@ -6042,3 +6042,37 @@ def k2555(c):
             c.eq((own, reached), (200, ['net']), 'the workstation itself keeps its own ceiling (512 MiB): 100 MiB is not refused for it', what='workstation')
     finally:
         L.frame_batch, L.frame_net, L.data_sync.run, L.registry_bridge, L.DATA = saved
+
+
+@case('K2556', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 5): GET /__setup/lnmperf-folder and /__setup/lnmperf, open to a paired device of the local network, no longer say the absolute folder of the workstation (it holds the name of the Windows account) nor the folders found on it — the folder is cleaned (« data », « ~ »), the suggestions are empty; the workstation itself still reads both whole',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, item 5: « GET /__setup/lnmperf-folder et /__setup/lnmperf (public=\'lan\') rendent à un appareil appairé des chemins absolus du poste (compte Windows). Correctif : restreindre au poste, ou nettoyer. » The callers (frame/aerodb/lnmperf.js: the passage reads `folder` as a key and shows it, the card offers the suggestions to the workstation that can write the setting) need the routes on a paired device: cleaned, not restricted.')
+def k2556(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    saved = (L.DATA, L.LNMPERF_STATE, L.nosim_dirs.home)
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            root = Path(td)
+            home = root / 'home'
+            (home / 'Documents' / 'Little Navmap Files').mkdir(parents=True)
+            folder = root / 'sheets'
+            folder.mkdir()
+            (folder / 'invented.lnmperf').write_text('<x/>', encoding='utf-8')
+            L.DATA, L.LNMPERF_STATE, L.nosim_dirs.home = str(root), str(root / '.lnmperf.json'), lambda: str(home)      # the fixture folder is under the data folder: « data » is what the cleaning says for it
+            (root / '.lnmperf.json').write_text(json.dumps({'folder': str(folder)}), encoding='utf-8')
+            got = {who: {r: _caps_request(L, 'GET', f'/__setup/{r}', **{who: True} if who else {}) for r in ('lnmperf-folder', 'lnmperf')} for who in ('', 'lan')}
+            own, dev = got[''], got['lan']
+            c.eq((own['lnmperf-folder'][0], own['lnmperf'][0], dev['lnmperf-folder'][0], dev['lnmperf'][0]), (200, 200, 200, 200),
+                 'both routes answer the workstation and the paired device (a paired phone reads the sheets: the routes stay open to it)', what='statuses')
+            c.eq((own['lnmperf-folder'][1]['folder'], own['lnmperf'][1]['folder'], own['lnmperf-folder'][1]['suggestions']),
+                 (str(folder), str(folder), [str(home / 'Documents' / 'Little Navmap Files')]), 'the workstation itself reads the folder and the suggestions whole', what='workstation')
+            shown = json.dumps(dev, ensure_ascii=False)
+            c.ok(str(root) not in shown and td not in shown and str(root).replace('\\', '\\\\') not in shown, shown[:300], 'no absolute path of the workstation in what a paired device reads')
+            c.eq((dev['lnmperf-folder'][1]['suggestions'], dev['lnmperf-folder'][1]['exists'], dev['lnmperf'][1]['files'][0]['name']), ([], True, 'invented.lnmperf'),
+                 'the folders found on the workstation are not offered to a device (it cannot set the folder: PUT is refused to it); the rest of the answer is the same', what='rest of the answer')
+            c.ok(dev['lnmperf-folder'][1]['folder'] != '' and dev['lnmperf-folder'][1]['folder'] == dev['lnmperf'][1]['folder'],
+                 (dev['lnmperf-folder'][1]['folder'], dev['lnmperf'][1]['folder']), 'the cleaned folder is not empty and is the same in both answers (the reader of the sheets keeps it as a key)')
+            c.eq(_caps_request(L, 'PUT', '/__setup/lnmperf-folder', json.dumps({'folder': str(folder)}).encode(), lan=True)[0], 403, 'a device still cannot set the folder', what='PUT refused')
+    finally:
+        L.DATA, L.LNMPERF_STATE, L.nosim_dirs.home = saved

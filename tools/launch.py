@@ -763,7 +763,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             if self.command == 'GET':
                 f = _read_json(nosim_dirs.state(LNMPERF_STATE)).get('folder') or ''
                 f = f if nosim_dirs.allowed(f) else ''      # lanceur d'essai : le dossier réglé sur le poste n'est pas dit ni lu
-                return self._json({'folder': f, 'exists': bool(f) and os.path.isdir(f), 'suggestions': lnmperf_suggestions()})
+                return self._json({'folder': _clean(f) if self._lan() else f, 'exists': bool(f) and os.path.isdir(f), 'suggestions': [] if self._lan() else lnmperf_suggestions()})      # un appareil appairé ne lit jamais un chemin du poste (compte Windows) : dossier nettoyé, aucune suggestion
             if self.command != 'PUT':
                 return self._json({'error': 'méthode refusée'}, 405)
             try:
@@ -793,7 +793,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if self.command == 'GET' and not name:
             files = [lnmperf_entry(os.path.join(folder, n)) for n in sorted(os.listdir(folder))
                      if LNMPERF_NAME.match(n) and os.path.isfile(os.path.join(folder, n))]
-            return self._json({'folder': folder, 'files': files})
+            return self._json({'folder': _clean(folder) if self._lan() else folder, 'files': files})
         if not LNMPERF_NAME.match(name or ''):
             return self._json({'error': 'nom refusé'}, 400)
         path = os.path.join(folder, name)
