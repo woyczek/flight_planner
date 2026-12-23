@@ -3583,7 +3583,7 @@
       /** Lieux qui répondent au texte (aérodromes, balises, points, VRP des zones ouvertes ; villes de ces zones et grandes
        *  villes du monde), dans cet ordre : code exact ; aérodrome à code OACI dont le nom commence par le texte ; ville
        *  (les plus peuplées d'abord) ; autre lieu dont le code ou le nom commence par le texte ; puis ceux qui le
-       *  contiennent. n au plus : [{ label, lat, lon, name, kind, code }]. */
+       *  contiennent. n au plus : [{ label, lat, lon, name, kind, code, nature? }] (`nature` : celle d'un aérodrome qui en porte une de la liste fermée, avec ou sans code OACI). */
       async find(text, n = 40) {
         const q = fold(text);
         if (q.length < 2) return [];
@@ -3613,7 +3613,10 @@
               lon: +x.lon,
               name: name || code,
               kind,
-              code: code || ''
+              code: code || '',
+              ...(kind === 'aerodrome' && natureKey(x.nature) ? {
+                nature: x.nature
+              } : {})
             });
           };
         for (const z of loaded.values()) {

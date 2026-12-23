@@ -39344,7 +39344,7 @@ def k2824(c):
 @case('K2970', "`AeroDB.proposal(ad, how)` → `{ shown, word }` — the rule of the closed terrains at ONE place, the same for the suggestion and for the Map's lens (the ergonomist through Features, 23 Dec 2026): a closed terrain is proposed by its code (`how` 'code') or its whole name ('exact'), never by a part of its name ('name', and any other word); `word` says its nature in four languages (« fermé », « plate-forme ULM »…), null for an ordinary terrain; the suggestion calls this same function (suggest.js writes no `ferme` of its own); the table of words is not handed over",
       'K', tags=('aerodb',), static=True,
       rule="Features through the relay, 23 Dec 2026: « la règle de nature n'existe qu'à UN endroit, chez toi … aerodb.proposal(ad, how) → { shown, word }, how valant 'name' ou 'code' »")
-def k2830(c):
+def k2970(c):
     import json
     import shutil
     import subprocess
@@ -39386,7 +39386,7 @@ def k2830(c):
 @case('K2971', "`AeroDB.coords(code)` carries the NATURE of the terrain in the place it returns when the record has one (Frame, 23 Dec 2026: the field of a terrain says « fermé » under it once a closed terrain is chosen, and reads `AeroDB.natureOf(place)`): the key (`ferme`, `ulm`…) for a terrain with a known nature, no `nature` key at all for an ordinary terrain or a word outside the closed list, and nothing else of the place changes",
       'K', tags=('aerodb',), static=True,
       rule="Frame through the relay, 23 Dec 2026: « aerodb.coords(code) (donc lookup) doit rendre nature dans place quand la fiche en porte une … champ absent pour un terrain ordinaire »")
-def k2831(c):
+def k2971(c):
     import json
     import shutil
     import subprocess
@@ -39423,7 +39423,7 @@ def k2831(c):
 @case('K2972', "`aerodb.firsAlong(points)` — the FIR that a route crosses (the pre-flight brief, 23 Dec 2026: without it a SIGMET with no drawn zone comes from the whole world; run under node on frame/aerodb/perimeter.js): the vertices in order, `{ lat, lon }` or `[lat, lon]`; each leg is read every 5 NM on the great circle; the FIR come in the order of the route, once each, the OFFICIAL FIR of the base first and the VATSIM boundaries only where the base holds none (`origin`, and the attribution only when one is used); the samples in no FIR are counted (`uncovered`: the ocean, a zone not built); a hole of a VATSIM FIR is not in it; bad points are refused; a route is read at most 2 000 times",
       'K', static=True, tags=('aerodb',),
       rule="the session « Paramètres devis et brief pré-vol » through the relay, 23 Dec 2026: « firsAlong(points), les FIR traversées par une route. Sans elle, les SIGMET sans zone tracée viennent du monde entier »")
-def k2832(c):
+def k2972(c):
     import json
     import shutil
     import subprocess
@@ -39482,3 +39482,42 @@ const view = r => r.ok ? [r.firs.map(f => f.code + ':' + f.origin), r.uncovered,
     c.eq(o['refused'], [{'ok': False, 'reason': 'points'}] * 7, 'no point, not a list, a latitude or a longitude out of range, not a number, 501 points, a malformed point: refused with `points`', what='refused')
     c.ok(o['long'][1] >= 0, o['long'], 'a very long route with a very fine step answers (at most 2 000 samples)', what='long')
     c.eq(o['bbox'], {'bbox': [0.5, 44.5, 3.5, 50.5], 'types': ['FIR']}, 'the base is asked for the FIR of the box of the route (a half degree wider), nothing else', what='bbox')
+
+
+@case('K2975', "`AeroDB.find(text)` carries the NATURE of an aerodrome in its answer when the record has one (Features through the relay, 23 Dec 2026: the lens of the Map takes its complements from `find` and passes them to `AeroDB.proposal`; without `nature` an ULM site without a code stays without its word and a CLOSED site without a code would be proposed by a part of its name): the key (`ferme`, `ulm`…) for a terrain with a known nature — with or without an ICAO code —, no `nature` key at all for an ordinary terrain or a word outside the closed list",
+      'K', tags=('aerodb',), static=True,
+      rule="Features through the relay, 23 Dec 2026: « les réponses d'aérodrome de aerodb.find ne portent PAS nature … poser nature: x.nature sur les réponses d'aérodrome de find ; un cas à toi, rouge d'abord »")
+def k2975(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, performance, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "vm.runInContext(fs.readFileSync('frame/aerodb/aerodb.js', 'utf8'), w);\n"
+              "const inForce = w.AeroDB.airacCycles(1)[0];\n"
+              "const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'];\n"
+              "const ads = [{ id: 'ZZ-1', name: 'Plaine Fermee Test', lat: 45.5, lon: 2.5, nature: 'ferme', type: 'AD' }, { id: 'ZZ-2', name: 'Plaine Ulm Test', lat: 45.6, lon: 2.6, nature: 'ulm', type: 'AD' }, { id: 'ZZ-3', name: 'Plaine Ordinaire Test', lat: 45.7, lon: 2.7, type: 'AD' }, { icao: 'LFXC', id: 'LFXC', name: 'Rennemont Test', lat: 45, lon: 2, nature: 'ferme', type: 'AD' }, { icao: 'LFXE', id: 'LFXE', name: 'Hautval Test', lat: 45.2, lon: 2.2, nature: 'ulm', type: 'AD' },\n"
+              "  { icao: 'LFXF', id: 'LFXF', name: 'Plainville Test', lat: 45.3, lon: 2.3, type: 'AD' }, { icao: 'LFXG', id: 'LFXG', name: 'Valmort Test', lat: 45.4, lon: 2.4, nature: 'ordinaire', type: 'AD' }];\n"
+              "const doc = (k, data) => ({ schema: 2, zone: 'fr', cycle: inForce, kind: k, data });\n"
+              "const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/${inForce}/${k}.json`, k === 'meta' ? { ...doc(k, {}), parserVersion: 38 } : k === 'aerodromes' ? doc(k, ads)\n"
+              "  : k === 'aeroindex' ? doc(k, { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type', 'nature'], rows: ads.filter(a => a.icao).map(a => [a.icao, a.name, a.lat, a.lon, 0, null, 0, 0, 'AD', a.nature || null]) }) : doc(k, [])]));\n"
+              "files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: inForce, prefixes: ['LF'], kb: {}, cells: {}, kinds: { [inForce]: kinds } } } };\n"
+              "const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };\n"
+              "const db = w.AeroDB.create({ reader, launcher: null, lnmperf: false, now: () => Date.parse(inForce + 'T12:00:00Z'), readWait: 200 });\n"
+              "(async () => { const out = {}; await db.coords('LFXC'); const row = x => ({ code: x.code, nature: x.nature ?? null, hasKey: 'nature' in x }); for (const q of ['Rennemont', 'Hautval', 'Plainville', 'Valmort', 'Plaine Fermee', 'Plaine Ulm', 'Plaine Ordinaire']) out[q] = (await db.find(q, 10)).filter(x => x.kind === 'aerodrome').map(row); process.stdout.write(JSON.stringify(out)); })();")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    why = str(o)[:300]
+    c.eq(o.get('Rennemont'), [{'code': 'LFXC', 'nature': 'ferme', 'hasKey': True}], why, 'a closed terrain with a code: `nature: ferme`', what='closed')
+    c.eq(o.get('Hautval'), [{'code': 'LFXE', 'nature': 'ulm', 'hasKey': True}], 'an ULM site with a code: `nature: ulm`', what='ulm')
+    c.eq(o.get('Plaine Fermee'), [{'code': 'ZZ-1', 'nature': 'ferme', 'hasKey': True}], 'a closed terrain WITHOUT a code: `nature: ferme` (the lens needs it to hide it)', what='closed no code')
+    c.eq(o.get('Plaine Ulm'), [{'code': 'ZZ-2', 'nature': 'ulm', 'hasKey': True}], 'an ULM site without a code: `nature: ulm` (its word)', what='ulm no code')
+    c.eq((o.get('Plainville'), o.get('Valmort'), o.get('Plaine Ordinaire')), ([{'code': 'LFXF', 'nature': None, 'hasKey': False}], [{'code': 'LFXG', 'nature': None, 'hasKey': False}], [{'code': 'ZZ-3', 'nature': None, 'hasKey': False}]),
+         'an ordinary terrain and a word outside the closed list: no `nature` key at all', what='ordinary')

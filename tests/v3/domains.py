@@ -671,6 +671,7 @@ RULES = [
     ('frame/aerodb/suggest.js', ['K2649'], 'the suggestion keeps a closed terrain out of its proposals (full code or full name finds it) and carries the nature of a proposal.'),
     ('frame/aerodb/aerodb.js', ['K2970'], 'AeroDB.proposal(ad, how): the rule of the closed terrains at one place, shared by the suggestion and the Map lens.'),
     ('frame/aerodb/aerodb.js', ['K2971'], 'AeroDB.coords(code) carries the nature of the terrain in the place it returns (the field of a terrain says closed under it).'),
+    ('frame/aerodb/aerodb.js', ['K2975'], 'AeroDB.find carries the nature of an aerodrome (with or without a code) in its answer.'),
     ('frame/aerodb/perimeter.js', ['K2972'], 'firsAlong(points): the FIR a route crosses (the base first, VATSIM only where the base holds none, with the attribution).'),
     ('frame/aerodb/aerodb.js', ['K2972'], 'aerodb.firsAlong(points) hands the route to perimeter.js.'),
     ('frame/aerodb/suggest.js', ['K2970'], 'the suggestion calls AeroDB.proposal (no rule of the closed terrains of its own).'),
