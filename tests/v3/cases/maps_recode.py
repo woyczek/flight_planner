@@ -13554,6 +13554,30 @@ def k2856(c):
     c.check_errors()
 
 
+@case('K2926', 'The distance graduations of the profile (10, 20…) sit UNDER the axis, on the line of the aerodrome names, and give way to a name: « 60 » beside « LFXD 66 NM » keeps its tick and loses its figure', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): the figures were drawn inside the trace, where the descent crossed them (« 60 » struck at the bottom right); under the axis, on the names line (the height of the cut does not grow); a graduation too near a name gives way: its figure is silent, its tick stays; general rule, no overlap of boxes, measured')
+def k2926(c):
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.geo", timeout=20000, what='the profile')
+    if c.width < 1000:
+        c.shot(f'K2926_normal_{c.width}.png')
+        c.drag('.mp-grip', -300)
+    c.wait(1200)
+    R = """() => { const S = window.__mp.S, g = S.geo, cv = S.pc, k = cv.width / cv.clientWidth, ctx = cv.getContext('2d'), yb = g.H - g.padB;
+      const mag = (x0, y0, x1, y1) => { const X0 = Math.max(0, Math.round(x0 * k)), Y0 = Math.max(0, Math.round(y0 * k)), w = Math.max(1, Math.round((x1 - x0) * k)), h = Math.max(1, Math.round((y1 - y0) * k)), d = ctx.getImageData(X0, Y0, w, h).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.abs(d[i] - 142) + Math.abs(d[i + 1] - 36) + Math.abs(d[i + 2] - 170) < 40) n++; return n };
+      return (g.ticks || []).map(t => { const x = window.MapsProfile.xOf(g, t.nm * 1852); return { nm: t.nm, below: mag(x - 9, yb + 6, x + 9, yb + 22), above: mag(x - 9, yb - 24, x + 9, yb - 8) } }) }"""
+    r = c.js(R)
+    shown = [t['nm'] for t in r if t['below'] > 2]
+    c.ok(r and all(t['above'] == 0 for t in r), str(r), 'no figure inside the trace: none above the axis')
+    c.ok(shown == ([10, 20, 30, 40, 50] if c.width < 500 else [10, 20, 30, 40, 50, 60]), str([shown, r]), 'the figures are under the axis; at 390 « 60 », next to « LFXD 66 NM », is silent (its tick stays), at 1280 there is room: all six')
+    c.shot(f'K2926_{"expanded" if c.width < 1000 else "wide"}_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

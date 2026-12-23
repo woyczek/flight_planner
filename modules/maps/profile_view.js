@@ -353,14 +353,22 @@ function paintProfile(ctx, pl, W, H) {
   ctx.fillStyle = '#8e24aa';
   ctx.font = '600 9px Arial,sans-serif';
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'bottom';
+  ctx.textBaseline = 'middle';
+  // les chiffres passent SOUS l'axe, sur la ligne des noms de terrains : le tracé ne les barre plus ; un chiffre trop près d'un nom (ou du chiffre posé avant lui) se tait,
+  // son trait reste (aucun chevauchement de boîtes, mesuré à la largeur du texte)
+  const sc = W < 500 ? .78 : 1,
+    ly = yb + 12 * sc;
+  let lastX1 = -Infinity;
   for (const m of ticks) {
-    const x = MapsProfile.xOf(g, m.nm * FT_NM);
+    const x = MapsProfile.xOf(g, m.nm * FT_NM),
+      hw = ctx.measureText(String(m.nm)).width / 2 + 3;
     ctx.beginPath();
-    ctx.moveTo(x, yb);
-    ctx.lineTo(x, yb - 6);
+    ctx.moveTo(x, yb - 4);
+    ctx.lineTo(x, yb + 4);
     ctx.stroke();
-    ctx.fillText(String(m.nm), x, yb - 7);
+    if (x - hw < lastX1 || (g.names || []).some(n => x + hw > n.x0 && x - hw < n.x1)) continue;
+    lastX1 = x + hw;
+    ctx.fillText(String(m.nm), x, ly);
   }
   // points des voies et balises à moins de 3 NM de la route : petit triangle et nom, 30 px au moins entre deux, jamais sur un
   // libellé d'espace ; une coupe basse (moins de 90 px de tracé) n'en a pas

@@ -1302,6 +1302,11 @@
         marks: placed.length,
         obstacles: obs.length
       },
+      names: placed.filter(q => q.row === 0).map(q =>
+        ({ // les boîtes des noms de la première rangée sous l'axe : les graduations de distance s'y taisent (profile_view.js)
+          x0: q.tx - q.w / 2,
+          x1: q.tx + q.w / 2
+        })),
       marks: placed.length, // V3 maps : points posés sous la coupe, et leur dernière ligne tient dans le cadre (axe des distances)
       axisOk: axisBottom <= H
     };
