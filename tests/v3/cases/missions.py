@@ -19591,7 +19591,7 @@ def n319(c):
     c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine, week 2026-W52 read')
     c.settle()
     c.eq([c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))")],
-         [['dispos:false', 'week:true']], 'the tabs: « Mes disponibilités » first, « Semaine » pressed', what='tabs')
+         [['dispos:false', 'week:true', 'journal:false']], 'the tabs: « Mes disponibilités » first, « Semaine » pressed, then « Journal » (L5)', what='tabs')
     if c.width < 760:
         c.eq(c.count(f'{CP} .cw-dow button'), 7, 'the row of the seven days', what='.cw-dow')
         c.eq(c.js(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d"), '0', 'today (Monday) is the day shown', what='day pressed')
