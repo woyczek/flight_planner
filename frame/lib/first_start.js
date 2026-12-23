@@ -19,13 +19,14 @@
   const TUTORIAL = 'device/tutorial.json',
     LEVEL = 'device/level.json',
     IDENTITY = 'device/identity.json',
-    HELP = 'device/help.json',
-    // LA MARQUE « CONFIGURÉ » lue par la RACINE du site (l'ergonome, 23 déc. 2026 : la présentation à la première visite, l'appli ensuite) : un MIROIR en localStorage de ce navigateur,
-    // posé quand l'identité a un trigramme OU un terrain habituel (quel que soit le chemin : le tutoriel fini, les Réglages après « Passer », un lien de compagnie), retiré quand elle n'a plus ni
-    // l'un ni l'autre, et par « Tout réinitialiser » (qui vide tout localStorage). La racine du site (index.html) en recopie le NOM et la VALEUR (un cas statique les compare) et ne fait que LIRE.
-    // `done` du tutoriel n'en est pas la preuve : « Passer » n'est pas configurer. La V2 partage l'origine : la clé est inoffensive pour elle, jamais lue ni écrite par son code.
-    CONFIGURED_KEY = 'sogFrame:configured',
-    CONFIGURED_VALUE = '1',
+    HELP = 'device/help.json';
+  // LA MARQUE « CONFIGURÉ » lue par la RACINE du site (l'ergonome, 23 déc. 2026 : la présentation à la première visite, l'appli ensuite) : un MIROIR en localStorage de ce navigateur,
+  // posé quand l'identité a un trigramme OU un terrain habituel (quel que soit le chemin : le tutoriel fini, les Réglages après « Passer », un lien de compagnie), retiré quand elle n'a plus ni
+  // l'un ni l'autre, et par « Tout réinitialiser » (qui vide tout localStorage). La racine du site (index.html) en recopie le NOM et la VALEUR (un cas statique les compare) et ne fait que LIRE.
+  // `done` du tutoriel n'en est pas la preuve : « Passer » n'est pas configurer. La V2 partage l'origine : la clé est inoffensive pour elle, jamais lue ni écrite par son code.
+  // (la clé en déclaration à part : le contrôle des clés de stockage, K2314, lit un nom posé seul ; elle est du préfixe « sogFrame: » de frame/lib/device_reset.js)
+  const CONFIGURED_KEY = 'sogFrame:configured';
+  const CONFIGURED_VALUE = '1',
     NEW_LEVEL = 1, // Découverte, pour un appareil neuf
     USED_LEVEL = 2; // Courant : le défaut d'avant, gardé par les appareils qui servaient déjà
 
