@@ -659,7 +659,7 @@ rellena el formulario sin enviarlo; revíselo y envíelo en el sitio. El botón 
 sitio no esté ajustada (módulo Sitio).
 
 **Mis últimos informes.** Plegados al final del primer paso, una línea por informe: toque uno para reabrirlo y
-modificarlo. «Nuevo informe» vuelve a empezar con un informe en blanco.
+modificarlo. «Nuevo informe» vuelve a empezar con un informe en blanco; si lo escrito no está guardado (igual al abrir otro informe), la pantalla pregunta antes si se descarta.
 
 ## El prerrelleno en detalle
 

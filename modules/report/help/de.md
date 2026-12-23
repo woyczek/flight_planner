@@ -52,7 +52,7 @@ starten Sie das Lesezeichen „→ Vol“: Es füllt das Formular aus, ohne es a
 der Website ab. Die Schaltfläche ist ausgegraut, solange die Adresse der Website nicht eingestellt ist (Modul Website).
 
 **Meine letzten Berichte.** Eingeklappt am Ende des ersten Schritts, eine Zeile je Bericht: Tippen Sie einen an, um ihn
-wieder zu öffnen und zu ändern. „Neuer Bericht“ beginnt mit einem leeren Bericht.
+wieder zu öffnen und zu ändern. „Neuer Bericht“ beginnt mit einem leeren Bericht; ist das Eingegebene nicht gespeichert (ebenso beim Öffnen eines anderen Berichts), fragt der Bildschirm zuerst, ob die Eingabe verworfen werden soll.
 
 ## Das Vorausfüllen im Einzelnen
 

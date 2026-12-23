@@ -50,7 +50,7 @@ form without submitting it; check it, then submit on the website. The button is 
 address is not set (Website module).
 
 **My last reports.** Folded at the end of the first step, one line per report: touch one to reopen and edit it. “New
-report” starts again from a blank report.
+report” starts again from a blank report; if what is typed is not saved (as when reopening another report), the screen first asks whether to discard it.
 
 ## Prefilling in detail
 

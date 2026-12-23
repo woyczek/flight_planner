@@ -702,6 +702,8 @@ def g16(c):
     c.page.select_option(fam, 'COMMERCIAL')
     c.until(f"{ser} === 'PASSENGERS'", timeout=5000, what='Commercial again')
     c.tap('[data-module="report"] [data-do="new"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the family chosen is unsaved work: « Nouveau CR » asks first (K2721)')
+    c.tap('.f-modal [data-ok]')
     c.tap('[data-module="report"] .f-steps button[data-step="1"]')
     c.until(f"{ser} === 'PASSENGERS'", timeout=5000, what='a new report after a Commercial one starts on « Passagers », never asking for freight first')
 
@@ -867,6 +869,8 @@ def g21(c):
     c.js("(() => { const d = document.querySelector('[data-module=report] details[data-recent]'); d.open = true; return true })()")
     c.until("!!document.querySelector('[data-module=report] [data-open=\"cr/reports/2026-11-10_TST_1.json\"]')", timeout=8000, what='the saved report listed')
     c.tap('[data-module="report"] [data-open="cr/reports/2026-11-10_TST_1.json"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the flight taken is unsaved work: opening another report asks first (K2722)')
+    c.tap('.f-modal [data-ok]')
     c.until("/Bravo Air/.test(document.querySelector('[data-crairline]')?.textContent || '')", timeout=6000, what='the heading says Bravo Air')
     c.until("(document.querySelector('[data-module=report] select[data-family]') || {}).value === 'HEMS'", timeout=8000, what='the report\'s family')
     c.wait(600)

@@ -110,6 +110,12 @@ const TX = {
   afterSaveFailed: L('CR enregistré, mais le vol en cours n\'a pas été clos', 'Report saved, but the current flight was not closed',
     'Bericht gespeichert, aber der aktuelle Flug wurde nicht abgeschlossen', 'Informe guardado, pero el vuelo actual no se cerró'),
   draftFailed: L('Brouillon non gardé', 'Draft not kept', 'Entwurf nicht gespeichert', 'Borrador no guardado'),
+  // un geste qui remplace le formulaire (Nouveau CR, rouvrir un CR) au-dessus de saisies non enregistrées : on demande d'abord
+  discardAsk: L('Ce compte rendu n\'est pas enregistré : ce qui est saisi sera perdu.',
+    'This report is not saved: what is typed will be lost.',
+    'Dieser Bericht ist nicht gespeichert: die Eingaben gehen verloren.', 'Este informe no está guardado: lo escrito se perderá.'),
+  discardOk: L('Abandonner la saisie', 'Discard it', 'Verwerfen', 'Descartar'),
+  discardStay: L('Continuer la saisie', 'Keep typing', 'Weiter eingeben', 'Seguir escribiendo'),
   newReport: L('Nouveau CR', 'New report', 'Neuer Bericht', 'Nuevo informe'),
   // SOG-0827 : le mot de la suite pour l'impression (shared/mission_core) ; l'impression du navigateur propose aussi le PDF
   print: L('PDF / Imprimer', 'PDF / Print', 'PDF / Drucken', 'PDF / Imprimir'),
@@ -428,9 +434,10 @@ function freshMission(fam = 'HEMS') {
   return m;
 }
 /** Brouillon écrit sur l'appareil (après un temps calme) : la mission, son chemin s'il est déjà enregistré, les sources. */
-function saveDraft() {
+function saveDraft(edit = true) {
   clearTimeout(S.draftTimer);
   const s = S;
+  if (edit) s.dirty = true; // des saisies que le CR enregistré n'a pas : un geste qui remplace le formulaire le demande d'abord (discardOk)
   s.draftTimer = setTimeout(() => Promise.resolve(s.ctx.data.put(DRAFT, {
     at: new Date().toISOString(),
     path: s.path,
@@ -445,6 +452,18 @@ function saveDraft() {
     s.draftWarned = true;
     s.ctx.notify(s.ctx.writeFailText?.(e, tt(TX.draftFailed), DRAFT) || tt(TX.draftFailed), 'err');
   }), 600);
+}
+/** Vrai si le formulaire peut être remplacé : rien de non enregistré, ou le pilote abandonne sa saisie (question du cadre, départ sur
+ *  « Continuer la saisie »). */
+async function discardOk() {
+  if (!S?.dirty) return true;
+  const s = S,
+    yes = await s.ctx.ask(tt(TX.discardAsk), {
+      ok: tt(TX.discardOk),
+      cancel: tt(TX.discardStay),
+      focus: 'no'
+    });
+  return S === s && yes;
 }
 /** Enregistre le CR : numéro attribué au premier enregistrement (V2 : crId, toutes familles), statistiques, auteur,
  *  enregistrement JSON daté ; le brouillon est effacé, l'écran passe en modification. */
@@ -496,6 +515,7 @@ async function save() {
   }
   if (!S) return;
   S.path = path;
+  S.dirty = false;
   S.saved = savedOf({
     ...prev,
     airline,
@@ -1568,8 +1588,10 @@ async function takeHandoff() {
   await S.ctx.data.remove(HANDOFF).catch(() => {});
   // { open: chemin } : rouvrir ce CR ; { fresh: true } : nouveau CR (dans la famille proposée), puis les valeurs
   // un `open` hors de cr/reports/ est refusé : le passage est effacé quand même, l'écran n'en montre rien de plus
-  if (h.open) return crOpenPath(h.open) ? openReport(crOpenPath(h.open)) : undefined;
+  if (h.open) return crOpenPath(h.open) && await discardOk() ? openReport(crOpenPath(h.open)) : undefined;
   if (h.fresh) {
+    if (!await discardOk()) return;
+    S.dirty = false;
     S.m = freshMission(FAMILIES[h.family] ? h.family : S.m.family);
     S.missionSeen = false;
     S.path = null;
@@ -1596,6 +1618,7 @@ async function openReport(path) {
   S.m = precClean(toZ(M.fillDefaults(mission, M.emptyMission(mission.family)))); // SOG-0516 : ses posés relus bornés
   S.missionSeen = true; // CR déjà enregistré : sa mission a été choisie
   S.path = path;
+  S.dirty = false;
   S.saved = savedOf(r); // sa compagnie, enregistrée avec lui (SOG-0181)
   S.flightCo = null; // le vol repris avant ne dit plus rien de ce compte rendu (remarque de l'audit 173)
   await loadCategories(); // ses familles : celles de SA compagnie, que dit l'en-tête
@@ -1723,12 +1746,12 @@ async function onClick(e) {
     S.step = +b.dataset.step;
     if (S.step === 1 && !S.missionSeen) { // pas Mission ouvert : vu
       S.missionSeen = true;
-      saveDraft();
+      saveDraft(false);
     }
     renderBody(); // changement de pas : la page remonte en haut, exprès
     return scrollTo(0, 0);
   }
-  if (b.dataset.open) return openReport(b.dataset.open);
+  if (b.dataset.open) return await discardOk() ? openReport(b.dataset.open) : undefined;
   const col = b.closest('[data-col]')?.dataset.col;
   switch (b.dataset.do) {
     case 'save':
@@ -1763,6 +1786,8 @@ async function onClick(e) {
       }), 'ok');
     }
     case 'new':
+      if (!await discardOk()) return;
+      S.dirty = false;
       S.m = freshMission(S.m.family);
       S.missionSeen = false;
       S.path = null;
@@ -1886,6 +1911,7 @@ export async function mount(el, ctx) {
     S.missionSeen = d.missionSeen !== false; // brouillon d'avant ce repère : tenu pour vu
     S.path = d.path || null;
     S.sources = d.sources || {};
+    S.dirty = true; // un brouillon repris est de la saisie non enregistrée
     ctx.notify(tt(TX.draft, {
       d: fmtDateZ(d.at, ctx.lang())
     }), 'info');
