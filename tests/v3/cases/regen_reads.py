@@ -7840,7 +7840,7 @@ console.log(JSON.stringify(out));
     c.eq([re.findall(r'\bpath\b|xplane\.json|innerHTML', src.split('\n', 5)[5])], [[]], 'monitor.js never handles a path and writes no innerHTML', what='no path')
 
 
-@case('K2417', 'P4 (decisions A and B of the ergonomist, 22 Dec 2026): the documents of FIXED address — the SIA list of heliports (one PDF) and the two RAD archives of EUROCONTROL (current and next cycle) — are taken ONE request each, no retry, nothing real asked (the opener is a stand-in): the good document is written where the verb or the reader looks for it; a 403, a 404 or a 429 stops at once (the second archive is not even asked), a redirection, a wrong type, a wrong beginning or a size over the cap writes NOTHING; the heliport list is asked with a condition (304 keeps the file); the two archives are taken ONCE per cycle (a file put since the start of the cycle: zero request)',
+@case('K2417', 'P4 (decision B of the ergonomist, 22 Dec 2026): the SIA list of heliports, a document of FIXED address, is taken ONE request, no retry, nothing real asked (the opener is a stand-in): the good document is written where the verb looks for it; a 403, a 404 or a 429 stops at once, a redirection, a wrong type, a wrong beginning or a size over the cap writes NOTHING; the list is asked with a condition (304 keeps the file); the addresses of the two RAD archives stay on the EUROCONTROL network site (their taking is K2620 to K2622: one archive per call, a memory of the cycle)',
       'K', static=True, tags=('launcher',),
       rule='the ergonomist, 22 Dec 2026 (decisions_hotes.md, common conditions 3-6): an address held by the catalogue, a stop on 403/404/429 with no loop and no disguise, a bounded size, a document read as untrusted input, nothing real in a case')
 def k2417(c):
@@ -7898,7 +7898,7 @@ def k2417(c):
         asked.clear()
         return got
     H, (R1, R2) = AF.HELISTATIONS_URL, AF.RAD_URLS
-    pdf, zipb = b'%PDF-1.7 stand-in', b'PK\x03\x04 stand-in'
+    pdf = b'%PDF-1.7 stand-in'
     saved = AF._open
     AF._open = opener
     seen = {}
@@ -7919,32 +7919,14 @@ def k2417(c):
                 files, errs = AF.helistations_list(td)
                 f = os.path.join(td, *AF.HELISTATIONS_REL.split('/'))
                 seen[what] = (files, len(errs), os.path.exists(f), len(tried()))
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-            script[R1], script[R2] = [('ok', zipb, 'application/zip')], [('ok', zipb, 'application/octet-stream')]
-            files, errs = AF.rad_archives(td, '2026-12-22')
-            seen['a_good'] = ([f['name'] for f in files], errs, [held(r) == zipb for r in AF.RAD_RELS], len(tried()))
-            files, errs = AF.rad_archives(td, '2026-12-22')
-            seen['a_once'] = ([f['unchanged'] for f in files], errs, len(tried()))
-        for code in (403, 404, 429):
-            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-                script[R1], script[R2] = [('http', code)], [('ok', zipb, 'application/zip')]
-                files, errs = AF.rad_archives(td, '2026-12-22')
-                seen[f'a_{code}'] = (files, [e[:8] for e in errs], tried())
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-            script[R1], script[R2] = [('ok', b'<html>login</html>', 'application/zip')], [('ok', zipb, 'application/zip')]
-            files, errs = AF.rad_archives(td, '2026-12-22')
-            seen['a_magic'] = ([f['name'] for f in files], len(errs), len(tried()))
     finally:
         AF._open = saved
     sia, nm = 'https://www.sia.aviation-civile.gouv.fr/', 'https://www.nm.eurocontrol.int/'
     want = {
         'b_good': (1, [], True, [H]), 'b_304': (True, [], True, 1),
         'b_404': ([], 1, False, 1), 'b_403': ([], 1, False, 1), 'b_429': ([], 1, False, 1), 'b_redirect': ([], 1, False, 1), 'b_type': ([], 1, False, 1), 'b_magic': ([], 1, False, 1), 'b_big': ([], 1, False, 1),
-        'a_good': (['current.zip', 'next.zip'], [], [True, True], 2), 'a_once': ([True, True], [], 0),
-        'a_403': ([], ['HTTP 403'], [R1]), 'a_404': ([], ['HTTP 404'], [R1]), 'a_429': ([], ['HTTP 429'], [R1]),
-        'a_magic': (['next.zip'], 1, 2),
     }
-    c.eq(seen, want, 'one request each, a stop on 403/404/429 (the second archive not asked), nothing written for a redirection, a wrong type, a wrong beginning or a size over the cap, a condition on the list, once per cycle for the archives', what='documents')
+    c.eq(seen, want, 'one request, a stop on 403/404/429, nothing written for a redirection, a wrong type, a wrong beginning or a size over the cap, a condition on the list', what='documents')
     c.ok(HostsOnly(H, R1, R2, sia, nm), 'hosts', 'the heliport list is on the SIA and the two archives on the EUROCONTROL network site, each under the path of its decision')
 
 

@@ -674,28 +674,35 @@ def enr51_pages(data, today=None):
 
 
 # P4 (22 déc. 2026, décisions d'hôte écrites de l'ergonome A et B) : DEUX familles de documents à ADRESSE FIXE, un document par adresse, jamais une adresse lue d'une page. Prise par le lanceur seul, dans une construction ou une mise à jour de la base
-# lancée par un geste ; arrêt sur 403, 404 ou 429 (aucune reprise, aucun déguisement) ; taille bornée ; type fermé ; aucune redirection suivie.
+# lancée par un geste (B) ; le RAD (A, puis A-bis du 23 déc. 2026) aussi SANS geste, au besoin d'un vol (rad_archive, jugé avant tout réseau par le verbe route/rad-take) ; arrêt sur 403, 404 ou 429 (aucune reprise, aucun déguisement) ; taille bornée ; type fermé ; aucune redirection suivie.
 HELISTATIONS_URL = 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf'      # B : l'adresse que tient le catalogue (frame/aerodb/catalogue.js, source sia_helistations) ; une date d'édition y figure : elle périmera (404)
 HELISTATIONS_REL = 'local/upload/helistations-sia.pdf'      # où le verbe helistations/import (tools/regen/helistations.py) lit SON document : le même nom
 HELISTATIONS_BYTES = 8 * 1024 * 1024      # le plafond du verbe
-RAD_URLS = ('https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/CURRENT_AIRAC/AIRAC.zip', 'https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/AIRAC+1/AIRAC+1.zip')      # A : le cycle en cours et le suivant (adresses fixes, sans compte)
+RAD_BASE = 'https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/'      # A-bis (23 déc. 2026) : l'hôte et le chemin de la décision
+RAD_URLS = (RAD_BASE + 'CURRENT_AIRAC/AIRAC.zip', RAD_BASE + 'AIRAC+1/AIRAC+1.zip')      # A : le cycle en cours et le suivant (adresses fixes, sans compte)
 RAD_RELS = ('local/rad/current.zip', 'local/rad/next.zip')      # sur le poste SEULEMENT (data/local/ n'est ni suivi, ni synchronisé, ni servi)
+RAD_SLOTS = ('current', 'next')      # les deux emplacements, dans l'ordre de RAD_URLS et de RAD_RELS
 RAD_BYTES = 32 * 1024 * 1024
+RAD_MEMO = 'local/rad/.take.json'      # la mémoire de la prise : par cycle et par emplacement, l'issue, le statut, l'empreinte, les validateurs (sur le poste seulement)
+RAD_MEMO_BYTES = 64 * 1024      # lue par safe_json ; au-delà, comme absente
+RAD_MEMO_CYCLES = 6      # les cycles les plus récents gardés dans la mémoire
+RAD_HOLD_S = 24 * 3600      # un 429, et le 404 du cycle suivant (pas encore publié) : retenus 24 h
+RAD_NET_WAIT_S = 600      # une panne de réseau : un nouvel essai après 10 minutes…
+RAD_NET_TRIES = 3      # …et trois essais au plus par cycle
+_RAD_LOCK = threading.Lock()
 DOC_WALL = 300      # secondes : le temps mural d'un document
 ZIP_TYPES = ('application/zip', 'application/x-zip-compressed', 'application/octet-stream')
 PDF_TYPES = ('application/pdf', 'application/octet-stream')
 
 
-def fixed_document(data, rel, url, limit, magic, types, once=None):
+def fixed_document(data, rel, url, limit, magic, types):
     """UN document à adresse fixe, posé à `path` (atomique ; contenu identique : rien n'est réécrit). Rend (entrée | None, erreur | None) ; l'entrée est { name, folder, bytes, unchanged }. UNE requête, aucune reprise (deux seulement si le serveur redirige vers le même hôte : l'ouvreur la suit, `get` la refuse après coup) ; une redirection est refusée,
-    le type doit être l'un de `types`, le corps commence par `magic` et tient dans `limit` : sinon rien n'est écrit et le fichier présent est gardé. Un 403, un 404 ou un 429 s'arrête net (« HTTP n » : classify le range en 'http'). `once` : une date (secondes) au-dessus de
-    laquelle un fichier présent suffit (une prise par cycle) : alors aucune requête. `rel` : le chemin sous data/ (jamais hors de data/local/)."""
+    le type doit être l'un de `types`, le corps commence par `magic` et tient dans `limit` : sinon rien n'est écrit et le fichier présent est gardé. Un 403, un 404 ou un 429 s'arrête net (« HTTP n » : classify le range en 'http').
+    `rel` : le chemin sous data/ (jamais hors de data/local/)."""
     path = os.path.join(data, *rel.split('/'))
     folder = os.path.dirname(rel)
-    if once is not None and (mtime(path) or 0) >= once and os.path.getsize(path) > 0:
-        return {'name': os.path.basename(path), 'folder': folder, 'bytes': os.path.getsize(path), 'unchanged': True}, None
     try:
-        body = get(url, since=None if once is not None else mtime(path), copy=path, limit=limit, html=False, wall=DOC_WALL, types=types)
+        body = get(url, since=mtime(path), copy=path, limit=limit, html=False, wall=DOC_WALL, types=types)
     except urllib.error.HTTPError as e:
         return None, f'HTTP {e.code} : le document n’est pas pris (arrêt, aucune reprise)'
     except PageRefused as e:
@@ -724,21 +731,153 @@ def helistations_list(data):
     return ([entry] if entry else []), ([error] if error else [])
 
 
-def rad_archives(data, today=None):
-    """A : les DEUX archives du RAD d'EUROCONTROL (cycle en cours, cycle suivant), UNE fois par cycle (un fichier posé depuis le début du cycle suffit : aucune requête), posées sur le poste (data/local/rad/). Un 403, un 404 ou un 429 arrête
-    toute la prise (la seconde archive n'est pas demandée) ; un autre échec (réseau, taille, format) ne retient pas l'autre."""
+def _rad_rec(v):
+    """Un enregistrement de la mémoire, relu comme une entrée NON FIABLE : une forme fermée ou rien (None)."""
+    if not isinstance(v, dict) or v.get('out') not in ('ok', 'http', 'format', 'too-large', 'too-slow', 'network', 'write'):
+        return None
+    status, at, tries = v.get('status'), v.get('at'), v.get('tries')
+    num = lambda x, lo, hi: type(x) is int and lo <= x <= hi
+    text = lambda x, rx: isinstance(x, str) and (x == '' or re.fullmatch(rx, x) is not None)
+    if not ((status is None or num(status, 100, 599)) and num(at, 0, 10 ** 11) and num(tries, 0, 99) and text(v.get('sha256'), r'[0-9a-f]{64}') and text(v.get('lm'), r'[\x20-\x7e]{1,200}') and text(v.get('etag'), r'[\x20-\x7e]{1,200}')):
+        return None
+    return {'out': v['out'], 'status': status, 'at': at, 'tries': tries, 'sha256': v['sha256'], 'lm': v['lm'], 'etag': v['etag']}
+
+
+def _rad_memo(data):
+    """La mémoire de la prise : { cycle: { emplacement: enregistrement } }. Lue par safe_json (bornée), chaque champ revalidé ; un fichier absent ou illisible : une mémoire vide."""
+    held, why = safe_json.read(os.path.join(data, *RAD_MEMO.split('/')), RAD_MEMO_BYTES)
+    cycles = held.get('cycles') if not why and isinstance(held, dict) and held.get('v') == 1 else None
+    out = {}
+    for cycle, slots in (cycles.items() if isinstance(cycles, dict) else ()):
+        if isinstance(cycle, str) and re.fullmatch(r'\d{4}-\d\d-\d\d', cycle) and isinstance(slots, dict):
+            for slot in RAD_SLOTS:
+                rec = _rad_rec(slots.get(slot))
+                if rec:
+                    out.setdefault(cycle, {})[slot] = rec
+    return out
+
+
+def _rad_hold(memo, cycle, slot, now):
+    """L'enregistrement qui interdit une requête MAINTENANT, ou None. Une adresse qui a répondu (200, 403, 404, un autre statut, une redirection, un mauvais type, une page qui n'est pas une archive, une taille refusée) n'est pas redemandée dans le cycle ;
+    un 429, et le 404 du cycle suivant (pas encore publié), sont retenus 24 h (de quelque cycle qu'ils viennent) ; une panne de réseau (ou d'écriture) : un nouvel essai après RAD_NET_WAIT_S, RAD_NET_TRIES au plus par cycle."""
+    for rec in (r.get(slot) for r in memo.values()):
+        if rec and rec['out'] == 'http' and (rec['status'] == 429 or (rec['status'] == 404 and slot == 'next')) and now - rec['at'] < RAD_HOLD_S:
+            return rec
+    mine = memo.get(cycle, {}).get(slot)
+    if mine is None or (mine['out'] == 'http' and (mine['status'] == 429 or (mine['status'] == 404 and slot == 'next'))):
+        return None      # rien d'enregistré, ou un refus de 24 h déjà jugé plus haut (échu : on peut redemander)
+    if mine['out'] in ('network', 'too-slow', 'write'):
+        return mine if mine['tries'] >= RAD_NET_TRIES or now - mine['at'] < RAD_NET_WAIT_S else None
+    return mine
+
+
+def _sha_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        if os.path.getsize(path) > RAD_BYTES:
+            return ''
+        with open(path, 'rb') as f:
+            for chunk in iter(lambda: f.read(CHUNK), b''):
+                h.update(chunk)
+    except OSError:
+        return ''
+    return h.hexdigest()
+
+
+def _rad_prior(memo, cycle, slot, path):
+    """L'enregistrement des validateurs à envoyer à la PREMIÈRE demande d'un cycle : le plus récent d'un cycle plus ancien, pour cet emplacement, qui a une empreinte et un validateur ET dont le fichier posé est bien celui-là (sinon un 304 laisserait un fichier qui n'est pas le sien)."""
+    best = max(((c, r[slot]) for c, r in memo.items() if c != cycle and slot in r and r[slot]['out'] == 'ok' and r[slot]['sha256'] and (r[slot]['lm'] or r[slot]['etag'])), default=None)
+    return best[1] if best and _sha_file(path) == best[1]['sha256'] else None
+
+
+def _rad_said(out, rec, entry=None):
+    """La réponse de rad_archive pour un enregistrement : unchanged (a répondu, bon), refused (l'hôte a répondu non, ou autre chose que l'archive), failed (pas de réponse : réseau, délai, écriture)."""
+    state = 'unchanged' if rec['out'] == 'ok' else 'failed' if rec['out'] in ('network', 'too-slow', 'write') else 'refused'
+    return {**out, 'state': state, 'reason': None if rec['out'] == 'ok' else rec['out'], 'status': rec['status'], 'sha256': rec['sha256'], 'entry': entry}
+
+
+def rad_remembered(data, today=None):
+    """Ce que la mémoire dit du cycle en vigueur, par emplacement : { current | next: { state, reason, status } } (les codes de rad_archive) ; un emplacement jamais demandé ce cycle n'y est pas. Une lecture : aucun réseau, rien n'est écrit."""
     import aero_cycles
-    start = datetime.datetime.strptime(aero_cycles.airac_start(today), '%Y-%m-%d').replace(tzinfo=datetime.timezone.utc).timestamp()
-    files, errors = [], []
-    for url, rel in zip(RAD_URLS, RAD_RELS):
-        entry, error = fixed_document(data, rel, url, RAD_BYTES, b'PK\x03\x04', ZIP_TYPES, once=start)
-        if entry:
-            files.append(entry)
-        if error:
-            errors.append(error)
-            if error.startswith('HTTP '):
-                break      # l'hôte a dit 403, 404 ou 429 : on s'arrête là, la seconde archive n'est pas demandée
-    return files, errors
+    memo = _rad_memo(data).get(aero_cycles.airac_start(today), {})
+    return {slot: {k: _rad_said({}, rec)[k] for k in ('state', 'reason', 'status')} for slot, rec in memo.items()}
+
+
+def rad_archive(data, date=None, today=None, now=None):
+    """A-bis (23 déc. 2026) : UNE archive du RAD d'EUROCONTROL pour un vol daté `date` : CURRENT_AIRAC pour une date du cycle en vigueur, AIRAC+1 seulement pour une date du cycle suivant ; hors des deux : aucune requête. Sur le poste (data/local/rad/), sans compte, sans témoin,
+    avec l'en-tête du lanceur ; aucune redirection suivie, type fermé, début `PK\\x03\\x04`, taille bornée (RAD_BYTES). Les octets reçus sont GARDÉS (le lecteur est un autre pas : un échec de lecture ne les jette pas).
+    La MÉMOIRE (data/local/rad/.take.json, écriture atomique, par cycle et par emplacement) décide, jamais la date du fichier : voir _rad_hold. Au premier appel d'un cycle, l'empreinte et les validateurs (Last-Modified, ETag) de l'archive précédente de cet emplacement sont envoyés en
+    requête conditionnelle : un 304 ou les mêmes octets laissent le fichier tel quel. Rend { slot, cycle, state: taken | unchanged | refused | failed, reason: None | http | format | too-large | too-slow | network | write | cycle, status, sha256, requests, entry }, des codes : aucune phrase.
+    `today` et `now` : l'horloge, pour les cas."""
+    import aero_cycles
+    import hashlib
+    now = time.time() if now is None else now
+    cycle = aero_cycles.airac_start(today)
+    want = aero_cycles.airac_start(date) if date is not None else cycle
+    following = aero_cycles.airac_start(datetime.date.fromisoformat(cycle) + datetime.timedelta(days=28))
+    slot = 'current' if want == cycle else 'next' if want == following else None
+    out = {'slot': slot, 'cycle': cycle, 'state': 'refused', 'reason': 'cycle', 'status': None, 'sha256': '', 'requests': 0, 'entry': None}
+    if slot is None:
+        return out
+    path = os.path.join(data, *RAD_RELS[RAD_SLOTS.index(slot)].split('/'))
+    entry = lambda changed: {'name': os.path.basename(path), 'folder': os.path.dirname(RAD_RELS[RAD_SLOTS.index(slot)]), 'bytes': os.path.getsize(path), 'unchanged': not changed} if os.path.isfile(path) else None
+    with _RAD_LOCK:      # une seule prise à la fois dans ce processus : deux travaux ne demandent jamais la même adresse ensemble
+        memo = _rad_memo(data)
+        held = _rad_hold(memo, cycle, slot, now)
+        if held is not None and not (held['out'] == 'ok' and not os.path.isfile(path)):      # une archive répondue mais retirée du disque est redemandée (rien d'autre ne l'est)
+            return _rad_said(out, held, entry(False) if held['out'] == 'ok' else None)
+        prior = _rad_prior(memo, cycle, slot, path)
+        cond = {**({'If-None-Match': prior['etag']} if prior and prior['etag'] else {}), **({'If-Modified-Since': prior['lm']} if prior and prior['lm'] else {})}
+        rec = {'out': 'ok', 'status': None, 'at': int(now), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
+        changed, body = False, None
+        out['requests'] = 1
+        try:
+            with _open(urllib.request.Request(RAD_URLS[RAD_SLOTS.index(slot)], headers={**UA, **cond}), TIMEOUT, (304,)) as r:
+                rec['status'] = getattr(r, 'status', None) or 200
+                if r.geturl() != RAD_URLS[RAD_SLOTS.index(slot)]:
+                    raise PageRefused('redirection')      # aucune redirection suivie
+                if r.headers.get_content_type() not in ZIP_TYPES:
+                    raise PageRefused('type')
+                for key, name in (('lm', 'Last-Modified'), ('etag', 'ETag')):
+                    v = r.headers.get(name) or ''
+                    rec[key] = v if re.fullmatch(r'[\x20-\x7e]{1,200}', v) else ''
+                body = _body(r, RAD_BYTES, DOC_WALL)
+        except urllib.error.HTTPError as e:
+            if e.code == 304 and prior:
+                rec.update(status=304, sha256=prior['sha256'], lm=prior['lm'], etag=prior['etag'])      # la copie posée est bonne
+            else:
+                rec.update(out='http', status=e.code)
+        except PageRefused:
+            rec['out'] = 'format'
+        except TooLarge:
+            rec['out'] = 'too-large'
+        except TooSlow:
+            rec['out'] = 'too-slow'
+        except (OSError, ValueError):
+            rec.update(out='network', status=None)
+        if rec['out'] == 'ok' and body is not None:
+            if not body or not body.startswith(b'PK\x03\x04'):
+                rec.update(out='format', sha256='', lm='', etag='')      # une page de protection, ou autre chose qu'une archive : rien n'est posé
+            else:
+                try:
+                    changed = write(path, body)
+                    rec['sha256'] = hashlib.sha256(body).hexdigest()
+                except OSError:
+                    rec.update(out='write', sha256='', lm='', etag='')
+        if rec['out'] in ('network', 'too-slow', 'write'):
+            before = memo.get(cycle, {}).get(slot)
+            rec['tries'] = (before['tries'] if before and before['out'] in ('network', 'too-slow', 'write') else 0) + 1
+        if rec['out'] not in ('ok', 'http', 'format', 'too-large'):
+            rec.update(sha256='', lm='', etag='')
+        memo.setdefault(cycle, {})[slot] = rec
+        keep = sorted(memo)[-RAD_MEMO_CYCLES:]
+        try:
+            write(os.path.join(data, *RAD_MEMO.split('/')), json.dumps({'v': 1, 'cycles': {c: memo[c] for c in keep}}, separators=(',', ':'), sort_keys=True).encode('ascii'))
+        except OSError:
+            pass      # la mémoire ne s'écrit pas : la prochaine demande redemandera ; rien d'autre n'est perdu
+        said = _rad_said(out, rec, entry(changed) if rec['out'] == 'ok' else None)
+        return {**said, 'state': 'taken' if changed else said['state'], 'requests': 1}
 
 
 # the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen

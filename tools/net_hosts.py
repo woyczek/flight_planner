@@ -44,6 +44,7 @@ BASE_SOURCES = {
     'dfs': ('aip.dfs.de',),
     'navcan': ('www.navcanada.ca',),
     'nat': ('nms.aim.faa.gov',),
+    'rad': ('www.nm.eurocontrol.int',),      # A-bis (23 déc. 2026, decisions_hotes) : les deux archives du RAD d'EUROCONTROL (/RAD/assets/AIRAC-RAD_DATA/), prises SANS geste au besoin d'un vol (tools/aero_fetch.py rad_archive) ; ce n'est pas une source de base/fetch : base/hosts ne la nomme pas
 }
 BASE_USAGE = 'Base aéronautique du pays'
 # host -> usage, the union of the hosts of BASE_SOURCES (never written a second time); the SIA site serves the base of France AND the charts and procedures
