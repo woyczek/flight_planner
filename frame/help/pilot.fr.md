@@ -13,6 +13,7 @@ mes vols, passage au site de la compagnie. Elle marche sur un téléphone comme 
   (`#fuel`, `#report`…) suffit à y revenir. Les Réglages sont le bouton ⚙ de l’en-tête. Le nom de l’application, en haut à gauche, ouvre la liste
   des applications : Pilote, Compagnie (les missions de la compagnie) et, au niveau Complet, Maintenance (le même
   avion en rouge) ; un toucher y passe.
+- **Voir la démo.** Sur la première carte du tutoriel, « Voir la démo » pose un vol d’exemple (de Toulouse à Bordeaux) comme vol en cours de cet appareil et ouvre Carburant dessus : le devis, la carte et le profil, sans compte ni réglage. Ce vol reste sur cet appareil : il n’est jamais envoyé, et un vol qui arrive du dépôt le remplace. « Nouveau vol » l’efface. Le tutoriel n’est pas terminé : il revient au prochain démarrage.
 - **Votre identité.** Dans ⚙ Réglages, réglez votre trigramme et vos identifiants IVAO, VATSIM et SimBrief : les
   outils s’en servent pour préremplir.
 - **Le niveau.** Toujours dans les Réglages, « Niveau » choisit ce que le menu montre : Découverte, Courant ou Complet.

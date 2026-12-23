@@ -14,6 +14,7 @@ Computer, mit oder ohne Netz.
   Spalte. Die Adresse eines Werkzeugs (`#fuel`, `#report`…) genügt, um zu ihm zurückzukehren. Die Einstellungen sind die
   Schaltfläche ⚙ der Kopfzeile. Der Name der Anwendung oben links öffnet die Liste der Anwendungen: Pilot, Gesellschaft (die Missionen der Fluggesellschaft) und, auf der Stufe Vollständig,
   Wartung (dasselbe Flugzeug in Rot); ein Tippen wechselt dorthin.
+- **Die Demo ansehen.** Auf der ersten Karte des Tutorials legt „Die Demo ansehen“ einen Beispielflug (von Toulouse nach Bordeaux) als laufenden Flug dieses Geräts an und öffnet Treibstoff darauf: die Berechnung, die Karte und das Profil, ohne Konto und ohne Einstellung. Dieser Flug bleibt auf diesem Gerät: Er wird nie gesendet, und ein Flug, der aus dem Depot ankommt, ersetzt ihn. „Neuer Flug“ löscht ihn. Das Tutorial ist nicht beendet: Es kommt beim nächsten Start zurück.
 - **Ihre Identität.** Stellen Sie unter ⚙ Einstellungen Ihr Kürzel und Ihre IVAO-, VATSIM- und SimBrief-IDs ein: Die
   Werkzeuge nutzen sie zum Vorausfüllen.
 - **Die Stufe.** Ebenfalls in den Einstellungen wählt „Stufe“, was das Menü zeigt: Einstieg, Alltag oder Vollständig.

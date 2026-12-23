@@ -741,6 +741,9 @@ html .f-head button.f-stale:focus-visible {
   align-items: flex-end;
   justify-content: center
 }
+.f-tuto~.f-modal {
+  z-index: 41 /* une question posée depuis le tutoriel (« Voir la démo ») passe au-dessus de lui */
+}
 .f-tuto-card {
   width: min(480px, 100%);
   max-height: 100dvh;
@@ -784,6 +787,17 @@ html .f-head button.f-stale:focus-visible {
 }
 .f-tuto-lines p {
   margin: 0 0 6px
+}
+.f-tuto-demo {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--sog-border)
+}
+.f-tuto-demo h3 {
+  margin: 0 0 4px
+}
+.f-tuto-demo p {
+  margin: 0 0 8px
 }
 .f-tuto-hand {
   margin: 8px 0;

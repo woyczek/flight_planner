@@ -33,6 +33,19 @@
         'No hay nada que crear para empezar.'
       ]
     ],
+    demo: ['Voir la démo', 'See the demo', 'Die Demo ansehen', 'Ver la demo'],
+    demoTitle: ['Un vol d’exemple', 'An example flight', 'Ein Beispielflug', 'Un vuelo de ejemplo'],
+    demoLead: [
+      'Déjà rempli, de Toulouse à Bordeaux : le devis, la carte et le profil, sans compte ni réglage.',
+      'Already filled in, from Toulouse to Bordeaux: the quote, the map and the profile, with no account and no setting.',
+      'Schon ausgefüllt, von Toulouse nach Bordeaux: die Berechnung, die Karte und das Profil, ohne Konto und ohne Einstellung.',
+      'Ya rellenado, de Toulouse a Burdeos: el cálculo, el mapa y el perfil, sin cuenta ni ajuste.'
+    ],
+    demoFailed: [
+      'Le vol d’exemple n’a pas pu être ouvert.', 'The example flight could not be opened.',
+      'Der Beispielflug konnte nicht geöffnet werden.',
+      'No se pudo abrir el vuelo de ejemplo.'
+    ],
     hand: ['Régler la suite à ma main', 'Set the suite up my way', 'Die Suite nach meinen Wünschen einstellen',
       'Configurar la suite a mi manera'
     ],
@@ -68,12 +81,16 @@
     ]
   };
 
-  let open = null; // le tutoriel en cours (un seul)
+  let open = null, // le tutoriel en cours (un seul)
+    suspended =
+    false; // « Voir la démo » l'a suspendu (ni passé ni fait) : un rechargement des documents de la page ne le rouvre pas ; `again` (« Revoir le tutoriel » d'un module) le rouvre
 
   /** Le tutoriel : `ctx` est le contexte de l'aide du cadre ; `o.review` : relu depuis l'aide, rien n'est marqué fait. Rend une promesse résolue à la fermeture. */
-  function start(ctx, o = {}) {
+  function start(ctx, o = {}, again = false) {
     // un lien « Rejoindre la compagnie » ou une configuration reçue passe avant le tutoriel ; un seul tutoriel à la fois
     if (open) return open.done;
+    if (suspended && !again) return Promise.resolve();
+    suspended = false;
     if (!o.review && /[?&](join|config)=/.test(location.hash)) return Promise.resolve();
     const t = (row, v) => ctx.t(row, v),
       esc = s => window.FrameEsc(s),
@@ -91,20 +108,22 @@
     const done = new Promise(res => finish = res);
 
     /** La fin : la carte part, le tutoriel est marqué fait (sauf relu), le rang gardé s'efface ; `go` : une adresse où aller. */
-    const end = async go => {
+    const end = async (go, keep) => {
       if (homeMount) homeMount.stop();
       document.removeEventListener('keydown', onKey);
       host.remove();
       sessionStorage.removeItem(STEP);
       sessionStorage.removeItem(HAND);
-      if (!review) await window.FrameFirstStart.finish(ctx.own).catch(() => {});
+      if (keep) suspended = true; // la démo : le tutoriel n'est pas fait, il revient au prochain démarrage
+      else if (!review) await window.FrameFirstStart.finish(ctx.own).catch(() => {});
       // le garde ne tombe qu'après la marque « fait » : la page qui relit ses documents (le terrain habituel vient d'être écrit) ne rouvre pas un second tutoriel pendant l'écriture
       open = null;
       if (go) location.hash = go;
       finish();
     };
     const onKey = e => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || document.querySelector('.f-modal'))
+        return; // une question ouverte (« Voir la démo ») prend Échap, le tutoriel reste
       e.preventDefault();
       end();
     };
@@ -120,6 +139,7 @@
     const body = {
       first: () => `<h2>${esc(t(T.welcomeTitle))}</h2>${window.FrameLang.html(t, esc)}
         <div class="f-tuto-lines">${T.lines.map(l => `<p>${esc(t(l))}</p>`).join('')}</div>
+        <section class="f-tuto-demo" data-demo><h3>${esc(t(T.demoTitle))}</h3><p>${esc(t(T.demoLead))}</p><button type="button" class="primary" data-demo-go>${esc(t(T.demo))}</button></section>
         ${window.SogFrame.fold.fold({ // le pli du cadre (frame/lib/fold.js)
           cls: 'f-tuto-hand',
           attrs: { 'data-hand': true },
@@ -203,6 +223,23 @@
       });
     }
 
+    /** « Voir la démo » (frame/lib/demo_flight.js) : le vol d'exemple devient le vol en cours de cet appareil, Carburant s'ouvre dessus ; le pilote qui garde son vol reste sur la carte. */
+    async function demo(ev) {
+      const b = ev.currentTarget;
+      b.disabled = true;
+      try {
+        const D = await import(new URL('frame/lib/demo_flight.js', ctx.root).href);
+        if (await D.run(ctx) === 'placed') {
+          await end('#fuel?step=result',
+            true); // Carburant s'ouvre au pas « 4 Résultat » (l'adresse que Carburant lit une fois au montage, K2799)
+        }
+      } catch {
+        ctx.notify?.(t(T.demoFailed), 'err');
+      } finally {
+        b.disabled = false;
+      }
+    }
+
     /** Les gestes d'une carte : la langue et le niveau écrivent aussitôt (le niveau sans recharger la page, la langue la recharge) ; l'espacement est appliqué par le cadre. */
     function wire(key) {
       host.querySelector('[data-skip]').onclick = () => end();
@@ -216,6 +253,7 @@
         i++;
         paint();
       };
+      if (key === 'first') host.querySelector('[data-demo-go]').onclick = demo;
       if (key !== 'first') return;
       host.querySelector('[data-hand]').addEventListener('toggle', ev => sessionStorage.setItem(HAND, ev.target.open ? '1' : '0'));
       host.querySelector('select[data-lang-select]').addEventListener('change', ev => {

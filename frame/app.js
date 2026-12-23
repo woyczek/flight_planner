@@ -2065,8 +2065,7 @@
     deviceLevel = await window.FrameFirstStart.level(own, levelFrom); // neuf : Découverte, déjà passé : son niveau (lib/first_start.js)
     level = Math.max(deviceLevel, APP.level || 1);
     // un appareil neuf voit le tutoriel une fois (la décision est celle de first_start.js, déjà prise ci-dessus)
-    window.FrameFirstStart.settle(own).then(s => s.fresh && APP.welcome !== false && need('help').then(() => window.SogTutorial?.start(
-      helpCtx())));
+    window.FrameFirstStart.settle(own).then(s => s.fresh && APP.welcome !== false && startTutorial());
     applyDesign(await own.get('device/design.json'));
     liveGps = (await own.get('device/live.json'))?.gps === true;
     liveTrail = trailFrom(await own.get(TRAIL_DOC));
@@ -5358,10 +5357,18 @@
     }
     return recetteAdapters.get(tri);
   };
+  /** Le tutoriel du premier démarrage (aussi `SogFrame.tutorial` : une ligne d'un module, « Revoir le tutoriel », le rouvre ; non fait, il se termine et se marque comme au premier démarrage). */
+  function startTutorial(again) {
+    return need('help').then(() => window.SogTutorial?.start(helpCtx(), {}, again));
+  }
   const helpCtx = () => ({
     t,
     lang,
     own,
+    ask, // « Voir la démo » : la question du cadre avant de remplacer un vol en préparation
+    flightData: () => [liveData,
+      flightPathOf()
+    ], // le vol courant [adaptateur, chemin], pour le vol d'exemple (frame/lib/demo_flight.js)
     root: ROOT,
     notify,
     modal, // SOG-0689 : la fenêtre du cadre, pour l'image d'un signalement en grand
@@ -6723,6 +6730,7 @@
   const moduleFiles = async () => (await import(new URL('frame/lib/module_files.js', ROOT).href)).moduleFiles(APP, APPS, ROOT);
 
   window.SogFrame = {
+    tutorial: () => startTutorial(true),
     APP,
     t,
     notify,

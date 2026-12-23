@@ -13,6 +13,7 @@ vuelos, paso al sitio de la aerolínea. Funciona en un teléfono como en un orde
   herramienta (`#fuel`, `#report`…) basta para volver a ella. Los Ajustes son el botón ⚙ de la cabecera. El nombre de la aplicación, arriba a la
   izquierda, abre la lista de aplicaciones: Piloto, Compañía (las misiones de la aerolínea) y, en el nivel Completo,
   Mantenimiento (el mismo avión en rojo); un toque pasa a ella.
+- **Ver la demo.** En la primera tarjeta del tutorial, «Ver la demo» pone un vuelo de ejemplo (de Toulouse a Burdeos) como vuelo en curso de este dispositivo y abre Combustible sobre él: el cálculo, el mapa y el perfil, sin cuenta ni ajuste. Este vuelo se queda en este dispositivo: nunca se envía, y un vuelo que llega del depósito lo sustituye. «Nuevo vuelo» lo borra. El tutorial no está terminado: vuelve en el siguiente inicio.
 - **Su identidad.** En ⚙ Ajustes, configure su trigrama y sus identificadores IVAO, VATSIM y SimBrief: las herramientas
   los usan para prerrellenar.
 - **El nivel.** También en Ajustes, «Nivel» elige lo que muestra el menú: Descubrimiento, Habitual o Completo. Una

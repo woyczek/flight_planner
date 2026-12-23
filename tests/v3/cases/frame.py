@@ -24964,3 +24964,125 @@ def k2747(c):
     c.eq(left, [], 'no frame call passes the old focus: \'no\' alone', what='old option')
     app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
     c.ok('FrameAskBody.buttons(' in app and 'FrameAskBody.wire(' in app and 'data-ok>' not in app.split('const ask = ')[1].split('const askText')[0], 'app.js', 'ask takes its buttons and their wiring from ask_body.js')
+
+
+# « Voir la démo » (the ergonomist, 23 Dec 2026): the gesture of card 1 of the first-start tutorial. AeroDB's reading of the delivered example flight (`aerodb.demoFlight()`) is replaced here by a double
+# that answers the closed shape; the data layer, the tutorial and Carburant are the real ones.
+_DEMO_STUB = """(() => { let v; Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return v }, set(x) { if (x && x.create && !x.__w) { const c = x.create; x = Object.assign({}, x, { __w: true, create: (...a) => { const s = c.apply(x, a); s.demoFlight = async () => ({ ok: true, flight: { aircraft: { sheetId: 'C172-EXEMPLE', type: 'C172', name: 'Cessna 172S Skyhawk SP' }, route: { text: 'LFBO LFBD', dep: 'LFBO', arr: 'LFBD', points: [{ id: 'LFBO', lat: 43.6291, lon: 1.36382 }, { id: 'LFBD', lat: 44.82865, lon: -0.71536 }], distanceNm: 115, trackDeg: 310 }, example: true } }); return s } }) } v = x } }) })()"""
+_DEMO_TITLE = {'fr': 'Un vol d’exemple', 'en': 'An example flight', 'de': 'Ein Beispielflug', 'es': 'Un vuelo de ejemplo'}
+_DEMO_GO = {'fr': 'Voir la démo', 'en': 'See the demo', 'de': 'Die Demo ansehen', 'es': 'Ver la demo'}
+_DEMO_KEEP = {'fr': 'Garder mon vol', 'en': 'Keep my flight', 'de': 'Meinen Flug behalten', 'es': 'Conservar mi vuelo'}
+_DEMO_ASK = {'fr': 'Le vol en cours sur cet appareil sera remplacé par le vol d’exemple.', 'en': 'The flight in progress on this device will be replaced by the example flight.',
+             'de': 'Der laufende Flug auf diesem Gerät wird durch den Beispielflug ersetzt.', 'es': 'El vuelo en curso en este dispositivo será sustituido por el vuelo de ejemplo.'}
+
+
+@case('K2786', '« Voir la démo » on card 1 of the first-start tutorial: the block sits under the welcome lines and before the level; the gesture writes the example flight as the flight in progress of THIS device (example, no registration, LFBO → LFBD, sheet of the example C172), opens Carburant, and SUSPENDS the tutorial (not done: it comes back at the next start)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, phone=True, tags=('frame', 'first-start'),
+      rule="The ergonomist, 23 Dec 2026: nothing is put down by itself; at the gesture only, the delivered example flight becomes the flight in progress of this device (class « held », never sent, marked example); « Voir la démo » SUSPENDS the tutorial without marking it done (only « Passer » and the last card do); the example has NO registration (the site has none).")
+def k2786(c):
+    c.context.add_init_script(_DEMO_STUB)
+    c.context.add_init_script("window.__hashes = []; addEventListener('hashchange', e => window.__hashes.push(new URL(e.newURL).hash))")
+    c.open('flightlog', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card [data-demo-go]')", timeout=20000, what='the demo block on card 1')
+    c.eq(c.text('[data-demo] h3').strip(), _DEMO_TITLE[c.lang], 'the title of the block', what='title')
+    c.eq(c.text('[data-demo-go]').strip(), _DEMO_GO[c.lang], 'the button of the block', what='button')
+    c.ok(c.js("""() => { const lines = document.querySelector('.f-tuto-lines'), demo = document.querySelector('[data-demo]'), hand = document.querySelector('[data-hand]'), F = Node.DOCUMENT_POSITION_FOLLOWING;
+      return !!(lines.compareDocumentPosition(demo) & F) && !!(demo.compareDocumentPosition(hand) & F) }"""), 'order', 'the block comes after the welcome lines and BEFORE the level (inside the fold « by hand »)')
+    c.eq(c.doc('pilot/ANON/current_flight.json'), None, 'nothing is put down by itself', what='nothing yet')
+    c.page.locator('[data-demo-go]').click()
+    c.until("location.hash.startsWith('#fuel') && !document.querySelector('.f-tuto')", timeout=20000, what='Carburant opened, the tutorial gone')
+    c.ok('#fuel?step=result' in c.js("() => window.__hashes"), str(c.js("() => window.__hashes")), 'Carburant is opened at the step « 4 Résultat » (#fuel?step=result, read once by Carburant, K2799), after the example flight is written')
+    c.wait(800)
+    f = c.doc('pilot/ANON/current_flight.json') or {}
+    c.eq([f.get('example'), f.get('by'), sorted((f.get('aircraft') or {}).keys())], [True, 'demo', ['sheetId', 'type']], 'the flight is marked example, written by « demo » (Fuel takes it whole; never « maps »), the aircraft is the sheet and its type: NO registration', what='flight')
+    c.ok('registration' not in json.dumps(f).lower() and '"reg"' not in json.dumps(f), json.dumps(f)[:200], 'no registration anywhere in the example flight')
+    r = f.get('route') or {}
+    c.eq([r.get('dep'), r.get('arr'), len(r.get('points') or []), (f.get('level') or {}).get('ft'), f.get('profile'), f.get('quote')], ['LFBO', 'LFBD', 2, None, None, None], 'LFBO → LFBD, the level left empty, no profile and no quote delivered (Carburant computes them)', what='route')
+    t = c.doc('device/tutorial.json') or {}
+    c.eq([bool(t.get('shown')), bool(t.get('done'))], [True, False], 'the tutorial is suspended: seen, NOT done', what='suspended')
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('.f-tuto-card')", timeout=20000, what='the tutorial comes back at the next start')
+    c.check_errors()
+
+
+@case('K2787', '« Voir la démo »: the example is built and written in ONE place (frame/lib/demo_flight.js): no registration, no address, `example: true`, `by: \'fuel\'`; the data layer never sends it, never counts it and lets a flight that arrives replace it; the way back to the tutorial is `SogFrame.tutorial()`, the only one', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'first-start'),
+      rule="The ergonomist, 23 Dec 2026: the example flight has no registration; it is marked example and never sent; the return to the tutorial is the function of the frame, `SogFrame.tutorial()`; four languages for every sentence.")
+def k2787(c):
+    def code(rel):
+        t = (ROOT / rel).read_text(encoding='utf-8')
+        return '\n'.join(x for x in t.split('\n') if not x.lstrip().startswith(('//', '*', '/*')))
+    d = code('frame/lib/demo_flight.js')
+    c.ok('example: true' in d and "by: 'demo'" in d and 'danger: true' in d, 'marks', 'the example is marked, written by « demo », and the question is a danger question')
+    c.ok(not re.search(r'registration|\breg\b|F-G[A-Z]{3}|https?://', d), 'registration', 'no registration, no address in the file of the gesture')
+    rows = re.findall(r'^  (ask|go|keep|failed): \[', d, re.M)
+    c.eq(sorted(rows), ['ask', 'failed', 'go', 'keep'], 'the four sentences of the gesture are written', what='sentences')
+    blocks = dict(re.findall(r"^  (ask|go|keep|failed): \[(.*?)\](?:,)?\n(?=  \w+: \[|\};)", d, re.M | re.S))
+    c.eq({k: len(re.findall(r"'(?:[^'\\]|\\.)*'", v)) for k, v in blocks.items()}, {'ask': 4, 'go': 4, 'keep': 4, 'failed': 4}, 'each sentence is written in the four languages', what='four languages')
+    s = code('frame/store/frame_data.js')
+    c.eq(len(re.findall(r'isExample\(', s)), 3, 'the data layer asks `isExample` at three places: status(), the selection for sending, the merge', what='isExample')
+    c.ok("JSON.parse(p.text)?.example === true" in s, 'mark', 'a flight is an example only by `example === true` in a document that is the flight in progress')
+    t = code('frame/help/tutorial_start.js')
+    c.ok("end('#fuel', true)" in t and 'if (keep) suspended = true' in t and re.search(r'else if \(!review\)\s*await window\.FrameFirstStart\.finish', t), 'suspend', 'the gesture suspends the tutorial: only the other ends mark it done')
+    shell = (ROOT / 'frame/sw.js').read_text(encoding='utf-8')
+    c.ok("'aerodb/demo_sheets.json'" in shell, 'sw', 'the example sheets are in the offline list of the service worker: a first start with no network opens the example up to the quote')
+    c.ok('tutorial: () => startTutorial(true)' in code('frame/app.js'), 'api', 'SogFrame.tutorial exists (the same function as the first start)')
+    c.ok("'example'" in code('frame/lib/current_flight.js'), 'fields', 'example is a field of the flight in progress (merge keeps what S.flight does not carry: Carburant writes false)')
+
+
+@case('K2788', 'The example flight in the data layer: a flight that arrives from the repository REPLACES it entirely (no mix, no conflict entry); when nothing arrives it stays; a flight without the mark follows the ordinary rule; the example is not counted by the status (neither pending nor held), a real flight in progress is', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'first-start'),
+      rule="The ergonomist, 23 Dec 2026: the example yields in full to what arrives from the repository (a hybrid flight would damage the real one); the synchronisation screen speaks of the pilot's data only.")
+def k2788(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!window.FrameData && !!FrameData.mergeText", what='the data layer')
+    got = c.js("""async () => {
+      const FD = window.FrameData, path = 'pilot/ABC/current_flight.json', J = o => JSON.stringify(o, null, 1);
+      const ex = J({ schema: 1, aircraft: { type: 'C172', sheetId: 'C172-EXEMPLE' }, route: { text: 'LFBO LFBD', dep: 'LFBO', arr: 'LFBD', points: [], altn: '', distanceNm: 115, trackDeg: 310 }, level: { ft: null }, example: true, by: 'fuel', updated_at: '2026-12-23T10:00:00.000Z' });
+      const base = J({ schema: 1, aircraft: { type: 'PA28' }, route: { dep: 'LFPG', arr: 'LFPB' }, updated_at: '2026-12-20T08:00:00.000Z' });
+      const remote = J({ schema: 1, aircraft: { type: 'PA28', sheetId: 'PA28-X' }, route: { text: 'LFPG LFPB', dep: 'LFPG', arr: 'LFPB' }, level: { ft: 5000 }, wind: { dirDeg: 270 }, by: 'fuel', updated_at: '2026-12-22T09:00:00.000Z' });
+      const r1 = FD.mergeText(path, base, ex, remote), r2 = FD.mergeText(path, base, J({ ...JSON.parse(ex), example: false }), remote), r3 = FD.mergeText(path, base, ex, base), r4 = FD.mergeText('pilot/ABC/other.json', base, ex, remote);
+      const out = { whole: JSON.parse(r1.text), conflict1: r1.conflict, plain: JSON.parse(r2.text).example, stays: JSON.parse(r3.text).example, other: JSON.parse(r4.text).example };
+      const ad = FD.adapter({ id: 'k2788', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+      await ad.put(path, JSON.parse(ex));
+      const s1 = await FD.status();
+      out.example = [s1.pending, s1.held, s1.queue.length];
+      await ad.put(path, { ...JSON.parse(ex), example: false, updated_at: '2026-12-23T11:00:00.000Z' });
+      const s2 = await FD.status();
+      out.real = [s2.pending, s2.held, s2.queue.length];
+      return out }""")
+    c.eq([got['whole'].get('example'), got['whole'].get('aircraft'), got['whole'].get('route', {}).get('dep'), got['conflict1']], [None, {'type': 'PA28', 'sheetId': 'PA28-X'}, 'LFPG', None], 'what arrives replaces the example in full: not one field of the example, no conflict entry', what='replaced')
+    c.eq([got['stays'], got['plain'], got['other']], [True, False, True], 'nothing new from the repository: the example stays; a flight marked `example: false` follows the ordinary rule; another file with the mark is no business of the rule', what='ordinary')
+    c.eq([got['example'], got['real']], [[0, 0, 0], [0, 1, 1]], 'the status does not see the example (pending, held, queue all empty); a real flight in progress is « held » and listed', what='counts')
+    c.check_errors()
+
+
+@case('K2789', '« Voir la démo » over a flight in progress: the question of the frame comes first (« danger »: the filled button is « Garder mon vol », Escape keeps it, the tutorial stays open under it); « Voir la démo » replaces the flight', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, phone=True, tags=('frame', 'first-start'),
+      rule="The ergonomist, 23 Dec 2026: if a flight in progress already exists on the device at the gesture, the frame's question comes first, with `danger`, with these words (« Voir la démo » / « Garder mon vol »); the gesture is never refused.")
+def k2789(c):
+    mine = {'schema': 1, 'aircraft': {'type': 'PA28'}, 'route': {'text': 'LFPG LFPB', 'dep': 'LFPG', 'arr': 'LFPB', 'points': [], 'altn': '', 'distanceNm': None, 'trackDeg': None}, 'level': {'ft': None}, 'updated_at': '2026-12-22T09:00:00.000Z'}
+    c.context.add_init_script(_DEMO_STUB)
+    c.open('flightlog', trigram='', level=None, tutorial=False, wait=False, docs=[['pilot/ANON/current_flight.json', mine, 'cache']])
+    c.until("!!document.querySelector('.f-tuto-card [data-demo-go]')", timeout=20000, what='the demo block')
+    c.page.locator('[data-demo-go]').click()
+    c.until("!!document.querySelector('.f-modal')", timeout=10000, what='the question of the frame')
+    shape = c.js("""() => { const m = document.querySelector('.f-modal'), ok = m.querySelector('[data-ok]'), no = m.querySelector('[data-no]');
+      return { text: m.querySelector('p').textContent.trim(), ok: ok.textContent.trim(), no: no.textContent.trim(), okFilled: ok.classList.contains('primary'), noFilled: no.classList.contains('primary'), start: document.activeElement === no ? 'no' : 'ok' } }""")
+    c.eq(shape, {'text': _DEMO_ASK[c.lang], 'ok': _DEMO_GO[c.lang], 'no': _DEMO_KEEP[c.lang], 'okFilled': False, 'noFilled': True, 'start': 'no'}, 'the words of the ergonomist, « Garder mon vol » filled and focused', what='question')
+    over = c.js("() => { const q = document.querySelector('.f-modal'), t = document.querySelector('.f-tuto'); return Number(getComputedStyle(q).zIndex) > Number(getComputedStyle(t).zIndex) }")
+    c.ok(over, 'z-index', 'the question is above the tutorial (it is not hidden under it)')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('.f-modal')", what='Escape answers « keep my flight »')
+    c.wait(400)
+    c.eq(c.count('.f-tuto-card'), 1, 'Escape closed the question only: the tutorial stays open', what='tutorial stays')
+    f = c.doc('pilot/ANON/current_flight.json') or {}
+    c.eq([f.get('example'), (f.get('route') or {}).get('dep')], [None, 'LFPG'], 'the pilot kept his flight: nothing was written', what='kept')
+    c.page.locator('[data-demo-go]').click()
+    c.until("!!document.querySelector('.f-modal')", what='the question again')
+    c.js("() => document.querySelector('.f-modal [data-ok]').click()")
+    c.until("location.hash === '#fuel' && !document.querySelector('.f-tuto')", timeout=20000, what='the example replaces the flight and Carburant opens')
+    c.wait(600)
+    f = c.doc('pilot/ANON/current_flight.json') or {}
+    c.eq([f.get('example'), (f.get('route') or {}).get('dep'), (f.get('route') or {}).get('arr')], [True, 'LFBO', 'LFBD'], 'the example is the flight in progress', what='replaced')
+    c.check_errors()

@@ -431,6 +431,14 @@
     };
     const rule = ruleOf(path),
       [b, l, r] = [base, local, remote].map(t => valueOf(path, t));
+    // le vol d'exemple (« Voir la démo ») CÈDE EN ENTIER à ce qui arrive du dépôt : jamais fusionné (un vol hybride abîmerait le vrai), jamais un conflit (rien n'est perdu : le geste le rouvre)
+    if (isExample({
+        path,
+        text: local
+      })) return {
+      text: remote,
+      conflict: null
+    };
     // la version distante est la derniere ecriture de cet appareil (la base), mise en forme ou ordre des cles pres, horodatage compris : inchangee, la locale gagne
     if (b !== null && r !== null && canon(b) === canon(r)) return {
       text: local,
@@ -700,7 +708,8 @@
   /** État : { transport, online, syncing, lastSync, lastError, pending, conflicts, late }. */
   async function status() {
     const s = await getMeta('status').catch(() => null),
-      pend = await idb('pending', 'getAll').catch(() => []);
+      pend = (await idb('pending', 'getAll').catch(() => [])).filter(p => !isExample(
+        p)); // le vol d'exemple n'est pas une donnée du pilote : l'écran de synchronisation ne le compte pas
     return {
       transport: cfg.transport?.id || 'none',
       online: navigator.onLine !== false,
@@ -1107,6 +1116,14 @@
   // automatique, seulement par son geste (sendNow) ou « Synchroniser » ; APPAREIL (policy cache, device/) : jamais envoyé. Le choix du vol en cours est de l'utilisateur (Q-0035 : sur un geste, pas à chaque retouche).
   const HELD = /^pilot\/[^/]+\/current_flight\.json$/,
     isHeld = path => HELD.test(String(path || ''));
+  // le vol d'exemple (« Voir la démo », frame/lib/demo_flight.js) : un vol en cours marqué `example: true` ne part JAMAIS, ni au geste ni à « Synchroniser » ; dès que le pilote le change, Carburant écrit `example: false` et il suit la règle du vol en cours
+  const isExample = p => {
+    try {
+      return isHeld(p.path) && JSON.parse(p.text)?.example === true;
+    } catch {
+      return false;
+    }
+  };
   const serialState = new Map(),
     serialSeen = new Map();
   // un geste récent de l'utilisateur : navigator.userActivation quand le navigateur l'a (Chrome, Firefox 120, Safari 16.4), sinon le dernier appui ou la dernière touche vus ici (5 s) ;
@@ -1690,7 +1707,8 @@
         result.conflicts += pulled.conflicts;
         // le vol en cours (classe RETENU) ne part que sur « Synchroniser » ou son geste (SOG-0279) ; tout le reste part, en un seul commit
         // un recalcul (SOG-0282) ne part pas seul non plus : avec « Synchroniser » ou le geste du pilote sur ce chemin, ou quand une écriture du pilote l'a remplacé
-        const pend = (await idb('pending', 'getAll')).filter(p => (!isHeld(p.path) || reason === 'manual' || include?.has(p.path)) && (p
+        const pend = (await idb('pending', 'getAll')).filter(p => !isExample(p) && (!isHeld(p.path) || reason === 'manual' || include
+          ?.has(p.path)) && (p
           .recalc !== true || reason === 'manual' || include?.has(p.path)));
         if (!pend.length || !who) {
           result.ok = true;

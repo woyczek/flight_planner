@@ -29,7 +29,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'manifest.webmanifest',
     'store/frame_data.js', 'store/transport_git.js', 'store/transport_github.js', 'store/transport_gitlab.js',
     'store/transport_launcher.js', 'aerodb/zones.js', 'aerodb/aircraft.js', 'aerodb/aerodb.js', 'aerodb/registry.js', 'aerodb/sheets.js',
-    'aerodb/base_absent.js',
+    'aerodb/base_absent.js', 'aerodb/demo_sheets.json',
     'aerodb/pelican.js', 'aerodb/basulm.js', 'aerodb/heli.js', 'aerodb/heli_block.js', 'aerodb/held.js', 'aerodb/perimeter.js',
     'aerodb/ground.js', 'aerodb/demo_flight.js', 'aerodb/demo_flight.json',
     // aerodb/lnmperf.js et aerodb/aar.js : chargés par aerodb à leur première demande, gardés alors (pas à l'installation)

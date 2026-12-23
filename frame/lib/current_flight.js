@@ -31,7 +31,8 @@ export const FUEL_FIELDS = ['aircraft', 'route', 'level', 'wind', 'windSource', 
   'airline', // le code de la compagnie où le vol est préparé (SOG-0041) : le compte rendu en propose les familles
   'theme',
   'series', // le thème et le sous-thème du vol (SOG-0202 T2, § 10.48) : choisis à l'étape Vol, remplis par la mission ; le compte rendu les reprend
-  'arr_info' // SOG-0325 : les données d'arrivée (altitude, QNH, ATIS) avec leur heure et leur source ; lues bornées par arrInfoOf
+  'arr_info', // SOG-0325 : les données d'arrivée (altitude, QNH, ATIS) avec leur heure et leur source ; lues bornées par arrInfoOf
+  'example' // le vol d'exemple de « Voir la démo » (frame/lib/demo_flight.js) : vrai tant que le pilote ne l'a pas changé ; Carburant l'écrit à false (jamais un delete : merge garde ce que S.flight n'a pas) ; un vol exemple n'est jamais envoyé
 ];
 export const FUEL_PROGRESS = ['at', 'plannedPos', 'eta', 'fuelRemainingKg', 'remainingNm', 'phase'];
 
