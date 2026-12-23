@@ -94,3 +94,13 @@ validée par l'utilisateur : aucun code avant son oui. Captures à 390 et de la 
 Une page qui rassemble ce que Carburant, la Carte et la météo savent déjà du vol ; elle ne calcule rien de neuf. En tête, ce qui n'est PAS
 lu (NOTAM, SIGMET, activité réelle des zones). Puis : points d'attention (chacun avec sa source), carburant et repères, masses, météo
 (chaque terrain à son heure), route et procédures, heures, plan de navigation (replié au téléphone), cartes et aides.
+
+---
+
+# Maquette : les SIGMET dans le profil vertical
+
+**Adresse ouvrable** : `/modules/fuel/maquette/sigmet_coupe.html`. Vol et SIGMET inventés. PAS ENCORE validée. L'utilisateur, 23 déc. 2026 :
+« le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans le profil vertical », puis « (y compris meteo) » :
+les deux coupes de la Carte, celle du vol et celle de la météo. Une bande par SIGMET de sa base à son sommet sur la distance où la route
+est dans sa zone (hachurée : traversé au niveau et à l'heure ; pointillée : proche), la trajectoire épaissie en rouge dedans, le curseur
+lit le SIGMET. La coupe est à la Carte (un autre écrivain) : Carburant publie les données, le dessin est un lot de la Carte.

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGMET dans le profil vertical (maquette)</title>
+<style>
+/* Maquette autonome (rien n'est lu ; vol, SIGMET et nombres inventés) : la coupe du vol de la Carte avec les SIGMET que la route traverse,
+   chacun une bande entre sa base et son sommet, sur la distance où la route est dans sa zone. */
+body {
+  margin: 0;
+  background: #f3f4f6;
+  color: #1b1f24;
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+
+.note {
+  background: #fffbe6;
+  border-bottom: 1px solid #f0d78c;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #5c4a00
+}
+
+.page {
+  max-width: 390px;
+  margin: 0 auto;
+  padding: 10px 8px 16px
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 8px
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto
+}
+
+text {
+  font: 10px system-ui, sans-serif;
+  fill: #59636e
+}
+
+.read {
+  margin-top: 8px;
+  font-size: 14px
+}
+
+.read b {
+  display: block
+}
+
+.read small {
+  color: #59636e;
+  display: block
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #59636e
+}
+
+.key i {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  vertical-align: -1px;
+  margin-right: 4px;
+  border: 1px solid #b3261e
+}
+
+.key .on {
+  background: repeating-linear-gradient(45deg, #b3261e55 0 3px, #b3261e1a 3px 6px)
+}
+
+.key .near {
+  border-style: dashed;
+  background: #b3261e0d
+}
+
+h2 {
+  font-size: 13px;
+  margin: 14px 4px 6px;
+  color: #59636e;
+  font-weight: 600
+}
+</style>
+</head>
+<body>
+<div class="note">Maquette — vol et SIGMET <b>inventés</b>. La coupe du vol (Carte) avec les SIGMET que la route traverse.</div>
+<div class="page">
+  <h2>La coupe, curseur posé dans le premier SIGMET</h2>
+  <div class="card">
+    <svg viewBox="0 0 370 210" role="img" aria-label="Coupe du vol avec trois SIGMET">
+      <defs>
+        <pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#b3261e" fill-opacity=".10"/>
+          <rect width="3" height="6" fill="#b3261e" fill-opacity=".30"/>
+        </pattern>
+      </defs>
+      <!-- axes : 0 à 312 NM sur 40..360 ; SFC à FL400 sur 180..20 (4 px par 1000 ft) -->
+      <g stroke="#e3e7eb">
+        <line x1="40" y1="140" x2="360" y2="140"/><line x1="40" y1="100" x2="360" y2="100"/>
+        <line x1="40" y1="60" x2="360" y2="60"/><line x1="40" y1="20" x2="360" y2="20"/>
+      </g>
+      <text x="36" y="183" text-anchor="end">SFC</text><text x="36" y="143" text-anchor="end">FL100</text>
+      <text x="36" y="103" text-anchor="end">FL200</text><text x="36" y="63" text-anchor="end">FL300</text>
+      <text x="36" y="23" text-anchor="end">FL400</text>
+      <!-- relief -->
+      <path d="M40 180 L40 176 L80 172 L120 174 L170 160 L200 150 L225 158 L260 170 L310 175 L360 177 L360 180 Z" fill="#c9b79c"/>
+      <!-- SIGMET « sur la route » : turbulence forte FL240–FL380, de 112 à 187 NM (x = 40 + nm × 320/312) -->
+      <rect x="155" y="28" width="77" height="56" fill="url(#h)" stroke="#b3261e" stroke-width="1.2"/>
+      <text x="158" y="39" style="fill:#b3261e;font-weight:700">TURB forte</text>
+      <!-- SIGMET « sur la route » : givrage fort SFC–FL180, de 250 à 300 NM : la route y entre en descente -->
+      <rect x="296" y="108" width="52" height="72" fill="url(#h)" stroke="#b3261e" stroke-width="1.2"/>
+      <text x="299" y="174" style="fill:#b3261e;font-weight:700">GIVR fort</text>
+      <!-- SIGMET « proche » : orages fréquents FL290–FL400, de 190 à 240 NM : valable à l'heure de passage, 2 000 ft au-dessus du niveau -->
+      <rect x="235" y="20" width="51" height="44" fill="#b3261e" fill-opacity=".05" stroke="#b3261e" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="238" y="31" style="fill:#b3261e;font-weight:700">ORAGES</text>
+      <!-- la trajectoire du devis : montée, FL270, descente -->
+      <polyline points="40,178 80,72 283,72 360,178" fill="none" stroke="#6a1fb8" stroke-width="2.2"/>
+      <!-- la partie de la trajectoire DANS un SIGMET, épaissie en rouge -->
+      <polyline points="155,72 232,72" fill="none" stroke="#b3261e" stroke-width="4"/>
+      <polyline points="311,110 348,161" fill="none" stroke="#b3261e" stroke-width="4"/>
+      <text x="82" y="68" style="fill:#6a1fb8">TOC</text><text x="262" y="84" style="fill:#6a1fb8">TOD</text>
+      <!-- curseur -->
+      <line x1="190" y1="20" x2="190" y2="180" stroke="#1b1f24" stroke-dasharray="2 2"/>
+      <circle cx="190" cy="72" r="4" fill="#fff" stroke="#1b1f24" stroke-width="1.5"/>
+      <g><text x="40" y="196">LFXC</text><text x="360" y="196" text-anchor="end">LFXD · 312 NM</text><text x="190" y="196" text-anchor="middle">146 NM</text></g>
+    </svg>
+    <div class="read">
+      <b>146 NM · FL270 · 11:31Z</b>
+      <span style="color:#b3261e;font-weight:600">SIGMET · Turbulence forte · FL240–FL380</span>
+      <small>ZZZF ESSAI · valable 09:00Z–13:00Z · sur la route de 112 à 187 NM</small>
+    </div>
+    <div class="key"><span><i class="on"></i>traversé à ton niveau et à ton heure</span><span><i class="near"></i>proche : à moins de 4 000 ft, ou de 2 h</span></div>
+  </div>
+  <h2>Ce que la coupe ne peut pas dessiner</h2>
+  <div class="card" style="font-size:14px">Un SIGMET <b>sans niveaux donnés</b> occupe toute la hauteur de la coupe, avec « niveaux non donnés ». Un SIGMET <b>sans zone
+    tracée</b> n'a pas de distance : il reste dans la carte SIGMET de Carburant, pas dans la coupe.</div>
+</div>
+</body>
+</html>
