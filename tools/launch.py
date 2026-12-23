@@ -75,7 +75,7 @@ def fault_code(e):
         return 'missing'
     if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout)) or getattr(e, 'code', None) in (429, 500, 502, 503, 504):
         return 'network'
-    if isinstance(e, (ValueError, KeyError, TypeError)):
+    if isinstance(e, (ValueError, KeyError, TypeError, RecursionError)):
         return 'invalid'
     return 'failed'
 
@@ -2615,7 +2615,7 @@ def free(port):
 
 
 VATSIM_BOOKINGS = 'https://atc-bookings.vatsim.net/api/booking'
-VATSIM_MAX = 4 << 20  # octets lus au plus, AVANT le JSON : une liste de réservations (quelques milliers d'entrées de quelques centaines d'octets) tient très au large dans 4 Mio, jamais plus (le relais en lit 8 Mio)
+VATSIM_MAX = 8 << 20  # octets lus au plus, AVANT le JSON : celui du relais, tant que la taille d'une vraie liste n'est pas MESURÉE (un plafond trop bas casserait la fonction sans bruit ; plus haut ne coûte rien : copie de 5 min, lecture bornée, route du poste seul)
 _vatsim = {'at': 0.0, 'data': None}
 
 
@@ -2631,7 +2631,7 @@ def vatsim_bookings():
         if len(raw) > VATSIM_MAX:
             raise ValueError('réponse au-delà du plafond')
         data = json.loads(raw)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RecursionError) as e:  # RecursionError : un corps de « [ » imbriqués sous le plafond, que le lecteur JSON ne sait pas lire
         fault = _fault(e, 'vatsim_bookings')
         return {'error': fault['message'], 'code': fault['code']}
     _vatsim.update(at=time.time(), data={'bookings': data if isinstance(data, list) else []})

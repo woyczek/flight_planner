@@ -9912,6 +9912,11 @@ def k2667(c):
             out['b'] = (refused.get('code') in ('invalid', 'failed'), 'bookings' not in refused, L._vatsim['data'], max((b.given for b in bodies), default=None), len(asked))
             L.vatsim_bookings()
             out['b2'] = len(asked)
+            # a body under the ceiling that nests too deep for the JSON reader (RecursionError, neither OSError nor ValueError): the closed refusal, nothing kept
+            deep = b'[' * ((L.VATSIM_MAX if hasattr(L, 'VATSIM_MAX') else 1 << 20) // 2)
+            asked, _ = play(lambda i, req: (200, {'Content-Type': 'application/json'}, deep))
+            nested = L.vatsim_bookings()
+            out['r'] = (nested.get('code'), 'bookings' in nested, L._vatsim['data'], len(asked))
             # (c) a redirection to a host outside the table: refused, one request only, nothing kept
             asked, _ = play(lambda i, req: (302, {'Location': 'https://evil.example/api/booking'}, b''))
             red = L.vatsim_bookings()
@@ -9925,7 +9930,8 @@ def k2667(c):
         L._vatsim.update(saved_state)
     c.eq(out['a'], (1, True, 1, True, 'https://atc-bookings.vatsim.net/api/booking'), 'two calls inside the 5 minutes ask the site ONCE (the second answer is the kept copy), with the honest User-Agent of the launcher, at the address of the table', what='a: one request')
     ceiling = getattr(L, 'VATSIM_MAX', None)
-    c.ok(isinstance(ceiling, int) and 0 < ceiling <= 16 << 20, ceiling, 'the ceiling of the body exists: a number of bytes, not more than 16 MiB')
+    c.eq(ceiling, 8 << 20, 'the ceiling of the body is 8 MiB, the one of the relay, until the size of a real list is measured (a ceiling too low would break the function in silence)', what='ceiling')
+    c.eq(out['r'], ('invalid', False, None, 1), 'a body of nested `[` under the ceiling (RecursionError of the JSON reader) is the closed refusal `invalid`, nothing kept', what='nested')
     c.eq(out['b'][:3] + (out['b'][3] is not None and out['b'][3] <= (ceiling or 0) + 1, out['b'][4]), (True, True, None, True, 1), 'a body of ceiling + a few bytes: a closed refusal (`invalid` or `failed`), no `bookings`, nothing kept, and at most ceiling + 1 byte was read', what='b: ceiling')
     c.eq(out['b2'], 2, 'a refusal keeps nothing: the next call asks again', what='b: nothing kept')
     c.eq(out['c'], ('network', False, 1, None), 'a redirection to a host outside the table is refused (`network`), after ONE request, nothing kept', what='c: redirect refused')
