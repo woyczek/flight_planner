@@ -196,7 +196,7 @@ disponible»).
 
 <a id="fuel-step-4"></a>**4 Resultado.** El dibujo muestra, para cada nivel, el combustible del trayecto (línea continua) y su duración (guiones).
 El punto verde marca el nivel más económico, el cuadrado naranja el más rápido; la zona gris, los niveles que no se
-pueden mantener en este trayecto. Cada nivel se calcula como el cálculo, con el viento previsto a ese nivel cuando el tiempo real
+pueden mantener en este trayecto. El punto y el cuadrado nunca bajan del suelo de «Auto» (FL030, la restricción más alta de los procedimientos elegidos, el relieve de la ruta), trazado con «Mínimo: FL…»; un nivel tocado por debajo se toma, y las mismas palabras lo dicen bajo el campo Nivel. Cada nivel se calcula como el cálculo, con el viento previsto a ese nivel cuando el tiempo real
 está activado: en el nivel elegido, la curva y el cálculo dan la misma cifra. En una ruta con escalones, cada punto de la curva es un vuelo a nivel constante en su nivel, sin los escalones: el rombo negro marca el cálculo real del plan (con los escalones de la ruta y el viento del plan), indicado bajo el dibujo («Plan: FL160, 856 kg, 0:54»); su distancia a la curva es el coste de los escalones. El eje del combustible sigue la unidad elegida (kg o lb). Toque la curva para elegir un nivel, o use los dos botones. «Ascenso» elige la forma
 de subir: económico, mejor régimen, rápido, a la velocidad de la ficha, o manual (usted da velocidad y régimen de
 ascenso).

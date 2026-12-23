@@ -2505,6 +2505,7 @@ function compute() {
     S.manual = L.manualSettings(perf, sheet, S.manual);
     if (S.manualIn) Object.assign(S.manual, S.manualIn);
     o.manual = S.manual;
+    o.floorFt = AL.autoLimits(f.route?.constraints, null, TFL.floorFt()).minFt; // jamais une proposition sous le plancher d'« Auto »
   }
   const goal = perf ? L.goalNow(S.settings.goal || 'prof', o.profileIas) : null,
     fp = fpNow(), // chemin « route + procédures » quand des procédures sont choisies et lues
@@ -2635,7 +2636,7 @@ function decisionSvg(C, box) {
     ${ft.map(v => `<text x="${pl - 6}" y="${yf(v) + 4}" text-anchor="end" class="fu-fuel">${Math.round(v / (v >= 10000 ? 1000 : 1)).toLocaleString(S.ctx.lang())}${v >= 10000 ? 'k' : ''}</text>`).join('')}
     ${tm.map(v => `<text x="${W - pr + 6}" y="${yt(v) + 4}" class="fu-time">${hmm(v)}</text>`).join('')}
     <text x="${pl - 6}" y="12" text-anchor="end" class="fu-fuel fu-unit">${esc(to)}</text>
-    ${ceil < D.xmax ? `<line x1="${x(ceil)}" x2="${x(ceil)}" y1="${pt}" y2="${H - pb}" class="fu-ceil"/>` : ''}
+    ${ceil < D.xmax ? `<line x1="${x(ceil)}" x2="${x(ceil)}" y1="${pt}" y2="${H - pb}" class="fu-ceil"/>` : ''}${AL.floorSvg(D, x, pt, H - pb, tt)}
     <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/><path d="${path(yt, 'minutes', true)}" class="fu-line-t fu-ext"/>
     <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/><path d="${path(yf, 'fuel', true)}" class="fu-line-f fu-ext"/>
     ${levelFt > 0 && levelFt <= D.xmax ? `<line x1="${x(levelFt)}" x2="${x(levelFt)}" y1="${pt}" y2="${H - pb}" class="fu-plan"/>` : ''}
@@ -7455,6 +7456,7 @@ function lvlCeil(C) {
   if (!S?.body) return;
   const text = CEIL.ceilLine(C, +C?.levelFt || 0, String(C?.sheet?.icao || C?.sheet?.type || S.flight?.aircraft?.type || ''), tt);
   setLine('lvlceil', said('reserve', text));
+  setLine('lvlfloor', said('reserve', AL.floorLine(S.flight?.route?.constraints, TFL.floorFt(), +C?.levelFt || 0, tt))); // pris, dit
 }
 /** Les niveaux posés sur les points de la route (hors départ et arrivée) qui ne sont pas celui du plan : une ligne près du niveau, avec
  *  ce que la montée et la croisière durent alors, et un geste (SOG-0020 ; rien de modal) ; masquée sinon. */
@@ -9303,12 +9305,12 @@ function refresh(now = false) {
   if (!sheet || !q) dec.innerHTML = '';
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
   else dec.innerHTML = decisionSvg(C, dec) + `<div class="fu-legend">
-      <span><span class="f-dot" style="background:var(--sog-chart-3)"></span>${esc(tt(TX.leastFuel, { fl: flTxt(D.best.h), f: fuelTxt(D.best.fuel, unit) }))}</span>
-      <span><span class="f-dot fu-sq" style="background:var(--sog-chart-4)"></span>${esc(tt(TX.fastest, { fl: flTxt(D.fast.h), t: hmm(D.fast.minutes) }))}</span>
+      ${D.best ? `<span><span class="f-dot" style="background:var(--sog-chart-3)"></span>${esc(tt(TX.leastFuel, { fl: flTxt(D.best.h), f: fuelTxt(D.best.fuel, unit) }))}</span>
+      <span><span class="f-dot fu-sq" style="background:var(--sog-chart-4)"></span>${esc(tt(TX.fastest, { fl: flTxt(D.fast.h), t: hmm(D.fast.minutes) }))}</span>` : ''}
       ${D.plan ? `<span title="${esc(tt(TX.planPtHint))}"><span class="fu-dia"></span>${esc(tt(TX.planPt, { fl: flTxt(D.plan.h), f: fuelTxt(D.plan.fuel, unit), t: hmm(D.plan.minutes) }))}</span>` : ''}
     </div>
     ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}
-    <div class="f-row"><button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
+    <div class="f-row">${D.best ? `<button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
   const res = $('[data-block="result"] > [data-res]');

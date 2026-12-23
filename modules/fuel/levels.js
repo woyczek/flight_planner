@@ -202,7 +202,8 @@
   /** Décision du niveau : trajet entier (distanceNm, composante de vent wc) à chaque niveau (pas de 500 ft, 1 000 ft
    *  au-delà de 20 000 ft de plafond) avec la loi de montée de l'objectif, prolongé au-delà du plafond. Sortie : { step,
    *  xmax, law, rows (tracé), real (tenables), all (niveaux ≤ plafond, résultats de m.trip), gap ({ from, reason } :
-   *  niveaux non tenables sous le plafond), lo, hi, best (le moins de carburant), fast (le plus court) } ou null. */
+   *  niveaux non tenables sous le plafond), lo, hi, floor, best (le moins de carburant), fast (le plus court) } ou null. o.floorFt : le
+   *  plancher des propositions (celui d'« Auto » : auto_limits.js) — best et fast jamais dessous (floorPicks), la série reste entière. */
   function decisionSeries(m, {
     distanceNm,
     wc = 0
@@ -215,14 +216,14 @@
       .trip(h,
         distanceNm, wc, 'normal', law));
     const rows = extendSeries(raw, m.ceiling, TRIP_KEYS),
-      real = rows.filter(r => r?.ok && !r.extrap && r.h <= m.ceiling && r.h >= 1000);
+      real = rows.filter(r => r?.ok && !r.extrap && r.h <= m.ceiling);
     if (!real.length) return null;
     // série coupée au-dessus du dernier niveau tenable s'il est nettement sous le plafond (trajet court, poussée)
     const top = real.at(-1).h,
       cutRows = top < m.ceiling - step ? rows.map(r => r && r.h > top ? null : r) : rows,
-      all = raw.filter(r => r && r.h >= 1000 && r.h <= m.ceiling),
+      all = raw.filter(r => r && r.h <= m.ceiling),
       gapAt = all.find(r => r.h > top && !r.ok);
-    return {
+    return floorPicks({
       step,
       xmax,
       law,
@@ -235,9 +236,18 @@
       } : null,
       lo: real[0].h,
       hi: all.at(-1).h,
-      best: real.reduce((a, b) => b.fuel < a.fuel ? b : a),
-      fast: real.reduce((a, b) => b.minutes < a.minutes ? b : a)
-    };
+      floor: Math.max(0, +o.floorFt || 0)
+    });
+  }
+
+  /** Le plancher des propositions (l'ergonome, 23 déc. 2026 : sécurité du vol ; auto_limits.js) : « le moins de carburant » et « le plus
+   *  rapide » relus parmi les niveaux tenables au moins égaux à D.floor ; null sans aucun (le relief au-dessus du plafond : « Auto » le
+   *  dit). Modifie et rend D. */
+  function floorPicks(D) {
+    const up = D.real.filter(r => r.h >= (D.floor || 0));
+    D.best = up.length ? up.reduce((a, b) => b.fuel < a.fuel ? b : a) : null;
+    D.fast = up.length ? up.reduce((a, b) => b.minutes < a.minutes ? b : a) : null;
+    return D;
   }
 
   /** Courbe de décision chiffrée comme le devis (23-24 oct. 2026) : chaque niveau tenable (sous le plafond, non extrapolé)
@@ -264,8 +274,7 @@
     D.rows = D.rows.map(fix);
     D.real = D.real.map(fix);
     D.all = D.all.map(fix);
-    D.best = D.real.reduce((a, b) => b.fuel < a.fuel ? b : a);
-    D.fast = D.real.reduce((a, b) => b.minutes < a.minutes ? b : a);
+    floorPicks(D);
     D.plan = plan && ok(plan.quote) && plan.h > 0 ? {
       h: plan.h,
       fuel: plan.quote.trip,

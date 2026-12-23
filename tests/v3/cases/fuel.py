@@ -12834,6 +12834,76 @@ def f333(c):
     c.shot(f'F333_{c.design}_390_{c.lang}_overceil.png')
 
 
+# the ergonomist, 23 Dec 2026 (security of the flight, before the tag): the two proposals of the level decision never under the floor of « Auto »
+_K2595_PTS = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+# the decision drawn: the floor's line and word, the two buttons « Prendre … », the proposals (their levels), the line under the Level field
+_K2595_READ = """() => { const M = document.querySelector('[data-module=fuel]'), d = M.querySelector('[data-dec]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+  const fl = d.querySelector('[data-floor]'), w = d.querySelector('text.fu-floor'), line = M.querySelector('[data-lvlfloor]');
+  return { floor: fl ? +fl.dataset.floor : null, word: n(w?.textContent), take: [...d.querySelectorAll('button[data-do=level]')].map(b => +b.dataset.ft),
+    line: line && !line.closest('[hidden]') ? n(line.textContent) : null } }"""
+
+
+def _k2595_open(c, aero):
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'C172'}  # a new profile: the type alone, no sheet (the relay's fact)
+            d[1]['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [dict(p) for p in _K2595_PTS], 'distanceNm': 63,
+                             'trackDeg': 136}
+            d[1]['level'] = {'ft': 5500}
+            d[1].pop('profile', None)
+    extra = None
+    if aero:   # an invented MORA of 8 350 ft in the cell of LFXC, 2 500 ft around
+        docs.append([f'sia/base/fr/{AERO_CYCLE}/mora.json', {'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': 'mora', 'parserVersion': 1,
+                     'data': [{'lat': 46, 'lon': -1, 'moraFt': 8350}, {'lat': 45, 'lon': 0, 'moraFt': 2500}, {'lat': 46, 'lon': 0, 'moraFt': 2500},
+                              {'lat': 45, 'lon': -1, 'moraFt': 2500}], 'updated_at': f'{AERO_CYCLE}T00:00:00Z'}, 'reference'])
+        extra = {'aerodromes': [{'icao': p['id'], 'name': p['id'] + ' TEST', 'lat': p['lat'], 'lon': p['lon'], 'elev': 300} for p in _K2595_PTS],
+                 'cells': {'45': [[-1, 1]], '46': [[-1, 1]]}}
+    c.open('fuel', docs=docs, aero_extra=extra)
+    wait_quote(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] button[data-do=level]')", timeout=15000, what='the level decision drawn')
+
+
+@case('K2595', 'The level decision: « Le moins de carburant » and « Plus rapide », and their buttons « Prendre … », never under the floor '
+      'of « Auto » (FL030, the procedures\' constraints, the highest MORA of the cells crossed); the floor is drawn on the curve, a level '
+      'touched under it is taken and said (« Minimum : FL… »)', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, 23 Dec 2026, from the relay\'s fact (a new profile, a C172 Toulouse → Bordeaux: « Plus rapide : 1 000 ft » and '
+      '« Prendre 1 000 ft », a floor of 1 000 ft written in levels.js, no terrain read): one floor, one function (auto_limits.js autoLimits); '
+      'the type C172 alone (no sheet), invented aerodromes LFXC → LFXD, an invented MORA of 8 350 ft')
+def k2595(c):
+    _k2595_open(c, True)
+    c.wait(3000)  # the MORA of the cells crossed, read once per route (auto_limits.js create): the decision drawn again after it
+    g = c.js(_K2595_READ)
+    c.ok(g['take'] and min(g['take']) >= 8350, g, 'every « Prendre … » at or above the MORA of the route (red before: « Prendre 1 000 ft »)')
+    c.eq(g['floor'], 8350, 'the floor drawn on the curve, at the MORA of the route', what='floor drawn')
+    c.eq(g['word'], 'Minimum : FL084', 'the floor said on its line, the round level above the MORA', what='floor')
+    c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2595_{c.design}_{c.width}_{c.lang}_plancher.png')
+    # a touch on the curve at 2 000 ft, under the floor: taken (never refused), and said under the Level field
+    xy = c.js("""() => { const p = document.querySelector('[data-module=fuel] [data-dec] [data-pick]'), svg = p.ownerSVGElement,
+      x = +p.dataset.x0 + 2000 / +p.dataset.max * (+p.dataset.x1 - +p.dataset.x0), r = p.getBoundingClientRect(), m = svg.getScreenCTM(),
+      q = svg.createSVGPoint(); q.x = x; q.y = 0; const s = q.matrixTransform(m); return [s.x, r.top + r.height / 2] }""")
+    c.page.mouse.click(xy[0], xy[1])
+    f = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and +(d.get('level') or {}).get('ft', 0) == 2000,
+                    'the level touched under the floor is taken', timeout=10000)
+    c.ok(f, f and f.get('level'), 'taken')
+    to_step(c, 0)
+    c.until(f"() => (({_K2595_READ})()).line === 'Minimum : FL084'", timeout=10000,
+            what='the level under the floor said under the Level field (never refused, never silent)')
+
+
+@case('K2596', 'The level decision without an aeronautical base on this station: the floor of « Auto » is FL030 — no proposal under it',
+      'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23 Dec 2026 (the floor of the proposals, second case: no base, no MORA); an invented sheet, LFXC → LFXD')
+def k2596(c):
+    _k2595_open(c, False)
+    c.wait(1500)
+    g = c.js(_K2595_READ)
+    c.ok(g['take'] and min(g['take']) >= 3000, g, 'every « Prendre … » at or above FL030 (red before: « Prendre 1 000 ft »)')
+    c.eq([g['floor'], g['word']], [3000, 'Minimum : FL030'], 'the floor FL030 drawn and said', what='floor')
+
+
 
 @case('F335', 'Route step: a cruise climb « C/point/speed level level|PLUS » is a valid form — never « Non compris »; the line '
       'of what is not applied (a reserve since SOG-0924) says it, composed with the speeds (one climb, several, speeds and climbs, the plural written in full); '

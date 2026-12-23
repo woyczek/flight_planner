@@ -9,6 +9,10 @@
 //   demandée une fois ; mora(lat, lon) : aerodb.mora) ; create(state, refresh) → { floorFt() } : la même, lue une fois par route
 //   (state() : l'état du montage de module.js, S — ses points, son aerodb ; refresh() quand elle arrive et qu'« Auto » est en marche).
 //   climbTo(lim, on, levelFt) → { h } | null : le niveau où « Auto » monte quand le relief est au-dessus de toute la série chiffrée.
+//   Le plancher des propositions de la décision du niveau (l'ergonome, 23 déc. 2026 : sécurité du vol) : le même, minFt d'autoLimits —
+//   levels.js n'y propose jamais rien dessous (o.floorFt) ; floorWord(ft, tt) → « Minimum : FL044 » ; floorSvg(D, x, y0, y1, tt) → son
+//   trait et son mot sur la courbe ('' hors du dessin) ; floorLine(constraints, terrainFt, levelFt, tt) → « Minimum : FL… » quand le niveau
+//   du vol, choisi à la main, est dessous (pris, jamais refusé, jamais tu), '' sinon.
 
 /** Les bornes : en bas le plus haut de FL030 et des contraintes des procédures choisies ; en haut le plafond (SOG-0562 : le plus bas de
  *  celui de la fiche et de celui du modèle), FL200 sans plafond. */
@@ -24,8 +28,32 @@ export function autoLimits(constraints, ceilFt, terrainFt = 0) {
 
 export const TX = {
   // SOG-0653 : le relief de la route au-dessus du plafond — aucun niveau n'est proposé, et c'est dit (français seul, SOG-0680)
-  overCeil: ['Relief de la route (MORA {m} ft) au-dessus du plafond (FL{c}) : aucun niveau proposé.']
+  overCeil: ['Relief de la route (MORA {m} ft) au-dessus du plafond (FL{c}) : aucun niveau proposé.'],
+  // l'ergonome, 23 déc. 2026 : le plancher dit sur la courbe et sous le champ Niveau, aucun autre mot
+  min: ['Minimum : {fl}', 'Minimum: {fl}', 'Minimum: {fl}', 'Mínimo: {fl}']
 };
+
+/** « Minimum : FL044 » : le niveau rond au-dessus du plancher (une MORA de 4 350 ft dit FL044). */
+export const floorWord = (ft, tt) => tt(TX.min, {
+  fl: `FL${String(Math.ceil(ft / 100)).padStart(3, '0')}`
+});
+
+/** Le trait du plancher (D.floor, decisionSeries) sur la décision du niveau, à la manière de celui du plafond, son mot en haut ; '' hors
+ *  du dessin. x : le niveau en abscisse ; y0, y1 : le haut et le bas du tracé. */
+export function floorSvg(D, x, y0, y1, tt) {
+  const f = +D?.floor;
+  if (!(f > 0) || f >= D.xmax) return '';
+  const cx = x(f).toFixed(1),
+    right = f > D.xmax * .7; // près du bord droit, le mot se range à gauche du trait
+  return `<line x1="${cx}" x2="${cx}" y1="${y0}" y2="${y1}" class="fu-ceil" data-floor="${Math.round(f)}"/><text x="${right ? +cx - 3 : +cx +
+    3}" y="${y0 - 6}" text-anchor="${right ? 'end' : 'start'}" class="fu-floor">${floorWord(f, tt)}</text>`;
+}
+
+/** La ligne sous le champ Niveau : le niveau du vol sous le plancher (voir l'en-tête), '' sinon. */
+export function floorLine(constraints, terrainFt, levelFt, tt) {
+  const f = autoLimits(constraints, null, terrainFt).minFt;
+  return levelFt > 0 && levelFt < f ? floorWord(f, tt) : '';
+}
 
 /** SOG-0653 (cas F333) : la série que « Auto » lit est chiffrée autour du niveau du vol (FL030 : jusqu'au FL080) — un relief plus haut
  *  qu'elle ne laisse aucun candidat. on : « Auto » en marche, une série chiffrée et aucun candidat. Le niveau monte alors au premier
