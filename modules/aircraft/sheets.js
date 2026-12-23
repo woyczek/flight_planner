@@ -55,6 +55,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-hide{display:none}
 [data-module="aircraft"] details.ac-rpmgroup>summary{cursor:pointer;margin:6px 0 2px;font-weight:600}
 [data-module="aircraft"] details.ac-curves>summary{cursor:pointer;margin:4px 0;font-weight:600}
+[data-module="aircraft"] .ac-rpmread{table-layout:fixed}
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
@@ -1216,7 +1217,11 @@ export function createSheetsView(host) {
           `<tr><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(r.altFt ?? '')}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
           add = h => edit ? `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>` : '',
-          table = (list, h) => `<div class="f-scroll"><table class="f-table"><thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>${add(h)}`,
+          // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »
+          // à droite dans un groupe, au milieu dans l'autre, quand chaque table prenait la largeur de ses chiffres)
+          cols = edit ? '' :
+          '<colgroup><col style="width:22%"><col style="width:18%"><col style="width:38%"><col style="width:22%"></colgroup>',
+          table = (list, h) => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>${add(h)}`,
           group = h => {
             const list = rows.filter(x => x.h === h),
               key = h === null ? '' : String(h),
