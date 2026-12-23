@@ -28871,3 +28871,78 @@ def k3663(c):
          'the plan sheet calibrated: unchanged, one row with « Superposer »', what='witness')
     shot('K3663_witness')
     c.check_errors()
+
+
+def _k2504_tile(url):
+    """INVENTED Terrarium tile for a URL …/terrarium/z/x/y.png: the elevation (m) is a plane of lon/lat, 1 524 m (5 000 ft) at 45.83 N 6.86 E, rising 600 m per degree of latitude and 500 m per degree of longitude; the sub-metre part is in the blue channel, so the relief is smooth."""
+    import math
+    import struct
+    import zlib
+    z, x, y = [int(v) for v in re.search(r'/terrarium/(\d+)/(\d+)/(\d+)\.png', url).groups()]
+    n = 2 ** z
+    lons = [(x + px / 256) / n * 360 - 180 for px in range(256)]
+    rows = []
+    for py in range(256):
+        lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + py / 256) / n))))
+        row = bytearray([0])
+        for px in range(256):
+            v = 1524 + 600 * (lat - 45.83) + 500 * (lons[px] - 6.86) + 32768
+            row += bytes([int(v) // 256, int(v) % 256, int((v - int(v)) * 256)])
+        rows.append(bytes(row))
+
+    def chunk(t, data):
+        return struct.pack('>I', len(data)) + t + data + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
+    return bytes([0x89]) + b'PNG' + bytes([13, 10, 26, 10]) + chunk(b'IHDR', struct.pack('>IIBBBBB', 256, 256, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b'')
+
+
+# the last draw's arguments are kept; the same call is replayed on a recording context: the segments the brick itself produces, in screen px
+_K2504_SPY_JS = """() => { const M = window.MapsContours, o = M.draw; if (!M.__k2504) { M.__k2504 = true; M.draw = function (ctx, opt) { window.__kopt = opt; return o.apply(this, arguments) } } return true }"""
+_K2504_MEASURE_JS = """() => { const M = window.MapsContours, opt = window.__kopt; if (!opt) return null; const segs = []; let cur = null;
+  const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? s => ({ width: 6 * String(s).length }) : (...a) => { if (k === 'moveTo') cur = a; else if (k === 'lineTo' && cur) { segs.push([cur[0], cur[1], a[0], a[1]]); cur = a } }, set: () => true });
+  M.draw.call(M, ctx, opt);
+  const z = Math.max(8, Math.min(12, Math.floor(Math.log2(opt.pxPerDeg * 360 / 256)) - 1)), n = 2 ** z;
+  const edges = []; for (let ty = 0; ty <= n; ty++) { const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / n))) * 180 / Math.PI; if (lat <= opt.bbox.n && lat >= opt.bbox.s) { const q = opt.toC(lat, (opt.bbox.w + opt.bbox.e) / 2); edges.push(q.y) } }
+  if (!segs.length) return { n: 0, edges, z };
+  // the contour is one straight line (a plane): project every segment on its direction and look for holes between the covered intervals
+  const pts = segs.flatMap(s => [[s[0], s[1]], [s[2], s[3]]]), mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  let sxx = 0, sxy = 0, syy = 0; for (const p of pts) { sxx += (p[0] - mx) ** 2; sxy += (p[0] - mx) * (p[1] - my); syy += (p[1] - my) ** 2 }
+  const th = .5 * Math.atan2(2 * sxy, sxx - syy), dx = Math.cos(th), dy = Math.sin(th);
+  const iv = segs.map(s => { const a = (s[0] - mx) * dx + (s[1] - my) * dy, b = (s[2] - mx) * dx + (s[3] - my) * dy; return [Math.min(a, b), Math.max(a, b), (s[1] + s[3]) / 2] }).sort((a, b) => a[0] - b[0]);
+  let reach = iv[0][1], gap = 0, gy = null; for (const s of iv.slice(1)) { if (s[0] - reach > gap) { gap = s[0] - reach; gy = s[2] } reach = Math.max(reach, s[1]) }
+  const len = segs.map(s => Math.hypot(s[2] - s[0], s[3] - s[1])).sort((a, b) => a - b)[segs.length >> 1];
+  return { n: segs.length, gap: +gap.toFixed(2), gapY: gy, median: +len.toFixed(2), edges, z, H: opt.H, W: opt.W } }"""
+
+
+@case('K2504', 'Contour lines on the fallback basemap are continuous across the top and bottom edges of the elevation tiles (no gap one cell wide, no kink)', 'K',
+      tags=('maps',), screens=True, designs=('standard',), night=False,
+      rule='old bug seen by a tester on 5b771fa370 (network cut, relief computed from lon/lat, zoom 11.5, 45.83 N 6.86 E): modules/maps/contours.js ran its marching squares on 127 cells of 2 px per tile side (0 … 254), so the last 2 px row and column of every tile were never traced: a gap one cell wide at each horizontal tile edge (and the 5 000 ft line kinked there); the contour of an invented plane must be one piece')
+def k2504(c):
+    c.page.set_viewport_size({'width': c.width, 'height': 760})
+    docs = fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'topo', 'layers': {}}, 'cache']]
+    made = {}
+
+    def serve(r):
+        u = r.request.url
+        if u not in made:
+            made[u] = _k2504_tile(u)
+        r.fulfill(status=200, content_type='image/png', body=made[u])
+    c.page.route(re.compile(r'.*elevation-tiles.*'), serve)
+    c.context.route(re.compile(r'tile\.opentopomap\.org'), lambda r: r.abort())   # no network: the topographic base falls back
+    c.open('maps', docs=docs, flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js("() => { window.__mpMap.jumpTo({ center: [6.86, 45.83], zoom: 12 }); return true }")
+    c.until("() => window.__mp.S.topoDown === true", timeout=40000, what='after three errors without a tile the base falls back')
+    c.until("() => !window.__mp.S.map.getStyle().sources.otm", timeout=15000, what='the style is the fallback one')
+    c.js(_K2504_SPY_JS)
+    c.js("() => { window.__mpMap.jumpTo({ center: [6.86, 45.83], zoom: 11.5 }); return true }")
+    c.until("() => !!window.__kopt", timeout=15000, what='the contour lines are asked on the fallback base')
+    c.wait(2500)
+    c.js("() => { window.__mpMap.jumpTo({ center: [6.86, 45.831], zoom: 11.5 }); return true }")   # one more draw with every tile in memory
+    c.wait(2500)
+    m = c.js(_K2504_MEASURE_JS)
+    c.shot(f'K2504_contours_{c.width}_fr.png')
+    c.ok(m and m['n'] > 20 and len(m['edges']) > 0, str(m), 'the contour is drawn (the 5 000 ft line of the plane) and the view holds a horizontal tile edge')
+    # expectation written by hand: touching segments leave no hole; one cell is median-segment long, so 0.5 of it is generous
+    c.ok(m['gap'] < 0.5 * m['median'], str(m), 'the 5 000 ft contour is one piece: no hole between its segments (a missing row of cells is one cell wide)')

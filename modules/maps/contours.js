@@ -67,12 +67,17 @@
     if (e.segs.has(key)) return e.segs.get(key);
     const h = e.h,
       n = 2 ** z,
-      N = Math.floor(255 / STEP), // cellules par côté
+      N = 256 /
+      STEP, // cellules par côté : 128, la dernière rangée et la dernière colonne de la tuile comprises (127 laissaient un trou d'une cellule aux bords haut et bas des tuiles, et à leurs côtés)
       lonOf = px => (x + px / 256) / n * 360 - 180,
       latOf = py => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + py / 256) / n))) * 180 / Math.PI,
       xy = [],
       lv = [],
-      at = (i, j) => Math.max(-500, h[(j * STEP) * 256 + i * STEP]); // mer : altitudes négatives ramenées
+      // le bord bas et le bord droit de la tuile (pixel 256) n'ont pas de pixel à eux : leur altitude est celle du pixel 255 prolongée d'un pixel par la pente (255 − 254), la même courbe que la tuile voisine
+      // retrouve à son pixel 0 (sans cela les courbes se décalent d'un pixel au raccord : un cran à chaque bord)
+      px = (p, q) => p < 256 ? h[Math.min(255, q) * 256 + p] : 2 * px(255, q) - px(254, q),
+      samp = (p, q) => q < 256 ? px(p, q) : 2 * samp(p, 255) - samp(p, 254),
+      at = (i, j) => Math.max(-500, samp(i * STEP, j * STEP)); // mer : altitudes négatives ramenées
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const a = at(i, j),
