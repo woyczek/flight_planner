@@ -277,7 +277,7 @@ python tests/v3/run.py --grep B2 --designs cupertino --widths 390 --jobs 1
   list the cases to put on a fixture. **`refuse`** (once the cases read a throw-away folder) raises `PermissionError` and `run_one`
   turns the run into an ERROR « lecture hors fixture : data/… » (« écriture … » for a write), even if the case swallowed the
   exception, like the network guard. `static_server.py` answers 404 for what lies under `data/` (judged on the file the path really
-  names: percent-encoding, dot segments, case, junctions). **What it does not see:** (a) `os.stat`, `os.path.exists`, `is_dir`
+  names: percent-encoding, dot segments, case, junctions). The guard judges the REAL path too (links and junctions followed, the Windows long-path prefix removed; the real folder of each parent is cached, emptied at each run), so a link outside `data/` that points into it, or a `data/` that is itself a junction to another disk, is seen. `meta.data_guard` also gives `roots_found` (2 in a worktree of the code, 1 in the main checkout or where the common git directory cannot be told) and `import` (accesses made while the case modules were imported, which belong to no case). The last line of a pass says « AT LEAST N cases »: the guard sees this process only. **What it does not see:** (a) `os.stat`, `os.path.exists`, `is_dir`
   (no audit event); (b) subprocesses (`python -I`, git, a tool started by a case): the hook is per process and a child does not
   inherit it, so a tool must not be given the real data folder (survey in `organisation/ESSAIS_JOURNAL.md`); (c) the browser: it
   reads only through the static server (hence the 404); (d) `os.open`/`mmap` by a C extension that does not call the audit hooks.

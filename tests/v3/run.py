@@ -386,6 +386,9 @@ def aggregate(case, runs, known):
     touched = sorted({tuple(t) for r in runs for t in r.get('data_touched', [])})      # the data of the workstation, noted by the guard (note mode)
     if touched:
         out['data_touched'] = [list(t) for t in touched[:40]]
+    imported = sorted({tuple(t) for r in runs for t in r.get('data_import', [])})      # noted while the case modules were imported (no case owns it: meta.data_guard.import)
+    if imported:
+        out['data_import'] = [list(t) for t in imported[:40]]
     retried = [f"{run_label(r)}: {r['retried']}" for r in runs if r.get('retried')]
     if retried:
         out['retried'] = retried
@@ -442,7 +445,8 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             # the network is cut (G1) and, when the guard tells its attempts (G2), a run that tried a real host is an ERROR: false = this pass could not keep G2
             'net_cut': True, 'net_attempts_checked': lib.attempts_known(),
             # the data of the workstation: the mode of the guard and, in note mode, the cases that read or wrote there (kind, path relative to data/, never a content)
-            'data_guard': {'mode': args.data_guard, 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')}}}
+            'data_guard': {'mode': args.data_guard, 'roots_found': lib.data_roots_found(), 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')},
+                           'import': sorted({tuple(t) for r in results for t in r.get('data_import', [])})}}
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
@@ -709,8 +713,10 @@ def main():
     print(f"\n{len(results)} case(s): pass {n['pass']}, fail {n['fail']}, known {n['known']}, skip {n['skip']}" + (f", error {n['error']}" if n['error'] else '')
           + f" in {round(dur)} s  (tests/v3/report.md, report.json)")
     seen = sorted(r['id'] for r in results if r.get('data_touched'))
-    if seen:      # note mode: the cases that went into the data of the workstation (the list with the paths is in report.json, meta.data_guard)
-        print(f"data guard ({args.data_guard}): {len(seen)} case(s) went into the data of the workstation: {', '.join(seen[:30])}" + (f' (+{len(seen) - 30})' if len(seen) > 30 else ''))
+    imp = sorted({tuple(t) for r in results for t in r.get('data_import', [])})
+    if seen or imp:      # the guard sees THIS process only (not the subprocesses, not stat/exists): « at least », never « the cases that read data/ »; the paths are in report.json, meta.data_guard
+        print(f"data guard ({args.data_guard}, {lib.data_roots_found()} folder(s) watched): AT LEAST {len(seen)} case(s) went into the data of the workstation" + (f": {', '.join(seen[:30])}" + (f' (+{len(seen) - 30})' if len(seen) > 30 else '') if seen else '')
+              + (f"; {len(imp)} access(es) while the case modules were imported" if imp else '') + ' (this process only; a pass without this line does not say that no case reads data/)')
     return 1 if (n['fail'] or n['error']) else 0
 
 

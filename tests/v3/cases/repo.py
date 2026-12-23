@@ -2668,8 +2668,35 @@ tries('dotdots', lambda: open(os.path.join(other, '..', 'data', 'g.json')).read(
 os.chdir(tmp)
 tries('relative', lambda: open('data/h.json').read())
 tries('other', lambda: open(os.path.join(other, 'f.json')).read())
+# a junction (or a link) OUTSIDE data/ that points into it, and the long-path prefix of Windows: the real path is what is judged (Sécurisation, 23 Dec 2026)
+import subprocess
+lnk = os.path.join(other, 'jl')
+if sys.platform == 'win32':
+    made = subprocess.run(['cmd', '/c', 'mklink', '/J', lnk, data], capture_output=True, text=True).returncode == 0
+else:
+    try:
+        os.symlink(data, lnk); made = True
+    except OSError:
+        made = False
+out['junction_made'] = made
+if made:
+    tries('junction', lambda: open(os.path.join(lnk, 'g.json')).read())
+if sys.platform == 'win32':
+    tries('longpath', lambda: open('\\\\?\\' + os.path.join(data, 'g.json')).read())
 tries('lookalike', lambda: open(os.path.join(look, 'f.json')).read())
 out['noted'] = sorted({tuple(x) for x in lib.data_attempts()})[:50]
+# data/ that is itself a junction to another folder (a Synology disk): a read by the REAL path is seen
+real = os.path.join(tmp, 'realroot'); os.makedirs(real)
+open(os.path.join(real, 'x.json'), 'w').write('{}')
+jroot = os.path.join(tmp, 'jroot')
+if sys.platform == 'win32':
+    madeR = subprocess.run(['cmd', '/c', 'mklink', '/J', jroot, real], capture_output=True, text=True).returncode == 0
+else:
+    try:
+        os.symlink(real, jroot); madeR = True
+    except OSError:
+        madeR = False
+out['rootlink_made'] = madeR
 out['paths_relative'] = all((p == 'data' or p.startswith('data/')) and tmp not in p for k, p in lib.data_attempts())
 @lib.case('ZZ2', 'swallows the refusal', 'I', static=True)
 def zz2(c):
@@ -2680,11 +2707,23 @@ def zz2(c):
 @lib.case('ZZ3', 'reads a fixture', 'I', static=True)
 def zz3(c):
     open(os.path.join(other, 'f.json')).read()
+out['roots_found'] = lib.data_roots_found()
 r2 = lib.run_one(None, '', 'ZZ2', 0, '-', '-', '-')
 r3 = lib.run_one(None, '', 'ZZ3', 0, '-', '-', '-')
 out['run_data'] = [r2['status'], r2.get('measured', '')[:90], r2.get('data_touched')]
 out['run_fixture'] = [r3['status'], r3.get('data_touched')]
+out['import'] = [bool(r2.get('data_import')), r3.get('data_import')]
+if madeR:
+    lib.data_guard(mode, roots=[jroot])
+    tries('real_by_root_link', lambda: open(os.path.join(real, 'x.json')).read())
+    out['real_by_root_link'] = out['real_by_root_link']
 out['still_there'] = os.path.exists(os.path.join(data, 'f.json')) and os.path.exists(os.path.join(data, 'proc', 'ground', 'EGLL.json')) and not os.path.exists(os.path.join(data, 'sub'))
+for _l in (lnk, jroot):
+    try:
+        os.rmdir(_l)
+    except OSError:
+        pass
+shutil.rmtree(tmp, ignore_errors=True)
 print('RESULT ' + json.dumps(out))
 """
 
@@ -2708,8 +2747,11 @@ def i118(c):
         c.ok(bool(lines), (p.stderr or p.stdout)[-300:], f'the proof script of the guard ran ({mode})')
         return json.loads(lines[-1][7:])
     N, R = play('note'), play('refuse')
-    ways = ('read', 'write', 'append', 'listdir', 'scandir', 'glob', 'remove', 'mkdir', 'rmtree', 'dotdots', 'relative')
+    if not N['junction_made']:
+        c.skip_step('no junction or link could be made here (mklink /J, os.symlink refused): the link cases of the guard are not measured')
+    ways = ('read', 'write', 'append', 'listdir', 'scandir', 'glob', 'remove', 'mkdir', 'rmtree', 'dotdots', 'relative') + (('junction',) if N['junction_made'] else ()) + (('longpath',) if 'longpath' in N else ()) + (('real_by_root_link',) if N.get('rootlink_made') else ())
     c.eq({k: N[k] for k in ways}, {k: 'passed' for k in ways}, 'note mode refuses nothing: every access under the protected folder went through', what='note passed')
+    c.eq((N['roots_found'], N['import'][0], N['import'][1]), (1, True, None), 'the guard tells how many folders it watches (one here), and the accesses made before the first run (the import of the case modules) are given once, on the first run', what='roots, import')
     c.ok(N['still_there'] is False, str(N['still_there']), 'and, being allowed, the writes and the removals of the script did change the folder (note mode watches, it does not protect)')
     c.eq(sorted({k for k, p in N['noted']}), ['lecture', 'écriture'], 'note mode: both kinds are recorded', what='kinds')
     c.ok(('lecture', 'data/proc/ground/EGLL.json') in [tuple(x) for x in N['noted']] and N['paths_relative'], str(N['noted'])[:300], 'the path is RELATIVE to data/ (data/proc/ground/EGLL.json), never absolute')
@@ -2722,7 +2764,7 @@ def i118(c):
     c.ok(R['run_data'][0] == 'ERROR' and 'lecture hors fixture : data/proc/ground/EGLL.json' in R['run_data'][1], str(R['run_data']), 'a case that swallows the refusal still ends in ERROR « lecture hors fixture : data/… » (run_one)')
     c.eq(R['run_fixture'][0], 'PASS', 'a case that reads a fixture is untouched', what='refuse fixture')
     src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8', errors='replace')
-    c.ok("'--data-guard'" in src and "default='note'" in src.split("'--data-guard'")[1][:200] and 'lib.data_guard(args.data_guard)' in src and "'data_guard': {'mode'" in src and 'went into the data of the workstation' in src,
+    c.ok("'--data-guard'" in src and "default='note'" in src.split("'--data-guard'")[1][:200] and 'lib.data_guard(args.data_guard)' in src and "'data_guard': {'mode'" in src and 'AT LEAST' in src and "'roots_found'" in src and "'import'" in src and 'went into the data of the workstation' in src,
          'not wired', 'run.py: --data-guard (note by default), the guard armed with it, the mode and the cases in report.json, a last line of the pass')
 
 

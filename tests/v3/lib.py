@@ -1008,24 +1008,31 @@ _DG_WRITE = {'os.mkdir', 'os.rmdir', 'os.remove', 'os.rename', 'os.chmod', 'os.t
 DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the workers of a pass (spawned processes inherit the environment)
 
 
+_DG_PARENTS = {}                                     # folder as written -> its real folder (one realpath per folder, not per open); emptied at each run, so a link made by a case is seen
+
+
+def _dg_strip(p):
+    """Without the \\\\?\\ prefix that realpath and the system give on Windows (\\\\?\\UNC\\ becomes \\\\)."""
+    if p.startswith('\\\\?\\UNC\\'):
+        return '\\\\' + p[8:]
+    return p[4:] if p.startswith('\\\\?\\') else p
+
+
 def _dg_abs(p):
+    """The REAL absolute path: links and junctions followed (a link outside data/ that points into it, a data/ that is itself a junction to another disk: Synology), the Windows long-path prefix removed.
+    The real folder of the parent is cached; the last name is followed only when it is itself a link or a junction."""
     try:
-        return os.path.abspath(os.fsdecode(p))
+        a = _dg_strip(os.path.abspath(os.fsdecode(p)))
+        parent, name = os.path.split(a)
+        real = _DG_PARENTS.get(parent)
+        if real is None:
+            real = _DG_PARENTS[parent] = _dg_strip(os.path.realpath(parent))
+        full = os.path.join(real, name) if name else real
+        if name and (os.path.islink(full) or getattr(os.path, 'isjunction', lambda _p: False)(full)):
+            full = _dg_strip(os.path.realpath(full))
+        return full
     except Exception:  # noqa: BLE001 - what is not a path (a file descriptor, None) is not ours
         return ''
-
-
-def data_roots():
-    """The data folders no case may touch: <checkout>/data and <main checkout>/data (the parent of the common git directory), absolute; [] where neither can be told."""
-    out = [_dg_abs(ROOT / 'data')]
-    try:
-        import subprocess
-        com = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=20).stdout.strip()
-        if com:
-            out.append(_dg_abs(Path(com).parent / 'data'))
-    except Exception:  # noqa: BLE001
-        pass
-    return sorted({r for r in out if r})
 
 
 def _dg_rel(p, roots):
@@ -1041,9 +1048,31 @@ def _dg_rel(p, roots):
     return ''
 
 
+def data_roots():
+    """The data folders no case may touch, REAL paths: <checkout>/data and <main checkout>/data (the parent of the common git directory, any git from 2.5 on: asked without --path-format and
+    resolved from the root of this checkout); [] where neither can be told."""
+    out = [_dg_abs(ROOT / 'data')]
+    try:
+        import subprocess
+        com = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=20).stdout.strip()
+        if com:
+            out.append(_dg_abs(Path(os.path.join(str(ROOT), com)).parent / 'data'))
+    except Exception:  # noqa: BLE001
+        pass
+    return sorted({r for r in out if r}, key=os.path.normcase)
+
+
 def _dg_audit(event, args):
-    if not _DG['armed'] or not args:
+    if not _DG['armed'] or not args or _DG.get('busy'):
         return
+    _DG['busy'] = True                            # the guard's own realpath must not be judged by the guard
+    try:
+        _dg_judge(event, args)
+    finally:
+        _DG['busy'] = False
+
+
+def _dg_judge(event, args):
     try:
         if event == 'open':
             hit = _dg_rel(args[0], _DG['roots'])
@@ -1079,6 +1108,7 @@ def data_guard(mode=None, roots=None):
     if _DG['lock'] is None:
         _DG['lock'] = threading.Lock()
     _DG['mode'] = mode
+    _DG_PARENTS.clear()
     _DG['roots'] = [_dg_abs(r) for r in roots] if roots is not None else (_DG['roots'] or data_roots())
     if not _DG['armed']:
         sys.addaudithook(_dg_audit)               # a hook cannot be removed: `armed` is its switch
@@ -1094,7 +1124,13 @@ def data_attempts(clear=False):
         out = list(_DG['attempts'])
         if clear:
             _DG['attempts'].clear()
+            _DG_PARENTS.clear()
     return out
+
+
+def data_roots_found():
+    """How many distinct data folders the guard watches (2 in a worktree of the code, 1 in the main checkout or where the common git directory cannot be told): a guard with a single root is seen in report.json."""
+    return len(_DG['roots'])
 
 
 CLOSE_CAP_S = 30           # the most a run waits for the end of its browser context (23 Dec 2026: K2317 ended on a reload still asking its files, and ctx.close() never came back)
@@ -1183,7 +1219,12 @@ def close_context(ctx, cap):
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """One run, then G2: a run that TRIED to reach a real host fails, even if the case swallowed the exception (the guard refused it, nothing left the computer)."""
     _attempts(clear=True)
-    data_attempts(clear=True)
+    before_run = data_attempts(clear=True)        # what this process did before its first run: the import of the case modules (worker_init, run.py), noted once, on the first run
+    if before_run and not _DG.get('import_given'):
+        _DG['import_given'] = True
+        imported = sorted({tuple(t) for t in before_run})
+    else:
+        imported = []
     res = _run_one(browser, base, case_id, width, design, lang, tone, timeout)
     tried = sorted(set(_attempts(clear=True)))
     touched = sorted(set(data_attempts(clear=True)))
@@ -1195,6 +1236,8 @@ def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
             res['before'] = before
     elif touched:                                 # note mode: the verdict stays, the list goes to the report
         res['data_touched'] = [list(t) for t in touched[:40]]
+    if imported:                                  # the accesses made while the case modules were imported (they belong to no case): in meta.data_guard.import
+        res['data_import'] = [list(t) for t in imported[:40]]
     if tried:
         before = {k: res.get(k) for k in ('status', 'measured') if res.get('status') in ('FAIL', 'ERROR')}
         res.update(status='ERROR', measured='réseau tenté : ' + ', '.join(str(h)[:100] for h in tried[:10]) + (f' (+{len(tried) - 10})' if len(tried) > 10 else ''),
