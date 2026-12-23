@@ -82,11 +82,6 @@ export const TX = {
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
   lineOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
   // SOG-0826 B1 : la ligne d'état sous le champ Pilote, une par mission du pilote ce jour-là ({t} : « 19:40Z »)
-  // L4 suite : le conflit d'aéronef, sous le champ Aéronef (un avertissement, l'affectation reste possible)
-  aircraftTaken: ['{r} est déjà prévu sur {m} à {t}.', '{r} is already planned on {m} at {t}.',
-    '{r} ist bereits für {m} um {t} vorgesehen.',
-    '{r} ya está previsto en {m} a las {t}.'
-  ],
   // L4 : l'astreinte (la case juste au-dessus du décollage, qui devient l'heure où le pilote est prêt) et le convoyage d'avant
   standby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
   ready: ['Prêt à (UTC)', 'Ready at (UTC)', 'Bereit um (UTC)', 'Listo a las (UTC)'],
@@ -609,22 +604,30 @@ function updateFree(w) {
   ensureWeek(w, v);
 }
 
-/** Les lignes d'état d'un pilote (pilot_state.js pilotStateOn : les missions qui l'occupent le jour UTC `day`, puis ce qu'il a déclaré à
- *  l'heure `at`) ; '' sans ligne. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). Les déclarations ne se disent qu'avec la
+/** Les lignes d'état d'une clé (pilot_state.js stateOn — { pilot } : les missions qui l'occupent le jour UTC `day`, puis ce qu'il a
+ *  déclaré à l'heure `at` ; { registration } : l'aéronef déjà prévu) ; '' sans ligne. `attr` : data-as-taken (Pilote), data-as-ftaken
+ *  (Convoyeur) ou data-as-rtaken (Aéronef). Les déclarations ne se disent qu'avec la
  *  semaine du jour lue (w.free, ensureWeek) ; lue, updateTaken redessine. */
-function stateHtml(w, tri, day, at, attr) {
-  const wk = w.free?.weeks && w.free.week === F.weeksToRead(day)[0] ? w.free : null,
-    list = PS.pilotStateOn({
-      idx: w.idx,
-      weeks: wk?.weeks,
-      prev: wk?.prev,
-      config: wk?.cfg
-    }, tri, day, {
-      lang: w.ctx.lang?.() || 'fr',
-      at,
-      t: w.tt
-    });
+function stateHtml(w, key, day, at, attr, skip = []) {
+  const list = linesOf(w, key, day, at).filter(o => !skip.includes(o
+    .text)); // jamais deux fois la même phrase à l'écran (l'ergonome, 23/12)
   return list.length ? `<div class="ms-astaken" ${attr}>${list.map(o => `<p data-as-state="${esc(o.kind)}">${esc(o.text)}</p>`).join('')}</div>` : '';
+}
+
+/** Les lignes d'une clé (stateOn), avec ce que w.free a lu de la semaine du jour. */
+function linesOf(w, key, day, at) {
+  const wk = w.free?.weeks && w.free.week === F.weeksToRead(day)[0] ? w.free : null;
+  return PS.stateOn({
+    idx: w.idx,
+    weeks: wk?.weeks,
+    prev: wk?.prev,
+    config: wk?.cfg
+  }, key, day, {
+    lang: w.ctx.lang?.() || 'fr',
+    at,
+    t: w.tt,
+    mission: w.id
+  });
 }
 
 /** L'instant du convoyage (son heure le jour du décollage, ou la veille) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
@@ -637,34 +640,26 @@ function ferryAtOf(v) {
 }
 
 /** La ligne d'état sous le champ Pilote. */
-const takenHtml = (w, v) => stateHtml(w, v.pilot, whenOf(v).day, whenOf(v).at, 'data-as-taken');
+const takenHtml = (w, v) => stateHtml(w, {
+  pilot: v.pilot
+}, whenOf(v).day, whenOf(v).at, 'data-as-taken');
 
 /** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
 const ferryTakenHtml = (w, v) => {
   const f = ferryAtOf(v);
-  return stateHtml(w, v.ferryPilot, Math.floor(f / DAY) * DAY, f, 'data-as-ftaken');
+  // le convoyeur qui est aussi le pilote : ce que la ligne du Pilote dit déjà n'est pas redit
+  return stateHtml(w, {
+    pilot: v.ferryPilot
+  }, Math.floor(f / DAY) * DAY, f, 'data-as-ftaken', linesOf(w, {
+    pilot: v.pilot
+  }, whenOf(v).day, whenOf(v).at).map(o => o.text));
 };
 
-/** La ligne d'état sous le champ Aéronef : la même immatriculation sur une autre mission à moins de deux heures (assign.js
- *  aircraftTakenOn) ; l'heure dite en UTC, avec son jour quand ce n'est pas celui du champ. */
-function aircraftTakenHtml(w, v) {
-  const {
-    day,
-    at
-  } = whenOf(v),
-    list = Number.isFinite(at) ? A.aircraftTakenOn(w.idx, v.registration, at, w.id) : [],
-    reg = String(v.registration || '').trim().toUpperCase(),
-    z = iso => Math.floor(Date.parse(iso) / DAY) * DAY === day ? fmtZ(iso) : w.tt(PS.WORDS.onDay, {
-      t: fmtZ(iso),
-      dd: iso.slice(8, 10),
-      mm: iso.slice(5, 7)
-    });
-  return list.length ? `<div class="ms-astaken" data-as-rtaken>${list.map(o => `<p>${esc(w.tt(TX.aircraftTaken, {
-    r: reg,
-    m: o.mission,
-    t: z(o.takeoff)
-  }))}</p>`).join('')}</div>` : '';
-}
+/** La ligne d'état sous le champ Aéronef : la même immatriculation sur une autre mission à moins de deux heures (la décision 37
+ *  tranchée : un état, comme celle du pilote). */
+const aircraftTakenHtml = (w, v) => stateHtml(w, {
+  registration: v.registration
+}, whenOf(v).day, whenOf(v).at, 'data-as-rtaken');
 
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
 function updateTaken(w) {

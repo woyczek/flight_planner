@@ -19791,3 +19791,42 @@ def n380(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N381', 'Missions › « Affecter »: never the same sentence twice on the screen — the ferry pilot who is also the pilot: what the Pilote line '
+      'says is not said again under Convoyeur; the aircraft line comes from the same state function (one rule, keyed by pilot or registration)',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23/12 (decision 37 settled): the aircraft conflict is a STATE in ordinary ink, ONE state function keyed by the pilot '
+           'or the registration (pilot_state.js stateOn), « jamais deux fois la même phrase à l\'écran »')
+def n381(c):
+    import datetime
+    import json
+    today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    idx = {'updatedAt': f'{today}T08:00:00.000Z', 'assignments': [
+        {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'ABC', 'callsign': 'TEST21', 'takeoff': f'{today}T19:40:00.000Z',
+         'status': 'affectée', 'role': 'mission', 'aircraft': {'type': 'EC25', 'registration': 'F-TEST'}}]}
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION],
+                         ['missions/affectations.json', json.dumps(idx)]])
+        c.open(f'missions?open=X-905A&assign=ABC&at={today}T20:00:00Z', wait=False, app='company', trigram='QRS',
+               docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken] [data-as-state=\"taken\"]')", timeout=20000, what='the Pilote line of ABC')
+        said = norm(c.text(f'{_AS_BOX} [data-as-taken]'))
+        c.ok('X-901A' in said, said, 'ABC already assigned to X-901A, said under Pilote', what='pilot')
+        c.page.check(f'{_AS_BOX} [data-as="ferry"]')
+        c.until(f"!!document.querySelector('{_AS_BOX} [data-as=\"ferryPilot\"]')", timeout=6000, what='the ferry fields')
+        c.page.fill(f'{_AS_BOX} [data-as="ferryTime"]', '19:00')
+        c.page.fill(f'{_AS_BOX} [data-as="ferryPilot"]', 'ABC')
+        c.settle()
+        texts = [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} .ms-astaken p')].map(p => p.textContent)")]
+        c.eq(len(texts), len(set(texts)), 'no sentence twice on the screen (the ferry pilot is the pilot)', what='no repeat')
+        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-TEST')
+        c.until(f"!!document.querySelector('{_AS_BOX} [data-as-rtaken] [data-as-state=\"aircraft\"]')", timeout=6000, what='the aircraft line')
+        c.ok(c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as-rtaken] p')).color === getComputedStyle(document.querySelector('{_AS_BOX} [data-as-taken] p')).color"),
+             '', 'the aircraft line has the ink of the pilot line (a state, no colour)', what='ink')
+        c.eq(len(c.note_log()), 0, 'no floating note', what='no note')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

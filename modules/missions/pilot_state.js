@@ -14,7 +14,11 @@
 //     kind : 'taken' | 'ferry' | 'standby' (une ligne par mission qui l'occupe ce jour-là, par heure ; occupationsOf d'assigned.js), puis
 //     'declared' (une ligne par plage déclarée, par heure ; cat : sa catégorie). text : la phrase, dans la langue.
 //     t : la traduction de l'appelant (ctx.t du cadre : ses espaces fines) ; absente, la même règle est appliquée ici.
-//   WORDS : les lignes [fr, en, de, es] (la ligne d'aéronef d'assign_view.js reprend onDay).
+//   stateOn(src, { pilot } | { registration }, dayMs, { lang, at, t, mission }) : LA fonction, paramétrée par la clé (l'ergonome, 23/12 :
+//     une seule règle d'état pour le pilote et pour l'aéronef). Pilote : pilotStateOn ci-dessus. Immatriculation : [{ kind: 'aircraft',
+//     mission, text }], les lignes non annulées d'une AUTRE mission (`mission` : celle qu'on affecte) à moins de deux heures de `at`
+//     (assign.js aircraftTakenOn) ; sans `at` lisible, []. Un état, jamais un avertissement : encre ordinaire, rien ne bloque.
+//   WORDS : les lignes [fr, en, de, es].
 // Ne lève jamais : une entrée hostile donne [].
 
 import {
@@ -27,6 +31,9 @@ import {
 import {
   fmtZ
 } from '../../frame/lib/time.js'; // l'heure de la suite, « 20:00Z »
+import {
+  aircraftTakenOn
+} from './assign.js'; // le conflit d'aéronef : la même immatriculation sur une autre mission à moins de deux heures (la lecture d'« Affecter »)
 
 const DAY = 864e5,
   LANGS = ['fr', 'en', 'de', 'es'];
@@ -56,6 +63,11 @@ export const WORDS = {
   // L4b point 3 (l'ergonome, 23/12) : ce que le pilote a déclaré, en encre ordinaire ({s} : le mot court de Coordination, {h} : « 8–12Z »
   // ou son mot « journée ») — la fiche accepte le pilote et le dit, sans note ni question
   declared: ['{p} a déclaré : {s}, {h}.', '{p} has declared: {s}, {h}.', '{p} hat gemeldet: {s}, {h}.', '{p} ha declarado: {s}, {h}.'],
+  // la décision 37 tranchée (l'ergonome, 23/12) : l'aéronef déjà prévu, un état sous « Aéronef », jamais bloquant
+  aircraftTaken: ['{r} est déjà prévu sur {m} à {t}.', '{r} is already planned on {m} at {t}.',
+    '{r} ist bereits für {m} um {t} vorgesehen.',
+    '{r} ya está previsto en {m} a las {t}.'
+  ],
   // une heure d'un autre jour que celui jugé : son jour la suit ({t} : « 09:00Z »)
   onDay: ['{t} le {dd}/{mm}', '{t} on {dd}/{mm}', '{t} am {dd}.{mm}.', '{t} el {dd}/{mm}']
 };
@@ -67,28 +79,86 @@ const localT = lang => (row, v = {}) => {
   return i === 0 ? s.replace(/ ([:;!?»])/g, '\u202f$1').replace(/« /g, '«\u202f') : s;
 };
 
-/** Voir le contrat en tête. */
+/** Voir le contrat en tête : l'état d'un pilote. */
 export function pilotStateOn(src, tri, dayMs, opts) {
+  return stateOn(src, {
+    pilot: tri
+  }, dayMs, opts);
+}
+
+/** Voir le contrat en tête : la règle unique, par clé. */
+export function stateOn(src, key, dayMs, opts) {
+  try {
+    const k = key !== null && typeof key === 'object' && !Array.isArray(key) ? key : {};
+    if (Object.hasOwn(k, 'registration')) return aircraftLines(src, k.registration, dayMs, opts);
+    return Object.hasOwn(k, 'pilot') ? pilotLines(src, k.pilot, dayMs, opts) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Les options lues (langue, traduction, heure) et l'heure dite avec son jour quand ce n'est pas celui jugé. */
+function common(dayMs, opts) {
+  const o = opts !== null && typeof opts === 'object' && !Array.isArray(opts) ? opts : {},
+    day = Math.floor(dayMs / DAY) * DAY,
+    lang = LANGS.includes(o.lang) ? o.lang : 'fr',
+    t = typeof o.t === 'function' ? o.t : localT(lang),
+    z = ms => {
+      const iso = new Date(ms).toISOString(),
+        hm = fmtZ(iso);
+      return Math.floor(ms / DAY) * DAY === day ? hm : t(WORDS.onDay, {
+        t: hm,
+        dd: iso.slice(8, 10),
+        mm: iso.slice(5, 7)
+      });
+    };
+  return {
+    o,
+    day,
+    lang,
+    t,
+    z,
+    at: Number.isFinite(o.at) ? o.at : undefined
+  };
+}
+
+/** L'aéronef (voir le contrat). */
+function aircraftLines(src, registration, dayMs, opts) {
+  const s = src !== null && typeof src === 'object' && !Array.isArray(src) ? src : {};
+  if (!Number.isFinite(dayMs)) return [];
+  const {
+    o,
+    t,
+    z,
+    at
+  } = common(dayMs, opts),
+    reg = typeof registration === 'string' ? registration.trim().toUpperCase() : '';
+  if (at === undefined) return [];
+  return aircraftTakenOn(s.idx, reg, at, typeof o.mission === 'string' ? o.mission : '').map(x => ({
+    kind: 'aircraft',
+    mission: x.mission,
+    text: t(WORDS.aircraftTaken, {
+      r: reg,
+      m: x.mission,
+      t: z(Date.parse(x.takeoff))
+    })
+  }));
+}
+
+/** Le pilote (voir le contrat). */
+function pilotLines(src, tri, dayMs, opts) {
   try {
     const s = src !== null && typeof src === 'object' && !Array.isArray(src) ? src : {},
-      o = opts !== null && typeof opts === 'object' && !Array.isArray(opts) ? opts : {},
       me = typeof tri === 'string' ? tri.trim().toUpperCase() : '';
     if (!TRI.test(me) || !Number.isFinite(dayMs)) return [];
 
-    const day = Math.floor(dayMs / DAY) * DAY,
-      lang = LANGS.includes(o.lang) ? o.lang : 'fr',
-      t = typeof o.t === 'function' ? o.t : localT(lang),
-      at = Number.isFinite(o.at) ? o.at : undefined,
-      // l'heure, et son jour quand ce n'est pas celui jugé
-      z = ms => {
-        const iso = new Date(ms).toISOString(),
-          hm = fmtZ(iso);
-        return Math.floor(ms / DAY) * DAY === day ? hm : t(WORDS.onDay, {
-          t: hm,
-          dd: iso.slice(8, 10),
-          mm: iso.slice(5, 7)
-        });
-      },
+    const {
+      day,
+      lang,
+      t,
+      z,
+      at
+    } = common(dayMs, opts),
       list = occupationsOf(s.idx, {
         from: day,
         to: day + DAY

@@ -175,6 +175,68 @@
     text: 'JKL est déjà affecté à X-901A à 20:00Z.'
   }]));
 
+  // ---- 3 bis. la même fonction pour l'aéronef (la décision 37 tranchée : un état, la clé est l'immatriculation)
+  const so = (...a) => {
+    try {
+      return PS ? PS.stateOn(...a) : 'absent';
+    } catch (e) {
+      return `THROW ${e?.message || e}`;
+    }
+  };
+  const acIdx = {
+    assignments: [{
+      mission: 'X-901A',
+      pilot: 'JKL',
+      takeoff: '2026-12-21T20:00:00.000Z',
+      role: 'mission',
+      aircraft: {
+        registration: 'F-TEST'
+      }
+    }]
+  };
+  ck('stateOn { registration } : « F-TEST est déjà prévu sur X-901A à 20:00Z. » à 21:00Z ; rien pour la mission elle-même, ni sans heure',
+    J(so({
+      idx: acIdx
+    }, {
+      registration: ' f-test '
+    }, MON, {
+      at: at(21),
+      mission: 'X-905A'
+    })) === J([{
+      kind: 'aircraft',
+      mission: 'X-901A',
+      text: 'F-TEST est déjà prévu sur X-901A à 20:00Z.'
+    }]) && J(so({
+      idx: acIdx
+    }, {
+      registration: 'F-TEST'
+    }, MON, {
+      at: at(21),
+      mission: 'X-901A'
+    })) === '[]' && J(so({
+      idx: acIdx
+    }, {
+      registration: 'F-TEST'
+    }, MON, {})) === '[]', so({
+      idx: acIdx
+    }, {
+      registration: ' f-test '
+    }, MON, {
+      at: at(21),
+      mission: 'X-905A'
+    }));
+  ck('stateOn { pilot } est pilotStateOn ; une clé inconnue ou hostile : []', J(so(src, {
+    pilot: 'JKL'
+  }, MON, {
+    at: at(20)
+  })) === J(st(src, 'JKL', MON, {
+    at: at(20)
+  })) && [null, 'JKL', {}, {
+      other: 'JKL'
+    },
+    ['JKL']
+  ].every(k => J(so(src, k, MON, {})) === '[]'));
+
   // ---- 4. l'hostile : rien ne lève, rien n'est inventé
   ck('trigramme illisible, jour illisible, source ou semaines hostiles : [] sans lever', [
     [src, '../x', MON, {}],
