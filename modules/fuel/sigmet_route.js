@@ -3,22 +3,28 @@
 // (frame/lib/sigmet.js : le format, la zone, les croisements) ; leur lecture sur le réseau est attendue du cadre (ctx.weather.sigmet,
 // jamais un hôte appelé ici). module.js donne la route (les points avec leur altitude du profil et leur heure de passage) et
 // affiche le résultat.
+// IMPORTÉ AUSSI PAR LA CARTE (modules/maps/profile_view.js : les bandes des SIGMET dans les coupes, décision de Features du
+// 23 déc. 2026) : AUCUNE dépendance au module — ni module.js, ni l'état, ni le DOM de Carburant. Ses seuls imports, tous du code pur :
+// frame/lib/sigmet.js (les croisements), frame/lib/geo.js (gcNm) et ./wx_hours.js (hhmmZ). N'en ajouter aucun autre.
 //
 // La règle : un SIGMET CONCERNE le vol (« on ») quand un tronçon de la route traverse sa zone, que l'altitude du profil à cet endroit
 // est dans ses niveaux (une borne absente ne borne pas) et que l'heure de passage y est dans sa validité, avec une marge de
 // SIGMET_MARGIN_MIN minutes de chaque côté (le vol est rarement à l'heure). Il est « proche » (« near ») quand il traverse la zone et
 // que l'heure convient mais que l'altitude est hors des niveaux de moins de NEAR_FT, ou que les niveaux conviennent mais que l'heure
-// est hors de la marge de moins de NEAR_H heures. Sans zone tracée (areas []), la FIR du SIGMET ne se retrouve pas ici (aucune
-// géométrie de FIR dans Fuel : aerodb ne donne pas les FIR qu'une route traverse) : il est « undrawn », listé à part s'il est valable
-// pendant le vol aux niveaux du vol. Le reste est ignoré.
+// est hors de la marge de moins de NEAR_H heures. Sans zone tracée (areas []), il est « undrawn », listé à part s'il est valable
+// pendant le vol aux niveaux du vol et, quand l'appelant donne les FIR traversées (option firs, aerodb.firsAlong), dans l'une d'elles.
+// Le reste est ignoré.
 // Un tronçon de plus de PIECE_NM est coupé en morceaux avant `crossings` (le lecteur le suppose droit en latitude / longitude) ;
 // l'altitude et l'heure d'un endroit sont interpolées en distance entre les deux points qui l'encadrent. Une altitude inconnue (aucun
 // niveau au vol) ne borne pas : le résultat le dit (noLevel).
 //
 // API :
-//   classify(sigmets, points, { marginMin?, pieceNm? }) → { items, undrawn, noLevel } ; points = [{ lat, lon, altFt (null inconnu), when
+//   classify(sigmets, points, { marginMin?, pieceNm?, firs? }) → { items, undrawn, noLevel } ; points = [{ lat, lon, altFt (null inconnu), when
 //     (secondes UTC) }] au moins deux, dans l'ordre de la route ; items = [{ s, cls ('on' | 'near'), reason (null | 'above' | 'below' |
 //     'before' | 'after'), fromNm, toNm, whenS, altFt }] triés par distance d'entrée ; undrawn = [s] triés par nom de FIR.
+//   bandsOf(sigmets, points, { atS?, marginMin?, pieceNm? }) → [{ s, fromNm, toNm, baseFt, topFt, cls }] : les bandes d'une coupe
+//     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
+//     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
