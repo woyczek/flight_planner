@@ -52,7 +52,7 @@ favori « → Vol » : il remplit le formulaire sans le valider ; relisez, puis 
 tant que l’adresse du site n’est pas réglée (module Site).
 
 **Mes derniers CR.** Repliés à la fin du premier pas, une ligne par compte rendu : touchez-en un pour le rouvrir et le
-modifier. « Nouveau CR » repart d’un compte rendu vierge ; si ce qui est saisi n’est pas enregistré (comme pour rouvrir un autre compte rendu), l’écran demande d’abord s’il faut abandonner la saisie.
+modifier. « Nouveau CR » repart d’un compte rendu vierge ; si ce qui est saisi n’est pas enregistré (comme pour rouvrir un autre compte rendu), l’écran demande d’abord s’il faut abandonner la saisie.
 
 ## Le préremplissage en détail
 

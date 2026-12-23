@@ -70,6 +70,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the ICAO flight plan: a « Traitement spécial (STS/) » select (one reason of the Doc 4444, code and meaning in each option, never pre-filled) kept with the flight and written STS/ before PBN/ in item 18 (K2694).
 - `frame/lib/current_flight.js`: the field `fpl` (the ICAO flight plan of the flight, `{ sts }`, the special-handling reason STS/) is one of the fields Fuel writes, so `merge()` no longer loses it at the first write (Features, case K2694).
 - Fuel, the ICAO flight plan: an arrival or an alternate without a four-letter ICAO indicator gets ZZZZ and DEST/ or ALTN/ with its position, like the departure (SOG-0483 (b), K2505).
+- **Compte rendu: the new sentences of the refused-save note and of the discard question use the typographic apostrophe and the narrow no-break space before a colon or semicolon** (Features, 23 Dec 2026).
 - **Compte rendu: « Nouveau CR », a report reopened from « Mes derniers CR » or from another module, and a hand-over over a restored draft now ask before throwing away what is typed and not saved** (Features, 23 Dec 2026; cases K2721, K2722).
 - **Compte rendu: a save or a draft refused by the browser (storage full) is now said in one note with the cause written by the frame, never lost in silence** (Features, 23 Dec 2026; SOG-0606; case K2720).
 - Map, a touched flight aerodrome read on its own: never while another procedure reading runs (no « déjà en cours » for a gesture not made), never again after the publisher's site refused it (K2509).

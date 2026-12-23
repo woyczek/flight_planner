@@ -107,11 +107,11 @@ const TX = {
     'Informe {id} guardado: saldrá en la próxima sincronización.'),
   // SOG-0606 : la TÊTE d'une écriture refusée (la cause est écrite par le cadre : ctx.writeFailText, « {tête} : {cause} » ; le texte brut du navigateur n'est jamais dit)
   saveFailed: L('CR non enregistré', 'Report not saved', 'Bericht nicht gespeichert', 'Informe no guardado'),
-  afterSaveFailed: L('CR enregistré, mais le vol en cours n\'a pas été clos', 'Report saved, but the current flight was not closed',
+  afterSaveFailed: L('CR enregistré, mais le vol en cours n’a pas été clos', 'Report saved, but the current flight was not closed',
     'Bericht gespeichert, aber der aktuelle Flug wurde nicht abgeschlossen', 'Informe guardado, pero el vuelo actual no se cerró'),
   draftFailed: L('Brouillon non gardé', 'Draft not kept', 'Entwurf nicht gespeichert', 'Borrador no guardado'),
   // un geste qui remplace le formulaire (Nouveau CR, rouvrir un CR) au-dessus de saisies non enregistrées : on demande d'abord
-  discardAsk: L('Ce compte rendu n\'est pas enregistré : ce qui est saisi sera perdu.',
+  discardAsk: L('Ce compte rendu n’est pas enregistré : ce qui est saisi sera perdu.',
     'This report is not saved: what is typed will be lost.',
     'Dieser Bericht ist nicht gespeichert: die Eingaben gehen verloren.', 'Este informe no está guardado: lo escrito se perderá.'),
   discardOk: L('Abandonner la saisie', 'Discard it', 'Verwerfen', 'Descartar'),
