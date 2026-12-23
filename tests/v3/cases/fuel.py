@@ -17474,12 +17474,20 @@ def k2017(c):
     c.shot(f'K2017_apres_{c.width}_{c.lang}.png')
     # 3. a refused computation: the previous result goes, the cause takes its place
     st['delay'], st['delay_alt'] = 0, 0
-    st['extra'] = {'ok': False, 'reason': 'invalid', 'message': 'Route impossible entre ces deux terrains.'}
+    # a launcher fault in the shape of the launcher (its closed `code`, an English text beside it: tools/launch.py FAULTS)
+    st['extra'] = {'ok': False, 'code': 'invalid', 'reason': 'invalid', 'message': 'Route impossible entre ces deux terrains.'}
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!document.querySelector('{FUEL} [data-rbusy]')", timeout=10000, what='the answer of the refused computation')
     g = c.js(_K2017_GEO)
     c.eq([g['prev'], g['live']], [False, 0], 'refused: the previous result gone, no route left', what=str(g))
-    c.ok('Route impossible' in (c.text(f'{FUEL} [data-routealts]') or ''), c.text(f'{FUEL} [data-routealts]'), 'the cause in its place', what='cause')
+    # alpha 7 (the ergonomist, 23 Dec 2026, 6f22cd9347): a launcher fault is said by Frame's faultWords, the action named; the launcher's own text never reaches the screen
+    cause = {'fr': 'Le calcul de la route n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+             'en': 'The route computation did not complete: launcher error. The detail is in the launcher’s black window.',
+             'de': 'Die Routenberechnung ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+             'es': 'El cálculo de la ruta no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'}[c.lang]
+    said = norm(c.text(f'{FUEL} [data-routealts]') or '')
+    c.ok(norm(cause) in said and 'Route impossible' not in said, said, 'the cause in its place, in the words of the screen (faultWords), never the launcher\'s text '
+         '(red before 6f22cd9347 changed it on purpose: the case still awaited « Route impossible… », the launcher\'s message)', what='cause')
     c.check_errors()
 
 
@@ -18619,6 +18627,14 @@ def k2502(c):
     c.js(f"document.querySelector('{B}').scrollIntoView({{block: 'center'}})")
     c.wait(300)
     c.shot(f'K2502_calcul_{c.width}_{c.lang}.png')
+    # the fault's CODE is read (isFault, frame/lib/fault_text.js): a missing file says its own sentence, never « erreur du lanceur »
+    st['extra'] = {'ok': False, 'code': 'missing', 'reason': 'failed', 'message': 'FileNotFoundError: airways.json'}
+    c.tap(f'{B} [data-rretry]')
+    want = c.pick({'fr': 'Le calcul de la route : un fichier ou un dossier manque.', 'en': 'The route computation: a file or a folder cannot be found on this computer.',
+                   'de': 'Die Routenberechnung: Eine Datei oder ein Ordner fehlt.', 'es': 'El cálculo de la ruta: falta un archivo o una carpeta.'})
+    c.until(f"(w) => (document.querySelector('{B}')?.firstChild?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w", norm(want), timeout=10000,
+            what='the sentence of the code « missing » (red before: the code dropped by route_engine.js, « erreur du lanceur »)')
+    c.ok('FileNotFoundError' not in norm(c.text(f'{FUEL}') or ''), '', 'never the launcher\'s text')
     c.check_errors()
 
 

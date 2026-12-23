@@ -30,6 +30,9 @@ import {
   causeOf,
   verifyOf
 } from './route_none.js'; // lot (d) de l'alpha 7 : les causes d'un calcul qui ne rend rien, la marque des voies à vérifier
+import {
+  isFault
+} from '../../frame/lib/fault_text.js'; // une FAUTE du lanceur : un code de sa liste fermée (denied, missing, network, invalid, failed)
 
 export const VERB = 'route/compute';
 /** SOG-0390 : un mot du texte de route rendu par le lanceur — identifiant, point NAT (« 54/50 »), ou nom de voie COMPOSÉ, lettres et
@@ -224,6 +227,10 @@ export async function run(launcher, args, {
       } : {}),
       ...(typeof r?.message === 'string' ? {
         launcherSaid: r.message.slice(0, 200)
+      } : {}),
+      ...(isFault(r) ? {
+        code: r
+          .code // le CODE d'une faute du lanceur, gardé pour sa phrase (faultWords) : « un fichier manque » n'est pas « erreur du lanceur »
       } : {}),
       // SOG-0658 : l'opération que le poste occupé fait (le 409 du lanceur, bornée par frame/lib/launcher.js runningOf), pour la phrase du cadre
       ...(reason === 'busy' && r?.running && typeof r.running === 'object' ? {
@@ -944,6 +951,9 @@ export function normalize(res, action = 'compute', asked = null) {
     ok: false,
     reason: ['invalid', 'failed', 'busy', 'offline', 'stopped'].includes(res?.reason) ? res.reason : 'failed',
     cause: causeOf(res), // lot (d) : le calcul n'a rien rendu, sa cause dite par le CODE du moteur (route_none.js), jamais par son texte
+    ...(isFault(res) ? {
+      code: res.code // une faute du lanceur : son code, lu par refusedText (route_refused.js)
+    } : {}),
     ...(res?.reason === 'busy' && res?.running && typeof res.running === 'object' ? {
       running: res.running // SOG-0658 : lu par ctx.launcher.busy.text du cadre, jamais écrit tel quel
     } : {}),

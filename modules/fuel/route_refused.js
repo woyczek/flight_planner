@@ -14,7 +14,8 @@
 //   act, tt, launcher) → la phrase seule (la notification de la copie). Les causes de ROUTE (no-airways…) ont leur ligne : route_none.js.
 
 import {
-  faultWords
+  faultWords,
+  isFault
 } from '../../frame/lib/fault_text.js'; // la phrase d'une faute du lanceur, par son code (alpha 7)
 import {
   levelReason
@@ -75,9 +76,10 @@ const pairedOf = launcher => {
     return false;
   }
 };
-/** La phrase d'un refus (voir l'en-tête) : une raison qui n'est pas une faute du lanceur a la sienne ; sinon faultWords, par le CODE (n.code,
- *  sinon la raison), jamais le message. */
-export const refusedText = (n, act, tt, launcher = null) => TX.rWhy[n?.reason] ? tt(TX.rWhy[n.reason]) : tt(faultWords(n?.code || n
+/** La phrase d'un refus (voir l'en-tête) : une raison qui n'est pas une faute du lanceur a la sienne ; sinon faultWords, par le CODE de la
+ *  faute (isFault : n.code, gardé par route_engine.js run et normalize), sinon la raison (invalid, failed), jamais le message. */
+export const refusedText = (n, act, tt, launcher = null) => TX.rWhy[n?.reason] ? tt(TX.rWhy[n.reason]) : tt(faultWords(isFault(n) ? n.code :
+  n
   ?.reason, TX.action[act === 'check' ? 'check' : 'compute'], {
     paired: pairedOf(launcher)
   }));
