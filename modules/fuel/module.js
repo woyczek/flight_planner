@@ -27,6 +27,8 @@ as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (A
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
+import *
+as EC from './entry_check.js'; // l'ergonome 23/12 : UNE fonction juge les saisies de l'étape Vol (niveau, vent, terrain), une saisie invalide n'entre jamais dans le calcul
 import * as PG from './progress.js';
 import * as NAV from './nav_plan.js'; // SOG-0928 : le plan de navigation écrit dans le vol (quote.nav), lu par la Carte
 import * as MAG from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
@@ -3021,7 +3023,8 @@ function onPlanInput(e) {
   // automatique) n'écrit pas dans le vol d'attente — completeMount le remplace par le vol lu, et le niveau, le départ ou
   // l'appareil tapés là disparaîtraient en laissant un devis « 0 ft » ; le dernier état lu gagne, les champs sont redessinés
   if (S.flightPending) return;
-  const r = f.route ||= emptyFlight().route;
+  const r = f.route ||= emptyFlight().route,
+    say = m => S.ctx.notify(m, 'warn'); // la phrase d'une saisie invalide : une notification
   if (k === 'theme' || k === 'series') return themeSet(k, v);
   if (k === 'direct') return; // SOG-0088 : le champ du direct ne touche pas le vol (« Préparer le direct » le lit)
   if (k === 'directresume') return S.direct && directPrepare(S.direct.to, null, +v); // le point où la route reprend
@@ -3036,6 +3039,7 @@ function onPlanInput(e) {
       // SOG-0465 : S.AD.isCode) ; un nom tapé n'y entre jamais
       const code = v.trim().toUpperCase(),
         s = S;
+      EC.marquer(e.target, ''); // une nouvelle frappe : le marquage d'avant est retiré, le jugement du code complet le remet s'il y a lieu
       S.AD.onInput(e); // la ligne du nom et la liste des terrains proposés
       if (k !== 'altn') S.P.sync(); // SOG-0703 : un autre code — la carte des procédures se vide aussitôt de celles du terrain d'avant
       if (!code) return; // vidé pour chercher : rien n'est écrit tant que le champ a le focus (revertAd l'écrit vide en le quittant)
@@ -3044,6 +3048,8 @@ function onPlanInput(e) {
         // n'écrit rien
         if (S.AD.isCode(code)) S.AD.known(code).then(ok => {
           const el = !gone(s) && S.body?.querySelector(`[data-k="${k}"]`);
+          if (!ok && el && el.value.trim().toUpperCase() === code) EC.marquer(el, 'ad',
+            tt); // un terrain inconnu n'entre pas dans le calcul : le champ est marqué
           if (!ok && el && k !== 'altn') S.P.render(); // SOG-0703 : la base ne connaît pas le code — la carte le dit
           if (!ok || !el || el.value.trim().toUpperCase() !== code) return;
           setAd(k, code);
@@ -3098,18 +3104,29 @@ function onPlanInput(e) {
       r.manual = true;
       if (e.type === 'change') renderRinfo();
       break;
-    case 'fl':
+    case 'fl': {
+      const j = EC.judgeMark(e.target, 'fl', e.type, tt,
+        say); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
+      if (!j.ok) return;
       autoStop(); // SOG-0529 : un niveau saisi arrête la recherche de « Auto » ; il n'est jamais remplacé
       f.level = {
-        ft: num(v) ? num(v) * 100 : null
+        ft: j.value * 100
       };
       if (e.type === 'change') {
         renderPts(); // niveaux continués des points
         if (S.aloft) aloftApply(); // vent et température au nouveau niveau
       }
       break;
+    }
     case 'wdir':
     case 'wkt': {
+      const dEl = S.body.querySelector('[data-k="wdir"]'),
+        kEl = S.body.querySelector('[data-k="wkt"]'),
+        jd = EC.judgeMark(dEl, 'wdir', k === 'wdir' ? e.type : '', tt, say),
+        jk = EC.judgeMark(kEl, 'wkt', k === 'wkt' ? e.type : '', tt, say, {
+          parse: speedParse
+        });
+      if (!jd.ok || !jk.ok) return; // un vent invalide n'entre pas dans le calcul : le dernier vent valide reste
       if (f.weather?.real) {
         f.weather = {
           ...f.weather,
@@ -3120,8 +3137,8 @@ function onPlanInput(e) {
         if (box) box.checked = false;
         windSourceLine();
       }
-      const dir = num(S.body.querySelector('[data-k="wdir"]').value),
-        kt = speedParse(S.body.querySelector('[data-k="wkt"]').value);
+      const dir = jd.value,
+        kt = jk.value;
       f.wind = kt === null && dir === null ? null : {
         dirDeg: dir,
         speedKt: kt
@@ -3409,11 +3426,12 @@ function revertAd(el, hits = 0) {
   const code = S.AD.isCode(v), // quatre signes, ou le code de liste d'une hélistation (SOG-0465)
     n = code ? S.AD.nameKnown(v) : null;
   if (code && n !== null) return; // connu (ou en cours) : la saisie l'a écrit, ou l'écrira
-  if (code && !hits) {
+  if (code && !
+    hits
+  ) { // l'ergonome 23/12 : un code qu'aerodb ne connaît pas n'entre pas dans le vol ; le champ reste marqué, avec la phrase, le dernier terrain valide reste
     el.value = v;
-    setAd(k, v);
-    saveFlight();
-    return refresh();
+    EC.marquer(el, 'ad', tt);
+    return S.ctx.notify(tt(EC.ENTRY_TX.ad), 'warn');
   }
   el.value = saved;
   S.AD.paint();
@@ -3902,23 +3920,10 @@ function renderAloft(c = aloftCalc()) {
 /** Source du vent du devis, en court : « vent : METAR LFRS, TAF LFML », « vent : prévision ICON FL060 », « vent saisi » ;
  *  vide sans vent. */
 function windShort(short = false) {
-  const f = S.flight,
-    src = f.windSource,
-    by = short ? {
-      ...TX.windBy,
-      ...TX.windByS
-    } : TX.windBy;
-  if (src?.kind === 'weather') return tt(by.weather, {
-    l: (src.ids || []).map(x => {
-      const m = /^(\S+) \((\w+)\)$/.exec(x);
-      return m ? `${m[2]} ${m[1]}` : x;
-    }).join(', ')
-  }) + (src.aloftFailed ? ` · ${tt(TX.aloftDown)}` : '');
-  if (src?.kind === 'aloft') return tt(by.aloft, {
-    m: src.short || src.model || '',
-    l: flTxt(src.levelFt)
-  }) + (src.pending ? ` · ${tt(TX.aloftPending)}` : '');
-  return Number.isFinite(+f.wind?.speedKt) ? tt(by.typed) : '';
+  return WD.windSourceText(S.flight, short ? {
+    ...TX.windBy,
+    ...TX.windByS
+  } : TX.windBy, tt, flTxt, [TX.aloftDown, TX.aloftPending]);
 }
 /** Ligne de contexte de la barre de résultat : « Bloc · FL060→090→110→070 · vent ARPEGE FL060 » (court : une ligne sur
  *  un téléphone) ou son texte entier « Carburant bloc · FL060 → FL090 → FL110 → FL070 · vent : prévision ARPEGE FL060 »
@@ -7797,16 +7802,11 @@ function progressPlan(C) {
     distanceNm: nm,
     taxiMin: +S.settings.taxiMin || 0,
     q: C.q,
-    legWinds: legWindsNow(pts),
+    legWinds: WD.legWindsOf(pts, f),
     wind: f.wind,
     windComponent: window.FuelModel.windComponent,
     groundSpeed: window.FuelModel.groundSpeed // SOG-0281 : la même vitesse sol que le devis
   });
-}
-/** Les vents des tronçons de ces points : la prévision des points, sauf quand le pilote a saisi le vent (le devis dit alors « vent saisi » : windSource vide) — le vent
- *  saisi gagne tant que ses champs sont remplis, les vider rend la main à la prévision. */
-function legWindsNow(pts) {
-  return WD.legWindsOf(pts, S.flight.windSource ? null : S.flight.wind);
 }
 /** Les tronçons du chemin pour le devis (SOG-0281) : [{ nm0, nm1, course (loxodromie), wind }] ramenés à la distance du devis D ; null sans
  *  deux points placés. Le même chemin et les mêmes vents que le plan de progression (progPath, legWindsOf). */
@@ -7817,7 +7817,7 @@ function quoteLegs(D) {
   for (let i = 1; i < P.length; i++) raw.push(raw[i - 1] + rhumbNm(P[i - 1], P[i]));
   const k = raw.at(-1) > 0 ? D / raw.at(-1) : 0;
   if (!k) return null;
-  const W = legWindsNow(P);
+  const W = WD.legWindsOf(P, S.flight);
   return P.slice(1).map((p, i) => ({
     nm0: raw[i] * k,
     nm1: raw[i + 1] * k,
@@ -9113,7 +9113,7 @@ function navOf(P, pts, p) {
   return !P ? NAV.navLegs({
     points: ok,
     distanceNm: S.C?.nm,
-    legWinds: legWindsNow(ok),
+    legWinds: WD.legWindsOf(ok, S.flight),
     wind: S.flight.wind,
     course: mc.course,
     missing: SG.carry(S.C, 'time', S)
@@ -9124,7 +9124,7 @@ function navOf(P, pts, p) {
     path: p?.path,
     q: S.C.q,
     planTasKt: FPL.planTasKt(S.C),
-    legWinds: legWindsNow(ok),
+    legWinds: WD.legWindsOf(ok, S.flight),
     wind: S.flight.wind,
     triangle: window.FuelModel.windTriangle,
     course: mc.course

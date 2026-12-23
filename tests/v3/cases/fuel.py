@@ -19253,3 +19253,52 @@ def k2597(c):
     back = k8_tiles(c)
     c.eq(back, forecast, 'the fields emptied: the quote is the forecast\'s again, the figures of the opening', what='forecast back')
     c.check_errors()
+
+
+def k8_flight(c):
+    return c.doc('pilot/ABC/current_flight.json') or {}
+
+
+def k8_invalid(c, k):
+    return c.js("(k) => document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`)?.getAttribute('aria-invalid')", k)
+
+
+@case('K2598', 'Fuel, step 1: an invalid entry NEVER enters the calculation — a level « abc », empty, 0 or 999, a wind direction 400 or a wind « abc », a departure ZZZZ the base '
+      'does not know: the field is marked (aria-invalid), the sentence is said (« Terrain inconnu : choisissez-le dans la liste. » for the aerodrome), the flight and the quote '
+      'keep the last valid value; a valid entry takes the mark off', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026): wrong figures — level « abc » emptied the quote, an unknown departure was written; ONE function judges the entries (modules/fuel/entry_check.js)')
+def k2598(c):
+    k8_open(c)
+    base = k8_tiles(c)
+    c.eq(k8_flight(c)['level']['ft'], 6000, 'the flight opens at FL060', what='level')
+    for bad in ('abc', '', '0', '999'):
+        k8_type(c, 'fl', bad)
+        c.eq(k8_invalid(c, 'fl'), 'true', f'the level « {bad} » marks its field (aria-invalid)', what=f'mark {bad!r}')
+        c.eq(k8_flight(c)['level']['ft'], 6000, f'the level « {bad} » is not written: the flight keeps FL060 (red before: the level is lost or FL999)', what=f'flight {bad!r}')
+        c.eq(k8_tiles(c), base, f'and the quote keeps its figures after « {bad} »', what=f'quote {bad!r}')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok('Niveau invalide' in notes, notes, 'the sentence of the level is said')
+    k8_type(c, 'fl', '80')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=fl]')?.getAttribute('aria-invalid') === null", what='a valid level takes the mark off')
+    cf_doc(c, lambda d: d['route'] and d['level']['ft'] == 8000, 'FL080 written')
+    # the wind
+    k8_type(c, 'wdir', '400')
+    c.eq(k8_invalid(c, 'wdir'), 'true', 'a wind direction of 400° marks its field', what='mark wdir')
+    k8_type(c, 'wdir', '134')
+    k8_type(c, 'wkt', 'abc')
+    c.eq(k8_invalid(c, 'wkt'), 'true', 'a wind speed « abc » marks its field', what='mark wkt')
+    c.ok(k8_flight(c).get('wind') in (None, {}) or k8_flight(c)['wind'].get('speedKt') is None, k8_flight(c).get('wind'), 'and no wind speed is written')
+    k8_type(c, 'wkt', '30')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=wkt]')?.getAttribute('aria-invalid') === null", what='a valid wind takes the mark off')
+    cf_doc(c, lambda d: (d.get('wind') or {}).get('speedKt') == 30, 'the wind 134° 30 kt written')
+    # the aerodrome
+    c.page.fill(f'{FUEL} input[data-k="dep"]', 'ZZZZ')
+    c.until("document.querySelector('[data-module=fuel] input[data-k=dep]')?.getAttribute('aria-invalid') === 'true'", timeout=10000, what='the unknown departure marks its field')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=dep]').blur()")
+    c.wait(800)
+    c.eq(k8_flight(c)['route']['dep'], 'LFXC', 'the unknown departure ZZZZ is not written: the flight keeps LFXC (red before: ZZZZ written)', what='dep')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok(norm('Terrain inconnu : choisissez-le dans la liste.') in notes, notes, 'the sentence that already exists for an unknown aerodrome is said')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('Terrain inconnu'))", timeout=40000, what='the sentence of the aerodrome is on screen')
+    c.shot(f'K2598_invalide_{c.width}_{c.lang}.png')
+    c.check_errors()

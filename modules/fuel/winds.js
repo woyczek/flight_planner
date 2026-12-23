@@ -147,8 +147,9 @@ export function meanWind(winds, nms) {
 }
 
 /** Le vent de chaque tronçon : moyenne vectorielle des vents prévus à ses deux bouts (prévision en altitude, points[].wind), sinon null
- *  (le tronçon prend le vent du vol). `typed` : le vent du vol quand il est saisi (windSource vide), la prévision est alors laissée de côté. Lu par le devis et par le plan (SOG-0281), et par le plan de navigation (SOG-0928) ; venu de module.js (I65). */
-export function legWindsOf(pts, typed = null) {
+ *  (le tronçon prend le vent du vol). `flight` : si son vent est saisi (windSource vide, vitesse et direction remplies), la prévision des points est laissée de côté. Lu par le devis et par le plan (SOG-0281), et par le plan de navigation (SOG-0928) ; venu de module.js (I65). */
+export function legWindsOf(pts, flight = null) {
+  const typed = flight && !flight.windSource ? flight.wind : null; // le vent saisi : le devis dit « vent saisi » (windSource vide)
   // le vent saisi par le pilote (direction et vitesse remplies, sans météo réelle) gagne sur la prévision des points : tous les tronçons le prennent
   if (typed && Number.isFinite(+typed.speedKt) && Number.isFinite(+typed.dirDeg)) return pts.slice(1).map(() => null);
   const vec = w => [w.kt * Math.sin(w.dirDeg * Math.PI / 180), w.kt * Math.cos(w.dirDeg * Math.PI / 180)],
@@ -178,4 +179,21 @@ export function inversions(profile) {
       dT: Math.round((L[i].tC - L[i - 1].tC) * 10) / 10
     });
   return out;
+}
+
+/** Source du vent d'un vol en court (extrait de module.js, I65) : `by` les phrases (weather, aloft, typed), `tt` la traduction, `flTxt` l'écriture d'un niveau,
+ *  `[down, pending]` les mots « prévision indisponible » et « en cours » ; vide sans vent. */
+export function windSourceText(f, by, tt, flTxt, [down, pending]) {
+  const src = f.windSource;
+  if (src?.kind === 'weather') return tt(by.weather, {
+    l: (src.ids || []).map(x => {
+      const m = /^(\S+) \((\w+)\)$/.exec(x);
+      return m ? `${m[2]} ${m[1]}` : x;
+    }).join(', ')
+  }) + (src.aloftFailed ? ` · ${tt(down)}` : '');
+  if (src?.kind === 'aloft') return tt(by.aloft, {
+    m: src.short || src.model || '',
+    l: flTxt(src.levelFt)
+  }) + (src.pending ? ` · ${tt(pending)}` : '');
+  return Number.isFinite(+f.wind?.speedKt) ? tt(by.typed) : '';
 }
