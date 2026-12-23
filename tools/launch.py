@@ -3138,6 +3138,13 @@ def secrets_save(a):
         return {'ok': False, 'message': 'trigramme manquant ou invalide'}
     path = _secret_file(scope, tri, service)
     cur = _read_json(path)
+    if scope == 'app' and service == 'gitlab' and 'instance' in values:
+        # un jeton ne vaut que pour son instance (même règle que gitlab_admin_save) : jamais l'ancien envoyé au nouvel hôte, et une instance est https://hôte[:port] seulement
+        inst, same = str(values['instance'] or '').strip()[:500].rstrip('/').lower(), str(cur.get('instance') or '').strip().rstrip('/').lower()
+        if inst and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?', inst):
+            return {'ok': False, 'code': 'invalid', 'message': FAULTS['invalid'], 'reason': 'form'}
+        if cur.get('token') and inst != same and 'token' not in values:
+            return {'ok': False, 'code': 'invalid', 'message': FAULTS['invalid'], 'reason': 'token-required'}
     target = cur if scope == 'app' else cur.setdefault(service, {})
     saved = target.setdefault('savedAt', {}) if scope == 'app' else {}
     for k, v in values.items():

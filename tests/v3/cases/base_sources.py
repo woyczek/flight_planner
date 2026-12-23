@@ -5645,3 +5645,56 @@ def k2546(c):
     c.ok(got['/DATA/x.js'][0] in (403, 404) or not got['/DATA/x.js'][2], got['/DATA/x.js'], '/DATA/x.js: the old script of the suite is not served')
     for p in [q for q in got if '::' in q or '%3a' in q]:
         c.eq((got[p][0], got[p][2]), (404, False), f'{p}: the NTFS stream of a page or a script of data/ is refused by _refused (a path with « : » is « not found »), never served', what=p)
+
+
+@case('K2550', 'Security audit of tools/launch.py (23 Dec 2026, n. 3): POST /__setup/secrets never sends the saved GitLab token to another host — an instance change without a new token is refused, an instance that is not exactly https://host[:port] (http, a path, credentials, a fragment) is refused, nothing written; the same instance, or a new one WITH its own token, is saved',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit, 23 Dec 2026 (n. 3, confirmed): « secrets_save accepte service:\'gitlab\' avec instance seule, sans le contrôle de gitlab_admin_save (jamais l\'ancien jeton au nouvel hôte) et sans valider https ; GET /__setup/gitlab/admin envoie ensuite PRIVATE-TOKEN à cet hôte. Correctif : refuser un changement d\'instance sans jeton neuf, valider ^https://host(:port)?$ »')
+def k2550(c):
+    import contextlib
+    import io
+    import shutil
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2550-'))
+    kept, kept_say = L.SECRETS, L.say
+    L.SECRETS = str(tmp)      # a throwaway folder of secrets: the real one is never read nor written
+    L.say = lambda m='': None
+
+    class Fake:
+        out = None
+
+        def _json(self, out, code=200):
+            self.out = (code, out)
+
+    def post(values, service='gitlab'):
+        f = Fake()
+        L.Setup._post_secrets(f, '/__setup/secrets', json.dumps({'scope': 'app', 'service': service, 'values': values}).encode())
+        return f.out[1]
+    f_gl = tmp / 'gitlab.json'
+    read = lambda: json.loads(f_gl.read_text(encoding='utf-8'))
+    try:
+        c.ok(post({'instance': 'https://gitlab.example.org', 'project': 'grp/data', 'token': 'glpat-INVENTED-1'})['ok'], '', 'the first save of the instance with its token')
+        before = f_gl.read_text(encoding='utf-8')
+        refused = {}
+        refused['no token'] = post({'instance': 'https://evil.example.net'})
+        refused['no token, other port'] = post({'instance': 'https://gitlab.example.org:8443'})
+        for name, inst in (('http', 'http://gitlab.example.org'), ('path', 'https://h.example.org/x'), ('credentials', 'https://u:p@h.example.org'),
+                           ('at sign', 'https://gitlab.example.org@evil.example.net'), ('fragment', 'https://h.example.org#f'), ('query', 'https://h.example.org?x=1'),
+                           ('no scheme', 'gitlab.example.org')):
+            refused[name] = post({'instance': inst, 'token': 'glpat-INVENTED-2'})
+        c.ok(all(v.get('ok') is False for v in refused.values()), json.dumps({k: v.get('ok') for k, v in refused.items()}), 'a change of instance without a new token, and an instance that is not https://host[:port], are all refused')
+        c.eq(f_gl.read_text(encoding='utf-8'), before, 'nothing written by a refused save: the token stays with its instance', what='file unchanged')
+        c.ok(all(v.get('code') == 'invalid' for v in refused.values()), json.dumps({k: v.get('code') for k, v in refused.items()}), 'a refusal says the code of the closed list and a constant sentence')
+        ok = post({'instance': 'https://gitlab.example.org', 'project': 'grp/other'})
+        c.ok(ok['ok'] and read()['token'] == 'glpat-INVENTED-1' and read()['project'] == 'grp/other', json.dumps(ok)[:120], 'the same instance without a token (and another project): saved, the token kept')
+        ok = post({'instance': 'HTTPS://GITLAB.EXAMPLE.ORG/'})
+        c.ok(ok['ok'] and read()['token'] == 'glpat-INVENTED-1', json.dumps(ok)[:120], 'the same instance written with another case and a final « / »: the same, accepted')
+        ok = post({'instance': 'https://other.example.org:8443', 'token': 'glpat-INVENTED-3'})
+        c.ok(ok['ok'] and read()['instance'] == 'https://other.example.org:8443' and read()['token'] == 'glpat-INVENTED-3', json.dumps(ok)[:120], 'a new instance WITH its own token (host and port): saved')
+        ok = post({'instance': '', 'token': ''})
+        c.ok(ok['ok'] and 'instance' not in read() and 'token' not in read(), json.dumps(ok)[:120], 'both the instance and the token cleared: allowed (no token left to send anywhere)')
+        c.ok(post({'instance': 'https://gitlab.example.org'})['ok'], '', 'an instance set while no token is saved: allowed (there is none to leak)')
+    finally:
+        L.SECRETS, L.say = kept, kept_say
+        shutil.rmtree(tmp, ignore_errors=True)
