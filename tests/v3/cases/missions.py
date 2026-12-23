@@ -153,6 +153,7 @@ def n2(c):
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='the search by aerodrome keeps two rows')
     c.eq(ids(c), ['X-002A', 'X-001A'], 'the missions bound to XTSU', what='search')
     c.page.fill(f'{M} [data-k="q"]', '')
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTBRAVO')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='the family filter keeps two rows')
     c.eq(ids(c), ['X-003C', 'X-003B'], 'the TESTBRAVO missions', what='family')
@@ -174,6 +175,7 @@ def n3(c):
     c.tap(f'{M} [data-do="back"]')
     c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
     # TESTBRAVO: X-003B is mine (flown), X-003C was flown by another pilot: every draw gives X-003C
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTBRAVO')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='the family filter keeps two rows')
     c.tap(f'{M} [data-do="draw"]')
@@ -314,6 +316,7 @@ def n5(c):
     c.js(_TEXTS_JS, texts)
     c.open('missions', docs=docs(), wait=False, app='company')
     c.until(f"!!document.querySelector('{M} [data-pane=list] [data-id]')", timeout=15000, what='the list of missions is drawn')
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTCHARLIE')
     # SOG-0365 : X-006A (son fichier n'est pas sur l'appareil) n'est plus proposé ; X-007A et X-008A (fichiers là, illisibles) le sont
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='the two rows of TESTCHARLIE whose file is on the device')
@@ -335,6 +338,7 @@ def n5(c):
     c.eq(why, 'unreadable', 'a YAML without mission.id / mission.type: « illisible »', what='X-008A')
     c.eq(text, norm(tx(MS, 'unreadable', c.lang).replace('{e}', tx(MS, 'noIdType', c.lang))), 'saying what is missing', what='X-008A text')
     # a mission whose file is there opens without any of these lines
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTALPHA')
     c.tap(f'{M} [data-list] [data-id="X-002A"]')
     c.until(f"!!document.querySelector('{M} [data-summary]')", what='X-002A opens on its summary')
@@ -417,6 +421,7 @@ def n11(c):
     c.until(f"!!document.querySelector('{M} select[data-k=category]')", timeout=8000, what='the filter by category')
     opts = c.js(f"[...document.querySelectorAll('{M} select[data-k=category] option')].map(o => o.value)")
     c.eq(opts, ['', 'fret', 'passagers'], 'all, then the known categories the missions carry (the unknown one is not offered)', what='options')
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} select[data-k=category]', 'fret')
     c.until(f"[...document.querySelectorAll('{M} [data-list] [data-id]')].map(b => b.dataset.id).join() === 'X-201A'", what='the filter keeps the freight mission')
     c.tap(f'{M} [data-list] [data-id="X-201A"]')
@@ -741,6 +746,7 @@ def n15(c):
         c.js(_TEXTS_JS, with_files(_FAM_REGISTRY))
         c.open('missions', wait=False, app='company')
         c.until(f"document.querySelectorAll('{M} [data-pane=list] [data-family]').length === 3", timeout=15000, what='the list')
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.page.select_option(f'{M} select[data-k=family]', 'SAR')
         c.until(f"[...document.querySelectorAll('{M} [data-list] [data-id]')].map(b => b.dataset.id).join() === 'X-401A'", what='the filter keeps SAR')
         c.tap(f'{M} [data-do="draw"]')
@@ -1709,6 +1715,11 @@ R = f'{M} [data-pane=registry]'
 _REG_READ = f"!!document.querySelector('{R} [data-regcount]') && !document.querySelector('{R} [data-rstate=checking]') && !document.querySelector('{R} [data-regcount]').textContent.includes('…')"
 
 
+def _rf_open(c):
+    """Opens the « Filtres » fold of the list (the ergonomist, 23/12: closed on a phone, open on a wide screen) — a no-op when open."""
+    c.js("(() => { const d = document.querySelector('[data-module=missions] details[data-fold=rf]'); if (d && !d.open) d.open = true; })()")
+
+
 def reg_open(c, texts=None, target='missions', button=True, docs=None, aero=False):
     """Seeds the invented registry, opens Missions, then the Registry screen (the button, or the address) and waits for every file to be read;
     docs: JSON documents seeded with the opening (c.open), none by default; aero: the published base seeded too (c.open aero: a code it does not know is
@@ -2242,16 +2253,20 @@ def n47(c):
         c.eq([x[1].split(' · ')[:2] for x in o], [['S', 'SAR'], ['T', 'AIRLIFT'], ['X', 'TESTFAM']], 'letter · short, sorted by letter', what='Missions')
         c.eq(o[1][1], 'T · AIRLIFT · Transport aérien / logistique', 'the user\'s example, with the middle dot', what='AIRLIFT')
         c.ok(not c.count(f'{M} select[data-k=subtype]'), 'a subtype list', 'no subtype list while no family is chosen')
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.page.select_option(f'{M} select[data-k=family]', 'AIRLIFT')
         c.until(f"!!document.querySelector('{M} select[data-k=subtype]')", what='the subtype list')
         c.eq([x[0] for x in c.js(_OPTS, 'subtype')], ['STRATEGIC', 'TACTICAL'], 'the subtypes of the family', what='subtypes')
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.page.select_option(f'{M} select[data-k=subtype]', 'TACTICAL')
         c.until(f"!document.querySelector('{M} [data-list] [data-id=\"T-901A\"]')", what='the filter applied')
         c.ok(c.count(f'{M} [data-list] [data-id="T-902A"]') == 1, 'T-902A missing', 'the subtype keeps T-902A only')
         c.shot(f'N47_{w}_missions.png')
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.page.select_option(f'{M} select[data-k=family]', 'SAR')
         c.until(f"!document.querySelector('{M} select[data-k=subtype]')", what='no subtype list for one subtype')
         # the Registry: the same list, the same second list
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.page.select_option(f'{M} select[data-k=family]', '')
         c.tap(f'{M} [data-do="regopen"]')
         c.until(_REG_READ, timeout=20000, what='the registry read')
@@ -18599,11 +18614,11 @@ def sv_lines(c):
     return [norm(x) for x in c.js(f"[...document.querySelectorAll('{SV} [data-crlines] li')].map(l => l.textContent)")]
 
 
-def sv_mount(c, docs, texts=None, trigram='ABC'):
+def sv_mount(c, docs, texts=None, trigram='ABC', level=2):
     """The bench's registry and missions (or `texts`), my report of X-003B among `docs`; the list drawn and my flights read."""
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_TEXTS_JS, texts or TEXTS)
-    c.open('missions', docs=docs, wait=False, app='company', trigram=trigram)
+    c.open('missions', docs=docs, wait=False, app='company', trigram=trigram, level=level)
     # without a trigram nothing is mine (a report counts for its author only): the list, then my flights when I have a trigram
     sel = f'{M} [data-id="X-003B"]' + (' [data-flown]' if trigram else '')
     c.until(f"!!document.querySelector('{sel}')", timeout=15000, what='the list and my flights are read')
@@ -18667,6 +18682,7 @@ def n308(c):
     c.eq([sv_lines(c), c.count(f'{SV} [data-svstate=none]')], [['CR X-001A-1 · 19/10/2026'], 1],
          'a report without trigram keeps its line, without a name, and the mission is not flown for me', what='no author')
     sv_back(c)
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTBRAVO')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTBRAVO')
     c.tap(f'{M} [data-do="draw"]')
@@ -18740,6 +18756,7 @@ def n310(c):
     sv_back(c)
     c.eq(norm(c.text(f'{M} [data-list] [data-id="X-002A"] [data-abandoned]') or ''), norm(row(c, 'svAbandonedRow')), 'the list row says it',
          what='list')
+    _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
     c.page.select_option(f'{M} [data-k="family"]', 'TESTALPHA')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTALPHA')
     c.tap(f'{M} [data-do="draw"]')
@@ -19956,6 +19973,13 @@ def a_set(c, k, v):
 def n340(c):
     sv_mount(c, [report(1, 'X-003B', 'ABC')], _TEXTS_A)
     c.eq(sorted(a_ids(c)), ['X-001A', 'X-002A', 'X-003B', 'X-003C'], 'no filter: every mission', what='all')
+    # the ergonomist, 23/12: ONE fold « Filtres », closed on a phone, open on a wide screen; the search stays visible
+    fold = f'{M} details[data-fold=rf]'
+    c.eq(c.js(f"document.querySelector('{fold}')?.open"), c.width >= 900, 'the fold « Filtres »: closed on a phone, open on a wide screen',
+         what='fold')
+    c.ok(c.js(f"!document.querySelector('{fold}')?.contains(document.querySelector('{M} input[data-k=q]'))"), '', 'the search is outside it')
+    c.eq(c.count(f'{fold} details'), 0, 'one level of fold only (« Plus de filtres » is gone)', what='one level')
+    c.eq(norm(c.text(f'{fold} [data-rfsum]')), norm(row(c, 'filters', RF)), 'no filter: the line says « Filtres » alone', what='line')
     a_set(c, 'rf_status', 'planned')
     c.eq(a_ids(c), ['X-001A'], 'status « planifiée » (the status of the registry row)', what='status')
     a_set(c, 'rf_status', 'reported')
@@ -19970,6 +19994,12 @@ def n340(c):
     c.eq(sorted(a_ids(c)), ['X-002A', 'X-003C'], 'without rendezvous (a mission whose field is unknown never passes)', what='rdv')
     a_set(c, 'rf_teamsMin', '2')
     c.eq(a_ids(c), ['X-003C'], 'at least two teams', what='teams')
+    line = norm(c.text(f'{fold} [data-rfsum]'))
+    c.ok(line.startswith(norm(row(c, 'filters', RF))) and 'Corse' in line and '2' in line, line, 'the line of the fold says what filters (no silent filter)',
+         what='said')
+    c.eq(c.count(f'{M} [data-results] [data-count] [data-do="rfclear"]'), 1, '« Effacer les filtres » next to the count', what='clear')
+    if c.width < 900:
+        c.js(f"document.querySelector('{fold}').open = false")
     c.shot(f'N340_filtres_{c.width}.png')
     c.page.reload()
     c.until(f"!!document.querySelector('{M} [data-rfilters]')", timeout=15000, what='the list is drawn again')
@@ -20014,15 +20044,19 @@ def n341(c):
     c.check_errors()
 
 
-@case('N342', 'Missions › « Exporter en CSV »: the missions kept by the filters, « ; », BOM, the columns of the V2, no formula in a cell',
+@case('N342', 'Missions › « Exporter la liste » (level 3): the table of the registry for the missions kept by the filters, « ; », BOM, the columns of the V2, no formula in a cell',
       'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
       rule='V2 shared/mission_registry.js (3414-3431): registre_missions.csv, « ; » separator, UTF-8 BOM, lists joined by « + »; the texts come '
            'from files of data/ (untrusted): a cell that starts with = + - @ tab CR is prefixed so a spreadsheet never reads it as a formula')
 def n342(c):
     reg = _REG_A.replace("title: Quatrième essai", "title: =HYPERLINK(\"x\")", 1)
     sv_mount(c, [report(1, 'X-003B', 'ABC')], [['missions/mission_registry.yaml', reg]] + TEXTS[1:])
+    c.eq(c.count(f'{M} [data-do="rfcsv"]'), 0, 'the Current level: no « Exporter la liste » (level 3, the ergonomist, 23/12)', what='level 2')
+    sv_mount(c, [report(1, 'X-003B', 'ABC')], [['missions/mission_registry.yaml', reg]] + TEXTS[1:], level=3)
+    c.eq(norm(c.text(f'{M} [data-do="rfcsv"]')), norm(row(c, 'csv', RF)), '« Exporter la liste », no format named', what='label')
     a_set(c, 'rf_theatre', 'Corse')
     with c.page.expect_download(timeout=10000) as dl:
+        _rf_open(c)  # 23/12: the list filters are in the « Filtres » fold (closed on a phone)
         c.tap(f'{M} [data-do="rfcsv"]')
     raw = open(dl.value.path(), 'rb').read()
     lines = raw.decode('utf-8').split('\r\n')
@@ -20050,15 +20084,17 @@ def n342(c):
 def n343(c):
     sv_mount(c, [report(1, 'X-003B', 'ABC'), report(2, 'X-003B', 'XYZ')], _TEXTS_A)
     c.eq([c.js(f"document.querySelector('{M} [data-id=\"{i}\"] [data-rstatus]')?.dataset.rstatus") for i in ('X-001A', 'X-002A', 'X-003B')],
-         ['planned', 'generated', 'reported'], 'one status pill by line (registry status, nothing said, a report of mine)', what='pills')
+         ['planned', None, None], 'a status pill (planifiée); none for the default « générée »; « CR fait » not said again next to « 2 CR »',
+         what='pills')
     c.eq([c.js(f"document.querySelector('{M} [data-id=\"{i}\"] [data-crn]')?.dataset.crn") for i in ('X-001A', 'X-003B')], [None, '2'],
          'the number of reports, every pilot\'s: none shown for none', what='count')
     c.eq(norm(c.text(f'{M} [data-id="X-003B"] [data-crn]')), norm(row(c, 'crCount', RF).replace('{n}', '2')), 'said in words', what='words')
     c.shot(f'N343_pastilles_{c.width}.png')
     c.tap(f'{M} [data-do="regopen"]')
     c.until(f"!!document.querySelector('{M} [data-reglist] [data-rstatus]')", what='the Registry is drawn')
-    c.eq(c.js(f"document.querySelector('{M} [data-reglist] [data-rowid=\"X-003B\"] [data-rstatus]')?.dataset.rstatus"), 'reported',
-         'the same pill in the Registry', what='registry')
+    c.eq([c.js(f"document.querySelector('{M} [data-reglist] [data-rowid=\"X-003B\"] [data-rstatus]')?.dataset.rstatus"),
+          c.js(f"document.querySelector('{M} [data-reglist] [data-rowid=\"X-003B\"] [data-crn]')?.dataset.crn")], [None, '2'],
+         'the same rule in the Registry: « 2 CR » alone', what='registry')
     c.check_errors()
 
 

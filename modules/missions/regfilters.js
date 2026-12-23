@@ -10,13 +10,23 @@
 //   statusOf(fo, facts) → la clé du statut de cycle de vie d'une ligne (V2_STATUS), dite à l'œil par statusWord.
 //   matches(f, row, facts, status) → la ligne est retenue par les filtres (un champ inconnu ne passe jamais un filtre qui le demande).
 //   csv(list) → le texte CSV (« ; », BOM, CRLF) ; list = [{ row, facts, status, fo }].
-//   barHtml(s, h) → la barre de filtres ; pillsHtml(s, row, h) → la pastille de statut et le nombre de CR d'une ligne.
+//   barHtml(s, h, { fam, cat, words, wide }) → LE repli « Filtres » du cadre (frame/lib/fold.js ; l'ergonome, 23/12 : un seul niveau, fermé au
+//     téléphone, ouvert en large ; fermé, sa ligne DIT ce qui filtre : « Filtres · Corse ») — famille et sous-type (fam), catégorie (cat),
+//     statut, théâtre, rendez-vous, ravitaillement, équipes, puis « Exporter la liste » au niveau 3 (le tableau du registre, rien d'autre).
+//     words : les mots des filtres du module (famille, sous-type, catégorie) ; ceux d'ici s'y ajoutent (wordsOf).
+//   sumText(s, words) → la ligne du repli ; wire(el, s) → off : retient l'ouverture du repli (s.rfOpen).
+//   pillsHtml(s, row, h) → la pastille de statut (jamais celle de l'état par défaut, « générée ») et le nombre de CR d'une ligne (« CR fait »
+//     et « 2 CR » disaient deux fois la même chose : « 2 CR » seul).
 //   TX : les mots de ces écrans, quatre langues.
 import {
   own,
   plain,
   clean as cleanText
 } from '../../frame/lib/untrusted.js';
+import {
+  fold,
+  wireFolds
+} from '../../frame/lib/fold.js'; // le pli <details> de la suite (SOG-0468) : le repli « Filtres »
 import {
   V2_STATUS,
   V2_STATUS_TX,
@@ -43,7 +53,6 @@ export const EMPTY = Object.freeze({
 
 export const TX = {
   filters: ['Filtres', 'Filters', 'Filter', 'Filtros'],
-  moreFilters: ['Plus de filtres', 'More filters', 'Weitere Filter', 'Más filtros'],
   status: ['Statut', 'Status', 'Status', 'Estado'],
   allStatus: ['Tous les statuts', 'All statuses', 'Alle Status', 'Todos los estados'],
   allTheatres: ['Tous les théâtres', 'All theatres', 'Alle Schauplätze', 'Todos los teatros'],
@@ -61,11 +70,14 @@ export const TX = {
   teamsMax: ['Équipes : au plus', 'Teams: at most', 'Teams: höchstens', 'Equipos: como máximo'],
   teamType: ['Type d’équipe ou d’aéronef', 'Team or aircraft type', 'Team- oder Luftfahrzeugtyp', 'Tipo de equipo o de aeronave'],
   clear: ['Effacer les filtres', 'Clear filters', 'Filter löschen', 'Borrar filtros'],
-  csv: ['Exporter en CSV', 'Export as CSV', 'Als CSV exportieren', 'Exportar a CSV'],
+  csv: ['Exporter la liste', 'Export the list', 'Liste exportieren', 'Exportar la lista'],
   csvNone: ['Aucune mission à exporter.', 'No mission to export.', 'Keine Mission zu exportieren.', 'Ninguna misión que exportar.'],
   csvDone: ['{n} mission(s) exportée(s) : registre_missions.csv', '{n} mission(s) exported: registre_missions.csv',
     '{n} Mission(en) exportiert: registre_missions.csv', '{n} misión(es) exportada(s): registre_missions.csv'
   ],
+  // la ligne du repli fermé : les équipes dites avec leur borne
+  teamsAtLeast: ['au moins {n} équipes', 'at least {n} teams', 'mindestens {n} Teams', 'al menos {n} equipos'],
+  teamsAtMost: ['au plus {n} équipes', 'at most {n} teams', 'höchstens {n} Teams', 'como máximo {n} equipos'],
   crCount: ['{n} CR', '{n} report(s)', '{n} Bericht(e)', '{n} informe(s)'],
   stFlownOn: ['Volée le', 'Flown on', 'Geflogen am', 'Volada el'],
   stChosen: ['Statut de la mission', 'Mission status', 'Missionsstatus', 'Estado de la misión']
@@ -205,12 +217,37 @@ export function pillsHtml(s, row, h) {
   fo = followOf(s, row),
     st = statusOf(fo, s.facts?.get(row.id)),
     n = fo.lines.length;
-  return `${st === 'cancelled' ? '' : ` <span class="f-badge" data-kind="${st === 'flown' || st === 'reported' ? 'ok' : 'info'}" data-rstatus="${st}">${esc(statusWord(s, st))}</span>`}${n ? ` <span class="f-muted" data-crn="${n}">${esc(s.tt(TX.crCount, { n }))}</span>` : ''}`;
+  // ni l'état par défaut (« générée »), ni « CR fait » quand le nombre de CR le dit déjà
+  const pill = st !== 'cancelled' && st !== 'generated' && !(st === 'reported' && n);
+  return `${pill ? ` <span class="f-badge" data-kind="${st === 'flown' || st === 'reported' ? 'ok' : 'info'}" data-rstatus="${st}">${esc(statusWord(s, st))}</span>` : ''}${n ? ` <span class="f-muted" data-crn="${n}">${esc(s.tt(TX.crCount, { n }))}</span>` : ''}`;
 }
 
-/** La barre de filtres : statut et théâtre, « Plus de filtres » (rendez-vous, ravitaillement, équipes), « Effacer » quand un filtre agit,
- *  « Exporter en CSV ». Les champs portent data-k="rf_<clé>" : le module les lit (onInput) et garde l'état. */
-export function barHtml(s, h) {
+/** Les mots des filtres d'ici qui agissent (la ligne du repli fermé). */
+function wordsOf(s) {
+  const f = s.rf || EMPTY,
+    n = (k, row) => f[k] !== '' ? s.tt(row, {
+      n: f[k]
+    }) : '';
+  return [f.status ? statusWord(s, f.status) : '', f.theatre, f.rdv ? s.tt(f.rdv === 'with' ? TX.rdvWith : TX.rdvWithout) : '',
+    f.aar ? s.tt(f.aar === 'yes' ? TX.aarYes : TX.aarNo) : '', n('teamsMin', TX.teamsAtLeast), n('teamsMax', TX.teamsAtMost), f.teamType
+  ].filter(Boolean);
+}
+
+/** La ligne du repli : « Filtres », puis ce qui filtre (aucun filtre muet). */
+export const sumText = (s, words = []) => [s.tt(TX.filters), ...[...words, ...wordsOf(s)].filter(Boolean)].join(' · ');
+
+/** Retient l'ouverture du repli d'un dessin à l'autre (le pli du cadre, un seul écouteur). */
+export const wire = (el, s) => wireFolds(el, (k, open) => {
+  if (k === 'rf') s.rfOpen = open;
+});
+
+/** Le repli « Filtres » (voir l'en-tête). Les champs portent data-k="rf_<clé>" : le module les lit (onInput) et garde l'état. */
+export function barHtml(s, h, {
+  fam = '',
+  cat = '',
+  words = [],
+  wide = false
+} = {}) {
   const {
     esc
   } = h,
@@ -219,10 +256,19 @@ export function barHtml(s, h) {
     sel = (k, label, opts) => `<label class="f-field"><span class="f-sr">${esc(label)}</span><select data-k="rf_${k}" aria-label="${esc(label)}">${opts}</select></label>`,
     num = (k, label) => `<label class="f-field"><span class="f-sr">${esc(label)}</span><input type="number" min="0" max="${TEAMS_MAX}" inputmode="numeric" data-k="rf_${k}" value="${esc(f[k])}" placeholder="${esc(label)}" aria-label="${esc(label)}"></label>`,
     theatres = [...new Set([...(s.facts?.values() || [])].map(x => x.theatre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')),
-    more = ['rdv', 'aar', 'teamsMin', 'teamsMax', 'teamType'].some(k => f[k] !== '');
-  return `<div class="ms-filters" data-rfilters><div class="f-row">${sel('status', s.tt(TX.status), opt('', s.tt(TX.allStatus), f.status) + V2_STATUS.map(k => opt(k, statusWord(s, k), f.status)).join(''))}${theatres.length || f.theatre ? sel('theatre', s.tt(TX.theatre), opt('', s.tt(TX.allTheatres), f.theatre) + (f.theatre && !theatres.includes(f.theatre) ? opt(f.theatre, f.theatre, f.theatre) : '') + theatres.map(t => opt(t, t, f.theatre)).join('')) : ''}</div>
-    <details class="ms-more" data-rfmore${more ? ' open' : ''}><summary>${esc(s.tt(TX.moreFilters))}</summary><div class="f-row">${sel('rdv', s.tt(TX.rdv), opt('', s.tt(TX.rdvAny), f.rdv) + opt('with', s.tt(TX.rdvWith), f.rdv) + opt('without', s.tt(TX.rdvWithout), f.rdv))}${sel('aar', s.tt(TX.aar), opt('', s.tt(TX.aarAny), f.aar) + opt('yes', s.tt(TX.aarYes), f.aar) + opt('no', s.tt(TX.aarNo), f.aar))}${num('teamsMin', s.tt(TX.teamsMin))}${num('teamsMax', s.tt(TX.teamsMax))}<label class="f-field"><span class="f-sr">${esc(s.tt(TX.teamType))}</span><input type="search" data-k="rf_teamType" value="${esc(f.teamType)}" placeholder="${esc(s.tt(TX.teamType))}" autocomplete="off" aria-label="${esc(s.tt(TX.teamType))}"></label></div></details>
-    <div class="f-row"><button type="button" data-do="rfcsv">${esc(s.tt(TX.csv))}</button>${active(f) ? `<button type="button" data-do="rfclear">${esc(s.tt(TX.clear))}</button>` : ''}</div></div>`;
+    body = `${fam}${cat}<div class="f-row">${sel('status', s.tt(TX.status), opt('', s.tt(TX.allStatus), f.status) + V2_STATUS.map(k => opt(k, statusWord(s, k), f.status)).join(''))}${theatres.length || f.theatre ? sel('theatre', s.tt(TX.theatre), opt('', s.tt(TX.allTheatres), f.theatre) + (f.theatre && !theatres.includes(f.theatre) ? opt(f.theatre, f.theatre, f.theatre) : '') + theatres.map(t => opt(t, t, f.theatre)).join('')) : ''}</div>
+    <div class="f-row">${sel('rdv', s.tt(TX.rdv), opt('', s.tt(TX.rdvAny), f.rdv) + opt('with', s.tt(TX.rdvWith), f.rdv) + opt('without', s.tt(TX.rdvWithout), f.rdv))}${sel('aar', s.tt(TX.aar), opt('', s.tt(TX.aarAny), f.aar) + opt('yes', s.tt(TX.aarYes), f.aar) + opt('no', s.tt(TX.aarNo), f.aar))}${num('teamsMin', s.tt(TX.teamsMin))}${num('teamsMax', s.tt(TX.teamsMax))}<label class="f-field"><span class="f-sr">${esc(s.tt(TX.teamType))}</span><input type="search" data-k="rf_teamType" value="${esc(f.teamType)}" placeholder="${esc(s.tt(TX.teamType))}" autocomplete="off" aria-label="${esc(s.tt(TX.teamType))}"></label></div>
+    ${Number(s.ctx?.level) >= 3 ? `<div class="f-row"><button type="button" data-do="rfcsv">${esc(s.tt(TX.csv))}</button></div>` : ''}`;
+  return fold({
+    cls: 'ms-filters',
+    attrs: {
+      'data-rfilters': true
+    },
+    key: 'rf',
+    open: s.rfOpen ?? wide,
+    head: `<span data-rfsum>${esc(sumText(s, words))}</span>`,
+    body
+  });
 }
 
 /** Le statut choisi et « Volée le » sur la fiche, sous « Suivi » : écrits dans MON suivi (follow.js, jamais un second fichier) par le module

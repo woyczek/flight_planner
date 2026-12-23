@@ -302,11 +302,9 @@ const TX = {
   category: ['Catégorie', 'Category', 'Kategorie', 'Categoría'],
   search: ['Rechercher une mission', 'Search a mission', 'Mission suchen', 'Buscar una misión'],
   // ce que la recherche lit, écrit sous le champ (SOG-0009)
-  searchHint: [
-    'Identifiant, titre, contenu de la mission (résumé, description, risques, lieux…), terrain (code OACI), type d’aéronef, indicatif (SAMU66), activité (MEDEVAC, HEMS, SAMU…).',
-    'Id, title, content of the mission (summary, description, risks, places…), aerodrome (ICAO code), aircraft type, callsign (SAMU66), activity (MEDEVAC, HEMS, SAMU…).',
-    'ID, Titel, Inhalt der Mission (Kurzbeschreibung, Beschreibung, Risiken, Orte …), Flugplatz (ICAO-Code), Luftfahrzeugtyp, Rufzeichen (SAMU66), Tätigkeit (MEDEVAC, HEMS, SAMU…).',
-    'Id, título, contenido de la misión (resumen, descripción, riesgos, lugares…), aeródromo (código OACI), tipo de aeronave, indicativo (SAMU66), actividad (MEDEVAC, HEMS, SAMU…).'
+  // l'ergonome, 23/12 : une ligne au plus sous la recherche ; le détail est dans « Comment s’en servir » (help/, « La liste »)
+  searchHint: ['Titre, identifiant, terrain, aéronef, indicatif…', 'Title, id, aerodrome, aircraft, callsign…',
+    'Titel, ID, Flugplatz, Luftfahrzeug, Rufzeichen…', 'Título, id, aeródromo, aeronave, indicativo…'
   ],
   // la recherche dans le contenu (SOG-0288) : où le mot a été trouvé quand ce n'est pas le titre ; les missions cherchées sur leur ligne seule
   foundIn: ['dans : {w}', 'in: {w}', 'in: {w}', 'en: {w}'],
@@ -986,6 +984,7 @@ export async function mount(el, ctx) {
   el.onclick = e => onClick(s, e);
   el.oninput = e => onInput(s, e);
   el.onchange = e => onInput(s, e);
+  RF.wire(el, s); // le repli « Filtres » ouvert ou fermé d'un dessin à l'autre
   // § 10.38 : la liste suit la compagnie courante, et la relit quand elle change (Réglages › Compagnie)
   s.co = await airlineOf();
   s.cats = await categoriesOf(ctx, s.co.a);
@@ -1327,11 +1326,21 @@ function listHtml(s) {
   return `<div class="f-card" data-pane="list">${inFlightHtml(s)}<section class="ms-assignedbox" data-assigned hidden></section><div class="f-row"><button type="button" class="primary" data-do="draw">${esc(s.tt(TX.draw))}</button><button type="button" data-do="add">${esc(s.tt(TX.add))}</button><button type="button" data-do="regopen">${esc(s.tt(TX.reg))}</button>${s.co?.filter ? `<button type="button" data-do="moveall">${esc(s.tt(TX.moveAll))}</button>` : ''}</div>
     ${scopeHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.search))}</span><input type="search" data-k="q" value="${esc(s.q)}" placeholder="${esc(s.tt(TX.search))}" autocomplete="off"><small class="f-muted" data-searchhint>${esc(s.tt(TX.searchHint))}</small></label>
-    ${famFilterHtml(s, 'family', 'subtype', mine, s.family, s.subtype)}
-    ${RF.barHtml(s, { esc })}
-    ${cats.length ? `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.allCategories))}</span><select data-k="category"><option value="">${esc(s.tt(TX.allCategories))}</option>${cats.map(c => `<option value="${esc(c.id)}"${s.category === c.id ? ' selected' : ''}>${esc(MC.nameOf(s.cats, c.id, lang))}</option>`).join('')}</select></label>` : ''}
+    ${RF.barHtml(s, { esc }, {
+      // l'ergonome, 23/12 : la recherche reste visible ; famille, catégorie, filtres et l'export dans UN repli, fermé au téléphone
+      fam: famFilterHtml(s, 'family', 'subtype', mine, s.family, s.subtype),
+      cat: cats.length ? `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.allCategories))}</span><select data-k="category"><option value="">${esc(s.tt(TX.allCategories))}</option>${cats.map(c => `<option value="${esc(c.id)}"${s.category === c.id ? ' selected' : ''}>${esc(MC.nameOf(s.cats, c.id, lang))}</option>`).join('')}</select></label>` : '',
+      words: rfWords(s),
+      wide: (s.el?.clientWidth || globalThis.innerWidth || 0) >= 900
+    })}
     <div data-results>${resultsHtml(s)}</div></div>`;
 }
+
+/** Les filtres du module qui agissent (famille, sous-type, catégorie) : la ligne du repli « Filtres » les dit avec ceux de regfilters.js. */
+const rfWords = s => [s.family, s.subtype, s.category ? MC.nameOf(s.cats, s.category, s.ctx.lang?.() || 'fr') : ''].filter(Boolean);
+
+/** Un filtre agit (le repli, la liste ou la catégorie) : « Effacer les filtres » paraît à côté du compte. */
+const anyFilter = s => RF.active(s.rf) || !!(s.family || s.subtype || s.category);
 
 /** Le singulier pour n (la règle de frame/lib/plural.js : fr 0 et 1, sinon 1 seul). */
 const one = (s, n) => (s.ctx.lang?.() || 'fr') === 'fr' ? n < 2 : n === 1;
@@ -1352,7 +1361,7 @@ function resultsHtml(s) {
     if (r.family !== fam) body += `<h3 class="f-muted" data-family="${esc(fam = r.family)}">${famHtml(s, fam)}</h3>`;
     body += row(r);
   }
-  return `${s.onlyAb ? `<p class="f-row" data-onlyab><span>${esc(s.tt(TX.svOnlyAb))}</span> <button type="button" class="f-linkbtn" data-do="svall">${esc(s.tt(TX.svShowAll))}</button></p>` : ''}<p class="f-muted" data-count${s.q && s.idx?.ready ? ' data-indexed' : ''}>${esc(s.tt(one(s, hits.length) ? TX.count1 : TX.count, { n: hits.length }))}</p>${unreadHtml(s, s.q)}
+  return `${s.onlyAb ? `<p class="f-row" data-onlyab><span>${esc(s.tt(TX.svOnlyAb))}</span> <button type="button" class="f-linkbtn" data-do="svall">${esc(s.tt(TX.svShowAll))}</button></p>` : ''}<p class="f-muted" data-count${s.q && s.idx?.ready ? ' data-indexed' : ''}>${esc(s.tt(one(s, hits.length) ? TX.count1 : TX.count, { n: hits.length }))}${anyFilter(s) ? ` <button type="button" class="f-linkbtn" data-do="rfclear">${esc(s.tt(RF.TX.clear))}</button>` : ''}</p>${unreadHtml(s, s.q)}
     <div class="f-list" data-list>${hits.length ? body : s.tree && !s.rows.some(r => playable(s, r)) ? `<p class="f-warn" data-noplayable>${esc(s.tt(TX.noPlayable))}</p>` : `<p class="f-muted">${esc(s.tt(TX.noHit))}</p>`}</div>
     ${hits.length > shown.length ? `<button type="button" class="f-linkbtn" data-do="more">${esc(s.tt(TX.more, { n: hits.length - shown.length }))}</button>` : ''}`;
 }
@@ -1504,7 +1513,9 @@ function unreadHtml(s, q) {
 }
 /** Redessine les résultats seuls (frappe, famille, « N autres », comptes rendus lus) ; la liste entière si elle n'est pas là. */
 function results(s) {
-  const box = s.el.querySelector('[data-results]');
+  const box = s.el.querySelector('[data-results]'),
+    sum = s.el.querySelector('[data-rfsum]');
+  if (sum) sum.textContent = RF.sumText(s, rfWords(s)); // fermé, le repli dit ce qui filtre
   if (box) box.innerHTML = resultsHtml(s);
   else if (!s.open && !s.reg) draw(s);
 }
@@ -1756,7 +1767,7 @@ function rfSet(s, key, value) {
     [key]: value
   }), false);
 }
-/** Prend un état de filtres ; `bar` : la barre se redessine aussi (« Effacer les filtres »). */
+/** Prend un état de filtres ; `bar` : la liste entière se redessine (« Effacer les filtres »). */
 function rfApply(s, next, bar) {
   s.rf = next;
   s.all = false;
@@ -1764,10 +1775,7 @@ function rfApply(s, next, bar) {
     policy: 'cache'
   })?.catch?.(() => {});
   if (bar) return draw(s);
-  const was = RF.active(next);
-  // le bouton « Effacer » apparaît ou disparaît avec le premier et le dernier filtre : la barre se redessine alors, hors du champ en saisie
-  if (was !== !!s.el.querySelector('[data-do="rfclear"]') && !s.el.querySelector('[data-rfilters] input:focus')) return draw(s);
-  results(s);
+  results(s); // « Effacer les filtres » est à côté du compte, dans les résultats : le repli n'a pas à se redessiner
 }
 /** Le statut choisi ou « Volée le », écrit dans MON suivi (svSave : champ par champ) ; « abandonnée » est l'abandon du suivi. */
 function rfChosen(s, k, v) {
@@ -1990,7 +1998,8 @@ function onClick(s, e) {
         notes: (cur ? `${cur} · ${v2}` : v2).slice(0, FL.NOTES_MAX)
       }, true);
     }
-    case 'rfclear':
+    case 'rfclear': // tout ce que le repli filtre : la famille, le sous-type et la catégorie aussi
+      s.family = s.subtype = s.category = '';
       return rfApply(s, {
         ...RF.EMPTY
       }, true);
