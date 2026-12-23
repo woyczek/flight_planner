@@ -21658,13 +21658,35 @@ def k1753(c):
     s2 = see()
     c.ok(s2['none'] is True and s2['fil'] in ('', None), s2, 'no total: a thread with no measure (no value)')
     # ---- 6. the reading of the charts: ONE count for all kinds, the rank; « resumed » until the count moves
-    ch = dict(id='c1', set='base', verb='charts-build', phase='charts', background=True, step=w['kind'], done=120, total=420, unit='charts', rank=2, ranks=3, stop='clean', effect='done-stays', why='keep-fresh', screen='')
+    # the REAL shape of an entry of regen/list (SOG-0929 lot 4, ALPHA 7): no `phase`, the verb `charts-build`, the French text `step` beside the CODE `step_code` (never said), the count, the rank
+    ch = dict(id='c1', set='base', verb='charts-build', background=True, step='lecture des cartes VAC', step_code='vac', done=120, total=420, unit='charts', rank=2, ranks=3, stop='clean', effect='done-stays', why='keep-fresh', screen='')
     st['list']['place'] = job(**ch)
     says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the charts: the kind, one count, the rank')
     st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1})
     says(f"{w['kind']} · {w['again']} — {cnt(120, 420)} ({cnt(2, 3)})", '« resumed » after a restart or a gesture')
     st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1, 'done': 121})
     says(f"{w['kind']} · {cnt(121, 420)} ({cnt(2, 3)})", '« resumed » goes as soon as the count moves by one chart')
+    # the step is said by its CODE, ×4, and the text received never: a code out of the closed list, or none (an older launcher), says no word and keeps the count
+    gen = {'fr': ('Cartes', 'Lire'), 'en': ('Charts', 'Read'), 'de': ('Karten', 'Lesen'), 'es': ('Cartas', 'Leer')}[lang]
+    for code, what in (('zz', 'a forged code'), ('', 'no code'), (None, 'a launcher without the field')):
+        e = {k: v for k, v in ch.items() if k != 'step_code'}
+        if code is not None:
+            e['step_code'] = code
+        st['list']['place'] = job(**{**e, 'id': 'c3'})
+        says(f"{gen[0]} · {gen[1]} — {cnt(120, 420)}", f'{what}: the name of the job and the count, no word of the step')
+    words = {'package': ['Paquet de l’eAIP', 'eAIP package', 'eAIP-Paket', 'Paquete del eAIP'], 'pages': ['Pages des cartes', 'Chart pages', 'Kartenseiten', 'Páginas de las cartas'],
+             'eaip': ['Cartes de l’eAIP', 'eAIP charts', 'eAIP-Karten', 'Cartas del eAIP'], 'vac': ['Cartes VAC', 'VAC charts', 'VAC-Karten', 'Cartas VAC'],
+             'approach': ['Cartes d’approche', 'Approach charts', 'Anflugkarten', 'Cartas de aproximación']}
+    k = ['fr', 'en', 'de', 'es'].index(lang)
+    for code, row in words.items():
+        st['list']['place'] = job(**{**ch, 'id': 'c4', 'step_code': code})
+        says(f"{row[k]} · {cnt(120, 420)} ({cnt(2, 3)})", f'the step « {code} » is said by its word')
+    src = (ROOT / 'tools' / 'jobs_view.py').read_text(encoding='utf-8')
+    m = re.search(r'^STEP = \(([^)]*)\)', src, re.M)
+    if m:      # the closed list of the launcher and the words of the screen are the same list
+        c.eq(sorted(re.findall(r"'([a-z]+)'", m.group(1))), sorted(words), 'the codes of the launcher (tools/jobs_view.py STEP) and the words of the screen (jobs_view.js STEP) are one list', what='STEP')
+    st['list']['place'] = job(**{**ch, 'id': 'c2', 'tries': 1, 'done': 121})
+    says(f"{w['kind']} · {w['again']} — {cnt(121, 420)} ({cnt(2, 3)})", 'back to the real entry, resumed')
     # ---- 7. the pill opens the State card, which draws the jobs; « Back » returns to the screen it came from, at the same place
     c.js("() => window.scrollTo(0, 400)")
     c.wait(300)
@@ -21676,6 +21698,7 @@ def k1753(c):
                back: li.querySelector('[data-jobs-back]')?.textContent || '', by: j.querySelector('.f-job-txt > small')?.textContent || '', effect: j.querySelector('.f-job-stop small')?.textContent || '' } }""")
     c.ok(norm(w['title']) in norm(blk['title']) and blk['bar'] and norm(blk['stop']) == norm(w['stop']), blk, 'the block: the title, the job, its thread, « Stop »')
     c.ok(norm(w['line']) in norm(blk['prog']), blk['prog'], 'the line of the charts says the kind, the count and the step (no element)')
+    c.ok(lang == 'fr' or 'lecture' not in (blk['prog'] + blk['name']).lower(), blk, 'en, de, es: no French word in the panel')
     c.ok(norm(w['why']) in norm(blk['by']) and norm(w['effect']) in norm(blk['effect']) and 'ABC' in blk['by'], blk, 'the reason (the closed list: keep-fresh) and the sentence of the stop (done-stays) come from the list of the launcher, with the author who started it and no screen')
     c.eq(norm(blk['back']), norm(w['back']), 'a way back is offered', what='back')
     c.eq(c.count('[data-settings-back]'), 0, 'arrived by the pill: ONE way back, « ← Retour » (no « ← Réglages » under it)', what='one back')

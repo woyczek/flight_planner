@@ -174,6 +174,15 @@
     sheets: [row('fiche', 'sheet', 'Blatt', 'ficha'), row('fiches', 'sheets', 'Blätter', 'fichas')],
     charts: [row('carte', 'chart', 'Karte', 'carta'), row('cartes', 'charts', 'Karten', 'cartas')]
   };
+  // l'étape de la lecture des cartes (`step_code` de la vue du travail, liste fermée de BUGS jobs_view.STEP) : le NOM de ce qui est lu (« Lire » est déjà dans « Cartes · Lire ») ; le texte `step` reçu ne s'affiche
+  // jamais (il est en français) : un code absent (lanceur plus ancien) ou hors liste ne dit aucun mot, la progression reste
+  const STEP = {
+    package: row('Paquet de l’eAIP', 'eAIP package', 'eAIP-Paket', 'Paquete del eAIP'),
+    pages: row('Pages des cartes', 'Chart pages', 'Kartenseiten', 'Páginas de las cartas'),
+    eaip: row('Cartes de l’eAIP', 'eAIP charts', 'eAIP-Karten', 'Cartas del eAIP'),
+    vac: row('Cartes VAC', 'VAC charts', 'VAC-Karten', 'Cartas VAC'),
+    approach: row('Cartes d’approche', 'Approach charts', 'Anflugkarten', 'Cartas de aproximación')
+  };
   // pourquoi (`why`, liste fermée de BUGS) : [pour vous, pour un autre trigramme] ; '' et 'other' : rien n'est écrit
   const WHY = {
     'flight-plan': [row('pour votre plan de vol', 'for your flight plan', 'für Ihren Flugplan', 'para su plan de vuelo'),
@@ -307,7 +316,9 @@
       step: typeof r.step === 'string' ? r.step.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : '',
       rank: Number.isInteger(r.rank) && Number.isInteger(r.ranks) && r.rank >= 1 && r.rank <= r.ranks && r.ranks <= 20 ? r.rank : 0,
       ranks: Number.isInteger(r.rank) && Number.isInteger(r.ranks) && r.rank >= 1 && r.rank <= r.ranks && r.ranks <= 20 ? r.ranks : 0,
-      charts: r.phase === 'charts',
+      stepCode: has(STEP, r.step_code) ? r.step_code : '',
+      // la relecture des cartes : le verbe (le lanceur ne pose plus `phase: 'charts'` depuis SOG-0929 lot 4 : c'est un travail à part), ou l'ancienne phase
+      charts: r.verb === 'charts-build' || r.phase === 'charts',
       background: r.background === true,
       alive: code(ALIVE, r.alive),
       silent: num(r.silent, 4e7),
@@ -483,9 +494,10 @@
       done = total > 0 ? Math.min(j.done, total) : j.done,
       at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang))),
       u = has(UNIT, j.unit) ? UNIT[j.unit][done === 1 ? 0 : 1][at] : '',
-      who = j.charts && j.rank && j.step ? 'charts' : '',
+      stepWord = j.stepCode ? t(STEP[j.stepCode]) : '',
+      who = j.charts && j.rank && stepWord ? 'charts' : '',
       count = !(total > 0) ? '' : who ? t(T.chartsLine, {
-        kind: j.step,
+        kind: stepWord,
         done,
         total,
         r: j.rank,
@@ -497,7 +509,8 @@
       });
     return {
       count,
-      el: j.background || j.rank || !j.step ? '' : j.step,
+      word: stepWord,
+      el: j.background || j.rank ? '' : j.charts ? stepWord : j.step,
       fil: total > 0 ? Math.min(100, Math.round(done / total * 100)) : null,
       done,
       total,
@@ -558,13 +571,13 @@
       p = progress(j, o),
       again = j.tries > 0 && o.again === j.id,
       name = nameOf(j, o),
-      charts = !!(j.charts && j.rank && j.step && p.total > 0),
+      charts = !!(j.charts && j.rank && p.word && p.total > 0),
       c = p.total > 0 ? t(T.cnt, {
         done: p.done,
         total: p.total
       }) : dur(j.age, t),
       head = charts ? t(again ? T.chartsPillAgain : T.chartsPill, {
-        kind: j.step,
+        kind: p.word,
         done: p.done,
         total: p.total,
         r: j.rank,
