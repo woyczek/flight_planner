@@ -364,6 +364,8 @@ const readLine = rs => {
   return `<p class="f-muted" data-readstate>${esc(t)}</p>`;
 };
 const loadingLine = st => `<p class="f-muted">${esc(tt(TX.loading, { z: st.loading?.length ? ` (${st.loading.join(', ')})` : '' }))}</p>`;
+// Carburant déjà à l'écran (vue double : { with } du cadre) : le bouton « Ouvrir Carburant » n'a plus rien à ouvrir
+const toFuelBtn = () => S.ctx.layout?.with === 'fuel' ? '' : ` <button type="button" class="f-btn" data-go="fuel">${esc(tt(TX.toFuel))}</button>`;
 /** État du vol, de la base, de la mission et du fond : l'état vide est une carte posée au milieu de la zone de la carte ; les
  *  manques sont dits une fois par notification et restent dans les notes ; écrits seulement s'ils changent. */
 export async function status() {
@@ -384,7 +386,7 @@ export async function status() {
       b: now
     }))}</p>`);
   } else if (!onMission() && !S.route.points.length) empty.push(
-    `<p>${esc(tt(TX.noFlight))} <button type="button" class="f-btn" data-go="fuel">${esc(tt(TX.toFuel))}</button></p>`);
+    `<p>${esc(tt(TX.noFlight))}${toFuelBtn()}</p>`);
   if (!S.missionError && S.route.points.length && S.ctx.aerodb) {
     const a = S.ctx.aerodb,
       read = a.status().catch(() => null), // lance la lecture de la liste publiée (attendue plus bas)
@@ -448,7 +450,7 @@ export async function status() {
   if (S.prof && !S.prof.terrainOk) soft.push(`<p>${esc(tt(TX.noTerrain))}</p>`); // tant que rien n'est arrivé, ou faute de relief
   // la trajectoire verticale : ce qui manque quand elle n'est pas tracée (le niveau), ce qui est estimé quand elle l'est (SOG-0006)
   if (S.prof && !onMission()) {
-    if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))} <button type="button" class="f-btn" data-go="fuel">${esc(tt(TX.toFuel))}</button></p>`);
+    if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))}${toFuelBtn()}</p>`);
     else if (S.prof.planSource === 'default') soft.push(`<p>${esc(tt(TX.planEstimated))}</p>`);
   }
   const html = empty.join('');

@@ -390,6 +390,9 @@ export async function mount(el, ctx) {
   };
   addEventListener('hashchange', onReturn);
   S.stops.push(() => removeEventListener('hashchange', onReturn));
+  const onLayout = () => S && status(); // vue double ouverte ou fermée : « Ouvrir Carburant » paraît ou disparaît
+  addEventListener('frame-layout', onLayout);
+  S.stops.push(() => removeEventListener('frame-layout', onLayout));
   // mode « choisir sur la carte » : les procédures du terrain sont lues avant le fond, qui part de la vue qu'elles donnent (S.fit)
   if (S.choose) {
     await chooseLoad();

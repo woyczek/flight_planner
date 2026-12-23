@@ -13086,6 +13086,33 @@ def d297(c):
         c.shot(f'D297_egll_z{z}_{c.width}.png')
 
 
+@case('K2718', 'The Map without a flight offers « Ouvrir Carburant » only when Fuel is not already on screen (Fuel beside the Map: no button; the Map alone: the button)', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Features SOG lane C8: the empty-state card of the Map (no flight prepared) carries the button « Ouvrir Carburant » (data-go=fuel). With the double view (Fuel and the Map side by side, ctx.layout.with) Fuel is already on screen: the sentence stays, the button is not drawn; the Map alone (and at 390, where there is no double view) keeps it; closing the pane brings it back')
+def k2718(c):
+    sel = '[data-module=maps] .mp-empty [data-go=fuel]'
+    if c.width >= 1280:
+        c.open('fuel?with=maps', wait=False)
+        c.until("() => !!document.querySelector('.f-pane [data-module=maps] .mp-empty')", timeout=20000, what='the Map beside Fuel, its empty card')
+        c.wait(800)
+        c.eq(c.js("([s]) => document.querySelectorAll(s).length", [sel]), 0, 'Fuel beside the Map: no « Ouvrir Carburant » button', what='buttons in the pane')
+        c.ok(c.js("() => !!document.querySelector('#fView > [data-module=fuel]')"), 'Fuel main missing', 'Fuel is really on screen beside it')
+        # the Map as the main page with Fuel in the pane: no button; the pane closed with the frame's button: the button is back, without a remount
+        c.open('maps?with=fuel', wait=False)
+        c.until("() => !!document.querySelector('.f-pane [data-module=fuel]') && !!document.querySelector('#fView > [data-module=maps] .mp-empty')", timeout=20000, what='the Map with Fuel in the pane')
+        c.wait(800)
+        c.eq(c.js("([s]) => document.querySelectorAll(s).length", [sel]), 0, 'Fuel in the pane: no button on the Map', what='buttons')
+        c.tap('#fPane')
+        c.until("() => !document.querySelector('.f-pane [data-module=fuel]')", timeout=8000, what='the pane closed')
+        c.wait(500)
+        c.eq(c.js("([s]) => document.querySelectorAll(s).length", [sel]), 1, 'the pane closed: the button is back', what='buttons')
+    c.open('maps', wait=False)
+    c.until("() => !!document.querySelector('#fView > [data-module=maps] .mp-empty')", timeout=20000, what='the Map alone, its empty card')
+    c.wait(800)
+    c.eq(c.js("([s]) => document.querySelectorAll(s).length", [sel]), 1, 'the Map alone: the button leads to Fuel', what='buttons')
+    c.shot(f'K2718_map_alone_{c.width}.png')
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

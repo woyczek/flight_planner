@@ -494,7 +494,7 @@ l’altitude minimale de sécurité de chaque carré traversé (en tirets bruns)
 
 ## Cas particuliers
 
-**Pas de vol.** Sans vol préparé, la carte est vide et propose « Ouvrir Carburant ». Les cartes de mission restent accessibles par la liste des couches.
+**Pas de vol.** Sans vol préparé, la carte est vide et propose « Ouvrir Carburant » (sauf si Carburant est déjà affiché à côté). Les cartes de mission restent accessibles par la liste des couches.
 
 **Vol qui passe la ligne de changement de date.** Un vol qui franchit le méridien 180° (de la Sibérie à l’Alaska, par exemple) se dessine d’un seul tenant : la carte se prolonge de l’autre côté de la ligne, les marques de distance, le profil et la coupe météo suivent la route, qui reste enregistrée avec des longitudes entre −180° et 180°.
 
