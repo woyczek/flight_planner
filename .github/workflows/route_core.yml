@@ -1,0 +1,137 @@
+# Build farm, compiled module of the route engine (docs/technique/BUILD_FARM.md, section 10): route_core_native, the
+# PyO3 module of tools/route_core/py, built for each system FROM THE COMMIT and left as a workflow artifact with a
+# provenance file and the notice of the crates' licences. The module of a published package comes from here, never
+# from a workstation. Nothing is published, released or signed by this workflow.
+#  - the sources are git's own bytes (no line-ending conversion): a module is the module of a commit;
+#  - the crates are downloaded first, at the versions of py/Cargo.lock, from crates.io; the build then runs without
+#    network (cargo build --release --locked --offline), with the paths of the runner remapped and the symbols stripped;
+#  - the module is refused if its bytes hold a folder or the name of the runner, or if Python does not load it;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
+# Runs on demand and on a push to this lot's own branch that touches the module. Which other pushes start it (the
+# branch or the tags a published package is cut from) is decided with the delivery, not here.
+name: Moteur de route (module compilé)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/ferme-route-core']
+    paths:
+      - '.github/workflows/route_core.yml'
+      - '.github/farm/route_core_artifact.py'
+      - 'tools/route_core/src/**'
+      - 'tools/route_core/py/**'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  module:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-2025
+            targets: x86_64-pc-windows-msvc
+            file: route_core_native.dll
+            artifact: route-core-native-windows-x86_64
+          - os: linux
+            runner: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+            file: libroute_core_native.so
+            artifact: route-core-native-linux-x86_64
+          - os: macos
+            runner: macos-15
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            file: libroute_core_native.dylib
+            artifact: route-core-native-macos-universal2
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      TARGETS: ${{ matrix.targets }}
+      MODULE_FILE: ${{ matrix.file }}
+      SYSTEM: ${{ matrix.os }}
+      # symbols stripped without touching the crate's own profile
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_TERM_COLOR: never
+    steps:
+      # first the farm's script only; the module's folder comes next, once git is told to convert no line ending
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.github/farm/
+      - name: The module's folder, as git's own bytes
+        run: |
+          git config core.autocrlf false
+          git sparse-checkout add /tools/route_core/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: '3.12'
+      - name: The sources are the bytes of the commit
+        run: python .github/farm/route_core_artifact.py sources
+      - name: Rust toolchain (the runner's rustup, stable) and the targets
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add $TARGETS
+          rustc --version --verbose && cargo --version
+      # the only step of the build that uses the network: the crates of the lock file, from crates.io, checked by
+      # cargo against the checksums of that file as it unpacks them on this fresh runner (no cache is restored)
+      - name: The crates of the lock file (crates.io)
+        working-directory: tools/route_core/py
+        run: cargo fetch --locked
+      - name: Build without network, paths of the runner remapped
+        working-directory: tools/route_core/py
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          # the last matching prefix wins: the home folder first, then cargo's folder inside it, then the repository
+          HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
+          CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
+          REPO_DIR="$(python -c 'import os; print(os.environ["GITHUB_WORKSPACE"])')"
+          export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          for t in $TARGETS; do cargo build --release --locked --offline --target "$t"; done
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          set -- $TARGETS
+          if [ $# -eq 1 ]; then
+            cp "target/$1/release/$MODULE_FILE" "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+          else
+            # one library for both Mac processors
+            lipo -create "target/$1/release/$MODULE_FILE" "target/$2/release/$MODULE_FILE" -output "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+            lipo -info "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+          fi
+      - name: Nothing of the runner in the module
+        run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
+      - name: Python loads it (the version that built it)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - name: Provenance, licences of the crates, checksums
+        run: |
+          python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
+          python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" out/route_core_native.provenance.json --target "$TARGETS"
+          if command -v sha256sum >/dev/null; then SUM=sha256sum; else SUM='shasum -a 256'; fi
+          (cd out && $SUM -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+          {
+            echo "### route_core_native, $SYSTEM (unsigned)"
+            echo '```'
+            (cd out && ls -l && cat SHA256SUMS.txt)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Python loads it (the oldest version the module accepts, abi3)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
