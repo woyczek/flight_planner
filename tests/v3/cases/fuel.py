@@ -6425,7 +6425,7 @@ def f227(c):
     by_nat = dict(_alt(1, 'Via NAT G', 'EINN MALOT NATG 54/50 CYYT', 1700, 340, segs, sid=False), nat={'tracks': ['G'], 'issued': '14/11', 'stale': True})
     other = _alt(2, 'Direct', 'EINN MALOT CYYT', 1710, 350, [_ctl_seg('EINN', 'MALOT', 'controlled', 'HIGH'), _ctl_seg('MALOT', 'CYYT', 'controlled', 'HIGH')], sid=False)
     st['alts'] = [by_nat, other]
-    c.open('fuel', docs=_nat_flight())
+    c.open('fuel', docs=_nat_flight(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='the NAT line with its gesture')
     old = norm(tx(T, 'natStale', c.lang).replace('{d}', '14/11'))
@@ -6517,7 +6517,7 @@ def f229(c):
     pts = [{'id': 'EINN', 'lat': 52.70, 'lon': -8.92}, {'id': 'MALOT', 'lat': 53.0, 'lon': -15.0}, {'id': 'XQZNA', 'lat': 50.5, 'lon': -45.25},
            {'id': 'BADPT', 'lat': 999, 'lon': 0}, {'id': 'CYYT', 'lat': 47.62, 'lon': -52.75}]
     st['alts'] = [dict(_alt(1, 'Via XQZNA', 'EINN MALOT XQZNA BADPT CYYT', 1700, 350, segs, sid=False), points=pts)]
-    c.open('fuel', docs=_nat_flight())
+    c.open('fuel', docs=_nat_flight(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
     c.tap(f'{FUEL} [data-do="rcompute"]')
@@ -7011,7 +7011,7 @@ def f233(c):
             d[1]['route'] = {'text': _S0380_ROUTE, 'dep': 'EGLL', 'arr': 'LFPO', 'manual': True,
                              'points': [{'id': 'EGLL', 'lat': 51.47, 'lon': -0.46}, {'id': 'LFPO', 'lat': 48.72, 'lon': 2.38}],
                              'procedures': {'dep': {}, 'arr': {'rwy': '02'}, 'by': 'fuel', 'at': '2026-11-16T13:00:00Z'}}
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcheck]')", timeout=10000, what='« Contrôler » (the launcher has the job)')
     c.tap(f'{FUEL} [data-do="rcheck"]')
@@ -7292,7 +7292,7 @@ def f237(c):
             d[1]['route'] = {'text': 'EIDW KJFK', 'dep': 'EIDW', 'arr': 'KJFK', 'manual': True,
                              'points': [{'id': 'EIDW', 'lat': 53.42, 'lon': -6.27}, {'id': 'KJFK', 'lat': 40.64, 'lon': -73.78}]}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='« Calculer A → B »')
     c.tap(f'{FUEL} [data-do="rcompute"]')
@@ -7306,7 +7306,7 @@ def f237(c):
     c.eq(c.count(f'{FUEL} [data-rocean]'), 0, 'nothing more once the route is there', what='after')
     # a flight that does not cross (LFRS → LFML): never said
     st['delay'] = 3
-    c.open('fuel', docs=flight_docs())
+    c.open('fuel', docs=flight_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='« Calculer A → B »')
     c.tap(f'{FUEL} [data-do="rcompute"]')
@@ -7364,7 +7364,7 @@ def f238(c):
     st = _route_launcher(c, ['route/compute'])
     st['extra'] = {'alternatives': [_OCEAN_ALT], 'sections': _OCEAN_SECTIONS}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     comps = _compute_now(c, st)
     c.until(f"!!document.querySelector('{FUEL} [data-altlist] [data-alt=\"0\"] [data-proof]')", timeout=15000, what='the proof on the line of the route')
@@ -7379,13 +7379,13 @@ def f238(c):
     c.shot(f'F238_{c.design}_390_{c.lang}_proof.png')
     # the option not applied (sections null): nothing more on the line
     st['extra'] = {'alternatives': [_OCEAN_ALT], 'sections': None}
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     c.eq(c.count(f'{FUEL} [data-proof]'), 0, 'sections null: no proof line', what='null')
     # a flight over Europe: never asked
     st['extra'] = None
-    c.open('fuel', docs=flight_docs())
+    c.open('fuel', docs=flight_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     europe = _compute_now(c, st)
     c.ok(europe and all('sections' not in a for a in europe), europe, 'LFRS → LFML: no `sections` in the request')
@@ -7420,7 +7420,7 @@ def f239(c):
     st = _route_launcher(c, ['route/compute'])
     st['extra'] = {'alternatives': [_OCEAN_ALT], 'sections': _FREE_SECTIONS}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     R0 = f'{FUEL} [data-altlist] [data-alt="0"]'
@@ -7473,7 +7473,7 @@ def f241(c):
     older = dict(_alt(3, 'Via NAT Z', 'EINN BEXET NATZ 51/50 CYYT', 1750, 350, seg2('BEXET', '51/50'), sid=False),
                  nat={'tracks': ['Z'], 'issued': '15/11', 'stale': False})
     st['alts'] = [east[0], older, east[1]]  # three at most: the older one among them
-    c.open('fuel', docs=_nat_flight())
+    c.open('fuel', docs=_nat_flight(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     L = f'{FUEL} [data-natline]'
     c.until(f"!!document.querySelector('{L} [data-natstate=ok]')", timeout=15000, what='the NAT line: the tracks of 16/11 valid')
@@ -7508,7 +7508,7 @@ def f242(c):
     segs = [_seg('LFRS', 'LUGEN'), dict(_seg('LUGEN', 'NEPIX'), via='N12A-N34B'), _seg('NEPIX', 'LFML')]
     st['alts'] = [_alt(1, 'Via N12A-N34B', 'LFRS NTS1A LUGEN N12A-N34B NEPIX A1-B2-C3-D4-E5 <b>X</b> MEN1A LFML', 370, 270, segs)]
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=flight_docs())
+    c.open('fuel', docs=flight_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     R0 = f'{FUEL} [data-altlist] [data-alt="0"] .fu-raltroute'
@@ -7550,7 +7550,7 @@ def f240(c):
             # SOG-0517: no sheet either (a sheet's reference level would be sent): the engine's default is the only level
             d[1]['aircraft'] = {'type': 'ZZ9Z', 'registration': 'F-ZZZZ'}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     st['delay_alt'] = 3  # the variants answer late: the list is not drawn again before them (« never during a computation »)
     sent = _compute_now(c, st)
@@ -7795,7 +7795,7 @@ def f244(c):
             d[1]['level'] = {'ft': None}
             d[1].pop('planned_at', None)
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     F = f'{FUEL} [data-routealts] [data-rfree]'
@@ -7828,7 +7828,7 @@ def f244(c):
         if d[0].endswith('current_flight.json'):
             d[1]['planned_at'] = when
     st['extra'] = {'alternatives': [_OCEAN_ALT], 'sections': _free_time_sections(level=True, fl=370, direction=None)}
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     c.until(f"document.querySelector('{F}')?.dataset.cause === 'both'", timeout=15000, what='the line with both causes')
@@ -7883,7 +7883,7 @@ def f245(c):
         if d[0].endswith('current_flight.json'):
             d[1]['level'] = {'ft': 35000}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     F = f'{FUEL} [data-routealts] [data-rfree]'
@@ -8900,7 +8900,7 @@ def f251(c):
     sec['rejected'][0]['near'] = {'minutes': 9, 'side': 'early', 'depart_from': '2026-11-17T07:31Z'}
     st['extra'] = {'alternatives': [alt], 'sections': sec}
     c.page.set_viewport_size({'width': 390, 'height': 667})
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     R0 = f'{FUEL} [data-altlist] [data-alt="0"]'
@@ -8947,7 +8947,7 @@ def f252(c):
             d[1]['route'] = {'text': 'LFPO EIDW', 'dep': 'LFPO', 'arr': 'EIDW', 'manual': True,
                              'points': [{'id': 'LFPO', 'lat': 48.72, 'lon': 2.38}, {'id': 'EIDW', 'lat': 53.42, 'lon': -6.27}]}
             d[1]['level'] = {'ft': 35000}
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     c.tap(f'{FUEL} [data-altlist] [data-alt="0"] [data-do="rtake"]')
@@ -9103,7 +9103,7 @@ def f272(c):
         if d[0].endswith('current_flight.json'):
             d[1]['route'] = {'text': 'LFPO EIDW', 'dep': 'LFPO', 'arr': 'EIDW', 'manual': True,
                              'points': [{'id': 'LFPO', 'lat': 48.72, 'lon': 2.38}, {'id': 'EIDW', 'lat': 53.42, 'lon': -6.27}]}
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length >= 2", timeout=10000, what='the proposed routes')
@@ -9201,7 +9201,7 @@ def f255(c):
     segs = [_seg('EIDW', 'ZZENA'), _seg('ZZENA', 'ZZEXA'), _seg('ZZEXA', 'KJFK')]
     alt = dict(_alt(1, 'Via ZZEXA', 'EIDW ZZENA ZZEXA KJFK', 2900, 350, segs, sid=False), points=pts)
     st['extra'] = {'alternatives': [alt], 'sections': {'taken': {'points': pts}}}
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     c.tap(f'{FUEL} [data-altlist] [data-alt="0"] [data-do="rtake"]')
@@ -9215,7 +9215,7 @@ def f255(c):
     c.ok('ZZEXA' in (c.js(f"document.querySelector('{FUEL} [data-k=rtext]').value") or ''), 'route text', 'the route keeps the point by name')
     # the path « page reloaded »: XP_SEEN empty, the route taken from the answer kept on the device (route_alts.json, raltsOfDoc) —
     # still without the position (Sécurisation's request)
-    c.open('fuel', docs=_ocean_docs())
+    c.open('fuel', docs=_ocean_docs(), airfields=True)   # a published base: without one « Calculer A → B » and « Contrôler » are off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     _compute_now(c, st)
     # the answer kept on the device first (route_alts.json is written after the drawing): a reload before it would find nothing to read
@@ -17127,9 +17127,11 @@ def f444(c):
     c.until(f"!!document.querySelector('{FUEL} [data-res] [data-sheetgapline]')", timeout=15000, what='the quote line names the missing field')
     g = c.js(_F444_LINES)
     auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».'
-    c.eq([g['auto'], g['autoLink'], g['off'], g['title']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX1&field=cruise.tasKt'], True, auto],
-         '« Auto » greyed says which fields of the sheet are missing, by their labels of the sheet screen, and opens that sheet on the first one '
-         '(red before: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) », a sheet that exists)', what='auto')
+    c.eq([g['auto'], g['autoLink'], g['off'], g['title']], [auto, None, True, auto],
+         '« Auto » greyed says which fields of the sheet are missing, by their labels of the sheet screen, WITHOUT a link (the gesture « Compléter la fiche » is on '
+         'the aircraft line, K2463; red before: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) », a sheet that exists)', what='auto')
+    gest = c.js(f"() => [...document.querySelectorAll('{FUEL} section.fu-step[data-s=\"0\"] [data-acgesture]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    c.eq([x.split(' ')[:3] for x in gest], [['Compléter', 'la', 'fiche']], 'the gesture is said ONCE, on the aircraft line (the ergonomist, 23 Dec 2026; K2463)', what='gesture')
     c.eq([g['quote'], g['quoteLink']],
          ['Pas de devis : la fiche « Inventé ZZX1 » n’a pas de « Croisière · TAS (kt) » et « Croisière · Débit ».', None],
          'the quote says the TAS and the fuel flow are missing, in one line without a button (22 Dec 2026: the gesture is on the aircraft line, K2452; red before: « Aucun débit connu : pas de devis. »)', what='quote')
@@ -17142,8 +17144,10 @@ def f444(c):
     # 2. a type with no sheet: the phrase of today, then « Créer la fiche » (the creation of the type's sheet)
     _f444_open(c, {'type': 'ZZT2', 'sheetId': '', 'registration': 'F-XZZT'})
     g = c.js(_F444_LINES)
-    c.eq([g['auto'], g['autoLink']], ['Auto : il faut une fiche de l’aéronef (pas une estimation du type)', ['Créer la fiche', '?app=maintenance#aircraft?new=ZZT2']],
-         'no sheet: the phrase of today, with « Créer la fiche » for the type of the flight (red before: no link)', what='no sheet')
+    c.eq([g['auto'], g['autoLink']], ['Auto : il faut une fiche de l’aéronef (pas une estimation du type)', None],
+         'no sheet: the phrase of today, without a link (« Créer la fiche » is on the aircraft line, K2463)', what='no sheet')
+    gest = c.js(f"() => [...document.querySelectorAll('{FUEL} section.fu-step[data-s=\"0\"] [data-acgesture]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    c.eq([x.split(' ')[:3] for x in gest], [['Créer', 'la', 'fiche']], 'the gesture is said ONCE, on the aircraft line (the ergonomist, 23 Dec 2026; K2463)', what='gesture no sheet')
     c.shot(f'F444_standard_{c.width}_fr_sans_fiche.png')
     # 3. the common function: « et n autres », the four languages
     u = c.js(_F444_UNIT)
@@ -17177,8 +17181,8 @@ def f445(c):
     c.until(f"!!document.querySelector('{FUEL} [data-res] [data-sheetgapline]')", timeout=15000, what='the quote line names the missing field')
     g = c.js(_F444_LINES)
     auto = 'Niveau automatique indisponible : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».'
-    c.eq([g['auto'], g['autoLink']], [auto, ['Compléter la fiche', '?app=maintenance#aircraft?sheet=ZZX2&field=cruise.tasKt']],
-         '« Auto » refused: the sheet has no cruise TAS (red before: « Auto » computed at 300 kt)', what='auto')
+    c.eq([g['auto'], g['autoLink']], [auto, None],
+         '« Auto » refused: the sheet has no cruise TAS, the sentence without a link — the gesture is on the aircraft line, K2463 (red before: « Auto » computed at 300 kt)', what='auto')
     c.eq([g['quote'], g['quoteLink']], ['Pas de devis : la fiche « Inventé ZZX2 » n’a pas de « Croisière · TAS (kt) ».', None],
          'no quote: the times and the fuel are never made at an invented speed, one line without a button (red before: a quote at 300 kt)', what='quote')
     dec = c.js(f"() => (document.querySelector('{FUEL} [data-dec]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
