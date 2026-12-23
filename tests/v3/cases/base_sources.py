@@ -6220,7 +6220,7 @@ def k2578(c):
                         got[f'{name} {body.decode()[:6]}'] = (st, out)
             c.eq(got, {}, 'every body that is not an object is refused 400 with the code `invalid` and the constant sentence, on the 13 routes', what='refused')
             c.eq(sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), before, 'nothing was written: the tree of files is the same', what='tree')
-        # the rest is as it was: an object, an empty body and a text that is not JSON still reach the handler (the refusal is for a JSON body that is not an object only)
+        # the rest is as it was: an object and an empty body still reach the handler; a text that is not JSON no longer does (K2800: an illegible body is refused too, never read as `{}`)
         reached = []
         kept = (L.relax_set, L.site_remove, L.secrets_save)
         try:
@@ -6232,8 +6232,8 @@ def k2578(c):
                    _caps_request(L, 'POST', '/__setup/secrets', b'{"scope": "app"}')[0]]
         finally:
             L.relax_set, L.site_remove, L.secrets_save = kept
-        c.eq((got, reached), ([200, 200, 200, 200, 200], [('relax', True), ('relax', False), ('site-remove', 'https://example.org/'), ('site-remove', ''), ('secrets', ['scope'])]),
-             'an object, an empty body and a text that is not JSON reach their handlers exactly as before', what='unchanged')
+        c.eq((got, reached), ([200, 200, 200, 400, 200], [('relax', True), ('relax', False), ('site-remove', 'https://example.org/'), ('secrets', ['scope'])]),
+             'an object and an empty body reach their handlers exactly as before; a text that is not JSON is refused 400 and reaches none', what='unchanged')
         # the guard: a handler of a POST route that parses the body and uses it as an object without testing it (`isinstance(a, dict)`) is declared `obj=True` — a route added tomorrow that forgets it is named here
         src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
         missing, found = _obj_posts_missing(src)
@@ -6683,3 +6683,104 @@ def k2666(c):
     c.ok(N.host_of(IL.INDEX) in table, N.host_of(IL.INDEX), 'the host of INDEX is in the table')
     src = (c.root / 'tools' / 'install_libs.py').read_text(encoding='utf-8')
     c.eq(sorted({h.lower() for h in re.findall(r'https://([A-Za-z0-9.-]+)', src) if h.lower() not in table}), [], 'install_libs.py cites no other index: every https address it writes is on a host of the table', what='no other index')
+
+
+ILLEGIBLE_BODIES = (b'[NaN]', b'[1e999]', b'[{"a": 1, "a": 2}]', b'{"a": 1, "a": 2}', b'{"a": NaN}', b'{"a": "\xe9"}', b'{')      # what safe_json.loads_strict calls illegible: a list with a NaN or a repeated key in it, a repeated key, NaN, bytes that are not UTF-8, a cut text
+
+
+@case('K2800', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 12, condition of Sécurisation): on EVERY route declared `obj=True` (read from `launch.ROUTE_OBJ`, never copied), a body the strict reader calls illegible — `[NaN]`, a repeated key, `{"a": NaN}`, bytes that are not UTF-8, a cut `{` — is refused 400 with a closed code, and NOTHING happens: no handler effect, no process, no socket, no thread, no file opened for writing, the tree and the state of the launcher unchanged',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, on the move of `_is_obj` to safe_json.loads_strict (90d961ab75): « chaque gestionnaire qui reçoit un corps illisible le refuse lui-même et n\'en tire jamais une valeur, sinon `[NaN]` passerait là où `_is_obj` le refusait autrefois » — the handlers read the body with json.loads, which takes NaN and a repeated key, turns bytes that are not UTF-8 or a cut text into `{}` and acts on it (a job, a clone, a request to the site)')
+def k2800(c):
+    import builtins
+    import io
+    import socket
+    import threading
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    reached = []
+
+    class Effect(Exception):
+        pass
+
+    def trap(name):
+        def f(*a, **k):
+            reached.append(name)
+            raise Effect(name)
+        return f
+
+    class Proxy:      # a module the handler reaches (data_sync…): every attribute is a trap
+        def __init__(self, name):
+            self.name = name
+
+        def __getattr__(self, attr):
+            return trap(f'{self.name}.{attr}')
+    paths = sorted(L.ROUTE_OBJ)
+    c.ok(len(paths) >= 13, paths, 'the table ROUTE_OBJ holds the routes of the audit (13 or more)')
+    handlers = sorted({L.ROUTES[('POST', p)][0] for p in paths})
+    keep = {'json', 'safe_json', 'device_access'}      # device_access: the gates of the request use it before any handler
+    safe = {'_fault', 'say', '_clean', 'fault_code'}      # the console and the closed codes: no effect
+    swapped = {}
+    for name in handlers:
+        for g in getattr(L.Setup, name).__code__.co_names:      # every function and module the handler names is a trap: the first use is recorded and stops the handler
+            v = vars(L).get(g)
+            if g in swapped or g in keep or g in safe:
+                continue
+            if isinstance(v, types.FunctionType):
+                swapped[g] = v
+                setattr(L, g, trap(g))
+            elif isinstance(v, types.ModuleType):
+                swapped[g] = v
+                setattr(L, g, Proxy(g))
+    opened = []
+
+    def guarded_open(real):
+        def f(file, mode='r', *a, **k):
+            if isinstance(mode, str) and set(mode) & set('wax+'):
+                opened.append(str(file))
+                raise Effect('open ' + str(file))
+            return real(file, mode, *a, **k)
+        return f
+    nets = (('subprocess.Popen', subprocess, 'Popen'), ('socket.connect', socket.socket, 'connect'), ('socket.getaddrinfo', socket, 'getaddrinfo'),
+            ('socket.create_connection', socket, 'create_connection'), ('Thread.start', threading.Thread, 'start'))
+    kept = [(o, a, getattr(o, a)) for _, o, a in nets] + [(builtins, 'open', builtins.open), (io, 'open', io.open)]
+
+    def state():
+        return {k: repr(v) for k, v in vars(L).items() if isinstance(v, (dict, list, set)) and not k.startswith('__')}
+    saved_data = L.DATA
+    got = {}
+    try:
+        for label, o, a in nets:
+            setattr(o, a, trap(label))
+        builtins.open, io.open = guarded_open(builtins.open), guarded_open(io.open)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            before = (sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), state())
+            for p in paths:
+                for body in ILLEGIBLE_BODIES:
+                    del reached[:], opened[:]
+                    try:
+                        st, out = _caps_request(L, 'POST', p, body)
+                    except Exception as e:      # an exception out of the handler: a refusal that is not one
+                        st, out = e.__class__.__name__, None
+                    if not (st == 400 and isinstance(out, dict) and out.get('ok') is False and out.get('code') in L.FAULTS) or reached or opened:
+                        got[f'{p.rsplit("/", 1)[1]} {body.decode("utf-8", "replace")}'] = (st, out, list(reached), list(opened))
+            for p in paths:      # a paired device of the network or of the relay never reaches a route of the workstation, whatever the body
+                for who in ({'lan': True}, {'relay': True}):
+                    del reached[:], opened[:]
+                    try:
+                        st, out = _caps_request(L, 'POST', p, b'[NaN]', **who)
+                    except Exception as e:
+                        st, out = e.__class__.__name__, None
+                    if st not in (400, 403, 404) or reached or opened:
+                        got[f'{p.rsplit("/", 1)[1]} {next(iter(who))}'] = (st, out, list(reached), list(opened))
+            after = (sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), state())
+    finally:
+        L.DATA = saved_data
+        for o, a, v in kept:
+            setattr(o, a, v)
+        for g, v in swapped.items():
+            setattr(L, g, v)
+    c.eq(got, {}, 'every illegible body, on every route of ROUTE_OBJ, is refused 400 with `ok: false` and a closed code, before any effect (the entries: route and body, then status, answer, effects, files opened for writing)', what='refused')
+    c.eq(after[0], before[0], 'the folder of data is the same', what='tree')
+    c.eq(after[1], before[1], 'no table, list or set of the launcher changed', what='state')

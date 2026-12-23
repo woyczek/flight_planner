@@ -660,7 +660,7 @@ RULES = [
     ('modules/maps/circuits.js', ['D', 'D372', 'I', 'K1678'], 'the traffic circuits of the Map (SOG-0841: read beside a long job)'),
     ('tools/net_guard.py', ['I13', 'I74', 'I75', 'I108'], 'the network guard of the test launcher (--no-sim)'),
     ('tools/nosim_dirs.py', ['K1872', 'I108', 'I74'], 'the closed profile of the test launcher (--no-sim, --profile)'),
-    ('tools/launch.py', ['I8', 'A12', 'A29', 'I', 'K1660', 'K1667', 'K2211'], 'the launcher: its routes, Settings, the client of the frame'),
+    ('tools/launch.py', ['I8', 'A12', 'A29', 'I', 'K1660', 'K1667', 'K2211', 'K2800'], 'the launcher: its routes, Settings, the client of the frame'),
     ('tools/launch.py', ['K2087', 'K2088'], 'the index of the aerodromes of the served folder built at the start, in its own daemon thread after the listening, an error swallowed'),
     ('tools/aero_index.py', ['K2088', 'K1942'], 'the index of the aerodromes: built at the start of the launcher and at the first question'),
     ('tools/jobs_view.py', ['K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1666', 'K1667', 'K2211'], 'The list of the jobs of the launcher (SOG-0916): who asked, why, how each verb stops and what it leaves; « cancel all »'),

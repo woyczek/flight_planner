@@ -359,10 +359,10 @@ def route(method, *paths, public='poste', relay=False, body=None, unpaired=False
 
 
 def _is_obj(body):
-    """Le corps est-il un objet JSON (ou vide, ou illisible : le gestionnaire le dit lui-même) ? Faux pour `[]`, `null`, `1`, `"x"` et un JSON trop imbriqué."""
+    """Le corps est-il un objet JSON lisible (ou vide : `{}`) ? Faux pour `[]`, `null`, `1`, `"x"`, un JSON trop imbriqué et tout corps que le lecteur strict ne lit pas (mal formé, clé répétée, NaN, pas de l'UTF-8) : aucun gestionnaire ne tire une valeur d'un corps illisible (audit n° 12)."""
     body = body or b'{}'
-    value, why = safe_json.loads_strict(body, max(len(body), 1))      # le lecteur commun : trop imbriqué = `too-deep`, jamais une exception
-    return isinstance(value, dict) if not why else why != 'too-deep'      # illisible d'une autre façon : le gestionnaire le dit lui-même
+    value, why = safe_json.loads_strict(body, max(len(body), 1))      # le lecteur commun : jamais une exception
+    return not why and isinstance(value, dict)
 
 
 class Setup(http.server.SimpleHTTPRequestHandler):
