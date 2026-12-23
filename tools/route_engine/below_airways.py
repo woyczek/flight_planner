@@ -5,7 +5,7 @@ Quand le dit-on : seulement si un niveau qui franchit les planchers relie bel et
 si des voies à moins du rayon du terrain commencent au-dessus du niveau demandé). Un niveau au-dessus du plafond des voies, ou un réseau coupé à tout niveau, garde son code
 d'avant. Le code porte ses valeurs (`fl` : le niveau demandé, `floor_fl` : le plus bas niveau essayé qui franchit les planchers). Python : bibliothèque standard."""
 import math
-MAX_TRIED = 3      # les planchers essayés, du plus bas au plus haut : chacun coûte la construction d'un graphe
+MAX_TRIED = 1      # le plancher essayé : le plus bas au-dessus du niveau demandé ; chacun coûte la construction d'un graphe (Sécurisation r1 : un échec ne coûte pas plus de deux calculs)
 
 
 class NoRouteBelowAirways(ValueError):
