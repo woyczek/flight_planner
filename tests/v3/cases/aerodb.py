@@ -3064,11 +3064,11 @@ def k32(c):
 
 
 def _eaip_cache(cycle):
-    """Le dossier des PDF d'un cycle sur ce poste (le cache du lanceur, <dépôt>/data/local/eaip/<cycle> ; ou, pour un essai, celui que donne la variable EAIP_FIXTURE_CACHE, qui contient un dossier par cycle) ; None s'il n'y est pas.
-    Le cache n'est pas dans le dépôt de code : le cas qui s'en sert est alors sauté, et dit pourquoi."""
+    """Le dossier des PDF d'un cycle que donne la variable EAIP_FIXTURE_CACHE (un dossier par cycle, posé par la personne qui rejoue le cas à la main) ; None sans elle.
+    Jamais le cache du lanceur (data/local/eaip) : un cas ne lit pas le dossier de données du poste (incident D297, 23 déc. 2026). Le cas qui s'en sert est alors sauté, et dit pourquoi."""
     import os
     from pathlib import Path
-    for base in (os.environ.get('EAIP_FIXTURE_CACHE'), str(ROOT / 'data' / 'local' / 'eaip')):
+    for base in (os.environ.get('EAIP_FIXTURE_CACHE'),):
         if base and (Path(base) / cycle).is_dir():
             return Path(base) / cycle
     return None
@@ -3114,7 +3114,7 @@ def k34(c):
     cycle = json.loads((d / 'manifest.json').read_text(encoding='utf-8'))['cycle']
     cache = _eaip_cache(cycle)
     if cache is None:
-        c.skip(f'the cached PDF of LFBO ({cycle}) are not on this workstation (data/local/eaip/{cycle}, or EAIP_FIXTURE_CACHE): the set is not compared; the tool\'s --check does it where the cache is')
+        c.skip(f'the cached PDF of LFBO ({cycle}) are not given (EAIP_FIXTURE_CACHE: a folder with one folder per cycle; a case never reads the data/ folder of the workstation): the set is not compared; the tool\'s --check does it where the cache is')
     c.eq(M.check('LFBO', cache, d), [], 'the LFBO set is exactly what the cached PDF give (same rows, same hash)', what='check')
     # the tool sees a difference: a changed row, a missing page
     import shutil
@@ -28256,39 +28256,26 @@ def k746(c):
          'once the network holds Turkey the cause is `xplane` (the current fallback) and there is nothing to ask; the others keep the frozen set', what='built')
 
 
-@case('K747', 'SOG-0738 (the review of Sécurisation): on the REAL list of the zones of the base, every zone that holds at least 20 legs by kinds at its last cycle DECLARES a primary source that announces airways — so the new definition of the official network (a declaration AND 20 legs) never takes the « official » away from a zone that had it by its legs alone; the case is skipped when the base is not on this machine',
+@case('K747', 'SOG-0738 (the review of Sécurisation): the declaration that the definition of the official network needs (a declaration AND 20 legs) is made of the tables of the code alone: a zone declares a primary source that announces airways when one of its sources is of primary rank AND announces airways, never by a source of another rank or without that content — checked on invented tables, never on the base of a workstation (the data/ folder is not read by a case, 23 Dec 2026)',
       'K', static=True,
       rule='SOG-0738, condition of Sécurisation: « avant, ≥ 20 tronçons suffisaient : fais constater par K-cas, sur la vraie liste des zones, que toute zone qui a ≥ 20 tronçons au dernier cycle déclare une telle source (sinon elle passe de « officielle » à « le repli s\'y ajoute ») »')
 def k747(c):
     import importlib
-    import json
-    import os
-    import re
     import sys
-    from lib import Skip
     sys.path.insert(0, str(ROOT / 'tools'))
     from route_engine import official as O
     importlib.import_module('regen.base_sources')
-    base = ROOT / 'data' / 'sia' / 'base'
-    if not base.is_dir():
-        raise Skip('the base of the workstation (data/sia/base) is not here')
-    undeclared, seen = [], 0
-    for zone in sorted(os.listdir(base)):
-        folder = base / zone
-        cycles = sorted(n for n in os.listdir(folder) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', n) and (folder / n).is_dir()) if folder.is_dir() else []
-        if not cycles:
-            continue
-        try:
-            doc = json.loads((folder / cycles[-1] / 'airways.json').read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            continue
-        n = len(doc.get('data') or []) if isinstance(doc, dict) else 0
-        if n >= O.MIN_OFFICIAL:
-            seen += 1
-            if not O.declared(zone):
-                undeclared.append((zone, n))
-    c.ok(seen > 0, str(seen), 'the base holds zones with 20 legs by kinds at their last cycle')
-    c.eq(undeclared, [], 'every zone with at least 20 legs by kinds at its last cycle declares a primary source that announces airways: none of them loses its official network by the new definition', what='declared')
+    c.eq(O.MIN_OFFICIAL, 20, 'the official network is a declaration AND 20 legs by kinds at the last cycle')
+    table = {'prim-air': ('primary', '', ('airways', 'points')), 'prim-noair': ('primary', '', ('points',)), 'second-air': ('secondary', '', ('airways',)), 'fall-air': ('fallback', '', ('airways',))}
+    zones = {'xa': ['prim-air', 'second-air'], 'xb': ['prim-noair', 'second-air'], 'xc': ['fall-air'], 'xd': [], 'xe': ['prim-air', 'prim-noair']}
+    saved = O._facts
+    O._facts = lambda: (table, lambda z: zones.get(z, []))
+    try:
+        got = {z: O.declared(z) for z in ('xa', 'xb', 'xc', 'xd', 'xe', 'unknown')}
+    finally:
+        O._facts = saved
+    c.eq(got, {'xa': ['prim-air'], 'xb': [], 'xc': [], 'xd': [], 'xe': ['prim-air'], 'unknown': []}, 'a zone declares exactly its sources of primary rank that announce airways: none for a secondary or fallback source, nor for a primary one without airways, nor for a zone without source', what='declared')
+    c.ok(callable(O.declared) and O._facts is saved, 'declared', 'the tables of the code are back in place after the check')
 
 
 @case('K748', 'Source profiles, SOG-0741 (lot sources): the CLOSED list of the hosts is a mapping « host → publisher » (AirNav Ireland: www.airnav.ie; Avians: eaip.avians.is and its second host eaip.isavia.is), the host of a profile that is fetched is registered for ITS publisher, and a reader follows a link only to a host of the SAME publisher as the entry host of the profile — a link to a listed host of ANOTHER publisher, to a host outside the list, or to a look-alike is refused (`aip.sources.may_follow`); the legacy reader of Avians follows exactly the hosts of its publisher',
