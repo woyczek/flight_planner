@@ -269,6 +269,54 @@ Este apartado es el único lugar donde se ajustan las carpetas locales y las dir
 - **Fuentes externas**: la dirección por defecto aparece en gris. Un valor introducido solo vale para este navegador; «↺» vuelve al valor por defecto y «Abrir ↗» abre la dirección.
 - **Claves de API (servicios externos)**: remite al apartado «Claves y servicios externos», único lugar de las claves de la suite.
 - **Sitios que la suite puede contactar**: lista fija (mapas, redes, meteorología, SimBrief) y direcciones de la configuración, más los sitios autorizados en este equipo («Quitar»); un sitio se añade con «Autorizar este sitio…» en la notificación de bloqueo, confirmado en la ventana del lanzador (guardado en secrets/sites.json).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Leídos por el lanzador, sin pasar por una página (lista calculada a partir de sus tablas cerradas de sitios; para cada sitio, para qué sirve y luego qué inicia la lectura: «automáticamente»: el lanzador la hace solo, dentro del límite indicado; «cuando un vuelo lo necesita»: un vuelo, o la necesidad de un aeródromo o de un ciclo, la pide, nunca por sí solo; «al abrir …»: la pantalla nombrada la pide al abrirse; «a petición suya»: un botón, un clic o una importación):
+
+- `aeronav.faa.gov`: base aeronáutica de un país; a petición suya.
+- `aim-prod.avinor.no`: sitio de un editor de eAIP; a petición suya.
+- `aim.eans.ee`: sitio de un editor de eAIP; a petición suya.
+- `aip.dfs.de`: base aeronáutica de un país; a petición suya.
+- `aip.enaire.es`: base aeronáutica de un país; a petición suya.
+- `airframedb.com`: tipos de aeronaves; a petición suya.
+- `ais.lgs.lv`: sitio de un editor de eAIP; a petición suya.
+- `ais.nav.pt`: sitio de un editor de eAIP; a petición suya.
+- `api.github.com`: sectores de los controladores (VATSpy); a petición suya.
+- `atc-bookings.vatsim.net`: reservas ATC de VATSIM; a petición suya.
+- `cfapps.icao.int`: tipos de aeronaves; a petición suya.
+- `doc8643.icao.int`: tipos de aeronaves; a petición suya.
+- `eaip.avians.is`: base aeronáutica de un país; a petición suya.
+- `eaip.eans.ee`: sitio de un editor de eAIP; a petición suya.
+- `eaip.isavia.is`: base aeronáutica de un país; a petición suya.
+- `eaip.lvnl.nl`: sitio de un editor de eAIP; a petición suya.
+- `en.wikipedia.org`: tipos de aeronaves; a petición suya.
+- `files.pythonhosted.org`: bibliotecas Python opcionales; a petición suya.
+- `learningzone.eurocontrol.int`: tipos de aeronaves; a petición suya.
+- `nfdc.faa.gov`: base aeronáutica de un país; a petición suya.
+- `nms.aim.faa.gov`: rutas NAT del día (Atlántico Norte, FAA); al abrir el Mapa o Combustible.
+- `nomads.ncep.noaa.gov`: meteorología mundial (previsión global); automáticamente, como máximo una vez cada 6 h.
+- `overpass-api.de`: plano del suelo de un aeródromo: calles de rodaje, puestos, puntos de espera (OpenStreetMap); cuando un vuelo lo necesita, como máximo una vez por ciclo AIRAC para cada aeródromo; tras un fallo, ningún nuevo intento antes de 10 min; antes de 1 h tras 3 fallos; antes de 6 h tras 6 fallos.
+- `pypi.org`: bibliotecas Python opcionales; a petición suya.
+- `raw.githubusercontent.com`: sectores de los controladores (VATSpy); a petición suya.
+- `s3.openaip.net`: base aeronáutica de un país; a petición suya.
+- `services6.arcgis.com`: base aeronáutica de un país; a petición suya.
+- `www.aidu.mod.uk`: base aeronáutica de un país; a petición suya.
+- `www.airnav.ie`: base aeronáutica de un país; a petición suya.
+- `www.ais.fi`: sitio de un editor de eAIP; a petición suya.
+- `www.aurora.nats.co.uk`: cartas que abre el mapa; a petición suya.
+- `www.aviationfanatic.com`: tipos de aeronaves; a petición suya.
+- `www.ead.eurocontrol.int`: base aeronáutica EAD, con su cuenta; a petición suya.
+- `www.faa.gov`: base aeronáutica de un país; a petición suya.
+- `www.lvnl.nl`: sitio de un editor de eAIP; a petición suya.
+- `www.navcanada.ca`: base aeronáutica de un país; a petición suya.
+- `www.nm.eurocontrol.int`: RAD de EUROCONTROL (restricciones de ruta); cuando un vuelo lo necesita, como máximo una vez por ciclo AIRAC para cada aeródromo o archivo leído.
+- `www.sia.aviation-civile.gouv.fr`: base aeronáutica de un país; a petición suya.
+- `www.sia.aviation-civile.gouv.fr`: cartas que abre el mapa; a petición suya.
+- `www.sia.aviation-civile.gouv.fr`: procedimientos de un aeródromo (SIA); cuando un vuelo lo necesita, como máximo una vez por ciclo AIRAC para cada aeródromo o archivo leído.
+- `www.simbrief.com`: tipos de aeronaves; a petición suya.
+- `www.wikidata.org`: tipos de aeronaves; a petición suya.
+<!-- generated:launcher-sites:end -->
+
 - **Carpetas de solo lectura**: la carpeta de la aplicación, las de X-Plane, el libro ODV y las carpetas añadidas a la copia están autorizadas en lectura («autorizada (lectura)»); la escritura solo se pide en el momento de una acción que la necesita (restauración, «Guardar en el repositorio» para AircraftDB). Los datos (`data/` y sus subcarpetas) están autorizados en escritura.
 - **Apertura desde otro sitio o una extensión**: rechazada por defecto (una página de la suite abierta por un enlace de otro sitio, o por una extensión como Claude in Chrome, muestra «Suite page opened from another website: refused»). «Autorizar hasta cerrar el lanzador…» la permite tras confirmarlo en la ventana del lanzador; un botón rojo «⚠ Protección reducida — restablecer» queda entonces en la cabecera de cada página. Datos, scripts y ajustes del lanzador siguen cerrados a otros sitios.
 - **Aerolínea virtual**: «Nombre», «Nombre completo», «Sigla», «Centro (sigla)», «Centro (nombre completo)» y las páginas del sitio («Página de inicio», «Registro de vuelos», «Flota», «Ficha de un avión»). Un campo vacío mantiene el valor por defecto. «Volver a SO Group Virtual» borra todos estos ajustes.

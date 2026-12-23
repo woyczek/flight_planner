@@ -287,6 +287,54 @@ Cette rubrique est le seul endroit où régler les dossiers locaux et les adress
 - **Sources externes** : l'adresse par défaut s'affiche en grisé. Une valeur saisie ne vaut que pour ce navigateur ; « ↺ » revient à la valeur par défaut et « Ouvrir ↗ » ouvre l'adresse.
 - **Clés d'API (services externes)** : renvoi vers la rubrique « Clés et services externes », seule place des clés de la suite.
 - **Sites que la suite peut contacter** : liste fixe (cartes, réseaux, météo, SimBrief) et adresses de la configuration, plus les sites autorisés sur ce poste (« Retirer ») ; un site s'ajoute par « Autoriser ce site… » dans la notification de blocage, confirmé dans la fenêtre du lanceur (gardé dans secrets/sites.json).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Lus par le lanceur, sans passer par une page (liste calculée à partir de ses tables fermées de sites ; pour chaque site, à quoi il sert, puis ce qui déclenche la lecture : « sans geste » : le lanceur la fait seul, dans la limite dite ; « quand un vol en a besoin » : un vol, ou le besoin d’un terrain ou d’un cycle, la demande, jamais d’office ; « à l’ouverture de … » : l’écran nommé la demande en s’ouvrant ; « à votre demande » : un bouton, un clic ou un import) :
+
+- `aeronav.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `aim-prod.avinor.no` : site d’un éditeur d’eAIP ; à votre demande.
+- `aim.eans.ee` : site d’un éditeur d’eAIP ; à votre demande.
+- `aip.dfs.de` : base aéronautique d’un pays ; à votre demande.
+- `aip.enaire.es` : base aéronautique d’un pays ; à votre demande.
+- `airframedb.com` : types d’aéronefs ; à votre demande.
+- `ais.lgs.lv` : site d’un éditeur d’eAIP ; à votre demande.
+- `ais.nav.pt` : site d’un éditeur d’eAIP ; à votre demande.
+- `api.github.com` : secteurs des contrôleurs (VATSpy) ; à votre demande.
+- `atc-bookings.vatsim.net` : réservations ATC de VATSIM ; à votre demande.
+- `cfapps.icao.int` : types d’aéronefs ; à votre demande.
+- `doc8643.icao.int` : types d’aéronefs ; à votre demande.
+- `eaip.avians.is` : base aéronautique d’un pays ; à votre demande.
+- `eaip.eans.ee` : site d’un éditeur d’eAIP ; à votre demande.
+- `eaip.isavia.is` : base aéronautique d’un pays ; à votre demande.
+- `eaip.lvnl.nl` : site d’un éditeur d’eAIP ; à votre demande.
+- `en.wikipedia.org` : types d’aéronefs ; à votre demande.
+- `files.pythonhosted.org` : bibliothèques Python facultatives ; à votre demande.
+- `learningzone.eurocontrol.int` : types d’aéronefs ; à votre demande.
+- `nfdc.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; à l’ouverture de la Carte ou de Carburant.
+- `nomads.ncep.noaa.gov` : météo du monde (prévision mondiale) ; sans geste, au plus une fois toutes les 6 h.
+- `overpass-api.de` : sol d’un terrain : pistes de circulation, postes, points d’attente (OpenStreetMap) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ; après un échec, pas de nouvel essai avant 10 min ; avant 1 h après 3 échecs ; avant 6 h après 6 échecs.
+- `pypi.org` : bibliothèques Python facultatives ; à votre demande.
+- `raw.githubusercontent.com` : secteurs des contrôleurs (VATSpy) ; à votre demande.
+- `s3.openaip.net` : base aéronautique d’un pays ; à votre demande.
+- `services6.arcgis.com` : base aéronautique d’un pays ; à votre demande.
+- `www.aidu.mod.uk` : base aéronautique d’un pays ; à votre demande.
+- `www.airnav.ie` : base aéronautique d’un pays ; à votre demande.
+- `www.ais.fi` : site d’un éditeur d’eAIP ; à votre demande.
+- `www.aurora.nats.co.uk` : cartes ouvertes par la carte ; à votre demande.
+- `www.aviationfanatic.com` : types d’aéronefs ; à votre demande.
+- `www.ead.eurocontrol.int` : base aéronautique EAD, avec votre compte ; à votre demande.
+- `www.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `www.lvnl.nl` : site d’un éditeur d’eAIP ; à votre demande.
+- `www.navcanada.ca` : base aéronautique d’un pays ; à votre demande.
+- `www.nm.eurocontrol.int` : RAD d’EUROCONTROL (restrictions de route) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ou archive lu.
+- `www.sia.aviation-civile.gouv.fr` : base aéronautique d’un pays ; à votre demande.
+- `www.sia.aviation-civile.gouv.fr` : cartes ouvertes par la carte ; à votre demande.
+- `www.sia.aviation-civile.gouv.fr` : procédures d’un terrain (SIA) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ou archive lu.
+- `www.simbrief.com` : types d’aéronefs ; à votre demande.
+- `www.wikidata.org` : types d’aéronefs ; à votre demande.
+<!-- generated:launcher-sites:end -->
+
 - **Dossiers en lecture seule** : dossier de l'application, dossiers de X-Plane, classeur ODV et dossiers ajoutés à la sauvegarde sont autorisés en lecture (« autorisé (lecture) ») ; l'écriture n'est demandée qu'au moment d'une action qui en a besoin (restauration, « Enregistrer dans le dépôt » pour AircraftDB). Les données (`data/` et ses sous-dossiers) sont autorisées en écriture.
 - **Ouverture depuis un autre site ou une extension** : refusée par défaut (une page de la suite ouverte par un lien d'un autre site, ou par une extension comme Claude in Chrome, affiche « Page de la suite ouverte depuis un autre site : refusée »). « Autoriser jusqu'à la fermeture du lanceur… » la permet après confirmation dans la fenêtre du lanceur ; un bouton rouge « ⚠ Protection réduite — rétablir » reste alors dans l'en-tête de chaque page. Données, scripts et réglages du lanceur restent fermés aux autres sites.
 - **Compagnie virtuelle** : « Nom », « Nom long », « Sigle », « Centre (sigle) », « Centre (nom complet) », et les pages du site (« Page d'accueil », « Log des vols », « Flotte », « Fiche d'un appareil »). Un champ vide garde la valeur par défaut. « Revenir à SO Group Virtual » efface tous ces réglages.

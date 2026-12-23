@@ -270,7 +270,55 @@ Diese Rubrik ist der einzige Ort, an dem die lokalen Ordner und die Adressen der
 
 - **Externe Quellen**: Die Standardadresse wird grau angezeigt. Ein eingegebener Wert gilt nur für diesen Browser; „↺“ kehrt zum Standardwert zurück, und „Öffnen ↗“ öffnet die Adresse.
 - **API-Schlüssel (externe Dienste)**: Verweis auf die Rubrik „Schlüssel und externe Dienste“, den einzigen Ort der Schlüssel der Suite.
-- **Websites, die die Suite kontaktieren darf**: feste Liste (Karten, Netzwerke, Wetter, SimBrief) und Adressen der Konfiguration, dazu die auf diesem Rechner erlaubten Websites („Entfernen“); eine Website wird über „Diese Website erlauben…“ in der Sperrmeldung hinzugefügt und im Fenster des Starters bestätigt (in secrets/sites.json gespeichert).
+- **Websites, die die Suite kontaktieren kann**: feste Liste (Karten, Netzwerke, Wetter, SimBrief) und Adressen der Konfiguration, dazu die auf diesem Rechner erlaubten Websites („Entfernen“); eine Website wird über „Diese Website erlauben…“ in der Sperrmeldung hinzugefügt und im Fenster des Starters bestätigt (in secrets/sites.json gespeichert).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Vom Starter gelesen, nicht über eine Seite (aus seinen geschlossenen Tabellen von Websites berechnete Liste; für jede Website, wozu sie dient, dann was das Lesen auslöst: „automatisch“: der Starter liest eigenständig, innerhalb der genannten Grenze; „wenn ein Flug es braucht“: ein Flug oder der Bedarf eines Platzes oder eines Zyklus verlangt es, nie von sich aus; „beim Öffnen von …“: der genannte Bildschirm verlangt es beim Öffnen; „auf Ihre Anfrage“: eine Schaltfläche, ein Klick oder ein Import):
+
+- `aeronav.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `aim-prod.avinor.no`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `aim.eans.ee`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `aip.dfs.de`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `aip.enaire.es`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `airframedb.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `ais.lgs.lv`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `ais.nav.pt`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `api.github.com`: Lotsensektoren (VATSpy); auf Ihre Anfrage.
+- `atc-bookings.vatsim.net`: ATC-Reservierungen von VATSIM; auf Ihre Anfrage.
+- `cfapps.icao.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `doc8643.icao.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `eaip.avians.is`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `eaip.eans.ee`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `eaip.isavia.is`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `eaip.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `en.wikipedia.org`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `files.pythonhosted.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.
+- `learningzone.eurocontrol.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `nfdc.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); beim Öffnen von Karte oder Kraftstoff.
+- `nomads.ncep.noaa.gov`: Weltwetter (globale Vorhersage); automatisch, höchstens alle 6 h einmal.
+- `overpass-api.de`: Bodenebene eines Platzes: Rollwege, Positionen, Haltepunkte (OpenStreetMap); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden Platz; nach einem Fehlschlag kein neuer Versuch vor 10 min; vor 1 h nach 3 Fehlschlägen; vor 6 h nach 6 Fehlschlägen.
+- `pypi.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.
+- `raw.githubusercontent.com`: Lotsensektoren (VATSpy); auf Ihre Anfrage.
+- `s3.openaip.net`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `services6.arcgis.com`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.aidu.mod.uk`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.airnav.ie`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.ais.fi`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `www.aurora.nats.co.uk`: Karten, die die Karte öffnet; auf Ihre Anfrage.
+- `www.aviationfanatic.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `www.ead.eurocontrol.int`: EAD-Luftfahrtdatenbank, mit Ihrem Konto; auf Ihre Anfrage.
+- `www.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `www.navcanada.ca`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.nm.eurocontrol.int`: RAD von EUROCONTROL (Streckenbeschränkungen); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden gelesenen Platz oder jedes gelesene Archiv.
+- `www.sia.aviation-civile.gouv.fr`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.sia.aviation-civile.gouv.fr`: Karten, die die Karte öffnet; auf Ihre Anfrage.
+- `www.sia.aviation-civile.gouv.fr`: Verfahren eines Platzes (SIA); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden gelesenen Platz oder jedes gelesene Archiv.
+- `www.simbrief.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `www.wikidata.org`: Luftfahrzeugtypen; auf Ihre Anfrage.
+<!-- generated:launcher-sites:end -->
+
 - **Schreibgeschützte Ordner**: Anwendungsordner, X-Plane-Ordner, ODV-Arbeitsmappe und zur Sicherung hinzugefügte Ordner sind zum Lesen erlaubt („erlaubt (lesen)“); Schreiben wird erst bei einer Aktion verlangt, die es braucht (Wiederherstellung, „Im Repository speichern“ für AircraftDB). Die Daten (`data/` und Unterordner) sind zum Schreiben erlaubt.
 - **Öffnen von einer anderen Website oder Erweiterung**: standardmäßig abgelehnt (eine Seite der Suite, die über einen Link einer anderen Website oder eine Erweiterung wie Claude in Chrome geöffnet wird, zeigt „Suite page opened from another website: refused“). „Bis zum Schließen des Starters erlauben…“ erlaubt es nach Bestätigung im Fenster des Starters; ein roter Knopf „⚠ Schutz verringert — wiederherstellen“ bleibt dann in der Kopfzeile jeder Seite. Daten, Skripte und Einstellungen des Starters bleiben für andere Websites gesperrt.
 - **Virtuelle Fluggesellschaft**: „Name“, „Vollständiger Name“, „Kürzel“, „Zentrum (Kürzel)“, „Zentrum (voller Name)“, und die Seiten der Website („Startseite“, „Flugbuch“, „Flotte“, „Flugzeugseite“). Ein leeres Feld behält den Standardwert. „Zurück zu SO Group Virtual“ löscht alle diese Einstellungen.

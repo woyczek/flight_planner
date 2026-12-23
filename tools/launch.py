@@ -60,6 +60,7 @@ import personal_use  # la coche « usage personnel » tenue par le lanceur (data
 import regen_answer, regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste ; regen_answer : la réponse d'une question dans son POST
 import jobs_view, lock_watch  # SOG-0916 : la liste des « Travaux du lanceur » et les verrous qui disent qui attend
 import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par le lanceur (un fil, plancher et attente gardés dans data/local)
+import launcher_sites  # les sites que le LANCEUR lit lui-même, dérivés des tables fermées (groupe `launcher` de la vue des sites)
 from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -3349,12 +3350,12 @@ def user_sites():
 def sites_view(code='default'):
     """Les sites que les pages peuvent contacter, LUS des tables qui existent (SOG-0121 : aucune table de plus) : `fixed` (la liste du code, csp_policy.CONNECT), `config` (les adresses de la
     configuration), `user` (ajoutés sur ce poste), `modules` ({ module : les hôtes de sa meta.net }, {} si une meta n'est pas lisible : la politique garde alors la précédente), `pages`
-    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur) ; `company` (absent sans site réglé) : { host, name, confirmed } le site de la compagnie que le pilote a réglé, nommé en quatre langues (company_site.NAME), confirmé ou non par un geste de ce poste."""
+    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur) ; `launcher` (ce que le lanceur lit LUI-MÊME : { host, what, when, bound, page, steps }, dérivé des tables fermées, tools/launcher_sites.py) ; `company` (absent sans site réglé) : { host, name, confirmed } le site de la compagnie que le pilote a réglé, nommé en quatre langues (company_site.NAME), confirmé ou non par un geste de ce poste."""
     try:
         mods = cspmod.module_hosts_by(ROOT)
     except OSError:
         mods = {}
-    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS),
+    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS), 'launcher': launcher_sites.rows(),
             **company_site.view(airline_host(code), defa_state(code), code)}
 
 

@@ -265,7 +265,55 @@ This section is the only place to set the local folders and the addresses of the
 
 - **External sources**: the default address is shown greyed out. An entered value applies to this browser only; “↺” goes back to the default value and “Open ↗” opens the address.
 - **API keys (external services)**: link to the “Keys and external services” section, the one place for the suite keys.
-- **Websites the suite may contact**: fixed list (maps, networks, weather, SimBrief) and configuration addresses, plus the websites allowed on this computer (“Remove”); a website is added with “Allow this website…” in the block notification, confirmed in the launcher window (kept in secrets/sites.json).
+- **Sites the suite can contact**: fixed list (maps, networks, weather, SimBrief) and configuration addresses, plus the websites allowed on this computer (“Remove”); a website is added with “Allow this website…” in the block notification, confirmed in the launcher window (kept in secrets/sites.json).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Read by the launcher, not through a page (list computed from its closed tables of sites; for each site, what it is for, then what starts the read: “automatically”: the launcher does it on its own, within the limit stated; “when a flight needs it”: a flight, or the need of a field or of a cycle, asks for it, never on its own; “when … opens”: the screen named asks for it as it opens; “at your request”: a button, a click or an import):
+
+- `aeronav.faa.gov`: aeronautical base of a country; at your request.
+- `aim-prod.avinor.no`: site of an eAIP publisher; at your request.
+- `aim.eans.ee`: site of an eAIP publisher; at your request.
+- `aip.dfs.de`: aeronautical base of a country; at your request.
+- `aip.enaire.es`: aeronautical base of a country; at your request.
+- `airframedb.com`: aircraft types; at your request.
+- `ais.lgs.lv`: site of an eAIP publisher; at your request.
+- `ais.nav.pt`: site of an eAIP publisher; at your request.
+- `api.github.com`: controller sectors (VATSpy); at your request.
+- `atc-bookings.vatsim.net`: ATC bookings of VATSIM; at your request.
+- `cfapps.icao.int`: aircraft types; at your request.
+- `doc8643.icao.int`: aircraft types; at your request.
+- `eaip.avians.is`: aeronautical base of a country; at your request.
+- `eaip.eans.ee`: site of an eAIP publisher; at your request.
+- `eaip.isavia.is`: aeronautical base of a country; at your request.
+- `eaip.lvnl.nl`: site of an eAIP publisher; at your request.
+- `en.wikipedia.org`: aircraft types; at your request.
+- `files.pythonhosted.org`: optional Python libraries; at your request.
+- `learningzone.eurocontrol.int`: aircraft types; at your request.
+- `nfdc.faa.gov`: aeronautical base of a country; at your request.
+- `nms.aim.faa.gov`: NAT tracks of the day (North Atlantic, FAA); when the Map or Fuel opens.
+- `nomads.ncep.noaa.gov`: world weather (global forecast); automatically, at most once every 6 h.
+- `overpass-api.de`: ground layer of a field: taxiways, stands, holding points (OpenStreetMap); when a flight needs it, at most once per AIRAC cycle for each field; after a failure, no new attempt before 10 min; before 1 h after 3 failures; before 6 h after 6 failures.
+- `pypi.org`: optional Python libraries; at your request.
+- `raw.githubusercontent.com`: controller sectors (VATSpy); at your request.
+- `s3.openaip.net`: aeronautical base of a country; at your request.
+- `services6.arcgis.com`: aeronautical base of a country; at your request.
+- `www.aidu.mod.uk`: aeronautical base of a country; at your request.
+- `www.airnav.ie`: aeronautical base of a country; at your request.
+- `www.ais.fi`: site of an eAIP publisher; at your request.
+- `www.aurora.nats.co.uk`: charts that the map opens; at your request.
+- `www.aviationfanatic.com`: aircraft types; at your request.
+- `www.ead.eurocontrol.int`: EAD aeronautical base, with your account; at your request.
+- `www.faa.gov`: aeronautical base of a country; at your request.
+- `www.lvnl.nl`: site of an eAIP publisher; at your request.
+- `www.navcanada.ca`: aeronautical base of a country; at your request.
+- `www.nm.eurocontrol.int`: EUROCONTROL RAD (route restrictions); when a flight needs it, at most once per AIRAC cycle for each field or archive read.
+- `www.sia.aviation-civile.gouv.fr`: aeronautical base of a country; at your request.
+- `www.sia.aviation-civile.gouv.fr`: charts that the map opens; at your request.
+- `www.sia.aviation-civile.gouv.fr`: procedures of a field (SIA); when a flight needs it, at most once per AIRAC cycle for each field or archive read.
+- `www.simbrief.com`: aircraft types; at your request.
+- `www.wikidata.org`: aircraft types; at your request.
+<!-- generated:launcher-sites:end -->
+
 - **Read-only folders**: the application folder, X-Plane folders, the ODV workbook and folders added to the backup are authorised for reading (“authorised (read)”); writing is only requested at the moment of an action that needs it (restore, “Save to the repository” for AircraftDB). The data (`data/` and its subfolders) is authorised for writing.
 - **Opening from another website or an extension**: refused by default (a suite page opened by a link from another website, or by an extension such as Claude in Chrome, shows “Suite page opened from another website: refused”). “Allow until the launcher closes…” permits it after confirmation in the launcher window; a red “⚠ Reduced protection — restore” button then stays in the header of every page. Data, scripts and launcher settings stay closed to other websites.
 - **Virtual airline**: “Name”, “Full name”, “Short name”, “Centre (short)”, “Centre (full name)”, and the site pages (“Home page”, “Flight log”, “Fleet”, “Aircraft page”). An empty field keeps the default value. “Back to SO Group Virtual” clears all these settings.

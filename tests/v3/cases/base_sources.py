@@ -10539,3 +10539,306 @@ def k2804(c):
         found |= {f'apps/settings/premier_lancement.html:{n}' for n in _site_writers(block)}
     c.eq(sorted(found - set(COMPANY_SITE_MIGRATION)), [], 'no NEW writer of `site` through the generic path: a screen writes the field by POST /__setup/company-site (author = the trigram) and by nothing else', what='new writers')
     c.eq(sorted(set(COMPANY_SITE_MIGRATION) - found), [], 'every entry of the migration list is still a writer (one that has migrated leaves the list: the list only shrinks)', what='stale entries')
+
+
+_LAUNCHER_WHAT = {'base', 'nat', 'eaip', 'procedures', 'charts', 'aircraft', 'weather', 'bookings', 'ead', 'pypi', 'rad', 'sectors', 'ground'}      # the closed list of the reasons, said here so that a code added to the code is a decision (and a line of words)
+_LAUNCHER_BOUNDS = {None, 'every-6h', 'per-cycle', 'per-terrain-retry'}
+_LAUNCHER_WHEN = ('auto', 'need', 'page-open', 'gesture')      # what STARTS the read, said by the code: the keeper alone (auto), a need (need), the opening of a screen (page-open), the pilot (gesture)
+
+
+def _launcher_tables(c):
+    """The closed tables that the LAUNCHER reads by itself (never the relay of the pages, `launch.NET_HOSTS`, which `sites_view` already says in `relay`): { name: the live table }."""
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('net_hosts')
+    S = importlib.import_module('aip.sources')
+    return {'base': {h for s, hs in N.BASE_SOURCES.items() if s != 'nat' for h in hs}, 'nat': set(N.BASE_SOURCES['nat']), 'eaip': set(N.publishers()), 'aircraft': set(N.AIRCRAFT_DB), 'weather': set(N.WORLD_WEATHER), 'bookings': set(N.VATSIM_BOOKINGS),
+            'ead': set(N.EAD_ACCOUNT), 'pypi': set(N.PYTHON_LIBS), 'rad': set(N.RAD_HOST), 'ground': set(N.GROUND_FETCH), 'charts': set(importlib.import_module('chart_cache').HOSTS), 'procedures': set(importlib.import_module('proc_sia').SIA_HOSTS),
+            'sectors': set(importlib.import_module('vatspy').HOSTS)}, S
+
+
+@case('K2832', 'The view of the sites of the launcher (`GET /__setup/sites`, `launch.sites_view`) gains a group `launcher`: what the LAUNCHER reads by itself, DERIVED from the closed tables (net_hosts, aip.sources, chart_cache, proc_sia, vatspy), one row { host, what, when, bound, page, steps } per host and reason; '
+      '`what` is a code of a closed list, `when` is `auto`, `need`, `page-open` or `gesture` (taken from the code that starts the read: the class of every key of regen_policy.AUTO_OK, the keeper of the world weather), `bound` a code of a closed list that an `auto` and a `need` read always has (never a sentence), `page` a screen of the jobs of the launcher or None; '
+      'a host ADDED to a table appears without touching the view; a key added to AUTO_OK without its class is red', 'K',
+      static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 23 Dec 2026 (backlog « Sites que la suite peut contacter »): the screen must say what the launcher contacts BY ITSELF, from the tables, never from a list copied by hand; the words belong to the screen')
+def k2832(c):
+    off = os.environ.pop('SOG_NO_WEATHER_AUTO', None)      # the runner may stop the keeper of the weather: the view says what the code does, so the case reads it with the keeper allowed, then stopped
+    try:
+        tables, _ = _launcher_tables(c)
+        L = importlib.import_module('launch')
+        v = L.sites_view()
+        c.ok({'fixed', 'config', 'user', 'modules', 'pages', 'pageNames', 'relay'} <= set(v), sorted(v), 'the groups of the view that already existed are still there', what='old groups')
+        rows = v.get('launcher')
+        c.ok(isinstance(rows, list) and rows, str(rows)[:200], 'the view has a group `launcher`: a list of rows', what='group')
+        rows = rows if isinstance(rows, list) else []
+        c.ok(all(isinstance(r, dict) and set(r) == {'host', 'what', 'when', 'bound', 'page', 'steps'} for r in rows), str(rows[:2]), 'every row is exactly { host, what, when, bound, page, steps }', what='shape')
+        code = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+        c.ok(all(isinstance(r.get('what'), str) and code.fullmatch(r['what']) and r['when'] in _LAUNCHER_WHEN and (r['bound'] is None or code.fullmatch(str(r['bound']))) for r in rows), str(rows[:2]),
+             'no free sentence: `what` and `bound` are short codes, `when` is one of the four words of the list', what='codes')
+        c.ok(all(r.get('what') in _LAUNCHER_WHAT for r in rows) and all(r.get('bound') in _LAUNCHER_BOUNDS for r in rows), sorted({str(r.get('what')) for r in rows} | {str(r.get('bound')) for r in rows}),
+             'every `what` and every `bound` is in its closed list', what='closed lists')
+        c.eq([r['host'] for r in rows if r['when'] in ('auto', 'need') and r['bound'] is None], [], 'a read that starts without a gesture (`auto`) or by a need (`need`) always says its bound', what='auto and need have a bound')
+        screens = importlib.import_module('jobs_view').SCREEN
+        c.eq([r['host'] for r in rows if (r['when'] == 'page-open') != (isinstance(r['page'], list) and bool(r['page'])) or (r['page'] is not None and not (isinstance(r['page'], list) and set(r['page']) <= set(screens)))], [], '`page` is None, except on a `page-open` row where it is the list, never empty, of the screens (codes of jobs_view.SCREEN) that open the read', what='page')
+        c.eq([r['host'] for r in rows if r['when'] == 'gesture' and r['bound'] is not None], [], 'a read at a gesture has no bound (None)', what='gesture no bound')
+        c.eq(len({(r['host'], r['what']) for r in rows}), len(rows), 'one row per host and reason', what='unique')
+        by = {(r['host'], r['what']): r for r in rows}
+        for what, hosts in tables.items():
+            if what == 'eaip':
+                hosts = hosts - tables['base']      # a publisher that is also a source of the base is said once, as `base`
+            c.eq(sorted(h for h in hosts if (h, what) not in by), [], f'every host of the closed table of « {what} » is in the view with that reason', what=f'table {what}')
+        c.ok(all(h in set().union(*tables.values()) for h, _ in by), sorted(h for h, _ in by if h not in set().union(*tables.values())), 'the view names no host that is in none of the tables', what='no extra host')
+        N = importlib.import_module('net_hosts')
+        P = importlib.import_module('regen_policy')
+        W = importlib.import_module('weather_keep')
+        rad = by.get(('www.nm.eurocontrol.int', 'rad'), {})
+        c.eq((rad.get('when'), rad.get('bound')), ('need', 'per-cycle'), 'the RAD (RAD_HOST) is read when a flight needs it, one archive per address and cycle: route/rad-take is in AUTO_OK, classed `need`', what='rad')
+        c.ok(('route', 'rad-take') in P.AUTO_OK and list(N.RAD_HOST) == ['www.nm.eurocontrol.int'], 'AUTO_OK', 'and the code agrees: route/rad-take is in AUTO_OK')
+        nm = by.get(('nomads.ncep.noaa.gov', 'weather'), {})
+        c.eq((nm.get('when'), nm.get('bound'), W.RUN), ('auto', 'every-6h', 21600), 'the world weather (NOAA) is read by the launcher by itself, one run every six hours (weather_keep.RUN)', what='weather')
+        nat = by.get(('nms.aim.faa.gov', 'nat'), {})
+        c.eq((nat.get('when'), nat.get('bound'), nat.get('page')), ('page-open', None, ['maps', 'fuel']), 'the NAT tracks (the zone `nat`, said `nat`, not a country) are taken without a gesture when the Map or Fuel opens (AUTO_NAT, class `page-open`, the screens of PAGE_OF); the launcher keeps no limit of its own on it (its publication rhythm is not one): no bound', what='nat')
+        c.eq(sorted(r['host'] for r in rows if r['what'] == 'base' and r['when'] != 'gesture'), [], 'no country is read without a gesture: every row of the base is `gesture`', what='no country by itself')
+        sia = {r['what']: (r['when'], r['bound']) for r in rows if r['host'] == 'www.sia.aviation-civile.gouv.fr'}
+        c.eq(sia, {'base': ('gesture', None), 'procedures': ('need', 'per-cycle'), 'charts': ('gesture', None)}, 'the SIA host: the base at a gesture, the procedures of a field when a need asks (proc/eaip-fetch: a field, once per cycle), the charts at the click on the title of a chart (case K2943)', what='sia')
+        gnd = by.get(('overpass-api.de', 'ground'), {})
+        G = importlib.import_module('regen.ground')
+        c.eq((gnd.get('when'), gnd.get('bound'), gnd.get('steps')), ('need', 'per-terrain-retry', [list(s) for s in G.RETRY_STEPS]), 'the ground layer (Overpass, net_hosts.GROUND_FETCH) is read when a field needs it (ground/fetch is in AUTO_OK, class `need`), once per cycle for a field, the wait after its failures being the steps of `regen.ground.RETRY_STEPS`, read from the code and not copied', what='ground')
+        c.eq(sorted(r['host'] for r in rows if r.get('steps') is not None), ['overpass-api.de'], 'only a row of the bound `per-terrain-retry` carries steps', what='steps only there')
+        c.eq({w: by[h, w]['when'] for h, w in (('pypi.org', 'pypi'), ('www.ead.eurocontrol.int', 'ead'), ('raw.githubusercontent.com', 'sectors'), ('doc8643.icao.int', 'aircraft'), ('atc-bookings.vatsim.net', 'bookings'))},
+             dict.fromkeys(('pypi', 'ead', 'sectors', 'aircraft', 'bookings'), 'gesture'), 'the libraries, the EAD, the sectors, the aircraft types and the ATC bookings (the button « Fetch VATSIM », case K2943) are read at a gesture only', what='gestures')
+        # every key of AUTO_OK is CLASSED (a verb added to AUTO_OK without its class is red), and the verbs that are classed `None` contact no host
+        LS = importlib.import_module('launcher_sites')
+        c.eq((sorted(set(P.AUTO_OK) - set(LS.AUTO_KIND)), sorted(set(LS.AUTO_KIND) - set(P.AUTO_OK))), ([], []), 'every key of regen_policy.AUTO_OK is classed in launcher_sites.AUTO_KIND, and no class stays for a key that left it', what='AUTO_OK classed')
+        c.eq(sorted(k for k, v in LS.AUTO_KIND.items() if v not in ('need', 'page-open', None)), [], 'a class is `need`, `page-open` or None (a verb that contacts no host of the tables)', what='classes')
+        c.eq(sorted(k for k, v in LS.AUTO_KIND.items() if v is None), [('base', 'charts-build'), ('vfr', 'build')], 'the two verbs of AUTO_OK that open no connection are the ones classed None (they read the charts already on the disk)', what='no host')
+        unclassed = lambda ok: sorted(set(ok) - set(LS.AUTO_KIND))
+        c.eq((unclassed(P.AUTO_OK), unclassed(set(P.AUTO_OK) | {('zz', 'new')})), ([], [('zz', 'new')]), 'RED: a key added to AUTO_OK without its class is found by the same comparison (it would fail the case above)', what='red, key unclassed')
+        kept = LS.AUTO_KIND.pop(('route', 'rad-take'))
+        try:
+            c.eq({r['host']: r['when'] for r in LS.rows(env={}) if r['what'] == 'rad'}, {'www.nm.eurocontrol.int': 'auto'}, 'a key of AUTO_OK that has no class is said `auto`, the most open word, until it is classed', what='unclassed says auto')
+        finally:
+            LS.AUTO_KIND[('route', 'rad-take')] = kept
+        # the bound of the ground layer, proved on the real function: a field held for the cycle is not asked again; a failure is
+        G = importlib.import_module('regen.ground')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            cur = importlib.import_module('aero_cycles').airac_start()
+            os.makedirs(os.path.join(td, 'proc', 'ground'))
+            with open(os.path.join(td, 'proc', 'ground', 'LFPO.json'), 'w', encoding='utf-8') as f:
+                json.dump({'icao': 'LFPO', 'cycle': cur, 'items': [{'id': 1}]}, f)
+            os.makedirs(os.path.join(td, 'local'))
+            with open(os.path.join(td, 'local', 'ground_state.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 1, 'aerodromes': {'LFPG': {'at': cur + 'T00:00:00Z', 'ok': False, 'reason': 'failed', 'message': 'x'}}}, f)
+            c.eq((G._held(td, 'LFPO'), G._held(td, 'LFPG'), G._held(td, 'LFBO')), (('file', cur), None, None), 'ground bound: a field whose file is of the cycle is held (not asked again), a failure is never held (asked again), a field with nothing is asked', what='ground bound')
+        # a host ADDED to a table appears (the live tables are read, never a copy): in the base, the world weather, the libraries, the chart cache
+        S = importlib.import_module('chart_cache')
+        saved = [(N.BASE_SOURCES, dict(N.BASE_SOURCES)), (N.WORLD_WEATHER, dict(N.WORLD_WEATHER)), (N.PYTHON_LIBS, dict(N.PYTHON_LIBS)), (S.HOSTS, dict(S.HOSTS))]
+        try:
+            N.BASE_SOURCES['zz'] = ('base.added.example',)
+            N.WORLD_WEATHER['weather.added.example'] = 'Météo'
+            N.PYTHON_LIBS['libs.added.example'] = 'Bibliothèques Python'
+            S.HOSTS['charts.added.example'] = S.HOSTS['www.aurora.nats.co.uk']
+            grown = {(r['host'], r['what']): r for r in L.sites_view()['launcher']}
+        finally:
+            for t, old in saved:
+                t.clear()
+                t.update(old)
+        c.eq(sorted(k for k in grown if k not in by), [('base.added.example', 'base'), ('charts.added.example', 'charts'), ('libs.added.example', 'pypi'), ('weather.added.example', 'weather')],
+             'a host added to a table appears in the view, with the reason of its table', what='added hosts')
+        c.eq(grown[('weather.added.example', 'weather')]['when'], 'auto', 'and it takes the `when` and the bound of its table', what='added weather')
+        c.eq([r['host'] for r in L.sites_view()['launcher'] if 'added.example' in r['host']], [], 'the tables are put back: nothing of the test stays', what='restored')
+        os.environ['SOG_NO_WEATHER_AUTO'] = '1'
+        stopped = {(r['host'], r['what']): r for r in L.sites_view()['launcher']}
+        c.eq((stopped['nomads.ncep.noaa.gov', 'weather']['when'], stopped['nomads.ncep.noaa.gov', 'weather']['bound']), ('gesture', None), 'with the keeper stopped (SOG_NO_WEATHER_AUTO=1) the world weather is a read at a gesture: the view says what the code does', what='keeper stopped')
+    finally:
+        os.environ.pop('SOG_NO_WEATHER_AUTO', None)
+        if off is not None:
+            os.environ['SOG_NO_WEATHER_AUTO'] = off
+
+
+@case('K2833', 'The block of the help « Sites que la suite peut contacter » is GENERATED (tools/help_sites.py, a pure function `sites_block(lang)`) from the same view as the launcher: one line per row of the view, in the four languages, the words in ONE table of the generator, no host missing; '
+      'the manual of the administrator in fr, en, de, es carries that block (between its two markers) equal to the generated one, under the heading of its language, and no manual says « Hôtes que la page peut contacter » any more', 'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026: the section is renamed in the four languages and its content is generated from the closed tables, never written by hand; the words x4 live in the generator, not in the launcher')
+def k2833(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    H = importlib.import_module('help_sites')
+    LS = importlib.import_module('launcher_sites')
+    N = importlib.import_module('net_hosts')
+    heads = {'fr': 'Sites que la suite peut contacter', 'en': 'Sites the suite can contact', 'de': 'Websites, die die Suite kontaktieren kann', 'es': 'Sitios que la suite puede contactar'}
+    c.eq({lang: H.heading(lang) for lang in heads}, heads, 'the heading of the section, in the four languages (the words of the ergonomist)', what='headings')
+    rows = LS.rows(env={})
+    c.ok(len(rows) >= 20, len(rows), 'the rows are those of the real tables (a few dozens of sites)', what='rows')
+    blocks = {lang: H.sites_block(lang) for lang in heads}
+    for lang, text in blocks.items():
+        lines = [x for x in text.split('\n') if x.strip().startswith('- `')]
+        c.eq(len(lines), len(rows), f'{lang}: one line per row of the view', what=f'lines {lang}')
+        c.eq(sorted(h for h in {r['host'] for r in rows} if f'`{h}`' not in text), [], f'{lang}: no host of the view is missing', what=f'hosts {lang}')
+        c.ok(not re.search(r'\b(page-open|per-cycle|per-terrain-retry|every-6h|once-per-need)\b', text) and '{pages}' not in text, text[:200], f'{lang}: no code of the view leaks into the text (the words are in the table of the generator)', what=f'no code {lang}')
+    c.eq(len({blocks[lang] for lang in heads}), 4, 'the four blocks are four different texts (each language has its own words)', what='four texts')
+    for code in sorted(_LAUNCHER_WHAT | set(_LAUNCHER_WHEN) | {'every-6h', 'per-cycle', 'per-terrain-retry'}):
+        c.ok(all(H.WORDS[lang].get(code) for lang in heads), code, f'the word of « {code} » exists in the four languages', what=f'word {code}')
+    saved = dict(N.WORLD_WEATHER)
+    try:
+        N.WORLD_WEATHER['weather.added.example'] = 'Météo'
+        grown = H.sites_block('en')
+    finally:
+        N.WORLD_WEATHER.clear()
+        N.WORLD_WEATHER.update(saved)
+    c.ok('`weather.added.example`' in grown, grown[:200], 'a host added to a table appears in the generated block without touching the generator', what='added')
+    manuals = {'fr': 'docs/MANUEL_ADMINISTRATEUR.md', 'en': 'docs/en/MANUEL_ADMINISTRATEUR.md', 'de': 'docs/de/MANUEL_ADMINISTRATEUR.md', 'es': 'docs/es/MANUEL_ADMINISTRATEUR.md'}
+    for lang, rel in manuals.items():
+        text = (c.root / rel).read_text(encoding='utf-8').replace('\r\n', '\n')
+        m = re.search(re.escape(H.BEGIN) + r'\n(.*?)\n' + re.escape(H.END), text, re.S)
+        c.ok(m is not None, rel, f'{lang}: the manual of the administrator carries the generated block between its two markers', what=f'markers {lang}')
+        c.eq(m.group(1) if m else None, blocks[lang].strip('\n'), f'{lang}: the block of the manual is the generated one (python tools/help_sites.py --write writes it)', what=f'equal {lang}')
+        c.ok(f'**{heads[lang]}**' in text, rel, f'{lang}: the bullet that holds the block is named « {heads[lang]} »', what=f'bullet {lang}')
+    left = [p.relative_to(c.root).as_posix() for p in sorted((c.root / 'docs').rglob('MANUEL_*.md')) + sorted((c.root / 'docs').rglob('TUTORIAL*.md')) if 'Hôtes que la page peut contacter' in p.read_text(encoding='utf-8')
+            or 'Hosts the page may contact' in p.read_text(encoding='utf-8')]
+    c.eq(left, [], 'no manual or tutorial of docs/ says « Hôtes que la page peut contacter » (nor its translations) any more', what='old name')
+    # the four ways to say what starts a read, in the four languages, in the block of every manual of the administrator; the first two words of the first version are gone from the section
+    shown = {'fr': ('sans geste', 'quand un vol en a besoin', 'à l’ouverture de la Carte ou de Carburant', 'à votre demande'), 'en': ('automatically', 'when a flight needs it', 'when the Map or Fuel opens', 'at your request'),
+             'de': ('automatisch', 'wenn ein Flug es braucht', 'beim Öffnen von Karte oder Kraftstoff', 'auf Ihre Anfrage'), 'es': ('automáticamente', 'cuando un vuelo lo necesita', 'al abrir el Mapa o Combustible', 'a petición suya')}
+    old = {'fr': ('de lui-même', 'quand vous le demandez'), 'en': ('by itself', 'when you ask'), 'de': ('von selbst', 'auf Ihre Anforderung'), 'es': ('por sí mismo', 'cuando usted lo pide')}
+    for lang, rel in manuals.items():
+        text = (c.root / rel).read_text(encoding='utf-8').replace('\r\n', '\n')
+        sec = text[text.index(f'**{heads[lang]}**'):text.index(H.END)]
+        c.eq([w for w in shown[lang] if w not in sec], [], f'{lang}: the section says the four starts of a read (the words of the ergonomist, those of the jobs of the launcher for « at your request »)', what=f'four starts {lang}')
+        c.eq([w for w in old[lang] if w in sec], [], f'{lang}: the section keeps none of the two old words', what=f'old words {lang}')
+    wjobs = (c.root / 'frame' / 'lib' / 'jobs_view.js').read_text(encoding='utf-8')
+    c.ok(all(H.WORDS[lang]['gesture'] in wjobs for lang in heads), [H.WORDS[lang]['gesture'] for lang in heads], 'the word of `gesture` is, in the four languages (German included: « auf Ihre Anfrage », the relay\'s decision), the one of `update-data` in frame/lib/jobs_view.js', what='gesture words = jobs_view')
+    c.eq(H.pages_word('fr', ['maps', 'fuel']), 'la Carte ou de Carburant', 'the screens are joined in the language of the sentence (« à l’ouverture de la Carte ou de Carburant »)', what='join')
+    named = {code for codes in LS.PAGE_OF.values() for code in codes}
+    c.eq(sorted((lang, code) for lang in heads for code in named if code not in H.PAGES[lang]), [], 'every screen that a row names has its name in the four languages', what='screen names')
+    try:
+        H.pages_word('fr', [])
+        refused = False
+    except ValueError:
+        refused = True
+    c.ok(refused, 'ValueError', 'a `page-open` row that names no screen makes the generator refuse (no vague word)', what='refuses')
+    # the bound of the ground layer is said from `regen.ground.RETRY_STEPS` (never copied): the sentence in four languages, then a change of the constant in memory changes the words, and a wait that cannot be said is refused
+    G = importlib.import_module('regen.ground')
+    gnd = next(r for r in rows if r['what'] == 'ground')
+    said = {'fr': 'pas de nouvel essai avant 10 min ; avant 1 h après 3 échecs ; avant 6 h après 6 échecs', 'en': 'no new attempt before 10 min; before 1 h after 3 failures; before 6 h after 6 failures',
+            'de': 'kein neuer Versuch vor 10 min; vor 1 h nach 3 Fehlschlägen; vor 6 h nach 6 Fehlschlägen', 'es': 'ningún nuevo intento antes de 10 min; antes de 1 h tras 3 fallos; antes de 6 h tras 6 fallos'}
+    c.eq({lang: H.steps_word(lang, gnd['steps']) for lang in heads}, said, 'the steps of the wait after a failure, in the four languages (10 min, then 1 h after 3 failures, then 6 h after 6), made from the steps of the view', what='steps sentence')
+    c.eq([said[lang] in blocks[lang] for lang in heads], [True] * 4, 'and the sentence is in the block of every language', what='steps in block')
+    saved_steps = G.RETRY_STEPS
+    try:
+        G.RETRY_STEPS = ((1, 1800), (2, 7200), (5, 43200))
+        changed = {lang: H.sites_block(lang) for lang in heads}
+    finally:
+        G.RETRY_STEPS = saved_steps
+    c.eq([(all(w in changed[lang] for w in ('30 min', '2 h', '12 h')) and said[lang] not in changed[lang]) for lang in heads], [True] * 4,
+         'RED if the words were copied: RETRY_STEPS changed in memory changes the words of the four blocks (30 min, 2 h, 12 h)', what='steps follow the constant')
+    c.eq(H.sites_block('fr') == blocks['fr'], True, 'and the constant put back gives the same block', what='steps restored')
+    refusals = []
+    for bad in ([[1, 601]], [[1, 0]], [[2, 600]], [[1, 600], [1, 3600]], [[1, 3600], [3, 600]], []):
+        try:
+            H.steps_word('fr', bad)
+        except ValueError:
+            refusals.append(True)
+        else:
+            refusals.append(False)
+    c.eq(refusals, [True] * 6, 'a wait that is not whole minutes or hours, a first step that is not one failure, steps that do not grow, or none at all: the generator refuses (red, never a vague word)', what='steps refused')
+    c.eq([H.duration(s) for s in (60, 600, 3600, 21600, 90000)], ['1 min', '10 min', '1 h', '6 h', '25 h'], 'a duration is said from the seconds: minutes below the hour, whole hours otherwise', what='duration')
+
+
+@case('K2834', 'The view of the sites of the launcher agrees with the guardian of the hosts (I123 of Essais): every host of the tables that I123 reads as the launcher\'s own (BASE_SOURCES, AIRCRAFT_DB, aip.sources.HOSTS, chart_cache.HOSTS, proc_sia.SIA_HOSTS, vatspy.HOSTS, WORLD_WEATHER, VATSIM_BOOKINGS, EAD_ACCOUNT, PYTHON_LIBS, RAD_HOST) is in the view, '
+      'and every host of the view is a host I123 knows; the hosts of `USAGE` (its table of words) are in the view or in the relay of the pages (`launch.NET_HOSTS`), none is left over', 'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026: the new view must not contradict I123 (« every host written in tools/ is in a closed table »): the two read the same tables, the view only adds the reason')
+def k2834(c):
+    tables, S = _launcher_tables(c)
+    L = importlib.import_module('launch')
+    N = importlib.import_module('net_hosts')
+    view = {r['host'] for r in L.sites_view().get('launcher', [])}
+    own = set().union(*tables.values())
+    c.eq(sorted(own - view), [], 'every host of the launcher\'s own tables (the ones I123 reads) is in the view', what='tables in view')
+    i123 = set(N.USAGE) | set(S.HOSTS) | set(L.NET_HOSTS) | {h for hs in N.BASE_SOURCES.values() for h in hs} | set(N.AIRCRAFT_DB) | set(importlib.import_module('chart_cache').HOSTS) \
+        | set(importlib.import_module('proc_sia').SIA_HOSTS) | set(importlib.import_module('vatspy').HOSTS)
+    c.eq(sorted(view - i123), [], 'every host of the view is a host that I123 knows (a table that it reads)', what='view in I123')
+    c.eq(sorted(set(N.USAGE) - view - set(L.NET_HOSTS)), [], 'every host of USAGE is in the view or in the relay of the pages: none is said by the words and absent from both', what='usage covered')
+    c.eq(sorted(set(L.NET_HOSTS) & view - own), [], 'the relay of the pages (launch.NET_HOSTS) is not duplicated into the launcher\'s group unless a table of the launcher reads the same host', what='relay not copied')
+
+
+# K2943: who OPENS each read that the view of the sites says, read in the TEXT of the pages (frame/, modules/, apps/, shared/; the tests, the archives, the help bundle out). The view says `page-open` for the refresh of the
+# zone nat and names its screens (launcher_sites.PAGE_OF); it says `gesture` for the ATC bookings (a button) and for the charts (a click): this case reads the pages and fails on a caller that the table does not name, on a screen that the
+# table names and that no longer calls, and on a read that the view says `gesture` and that a page starts by itself. LIMIT, said here: a text scan (comment lines out), not an execution; the screens are the modules (`modules/<name>/`) whose name is a screen of `jobs_view.SCREEN`.
+def _k2941_js(root):
+    out = {}
+    for d in ('frame', 'modules', 'apps', 'shared'):
+        for p in sorted((root / d).rglob('*.js')):
+            rel = p.relative_to(root).as_posix()
+            if not any(s in '/' + rel for s in ('/test/', '/_archives/', '/node_modules/', 'docs_bundle')):
+                out[rel] = p.read_text(encoding='utf-8', errors='replace')
+    return out
+
+
+def _k2941_scan(files):
+    """What the pages do, from their text: { natCallers: { file: [lines] }, natSenders: [files], autoBad: [file:line], netCalls: { file: context }, bookingsRoute: [files], chartPrepare: [files], openChart: [files] }."""
+    got = {'natCallers': {}, 'natSenders': [], 'autoBad': [], 'netCalls': {}, 'bookingsRoute': [], 'chartPrepare': [], 'openChart': []}
+    for rel, text in sorted(files.items()):
+        lines = text.split('\n')
+        for n, ln in enumerate(lines, 1):
+            if ln.lstrip().startswith(('//', '/*', '*')):
+                continue
+            if re.search(r'natEnsure\??\.?\(', ln) and not re.search(r'async\s+natEnsure', ln):
+                got['natCallers'].setdefault(rel, []).append(n)
+            if re.search(r'autoImport\(', ln) and not re.search(r'function\s+autoImport', ln) and "'IVAO'" not in ' '.join(lines[n - 1:n + 2]):
+                got['autoBad'].append(f'{rel}:{n}')
+            if re.search(r'importNetwork\(', ln) and not re.search(r'function\s+importNetwork', ln) and "'IVAO'" not in ln and rel != 'shared/atc_sessions.js':      # the file itself calls it from autoImport, whose callers are checked above
+                got['netCalls'].setdefault(rel, '\n'.join(lines[max(0, n - 12):n]))
+            if 'vatsim-bookings' in ln:
+                got['bookingsRoute'].append(rel)
+            if 'chart-cache/prepare' in ln:
+                got['chartPrepare'].append(rel)
+            if re.search(r'openChart\(', ln):
+                got['openChart'].append(rel)
+        for m in re.finditer(r"verb:\s*'update'", text):
+            near = text[m.start():m.start() + 600]
+            if re.search(r'auto:\s*true', near) and "'nat'" in near:
+                got['natSenders'].append(rel)
+    return {k: (sorted(set(v)) if isinstance(v, list) else v) for k, v in got.items()}
+
+
+def _k2941_screens(callers, screens):
+    """(the screens that the callers belong to, the callers that belong to none): a caller `modules/<name>/...` belongs to the screen <name> when it is a screen of jobs_view.SCREEN; any other file is unmapped."""
+    found, unmapped = set(), []
+    for rel in callers:
+        m = re.match(r'modules/([a-z]+)/', rel)
+        if m and m.group(1) in screens:
+            found.add(m.group(1))
+        else:
+            unmapped.append(rel)
+    return sorted(found), sorted(unmapped)
+
+
+@case('K2943', 'The pages open the reads that the view of the sites says: the refresh of the zone nat (`natEnsure`, the one sender of `base/update` with `auto: true`) is called by the screens that PAGE_OF names and by no other (a caller outside the table, or a screen of the table that no longer calls, is red); '
+      'the ATC bookings of VATSIM are asked only by the button of the planning of the orders (the automatic import of the pages is IVAO\'s), and a chart is opened only by a click (`openTap`): the two are `gesture` in the view', 'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026: the screens of a `page-open` row are DERIVED from the code of the pages, and what the view says of the pages is checked against their text')
+def k2941(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    LS = importlib.import_module('launcher_sites')
+    screens = importlib.import_module('jobs_view').SCREEN
+    files = _k2941_js(c.root)
+    c.ok(len(files) > 300 and 'frame/aerodb/aerodb.js' in files and 'modules/maps/data.js' in files, len(files), 'the scan reads the pages (a few hundreds of files)', what='scan alive')
+    got = _k2941_scan(files)
+    found, unmapped = _k2941_screens(got['natCallers'], screens)
+    c.eq(got['natSenders'], ['frame/aerodb/aerodb.js'], 'the only page file that sends `base/update` for the zone nat with `auto: true` is the one of AeroDB (natEnsure)', what='nat sender')
+    c.eq((found, unmapped), (sorted(LS.PAGE_OF[('base', 'update')]), []), 'the screens that call natEnsure are exactly the ones of PAGE_OF (fuel, maps), and every caller is a module of a screen of jobs_view.SCREEN', what='nat callers = PAGE_OF')
+    c.eq(sorted(got['natCallers']), ['modules/fuel/module.js', 'modules/maps/data.js'], 'the callers are the Fuel module (at its opening and when it comes back to the foreground; the button « Read the NAT tracks » forces) and the data of the Map (once per mounting)', what='nat files')
+    c.eq(got['autoBad'], [], 'every automatic import of the ATC sessions (`autoImport`) names IVAO: none starts the VATSIM bookings by itself', what='autoImport IVAO')
+    c.eq(sorted(got['netCalls']), ['apps/cpco/odv_planning.js'], 'the one page that calls importNetwork with a network that it does not write is the planning of the orders, in the handler of the buttons', what='importNetwork callers')
+    ctx = got['netCalls'].get('apps/cpco/odv_planning.js', '')
+    c.ok('[data-atc-net]' in ctx and 'onclick' in ctx, ctx[-200:], 'and it is the click handler of `[data-atc-net]` (the buttons « Fetch VATSIM » / « Fetch IVAO »): a gesture', what='importNetwork click')
+    c.eq((got['bookingsRoute'], got['chartPrepare'], got['openChart']), (['shared/atc_sessions.js'], ['frame/aerodb/chart_open.js'], ['modules/maps/flight_charts.js']), 'the route of the VATSIM bookings is named by shared/atc_sessions.js alone, the opening of a chart by chart_open.js alone, called by flight_charts.js alone', what='single doors')
+    fl = files['modules/maps/flight_charts.js']
+    tap = fl[fl.index('export function openTap(e'):]
+    c.ok("e.target.closest('.mp-fl-open')" in tap[:400] and tap.index('openChart(') < tap.index('\n}\n'), 'openTap', 'and the call to openChart is inside `openTap(e, …)`, the handler of a click on the title of a chart: a gesture', what='openChart click')
+    # RED, proved on sources written here: a caller that the table does not name, a library file that calls, a table that names a screen that does not call, a second sender, an automatic import of VATSIM
+    fake = {'modules/report/x.js': 'const r = s.ctx.aerodb.natEnsure();\n', 'frame/lib/y.js': 'A.natEnsure?.()\n', 'apps/z.js': "SuiteAtc.autoImport(w, 'VATSIM');\n",
+            'modules/data/n.js': "launcher.job('regen/job', { set: 'base', verb: 'update', auto: true, args: { zones: ['nat'] } });\n",
+            'modules/fuel/comment.js': '// natEnsure() is not a call\n/* natEnsure() */\n'}
+    red = _k2941_scan(fake)
+    c.eq(_k2941_screens(red['natCallers'], screens), (['report'], ['frame/lib/y.js']), 'RED: a module of another screen that calls natEnsure is a screen that PAGE_OF does not name, and a file of the frame that calls is a caller that belongs to no screen (a comment is no call)', what='red, callers')
+    c.eq((red['autoBad'], red['natSenders']), (['apps/z.js:1'], ['modules/data/n.js']), 'RED: an automatic import of VATSIM and a second sender of the refresh of nat are found', what='red, auto')
+    c.ok(_k2941_screens({'modules/fuel/module.js': [1], 'modules/maps/data.js': [1]}, screens)[0] != sorted(set(LS.PAGE_OF[('base', 'update')]) | {'data'}), 'differs', 'RED: a table that names a screen that does not call (`data`) is not what the pages do', what='red, table')

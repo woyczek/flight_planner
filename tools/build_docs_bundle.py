@@ -22,7 +22,11 @@ EXCLUDE = ('technique/V3_JOURNAL_', 'technique/V3_DECISIONS_RELAIS_',
 
 
 def build(verbose=True):
-    """Écrit apps/aide/docs_bundle.js (tous les docs/**/*.md) seulement si son contenu change ; verbose : bilan affiché."""
+    """Écrit apps/aide/docs_bundle.js (tous les docs/**/*.md) seulement si son contenu change ; verbose : bilan affiché. Le bloc généré « Sites que la suite peut contacter » des manuels est d'abord remis à jour
+    (tools/help_sites.py, tiré des tables fermées du lanceur) : le paquet ne porte jamais une liste périmée."""
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'help_sites.py')):      # a copy of this builder alone (case I4) has no tables of the launcher to read: its manuals are bundled as they are
+        import help_sites
+        help_sites.write()
     docs = {}
     for d, _, files in os.walk(DOCS):
         for f in files:
