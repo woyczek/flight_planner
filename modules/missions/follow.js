@@ -82,6 +82,11 @@ export function crPath(p) {
   return typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes('..') ? p : '';
 }
 
+const HANDOFF = 'pilot/handoff.json'; // la passation vers Compte rendu, sur cet appareil seul (SOG-0921)
+
+// La tête de la note quand l'appareil refuse d'écrire la passation (la cause est celle du cadre, ctx.writeFailText, SOG-0606)
+const OPEN_CR_HEAD = ['L’ouverture du compte rendu', 'Opening the report', 'Das Öffnen des Berichts', 'La apertura del informe'];
+
 /**
  * SOG-0921 : ouvre CE compte rendu dans Compte rendu (application Pilote) par la passation de Mes vols : pilot/handoff.json
  * { to: 'report', from: 'missions', open } sur cet appareil seul (report takeHandoff la reprend puis l'efface). Un chemin hors
@@ -90,7 +95,7 @@ export function crPath(p) {
 export function openCr(s, path, alive) {
   const p = crPath(path);
   if (!p) return;
-  return Promise.resolve(s.ctx.data.put('pilot/handoff.json', {
+  return Promise.resolve(s.ctx.data.put(HANDOFF, {
     to: 'report',
     from: 'missions',
     at: new Date().toISOString(),
@@ -99,7 +104,14 @@ export function openCr(s, path, alive) {
     policy: 'cache'
   })).then(() => {
     location.href = '?app=pilot#report';
-  }, e => alive() && s.ctx.notify(String(e?.message || e).slice(0, 120), 'err'));
+  }, e => {
+    // le texte de l'exception (celui du navigateur, un chemin de l'appareil) ne va jamais à l'écran : à la console seulement ; la note dit
+    // la tête et la cause lue par son code (le cadre garde le texte brut pour le diagnostic)
+    console.warn('[missions] openCr :', HANDOFF, e);
+    if (!alive()) return;
+    const head = s.tt(OPEN_CR_HEAD);
+    s.ctx.notify(typeof s.ctx.writeFailText === 'function' ? s.ctx.writeFailText(e, head, HANDOFF) : head, 'err');
+  });
 }
 
 const CR_MAX = 5000; // comptes rendus lus au plus pour le suivi

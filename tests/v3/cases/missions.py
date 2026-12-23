@@ -18892,3 +18892,32 @@ def n315(c):
     finally:
         c.context.unroute(re.compile(r'/__setup/status'))
     c.js(_DW_CLEAR)
+
+
+# ---- Couloir E (23/12) : une écriture refusée de la passation vers Compte rendu ne montre jamais le texte de l'exception (audit de Sécurisation).
+_HANDOFF_REFUSE = """() => { const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (v, ...k) {
+    if (v && v.path === 'pilot/handoff.json') throw new Error('RAW-EXCEPTION C:\\\\Users\\\\someone\\\\AppData quota 12345');
+    return put.call(this, v, ...k) } }"""
+
+
+@case('N358', 'Missions › Suivi: a report line whose hand-over to Compte rendu is refused by the device says the frame\'s cause, never the text '
+      'of the exception (a browser text, a path of the device); the page stays on Missions', 'N', tags=('missions', 'security'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='the audit of Sécurisation (browser), 23/12: follow.js openCr put String(e.message) in the note; a write refused by the local cache is '
+           'said by ctx.writeFailText(e, head, file) (frame INTEGRATION § ctx.writeFailure, SOG-0606), the cause read by its code, the raw text '
+           'kept by the frame for the diagnostic and given to the console only')
+def n358(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    sv_open(c, 'X-003B')
+    sv_detail(c)
+    c.js(_HANDOFF_REFUSE)
+    n0 = len(c.note_log())
+    c.tap(f'{SV} [data-do="svcr"][data-path="cr/reports/2026/CRX-003B-1.json"]')
+    c.until(f"window.__notes.length > {n0}", timeout=6000, what='the note of the refused hand-over')
+    note = c.note_log()[n0:]
+    c.ok(not any('RAW-EXCEPTION' in x or 'Users' in x or 'quota 12345' in x for x in note), note,
+         'no word of the exception reaches the screen (neither the browser text nor the path of the device)', what='raw')
+    c.ok(any(x.startswith('L’ouverture du compte rendu') for x in note), note, 'the note says the head « L’ouverture du compte rendu » and the '
+         'frame\'s cause', what='head')
+    c.ok('app=pilot' not in c.js('location.search'), c.js('location.search'), 'the page stays on Missions', what='stays')
