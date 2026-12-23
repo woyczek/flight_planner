@@ -1529,8 +1529,8 @@
     11, // zoom à partir duquel les symboles de terrains ont leur pleine taille (le seuil des pistes de la compagnie, S.runwayZoom)
     coverZoom = null, // zoom à partir duquel les terrains non publics prennent leur couverture (COVER_ZOOM du socle, map_base.js)
     reserve = null, // reserve(placeur) : l'écran demande la place de ses libellés (procédures choisies), à leur rang dans la passe
-    // keepOut(placeur) : l'écran réserve, avant TOUTE étiquette, les places que ses boutons couvrent (pl.add sans rang : la tête de la liste) — une étiquette
-    // n'est jamais posée sous un bouton flottant (l'ergonome, 20 déc. 2026, K2116)
+    // keepOut(placeur) : l'écran réserve, avant TOUTE étiquette, les places que ses boutons couvrent (pl.add(r, 'keepOut') : un rang hors de la liste, la tête) — une
+    // étiquette n'est jamais posée sous un bouton flottant (l'ergonome, 20 déc. 2026, K2116), une étiquette forcée non plus (le relais, 23 déc. 2026, K2699)
     keepOut = null,
     // chemin volé (route et procédures, points nommés dans l'ordre) : ses tronçons portent les cartouches des voies qu'ils
     // suivent par-dessus leur trait ; sans lui, la route

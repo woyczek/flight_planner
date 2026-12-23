@@ -509,6 +509,15 @@
           more = lead[0] && onBand(lead[0]) ? (req.around || []).filter(Boolean) : [];
         return [...lead, ...more, ...boxes.filter(r => r.beyond)].filter(r => !onBand(r));
       };
+    // the places the screen keeps for its floating buttons (keepOut, draw.js: pl.add(r, 'keepOut'), K2116): no label ever lands there, a forced one neither — it takes
+    // another place (its corners kept for the route included), free first, else one at least clear of every button; none, it is silent (the relay, 23 Dec 2026, K2699:
+    // the name of LFXD, an end of the route, painted under the « i » of the attribution)
+    const hard = [],
+      underBtn = r => hard.some(h => r.x0 < h.x1 && r.x1 > h.x0 && r.y0 < h.y1 && r.y1 > h.y0),
+      forced = (req, boxes) => {
+        const all = [...boxes, ...(req.around || []).filter(Boolean)].filter(r => !underBtn(r));
+        return all.find(r => pl.take(r)) || all[0] || null;
+      };
     const seen = [],
       id = (counts, req) => {
         const k = `${req.layer || ''}|${req.key || ''}`,
@@ -551,6 +560,7 @@
     for (const s of seen.sort((a, b) => rk(a) - rk(b) || a.at - b.at)) {
       if (s.fixed) {
         pl.add(s.fixed);
+        if (s.rank === 'keepOut') hard.push(s.fixed);
         continue;
       }
       const {
@@ -561,8 +571,8 @@
       if (!(req.key && won.has(req.key)) && !(req.parent && !won.get(req.parent))) {
         got = off(req, boxes).find(r => pl.take(r)) || null;
         if (!got && req.force) {
-          if (req.force === 'reserve') pl.add(boxes[0]);
-          got = boxes[0];
+          got = forced(req, boxes);
+          if (got && req.force === 'reserve') pl.add(got);
         }
       }
       if (req.key && !won.has(req.key)) won.set(req.key, got);
@@ -581,7 +591,7 @@
           const d = done.get(k);
           // the place decided may be a corner kept for the route (off: a band on the own corner): looked for there too
           got = d && ([...boxes, ...(req.around || []).filter(Boolean)].find(r => same(r, d)) || boxes.find(r => pl.take(r)));
-        } else got = off(req, boxes).find(r => pl.take(r)) || (req.force ? boxes[0] : null);
+        } else got = off(req, boxes).find(r => pl.take(r)) || (req.force ? forced(req, boxes) : null);
         if (!got) return null;
         req.paint?.(got);
         return got;

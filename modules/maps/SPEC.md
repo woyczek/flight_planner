@@ -170,9 +170,11 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     lists every request `pl.ask(req)` and every
     symbol reservation `pl.add(rect, rank)` — first of all, **the buttons that float over the Map** (the right column of the frame's
     overlay `.f-ov-btn`, the controls of the map library `.maplibregl-ctrl`, read from the page at each full drawing, `draw.js`
-    `controlBoxes`, 3 px of air), reserved by `keepOut` without a rank, so at the head of the list: no label of the Map is ever placed
+    `controlBoxes`, 3 px of air), reserved by `keepOut` with the rank `'keepOut'` (out of the list, so at its head): no label of the Map is ever placed
     under a button, it takes another free place or stays silent (the ergonomist, 20 Dec 2026, K2116; a button is fixed on the
-    screen, the pass is common to all the labels). **A runway number stays against its threshold** (`paint_aids.js` `numPlaces`, the ergonomist, 20 Dec 2026 on the
+    screen, the pass is common to all the labels). **A forced label neither** (an end of the route, a procedure's name: the relay, 23 Dec 2026,
+    K2699, LFXD's name under the « i » of the attribution): the pass knows the places of `'keepOut'`; with no free place, a forced label takes
+    another of its places (its corners kept for the route, `around`, included), free first, else one at least clear of every button; none, it is silent. **A runway number stays against its threshold** (`paint_aids.js` `numPlaces`, the ergonomist, 20 Dec 2026 on the
     capture of K2116: « 23 » slid onto the tip of a VFR route read as that track's name): three places only, each box touching the threshold (behind it in the axis, then
     behind on either side, 2 px of air), the places on a stroke of a VFR track drawn for its aerodrome (`w.avoid`, `circuits.js` `traceStrokes`) after the others, except a
     stroke that ends at this threshold (a final on the axis, 6 px: the number keeps its place over it, K2007); with no place off the strokes, the black box is painted over

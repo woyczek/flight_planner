@@ -508,6 +508,8 @@ const viewPlacer = (pl, mx, my) => !pl || !(mx || my) ? pl : {
     const got = pl.ask({
       ...req,
       boxes: (req.boxes || []).map(r => moved(r, mx, my, -1)),
+      // its places kept for the route, in the canvas as its boxes
+      around: req.around && req.around.map(r => r && moved(r, mx, my, -1)),
       paint: req.paint && (r => req.paint(moved(r, mx, my)))
     });
     return got && moved(got, mx, my);
@@ -953,7 +955,8 @@ function draw() {
     H: CH,
     keepOut: pl => {
       const v = viewPlacer(pl, mx, my);
-      for (const b of S.ctlBoxes) v.add(b);
+      // 'keepOut' : la passe sait que ce sont des boutons, qu'aucune étiquette, même forcée, ne couvre (K2699)
+      for (const b of S.ctlBoxes) v.add(b, 'keepOut');
     },
     view: {
       W,

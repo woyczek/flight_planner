@@ -25166,7 +25166,7 @@ def k2697(c):
         c.ok('XXUL' in g['view'] or z < 10, str(g), 'zoom 10: the ULM platform is in the view (the fixture is valid)')
         c.eq([k for k in g['ads'] if k in g['view']], want, f'zoom {z} (effective {g["eff"]}): the grass aerodrome and the unknown status drawn (red before: hidden at every zoom); the ULM platform from 8.5',
              what=f'drawn at {z}')
-        c.shot(f'K2697_vfr_z{str(z).replace(".", "")}_{c.width}_v2.png')
+        c.shot(f'K2697_vfr_z{str(z).replace(".", "")}_{c.width}_v3.png')
     # drawn, touchable: a real touch on the ULM platform, then on the grass aerodrome, pins their sheet
     for k in ('XXUL', 'XXHB'):
         c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", list(_K2697_AT[k]))
@@ -25213,4 +25213,36 @@ def k2698(c):
             c.shot(f'K2698_code_xxul_{c.width}.png')
     # by hand: each of the five has its code written (red before: the four public ones silent, the one with no status written)
     c.eq(sorted(k for k, v in got.items() if v), ['XXH1', 'XXHB', 'XXHP', 'XXIN', 'XXUL'], str(got), what='codes written at zoom 10')
+    c.check_errors()
+
+
+# K2699: the end of the route LFXD set just above the « i » of the map library's attribution (bottom left), zoom 10: where LFXD's name is painted
+_K2699_AT = """() => { const S = window.__mp.S, m = S.map, el = S.mapEl.querySelector('.maplibregl-ctrl-attrib'), mr = S.mapEl.getBoundingClientRect();
+  if (!el) return null; const b = el.getBoundingClientRect(), want = { x: b.left + b.width / 2 - mr.left, y: b.top - mr.top - 6 }, q = m.project([0.40, 45.60]), c = m.project(m.getCenter());
+  m.jumpTo({ center: m.unproject([c.x + q.x - want.x, c.y + q.y - want.y]) }); return [Math.round(want.x), Math.round(want.y)] }"""
+
+
+@case('K2699', 'A label is never painted under a button floating over the Map, a forced one neither: the name of an end of the route (LFXD), its symbol just above the « i » '
+      'of the attribution, takes its other free place (above its symbol) — never under the « i »', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The relay, 23 Dec 2026, on K2697_vfr_z10_1280_v2.png (LFXD's name under the « i »): one rule for every label — never under a button set on the map (the right "
+           "column, the « i », the sheet's handle); it takes its other free place, else it is silent. The buttons are those the pass already keeps (keepOut, K2116)")
+def k2699(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2697_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what='the flight LFXC → LFXD is drawn in the VFR view')
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mp.S.map.jumpTo({ center: [0.40, 45.60], zoom: 10 }); return true }")
+    c.wait(1200)
+    at = c.js(_K2699_AT)
+    c.ok(at is not None, str(at), 'the « i » of the attribution is on the map')
+    c.wait(1500)
+    ctl = c.js(_K2116_CTL)
+    texts = [x for x in c.js(_CTL_TEXTS) if 'LFXD' in x['t']]
+    hit = lambda a, b: a['x0'] < b[2] and a['x1'] > b[0] and a['y0'] < b[3] and a['y1'] > b[1]
+    under = [x for x in texts if any(hit(x, b) for b in ctl)]
+    c.shot(f'K2699_lfxd_i_{c.width}.png')
+    # by hand: LFXD is written (above its symbol there is room) and no LFXD text touches a button (red before: painted on the « i »)
+    c.ok(bool(texts) and not under, str({'at': at, 'texts': texts, 'ctl': ctl}), 'LFXD is written, clear of every button', what='LFXD by the « i »')
     c.check_errors()
