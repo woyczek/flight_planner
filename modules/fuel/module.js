@@ -1570,8 +1570,8 @@ function ticks(min, max, n = 5) {
   for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(v);
   return out;
 }
-/** Courbes de la décision du niveau : carburant (trait plein) et temps (tirets) du trajet entier selon le niveau, partie
- *  extrapolée au-delà du plafond en pointillés, zone non tenable grisée, plafond, moins de carburant (rond), plus rapide
+/** Courbes de la décision du niveau : carburant (trait plein) et temps (tirets) du trajet entier selon le niveau, jamais au-delà du
+ *  plafond (l'ergonome, 23 déc. 2026 : un niveau au-dessus n'est pas chiffré), zone non tenable grisée, plafond, moins de carburant (rond), plus rapide
  *  (carré), niveau du plan (trait vertical) et devis réel du plan (losanges, avec les paliers de la route). Axe du
  *  carburant dans l'unité affichée. */
 function decisionSvg(C, box) {
@@ -1592,7 +1592,7 @@ function decisionSvg(C, box) {
     x = h => pl + h / D.xmax * (W - pl - pr),
     yf = v => pt + (1 - (v - fMin) / ((fMax - fMin) || 1)) * (H - pt - pb),
     yt = v => pt + (1 - (v - tMin) / ((tMax - tMin) || 1)) * (H - pt - pb),
-    ceil = S.C.perf.ceiling;
+    ceil = CEIL.ceilOf(C); // le trait rouge : le plafond de l'aéronef (ceiling.js), celui au-dessus duquel rien n'est chiffré
   /** Tracé d'une série (morceaux continus), réelle ou extrapolée. */
   const path = (y, k, ext) => {
     let d = '',
@@ -1619,8 +1619,8 @@ function decisionSvg(C, box) {
     ${tm.map(v => `<text x="${W - pr + 6}" y="${yt(v) + 4}" class="fu-time">${hmm(v)}</text>`).join('')}
     <text x="${pl - 6}" y="12" text-anchor="end" class="fu-fuel fu-unit">${esc(to)}</text>
     ${ceil < D.xmax ? `<line x1="${x(ceil)}" x2="${x(ceil)}" y1="${pt}" y2="${H - pb}" class="fu-ceil"/>` : ''}${AL.floorSvg(D, x, pt, H - pb, tt)}
-    <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/><path d="${path(yt, 'minutes', true)}" class="fu-line-t fu-ext"/>
-    <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/><path d="${path(yf, 'fuel', true)}" class="fu-line-f fu-ext"/>
+    <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/>
+    <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/>
     ${levelFt > 0 && levelFt <= D.xmax ? `<line x1="${x(levelFt)}" x2="${x(levelFt)}" y1="${pt}" y2="${H - pb}" class="fu-plan"/>` : ''}
     ${mk(D.best, 'fu-best')}${mk(D.fast, 'fu-fast', true)}
     ${prad ? `${dia(x(D.plan.h), yf(cf(D.plan.fuel)), prad)}${dia(x(D.plan.h), yt(D.plan.minutes), prad)}` : ''}
@@ -1836,7 +1836,6 @@ const STYLE = `
 [data-module="fuel"] .fu-plan{stroke:var(--sog-fg);stroke-width:2;stroke-dasharray:6 4}
 [data-module="fuel"] .fu-line-f{fill:none;stroke:var(--sog-chart-1);stroke-width:2.2}
 [data-module="fuel"] .fu-line-t{fill:none;stroke:var(--sog-chart-2);stroke-width:1.6;stroke-dasharray:5 4}
-[data-module="fuel"] .fu-ext{stroke-dasharray:1 4;opacity:.7}
 [data-module="fuel"] .fu-da{fill:none;stroke:var(--sog-chart-6);stroke-width:1;opacity:.7}
 [data-module="fuel"] .fu-step[hidden]{display:none}
 [data-module="fuel"] .fu-startnote:empty{display:none}
@@ -6629,10 +6628,12 @@ const ceilMotif = fl => {
 };
 /** SOG-0562 : le plafond de l'aéronef, en pieds (modules/fuel/ceiling.js, SOG-0674 : extrait de ce fichier). */
 const ceilOf = (C = S.C) => CEIL.ceilOf(C);
+/** Le type que nomment les lignes du plafond (sous le champ Niveau, la barre du résultat). */
+const ceilType = C => String(C?.sheet?.icao || C?.sheet?.type || S.flight?.aircraft?.type || '');
 /** SOG-0562 (l'ergonome) : sous le champ Niveau, la ligne du plafond (ceiling.js ceilLine) ; masquée sans elle. */
 function lvlCeil(C) {
   if (!S?.body) return;
-  const text = CEIL.ceilLine(C, +C?.levelFt || 0, String(C?.sheet?.icao || C?.sheet?.type || S.flight?.aircraft?.type || ''), tt);
+  const text = CEIL.ceilLine(C, +C?.levelFt || 0, ceilType(C), tt);
   setLine('lvlceil', said('reserve', text));
   setLine('lvlfloor', said('reserve', AL.floorLine(S.flight?.route?.constraints, TFL.floorFt(), +C?.levelFt || 0, tt))); // pris, dit
 }
@@ -8485,7 +8486,7 @@ function refresh(now = false) {
   // décision du niveau
   const dec = $('[data-dec]');
   // l'ergonome, 22 déc. 2026 : la phrase du devis est dite UNE fois, dans la barre du résultat ; ici rien (ni phrase, ni bouton) tant que le devis manque
-  if (!sheet || !q) dec.innerHTML = '';
+  if (!sheet || !q && !C.overCeil) dec.innerHTML = ''; // au-dessus du plafond : la décision reste, pour choisir un niveau dessous
   else if (!D) dec.innerHTML = `<p class="f-muted">${esc(tt(TX.reasons.short))}</p>`;
   else dec.innerHTML = decisionSvg(C, dec) + `<div class="fu-legend">
       ${D.best ? `<span><span class="f-dot" style="background:var(--sog-chart-3)"></span>${esc(tt(TX.leastFuel, { fl: flTxt(D.best.h), f: fuelTxt(D.best.fuel, unit) }))}</span>
@@ -8503,7 +8504,8 @@ function refresh(now = false) {
   // résultat collant (SOG-0048) ; sans base, pas de barre (lot B) ; sans aéronef non plus (le champ le dit)
   res.parentElement.hidden = !q && (nb || !sheet);
   // l'ergonome, 22 déc. 2026 : rien de choisi, rien de dit ; sinon UNE ligne « Pas de devis : {cause courte} », sans bouton (le geste est sur la ligne de l'aéronef)
-  if (!q) res.innerHTML = nb || !sheet ? '' : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc, true) || SG.noSheetHtml(C, tt, S, esc) ||
+  if (!q) res.innerHTML = nb || !sheet ? '' : C.overCeil ? `<span class="f-warn" data-overceil>${esc(CEIL.overLine(C, C.levelFt, ceilType(C), tt))}</span>` : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc, true) || SG
+    .noSheetHtml(C, tt, S, esc) ||
     `<span class="f-warn" data-nodistance>${esc(tt(SG.TX.quoteNoDistance))}</span>`;
   else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc,
     true); // le champ manquant nommé

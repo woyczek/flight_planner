@@ -6,7 +6,9 @@
 //   ceilMotif(C, fl, tt) → « au-dessus du plafond (FL…) » ou « » ; C : le devis de module.js (sheet, perf) ; tt(rangée, valeurs) : la
 //   traduction du module. ceilingsOf(C) → { declared, calc } (SOG-0674 : le plafond déclaré et la limite que le modèle calcule).
 //   profileCeilings(C) → { declaredCeilingFt?, climbLimitFt? } (ce que Carburant écrit dans profile du vol). TX : les textes (profCeil et
-//   profCalc : les mots du bord haut du profil vertical de la Carte, qui les importe d'ici : une seule source).
+//   profCalc : les mots du bord haut du profil vertical de la Carte, qui les importe d'ici : une seule source). overLine(C, levelFt, type, tt) →
+//   « Pas de devis : au-dessus du plafond du {type} (FL…). » (la barre du résultat : un niveau au-dessus du plafond n'est jamais chiffré,
+//   quote_calc.js) ou « ».
 
 export const TX = {
   lvlCeil: ['Au-dessus du plafond du {type} (FL{c}).', 'Above the ceiling of the {type} (FL{c}).',
@@ -26,6 +28,8 @@ export const TX = {
     'Über der berechneten Steiggrenze der {type} (FL{c}); angegebene Dienstgipfelhöhe: FL{d}.',
     'Por encima del límite de ascenso calculado del {type} (FL{c}); techo declarado: FL{d}.'
   ],
+  // la barre du résultat sans devis : les mots de sheet_gaps.js (« Pas de devis : … »), puis la ligne du plafond
+  noQuote: ['Pas de devis\u202f: {w}', 'No quote: {w}', 'Keine Berechnung: {w}', 'Sin cálculo: {w}'],
   rAboveCalc: ['au-dessus de la limite de montée calculée (FL{c})', 'above the calculated climb limit (FL{c})',
     'über der berechneten Steiggrenze (FL{c})', 'por encima del límite de ascenso calculado (FL{c})'
   ],
@@ -114,5 +118,14 @@ export function ceilMotif(C, fl, tt) {
   });
   return calc && fl * 100 > calc ? tt(TX.rAboveCalc, {
     c: fl3(calc)
+  }) : '';
+}
+
+/** L'ergonome (23 déc. 2026, point c) : la barre du résultat d'un niveau au-dessus du plafond — « Pas de devis : » et la ligne du plafond
+ *  (ceilLine), sa première lettre en minuscule ; « » sinon. */
+export function overLine(C, levelFt, type, tt) {
+  const l = ceilLine(C, levelFt, type, tt);
+  return l ? tt(TX.noQuote, {
+    w: l.charAt(0).toLowerCase() + l.slice(1)
   }) : '';
 }

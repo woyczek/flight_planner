@@ -12093,7 +12093,7 @@ _CEIL_WORDS = {
 
 @case('F314', 'A level above the CEILING of the aircraft is said, never refused: under the Level field « Au-dessus du plafond du C30J '
       '(FL200). » (typed, from an OFP or from the sheet), on the card of a route at that level « au-dessus du plafond (FL200) » in the line '
-      'of its reasons, nothing on a route under it; the computation still goes at the level asked',
+      'of its reasons, nothing on a route under it; the route computation still goes at the level asked, the quote is not figured (K2756)',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0562 (the user\'s first real validation: a BE9L filed at FL330, refused by the IFPS, ROUTE179 — the ceiling is in the '
       'catalogue, ignored by « Auto » and by a typed level; the ergonomist, 23 Nov: signal, never refuse); an invented sheet (ceiling '
@@ -12113,7 +12113,7 @@ def f314(c):
             d[1]['level'] = {'ft': 33000}
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     c.open('fuel', docs=proc_docs() + docs + [['aircraft/sheets/C30J.json', sheet, 'document']], airfields=True)
-    wait_quote(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000,
             what='the level above the ceiling said under the Level field (red before: nothing)')
@@ -12807,7 +12807,7 @@ def f330(c):
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     # FL590: under the declared ceiling, above what the model computes
     c.open('fuel', docs=docs_at(59000), airfields=True)
-    wait_quote(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
     line = norm(c.text(f'{FUEL} [data-lvlceil]') or '')
@@ -12824,7 +12824,7 @@ def f330(c):
     c.shot(f'F330_{c.design}_390_{c.lang}.png')
     # FL610: above the declared ceiling — the ceiling of the sheet
     c.open('fuel', docs=docs_at(61000), airfields=True)
-    wait_quote(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
     c.eq(norm(c.text(f'{FUEL} [data-lvlceil]') or ''), W[2], 'above the declared ceiling: the ceiling the sheet declares', what='declared')
@@ -23456,3 +23456,48 @@ def k2866(c):
     for words in ('téléchargement en cours', 'sont maintenant sur ce poste', 'a refusé la demande', 'n’a pas pu être lu', 'la prise automatique n’a pas abouti'):
         c.ok(words not in (c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts]')") or ''), words, f'the screen does not say « {words} »')
     _k2600_shot(c, f'{FUEL} [data-routealts] [data-rnorad]', f'K2866_off_{c.width}_fr.png')
+
+
+# c. a level above the aircraft's ceiling: said, never calculated; the decision curve stops at the ceiling (the red line)
+_K2756_SHEET = dict(_K8_SHEET, id='XT02', cruise=dict(_K8_SHEET['cruise'], ceilingFt=25000))
+_K2756_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+  const d = M.querySelector('[data-dec]'), pick = d?.querySelector('[data-pick]'), ceil = d?.querySelector('line.fu-ceil'), line = M.querySelector('[data-lvlceil]');
+  const x = h => +pick.dataset.x0 + h / +pick.dataset.max * (+pick.dataset.x1 - +pick.dataset.x0);
+  const beyond = pick ? [...d.querySelectorAll('path.fu-line-f, path.fu-line-t')].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || [])
+    .map(s => +s.split(',')[0]).filter(v => v > x(25000) + 0.5).length : null;
+  return { tiles: M.querySelectorAll('.fu-result .f-tiles b').length, res: n(M.querySelector('.fu-result [data-res]')?.textContent),
+    line: line && !line.closest('[hidden]') ? n(line.textContent) : null, ceilX: ceil ? Math.round(+ceil.getAttribute('x1')) : null,
+    x25: pick ? Math.round(x(25000)) : null, beyond } }"""
+
+
+@case('K2756', 'Fuel, a level above the aircraft\'s ceiling is SAID and never calculated: no figure in the result bar (« Pas de devis : au-dessus du plafond… »), the line '
+      'under the Level field says it; the red line of the decision chart is the ceiling of the type, and the curves are not drawn beyond it', 'K', tags=('fuel',),
+      designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026), point c: a quote figured at FL300 for an aircraft whose ceiling is FL250 (the climb stopped at the '
+           'ceiling, the cruise counted at FL300) is a wrong figure; an invented sheet (ceiling 25 000 ft), LFXC → LFXD')
+def k2756(c):
+    docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT02.json', _K2756_SHEET, 'document'] for d in k8_docs(20000)]
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT02'
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='the level decision drawn')
+    g = c.js(_K2756_READ)
+    c.ok(g['tiles'] > 0, g, 'at FL200 the quote has its figures')
+    c.eq(g['ceilX'], g['x25'], 'the red line of the decision chart is the ceiling of the type, 25 000 ft', what='red line')
+    c.eq(g['beyond'], 0, 'no point of the curves beyond the ceiling (red before: the extrapolated part, dotted, past the red line)', what='curves beyond')
+    to_step(c, 0)
+    k8_type(c, 'fl', '300')
+    cf_doc(c, lambda d: d['level']['ft'] == 30000, 'FL300 written as typed (said, never refused)')
+    c.wait(800)
+    g = c.js(_K2756_READ)
+    c.eq(g['line'], 'Au-dessus du plafond du C30J (FL250).', 'the line under the Level field says the ceiling', what='line')
+    c.eq(g['tiles'], 0, 'no figure at FL300 (red before: a block, a trip and a time figured above the ceiling)', what='tiles')
+    c.eq(g['res'], 'Pas de devis : au-dessus du plafond du C30J (FL250).', 'the result bar says why there is no quote', what='result bar')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2756_{c.design}_{c.width}_{c.lang}_plafond.png')
+    k8_type(c, 'fl', '240')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=10000, what='under the ceiling, the quote is figured again')
+    c.check_errors()
