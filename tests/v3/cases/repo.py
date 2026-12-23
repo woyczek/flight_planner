@@ -8521,7 +8521,9 @@ def i107(c):
     pd = importlib.import_module('publish_dist')
     tracked = set(c.git('ls-files')[1].splitlines())
     named = pd.named_tools()
-    files = {p: pd.trimmed(p, (c.root / p).read_bytes()) for p in tracked if pd.listed(p, named) and not pd.forbidden(p) and (c.root / p).is_file()}
+    images, refused = pd.design_images({p: '100644' for p in tracked if p.startswith('frame/design/')}, lambda p: (c.root / p).read_bytes())  # the images a delivered design sheet cites
+    c.eq(refused, [], 'the design sheets of this tree cite only images the rule delivers', what='design images')
+    files = {p: pd.trimmed(p, (c.root / p).read_bytes()) for p in tracked if pd.listed(p, named, images) and not pd.forbidden(p) and (c.root / p).is_file()}
     whole = files[pd.BUNDLE]
     files[pd.BUNDLE] = pd.docs_bundle(files)  # what the archive holds: the help bundle of the shipped documents only
     got = pd.check_package(files, tracked)

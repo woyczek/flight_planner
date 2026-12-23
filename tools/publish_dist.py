@@ -54,7 +54,7 @@ ALLOW = (
     'frame/*.js frame/*.css frame/*.html frame/*.webmanifest frame/lib/*.js frame/store/*.js frame/settings/*.js frame/settings/help/*.md frame/satview/*.js frame/satview/*.css '
     'frame/help/*.js frame/help/*.json frame/help/*.fr.md frame/help/*.en.md frame/help/*.de.md frame/help/*.es.md '
     'frame/help/tutorial/*.fr.md frame/help/tutorial/*.en.md frame/help/tutorial/*.de.md frame/help/tutorial/*.es.md frame/help/tutorial/img/*.png frame/help/manual/img/*.png '  # les images du manuel (Frame f2f35508c8) : shots.json et capture.py restent hors du paquet
-    'frame/design/*.css frame/design/aqua/*.webp frame/design/aqua/day/*.webp frame/design/aqua/night/*.webp '
+    'frame/design/*.css '  # les images d'un design ne sont PAS nommées ici : design_images() livre celles que sa feuille cite
     'frame/aerodb/*.js frame/aerodb/*.css frame/aerodb/*.json frame/aerodb/sources/*.json frame/aerodb/build/headless.html frame/aerodb/build/headless.js '
     'modules/*/*.js modules/*/*.yaml modules/*/families/*.js modules/*/lib/*.js modules/*/lib/*.css modules/*/help/*.md '
     'shared/*.js shared/*.css shared/carto/*.js shared/carto/*.css shared/carto/villes_geonames.csv '
@@ -152,8 +152,9 @@ def is_lfs_pointer(data):
     return data.startswith(LFS_HEAD) and len(data) < 1024
 
 
-def listed(path, named):
-    return path not in ABSENT_FILES and (path in named or any(matches(path, x) for x in ALLOW))
+def listed(path, named, extra=()):
+    """extra : les chemins que livre une règle et non un motif (design_images) ; ils passent par le même contrôle que le reste."""
+    return path not in ABSENT_FILES and (path in named or path in extra or any(matches(path, x) for x in ALLOW))
 
 
 INSTALLED_MARK = 'installed.txt'      # the marker an installer lays beside the launcher (tools/state_roots.py): the zip never carries it, the zip form is the one without it
@@ -163,6 +164,60 @@ def forbidden(path):
     parts = path.split('/')
     return (path == INSTALLED_MARK or path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT) or trial_modules.is_trial(path)  # les modules d'essai : tools/trial_modules.py
             or parts[-1] in ('config.json', '.env') and not path.startswith('tools/data_template/'))
+
+
+# ---- les images d'un design : celles que sa feuille de style cite, sous frame/design/<design>/ (23 déc. 2026, l'ergonome : une règle, pas une seconde liste de noms)
+DESIGN_DIR, DESIGN_IMAGE_EXT, DESIGN_IMAGE_MAX = 'frame/design/', ('.webp', '.png'), 2 * 1024 * 1024  # jamais .svg ni .html (ils peuvent porter un script) ; 2 Mio l'image (un panneau fait ~60 Kio)
+CSS_COMMENT = re.compile(r'/\*.*?\*/', re.S)
+CSS_FONT_FACE = re.compile(r'@font-face\s*\{[^}]*\}', re.I)  # les polices (shared/fonts) sont déjà dans ALLOW : hors du périmètre de la règle
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)""", re.I)
+DESIGN_ADDRESS = re.compile(r'[A-Za-z0-9_./-]+')  # ni schéma, ni « : », ni « \\ », ni « % », ni espace : une adresse relative simple
+
+
+def declared_size(data):
+    """La taille de l'image : celle que déclare un pointeur Git LFS (objet absent du magasin local), sinon les octets."""
+    m = is_lfs_pointer(data) and re.search(rb'(?m)^size (\d+)$', data)
+    return int(m.group(1)) if m else len(data)
+
+
+def design_images(entries, read):
+    """Ce que livre un design : les images que sa feuille frame/design/<nom>.css cite (hors commentaires et @font-face), et frame/design/<nom>/CREDITS.md s'il existe.
+    entries : { chemin : mode git } des fichiers de l'arbre à livrer ('120000' : un lien) ; read(chemin) : ses octets. Rend (chemins livrés, refus). Un refus (adresse non
+    relative simple, hors du dossier du design, extension autre que .webp / .png, image absente, lien, dossier, trop grosse) arrête la construction : rien n'est livré en silence.
+    Une feuille sans dossier du même nom, ou sans url(), ne livre rien ; un dossier sans feuille non plus ; « url(#x) » ne cite aucun fichier."""
+    out, refused = set(), []
+    for sheet in sorted(p for p in entries if re.fullmatch(re.escape(DESIGN_DIR) + r'[^/]+\.css', p)):
+        folder = f'{DESIGN_DIR}{sheet[len(DESIGN_DIR):-4]}/'
+        text = CSS_FONT_FACE.sub('', CSS_COMMENT.sub('', read(sheet).decode('utf-8', 'replace')))
+        for m in CSS_URL.finditer(text):
+            ref = next(g for g in m.groups() if g is not None).strip()
+            if ref.startswith('#'):
+                continue
+            ref = re.split(r'[?#]', ref, 1)[0]
+            path = posixpath.normpath(posixpath.join(DESIGN_DIR, ref)) if ref else ''
+            if not DESIGN_ADDRESS.fullmatch(ref) or ref.startswith('/') or '//' in ref:
+                why = 'adresse non permise'
+            elif '..' in ref.split('/') or not path.startswith(folder):
+                why = 'image citée hors du dossier du design'
+            elif not path.lower().endswith(DESIGN_IMAGE_EXT):
+                why = 'extension non livrée (.webp et .png seulement)'
+            elif path not in entries:
+                why = 'dossier, pas une image' if any(e.startswith(path + '/') for e in entries) else 'image absente du dépôt'
+            elif entries[path] not in ('100644', '100755'):
+                why = 'lien, pas un fichier ordinaire'
+            elif declared_size(read(path)) > DESIGN_IMAGE_MAX:
+                why = f'image trop grosse (plus de {DESIGN_IMAGE_MAX} octets)'
+            else:
+                out.add(path)
+                continue
+            refused.append(f'{sheet} : image citée refusée, {why} : {ref or "(vide)"}')
+        credits = folder + 'CREDITS.md'  # les attributions voyagent avec les images (comme shared/textures/CREDITS.md)
+        if credits in entries:
+            if entries[credits] in ('100644', '100755'):
+                out.add(credits)
+            else:
+                refused.append(f'{credits} : lien, pas un fichier ordinaire')
+    return out, sorted(set(refused))
 
 
 BUNDLE, BUNDLE_HEAD = 'apps/aide/docs_bundle.js', 'window.DOC_BUNDLE = '
@@ -201,7 +256,8 @@ def docs_bundle(docs):
 def check_package(files, tracked):
     """files : { chemin : octets } du paquet ; tracked : les chemins suivis au ref. Rend la liste des refus (vide : le paquet s'écrit)."""
     named = named_tools()
-    out = [f'hors liste : {p}' for p in files if not listed(p, named)]
+    images, refused = design_images({p: '100644' for p in files}, files.__getitem__)  # la règle relue sur l'archive finie : ce qu'elle livre passe, le reste est hors liste
+    out = list(refused) + [f'hors liste : {p}' for p in files if not listed(p, named, images)]
     out += [f'interdit : {p}' for p in files if forbidden(p)]
     out += [f'pointeur LFS dans le paquet (l’image réelle manque) : {p}' for p in files if is_lfs_pointer(files[p])]
     out += [f'écran que l’archive ne porte pas : {p}' for p in files if p in ABSENT_FILES]
@@ -358,10 +414,10 @@ def entries(tag):
     return out
 
 
-def selection(every):
-    """Le plan de l'archive : parmi les (chemin, mode, sha) d'un ref, ceux que la liste blanche emporte."""
+def selection(every, images=()):
+    """Le plan de l'archive : parmi les (chemin, mode, sha) d'un ref, ceux que la liste blanche emporte, et `images` : les images que livre la règle des designs (design_images)."""
     named = named_tools()
-    return [(p, m, h) for p, m, h in every if listed(p, named) and not forbidden(p)]
+    return [(p, m, h) for p, m, h in every if listed(p, named, images) and not forbidden(p)]
 
 
 # la clé `route_core` de version.json (Sécurisation, 25 déc. 2026, A1-A3) : { nom de système : sha256 du module compilé }, calculée par le job de version à partir des octets construits
@@ -396,7 +452,15 @@ def build(version, tag, out_zip, route_core=None):
     store = lfs_store()
     every = entries(tag)
     tracked = {path for path, _, _ in every}
-    files = selection(every)
+    shas = {path: sha for path, _, sha in every}
+
+    def read(path):  # l'objet réel d'un pointeur LFS s'il est dans le magasin local, sinon le pointeur (sa taille déclarée suffit à la règle)
+        data = git('cat-file', 'blob', shas[path], binary=True)
+        return (is_lfs_pointer(data) and lfs_object(data, store)) or data
+    images, refused = design_images({path: mode for path, mode, _ in every}, read)
+    if refused:
+        raise SystemExit(f'archive non écrite : {len(refused)} refus\n  ' + '\n  '.join(refused[:60]))
+    files = selection(every, images)
     when = time.localtime(int(git('log', '-1', '--format=%ct', tag).strip()))[:6]  # date du commit tagué
     missing, buf = [], io.BytesIO()
     # les fichiers du tag sont d'abord extraits dans un dossier temporaire : les empreintes de livraison (?v=…) se

@@ -11469,3 +11469,181 @@ def k3404(c):
         AF.get, AF.enr51_pages = saved_get, saved_pages
     c.eq(sent, {**{k: ({'fr': {'failed': k}}, k, False) for k in closed}, 'unknown': ({'fr': {'failed': 'read'}}, 'read', False), 'no code': (None, None, False)},
          'each code reaches `routes.fr.failed` (a code out of the list is `read`), nothing of the exception reaches the view or the answer, a failure without code says nothing of the France routes', what='base/fetch')
+
+
+def _dimg_tree(tmp, files, links=()):
+    """Writes `files` ({path: bytes}) under a throw-away folder; returns (entries, read) as tools/publish_dist.design_images wants them: the git mode of every path (a link is forged:
+    Windows may not create one) and a reader of the bytes."""
+    for rel, data in files.items():
+        full = Path(tmp, *rel.split('/'))
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_bytes(data)
+    entries = {rel: ('120000' if rel in links else '100644') for rel in files}
+    return entries, lambda rel: Path(tmp, *rel.split('/')).read_bytes()
+
+
+def _dimg_sheet(*refs):
+    return ('/* the cited images of the design */\n' + '\n'.join(f'.a{i} {{ background: {r}; }}' for i, r in enumerate(refs))).encode('utf-8')
+
+
+@case('K2730', 'Delivery (BUGS, 23 Dec 2026): the images of a design that leaves are the ones its style sheet cites, under frame/design/<design>/ (tools/publish_dist.py, design_images): three cited images '
+               '(one in day/, one in night/) and the CREDITS.md leave; an image beside them that no rule cites, a .svg and the image of a comment do not',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist, 23 Dec 2026: no second list of names copied by hand; ONE rule, the images a delivered design cites. Red before: flightlog.css left without its 17 images')
+def k2730(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    d = 'frame/design/invente-design'
+    sheet = (b'/* url("invente-design/commented.webp") is a comment: not cited, not required */\n'
+             b'@font-face { font-family: x; src: url(../../shared/fonts/invente.woff2); }\n'
+             b'.a { background: url("invente-design/one.webp") center/256px; }\n'
+             b'.b { --p: url( \'invente-design/day/two.webp\' ); }\n'
+             b'.c { --q: url(invente-design/night/three.png?v=0); }\n'
+             b'.d { filter: url(#blur); }\n')
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': b'1', f'{d}/day/two.webp': b'2', f'{d}/night/three.png': b'3', f'{d}/CREDITS.md': b'credits',
+                 f'{d}/unlisted.webp': b'u', f'{d}/day/vector.svg': b'<svg onload="1"/>', f'{d}/commented.webp': b'c', 'frame/design/other.css': b'.x { color: red; }'}
+        entries, read = _dimg_tree(tmp, files)
+        got, refused = pd.design_images(entries, read)
+    c.eq(refused, [], 'a clean sheet: no refusal', what='refused')
+    c.eq(sorted(got), sorted([f'{d}/one.webp', f'{d}/day/two.webp', f'{d}/night/three.png', f'{d}/CREDITS.md']), 'the three cited images and the CREDITS.md, nothing else of the folder', what='delivered')
+    named = pd.named_tools()
+    c.eq([pd.listed(p, named, got) for p in (f'{d}/one.webp', f'{d}/day/two.webp', f'{d}/night/three.png', f'{d}/CREDITS.md')], [True] * 4, 'the white list lets the delivered ones through', what='listed')
+    c.eq([pd.listed(p, named, got) for p in (f'{d}/unlisted.webp', f'{d}/day/vector.svg', f'{d}/commented.webp')], [False] * 3, 'a .webp no rule cites, a .svg and the image of a comment stay out', what='not listed')
+    c.ok(not any(pd.matches('frame/design/invente-design/day/two.webp', x) for x in pd.ALLOW), '', 'no pattern of ALLOW names the images of a design: only the rule does')
+
+
+@case('K2731', 'Delivery (BUGS, 23 Dec 2026): a design sheet that cites an image the rule refuses (`..`, `//`, a scheme, `data:`, a backslash, a percent escape, an absolute path, .svg / .gif / .html, another folder) '
+               'stops the build with a clear sentence and writes nothing (tools/publish_dist.py, design_images and build)',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist, 23 Dec 2026: an image cited outside the folder of the design is not delivered and the build FAILS (« image citée hors du dossier du design »), never in silence')
+def k2731(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    d = 'frame/design/invente-design'
+    bad = {'parent': ('invente-design/../x.webp', 'hors du dossier du design'), 'above': ('../x.webp', 'hors du dossier du design'), 'other folder': ('autre/a.webp', 'hors du dossier du design'),
+           'sibling folder': ('invente-design-2/a.webp', 'hors du dossier du design'),
+           'protocol-relative': ('//evil.test/a.webp', 'adresse non permise'), 'http': ('http://evil.test/a.webp', 'adresse non permise'), 'data': ('data:image/webp;base64,AAAA', 'adresse non permise'),
+           'backslash': ('invente-design\\a.webp', 'adresse non permise'), 'percent': ('invente-design/%2e%2e/a.webp', 'adresse non permise'), 'absolute': ('/frame/design/invente-design/a.webp', 'adresse non permise'),
+           'svg': ('invente-design/a.svg', 'extension'), 'gif': ('invente-design/a.gif', 'extension'), 'html': ('invente-design/a.html', 'extension'), 'empty': ('', 'adresse non permise')}
+    seen = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {f'{d}/a.webp': b'1', f'{d}/a.svg': b'<svg/>', f'{d}/a.gif': b'g', f'{d}/a.html': b'<p>', 'frame/design/autre/a.webp': b'1', 'frame/design/invente-design-2/a.webp': b'1', 'frame/x.webp': b'1'}
+        for what, (ref, word) in bad.items():
+            entries, read = _dimg_tree(tmp, {**files, 'frame/design/invente-design.css': _dimg_sheet(f'url("{ref}")')})
+            got, refused = pd.design_images(entries, read)
+            seen[what] = (len(refused), all('image citée' in x and 'invente-design.css' in x for x in refused) and any(word in x for x in refused), sorted(got - {f'{d}/CREDITS.md'}))
+    c.eq({k: v[:2] for k, v in seen.items()}, {k: (1, True) for k in bad}, 'each forbidden form gives exactly one refusal that names the sheet and says why', what='refusals')
+    c.eq({k: v[2] for k, v in seen.items() if v[2]}, {}, 'a refused citation delivers nothing', what='nothing delivered')
+    # the build: stops before the archive is written
+    written = []
+    saved = (pd.git, pd.entries, pd.lfs_store)
+    blobs = {'s1': _dimg_sheet('url("../../x.webp")'), 's2': b'x'}
+    pd.git = lambda *a, binary=False: blobs[a[2]] if a[:2] == ('cat-file', 'blob') else ''
+    pd.entries = lambda tag: [('frame/design/invente-design.css', '100644', 's1'), ('frame/x.webp', '100644', 's2')]
+    pd.lfs_store = lambda: 'nowhere'
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'out', 'x.zip')
+            try:
+                pd.build('9.9.9', 'HEAD', out)
+                raised = ''
+            except SystemExit as e:
+                raised = str(e)
+            written = os.listdir(tmp)
+    finally:
+        pd.git, pd.entries, pd.lfs_store = saved
+    c.ok('archive non écrite' in raised and 'image citée hors du dossier du design' in raised, raised[:200], 'the build stops with the clear sentence')
+    c.eq(written, [], 'nothing was written (no folder, no archive)', what='written')
+
+
+@case('K2732', 'Delivery (BUGS, 23 Dec 2026): a cited image that is absent from the tree, a link, a folder, one over the bound (DESIGN_IMAGE_MAX) or a Git LFS pointer that declares more stops the build '
+               '(tools/publish_dist.py, design_images); one at the bound passes',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist, 23 Dec 2026: a cited image absent from the repository breaks the sheet at the user: the build fails; ordinary file only, size bounded')
+def k2732(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    d = 'frame/design/invente-design'
+    top = pd.DESIGN_IMAGE_MAX
+    cases = {'absent': ({}, (), 'absente'), 'link': ({f'{d}/a.webp': b'1'}, (f'{d}/a.webp',), 'lien'), 'folder': ({f'{d}/a.webp/inner.txt': b'1'}, (), 'dossier'),
+             'too big': ({f'{d}/a.webp': b'0' * (top + 1)}, (), 'trop grosse'), 'pointer': ({f'{d}/a.webp': b'version https://git-lfs.github.com/spec/v1\noid sha256:' + b'a' * 64 + b'\nsize %d\n' % (top + 1)}, (), 'trop grosse'),
+             'at the bound': ({f'{d}/a.webp': b'0' * top}, (), None)}
+    seen = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for what, (files, links, word) in cases.items():
+            sub = os.path.join(tmp, what.replace(' ', '_'))
+            entries, read = _dimg_tree(sub, {**files, 'frame/design/invente-design.css': _dimg_sheet('url("invente-design/a.webp")')}, links)
+            got, refused = pd.design_images(entries, read)
+            seen[what] = (len(refused), word is None or all(word in x and 'image citée' in x for x in refused), f'{d}/a.webp' in got)
+    c.eq(seen, {'absent': (1, True, False), 'link': (1, True, False), 'folder': (1, True, False), 'too big': (1, True, False), 'pointer': (1, True, False), 'at the bound': (0, True, True)},
+         'absent, link, folder, too big (also by the size a pointer declares): one refusal and nothing delivered; at the bound: delivered', what='cases')
+    saved = (pd.git, pd.entries, pd.lfs_store)
+    pd.git = lambda *a, binary=False: _dimg_sheet('url("invente-design/a.webp")') if a[:2] == ('cat-file', 'blob') else ''
+    pd.entries = lambda tag: [('frame/design/invente-design.css', '100644', 's1')]
+    pd.lfs_store = lambda: 'nowhere'
+    try:
+        try:
+            pd.build('9.9.9', 'HEAD', os.path.join(tempfile.gettempdir(), 'k2732-never-written', 'x.zip'))
+            raised = ''
+        except SystemExit as e:
+            raised = str(e)
+    finally:
+        pd.git, pd.entries, pd.lfs_store = saved
+    c.ok('archive non écrite' in raised and 'absente' in raised, raised[:200], 'the build stops on a cited image that the tree does not hold')
+
+
+@case('K2733', 'Delivery (BUGS, 23 Dec 2026): Aqua goes through the same rule — the three hand-written patterns are gone from ALLOW and, for the real frame/design/aqua.css of this tree, the rule delivers EXACTLY '
+               'the files the old patterns delivered, plus aqua/CREDITS.md (tools/publish_dist.py)',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist, 23 Dec 2026: Aqua passes by the same rule and its hand-written list disappears; no regression of what leaves')
+def k2733(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    old = ('frame/design/aqua/*.webp', 'frame/design/aqua/day/*.webp', 'frame/design/aqua/night/*.webp')  # the rule that was written by hand, copied here
+    c.eq([x for x in pd.ALLOW if 'design/aqua' in x or x.startswith('frame/design/*/')], [], 'no pattern of ALLOW names a design folder any more', what='allow')
+    tracked = set(c.git('ls-files')[1].splitlines())
+    design = sorted(p for p in tracked if p.startswith('frame/design/') and (c.root / p).is_file())
+    got, refused = pd.design_images({p: '100644' for p in design}, lambda p: (c.root / p).read_bytes())
+    c.eq(refused, [], 'the real design sheets of this tree: no refusal', what='refused')
+    was = {p for p in tracked if any(pd.matches(p, x) for x in old)}
+    now = {p for p in got if p.startswith('frame/design/aqua/')}
+    c.ok(len(was) >= 15, len(was), 'the old rule delivered the brushed tile and the 14 panels')
+    c.eq(sorted(now - {'frame/design/aqua/CREDITS.md'}), sorted(was), 'the images the rule delivers are exactly the ones the old patterns delivered', what='aqua images')
+    c.ok('frame/design/aqua/CREDITS.md' in now and 'frame/design/aqua/CREDITS.md' in tracked, '', 'the attributions travel with the images')
+    c.eq(sorted(p for p in got if not p.startswith(('frame/design/aqua/', 'frame/design/flightlog/'))), [], 'no other design folder delivers anything it does not cite', what='others')
+
+
+@case('K2734', 'Delivery (BUGS, 23 Dec 2026): check_package reads the finished archive again and lets through exactly what the rule delivers: the cited images and CREDITS.md pass, a .webp of the same folder '
+               'that no sheet cites is refused as off the list, a cited image missing from the archive is said (tools/publish_dist.py)',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist, 23 Dec 2026: check_package accepts what the rule delivers and refuses the rest, by the same control as the white list, without weakening « hors liste »')
+def k2734(c):
+    import importlib
+    import zipfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    d = 'frame/design/invente-design'
+    sheet = _dimg_sheet('url("invente-design/one.webp")', 'url("invente-design/day/two.webp")')
+    ship = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': b'1', f'{d}/day/two.webp': b'2', f'{d}/CREDITS.md': b'credits'}
+    mine = lambda out: [x for x in out if 'invente-design' in x]
+    with tempfile.TemporaryDirectory() as tmp:
+        forged = os.path.join(tmp, 'forged.zip')
+        with zipfile.ZipFile(forged, 'w') as z:
+            for p, data in {**ship, f'{d}/uncited.webp': b'u'}.items():
+                z.writestr(f'xplane-web-suite-9.9.9/{p}', data)
+        with zipfile.ZipFile(forged) as z:  # what is read back from a finished archive
+            back = {n.split('/', 1)[1]: z.read(n) for n in z.namelist()}
+    tracked = set(back)
+    c.eq(mine(pd.check_package(dict(ship), set(ship))), [], 'what the rule delivers passes the control of the finished archive', what='accepted')
+    out = mine(pd.check_package(back, tracked))
+    c.eq(out, [f'hors liste : {d}/uncited.webp'], 'the forged archive: the uncited .webp of the same folder is refused as off the list, nothing else is', what='forged')
+    out = mine(pd.check_package({p: v for p, v in ship.items() if p != f'{d}/day/two.webp'}, set(ship)))
+    c.ok(len(out) == 1 and 'absente' in out[0] and 'image citée' in out[0], out, 'a cited image missing from the archive is said')
+    out = mine(pd.check_package({**ship, f'{d}/vector.svg': b'<svg/>', 'frame/design/other.webp': b'x'}, set(ship)))
+    c.eq(out, [f'hors liste : {d}/vector.svg'], 'a .svg of the folder is off the list', what='svg')
+    c.ok(any(x == 'hors liste : frame/design/other.webp' for x in pd.check_package({**ship, 'frame/design/other.webp': b'x'}, set(ship))), '', 'an image beside the sheets, in no design folder, is off the list')
