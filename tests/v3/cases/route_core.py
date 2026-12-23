@@ -1146,3 +1146,103 @@ def k2619(c):
     c.eq(diffs[:2], [], f'the same links as the former computation, for {ends} ends of tracks', what='identical')
     c.ok(max(finals) <= 50 and sum(finals) * 20 < sum(band), (max(finals), sum(finals), sum(band)), 'the exact distance for the finalists only (at most 50 by end, less than a twentieth of the band)',
          'distance computed for the finalists only', what='finalists')
+
+
+# ------------------------------------------------------------------------------------------------------------------- K2529 : une seule copie des jeux, la reprise d'une lecture d'office
+@case('K2529', 'The verb sets of the launcher are loaded ONCE (tools/regen_jobs.py load_verbs): every verb of REGISTRY lives in the module `regen.<set>` that regen_auto, '
+      'base_cycle and the follow-up of a job import, and no second copy `regen_<set>` exists — so the mark « reading » of an automatic read of the procedures is cleared '
+      'by the end of the job: an automatic read of A that gives way to a gesture on B RESUMES after B, where it was, says « waiting » meanwhile (never absent nor an error), '
+      'and asks no address that already answered',
+      'K', static=True, tags=('launcher',),
+      rule='The ergonomist, 23 Dec 2026: « un GESTE passe devant une lecture d\'office ; la lecture d\'office de A reprend après, là où elle en était, sans redemander une adresse '
+           'qui a répondu ; pendant l\'attente, A reste « en attente » à l\'écran » ; BUGS: « une seule copie du module pour tout le lanceur »')
+def k2529(c):
+    import email.message
+    import io
+    import tempfile
+    import threading
+    import time
+    import urllib.parse
+    import urllib.request
+    import urllib.response
+    from pathlib import Path
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    J.load_verbs()
+    sets = sorted(p.stem for p in (ROOT / 'tools' / 'regen').glob('*.py') if not p.stem.startswith('_'))
+    wrong = sorted({f.__module__ for f, _ in J.REGISTRY.values() if f.__module__.startswith('regen') and f.__module__ not in ('regen_jobs',)
+                    and not (f.__module__.startswith('regen.') and sys.modules.get(f.__module__) is sys.modules.get('regen.' + f.__module__.split('.', 1)[1]))})
+    copies = sorted(m for m in sys.modules if m in {f'regen_{s}' for s in sets})
+    c.eq((wrong, copies), ([], []), 'every verb lives in regen.<set>, and no second copy regen_<set> is loaded', what='one copy')
+    # the resume, through the real launcher (Jobs, proc/eaip-fetch, Reception) and a fake SIA in the process
+    import proc_ead
+    import proc_sia
+    sia, log, lk, t0 = 'www.sia.aviation-civile.gouv.fr', [], threading.Lock(), time.perf_counter()
+
+    def codes(icao):
+        return [f'AD_2_{icao}_DATA_0{i}.pdf' for i in (1, 2)] + [f'AD_2_{icao}_DATA_SID_RWY{k:02d}_RNAV_CODE_01.pdf' for k in range(1, 5)]
+
+    def https_open(handler, req):
+        parts = urllib.parse.urlsplit(req.full_url)      # the TARGET (the closed proxy door of the bench is req.host), never contacted
+        host, method, path = (parts.hostname or '').lower(), req.get_method(), parts.path
+        if host != sia:
+            raise OSError(f'case: host refused {host}')
+        if method == 'HEAD':
+            body = b''
+        elif 'Atlas-VAC' in path:
+            body = b'<a href="AD-2.LFXC.pdf"><a href="AD-2.LFXD.pdf">'
+        elif path.endswith('.html'):
+            icao = path.split('FR-AD-2.')[1][:4] if 'FR-AD-2.' in path else 'LFXC'
+            body = ''.join(f'<a href="../Cartes/{icao}/{n}">{n}</a>' for n in codes(icao)).encode()
+        else:
+            body = b'%PDF-1.4 ' + path.rsplit('/', 1)[-1].encode()
+        time.sleep(0.15)
+        with lk:
+            log.append(f'{method} {path}')
+        h = email.message.Message()
+        h['Content-Length'] = str(len(body))
+        r = urllib.response.addinfourl(io.BytesIO(body), h, req.full_url, 200)
+        r.msg = 'OK'
+        return r
+    rows = [p.read_text(encoding='utf-8').splitlines() for p in sorted((ROOT / 'frame/aerodb/test/fixtures/eaip/LFBD').glob('*.rows.txt'))]
+
+    def parse(path, *a, **k):
+        time.sleep(0.25)
+        return [rows[hash(str(path)) % len(rows)]]
+    saved = urllib.request.HTTPSHandler.https_open, proc_sia.all_pages_rows, proc_sia.iac_pages_rows
+    urllib.request.HTTPSHandler.https_open, proc_sia.all_pages_rows, proc_sia.iac_pages_rows = https_open, parse, parse
+    td = Path(tempfile.mkdtemp())
+    (td / 'data').mkdir()
+    jobs = J.Jobs(J.REGISTRY, {'data': str(td / 'data'), 'secrets': str(td / 's')}, min_gap={})
+    seen = {'A': [], 'B': []}
+
+    def follow(tag, jid, end):
+        while time.time() < end:
+            v = jobs.view(jid) or {}
+            word = (v.get('state'), bool(v.get('queued')), ((v.get('result') or {}).get('reason')))
+            if not seen[tag] or seen[tag][-1] != word:
+                seen[tag].append(word)
+            if v.get('resumedAs'):
+                jid = v['resumedAs']
+                continue
+            if v.get('state') not in ('running', 'waiting', None) and not v.get('queued') and (v.get('result') or {}).get('reason') != 'yielded' or v.get('gaveUp'):
+                return v
+            time.sleep(0.05)
+        return {}
+    try:
+        a = jobs.start('proc', 'eaip-fetch', {'icao': 'LFXC'}, author='TST', page_auto=True)
+        time.sleep(1.2)
+        b = jobs.start('proc', 'eaip-fetch', {'icao': 'LFXD'}, author='TST')
+        end = time.time() + 60
+        vb = follow('B', b.get('job'), end) if b.get('ok') else {}
+        va = follow('A', a.get('job'), end) if a.get('ok') else {}
+    finally:
+        urllib.request.HTTPSHandler.https_open, proc_sia.all_pages_rows, proc_sia.iac_pages_rows = saved
+    again = sorted({p for p in log if log.count(p) > 1})
+    a_words = {w for w in seen['A'] if w[0] in ('error',) or w[2] not in (None, 'yielded')}
+    c.eq({'A started': a.get('ok'), 'B started': b.get('ok'), 'B done': (vb.get('result') or {}).get('ok'), 'A gave way': ('cancelled', True, 'yielded') in seen['A'],
+          'A resumed and done': (va.get('result') or {}).get('ok'), 'A never an error': sorted(a_words, key=str), 'asked again': again},
+         {'A started': True, 'B started': True, 'B done': True, 'A gave way': True, 'A resumed and done': True, 'A never an error': [], 'asked again': []},
+         'the gesture on B passes; A says « waiting » (queued), resumes after B, ends done, and no address is asked twice', what='resume')

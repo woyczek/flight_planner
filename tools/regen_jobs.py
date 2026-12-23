@@ -1555,7 +1555,8 @@ def load_verbs(folder=None):
     (fonction, contrôle) } et, s'il veut, MIN_GAP = { (jeu, verbe): secondes } ; fusionnés dans REGISTRY et MIN_GAP. Appelé
     par le lanceur à la création des travaux (pas à l'import : un jeu peut importer ce module). Un fichier en échec est
     laissé de côté, sa raison rendue ; le lanceur continue. Rend [(fichier, message)]."""
-    folder = folder or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regen')
+    home = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regen')
+    folder = folder or home
     errors = []
     try:
         names = sorted(n for n in os.listdir(folder) if n.endswith('.py') and not n.startswith('_'))
@@ -1563,15 +1564,20 @@ def load_verbs(folder=None):
         return errors
     for n in names:
         try:
-            spec = importlib.util.spec_from_file_location(f'regen_{n[:-3]}', os.path.join(folder, n))
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
+            if os.path.normcase(os.path.abspath(folder)) == os.path.normcase(home):      # UNE copie de chaque jeu pour tout le lanceur : celle que regen_auto, base_cycle et _follow_up importent (regen.<jeu>)
+                mod = importlib.import_module(f'regen.{n[:-3]}')
+                if os.path.normcase(os.path.abspath(getattr(mod, '__file__', '') or '')) != os.path.normcase(os.path.join(home, n)):
+                    raise ImportError(f'regen.{n[:-3]} is not tools/regen/{n}')      # un autre « regen » sur le chemin : dit, jamais un second nom
+            else:      # un dossier de jeux d'essai (les cas) : chargé à part, jamais sous le nom d'un jeu du lanceur
+                spec = importlib.util.spec_from_file_location(f'regen_{n[:-3]}', os.path.join(folder, n))
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
             verbs, gaps = getattr(mod, 'VERBS', {}) or {}, getattr(mod, 'MIN_GAP', {}) or {}
             for k, v in verbs.items():
                 if not (isinstance(k, tuple) and len(k) == 2 and isinstance(v, tuple) and len(v) == 2 and callable(v[0]) and callable(v[1])):
                     raise ValueError(f'bad VERBS entry {k!r}')
             # un verbe déjà défini (par le socle ou un autre jeu) n'est jamais écrasé : ce fichier est refusé, et dit
-            taken = [k for k in verbs if k in REGISTRY]
+            taken = [k for k in verbs if k in REGISTRY and REGISTRY[k] is not verbs[k]]      # le même verbe du même module (un second appel) n'est pas un doublon
             if taken:
                 raise ValueError(f'verb already defined: {taken[0][0]}/{taken[0][1]}')
             REGISTRY.update(verbs)
