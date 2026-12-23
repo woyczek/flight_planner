@@ -15,6 +15,8 @@
 # `git lfs ls-files -l`) ; clé retrouvée : rien n'est demandé au serveur LFS (`git lfs checkout`, local) ; clé neuve :
 # le cache le plus proche est repris et `git lfs pull` ne prend que les objets qui manquent. Un fichier-pointeur resté
 # dans l'arbre ou dans le site ARRÊTE l'exécution avant la publication : jamais un site publié sans ses images.
+# Site de présentation (docs/site/build.py de v3, sous /site/) : construit dans un dossier à part (_pres) et copié dans
+# le site seulement s'il s'est construit sans faute ; absent de v3 ou en échec, le reste du site est publié sans lui.
 # Droits : `contents: read` pour tout le workflow ; `pages: write` et `id-token: write` pour le seul job « deploy ».
 # Portée d'un cache des Actions : la branche qui l'a écrit, plus la branche par défaut du dépôt. Une poussée qui
 # apporte une image neuve la télécharge donc pour sa branche, et la planification (branche par défaut) une fois encore
@@ -117,6 +119,17 @@ jobs:
           python v3/tools/build_pages.py _site/v3
       - name: Racine du site → l'appli V3 (SOG-0278)
         run: python v3/tools/build_pages.py --root-only _site --start v3/frame/
+      - name: Site de présentation sous /site/ (la racine du site n'est pas touchée)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -f v3/docs/site/build.py ]; then
+            python v3/docs/site/build.py _pres
+            mkdir -p _site/site
+            cp -R _pres/. _site/site/
+          else
+            echo "v3/docs/site/build.py absent de v3 : pas de site de présentation dans cette publication"
+          fi
       - name: Synoptique monde (Atmosphère, V3)
         continue-on-error: true
         run: |
