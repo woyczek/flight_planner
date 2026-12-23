@@ -36807,3 +36807,268 @@ def k2485(c):
     c.ok('data-do="procfetch"' in second['before'] and 'data-proc-refused' not in second['before'], second['before'], 'after the reload: the button « Relire » is back (the page keeps nothing)')
     c.eq((second['site'], sentence in second['after'], second['msgs'][-1] == sentence, 'data-do="procfetch"' in second['after']), (1, True, True, False), 'its click: the launcher makes no second request to the site (one request in all, before the reload), and the page says the same sentence in place of the button', what='held')
     c.js("() => { ['k2485-site', 'k2485-site-n'].forEach(k => localStorage.removeItem(k)); }")
+
+
+def _airac():
+    """The start (AAAA-MM-JJ) of the AIRAC cycle in force, by the function of the page and of the base (tools/aero_cycles.py)."""
+    import importlib
+    _regen()
+    return importlib.import_module('aero_cycles').airac_start()
+
+
+def _ground_held_kit():
+    """The kit of the cases K2590-K2594 and K2660-K2663 (« the launcher does not ask Overpass again for what the repository holds »): the ground set of the launcher, an INVENTED answer, a counting GET (no network), a throwaway data folder; `ask(td, icao, auto)` runs ground/fetch as a job without a gesture (auto) or as the pilot's gesture."""
+    import json
+    import os
+    RJ, G = _ground_job()
+    answer = (ROOT / 'frame/aerodb/test/fixtures/ground/LFPO.overpass.json').read_bytes()
+    seen = {'calls': [], 'slept': [], 'replies': [(200, answer)], 'commits': []}
+
+    def get(url, timeout=120):
+        seen['calls'].append(url)
+        r = seen['replies'].pop(0) if len(seen['replies']) > 1 else seen['replies'][0]
+        if isinstance(r, Exception):
+            raise r
+        return r
+    G.GET, G.SLEEP = get, seen['slept'].append
+    real_commit = RJ.commit_outputs
+
+    def commit(*a, **k):
+        seen['commits'].append(a[2] if len(a) > 2 else None)
+        return {'commit': None, 'warning': 'test'}
+    RJ.commit_outputs = commit
+
+    def ask(td, icao, auto):
+        job = RJ.Job('ground', 'fetch', {'icao': icao}, author='TST')
+        job.auto = auto
+        return G.fetch(job, {'icao': icao, 'dry': False}, {'data': td, 'secrets': td})
+
+    def tree(td):
+        out = {}
+        for root, _dirs, files in os.walk(td):
+            for f in files:
+                p = os.path.join(root, f)
+                st = os.stat(p)
+                out[os.path.relpath(p, td)] = (st.st_size, st.st_mtime_ns)
+        return out
+
+    def put(td, rel, value):
+        p = os.path.join(td, *rel.split('/'))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as f:
+            f.write(value if isinstance(value, bytes) else json.dumps(value).encode('utf-8'))
+
+    def doc(icao, cycle):
+        return {'icao': icao, 'cycle': cycle, 'source': 'osm', 'attribution': 'x', 'items': [{'id': 'w1', 'kind': 'twy', 'name': 'A', 'line': [[2.0, 48.0], [2.1, 48.1]]}]}
+
+    def reset():
+        seen['calls'].clear()
+        seen['slept'].clear()
+        seen['commits'].clear()
+    return RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer
+
+
+@case('K2590', 'Launcher ground/fetch without a gesture (audit C5): the file proc/ground/<ICAO>.json of the AIRAC cycle in force is HELD: zero request, nothing written, no commit, the result says held', 'K', static=True, tags=('launcher',),
+      rule='Owner order, 23 Dec 2026: « this data is very expensive, we limit as much as possible the impact on the upstream servers »: a job started without a gesture of the pilot (job.auto: the page after the procedures, the Map) looks at the file the repository already holds BEFORE any request; the pilot\'s own gesture always asks again (K2592)')
+def k2590(c):
+    import os
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            cur = _airac()
+            put(td, 'proc/ground/LFPO.json', doc('LFPO', cur))
+            before = tree(td)
+            r = ask(td, 'LFPO', True)
+            c.eq((r['ok'], r.get('held'), r.get('why'), r.get('icao'), r.get('file'), r.get('cycle'), r.get('reached')), (True, True, 'file', 'LFPO', 'proc/ground/LFPO.json', cur, False),
+                 'the file of the cycle in force: held (ok, held, why file, icao, file, cycle), reached false (no MIN_GAP is laid for a job that asked nobody)', what='result')
+            c.eq((len(seen['calls']), seen['slept'], seen['commits'], tree(td) == before, os.path.exists(os.path.join(td, 'local', 'ground_state.json'))), (0, [], [], True, False),
+                 'zero call to GET, no wait, no commit, nothing written or touched (not even data/local/ground_state.json: a held job says no failure and has nothing new to keep)', what='nothing')
+            c.eq(RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {}, {'data': td})['aerodromes'], {}, 'the state of the ground still knows nothing of it', what='state')
+            # a later cycle is held too (the page holds the same rule: >=)
+            put(td, 'proc/ground/LFPG.json', doc('LFPG', '2999-01-01'))
+            c.eq((ask(td, 'LFPG', True).get('held'), len(seen['calls'])), (True, 0), 'a cycle later than the one in force: held as well', what='later')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2591', 'Launcher ground/fetch without a gesture: a file of an older cycle, unreadable, without a cycle, of another aerodrome or empty holds nothing: ONE request as before', 'K', static=True, tags=('launcher',),
+      rule='Held means the repository really holds the cycle in force: the file is read by the bounded reader of the untrusted files (safe_json), its `cycle` is a date not before the start of the AIRAC cycle in force (aero_cycles.airac_start, the function of the page and of the base), it is this aerodrome\'s and carries elements; anything else asks once')
+def k2591(c):
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    cur = _airac()
+    bad = {'older cycle': doc('LFPO', '2020-01-01'), 'unreadable': b'{not json', 'no cycle': {k: v for k, v in doc('LFPO', cur).items() if k != 'cycle'}, 'cycle not a date': doc('LFPO', 'today'),
+           'cycle a number': {**doc('LFPO', cur), 'cycle': 20261223}, 'another aerodrome': doc('LFPG', cur), 'no items': {**doc('LFPO', cur), 'items': []}, 'not an object': [1, 2], 'NaN': b'{"icao":"LFPO","cycle":NaN}',
+           'too deep': b'[' * 100000 + b']' * 100000, 'absent': None}
+    try:
+        for name, v in bad.items():
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                if v is not None:
+                    put(td, 'proc/ground/LFPO.json', v)
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r.get('held'), len(seen['calls'])), (name, True, None, 1), f'{name}: nothing held, ONE request, the file is written', what=name)
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2592', 'Launcher ground/fetch: the same file of the cycle in force BUT the pilot\'s gesture (job.auto false, « Lire le sol ») asks ONE request, always', 'K', static=True, tags=('launcher',),
+      rule='The launcher never refuses an individual gesture of the pilot (rule of the project, 16 Dec 2026): only a job started without a gesture is held; the gesture reads again and replaces the file')
+def k2592(c):
+    import json
+    import os
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            put(td, 'proc/ground/LFPO.json', doc('LFPO', _airac()))
+            r = ask(td, 'LFPO', False)
+            c.eq((r['ok'], r.get('held'), len(seen['calls']), r['items']['twy'], len(json.loads(open(os.path.join(td, 'proc', 'ground', 'LFPO.json'), encoding='utf-8').read())['items'])), (True, None, 1, 4, 8),
+                 'a gesture: ONE request, the file is read again and replaced', what='gesture')
+            c.eq(RJ.Job('ground', 'fetch', {}).auto, False, 'a job is a gesture unless Jobs.start says otherwise (job.auto false by default)', what='default')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2593', 'Launcher ground/fetch: an answer RECEIVED in full and refused at the reading (200 that is not JSON, 200 too nested, 200 out of frame: build raises) is never asked again: exactly ONE request each', 'K', static=True, tags=('launcher',),
+      rule='Audit C5 (3): the bytes received then lost; the retries (8 s, 20 s) are for a network failure and a busy server only (SOG-0135), never for an answer that came and was refused')
+def k2593(c):
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    real_build = G.build
+
+    def boom(*a, **k):
+        raise ValueError('out of frame')
+    try:
+        for name, body, build in (('not JSON', b'<html>rate limited</html>', real_build), ('too nested', b'[' * 100000 + b']' * 100000, real_build), ('build raises', b'{"elements": [{"type": "node", "id": 1}]}', boom)):
+            for auto in (False, True):
+                with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                    G.build = build
+                    seen['replies'] = [(200, body)]
+                    reset()
+                    r = ask(td, 'LFPO', auto)
+                    c.eq((name, auto, r['ok'], r['reason'], len(seen['calls']), seen['slept']), (name, auto, False, 'failed', 1, []), f'{name}: failed once, ONE request, no retry', what=name)
+    finally:
+        G.build = real_build
+        RJ.commit_outputs = real_commit
+
+
+@case('K2594', 'Launcher ground/fetch: a network failure on the first try, then an answer that is refused: exactly TWO requests (not three)', 'K', static=True, tags=('launcher',),
+      rule='Audit C5 (3): only the failure of the network (OSError, URLError, status 0) and a busy server (429, 502, 503, 504: refused before answering) are retried, 8 s then 20 s; the answer that arrives is never asked again')
+def k2594(c):
+    import tempfile
+    import urllib.error
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    real_build = G.build
+
+    def boom(*a, **k):
+        raise ValueError('out of frame')
+    try:
+        for name, first, body, build in (('not JSON', urllib.error.URLError('timed out'), b'<html>x</html>', real_build), ('OSError then build raises', OSError('reset'), b'{"elements": []}', boom), ('busy then not JSON', (503, b''), b'nope', real_build)):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                G.build = build
+                seen['replies'] = [first, (200, body)]
+                reset()
+                r = ask(td, 'LFPO', False)
+                c.eq((name, r['ok'], r['reason'], len(seen['calls']), seen['slept']), (name, False, 'failed', 2, [8]), f'{name}: TWO requests, one wait of 8 s, the answer refused is not asked again', what=name)
+        G.build = real_build
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:   # the busy server keeps its three tries, the gap of 30 s stays
+            seen['replies'] = [(429, b'')]
+            reset()
+            r = ask(td, 'LFPO', False)
+            c.eq((r['ok'], len(seen['calls']), seen['slept'], G.MIN_GAP), (False, 3, [8, 20], {('ground', 'fetch'): 30}), 'a busy server (429): the three tries and the gap of 30 s do not change', what='busy')
+    finally:
+        G.build = real_build
+        RJ.commit_outputs = real_commit
+
+
+def _ground_no_data(td, put, cycle_day, ok=False, reason='no-data', icao='LFZZ'):
+    """data/local/ground_state.json with one entry for `icao` read at `cycle_day` (AAAA-MM-JJ)."""
+    put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {icao: {'at': cycle_day + 'T10:00:00Z', 'ok': ok, **({} if ok else {'reason': reason, 'message': 'kept'})}}})
+
+
+@case('K2660', 'Launcher ground/fetch without a gesture: an aerodrome OpenStreetMap has NOTHING on (no-data) is held for the cycle in force: zero request; the result says no-data AND held, never « read »', 'K', static=True, tags=('launcher',),
+      rule='Audit C5 (2), owner order of 23 Dec 2026: an aerodrome without a plan at the publisher was asked again at every visit; data/local/ground_state.json keeps { at, ok: false, reason: no-data } per aerodrome (never committed): the same cycle (at not before aero_cycles.airac_start) held, the page says it as the first time (ok false, reason no-data)')
+def k2660(c):
+    import os
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            cur = _airac()
+            _ground_no_data(td, put, cur)
+            before = tree(td)
+            r = ask(td, 'LFZZ', True)
+            c.eq((r['ok'], r.get('reason'), r.get('held'), r.get('why'), r.get('cycle'), r.get('reached'), 'LFZZ' in str(r.get('message'))), (False, 'no-data', True, 'no-data', cur, False, True),
+                 'held: not ok, reason no-data (never « read »), held, why no-data, the day, reached false', what='result')
+            c.eq((len(seen['calls']), seen['commits'], tree(td) == before, os.path.exists(os.path.join(td, 'proc', 'ground', 'LFZZ.json'))), (0, [], True, False), 'zero call, no commit, nothing written (the entry kept is untouched, its date too)', what='nothing')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2661', 'Launcher ground/fetch without a gesture: a no-data of the PREVIOUS cycle, or a failure (network, 429, any `failed`) or a success of this cycle without a file, holds nothing: ONE request', 'K', static=True, tags=('launcher',),
+      rule='Only « the publisher has nothing » of THIS cycle is held; a failure is never held (the next visit tries again), and the file of state is in data/local/ : the cycle before holds nothing')
+def k2661(c):
+    import datetime
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    cur = _airac()
+    try:
+        for name, kw in (('no-data of an older cycle', {'cycle_day': '2020-01-01'}), ('no-data the day before the cycle', {'cycle_day': (datetime.date.fromisoformat(cur) - datetime.timedelta(days=1)).isoformat()}),
+                         ('failed this cycle', {'cycle_day': cur, 'reason': 'failed'}), ('cancelled this cycle', {'cycle_day': cur, 'reason': 'cancelled'}), ('ok this cycle, no file', {'cycle_day': cur, 'ok': True})):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                _ground_no_data(td, put, **kw)
+                reset()
+                r = ask(td, 'LFZZ', True)
+                c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: nothing held, ONE request', what=name)
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2662', 'Launcher ground/fetch: the pilot\'s gesture on an aerodrome kept as no-data asks ONE request, and when OpenStreetMap has elements at last the no-data entry is replaced by the ok state', 'K', static=True, tags=('launcher',),
+      rule='The launcher never refuses an individual gesture; the entry of the state is replaced by the result of the new reading (_remember: the entry of the aerodrome is popped then written)')
+def k2662(c):
+    import json
+    import os
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            state = lambda: RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {}, {'data': td})['aerodromes']
+            _ground_no_data(td, put, _airac(), icao='LFPO')
+            seen['replies'] = [(200, b'{"elements": []}')]
+            r = ask(td, 'LFPO', False)
+            c.eq((r['reason'], r.get('held'), len(seen['calls']), state()['LFPO']['reason']), ('no-data', None, 1, 'no-data'), 'a gesture on a no-data aerodrome: ONE request; nothing again: no-data kept (a new entry)', what='again')
+            seen['replies'] = [(200, answer)]
+            reset()
+            r = ask(td, 'LFPO', False)
+            c.eq((r['ok'], len(seen['calls']), state()['LFPO']['ok'], 'reason' in state()['LFPO'], os.path.isfile(os.path.join(td, 'proc', 'ground', 'LFPO.json'))), (True, 1, True, False, True), 'with elements at last: the entry is the ok state, the file is written', what='replaced')
+            # and now the file of the cycle holds it for a job without a gesture
+            reset()
+            r = ask(td, 'LFPO', True)
+            c.eq((r.get('held'), r.get('why'), len(seen['calls'])), (True, 'file', 0), 'and a job without a gesture is held by the FILE now', what='then held')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2663', 'Launcher ground/fetch without a gesture: a state file that is absent, unreadable, too big, not an object or with an entry of another shape holds nothing and breaks nothing: ONE request', 'K', static=True, tags=('launcher',),
+      rule='data/local/ground_state.json is read by the bounded reader (safe_json); whatever it holds, the job asks as before')
+def k2663(c):
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    cur = _airac()
+    good = {'at': cur + 'T10:00:00Z', 'ok': False, 'reason': 'no-data', 'message': 'kept'}
+    cases = {'absent': None, 'unreadable': b'{nope', 'too big': b'{"schema": 1, "pad": "' + b'x' * (8 * 1024 * 1024 + 10) + b'"}', 'not an object': [1], 'aerodromes not an object': {'aerodromes': [1]}, 'entry not an object': {'aerodromes': {'LFZZ': 'no-data'}},
+             'at not a string': {'aerodromes': {'LFZZ': {**good, 'at': 20261223}}}, 'at not a date': {'aerodromes': {'LFZZ': {**good, 'at': 'yesterday'}}}, 'ok not false': {'aerodromes': {'LFZZ': {**good, 'ok': None}}},
+             'another aerodrome': {'aerodromes': {'LFPG': good}}, 'NaN': b'{"aerodromes": {"LFZZ": {"at": NaN}}}'}
+    try:
+        for name, v in cases.items():
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                if v is not None:
+                    put(td, 'local/ground_state.json', v)
+                reset()
+                r = ask(td, 'LFZZ', True)
+                c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: nothing held, ONE request, nothing broken', what=name)
+    finally:
+        RJ.commit_outputs = real_commit

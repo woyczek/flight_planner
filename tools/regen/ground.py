@@ -8,7 +8,7 @@ met ~30 s et le serveur est public : un appel par terrain, MIN_GAP 30 s entre de
     items: [{ id, kind: 'twy' | 'park' | 'hold' | 'apron', name, rwy? (un point d'arrêt : la piste de son repère, « 02/20 »), gate?: vrai (une porte), line: [[lon, lat]…] (twy, apron) | point: [lon, lat] (park, hold, apron : son centre) }] } et le manifeste proc/ground/index.json ({ aerodromes: { <OACI>: { cycle, twy, park, hold, bytes } } }),
     UN commit (regen_jobs.commit_outputs, au nom de l'auteur, sans push). Noms bornés à 16 signes (sans signe de commande), éléments bornés à 5 000, coordonnées arrondies à 1e-6 ; rien n'est écrit
     sans un seul élément (« no-data »). Licence : base dérivée sous ODbL, dépôt privé de la compagnie (décision de l'utilisateur du 6 nov. 2026) ; l'attribution est dans le fichier.
-Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan }."""
+Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan } ; ou, pour un travail `auto` (sans geste du pilote) que le dépôt tient déjà pour le cycle AIRAC en vigueur, SANS aucune demande : { ok: true, held: true, why: 'file', icao, file, cycle, reached: false } (le fichier est du cycle) ou { ok: false, reason: 'no-data', held: true, why: 'no-data', cycle, reached: false } (l'éditeur n'avait rien ce cycle) ; un geste du pilote redemande toujours."""
 import json
 import os
 import re
@@ -22,6 +22,8 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import regen_jobs  # noqa: E402  (le socle : commit_outputs, download)
+import safe_json  # noqa: E402  (le lecteur borné des fichiers JSON non fiables)
+import aero_cycles  # noqa: E402  (le début du cycle AIRAC en vigueur : la même fonction que la page et la base)
 
 HOST = 'overpass-api.de'
 URL = f'https://{HOST}/api/interpreter?data='
@@ -46,6 +48,9 @@ SLEEP = _REAL_SLEEP   # idem : les essais ne dorment pas ; tel quel, le travail 
 RETRY_WAITS = (8, 20)   # SOG-0135 : un Overpass occupé (429, 502, 503, 504) ou injoignable est réessayé deux fois (8 s puis 20 s) avant de dire l'échec : un « rien » silencieux a été vu sur le poste de l'utilisateur
 STATE_FILE = ('local', 'ground_state.json')   # le dernier résultat par terrain (data/local/ : jamais commité) : la page le relit pour dire « Sol non lu : <raison> », même après un rechargement
 STATE_MAX = 300
+HELD_MAX = 8 * 1024 * 1024    # un fichier de terrain ou l'état du sol lu pour le « tenu » : au-delà, illisible, rien n'est tenu
+DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
+NO_DATA = 'OpenStreetMap has no taxiway, stand or holding point inside the aerodrome area tagged icao={}'
 
 
 def _call(job, url):
@@ -77,6 +82,22 @@ def _get(job, url):
         job.log(f'Overpass : {why}, nouvel essai dans {RETRY_WAITS[n]} s')
         _pause(job, RETRY_WAITS[n])
     return status, body
+
+
+def _held(data, icao):
+    """Un travail `auto` (sans geste du pilote) ne redemande pas à Overpass ce que le dépôt tient déjà pour le cycle AIRAC en vigueur (la page garde la même règle, readGroundAuto) : ('file', cycle) si proc/ground/<OACI>.json (lu par le lecteur borné : un fichier du dépôt est non fiable) est celui de ce terrain, avec des éléments et un `cycle` (AAAA-MM-JJ) au moins du début du cycle ; ('no-data', jour) si le dernier résultat gardé (data/local/ground_state.json) est « l'éditeur n'a rien » de ce cycle ; None sinon (un échec n'est jamais tenu)."""
+    start = aero_cycles.airac_start()
+    doc, why = safe_json.read(os.path.join(data, 'proc', 'ground', f'{icao}.json'), HELD_MAX)
+    cycle = doc.get('cycle') if not why and isinstance(doc, dict) else None
+    if isinstance(cycle, str) and DAY.fullmatch(cycle) and cycle >= start and doc.get('icao') == icao and isinstance(doc.get('items'), list) and doc['items']:
+        return 'file', cycle
+    st, why = safe_json.read(os.path.join(data, *STATE_FILE), HELD_MAX)
+    e = st.get('aerodromes') if not why and isinstance(st, dict) else None
+    e = e.get(icao) if isinstance(e, dict) else None
+    day = str(e.get('at'))[:10] if isinstance(e, dict) and isinstance(e.get('at'), str) else ''
+    if isinstance(e, dict) and e.get('ok') is False and e.get('reason') == 'no-data' and DAY.fullmatch(day) and day >= start:
+        return 'no-data', day
+    return None
 
 
 def _remember(data, icao, result):
@@ -273,7 +294,8 @@ def fetch(job, args, ctx):
     except Exception as e:      # jamais un échec muet : le travail l'aurait dit, et le fichier d'état aussi
         result = {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
     # SOG-0841 (lot 2) : un travail cédé à un geste (job.yielded) n'a pas échoué : il n'écrit PAS « cancelled » dans l'état du sol (la page dirait « Sol non lu »), l'entrée d'avant reste
-    if not args.get('dry') and isinstance(result, dict) and not (getattr(job, 'yielded', False) and result.get('reason') == 'cancelled'):
+    # un résultat « tenu » (voir _held) n'a rien lu : l'entrée d'avant reste, intacte
+    if not args.get('dry') and isinstance(result, dict) and not result.get('held') and not (getattr(job, 'yielded', False) and result.get('reason') == 'cancelled'):
         _remember(ctx['data'], args['icao'], result)
     return result
 
@@ -284,6 +306,14 @@ def _fetch(job, args, ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing installed; "Synchronise" settles it'}
     if args.get('dry'):
         return {'ok': True, 'dry': True, 'icao': icao, 'plan': {'host': HOST, 'calls': 1, 'file': f'proc/ground/{icao}.json'}}
+    if getattr(job, 'auto', False) is True:      # sans geste du pilote : ce que le dépôt tient pour ce cycle n'est pas redemandé ; un GESTE (« Lire le sol ») redemande toujours
+        held = _held(data, icao)
+        if held:
+            job.log(f'{icao}: ' + ('fichier du cycle déjà là' if held[0] == 'file' else 'rien chez OpenStreetMap, déjà vu ce cycle') + ', aucune demande à Overpass')
+            # `reached: False` : aucune demande n'est partie, l'attente minimale (MIN_GAP) n'est pas posée (Jobs._give_back, comme weather/world) ; `ok: True` pour un fichier tenu (la page le lit comme une lecture réussie, sans éléments à compter),
+            # `ok: False` / `no-data` pour un terrain sans donnée (la page le dit comme la première fois : jamais « lu »)
+            more = {'ok': False, 'reason': 'no-data', 'message': NO_DATA.format(icao)} if held[0] == 'no-data' else {'ok': True, 'icao': icao, 'file': f'proc/ground/{icao}.json'}
+            return {**more, 'held': True, 'why': held[0], 'cycle': held[1], 'reached': False}
     warnings = []
     try:
         job.step(f'{icao}: Overpass ({HOST}), une requête', 0, 1, 'requête')
@@ -299,7 +329,7 @@ def _fetch(job, args, ctx):
             return {'ok': False, 'reason': 'failed', 'message': 'Overpass answer is not JSON'}
         doc = build(icao, response, date.today().isoformat(), warnings)
         if not doc['items']:
-            return {'ok': False, 'reason': 'no-data', 'message': f'OpenStreetMap has no taxiway, stand or holding point inside the aerodrome area tagged icao={icao}', 'warnings': warnings}
+            return {'ok': False, 'reason': 'no-data', 'message': NO_DATA.format(icao), 'warnings': warnings}
         text = json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n'
         counts = {k: sum(1 for i in doc['items'] if i['kind'] == k) for k in KINDS}
         with regen_jobs.shielded(job):      # SOG-0841 (lot 2) : les ÉCRITURES (le fichier, l'index, le commit) tiennent dans un bouclier : une cession n'en coupe aucune, ou elle refuse l'entrée et rien n'est écrit
