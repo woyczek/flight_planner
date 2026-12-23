@@ -1,10 +1,10 @@
 // V3 missions — l'état d'un pilote un jour donné (SOG-0826 L4b point 3, accord Création / Coordination du 23/12) : UNE règle dit pourquoi
-// un pilote n'est « pas libre », et la fiche (« Affecter… », assign_view.js) comme la Semaine de Coordination (modules/cpco/week_view.js)
-// l'appellent. Pur : ni page, ni ctx, ni lecture de fichier, ni réseau ; l'appelant donne ce qu'il a lu (l'index des affectations, les
+// un pilote n'est « pas libre » ; la fiche (« Affecter… », assign_view.js) l'appelle (la Semaine de Coordination, qui l'appelait, a
+// laissé cet appel le 23/12 : elle dit ses états elle-même). Pur : ni page, ni ctx, ni lecture de fichier, ni réseau ; l'appelant donne ce qu'il a lu (l'index des affectations, les
 // semaines de disponibilités). Les mots d'état sont ICI, une seule fois : l'écran les échappe et les dessine, il n'en écrit aucun.
 //
 // ------------------------------------------------------------------------------------------------------------------------------ CONTRAT
-// Un contrat avec Coordination : une signature ou une forme changée fait rejouer les cas d'« Affecter » et ceux de la Semaine (N320).
+// Un contrat avec Coordination (declaredOn de modules/cpco/free.js) : une forme changée fait rejouer les cas d'« Affecter » (N89, N380, N381).
 //
 //   pilotStateOn({ idx, weeks, prev, config }, tri, dayMs, { lang, at, t }) → [{ kind, mission?, cat?, text }]
 //     idx : l'index des affectations (missions/affectations.json lu, non fiable) ; weeks, prev, config : ce que free.js declaredOn lit
