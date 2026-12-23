@@ -41610,8 +41610,22 @@ def k2634(c):
             run_l = lambda a: levels(RJ.Job('route', 'levels', {}, author='TST'), a, ctx)
             run_c = lambda a: comp(RJ.Job('route', 'compute', {}, author='TST'), a, ctx)
             c.eq((R.rad_state(data, '2026-11-09'), run_c(_rad_req())['radState'], run_l(lv)['radState']), ('absent', 'absent', 'absent'), 'no file: `absent`, on the compute and on the levels', what='absent')
+            folder = os.path.join(data, 'local', 'rad')      # an EMPTY file is not a book (the rule of `rad.held_cycles`: a zero size is an interrupted write that carries the right name): the states, the compute and the FRA points take it for absent
+            os.makedirs(folder, exist_ok=True)
+            for kind in ('rad', 'fra'):
+                open(os.path.join(folder, f'{kind}_2026-10-29.json.gz'), 'wb').close()
+            r = run_c(_rad_req())
+            c.eq((R.book_now(data, '2026-11-09', 'rad'), R.book_now(data, '2026-11-09', 'fra'), r.get('ok'), r.get('noRad'), r.get('radState'), r.get('fraState'), R.fra_points(RJ.Job('route', 'fra-points', {}, author='TST'), {'date': '2026-11-09'}, ctx).get('reason')),
+                 (('absent', None), ('absent', None), True, True, 'absent', 'absent', 'no-fra'), 'a RAD file and a FRA file of 0 bytes: `absent`, the compute is an unchecked one (noRad) and is not broken by the empty file, the FRA points say `no-fra`', what='empty files')
+            for kind in ('rad', 'fra'):
+                os.remove(os.path.join(folder, f'{kind}_2026-10-29.json.gz'))
             _rad_put(data, td, 'local')
             c.eq((R.rad_state(data, '2026-11-09'), R.rad_state(data, '2026-12-20'), run_c(_rad_req())['radState'], run_l(lv)['radState']), ('held', 'absent', 'held', 'held'), 'the file of the cycle: `held` for a date of the cycle, and for a date of the following cycle nothing covers it (no old file: `absent`)', what='local')
+            for liar in ('rad_2026-02-30.json.gz', 'fra_2026-13-45.json.gz', 'rad_\u0662\u0660\u0662\u0666-\u0661\u0660-\u0662\u0669.json.gz'):      # names that lie (an impossible date, digits of another script) never stop the walk nor hold a book: the good file of the cycle is still found
+                open(os.path.join(folder, liar), 'wb').write(b'x')
+            c.eq((R.book_now(data, '2026-11-09', 'rad'), sorted(R._cycle_files(data, 'rad')), sorted(R._cycle_files(data, 'fra'))), (('held', '2026-10-29'), ['2026-10-29'], []), 'names that lie in the folder (a date that does not exist, digits of another script): ignored one by one, the walk goes on and the file of the cycle is held', what='lying names')
+            for liar in ('rad_2026-02-30.json.gz', 'fra_2026-13-45.json.gz', 'rad_\u0662\u0660\u0662\u0666-\u0661\u0660-\u0662\u0669.json.gz'):
+                os.remove(os.path.join(folder, liar))
             os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz'))
             add_rad()
             c.eq((R.rad_state(data, '2026-11-09'), R.rad_state(data, '2026-11-26'), R.rad_state(data, '2026-10-28'), R.rad_state(data, '2027-03-01')), ('held', 'stale', 'stale', 'stale'),
@@ -41619,6 +41633,8 @@ def k2634(c):
             r = run_c(dict(_rad_req(), date='2026-11-26T12:00'))
             c.eq((r['ok'], r.get('noRad'), r['radState']), (True, None, 'stale'), 'a flight of the next cycle: the compute is not refused, noRad is not set (a file is there), the state says `stale` — the page knows a RAD is wanted', what='stale answer')
             c.eq('radState' in R._rad_attach({'ok': False, 'reason': 'invalid'}, data, '2026-11-09'), False, 'an answer that did not succeed carries no radState', what='refused')
+            open(os.path.join(folder, 'rad_2026-10-29.json.gz'), 'wb').close()
+            c.eq((R.book_now(data, '2026-11-09', 'rad'), os.path.basename(R._paths(data, '2026-11-09')[0])), (('held', '2026-10-29'), 'rad.json.gz'), 'an empty file of the cycle beside the old file: the old file holds the book and is the one read', what='empty beside old')
     finally:
         back()
 

@@ -1360,6 +1360,14 @@ def inside(path, base):
         return False
 
 
+def entry_size(entry):
+    """La taille d'une entrée de dossier (os.scandir), lue sans rien ouvrir ni suivre de lien ; 0 si elle ne se lit pas. Une taille nulle sur un nom de classeur (`rad_…`, `fra_…`) : une écriture interrompue, pas un classeur (règle commune de rad.held_cycles et de route._cycle_files)."""
+    try:
+        return entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return 0
+
+
 def files_under(top, base):
     """(fichiers, refusés) sous `top` sans suivre de lien : un dossier qui est un lien ou se résout hors de `base` (une jonction de
     Windows n'est pas un lien pour os.walk) n'est pas descendu ; un fichier lien ou hors de `base` est compté parmi les refusés."""

@@ -29,7 +29,7 @@ _STAND_IN = []      # [dossier, fichier] : l'unique livre vide de ce processus (
 BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
 RAD_REL = ('local', 'rad')      # D5 (the ergonomist, 23 Dec 2026): the RAD AND the FRA points live on the workstation, never in the data repository: one file per cycle and per kind in this one folder, `rad_<start of the cycle>.json.gz` and `fra_<start>.json.gz` = [ the book of that cycle ]
-CYCLE_FILE = re.compile(r'(rad|fra)_(\d{4}-\d\d-\d\d)\.json\.gz')
+CYCLE_FILE = re.compile(r'(rad|fra)_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')      # ASCII digits only (« \d » also accepts the digits of other scripts)
 MAX_CYCLE_FILES = 256      # the folder is a workstation's: never walked past this many entries
 
 
@@ -74,7 +74,7 @@ def flight_date(args):
 
 
 def _cycle_files(data, kind):
-    """{ début du cycle (AAAA-MM-JJ) : chemin } des fichiers `kind` de data/local/rad/, lus au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, au plus MAX_CYCLE_FILES entrées."""
+    """{ début du cycle (AAAA-MM-JJ) : chemin } des fichiers `kind` de data/local/rad/, lus au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, de taille non nulle, au plus MAX_CYCLE_FILES entrées."""
     found = {}
     try:
         with os.scandir(os.path.join(data, *RAD_REL)) as it:
@@ -82,10 +82,13 @@ def _cycle_files(data, kind):
                 if n >= MAX_CYCLE_FILES:
                     break
                 m = CYCLE_FILE.fullmatch(e.name)
-                if m and m.group(1) == kind and e.is_file(follow_symlinks=False) and not e.is_symlink():
-                    datetime.date.fromisoformat(m.group(2))
+                if m and m.group(1) == kind and e.is_file(follow_symlinks=False) and not e.is_symlink() and regen_jobs.entry_size(e) > 0:      # a zero size: an interrupted write, not a book (the rule of rad.held_cycles)
+                    try:
+                        datetime.date.fromisoformat(m.group(2))
+                    except ValueError:      # a date that does not exist: this name lies, the others are still read (the walk never stops on it)
+                        continue
                     found[m.group(2)] = e.path
-    except (OSError, ValueError):
+    except OSError:
         pass
     return found
 
@@ -503,7 +506,7 @@ def check_fra_points(a):
     if not isinstance(a, dict) or set(a) - {'date'}:
         return None
     d = a.get('date')
-    if d is not None and not (isinstance(d, str) and re.fullmatch(r'\d{4}-\d\d-\d\d', d)):
+    if d is not None and not (isinstance(d, str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', d)):
         return None
     return dict(a)
 
