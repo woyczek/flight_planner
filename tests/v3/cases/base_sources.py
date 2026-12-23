@@ -6106,3 +6106,37 @@ def k2557(c):
              'the name of the workstation does not go to the relay (the page falls back to the host it reached); the workstation and the local network (whose pairing page says it) keep it', what='host name')
     finally:
         L.xplane_net.status, L.xplane_net.config_read, L.personal_use.certified, L.lnm_db_kinds = saved
+
+
+@case('K2558', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 11): a URL that http.client refuses (a space in the path) on POST /__setup/net no longer raises out of the handler (a dropped connection and a trace on the console) — it is answered 502 like any call that does not go through',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, item 11 (rechecked): `http.client.InvalidURL` is neither an OSError nor a ValueError, `frame_net` caught neither')
+def k2558(c):
+    import http.client
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    bad = 'https://api.vatsim.net/v2/a b'
+
+    class Opener:      # no network: it does what the opener does with this request before it connects, http.client's own check of the path
+        def open(self, req, timeout=None):
+            http.client.HTTPConnection('example.invalid').putrequest(req.get_method(), req.selector)
+            raise AssertionError('http.client accepted the path')
+    try:
+        http.client.HTTPConnection('example.invalid').putrequest('GET', '/v2/a b')
+        refused = False
+    except http.client.InvalidURL:
+        refused = True
+    c.ok(refused, '', 'http.client refuses a path with a space by InvalidURL, before any connection (the premise of the audit)')
+    kept = L.NET_OPENER
+    got = {}
+    try:
+        L.NET_OPENER = Opener()
+        for who in ({}, {'relay': True}):
+            name = next(iter(who), 'poste')
+            try:
+                got[name] = _caps_request(L, 'POST', '/__setup/net', json.dumps({'url': bad}).encode(), **who)[0]
+            except Exception as e:      # an exception out of the handler: what the audit says
+                got[name] = e.__class__.__name__
+    finally:
+        L.NET_OPENER = kept
+    c.eq(got, {'poste': 502, 'relay': 502}, 'the call is answered 502 (a call that does not go through), on both channels, and nothing leaves the handler', what='invalid url')

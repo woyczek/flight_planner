@@ -3686,7 +3686,7 @@ def frame_net(a, site_ok=True, own=True):
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e.reason)}, b'unreachable'
     except NotPublic as e:
         return 403, {'Content-Type': 'application/json'}, json.dumps({'error': _clean(e)}).encode()
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:      # InvalidURL (une adresse que http.client refuse), BadStatusLine… : une réponse, jamais une exception hors du gestionnaire
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e)}, b'unreachable'
     finally:
         net_release(u.hostname, own)
