@@ -5921,3 +5921,44 @@ def k2573(c):
         c.eq((sorted(j), str(j.get('path')).replace('\\', '/'), j.get('savedPoints'), j.get('savedFields'), j.get('patch')), (['patch', 'path', 'revision', 'savedFields', 'savedPoints'], 'data/local/chart-review/corrections/LFXX.json', 0, 0, {'points': [], 'fields': []}),
              'its answer keeps its fields; the path is relative to the data folder', what='success')
         c.ok(str(Path(td).resolve()) not in ok[2].decode('utf-8') and Path(td).name not in ok[2].decode('utf-8'), ok[2].decode('utf-8')[:300], 'no path of the workstation in the success either')
+
+
+def _chart_review_fake(L, td, status, header, body, ctype='application/json; charset=utf-8'):
+    """The launcher's route with a vac_server that is a FAKE (declares `ctype`, writes `header` for the length, answers `status` and `body`): (status, headers, body) as the page receives them."""
+    from unittest.mock import patch
+
+    def mounted(request, data, mount):
+        request.send_response(status)
+        request.send_header('Content-Type', ctype)
+        request.send_header(header, str(len(body)))
+        request.end_headers()
+        request.wfile.write(body)
+    with patch.dict(sys.modules, {'vac_server': types.SimpleNamespace(mounted=mounted)}):
+        return _chart_review_ask(L, td, '/__setup/chart-review/api/ad/LFXX', said=[])
+
+
+@case('K2574', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): an answer of the chart workbench that DECLARES JSON but is not readable (a 400 whose body is a text) is passed on as it is — the page receives an answer, the handler of the launcher raises nothing — and no answer is invented in its place',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026: `json.loads` of an unreadable body cut the connection; the raw answer goes through unchanged')
+def k2574(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    with tempfile.TemporaryDirectory() as td:
+        for status in (400, 500):
+            for body in (b'not json at all {', b'\xff\xfe\x00 bytes that are no UTF-8'):
+                st, hd, got = _chart_review_fake(L, td, status, 'Content-Length', body)
+                c.eq((st, got, hd.get('content-length')), (status, body, str(len(body))), 'the raw answer reaches the page unchanged (status, bytes, length)', what=f'unreadable {status} {body[:6]!r}')
+
+
+@case('K2578', 'ALPHA 7 (the audit of 23 Dec 2026, point 7, remark of Sécurisation): the boundary of the chart workbench reads the headers of the answer without regard to case — a `content-length` or `content-type` in lower case still has its length rewritten when the 400 / 500 answer is replaced by its code, so the page never receives a length that is not the one of the body',
+      'K', static=True, tags=('launcher',),
+      rule='headers are case-insensitive (RFC 9110); vac_server writes `Content-Length` but the boundary must not depend on it')
+def k2578(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    with tempfile.TemporaryDirectory() as td:
+        body = json.dumps({'error': 'invented-detail-4417 in C:\\somewhere'}).encode()
+        for header, ctype in (('content-length', 'application/json'), ('CONTENT-LENGTH', 'Application/JSON; charset=utf-8')):
+            st, hd, got = _chart_review_fake(L, td, 400, header, body, ctype)
+            j = json.loads(got)
+            c.eq((st, j, hd.get('content-length')), (400, {'error': L.FAULTS['invalid'], 'code': 'invalid'}, str(len(got))), 'the answer is replaced by its code and the length in the header is the one of the new body', what=header)
