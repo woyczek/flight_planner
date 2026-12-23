@@ -42,7 +42,8 @@ import {
 } from '../../frame/lib/aircraft_field.js'; // le champ d'aéronef commun (« Nouvelle fiche »)
 import {
   openRpmDialog,
-  flowFaults
+  flowFaults,
+  markFaults
 } from './rpm_dialog.js'; // la boîte d'une ligne de la table régime / débit au téléphone (la boîte du cadre, .f-modal)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
@@ -63,7 +64,8 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]{cursor:pointer}
 [data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]:focus{outline:none;background:color-mix(in srgb, var(--sog-accent) 12%, transparent)} /* la ligne en focus : un fond léger (le contour de la ligne était coupé sur les côtés) */
 .f-modal.ac-rpmdlg .ac-g3{--f-min:150px;align-items:start} /* la boîte d'une ligne (posée hors du module) : deux champs de front au téléphone */
-.f-modal.ac-rpmdlg input[aria-invalid="true"]{border-color:var(--sog-err);outline:1px solid var(--sog-err)} /* une borne de débit incohérente avec le nominal (K2795) */
+.f-modal.ac-rpmdlg input[aria-invalid="true"],[data-module="aircraft"] input[data-rpm][aria-invalid="true"]{border-color:var(--sog-err);outline:1px solid var(--sog-err)} /* une borne de débit incohérente avec le nominal (K2795, K2819) */
+[data-module="aircraft"] td small[data-rpmfault]{display:block;white-space:normal;text-align:left;max-width:9em} /* sa phrase sous le champ, dans la cellule de la table de l'ordinateur */
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
@@ -620,7 +622,17 @@ export function createSheetsView(host) {
           min: bad[5].min,
           max: bad[5].max
         }), 'err');
-        return review(st.sheets.find(x => x.id === p.id), out, {});
+        // une ligne à la plage incohérente reste hors de la fiche, les autres entrent ; l'aperçu le dit (K2819)
+        const held = rpmHoldOut(out);
+        st.rpmHeldRows = held.length ? {
+          id: p.id,
+          rows: held
+        } : null;
+        return review(st.sheets.find(x => x.id === p.id), out, {
+          notes: held.map(h => tt(TX.rpmHeldOut, {
+            r: `${h.row.rpm ?? '—'}${num(h.row.altFt) === null ? '' : ` @ ${h.row.altFt} ft`}`
+          }))
+        });
       }
       case 'apd': {
         const a = F.apdFor(p);
@@ -731,6 +743,7 @@ export function createSheetsView(host) {
         return proposeIncoming(st.queue || [], st.batch);
       case 'cancel': // la file d'un import est abandonnée avec l'aperçu (elle ne reprend jamais au prochain « Appliquer »)
         st.pending = null;
+        st.rpmHeldRows = null;
         st.queue = null;
         st.batch = null;
         return st.edit ? editor(st.edit.id) : drawList();
@@ -740,6 +753,8 @@ export function createSheetsView(host) {
   function onInput(e) {
     if (e.target.dataset?.k === 'newac') return NF.onInput(e), newLine();
     if (e.target.dataset?.k === 'fillq') return fillResults(e.target.value);
+    // un débit de la table de l'ordinateur : sa ligne relue contre la règle de la plage à chaque frappe (K2819)
+    if (e.target.matches?.('input[data-rpm][data-fu]') && body()?.contains(e.target)) return rpmMark(body(), e.target.dataset.rpm);
     if (e.target.dataset?.k !== 'q' || !body()) return;
     st.q = e.target.value;
     const list = body().querySelector('[data-list]');
@@ -1226,6 +1241,9 @@ export function createSheetsView(host) {
       outputStatus(id);
     }
     const p = st.edit = draft || F.normalize(structuredClone(raw)),
+      // les lignes telles qu'enregistrées, par _rowId (une ligne à la plage incohérente n'entre pas : rpmHoldOut)
+      base = !draft ? st.rpmBase = new Map(p.rpmFuelCurve.map(r => [r._rowId, structuredClone(r)])) : st.rpmBaseId !== id ? st.rpmBase =
+      new Map() : st.rpmBase,
       nm = notMonotone(p), // la courbe régime / débit qui redescend : dite, la ligne en orange, jamais corrigée seule (SOG-0015)
       vu = viewUnit(p),
       su = storeUnit(p),
@@ -1363,6 +1381,9 @@ export function createSheetsView(host) {
     ${nm ? `<p class="f-warn" data-rpmwarn>${esc(nm.h === null ? tt(TX.rpmNotMonotone, { a: nm.a, b: nm.b }) : tt(TX.rpmNotMonotoneAt, { a: nm.a, b: nm.b, h: nm.h }))}</p>` : ''}
     ${rpmTablesHtml()}
     <div class="f-row"><button type="button" class="primary" data-do="save">${esc(tt(TX.save))}</button><button type="button" data-do="lnm">${esc(tt(TX.exportLnm))}</button><button type="button" data-do="json">${esc(tt(TX.exportJson))}</button><button type="button" data-do="del">${esc(tt(TX.remove))}</button></div>`;
+    st.rpmBaseId = id;
+    if (base instanceof Map && rpmEditable()) rpmMark(
+      b); // la table de l'ordinateur : les plages incohérentes marquées dès le dessin (K2819)
     revealField(b); // SOG-0872
   }
   /** Le lecteur de la table : les champs data-rpm (ligne) / data-rk (clé) de root — la table de l'ordinateur ou la boîte d'une ligne au
@@ -1404,22 +1425,67 @@ export function createSheetsView(host) {
         .rpmFlowMax))].join(''),
       close: tt(TX.close),
       remove: tt(TX.rpmDelRow),
-      faults: el => rpmFaults(el).map(f => ({
-        k: f.k,
-        text: tt(f.why === 'below' ? TX.rpmBelowNom : TX.rpmAboveNom)
-      })),
+      faults: el => rpmFaults(el),
       onClose: el => rpmDone(p, i, el, false, opener),
       onRemove: el => rpmDone(p, i, el, true, opener)
     });
   }
-  /** Les bornes de débit de la boîte d'une ligne contre son nominal (la règle de rpm_dialog.js), lues telles que tapées (une seule unité). */
-  function rpmFaults(el) {
-    const v = k => num(el.querySelector(`input[data-rk="${k}"]`)?.value);
+  /** Les bornes de débit d'une ligne contre son nominal (la règle de rpm_dialog.js) : dans la boîte (el), ou la ligne i de la table de
+   *  l'ordinateur (el : l'éditeur), lues telles que tapées (une seule unité) → [{ k, why, text }], la phrase dite sous le champ. */
+  function rpmFaults(el, i = null) {
+    const v = k => num(el.querySelector(`input${i === null ? '' : `[data-rpm="${i}"]`}[data-rk="${k}"]`)?.value);
     return flowFaults({
       min: v('fuelFlowMin'),
       nom: v('fuelFlowPerHour'),
       max: v('fuelFlowMax')
+    }).map(f => ({
+      ...f,
+      text: tt(f.why === 'below' ? TX.rpmBelowNom : TX.rpmAboveNom)
+    }));
+  }
+  /** Table de l'ordinateur (K2819) : les champs de débit de la ligne i (toutes sans i) marqués comme dans la boîte. */
+  function rpmMark(b, i = null) {
+    const rows = i === null ? [...new Set([...b.querySelectorAll('input[data-rpm][data-fu]')].map(x => x.dataset.rpm))] : [String(i)];
+    for (const r of rows) markFaults(b.querySelectorAll(`input[data-rpm="${r}"][data-fu]`), rpmFaults(b, r), k => `ac-rpm-e-${r}-${k}`);
+  }
+  /** À l'enregistrement (K2819) : une ligne dont la plage tient mal (flowFaults) n'entre pas dans la fiche — sa ligne enregistrée
+   *  (st.rpmBase, par _rowId) reste, une ligne neuve est retirée ; elles reviennent telles que tapées après « Appliquer » (rpmBack).
+   *  Une ligne lue telle quelle dans la fiche n'est pas retenue : la fiche n'est jamais corrigée seule. → les lignes retenues. */
+  function rpmHoldOut(out) {
+    const held = [],
+      bare = r => JSON.stringify(plain(r));
+    out.rpmFuelCurve = out.rpmFuelCurve.flatMap(r => {
+      const was = st.rpmBase?.get(r._rowId) || null;
+      if (!flowFaults({
+          min: num(r.fuelFlowMin),
+          nom: num(r.fuelFlowPerHour),
+          max: num(r.fuelFlowMax)
+        }).length || (was && bare(was) === bare(r))) return [r];
+      held.push({
+        row: structuredClone(r),
+        was
+      });
+      return was ? [structuredClone(was)] : [];
     });
+    return held;
+  }
+  /** Après « Appliquer » : les lignes retenues reviennent dans le brouillon telles que tapées (à la place de leur ligne enregistrée, ou
+   *  ajoutées), marquées ; elles n'entreront qu'une fois leur plage cohérente. */
+  function rpmBack(p, held) {
+    const d = structuredClone(p);
+    for (const {
+        row,
+        was
+      }
+      of held) {
+      const j = was ? d.rpmFuelCurve.findIndex(r => rpmKey(r) === rpmKey(was)) : -1;
+      if (j >= 0) d.rpmFuelCurve[j] = {
+        ...row,
+        _rowId: d.rpmFuelCurve[j]._rowId
+      };
+      else d.rpmFuelCurve.push(row);
+    }
+    return SH().normalize(d);
   }
   async function rpmDone(p, i, el, remove, opener) {
     st.rpmDlg = null;
@@ -1560,7 +1626,13 @@ export function createSheetsView(host) {
     }
     // SOG-0872 : une fiche créée depuis l'adresse (un champ à mettre en vue) s'ouvre dans son éditeur
     if (!before && st.focus && st.sheets.some(x => x.id === out.id)) return editor(out.id);
-    return st.edit && st.sheets.some(x => x.id === st.edit.id) ? editor(st.edit.id) : drawList();
+    if (!st.edit || !st.sheets.some(x => x.id === st.edit.id)) return drawList();
+    const id = st.edit.id,
+      held = st.rpmHeldRows?.id === id ? st.rpmHeldRows.rows : null;
+    st.rpmHeldRows = null;
+    await editor(id);
+    // les lignes retenues hors de la fiche reviennent telles que tapées, marquées (K2819)
+    if (held && st.edit?.id === id && !gone()) await editor(id, rpmBack(st.edit, held));
   }
 
   // ---------------------------------------------------------------- interface

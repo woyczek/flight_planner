@@ -2210,3 +2210,46 @@ def k2796(c):
     c.js(f"document.querySelector('{M} {SHEETS} [data-review]').scrollIntoView({{block: 'start'}})")
     c.settle(quiet=300)
     c.shot('K2796_review_390_fr.png')
+
+
+def _row_faults(c, i):
+    """The flow fields of row i of the computer table that are marked: [rk, aria-invalid, the sentence said under it]."""
+    return c.js(f"[...document.querySelectorAll('{M} {SHEETS} input[data-rpm=\"{i}\"]')].map(i => [i.dataset.rk, i.getAttribute('aria-invalid'), "
+                "(document.getElementById(i.getAttribute('aria-describedby') || '-')?.textContent || '').trim()]).filter(x => x[1] || x[2])")
+
+
+@case('K2819', 'Sheets on a computer: in the RPM table typed as fields, a flow range out of its nominal is marked (aria-invalid, its sentence under the field) '
+      'and never enters the sheet at « Enregistrer »: the review says so, the valid rows of the same save enter, the faulty row comes back as typed, still marked',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='The coordinator (23 Dec 2026), after K2795: the computer table (from 761 px) still accepted 38 / 44 / 42 at the save; the same wrong range of '
+      'Fuel\'s quote, so the same rule (min ≤ nominal ≤ max, when each is given) and the same sentences')
+def k2819(c):
+    _open_xrpm(c)
+    rows = c.js(_RPM_ROWS)
+    a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
+    b = next(r[0] for r in rows if r[1:] == ['8000', '8000', '2200'])
+    c.eq(_row_faults(c, a), [], 'the range 38 / 40 / 42 holds: nothing marked', what='faults on opening')
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{a}"][data-rk="fuelFlowPerHour"]', '44')
+    c.eq(_row_faults(c, a), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'nominal 44 over max 42: « kg/h max » marked, its sentence under it',
+         what='faults 38 / 44 / 42')
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{b}"][data-rk="fuelFlowPerHour"]', '32')   # a valid change in the same save
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
+         ['RPM 2400 @ 4000 ft : plage de débit incohérente avec le nominal, ligne non enregistrée'], 'the review says the row stays out', what='review note')
+    c.eq(c.js(_REVIEW_FLOWS), [['RPM 2200 @ 8000 ft (remplacée)', '31', '32']], 'only the valid row is proposed', what='review rows')
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XRPM.json', lambda d: d and any(r['rpm'] == 2200 and r.get('altFt') == 8000 and r.get('fuelFlowPerHour') == 32
+                                                                   for r in d['rpmFuelCurve']), 'the valid row is written')
+    c.eq([[r.get('fuelFlowMin'), r.get('fuelFlowPerHour'), r.get('fuelFlowMax')] for r in d['rpmFuelCurve'] if r['rpm'] == 2400 and r.get('altFt') == 4000],
+         [[38, 40, 42]], 'the faulty row did not enter: 38 / 40 / 42 stored', what='stored 2400 @ 4000')
+    c.until(f"[...document.querySelectorAll('{M} {SHEETS} input[data-rk=fuelFlowPerHour]')].some(i => i.value === '44')", timeout=5000,
+            what='the editor drawn again')
+    rows = c.js(_RPM_ROWS)
+    a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
+    c.eq([c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{a}\"][data-rk=fuelFlowPerHour]').value"), _row_faults(c, a)],
+         ['44', [['fuelFlowMax', 'true', 'au-dessous du débit nominal']]], 'after « Appliquer » the faulty row is back as typed, still marked', what='row after apply')
+    c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{a}\"][data-rk=fuelFlowMax]').scrollIntoView({{block: 'center'}})")
+    c.settle(quiet=300)
+    c.shot('K2819_incoherent_1280_fr.png')

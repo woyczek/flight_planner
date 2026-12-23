@@ -131,6 +131,12 @@ export const TX = {
   rpmBelowNom: ['au-dessous du débit nominal', 'below the nominal fuel flow', 'unter dem Nennverbrauch',
     'por debajo del consumo nominal'
   ],
+  // l'aperçu d'un enregistrement de la table de l'ordinateur : une ligne à la plage incohérente reste hors de la fiche (K2819)
+  rpmHeldOut: ['RPM {r} : plage de débit incohérente avec le nominal, ligne non enregistrée',
+    'RPM {r}: fuel flow range inconsistent with the nominal, row not saved',
+    'RPM {r}: Verbrauchsbereich passt nicht zum Nennverbrauch, Zeile nicht gespeichert',
+    'RPM {r}: rango de consumo incoherente con el nominal, fila no guardada'
+  ],
   rpmAboveNom: ['au-dessus du débit nominal', 'above the nominal fuel flow', 'über dem Nennverbrauch', 'por encima del consumo nominal'],
   rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],

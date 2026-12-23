@@ -32,6 +32,29 @@ export function flowFaults({
 }
 
 /**
+ * markFaults(inputs, faults, idOf) : les champs en faute (faults : [{ k, text }], k le data-rk du champ) marqués aria-invalid, leur
+ * phrase posée juste sous eux (<small data-rpmfault>, d'identifiant idOf(k), reliée par aria-describedby) ; les autres rendus nets.
+ * Le même marquage pour la boîte du téléphone et pour la table en champs de l'ordinateur (K2795, K2819).
+ */
+export function markFaults(inputs, faults, idOf) {
+  const bad = new Map(faults.map(f => [f.k, f.text]));
+  for (const i of inputs) {
+    const k = i.dataset.rk,
+      id = idOf(k),
+      next = i.nextElementSibling;
+    if (next?.hasAttribute('data-rpmfault')) next.remove();
+    if (!bad.has(k)) {
+      i.removeAttribute('aria-invalid');
+      i.removeAttribute('aria-describedby');
+      continue;
+    }
+    i.setAttribute('aria-invalid', 'true');
+    i.setAttribute('aria-describedby', id);
+    i.insertAdjacentHTML('afterend', `<small class="f-err" id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
+  }
+}
+
+/**
  * openRpmDialog({ title, fields, close, remove, faults, onClose, onRemove }) → { drop }
  * - title : la ligne de tête (« 4000 ft · 2400 RPM ») ; fields : le HTML des champs (des label.f-field) ;
  * - close, remove : les mots de « Fermer » et de « Supprimer cette ligne » ;
@@ -83,22 +106,7 @@ export function openRpmDialog({
       end('close');
     },
     // les champs en faute : marqués (aria-invalid), leur phrase sous eux (aria-describedby) ; les autres rendus nets
-    mark = () => {
-      const bad = new Map((faults?.(el) || []).map(f => [f.k, f.text]));
-      for (const i of el.querySelectorAll('input[data-rk]')) {
-        const k = i.dataset.rk,
-          id = `ac-rpmdlg-e-${k}`;
-        el.querySelector(`#${id}`)?.remove();
-        if (!bad.has(k)) {
-          i.removeAttribute('aria-invalid');
-          i.removeAttribute('aria-describedby');
-          continue;
-        }
-        i.setAttribute('aria-invalid', 'true');
-        i.setAttribute('aria-describedby', id);
-        i.insertAdjacentHTML('afterend', `<small class="f-err" id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
-      }
-    };
+    mark = () => markFaults(el.querySelectorAll('input[data-rk]'), faults?.(el) || [], k => `ac-rpmdlg-e-${k}`);
   el.addEventListener('click', click);
   el.addEventListener('input', mark);
   document.addEventListener('keydown', key);
