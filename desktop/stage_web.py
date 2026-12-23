@@ -410,6 +410,12 @@ def check_conf():
             if word in text:
                 fail(f'desktop/src-tauri/{os.path.relpath(source, os.path.join(HERE, "src-tauri")).replace(os.sep, "/")}: '
                      f'« {word} » gives the page a native function, or runs a program; none is expected')
+    # nothing that redirects the build chain: another registry or source for the crates or the npm packages, compiler
+    # flags, a linker, another toolchain (a guard, not a proof: who may change these folders may change this list)
+    for folder in ('desktop', 'desktop/src-tauri', 'mobile'):
+        for name in ('.cargo', '.npmrc', 'rust-toolchain', 'rust-toolchain.toml'):
+            if os.path.exists(os.path.join(ROOT, *folder.split('/'), name)):
+                fail(f'{folder}/{name}: it would redirect the build chain (registry, source, flags, toolchain); not expected')
     conf = 'mobile/capacitor.config.json'
     with open(os.path.join(ROOT, 'mobile', 'capacitor.config.json'), encoding='utf-8') as f:
         cap = json.load(f)
