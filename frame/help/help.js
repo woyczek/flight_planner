@@ -27,6 +27,9 @@
   const T = {
     title: FramePageWait.TITLES.help, // la table du cadre (SOG-0893)
     roadmap: ['Feuille de route', 'Roadmap', 'Fahrplan', 'Hoja de ruta'],
+    presentation: window.FramePresentation?.LABEL || ['', '', '',
+      ''
+    ], // une constante du cadre (lib/presentation_link.js) : la même ligne que la carte « À propos »
     roadmapMore: [' : ce qui est livré, en cours, prévu', ': what is delivered, in progress, planned',
       ': was geliefert, in Arbeit, geplant ist',
       ': lo entregado, en curso, previsto'
@@ -92,6 +95,17 @@
   };
   // tutoriels, dans l'ordre d'usage (fichiers frame/help/tutorial/<id>.<langue>.md, vérifiés par build_help.py)
   /** Le bouton « Signaler » de la barre d'en-tête (SOG-0316 : « pas trouvé le bug report »). */
+  /** La ligne « Présentation de Pilote » du menu « ? » : un lien du site publié, dans le MÊME onglet (frame/lib/presentation_link.js : l'adresse est relative, rien ne sort d'ici sans geste) ; rien sur une suite
+   *  installée (servie par un lanceur) ou hors du site publié : href rend ''. */
+  const presentationLink = c => {
+    const to = window.FramePresentation?.href({
+      root: c.root,
+      launcher: !!c.launcherInfo?.(),
+      protocol: location.protocol
+    });
+
+    return to ? `<p class="f-rm-link"><a href="${esc(to)}" data-presentation>${esc(c.t(T.presentation))}</a></p>` : '';
+  };
   const reportBtn = c => `<a class="f-report" href="#signaler" data-report title="${esc(c.t(T.report))}">${esc(c.t(T.reportShort))}</a>`;
   const DOCS = 'docs/tutorial/';
   const TUTORIALS = [{
@@ -576,7 +590,7 @@
         `<p class="f-howto-show"><a href="#${esc(id)}" data-howto-show="${esc(id)}">${esc(c.t(T.showAgain))}</a></p>`);
     }
     view.replaceChildren(intro);
-    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}<span class="f-rm-more">${esc(c.t(T.roadmapMore))}</span></a>`}</p>${reportBtn(c)}</div>`);
+    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}<span class="f-rm-more">${esc(c.t(T.roadmapMore))}</span></a>`}</p>${presentationLink(c)}${reportBtn(c)}</div>`);
     // « Commencer par… » : les tutoriels, après le titre du manuel
     // les tutoriels rangés par niveau (le niveau de l'appareil ouvert), et en tête « Revoir le tutoriel » : les cartes du premier démarrage, sans rien changer
     const groups = c.tutorials === false ? '' : (await Promise.all([1, 2, 3].map(async n => {

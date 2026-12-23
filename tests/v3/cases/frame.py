@@ -24313,3 +24313,34 @@ def k2743(c):
                'es': ['0 documentos guardados en este dispositivo;', '1 documento guardado en este dispositivo;', '3 documentos guardados en este dispositivo;']},
          'the count of documents is agreed in four languages (red before: « 1 documents gardés »)', what='plural')
     c.check_errors()
+
+
+@case('K2744', 'The line « Présentation de Pilote » of the help menu (« ? »): a RELATIVE link of the published site (same tab, `../site/?presentation` from the root of the suite under /v3/), computed by the ONE constant of the frame (window.FramePresentation); no line on an installed suite (served by a launcher) nor outside the published layout', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'help'),
+      rule="The ergonomist, 23 Dec 2026 (the root of the site: the presentation at the first visit, the way back from the suite): the link has no absolute address (it would carry the owner's account; the publisher is the ASR association whose address can change); the About card of Réglages imports the same constant.")
+def k2744(c):
+    c.open('help', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!window.FramePresentation", timeout=15000, what='the constant of the frame')
+    got = c.js("""() => { const P = FramePresentation, ok = { root: 'https://pages.example/flight_planner/v3/', launcher: false, protocol: 'https:' };
+      return { published: P.href(ok), launcher: P.href({ ...ok, launcher: true }), http: P.href({ ...ok, protocol: 'http:' }), notV3: P.href({ ...ok, root: 'https://pages.example/flight_planner/' }),
+        local: P.href({ root: 'http://127.0.0.1:8000/', launcher: false, protocol: 'http:' }), bad: P.href({ root: 'not an address', launcher: false, protocol: 'https:' }), none: P.href(), label: P.LABEL } }""")
+    c.eq(got['published'], 'https://pages.example/flight_planner/site/?presentation', 'on the published site: the site folder next to /v3/, from the root of the suite', what='published')
+    c.eq([got[k] for k in ('launcher', 'http', 'notV3', 'local', 'bad', 'none')], ['', '', '', '', '', ''], 'no link with a launcher, off https, outside /v3/, on a local address, on an unreadable root, or with no argument', what='no link')
+    c.eq(got['label'], ['Présentation de Pilote', 'Presentation of Pilote', 'Präsentation von Pilote', 'Presentación de Pilote'], 'the label, in four languages, of the constant', what='label')
+    # on this page (http, a local address): the menu has no line and no error
+    c.until("!!document.querySelector('.f-docbar')", timeout=15000, what='the help screen')
+    c.eq(c.count('[data-presentation]'), 0, 'a page that is not the published site shows no « Présentation » line', what='no line here')
+    c.check_errors()
+
+
+@case('K2745', 'The constant of the link « Présentation de Pilote » is ONE file (frame/lib/presentation_link.js), has no absolute address, is loaded by index.html and kept offline by the SHELL of sw.js, and the help menu reads it', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'help'),
+      rule="The ergonomist, 23 Dec 2026: « Ne l'écris PAS en dur » (the address would carry the owner's account; the publisher is the ASR association).")
+def k2745(c):
+    code = (ROOT / 'frame' / 'lib' / 'presentation_link.js').read_text(encoding='utf-8')
+    body = re.sub(r"/\*.*?\*/|//[^\n]*", '', code, flags=re.S)
+    c.ok(not re.search(r'https?://|github\.io|woyczek', body), 'code', 'no absolute address and no account name in the CODE of the constant')
+    c.ok('lib/presentation_link.js' in (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8'), 'index.html', 'the page loads it')
+    c.ok("'lib/presentation_link.js'" in (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8'), 'sw.js', 'the SHELL keeps it offline')
+    c.ok('FramePresentation' in (ROOT / 'frame' / 'help' / 'help.js').read_text(encoding='utf-8'), 'help.js', 'the help menu reads the constant')
+    c.eq(len(re.findall(r'\.\./site/\?presentation', ''.join(f.read_text(encoding='utf-8', errors='replace') for f in (ROOT / 'frame').rglob('*.js') if f.name != 'presentation_link.js'))), 0, 'the path is written nowhere else in the frame', what='one place')
