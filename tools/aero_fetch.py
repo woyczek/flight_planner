@@ -1084,15 +1084,18 @@ def ukmil(data):
     if raw is None:  # 304 sans sorties lues : le PDF présent est relu
         with open(pdf, 'rb') as f:
             raw = f.read()
+    changed = write(pdf, raw)      # le PDF reçu est gardé d'abord (même si sa lecture échoue), puis lu par un ENFANT borné : jamais dans le lanceur (3e audit de Sécurisation, n° 1)
+    import ukmil_isolated
     try:
-        g, xml, edition, n = ukmil_aip.convert(raw)
-    except Exception as e:  # PDF d'une autre forme : on le garde quand même pour consultation
+        g, xml, edition, n = ukmil_isolated.convert(data, pdf)
+    except Exception as e:  # PDF d'une autre forme ou qui dure trop : on le garde quand même pour consultation ; l'écran n'a qu'une phrase FIXE, la cause va à la console
         g, xml, edition, n = None, None, '', {}
-        err = [f'UK Mil AIP : PDF illisible ({e})']
+        import console_log
+        console_log.emit(f'UK Mil AIP : lecture refusée : {type(e).__name__} : {getattr(e, "reason", "")}')
+        err = [ukmil_isolated.sentence(e)]
     else:
         err = [] if n.get('zones') else ['UK Mil AIP : aucune zone lue dans l’ENR 5.2 (mise en page changée ?)']
     out = []
-    changed = write(pdf, raw)
     out.append({'name': 'ukmil_ENR-5-2.pdf', 'bytes': len(raw), 'unchanged': not changed, **({'deposited': used} if used else {})})
     if g and n.get('zones'):
         body = json.dumps(g, ensure_ascii=False).encode('utf-8')

@@ -37907,3 +37907,82 @@ def k2640(c):
     }""")
     c.eq(r['out'], {'absent': 'absent', 'data': 'data', 'write': 'ecriture', 'text': 'launcher', 'message': 'launcher', 'bare': 'launcher', 'sync': ['error', 'failed']},
          'the answers of the launcher reach the screen as CODES of a closed list (the text of the launcher and the text of an exception stay out of it)', what='codes')
+
+
+@case('K2641', 'The UK military AIP (ENR 5.2) is read by an ISOLATED, bounded child, never inside the launcher (the third audit of Sécurisation, 23 Dec 2026, n° 1: a 97-byte file made the launcher freeze, at every restart): an invented PDF whose stream makes the old regex exponential is given up after the time ceiling, the file stays on the disk, the screen gets a FIXED sentence (no exception text), the launcher answers; a good invented PDF gives the SAME three results and the same edition as the in-process reader; the answer of the child is re-checked',
+      'K', static=True,
+      rule='the ergonomist: reading a third-party file is done in an isolated, bounded child (isolation at the call, not a regex touch-up reader by reader); BUGS written accord for aero_fetch.ukmil() and publish_dist.TOOLS, 23 Dec 2026')
+def k2641(c):
+    import json as J
+    import os
+    import subprocess
+    import tempfile
+    import zlib
+    tools = str(ROOT / 'tools')
+
+    def pdf(text):
+        body = zlib.compress(('BT (' + text + ') Tj ET').encode('latin1'))
+        return b'%PDF-1.4\n1 0 obj\n<< /Length ' + str(len(body)).encode() + b' /Filter /FlateDecode >>\nstream\r\n' + body + b'\r\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n'
+    evil = b'%PDF-1.4\nstream\r\n' + zlib.compress(b'(' + b'\\\n' * 40) + b'\r\nendstream\n'
+    good = pdf('AIRAC 26/12 5.2.6 AIR TO AIR REFUELLING AREA AARA 7 510000N 0010000W 511000N 0020000W '
+               '5.2.7 MILITARY EXERCISE LOW FLYING AREA - 7 510000N 0010000W - 510000N 0020000W - 511000N 0020000W - 511000N 0010000W Reference ENR SFC-2000FT AGL')
+    c.ok(len(evil) < 100, len(evil), 'the hostile file is a few dozen bytes (the audit: 97)')
+    code = ('import json, os, sys, time\nsys.path.insert(0, sys.argv[1])\nimport aero_fetch as AF, ukmil_isolated as UI\nUI.TIMEOUT = 5\n'
+            'def refuse(*a, **k):\n    raise OSError("no network in a case")\nAF.get = refuse\nt = time.time()\nout, err = AF.ukmil(sys.argv[2])\n'
+            'kept = os.path.join(sys.argv[2], "sia", "zones", "gb", "ukmil_ENR-5-2.pdf")\n'
+            'print(json.dumps({"out": out, "err": [str(e) for e in err], "secs": time.time() - t, "kept": os.path.getsize(kept) if os.path.exists(kept) else None}))\n')
+
+    def run(raw):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'local', 'upload'))
+            with open(os.path.join(d, 'local', 'upload', 'ENR-5-2.pdf'), 'wb') as f:
+                f.write(raw)
+            try:
+                p = subprocess.run([sys.executable, '-c', code, tools, d], capture_output=True, text=True, timeout=40)
+            except subprocess.TimeoutExpired:
+                return None
+            names = sorted(os.listdir(os.path.join(d, 'sia', 'zones', 'gb'))) if os.path.isdir(os.path.join(d, 'sia', 'zones', 'gb')) else []
+            return J.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {'crash': p.stderr[-300:]}, names
+    r = run(evil)
+    c.ok(r is not None, 'frozen', 'the launcher does NOT freeze on the hostile file: the call came back before 40 s (the old code ran for days)')
+    bad, names = r
+    c.eq((bad.get('crash'), bad.get('kept')), (None, len(evil)), 'the file received stays on the disk even if its reading fails', what='kept')
+    c.eq([o['name'] for o in bad['out']], ['ukmil_ENR-5-2.pdf'], 'only the PDF is written, no result of a reading that did not happen', what='outputs')
+    c.eq(bad['err'], ['UK Mil AIP : PDF illisible (lecture trop longue, abandonnée)'], 'the screen gets ONE fixed sentence: no exception text, no path', what='sentence')
+    c.ok(bad['secs'] < 30, bad['secs'], 'given up after the ceiling of the child (5 s here), not after the end of the world')
+    ok, _ = run(good)
+    c.eq((ok.get('crash'), [o['name'] for o in ok['out']], ok['err']), (None, ['ukmil_ENR-5-2.pdf', 'ukmil_enr52.geojson', 'ukmil_aara-tracks.xml'], []), 'a good invented PDF: the three outputs, no complaint', what='good')
+    import ukmil_aip as UK
+    import ukmil_isolated as UI
+    inproc = UK.convert(good)
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, 'sia', 'zones', 'gb'))
+        p = os.path.join(d, 'sia', 'zones', 'gb', 'ukmil_ENR-5-2.pdf')
+        open(p, 'wb').write(good)
+        iso = UI.convert(d, p)
+    c.eq(iso, inproc, 'the isolated reader gives the very same result as the reader in the process (geojson, axes, edition, numbers)', what='same')
+    c.eq(inproc[2:], ('26/12', {'zones': 1, 'aara': 1}), 'and the fixture has one zone, one AARA, edition 26/12 (the fixture reads)', what='fixture')
+    # the answer of the child is an untrusted input: re-checked
+    import pdf_guard as G
+    chk = UI.checked
+    g = {'type': 'FeatureCollection', 'features': [{'type': 'Feature'}]}
+    fine = {'geojson': g, 'xml': '<a/>', 'edition': '26/12', 'n': {'zones': 1, 'aara': 0}}
+    c.eq(chk(fine)[2:], ('26/12', {'zones': 1, 'aara': 0}), 'a well-formed answer passes', what='fine')
+    hostile = {'not a dict': [], 'extra key': {**fine, 'x': 1}, 'missing key': {k: v for k, v in fine.items() if k != 'xml'}, 'geojson not a dict': {**fine, 'geojson': []},
+               'features not a list': {**fine, 'geojson': {'type': 'FeatureCollection', 'features': 'x'}}, 'xml not text': {**fine, 'xml': 3}, 'edition free text': {**fine, 'edition': 'x' * 50},
+               'n a bool': {**fine, 'n': {'zones': True, 'aara': 0}}, 'n negative': {**fine, 'n': {'zones': -1, 'aara': 0}}, 'n disagrees with the features': {**fine, 'n': {'zones': 5, 'aara': 0}},
+               'n extra key': {**fine, 'n': {'zones': 1, 'aara': 0, 'q': 1}}, 'a feature that is not an object': {**fine, 'geojson': {'type': 'FeatureCollection', 'features': ['x']}}, 'too many features': {**fine, 'geojson': {'type': 'FeatureCollection', 'features': [{}] * 100001}, 'n': {'zones': 100001, 'aara': 0}}}
+    refused = {}
+    for k, v in hostile.items():
+        try:
+            chk(v)
+            refused[k] = 'accepted'
+        except G.PdfError as e:
+            refused[k] = e.reason
+    c.eq(refused, {k: 'output' for k in hostile}, 'every hostile answer of the child is refused with the closed word « output »', what='hostile')
+    src = (ROOT / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
+    k = src.index('def ukmil(')
+    body = src[k:src.index('\ndef ', k + 10)]
+    c.ok('ukmil_aip.convert(' not in body and 'ukmil_isolated.convert(' in body, 'call', 'aero_fetch.ukmil() reads through the isolated call, never through convert(raw) in the launcher')
+    dist = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok('ukmil_child.py' in dist and 'ukmil_isolated.py' in dist, 'dist', 'the child and its caller are delivered with the tools (publish_dist.TOOLS: I107)')
