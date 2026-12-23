@@ -70,7 +70,8 @@ jobs:
       - name: The module's folder, as git's own bytes
         run: |
           git config core.autocrlf false
-          git sparse-checkout add /tools/route_core/
+          # through the standard input: Git Bash on Windows would turn a « /path » argument into a Windows path
+          printf '/tools/route_core/\n' | git sparse-checkout add --stdin
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:
@@ -83,20 +84,31 @@ jobs:
           rustup default stable
           rustup target add $TARGETS
           rustc --version --verbose && cargo --version
+      # cargo lists the files of a package through git, and cannot in a sparse checkout: the module is built from a
+      # copy of its folder outside the repository, made after the check of the sources
+      - name: A copy of the module's folder outside the repository
+        run: |
+          TEMP_DIR="$RUNNER_TEMP"
+          # on Windows, the form with a drive letter and forward slashes: bash and Python both read it
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -m "$RUNNER_TEMP")"; fi
+          mkdir -p "$TEMP_DIR/build/tools"
+          cp -R tools/route_core "$TEMP_DIR/build/tools/route_core"
+          echo "BUILD_DIR=$TEMP_DIR/build" >> "$GITHUB_ENV"
       # the only step of the build that uses the network: the crates of the lock file, from crates.io, checked by
       # cargo against the checksums of that file as it unpacks them on this fresh runner (no cache is restored)
       - name: The crates of the lock file (crates.io)
-        working-directory: tools/route_core/py
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
         run: cargo fetch --locked
       - name: Build without network, paths of the runner remapped
-        working-directory: tools/route_core/py
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
         env:
           PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
-          # the last matching prefix wins: the home folder first, then cargo's folder inside it, then the repository
+          # the last matching prefix wins: the home folder first, then cargo's folder inside it, then the copy of the
+          # repository (its paths as the compiler sees them, whatever the system)
           HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
           CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
-          REPO_DIR="$(python -c 'import os; print(os.environ["GITHUB_WORKSPACE"])')"
+          REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
           export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
           for t in $TARGETS; do cargo build --release --locked --offline --target "$t"; done
           mkdir -p "$GITHUB_WORKSPACE/out"

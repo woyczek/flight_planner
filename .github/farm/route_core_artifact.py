@@ -96,6 +96,7 @@ def needles():
         'the cargo folder': env.get('CARGO_HOME', '') or os.path.join(home, '.cargo'),
         'the rustup folder': env.get('RUSTUP_HOME', '') or os.path.join(home, '.rustup'),
         'the temporary folder': env.get('RUNNER_TEMP', ''),
+        'the build folder': env.get('BUILD_DIR', ''),
         'the host name': socket.gethostname(),
         'the runner name': env.get('RUNNER_NAME', ''),
     }
@@ -134,7 +135,9 @@ def load(module):
 
 def metadata():
     """The registry packages of the lock file, by name: cargo's own reading, without network."""
-    out = run('cargo', 'metadata', '--locked', '--offline', '--format-version', '1', cwd=path(CRATE))
+    # BUILD_DIR: the copy of the repository the workflow builds from (cargo cannot list a package in a sparse checkout)
+    crate = os.path.join(os.environ.get('BUILD_DIR') or ROOT, *CRATE.split('/'))
+    out = run('cargo', 'metadata', '--locked', '--offline', '--format-version', '1', cwd=crate)
     return sorted((p for p in json.loads(out)['packages'] if p.get('source')), key=lambda p: (p['name'], p['version']))
 
 
