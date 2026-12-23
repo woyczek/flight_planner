@@ -15,11 +15,17 @@ plan.json : { "downloads": "…/Downloads", "missions": "data/missions", "items"
 Chaque mission est rangée dans <missions>/<folder>/<id>/ (sous-dossier par mission : noms génériques comme
 carte_assemblage.png sans collision). « yaml: keep » : le YAML existe déjà (seuls PDF et cartes sont ajoutés).
 Un fichier existant remplacé est déplacé dans <missions>/_remplaces/<date>/ (rien n'est supprimé).
+Les archives viennent des Téléchargements : entrée NON FIABLE. Elles sont ouvertes par zip_guard.open_zip (plafond
+d'entrées et d'annuaire avant lecture) ; une carte dont le nom sort du dossier de la mission (« .. », « \\ », « : »)
+ou dont la taille annoncée dépasse MAP_MAX est refusée, et l'archive entière avec elle : la mission n'est pas rangée.
 """
 import datetime as dt, json, os, re, shutil, sys, zipfile
 
+import zip_guard  # tools/ : le dossier du script, premier du chemin
+
 sys.stdout.reconfigure(encoding='utf-8')
 DRY = '--dry-run' in sys.argv
+MAP_MAX = 32 * 1024 * 1024               # une carte de plus de 32 Mo décompressés : pas une carte attendue
 
 
 def pdf_text(path):
@@ -184,6 +190,26 @@ def map_kind(name):
     return 'map'
 
 
+def maps_of(path, pre):
+    """[(nom, octets)] des cartes (png, jpg, svg) de l'archive path sous le préfixe pre, TOUTES lues avant la moindre
+    écriture. L'archive est une entrée non fiable : ouverte par zip_guard.open_zip ; BadZipFile si une carte a un nom
+    qui sortirait du dossier de la mission (« .. », « \\ », « : » sous Windows) ou annonce plus de MAP_MAX octets
+    (zipfile ne lit jamais plus que la taille annoncée)."""
+    out = []
+    with zip_guard.open_zip(path) as z:
+        for info in z.infolist():
+            n = info.filename
+            if n.endswith('/') or not n.startswith(pre) or not re.search(r'\.(png|jpe?g|svg)$', n, re.I):
+                continue
+            leaf = n.split('/')[-1]
+            if not leaf or leaf in ('.', '..') or '\\' in leaf or ':' in leaf or leaf != os.path.basename(leaf):
+                raise zipfile.BadZipFile(f'nom de carte refusé : {n!r}')
+            if info.file_size > MAP_MAX:
+                raise zipfile.BadZipFile(f'carte trop grande : {n} ({info.file_size} octets)')
+            out.append((leaf, z.read(info)))
+    return out
+
+
 def put(dst, data, moved, missions_root):
     """Écrit data dans dst ; un fichier différent déjà présent est d'abord déplacé dans _remplaces/<date>/ (noté dans
     moved). Rien n'est écrit en simulation. Retourne « identique » ou « écrit »."""
@@ -205,19 +231,19 @@ def main():
     """Exécute le plan JSON (premier argument) : cartes des ZIP, PDF, YAML et résumé reconstruits ou rangés ; bilan affiché."""
     plan = json.load(open(sys.argv[1], encoding='utf-8'))
     dl, root = plan['downloads'], plan['missions']
-    moved, report = [], []
+    moved, report, refused = [], [], []
     for it in plan['items']:
         mdir = os.path.join(root, it['folder'], it['id'])
         maps = []
         if it.get('zip'):
-            with zipfile.ZipFile(os.path.join(dl, it['zip'])) as z:
-                pre = it.get('zip_prefix', '')
-                for n in z.namelist():
-                    if n.endswith('/') or not n.startswith(pre) or not re.search(r'\.(png|jpe?g|svg)$', n, re.I):
-                        continue
-                    leaf = n.split('/')[-1]
-                    maps.append((leaf, map_kind(leaf)))
-                    report.append(f"{it['folder']}/{it['id']}/{leaf} : {put(os.path.join(mdir, leaf), z.read(n), moved, root)}")
+            try:
+                taken = maps_of(os.path.join(dl, it['zip']), it.get('zip_prefix', ''))
+            except zipfile.BadZipFile as e:
+                refused.append(f"{it['folder']}/{it['id']} : archive {it['zip']} refusée ({e}) — mission non rangée")
+                continue
+            for leaf, data in taken:
+                maps.append((leaf, map_kind(leaf)))
+                report.append(f"{it['folder']}/{it['id']}/{leaf} : {put(os.path.join(mdir, leaf), data, moved, root)}")
         if it.get('pdf'):
             data = open(os.path.join(dl, it['pdf']), 'rb').read()
             pdf_name = 'mission' + it['id'] + '.pdf'
@@ -242,7 +268,10 @@ def main():
         print('  ' + r)
     if moved:
         print(f'Remplacés (gardés dans _remplaces/{dt.date.today().isoformat()}/) : ' + ', '.join(moved))
+    for r in refused:
+        print('Refusé : ' + r)
+    return 1 if refused else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

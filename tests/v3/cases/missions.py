@@ -19848,3 +19848,55 @@ def n381(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+# tools/import_pdf_missions.py, a third-party archive: the guard is patched to a ceiling of 3 entries in the CHILD process
+# (the real one is 200 000), so that the refusal is proved on a small zip
+_ZG_RUN = """import runpy, sys
+sys.path.insert(0, sys.argv[1] + '/tools')
+import zip_guard
+zip_guard.MAX_MEMBERS = 3
+sys.argv = ['import_pdf_missions.py', sys.argv[2]]
+runpy.run_path(sys.path[0] + '/import_pdf_missions.py', run_name='__main__')
+"""
+
+
+@case('N388', 'Missions › tools/import_pdf_missions.py takes the map archives of Downloads, an UNTRUSTED entry: it opens them by '
+      'zip_guard.open_zip (more entries than the ceiling: refused before the directory is read), refuses a map whose name is not a plain '
+      'file name (« C:evil.png » is drive-relative on Windows when the missions sit on another drive) or that announces more than MAP_MAX bytes, '
+      'and then ranges NOTHING of that mission — the other missions of the plan are ranged; the run says « Refusé » and exits 1',
+      'N', static=True, tags=('missions',),
+      rule='the relay, 23 Dec 2026, the ergonomist YES: every third-party file is an untrusted entry; the case writes in its own '
+           'temporary folder, never in data/')
+def n388(c):
+    import json
+    import subprocess
+    import sys
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = Path(td)
+        dl, root = td / 'dl', td / 'missions'
+        dl.mkdir()
+
+        def zipped(name, members):
+            with zipfile.ZipFile(dl / name, 'w', zipfile.ZIP_DEFLATED) as z:
+                for n, data in members:
+                    z.writestr(n, data)
+        zipped('ok.zip', [('cartes/carte_assemblage.png', b'PNG-A'), ('cartes/cible.png', b'PNG-B')])
+        zipped('many.zip', [(f'cartes/m{i}.png', b'PNG') for i in range(4)])
+        zipped('name.zip', [('cartes/zone.png', b'PNG-Z'), ('cartes/C:evil.png', b'EVIL')])
+        zipped('big.zip', [('cartes/general.png', b'\0' * (32 * 1024 * 1024 + 1))])
+        plan = {'downloads': str(dl), 'missions': str(root), 'items': [
+            {'folder': f'X_{k}', 'id': '1', 'series': 1, 'zip': f'{k}.zip', 'yaml': 'keep'} for k in ('ok', 'many', 'name', 'big')]}
+        (td / 'plan.json').write_text(json.dumps(plan), encoding='utf-8')
+        r = subprocess.run([sys.executable, '-c', _ZG_RUN, str(c.root), str(td / 'plan.json')], cwd=str(td),
+                           capture_output=True, text=True, encoding='utf-8', timeout=120)
+        written = sorted(p.relative_to(td).as_posix() for p in td.rglob('*') if p.is_file() and p.parent != dl and p.name != 'plan.json')
+        said = sorted(l.split(' : ')[1] for l in r.stdout.splitlines() if l.startswith('Refusé : '))
+        c.eq((r.returncode, said, written),
+             (1, ['X_big/1', 'X_many/1', 'X_name/1'],
+              ['missions/X_ok/1/carte_assemblage.png', 'missions/X_ok/1/cible.png']),
+             'the trusted archive is ranged; the three others are refused whole (count, name, size), nothing of them is written; '
+             'the run exits 1', what=f'(exit, refused, written) — stderr {r.stderr[-300:]!r}')
