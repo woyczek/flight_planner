@@ -17,15 +17,23 @@ carte_assemblage.png sans collision). « yaml: keep » : le YAML existe déjà (
 Un fichier existant remplacé est déplacé dans <missions>/_remplaces/<date>/ (rien n'est supprimé).
 Les archives viennent des Téléchargements : entrée NON FIABLE. Elles sont ouvertes par zip_guard.open_zip (plafond
 d'entrées et d'annuaire avant lecture) ; une carte dont le nom sort du dossier de la mission (« .. », « \\ », « : »)
-ou dont la taille annoncée dépasse MAP_MAX est refusée, et l'archive entière avec elle : la mission n'est pas rangée.
+ou réservé par Windows (CON, NUL…), en double, ou dont la taille annoncée dépasse MAP_MAX, ou des cartes au-delà de
+MAP_COUNT_MAX ou de MAP_TOTAL_MAX octets, ou une archive illisible (chiffrée, compression inconnue, tronquée) : refusée
+entière avant la moindre écriture, la mission n'est pas rangée, les autres le sont.
 """
-import datetime as dt, json, os, re, shutil, sys, zipfile
+import datetime as dt, json, os, re, shutil, sys, zipfile, zlib
 
 import zip_guard  # tools/ : le dossier du script, premier du chemin
 
 sys.stdout.reconfigure(encoding='utf-8')
 DRY = '--dry-run' in sys.argv
 MAP_MAX = 32 * 1024 * 1024               # une carte de plus de 32 Mo décompressés : pas une carte attendue
+MAP_TOTAL_MAX = 256 * 1024 * 1024        # toutes les cartes d'une mission : 256 Mo décompressés au plus (comptés avant de lire)
+MAP_COUNT_MAX = 200                      # et 200 cartes au plus
+# les noms que Windows réserve à ses périphériques (CON.png ouvre la console, pas un fichier)
+RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
+# ce qu'une archive piégée peut lever à la lecture : refusée comme les autres, le lot continue
+UNREADABLE = (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, EOFError, OSError, ValueError)
 
 
 def pdf_text(path):
@@ -192,22 +200,30 @@ def map_kind(name):
 
 def maps_of(path, pre):
     """[(nom, octets)] des cartes (png, jpg, svg) de l'archive path sous le préfixe pre, TOUTES lues avant la moindre
-    écriture. L'archive est une entrée non fiable : ouverte par zip_guard.open_zip ; BadZipFile si une carte a un nom
-    qui sortirait du dossier de la mission (« .. », « \\ », « : » sous Windows) ou annonce plus de MAP_MAX octets
-    (zipfile ne lit jamais plus que la taille annoncée)."""
-    out = []
+    écriture. L'archive est une entrée non fiable : ouverte par zip_guard.open_zip ; BadZipFile, AVANT toute lecture,
+    si une carte a un nom qui sortirait du dossier de la mission (« .. », « \\ », « : »), un nom réservé de Windows,
+    le même nom qu'une autre (elle l'écraserait), annonce plus de MAP_MAX octets, ou si les cartes passent MAP_COUNT_MAX
+    ou MAP_TOTAL_MAX octets en tout (zipfile ne lit jamais plus que la taille annoncée)."""
     with zip_guard.open_zip(path) as z:
+        picked, seen, total = [], set(), 0
         for info in z.infolist():
             n = info.filename
             if n.endswith('/') or not n.startswith(pre) or not re.search(r'\.(png|jpe?g|svg)$', n, re.I):
                 continue
             leaf = n.split('/')[-1]
-            if not leaf or leaf in ('.', '..') or '\\' in leaf or ':' in leaf or leaf != os.path.basename(leaf):
+            if not leaf or leaf in ('.', '..') or '\\' in leaf or ':' in leaf or leaf != os.path.basename(leaf) \
+                    or leaf.split('.')[0].strip().upper() in RESERVED:
                 raise zipfile.BadZipFile(f'nom de carte refusé : {n!r}')
+            if leaf.lower() in seen:
+                raise zipfile.BadZipFile(f'deux cartes du même nom : {leaf}')
             if info.file_size > MAP_MAX:
                 raise zipfile.BadZipFile(f'carte trop grande : {n} ({info.file_size} octets)')
-            out.append((leaf, z.read(info)))
-    return out
+            seen.add(leaf.lower())
+            total += info.file_size
+            picked.append((leaf, info))
+            if len(picked) > MAP_COUNT_MAX or total > MAP_TOTAL_MAX:
+                raise zipfile.BadZipFile(f'trop de cartes : plus de {MAP_COUNT_MAX} ou de {MAP_TOTAL_MAX} octets')
+        return [(leaf, z.read(info)) for leaf, info in picked]
 
 
 def put(dst, data, moved, missions_root):
@@ -238,7 +254,7 @@ def main():
         if it.get('zip'):
             try:
                 taken = maps_of(os.path.join(dl, it['zip']), it.get('zip_prefix', ''))
-            except zipfile.BadZipFile as e:
+            except UNREADABLE as e:
                 refused.append(f"{it['folder']}/{it['id']} : archive {it['zip']} refusée ({e}) — mission non rangée")
                 continue
             for leaf, data in taken:

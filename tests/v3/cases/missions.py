@@ -19850,24 +19850,41 @@ def n381(c):
         c.js(_DW_CLEAR)
 
 
-# tools/import_pdf_missions.py, a third-party archive: the guard is patched to a ceiling of 3 entries in the CHILD process
-# (the real one is 200 000), so that the refusal is proved on a small zip
-_ZG_RUN = """import runpy, sys
+# tools/import_pdf_missions.py, a third-party archive: the ceilings are LOWERED in the CHILD process only (zip_guard: 6 entries instead of
+# 200 000; the tool: 3 maps, 100 bytes each, 150 in all), so that each refusal is proved on a small zip
+_ZG_RUN = """import importlib.util, sys
 sys.path.insert(0, sys.argv[1] + '/tools')
 import zip_guard
-zip_guard.MAX_MEMBERS = 3
+zip_guard.MAX_MEMBERS = 6
+spec = importlib.util.spec_from_file_location('import_pdf_missions', sys.argv[1] + '/tools/import_pdf_missions.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+m.MAP_MAX, m.MAP_TOTAL_MAX, m.MAP_COUNT_MAX = 100, 150, 3
 sys.argv = ['import_pdf_missions.py', sys.argv[2]]
-runpy.run_path(sys.path[0] + '/import_pdf_missions.py', run_name='__main__')
+sys.exit(m.main())
 """
 
 
+def _zg_crypt(path):
+    """Marks every member of the zip `path` as encrypted (bit 0 of the flags, local and central headers): zipfile then raises RuntimeError at reading."""
+    b = bytearray(path.read_bytes())
+    for sig, at in ((b'PK\x03\x04', 6), (b'PK\x01\x02', 8)):
+        i = b.find(sig)
+        while i >= 0:
+            b[i + at] |= 1
+            i = b.find(sig, i + 4)
+    path.write_bytes(bytes(b))
+
+
 @case('N388', 'Missions › tools/import_pdf_missions.py takes the map archives of Downloads, an UNTRUSTED entry: it opens them by '
-      'zip_guard.open_zip (more entries than the ceiling: refused before the directory is read), refuses a map whose name is not a plain '
-      'file name (« C:evil.png » is drive-relative on Windows when the missions sit on another drive) or that announces more than MAP_MAX bytes, '
-      'and then ranges NOTHING of that mission — the other missions of the plan are ranged; the run says « Refusé » and exits 1',
+      'zip_guard.open_zip (more entries than the ceiling: refused before the directory is read), and refuses, BEFORE reading a map, a name '
+      'that is not a plain file name (« C:evil.png » is drive-relative on Windows when the missions sit on another drive), a name Windows '
+      'reserves (CON, NUL…), two maps of the same name (the second would overwrite the first), a map over MAP_MAX bytes, more than '
+      'MAP_COUNT_MAX maps or MAP_TOTAL_MAX bytes in all; an archive that cannot be read (encrypted) is refused the same way, the batch goes on; '
+      'a refused mission is ranged NOT AT ALL, the others are; the run says « Refusé » and exits 1, without a trace',
       'N', static=True, tags=('missions',),
-      rule='the relay, 23 Dec 2026, the ergonomist YES: every third-party file is an untrusted entry; the case writes in its own '
-           'temporary folder, never in data/')
+      rule='the relay, 23 Dec 2026, the ergonomist YES: every third-party file is an untrusted entry; Sécurisation\'s two conditions (a '
+           'cumulated ceiling, a clean failure); the case writes in its own temporary folder, never in data/')
 def n388(c):
     import json
     import subprocess
@@ -19880,23 +19897,30 @@ def n388(c):
         dl, root = td / 'dl', td / 'missions'
         dl.mkdir()
 
-        def zipped(name, members):
-            with zipfile.ZipFile(dl / name, 'w', zipfile.ZIP_DEFLATED) as z:
+        def zipped(name, members, method=zipfile.ZIP_DEFLATED):
+            with zipfile.ZipFile(dl / name, 'w', method) as z:
                 for n, data in members:
                     z.writestr(n, data)
         zipped('ok.zip', [('cartes/carte_assemblage.png', b'PNG-A'), ('cartes/cible.png', b'PNG-B')])
-        zipped('many.zip', [(f'cartes/m{i}.png', b'PNG') for i in range(4)])
+        zipped('many.zip', [(f'cartes/m{i}.png', b'PNG') for i in range(7)])
+        zipped('count.zip', [(f'cartes/c{i}.png', b'PNG') for i in range(4)])
+        zipped('total.zip', [('cartes/t1.png', b'1' * 80), ('cartes/t2.png', b'2' * 80)])
+        zipped('big.zip', [('cartes/general.png', b'\0' * 101)])
         zipped('name.zip', [('cartes/zone.png', b'PNG-Z'), ('cartes/C:evil.png', b'EVIL')])
-        zipped('big.zip', [('cartes/general.png', b'\0' * (32 * 1024 * 1024 + 1))])
+        zipped('reserved.zip', [('cartes/zone.png', b'PNG-Z'), ('cartes/NUL.svg', b'<svg/>')])
+        zipped('dup.zip', [('a/carte.png', b'PNG-1'), ('b/carte.png', b'PNG-2')])
+        zipped('crypt.zip', [('cartes/zone.png', b'PNG-Z')], zipfile.ZIP_STORED)
+        _zg_crypt(dl / 'crypt.zip')
+        keys = ('ok', 'many', 'count', 'total', 'big', 'name', 'reserved', 'dup', 'crypt')
         plan = {'downloads': str(dl), 'missions': str(root), 'items': [
-            {'folder': f'X_{k}', 'id': '1', 'series': 1, 'zip': f'{k}.zip', 'yaml': 'keep'} for k in ('ok', 'many', 'name', 'big')]}
+            {'folder': f'X_{k}', 'id': '1', 'series': 1, 'zip': f'{k}.zip', 'yaml': 'keep'} for k in keys]}
         (td / 'plan.json').write_text(json.dumps(plan), encoding='utf-8')
         r = subprocess.run([sys.executable, '-c', _ZG_RUN, str(c.root), str(td / 'plan.json')], cwd=str(td),
                            capture_output=True, text=True, encoding='utf-8', timeout=120)
         written = sorted(p.relative_to(td).as_posix() for p in td.rglob('*') if p.is_file() and p.parent != dl and p.name != 'plan.json')
         said = sorted(l.split(' : ')[1] for l in r.stdout.splitlines() if l.startswith('Refusé : '))
-        c.eq((r.returncode, said, written),
-             (1, ['X_big/1', 'X_many/1', 'X_name/1'],
-              ['missions/X_ok/1/carte_assemblage.png', 'missions/X_ok/1/cible.png']),
-             'the trusted archive is ranged; the three others are refused whole (count, name, size), nothing of them is written; '
-             'the run exits 1', what=f'(exit, refused, written) — stderr {r.stderr[-300:]!r}')
+        c.eq((r.returncode, said, written, 'Traceback' in r.stderr),
+             (1, sorted(f'X_{k}/1' for k in keys[1:]), ['missions/X_ok/1/carte_assemblage.png', 'missions/X_ok/1/cible.png'], False),
+             'the trusted archive is ranged; the eight others are refused whole (entries, count, total, size, name, reserved name, '
+             'double, encrypted), nothing of them is written; the run exits 1 without a trace',
+             what=f'(exit, refused, written, trace) — stderr {r.stderr[-300:]!r}')
