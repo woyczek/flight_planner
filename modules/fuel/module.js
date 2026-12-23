@@ -177,6 +177,10 @@ import {
   plural
 } from '../../frame/lib/plural.js'; // SOG-0468 : la règle du pluriel du cadre (fr : 0 et 1 au singulier), jamais « n === 1 » écrit ici
 import {
+  holdsOf,
+  setHold
+} from './holds.js'; // le temps sur zone de la route : lecture pour le devis et pose (bloc sorti de ce fichier, I65)
+import {
   fmtZ,
   fmtZLocal,
   fmtDateZ,
@@ -10282,41 +10286,6 @@ function rhumbWarn(r) {
 // L'utilisateur : un champ, oui ; « (fourchette. entre 5 et 40 mn, par ex.) » ; plusieurs zones dès la première version. Le vol garde
 // route.holds { mot du point → { min, max, count } } (posé par la mission, modifiable sur tout point) ; le devis compte `count` (le
 // maximum d'une fourchette par défaut) et le dit, une ligne par point.
-/** Les temps sur zone de la route pour le devis : [{ id, min, max, count, ft }] (le niveau du point, sinon celui du vol). */
-function holdsOf(r, levelFt) {
-  const H = r?.holds && typeof r.holds === 'object' ? r.holds : {},
-    pts = r?.points || [];
-  return Object.entries(H).slice(0, 40).map(([id, h]) => {
-    const p = pts.find(x => String(x?.id || '').toUpperCase() === id);
-    return p && +h?.count > 0 ? {
-      id: String(h.name || p.mission || id).slice(0, 40),
-      min: +h.min > 0 ? Math.min(600, +h.min) : +h.count,
-      max: +h.max > 0 ? Math.min(600, +h.max) : +h.count,
-      count: Math.min(600, Math.round(+h.count)),
-      ft: +p.alt_ft > 0 ? +p.alt_ft : levelFt
-    } : null;
-  }).filter(Boolean);
-}
-/** Pose (ou retire, sans valeur) le temps sur zone compté d'un point ; la fourchette de la mission est gardée. */
-function setHold(r, id, minutes) {
-  const k = String(id || '').toUpperCase();
-  if (!k) return;
-  const H = r.holds && typeof r.holds === 'object' ? {
-      ...r.holds
-    } : {},
-    was = H[k] || null,
-    n = Number.isFinite(minutes) && minutes > 0 ? Math.min(600, Math.round(minutes)) : 0;
-  if (!n) delete H[k];
-  else H[k] = {
-    min: was?.min ?? n,
-    max: was?.max ?? n,
-    count: n,
-    ...(was?.name ? {
-      name: was.name
-    } : {})
-  };
-  r.holds = H;
-}
 /** Le point a-t-il sa ligne de temps sur zone : un temps (de la mission ou du pilote), ou « ⏱ + » vient d'être touché. */
 function holdShown(p) {
   const k = String(p?.id || '').toUpperCase();

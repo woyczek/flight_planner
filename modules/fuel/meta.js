@@ -67,7 +67,7 @@ export const meta = {
     'ceiling.js',
     'simbrief_fetch.js',
     'aids.js', // SOG-0843 L1 : le bloc « Aides radio », un seul composant avec la Carte
-    'route_refused.js', 'rad_need.js',
+    'route_refused.js', 'rad_need.js', 'holds.js',
     'altn_wx.js', 'auto_limits.js', 'proc_partial.js', 'route_bounds.js',
     'instruments.js',
     '../data/status_kept.js', '../data/model_status.js', // SOG-0739 : importés par zone_gap.js (l'état gardé par Données)
