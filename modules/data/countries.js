@@ -1352,7 +1352,9 @@ function sheetHtml() {
     hands = avail.filter(s => regimeOf(s, split.find(x => x.id === s)?.item) === 'hand'),
     msgSrc = inCov && hands.length ? hands.includes(S.cw.hand.get(id)) ? S.cw.hand.get(id) : hands[0] :
     null, // la source du dernier geste de fichier garde l'avancement et le message
-    seenAny = inCov && hands.some(s => handSeen(s, z, split.find(x => x.id === s)?.item, cy)),
+    // un fichier VU dans Téléchargements se prend, que sa source soit « à la main » ou un paquet complet (navpt) : la phrase de tête dit « prenez-la », comme le plan (SOG-0370)
+    seenAny = inCov && avail.some(s => ['hand', 'package'].includes(regimeOf(s, split.find(x => x.id === s)?.item)) && handSeen(s, z, split
+      .find(x => x.id === s)?.item, cy)),
     needs = inCov && !off ? hands.map(s => {
       const it = split.find(x => x.id === s)?.item,
         st = it?.download?.state;
