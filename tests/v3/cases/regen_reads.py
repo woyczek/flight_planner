@@ -2161,7 +2161,8 @@ def k1980(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
     A = importlib.import_module('regen.aircraft') if False else importlib.import_module('aircraft')
-    cmds = A._commands(['A320'], 'db.js', 'perf.js', False, str(ROOT / 'data'))
+    with tempfile.TemporaryDirectory() as fixture_data:          # a disposable data folder (the function only builds a path under it; the data/ of the workstation is not named)
+        cmds = A._commands(['XXA'], 'db.js', 'perf.js', False, fixture_data)
     c.eq({k: v[1] for k, v in cmds.items()}, {'types': '-I', 'apd': '-I', 'simbrief': '-I'}, 'the three steps of the aircraft build are launched `-I` (neither the current folder nor PYTHON* variables)', what='dash-I')
     c.ok('--lib-dirs' in cmds['types'] and '--lib-dirs' in cmds['apd'], '', 'the package folders of the launcher are told to the script that reads PDFs (it cannot see the --user site under -I)', what='lib-dirs')
     spec = importlib.util.spec_from_file_location('update_aircraft_db_k1980', ROOT / 'AircraftDB' / 'update_aircraft_db.py')
@@ -5671,8 +5672,16 @@ def k2214(c):
             r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser', *extra], capture_output=True, text=True, cwd=str(td), stdin=subprocess.DEVNULL, timeout=60,
                                env={**os.environ, 'TEMP': str(base), 'TMP': str(base), 'TMPDIR': str(base), 'PYTHONIOENCODING': 'utf-8'})
             c.eq((r.returncode, sorted(os.listdir(base)) == listing), (2, True), f'{extra}: refused without a real terminal (or an inexact host): exit 2, no folder, no launcher', what='net refused')
-        # 3. the tool end to end: the trial launcher on an EMPTY data folder, nothing written in the suite
-        marks_before = {p: (p.read_bytes(), p.stat().st_mtime_ns) if p.exists() else None for p in (ROOT / '.defa_instance', ROOT / 'data' / '.defa_instance')}
+        # 3. the tool end to end: the trial launcher on an EMPTY data folder, nothing written in the suite; the "suite" is a disposable copy of the tools folder with an invented page and invented marks (the data/ of the workstation is never read)
+        fixture = td / 'suite3'
+        shutil.copytree(ROOT / 'tools', fixture / 'tools', ignore=shutil.ignore_patterns('__pycache__', 'demo', 'report-vfr', 'jeu_essai', 'route_engine'))
+        (fixture / 'frame').mkdir()
+        (fixture / 'data').mkdir()
+        (fixture / 'frame' / 'index.html').write_text('<!doctype html><title>XX</title>', encoding='utf-8')
+        (fixture / 'frame' / 'app.js').write_text('//', encoding='utf-8')
+        for mark in (fixture / '.defa_instance', fixture / 'data' / '.defa_instance'):
+            mark.write_text('mark-XX\n', encoding='utf-8')
+        marks_before = {p: (p.read_bytes(), p.stat().st_mtime_ns) if p.exists() else None for p in (fixture / '.defa_instance', fixture / 'data' / '.defa_instance')}
         listing = sorted(os.listdir(base))
         for bad in (8000, 8001, _hold(td)):
             r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser', '--port', str(bad)], capture_output=True, text=True, cwd=str(td), timeout=60,
@@ -5681,7 +5690,7 @@ def k2214(c):
         out = td / 'tool.out'
         env = {**os.environ, 'TEMP': str(base), 'TMP': str(base), 'TMPDIR': str(base)}
         with open(out, 'wb') as fo:
-            tool = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser'], stdout=fo, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(td), env=env)
+            tool = subprocess.Popen([sys.executable, str(fixture / 'tools' / 'launch_bare.py'), '--no-browser'], stdout=fo, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(td), env=env)
         pid = 0
         try:
             end = time.time() + 90
@@ -5721,7 +5730,7 @@ def k2214(c):
             except subprocess.TimeoutExpired:
                 tool.kill()
         marks_after = {p: (p.read_bytes(), p.stat().st_mtime_ns) if p.exists() else None for p in marks_before}
-        c.eq(marks_after == marks_before, True, 'the mark of the root of the suite and of its data/ are exactly as before the trial launcher', what='suite marks')
+        c.eq(marks_after == marks_before, True, 'the mark of the root of the suite (a disposable copy) and of its data/ are exactly as before the trial launcher', what='suite marks')
 
 
 _HELD = []
