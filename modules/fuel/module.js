@@ -3267,12 +3267,17 @@ async function sigFetch() {
       us
     });
     if (gone(s)) return;
-    s.sigmet = {
+    const missing = SR.missingOf(r?.missing);
+    // hors ligne et rien de gardé (items [], at 0) : pas une lecture, la carte dit « non lus », jamais « aucun SIGMET »
+    s.sigmet = +r?.at > 0 ? {
       items: Array.isArray(r?.items) ? r.items : [],
-      at: +r?.at || Date.now(),
-      cached: !!r?.cacheOnly
-    };
-    if (!offline && !r?.cacheOnly) sigLast = {
+      at: +r.at,
+      cached: !!r?.cacheOnly,
+      missing
+    } : null;
+    // une lecture partielle ne compte pas pour la garde de 30 min : le geste suivant relit, l'automatique attend une minute
+    if (missing.length) s.wxFailAt = Date.now();
+    if (!offline && !r?.cacheOnly && s.sigmet && !missing.length) sigLast = {
       readAt: Date.now(),
       us,
       read: s.sigmet
@@ -3348,6 +3353,7 @@ function sigmetOf() {
     n: A.items.length,
     at: A.at,
     cached: A.cached,
+    missing: A.missing || [],
     ...(S.sigFail ? {
       fail: S.sigFail
     } : {})
@@ -3400,13 +3406,16 @@ setBriefSource('sigmet', () => {
   };
   return {
     read: true,
-    on: (st.res?.items || []).filter(x => x.cls === 'on').map(x => ({
+    on: [...SR.missingLines(tt, st.missing).map(text => ({
+      text,
+      source: 'aviationweather.gov'
+    })), ...(st.res?.items || []).filter(x => x.cls === 'on').map(x => ({
       text: `SIGMET : ${SR.headOf({ tt, distTxt }, x)}`,
       source: [x.s.firName || x.s.icaoId, tt(SR.TX.valid, {
         a: new Date(x.s.fromS * 1000).toISOString().slice(11, 16) + 'Z',
         b: new Date(x.s.toS * 1000).toISOString().slice(11, 16) + 'Z'
       })].filter(Boolean).join(' · ')
-    }))
+    }))]
   };
 });
 /** Vents et températures à l'altitude prévue (profil : montée, paliers, descente) : aux lieux de lecture et aux points de la route ;

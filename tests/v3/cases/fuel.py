@@ -18513,6 +18513,34 @@ def f463(c):
          'a couple not in the table: the hazard word alone and the raw code in parentheses, never an invented adjective; the dust hazard in words', what='unknown')
 
 
+@case('F467', 'A PARTIAL SIGMET read never passes for « no SIGMET »: the missing family is said in an ordinary line and the sentence is not the green one', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (23 Dec 2026, the frame\'s contract): when one family answers and not the other, ctx.weather.sigmet returns the items read with '
+      '`missing: [\'airsigmet\']` or `[\'isigmet\']`, without throwing. The card says the missing family (« SIGMET des États-Unis non lus. ») in a warning line, and the '
+      'sentence « Aucun SIGMET sur la route… » is then the muted one, never the OK badge; a word outside the closed list is ignored. Red before: no `missingOf`')
+def f467(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: n => Math.round(n) + ' NM', ageHtml: () => '' };
+      const st = missing => ({ state: 'ok', res: { items: [], undrawn: [], noLevel: false }, n: 4, at: 1800000000000, nowMs: 1800000000000 + 60000, missing });
+      const card = m => { const d = document.createElement('div'); d.innerHTML = R.cardHtml(h, st(m));
+        return { miss: [...d.querySelectorAll('[data-sigmissing]')].map(x => x.textContent.trim()), warn: !!d.querySelector('[data-sigmissing].f-warn'),
+          fresh: d.querySelector('[data-signone]')?.dataset.fresh, badge: !!d.querySelector('[data-signone] .f-badge') }; };
+      return { whole: card([]), us: card(['airsigmet']), world: card(['isigmet']), odd: card(['zzz', 'airsigmet', 7]), of: R.missingOf(['zzz', 'isigmet', null]),
+        none: R.missingOf(undefined), lines: [0, 1, 2, 3].map(i => R.missingLines(row => row[i], ['airsigmet'])[0]) };
+    }""")
+    c.eq(got['whole'], {'miss': [], 'warn': False, 'fresh': 'ok', 'badge': True}, 'a whole read under 30 min old: no line, the green sentence', what='whole')
+    c.eq(got['us'], {'miss': ['SIGMET des États-Unis non lus.'], 'warn': True, 'fresh': 'old', 'badge': False},
+         'the American family missing: its line in the warning style, and « aucun SIGMET » is the muted sentence without the OK badge', what='us missing')
+    c.eq(got['world']['miss'], ['SIGMET internationaux non lus : seuls ceux des États-Unis le sont.'], 'the international family missing: its line', what='world missing')
+    c.eq(got['world']['badge'], False, 'never the OK badge on a partial read', what='world badge')
+    c.eq(got['odd']['miss'], ['SIGMET des États-Unis non lus.'], 'a word outside the closed list is ignored, never shown', what='closed list')
+    c.eq([got['of'], got['none']], [['isigmet'], []], 'missingOf keeps the closed list only; nothing given: nothing missing', what='missingOf')
+    c.eq(got['lines'], ['SIGMET des États-Unis non lus.', 'United States SIGMET not read.', 'SIGMET der USA nicht gelesen.', 'SIGMET de Estados Unidos no leídos.'],
+         'the line in the four languages (the Map says the same)', what='languages')
+
+
 def _sig_stub(c, mode='ok'):
     """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
     frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;

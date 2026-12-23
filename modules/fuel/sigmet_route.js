@@ -25,6 +25,7 @@
 //   bandsOf(sigmets, points, { atS?, marginMin?, pieceNm? }) → [{ s, fromNm, toNm, baseFt, topFt, cls }] : les bandes d'une coupe
 //     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
+//   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
@@ -64,6 +65,13 @@ export const TX = {
   source: [`aviationweather.gov · lus à {t} ({n} SIGMET)`, 'aviationweather.gov · read at {t} ({n} SIGMET)',
     'aviationweather.gov · gelesen um {t} ({n} SIGMET)', 'aviationweather.gov · leídos a las {t} ({n} SIGMET)'
   ],
+  // une lecture PARTIELLE (une famille a répondu, l'autre non : la clé `missing` du cadre) ne passe jamais pour « aucun SIGMET »
+  missing: {
+    airsigmet: ['SIGMET des États-Unis non lus.', 'United States SIGMET not read.', 'SIGMET der USA nicht gelesen.', 'SIGMET de Estados Unidos no leídos.'],
+    isigmet: ['SIGMET internationaux non lus : seuls ceux des États-Unis le sont.', 'International SIGMET not read: only those of the United States are.',
+      'Internationale SIGMET nicht gelesen: nur die der USA.', 'SIGMET internacionales no leídos: solo los de Estados Unidos.'
+    ]
+  },
   none: ['Aucun SIGMET sur la route à l’heure de passage ({n} lus, à {t}).',
     'No SIGMET on the route at the hour of passage ({n} read, at {t}).',
     'Kein SIGMET auf der Route zur Durchflugzeit ({n} gelesen, um {t}).',
@@ -369,6 +377,12 @@ export function bandsOf(sigmets, points, {
   return out.sort((x, y) => x.fromNm - y.fromNm);
 }
 
+/** Les familles qu'une lecture n'a pas eues (liste fermée : 'isigmet', 'airsigmet' ; tout autre mot est ignoré). */
+export const missingOf = list => (Array.isArray(list) ? list : []).filter(k => Object.hasOwn(TX.missing, k));
+
+/** Les phrases d'une lecture partielle, une par famille manquante (la carte de Carburant et les coupes de la Carte disent les mêmes). */
+export const missingLines = (tt, list) => missingOf(list).map(k => tt(TX.missing[k]));
+
 /** Le mot de l'aléa (une classe fermée du lecteur) : [fr, en, de, es]. */
 export const hazardWord = cls => TX.hz[cls] || TX.hz.other;
 
@@ -453,13 +467,15 @@ export function cardHtml(h, st) {
       undrawn: []
     },
     t = hhmmZ(st.at / 1000),
-    fresh = st.nowMs - st.at < FRESH_MIN * 60000,
+    miss = missingLines(tt, st.missing),
+    fresh = st.nowMs - st.at < FRESH_MIN * 60000 && !miss.length, // une lecture partielle n'est jamais dite « rien sur la route » en vert
     on = res.items.filter(x => x.cls === 'on'),
     near = res.items.filter(x => x.cls === 'near'),
     top = `<p class="f-muted" data-sigsource>${esc(tt(TX.source, { t, n: st.n }))}${h.ageHtml(st.at / 1000)}</p>`;
   let html = (st.fail ? p('f-muted', st.fail === true ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail
   }), ' data-sigstate="failed"') : '') + top;
+  html += miss.map(m => p('f-warn', m, ' data-sigmissing')).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
   if (!res.items.length) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
     n: st.n,

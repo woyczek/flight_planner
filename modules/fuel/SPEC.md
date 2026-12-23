@@ -1092,6 +1092,12 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   answers, when part of the route is in no known FIR (`uncovered` > 0: the list may be incomplete) or when the answer rests on VATSIM
   boundaries (their licence would have to be cited on the page: not done), no sorting by FIR: those valid during the flight (margin
   included) and overlapping the flight's altitudes are folded in « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+- **A partial read** (the frame's contract, 23 Dec 2026): when one family answers and not the other, `ctx.weather.sigmet` returns the
+  items read with `missing: ['airsigmet']` or `['isigmet']` and does not throw; it throws only when no family gave anything; with
+  `cacheOnly` and nothing kept it returns `items: []`, `at: 0`. A partial read never passes for « no SIGMET »: the card says the missing
+  family in a warning line (« SIGMET des États-Unis non lus. », `missingLines`, the words the Map's sections use too), the sentence
+  « Aucun SIGMET sur la route… » is then the muted one, the brief gets the line as a point of attention, and the 30 min guard is not
+  armed (the next gesture reads again; the automatic read waits a minute). `at: 0` is not a read: the card says « non lus ». F467.
 - **For a vertical section** (the user, 23 Dec 2026: « le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans
   le profil vertical » « (y compris meteo) »; mock-up `maquette/sigmet_coupe.html`, validated): `bandsOf(sigmets, points, { atS })` →
   one band per passage of the route in a drawn SIGMET, `{ s, fromNm, toNm, baseFt, topFt, cls }`. The FLIGHT section (no `atS`): `cls`
