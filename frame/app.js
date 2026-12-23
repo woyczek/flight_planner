@@ -1776,10 +1776,13 @@
   });
   const str = v => typeof v === 'string' ? v.trim() : '';
   /** { name, site, pages: { recordFlight, log, fleet } } d'après le fichier (champs texte seulement), gelé. */
-  function airlineOf(v, code = '') {
-    if (!v || typeof v !== 'object') return Object.freeze(code ? {
-      code
-    } : {});
+  function airlineOf(v, code = '', root = '') {
+    // l'identité de la compagnie : son code et son DOSSIER (« airline/ », « airline/<code>/ », « pilot/<TRI>/airline/perso/ » : où un module écrit ses fichiers), chacun seulement s'il est dit
+    const who = Object.fromEntries(Object.entries({
+      code,
+      root
+    }).filter(([, x]) => x));
+    if (!v || typeof v !== 'object') return Object.freeze(who);
     const p = v.pages && typeof v.pages === 'object' ? v.pages : {};
     // réseaux (IVAO, VATSIM, hors ligne) : les champs simples seulement (texte, nombre, booléen), huit au plus
     const nets = v.networks && typeof v.networks === 'object' && !Array.isArray(v.networks) ? Object.fromEntries(Object.entries(v
@@ -1787,9 +1790,7 @@
       'string' ? x.slice(0, 80) : x
     ])) : {};
     return Object.freeze({
-      ...(code ? {
-        code
-      } : {}),
+      ...who,
       networks: Object.freeze(nets),
       name: str(v.name),
       kind: str(v.kind), // le genre (va | sog) : l'en-tête et la liste des compagnies le disent par mission_categories.js
@@ -1826,7 +1827,7 @@
     }).catch(() => {});
     // la compagnie courante de l'appareil (FrameData.airline, § 10.38) : ses réglages, son dossier ; sans index.json, celle d'aujourd'hui (airline/settings.json, code
     // default) (un FrameData sans airline(), celui d'un cadre simulé d'avant § 10.38 : le réglage seul, comme avant)
-    const next = airlineOf(a?.settings ?? null, a?.code || '');
+    const next = airlineOf(a?.settings ?? null, a?.code || '', a?.root || '');
     readLogo(next.logo, a?.root); // le fichier a pu changer sans que le réglage change : relu par révision, sans frais
     if (JSON.stringify(next) === JSON.stringify(airline)) return;
     airline = next;

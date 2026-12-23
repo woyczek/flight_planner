@@ -5064,6 +5064,7 @@ def a94(c):
     a = last()
     c.eq((a['code'], a['name'], a['site'], a['networks']), ('aiv', 'Air Inter Va', 'https://aiv.example/', {'ivao': 'AIV', 'vatsim': True}),
          'no choice yet: the first airline of the index, its site and its networks (simple fields only)', what='aiv')
+    c.eq(a.get('root'), 'airline/aiv/', 'ctx.airline carries the folder of the airline (`root`): where a module writes its files, never copied by the module', what='aiv root')
     first = c.js(logo)
     c.tap('#fApp')
     c.until("!!document.querySelector('.f-tabpop [data-app=\"company\"] img.f-logo')", what='the logo in the switcher')
@@ -5074,7 +5075,7 @@ def a94(c):
     c.eq(c.js("() => FrameData.setAirline('dfa')"), True, 'dfa is chosen', what='setAirline dfa')
     c.until("window.__airs[window.__airs.length - 1]?.code === 'dfa'", timeout=15000, what='the frame follows the choice')
     a = last()
-    c.eq((a['name'], a['site']), ('DEFA Virtual', 'https://dfa.example/'), 'the name and the site of the chosen airline', what='dfa')
+    c.eq((a['name'], a['site'], a.get('root')), ('DEFA Virtual', 'https://dfa.example/', 'airline/dfa/'), 'the name, the site and the folder of the chosen airline', what='dfa')
     c.until(f"!!{logo} && {logo} !== {json.dumps(first)}", timeout=15000, what='its own logo (a full path in its own folder is taken)')
     c.tap('#fApp')
     c.until("!!document.querySelector('.f-tabpop [data-app=\"company\"] img.f-logo')", what='the logo in the switcher')
