@@ -171,6 +171,9 @@ DESIGN_DIR, DESIGN_IMAGE_EXT, DESIGN_IMAGE_MAX = 'frame/design/', ('.webp', '.pn
 CSS_COMMENT = re.compile(r'/\*.*?\*/', re.S)
 CSS_FONT_FACE = re.compile(r'@font-face\s*\{[^}]*\}', re.I)  # les polices (shared/fonts) sont déjà dans ALLOW : hors du périmètre de la règle
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)""", re.I)
+CSS_STRING = re.compile(r"""\"((?:[^"\\\n]|\\.)*)\"|'((?:[^'\\\n]|\\.)*)'""")  # une chaîne de la feuille : hors url(), une image qui s'y cache ne partirait pas
+IMAGE_ENDING = re.compile(r'\.(?:webp|png|jpe?g|gif|svg|avif)(?:[?#][^\s]*)?$', re.I)
+DESIGN_MAGIC = {'.png': lambda d: d.startswith(b'\x89PNG\r\n\x1a\n'), '.webp': lambda d: d[:4] == b'RIFF' and d[8:12] == b'WEBP'}  # une extension n'est pas un contenu
 DESIGN_ADDRESS = re.compile(r'[A-Za-z0-9_./-]+')  # ni schéma, ni « : », ni « \\ », ni « % », ni espace : une adresse relative simple
 
 
@@ -184,11 +187,16 @@ def design_images(entries, read):
     """Ce que livre un design : les images que sa feuille frame/design/<nom>.css cite (hors commentaires et @font-face), et frame/design/<nom>/CREDITS.md s'il existe.
     entries : { chemin : mode git } des fichiers de l'arbre à livrer ('120000' : un lien) ; read(chemin) : ses octets. Rend (chemins livrés, refus). Un refus (adresse non
     relative simple, hors du dossier du design, extension autre que .webp / .png, image absente, lien, dossier, trop grosse) arrête la construction : rien n'est livré en silence.
-    Une feuille sans dossier du même nom, ou sans url(), ne livre rien ; un dossier sans feuille non plus ; « url(#x) » ne cite aucun fichier."""
+    Une feuille sans dossier du même nom, ou sans url(), ne livre rien ; un dossier sans feuille non plus ; « url(#x) » ne cite aucun fichier. Une chaîne qui se termine par une extension
+    d'image hors de tout url() (image-set("a.webp"), content, cursor, et aussi un sélecteur [href$=".png"]) est refusée : l'image ne partirait pas. Les premiers octets doivent être ceux d'un
+    PNG ou d'un WebP ; un pointeur Git LFS garde son traitement (check_package le refuse s'il reste)."""
     out, refused = set(), []
     for sheet in sorted(p for p in entries if re.fullmatch(re.escape(DESIGN_DIR) + r'[^/]+\.css', p)):
         folder = f'{DESIGN_DIR}{sheet[len(DESIGN_DIR):-4]}/'
         text = CSS_FONT_FACE.sub('', CSS_COMMENT.sub('', read(sheet).decode('utf-8', 'replace')))
+        for m in CSS_STRING.finditer(CSS_URL.sub(lambda u: ' ' * len(u.group(0)), text)):
+            if IMAGE_ENDING.search(m.group(1) if m.group(1) is not None else m.group(2)):
+                refused.append(f'{sheet} : image citée hors url() : {m.group(0)[:80]}')
         for m in CSS_URL.finditer(text):
             ref = next(g for g in m.groups() if g is not None).strip()
             if ref.startswith('#'):
@@ -205,8 +213,10 @@ def design_images(entries, read):
                 why = 'dossier, pas une image' if any(e.startswith(path + '/') for e in entries) else 'image absente du dépôt'
             elif entries[path] not in ('100644', '100755'):
                 why = 'lien, pas un fichier ordinaire'
-            elif declared_size(read(path)) > DESIGN_IMAGE_MAX:
+            elif declared_size(data := read(path)) > DESIGN_IMAGE_MAX:
                 why = f'image trop grosse (plus de {DESIGN_IMAGE_MAX} octets)'
+            elif not is_lfs_pointer(data) and not DESIGN_MAGIC[posixpath.splitext(path.lower())[1]](data):
+                why = "contenu qui n'est pas une image"
             else:
                 out.add(path)
                 continue

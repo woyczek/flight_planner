@@ -11482,6 +11482,9 @@ def _dimg_tree(tmp, files, links=()):
     return entries, lambda rel: Path(tmp, *rel.split('/')).read_bytes()
 
 
+_DIMG_WEBP, _DIMG_PNG = b'RIFF\x04\x00\x00\x00WEBP', b'\x89PNG\r\n\x1a\n'  # the first bytes of an image of each kind (what an extension must be backed by)
+
+
 def _dimg_sheet(*refs):
     return ('/* the cited images of the design */\n' + '\n'.join(f'.a{i} {{ background: {r}; }}' for i, r in enumerate(refs))).encode('utf-8')
 
@@ -11500,9 +11503,10 @@ def k2730(c):
              b'.a { background: url("invente-design/one.webp") center/256px; }\n'
              b'.b { --p: url( \'invente-design/day/two.webp\' ); }\n'
              b'.c { --q: url(invente-design/night/three.png?v=0); }\n'
-             b'.d { filter: url(#blur); }\n')
+             b'.d { filter: url(#blur); }\n'
+             b'/* a text that speaks of "ghost.png" in a comment triggers nothing */\n')
     with tempfile.TemporaryDirectory() as tmp:
-        files = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': b'1', f'{d}/day/two.webp': b'2', f'{d}/night/three.png': b'3', f'{d}/CREDITS.md': b'credits',
+        files = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': _DIMG_WEBP, f'{d}/day/two.webp': _DIMG_WEBP, f'{d}/night/three.png': _DIMG_PNG, f'{d}/CREDITS.md': b'credits',
                  f'{d}/unlisted.webp': b'u', f'{d}/day/vector.svg': b'<svg onload="1"/>', f'{d}/commented.webp': b'c', 'frame/design/other.css': b'.x { color: red; }'}
         entries, read = _dimg_tree(tmp, files)
         got, refused = pd.design_images(entries, read)
@@ -11537,6 +11541,20 @@ def k2731(c):
             seen[what] = (len(refused), all('image citée' in x and 'invente-design.css' in x for x in refused) and any(word in x for x in refused), sorted(got - {f'{d}/CREDITS.md'}))
     c.eq({k: v[:2] for k, v in seen.items()}, {k: (1, True) for k in bad}, 'each forbidden form gives exactly one refusal that names the sheet and says why', what='refusals')
     c.eq({k: v[2] for k, v in seen.items() if v[2]}, {}, 'a refused citation delivers nothing', what='nothing delivered')
+    # a path written WITHOUT url() is not seen by the rule, so it is refused: the image would not leave, in silence (an attribute selector such as [href$=".png"] is refused too, by the same string rule)
+    raw = {'image-set': b'.a { background: image-set("invente-design/a.webp" 1x); }', 'image-set single quotes': b".a { background: image-set('invente-design/a.webp' 1x); }",
+           'content': b'.a::before { content: "invente-design/a.png"; }', 'cursor': b'.a { cursor: "invente-design/a.png?v=0", auto; }',
+           'attribute selector': b'a[href$=".png"] { color: red; }', 'import': b'@import "invente-design/a.png";'}
+    with tempfile.TemporaryDirectory() as tmp:
+        shown = {}
+        for what, css in raw.items():
+            entries, read = _dimg_tree(tmp, {f'{d}/a.webp': _DIMG_WEBP, 'frame/design/invente-design.css': css})
+            got, refused = pd.design_images(entries, read)
+            shown[what] = (len(refused), all('image citée hors url()' in x and 'invente-design.css' in x for x in refused), sorted(got - {f'{d}/CREDITS.md'}))
+        entries, read = _dimg_tree(tmp, {f'{d}/a.webp': _DIMG_WEBP, 'frame/design/invente-design.css': b'.a { background: image-set(url("invente-design/a.webp") 1x); }\n/* "b.png" */'})
+        ok_got, ok_refused = pd.design_images(entries, read)
+    c.eq(shown, {k: (1, True, []) for k in raw}, 'an image path written without url(): one refusal « image citée hors url() », nothing delivered', what='without url()')
+    c.eq((sorted(ok_got), ok_refused), ([f'{d}/a.webp'], []), 'url() inside image-set() passes, and a string in a comment triggers nothing', what='url in image-set')
     # the build: stops before the archive is written
     written = []
     saved = (pd.git, pd.entries, pd.lfs_store)
@@ -11571,7 +11589,10 @@ def k2732(c):
     top = pd.DESIGN_IMAGE_MAX
     cases = {'absent': ({}, (), 'absente'), 'link': ({f'{d}/a.webp': b'1'}, (f'{d}/a.webp',), 'lien'), 'folder': ({f'{d}/a.webp/inner.txt': b'1'}, (), 'dossier'),
              'too big': ({f'{d}/a.webp': b'0' * (top + 1)}, (), 'trop grosse'), 'pointer': ({f'{d}/a.webp': b'version https://git-lfs.github.com/spec/v1\noid sha256:' + b'a' * 64 + b'\nsize %d\n' % (top + 1)}, (), 'trop grosse'),
-             'at the bound': ({f'{d}/a.webp': b'0' * top}, (), None)}
+             'at the bound': ({f'{d}/a.webp': _DIMG_WEBP + b'0' * (top - len(_DIMG_WEBP))}, (), None),
+             'pointer, small': ({f'{d}/a.webp': b'version https://git-lfs.github.com/spec/v1\noid sha256:' + b'a' * 64 + b'\nsize 1000\n'}, (), None),
+             'text renamed': ({f'{d}/a.webp': b'hello'}, (), 'contenu qui n\'est pas une image'), 'svg renamed': ({f'{d}/a.webp': b'<svg xmlns="http://www.w3.org/2000/svg" onload="x()"/>'}, (), 'contenu qui n\'est pas une image'),
+             'riff without webp': ({f'{d}/a.webp': b'RIFF\x04\x00\x00\x00WAVE'}, (), 'contenu qui n\'est pas une image'), 'png under .webp': ({f'{d}/a.webp': _DIMG_PNG + b'x'}, (), 'contenu qui n\'est pas une image')}
     seen = {}
     with tempfile.TemporaryDirectory() as tmp:
         for what, (files, links, word) in cases.items():
@@ -11579,8 +11600,9 @@ def k2732(c):
             entries, read = _dimg_tree(sub, {**files, 'frame/design/invente-design.css': _dimg_sheet('url("invente-design/a.webp")')}, links)
             got, refused = pd.design_images(entries, read)
             seen[what] = (len(refused), word is None or all(word in x and 'image citée' in x for x in refused), f'{d}/a.webp' in got)
-    c.eq(seen, {'absent': (1, True, False), 'link': (1, True, False), 'folder': (1, True, False), 'too big': (1, True, False), 'pointer': (1, True, False), 'at the bound': (0, True, True)},
-         'absent, link, folder, too big (also by the size a pointer declares): one refusal and nothing delivered; at the bound: delivered', what='cases')
+    c.eq(seen, {'absent': (1, True, False), 'link': (1, True, False), 'folder': (1, True, False), 'too big': (1, True, False), 'pointer': (1, True, False), 'at the bound': (0, True, True),
+          'pointer, small': (0, True, True), 'text renamed': (1, True, False), 'svg renamed': (1, True, False), 'riff without webp': (1, True, False), 'png under .webp': (1, True, False)},
+         'absent, link, folder, too big (also by the size a pointer declares), content that is not an image: one refusal and nothing delivered; at the bound: delivered; an LFS pointer keeps its treatment (delivered here, refused later by check_package)', what='cases')
     saved = (pd.git, pd.entries, pd.lfs_store)
     pd.git = lambda *a, binary=False: _dimg_sheet('url("invente-design/a.webp")') if a[:2] == ('cat-file', 'blob') else ''
     pd.entries = lambda tag: [('frame/design/invente-design.css', '100644', 's1')]
@@ -11629,7 +11651,7 @@ def k2734(c):
     pd = importlib.import_module('publish_dist')
     d = 'frame/design/invente-design'
     sheet = _dimg_sheet('url("invente-design/one.webp")', 'url("invente-design/day/two.webp")')
-    ship = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': b'1', f'{d}/day/two.webp': b'2', f'{d}/CREDITS.md': b'credits'}
+    ship = {'frame/design/invente-design.css': sheet, f'{d}/one.webp': _DIMG_WEBP, f'{d}/day/two.webp': _DIMG_WEBP, f'{d}/CREDITS.md': b'credits'}
     mine = lambda out: [x for x in out if 'invente-design' in x]
     with tempfile.TemporaryDirectory() as tmp:
         forged = os.path.join(tmp, 'forged.zip')
@@ -11646,4 +11668,6 @@ def k2734(c):
     c.ok(len(out) == 1 and 'absente' in out[0] and 'image citée' in out[0], out, 'a cited image missing from the archive is said')
     out = mine(pd.check_package({**ship, f'{d}/vector.svg': b'<svg/>', 'frame/design/other.webp': b'x'}, set(ship)))
     c.eq(out, [f'hors liste : {d}/vector.svg'], 'a .svg of the folder is off the list', what='svg')
+    out = mine(pd.check_package({**ship, f'{d}/one.webp': b'<svg onload="x()"/>'}, set(ship)))
+    c.ok(any('contenu qui n\'est pas une image' in x and 'one.webp' in x for x in out), out, 'the same rule reads the bytes of the archive: a cited image that is a text or an svg renamed is refused (and, not delivered, it is off the list too)')
     c.ok(any(x == 'hors liste : frame/design/other.webp' for x in pd.check_package({**ship, 'frame/design/other.webp': b'x'}, set(ship))), '', 'an image beside the sheets, in no design folder, is off the list')
