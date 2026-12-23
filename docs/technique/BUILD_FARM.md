@@ -201,7 +201,7 @@ Windows minutes twice).
 - **Windows, Linux, macOS**: unsigned bundles. Windows SmartScreen warns; macOS Gatekeeper refuses an unsigned,
   un-notarised application until its user allows it in System Settings. This is expected and nothing works around it.
   "Unsigned" on macOS means no identity: the linker itself puts an ad-hoc signature on the Apple Silicon half of the
-  executable (the job prints what `codesign -dv` says), which identifies nobody.
+  executable (the job prints what `codesign -dv` says), which identifies nobody. **Ad-hoc does not mean signed.**
 - The desktop job ends with an informative smoke step (the executable starts and is still up after 20 s); it never
   fails the job and proves nothing about the screens.
 
@@ -296,6 +296,11 @@ list of files (`.zip.files.txt`).
   the script refuses to write an archive with a pointer in place of an image.
 - **Checked**: the archive is the one of its checksum, it opens, and the repository is as the checkout left it.
 - The module packages of the release (`<name>-module-<version>.zip`) are not built here.
+- **Unsigned and unattested** (security review of 23 December 2026): the archive is something pilots start, and it
+  has only the checksum it carries itself, which detects a damaged file and authenticates nothing. Before it is
+  presented as a delivery: an attestation of provenance made by the job (with the two write permissions it needs, in
+  that job only) or a signature of the `.sha256` with a key kept outside the repository — to decide. And as long as
+  this job restores a cache, no job that signs may restore it (section 7).
 
 What it is not: the archive of a **published version**. A release needs the tag, the documentation debt at zero
 (`tools/debt.py`), the CHANGELOG and `VERSION.md` lines, and somebody who publishes: `docs/MANUEL_EXPLOITATION.md`,
