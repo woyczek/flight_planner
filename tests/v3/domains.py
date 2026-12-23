@@ -533,7 +533,7 @@ RULES = [
     ('tools/pdf_guard.py', ['K1706'], 'SOG-0843: cause_of, the closed code of a PDF reading that is not ready (pdf/status cause)'),
     ('tools/source_atlas.py', ['K1706'], 'SOG-0843: a refused preview gives a closed code, never the text of a child'),
     ('frame/aerodb/chart_pages.js', ['K1704'], 'AeroDB.pdfReady: the reading of the PDF of this launcher (pdf/status, read-only), said on the Map only when the launcher says it'),
-    ('frame/aerodb/sources.js', ['K2165'], 'The sites contacted without a gesture, told to the pilot in four languages from the same closed list as the launcher'),
+    ('frame/aerodb/sources.js', ['K2165', 'K2643'], 'The sites contacted without a gesture (the SIA, the world weather), told to the pilot in four languages from the same lists as the launcher'),
     ('modules/maps/circuits.js', ['K2181', 'K2182'], 'A track found is drawn by the nature AeroDB serves: a circuit thick under the circuits box, an itinerary thin under the points box, a nature not told never thick'),
     ('shared/aero_sources.js', ['K2411', 'K2403'], 'The airways of a zone that several sources give are the UNION of their segments, never twice (the ergonomist, 22 Dec 2026): by zone, the first source wins, a different value is counted, every segment keeps its source, the HTML alone is flagged, a secondary adds nothing to a route that a primary source gives; the id `sia_eaip_html` is the HTML kind.'),
     ('frame/aerodb/chart_candidates.js', ['K2402', 'K2126'], '`found()` waits for a launcher that is busy (the ergonomist, 22 Dec 2026): no more `busy` after three asks.'),

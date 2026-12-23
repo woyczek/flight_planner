@@ -38,6 +38,13 @@
       'Ohne Ihr Zutun kann das Öffnen der Platzkarte die vom SIA veröffentlichten Verfahren des Platzes lesen, ausschließlich von {h}: ein Platz nach dem anderen, höchstens eine erfolgreiche Lesung je Platz und Zyklus; ein Fehlschlag wird einmal wiederholt. EAD Basic wird nie ohne Ihr Zutun gelesen.',
       'Sin un gesto suyo, abrir la ficha de un aeródromo puede leer sus procedimientos publicados por el SIA, solo desde {h}: un aeródromo a la vez, como máximo una lectura correcta por aeródromo y ciclo; un fallo se reintenta una vez. EAD Basic nunca se lee sin un gesto.'
     ],
+    // 23 déc. 2026 (l'ergonome) : la météo du monde, lue par le gardien du lanceur sans geste ; {h} = WEATHER_HOSTS, l'hôte de tools/build_world_weather.FILTER (cas K2643) ; le QUAND n'est pas dit ici
+    autoWeather: [
+      'Sans geste de votre part, le lanceur peut lire la météo du monde (vents et températures du modèle GFS de la NOAA, source officielle, sans compte), depuis {h} seulement.',
+      'Without a gesture from you, the launcher may read the world weather (winds and temperatures of the NOAA GFS model, official source, no account), from {h} only.',
+      'Ohne Ihr Zutun kann der Starter das Weltwetter lesen (Winde und Temperaturen des GFS-Modells der NOAA, offizielle Quelle, ohne Konto), ausschließlich von {h}.',
+      'Sin un gesto suyo, el lanzador puede leer el tiempo del mundo (vientos y temperaturas del modelo GFS de la NOAA, fuente oficial, sin cuenta), solo desde {h}.'
+    ],
     used: ['Utilisée', 'Used', 'Genutzt', 'Utilizada'],
     candidate: ['Candidate', 'Candidate', 'In Erwägung', 'Candidata'],
     abandoned: ['Abandonnée', 'Set aside', 'Zurückgestellt', 'Descartada'],
@@ -61,6 +68,9 @@
     ]
   };
   const AUTO_HOSTS = ['www.sia.aviation-civile.gouv.fr']; // les hôtes contactés sans geste : la liste de tools/proc_sia.SIA_HOSTS
+  const WEATHER_HOSTS = [
+    'nomads.ncep.noaa.gov'
+  ]; // la météo du monde, contactée sans geste par le gardien du lanceur : l'hôte de tools/build_world_weather.FILTER
   const GROUP = {
     used: 'groupUsed',
     candidate: 'groupCandidate',
@@ -121,13 +131,15 @@
       <p class="f-muted">${esc(t(T.intro))}</p>
       <p data-cycle>${esc(t(T.cycle, { c: cyc.id, d: day(cyc.date), n: cyc.next.id, e: day(cyc.next.date) }))}</p>
       <p class="f-muted" data-auto>${esc(t(T.auto, { h: AUTO_HOSTS.join(', ') }))}</p>
+      <p class="f-muted" data-auto-weather>${esc(t(T.autoWeather, { h: WEATHER_HOSTS.join(', ') }))}</p>
       ${S.ORDER.map(st => (list => list.length ? `<div class="f-card" data-group="${st}"><h2>${esc(t(T[GROUP[st]]))}</h2>
         <ul class="src-list">${list.map(row).join('')}</ul></div>` : '')(S.SOURCES.filter(s => s.status === st))).join('')}`;
   }
   window.AeroSourcesScreen = {
     screen,
     T,
-    AUTO_HOSTS
+    AUTO_HOSTS,
+    WEATHER_HOSTS
   };
   (window.SogScreens ||= {}).sources = window.AeroSourcesScreen;
 })();

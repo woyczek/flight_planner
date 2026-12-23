@@ -38022,3 +38022,34 @@ def k2642(c):
     c.eq(r['stale'], r['noFileStale'], 'the update of an old base is the same with or without the interrupted zone around (it does not join the update)', what='stale')
     c.eq(r['onlyPartial']['state'], 'absent', 'only an interrupted zone: the base is « absent » (to build), not « stale »', what='absent')
     c.ok('Belgique' in (r['fileStale']['text'] or ''), r['fileStale']['text'], 'listed in the coverage file, the interrupted zone is said (« Rien de construit pour : Belgique. »): the gesture to resume it stays')
+
+@case('K2643', 'The world weather is contacted WITHOUT a gesture by the launcher\'s keeper (`weather_keep`, `tools/build_world_weather.py` FILTER: nomads.ncep.noaa.gov) and the screen « Sources » says so (the ergonomist, 23 Dec 2026, before the tag: a site contacted and absent from the contacted sites is a false statement of the screen): '
+      '`AeroSourcesScreen.WEATHER_HOSTS` is the host of that FILTER, no more, no fewer; the sentence `T.autoWeather` exists in the four languages, names the host and says « no account » / « official source », and says NOTHING about when (the WHEN waits for the user\'s answer); the screen draws it (`data-auto-weather`)',
+      'K', tags=('aerodb', 'sources'), static=True,
+      rule="the ergonomist, 23 Dec 2026: « Ajoute-le à frame/aerodb/sources.js comme les hôtes du SIA contactés sans geste (règle 6 du 20/12) : « Météo », source officielle, sans compte ... Le QUAND (sans vol) attend la réponse de l'utilisateur »")
+def k2643(c):
+    import shutil
+    import subprocess
+    from urllib.parse import urlparse
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'sources.js').read_text(encoding='utf-8')
+    py = (ROOT / 'tools' / 'build_world_weather.py').read_text(encoding='utf-8')
+    host = urlparse(re.search(r"^FILTER = '([^']+)'", py, re.M).group(1)).hostname
+    script = ("global.document={currentScript:{src:'https://x/frame/aerodb/sources.js'}};global.window={FrameEsc:s=>s};require(process.argv[1]);const X=window.AeroSourcesScreen;"
+              "const h=X.WEATHER_HOSTS;process.stdout.write(JSON.stringify({hosts:h,texts:(X.T.autoWeather||[]).map(t=>t.replace('{h}',(h||[]).join(', ')))}));")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'sources.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(o['hosts'], [host], 'the screen lists the host of the FILTER of the world weather, and only it', what='host')
+    c.eq(len(o['texts']), 4, 'the sentence is written in the four languages (fr, en, de, es)', what='four')
+    words = {'fr': ('sans compte', 'source officielle'), 'en': ('no account', 'official source'), 'de': ('ohne Konto', 'offizielle Quelle'), 'es': ('sin cuenta', 'fuente oficial')}
+    when = re.compile(r'\d|heure|hour|Stunde|hora|jour|day|Tag|\bdía|vol\b|flight|Flug|vuelo|toutes|every|alle|cada|chaque|each|jede', re.I)
+    for lang, text in zip(('fr', 'en', 'de', 'es'), o['texts']):
+        c.ok(host in text and all(w in text for w in words[lang]), text, f'{lang}: the sentence names the host, the official source and « no account »', what=f'say {lang}')
+        c.eq(when.findall(text), [], f'{lang}: the sentence does not say WHEN the weather is read', what=f'when {lang}')
+    c.ok('data-auto-weather' in src and 'T.autoWeather' in src, 'raw', 'the screen draws the sentence', what='drawn')
+
