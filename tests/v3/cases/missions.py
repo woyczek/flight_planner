@@ -20209,7 +20209,7 @@ def _ex_download(c, kind):
 def n348(c):
     _ex_sheet(c)
     c.eq(c.count(_EX_SLOT), 1, 'one group « Exporter » in the place of the actions row', what='the group')
-    c.eq(c.count(f'{_EX_SLOT} button'), 2, 'two buttons', what='the buttons')
+    c.eq(c.count(f'{_EX_SLOT} button'), 3, 'three buttons: YAML, Markdown, PDF', what='the buttons')
     c.eq(c.attr(_EX_SLOT, 'aria-label'), tx(EX, 'head', c.lang), 'the group is named « Exporter » in the language of the screen', what='group label')
     c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-yaml]')), norm('↓ ' + tx(EX, 'yaml', c.lang)), 'the YAML button says so', what='button text')
     n0 = len(c.note_log())
@@ -20243,7 +20243,7 @@ def n349(c):
     c.check_errors()
 
 
-@case('N350', 'Missions › Exporter: the words of the two buttons and of the group in the four languages, one row high on a phone (the buttons stay in the '
+@case('N350', 'Missions › Exporter: the words of the three buttons and of the group in the four languages, one row high on a phone (the buttons stay in the '
       'row of the sheet, no overflow to the side)', 'N', tags=('missions',), designs=('standard',), langs4=True,
       rule='couloir C of 23 Dec 2026: every screen word of export.js TX in four languages (fr, en, de, es); the group is short enough for the row at 390 px')
 def n350(c):
@@ -20252,4 +20252,27 @@ def n350(c):
     c.eq(c.attr(f'{_EX_SLOT} [data-ex-md]', 'title'), f"{tx(EX, 'head', c.lang)} — {tx(EX, 'md', c.lang)}", 'its title names the action in the language', what='title')
     over = c.js(f"() => {{ const g = document.querySelector('{_EX_SLOT}'), s = document.querySelector('{M} .ms-sheet'); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.right > b.right + 1 || a.left < b.left - 1; }}")
     c.eq(over, False, 'the group stays inside the sheet', what='no overflow')
+    c.check_errors()
+
+
+@case('N351', 'Missions › Exporter: « ↓ PDF » downloads the crew brief (facts, aircraft, summary, description, teams) as a one-page A4 PDF named from the mission, '
+      'with jsPDF of the repository (no CDN, no request outside the page) and the footer « 1 / 1 »', 'N', tags=('missions',), designs=('standard',), langs4=True,
+      rule='couloir C of 23 Dec 2026 (V2 exportPdf 2840-2932, footer 2591-2611): export_pdf.js builds the document with the jsPDF class that export_view.js loads '
+      'from apps/cpco/jspdf.umd.min.js (4.2.1, script-src \'self\'); first pass without maps, exercise and timeline')
+def n351(c):
+    from pathlib import Path
+    _ex_sheet(c)
+    seen = []
+    handler = lambda r: seen.append(r.url)
+    c.page.on('request', handler)
+    try:
+        with c.page.expect_download(timeout=20000) as dl:
+            c.tap(f'{_EX_SLOT} [data-ex-pdf]')
+        name, raw = dl.value.suggested_filename, Path(dl.value.path()).read_bytes()
+    finally:
+        c.page.remove_listener('request', handler)
+    c.eq(name, 'X-905A_SAR_Recherche_cachee_dossier_mission.pdf', 'the PDF is named from the mission', what='file name')
+    c.ok(raw.startswith(b'%PDF-') and b'(1 / 1)' in raw and b'X-905A' in raw, raw[:60], 'a PDF with its numbered footer and the identifier of the mission')
+    c.eq([u for u in seen if not u.startswith(c.base) and not u.startswith('blob:') and not u.startswith('data:') and 'tiles.openfreemap.org' not in u], [], 'nothing asked outside the page (but the tiles of the Théâtre map, drawn by the sheet itself)', what='requests')
+    c.eq(sorted(u.rsplit('/', 1)[-1] for u in seen if 'jspdf' in u), ['jspdf.umd.min.js'], 'jsPDF comes from the repository, once', what='the library')
     c.check_errors()

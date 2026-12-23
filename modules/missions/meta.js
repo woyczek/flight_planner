@@ -57,7 +57,8 @@ export const meta = {
     '../../frame/lib/mission_themes.js', '../../frame/lib/airline.js', '../report/vocab.js'
   ],
   // la carte de l'atelier : MapLibre, chargé à la demande par le socle de carte (comme Données et Météo) ; ses tuiles, appelées par lui
-  lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'
+  lazy: ['../../apps/cpco/jspdf.umd.min.js', // couloir C : le PDF du brief (export_pdf.js), chargé à la demande par export_view.js
+    '../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'
   ],
   // SOG-0464 : le relief du profil, l'entrée EXACTE de la Carte (modules/maps/module.js) — la CSP effective ne change pas (N145) ; lu par
   // ctx.net.fetch, que l'atelier passe à drawProfile

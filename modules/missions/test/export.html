@@ -28,7 +28,9 @@
   import * as X from '../export.js?v=0';
   import * as P from '../paste.js?v=0';
   import * as A from '../add.js?v=0';
+  import * as PD from '../export_pdf.js?v=0';
   await import('../../../frame/lib/js-yaml.min.js');
+  await import('../../../apps/cpco/jspdf.umd.min.js');
   const Y = globalThis.jsyaml,
     out = document.getElementById('out'),
     rows = [];
@@ -212,6 +214,30 @@
     '') && /\.yaml$/.test(f.yaml.name) && /\.md$/.test(f.md.name));
   ck('les deux fichiers : types texte, UTF-8', /^text\/yaml;charset=utf-8$/.test(f.yaml.type) && /^text\/markdown;charset=utf-8$/.test(f.md
     .type));
+
+  // 5 le PDF du brief (première passe)
+  const pdf = PD.pdfOf(globalThis.jspdf.jsPDF, doc, tt(0), {
+      date: '2026-12-23'
+    }),
+    raw = pdf.output(),
+    big = PD.pdfOf(globalThis.jspdf.jsPDF, {
+      ...doc,
+      detailed_description: Array.from({
+        length: 120
+      }, (_, i) => `Paragraphe ${i} du brief de l'équipage.`).join('\n\n')
+    }, tt(1), {
+      date: '2026-12-23'
+    });
+  ck('le PDF : une page A4, signature PDF, le pied « 1 / 1 » et l\'identifiant', raw.startsWith('%PDF-') && pdf.getNumberOfPages() === 1 &&
+    raw.includes('(1 / 1)') && raw.includes('X-901A - 2026-12-23'), raw.slice(0, 40));
+  ck('le PDF : les faits, le résumé, les risques, les équipes et les rendez-vous y sont', ['Faits de la mission', 'Risques', 'Voler haut',
+    'Alpha | Bravo', 'Rendez-vous', 'Un r'
+  ].every(t => raw.includes(t)), raw.length);
+  ck('le PDF : un texte long fait plusieurs pages, chacune numérotée « n / N »', big.getNumberOfPages() > 1 && big.output().includes(
+    `(${big.getNumberOfPages()} / ${big.getNumberOfPages()})`), big.getNumberOfPages());
+  ck('le PDF : la typographie que la police n\'a pas est remplacée (œ, guillemets, tiret long, espace fine)', PD.safe(
+    'Pêche à l\'œuf — « x\u202f! »') === 'Pêche à l\'oeuf  -  " x ! "', PD.safe('Pêche à l\'œuf — « x\u202f! »'));
+  ck('le PDF : une mission vide ne lève pas', PD.pdfOf(globalThis.jspdf.jsPDF, null, tt(0)).getNumberOfPages() === 1);
 
   window.__bench = {
     done: true,
