@@ -492,7 +492,7 @@ export async function status() {
   // la trajectoire verticale : ce qui manque quand elle n'est pas tracée (le niveau), ce qui est estimé quand elle l'est (SOG-0006)
   if (S.prof && !onMission()) {
     if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))}${toFuelBtn()}</p>`);
-    else if (S.prof.planSource === 'default') soft.push(`<p>${esc(tt(TX.planEstimated))}</p>`);
+    else if (window.MapsProfile?.planNote(S.prof)) soft.push(`<p>${esc(tt(window.MapsProfile.planNote(S.prof) === 'rates' ? TX.planRates : TX.planEstimated))}</p>`);
   }
   // la route n'est que la ligne droite départ → arrivée : dit ; le lien vers l'étape Route de Carburant SEULEMENT là où la route peut se calculer (pas en
   // ligne : la décision d'AeroDB, baseAbsent, état « online », la même que le bloc « Version en ligne » de Carburant)

@@ -1729,6 +1729,13 @@ export const TX = {
     'Vertikalprofil geschätzt: Steig- und Sinkflug mit Standardraten (Leistungsdaten des Flugzeugs nicht aus Carburant gelesen).',
     'Trayectoria vertical estimada: ascenso y descenso a tasas estándar (rendimiento de la aeronave no leído en Carburant).'
   ],
+  planRates: [
+    'Trajectoire verticale estimée : montée et descente aux taux de l’aéronef (devis pas encore calculé dans Carburant).',
+    'Vertical path estimated: climb and descent at the aircraft’s rates (quote not yet calculated in Fuel).',
+    'Vertikalprofil geschätzt: Steig- und Sinkflug mit den Raten des Flugzeugs (Berechnung in Carburant noch nicht erfolgt).',
+    'Trayectoria vertical estimada: ascenso y descenso a las tasas de la aeronave (presupuesto aún no calculado en Carburant).'
+  ],
+  lgDirect: ['Route en ligne droite', 'Straight-line route', 'Route in gerader Linie', 'Ruta en línea recta'],
   // AeroDB plafonne un espace de classe E sous le plancher de la classe A (capped: 'classA') : le plafond est déduit, pas publié
   ceilingDeduced: ['plafond déduit (classe A au-dessus de FL180)', 'ceiling deduced (class A above FL180)',
     'Obergrenze abgeleitet (Klasse A über FL180)', 'techo deducido (clase A por encima de FL180)'

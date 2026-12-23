@@ -159,7 +159,7 @@ de la route sont aussi repérés sur le profil.
 
 **Montée et descente.** Les losanges violets marquent la fin de la montée (TOC) et le début de la descente (TOD),
 sur la carte comme sur le profil. Ils viennent du calcul de Carburant ; sans lui, la carte les estime avec des taux
-de montée et de descente courants, et écrivent alors « ≈ » après TOC / TOD (« TOC ≈ 62 NM »). Quand la place manque, la carte écrit d’abord le nom du terrain, puis les numéros de
+de montée et de descente courants, et écrivent alors « ≈ » avant TOC / TOD sur la carte (« ≈ TOC ») et après dans la coupe (« TOC ≈ 62 NM »). Quand la place manque, la carte écrit d’abord le nom du terrain, puis les numéros de
 piste, les balises, les procédures, la route (noms, heures, TOC / TOD), enfin le reste ; une heure estimée ou le nom
 de TOC / TOD glisse le long de la route avant de se taire (le losange reste).
 

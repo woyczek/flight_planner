@@ -1215,16 +1215,17 @@ function planMarks(ctx, toC) {
   ctx.font = '700 11px Arial,sans-serif';
   const out = [],
     est = MapsProfile.planEstimated(
-      pr); // trajectoire estimée (taux de l'aéronef ou standard) : « TOC ≈ », calculée par Carburant : « TOC »
+      pr
+    ); // trajectoire estimée (taux de l'aéronef ou standard) : « ≈ TOC » (le signe devant ce qui est approximatif), calculée par Carburant : « TOC »
   // TOC, TOD, puis les transitions intermédiaires (le niveau atteint pour nom, rien pour le début d'un palier) : SOG-0008
   const marks = [
-    [pr.plan.toc, est ? 'TOC ≈' : 'TOC', 'toc'],
-    [pr.plan.tod, est ? 'TOD ≈' : 'TOD', 'tod'], ...(pr.plan.steps || []).map((m, i) => [m, m.kind === 'reach' ? level(m.alt) : '',
+    [pr.plan.toc, est ? '≈\u202fTOC' : 'TOC', 'toc'],
+    [pr.plan.tod, est ? '≈\u202fTOD' : 'TOD', 'tod'], ...(pr.plan.steps || []).map((m, i) => [m, m.kind === 'reach' ? level(m.alt) : '',
       `step:${i}`
     ])
   ];
   for (const [m, name, id] of marks) {
-    if (!m || (name.startsWith('TOD') && pr.plan.toc && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
+    if (!m || (name.endsWith('TOD') && pr.plan.toc && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
     const at = s => {
         const g = MapsProfile.posAt(pr, s);
         return toC(g.lat, g.lon);

@@ -13248,7 +13248,7 @@ def k2797(c):
     r = c.js(L)
     c.eq(r['src'], 'default', 'a level and nothing else: the standard rates', what=str(r))
     c.ok(len(r['cut']) == 2 and all(re.fullmatch(r'TO[CD] ≈\u202f\d+ NM', t) for t in r['cut']), str(r), 'standard rates: « TOC ≈ 62 NM » and « TOD ≈ n NM » on the profile (U+202F after the sign)')
-    c.eq(r['map'], ['TOC ≈', 'TOD ≈'], 'and « ≈ » after the names on the map', what=str(r))
+    c.eq(r['map'], ['≈\u202fTOC', '≈\u202fTOD'], 'and « ≈ » BEFORE the names on the map (the sign precedes what is approximate)', what=str(r))
     c.shot(f'K2797_approx_{c.width}.png')
     # the aircraft\'s rates: estimated as well
     h = _awy_flight()
@@ -13258,7 +13258,7 @@ def k2797(c):
     c.until("() => window.__mp.S.prof?.planSource === 'rates'", timeout=15000, what='the aircraft rates')
     c.wait(1200)
     r = c.js(L)
-    c.ok(len(r['cut']) == 2 and all('≈' in t for t in r['cut']) and r['map'] == ['TOC ≈', 'TOD ≈'], str(r), 'the aircraft\'s rates are estimated too: « ≈ » on both')
+    c.ok(len(r['cut']) == 2 and all('≈' in t for t in r['cut']) and r['map'] == ['≈\u202fTOC', '≈\u202fTOD'], str(r), 'the aircraft\'s rates are estimated too: « ≈ » on both')
     # Fuel\'s path: 20 NM and 150 NM, no sign
     T = c.js("() => Math.round(window.__mp.S.prof.total / 1852)")
     g = _awy_flight()
@@ -13457,6 +13457,100 @@ def k2921(c):
     t = c.js(read)
     c.ok('masqués' in t, t, 'with a base: the line is back', what='with base')
     c.shot(f'K2921_no_base_{c.width}.png')
+    c.check_errors()
+
+
+_PN_JS = """() => { const S = window.__mp.S, t = h => (h || '').replace(/<[^>]+>/g, ' ').replace(/[\\u202f\\u00a0]/g, ' ').replace(/[ \\t\\n]+/g, ' ').trim();
+  return { src: S.prof?.planSource || null, notes: t(S.softHtml), map: S.planNames || [], cut: (document.querySelector('canvas.mp-pc')?.dataset.toc || '').split('|').filter(Boolean) } }"""
+_PN_RATES = 'Trajectoire verticale estimée : montée et descente aux taux de l’aéronef (devis pas encore calculé dans Carburant).'
+_PN_STD = 'Trajectoire verticale estimée : montée et descente aux taux standard (performances de l’aéronef non lues dans Carburant).'
+
+
+def _pn_flight(kind):
+    f = _awy_flight()
+    f['level'] = {'ft': 8000}
+    f.pop('profile', None)
+    if kind == 'rates':
+        f['profile'] = {'climbFpm': 700, 'climbKt': 100, 'descentFpm': 600, 'descentKt': 110}
+    return f
+
+
+@case('K2854', 'The aircraft\'s rates (the quote not calculated yet): the profile is estimated, said with its own sentence — « aux taux de l\'aéronef (devis pas encore calculé dans Carburant) » — and « ≈ » goes with it', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): « ≈ » and the sentence ALWAYS go together; the aircraft\'s rates have their own sentence, other words than the standard rates (D104 keeps its sentence: nothing about « standard » here)')
+def k2854(c):
+    c.open('maps', docs=fdocs(_pn_flight('rates')), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S.prof?.planSource === 'rates'", timeout=15000, what='the aircraft rates')
+    c.wait(1200)
+    r = c.js(_PN_JS)
+    c.ok(_PN_RATES in r['notes'] and 'standard' not in r['notes'], str(r), 'aircraft rates: their own sentence in the notes of the « i » tab, not the standard one')
+    c.eq(r['map'], ['≈\u202fTOC', '≈\u202fTOD'], '« ≈ » before the names on the map too', what=str(r))
+    c.check_errors()
+
+
+@case('K2855', 'The sentence about the estimated path and the « ≈ » always go together, in the three states: standard rates (the existing sentence, « ≈ »), the aircraft\'s rates (its sentence, « ≈ »), Fuel\'s path (neither)', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): one function returns one of three states (planNote); the sentence and the sign read it')
+def k2855(c):
+    def put(g, dt):
+        c.js("""async ([f, dt]) => { const S = window.__mp.S, p = 'pilot/ABC/current_flight.json'; f.updated_at = new Date(Date.now() + dt).toISOString(); await S.ctx.data.put(p, f); return true }""", [g, dt])
+    c.open('maps', docs=fdocs(_pn_flight('default')), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S.prof?.planSource === 'default'", timeout=15000, what='the standard rates')
+    c.wait(1200)
+    r = c.js(_PN_JS)
+    c.ok(_PN_STD in r['notes'] and _PN_RATES not in r['notes'] and r['map'] == ['≈\u202fTOC', '≈\u202fTOD'], str(r), 'standard rates: the existing sentence AND « ≈ »')
+    put(_pn_flight('rates'), 1000)
+    c.until("() => window.__mp.S.prof?.planSource === 'rates'", timeout=15000, what='the aircraft rates')
+    c.wait(1200)
+    r = c.js(_PN_JS)
+    c.ok(_PN_RATES in r['notes'] and _PN_STD not in r['notes'] and r['map'] == ['≈\u202fTOC', '≈\u202fTOD'], str(r), 'aircraft rates: their sentence AND « ≈ »')
+    T = c.js("() => Math.round(window.__mp.S.prof.total / 1852)")
+    g = _pn_flight('default')
+    g['profile'] = {'path': [{'nm': 0, 'ft': 0}, {'nm': 20, 'ft': 8000}, {'nm': 150, 'ft': 8000}, {'nm': T, 'ft': 0}],
+                    'marks': [{'kind': 'toc', 'nm': 20, 'ft': 8000}, {'kind': 'tod', 'nm': 150, 'ft': 8000}]}
+    g['by'] = 'fuel'
+    put(g, 2000)
+    c.until("() => window.__mp.S.prof?.planSource === 'path'", timeout=15000, what='Fuel\'s path')
+    c.wait(1200)
+    r = c.js(_PN_JS)
+    c.ok('Trajectoire verticale estimée' not in r['notes'] and r['map'] == ['TOC', 'TOD'] and not any('≈' in t for t in r['cut']), str(r), 'Fuel\'s path: no sentence, no « ≈ »')
+    c.check_errors()
+
+
+@case('K2930', 'The legend names the dash-dot stroke of the straight line: « Route en ligne droite », only when that line is drawn', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): the dash-dot stroke of the straight line departure → arrival gets its word in the legend (the profile\'s « i »), with the words of the screen')
+def k2856(c):
+    c.open('maps', docs=fdocs(_nf_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S.route.direct && !!window.__mp.S.prof", timeout=20000, what='the straight line and its profile')
+    c.wait(800)
+    c.shot(f'K2930_line_{c.width}.png')
+    c.tap('.mp-chip[data-legend]')
+    c.until("window.__t.shown(document.querySelector('.mp-legend'))", what='the legend opens')
+    rows = c.js("() => [...document.querySelectorAll('.mp-legend li')].map(li => li.textContent.trim())")
+    c.ok('Route en ligne droite' in rows and any(r.startswith('TOC') for r in rows), str(rows), 'the legend names the straight line, next to its other rows')
+    c.shot(f'K2930_legend_{c.width}.png')
+    c.tap('.mp-chip[data-legend]')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+        c.wait(600)
+        c.shot(f'K2930_notes_{c.width}.png')
+    # a route with its points: no such row
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S.route.points.length === 2 && !!window.__mp.S.prof", timeout=20000, what='the route with its points')
+    c.wait(800)
+    c.tap('.mp-chip[data-legend]')
+    c.until("window.__t.shown(document.querySelector('.mp-legend'))", what='the legend opens')
+    rows = c.js("() => [...document.querySelectorAll('.mp-legend li')].map(li => li.textContent.trim())")
+    c.ok('Route en ligne droite' not in rows, str(rows), 'a route with its points: no row for the straight line')
     c.check_errors()
 
 

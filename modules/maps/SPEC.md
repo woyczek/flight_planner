@@ -1310,7 +1310,7 @@ relative to the ground are raised by the terrain of each sample.
   Fuel; on the standard rates, « Vertical path estimated: climb and descent at standard rates (the aircraft's performance is not
   read from Fuel) ». **TOC and TOD say when they are estimated** (the user, 23 Dec 2026): while `prof.planSource` is not `path`
   (`MapsProfile.planEstimated(prof)`, the one decision) the labels carry « ≈ » — « TOC ≈ 62 NM » on the profile (U+202F after the sign),
-  « TOC ≈ » on the map, which writes no distance there; from fuel's path none (case K2797). The sentence above still speaks only of
+  « ≈ TOC » on the map (the sign BEFORE what is approximate; no distance written there); from fuel's path none (case K2797). The sentence above still speaks only of
   the standard rates: the aircraft's rates (`rates`) are estimated too and have no sentence. A write of the record that changes only fuel's rates, `tocNm` or `todNm` redraws the profile (they are part of
   the route's signature, `sigOf`): the profile used to keep the path of the previous performance.
 - **Transitions, one list for the profile and the map.** `plan.steps` [{ s, alt, kind }]: each point where the regime changes — the

@@ -473,7 +473,7 @@ Die Wegpunkte der Route sind auch auf dem Profil markiert.
 
 **Steig- und Sinkflug.** Die violetten Rauten markieren das Ende des Steigflugs (TOC) und den Beginn des Sinkflugs
 (TOD), auf der Karte wie im Profil. Sie stammen aus der Berechnung in Kraftstoff; ohne sie schätzt die Karte sie mit
-üblichen Steig- und Sinkraten und schreibt dann „≈“ hinter TOC / TOD („TOC ≈ 62 NM“). Wenn der Platz knapp ist, schreibt die Karte zuerst den Namen des Flugplatzes, dann die
+üblichen Steig- und Sinkraten und schreibt dann „≈“ vor TOC / TOD auf der Karte („≈ TOC“) und dahinter im Profil („TOC ≈ 62 NM“). Wenn der Platz knapp ist, schreibt die Karte zuerst den Namen des Flugplatzes, dann die
 Pistennummern, die Funkfeuer, die Verfahren, die Route (Namen, Zeiten, TOC / TOD), zuletzt den Rest; eine geschätzte
 Zeit oder der Name von TOC / TOD gleitet entlang der Route, bevor sie entfällt (die Raute bleibt).
 

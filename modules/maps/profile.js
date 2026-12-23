@@ -529,10 +529,14 @@
   /** La trajectoire verticale de la coupe est-elle ESTIMÉE (SOG-0006) ? Vrai pour toute source autre que le chemin du devis de Carburant ('path') :
    *  les taux de la fiche de l'appareil ('rates') ou les taux standard ('default') ; faux sans trajectoire. L'UNE décision : les étiquettes TOC / TOD
    *  de la carte et de la coupe y mettent « ≈ » (la phrase sous la coupe, elle, ne dit que les taux standard). */
-  const planEstimated = prof => !!prof?.plan && prof.planSource !== 'path';
+  const planEstimated = prof => !!planNote(prof);
+  /** UNE fonction pour les trois états de la trajectoire verticale : calculée par Carburant (rien à dire, pas de « ≈ ») → null ; les taux de la fiche de l'aéronef
+   *  → 'rates' ; les taux standard → 'default'. Le « ≈ » et la phrase vont toujours ensemble : l'un et l'autre lisent cette réponse. */
+  const planNote = prof => !prof?.plan ? null : prof.planSource === 'rates' ? 'rates' : prof.planSource === 'default' ? 'default' : null;
 
   window.MapsProfile = {
     planEstimated,
+    planNote,
     build,
     draw,
     xOf,
