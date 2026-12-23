@@ -2065,6 +2065,7 @@
     identity = Object.freeze({
       ...((await own.get('device/identity.json')) || {})
     });
+    window.FrameFirstStart.mirror(identity); // la marque « configuré » lue par la racine du site (lib/first_start.js)
     paintWho();
     usages = (await own.get('device/usages.json')) || {};
     // niveau choisi sur l'appareil (pour Pilote), jamais sous le plancher de l'application (Maintenance : Complet)

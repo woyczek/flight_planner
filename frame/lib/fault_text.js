@@ -8,7 +8,7 @@ export const FAULT_CODES = ['denied', 'missing', 'network', 'invalid', 'failed']
 
 const NB = '\u202f'; // l'espace fine insécable du français avant les deux-points (écrite à la source)
 
-/** Vrai pour la réponse du lanceur qui porte un code de la liste (`{ code: 'denied', message }`) : c'est elle que `faultWords` dit ; toute autre réponse garde son propre texte. */
+/** Vrai pour la réponse du lanceur qui porte un code de la liste (`{ code: 'denied', message }`) : c'est elle que `faultWords` dit ; toute autre réponse garde son propre texte. Une réponse sans code de la liste n'est pas une faute pour un écran qui a sa propre liste de causes (il dit sa cause, ou « cause non reconnue » : jamais le code, ni « erreur du lanceur »). */
 export const isFault = r => !!r && typeof r === 'object' && FAULT_CODES.includes(r.code);
 
 /** La phrase d'un code, en rang [fr, en, de, es].

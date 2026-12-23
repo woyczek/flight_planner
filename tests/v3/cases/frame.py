@@ -24196,3 +24196,86 @@ def k2339(c):
     c.eq({k: (c.doc('device/usages.json') or {}).get(k) for k in ('devices', 'users', 'backend', 'single')}, {'devices': True, 'users': False, 'backend': False, 'single': False}, 'the usages are booleans, « single » is derived, no foreign key', what='usages')
     c.ok('proxy' not in (c.doc('device/usages.json') or {}), c.doc('device/usages.json'), 'no key of the file that the usages do not know')
     c.check_errors()
+
+
+@case('K2740', 'The mark « configured » that the ROOT of the site reads (localStorage `sogFrame:configured` = « 1 »): absent on a device with neither trigram nor usual field (the tutorial skipped is not « configured »), set by the frame once the identity has a trigram or a usual field, removed when it has neither, written only when the value changes', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'first-start'),
+      rule="The ergonomist, 23 Dec 2026 (the root of the site: presentation at the first visit, the app once « configured »; « Passer » is not configuring): a MIRROR in localStorage of this browser, written by ONE function (FrameFirstStart.mirror) where the frame rereads the identity (app.js loadDevice); the root reads it and writes nothing; « Tout réinitialiser » empties the whole localStorage.")
+def k2740(c):
+    key = 'sogFrame:configured'
+    # a device with no identity at all (the tutorial skipped, nothing set): the mark is absent
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!window.FrameFirstStart && !!window.FrameFirstStart.mirror", what='the first start, loaded')
+    c.wait(600)
+    c.eq(c.js("(k) => localStorage.getItem(k)", key), None, 'no trigram and no usual field: the mark is absent', what='absent')
+    # the name and the value of the mark are one constant of the frame
+    c.eq(c.js("() => [FrameFirstStart.CONFIGURED_KEY, FrameFirstStart.CONFIGURED_VALUE]"), [key, '1'], 'the constants of the frame are the name and the value the root reads', what='constants')
+    # the rule, on a double of the store: a trigram, a usual field, neither; the value is written only when it changes
+    got = c.js("""() => {
+      const mk = () => { const m = new Map(), log = []; return { log, getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { log.push(['set', v]); m.set(k, v) }, removeItem: k => { log.push(['rm']); m.delete(k) } } };
+      const s = mk(), F = FrameFirstStart, out = {};
+      F.mirror({ trigram: 'ABC' }, s); out.trigram = s.getItem('sogFrame:configured');
+      F.mirror({ trigram: 'ABC', home: '' }, s); out.again = s.log.length;
+      F.mirror({ trigram: '', home: 'LFPG' }, s); out.home = s.getItem('sogFrame:configured'); out.homeWrites = s.log.length;
+      F.mirror({ trigram: '  ', home: '' }, s); out.blank = s.getItem('sogFrame:configured');
+      F.mirror({}, s); out.empty = s.getItem('sogFrame:configured'); out.emptyWrites = s.log.length;
+      F.mirror(null, s); out.nullWrites = s.log.length;
+      let threw = false; try { F.mirror({ trigram: 'ABC' }, { getItem() { throw new Error('closed') }, setItem() { throw new Error('closed') }, removeItem() { throw new Error('closed') } }) } catch (e) { threw = true }
+      out.threw = threw;
+      return out }""")
+    c.eq(got, {'trigram': '1', 'again': 1, 'home': '1', 'homeWrites': 1, 'blank': None, 'empty': None, 'emptyWrites': 2, 'nullWrites': 2, 'threw': False},
+         'a trigram sets the mark; the same identity again writes nothing; a usual field alone keeps it; blanks remove it once; a closed storage never throws', what='mirror')
+    # the real flow: an identity with a trigram, written before the page starts: the frame sets the mark by itself
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache'], ['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.until("localStorage.getItem('sogFrame:configured') === '1'", timeout=15000, what='the mark set by the frame')
+    c.eq(c.js("(k) => localStorage.getItem(k)", key), '1', 'a device with a trigram carries the mark', what='set')
+    c.check_errors()
+
+
+@case('K2741', 'The mark « configured » is ONE constant: the root of the site, when it reads it, reads the SAME name and compares it to the SAME value as frame/lib/first_start.js; the key is one of the suite (the reset empties it)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'first-start'),
+      rule="Sécurisation's conditions for the root (23 Dec 2026): the name of the key lives in ONE file of the frame; the SWITCH of the root copies the constant, with a static case that compares the two; the value is compared to a constant.")
+def k2741(c):
+    first = (ROOT / 'frame' / 'lib' / 'first_start.js').read_text(encoding='utf-8')
+    key = re.search(r"CONFIGURED_KEY = '([^']+)'", first).group(1)
+    val = re.search(r"CONFIGURED_VALUE = '([^']*)'", first).group(1)
+    c.eq((key, val), ('sogFrame:configured', '1'), 'the frame declares the key and the value once', what='declared')
+    c.ok(any(key.startswith(p) for p in re.findall(r"'(sogFrame[:-])'", (ROOT / 'frame' / 'lib' / 'device_reset.js').read_text(encoding='utf-8'))), key, 'the key belongs to the suite: « Tout réinitialiser » removes it (device_reset.js PREFIXES)')
+    root = ROOT / 'index.html'
+    text = root.read_text(encoding='utf-8') if root.exists() else ''
+    for f in [root, *sorted((ROOT / 'frame').rglob('*.js'))]:
+        t = f.read_text(encoding='utf-8', errors='replace') if f.exists() else ''
+        if f.name == 'first_start.js' or 'configured' not in t:
+            continue
+        for m in re.finditer(r"[\'\"](sogFrame:configured[^\'\"]*)[\'\"]", t):
+            c.eq(m.group(1), key, f'{f.relative_to(ROOT)} reads the exact name of the frame (one constant)', what=f'name in {f.name}')
+    if key in text:
+        c.ok(re.search(r"getItem\(\s*[\'\"]" + re.escape(key) + r"[\'\"]\s*\)\s*===\s*[\'\"]" + re.escape(val) + r"[\'\"]", text) is not None, 'index.html', 'the root compares the key to the value of the frame, never to « truthy »')
+        c.ok(not re.search(r"(setItem|removeItem)\(\s*[\'\"]" + re.escape(key), text), 'index.html', 'the root only READS the mark')
+
+
+@case('K2742', 'The designs of the frame are ONE list written in five places that stay equal: DESIGNS of app.js, the two expressions of the inline script of index.html (the known designs, the ones reserved for the computer), DESIGNS of help/signaler.js, and the sheets of frame/design/ (one file each, imported by frame.css and kept by the SHELL of sw.js)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'design'),
+      rule="Surcouche visuelle (23 Dec 2026, the « Carnet de vol » design): the list of the designs was written in four places with no case that kept them equal; a design added to one and not to the others shows nothing at the first paint, or is refused by the report of a problem, or is not kept offline.")
+def k2742(c):
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    block = app[app.index('DESIGNS = [{'):app.index('TONES = [')]
+    ids = re.findall(r"\bid: '([a-z]+)'", block)
+    desk = [m.group(1) for m in re.finditer(r"id: '([a-z]+)',[^{}]*?desktop: true", block, re.S)]
+    c.ok(len(ids) >= 8 and ids[0] == 'standard', ids, 'app.js lists its designs, the standard one first', what='app.js')
+    html = (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8')
+    known = re.search(r"/\^\(([a-z|]+)\)\$/\.test\(d\.design\)", html)
+    only = re.search(r"/\^\(([a-z|]+)\)\$/\.test\(document\.documentElement\.dataset\.design\)", html) or re.search(r"dataset\.design === '([a-z]+)'", html)
+    c.eq(sorted(known.group(1).split('|')) if known else None, sorted(ids), 'the first paint of index.html knows exactly the designs of app.js', what='index.html known')
+    c.eq(sorted(only.group(1).split('|')) if only else None, sorted(desk), 'index.html drops, off the computer, exactly the designs that app.js reserves for it', what='index.html desk')
+    sig = (ROOT / 'frame' / 'help' / 'signaler.js').read_text(encoding='utf-8')
+    sl = re.search(r"DESIGNS = \[([^\]]+)\]", sig)
+    c.eq(sorted(re.findall(r"'([a-z]+)'", sl.group(1))) if sl else None, sorted(ids), 'the report of a problem accepts exactly the designs of app.js', what='signaler.js')
+    sheets = sorted(f.stem for f in (ROOT / 'frame' / 'design').glob('*.css') if f.stem not in ('tokens', 'primitives'))
+    css = (ROOT / 'frame' / 'frame.css').read_text(encoding='utf-8')
+    sw = (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8')
+    imports = re.findall(r'@import url\("design/([a-z]+)\.css"\)', css)
+    c.eq(len(imports), len(set(imports)), 'no sheet is imported twice', what='imports unique')
+    c.eq([s for s in sheets if f'@import url("design/{s}.css")' not in css], [], 'every design sheet of frame/design/ is imported by frame.css', what='imported')
+    c.eq([s for s in sheets if f"'design/{s}.css'" not in sw], [], 'every design sheet is kept offline by the SHELL of sw.js', what='shell')
+    c.eq([s for s in sheets if s not in ids], [], 'every design sheet belongs to a design of the list', what='sheet in list')

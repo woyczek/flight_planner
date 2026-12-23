@@ -20,12 +20,35 @@
     LEVEL = 'device/level.json',
     IDENTITY = 'device/identity.json',
     HELP = 'device/help.json',
+    // LA MARQUE « CONFIGURÉ » lue par la RACINE du site (l'ergonome, 23 déc. 2026 : la présentation à la première visite, l'appli ensuite) : un MIROIR en localStorage de ce navigateur,
+    // posé quand l'identité a un trigramme OU un terrain habituel (quel que soit le chemin : le tutoriel fini, les Réglages après « Passer », un lien de compagnie), retiré quand elle n'a plus ni
+    // l'un ni l'autre, et par « Tout réinitialiser » (qui vide tout localStorage). La racine du site (index.html) en recopie le NOM et la VALEUR (un cas statique les compare) et ne fait que LIRE.
+    // `done` du tutoriel n'en est pas la preuve : « Passer » n'est pas configurer. La V2 partage l'origine : la clé est inoffensive pour elle, jamais lue ni écrite par son code.
+    CONFIGURED_KEY = 'sogFrame:configured',
+    CONFIGURED_VALUE = '1',
     NEW_LEVEL = 1, // Découverte, pour un appareil neuf
     USED_LEVEL = 2; // Courant : le défaut d'avant, gardé par les appareils qui servaient déjà
 
   const filled = doc => !!doc && typeof doc === 'object' && Object.keys(doc).length > 0;
 
   let settled = null; // la décision d'une page : prise une fois
+
+  /** Cette identité (device/identity.json) prouve-t-elle un réglage ? Un trigramme ou un terrain habituel, non vides. */
+  const isConfigured = identity => ['trigram', 'home'].some(k => typeof identity?.[k] === 'string' && identity[k].trim() !== '');
+
+  /** Met le miroir de la marque « configuré » d'accord avec l'identité : UNE fonction, appelée là où l'identité est relue après chaque écriture (frame/app.js, loadDevice). N'écrit que si la valeur
+   *  change ; un stockage fermé ne lève pas (la racine montre alors la présentation). `store` : une doublure pour un cas. */
+  function mirror(identity, store = globalThis.localStorage) {
+    try {
+      const want = isConfigured(identity),
+        have = store.getItem(CONFIGURED_KEY);
+
+      if (want && have !== CONFIGURED_VALUE) store.setItem(CONFIGURED_KEY, CONFIGURED_VALUE);
+      else if (!want && have !== null) store.removeItem(CONFIGURED_KEY);
+    } catch {
+      /* stockage fermé ou plein : rien à faire */
+    }
+  }
 
   /** Lit les trois preuves puis décide ; écrit ensuite ce qu'il faut. Rend { fresh } : vrai tant que le tutoriel d'un appareil neuf n'est pas fait. */
   async function decide(own) {
@@ -105,6 +128,10 @@
   }
 
   window.FrameFirstStart = Object.freeze({
+    CONFIGURED_KEY,
+    CONFIGURED_VALUE,
+    isConfigured,
+    mirror,
     NEW_LEVEL,
     USED_LEVEL,
     settle,
