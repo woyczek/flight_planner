@@ -30,6 +30,8 @@
 // et le code ; hauteur à réserver par l'écran) et des [data-adtext][data-code] ailleurs (le nom seul). La liste est un seul élément
 // [data-adsug] du conteneur des champs. Le nom vient de aerodb.coords, gardé par code jusqu'au prochain changement de la base ; sa règle
 // de texte est celle de adnames.js (Carburant et la Carte).
+// Un terrain que la base dit FERMÉ (AeroDB.natureOf(fiche) === 'ferme'; le mot, AeroDB.natureWord('ferme') : une seule table) est dit tel : la ligne
+// « LFXX — Nom · fermé » (data-nature="ferme" sur la ligne) et la proposition « Nom (fermé) » ; aucune autre nature ne se dit ici.
 import {
   adLabel,
   adLine,
@@ -129,12 +131,21 @@ export function createAdField(host) {
     tt = (row, v) => ctx.t(row, v),
     TXT = mountTexts(host.texts), // les textes de CE montage : ceux du bloc, ou ceux que l'écran donne (host.texts)
     names = new Map(), // code → nom ('' si connu sans nom) ou null (ABSENT de la base) ; vidé à chaque changement de la base
+    shut =
+    new Map(), // code → [fr, en, de, es] du mot « fermé » de la base, pour les codes qu'elle dit fermés (nature 'ferme' de leur fiche) ; vidé avec names
     down = new Map(), // code → { at, wait } : base indisponible, jamais gardé comme « inconnu » ; redemandé passé `at`
     unbuilt =
     new Set(), // les codes dont le pays n'est pas construit sur ce poste (SOG-0983) : gardés, jamais redemandés avant un changement de la base
     asked = new Map(); // code → promesse en cours (une seule demande par code)
   let again = 0; // la reprise en attente d'un code dont la base était indisponible
   let retry = 0; // la reprise en attente d'une liste 'loading' (SOG-0853)
+  /** Les quatre textes du mot « fermé », pris à la base (AeroDB.natureWord : une seule table, jamais recopiée ici) quand la nature de `rec` (une fiche
+   *  ou une ligne de l'index léger) est 'ferme' ; null pour tout autre terrain, et avec une base qui n'a pas ces deux fonctions (ancienne, simulée). */
+  const closedWord = rec => {
+    const A = ctx.aerodb;
+    return typeof A?.natureOf === 'function' && typeof A?.natureWord === 'function' && A.natureOf(rec) === 'ferme' ? A.natureWord(
+      'ferme') : null;
+  };
   /** Corps de l'écran, ou null s'il est démonté. */
   const body = () => host.gone() ? null : host.body(),
     // la liste sous les champs (suggest_list.js) : le choix écrit le code dans le champ
@@ -189,10 +200,17 @@ export function createAdField(host) {
     const wait = down.get(code);
     if (wait && Date.now() < wait.at) return DOWN;
     if (!asked.has(code) && ctx.aerodb?.coords) {
-      const p = Promise.resolve().then(() => ask(code)).catch(() => null).then(r => r?.state === 'found' ? adLabel({
-        ...r.place,
-        icao: code
-      }) : r?.state === 'absent' ? null : r?.state === 'unavailable' && r.why === WHY_UNBUILT ? UNBUILT : DOWN);
+      const p = Promise.resolve().then(() => ask(code)).catch(() => null).then(r => {
+        if (r?.state !== 'found') return r?.state === 'absent' ? null : r?.state === 'unavailable' && r.why === WHY_UNBUILT ? UNBUILT :
+          DOWN;
+        const word = closedWord(r
+          .place); // la fiche dit « fermé » : la ligne le dit aussi (règle K2894 : partout où le vol nomme le terrain)
+        if (word) shut.set(code, word);
+        return adLabel({
+          ...r.place,
+          icao: code
+        });
+      });
       asked.set(code, p);
       p.then(n => {
         asked.delete(code);
@@ -208,6 +226,7 @@ export function createAdField(host) {
           });
         } else {
           names.set(code, n);
+          if (n === null) shut.delete(code);
           down.delete(code);
         }
         arm();
@@ -239,9 +258,12 @@ export function createAdField(host) {
         continue;
       }
       el.dataset.code = code;
-      const text = !code ? '' : n === UNBUILT ? tt(TXT.unbuilt) : n === DOWN ? tt(TXT.unavailable) : n === null ? tt(TXT.unknown) : adLine({
-        name: n
-      }, code);
+      // « LFXX — Nom · fermé » : le mot de la base suit le terrain fermé (départ, arrivée, dégagement) ; un terrain ordinaire n'en a pas
+      const text = !code ? '' : n === UNBUILT ? tt(TXT.unbuilt) : n === DOWN ? tt(TXT.unavailable) : n === null ? tt(TXT.unknown) : [
+        adLine({
+          name: n
+        }, code), shut.has(code) ? tt(shut.get(code)) : ''
+      ].filter(Boolean).join(' · ');
       if (el.textContent !== text) el.textContent = text;
       if (el.title !== text) el.title = text;
       const state = !code ? 'empty' : n === DOWN || n === UNBUILT ? 'unavailable' : n === null ? 'unknown' : 'found';
@@ -250,6 +272,9 @@ export function createAdField(host) {
       if (n === UNBUILT) {
         if (el.dataset.why !== 'unbuilt') el.dataset.why = 'unbuilt';
       } else if (el.dataset.why !== undefined) delete el.dataset.why;
+      const closed = typeof n === 'string' && shut.has(code) ? 'ferme' : '';
+      if ((el.dataset.nature || '') !== closed) closed ? el.dataset.nature = closed : delete el.dataset
+        .nature; // l'écran et les cas lisent l'état, jamais le mot
     }
     for (const el of b.querySelectorAll('[data-adtext]')) {
       const got = nameOf(String(el.dataset.code || '').toUpperCase()),
@@ -313,10 +338,13 @@ export function createAdField(host) {
         const code = String(x.icao || x.code || x.id || '').trim().toUpperCase();
         if (full() || !isCode(code) || seen.has(code)) return;
         seen.add(code);
-        const name = String(x.name || '').trim();
+        const name = String(x.name || '').trim(),
+          closed = closedWord(
+            x), // une proposition qui porte `nature: 'ferme'` (AeroDB.suggest) ou dont la fiche la porte : « (fermé) » dans sa ligne
+          note = [tail, closed ? tt(closed) : ''].filter(Boolean).join(' · ');
         hits.push({
           value: code,
-          label: [name && name !== code ? name : '', tail ? `(${tail})` : ''].filter(Boolean).join(' ')
+          label: [name && name !== code ? name : '', note ? `(${note})` : ''].filter(Boolean).join(' ')
         });
       },
       strong = Array.isArray(sg) ? sg.filter(x => +x.rank <= 4) : [],
@@ -434,6 +462,7 @@ export function createAdField(host) {
   // la base change (zone chargée, fichier publié) : les noms gardés sont refaits
   const off = ctx.aerodb?.on?.('change', () => {
     names.clear();
+    shut.clear();
     down.clear();
     unbuilt.clear();
     paint();
