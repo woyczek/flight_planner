@@ -3,6 +3,7 @@
 
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
+  adCodeOf,
   fieldCode
 } from './editor.js';
 const esc = globalThis.FrameEsc;
@@ -24,4 +25,16 @@ export function edPos(r) {
 export function edShutHtml(r) {
   const code = r && (r.kind === 'dep' || r.kind === 'arr') ? fieldCode(r.name || '') : '';
   return code ? `<span class="f-muted ms-plclosed" data-adtext data-code="${esc(code)}"></span>` : '';
+}
+
+/** Le code de terrain d'un Départ ou d'une Arrivée sans position écrite (en majuscules, la clé de s.adPos) ; '' pour tout autre lieu. */
+export function edEndKey(r) {
+  return r && (r.kind === 'dep' || r.kind === 'arr') && !edPos(r) ? String(adCodeOf(r.name) || '').toUpperCase() : '';
+}
+
+/** Un Départ ou une Arrivée dont la base LIT encore le code (adPosOf l'a demandé, la réponse n'est pas venue) : sa ligne ne dit ni
+ *  « à remplir » ni « ! » — une lecture n'est pas un lieu qui manque ; la réponse redessine l'itinéraire (adPosOf, connu ou non). */
+export function edEndReading(s, r) {
+  const k = edEndKey(r);
+  return !!k && !!s.adPos?.has(k) && s.adPos.get(k) === undefined;
 }

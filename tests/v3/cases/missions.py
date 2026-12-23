@@ -19281,6 +19281,50 @@ def n389(c):
         c.js(_REG_CLEAR)
 
 
+# every text the lines of Départ and Arrivée of the itinerary show, recorded from BEFORE the workshop opens (a transient one is not missed)
+_ER_WATCH = """(E) => { window.__er = []; const seen = new Set();
+  const look = () => { for (const r of document.querySelectorAll(E + ' [data-atflow] .ms-plrow[data-at=dep], ' + E + ' [data-atflow] .ms-plrow[data-at=arr]')) {
+    const v = r.dataset.at + '|' + (r.querySelector('.ms-plbody .f-muted')?.textContent || '') + '|' + (r.hasAttribute('data-needs') ? '!' : '');
+    if (!seen.has(v)) { seen.add(v); window.__er.push(v) } } };
+  new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }) }"""
+
+
+@case('N390', 'Missions › the workshop, the lines of Départ and Arrivée of the itinerary while the base still reads their codes: never « à remplir » '
+      'nor « ! » for an aerodrome the base knows (they said so for 0.3 s at 390 and 1.2 s at 1280 before its position came), then its '
+      'position; a code the base does not know still says « à remplir » with « ! » — at 390 and at 1280',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the relay, 23 Dec 2026: an old defect seen on the captures of N389 (at 1280 the lines said « à remplir » where 390 showed the '
+           'position); a line says what is true, a reading is not a missing place')
+def n390(c):
+    texts = [_SH_TEXTS[0], _SH_TEXTS[1], ['missions/X_REG/X-002A/missionX-002A.yaml', _LC_BASE % ('X-002A', 'Liaison ouverte', 'XTST', 'XZZZ')]]
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_REG_CLEAR)
+        c.js(_TEXTS_JS, texts)
+        c.open('missions', wait=False, app='company', aero_extra=_SH_BASE)
+        c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='the Registry button')
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(_REG_READ, timeout=20000, what='the registry read, every file read')
+        for mid, ends in (('X-001A', (('dep', '44°48′N 1°12′E'), ('arr', '44°12′N 1°48′E'))), ('X-002A', (('dep', '45°00′N 1°00′E'), ('arr', None)))):
+            c.tap(f'{R} [data-rowid="{mid}"]')
+            c.js(_ER_WATCH, E)
+            c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+            fill = row(c, 'itFill', EDTX_FILE)
+            last = ' && '.join(f"[...document.querySelectorAll('{E} [data-atflow] .ms-plrow[data-at={k}] .ms-plbody .f-muted')].some(x => x.textContent === '{p or fill}')" for k, p in ends)
+            c.until(last, timeout=15000, what=f'{w}, {mid}: the positions of the base on the lines (« à remplir » for a code it does not know)')
+            c.wait(300)
+            seen = c.js('window.__er')
+            want = {f'{k}|{p}|' if p else f'{k}|{fill}|!' for k, p in ends}
+            # while the base reads, the line says nothing (no position yet, no « ! »): allowed, and nothing else
+            c.eq(sorted(v for v in set(seen) if v not in ('dep||', 'arr||')), sorted(want), f'{w}, {mid}: every text the lines showed — nothing '
+                 'while the base reads, then the position, never « à remplir » nor « ! » for a code it knows; « à remplir » with « ! » for a code it '
+                 'does not know', what='the texts of the lines')
+            ed_leave(c)
+            c.until(f"!!document.querySelector('{R} [data-rowid=\"X-002A\"]')", timeout=10000, what='back to the registry')
+        c.js(_REG_CLEAR)
+
+
 # ---- Couloir E (23/12) : une écriture refusée de la passation vers Compte rendu ne montre jamais le texte de l'exception (audit de Sécurisation).
 _HANDOFF_REFUSE = """() => { const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (v, ...k) {

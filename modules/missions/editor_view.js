@@ -1083,7 +1083,7 @@ function edPlaceTexts(s, rows, doc) {
     posText = r => {
       if (r.kind === 'zone') return '';
       const d = dms(s, ...edLinePos(s, r));
-      return d === s.tt(TX.plUnplaced) && (r.kind === 'dep' || r.kind === 'arr') ? s.tt(EDTX.itFill) : d;
+      return d === s.tt(TX.plUnplaced) && (r.kind === 'dep' || r.kind === 'arr') ? EE.edEndReading(s, r) ? '' : s.tt(EDTX.itFill) : d;
     },
     // ce que dit la ligne d'une ÉTAPE de route (les phrases de ce qui la cite, `cl`, à leur place) : sa sorte ou son rôle, sa forme, sa position
     build = (r, cl) => [r.kind === 'zone' ? zk(r.zkind) : '', r.role, ...cl, r.kind === 'zone' && r.poly ? s.tt(TX.plPoly, {
@@ -1125,7 +1125,7 @@ function edPlaceTexts(s, rows, doc) {
     needs: r => !(r.kind === 'zone' && r.poly) && !EE.edPos({
       lat: edLinePos(s, r)[0],
       lon: edLinePos(s, r)[1]
-    }) || (r.kind === 'dep' || r.kind === 'arr') && !String(r.name ?? '').trim(),
+    }) && !EE.edEndReading(s, r) || (r.kind === 'dep' || r.kind === 'arr') && !String(r.name ?? '').trim(),
     title: r => [r.id, r.name].filter(Boolean).join(' · ') || (r.kind === 'dep' ? s.tt(EDTX.itNewDep) : r.kind === 'arr' ? s.tt(EDTX
       .itNewArr) : s.tt(TX.plUnplaced))
   };
@@ -4229,7 +4229,11 @@ function adPosOf(s, icao) {
   return EM.adPosition(s.ctx, icao, s.adPos ||= new Map(), ({
     known
   }) => {
-    if (state() === s && s.ed && (known || s.ed.trial?.on)) {
+    // un code que la base ne connaît pas redessine aussi l'itinéraire quand c'est celui d'un Départ ou d'une Arrivée sans position : sa
+    // ligne, muette pendant la lecture (edEndReading), dit maintenant « à remplir »
+    const end = !known && !!s.ed && (s.ed.places || ED.placesOf(edDoc(s.ed))).some(r => EE.edEndKey(r) === String(icao || '')
+      .toUpperCase());
+    if (state() === s && s.ed && (known || end || s.ed.trial?.on)) {
       if (known) {
         edRecode(s);
         for (const key of ['dep', 'arr']) edEndFill(s, s.ed, key); // SOG-0506 : la position de la base écrite au terrain saisi
