@@ -6730,6 +6730,22 @@ def k2490(c):
             finally:
                 pathlib.Path.write_bytes = real
             c.ok(not list((data / 'local' / 'eaip' / cycle).glob('*.pdf')), str(held()), 'a write cut in the middle leaves NO .pdf (written under a temporary name, then replaced): a truncated file is never taken for a held one')
+            c.ok(not list((data / 'local' / 'eaip' / cycle).glob('*.tmp')), str(sorted(p.name for p in (data / 'local' / 'eaip' / cycle).glob('*'))), 'and the temporary file of the write that failed is removed (Sécurisation, 23 Dec 2026)')
+            # 7. 408 and 425 are answers of CONGESTION, not refusals: asked again after the floor like a 429, never held for the whole cycle
+            for code in (408, 425):
+                S.forget_answers()
+                for p in (data / 'local' / 'eaip' / cycle).glob('*'):
+                    p.unlink()
+                plan.clear()
+                plan['FR-AD-2.LFBD-fr-FR.html'] = code
+                asked.clear()
+                r8, _ = read()
+                r9, _ = read()
+                n9 = len(asked)
+                clock[0] += 700
+                r10, _ = read()
+                c.ok(r8.get('reason') == 'failed' and r8.get('cause') == 'network' and r8.get('status') == code and r9.get('held') is True and n9 == 1 and len(asked) == 2 and not r10.get('held'), json.dumps([r8, r9, r10])[:300] + str(asked),
+                     f'{code}: `failed` with cause network (never `site-refused`), not asked again before the floor, asked again after it')
     finally:
         S.fetch, S.all_pages_rows, S.url_exists, VI._get, S.time_now = saved
         S.forget_answers()

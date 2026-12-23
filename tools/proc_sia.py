@@ -1454,6 +1454,7 @@ def fetch(url, timeout=60, limit=None):
 # réseau, 429, 5xx) peut l'être de nouveau, à un geste, pas avant 10 minutes ; une adresse corrigée est une demande neuve »). Un 200 est le fichier gardé sur le disque (cache_page, pages_of). L'adresse porte le dossier du cycle : un nouveau
 # cycle a d'autres adresses. En mémoire du lanceur seulement ; le code HTTP (un entier) est la seule chose gardée du site, jamais son texte.
 NO_ANSWER_FLOOR = 600      # secondes entre deux demandes d'une adresse qui n'a pas répondu
+CONGESTION = (408, 425, 429)      # des réponses de CONGESTION, pas un refus (Sécurisation, 23 déc. 2026) : jamais tenues pour tout le cycle, comme une panne (plancher ci-dessus)
 MEMORY_MAX = 2000      # adresses gardées (la plus ancienne s'en va)
 _ANSWERED = {}      # adresse → code HTTP (4xx sauf 429) : le site a répondu
 _NO_ANSWER = {}      # adresse → (horloge, code ou None) : 429, 5xx ou panne de réseau (None)
@@ -1464,6 +1465,19 @@ def _held(url, code):
     e = urllib.error.HTTPError(url, code, 'held', {}, None) if code else urllib.error.URLError('held')
     e.held = True      # la réponse est celle de la mémoire : aucune demande n'est partie
     return e
+
+
+def write_whole(p, body):
+    """Écrit `body` en entier sous un nom provisoire, puis le remplace sous le nom de `p` : une coupure ne laisse jamais sous le nom final un fichier tronqué qu'une lecture suivante prendrait pour un fichier tenu ; le fichier provisoire d'une écriture ou d'un remplacement qui échoue est effacé (sans erreur)."""
+    tmp = Path(p).with_suffix('.tmp')
+    try:
+        tmp.write_bytes(body)
+        tmp.replace(p)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 def forget_answers():
@@ -1497,9 +1511,9 @@ def note_answer(url, exc=None):
             return
         if isinstance(exc, urllib.error.HTTPError):
             code = exc.code
-            if 400 <= code <= 499 and code != 429:
+            if 400 <= code <= 499 and code not in CONGESTION:
                 _ANSWERED[url] = code
-            elif code == 429 or code >= 500:
+            elif code in CONGESTION or code >= 500:
                 _NO_ANSWER[url] = (time_now(), code)
         elif isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)):
             _NO_ANSWER[url] = (time_now(), None)
@@ -1707,9 +1721,7 @@ def cache_page(cache, name, url, get):
     if p.is_file():
         return p.read_bytes(), True
     body = get(url)
-    tmp = p.with_suffix('.tmp')
-    tmp.write_bytes(body)
-    tmp.replace(p)
+    write_whole(p, body)
     return body, False
 
 
@@ -1810,9 +1822,7 @@ def download_aerodrome(eaip, icao, cache, get=None):
             unchanged += 1
             continue
         body = get(f'{eaip}/html/eAIP/Cartes/{icao}/{quote(name)}')
-        tmp = p.with_suffix('.tmp')
-        tmp.write_bytes(body)
-        tmp.replace(p)
+        write_whole(p, body)
         fetched += 1
     return {'fetched': fetched, 'unchanged': unchanged, 'tables': any(CODE_PAGE.match(f) for f in files)}
 
@@ -1873,9 +1883,7 @@ def _read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, s
         get.disk += p.exists()
         if not p.exists():
             body = get(f'{eaip}/html/eAIP/Cartes/{icao}/{quote(name)}')
-            tmp = p.with_suffix('.tmp')      # écrit en entier sous un nom provisoire, puis remplacé (comme cache_page) : une coupure ne laisse jamais, sous le nom du fichier, un PDF tronqué qu'une lecture suivante tiendrait pour pris
-            tmp.write_bytes(body)
-            tmp.replace(p)
+            write_whole(p, body)      # en entier sous un nom provisoire, puis remplacé : jamais de PDF tronqué sous le nom final
         try:
             from proc_fr_iac import is_final_chart
             pages = iac_pages_rows(p) if is_final_chart(name) else all_pages_rows(p)

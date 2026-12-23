@@ -171,12 +171,13 @@ def _explain_eaip(env, e):
     """Les erreurs de l'eAIP du SIA (LFPO, 23 déc. 2026). Le site a RÉPONDU par un refus (HTTP 4xx sauf 404 et 429) : `site-refused` (le code HTTP, le site de la liste fermée, jamais son texte). 404 : `failed`, le dossier du cycle n'est pas encore publié (ou
     le terrain n'a pas de page). 429, une réponse d'erreur (5xx) ou une panne de réseau : `failed` avec `cause: 'network'` (le geste du pilote peut la réessayer, pas avant NO_ANSWER_FLOOR : proc_sia). `held: true` quand la réponse est celle de la
     mémoire par adresse de proc_sia : AUCUNE demande n'est partie. Ce qui est pris est gardé sur le disque et ne se redemande pas."""
+    import proc_sia
     held = {'held': True} if getattr(e, 'held', False) else {}
     if isinstance(e, urllib.error.HTTPError):
         env.job.log(f'{env.icao}: ' + ('réponse déjà reçue du site du SIA, aucune nouvelle demande' if held else "le site du SIA a répondu") + f' (HTTP {e.code})')      # le détail au journal, sans le texte du site
         if e.code == 404:
             return {**env.failed(f'eAIP page not found (HTTP 404): the AIRAC folder of cycle {getattr(env, "cycle", "?")} is not published yet on the SIA site, or {env.icao} has no AD 2 page in it'), 'status': 404, 'host': SITE_HOST, **held}
-        if 400 <= e.code <= 499 and e.code != 429:
+        if 400 <= e.code <= 499 and e.code not in proc_sia.CONGESTION:
             return {'ok': False, 'reason': 'site-refused', 'status': e.code, 'host': SITE_HOST, 'message': SITE_REFUSED_MESSAGE, **held}
         return {**env.failed(f'SIA site answered HTTP {e.code}'), 'status': e.code, 'cause': 'network', 'host': SITE_HOST, **held}
     if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
