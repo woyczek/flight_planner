@@ -60,6 +60,32 @@ class Counter(threading.Thread):
         self.s.close()
 
 
+class Udp(threading.Thread):
+    """Counts every datagram that reaches (host, port 0): a STUN request of WebRTC is one."""
+    def __init__(self, host):
+        super().__init__(daemon=True)
+        self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.s.bind((host, 0))
+        self.s.settimeout(.3)
+        self.port = self.s.getsockname()[1]
+        self.seen = 0
+        self.on = True
+
+    def run(self):
+        while self.on:
+            try:
+                self.s.recvfrom(2048)
+                self.seen += 1
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+
+    def stop(self):
+        self.on = False
+        self.s.close()
+
+
 PAGE = b'<!doctype html><title>probe</title><p>probe</p>'
 
 
@@ -76,7 +102,7 @@ class Loop(http.server.BaseHTTPRequestHandler):
         pass
 
 
-TRY_JS = """async ([lan, name, port]) => {
+TRY_JS = """async ([lan, name, port, udp]) => {
   const out = {};
   const get = async (k, u) => { try { await fetch(u, { mode: 'no-cors' }); out[k] = 'reached'; } catch (e) { out[k] = 'failed'; } };
   const sock = (k, u) => new Promise(res => { try { const w = new WebSocket(u); const t = setTimeout(() => res('timeout'), 4000); w.onopen = () => { clearTimeout(t); res('open'); }; w.onerror = () => { clearTimeout(t); res('failed'); }; } catch (e) { res('failed'); } }).then(r => { out[k] = r; });
@@ -85,6 +111,14 @@ TRY_JS = """async ([lan, name, port]) => {
   await get('loop', location.origin + '/loop');
   await sock('ws', `ws://${lan}:${port}/ws`);
   await sock('wsname', `ws://${name}:${port}/wsname`);
+  try {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: `stun:${lan}:${udp}` }] });
+    pc.createDataChannel('x');
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r => setTimeout(r, 3000));
+    pc.close();
+    out.rtc = 'tried';
+  } catch (e) { out.rtc = 'failed'; }
   out.sw = 'refused';
   if (navigator.serviceWorker) {
     try { await navigator.serviceWorker.register('/sw.js'); } catch (e) { out.sw = 'refused'; }
@@ -94,13 +128,13 @@ TRY_JS = """async ([lan, name, port]) => {
 }"""
 
 
-def attempt(pw, counter, lan, base, walled, chrome):
+def attempt(pw, counter, udp, lan, base, walled, chrome):
     name = 'guard-probe.test'
     if walled:
         b = BB.launch(pw, executable_path=chrome, args=['--no-sandbox'])
         ctx = b.new_context()
     else:      # the control: no wall; only the name is mapped, to the address of this machine
-        b = pw.chromium.launch(executable_path=chrome or None, args=['--no-sandbox', f'--host-resolver-rules=MAP {name} {lan}, EXCLUDE 127.0.0.1'])
+        b = pw.chromium.launch(executable_path=chrome or None, args=['--no-sandbox', f'--host-resolver-rules=MAP {name} {lan}, EXCLUDE 127.0.0.1'])  # noqa: the control, no wall
         ctx = b.new_context()
     page = ctx.new_page()
     page.set_default_timeout(20000)
@@ -108,7 +142,7 @@ def attempt(pw, counter, lan, base, walled, chrome):
         print('goto', walled, file=sys.stderr, flush=True)
         page.goto(base + '/', wait_until='load', timeout=15000)
         print('evaluate', walled, file=sys.stderr, flush=True)
-        got = page.evaluate(TRY_JS, [lan, name, counter.port])
+        got = page.evaluate(TRY_JS, [lan, name, counter.port, udp.port])
     finally:
         b.close()
     return got
@@ -123,19 +157,25 @@ def main():
     from playwright.sync_api import sync_playwright
     counter = Counter(lan)
     counter.start()
+    udp = Udp(lan)
+    udp.start()
     loop = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Loop)
     threading.Thread(target=loop.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{loop.server_address[1]}'
     out = {'lan_private': lan.startswith(('10.', '192.168.', '172.'))}
     try:
         with sync_playwright() as pw:
-            out['control'] = attempt(pw, counter, lan, base, False, chrome)
+            out['control'] = attempt(pw, counter, udp, lan, base, False, chrome)
             out['control_seen'] = list(counter.seen)
+            out['control_udp'] = udp.seen
             counter.seen.clear()
-            out['walled'] = attempt(pw, counter, lan, base, True, chrome)
+            udp.seen = 0
+            out['walled'] = attempt(pw, counter, udp, lan, base, True, chrome)
             out['walled_seen'] = list(counter.seen)
+            out['walled_udp'] = udp.seen
     finally:
         counter.stop()
+        udp.stop()
         loop.shutdown()
     print('RESULT ' + json.dumps(out))
 

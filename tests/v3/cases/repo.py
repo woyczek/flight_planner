@@ -2839,6 +2839,9 @@ def i119(c):
         c.ok(not bad, '; '.join(f'{s}: {n} signs ({t})' for s, n, t in bad[:6]), f'every commit after {MESSAGE_LIMIT_FROM} has a message of at most {MESSAGE_LIMIT} signs', what='long messages')
 
 
+PENDING_WALL = {'frame/help/tutorial/capture.py': 'a file of Frame (the capture of the help tutorial starts Chrome with the debugging port): Frame puts BB.WALL_ARGS in its arguments (condition C1 of Securisation)'}
+
+
 @case('I121', 'The network wall of the browser (tests/v3/bench_browser.py): every Chromium of the bench is launched by it, with a dead proxy, the resolver rule and the anchored route; a page cannot reach a server that is not on the loopback by a name, by digits, by a web socket or by a service worker',
       'I', static=True,
       rule='Securisation and the ergonomist, 23 Dec 2026: no test on the real network, also for the page (the tiles and Open-Meteo were read by a page of a capture script); the proof is a counting server on an address of THIS machine that is not the loopback: nothing leaves the computer')
@@ -2889,8 +2892,73 @@ def i121(c):
         verdicts[u] = r.did
     c.eq(verdicts, {'http://127.0.0.1:8000/a': ['continue'], 'http://localhost@evil.example/': ['abort:blockedbyclient'], 'https://api.open-meteo.com/x': ['abort:blockedbyclient']},
          'the route lets the local address through (to the routes registered before it) and aborts the others', what='route')
-    # no launch outside the function
-    c.eq(BB.unwalled_launches(c.root), [], 'no browser of tests/ or tools/ is launched outside bench_browser (a Chromium launched elsewhere is not walled)', what='unwalled launches')
+    # what the caller cannot undo (C3 of Securisation): arguments and options that change the proxy, the resolver, the WebRTC policy, the service workers
+    bad_args = ['--no-proxy-server', '--host-resolver-rules=MAP * 1.2.3.4', '--proxy-pac-url=http://x/p.pac', '--proxy-auto-detect', '--proxy-server=http://evil:3128', '--proxy-bypass-list=*',
+                '--force-webrtc-ip-handling-policy=default', '--host-rules=MAP a b']
+    refused_args = []
+    for a in bad_args:
+        try:
+            BB.launch(pw, args=[a])
+            refused_args.append('NOT refused: ' + a)
+        except ValueError:
+            pass
+    for kw in ({'proxy': {'server': 'http://evil:3128'}}, {'service_workers': 'allow'}):
+        for fn in (lambda: BB.launch(pw, **kw), lambda: BB.launch_persistent(pw, 'home', **kw)):
+            try:
+                fn()
+                refused_args.append('NOT refused: ' + str(kw))
+            except ValueError:
+                pass
+    walled_browser = BB.launch(type('PW', (), {'chromium': type('CH', (), {'launch': lambda self, **k: type('B', (), {'new_context': lambda self, **o: o, 'new_page': lambda self, **o: o})()})()})())
+    for kw in ({'proxy': {'server': 'http://evil'}}, {'service_workers': 'allow'}):
+        try:
+            walled_browser.new_context(**kw)
+            refused_args.append('NOT refused (new_context): ' + str(kw))
+        except ValueError:
+            pass
+    c.eq(refused_args, [], 'an argument or an option that would undo the wall raises ValueError (proxy, resolver, WebRTC policy, service workers), at the launch and at the context', what='undoing options')
+    c.ok('--webrtc-ip-handling-policy=disable_non_proxied_udp' in BB.WALL_ARGS, str(BB.WALL_ARGS), 'WebRTC (UDP) is held to the proxy')
+    # the scan, on a tree made for it: ast (a call cut over two lines, an alias, connect_over_cdp, getattr), a process that is a browser, the launchers, the exemption by FULL path
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        T = Path(td)
+        files = {
+            'a_multiline.py': "def f(pw):\n    return pw.chromium.launch\\\n        (args=[])\n",
+            'b_alias.py': "def f(pw):\n    go = pw.chromium.launch\n    return go(args=[])\n",
+            'c_cdp.py': "def f(pw):\n    return pw.chromium.connect_over_cdp('http://x')\n",
+            'd_popen.py': "import subprocess\nsubprocess.Popen([chrome, '--headless=new'])\n",
+            'e_getattr.py': "def f(pw):\n    return getattr(pw, 'chromium')\n",
+            'f_start.cmd': "@echo off\nstart \"\" msedge.exe --headless http://x\n",
+            'g_run.sh': "#!/bin/sh\n/usr/bin/chromium --remote-debugging-port=9222 about:blank\n",
+            'h_firefox.py': "def f(pw):\n    return pw.firefox.launch()\n",
+            'ok_comment.sh': "# chromium is started by bench_browser\necho done\n",
+            'ok_path.py': "def f(p):\n    return p.chromium.executable_path\n",
+            'ok_process.py': "import subprocess, sys\nsubprocess.run([sys.executable, 'probe.py', CHROME])\n",
+            'sub/bench_browser.py': "def f(pw):\n    return pw.chromium.launch()\n",
+            '_archives/old.py': "def f(pw):\n    return pw.chromium.launch()\n",
+            'tests/v3/bench_browser.py': "def f(pw):\n    return pw.chromium.launch()\n",
+        }
+        for name, text in files.items():
+            (T / name).parent.mkdir(parents=True, exist_ok=True)
+            (T / name).write_text(text, encoding='utf-8', newline='\n')
+        found = sorted({x.split(':')[0] for x in BB.unwalled_launches(T)})
+        c.eq(found, ['a_multiline.py', 'b_alias.py', 'c_cdp.py', 'd_popen.py', 'e_getattr.py', 'f_start.cmd', 'g_run.sh', 'h_firefox.py', 'sub/bench_browser.py'],
+             'the scan finds a launch cut over two lines, an alias, connect_over_cdp, getattr, a Popen of a browser, a .cmd and a .sh, firefox; not a comment, a path, a process that is not a browser, the archives; the file of the same NAME in another folder is NOT exempt (full path only)', what='scan')
+    # the refusal at run time, in the code: a worker that took refuse_outside cannot launch a browser except through this module
+    import bench_browser_selftest as ST
+    outcome, went = ST.refusal(BB)
+    c.eq((outcome, went), ({'chromium.launch': 'refused', 'persistent': 'refused', 'cdp': 'refused', 'firefox': 'refused'}, ['chromium.launch', 'chromium.launch_persistent_context']),
+         'after refuse_outside, a launch that does not come from bench_browser is REFUSED and the ones of bench_browser go through', what='refusal at run time')
+    q = subprocess.run([sys.executable, '-W', 'ignore', '-c', "import sys, subprocess; sys.path.insert(0, %r); import bench_browser as BB; BB.refuse_processes()\n"
+                        "def t(a):\n    try:\n        subprocess.Popen(a); return 'started'\n    except PermissionError:\n        return 'refused'\n    except OSError:\n        return 'not found'\n"
+                        "print(t([r'C:\\nowhere\\chrome.exe', '--headless']), t(['/usr/bin/msedge', 'x']), t([sys.executable, '-c', 'pass']))" % str(here_ := (c.root / 'tests' / 'v3'))],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+    c.eq(q.stdout.split(), ['refused', 'refused', 'started'], 'after refuse_processes, starting a Chrome or an Edge as a process is refused (the audit hook), another process starts', what='refusal of processes')
+    # no launch outside the function, in the whole repository (every .py by ast, the .cmd .bat .ps1 .sh .command by the line; the archives and data/ excepted)
+    found = BB.unwalled_launches(c.root)
+    mended = sorted(p for p in PENDING_WALL if not any(x.startswith(p + ':') for x in found))
+    c.eq(mended, [], 'a file of PENDING_WALL that no longer starts a browser outside the wall LEAVES the list (its owner walled it)', what='mended but still pending')
+    c.eq([x for x in found if x.split(':')[0] not in PENDING_WALL], [], 'no file of the repository starts a browser outside bench_browser (a Chromium started elsewhere is not walled)', what='unwalled launches')
     # the proof: the counting server on an address of this machine that is not the loopback; the control reaches it, the walled browser never
     here = c.root / 'tests' / 'v3'
     sys.path.insert(0, str(here))
@@ -2908,6 +2976,8 @@ def i121(c):
     c.eq((walled['digits'], walled['name'], walled['ws'], walled['wsname'], walled['sw'] != 'registered', walled['loop']), ('failed', 'failed', 'failed', 'failed', True, 'reached'),
          'the walled browser fails by digits, by name, by web socket (digits and name), registers no service worker, and still loads its own loopback page', what='walled')
     c.eq(r['walled_seen'], [], 'the counting server received NOTHING from the walled browser', what='connections received')
+    c.ok(r.get('control_udp', 0) > 0, str(r.get('control_udp')), 'the CONTROL browser (no wall) sends its WebRTC STUN request to the UDP counter: the proof can fail')
+    c.eq(r.get('walled_udp'), 0, 'the UDP counter received NOTHING (no STUN datagram) from the walled browser', what='datagrams received')
 
 
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,

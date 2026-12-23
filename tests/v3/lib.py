@@ -1366,6 +1366,7 @@ def worker_init(base, parent=None):
     data_guard()                                  # and the data of the workstation is watched (the hook of Python is per process; the mode comes from the pass through the environment)
     load_cases()
     pw = sync_playwright().start()
+    BB.refuse_outside(pw)                         # from here, a browser that does not come from bench_browser.launch is REFUSED in this worker (the code refuses, not a brief)
     _W.update(pw=pw, base=base, browser=BB.launch(pw, executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']))
     if parent:
         import parent_watch
