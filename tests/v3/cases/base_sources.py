@@ -7203,3 +7203,160 @@ def k2916(c):
     codes = {code for code, _, _ in D.FAULT_REASONS}
     c.eq(codes, {'access', 'not-found', 'not-empty', 'no-git', 'url'}, 'the closed list of the reasons is the five agreed ones', what='list')
     c.eq(D.with_reason({'ok': False, 'message': 'x', 'reason': 'other'}).get('reason'), 'other', 'a reason already given is left alone', what='kept')
+
+
+# K2840: the launcher opens no connection to a host that is in no closed table. The scan reads the SYNTAX TREE of tools/*.py, tools/regen/*.py and tools/route_engine/*.py (never the text): a host written as a
+# literal (a bare name or an address) that is passed to a network call, or assigned to a constant named ...HOST, ...HOSTS, ...URL or ...URLS, must be in a table that the launcher reads or in the closed list of
+# exemptions below (each with its REASON; the list only shrinks). LIMITS, said here: a host built at run time (a variable, the environment, a configuration, a page) is not seen: it is a host of the
+# user or of the instance (the group `config`/`user` of the view of the sites), never one that the code writes; the loopback is never a host of the suite; I123 (Essais) reads the literals that BEGIN with http(s)://.
+_K2840_CALLS = {'urlopen', 'Request', 'urlretrieve', 'download', '_download', 'GET', 'open', 'get', 'post', 'fetch', 'import_rad', 'wait_for', 'run', 'Popen', 'call', 'check_call', 'check_output',
+                'HTTPSConnection', 'HTTPConnection', 'create_connection', 'getaddrinfo', 'gethostbyname', 'gethostbyname_ex'}      # a literal ADDRESS (https://host/...) in the arguments of these is a host that is opened
+_K2840_BARE = {'import_rad', 'HTTPSConnection', 'HTTPConnection', 'create_connection', 'getaddrinfo', 'gethostbyname', 'gethostbyname_ex'}      # and a literal NAME alone (`'host.tld'`) is one only in these (d.get('a.b') is not a host)
+_K2840_FILES = {'ai', 'avi', 'bat', 'bin', 'cfg', 'cmd', 'css', 'csv', 'dat', 'db', 'dll', 'exe', 'geojson', 'gz', 'htm', 'html', 'ico', 'ini', 'jpeg', 'jpg', 'js', 'json', 'jsonl', 'kml', 'lock', 'log', 'map', 'md', 'ndjson',
+                'part', 'pbf', 'pdf', 'png', 'ps1', 'py', 'sh', 'sqlite', 'svg', 'tar', 'tmp', 'toml', 'tsv', 'ttf', 'txt', 'webp', 'whl', 'woff', 'woff2', 'xls', 'xlsx', 'xml', 'yaml', 'yml', 'zip', 'zst'}
+_K2840_NAME = re.compile(r'(?:HOST|HOSTS|URL|URLS)$')
+_K2840_BARE_RE = re.compile(r'[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+', re.I)
+# the hosts that the scan finds and that are in no table, one line each with the REASON (closed: a host leaves it when it enters a table or when the code that writes it is gone; the ceiling only goes down)
+_K2840_EXEMPT = {
+    'creativecommons.org': 'a link: the licence of the VATSpy sectors, written in the file that the page reads (tools/vatspy.py LICENCE_URL); nothing is requested from it',
+    'github.com': 'a link: the repository of the VATSpy sectors, written in the file that the page reads (tools/vatspy.py REPO_URL); the requests go to the hosts of vatspy.HOSTS',
+    'cdn.jsdelivr.net': 'build: tools/build_aero_zones.py, an authoring tool run by hand (Natural Earth contours); the launcher never imports it',
+    'davidmegginson.github.io': 'build: tools/build_airports_extract.py, an authoring tool run by hand (OurAirports); the launcher never imports it',
+    'ourairports.com': 'build: tools/build_airports_extract.py, an authoring tool run by hand (OurAirports); the launcher never imports it',
+    'download.geonames.org': 'build: tools/update_cities_geonames.py, an authoring tool run by hand (GeoNames cities); the launcher never imports it',
+    'www.python.org': 'build: the package builder (tools/pkg_lock.py, pkg_relock.py HOSTS, the embeddable Python), run by the maintainer through publish_dist.py; the launcher never imports it',
+}
+_K2840_CEILING = 7
+
+
+def _k2840_host(s, bare):
+    """The host (lowercase) of a literal address, or of a literal name when `bare`; None for anything else (a sentence, a file name, an address in digits, the loopback)."""
+    import urllib.parse
+    s = s.strip()
+    if not s or any(ch.isspace() for ch in s):
+        return None
+    if re.match(r'https?://', s, re.I):
+        try:
+            h = urllib.parse.urlsplit(s).hostname
+        except ValueError:
+            return None
+    elif bare:
+        h = s
+    else:
+        return None
+    if not h or not _K2840_BARE_RE.fullmatch(h):
+        return None
+    tld = h.rsplit('.', 1)[1].lower()
+    return h.lower() if tld.isalpha() and len(tld) >= 2 and tld.lower() not in _K2840_FILES else None
+
+
+def _k2840_scan(sources):
+    """{ host: ['file:line what', ...] } of the hosts written in `sources` ({ path: text }): by ast, the docstrings out, the files that do not parse skipped."""
+    import ast
+    import warnings
+    out = {}
+    for rel, text in sorted(sources.items()):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            continue
+        docs = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
+                and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant) and isinstance(n.body[0].value.value, str)}
+
+        def strings(node):
+            return [s for s in ast.walk(node) if isinstance(s, ast.Constant) and isinstance(s.value, str) and id(s) not in docs]
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+                names = [t.id if isinstance(t, ast.Name) else t.attr for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, (ast.Name, ast.Attribute))]
+                if any(_K2840_NAME.search(x) for x in names):
+                    for s in strings(n.value):
+                        h = _k2840_host(s.value, True)
+                        if h:
+                            out.setdefault(h, []).append(f'{rel}:{s.lineno} constant {names[0]}')
+            elif isinstance(n, ast.Call):
+                f = n.func
+                name = f.attr if isinstance(f, ast.Attribute) else getattr(f, 'id', '')
+                if name in _K2840_CALLS:
+                    for a in [*n.args, *(k.value for k in n.keywords)]:
+                        for s in strings(a):
+                            h = _k2840_host(s.value, name in _K2840_BARE)
+                            if h:
+                                out.setdefault(h, []).append(f'{rel}:{s.lineno} call {name}')
+    return out
+
+
+def _k2840_known():
+    """The hosts of the tables that the launcher reads: every table of tools/net_hosts.py (its capitals: dicts, tuples, sets), the publishers (aip.sources.HOSTS), the chart cache, the procedures of the SIA, the
+    sectors (vatspy) and the relay of the pages (launch.NET_HOSTS): read NOW from the live tables, never copied."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    N = importlib.import_module('net_hosts')
+    L = importlib.import_module('launch')
+    tables = [v for k, v in vars(N).items() if k.isupper() and isinstance(v, (dict, tuple, list, set, frozenset))]
+    tables += [N.publishers(), importlib.import_module('chart_cache').HOSTS, importlib.import_module('proc_sia').SIA_HOSTS, importlib.import_module('vatspy').HOSTS, L.NET_HOSTS]
+    out = set()
+    for t in tables:
+        for h in t:
+            h = _k2840_host(str(h), True)
+            if h:
+                out.add(h)
+    return out
+
+
+def _k2840_tree():
+    """{ path: text } of tools/*.py, tools/regen/*.py and tools/route_engine/*.py (the test files out)."""
+    srcs = {}
+    for d in ('tools', 'tools/regen', 'tools/route_engine'):
+        for p in sorted((ROOT / d).glob('*.py')):
+            if not p.name.startswith('test_'):
+                srcs[p.relative_to(ROOT).as_posix()] = p.read_text(encoding='utf-8', errors='replace')
+    return srcs
+
+
+@case('K2840', 'The launcher opens no connection to a host that is in no closed table: every host written as a literal and passed to a network call (urlopen, Request, http.client, create_connection, a git verb, import_rad...) or '
+      'assigned to a constant named ...HOST, ...HOSTS, ...URL, ...URLS, in tools/*.py, tools/regen/*.py and tools/route_engine/*.py, is in a table of the launcher (net_hosts, aip.sources, chart_cache, proc_sia, vatspy, '
+      'launch.NET_HOSTS) or in the closed list of exemptions of this case (each with its reason; it only shrinks); the host of Overpass is read by ground.py from net_hosts.GROUND_FETCH, never written there; the scan turns RED '
+      'on a new host written in a source and on Overpass taken out of its table', 'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation and the ergonomist, 23 Dec 2026 (overpass-api.de was read by itself by the launcher, in a constant HOST, and in no table: I123 reads the literals that begin with https:// only): « aucune ouverture réseau du lanceur vers un hôte absent des tables »')
+def k2840(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('net_hosts')
+    known = _k2840_known()
+    c.ok(len(known) >= 40, len(known), 'the tables are read and are not empty (a table that was moved would make every host look unknown)', what='tables read')
+    found = _k2840_scan(_k2840_tree())
+    c.ok(len(found) >= 25, len(found), 'the scan reads the syntax trees of the three folders (it sees a few dozens of hosts)', what='scan alive')
+    unlisted = {h: v[:3] for h, v in sorted(found.items()) if h not in known and h not in _K2840_EXEMPT}
+    c.eq(unlisted, {}, 'every host that the launcher\'s code writes for a network call or a constant HOST/URL is in a closed table or exempt with its reason (a new host needs its line in net_hosts, with its usage)', what='hosts in no table')
+    c.eq(sorted(h for h in _K2840_EXEMPT if h not in found or h in known), [], 'an exemption that the code no longer writes, or whose host has entered a table, LEAVES the list', what='stale exemptions')
+    c.ok(all(isinstance(w, str) and len(w) > 12 for w in _K2840_EXEMPT.values()) and len(_K2840_EXEMPT) <= _K2840_CEILING, f'{len(_K2840_EXEMPT)} <= {_K2840_CEILING}', 'every exemption has its reason, and the list never grows (the ceiling only goes down)', what='exemptions closed')
+    # Overpass: the host of ground.py comes from the closed table, and is written nowhere else in the folder
+    G = importlib.import_module('regen.ground')
+    c.ok(list(N.GROUND_FETCH) == [G.HOST] and G.URL.startswith(f'https://{G.HOST}/') and G.HOST in N.USAGE and G.HOST in known, G.HOST, 'ground.py reads its host from net_hosts.GROUND_FETCH (one source of truth), which USAGE carries', what='ground host')
+    c.eq(sorted(f for f, v in ((rel, [x for x in found.get(G.HOST, []) if x.startswith(rel + ':')]) for rel in _k2840_tree()) if v), [], 'the host of Overpass is written in no source of the folders: only in its table', what='no copy of the host')
+    # RED, proved: a host written in a source (as Overpass was) that is in no table is found, in every form the scan reads; what is not a host is not
+    newhost = {'tools/zz_const.py': "import urllib.request\nNEW_HOST = 'brand-new.example.org'\nurllib.request.urlopen('https://' + NEW_HOST)\n",
+               'tools/zz_call.py': "import urllib.request\nurllib.request.urlopen('https://second-new.example.org/x')\n",
+               'tools/zz_conn.py': "import http.client, socket\nhttp.client.HTTPSConnection('third-new.example.org')\nsocket.create_connection(('fourth-new.example.org', 443))\n",
+               'tools/zz_git.py': "import subprocess\nsubprocess.run(['git', 'clone', 'https://fifth-new.example.org/r.git'])\n",
+               'tools/zz_url.py': "class P:\n    API_URL = f'https://sixth-new.example.org/v1/{1}'\n"}
+    got = _k2840_scan(newhost)
+    c.eq(sorted(got), ['brand-new.example.org', 'fifth-new.example.org', 'fourth-new.example.org', 'second-new.example.org', 'sixth-new.example.org', 'third-new.example.org'],
+         'RED: a new host written as a constant HOST, as an address in a call, in http.client, in create_connection, in a git verb, or in an f-string constant URL is found', what='red, new host')
+    c.ok(all(h not in known and h not in _K2840_EXEMPT for h in got), sorted(got), 'and none of them is in a table or in the exemptions: the case would fail on each', what='red, unlisted')
+    quiet = {'tools/zz_ok.py': '"""doc: https://doc.example.org/"""\nimport urllib.request\nx = d.get("user.name")\nurllib.request.urlopen("http://127.0.0.1:8773/x")\ny = open("data.json")\nTEXT = "see regen.proc"\n'}
+    c.eq(_k2840_scan(quiet), {}, 'a docstring, a key such as user.name, the loopback and a file name are not hosts', what='no false alarm')
+    # RED, proved: the old form of ground.py (the host written in a constant), with Overpass taken out of its table, is found; with the table it is not
+    old = {'tools/regen/ground.py': "HOST = 'overpass-api.de'\nURL = f'https://{HOST}/api/interpreter?data='\nGET = lambda u: urllib.request.urlopen(u)\n"}
+    saved = (dict(N.GROUND_FETCH), dict(N.USAGE))
+    try:
+        c.eq(sorted(h for h in _k2840_scan(old) if h not in _k2840_known()), [], 'with Overpass in its table, the old form of ground.py is accepted (the table is what makes it known)', what='table in')
+        N.GROUND_FETCH.clear()
+        N.USAGE.pop('overpass-api.de', None)
+        c.eq(sorted(h for h in _k2840_scan(old) if h not in _k2840_known()), ['overpass-api.de'], 'RED: with Overpass taken out of its table (net_hosts.GROUND_FETCH and its usage), the host written by ground.py is found in no table', what='red, overpass out')
+    finally:
+        N.GROUND_FETCH.clear()
+        N.GROUND_FETCH.update(saved[0])
+        N.USAGE.clear()
+        N.USAGE.update(saved[1])
+    c.ok('overpass-api.de' in _k2840_known(), 'restored', 'the tables are put back: nothing of the test stays', what='restored')

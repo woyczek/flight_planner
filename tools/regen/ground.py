@@ -25,8 +25,9 @@ if TOOLS not in sys.path:
 import regen_jobs  # noqa: E402  (le socle : commit_outputs, download)
 import safe_json  # noqa: E402  (le lecteur borné des fichiers JSON non fiables)
 import aero_cycles  # noqa: E402  (le début du cycle AIRAC en vigueur : la même fonction que la page et la base)
+import net_hosts  # noqa: E402  (la table fermée des hôtes : l'hôte d'Overpass n'est écrit QUE là)
 
-HOST = 'overpass-api.de'
+HOST = next(iter(net_hosts.GROUND_FETCH))      # overpass-api.de : lu de la table fermée net_hosts.GROUND_FETCH, jamais recopié ici
 URL = f'https://{HOST}/api/interpreter?data='
 ATTRIBUTION = '© OpenStreetMap contributors, ODbL'
 MAX_ITEMS = 5000

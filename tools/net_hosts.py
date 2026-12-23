@@ -6,6 +6,7 @@ test launcher and the pilot can read. This module holds the tables of what a scr
   · `BASE_FETCH`: the hosts that `base/fetch` (tools/aero_fetch.py and the fetchers it calls) contacts, with their usage in a few words;
   · `AIRCRAFT_DB`: the hosts that AircraftDB/update_aircraft_db.py contacts (types, performance, aliases);
   · `WORLD_WEATHER`, `VATSIM_BOOKINGS`, `EAD_ACCOUNT`, `PYTHON_LIBS`: the hosts of the readers that are not base/fetch (host -> usage), one table each (decisions of 23 Dec 2026);
+  · `GROUND_FETCH`: the host of the ground layer of a field (tools/regen/ground.py reads its host HERE and nowhere else: `ground/fetch` is in `regen_policy.AUTO_OK`, so it starts by itself);
   · `USAGE`: the usage of a host as the pilot reads it (« Base aéronautique du pays », « Cartes et procédures », « Météo »...), for the launcher's own tables too;
   · `allowed(tables, url)`: https, the EXACT host (lowercase, no trailing dot, parsed by urllib.parse, never cut by hand), no port (443 written is accepted), no credentials, no
     fragment, no backslash, no internationalised name; anything else is refused. Default: refuse. An empty or unknown table allows nothing;
@@ -66,6 +67,7 @@ WORLD_WEATHER = {'nomads.ncep.noaa.gov': 'Météo'}      # the world forecast (N
 VATSIM_BOOKINGS = {'atc-bookings.vatsim.net': 'Réseaux de vol (VATSIM)'}      # the ATC bookings of VATSIM, by the route /__setup/vatsim-bookings of the launcher (never by a page: it is not in launch.NET_HOSTS)
 EAD_ACCOUNT = {'www.ead.eurocontrol.int': 'Base aéronautique (EAD, avec votre compte)'}      # the EAD Basic of EUROCONTROL, with the account of the pilot (tools/proc_ead.py HOST, which keeps its own door)
 PYTHON_LIBS = {'pypi.org': 'Bibliothèques Python', 'files.pythonhosted.org': 'Bibliothèques Python'}      # the registry of the optional libraries, by pip in a child (tools/install_libs.py)
+GROUND_FETCH = {'overpass-api.de': 'Sol des terrains (OpenStreetMap)'}      # the ground layer of a field (taxiways, stands, holding points), read by `ground/fetch` (tools/regen/ground.py HOST), a verb that the page may start without a gesture (regen_policy.AUTO_OK); decision of 23 Dec 2026
 
 # the usage of the hosts of the launcher's other tables (launch.NET_HOSTS, chart_cache.HOSTS, proc_sia.SIA_HOSTS, vatspy.HOSTS), host -> usage: one place for the words
 USAGE = {
@@ -74,6 +76,7 @@ USAGE = {
     **VATSIM_BOOKINGS,
     **EAD_ACCOUNT,
     **PYTHON_LIBS,
+    **GROUND_FETCH,
     'www.aurora.nats.co.uk': 'Cartes et procédures',
     'api.open-meteo.com': 'Météo',
     'aviationweather.gov': 'Météo',
