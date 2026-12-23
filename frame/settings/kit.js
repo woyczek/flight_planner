@@ -283,6 +283,10 @@
         'La reanudación del historial'
       ],
       ivaoConnect: ['La connexion à IVAO', 'Connecting to IVAO', 'Das Verbinden mit IVAO', 'La conexión con IVAO'],
+      companySite: ['L’enregistrement du site de la compagnie', 'Saving the airline’s website',
+        'Das Speichern der Website der Fluggesellschaft',
+        'El guardado del sitio de la aerolínea'
+      ],
       repoTake: ['La prise du dépôt des données', 'Taking over the data repository', 'Das Übernehmen des Datenrepositorys',
         'La toma del repositorio de datos'
       ]

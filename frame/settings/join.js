@@ -627,13 +627,26 @@
             if (!(await A.get(h.AIRLINE, {
                 wait: true
               }).catch(() => null))) {
+              // le site de l'invitation ne part JAMAIS dans ce lot (le lanceur refuse un lot qui change `site`) : il passe par son verbe, après le lot
+              const {
+                site,
+                ...airline
+              } = cfg.airline;
               await A.put(h.AIRLINE, {
-                ...cfg.airline,
+                ...airline,
                 schema: 1,
                 updated_at: new Date().toISOString(),
                 by: cfg.identity.trigram
               });
               await h.c.syncNow(true).catch(() => null);
+              if (typeof site === 'string' && site) await window.SogSettingsParts?.access?.companySiteSay({
+                t,
+                c: h.c,
+                FD: h.FD,
+                id: {
+                  trigram: cfg.identity.trigram
+                }
+              }, site);
             }
           }
         }

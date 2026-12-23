@@ -1533,6 +1533,76 @@
       site: v('jn-site')
     };
   }
+  /** Le site d'une compagnie, écrit par SON verbe (POST /__setup/company-site { site, author, code } → { ok, host, head }, tools/company_site.py) : le lanceur l'écrit et le commite lui-même, jamais un lot du
+   *  cadre (qui change `site` : refusé en entier). Il ne crée pas le dossier airline/<code>/ : le lot des fichiers de la compagnie doit être ARRIVÉ au lanceur (FrameData.sendPending : la passe d'écriture,
+   *  pas la poussée vers le dépôt), puis le verbe, puis une passe qui tire ce qu'il a commité (le magasin relit la tête du lanceur à chaque passage : aucun `head` à lui rendre). `env` : { c, FD, id } ;
+   *  `author` : le trigramme, 2 à 5 signes sans blanc, jamais ANON (sinon rien n'est envoyé). Rend { ok: true, host, head } ou { ok: false, why: 'author' | 'fault', fault } (`fault` : { code } de la
+   *  liste fermée du lanceur, dite par l'écran). */
+  async function companySite(env, site, code = 'default') {
+    const {
+      FD,
+      id
+    } = env, author = String(id?.trigram || '');
+    if (!/^\S{2,5}$/.test(author) || author.toUpperCase() === 'ANON') return {
+      ok: false,
+      why: 'author'
+    };
+    const sent = await Promise.resolve(FD?.sendPending?.()).catch(() => null);
+    if (sent && sent.ok === false) return {
+      ok: false,
+      why: 'fault',
+      fault: {
+        ok: false,
+        code: 'failed'
+      }
+    };
+    const r = await setup('company-site', {
+      site,
+      author,
+      code
+    });
+    if (!r) return {
+      ok: false,
+      why: 'fault',
+      fault: {
+        ok: false,
+        code: 'network'
+      }
+    };
+    if (r.ok !== true) return {
+      ok: false,
+      why: 'fault',
+      fault: r
+    };
+    await Promise.resolve(FD?.sync?.({
+      reason: 'write'
+    })).catch(() => null);
+    return {
+      ok: true,
+      host: r.host,
+      head: r.head,
+      warning: typeof r.warning === 'string' ? r.warning : ''
+    };
+  }
+  /** `companySite` dit son échec par une note (la compagnie est rejointe quand même : le site est facultatif, il se règle aussi dans le module Site) : le mot d'Identité pour un trigramme absent, sinon la
+   *  phrase de la liste fermée des fautes du lanceur (jamais la sienne). */
+  async function companySiteSay(env, site, code) {
+    const {
+      t,
+      c
+    } = env, K = window.SogSettingsKit, r = await companySite(env, site, code);
+    if (r.ok) {
+      // l'avertissement d'une réussite (`merge-pending` : le site est écrit sur ce poste, le commit suivra) : UNE note d'information, les mots du cadre (frame/lib/fault_text.js, warningWords) ; un code inconnu ne dit rien
+      const FT = r.warning ? await import(new URL('frame/lib/fault_text.js', window.SogSettingsKit.ROOT).href).catch(() => null) : null,
+        words = FT?.warningWords?.(r.warning);
+      if (words) c.notify(t(words), 'info');
+      return r;
+    }
+    await K.ftReady;
+    const say = r.why === 'author' ? t(T.syncNeedTrigram) : K.faultLine(c, t, r.fault, 'companySite');
+    if (say) c.notify(say, 'warn');
+    return r;
+  }
   /** « Rejoindre » (ou « Reprendre ») : la compagnie vérifiée comme à la création (une compagnie déjà dans la liste n'est pas rejointe), puis les réglages (avec le genre et, s'il est valable, l'adresse du site), la flotte lue et l'INDEX en dernier ; aucun fichier existant n'est réécrit. */
   async function joinGo(env, resume) {
     const {
@@ -1569,9 +1639,6 @@
           name: v.name,
           networks: v.nets,
           kind: v.kind,
-          ...(site ? {
-            site
-          } : {}),
           ...stamp
         }],
         ['fleet', `airline/${v.code}/fleet.json`, {
@@ -1611,6 +1678,8 @@
         todo: todo.map(x => x[0]).filter(k => !done.includes(k)).map(k => t(TA.part[k])).join(', ')
       }));
     }
+    if (site) await companySiteSay(env, site, v
+      .code); // le site : par SON verbe, jamais dans le lot (le lanceur refuse un lot qui change `site`)
     JN.set(view, {
       ...JN.get(view),
       resume: false,
@@ -2104,6 +2173,7 @@
     expiresHtml,
     syncHtml,
     live,
-    run
+    run,
+    companySiteSay
   };
 })();
