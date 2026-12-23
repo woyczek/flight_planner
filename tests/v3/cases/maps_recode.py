@@ -16588,7 +16588,7 @@ def _d418(c, o):
         back = f['route']['points'][1:][::-1] + [pts[0]]
         f['route'] = dict(f['route'], dep=back[0]['id'], arr=code, text=' '.join(p['id'] for p in back), points=back, procedures={'dep': {}, 'arr': {'rwy': rwy}})
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']] + list(o.get('docs', ())), flight=False, airfields=True, wait=False,
-           airspaces=o.get('airspaces', ()),
+           airspaces=o.get('airspaces', ()), tone=o.get('tone'),
            aero_extra=dict({'aerodromes': [{'icao': code, 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}]
                             + list(o.get('ads', ())),   # `ads`: aerodromes laid on the bench by a lot that draws them (K2857)
                             'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}}, **o.get('extra', {})))
@@ -22329,17 +22329,18 @@ _BENCH_RUNWAYS = """async ([rw, code]) => { const S = window.__mp.S, A = S.ctx.a
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c, twins=False, docs=(), nav=(), chosen=None, ads=(), code='LFXA'):
+def _bench_dense(c, twins=False, docs=(), nav=(), chosen=None, ads=(), code='LFXA', tone=None):
     """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
     stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once; `nav`: beacons added to the bench's (K2237); `chosen`: the runway of
     the flight's arrival (K2238), « 05 » otherwise; `ads`: aerodromes laid on the bench (K2857); `code`: the bench's aerodrome — LFXA for the cases written before
-    the rule « a NEW case takes LFXC or LFXD only » (the user, 23 Dec 2026), LFXC for a new one (K2857, K2863, K2864): the same bench, the same place."""
+    the rule « a NEW case takes LFXC or LFXD only » (the user, 23 Dec 2026), LFXC for a new one (K2857, K2863, K2864): the same bench, the same place; `tone`: the
+    tone of the page ('night': the Map asks its dark style, served dark by the bench, K2934), the run's otherwise."""
     ours = lambda t: {**t, 'id': t['id'].replace('LFXA', code, 1)}   # a track of the bench is keyed by its aerodrome
     nav_of = lambda n: {**n, **({'ad': code} if n.get('ad') == 'LFXA' else {}), 'name': n['name'].replace('LFXA', code)}
     _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': [ours(t) for t in _BENCH_TRACKS + (_BENCH_TWINS if twins else [])]}, 'runways': ['05', '23'],
               'arrive': True, 'code': code,
               'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
-              'airspaces': [_BENCH_CTR], 'extra': {'navaids': [nav_of(n) for n in _BENCH_NAV] + list(nav)}, 'docs': list(docs), 'ads': list(ads), **({'chosen': chosen} if chosen else {})})
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': [nav_of(n) for n in _BENCH_NAV] + list(nav)}, 'docs': list(docs), 'ads': list(ads), **({'chosen': chosen} if chosen else {}), **({'tone': tone} if tone else {})})
     c.js(_BENCH_RUNWAYS, [{k: list(v) for k, v in _BENCH_RWY.items()}, code])
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
         c.page.set_viewport_size({'width': 1280, 'height': 900})
@@ -25461,6 +25462,70 @@ def k2857(c):
         c.shot(f'K2857_vfr_z{str(z).replace(".", "")}_{c.width}_dense.png')
     c.check_errors()
 
+
+
+# K2934: the line « Terrains » of the sheet Couches, read as it stands: its place in the group, its words, and per sample the drawAerodrome calls that painted it
+_K2934_SPY = r"""() => { const A = window.SiaAero; if (!A.__k2934) { const o = A.drawAerodrome; A.__k2934 = 1; window.__k2934 = [];
+  A.drawAerodrome = function (g, ad, p, s, f) { if (g?.canvas?.closest?.('[data-ad-lg]')) window.__k2934.push([g.canvas.closest('li')?.dataset.lg, ad.type || '', !!ad.water, ad.hardLen ?? null, ad.public !== false]);
+    return o.apply(this, arguments) } } return true }"""
+_K2934_READ = r"""() => { const L = window.__mp.S.layersEl, set = L.querySelector('[data-ad-lg]')?.closest('.mp-layer-set'), first = set?.firstElementChild, ul = L.querySelector('[data-ad-lg]'),
+  head = ul?.previousElementSibling, sp = t => (t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
+  painted = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n };
+  return { first: first === head, box: !!head?.querySelector('input'), head: sp(head?.textContent), shown: !!ul && !ul.hidden,
+    lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, sp(li.textContent), [...li.querySelectorAll('canvas')].map(painted)]) : [],
+    all: sp(L.textContent), calls: window.__k2934 || [] } }"""
+# where the signs and the words stand against the first box of the group and its label (centres and left edges in CSS pixels), and their computed inks
+_K2934_ALIGN = r"""() => { const L = window.__mp.S.layersEl, ul = L.querySelector('[data-ad-lg]'), lab = ul.closest('.mp-layer-set').querySelector('label input[data-layer]').closest('label'),
+  box = lab.querySelector('input').getBoundingClientRect(), tn = [...lab.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), rg = document.createRange();
+  rg.setStart(tn, tn.textContent.length - tn.textContent.trimStart().length); rg.setEnd(tn, tn.textContent.length); const tr = [...rg.getClientRects()].find(r => r.width > 0);
+  return { box: box.left + box.width / 2, text: tr.left, ink: getComputedStyle(lab).color, size: getComputedStyle(lab).fontSize,
+    rows: [...ul.querySelectorAll('li')].map(li => { const c = li.querySelector('canvas').getBoundingClientRect(), s = li.querySelector('span'), w = document.createRange();
+      w.selectNodeContents(s); const r = w.getClientRects()[0]; return [li.dataset.lg, c.left + c.width / 2, r.left, getComputedStyle(s).color, getComputedStyle(s).fontSize] }) } }"""
+
+
+@case('K2934', 'Couches: the line « Terrains » at the head of the group, without a box, « toujours affichés » beside it, and under it the five signs of the aerodromes '
+      'painted by the Map\'s painter with one word each', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (K2857): the signs of the aerodromes are read in Couches, at the head of the group, on the model of the lines under '
+           '« Tours de piste VFR »; the words: « piste revêtue », « sans piste revêtue connue », « plan d\u2019eau », « militaire ou privé », « hélistation »; '
+           'never « herbe » (a field without a known paved runway may be of earth, sand or unknown)')
+def k2934(c):
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')
+    c.js(_K2934_SPY)
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('.mp-layer-set')", timeout=4000, what='the sheet Couches')
+    c.wait(600)
+    # the lines were painted when the sheet was built, before the spy: the key forgotten, the sheet filled again by its own function, so the spy sees the painter
+    c.js("async () => { delete window.__mp.S.layersEl.querySelector('[data-ad-lg]').dataset.key; (await import('/modules/maps/layers.js')).fillLayers(); return true }")
+    r = c.js(_K2934_READ)
+    c.ok(r['first'] and not r['box'], r, 'the line « Terrains » is the first of the group and has no box (no box checked and greyed)')
+    # by hand, the words of the ergonomist (the head in ordinary ink beside « Terrains »)
+    c.eq(r['head'], 'Terrains · toujours affichés', 'the head: « Terrains » and « toujours affichés »', what='head')
+    c.eq([[k, t] for k, t, _ in r['lines']], [['hard', 'Piste revêtue'], ['noPaved', 'Sans piste revêtue connue'], ['water', 'Plan d\u2019eau'],
+         ['milPriv', 'Militaire ou privé'], ['heli', 'Hélistation']], 'five lines, one word each, in the order of the ergonomist', what='lines')
+    c.ok(all(len(cv) == 1 and cv[0] > 20 for _, _, cv in r['lines']), r['lines'], 'one sample painted on each line')
+    c.eq(sorted({x[0] for x in r['calls']}), ['hard', 'heli', 'milPriv', 'noPaved', 'water'], 'each sample painted by drawAerodrome (the Map\'s own painter)', what='calls')
+    # the ergonomist (23 Dec 2026): the sign in the column of the boxes, the word in that of the labels, at the ink and size of the labels (red before: the words
+    # in the middle of the sheet, grey)
+    # the ergonomist (23 Dec 2026): the title « Terrains » has the top margin of the other titles of a group (« Selon le vol »), not glued to the frame
+    m = c.js("() => { const L = window.__mp.S.layersEl, px = e => e ? getComputedStyle(e).marginTop : null; return [px(L.querySelector('.mp-ad-row')), px(L.querySelector('.mp-lm-title'))] }")
+    c.ok(m[0] is not None and m[0] == m[1] and m[0] != '0px', m, 'the title « Terrains » has the top margin of the title « Selon le vol »', what='top margin of the title')
+    a = c.js(_K2934_ALIGN)
+    c.ok(all(abs(x - a['box']) <= 1.5 for _, x, _, _, _ in a['rows']), a, 'each sign centred on the column of the boxes (1.5 px)', what='signs on the boxes')
+    c.ok(all(abs(x - a['text']) <= 2 for _, _, x, _, _ in a['rows']), a, 'each word on the left edge of the labels (2 px)', what='words on the labels')
+    c.ok(all(ink == a['ink'] and size == a['size'] for _, _, _, ink, size in a['rows']), a, 'each word at the ink and size of the labels', what='ink of the words')
+    c.ok(not re.search(r'herbe|grass|gras\b|hierba', r['all'], re.I), r['all'][:300], 'never « herbe » in the sheet (guard)')
+    # the eye, once, on the dense bench (the ergonomist): the five aerodromes of the bench on the Map above the sheet, by day then by night
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.70, 46.41], zoom: 10 }); window.__mp.S.layersEl.querySelector('[data-ad-lg] li:last-child').scrollIntoView({ block: 'end' }); return true }")
+    c.wait(1500)
+    c.shot(f'K2934_couches_terrains_{c.width}.png')
+    # the same at night: the bench opened again in the night tone (the Map asks its dark style, the bench serves it dark)
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC', tone='night')
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('[data-ad-lg]:not([hidden])')", timeout=4000, what='the sheet Couches at night')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.70, 46.41], zoom: 10 }); window.__mp.S.layersEl.querySelector('[data-ad-lg] li:last-child').scrollIntoView({ block: 'end' }); return true }")
+    c.wait(2500)
+    c.shot(f'K2934_couches_terrains_night_{c.width}.png')
+    c.check_errors()
 
 # K2864: the texts painted on the Map's canvas, each with the rectangle of its ink (measureText at the context's own alignment and baseline, through its
 # transform), from the last reset on — in pixels of S.box, those of the hits

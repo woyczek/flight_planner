@@ -501,6 +501,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span data-detail-v></span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
+<span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>
@@ -508,6 +509,67 @@ ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" dat
 }
 /** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon le vol » ne dessine
  *  que les cases dont la donnée est sur l'appareil, et se cache sans aucune. */
+/** The signs of the aerodromes under the line « Terrains » (K2857, the ergonomist, 23 Dec 2026): one sample each, painted by the Map's painter (drawAerodrome), in the
+ *  column of the boxes, and one word in the column of the labels, at their ink (style.js .mp-ad-lg; K2934) — the — the surfaces from AeroDB (`surfaceWord`, form 'full'; absent, the line is left out: no word of ours in its place), the others from TX. */
+const AD_LG = [
+  ['hard', {
+    hardLen: 1500,
+    public: true
+  }, 'hard'],
+  ['noPaved', {
+    hardLen: 0,
+    public: true
+  }, TX.adLgNoPaved],
+  ['water', {
+    water: true,
+    public: true
+  }, 'water'],
+  ['milPriv', {
+    hardLen: 0,
+    public: false
+  }, TX.adLgMilPriv],
+  ['heli', {
+    type: 'HP',
+    public: true
+  }, TX.adHeliKind]
+];
+
+function adLegendSync() {
+  const ul = S.layersEl?.querySelector('[data-ad-lg]'),
+    A = S.ctx?.aerodb,
+    draw = window.SiaAero?.drawAerodrome;
+  if (!ul || !draw) return;
+  const word = w => typeof w !== 'string' ? w : typeof A?.surfaceWord === 'function' ? A.surfaceWord(w, 'full') : null,
+    cap = s => s.charAt(0).toUpperCase() + s.slice(1),
+    rows = AD_LG.map(([k, ad, w]) => [k, ad, word(w)]).filter(r => r[2]).map(([k, ad, w]) => [k, ad, cap(tt(w))]),
+    key = `${rows.map(r => r[2]).join('|')}|${S.theme?.dark ? 1 : 0}`;
+  if (ul.dataset.key === key) return;
+  ul.dataset.key = key;
+  ul.hidden = !rows.length;
+  ul.innerHTML = rows.map(([k, , t]) => `<li data-lg="${k}"><i aria-hidden="true"><canvas></canvas></i><span>${esc(t)}</span></li>`).join('');
+  const dpr = window.devicePixelRatio || 1;
+  ul.querySelectorAll('canvas').forEach((cv, i) => {
+    const w = 28,
+      h = 16;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    cv.style.width = `${w}px`;
+    cv.style.height = `${h}px`;
+    const raw = cv.getContext('2d');
+    raw.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // the Map's themed context (render.js themed: white → the Map's paper, a colour too dark for the night lightened): the sample is the sign seen on the Map
+    const g = window.MapsRender?.themed && S.theme ? window.MapsRender.themed(raw, S.theme) : raw;
+    // the size of the Map's symbol at a close zoom; the marks of an open aerodrome reach 1.45 times it (5.5 px: inside the 16 px of the line)
+    draw(g, {
+      ...rows[i][1],
+      bearing: 45
+    }, {
+      x: w / 2,
+      y: h / 2
+    }, 5, 0);
+  });
+}
+
 export function fillLayers() {
   const L = layersNow();
   let any = false;
@@ -562,6 +624,7 @@ export function fillLayers() {
     }
   }
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
+  adLegendSync();
   // la ligne d'une couche cochée sous le seuil de son zoom (S.zoomUnder, posé par draw.js à chaque dessin) : elle suit le zoom, rien d'autre ; sa place est tenue
   // tant que la couche est cochée (§ 3.14 : le zoom ne fait jamais sauter le volet), elle n'arrive ou ne part qu'avec la coche, sous le doigt
   const under = new Set(String(S.zoomUnder || '').split(',').filter(Boolean));
