@@ -208,7 +208,7 @@ def openaip(data, countries, layers=OPENAIP_LAYERS, absent=None, known=()):
     for cc in countries:
         cc = cc.strip().lower()
         if not re.fullmatch(r'[a-z]{2}', cc):
-            errors.append(f'code pays invalide : {cc}')
+            errors.append(failure(f'code pays invalide : {cc}'))
             continue
         for layer in layers:
             name = f'{cc}_{layer}.geojson'
@@ -224,7 +224,7 @@ def openaip(data, countries, layers=OPENAIP_LAYERS, absent=None, known=()):
                     if absent is not None:
                         absent.append(f'{cc}_{layer}')
                     continue
-                errors.append(f'{cc}_{layer} : HTTP {e.code}')
+                errors.append(failure(f'{cc}_{layer} : HTTP {e.code}'))
                 continue
             except OSError as e:
                 errors.append(f'{cc}_{layer} : {e}')
@@ -291,7 +291,7 @@ def faa(data, layers=('sua', 'mtr')):
             continue
         svc = FAA_LAYERS.get(layer)
         if not svc:
-            errors.append(f'couche FAA inconnue : {layer}')
+            errors.append(failure(f'couche FAA inconnue : {layer}'))
             continue
         feats, offset, size = [], 0, FAA_PAGE.get(layer, 2000)
         try:
@@ -335,7 +335,7 @@ def enaire(data):
         # le nom vient de la page du serveur : motif strict, puis chemin résolu sous sia/aixm5 (jamais de « \ », « / » ni « .. »)
         names = re.findall(r'href="contenido_Datasets/(LE_[A-Za-z0-9._-]+?_AIP_DS_FULL_' + kind + r'\.xml)"', page)
         if not names:
-            errors.append(f'ENAIRE : jeu {kind} introuvable sur la page')
+            errors.append(failure(f'ENAIRE : jeu {kind} introuvable sur la page'))
             continue
         name, pattern = names[0], re.compile(r'LE_[A-Za-z0-9._-]+_AIP_DS_FULL_' + kind + r'\.xml')
         try:
@@ -442,7 +442,7 @@ def dfs(data):
         name = release.get('filename') if release else None
         check = ((release or {}).get('checksum') or {}).get('value')
         if not (isinstance(name, str) and DFS_FILES[kind].fullmatch(name) and isinstance(check, str) and re.fullmatch(r'[0-9a-f]{128}', check)):
-            errors.append(f'DFS : le jeu « {DFS_SETS[kind][0]} » (AIXM 5.1) n’est pas dans les métadonnées (format changé ?)')
+            errors.append(failure(f'DFS : le jeu « {DFS_SETS[kind][0]} » (AIXM 5.1) n’est pas dans les métadonnées (format changé ?)'))
             continue
         local = f'dfs_ED_{kind}.xml'
         path = os.path.join(data, 'sia', 'zones', 'de', local)
@@ -459,7 +459,7 @@ def dfs(data):
             errors.append(f'{name} : {e}')
             continue
         if hashlib.sha512(body).hexdigest() != check:
-            errors.append(f'{name} : la somme SHA-512 ne correspond pas aux métadonnées : rien n’est écrit')
+            errors.append(failure(f'{name} : la somme SHA-512 ne correspond pas aux métadonnées : rien n’est écrit'))
             continue
         changed = write(path, body)
         files.append({'name': local, 'bytes': len(body), 'unchanged': not changed})

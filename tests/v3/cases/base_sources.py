@@ -258,7 +258,7 @@ def k54(c):
             nomsg = lambda e: {k: v for k, v in e.items() if k != 'message'}      # `message` (SOG-0368: the sentence of the failure, 240 characters at most) is checked once below
             c.eq(nomsg(z['ca']['sources']['openaip']), {'state': 'failed', 'error': 'http', 'status': 500, 'files': 1, 'bytes': len(apt)}, 'ca openAIP: one layer 500, another written: failed, the file still counted', what='ca openaip')
             c.eq(nomsg(z['ca']['sources']['navcan']), {'state': 'failed', 'error': 'network', 'host': BS.host_of('navcan')}, 'ca NAV CANADA: a time-out is a network failure, said with the SITE (from the table of the hosts), never with the text of the exception', what='ca navcan')
-            c.ok(not any('message' in z['ca']['sources'][k] for k in ('openaip', 'navcan')), str({k: z['ca']['sources'][k].get('message') for k in ('openaip', 'navcan')}), 'a failed source carries no `message` when the failure is the text of an exception (ALPHA 7: it goes to the Journal; the screen has the code, the status, the site)')
+            c.eq({k: z['ca']['sources'][k].get('message') for k in ('openaip', 'navcan')}, {'openaip': 'ca_asp : HTTP 500', 'navcan': None}, 'the sentence the suite writes (« ca_asp : HTTP 500 ») stays on the card; the time-out, which is the text of an exception, carries none (ALPHA 7: it goes to the Journal; the screen has the code and the site)', what='message')
             c.ok(not any(u for u, s in net.calls if 'enaire' in u.lower()), str(net.calls), 'ENAIRE was not asked for anything')
             c.eq(sorted(k for k in z['gb']['sources']), ['nats', 'openaip', 'ukmil'], 'the view carries downloadable, manual and skipped sources; xplane (local) and mora (computed) are left out', what='sources in the view')
             c.eq(res['fetched'], ['gb', 'ca'], 'fetched: the zones where something changed (ca wrote a layer although another failed)', what='fetched')
@@ -3464,7 +3464,7 @@ def k279(c):
                 with _Net(AF, {'eaip.avians.is': ('os', 'timed out')}):
                     view, res = _run(RJ, BS, 'fetch', {'zones': ['is'], 'personal': ['avians']}, _ctx(DS, data2))
                 src = view['zones']['is']['sources']['avians']
-                c.ok(src.get('state') == 'failed' and 'https://eaip.avians.is/' in str(src.get('message')) and len(src['message']) <= 240, str(src), 'a site that does not answer: the sentence carries the address tried')
+                c.ok(src.get('state') == 'failed' and src.get('error') == 'network' and src.get('host') == 'eaip.avians.is' and 'message' not in src and 'timed out' not in str(src), str(src), 'a site that does not answer (ALPHA 7): the card says the code and the SITE tried (host), never the text of the exception')
         finally:
             AF._pause = orig_pause
             AF.avians = real_avians
