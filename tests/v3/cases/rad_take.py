@@ -18,6 +18,7 @@ Rules covered
   * K2628 a route calculation started during the take runs to its end and the take is not cut; a take posted while `route/levels` holds the place joins the resume queue (no 409, once per demand) and starts when the place is free.
   * K2629 a cession during the transfer leaves the archive whole and counts ONE request: the take is resumed alone and reads without asking again.
   * K2626 `route/rad-state` is a read (PARALLEL): no request, nothing written, the cycle in force, the books held, the memory of the take; `running` while the take holds the place.
+  * K2831 from the screen to the disk: the body of `radEnsure` through the REAL handler of the launcher (POST /__setup/regen/job), a throwaway data folder, a counting opener and every real network door trapped: declined before any network, ONE archive per need of a cycle, the state found (the take on, its reading not wired: `failed`/`reader`) and, with an invented reader at the seam, `read`, the books, `held`.
 """
 import datetime
 import email.message
@@ -1064,3 +1065,218 @@ def k2838(c):
     c.eq({what: verdict(with_text(rel, text)) for what, (rel, text) in green.items()}, {what: {'unlisted': [], 'stale': []} for what in green},
          'what is not a reader (the compiled books, the held cycles, the codes of the reader) is not refused: no false alarm', what='green')
     c.ok(bool(verdict(real, NOPROC_CALLERS | {('tools/launch.py', 'main', 'xlsx.sheets')})['stale']), 'a line of the table that is no longer a call is a fault', 'the table only shrinks: a line that is not found is red too', what='stale')
+
+
+class _NoNet:
+    """Every door to a real network that Python offers, replaced by a trap that COUNTS and raises: a socket connection, the name lookup, `create_connection`, urllib's `urlopen` and opener, http.client's two connections."""
+
+    DOORS = ((('socket', 'socket'), 'connect'), (('socket', 'socket'), 'connect_ex'), (('socket',), 'getaddrinfo'), (('socket',), 'create_connection'),
+             (('urllib.request',), 'urlopen'), (('urllib.request', 'OpenerDirector'), 'open'), (('http.client', 'HTTPConnection'), 'connect'), (('http.client', 'HTTPSConnection'), 'connect'))
+
+    def __enter__(self):
+        import importlib
+        self.hits, self.saved = [], []
+        for (mod, *attrs), name in self.DOORS:
+            owner = importlib.import_module(mod)
+            for a in attrs:
+                owner = getattr(owner, a)
+            self.saved.append((owner, name, name in vars(owner), getattr(owner, name)))
+
+            def trap(*a, _name=f"{mod}{'.' + attrs[0] if attrs else ''}.{name}", **k):
+                self.hits.append(_name)
+                raise OSError('trap: a real network door was opened')
+            setattr(owner, name, trap)
+        return self
+
+    def __exit__(self, *a):
+        for owner, name, own, old in reversed(self.saved):
+            setattr(owner, name, old) if own else delattr(owner, name)
+
+
+class _Touched:
+    """What the launcher opens, lists, renames or removes: `open`, `os.scandir`, `os.listdir`, `os.replace`, `os.rename`, `os.remove` record the absolute path they are given (a descriptor is not a path)."""
+
+    DOORS = (('builtins', 'open'), ('os', 'scandir'), ('os', 'listdir'), ('os', 'replace'), ('os', 'rename'), ('os', 'remove'))
+
+    def __enter__(self):
+        import importlib
+        import os
+        self.paths, self.saved = [], []
+        for mod, name in self.DOORS:
+            owner = importlib.import_module(mod)
+            old = getattr(owner, name)
+            self.saved.append((owner, name, old))
+
+            def rec(*a, _old=old, **k):
+                for p in a[:2] if _old.__name__ in ('replace', 'rename') else a[:1]:
+                    if isinstance(p, (str, bytes, os.PathLike)):
+                        self.paths.append(os.path.normcase(os.path.abspath(os.fsdecode(p))))
+                return _old(*a, **k)
+            setattr(owner, name, rec)
+        return self
+
+    def __exit__(self, *a):
+        for owner, name, old in reversed(self.saved):
+            setattr(owner, name, old)
+
+    def under(self, root):
+        import os
+        root = os.path.normcase(os.path.abspath(str(root)))
+        return sorted({p for p in self.paths if p == root or p.startswith(root + os.sep)})
+
+
+def _invented_zip():
+    """The invented archive of the RAD: two invented workbooks (the zip is real, its content is not a workbook)."""
+    import io
+    import zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, 'w') as z:
+        z.writestr('RAD_invented.xlsx', b'invented RAD workbook')
+        z.writestr('FRA_invented.xlsx', b'invented FRA workbook')
+    return b.getvalue()
+
+
+def _tree_of(root):
+    return {p.relative_to(root).as_posix(): ('d',) if p.is_dir() else ('f', hashlib.sha256(p.read_bytes()).hexdigest()) for p in sorted(Path(root).rglob('*'))}
+
+
+@case('K2831', 'RAD automatique, from the screen to the disk (BUGS, 23 Dec 2026; the request of the ergonomist, launcher side): the body that `radEnsure` posts — POST /__setup/regen/job { set: route, verb: rad-take, args: { dep, arr, fl, rules, date }, auto: true, why: flight-plan } — goes through the REAL handler of the launcher, '
+      'with a throwaway data folder and no RAD file at the start, a stand-in opener that COUNTS and every real network door trapped (counting and raising). The launcher judges the trigger BEFORE any network (a VFR flight, FL190, outside the RAD States, outside the cycles: a closed word, ZERO request, no job, nothing written); '
+      'a flight that needs the RAD asks ONE archive of the cycle of its date and keeps it; THE STATE FOUND: the take is switched ON (nothing in the launcher declines it: no setting, no constant) but the READING of the archive is not wired on this base (`rad.reader` is None: AeroDB\'s reader is on another branch), so the answer is `failed` / `reader`, '
+      'the archive is kept as data/local/rad/current.zip with the memory of the cycle and NO book (rad_<cycle>, fra_<cycle>) is written; a second need for the same cycle asks NOTHING (the memory); a need of the next cycle asks ONE more (AIRAC+1). '
+      'A second world injects an INVENTED reader at the seam: `read`, both books under data/local/rad/, and the next need of the same cycle is `held` by the NAMES of the files, zero request, no job. In both worlds nothing is read or written outside the throwaway folder, '
+      'a fake Downloads folder stays byte for byte, and every answer holds closed codes only (no text of the launcher, no path)',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026): « jugé par le lanceur avant tout réseau » ; « une archive par besoin » ; « les octets reçus sont gardés » ; règle alpha 7 : la page ne reçoit que des codes fermés, jamais un texte d\'exception ni un chemin du poste ; le cas ne fait AUCUNE requête réelle (la première requête réelle du RAD est le mot de l\'utilisateur)')
+def k2831(c):
+    import gzip
+    import os
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    from cases.base_sources import _caps_request
+    import regen_jobs as J
+    AF = _tools()
+    cy = _cycles()
+    zip_cur, zip_next = _invented_zip(), _invented_zip() + b'next'
+    got, closed = {}, []
+
+    def post(jobs, args, verb='rad-take', **extra):
+        """What radEnsure posts, by the real handler; when a job was made, it is waited for and read by the real GET: (status, answer, result of the job, view)."""
+        body = json.dumps({'set': 'route', 'verb': verb, 'args': args, 'author': 'TST', **({'auto': True, 'why': 'flight-plan', 'screen': 'fuel'} if verb == 'rad-take' else {}), **extra}).encode()
+        st, out = _caps_request(L, 'POST', '/__setup/regen/job', body)
+        closed.append(out)
+        if not isinstance(out, dict) or not out.get('job'):
+            return st, out, None, None
+        j = next(x for x in (jobs.cur, jobs.side, jobs.reads.get(out['job'])) if x is not None and x.id == out['job'])
+        j.thread.join(15)
+        gst, view = _caps_request(L, 'GET', f"/__setup/regen/job?id={out['job']}")
+        closed.append(view)
+        return st, out, j.data['result'], view
+
+    def run(name, reader, serve, play):
+        """Plays `play(top, data, dl, jobs, net)` in one throwaway tree and records what the doors saw."""
+        mod = _module(reader=reader)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, StandIn(AF) as net, _NoNet() as trap, _Touched() as touched:
+            top = Path(td)
+            data, dl = top / 'data', top / 'Downloads'
+            data.mkdir()
+            dl.mkdir()
+            (dl / 'RAD_2026-11-26.xlsx').write_bytes(b'workbook of the pilot, never read')
+            (dl / 'notes.txt').write_bytes(b'notes of the pilot')
+            before_dl = _tree_of(dl)
+            touched.paths.clear()      # what the case itself did to prepare the folders is not the launcher's
+            net.script = serve
+            jobs = J.Jobs(dict(mod.VERBS), ctx={'data': str(data), 'downloads': lambda: [str(dl)]}, min_gap={}, auto_resume=False)
+            kept = L.REGEN, L.DATA
+            L.REGEN, L.DATA = jobs, str(data)
+            try:
+                got[name] = play(top, data, jobs, net)
+            finally:
+                L.REGEN, L.DATA = kept
+            home = Path(os.path.expanduser('~'))
+            seen = {'trap': list(trap.hits), 'touched Downloads': touched.under(dl), 'touched the pilot\'s own': touched.under(home / 'Downloads'), 'touched data/ of the repo': touched.under(ROOT / 'data'), 'outside the folder': sorted({p for p in touched.paths if p not in touched.under(top)})[:5]}
+            got[name + ' doors'] = {**seen, 'downloads kept': _tree_of(dl) == before_dl}      # read AFTER the doors are listed: the case walks the folder itself
+            got[name + ' texts'] = [s for s in (json.dumps(o, sort_keys=True) for o in closed) if str(top) in s or 'stand-in' in s or 'Traceback' in s or 'trap' in s]
+
+    flight = _flight
+    book = lambda data, cycle, kind='rad': (data / 'local' / 'rad' / f'{kind}_{cycle}.json.gz').is_file()
+
+    def declined_rows(jobs, net, data):
+        rows = {}
+        for what, args in (('VFR', flight(rules='V')), ('FL190', flight(fl=190)), ('outside the States', flight(dep='KJFK', arr='CYYZ')), ('outside the cycles', flight(date=cy['beyond'])), ('past', flight(date=cy['past']))):
+            st, out, res, view = post(jobs, args)
+            rows[what] = (st, out, net.count(), _tree_of(data), jobs.cur is None and jobs.side is None, jobs.queue)
+        return rows
+
+    # ---- world 1: the launcher as it is on this base (the reading of the archive is not wired)
+    def play_as_is(top, data, jobs, net):
+        s = {'reader': _module().reader, 'verbs': sorted(k for k in jobs.registry)}
+        s['declined'] = declined_rows(jobs, net, data)
+        first = post(jobs, flight(date=cy['cur']))
+        s['need 1'] = (first[0], sorted(first[1]), first[2], first[3]['why'], first[3]['screen'], net.urls())
+        s['after 1'] = (set(_tree_of(data)), (data / 'local' / 'rad' / 'current.zip').read_bytes() == zip_cur, book(data, cy['cur']), book(data, cy['cur'], 'fra'))
+        second = post(jobs, flight(dep='EDDF', arr='LFPO', fl=250, date=cy['cur']))
+        s['need 2 (same cycle)'] = (second[0], second[2], net.urls())
+        third = post(jobs, flight(date=cy['next']))
+        s['need 3 (next cycle)'] = (third[0], third[2], net.urls())
+        s['need 3 again'] = (post(jobs, flight(date=cy['next']))[2], net.urls())
+        s['state'] = post_state(jobs)
+        return s
+
+    def post_state(jobs):
+        res = post(jobs, {}, verb='rad-state')[2]
+        return (res['held'], res['cycle'], {k: (v['state'], v['reason'], v['status']) for k, v in res['slots'].items()}, res['state'])
+
+    run('as is', None, {AF.RAD_URLS[0]: [('ok', zip_cur, 'application/zip')], AF.RAD_URLS[1]: [('ok', zip_next, 'application/zip')]}, play_as_is)
+
+    # ---- world 2: an INVENTED reader at the seam (what AeroDB will wire): the chain around it
+    def invented_reader(data, slot):
+        import zipfile
+        cycle = cy['cur'] if slot == 'current' else cy['next']
+        with zipfile.ZipFile(Path(data) / 'local' / 'rad' / f'{slot}.zip') as z:
+            names = sorted(z.namelist())
+            for kind, name in (('rad', 'RAD_invented.xlsx'), ('fra', 'FRA_invented.xlsx')):
+                (Path(data) / 'local' / 'rad' / f'{kind}_{cycle}.json.gz').write_bytes(gzip.compress(json.dumps({'invented': z.read(name).decode()}).encode()))
+        return {'ok': names == ['FRA_invented.xlsx', 'RAD_invented.xlsx']}
+
+    def play_wired(top, data, jobs, net):
+        s = {}
+        s['declined'] = declined_rows(jobs, net, data)
+        first = post(jobs, flight(date=cy['cur']))
+        s['need 1'] = (first[0], first[2], net.urls(), book(data, cy['cur']), book(data, cy['cur'], 'fra'))
+        before = jobs.cur.id
+        again = post(jobs, flight(dep='EDDF', arr='LFPO', fl=250, date=cy['cur']))
+        s['need 2 (same cycle, a book is held)'] = (again[0], again[1], again[2], net.urls(), jobs.cur.id == before and jobs.side is None)
+        third = post(jobs, flight(date=cy['next']))
+        s['need 3 (next cycle)'] = (third[0], third[2], net.urls(), book(data, cy['next']), book(data, cy['next'], 'fra'))
+        s['need 3 again'] = (post(jobs, flight(date=cy['next']))[1], net.urls())
+        s['state'] = post_state(jobs)
+        return s
+
+    run('wired', invented_reader, {AF.RAD_URLS[0]: [('ok', zip_cur, 'application/zip')], AF.RAD_URLS[1]: [('ok', zip_next, 'application/zip')]}, play_wired)
+
+    nothing = lambda state: (200, {'ok': True, 'state': state, 'reason': None, 'status': None}, 0, {}, True, [])
+    declined = {'VFR': nothing('not-needed'), 'FL190': nothing('not-needed'), 'outside the States': nothing('not-needed'), 'outside the cycles': nothing('out-of-range'), 'past': nothing('out-of-range')}
+    doors = {'trap': [], 'downloads kept': True, 'touched Downloads': [], 'touched the pilot\'s own': [], 'touched data/ of the repo': [], 'outside the folder': []}
+    cur_url, next_url = [AF.RAD_URLS[0]], [AF.RAD_URLS[1]]
+    c.eq(got['as is']['declined'], declined, 'AS IS, the trigger is judged BEFORE any network: a VFR flight, FL190, outside the RAD States, outside the cycles: a closed word, zero request, no job, nothing queued, nothing written', what='as is: declined')
+    c.eq({k: v for k, v in got['as is'].items() if k not in ('declined',) and not k.endswith(('doors', 'texts'))}, {
+        'reader': None, 'verbs': [('route', 'rad-state'), ('route', 'rad-take')],
+        'need 1': (200, ['job', 'ok'], {'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'current', 'cycle': cy['cur']}, 'flight-plan', 'fuel', cur_url),
+        'after 1': ({'local', 'local/last_results.json', 'local/rad', 'local/rad/.take.json', 'local/rad/current.zip'}, True, False, False),
+        'need 2 (same cycle)': (200, {'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'current', 'cycle': cy['cur']}, []),
+        'need 3 (next cycle)': (200, {'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'next', 'cycle': cy['cur']}, next_url),
+        'need 3 again': ({'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'next', 'cycle': cy['cur']}, []),
+        'state': ([], None, {'current': ('unchanged', None, 200), 'next': ('unchanged', None, 200)}, 'unchanged')},
+         'AS IS, the take is ON and its reading is not wired: ONE archive for the cycle of the need (the host of the RAD, the current address), kept with the memory, NO book written, the closed answer failed/reader; the same cycle again asks nothing; the next cycle asks ONE more; no book is ever written', what='as is: the take')
+    c.eq(got['wired']['declined'], declined, 'WIRED, the same declined rows', what='wired: declined')
+    c.eq({k: v for k, v in got['wired'].items() if k not in ('declined',) and not k.endswith(('doors', 'texts'))}, {
+        'need 1': (200, {'ok': True, 'state': 'read', 'reason': None, 'status': None, 'slot': 'current', 'cycle': cy['cur']}, cur_url, True, True),
+        'need 2 (same cycle, a book is held)': (200, {'ok': True, 'state': 'held', 'reason': None, 'status': None, 'cycle': cy['cur']}, None, [], True),
+        'need 3 (next cycle)': (200, {'ok': True, 'state': 'read', 'reason': None, 'status': None, 'slot': 'next', 'cycle': cy['cur']}, next_url, True, True),
+        'need 3 again': ({'ok': True, 'state': 'held', 'reason': None, 'status': None, 'cycle': cy['next']}, []),
+        'state': ([cy['cur'], cy['next']], cy['next'], {'current': ('unchanged', None, 200), 'next': ('unchanged', None, 200)}, 'unchanged')},
+         'WIRED (an invented reader): the take reads, both books land under data/local/rad/, the next need of the same cycle is held by the NAMES of the files (zero request, no job), the next cycle costs ONE request', what='wired: the take')
+    for name in ('as is', 'wired'):
+        c.eq(got[name + ' doors'], doors, f'{name}: no real network door opened, the Downloads of the pilot untouched byte for byte and never listed, nothing of data/ of the repo or of the pilot\'s own Downloads touched, nothing outside the throwaway folder', what=f'{name}: doors')
+        c.eq(got[name + ' texts'], [], f'{name}: no answer carries a path of the workstation, a word of the stand-in or of a trace', what=f'{name}: texts')
