@@ -341,7 +341,7 @@ RULES = [
     ('tools/route_engine/engine.py', ['K2610'], 'Third security audit, n° 7: the compiled RAD book read within bounds (import_books.read_books); a refused book is no book'),
     ('tools/route_engine/fra.py', ['K2610'], 'Third security audit, n° 7: the compiled FRA book read within bounds (import_books.read_books); a refused book is no book'),
     ('tools/route_engine/import_books.py', ['K101', 'K102', 'K2610', 'K2613', 'K2614'], 'The compiled books read within bounds (read_books, load), the workbook read in a bounded child (read_book_bounded), the sheets read (used_sheets)'),
-    ('tools/route_engine/xlsx.py', ['K101', 'K102', 'K2611', 'K2612', 'K2613', 'K2614'], 'Third security audit, n° 4: the .xlsx reader in a stream, with global budgets, closed codes and a sheet filter'),
+    ('tools/route_engine/xlsx.py', ['K101', 'K102', 'K2611', 'K2612', 'K2613', 'K2614', 'K2616'], 'Third security audit, n° 4: the .xlsx reader in a stream, with global budgets, closed codes and a sheet filter'),
     ('tools/route_engine/book_child.py', ['K2613'], 'Third security audit, n° 4: the bounded child that reads one EUROCONTROL workbook (launched by pdf_guard._run_child only)'),
     ('tools/route_engine/graph_build.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993', 'K1994', 'K1997'], 'The graph of a request (Nav.routing_graph): the network at the level, free route, procedures, connectors, costs, RAD bands'),
     ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218', 'K1326'], 'The reason for a level outside the bounds of a leg (SOG-0779), the aerodrome elevation (SOG-0805)'),

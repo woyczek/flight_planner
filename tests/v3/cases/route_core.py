@@ -1294,7 +1294,7 @@ def k2610(c):
     import tempfile
     engine, _rust = _engine()
     from route_engine import fra, import_books as I
-    limit = getattr(I, 'BOOKS_MAX', 256 * 1024 * 1024)
+    limit = getattr(I, 'BOOKS_MAX', 128 * 1024 * 1024)
     day = datetime.date(2026, 11, 1)
     saved = (engine.RAD_FILE, fra.FRA_FILE)
     got = {}
@@ -1328,7 +1328,7 @@ def k2610(c):
          'a good book is read (no code); a book over the decompressed bound or the depth is not read and says why with a closed code; the engine then has '
          'no book; the importer refuses the book too large (a ValueError with its code: nothing is rewritten) and reads a malformed one as empty; an absent '
          'book is as before (the RAD book says it is missing without the path)', what='books')
-    c.eq((limit, getattr(I, 'BOOKS_DEPTH', None)), (256 * 1024 * 1024, 32), 'the bounds: 256 MB decompressed, 32 levels', what='bounds')
+    c.eq((limit, getattr(I, 'BOOKS_DEPTH', None)), (128 * 1024 * 1024, 32), 'the bounds of a compiled book: its decompressed bytes and its levels', what='bounds')
 
 
 def _xlsx_raw(path, sheets, shared=None, extra=None):
@@ -1600,3 +1600,43 @@ def k2614(c):
                'used': (['Annex 1', 'Cover'], ['COVER', 'FRA Points'])},
          'the whole workbook is refused (its DOCTYPE), the two sheets asked for are read as before, their parts alone decompressed; the names of the sheets '
          'are read without any sheet; a RAD workbook with a sheet the book does not keep gives the same entry (that sheet never read)', what='only')
+
+
+@case('K2616', 'Route engine, the .xlsx reader bounds the memory of ONE open element (third security audit, n° 4, review of Sécurisation): the '
+      'elements built since the last one freed are counted at each opening and the workbook is refused (too-large) beyond MAX_HELD, the depth beyond '
+      'MAX_DEPTH, the elements of a small part (styles, workbook) beyond MAX_TREE — a row of 200,000 cells, a shared string of 50,000 runs side by side '
+      'or 50,000 deep, a style sheet of 200,000 elements are refused with a small peak of memory (tracemalloc), and a workbook of the real shape still '
+      'reads the same', 'K', static=True,
+      tags=('route-core',), rule='Sécurisation, review of ae87fd462b (23 Dec 2026): « the memory of ONE open element is not bounded: cells are counted '
+      'only when the row closes »; a row holds at most ~200 cells, a string a few dozen runs')
+def k2616(c):
+    import tempfile
+    import tracemalloc
+    _engine()
+    _regen_path()
+    from route_engine import xlsx
+    head = '<row r="1"><c r="A1" t="inlineStr"><is><t>x</t></is></c></row>'
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        books = {
+            'wide row': _xlsx_raw(os.path.join(td, 'row.xlsx'), [('S', '<row r="1">' + '<c r="A1"/>' * 200_000 + '</row>')]),
+            'side runs': _xlsx_raw(os.path.join(td, 'side.xlsx'), [('S', head)], shared='<si>' + '<r><t>a</t></r>' * 50_000 + '</si>'),
+            'deep runs': _xlsx_raw(os.path.join(td, 'deep.xlsx'), [('S', head)], shared='<si>' + '<r>' * 50_000 + '</r>' * 50_000 + '</si>'),
+            'styles': _xlsx_raw(os.path.join(td, 'styles.xlsx'), [('S', head)], extra={'xl/styles.xml': '<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs>'
+                                                                                       + '<xf numFmtId="0" fontId="0"/>' * 200_000 + '</cellXfs></styleSheet>'}),
+        }
+        for what, path in books.items():
+            tracemalloc.start()
+            try:
+                told = _xlsx_try(xlsx, path)[:2]
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            got[what] = (told, peak < 20 * 1024 * 1024)
+        plain = _xlsx_raw(os.path.join(td, 'plain.xlsx'), [('A', _K2614_A), ('B', _K2614_B)], shared=_K2614_SHARED, extra={'xl/styles.xml': _K2614_STYLES})
+        got['real shape'] = xlsx.sheets(plain) == _K2614_OLD
+    c.eq(got, {'wide row': (('refused', 'too-large'), True), 'side runs': (('refused', 'too-large'), True), 'deep runs': (('refused', 'too-large'), True),
+               'styles': (('refused', 'too-large'), True), 'real shape': True},
+         'one open element that holds too many children, too deep a nesting, a small part with too many elements: refused (too-large) with a peak of memory '
+         'under 20 MB; a workbook of the real shape reads as before', what='open element')
+    c.eq((getattr(xlsx, 'MAX_HELD', None), getattr(xlsx, 'MAX_DEPTH', None), getattr(xlsx, 'MAX_TREE', None)), (10_000, 64, 20_000), 'the bounds of the elements held', what='bounds')

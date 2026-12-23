@@ -33,6 +33,9 @@ MAX_SHARED = 1_000_000              # chaînes partagées
 MAX_ROWS = 200_000                  # lignes d'une feuille
 MAX_COLS = 200                      # largeur d'une feuille (une cellule au-delà est ignorée)
 MAX_SHEETS = 40
+MAX_HELD = 10_000                   # éléments XML tenus en mémoire depuis le dernier libéré (une ligne a au plus ~200 cellules, une chaîne partagée quelques dizaines de passages)
+MAX_DEPTH = 64                      # imbrication des éléments XML (SpreadsheetML en a moins de 10)
+MAX_TREE = 20_000                   # éléments d'une petite partie lue en arbre (classeur, relations, styles : quelques centaines dans un classeur réel ; l'arbre entier est tenu)
 CHUNK = 1 << 16
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
@@ -110,29 +113,60 @@ def _parse(zf, name):
 
 
 def _tree(zf, name, budget):
-    """L'arbre d'une petite partie (classeur, relations, styles), lue par morceaux bornés."""
-    parser = ET.XMLParser()
+    """L'arbre d'une petite partie (classeur, relations, styles), lue par morceaux bornés ; au plus MAX_TREE éléments et MAX_DEPTH niveaux (too-large au-delà)."""
+    parser = ET.XMLPullParser(('start', 'end'))
+    count = depth = 0
+    root = None
+
+    def drain():
+        nonlocal count, depth, root
+        for event, el in parser.read_events():
+            if event == 'end':
+                depth -= 1
+                continue
+            count, depth = count + 1, depth + 1
+            if count > MAX_TREE or depth > MAX_DEPTH:
+                raise XlsxError('too-large')
+            if root is None:
+                root = el
     for chunk in _chunks(zf, name, budget):
         parser.feed(chunk)
-    return parser.close()
+        drain()
+    parser.close()
+    drain()
+    if root is None:
+        raise ET.ParseError('no element')
+    return root
 
 
 def _elements(zf, name, budget, tag):
-    """Les éléments `tag` d'une grande partie (feuille, chaînes partagées), EN FLUX : chacun est rendu fermé puis vidé, et retiré de son parent."""
+    """Les éléments `tag` d'une grande partie (feuille, chaînes partagées), EN FLUX : chacun est rendu fermé puis vidé, et retiré de son parent ; un élément fermé hors d'un
+    `tag` ouvert (une colonne, une fusion…) est vidé et retiré aussitôt. La mémoire d'un élément OUVERT est bornée à chaque ouverture (revue de Sécurisation, 23/12/2026) : au plus
+    MAX_HELD éléments construits depuis le dernier libéré et MAX_DEPTH niveaux, sinon too-large — une ligne de millions de cellules vides ne s'accumule jamais."""
     parser = ET.XMLPullParser(('start', 'end'))
     stack = []
+    held = inside = 0      # éléments construits depuis le dernier libéré ; `tag` ouverts
 
     def drain():
+        nonlocal held, inside
         for event, el in parser.read_events():
             if event == 'start':
                 stack.append(el)
+                held += 1
+                inside += el.tag == tag
+                if held > MAX_HELD or len(stack) > MAX_DEPTH:
+                    raise XlsxError('too-large')
                 continue
             stack.pop()
             if el.tag == tag:
+                inside -= 1
                 yield el
-                el.clear()
-                if stack:
-                    stack[-1].remove(el)
+            elif inside:
+                continue                  # un enfant d'un `tag` ouvert : gardé jusqu'à sa fermeture
+            el.clear()
+            if stack:
+                stack[-1].remove(el)
+            held = 0
     for chunk in _chunks(zf, name, budget):
         parser.feed(chunk)
         yield from drain()

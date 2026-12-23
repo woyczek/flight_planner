@@ -26,10 +26,10 @@ import safe_json
 
 from . import xlsx
 
-# Les bornes d'un fichier compilé (rad.json.gz, fra.json.gz : TOUS les cycles importés, jamais purgés). Un cycle du RAD fait quelques Mo de JSON (quelques dizaines de milliers de lignes d'annexes,
-# ~17 textes courts chacune ; le fichier du poste, 2,1 Mo compressé, en tient quelques-uns) : 256 Mo laissent des années de cycles. Le JSON écrit par `write` a 6 niveaux (liste, livre, feuilles,
-# feuille, ligne, valeurs) : 32 est une marge large, jamais une imbrication qui ferait tomber `json`.
-BOOKS_MAX = 256 * 1024 * 1024
+# Les bornes d'un fichier compilé (rad.json.gz, fra.json.gz : TOUS les cycles importés, jamais purgés) : un cycle du RAD fait quelques Mo de JSON (quelques dizaines de milliers de lignes
+# d'annexes, ~17 textes courts chacune), la borne en laisse de nombreux. Le JSON écrit par `write` a 6 niveaux (liste, livre, feuilles, feuille, ligne, valeurs) : 32 est une marge large,
+# jamais une imbrication qui ferait tomber `json`.
+BOOKS_MAX = 128 * 1024 * 1024
 BOOKS_DEPTH = 32
 READ_CHUNK = 1 << 20
 # L'enfant qui lit un classeur (read_book_bounded). Mémoire : celle des lecteurs de PDF (pdf_guard.MEMORY_LIMIT), le classeur est lu en flux et ses budgets (xlsx.MAX_CELLS…) tiennent bien en deçà.
@@ -133,7 +133,9 @@ def used_sheets(kind, names):
 
 def read_book(path):
     """('rad' | 'fra', entrée) d'un classeur ; ValueError s'il n'est ni l'un ni l'autre ou s'il est illisible (xlsx.XlsxError, code fermé, pour un classeur refusé). Le genre se décide sur les
-    NOMS des feuilles (xlsx.sheet_names), puis seules les feuilles utilisées sont lues (used_sheets) : une autre feuille n'est jamais décompressée."""
+    NOMS des feuilles (xlsx.sheet_names), puis seules les feuilles utilisées sont lues (used_sheets) : une autre feuille n'est jamais décompressée.
+    Lecture DANS le processus : aucun chemin automatique (le lanceur, un travail, l'import, la prise du RAD) ne doit l'appeler ainsi — ils passent par read_book_bounded, qui l'appelle
+    dans l'enfant borné ; seuls l'enfant (book_child.py) et les cas l'appellent directement."""
     names = xlsx.sheet_names(path)
     kind = kind_of([n for n in names if isinstance(n, str)])
     if kind is None:
