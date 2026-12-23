@@ -7846,3 +7846,247 @@ def k2986(c):
     names = sorted({n.func.id for n in ast.walk(rows) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)})
     c.ok('_end_record' in names and 'MAX_INNER_ENTRIES' in ast.unparse(rows) and 'MAX_INNER_DIRECTORY' in ast.unparse(rows), str(names), 'rows still calls `_end_record` and tests MAX_INNER_ENTRIES and MAX_INNER_DIRECTORY: the guard was added, nothing removed')
     c.eq(_zip_openers('import io, zipfile\ndef f(d):\n    return zipfile.ZipFile(io.BytesIO(d))\n'), [3], 'simulated red: the library call that rows used to hold is found', what='sweep sees a call')
+
+
+# ---- the site of the company read by the launcher (POST /__setup/defa-site, tools/launch.py defa_refresh, tools/company_site.py): the host is FREE by nature (the pilot's own site), so it is BOUNDED by rules ----
+
+def _company_world(td, site, routes):
+    """The launcher's `defa_refresh` over a throwaway data folder: no real network, no DNS, no child process. The transport is a fake that COUNTS every open and answers by
+    `routes(url)` (an answer built by `_answer`); everything above it is the REAL code: the opener of the launcher (the redirection handler included), the bounds, the child's
+    command line (a fake `subprocess.run` that COUNTS the children). `site`: what the airline setting of the data folder says (None: no setting). Returns (L, CS, world)."""
+    import email.message
+    import io
+    import urllib.request
+    import urllib.response
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    L, CS = importlib.import_module('launch'), importlib.import_module('company_site')
+    data = os.path.join(td, 'data')
+    for d in ('airline', 'references', 'tmp'):
+        os.makedirs(os.path.join(data, d), exist_ok=True)
+    Path(data, 'data_tree.js').write_text('let data = {};', encoding='utf-8')
+    if site is not None:
+        Path(data, 'airline', 'settings.json').write_text(json.dumps({'name': 'Invented Virtual', 'site': site}), encoding='utf-8')
+    world = {'opens': [], 'children': [], 'read': 0, 'console': [], 'tmp': os.path.join(data, 'tmp'), 'out': os.path.join(data, 'references')}
+
+    class Stream:
+        closed = False
+
+        def __init__(self, body, endless):
+            self.body, self.endless, self.pos = body, endless, 0
+
+        def read(self, n=-1):
+            n = 65536 if n is None or n < 0 else n
+            part = b'x' * n if self.endless else self.body[self.pos:self.pos + n]
+            self.pos += len(part)
+            world['read'] += len(part)
+            return part
+
+        def close(self):
+            self.closed = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def answer(code=200, ctype='text/html; charset=utf-8', body=b'<html>invented</html>', length=True, location=None, endless=False):
+        h = email.message.Message()
+        if ctype is not None:
+            h['Content-Type'] = ctype
+        if length is True:
+            h['Content-Length'] = str(len(body))
+        elif length:
+            h['Content-Length'] = str(length)
+        if location:
+            h['Location'] = location
+        r = urllib.response.addinfourl(Stream(body, endless), h, 'https://x/', code=code)
+        r.msg = 'invented'
+        return r
+    world['answer'] = answer
+
+    class Transport(urllib.request.HTTPSHandler):
+        handler_order = 100      # before the real HTTPSHandler: nothing here ever reaches a socket
+
+        def https_open(self, req):
+            world['opens'].append(req.full_url)
+            return routes(req.full_url, answer)
+
+    class TransportHttp(urllib.request.HTTPHandler):
+        handler_order = 100
+
+        def http_open(self, req):
+            world['opens'].append(req.full_url)
+            return routes(req.full_url, answer)
+
+    def with_transport(op):
+        op.add_handler(Transport())
+        op.add_handler(TransportHttp())      # an address in http that a bound did not refuse is counted too, never sent
+        return op
+    world['saved'] = (CS.OPENER, L.outbound.urlopen, L.DATA, L.DEFA_STATE, L.defa_types_pass, L.say, L.subprocess, tempfile.tempdir, L.airline_host)
+    # the new door (the opener of company_site, real redirection handler) AND the old one (outbound.urlopen): whichever the code takes is counted
+    CS.OPENER = lambda host: with_transport(CS._opener(host))
+    L.outbound.urlopen = lambda req, timeout=None, absent_ok=False: with_transport(L.outbound.opener()).open(req, timeout=timeout)
+    L.DATA, L.DEFA_STATE = data, os.path.join(td, 'defa_state.json')
+    L.defa_types_pass = lambda: {'codes': [], 'started': False}
+    L.say = lambda msg='': world['console'].append(str(msg))
+    tempfile.tempdir = world['tmp']
+
+    def run(cmd, **kw):
+        world['children'].append((cmd[1:2], os.path.getsize(cmd[2]) if os.path.exists(cmd[2]) else None))
+        return types.SimpleNamespace(returncode=0, stdout='1 invented record', stderr='')
+    L.subprocess = types.SimpleNamespace(run=run, SubprocessError=subprocess.SubprocessError, PIPE=subprocess.PIPE)
+    return L, CS, world
+
+
+def _company_restore(L, CS, world):
+    CS.OPENER, L.outbound.urlopen, L.DATA, L.DEFA_STATE, L.defa_types_pass, L.say, L.subprocess, tempfile.tempdir, L.airline_host = world['saved']
+
+
+SITE = 'https://flotte.example.org/'
+PAGE = {'flotte': 'https://flotte.example.org/flotte.php', 'log': 'https://flotte.example.org/log_vols.php'}
+
+
+@case('K2674', 'The site of the company (decision J, 23 Dec 2026): `pages` that name another host than the airline setting read by the LAUNCHER are refused closed (`denied`) before any call — no open, no child process, nothing kept; the host of the setting is read (the control)',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, decision J of 23 Dec 2026: « l\'hôte demandé doit être CELUI du réglage lu par le lanceur (pas une adresse libre venue de la page) »; the faults of the closed list (denied), a constant sentence, the detail to the console')
+def k2674(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            good = L.defa_refresh(force=True, pages=dict(PAGE))
+            control = (w['opens'][:], len(w['children']), [(good['pages'][p].get('ok'), good['pages'][p].get('code')) for p in ('flotte', 'log')])
+            w['opens'].clear(), w['children'].clear()
+            other = {'flotte': 'https://evil.example.net/flotte.php', 'log': 'https://flotte.example.org.evil.example.net/log_vols.php'}
+            bad = L.defa_refresh(force=True, pages=other)
+            lured = L.defa_refresh(force=True, pages={'flotte': 'https://flotte.example.org@evil.example.net/x', 'log': 'https://evil.example.net/'})
+            subdomain = L.defa_refresh(force=True, pages={'flotte': 'https://www.flotte.example.org/x', 'log': 'https://example.org/x'})
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(control, ([PAGE['flotte'], PAGE['log']], 2, [(True, None), (True, None)]), 'the control: the pages of the host that the setting names are read (one open and one child each) and kept', what='control')
+        c.eq((w['opens'], w['children']), ([], []), 'a page that names another host (a lookalike, a suffix, a user part, a sibling name) opens nothing and starts no child', what='no call')
+        c.eq([(r['pages'][p].get('ok'), r['pages'][p].get('code'), r['pages'][p].get('message')) for r in (bad, lured, subdomain) for p in ('flotte', 'log')],
+             [(False, c_, L.FAULTS[c_]) for c_ in ('denied', 'denied', 'invalid', 'denied', 'denied', 'denied')], 'each refusal carries a code of the closed list and its constant sentence (a user part is not an exact host: `invalid`)', what='codes')
+        c.ok('evil' not in json.dumps([bad, lured, subdomain]) and not any('evil' in ln for ln in w['console']), json.dumps(bad)[:200], 'neither the answer nor the console says the address that the page gave')
+        c.eq(sorted(os.listdir(w['out'])) + sorted(os.listdir(w['tmp'])), [], 'nothing is kept: no file written for the pages, no temporary file', what='nothing kept')
+
+
+@case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`)',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026: « un poste sans compagnie ne contacte rien »; the launcher reads the setting, the page only says which pages')
+def k2675(c):
+    seen = {}
+    for label, site in (('no file', None), ('no site', ''), ('local site', 'https://192.168.1.20/'), ('http site', 'http://flotte.example.org/'), ('no dot', 'https://intranet/')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L, CS, w = _company_world(td, site, lambda url, answer: answer())
+            try:
+                r = L.defa_refresh(force=True, pages=dict(PAGE))
+                old = L.defa_refresh(force=True)      # an older page: no addresses, the defaults of DEFA_SITE
+                blank = L.defa_refresh(force=True, pages={'flotte': '', 'log': ''})
+            finally:
+                _company_restore(L, CS, w)
+            seen[label] = (w['opens'], w['children'], [r['pages'][p].get('code') for p in ('flotte', 'log')], [old['pages'][p].get('code') for p in ('flotte', 'log')], [blank['pages'][p].get('ok') for p in ('flotte', 'log')])
+    c.eq({k: (v[0], v[1]) for k, v in seen.items()}, {k: ([], []) for k in seen}, 'no company site set: no open, no child, whatever the page sends', what='no call')
+    c.eq({k: v[2] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'the answer is closed: `denied` for each page', what='codes')
+    c.eq({k: v[3] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'an older page that sends no addresses does not make the launcher fall back on the address of the code', what='older page')
+    c.eq({k: v[4] for k, v in seen.items()}, {k: [False, False] for k in seen}, 'a page with no address is not imported (as before)', what='blank')
+
+
+@case('K2676', 'The site of the company: http, a user part, a port, an address that is local or private (loopback, 10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10, a name without a dot, .local…, a number written in decimal or hexadecimal) is refused BEFORE the call, even when the setting says that very host',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026: « https seul ; une adresse locale ou privée est refusée » — by the FORM of the address and of the name (no DNS here: a public name that resolves to a private address is not seen)')
+def k2676(c):
+    forms = [('http', 'http://flotte.example.org/flotte.php', 'flotte.example.org'), ('user part', 'https://pilot:pw@flotte.example.org/flotte.php', 'flotte.example.org'),
+             ('port', 'https://flotte.example.org:8443/flotte.php', 'flotte.example.org'), ('localhost', 'https://localhost/flotte.php', 'localhost'),
+             ('loopback', 'https://127.0.0.1/flotte.php', '127.0.0.1'), ('10/8', 'https://10.20.30.40/flotte.php', '10.20.30.40'), ('172.16/12', 'https://172.16.5.6/flotte.php', '172.16.5.6'),
+             ('192.168/16', 'https://192.168.1.20/flotte.php', '192.168.1.20'), ('169.254/16', 'https://169.254.169.254/flotte.php', '169.254.169.254'),
+             ('::1', 'https://[::1]/flotte.php', '::1'), ('fc00::/7', 'https://[fc00::1]/flotte.php', 'fc00::1'), ('fe80::/10', 'https://[fe80::1]/flotte.php', 'fe80::1'),
+             ('mapped', 'https://[::ffff:127.0.0.1]/flotte.php', '::ffff:127.0.0.1'), ('no dot', 'https://intranet/flotte.php', 'intranet'), ('.local', 'https://printer.local/flotte.php', 'printer.local'),
+             ('.internal', 'https://flotte.internal/flotte.php', 'flotte.internal'), ('decimal', 'https://2130706433/flotte.php', '2130706433'), ('hexadecimal', 'https://0x7f.0.0.1/flotte.php', '0x7f.0.0.1'),
+             ('backslash', 'https://flotte.example.org\\@evil.example.net/x', 'flotte.example.org')]
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            for label, url, host in forms:
+                L.airline_host = lambda host=host: host      # the setting says that very host: the refusal comes from the form of the address, not from a mismatch
+                r = L.defa_refresh(force=True, pages={'flotte': url, 'log': ''})
+                got[label] = r['pages']['flotte'].get('code')
+            L.airline_host = w['saved'][-1]
+            upper = L.defa_refresh(force=True, pages={'flotte': 'https://FLOTTE.Example.org/flotte.php', 'log': ''})      # the same host written in capitals is the same host
+            ref = (w['opens'][:], len(w['children']))
+        finally:
+            _company_restore(L, CS, w)
+    c.eq({k: v for k, v in got.items() if v not in ('denied', 'invalid')}, {}, 'every form is refused with a code of the closed list (`denied` or `invalid`), none is read', what='refused')
+    c.eq(ref, (['https://FLOTTE.Example.org/flotte.php'], 1), 'before the call nothing was opened for them; the capitals of the same host are read (the control: the only open of the whole case)', what='no call')
+    c.eq(upper['pages']['flotte'].get('ok'), True, 'the control is read and kept', what='control')
+    c.ok(CS.public('93.184.216.34') and not CS.public('100.64.0.1') and not CS.public('') and CS.public('flotte.example.org'), CS.public('100.64.0.1'), 'a global address and a public name are public; the shared address space, an empty name are not')
+
+
+@case('K2677', 'The site of the company: a redirection that leaves the host (another host, a downgrade to http, another port) is refused — the second address is never opened, no child; a redirection inside the host is followed',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026: « redirections limitées à cet hôte » (net_hosts.redirects through net_hosts.opener: https, the exact host, three hops); the transport is a fake, the redirection handler is the real one')
+def k2677(c):
+    def routes_for(target):
+        def routes(url, answer):
+            return answer(code=302, body=b'', location=target) if url.endswith('/flotte.php') else answer()
+        return routes
+    seen = {}
+    for label, target in (('other host', 'https://evil.example.net/flotte.php'), ('downgrade', 'http://flotte.example.org/page.php'), ('port', 'https://flotte.example.org:8443/page.php'),
+                          ('sub host', 'https://www.flotte.example.org/page.php'), ('same host', 'https://flotte.example.org/ailleurs.php')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L, CS, w = _company_world(td, SITE, routes_for(target))
+            try:
+                r = L.defa_refresh(force=True, pages={'flotte': PAGE['flotte'], 'log': ''})
+            finally:
+                _company_restore(L, CS, w)
+            seen[label] = (w['opens'], len(w['children']), r['pages']['flotte'].get('ok'), r['pages']['flotte'].get('code'))
+    first = [PAGE['flotte']]
+    c.eq({k: v for k, v in seen.items() if k != 'same host'}, {k: (first, 0, False, 'network') for k in ('other host', 'downgrade', 'port', 'sub host')},
+         'a redirection to another host, to http, to another port or to a sibling name stops at the first address: it is the only one opened, no child, `network`', what='left the host')
+    c.eq(seen['same host'], (first + ['https://flotte.example.org/ailleurs.php'], 1, True, None), 'a redirection inside the host is followed (the control)', what='same host')
+
+
+@case('K2678', 'The site of the company: an answer larger than the ceiling (declared, or streamed without a length), or of a type that is not text, is refused closed — read by pieces up to the ceiling and no further, no child, no temporary file, nothing kept; an answer of exactly the ceiling is read',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026: « plafond de lecture de quelques Mio avant toute lecture ; réponse lue comme entrée non fiable » (company_site.MAX_BYTES, 4 Mio; a type and a size bounded)')
+def k2678(c):
+    seen = {}
+    for label, route in (('declared', lambda url, a: a(body=b'', length=4 * 1024 * 1024 + 1)), ('streamed', lambda url, a: a(endless=True, length=False)),
+                         ('octet-stream', lambda url, a: a(ctype='application/octet-stream')), ('no type', lambda url, a: a(ctype=None)), ('bad length', lambda url, a: a(length='many')),
+                         ('exact', lambda url, a: a(body=b'x' * (4 * 1024 * 1024))), ('html', lambda url, a: a(ctype='text/html'))):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L, CS, w = _company_world(td, SITE, route)
+            try:
+                r = L.defa_refresh(force=True, pages={'flotte': PAGE['flotte'], 'log': ''})
+                state = Path(L.DEFA_STATE).read_text(encoding='utf-8')
+            finally:
+                _company_restore(L, CS, w)
+            seen[label] = (r['pages']['flotte'].get('ok'), r['pages']['flotte'].get('code'), len(w['children']), w['read'], os.listdir(w['tmp']), os.listdir(w['out']), len(state))
+    cap = 4 * 1024 * 1024
+    refused = {k: v for k, v in seen.items() if k not in ('exact', 'html')}
+    c.eq({k: v[:3] for k, v in refused.items()}, {k: (False, 'invalid', 0) for k in refused}, 'an answer over the ceiling, of a type that is not text or with a length that is not a number: refused (`invalid`), no child', what='refused')
+    c.ok(seen['declared'][3] == 0 and seen['streamed'][3] <= cap + 65536 and seen['octet-stream'][3] == 0, (seen['declared'][3], seen['streamed'][3]), 'a declared size is refused before any read; an endless stream is read to the ceiling plus one piece and stopped')
+    c.eq({k: (v[4], v[5]) for k, v in refused.items()}, {k: ([], []) for k in refused}, 'nothing is kept: no temporary file left, no file written for the page', what='nothing kept')
+    c.ok(all(v[6] < 5000 for v in seen.values()), [v[6] for v in seen.values()], 'the state file does not hold a body')
+    c.eq({k: seen[k][:3] for k in ('exact', 'html')}, {'exact': (True, None, 1), 'html': (True, None, 1)}, 'an answer of exactly the ceiling, and a plain text/html answer, are read (the controls)', what='controls')
+
+
+@case('K2679', 'The site of the company is NAMED in the list of the sites that the pages contact (GET /__setup/sites): `company` = { host, name in four languages: « Le site de votre compagnie »… } when a public site is set, absent when none is set (no file, no site, a local or private one)',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026: « nommé dans les sites contactés comme « le site de votre compagnie » avec l\'hôte qu\'il a réglé »; a dynamic line (no table line), the words said by the launcher in the four languages, like PAGE_NAMES')
+def k2679(c):
+    seen = {}
+    for label, site in (('set', SITE), ('no file', None), ('local', 'https://192.168.1.20/'), ('no dot', 'https://intranet/'), ('http', 'http://flotte.example.org/')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L, CS, w = _company_world(td, site, lambda url, answer: answer())
+            try:
+                v = L.sites_view()
+            finally:
+                _company_restore(L, CS, w)
+            seen[label] = v.get('company')
+    c.eq(seen['set'], {'host': 'flotte.example.org', 'name': CS.NAME}, 'the host that the pilot set, with its name on the screen', what='set')
+    c.ok(len(CS.NAME) == 4 and all(isinstance(x, str) and x.strip() for x in CS.NAME) and CS.NAME[0] == 'Le site de votre compagnie', CS.NAME, 'the name is said in four languages, French first')
+    c.eq({k: v for k, v in seen.items() if k != 'set'}, {k: None for k in seen if k != 'set'}, 'no site set, or one that is not public: the line is absent', what='absent')

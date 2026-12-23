@@ -40,6 +40,7 @@ import zip_guard
 import net_relay  # le corps d'une réponse relayée : plafond, gzip, journal (SOG-0381)
 import net_hosts  # les hôtes permis ; ici : les points de connexion d'IVAO
 import outbound  # requêtes sortantes : un User-Agent nommé, chaque échec dit en console (hôte, chemin, code)
+import company_site  # le site de la compagnie lu par le lanceur : les bornes de l'hôte, de la lecture et de son nom à l'écran (décision J, 23 déc. 2026)
 import tree_memo  # mémoire des empreintes de data/ gardée dans data/local/frame_tree.json : un démarrage ne recalcule que les fichiers changés (SOG-0400)
 import suite_update  # mise à jour de la suite par canal (stable, early, suivi) : plan d'abord, avance rapide seulement
 import base_upload  # envoi d'un fichier choisi à la main : reconnu par son contenu (SOG-0199)
@@ -3324,12 +3325,13 @@ def user_sites():
 def sites_view():
     """Les sites que les pages peuvent contacter, LUS des tables qui existent (SOG-0121 : aucune table de plus) : `fixed` (la liste du code, csp_policy.CONNECT), `config` (les adresses de la
     configuration), `user` (ajoutés sur ce poste), `modules` ({ module : les hôtes de sa meta.net }, {} si une meta n'est pas lisible : la politique garde alors la précédente), `pages`
-    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur)."""
+    ({ page : les hôtes de plus de SA politique }), `pageNames` (son nom d'écran en quatre langues) et `relay` (les hôtes que le relais du lanceur, NET_HOSTS, appelle pour la page : ils passent par le lanceur) ; `company` (absent sans site réglé) : { host, name } le site de la compagnie que le pilote a réglé, nommé en quatre langues (company_site.NAME)."""
     try:
         mods = cspmod.module_hosts_by(ROOT)
     except OSError:
         mods = {}
-    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS)}
+    return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS),
+            **({'company': {'host': airline_host(), 'name': company_site.NAME}} if company_site.public(airline_host()) else {})}
 
 
 # ---- V3 frame : transport « lanceur » de la couche de données (frame/store/transport_launcher.js). Le dossier data/ du
@@ -3884,7 +3886,8 @@ def defa_refresh(force=False, auto=False, pages=None):
     """Télécharge les pages Flotte et Log des vols et les passe aux scripts ; auto : seulement si le réglage le permet
     et qu'aucune tentative n'a eu lieu aujourd'hui (échec compris) ; une passe à la fois. pages : adresses réglées par la
     page ({ flotte, log } : site de la compagnie, RepositoryNav.vaUrl) ; adresse vide : page non importée (compagnie sans
-    site réglé : jamais la flotte d'une autre) ; sans pages (page ancienne) : adresses par défaut de DEFA_SITE."""
+    site réglé : jamais la flotte d'une autre) ; sans pages (page ancienne) : adresses par défaut de DEFA_SITE. Dans tous les cas l'hôte lu doit être CELUI du réglage du lanceur
+    (airline_host : data/airline/settings.json, site) : sinon, ou sans réglage, refus fermé (denied, invalid) et aucun appel (tools/company_site.py)."""
     s = defa_state()
     if auto and not force and (not s['auto'] or s['last'][:10] == datetime.date.today().isoformat()):
         return {**s, 'skipped': True}
@@ -3900,13 +3903,16 @@ def defa_refresh(force=False, auto=False, pages=None):
             tmp = ''
             if pages is not None:
                 url = str(pages.get(page) or '').strip()
-                if not re.match(r'https?://', url):
+                if not url:
                     s['pages'][page] = {**r, 'ok': False, 'message': 'adresse du site de la compagnie non réglée (Paramètres › Installation › Sources et dossiers)'}
                     continue
+            raw, code, why = company_site.fetch(url, airline_host())      # l'hôte du réglage du lanceur, jamais celui de la page ; https, forme de l'adresse, redirections, plafond, type : tools/company_site.py
+            if code:
+                say(f'defa_refresh : {page} : {why}')      # la raison à la console ; la réponse porte le code et la phrase constante
+                s['pages'][page] = {**r, 'ok': False, 'code': code, 'message': FAULTS[code]}
+                continue
             r['url'] = url
             try:
-                with outbound.urlopen(urllib.request.Request(url), timeout=30) as f:
-                    raw = f.read()
                 with tempfile.NamedTemporaryFile(delete=False, suffix='.html') as f:
                     f.write(raw)
                     tmp = f.name
