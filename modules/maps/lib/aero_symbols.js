@@ -1101,12 +1101,17 @@
 
   // Aérodromes : piste en dur > 2300 m (piste orientée), 1000–2300 m, < 1000 m, bande, hélistation,
   // hydrobase ; ouvert à la CAP (plein, 4 repères), agréé / restreint (clair, sans repère), État (rouge).
+  /** Un terrain ouvert au public au sens du dessin : seul `public: false` dit « restreint » ; un statut que la base ne donne pas n'est pas une valeur, le terrain se dessine
+   *  comme l'ordinaire (l'ergonome, 23 déc. 2026, règle (b) ; K2863). UNE règle pour le symbole (ses crans), sa place (adExtent), son rang (AD_RANK), le tri de loin
+   *  (drawPoints) et la couleur de la couche « Procédures » (render.js coverPins, par SiaAero.adPublic). */
+  const adPublic = a => a?.public !== false;
+
   function drawAerodrome(ctx, ad, p, s, labelFont) {
     if (labelFont && labelFont.labelOnly) return aerodromeLabel(ctx, ad, p, s, labelFont);
     // V3 maps (divergence de la copie du studio) : ad.cov { main, pale } — couche « Procédures », couleur du niveau de couverture
     const main = ad.cov?.main || (ad.state ? C.red : C.blue),
       pale = ad.cov?.pale || (ad.state ? C.redPale : C.bluePale),
-      open = ad.public && !ad.state;
+      open = adPublic(ad) && !ad.state;
     const rot = (ad.bearing || 0) * Math.PI / 180;
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -1180,7 +1185,7 @@
   /** La place que réserve le symbole d'un terrain, en fois sa taille (SOG-0569 : le symbole DESSINÉ tout entier) : les repères d'un terrain ouvert
    *  dépassent à 1,95 fois sa taille, le rectangle d'une longue piste à 1,7, un rond seul à 1,2. La même mesure pour la réservation du symbole
    *  (drawPoints) et pour la place de son étiquette (aerodromeLabel) : une seule règle, toutes natures. */
-  const adExtent = a => a.hardLen > 2300 ? 1.7 : a.public && !a.state ? 1.95 : 1.2;
+  const adExtent = a => a.hardLen > 2300 ? 1.7 : adPublic(a) && !a.state ? 1.95 : 1.2;
 
   /** Étiquette d'un aérodrome (code OACI, nom, altitude, fréquence) près de son symbole. */
   function aerodromeLabel(ctx, ad, p, s, labelFont) {
@@ -1552,9 +1557,9 @@
     hasAfis = a => a.afis !== undefined ? !!a.afis : false,
     AD_RANK = a => (/^[A-Z]{4}$/.test(a.icao || '') ? 1000 : 0) + (hasTwr(a) ? 400 : hasAfis(a) ? 150 : 0) + num(a.hardLen, 5000) /
     10 + 25 * Math.min(4,
-      Array.isArray(a.runways) ? a.runways.length : num(a.hardLen, 1) > 0 ? 1 : 0) + (a.state ? 50 : 0) + (a.public ? 20 : 0) - (a
+      Array.isArray(a.runways) ? a.runways.length : num(a.hardLen, 1) > 0 ? 1 : 0) + (a.state ? 50 : 0) + (adPublic(a) ? 20 : 0) - (a
       .type === 'HP' ? 600 : 0) -
-    (a.water ? 100 : 0) - (a.type === 'MIL' && !a.public ? 100 : 0);
+    (a.water ? 100 : 0) - (a.type === 'MIL' && !adPublic(a) ? 100 : 0);
 
   /** Dessine les points de la carte (aérodromes, radionavigation, obstacles, points de report) avec placement des étiquettes sans chevauchement. */
   function drawPoints(ctx, data, toC, {
@@ -1607,7 +1612,7 @@
     let adDrawn = [];
     if (aerodromes) {
       // V3 maps (divergence de la copie du studio) : un terrain gardé par l'écran (`end` : ceux du vol, l'épinglé, le consulté) à toute échelle
-      const ads = (data.aerodromes || []).filter(a => detailed || a.public || a.state || a.end).map(a => ({
+      const ads = (data.aerodromes || []).filter(a => detailed || adPublic(a) || a.state || a.end).map(a => ({
         a,
         p: toC(a.lat, a.lon)
       })).filter(x => inside(x.p)).sort((x, y) => (y.a.end ? 1e6 : 0) + AD_RANK(y.a) - (x.a.end ? 1e6 : 0) - AD_RANK(x.a));
@@ -1746,6 +1751,7 @@
     pass,
     drawPoints,
     drawAerodrome,
+    adPublic,
     adRank: a => AD_RANK(a),
     drawNavaid,
     drawObstacle,

@@ -661,7 +661,7 @@
       };
     }
     return ads.map(a => {
-      if (!a.icao || !(detailed || a.public || a.state)) return a;
+      if (!a.icao || !(detailed || A().adPublic(a) || a.state)) return a; // un statut absent : l'ordinaire (règle (b), K2863)
       const p = toC(a.lat, a.lon);
       if (p.x < -30 || p.y < -30 || p.x > W + 30 || p.y > H + 30) return a;
       const c = paint[cov(a.icao)];

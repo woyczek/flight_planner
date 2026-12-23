@@ -982,7 +982,8 @@ range; the base map's own names hidden while ours are drawn (§ 5).
 - **The kind of an aerodrome is what the base says, never its hard runway** (the ergonomist, 23 Dec 2026; `render.js` `drawPoints` `adOk`): `type`
   `HP` a heliport (`adHeli`), `LS` a ULM platform / landing site (`adStrip`), anything else an aerodrome — a grass aerodrome (`hardLen` 0) is an
   aerodrome; `public === false` is restricted (`adRestricted`), a status the base does not give is drawn as the ordinary (`adPublic`), never as
-  « restricted »; `state` a State aerodrome (`adState`). **Nothing is cut at every zoom without a layer box that says so**: a kind the profile does
+  « restricted » — shown, and its symbol too: the four marks of an open aerodrome, its place, its rank, the sort from afar and the colour of « Procédures »
+  follow ONE rule, `SiaAero.adPublic(a)` (`public !== false`; K2863); `state` a State aerodrome (`adState`). **Nothing is cut at every zoom without a layer box that says so**: a kind the profile does
   not light (`false`) comes back from the threshold `adMinor` (8.5, effective zoom; `atZoom` lights the five kinds there) and is touchable once drawn
   (`adHits`); from afar the density (tier far, `adCap`) still thins them. K2697.
 - **Precedence**: the built-in values, then the airline's (`airline/map_profiles.json`), then the device's

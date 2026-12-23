@@ -25246,3 +25246,43 @@ def k2699(c):
     # by hand: LFXD is written (above its symbol there is room) and no LFXD text touches a button (red before: painted on the « i »)
     c.ok(bool(texts) and not under, str({'at': at, 'texts': texts, 'ctl': ctl}), 'LFXD is written, clear of every button', what='LFXD by the « i »')
     c.check_errors()
+
+
+# K2863: the marks of an aerodrome's symbol, counted as the Map paints them — the four short bars of an open aerodrome (lib/aero_symbols.js drawAerodrome
+# ticks: a rectangle 0.24 wide, 0.5 high, 1.45 from the centre, in units of the symbol's size), each painted in the frame of its symbol (the transform's
+# translation is the symbol's centre): the spy keeps every such rectangle with that centre, in pixels of the canvas
+_K2863_SPY = r"""() => { const P = CanvasRenderingContext2D.prototype; if (!P.__k2863) { const o = P.fillRect; P.__k2863 = 1;
+  P.fillRect = function (x, y, w, h) { if (w > 0 && Math.abs(h / w - .5 / .24) < .02 && Math.abs(y / w + 1.45 / .24) < .02 && this.canvas === window.__mp.S.canvas) {
+    const m = this.getTransform(); (window.__k2863 ||= []).push([m.e, m.f]) } return o.call(this, x, y, w, h) } } window.__k2863 = []; return true }"""
+# the marks painted at the centre of the symbol of k (its hit, brought to pixels of the canvas)
+_K2863_MARKS = r"""(k) => { const S = window.__mp.S, h = (S.adHits || []).find(h => h.a.icao === k); if (!h) return null;
+  const cv = S.canvas, cr = cv.getBoundingClientRect(), br = S.box.getBoundingClientRect(), sx = cv.width / cr.width, sy = cv.height / cr.height,
+    cx = (h.x + br.left - cr.left) * sx, cy = (h.y + br.top - cr.top) * sy;
+  return (window.__k2863 || []).filter(([e, f]) => Math.abs(e - cx) < 3 * sx && Math.abs(f - cy) < 3 * sy).length }"""
+
+
+@case('K2863', 'An aerodrome whose status the base does not give is drawn as an ordinary one: XXIN (no `public`) carries the four marks of an open aerodrome, '
+      'as XXHB (public) does — absent is not « restricted »', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026, rule (b): « une valeur ABSENTE n'est pas une valeur ; sans public le statut est inconnu, pas restreint, et l'inconnu se dessine "
+           "comme l'ordinaire » — the visibility followed it (47ef467dd7), the symbol did not: XXIN was drawn as a restricted aerodrome")
+def k2863(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2697_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what='the flight LFXC → LFXD is drawn in the VFR view')
+    got = {}
+    for k in ('XXHB', 'XXIN'):
+        lat, lon = _K2697_AT[k]
+        c.js(_K2863_SPY)
+        c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", [lat, lon])
+        c.until(f"() => (window.__mp.S.adHits || []).some(h => h.a.icao === '{k}')", timeout=10000, what=f'{k} drawn at zoom 10, centred')
+        c.wait(1500)
+        got[k] = c.js(_K2863_MARKS, k)
+        if k == 'XXIN':
+            c.shot(f'K2863_xxin_{c.width}.png')
+    # by hand: the public one has its four marks (the fixture is valid; a drawing painted twice counts them twice), the one with no status too (red before: none)
+    c.ok(bool(got.get('XXHB')) and got['XXHB'] % 4 == 0, str(got), 'XXHB, public: its four marks', what='XXHB, public: its marks')
+    c.ok(bool(got.get('XXIN')) and got['XXIN'] % 4 == 0, str(got), 'XXIN, no status: the four marks of the ordinary', what='XXIN, no status: the marks')
+    c.check_errors()
