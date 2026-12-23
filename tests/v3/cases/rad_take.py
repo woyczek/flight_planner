@@ -264,6 +264,16 @@ def k2622(c):
                 r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
                 (rad / 'current.zip').unlink(missing_ok=True)
                 seen[what] = (r['state'], r['requests'], net.count(), json.loads((rad / '.take.json').read_text(encoding='ascii'))['v'])
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # a cycle key written with digits of another script is no cycle: its 429 holds nothing
+            rad = Path(td) / 'local' / 'rad'
+            rad.mkdir(parents=True)
+            rec = {'out': 'http', 'status': 429, 'at': int(EPOCH), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
+            for what, key in (('arabic key', '\u0662\u0660\u0662\u0666-\u0661\u0661-\u0662\u0666'), ('fullwidth key', '\uff12\uff10\uff12\uff16-\uff11\uff11-\uff12\uff16'), ('ascii key', CYCLE)):
+                (rad / '.take.json').write_text(json.dumps({'v': 1, 'cycles': {key: {'current': rec}}}), encoding='ascii')
+                net.script[CUR] = [('ok', ZIP, 'application/zip')]
+                r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + 60)
+                (rad / 'current.zip').unlink(missing_ok=True)
+                seen[what] = (r['state'], r['requests'], net.count())
     want = {
         'next': (('next', 'taken', None, 200, 1), [NXT], ['next.zip']), 'beyond': ('refused', 'cycle', 0, 0),
         '404 next': (('next', 'refused', 'http', 404, 1), ('next', 'refused', 'http', 404, 0), ('next', 'taken', None, 200, 1), 2),
@@ -273,6 +283,7 @@ def k2622(c):
                     ('third', ('failed', 'network', None, 1), 1), ('no fourth', ('failed', 'network', None, 0), 0)],
         'network new cycle': (('taken', None, 200, 1), 1),
         'garbage': ('taken', 1, 1, 1), 'shape': ('taken', 1, 1, 1), 'big': ('taken', 1, 1, 1), 'depth': ('taken', 1, 1, 1),
+        'arabic key': ('taken', 1, 1), 'fullwidth key': ('taken', 1, 1), 'ascii key': ('refused', 0, 0),      # the control: the same record under an ASCII cycle key DOES hold the address
     }
     c.eq(seen, want, 'the slot follows the date, the holds are the ones decided, and a bad memory file is an empty memory (rewritten whole)', what='slots and holds')
 
@@ -386,7 +397,7 @@ def k2624(c):
                 closed.append((what, _closed(res, mod)))
     c.eq(seen, want, 'the code of each row of the table of facts, and the number of requests it made (zero before the archive is needed)', what='facts')
     c.eq([w for w, ok in closed if not ok], [], 'every answer holds closed codes only', what='closed')
-    bad = [{**_flight(), k: v} for k, v in (('dep', 'lfpg'), ('arr', 'LFPGX'), ('dep', ''), ('arr', 7), ('fl', 601), ('fl', -1), ('fl', True), ('fl', 200.0), ('fl', '200'), ('rules', 'X'), ('rules', 'i'), ('date', '2026-13-01'), ('date', '26-12-01'), ('date', 5))]
+    bad = [{**_flight(), k: v} for k, v in (('dep', 'lfpg'), ('arr', 'LFPGX'), ('dep', ''), ('arr', 7), ('fl', 601), ('fl', -1), ('fl', True), ('fl', 200.0), ('fl', '200'), ('rules', 'X'), ('rules', 'i'), ('date', '2026-13-01'), ('date', '26-12-01'), ('date', 5), ('date', '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0660\u0661'), ('date', '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff10\uff11'))]
     bad += [{**_flight(), 'extra': 1}, {k: v for k, v in _flight().items() if k != 'rules'}, {}, [], None]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         jobs = _jobs(td, mod)

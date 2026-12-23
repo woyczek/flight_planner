@@ -749,7 +749,7 @@ def _rad_memo(data):
     cycles = held.get('cycles') if not why and isinstance(held, dict) and held.get('v') == 1 else None
     out = {}
     for cycle, slots in (cycles.items() if isinstance(cycles, dict) else ()):
-        if isinstance(cycle, str) and re.fullmatch(r'\d{4}-\d\d-\d\d', cycle) and isinstance(slots, dict):
+        if isinstance(cycle, str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', cycle) and isinstance(slots, dict):
             for slot in RAD_SLOTS:
                 rec = _rad_rec(slots.get(slot))
                 if rec:

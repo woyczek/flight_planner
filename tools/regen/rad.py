@@ -29,7 +29,7 @@ REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-
 FL_MIN = 195      # le seuil du lanceur : en dessous, le RAD ne s'applique pas à ce vol
 INDEXES = ('local/rad/index.json', 'route/index.json')      # les index des classeurs tenus : { rad: [cycles], … } ; le second est celui que l'import à la main écrit (tools/regen/route.py write_index)
 INDEX_BYTES = 64 * 1024
-ISO = re.compile(r'\d{4}-\d\d-\d\d')
+ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
 reader = None      # le point d'injection du lecteur : reader(data, slot) -> { ok: bool, reason?: un code de REASONS }
 
