@@ -24386,3 +24386,14 @@ def k2348(c):
     c.ok(byp[0] == '--proxy-bypass-list=localhost;127.0.0.1;[::1];gitlab.example.test' and '--proxy-server=' + BB.PROXY in local, byp[0], 'the proxy stays the dead one; only the fictitious name is let through it', what='bypass')
     c.ok([a for a in local if a not in res + byp] == [a for a in plain if not a.startswith(('--host-resolver-rules=', '--proxy-bypass-list='))], local, 'every other argument of the wall is kept', what='rest')
     c.ok('--host-resolver-rules' not in ''.join(m.OFFLINE), m.OFFLINE, 'the OFFLINE list carries no resolver of its own: the wall is the only one', what='offline')
+    # an extra argument cannot undo the wall (Sécurisation, 23 Dec 2026): every argument of the bench's list raises, with or without a value; a harmless one passes
+    raised = []
+    for a in list(BB.UNDOING_ARGS) + ['--proxy-server=http://x:1', '--host-resolver-rules=MAP * 1.2.3.4']:
+        try:
+            m.checked_extra(['--ignore-certificate-errors', a])
+            raised.append(None)
+        except ValueError:
+            raised.append(a)
+    c.eq([r for r in raised if r is None], [], 'an extra argument that undoes the wall (proxy, resolver, WebRTC) raises, never a Chrome without the wall', what='undoing')
+    c.eq(m.checked_extra(['--ignore-certificate-errors']), ['--ignore-certificate-errors'], 'a harmless extra argument passes', what='harmless')
+    c.ok(src.count("sys.path.append(os.path.join(ROOT, 'tests', 'v3'))") == 1 and 'sys.path.insert(0' not in src.split('import bench_browser')[0].split('LE MUR')[-1], 'sys.path', 'tests/v3 is added at the END of the path: it never hides a standard module', what='path')

@@ -46,7 +46,7 @@ LANGS = ('fr', 'en', 'de', 'es')
 W, H = 390, 844  # une seule largeur dans l'aide (390), tutoriels et manuels
 # LE MUR RÉSEAU du navigateur (Sécurisation et l'ergonome, 23 déc. 2026) : un Chrome lancé par ce script ne sort JAMAIS de la machine — proxy mort sauf pour la boucle locale, résolveur qui ne résout que 127.0.0.1 et localhost
 # (et l'argument WebRTC) : les arguments de tests/v3/bench_browser.py, la SEULE définition du mur. Un Popen CDP n'a pas la route de Playwright : le proxy et le résolveur SONT le mur.
-sys.path.insert(0, os.path.join(ROOT, 'tests', 'v3'))
+sys.path.append(os.path.join(ROOT, 'tests', 'v3'))  # À LA FIN : un module de tests/v3 ne masque jamais un module standard (Sécurisation, 23 déc. 2026)
 try:
     import bench_browser as BB
 except ImportError:
@@ -125,10 +125,19 @@ def wall_args(local=None):
     return args
 
 
+def checked_extra(extra):
+    """Les arguments en plus du mur : aucun ne le défait (proxy, résolveur, WebRTC : BB.UNDOING_ARGS, la liste du banc) ; sinon une erreur, jamais un Chrome sans mur."""
+    bad = [a for a in extra if str(a).split('=', 1)[0] in BB.UNDOING_ARGS]
+    if bad:
+        raise ValueError(f'un argument de Chrome défait le mur réseau : {bad}')
+    return list(extra)
+
+
 class Browser:
     """Chrome sans fenêtre, profil jetable, une page à 390 × 844 (téléphone, tactile)."""
 
     def __init__(self, chrome, extra=(), local=None):
+        extra = checked_extra(extra)  # avant tout lancement
         self.port, self.prof = free_port(), tempfile.mkdtemp(prefix='sog-tut-')
         self.proc = subprocess.Popen([chrome, '--headless=new', f'--remote-debugging-port={self.port}', f'--user-data-dir={self.prof}',
                                       f'--window-size={W},{H}', '--hide-scrollbars', '--no-first-run', '--force_low_power_gpu', *wall_args(local), *extra, 'about:blank'],
