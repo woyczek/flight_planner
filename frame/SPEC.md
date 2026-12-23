@@ -1052,6 +1052,13 @@ launcher can serve that device over the local network, so the device works as th
   - A path is taken as it is, never normalised. A path with `\`, `:`, a control character, an empty, `.` or `..`
     component, a component ending with a dot or a space, a Windows device name (`CON`, `NUL`, `COM1`…), a hidden
     component or an excluded folder is refused (400). Then the real path (links, junctions) must stay under `data/`.
+  - The first folder of a path must be one of a closed list, spelt exactly (Windows reads `Local` as `local`): `pilot`, `planner`,
+    `missions`, `cr`, `airline`, `aircraft`, `registry`, `references`, `proc`, `proc-seen`, `AircraftDB`, `pelicandromes`, `hydro`,
+    `helistations`, `scoop`, `utilisateurs`, `disponibilites`, `atc`, `odv`, `config`, `route`, `lab` (`BATCH_ROOTS` in
+    `tools/launch.py`), or `sia/base` / `sia/vfr`; a path needs two components at least and none of the form `~<digit>`
+    (a Windows short name: `GIT~1` is `.git`). The same rule holds for a deletion. A prefix outside the list is refused (400),
+    and the frame files that change under the conflicts as `refused` (a prefix a module declares in `meta.writes` must be in
+    the list: a case of the launcher checks that every declared prefix is accepted).
   - Only data files may be written: `.json`, `.yaml`, `.yml`, `.md`, `.txt`, `.csv`, `.geojson`, `.fms`, and `.js` in
     the data format (`tools/data_guard.py`). A page, a vector image or an XML, which the browser would run from the
     same origin as `/__setup/`, is refused. A deletion may name any data file.
