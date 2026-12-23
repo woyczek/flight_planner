@@ -13770,11 +13770,12 @@ def f362(c):
          what='nothing')
 
 
-@case('F363', 'Result: a block fuel above the usable fuel of the sheet says « étape hors d’autonomie », the block and the usable fuel in '
-      'the SAME unit (the display unit, the sheet in another one); a block that holds says nothing', 'F', tags=('fuel', 'aircraft'),
-      designs=('standard',), screens=True, langs4=False,
-      rule='SOG-0737, the ergonomist\'s words (train 24): « Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : '
-      'étape hors d’autonomie. », both quantities compared and shown in the same unit; French only (SOG-0680); invented sheets')
+@case('F363', 'Result: a block fuel above the usable fuel of the sheet is SAID once, by the red capacity sentence of the result bar « Le devis dépasse la capacité : N kg pour '
+      '454 kg utilisables. », the block and the usable fuel in the SAME unit (the display unit, the sheet in another one); no second (amber) line; a block that holds says nothing',
+      'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0737, the ergonomist\'s words (train 24) then his correction of 23 Dec 2026: two sentences for one fact are refused, the old amber « étape hors d’autonomie » line is '
+      'gone and the red capacity sentence of the Chargement block (the capacity: the maximum fuel of the type, else the usable fuel of the sheet) says it; both quantities compared '
+      'and shown in the same unit; French only (SOG-0680); invented sheets. The case reads the red sentence now: to be read again by the writer of the other cases at the rebase')
 def f363(c):
     def open_with(usable):
         sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': usable,
@@ -13790,14 +13791,15 @@ def f363(c):
 
     c.page.set_viewport_size({'width': 390, 'height': 844})
     open_with(1000)  # 1 000 lb usable: about 454 kg, far below the block of the flight
-    sel = '[data-module=fuel] [data-block="result"] [data-overusable]'
-    c.until(f"!!document.querySelector('{sel}')", timeout=10000, what='the line « hors d’autonomie » (red before: absent)')
+    sel = '[data-module=fuel] [data-block="result"] [data-capline]'
+    c.until(f"!!document.querySelector('{sel}')", timeout=10000, what='the red capacity sentence (red before: absent, the amber line instead)')
     line = norm(c.text(sel) or '')
-    m = re.fullmatch(r'Carburant au bloc \(([\d ]+) kg\) au-dessus du carburant utilisable de la fiche \(454 kg\) : étape hors '
-                     r'd’autonomie\.', line)
-    c.ok(m is not None, line, 'the ergonomist\'s words, the block and the usable fuel both in kg (the sheet is in lb: 1 000 lb = 454 kg)')
+    m = re.fullmatch(r'Le devis dépasse la capacité : ([\d ]+) kg pour 454 kg utilisables\.', line)
+    c.ok(m is not None, line, 'the sentence, the block and the usable fuel both in kg (the sheet is in lb: 1 000 lb = 454 kg)')
     c.ok(m is not None and int(m.group(1).replace(' ', '')) > 454, line, 'the block said is above the usable fuel said')
-    c.ok(c.js(f"document.querySelector('{sel}').classList.contains('f-warn')"), 'f-warn', 'a warning line')
+    c.ok(c.js(f"document.querySelector('{sel}').classList.contains('f-err')"), 'f-err', 'in the error style (red), with its words')
+    c.ok(c.js("!document.querySelector('[data-module=fuel] [data-overusable]') && !/hors d.autonomie/.test(document.querySelector('[data-module=fuel] [data-block=\"result\"]').textContent)"),
+         'none', 'the old amber line « étape hors d’autonomie » is gone: one sentence for one fact')
     for w in (390, 1280):  # for the relay: the result with the line
         c.page.set_viewport_size({'width': w, 'height': 900})
         c.settle()
@@ -18345,6 +18347,28 @@ def k2468(c):
     c.ok(r['direct'] and r['direct'][0].startswith('Pas de route calculée : le vol est compté en ligne droite de LFRN à LFRS.'), str(r['direct']), 'its words', what='words')
 
 
+# The invented aerodromes of the cases of this branch (never a real code): LFXC → LFXD on the coordinates of the bench flight, so the same 366 NM and the same
+# track as the bench's own flight; no alternate (a case that needs one takes LFXE, the invented aerodrome the earlier cases seed).
+_XC_AERO = {'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 47.1569, 'lon': -1.6078, 'elev': 50, 'hardLen': 2000},
+                           {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 43.4367, 'lon': 5.215, 'elev': 50, 'hardLen': 2000}]}
+
+
+def _xc_docs(aircraft=None):
+    """The documents of the bench flight turned into LFXC → LFXD (the same points, only the identifiers change), without its alternate; `aircraft`: the
+    aircraft of the record (else the bench's)."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            f = d[1]
+            if aircraft:
+                f['aircraft'] = aircraft
+            f['route'].pop('altn', None)
+            f['route'].update({'dep': 'LFXC', 'arr': 'LFXD', 'text': 'LFXC LUGEN NEPIX LFXD'})
+            f['route']['points'][0]['id'] = 'LFXC'
+            f['route']['points'][-1]['id'] = 'LFXD'
+    return docs
+
+
 @case('F460', 'The weather at the right hour (pure bench): the hour a flight PASSES each place, the UTC days a flight across midnight reads, the hour of each '
       'aerodrome of the card, the ISA deviation of each leg in the quote, the bounded cache of calibrated models', 'F', tags=('fuel', 'weather'),
       designs=('standard',), screens=False,
@@ -18364,15 +18388,15 @@ def f460(c):
 
 
 def _wx_hours_open(c, ahead_h=3):
-    """A flight dated `ahead_h` hours from now (inside the two days of the seeded forecast), the METARs of the three aerodromes answered by the test,
-    the step Weather shown; returns the flight date written in the record (ISO UTC)."""
-    route_metar(c, {'LFRS': (270, 10), 'LFML': (300, 12), 'LFMT': (280, 9)})
-    c.open('fuel', flight=True, forecast=True, airfields=True)
+    """A flight LFXC → LFXD dated `ahead_h` hours from now (inside the two days of the seeded forecast), the METARs of the two aerodromes answered by the
+    test, the step Weather shown; returns the flight date written in the record (ISO UTC)."""
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
     wait_quote(c)
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); "
                  "return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", ahead_h)
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
-    d = cf_doc(c, lambda d: bool(d.get('planned_at')) and len(((d.get('quote') or {}).get('legs')) or []) == 4, 'the date and the legs of the quote written')
+    d = cf_doc(c, lambda d: bool(d.get('planned_at')) and len(((d.get('quote') or {}).get('legs')) or []) >= 3, 'the date and the legs of the quote written')
     to_step(c, 2)
     return d['planned_at']
 
@@ -18394,11 +18418,11 @@ def f461(c):
     pour = norm(row(c, 'wxFor').replace('{t}', '').strip())
     lines = """() => [...document.querySelectorAll('[data-module=fuel] [data-wx] .fu-wx')].map(x => [x.querySelector('.f-row b')?.textContent.trim(),
         (x.querySelector('.f-row .f-muted')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')])"""
-    c.until(f"({lines})().filter(l => ['LFRS', 'LFML'].includes(l[0]) && /\\d\\d:\\d\\dZ.*\\d\\d:\\d\\dZ|pour|for|f\\u00fcr|para/.test(l[1])).length === 2", timeout=20000,
+    c.until(f"({lines})().filter(l => ['LFXC', 'LFXD'].includes(l[0]) && /\\d\\d:\\d\\dZ.*\\d\\d:\\d\\dZ|pour|for|f\\u00fcr|para/.test(l[1])).length === 2", timeout=20000,
             what='the departure and the arrival lines of the weather card, each with its hour')
     got = {k: v for k, v in c.js(lines)}
-    c.ok(pour in norm(got['LFML']) and pour in norm(got['LFRS']), f'{got}', 'both lines say « pour hh:mmZ » (the word of the language)')
-    dep, arr = _hm(got['LFRS']), _hm(got['LFML'])
+    c.ok(pour in norm(got['LFXD']) and pour in norm(got['LFXC']), f'{got}', 'both lines say « pour hh:mmZ » (the word of the language)')
+    dep, arr = _hm(got['LFXC']), _hm(got['LFXD'])
     c.eq(dep, c.js("(t) => { const d = new Date(t); return d.getUTCHours() * 60 + d.getUTCMinutes() }", planned), 'the departure is read for the flight date', what='departure hour')
     r = c.doc('pilot/ABC/current_flight.json')
     eta = c.js("(f) => import('/frame/lib/current_flight.js').then(m => m.etaOf(f))", r)
@@ -18446,7 +18470,7 @@ def f463(c):
       const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js?v=0');
       const T0 = 1800000000, H = 3600;
       const ring = (la0, la1, lo0, lo1) => [{ lat: la0, lon: lo0 }, { lat: la0, lon: lo1 }, { lat: la1, lon: lo1 }, { lat: la1, lon: lo0 }];
-      const mk = (id, hazard, from, to, base, top, coords) => ({ icaoId: 'LFFF', firId: 'LFFF', firName: 'LFFF PARIS', seriesId: id, hazard, validTimeFrom: from,
+      const mk = (id, hazard, from, to, base, top, coords) => ({ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: id, hazard, validTimeFrom: from,
         validTimeTo: to, base, top, coords, rawSigmet: id });
       const list = S.readIsigmets([mk('ON', 'TURB', T0, T0 + 6 * H, 30000, 40000, ring(44, 46, 6, 7)), mk('NEAR', 'ICE', T0, T0 + 6 * H, 38000, 45000, ring(44, 46, 8, 9)),
         mk('OLD', 'TS', T0 - 8 * H, T0 - 3 * H, null, null, ring(44, 46, 10, 11)), mk('UNDR', 'TS', T0, T0 + 6 * H, null, null, null),
@@ -18458,7 +18482,12 @@ def f463(c):
       const nm = lon => 2 * 3440.065 * Math.asin(Math.cos(45 * Math.PI / 180) * Math.sin(lon * Math.PI / 360));
       const w = r.items.find(x => id(x) === 'WIDE');
       return { items: r.items.map(x => [id(x), x.cls, x.reason]), undrawn: r.undrawn.map(x => x.raw), wide: [w.fromNm, nm(5), w.toNm, nm(11.5)], margin: R.SIGMET_MARGIN_MIN,
-        late: R.classify(list.filter(x => x.raw === 'ON'), pts.map(p => ({ ...p, when: p.when + 7 * H }))).items.map(x => [x.cls, x.reason]) };
+        late: R.classify(list.filter(x => x.raw === 'ON'), pts.map(p => ({ ...p, when: p.when + 7 * H }))).items.map(x => [x.cls, x.reason]),
+        us: [['LFXC', 'LFXD'], ['LFXC', 'KZZZ'], ['PAZZ'], ['LFXC', 'PHZZ'], ['TJZZ', null], ['LFXC', 'EGZZ', undefined]].map(ids => R.touchesUs(ids)),
+        due: [R.readDue(null, 5e6), R.readDue(0, 5e6), R.readDue(5e6 - 29 * 60000, 5e6), R.readDue(5e6 - 30 * 60000, 5e6)],
+        words: [['ts', 'EMBD', 'TS'], ['ts', 'OBSC', 'TS'], ['ts', 'FRQ', 'TSGR'], ['ts', 'ISOL', 'TS'], ['ts', 'OCNL', 'TS'], ['ts', 'SQL', 'TS'], ['turb', 'SEV', 'TURB'],
+          ['turb', 'MOD', 'TURB'], ['ice', 'SEV', 'ICE'], ['mtw', 'SEV', 'MTW'], ['turb', 'XYZ', 'TURB'], ['dust', '', 'DS'], ['ts', 'SEV', 'TS']].map(([cl, q, hz]) =>
+          [0, 1, 2, 3].map(i => R.phraseOf(row => row[i], { hazardClass: cl, hazard: hz, qualifier: q }))) };
     }""")
     c.eq(got['items'], [['WIDE', 'on', None], ['ON', 'on', None], ['NEAR', 'near', 'above']],
          'crossed at level and hour: on; 3,000 ft above the flight: near (above your level); ended 3 h before the passage: not listed; sorted by entry distance', what='classes')
@@ -18467,6 +18496,21 @@ def f463(c):
          'across the 400 NM leg the cut into pieces finds the entry and the exit within 5 NM of the hand computation', what='cut')
     c.eq(got['margin'], 30, 'the margin is 30 minutes', what='margin')
     c.eq(got['late'], [['near', 'before']], 'a passage 7 h later (ended 1 h before, beyond the margin, under 2 h out): near, valid before your passage', what='hour near')
+    # the host rule (ergonomist, 23 Dec 2026): the American feed only when the flight touches the United States (K, PA, PH, TJ); a read at most every 30 min
+    c.eq(got['us'], [False, True, True, True, True, False], 'K, PA, PH or TJ at the departure, the arrival or the alternate: the American feed; LFXC, LFXD, EGZZ: not', what='us')
+    c.eq(got['due'], [True, True, False, True], 'no read yet: due; a read 29 min ago: not due; 30 min ago: due', what='30 min')
+    # the phrases of the closed table (agreed with the noun, never « sévère » or an invariable adjective), then a couple not in the table: the word and the raw code
+    W = got['words']
+    c.eq(W[0], ['Orages noyés dans la masse', 'Embedded thunderstorms', 'Eingelagerte Gewitter', 'Tormentas embebidas'], 'EMBD', what='EMBD')
+    c.eq([w[0] for w in W[1:6]], ['Orages obscurcis', 'Orages fréquents avec grêle', 'Orages isolés', 'Orages occasionnels', 'Ligne de grains'],
+         'OBSC, FRQ (the hazard TSGR says hail: « avec grêle »), ISOL, OCNL, SQL', what='ts')
+    c.eq([W[2][1], W[5][1]], ['Frequent thunderstorms with hail', 'Squall line'], 'English: frequent thunderstorms with hail, squall line', what='en')
+    c.eq([W[6][0], W[7][0], W[8][0], W[9][0]], ['Turbulence forte', 'Turbulence modérée', 'Givrage fort', 'Ondes orographiques fortes'], 'SEV and MOD agreed with the noun', what='agree')
+    c.eq([W[6][1], W[8][1], W[9][1]], ['Severe turbulence', 'Severe icing', 'Severe mountain waves'], 'English severe', what='severe')
+    c.eq([W[6][2], W[8][2]], ['Schwere Turbulenz', 'Schwere Vereisung'], 'German', what='de')
+    c.eq([W[6][3], W[8][3]], ['Turbulencia fuerte', 'Engelamiento fuerte'], 'Spanish', what='es')
+    c.eq([W[10][0], W[11][0], W[12][0]], ['Turbulence (XYZ)', 'Tempête de poussière ou de sable', 'Orages (SEV)'],
+         'a couple not in the table: the hazard word alone and the raw code in parentheses, never an invented adjective; the dust hazard in words', what='unknown')
 
 
 def _sig_stub(c, mode='ok'):
@@ -18481,20 +18525,20 @@ def _sig_stub(c, mode='ok'):
     c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
       window.__sigmetStub = async () => {
-        window.__sigCalls++;
+        window.__sigCalls++; window.__sigOpts = arguments[0];
         if (window.__sigMode === 'down') throw Object.assign(new Error('SECRET boom'), { unreachable: true });
         if (window.__sigMode === 'boom') throw new Error('SECRET boom');
         const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000);
         const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
-        return { items: S.readIsigmets([{ icaoId: 'LFFF', firId: 'LFFF', firName: 'LFFF PARIS', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: now - 3600,
-          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSFR31 LFFF TEST' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false };
+        return { items: S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false };
       };""" % json.dumps(mode))
 
 
 @case('F464', 'The SIGMET card of the step Weather: a SIGMET over the whole route is shown « on » in the warning style with its sentence, the hazard in words, its entry '
       'distance, the FIR and the validity; read once with the weather', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: ctx.weather.sigmet (awaited from the frame, stubbed here) is read with the aerodromes\' weather; a SIGMET that concerns the flight is one line '
-      '« Turbulence · sévère · … · de a à b après le départ, vers hh:mmZ », then the muted line (FIR, « valable hh:mmZ–hh:mmZ »), the sentence in the warning style, the raw text '
+      '« Turbulence forte · … · de a à b après le départ, vers hh:mmZ », then the muted line (FIR, « valable hh:mmZ–hh:mmZ »), the sentence in the warning style, the raw text '
       'folded. Red before: no card [data-sigmet]')
 def f464(c):
     _sig_stub(c, 'ok')
@@ -18504,25 +18548,31 @@ def f464(c):
       return [i.dataset.cls, i.querySelector('b').textContent, i.querySelectorAll('p')[0].textContent, i.querySelector('.f-warn')?.textContent, !!i.querySelector('details pre'), window.__sigCalls] }})()""")
     c.eq(got[0], 'on', 'a SIGMET over the route, with no level and valid now: on', what='class')
     head = norm(got[1])
-    c.ok(head.startswith('Turbulence · sévère · niveaux non donnés · de ') and ' après le départ, vers ' in head and re.search(r'\d\d:\d\dZ$', head), head,
-         'hazard in words, qualifier, levels said not given, the distances, the hour of entry', what='line')
-    c.ok('LFFF PARIS' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
+    c.ok(head.startswith('Turbulence forte · niveaux non donnés · de ') and 'gravité' not in head and 'sévère' not in head and ' après le départ, vers ' in head and re.search(r'\d\d:\d\dZ$', head), head,
+         'the phrase of the hazard and its qualifier (« Turbulence forte », agreed, no scale-less figure), levels said not given, the distances, the hour of entry', what='line')
+    c.ok('ZZZF ESSAI' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
     c.eq(norm(got[3]), 'Sur votre route, à votre niveau et à votre heure.', 'the warning style with its sentence', what='sentence')
     c.ok(got[4], 'the raw text is folded', what='raw')
     c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
+    c.eq(c.js('window.__sigOpts.us'), False, 'LFXC → LFXD touches no American aerodrome: the American feed is not asked for (options { us: false })', what='us option')
+    # the host rule: a read at most every 30 min, whatever the weather layer caches: the gesture « Lire la météo » again asks nothing more
+    n0 = got[5]
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.wait(2500)
+    c.eq(c.js('window.__sigCalls'), n0, 'a second weather read within 30 min does not read the SIGMET again', what='30 min')
 
 
-@case('F465', 'The SIGMET card says « non lus sur cette version » when the weather layer has no SIGMET method — one muted line, nothing else happens', 'F',
+@case('F465', 'The SIGMET card does not exist when the weather layer has no SIGMET method — its container is hidden, no title, no sentence; the brief already says « Non lus pour ce vol : … SIGMET »', 'F',
       tags=('fuel', 'weather'), designs=('standard',), screens=False,
-      rule='modules/fuel SPEC 11 bis: ctx.weather.sigmet is awaited from the frame; feature-detected, absent: « SIGMET : non lus sur cette version. » and no other change. '
-      'Red before: no card')
+      rule='modules/fuel SPEC 11 bis (ergonomist, 23 Dec 2026): ctx.weather.sigmet is awaited from the frame; feature-detected, absent: the card is not there at all (the old « SIGMET : non lus '
+      'sur cette version. » is refused: the brief says what is not read). Red before: the muted sentence and the title were shown')
 def f465(c):
     _sig_stub(c, 'absent')
     _wx_hours_open(c)
-    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate]')", timeout=25000, what='the SIGMET card says its state')
-    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]'); return [b.textContent, b.querySelectorAll('[data-sigitem]').length, b.querySelector('p').className] }})()""")
-    c.eq(norm(got[0]), 'SIGMET : non lus sur cette version.', 'one line, narrow no-break space before the colon', what='sentence')
-    c.eq(got[1:], [0, 'f-muted'], 'no SIGMET shown, the line is muted', what='muted')
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read (the step is drawn)')
+    got = c.js(f"""(() => {{ const k = document.querySelector('{FUEL} [data-block="sigmet"]'), b = document.querySelector('{FUEL} [data-sigmet]');
+      return [!!k && k.hidden, !!k && k.getBoundingClientRect().height, b.textContent.trim(), document.querySelector('{FUEL}').textContent.includes('non lus sur cette version')] }})()""")
+    c.eq(got, [True, 0, '', False], 'the card container is hidden (no height, no title) and says nothing: no « non lus sur cette version » anywhere', what='absent')
 
 
 @case('F466', 'A SIGMET read that fails says its cause of the closed list (source météo injoignable) or the plain sentence — never the text of the exception', 'F',
@@ -18969,7 +19019,7 @@ def f455(c):
 # ---------------------------------------------------------------- Chargement (lot « chargement », 23 Dec 2026) : F456 to F459
 # The block « Chargement » of step 1 (load.js, load_view.js, load_ctl.js), from the mock-up the user validated (maquette/chargement.html).
 # An invented turboprop ZZT4 (sheet) with an invented catalogue record (SimBrief limits): empty 5 000, MZFW 6 500, MTOW 9 000, MLW 8 500, maximum
-# fuel 4 000 kg; the flight is the bench's LFRS → LFML (366 NM). The expectations are written from the rules, never read from the texts file.
+# fuel 4 000 kg; the flight is LFXC → LFXD (366 NM, the coordinates of the bench flight; invented aerodromes). The expectations are written from the rules, never read from the texts file.
 _LD_SHEET = {'id': 'ZZT4', 'name': 'Inventé ZZT4', 'icao': 'ZZT4', 'unit': 'kg', 'usableFuel': 4000, 'cruise': {'tasKt': 250, 'fuelFlowPerHour': 400, 'refAltFt': 20000}}
 _LD_LIMITS = {'oewKg': 5000, 'mtowKg': 9000, 'mzfwKg': 6500, 'mlwKg': 8500, 'maxFuelKg': 4000}
 
@@ -18977,13 +19027,10 @@ _LD_LIMITS = {'oewKg': 5000, 'mtowKg': 9000, 'mzfwKg': 6500, 'mlwKg': 8500, 'max
 def _ld_open(c, limits=None, sheet=None):
     sheet = _LD_SHEET if sheet is None else sheet
     limits = _LD_LIMITS if limits is None else limits
-    docs = flight_docs()
-    for d in docs:
-        if d[0].endswith('current_flight.json'):
-            d[1]['aircraft'] = {'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-XZZT'}
+    docs = _xc_docs({'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-XZZT'})
     c.open('fuel', docs=docs + [['aircraft/sheets/ZZT4.json', sheet, 'document'],
                                 ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T', 'model': 'Inventé ZZT4'}}, 'document'],
-                                ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': limits}}, 'document']])
+                                ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': limits}}, 'document']], aero_extra=_XC_AERO)
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-sl=\"fuel\"]:not([hidden]) [data-say]')?.textContent", timeout=15000, what='the block « Chargement » with its quote')
     c.settle()
@@ -19012,7 +19059,8 @@ def _ld_box(c, k, value):
       'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=True, langs4=False,
       rule="The user's rules of 23 Dec 2026: the fuel carried is a slider on the first screen; lower than the computed quote it turns from blue to red; never colour "
       'alone (its sentence); by default it follows the quote, « Revenir au devis » gives it back; a tick marks the quote; stops at the capacity (4 000 kg); the value is '
-      'also typed; written at the gesture\'s END; the wide layout from 440 px of the block (one row: label, track, box). Red before: no block at all; invented ZZT4')
+      'also typed; written at the gesture\'s END; the wide layout from 440 px of the block (one row: label, track, box); the ergonomist (23 Dec 2026): a typed value above the '
+      'capacity is kept and marked, never silently brought back; the result bar announces at the release only. Red before: no block at all; invented ZZT4')
 def f456(c):
     _ld_open(c)
     r = c.js(_LD_READ)
@@ -19032,11 +19080,16 @@ def f456(c):
     c.until(f"document.querySelector('{FUEL} [data-sl=\"fuel\"]').hasAttribute('data-bad')", timeout=5000, what='the slider turns red under the quote')
     r = c.js(_LD_READ)
     c.eq(c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').__keep"), 1, 'the slider is the same element after the drag', what='no rebuild')
+    # the result bar announces nothing while the slider is held (a screen reader must not read every step), and again at its release
+    c.eq(c.js("document.querySelector('[data-module=fuel] [data-block=\"result\"] > [data-res]').getAttribute('aria-live')"), 'off', 'during the drag the live region of the result bar is off', what='live off')
+    # the touch target is the height of the input itself (44 px at least), not the 8 px track that is drawn
+    c.ok(c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').getBoundingClientRect().height") >= 44, 'height', 'the slider is at least 44 px high (the touch target)', what='touch target')
     c.ok(re.fullmatch(r'Sous le devis : il manque [\d ]+ kg\. Revenir au devis', r['fuel']['say']) is not None and r['fuel']['box'] == '100', r['fuel'],
          'red WITH its sentence, and the box follows the slider', what='short')
     c.eq([r['pax']['bad'], r['over']], [False, False], 'only the fuel slider is red', what='only fuel')
     c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').dispatchEvent(new Event('change', { bubbles: true }))")
     d = c.until_doc('pilot/ABC/fuel.json', lambda d: d and (d.get('load') or {}).get('fuelKg') == 100, 'the value is written at the end of the gesture', timeout=8000)
+    c.eq(c.js("document.querySelector('[data-module=fuel] [data-block=\"result\"] > [data-res]').getAttribute('aria-live')"), 'polite', 'at the release the live region announces again', what='live polite')
     c.eq(d['load'], {'fuelKg': 100}, 'kept as the pilot\'s choice (kg), no passengers key before he moved them', what='written')
     # wide layout: one row (label, track, box) from 440 px of the block, the phone layout below
     g = c.js("""() => { const M = document.querySelector('[data-module=fuel]'), r = M.querySelector('[data-sl="fuel"]'), t = r.querySelector('[data-track]').getBoundingClientRect(),
@@ -19059,12 +19112,15 @@ def f456(c):
     c.ok(r['fuel']['box'].replace(' ', '') == '4000' and r['fuel']['range'] == 4000 and r['fuel']['back'], r['fuel'], 'a typed 4 000 (the capacity): box and slider say it, manual', what='typed')
     _ld_box(c, 'ldfueln', 99999)
     r = c.js(_LD_READ)
-    c.eq(r['fuel']['box'].replace(' ', ''), '4000', 'a typed value above the capacity is brought back to it', what='clamped')
+    c.eq([r['fuel']['box'].replace(' ', ''), r['fuel']['range'], r['fuel']['bad']], ['99999', 4000, True],
+         'a typed value above the capacity is KEPT as typed and marked red; the thumb sits at the end of the track', what='kept')
+    c.ok(re.fullmatch(r'Au-delà de la capacité : 4 000 kg au plus \(le devis retient la capacité\)\. Revenir au devis', r['fuel']['say']) is not None, r['fuel']['say'],
+         'its sentence says the capacity and that the quote keeps the capacity', what='sentence')
     c.check_errors()
 
 
 @case('F457', 'Load block, passengers: over the MZFW the PASSENGERS slider turns red (not the fuel one) with « Masse sans carburant dépassée de … : 15 au plus. »; '
-      'the maximum reads « 15 au plus » (never « sièges »); the slider goes 20 % beyond what fits so that the red can be reached',
+      'the maximum reads « 15 au plus » (never « sièges »); the slider goes 20 % beyond what fits so that the red can be reached; a typed value beyond the track is kept',
       'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=False, langs4=False,
       rule="The user's rules of 23 Dec 2026: passengers are a slider on the first screen; the one that makes the quote overflow turns red — passengers when the zero-fuel "
       'mass exceeds the MZFW, the fuel one when the take-off mass exceeds the MTOW or the landing mass the MLW and the zero-fuel mass is within its limit; the maximum = '
@@ -19089,7 +19145,10 @@ def f457(c):
     c.shot(f'F457_{c.design}_{c.width}_{c.lang}_passengers.png')
     _ld_box(c, 'ldpaxn', 500)
     r = c.js(_LD_READ)
-    c.eq(r['pax']['box'], '18', 'a typed 500 is brought back to the end of the track', what='clamp')
+    c.eq([r['pax']['box'], r['pax']['range'], r['pax']['rangeMax'], r['pax']['bad']], ['500', 18, 18, True],
+         'a typed 500 is KEPT as typed and marked red; the thumb sits at the end of the track (18)', what='kept')
+    c.eq(r['pax']['say'], 'Masse sans carburant dépassée de 48 500 kg : 15 au plus.',
+         'its sentence: 5 000 + 500 × 100 = 55 000 against 6 500 = 48 500 kg over, 15 at most', what='sentence 500')
     c.check_errors()
 
 
@@ -19157,7 +19216,8 @@ def f459(c):
 # It reads what the screen already knows; the cases write their expectations from the rules. Invented aerodromes LFXC → LFXD (never a real code), the
 # invented turboprop ZZT4 of the load block (SimBrief limits: empty 5 000, MZFW 6 500, MTOW 9 000, MLW 8 500, maximum fuel 4 000 kg).
 _BR_PANEL = f'{FUEL} [data-brief]:not([hidden])'
-_BR_BTN = f'{FUEL} [data-do="brief"]'
+_BR_BTN = f'{FUEL} [data-briefslot] [data-do="brief"]'   # the button of step 5 (the link of step 4 is _BR_LINK)
+_BR_LINK = f'{FUEL} [data-briefslot2] [data-do="brief"]'
 
 
 def _br_taf(now, ifr):
@@ -19174,22 +19234,16 @@ def _br_open(c, ifr=False, load_fuel=None):
     typed in the box of the « Chargement » block first (a pilot's value, below the quote when small)."""
     import time as _t
     now = int(_t.time())
-    docs = flight_docs()
+    docs = _xc_docs({'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-ZZZZ'})
     for d in docs:
         if d[0].endswith('current_flight.json'):
             f = d[1]
-            f['aircraft'] = {'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-ZZZZ'}
-            f['route'].pop('altn', None)
-            f['route'].update({'dep': 'LFXC', 'arr': 'LFXD', 'text': 'LFXC LUGEN NEPIX LFXD'})
-            f['route']['points'][0]['id'] = 'LFXC'
-            f['route']['points'][-1]['id'] = 'LFXD'
             f['planned_at'] = _t.strftime('%Y-%m-%dT%H:00:00Z', _t.gmtime(now + 2 * 3600))
     docs += [['aircraft/sheets/ZZT4.json', _LD_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T', 'model': 'Inventé ZZT4'}}, 'document'],
              ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': _LD_LIMITS}}, 'document'],
              ['cache/weather/taf/LFXD.json', {'at': 4102444800000, 'source': 'launcher', 'data': _br_taf(now, ifr)}, 'cache']]
     route_metar(c, {'LFXC': (240, 12), 'LFXD': (250, 14)})
-    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 47.1569, 'lon': -1.6078, 'elev': 50, 'hardLen': 2000},
-                                                         {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 43.4367, 'lon': 5.215, 'elev': 50, 'hardLen': 2000}]})
+    c.open('fuel', docs=docs, aero_extra=_XC_AERO)
     wait_quote(c)
     if load_fuel is not None:
         to_step(c, 0)
@@ -19208,7 +19262,7 @@ _BR_TEXT = """(sel) => (document.querySelector(sel)?.textContent || '').replace(
 
 
 @case('F480', 'Flight brief, the button and the panel: « Brief » is on step 5 only while a quote exists (no dead button); it opens a full panel with the focus on its ✕, '
-      'Escape or ✕ closes it and the focus goes back to the button; the Plan keeps no focus while it is open', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      'Escape or ✕ closes it and the focus goes back to the button; the Plan keeps no focus while it is open; the Result step ends with a link « Voir le brief du vol » to it', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
       rule="The user's need of 23 Dec 2026 (« un vrai brief pré-vol », the mock-up he validated): a « Brief » button at the top of the summary of step 5, absent without a quote; "
       'the brief opens over the Plan inside the module, focus moved in, Escape closes, focus returned to the button. Red before: no button, no panel')
 def f480(c):
@@ -19218,6 +19272,16 @@ def f480(c):
     c.eq(c.count(_BR_BTN), 0, 'no quote: no « Brief » button anywhere (no dead button)', what='no quote')
     _br_open(c)
     c.eq(c.js(_BR_TEXT, _BR_BTN), 'Brief', 'the button says « Brief »', what='button words')
+    # the Result step (4), where the pilot concludes, ends with ONE line that leads to the brief: a link-style button, the same route, the same condition (a quote exists)
+    c.eq(c.js(_BR_TEXT, _BR_LINK), 'Voir le brief du vol', 'the Result step ends with « Voir le brief du vol »', what='link words')
+    c.eq(c.count(_BR_LINK), 1, 'one line, not two', what='one link')
+    c.ok(c.js(f"document.querySelector('{_BR_LINK}').classList.contains('fu-linkbtn')"), 'fu-linkbtn', 'it is in the link style, not a second primary button', what='link style')
+    to_step(c, 3)
+    c.tap(_BR_LINK)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the link of the Result step opens the brief')
+    c.page.keyboard.press('Escape')
+    c.until(f"!document.querySelector('{_BR_PANEL}')", timeout=4000, what='Escape closes it')
+    to_step(c, 4)
     c.tap(_BR_BTN)
     c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens')
     c.eq(c.js(f"document.activeElement?.dataset?.do + '|' + !!document.activeElement.closest('[data-brief]')"), 'brclose|true', 'the focus is moved into the panel, on its ✕', what='focus in')
@@ -19279,6 +19343,11 @@ def f482(c):
          'amber: LFXD at arrival is IFR at its hour, the ceiling in words (800 ft), the TAF named with its hour', what='amber point')
     c.eq([p['word'] for p in pts if p['level'] == 'red'][:1] + [p['word'] for p in pts if p['level'] == 'amber'][:1], ['À corriger', 'À surveiller'],
          'each level carries its word: never colour alone', what='words')
+    # a TAF group PROB says its figure, never « probable » (the data has the number); TEMPO stays « par moments »; the narrow no-break space before « % » in French
+    got = c.js("""async () => { const BV = await import('/modules/fuel/brief_view.js?v=0'), f = (row, n) => row.replace('{n}', n);
+      return [BV.TX.modeProb.map(r => f(r, 30)), BV.TX.modeTempo[0], BV.TX.modeProb.map(r => f(r, 40))[0]] }""")
+    c.eq(got[0], [' probabilité 30\u202f%', ' probability 30%', ' Wahrscheinlichkeit 30 %', ' probabilidad 30 %'], 'PROB30 in four languages: the figure of the data', what='prob words')
+    c.eq([got[1], got[2]], [' par moments', ' probabilité 40\u202f%'], 'TEMPO stays « par moments »; PROB40 says 40 \u202f%', what='tempo and 40')
     c.check_errors()
 
 

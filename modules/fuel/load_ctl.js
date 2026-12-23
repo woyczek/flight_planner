@@ -110,14 +110,15 @@ export function createLoadCtl(api) {
       raw = box ? LV.parseBox(e.target.value) : +e.target.value;
     if (raw === null || !Number.isFinite(raw)) return void api.refresh(); // rien de lisible : la case reprend la valeur d'avant
     if (which === 'pax') {
-      const max = FL().paxMax(x.mi.limits, x.mi.cargoKg, x.paxKg).box;
+      // une valeur tapée au-delà de la piste est GARDÉE (jusqu'à ce que la case accepte) : le rouge dit le dépassement, rien n'est ramené en silence
       put({
-        passengers: Math.max(0, Math.min(Math.floor(raw), max))
+        passengers: Math.max(0, Math.min(Math.floor(raw), FL().BOX_MAX))
       });
     } else {
-      // au sommet de la piste, la valeur est la capacité elle-même (le dernier cran peut ne pas tomber juste)
+      // au sommet de la piste (geste du curseur), la valeur est la capacité elle-même (le dernier cran peut ne pas tomber juste) ;
+      // une valeur TAPÉE au-delà de la capacité est gardée telle quelle : l'écran la marque, le devis n'en prend que la capacité
       let kg = x.fromDisp(raw);
-      if (x.capKg != null && (kg > x.capKg || (!box && raw + x.step > x.disp(x.capKg)))) kg = x.capKg;
+      if (x.capKg != null && !box && raw + x.step > x.disp(x.capKg)) kg = x.capKg;
       put({
         fuelKg: Math.max(0, kg)
       });
@@ -125,15 +126,23 @@ export function createLoadCtl(api) {
     if (e.type === 'input') return void schedule();
     cancel();
     S.loadDrag = false;
+    live('polite'); // le geste est fini : la barre du résultat annonce de nouveau, une fois, la valeur retenue
     api.saveSettings();
     api.refresh();
-    if (box) draw(S.C, which); // la case validée reprend la valeur retenue (bornée), même avec le focus
+    if (box) draw(S.C, which); // la case validée reprend la valeur retenue, même avec le focus
+  }
+
+  /** La région vive de la barre du résultat : 'off' tant qu'un curseur est tenu, 'polite' à la fin du geste (`change`) ou à la validation d'une valeur tapée. */
+  function live(mode) {
+    const res = api.S()?.body?.querySelector('[data-block="result"] > [data-res]');
+    if (res && res.getAttribute('aria-live') !== mode) res.setAttribute('aria-live', mode);
   }
 
   /** Le glissement : l'écran se refait au plus une fois par image ; l'écriture du devis dans le vol attend la fin du geste (S.loadDrag). */
   function schedule() {
     const S = api.S();
     S.loadDrag = true;
+    live('off'); // pendant le glissement la barre du résultat n'annonce rien (un lecteur d'écran ne doit pas lire chaque cran)
     if (S.loadRaf) return;
     const s = S;
     S.loadRaf = requestAnimationFrame(() => {

@@ -225,7 +225,8 @@
         tripKg: toKg(q.trip)
       });
     // les drapeaux que l'écran colore : l'emport plus faible que le bloc exigé ; le carburant (emport, sinon bloc exigé) au-dessus de la capacité
-    const cap = m.limits.maxFuel?.kg ?? (+input.sheet?.usableFuel > 0 ? toKg(input.sheet.usableFuel) : null);
+    const caps = [m.limits.maxFuel?.kg, +input.sheet?.usableFuel > 0 ? toKg(input.sheet.usableFuel) : null].filter(v => v > 0),
+      cap = caps.length ? Math.min(...caps) : null; // le plus petit des deux connus (comme load.js capOf)
     let corr = {
       state,
       ref

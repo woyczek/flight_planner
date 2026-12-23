@@ -32,7 +32,9 @@ export const TX = {
     'Leermasse des Typs unbekannt: Massen nicht berechnet', 'Masa en vacío del tipo desconocida: masas no calculadas'
   ],
   paxFit: ['{n} au plus', '{n} at most', 'höchstens {n}', '{n} como máximo'],
-  paxNoLimit: ['MZFW inconnue', 'MZFW unknown', 'MZFW unbekannt', 'MZFW desconocida'],
+  paxNoLimit: ['Masse maximale sans carburant inconnue', 'Maximum zero-fuel mass unknown', 'Maximale Masse ohne Kraftstoff unbekannt',
+    'Masa máxima sin combustible desconocida'
+  ],
   cargo: [`Fret de la mission${NN}: {kg}`, 'Mission cargo: {kg}', 'Fracht des Einsatzes: {kg}', 'Carga de la misión: {kg}'],
   // sous l'emport
   follows: [`Suit le devis${NN}: {kg}.`, 'Follows the quote: {kg}.', 'Folgt der Berechnung: {kg}.', 'Sigue el cálculo: {kg}.'],
@@ -43,6 +45,11 @@ export const TX = {
   equal: ['Égal au devis.', 'Equal to the quote.', 'Wie die Berechnung.', 'Igual al cálculo.'],
   full: ['Réservoirs pleins : il manque {kg}.', 'Tanks full: {kg} missing.', 'Tanks voll: {kg} fehlen.',
     'Depósitos llenos: faltan {kg}.'
+  ],
+  // une valeur tapée au-delà de la capacité est gardée telle quelle, marquée ; le devis, lui, n'en prend que la capacité
+  overTyped: [`Au-delà de la capacité${NN}: {kg} au plus (le devis retient la capacité).`, 'Beyond the capacity: {kg} at most (the quote keeps the capacity).',
+    'Über der Kapazität: höchstens {kg} (die Berechnung nimmt die Kapazität).',
+    'Por encima de la capacidad: {kg} como máximo (el cálculo toma la capacidad).'
   ],
   heavyTow: ['Masse au décollage dépassée de {kg}.', 'Take-off mass exceeded by {kg}.', 'Startmasse um {kg} überschritten.',
     'Masa al despegue superada en {kg}.'
@@ -75,6 +82,10 @@ export const CSS = `
 [data-module="fuel"] .fu-sltrack[hidden]{display:none}
 /* la piste est fine (8 px), la zone qui prend le doigt fait la hauteur tactile du cadre */
 [data-module="fuel"] .fu-sltrack input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:var(--sog-touch,44px);margin:0;padding:0;background:transparent;border:0;box-shadow:none;accent-color:var(--c)}
+/* sur un écran tactile le curseur lui-même fait 44 px de haut au moins, même en densité compacte (28 px sur un grand écran) : c'est la hauteur de l'élément qui prend le doigt, pas la piste dessinée */
+@media (pointer:coarse){
+  [data-module="fuel"] .fu-sltrack input[type=range]{height:max(44px,var(--sog-touch,44px))}
+}
 [data-module="fuel"] .fu-sltrack input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--c) 0,var(--c) var(--p,0%),var(--sog-border) var(--p,0%),var(--sog-border) 100%)}
 [data-module="fuel"] .fu-sltrack input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--sog-surface);border:3px solid var(--c);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 [data-module="fuel"] .fu-sltrack input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--c) 0,var(--c) var(--p,0%),var(--sog-border) var(--p,0%),var(--sog-border) 100%)}
@@ -151,6 +162,7 @@ const setAttr = (el, k, val) => {
 function setRange(rng, value, max, step) {
   setAttr(rng, 'max', max);
   setAttr(rng, 'step', step);
+  value = Math.min(value, max); // une valeur tapée au-delà de la piste : le curseur reste au bout (la case garde ce qui a été tapé)
   if (+rng.value !== value) rng.value = value;
   const p = max > 0 ? `${Math.min(100, Math.max(0, value / max * 100))}%` : '0%';
   if (rng.style.getPropertyValue('--p') !== p) rng.style.setProperty('--p', p);
@@ -205,7 +217,8 @@ export function draw(root, h, v, force) {
   const cap = f.capKg,
     capShown = cap != null ? h.disp(cap) : null,
     rng = fr.querySelector('input[type=range]'),
-    shown = h.disp(f.valueKg);
+    shown = h.disp(f.valueKg),
+    typed = f.typedKg != null ? h.disp(f.typedKg) : shown; // la case garde la valeur tapée au-delà de la capacité
   if (cap != null) {
     setRange(rng, shown, capShown, h.step);
     const tick = fr.querySelector('[data-tick]'),
@@ -215,7 +228,7 @@ export function draw(root, h, v, force) {
       kg: h.kgTxt(f.requiredKg)
     }));
   }
-  setBox(fr.querySelector('[data-k="ldfueln"]'), shown.toLocaleString(h.lang), force === 'fuel');
+  setBox(fr.querySelector('[data-k="ldfueln"]'), typed.toLocaleString(h.lang), force === 'fuel');
   const back = f.auto ? '' : ` <button type="button" class="fu-linkbtn" data-do="ldback">${h.esc(tt(TX.back))}</button>`,
     said = fuelSaid(h, f);
   setHtml(fr.querySelector('[data-say]'), `${h.esc(said)}${back}`);
@@ -229,7 +242,9 @@ export function fuelSaid(h, f) {
   const {
     tt
   } = h;
-  return f.overCap ? tt(TX.full, {
+  return f.overTyped ? tt(TX.overTyped, {
+    kg: h.kgTxt(f.capKg)
+  }) : f.overCap ? tt(TX.full, {
     kg: h.kgTxt(f.requiredKg - (f.capKg ?? 0))
   }) : f.short ? tt(TX.below, {
     kg: h.kgTxt(f.missingKg)

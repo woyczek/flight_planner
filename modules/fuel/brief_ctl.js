@@ -131,12 +131,18 @@ export function createBriefCtl(api) {
 
   const panelOf = () => S()?.el?.querySelector(':scope > [data-brief]');
 
-  /** Le bouton « Brief » en tête de la carte de l'étape Départ : posé quand un devis existe, retiré sinon ; le panneau ouvert sans devis se ferme. */
+  /** Le bouton « Brief » en tête de la carte de l'étape Départ et, à la fin de l'étape Résultat (où le pilote conclut), UNE ligne qui y mène :
+   *  « Voir le brief du vol », en lien (même route data-do="brief", même condition : un devis existe) ; retirés sans devis ; le panneau ouvert
+   *  sans devis se ferme. */
   function sync() {
-    const s = S(),
-      slot = s?.body?.querySelector('[data-briefslot]');
-    if (slot) {
-      const html = available() ? `<button type="button" data-do="brief" aria-haspopup="dialog">${api.esc(api.tt(BV.TX.open))}</button>` : '';
+    const s = S();
+    for (const [sel, label, cls] of [
+        ['[data-briefslot]', BV.TX.open, ''],
+        ['[data-briefslot2]', BV.TX.openLink, ' class="fu-linkbtn"']
+      ]) {
+      const slot = s?.body?.querySelector(sel);
+      if (!slot) continue;
+      const html = available() ? `<button type="button"${cls} data-do="brief" aria-haspopup="dialog">${api.esc(api.tt(label))}</button>` : '';
       if (slot.dataset.h !== html) {
         slot.dataset.h = html;
         slot.innerHTML = html;

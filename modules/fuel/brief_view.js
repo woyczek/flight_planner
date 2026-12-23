@@ -19,6 +19,8 @@ const NN = '\u202f';
 export const TX = {
   title: ['Brief du vol', 'Flight brief', 'Flugbriefing', 'Briefing del vuelo'],
   open: ['Brief', 'Brief', 'Briefing', 'Brief'],
+  // la ligne qui y mène à la fin de l'étape Résultat
+  openLink: ['Voir le brief du vol', 'See the flight brief', 'Flugbriefing ansehen', 'Ver el brief del vuelo'],
   print: ['Imprimer', 'Print', 'Drucken', 'Imprimir'],
   close: ['Fermer le brief', 'Close the brief', 'Briefing schließen', 'Cerrar el brief'],
   // ce que le brief ne lit pas : dit en tête, jamais passé sous silence (liste fermée)
@@ -57,7 +59,9 @@ export const TX = {
   whereArr: ['à l’arrivée', 'at arrival', 'bei der Ankunft', 'a la llegada'],
   whereAlt: ['au dégagement', 'at the alternate', 'am Ausweichflugplatz', 'en el alternativo'],
   modeTempo: [' par moments', ' at times', ' zeitweise', ' por momentos'],
-  modeProb: [' probable', ' probable', ' wahrscheinlich', ' probable'],
+  // la probabilité du groupe PROB, en chiffre (la fine insécable avant « % » en français)
+  modeProb: [` probabilité {n}${NN}%`, ' probability {n}%', ' Wahrscheinlichkeit {n} %', ' probabilidad {n} %'],
+  modeProbNone: [' probabilité non donnée', ' probability not given', ' Wahrscheinlichkeit nicht angegeben', ' probabilidad no indicada'],
   ceilFt: ['{n} ft', '{n} ft', '{n} ft', '{n} ft'],
   ceilNone: ['aucun', 'none', 'keine', 'ninguno'],
   visKm: ['{v} km', '{v} km', '{v} km', '{v} km'],

@@ -4,7 +4,7 @@
 // Rôles :
 //   paxMax(limits, cargoKg, paxKg) → { known, fits, slider, box } : combien de passagers tiennent sous la MZFW (fits), et la fin de la piste.
 //   stepOf(capShown) → le pas du curseur d'emport (dans l'unité affichée) d'après la capacité : 50 au-dessus de 2 000, 10 dessous, 1 sous 200.
-//   capOf(limits, sheet, toKg) → la capacité en kg : le carburant maximal du type, sinon le carburant utilisable de la fiche ; null si inconnue.
+//   capOf(limits, sheet, toKg) → la capacité en kg : le plus PETIT du carburant maximal du type et du carburant utilisable de la fiche ; null si aucun n'est connu.
 //   clean(raw) → l'état gardé du vol { passengers, fuelKg } : un entier ≥ 0 ou null, un nombre de kg ≥ 0 ou null (null = suit le devis).
 //   view(a) → ce que l'écran dit des deux curseurs et de la barre du résultat (voir plus bas) ; aucune phrase : des clés et des nombres.
 //
@@ -39,7 +39,7 @@
       known: true,
       fits,
       slider,
-      box: slider
+      box: BOX_MAX
     };
   }
 
@@ -49,9 +49,10 @@
   /** La capacité en kg : le carburant maximal du type (SimBrief), sinon le carburant utilisable de la fiche (toKg : unité de la fiche → kg) ;
    *  null quand ni l'un ni l'autre n'est connu. */
   function capOf(limits, sheet, toKg) {
-    if (limits?.maxFuel?.kg > 0) return limits.maxFuel.kg;
-    const u = +sheet?.usableFuel;
-    return u > 0 ? toKg(u) : null;
+    // le plus petit des deux connus : un bloc entre la capacité de la fiche et celle du type doit être dit (l'ancienne ligne ambre le disait)
+    const u = +sheet?.usableFuel,
+      all = [limits?.maxFuel?.kg, u > 0 ? toKg(u) : null].filter(v => v > 0);
+    return all.length ? Math.min(...all) : null;
   }
 
   /** L'état gardé du vol : passengers (entier ≥ 0 ou null : le point de départ de la mission), fuelKg (kg ≥ 0, ou null : suit le devis).
@@ -71,7 +72,8 @@
    *    pax  = { value, sliderMax, boxMax, known, fits, noEmpty, bad, overKg, cargoKg, loadKg } ; bad : la masse sans carburant dépasse la MZFW
    *           (c'est LE curseur des passagers qui est rouge) ; noEmpty : la masse à vide du type est inconnue (rien n'est calculé) ;
    *    fuel = null sans devis chiffré, sinon { auto, valueKg, requiredKg, capKg, short, missingKg, moreKg, heavy ('tow' | 'ldw' | null),
-   *           heavyKg, overCap, bad } ; bad : sous le devis, ou une masse dépassée par l'emport (et pas déjà par les passagers) ;
+   *           heavyKg, overCap, overTyped (la valeur tapée dépasse la capacité), typedKg (cette valeur tapée, sinon null), bad } ;
+   *           bad : sous le devis, ou une masse dépassée par l'emport (et pas déjà par les passagers), ou une valeur tapée au-delà de la capacité ;
    *    result = { overCap, requiredKg, capKg } : le devis demande plus que la capacité (la barre du résultat est rouge). */
   function view(a) {
     const {
@@ -89,8 +91,8 @@
       zfm = check('zfm'),
       pax = {
         value,
-        sliderMax: Math.max(pm.slider, value),
-        boxMax: pm.known ? Math.max(pm.box, value) : pm.box,
+        sliderMax: pm.slider,
+        boxMax: pm.box,
         known: pm.known,
         fits: pm.fits,
         noEmpty: !limits?.oew,
@@ -107,6 +109,8 @@
     const required = m?.requiredKg ?? toKg(q.block),
       auto = a.fuelKg === null || a.fuelKg === undefined,
       valueKg = auto ? (capKg ? Math.min(required, capKg) : required) : capKg ? Math.min(a.fuelKg, capKg) : a.fuelKg,
+      // une valeur tapée au-delà de la capacité est gardée telle quelle à l'écran (typedKg) ; le devis, lui, n'en prend que la capacité (valueKg)
+      overTyped = !auto && capKg !== null && capKg !== undefined && a.fuelKg > capKg + 0.5,
       short = valueKg < required - 0.5,
       tow = check('tow'),
       ldw = check('ldw'),
@@ -123,9 +127,11 @@
         missingKg: Math.max(0, required - valueKg),
         moreKg: valueKg - required,
         heavy,
+        overTyped,
+        typedKg: overTyped ? a.fuelKg : null,
         heavyKg: heavy === 'tow' ? tow.kg - tow.limit : heavy === 'ldw' ? ldw.kg - ldw.limit : 0,
         overCap,
-        bad: short || !!heavy
+        bad: short || !!heavy || overTyped
       },
       result: {
         overCap,

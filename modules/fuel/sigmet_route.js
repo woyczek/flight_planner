@@ -19,9 +19,9 @@
 //   classify(sigmets, points, { marginMin?, pieceNm? }) → { items, undrawn, noLevel } ; points = [{ lat, lon, altFt (null inconnu), when
 //     (secondes UTC) }] au moins deux, dans l'ordre de la route ; items = [{ s, cls ('on' | 'near'), reason (null | 'above' | 'below' |
 //     'before' | 'after'), fromNm, toNm, whenS, altFt }] triés par distance d'entrée ; undrawn = [s] triés par nom de FIR.
-//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
+//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
-//   hazardWord(cls) → [fr, en, de, es] ; levelsOf(s) → texte des niveaux ; TX.
+//   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
 import {
   crossings
@@ -44,9 +44,6 @@ const NN = '\u202f';
 
 export const TX = {
   title: ['SIGMET', 'SIGMET', 'SIGMET', 'SIGMET'],
-  absent: [`SIGMET${NN}: non lus sur cette version.`, 'SIGMET: not read on this version.', 'SIGMET: in dieser Version nicht gelesen.',
-    'SIGMET: no se leen en esta versión.'
-  ],
   noRoute: [`SIGMET${NN}: route à donner (deux points au moins).`, 'SIGMET: route to be given (two points at least).',
     'SIGMET: Route erforderlich (mindestens zwei Punkte).', 'SIGMET: falta la ruta (dos puntos como mínimo).'
   ],
@@ -95,7 +92,6 @@ export const TX = {
   intsf: ['s’intensifie', 'intensifying', 'verstärkt sich', 'se intensifica'],
   wkn: ['faiblit', 'weakening', 'schwächt sich ab', 'se debilita'],
   nc: ['sans changement', 'no change', 'unverändert', 'sin cambios'],
-  severity: ['gravité {n}', 'severity {n}', 'Schweregrad {n}', 'gravedad {n}'],
   levels: ['niveaux {a}', 'levels {a}', 'Höhen {a}', 'niveles {a}'],
   noLevels: ['niveaux non donnés', 'levels not given', 'Höhen nicht angegeben', 'niveles no indicados'],
   raw: ['Message brut', 'Raw message', 'Originalmeldung', 'Mensaje original'],
@@ -112,20 +108,36 @@ export const TX = {
     mtw: ['Ondes orographiques', 'Mountain waves', 'Leewellen', 'Ondas de montaña'],
     va: ['Cendres volcaniques', 'Volcanic ash', 'Vulkanasche', 'Ceniza volcánica'],
     tc: ['Cyclone tropical', 'Tropical cyclone', 'Tropischer Wirbelsturm', 'Ciclón tropical'],
-    dust: ['Poussière / sable', 'Dust / sand', 'Staub / Sand', 'Polvo / arena'],
+    dust: ['Tempête de poussière ou de sable', 'Dust or sand storm', 'Staub- oder Sandsturm', 'Tormenta de polvo o arena'],
     conv: ['Convection', 'Convection', 'Konvektion', 'Convección'],
     other: ['Autre phénomène', 'Other phenomenon', 'Anderes Phänomen', 'Otro fenómeno']
   },
-  // le qualificatif du message (liste close ; un autre est montré tel quel, échappé)
-  ql: {
-    SEV: ['sévère', 'severe', 'schwer', 'severo'],
-    MOD: ['modéré', 'moderate', 'mäßig', 'moderado'],
-    EMBD: ['noyé dans les nuages', 'embedded', 'eingebettet', 'incrustado'],
-    OBSC: ['masqué', 'obscured', 'verdeckt', 'oculto'],
-    FRQ: ['fréquent', 'frequent', 'häufig', 'frecuente'],
-    ISOL: ['isolé', 'isolated', 'vereinzelt', 'aislado'],
-    OCNL: ['occasionnel', 'occasional', 'gelegentlich', 'ocasional'],
-    SQL: ['ligne de grains', 'squall line', 'Böenlinie', 'línea de turbonadas']
+  // « avec grêle » : l'aléa du message dit la grêle (TSGR, GR)
+  hail: ['avec grêle', 'with hail', 'mit Hagel', 'con granizo'],
+  // Les phrases par couple (classe d'aléa, qualificatif) : une table CLOSE, accordée au nom (« Turbulence forte », « Givrage fort », « Ondes
+  // orographiques fortes »), jamais un adjectif invariable collé au mot de l'aléa. Un couple absent de la table : le mot de l'aléa seul, suivi
+  // du code du qualificatif tel que reçu entre parenthèses (headOf) — jamais un adjectif inventé.
+  ph: {
+    ts: {
+      EMBD: ['Orages noyés dans la masse', 'Embedded thunderstorms', 'Eingelagerte Gewitter', 'Tormentas embebidas'],
+      OBSC: ['Orages obscurcis', 'Obscured thunderstorms', 'Verdeckte Gewitter', 'Tormentas ocultas'],
+      FRQ: ['Orages fréquents', 'Frequent thunderstorms', 'Häufige Gewitter', 'Tormentas frecuentes'],
+      ISOL: ['Orages isolés', 'Isolated thunderstorms', 'Einzelne Gewitter', 'Tormentas aisladas'],
+      OCNL: ['Orages occasionnels', 'Occasional thunderstorms', 'Gelegentliche Gewitter', 'Tormentas ocasionales'],
+      SQL: ['Ligne de grains', 'Squall line', 'Böenlinie', 'Línea de turbonadas']
+    },
+    turb: {
+      SEV: ['Turbulence forte', 'Severe turbulence', 'Schwere Turbulenz', 'Turbulencia fuerte'],
+      MOD: ['Turbulence modérée', 'Moderate turbulence', 'Mäßige Turbulenz', 'Turbulencia moderada']
+    },
+    ice: {
+      SEV: ['Givrage fort', 'Severe icing', 'Schwere Vereisung', 'Engelamiento fuerte'],
+      MOD: ['Givrage modéré', 'Moderate icing', 'Mäßige Vereisung', 'Engelamiento moderado']
+    },
+    mtw: {
+      SEV: ['Ondes orographiques fortes', 'Severe mountain waves', 'Schwere Leewellen', 'Ondas de montaña fuertes'],
+      MOD: ['Ondes orographiques modérées', 'Moderate mountain waves', 'Mäßige Leewellen', 'Ondas de montaña moderadas']
+    }
   }
 };
 
@@ -305,21 +317,36 @@ export function levelsOf(s) {
   return `${s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt)}–${s.topFt == null ? '' : f(s.topFt)}`;
 }
 
-/** La ligne d'un SIGMET du vol (it : un élément de classify) : aléa, qualificatif, niveaux, « de a à b après le départ, vers hh:mmZ ».
+/** Le libellé de l'aléa d'un SIGMET (une phrase de la table TX.ph pour le couple classe / qualificatif ; sinon le mot de l'aléa et le code du
+ *  qualificatif reçu entre parenthèses ; « avec grêle » quand l'aléa dit la grêle). « SIGMET » comme qualificatif est le nom du message : rien à dire. */
+export function phraseOf(tt, s) {
+  const q = String(s.qualifier || '').trim(),
+    row = TX.ph[s.hazardClass]?.[q.toUpperCase()],
+    hail = /GR$/.test(String(s.hazard || '').toUpperCase());
+  return [tt(row || hazardWord(s.hazardClass)), hail ? tt(TX.hail) : '', s.hazardClass === 'other' && s.hazard ? `(${s.hazard})` : '',
+    !row && q && q.toUpperCase() !== 'SIGMET' ? `(${q})` : ''
+  ].filter(Boolean).join(' ');
+}
+
+/** Faut-il lire le flux américain : le départ, l'arrivée ou le dégagement commence par K (États-Unis), PA (Alaska), PH (Hawaï) ou TJ (Porto
+ *  Rico). Notre règle, à confirmer par le cadre (voir SPEC § 11 bis) ; ids : les identifiants OACI du vol. */
+export const touchesUs = ids => (ids || []).some(id => /^(K|PA|PH|TJ)/i.test(String(id || '').trim()));
+
+/** Une lecture de SIGMET est due quand la dernière lecture réussie (ms, null : aucune) a plus de FRESH_MIN minutes : l'hôte n'est jamais
+ *  interrogé plus souvent, quelle que soit la réserve du cadre. */
+export const readDue = (lastMs, nowMs) => !(lastMs > 0) || nowMs - lastMs >= FRESH_MIN * 60000;
+
+/** La ligne d'un SIGMET du vol (it : un élément de classify) : aléa (phrase), niveaux, « de a à b après le départ, vers hh:mmZ ».
  *  La carte et le brief du vol disent la même. h : { tt, distTxt }. */
 export function headOf(h, it) {
   const s = it.s,
     tt = h.tt,
-    hz = hazardWord(s.hazardClass),
-    ql = s.qualifier && TX.ql[s.qualifier.toUpperCase()] ? tt(TX.ql[s.qualifier.toUpperCase()]) : s.qualifier,
     lv = levelsOf(s);
-  return [tt(hz) + (s.hazardClass === 'other' && s.hazard ? ` (${s.hazard})` : ''), ql, s.severity != null ? tt(TX.severity, {
-      n: s.severity
-    }) : '', lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
-      a: h.distTxt(it.fromNm),
-      b: h.distTxt(it.toNm),
-      t: hhmmZ(it.whenS)
-    }) : ''].filter(Boolean).join(' · ');
+  return [phraseOf(tt, s), lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
+    a: h.distTxt(it.fromNm),
+    b: h.distTxt(it.toNm),
+    t: hhmmZ(it.whenS)
+  }) : ''].filter(Boolean).join(' · ');
 }
 
 /** Le HTML d'un SIGMET : la ligne, la ligne discrète (FIR, validité, mouvement), la raison ou la phrase, le message brut replié. */
@@ -352,7 +379,7 @@ export function cardHtml(h, st) {
     tt,
     esc
   } = h, p = (cls, text, attrs = '') => `<p class="${cls}"${attrs}>${esc(text)}</p>`;
-  if (st.state === 'absent') return p('f-muted', tt(TX.absent), ' data-sigstate="absent"');
+  if (st.state === 'absent') return ''; // la carte n'existe pas (module.js cache son conteneur)
   if (st.state === 'noroute') return p('f-muted', tt(TX.noRoute), ' data-sigstate="noroute"');
   if (st.state === 'unread') return p('f-muted', tt(TX.unread), ' data-sigstate="unread"');
   if (st.state === 'failed') return p('f-muted', st.fail === true || !st.fail ? tt(TX.failedPlain) : tt(TX.failed, {

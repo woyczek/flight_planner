@@ -3399,3 +3399,19 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
 - The button is on the Departure step only (no measured room in the result bar at 390); the panel takes the Plan's place in the module's
   column, so the Map is never covered; no hash for it.
 - Known gap: the navigation rows are the flight record's and may be one quote late while procedures or a load slider are being changed.
+
+## 23 December 2026 — The ergonomist's corrections on the load block, the SIGMET card and the brief
+
+- Two sentences for one fact are refused: the amber « hors d'autonomie » line is gone, the red capacity sentence says it. So that nothing
+  the old line said is lost, the capacity is the SMALLER of the type's maximum fuel and the sheet's usable fuel. Case F363 reads the
+  red sentence (to be read again by the module's other writer at the rebase).
+- A typed value beyond a bound is kept and marked with its sentence: a silent clamp hides what the pilot typed. The quote takes at most
+  the capacity and says so.
+- The result bar is not announced during a drag (`aria-live` off), once at the release.
+- The SIGMET card does not exist while the frame cannot read: the brief already lists SIGMET as unread. Hazards are a closed table of
+  phrases per (hazard, qualifier) — French agrees its adjectives and says « forte », not « sévère »; a severity figure without a stated
+  scale is not shown. Read at most once per 30 min, the American feed only when the flight touches the United States (idents K, PA, PH,
+  TJ: our rule, to be confirmed with the frame).
+- A TAF PROB group says its figure (« probabilité 30 % »), not « probable ».
+- The Result step is where the pilot concludes: a line there leads to the brief.
+- New cases: LFXC and LFXD only, invented FIR identifiers.

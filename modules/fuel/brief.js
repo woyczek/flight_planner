@@ -159,7 +159,8 @@ function ruleAltnRefused(d, h) {
 }
 
 /** ORANGE : l'arrivée ou le dégagement en IFR ou LIFR à son heure — la catégorie de la carte météo, plafond et visibilité en mots ; un
- *  groupe TEMPO dit « par moments », un PROB « probable » (le groupe de base d'abord, puis chaque groupe temporaire qui l'est). */
+ *  groupe TEMPO dit « par moments », un PROB sa probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre,
+ *  « probabilité non donnée ») ; le groupe de base d'abord, puis chaque groupe temporaire qui l'est. */
 function ruleWxCategory(d, h) {
   const out = [];
   for (const s of d.wx?.stations || []) {
@@ -177,8 +178,12 @@ function ruleWxCategory(d, h) {
     if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
     for (const g of s.st.tempo || []) {
       if (!BAD(g.cat)) continue;
-      const mode = /^PROB/.test(g.change || '') ? TX.modeProb : TX.modeTempo;
-      out.push(pt(AMBER, say(g.cat, h.tt(mode), g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
+      const isProb = /^PROB/.test(g.change || ''),
+        n = g.prob ?? (/^PROB(\d+)/.exec(g.change || '') || [])[1],
+        mode = !isProb ? h.tt(TX.modeTempo) : n ? h.tt(TX.modeProb, {
+          n
+        }) : h.tt(TX.modeProbNone);
+      out.push(pt(AMBER, say(g.cat, mode, g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
     }
   }
   return out;

@@ -68,9 +68,6 @@ import * as FMS from '../../frame/lib/fms.js'; // plan de vol écrit pour X-Plan
 import * as ATIS from './atis.js';
 import * as DIR from './direct.js';
 import * as RLN from './route_lines.js'; // SOG-0679 : les lignes sous le champ de la route (extrait de resolveRoute)
-import {
-  autonomy
-} from './autonomy.js'; // SOG-0737 : le bloc comparé au carburant utilisable de la fiche
 import * as CS from './copy_said.js'; // SOG-0736 (3) : la phrase du contrôle lancé par la copie
 import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », un lien vers la page de dépôt d'IVAO
 import * as VS from './fpl_vatsim.js'; // SOG-0752 : « Déposer sur VATSIM ↗ » (copie, puis sa page de dépôt préremplie)
@@ -645,7 +642,6 @@ const TX = {
   ],
   windRange: ['vent inconnu : fourchette', 'unknown wind: range', 'Wind unbekannt: Spanne', 'viento desconocido: horquilla'],
   // SOG-0737 (l'ergonome, train 24) : le bloc au-dessus du carburant utilisable de la fiche ; français seul (dette SOG-0680)
-  overUsable: ['Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : étape hors d’autonomie.'],
   details: ['Détail du devis', 'Quote details', 'Einzelheiten', 'Detalle del cálculo'],
   taxi: ['Roulage', 'Taxi', 'Rollen', 'Rodaje'],
   climb: ['Montée', 'Climb', 'Steigflug', 'Ascenso'],
@@ -2333,7 +2329,7 @@ function renderPlanBody() {
     </div>
   <div class="f-card"><h2>${esc(tt(TX.wxTitle))}</h2><div data-wx></div></div>
   <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>
-  <div class="f-card" data-block="sigmet"><h2>${esc(tt(SR.TX.title))}</h2><div data-sigmet></div></div>`)}
+  <div class="f-card" data-block="sigmet"${typeof S.ctx.weather?.sigmet === 'function' ? '' : ' hidden'}><h2>${esc(tt(SR.TX.title))}</h2><div data-sigmet></div></div>`)}
   ${sec(3, `${fold({ cls: 'f-card', key: 'settings', open: !!S.ui.open?.settings, sumAttrs: { 'data-settingssum': true }, title: `${tt(TX.settings)} · ${S.settings.displayUnit || 'kg'}/h`, body: `
     <div class="f-grid fu-g3 fu-pairs">${fld('taxiMin', TX.taxiMin, S.settings.taxiMin, 'inputmode="numeric"')}${fld('reserveMin', TX.reserveMin, S.settings.reserveMin, 'inputmode="numeric"')}${fld('contPct', TX.contPct, S.settings.contingencyPct, 'inputmode="decimal"')}${fld('wxRadius', TX.wxRadius, S.settings.wxRadiusNm ?? 10, 'inputmode="numeric"')}
     </div>
@@ -2350,6 +2346,7 @@ function renderPlanBody() {
   ${fold({ cls: 'f-card', key: 'openin', open: !!S.ui.open?.openin, title: tt(TX.openIn), body: `<p class="f-muted">${esc(tt(TX.openInHint))}</p><div class="f-list fu-links" data-openin></div>` })}
   ${fold({ cls: 'f-card', key: 'details', open: !!S.ui.open?.details, title: tt(TX.details), body: '<div data-details></div>' })}
   ${fold({ cls: 'f-card', key: 'climb', open: !!S.ui.open?.climb, title: tt(TX.climbGuide), body: '<div data-climb></div>' })}
+  <div class="f-row" data-briefslot2 hidden></div>
 `)}
   ${sec(4, `<div class="f-card" data-block="summary"><h2>${esc(tt(TX.stepNames[4]))}</h2><div class="f-row" data-briefslot hidden></div><div data-sum></div>
       <div class="f-row" data-startrow></div>
@@ -3249,15 +3246,25 @@ async function aloftFetch(loud = false) {
   if (!gone(s)) aloftApply();
 }
 // ---------------------------------------------------------------- SIGMET du vol (SPEC § 11 bis, sigmet_route.js)
-/** Lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet, attendue du cadre : sans elle, la carte le dit et rien ne se passe) ;
- *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. */
+/** La dernière lecture réussie des SIGMET : { readAt (ms), us (le flux américain était demandé), read (S.sigmet) } ; gardée entre deux montages. */
+let sigLast = null;
+/** Lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet, attendue du cadre : sans elle, la carte n'existe pas et rien ne se passe) ;
+ *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. Règle de l'hôte (aviationweather.gov) : seulement avec un
+ *  vol (wxFetch), au même geste ou à la même lecture automatique que la météo des terrains, au plus une lecture réussie par 30 min (sigLast, gardé entre deux
+ *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (options { us }). */
 async function sigFetch() {
   const s = S,
-    W = s.ctx.weather;
-  if (typeof W?.sigmet !== 'function') return void(s.sigmet = null);
+    W = s.ctx.weather,
+    offline = s.ctx.net?.online?.() === false;
+  if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
+  const r0 = s.flight.route || {},
+    us = SR.touchesUs([r0.dep, r0.arr, r0.altn]);
+  // lue il y a moins de 30 min : pas de nouvelle lecture (sauf si le vol touche maintenant les États-Unis et que la lecture n'avait pas le flux américain)
+  if (!offline && sigLast && !SR.readDue(sigLast.readAt, Date.now()) && (sigLast.us || !us)) return void(s.sigmet = sigLast.read);
   try {
     const r = await W.sigmet({
-      cacheOnly: s.ctx.net?.online?.() === false
+      cacheOnly: offline,
+      us
     });
     if (gone(s)) return;
     s.sigmet = {
@@ -3265,6 +3272,11 @@ async function sigFetch() {
       at: +r?.at || Date.now(),
       cached: !!r?.cacheOnly
     };
+    if (!offline && !r?.cacheOnly) sigLast = {
+      readAt: Date.now(),
+      us,
+      read: s.sigmet
+    }; // seule une lecture réussie en ligne compte pour la garde
     s.sigFail = null;
   } catch (e) {
     if (gone(s)) return;
@@ -3339,7 +3351,10 @@ function sigmetOf() {
 }
 /** La carte « SIGMET » de l'étape Météo. */
 function sigRender() {
-  const box = S.body?.querySelector('[data-sigmet]');
+  const box = S.body?.querySelector('[data-sigmet]'),
+    card = S.body?.querySelector('[data-block="sigmet"]');
+  // sans ctx.weather.sigmet la carte n'existe pas : ni titre ni phrase (le brief dit déjà « Non lus pour ce vol : … SIGMET »)
+  if (card) card.hidden = sigmetOf().state === 'absent';
   if (box) box.innerHTML = SR.cardHtml({
     tt,
     esc,
@@ -8843,12 +8858,11 @@ function refresh(now = false) {
     true); // le champ manquant nommé
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
-        .blockHigh),
-      au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
+      .blockHigh);
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>${LOAD.line(LD) ? `<div class="f-err fu-capline" data-capline>${esc(LOAD.line(LD))}</div>` : ''}
       <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
-      ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
+      ${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();
   // détail du devis (replié)

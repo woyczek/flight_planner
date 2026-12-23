@@ -159,21 +159,30 @@ The aircraft mass enters the quote only when it can be computed; otherwise the q
   block is its own container: from 440 px of width one row per slider (label 150 px, track, value box 138 px; the sentence under track and
   box), below it the phone layout (label and box, track, sentence).
 - **Passengers**: 0 to floor((MZFW − empty mass − mission cargo) / `PAX_KG`) + 20 % (the right of the sentence says « 82 au plus », the number that
-  fits; never « sièges »: there is no seat count in the data); MZFW or empty mass unknown: 0 to 20 (the box takes up to 999) and « MZFW inconnue »;
+  fits; never « sièges »: there is no seat count in the data); MZFW or empty mass unknown: 0 to 20 and « Masse maximale sans carburant inconnue » (the maximum zero-fuel mass, never the acronym on this screen);
   no empty mass: the sentence says « Masse à vide du type inconnue : masses non calculées » (the count is still kept). The mission's passenger
   count is the starting value until the pilot moves it; its cargo is a fixed line « Fret de la mission : 1 200 kg » when not zero.
 - **Fuel carried** (`loadedFuel`): by default it FOLLOWS the quote (« Suit le devis : 4 350 kg. », nothing passed to `FuelMass`); moving the slider
   or typing makes it manual; « Revenir au devis » gives it back. A tick on the track marks the quote. The slider stops at the capacity
-  (`limits.maxFuel`, else the sheet's `usableFuel`); neither known: no slider, only the box, « capacité inconnue », no capacity check. Step 50 above 2 000 of
-  capacity (in the display unit, kg or lb), 10 up to 200, 1 under 200; the top of the track is the capacity itself. A chosen fuel is clamped to the capacity.
+  (the smaller of `limits.maxFuel` and the sheet's `usableFuel`, whichever are known); neither known: no slider, only the box, « capacité inconnue », no capacity check. Step 50 above 2 000 of
+  capacity (in the display unit, kg or lb), 10 up to 200, 1 under 200; the top of the track is the capacity itself.
+- **A typed value beyond the bound is KEPT, marked, never silently brought back** (ergonomist, 23 Dec 2026): the box accepts up to 999 passengers whatever the
+  track; a typed 500 stays 500, the thumb sits at the end of the track and the red sentence says the overflow (« Masse sans carburant dépassée de … : 15 au
+  plus. »). A typed fuel above the capacity stays as typed in the box, the slider and the fuel row are red with « Au-delà de la capacité : 9 000 kg au plus (le
+  devis retient la capacité). »; the quote takes at most the capacity (`massIn` of `module.js`) and says so. A slider can never go beyond its end.
 - **Colours, never alone** (each red carries its sentence): the passengers slider is red when the zero-fuel mass exceeds the MZFW (« Masse sans
   carburant dépassée de … : 80 au plus. »); the fuel slider is red when it is below the quote (« Sous le devis : il manque … »; with the tanks full:
   « Réservoirs pleins : il manque … ») or when it makes the take-off mass exceed the MTOW or the landing mass the MLW and the zero-fuel mass is within its
   limit (« Masse au décollage dépassée de … »). When the quote needs more than the capacity the RESULT BAR turns red (border, figure) with « Le devis
-  dépasse la capacité : 9 400 kg pour 9 000 kg utilisables. » (`data-overcap`, `data-capline`); the amber line « hors d'autonomie » (SOG-0737) stays.
+  dépasse la capacité : 9 400 kg pour 9 000 kg utilisables. » (`data-overcap`, `data-capline`). The old amber line « hors d'autonomie » (SOG-0737) is **gone**: two sentences for one fact are refused, the red capacity
+  sentence says it (case F363 reads it). Where the two could differ (a type whose maximum fuel is above the usable fuel of the sheet) the capacity is the
+  maximum fuel of the type, the figure the sentence compares; `autonomy.js` stays as pure code but the screen no longer draws its line.
 - **Gestures**: while dragging (`input`) the value box, colour, sentence and the result bar are redrawn from a quote recomputed at most once per
   animation frame, the block itself is never rebuilt (the thumb keeps the finger; an unchanged DOM value is not rewritten) and the flight's profile and
-  quote are not written; at the gesture's end (`change`, slider or box) the value is kept and written.
+  quote are not written; at the gesture's end (`change`, slider or box) the value is kept and written. The result bar's live region (`[data-res]`,
+  `aria-live`) is set `off` for the whole drag and back to `polite` at `change` (or at the validation of a typed value): a screen reader announces the quote once,
+  at the release, never a step at a time. The thumb's touch target is the height of the input itself (`--sog-touch`, 44 px; on a coarse pointer at least 44 px
+  even in the compact density), not the 8 px track that is drawn.
 - **Storage**: `passengers` and `fuelKg` (null: follows the quote) are kept in `settings.load` of `pilot/<trigram>/fuel.json` (the pilot's quote
   settings, synchronised between his devices), written at the gesture's end. They belong to the FLIGHT, not to the sheet: « Nouveau vol » clears both; another
   aircraft keeps the passengers and gives the fuel back to the quote. **Known limit**: the current flight record (`current_flight.json`) cannot take
@@ -920,7 +929,8 @@ The user's need (« un vrai brief pré-vol »), from the mock-up he validated th
 await): every figure is read from the quote in memory, the weather card, the procedures card (`P.viewOf`), the nav plan written in the
 flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js`. What has no source today is left out, never guessed.
 
-- **Where it opens.** A « Brief » button at the top of the summary card of step 5, present only while a quote exists (`quote.hasFuel`:
+- **Where it opens.** A « Brief » button at the top of the summary card of step 5 and, at the end of the Result step (step 4, where the pilot concludes), ONE
+  line « Voir le brief du vol » in the link style (`[data-briefslot2]`, same `data-do="brief"` route), both present only while a quote exists (`quote.hasFuel`:
   no dead button). Not in the sticky result bar: its context line is one ellipsised line (the quote's route, level, wind) and no room was
   measured at 390. It opens as a panel that takes the place of the Plan in the module's column (the Plan keeps its width, loses its height
   and its focus; no overlay on the Map), focus moved to its ✕, Escape closes, focus goes back to the button. No address hash: `?view=` only
@@ -937,7 +947,7 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   `fuelSaid`); (2) the quote over the tanks' capacity (`capLine`); (3) a mass limit exceeded (the sentences of `mass_view.js`, the
   passengers' own sentence when they are the cause); (4) the alternate refused by the existing check (`altn_check.js`, the sentence of the
   alternate's line, kept in `S.altnSay`). Then amber: (5) arrival or alternate IFR / LIFR at its hour — the weather card's category, ceiling
-  and visibility in words, a TEMPO group « par moments », a PROB group « probable »; (6) tailwind or crosswind beyond the thresholds on the
+  and visibility in words, a TEMPO group « par moments », a PROB group its figure (« probabilité 30 % », narrow no-break space before the %; the TAF gives it, never « probable »); (6) tailwind or crosswind beyond the thresholds on the
   runway chosen in the procedures card (its reasons, and « Prendre la 31L (vent de face) » when another runway has the headwind); (7) the
   registered sources (SIGMET); (8) a METAR older than one hour or a TAF older than seven (the bounds of the automatic reading); (9) the
   flight date in the past (the sentence of step 1); (10) no weather read (« Météo non lue. »). Nothing to say: ONE sentence, « Rien à
@@ -1058,10 +1068,15 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
 - **Source, awaited from the frame**: the SIGMET read is `await ctx.weather.sigmet({ cacheOnly })` → `{ items, at (ms), source:
   'aviationweather.gov', cacheOnly }`, `items` already read by `frame/lib/sigmet.js` (the frame's weather layer keeps them 30 min and
   throws like `ctx.weather.metar` when the source does not answer). It is awaited from the frame: where `ctx.weather.sigmet` is not a
-  function the card says « SIGMET : non lus sur cette version. » (one muted line, no gesture) and nothing else happens; when the method
-  exists the lot works without another change. Fuel calls no host. The read goes with the aerodromes' weather (same gesture, same
-  automatic read, `wxFetch`); a failed read says its cause of the closed list (`wxCause`) or `SIGMET : lecture impossible.`, never the
-  text of the exception (console and `ctx.readFailure`), and the automatic read waits `WX_RETRY_MS` as for the METAR.
+  function **the card does not exist at all** (its container is hidden: no title, no sentence — the brief already says « Non lus pour ce vol : …
+  SIGMET ») and nothing else happens; when the method exists the lot works without another change. Fuel calls no host.
+- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, on the same gesture or the same
+  automatic read as the aerodromes' weather (`wxFetch`), and at most once per 30 min: `sigFetch` keeps the last successful online read (`sigLast`, kept between two
+  mountings) and asks nothing while it is under 30 min old, whatever the frame caches (an offline read, a failure do not count; a flight that touches the United
+  States after a read made without the American feed reads again). **Contract awaited from the frame**: `ctx.weather.sigmet({ cacheOnly, us })` — `us` is true when
+  the departure, the arrival or the alternate identifier starts with K, PA, PH or TJ (**our rule, to be confirmed**); the American feed is to be asked only then.
+  A failed read says its cause of the closed list (`wxCause`, the very words the aerodromes' card uses: « source météo injoignable ») or `SIGMET : lecture impossible.`,
+  never the text of the exception (console and `ctx.readFailure`), and the automatic read waits `WX_RETRY_MS` as for the METAR.
 - **The route**: the route points with the altitude of the profile at each (the same per-point altitude as the aloft read: climb,
   levels, descent) and the hour of passage (`wx_hours.js` clock: the flight date or now, plus the quote's minutes or the no-wind
   estimate). A leg longer than 120 NM (`PIECE_NM`) is cut into pieces of at most 120 NM before the reader's `crossings` (a straight
@@ -1074,8 +1089,11 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   crossing): the best counts. aerodb gives no FIR a route crosses (only a centre's FIR, and the VATSIM boundaries as a raw file), so an
   undrawn SIGMET cannot be matched to a crossed FIR: those valid during the flight (margin included) and overlapping the flight's
   altitudes are folded in one line « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
-- **Shown**: one line per SIGMET sorted by entry distance — hazard in words of a closed list from `hazardClass` (orages, turbulence,
-  givrage, ondes orographiques, cendres volcaniques, cyclone tropical, poussière / sable, convection, autre), qualifier, the levels
+- **Shown**: one line per SIGMET sorted by entry distance — the hazard as a PHRASE of a closed table per couple (hazard class, qualifier), agreed with the noun and never an
+  invariable adjective glued on (« Turbulence forte », « Givrage fort », « Ondes orographiques fortes », « Orages noyés dans la masse », « Orages obscurcis »,
+  « Orages fréquents / isolés / occasionnels », « Ligne de grains »; MOD « modérée / modéré »; « … avec grêle » when the hazard says hail; never « sévère »); a couple
+  not in the table: the hazard word alone then the raw code in parentheses (« Turbulence (XYZ) »); the hazard words of the classes: orages, turbulence, givrage, ondes orographiques,
+  cendres volcaniques, cyclone tropical, tempête de poussière ou de sable, convection, autre phénomène. No « gravité n »: a figure without a stated scale is not shown. Then the levels
   (the message's own text, else base–top in ft), « de 112 à 187 NM après le départ, vers 11:24Z » — then a muted line (FIR name,
   validity, movement « se déplace vers 090° à 25 kt », « s'intensifie / faiblit / sans changement »), the raw text folded. `on` in the
   warning style with the sentence « Sur votre route, à votre niveau et à votre heure. », `near` muted with its reason. None
@@ -1084,7 +1102,7 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
 - **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
   while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.
 - Four languages for every word (`sigmet_route.js` `TX`). Cases: F463 (the classes, pure bench), F464 (the card with an `on` SIGMET
-  through a stubbed `ctx.weather.sigmet`), F465 (method absent), F466 (the failed read).
+  through a stubbed `ctx.weather.sigmet`; the 30 min guard), F465 (method absent: no card), F466 (the failed read).
 
 ## 12. Progress of a started flight (`modules/fuel/progress.js`)
 
