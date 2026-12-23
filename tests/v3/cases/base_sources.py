@@ -6894,3 +6894,312 @@ console.log(JSON.stringify({ plain: run([]), hand: run(['navpt']) }));
         c.eq(g.get('pb'), ['build', 'waiting', 'rebuild', 'hand'], f'{label}: a buildable package zone with a file seen: unchanged (updatePlan builds it, balanceOf rebuilds it, downloadPlan keeps saying the file waits as it always did)', what=f'{label} buildable')
         c.eq(g.get('gb'), ['waiting', 'waiting', 'waiting', 'hand'], f'{label}: a zone that is not a package zone, file seen: unchanged', what=f'{label} no package')
         c.eq(g.get('ee'), ['ead', 'ead', 'ead', 'hand'], f'{label}: an EAD zone, file seen: stays « à lire avec l\'EAD » (the EAD test stays before)', what=f'{label} ead')
+
+
+@case('K2848', 'The detail of a failure stays at the launcher\'s console (BUGS, 23 Dec 2026, need of Frame, which stops showing the free `message` of a failed synchronisation, remote repository or update): through the REAL handlers (/__setup/sync from the workstation and from a paired device, base_publish_sync, /__setup/sync-remote, /__setup/sync-rewritten GET and POST, /__setup/update), a failure writes ONE console line « … : detail », the detail passed through data_sync.clean_text (no token of an address, no path of the workstation), a success or a question put to the user writes nothing more, and the JSON answer is the same with and without the line',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: « Frame va cesser d\'afficher à l\'écran le message libre des échecs ; le DÉTAIL doit alors rester à la CONSOLE du lanceur, sinon plus personne ne le voit » — data_sync.run, check_remote, set_remote, rewritten_plan, rewritten_resume and update_suite wrote it only into the answer (and sync.json); the line is data_sync.journal_failure, never an exception text, never a path, never a token')
+def k2848(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    CL = importlib.import_module('console_log')
+    DS, SU = L.data_sync, L.suite_update
+    secret, home = 'jeton-invente-7f3a', 'C:\\Users\\Invented Person\\work'
+    absent = object()
+
+    class Patch:      # every replacement is undone, whatever happens
+        def __init__(self):
+            self.saved = []
+
+        def set(self, obj, name, value):
+            self.saved.append((obj, name, vars(obj).get(name, absent)))
+            setattr(obj, name, value)
+
+        def undo(self):
+            for obj, name, old in reversed(self.saved):
+                delattr(obj, name) if old is absent else setattr(obj, name, old)
+
+    def leak(td, with_data=True):      # what git or an exception can carry: an address with its credentials, a path of the workstation, the data folder
+        return f"fatal: weird failure with https://compte:{secret}@hote.example.test/depot.git in {home}\\x" + (f" and {td}/sia/x.json" if with_data else '') + ' after a strange step'
+
+    def fake_git(text, ok_for=()):      # the lowest level of data_sync.git: the process; a command named in ok_for succeeds, any other one fails with the leaky text
+        def run(cmd, *a, **k):
+            good = any(w in ' '.join(str(x) for x in cmd) for w in ok_for)
+            return subprocess.CompletedProcess(cmd, 0 if good else 1, 'a1b2\trefs/heads/main\n' if good else '', '' if good else text)
+        return run
+
+    def boom(error):
+        def f(*a, **k):
+            raise error
+        return f
+
+    def norm(x):      # what changes from one pass to the next (the date, the durations) is not the answer
+        if isinstance(x, dict):
+            return {k: norm(v) for k, v in x.items() if k not in ('at', 'timings')}
+        return [norm(v) for v in x] if isinstance(x, (list, tuple)) else x
+
+    def scenario(build, fire):
+        """Plays the request twice on a fresh folder: with the console line, and with the helper replaced by a no-op; returns (lines, answer, answer without the line, folder)."""
+        outs = []
+        for journal in (True, False):
+            p, lines = Patch(), []
+            with tempfile.TemporaryDirectory(prefix='k2848-', ignore_cleanup_errors=True) as td:
+                try:
+                    os.makedirs(os.path.join(td, '.git'))
+                    p.set(L, 'DATA', td)
+                    p.set(CL, 'emit', lambda msg='', *a, **k: lines.append(str(msg)) or [])
+                    p.set(L, 'registry_bridge', lambda: None)
+                    p.set(L, 'sync_status_reset', lambda: None)
+                    if not journal:
+                        p.set(DS, 'journal_failure', lambda *a, **k: None)
+                    build(p, td)
+                    answer = fire()
+                finally:
+                    p.undo()
+            outs.append((lines, answer, td))
+        return outs[0][0], outs[0][1], outs[1][1], outs[0][2]
+
+    def post(path, body, **who):
+        return lambda: _caps_request(L, 'POST', path, json.dumps(body).encode(), **who)
+    plan_ok = {'ok': True, 'sha': 'a' * 40, 'channel': 'stable', 'current': {}, 'target': 'x', 'commits': 1, 'message': ''}
+
+    def sync_fail(p, td):
+        p.set(DS, 'is_repo', lambda d: True)
+        p.set(DS, '_commit_local', boom(RuntimeError(leak(td))))
+
+    def sync_ok(p, td):
+        p.set(DS, 'is_repo', lambda d: True)
+        p.set(DS, '_commit_local', lambda *a, **k: None)
+        p.set(DS, 'untrack_indexes', lambda *a, **k: [])
+        p.set(DS, 'branch_info', lambda d: ('main', '', ''))
+
+    def sync_ask(p, td):
+        sync_ok(p, td)
+        p.set(DS, '_commit_local', lambda data, who, env, res, *a, **k: res.update(ask={'why': ['delete'], 'deletedTotal': 3}))
+
+    def remote(ok_for, current=None, confirmed=False):
+        def build(p, td):
+            p.set(DS, 'git_exe', lambda: 'git')
+            p.set(subprocess, 'run', fake_git(leak(td, False), ok_for))
+            p.set(L, 'confirm_remote', lambda old, new: (confirmed, 'Invented refusal.'))
+            if current:
+                p.set(DS, 'remote_info', lambda d: {'repo': True, 'remote': 'origin', 'url': current, 'branch': 'main'})
+        return build
+
+    def rewritten(ok_for):
+        def build(p, td):
+            p.set(DS, 'is_repo', lambda d: True)
+            p.set(DS, '_target', lambda d: ('origin/main', 'origin'))
+            p.set(DS, 'rewritten', lambda d, t='': False)
+            p.set(subprocess, 'run', fake_git(leak(td), ok_for))
+        return build
+
+    def update(plan=None, hold=True, ok_for=()):
+        def build(p, td):
+            p.set(L, 'ROOT', td)
+            p.set(DS, 'git_exe', lambda: 'git')
+            p.set(SU, '_git', lambda root, *a: (0, '') if any(w in a for w in ok_for) else (1, leak(td, False)))
+            p.set(SU, 'current', lambda root: {'version': '9.9.9', 'head': 'h', 'branch': '', 'dirty': False})
+            p.set(L, 'regen', lambda: types.SimpleNamespace(hold=lambda n: hold, release=lambda: None))
+            if plan:
+                p.set(SU, 'plan', lambda root, channel, fetch=True: dict(plan))
+        return build
+    url = 'https://hote.example.test/depot.git'
+    # name: (build, fire, expected count of lines, prefix of the first line)
+    plays = {
+        'sync, workstation, failure': (sync_fail, post('/__setup/sync', {'author': 'ABC', 'gesture': True}), 1, '  Synchronisation en échec : '),
+        'sync, workstation, success': (sync_ok, post('/__setup/sync', {'author': 'ABC', 'gesture': True}), 0, ''),
+        'sync, a question put to the user': (sync_ask, post('/__setup/sync', {'author': 'ABC', 'gesture': True}), 0, ''),
+        'sync, paired device, failure': (sync_fail, post('/__setup/sync', {'author': 'ABC'}, lan=True), 2, '  Synchronisation en échec : '),
+        'sync, base publication, failure': (sync_fail, lambda: (200, L.base_publish_sync('ABC')), 1, '  Synchronisation en échec : '),
+        'remote, check, failure': (remote(()), post('/__setup/sync-remote', {'url': url}), 1, '  Dépôt distant : '),
+        'remote, check, success': (remote(('ls-remote',)), post('/__setup/sync-remote', {'url': url}), 0, ''),
+        'remote, save, failure': (remote(('ls-remote',), url), post('/__setup/sync-remote', {'url': url, 'save': True}), 1, '  Dépôt distant : '),
+        'remote, save, success': (remote(('ls-remote', 'remote'), url), post('/__setup/sync-remote', {'url': url, 'save': True}), 0, ''),
+        'remote, save, another repository not confirmed': (remote(('ls-remote',), 'https://autre.example.test/x.git'), post('/__setup/sync-remote', {'url': url, 'save': True}), 0, ''),
+        'rewritten, plan, failure': (rewritten(()), lambda: _caps_request(L, 'GET', '/__setup/sync-rewritten'), 1, '  Reprise après réécriture en échec : '),
+        'rewritten, plan, success': (rewritten(('fetch',)), lambda: _caps_request(L, 'GET', '/__setup/sync-rewritten'), 0, ''),
+        'rewritten, resume, failure (one line, not two)': (rewritten(()), post('/__setup/sync-rewritten', {'author': 'ABC'}), 1, '  Reprise après réécriture en échec : '),
+        'update, fetch, failure': (update(), post('/__setup/update', {'channel': 'stable'}), 1, '  Mise à jour de la suite en échec (fetch-failed) : '),
+        'update, busy': (update(plan_ok, hold=False), post('/__setup/update', {'channel': 'stable'}), 1, '  Mise à jour de la suite en échec (busy) : '),
+        'update, git refuses': (update(plan_ok), post('/__setup/update', {'channel': 'stable'}), 1, '  Mise à jour de la suite en échec (failed) : '),
+        'update, success (only its own line)': (update(plan_ok, ok_for=('checkout',)), post('/__setup/update', {'channel': 'stable'}), 1, '  Suite mise à jour (stable) : '),
+    }
+    ended = {      # how each play really ended (the stubs must produce the failure: a play that never failed would pass for nothing)
+        'sync, workstation, failure': [False], 'sync, workstation, success': [True], 'sync, a question put to the user': [False], 'sync, paired device, failure': [False],
+        'sync, base publication, failure': [False], 'remote, check, failure': [False], 'remote, check, success': [True], 'remote, save, failure': [True, False],
+        'remote, save, success': [True, True], 'remote, save, another repository not confirmed': [True, False], 'rewritten, plan, failure': [False], 'rewritten, plan, success': [True],
+        'rewritten, resume, failure (one line, not two)': [False], 'update, fetch, failure': [False], 'update, busy': [False], 'update, git refuses': [False], 'update, success (only its own line)': [True]}
+    got, same, leaked, detail, how = {}, {}, {}, {}, {}
+    for name, (build, fire, count, prefix) in plays.items():
+        lines, answer, quiet, td = scenario(build, fire)
+        got[name] = (len(lines), all(ln.startswith(prefix) for ln in lines[:1]))
+        same[name] = None if json.dumps(norm(answer), sort_keys=True, default=str) == json.dumps(norm(quiet), sort_keys=True, default=str) else (norm(answer), norm(quiet))      # None: the same answer
+        body = answer[1] if isinstance(answer, tuple) and isinstance(answer[1], dict) else {}
+        how[name] = [body['ok']] if 'ok' in body else [body[k]['ok'] for k in ('check', 'saved') if k in body]
+        low = [ln.lower() for ln in lines]
+        leaked[name] = [ln for ln in lines if secret in ln or 'Invented Person' in ln or td.lower() in ln.lower() or td.replace('\\', '/').lower() in ln.lower()]
+        if count and 'en échec' in prefix or prefix == '  Dépôt distant : ':
+            detail[name] = sum('weird failure' in ln for ln in low)
+    c.eq(got, {k: (v[2], True) for k, v in plays.items()}, 'a failure writes ONE console line of the right form (two for a paired device: the pass, and the line that already said who asked), a success or a question put to the user writes nothing more (the update\'s own « Suite mise à jour » line stays)', what='lines')
+    c.eq(how, ended, 'each play ends as meant (the failures are real failures of the real functions, the successes real successes)', what='outcomes')
+    c.eq(leaked, {k: [] for k in plays}, 'no line holds the token of an address, the path of the workstation or the folder of the data', what='leaks')
+    c.eq(same, {k: None for k in plays}, 'the JSON answer is the same with and without the console line (the message stays in the answer: the page decides)', what='answers')
+    c.eq({k: v for k, v in detail.items() if v != 1 and not k.startswith(('update, busy', 'sync, paired'))}, {}, 'the detail is in exactly ONE line (the line the launcher already wrote for a paired device, who asked, keeps its own copy)', what='detail once')
+    # the helper alone: its rules, whatever it is given
+    helper = getattr(DS, 'journal_failure', None)
+    lines, p = [], Patch()
+    try:
+        p.set(CL, 'emit', lambda msg='', *a, **k: lines.append(str(msg)) or [])
+        if helper:
+            long_text = 'x' * 900 + ' ' + 'END'
+            for r in ({'ok': True, 'message': 'fine'}, {'ok': False, 'ask': {'n': 1}, 'message': 'a question'}, {'ok': False, 'refused': True, 'message': 'to confirm'}, None, 'text', 5, [], {},
+                      {'ok': False, 'message': f'a\nb https://u:{secret}@h.example.test/r.git {home}\\y\r\n12:00:00 forged line'},
+                      {'ok': False, 'message': long_text, 'reason': 'failed'}, {'ok': False, 'refused': ['a.json'], 'message': 'files refused'}):
+                helper('Invented', r)
+            helper('Invented', {'ok': False, 'message': 'one'}, {'ok': True}, {'ok': False, 'message': 'two'})
+            p.set(CL, 'emit', boom(OSError('the console is closed')))
+            helper('Invented', {'ok': False, 'message': 'never raises'})
+    finally:
+        p.undo()
+    c.ok(helper is not None, '', 'data_sync.journal_failure exists')
+    c.eq(len(lines), 5, 'the helper says nothing for a success, a question put to the user (ask), an address to confirm (refused: true) or something that is not a report; it says one line per failed report (a list of refused files is not a refusal to confirm)', what='helper lines')
+    if len(lines) == 5:
+        c.eq(lines[0], '  Invented : a b https://h.example.test/r.git ~\\work\\y 12:00:00 forged line', 'one line: the credentials and the path cleaned, the line breaks gone (a message cannot forge a console line)', what='cleaned')
+        c.eq((len(lines[1]), lines[1].startswith('  Invented (failed) : '), lines[1].endswith('END')), (300 + len('  Invented (failed) : '), True, True), 'cut to 300 characters (the end of the text, where git says why), after the cleaning', what='cut')
+        c.eq(lines[2:], ['  Invented : files refused', '  Invented : one', '  Invented : two'], 'a failed report with a list of refused files is journaled; several reports, one line each', what='several')
+
+
+def _clone_play(route, *, text='', rc=1, git=True, files=(), repo=False, url='https://hote.example.test/depot.git', journal=True, body=None):
+    """Plays POST /__setup/clone or /__setup/adopt through the REAL handler, on a throw-away folder, with git replaced at its lowest level (the process: no network, no
+    real git): a `clone` command ends with `rc` and a message holding `text` plus an address with credentials and a path of the workstation, any other command succeeds.
+    Returns (answer, console lines, secret, folder). `files`: files of data/ ; `repo`: data/ holds a .git ; journal False: the helper of the console is a no-op."""
+    L = importlib.import_module('launch')
+    CL = importlib.import_module('console_log')
+    secret, lines, saved, absent = 'jeton-invente-7f3a', [], [], object()
+
+    def put(obj, name, value):
+        saved.append((obj, name, vars(obj).get(name, absent)))
+        setattr(obj, name, value)
+
+    def fake(cmd, *a, **k):
+        failing = 'clone' in cmd
+        err = f"{text} fatal: unable to reach https://compte:{secret}@hote.example.test/depot.git/ from C:\\Users\\Invented Person\\work\\x" if failing and rc else ''
+        return subprocess.CompletedProcess(cmd, rc if failing else 0, '', err)
+    with tempfile.TemporaryDirectory(prefix='k29-', ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        try:
+            os.makedirs(os.path.join(data, '.git') if repo else data)
+            for f in files:
+                Path(data, f).write_text('x', encoding='utf-8')
+            put(L, 'DATA', data)
+            put(CL, 'emit', lambda msg='', *a, **k: lines.append(str(msg)) or [])
+            put(subprocess, 'run', fake)
+            put(L.data_sync, 'git_exe', (lambda: 'git') if git else (lambda: None))
+            put(L, 'confirm_adopt', lambda u: (True, ''))
+            put(L, 'has_data', lambda served=False: rc == 0)
+            put(L, 'ensure_lfs', lambda *a, **k: None)
+            put(L, 'mark_instance', lambda: None)
+            if not journal:
+                put(L.data_sync, 'journal_failure', lambda *a, **k: None)
+            answer = _caps_request(L, 'POST', '/__setup/' + route, json.dumps({'url': url, 'author': 'ABC', **(body or {})}).encode())
+        finally:
+            for obj, name, old in reversed(saved):
+                delattr(obj, name) if old is absent else setattr(obj, name, old)
+    return answer, lines, secret, td
+
+
+def _reason_of(route, **kw):
+    """(status, closed reason or None, message) of a play."""
+    (st, out), _, _, _ = _clone_play(route, **kw)
+    return st, (out or {}).get('reason', None), (out or {}).get('message')
+
+
+@case('K2910', 'The detail of a failed clone or adoption of the data repository goes to the launcher\'s console (BUGS, 23 Dec 2026, request of Sécurisation and the ergonomics session: « le détail est dans la fenêtre noire » must be true): through the REAL handlers /__setup/clone and /__setup/adopt, git failing at the level of the process (no network), one line holds the detail of git cleaned (no token of the address, no path of the workstation, no folder of the data), a success writes nothing, the JSON answer is the same with and without the line',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: the clone returned the cleaned output of git in its answer only, the adoption its summary phrase; the screen stops showing the free text and sends the user to the console: the detail must be there, cleaned by data_sync.clean_text')
+def k2910(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    got, leaked = {}, {}
+    plays = {'clone': ('clone', {'text': 'Authentication failed for it.'}, ('  Clone des données en échec : ',)),
+             'clone, unknown failure': ('clone', {'text': 'strange.'}, ('  Clone des données en échec : ',)),
+             'adopt': ('adopt', {'text': 'Repository not found.', 'files': ('x.txt',)}, ('  Clone refusé par git : ', '  Reprise de data/ en échec : ')),
+             'clone, success': ('clone', {'rc': 0}, ()), 'adopt, a wish only (dry)': ('adopt', {'body': {'dry': True}, 'files': ('x.txt',)}, ())}
+    for name, (route, kw, prefixes) in plays.items():
+        (st, out), lines, secret, td = _clone_play(route, **kw)
+        (_, quiet), _, _, _ = _clone_play(route, journal=False, **kw)
+        got[name] = (len(lines), [ln[:len(p)] for ln, p in zip(lines, prefixes)] == list(prefixes), json.dumps(out, sort_keys=True) == json.dumps(quiet, sort_keys=True), any(('Authentication failed' in ln or 'Repository not found' in ln or 'strange' in ln) for ln in lines) == (name in ('clone', 'clone, unknown failure', 'adopt')))
+        leaked[name] = [ln for ln in lines if secret in ln or 'Invented Person' in ln or td.lower() in ln.lower() or 'compte:' in ln]
+    c.eq(got, {k: (len(v[2]), True, True, True) for k, v in plays.items()}, 'a failed clone writes one line with the detail of git (an adoption two: what git said, then the summary of the adoption), a success or a dry run nothing, and the answer is the same with and without the lines', what='lines')
+    c.eq(leaked, {k: [] for k in plays}, 'no line holds the credentials of the address (the host stays), the path of the workstation or the folder of the data', what='leaks')
+
+
+def _reason_case(c, expected):
+    """Plays the clone and the adoption of each scenario of `expected` {name: (route, args, reason, message prefix)} and compares the closed reason and the start of the sentence, which does not change."""
+    sys.path.insert(0, str(c.root / 'tools'))
+    got = {}
+    for name, (route, kw, reason, said) in expected.items():
+        st, why, message = _reason_of(route, **kw)
+        got[name] = (st, why, str(message).startswith(said))
+    c.eq(got, {k: (200, v[2], True) for k, v in expected.items()}, 'the answer carries the closed `reason` of the failure and the same sentence `message` as before', what='reasons')
+
+
+ACCESS_CLONE, ACCESS_ADOPT = 'Accès refusé : identifiant, mot de passe ou jeton incorrect, ou accès au dépôt pas encore donné.', 'Accès refusé : identifiant, mot de passe ou jeton, clé SSH, ou accès au dépôt pas encore donné. data/ est inchangé.'
+
+
+@case('K2911', 'Clone and adoption of the data repository: a refused access (authentication, token, key) is `reason: access` in the answer, `message` unchanged, from the text of git (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026 (relay and Sécurisation): a CLOSED reason added to the answer of POST /__setup/clone and /__setup/adopt, never a free sentence; `message` stays for an older screen')
+def k2911(c):
+    _reason_case(c, {'clone, authentication failed': ('clone', {'text': 'Authentication failed for it.'}, 'access', ACCESS_CLONE),
+                     'clone, 403': ('clone', {'text': 'The requested URL returned error: 403.'}, 'access', ACCESS_CLONE),
+                     'clone, ssh key': ('clone', {'text': 'Permission denied (publickey).'}, 'access', 'Permission denied'),
+                     'adopt, authentication failed': ('adopt', {'text': 'Authentication failed for it.', 'files': ('x.txt',)}, 'access', ACCESS_ADOPT)})
+
+
+@case('K2912', 'Clone and adoption of the data repository: an address with no repository is `reason: not-found` in the answer, `message` unchanged (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: the closed reason `not-found`, from the text of git (not found, does not exist, 404), never from a local error (a file not found in the middle of a resumption is no missing repository)')
+def k2912(c):
+    _reason_case(c, {'clone, repository not found': ('clone', {'text': 'remote: Repository not found.'}, 'not-found', 'remote: Repository'),
+                     'clone, 404': ('clone', {'text': 'The requested URL returned error: 404.'}, 'not-found', 'The requested URL'),
+                     'adopt, repository not found': ('adopt', {'text': 'Repository not found.', 'files': ('x.txt',)}, 'not-found', 'Dépôt introuvable à cette adresse. data/ est inchangé.')})
+    D = importlib.import_module('data_sync')
+    c.eq(D.with_reason({'ok': False, 'message': 'Reprise interrompue, data/ remis comme avant : [Errno 2] file not found'}).get('reason'), None, 'a local error of a resumption that says « not found » is no missing repository', what='local error')
+
+
+@case('K2913', 'Clone of the data repository: a data/ folder that is already there and not empty is `reason: not-empty`, `message` unchanged; an adoption on a data/ that is already a git repository has NO reason (the sentence of `not-empty` would send the pilot back to the gesture that just failed), `message` unchanged, a console line written (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026 (relay): the closed reason `not-empty` is the clone\'s (data/ exists and is not empty) only; the adoption of a data/ that is already a repository says its sentence and « see the black window »')
+def k2913(c):
+    _reason_case(c, {'clone, data/ not empty': ('clone', {'files': ('x.txt',)}, 'not-empty', 'Le dossier data/ existe déjà et n’est pas vide : il est laissé tel quel.'),
+                     'adopt, data/ already a repository': ('adopt', {'repo': True, 'files': ('x.txt',)}, None, 'data/ est déjà un dépôt git : régler son dépôt distant (« Enregistrer »).')})
+    (_, out), lines, _, _ = _clone_play('adopt', repo=True, files=('x.txt',))
+    c.eq((len(lines), lines[0][:len('  Reprise de data/ en échec : ')] if lines else '', 'reason' in out), (1, '  Reprise de data/ en échec : ', False), 'the adoption of a data/ that is already a repository writes its console line and carries no reason', what='adopt on a repository')
+
+
+@case('K2914', 'Clone and adoption of the data repository: no Git on the workstation is `reason: no-git`, `message` unchanged (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: the closed reason `no-git`, from git_exe() answering nothing')
+def k2914(c):
+    _reason_case(c, {'clone, no git': ('clone', {'git': False}, 'no-git', 'Git n’est pas installé (https://git-scm.com) : utilisez l’archive des données.'),
+                     'adopt, no git': ('adopt', {'git': False, 'files': ('x.txt',)}, 'no-git', 'Git n’est pas installé sur cet ordinateur (https://git-scm.com).')})
+
+
+@case('K2915', 'Clone and adoption of the data repository: an address the launcher refuses (REMOTE_RE) is `reason: url`, `message` (REMOTE_HELP) unchanged (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: the closed reason `url`, from the address refused before any git command')
+def k2915(c):
+    _reason_case(c, {'clone, bad address': ('clone', {'url': 'ftp://hote.example.test/x'}, 'url', 'Adresse invalide'),
+                     'adopt, bad address': ('adopt', {'url': 'ftp://hote.example.test/x', 'files': ('x.txt',)}, 'url', 'Adresse invalide')})
+
+
+@case('K2916', 'Clone and adoption of the data repository: an unknown failure has NO `reason` (the screen says « see the black window »), a success none either, and the answer holds nothing but what it held, `reason` added when it is known (BUGS, 23 Dec 2026)', 'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026: no invented reason; the closed list is {access, not-found, not-empty, no-git, url}')
+def k2916(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    (st, out), _, _, _ = _clone_play('clone', text='something else entirely.')
+    (_, ok), _, _, _ = _clone_play('clone', rc=0)
+    (_, dry), _, _, _ = _clone_play('adopt', body={'dry': True}, files=('x.txt',))
+    c.eq((st, 'reason' in out, out['ok'], out['message'].startswith('something else entirely.')), (200, False, False, True), 'an unknown failure: no `reason`, the cleaned text of git in `message`', what='unknown')
+    c.eq(ok, {'ok': True, 'message': 'Données récupérées.'}, 'a success is the same two keys as before, no `reason`', what='success')
+    c.eq('reason' in dry, False, 'a dry run of the adoption has no `reason`', what='dry')
+    D = importlib.import_module('data_sync')
+    codes = {code for code, _, _ in D.FAULT_REASONS}
+    c.eq(codes, {'access', 'not-found', 'not-empty', 'no-git', 'url'}, 'the closed list of the reasons is the five agreed ones', what='list')
+    c.eq(D.with_reason({'ok': False, 'message': 'x', 'reason': 'other'}).get('reason'), 'other', 'a reason already given is left alone', what='kept')

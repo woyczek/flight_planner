@@ -16,9 +16,10 @@ Un passage de synchronisation (run) :
 Essai sans toucher au vrai dépôt : python tools/data_sync.py --essai (dépôt distant et deux copies dans un dossier
 temporaire, modifications croisées, conflits, vérifications).
 """
-import datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_log  # la console du lanceur : le détail d'un échec (journal_failure)
 import data_guard  # .js du pool : format des fichiers de données seulement (jamais de code commité)
 
 # chemins synchronisés (relatifs à data/) ; index régénérés et repère du lanceur exclus ; sia/base : base aéronautique
@@ -116,6 +117,38 @@ def remote_info(data):
     return {'repo': True, 'remote': remote, 'url': url, 'branch': br}
 
 
+def journal_failure(what, *reports, data=''):
+    """Le détail d'un échec à la CONSOLE du lanceur, une ligne par compte rendu : « {what} ({reason}) : {message} » (le motif
+    seulement s'il y en a un). La page ne montre plus le texte libre d'un échec (il peut porter la sortie de git ou le texte
+    d'une exception) : la console est le seul endroit où il reste. Le texte passe par clean_text (ni identifiant d'adresse, ni
+    chemin de ce poste), ses retours à la ligne sont ôtés (un message ne peut pas fabriquer une ligne de console) et seule sa
+    fin est gardée (300 signes : git dit le pourquoi à la fin). Rien n'est dit pour une réussite (ok n'est pas faux), pour une question posée à
+    l'utilisateur (ask) ni pour un changement de dépôt à confirmer (refused vrai) ; ne lève jamais ; la réponse n'est pas touchée."""
+    for r in reports:
+        try:
+            if not isinstance(r, dict) or r.get('ok') is not False or r.get('ask') or r.get('refused') is True:
+                continue
+            why = ' '.join(clean_text(r.get('message') or r.get('cause') or '', data).split())[-300:]
+            reason = ' '.join(clean_text(r.get('reason') or '', data).split())[:40]
+            console_log.emit(f'  {what}{f" ({reason})" if reason else ""} : {why}')
+        except Exception:
+            pass
+
+
+def journaled(what, data_first=True):
+    """Décorateur : le compte rendu d'échec que la fonction rend va aussi à la console (journal_failure) ; il est rendu tel
+    quel. data_first : le premier argument est le dossier des données (il est nettoyé du texte)."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*a, **k):
+            r = fn(*a, **k)
+            journal_failure(what, r, data=a[0] if data_first and a and isinstance(a[0], str) else '')
+            return r
+        return inner
+    return wrap
+
+
+@journaled('Dépôt distant', data_first=False)
 def check_remote(url):
     """Le dépôt répond-il ? git ls-remote, sans question (identifiants, clé SSH) ; rend { ok, message, branches }."""
     url = (url or '').strip()
@@ -145,6 +178,7 @@ def check_remote(url):
     return {'ok': True, 'message': f'Le dépôt répond : {len(branches)} branche(s).', 'branches': branches}
 
 
+@journaled('Dépôt distant')
 def set_remote(data, url, allowed=()):
     """Adresse du dépôt distant de data/ (dépôt distant de la branche, sinon origin, créé au besoin). Seulement vers le
     dépôt actuel ou l'un des dépôts admis (allowed : celui de la configuration, ou celui que l'utilisateur vient de
@@ -1124,6 +1158,7 @@ def _changed_names(data, a, b):
     return [x for x in out.split('\0') if x.strip()]
 
 
+@journaled('Reprise après réécriture en échec')
 def rewritten_plan(data, fetch=True, env=None):
     """Ce que ferait la reprise du nouvel historique, sans rien changer : { ok, rewritten, commits (de ce poste depuis
     l'état commun), files (du pool, reportés), kept (hors du pool : jamais repoussés, gardés dans la référence de
@@ -1154,6 +1189,7 @@ def rewritten_plan(data, fetch=True, env=None):
             'kept': [x for x in files if not in_pool(x)], 'pending': len(pool_changes(data)), 'message': ''}
 
 
+@journaled('Reprise après réécriture en échec')
 def rewritten_resume(data, author, name=''):
     """Geste « Reprendre le nouvel historique » : les fichiers du pool de ce poste commités d'abord ; l'ancienne branche
     gardée dans refs/sog/avant-reecriture-<date> (rien n'est supprimé) ; la branche posée sur l'état commun du nouvel
@@ -1165,7 +1201,7 @@ def rewritten_resume(data, author, name=''):
     if not re.fullmatch(r'[A-Z0-9]{2,5}', author or ''):
         return {'ok': False, 'message': 'Trigramme de l’auteur manquant ou invalide.'}
     who, env = _identity(author, name)
-    plan = rewritten_plan(data, env=env)
+    plan = rewritten_plan.__wrapped__(data, env=env)      # le plan sans sa ligne de console : celle de la reprise dit le même échec une fois
     if not plan.get('ok') or not plan.get('rewritten'):
         return plan
     res = {**plan, 'committed': 0, 'refused': [], 'ref': '', 'moved': 0, 'copied': 0}
@@ -1277,6 +1313,7 @@ def ensure_excludes(data):
         return []
 
 
+@journaled('Synchronisation en échec')
 def run(data, author, name='', gesture=False, decision=None, build=False):
     """Un passage de synchronisation ; rend le compte rendu (ok, committed, received, pushed, conflicts, message). gesture :
     l'utilisateur l'a demandé (bouton « Synchroniser ») — seul ce passage commite aussi les chemins GESTURE_ONLY."""
@@ -1445,8 +1482,33 @@ def _walk(data):
             yield os.path.relpath(os.path.join(root, f), data).replace(os.sep, '/')
 
 
-def _clone_message(log):
-    """Cause lisible d'un clone refusé."""
+# Motif FERMÉ d'un échec de clone ou de reprise (champ `reason` de la réponse, en plus de `message`) : jamais une phrase libre. Chaque motif se lit
+# dans une phrase du lanceur (début du message) ou dans le texte de git (n'importe où, sauf dans l'erreur locale d'une reprise : « not found »
+# d'un fichier n'est pas un dépôt introuvable) ; un échec qui n'entre dans aucun n'a pas de motif (l'écran renvoie à la console du lanceur)
+FAULT_REASONS = (      # (motif, phrase du lanceur, texte de git)
+    ('no-git', r'Git n’est pas installé', ''),
+    ('not-empty', r'Le dossier data/ existe déjà', ''),
+    ('url', r'Adresse (?:invalide|du dépôt de données à préciser)', ''),
+    ('access', r'Accès refusé', r'Authentication failed|could not read Username|\b40[13]\b|terminal prompts disabled|Permission denied|publickey'),
+    ('not-found', r'Dépôt introuvable', r'not found|does not exist|\b404\b'),
+)
+LOCAL_FAULT = r'Reprise interrompue|data/ ne peut pas|Clone impossible'
+
+
+def with_reason(r):
+    """La réponse r d'un clone ou d'une reprise, avec `reason` (FAULT_REASONS) ajouté à l'échec dont le motif est connu ; rien d'ajouté à une réussite ni à un échec
+    inconnu ; `message` et le reste ne sont pas touchés."""
+    text = str(r.get('message') or '')
+    if r.get('ok') is False and 'reason' not in r:
+        for code, phrase, git_text in FAULT_REASONS:
+            if re.match(phrase, text) or (git_text and not re.match(LOCAL_FAULT, text) and re.search(git_text, text, re.I)):
+                return {**r, 'reason': code}
+    return r
+
+
+def _clone_message(log, data=''):
+    """Cause lisible d'un clone refusé ; le texte de git, nettoyé, va aussi à la console du lanceur (la page ne le montre plus)."""
+    journal_failure('Clone refusé par git', {'ok': False, 'message': log}, data=data)
     if re.search(r'Authentication failed|could not read Username|403|401|terminal prompts disabled|Permission denied|publickey', log, re.I):
         return 'Accès refusé : identifiant, mot de passe ou jeton, clé SSH, ou accès au dépôt pas encore donné.'
     if re.search(r'not found|does not exist|Repository not found|404', log, re.I):
@@ -1470,7 +1532,7 @@ def _fresh(data, url, env, auth, backup, res):
     if not ok:
         shutil.rmtree(data, ignore_errors=True)
         os.rename(backup, data)
-        return {**res, 'message': _clone_message(log) + ' data/ est inchangé.'}
+        return {**res, 'message': _clone_message(log, data) + ' data/ est inchangé.'}
     res['branch'] = git(data, 'rev-parse', '--abbrev-ref', 'HEAD')[1]
     name = os.path.basename(backup)
     return {**res, 'ok': True, 'fresh': True, 'backup': name,
@@ -1478,6 +1540,7 @@ def _fresh(data, url, env, auth, backup, res):
                        f'(branche {res["branch"]}).'}
 
 
+@journaled('Reprise de data/ en échec')
 def adopt(data, url, author, env=None, name='', auth=()):
     """data/ existant, pas encore un dépôt (exemples, archive, données saisies), devenu un clone du dépôt url, sans rien
     envoyer : clone sans extraction à côté, son .git posé dans data/, index sur la branche distante (fichiers du poste
@@ -1518,7 +1581,7 @@ def adopt(data, url, author, env=None, name='', auth=()):
     log = (r.stdout + r.stderr).strip()
     if r.returncode or not os.path.isdir(os.path.join(tmp, '.git')):
         shutil.rmtree(tmp, ignore_errors=True)
-        return {**res, 'message': _clone_message(log) + ' data/ est inchangé.'}
+        return {**res, 'message': _clone_message(log, data) + ' data/ est inchangé.'}
     saved, created = [], []  # fichiers du poste copiés avant d'être remplacés ; fichiers ajoutés depuis le dépôt
 
     def keep_original(p):

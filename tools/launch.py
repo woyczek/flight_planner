@@ -252,6 +252,7 @@ def clone(user=None, secret=None, remember=False, url=None):
     if r.returncode != 0 or not has_data():
         if os.path.isdir(DATA) and not os.listdir(DATA):
             os.rmdir(DATA)
+        data_sync.journal_failure('Clone des données en échec', {'ok': False, 'message': log})
         if re.search(r'Authentication failed|could not read Username|403|401|terminal prompts disabled', log, re.I):
             return False, 'Accès refusé : identifiant, mot de passe ou jeton incorrect, ou accès au dépôt pas encore donné.'
         return False, log or 'Échec du clone.'
@@ -2010,7 +2011,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         ok, log = clone((a.get('user') or '').strip(), a.get('secret') or '', bool(a.get('remember')), a.get('url'))
         if ok:
             mark_instance()
-        return self._json({'ok': ok, 'message': log})
+        return self._json(data_sync.with_reason({'ok': ok, 'message': log}))
 
     @route('POST', '/__setup/adopt', public='poste', obj=True)
     def _post_adopt(self, path, body):
@@ -2026,7 +2027,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if any(c in user + secret for c in '\r\n\0'):
             return self._json({'ok': False, 'message': 'Identifiant ou mot de passe invalide (retour à la ligne).'})
         if not data_sync.REMOTE_RE.match(url):
-            return self._json({'ok': False, 'message': data_sync.REMOTE_HELP})
+            return self._json(data_sync.with_reason({'ok': False, 'message': data_sync.REMOTE_HELP}))
         # needsConfirm : autre dépôt que celui de la configuration ; dry : la page le demande avant le clic, rien n'est fait
         need = not data_sync.same_repo(url, data_repo_url())
         if a.get('dry'):
@@ -2052,7 +2053,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 index_availability()
                 index_users()
         sync_status_reset()
-        return self._json({**r, 'needsConfirm': need})
+        return self._json(data_sync.with_reason({**r, 'needsConfirm': need}))
 
     @route('POST', '/__setup/upload', public='poste')
     def _post_upload(self, path, body):
@@ -4255,6 +4256,7 @@ def update_target(a):
     return t if isinstance(t, str) and suite_update.SHA.match(t) else None
 
 
+@data_sync.journaled('Mise à jour de la suite en échec', data_first=False)
 def update_suite(channel, want=''):
     """« Mettre à jour » (POST /__setup/update) : refusé (reason 'busy') pendant un travail du module Données ou une
     synchronisation de data/, l'extraction changeant tools/ alors qu'un sous-processus peut encore en importer un module
