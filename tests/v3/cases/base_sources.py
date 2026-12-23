@@ -5288,3 +5288,29 @@ def k2448(c):
     c.ok(KEY not in shown and KEY not in err.getvalue(), 'key in an answer or on the console', 'the value sent to secrets_save is in no answer and not on the console')
 
 
+
+
+
+@case('K2493', 'ALPHA 7 (Frame, 23 Dec 2026): the answers of the IVAO sign-in that carry an English sentence of service carry the CODE of the closed list beside it — a discovery that does not answer is `network`, a token that is not one is `invalid` — and the answer that the screen treats by its status (409, « no IVAO application here ») carries none; nothing else changes in them',
+      'K', static=True, tags=('launcher',),
+      rule='V3 Frame, 23 Dec 2026: « donne un `code` aux réponses de ivao/oauth qui n\'en ont pas, sauf le 409 : l\'écran le traite à part, par le statut »')
+def k2493(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    saved = (L.ivao_oauth_cfg, L.ivao_oidc_meta)
+    got = {}
+    try:
+        L.ivao_oauth_cfg = lambda: None
+        got['no application'] = L.ivao_oauth_start('dev', 'http://127.0.0.1:8000/x')
+        L.ivao_oauth_cfg = lambda: ('id', 'secret', 'https://api.example.test')
+
+        def down(*a, **k):
+            raise OSError('simulated: no network')
+        L.ivao_oidc_meta = down
+        got['discovery'] = L.ivao_oauth_start('dev', 'http://127.0.0.1:8000/x')
+        got['token'] = L.ivao_oauth_revoke('x')
+    finally:
+        L.ivao_oauth_cfg, L.ivao_oidc_meta = saved
+    c.eq({k: (v.get('status'), v.get('code')) for k, v in got.items()}, {'no application': (409, None), 'discovery': (502, 'network'), 'token': (400, 'invalid')},
+         'the discovery that does not answer is `network` (502), a token that is not one `invalid` (400); the 409 stays without a code (the screen reads its status)', what='ivao oauth codes')

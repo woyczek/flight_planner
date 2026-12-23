@@ -2306,14 +2306,14 @@ def ivao_oauth_start(device, redirect):
     try:
         meta = ivao_oidc_meta(cfg[2])
     except (OSError, ValueError) as e:
-        return {'ok': False, 'status': 502, 'message': f'IVAO discovery: {outbound.reason(e)}'}
+        return {'ok': False, 'status': 502, 'code': 'network', 'message': f'IVAO discovery: {outbound.reason(e)}'}
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     state = secrets.token_urlsafe(24)
     now = time.time()
     pend = {k: v for k, v in _ivao_oidc['pending'].items() if now - v['at'] < IVAO_STATE_TTL}
     if len(pend) >= 100 or sum(1 for v in pend.values() if v['device'] == device) >= 3:  # 100 en tout, 3 par appareil
-        return {'ok': False, 'status': 429, 'message': 'too many sign-ins in progress'}
+        return {'ok': False, 'status': 429, 'code': 'network', 'message': 'too many sign-ins in progress'}
     pend[state] = {'verifier': verifier, 'device': device, 'redirect': redirect, 'at': now}
     _ivao_oidc['pending'] = pend
     q = urllib.parse.urlencode({'response_type': 'code', 'client_id': cfg[0], 'redirect_uri': redirect, 'scope': IVAO_SCOPE,
@@ -2377,7 +2377,7 @@ def ivao_oauth_revoke(token):
     client_secret_basic) : { ok, revoked } ; revoked faux sans point de révocation ou s'il refuse — l'appareil efface quand
     même son jeton et dit au pilote de retirer l'accès dans son compte IVAO."""
     if not isinstance(token, str) or not 8 <= len(token) <= 4096:
-        return {'ok': False, 'status': 400, 'message': 'token expected'}
+        return {'ok': False, 'status': 400, 'code': 'invalid', 'message': 'token expected'}
     cfg = ivao_oauth_cfg()
     if not cfg:
         return {'ok': True, 'revoked': False}
@@ -3222,7 +3222,7 @@ def secrets_test(service):
         try:
             ivao_oidc_meta(cfg[2])
         except (OSError, ValueError) as e:
-            return {'ok': False, 'error': f'IVAO discovery: {outbound.reason(e)}'}
+            return {'ok': False, 'error': f'IVAO discovery: {outbound.reason(e)}', 'code': 'network'}
         return {'ok': True}
     if service != 'ivao':
         return {'ok': False, 'error': 'service sans clé à tester'}
