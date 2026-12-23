@@ -2915,7 +2915,10 @@ def _terrarium_png(metres=300):
       rule='Simplification after D86 / D87 (31 Oct 2026), SPEC § 8.3: the profile is built first without the relief (the cells’ MORA, « Relief unavailable » while nothing has arrived) and drawn; no wait for a tile holds the building back; when the tiles are read the profile is made again with the relief and replaces it; one writer of the profile (showProf)')
 def d93(c):
     held = []
-    c.page.route(re.compile(r'.*elevation-tiles.*'), lambda r: held.append(r))   # held: the requests hang until released below
+    png = _terrarium_png(300)
+    released = []
+    # held: the requests hang until released below (ONE handler for the whole case: unrouting a route that holds a request would send that request to the network)
+    c.page.route(re.compile(r'.*elevation-tiles.*'), lambda r: r.fulfill(status=200, content_type='image/png', body=png) if released else held.append(r))
     c.open('maps', docs=fdocs(flight()), flight=False, airfields=True, wait=False)
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
@@ -2926,9 +2929,7 @@ def d93(c):
     c.ok(norm(row(c, 'noTerrain')) in norm(st['notes']), st['notes'][:160], '« Relief unavailable » while nothing has arrived')
     c.ok(len(held) > 0, f'{len(held)} tile requests held', 'the relief was asked')
     # the tiles arrive: the profile is completed with the relief, the note goes
-    png = _terrarium_png(300)
-    c.page.unroute(re.compile(r'.*elevation-tiles.*'))
-    c.page.route(re.compile(r'.*elevation-tiles.*'), lambda r: r.fulfill(status=200, content_type='image/png', body=png))
+    released.append(True)
     for r in held:
         try:
             r.fulfill(status=200, content_type='image/png', body=png)
