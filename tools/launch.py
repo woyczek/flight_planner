@@ -3405,6 +3405,18 @@ BATCH_MAX = 5000  # changements par lot
 # page, une image vectorielle ni un XML, que le navigateur exécuterait servis de la même origine que /__setup/
 DATA_WRITE_EXT = ('.json', '.yaml', '.yml', '.md', '.txt', '.csv', '.geojson', '.fms', '.js')
 WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?', re.I)
+# audit de sécurité n° 1 : le lot n'écrit que dans les dossiers de documents (liste fermée, orthographe exacte : Windows lit « Local » comme « local »),
+# jamais dans local/, weather/, _conflits/… ; sia/ seulement base/ et vfr/ ; aucun composant « ~chiffre » (nom court 8.3 : GIT~1 est .git)
+BATCH_ROOTS = frozenset(('pilot', 'planner', 'missions', 'cr', 'airline', 'aircraft', 'registry', 'references', 'proc', 'proc-seen', 'AircraftDB', 'pelicandromes', 'hydro',
+                         'helistations', 'scoop', 'utilisateurs', 'disponibilites', 'atc', 'odv', 'config', 'route', 'lab'))
+
+
+def batch_path_ok(rel):
+    """Chemin (déjà accepté par data_file) que le lot du frame a le droit de poser ou de supprimer : premier dossier de BATCH_ROOTS (ou sia/base, sia/vfr),
+    rien d'exclu de l'arbre (FRAME_SKIP, testé en minuscules), aucun nom court 8.3."""
+    parts = rel.split('/')
+    top = parts[0] in BATCH_ROOTS or (parts[0] == 'sia' and len(parts) > 2 and parts[1] in ('base', 'vfr'))
+    return len(parts) > 1 and top and not any(re.search(r'~\d', x) for x in parts) and not FRAME_SKIP.search(rel.lower())
 
 
 def data_file(rel):
@@ -3444,7 +3456,7 @@ def frame_batch(a):
             # chemin pris tel quel, jamais normalisé : un chemin qu'il faudrait normaliser est refusé (data_file)
             rel = c.get('path') if isinstance(c.get('path'), str) else ''
             full = data_file(rel)
-            if not full or rel.startswith('.') or '/.' in rel or FRAME_SKIP.search(rel):
+            if not full or rel.startswith('.') or '/.' in rel or FRAME_SKIP.search(rel) or not batch_path_ok(rel):
                 return {'ok': False, 'message': f'chemin refusé : {str(c.get("path"))[:200]}', 'path': rel}, 400
             text = c.get('text')
             if text is not None and rel.startswith('pilot/ANON/'):

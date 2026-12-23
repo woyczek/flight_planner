@@ -5315,3 +5315,71 @@ def k2493(c):
     c.ok('simulated' not in json.dumps(got) and 'OSError' not in json.dumps(got) and 'URLError' not in json.dumps(got), json.dumps(got)[:200], 'the answer of a discovery that fails carries a constant sentence, never the reason of the failure (the console has it)')
     c.eq({k: (v.get('status'), v.get('code')) for k, v in got.items()}, {'no application': (409, None), 'discovery': (502, 'network'), 'token': (400, 'invalid')},
          'the discovery that does not answer is `network` (502), a token that is not one `invalid` (400); the 409 stays without a code (the screen reads its status)', what='ivao oauth codes')
+
+
+@case('K2540', 'Security audit of tools/launch.py, n° 1 (BLOCKING, 23 Dec 2026): POST /__setup/batch, through the REAL handler on a throwaway data folder — a device writes or deletes only where the batch is meant to write: `Local/x`, `LOCAL/x`, `local/x`, `GIT~1/x`, `Local/personal_use.json`, `Local/xplane.json`, `x/../Local/y`, `local./x` (and the other excluded folders in any case, a name not in the list) are refused (400) with a text AND with `text: null`, the folder is left as it was; the paths the frame writes today are still accepted, and a deletion of one still deletes',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of launch.py (23 Dec 2026), n° 1: « FRAME_SKIP est sensible à la casse, et le test porte sur le chemin brut, alors que Windows ignore la casse … avec text: null, il supprime n\'importe quel fichier de data/local/ … alias 8.3 possible (GIT~1/HEAD) ». Fix: the path is tested in lower case against the excluded folders, no component carries `~digit`, the first folder is one of a closed list')
+def k2540(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    seen = []
+
+    class Fake:
+        _lan = lambda self: True
+        _relay = lambda self: False
+        headers = {}
+
+        def _json(self, out, code=200):
+            seen.append((code, out))
+
+    def tree(root):
+        out = {}
+        for dp, dn, fn in os.walk(root):
+            for d in dn:
+                out[os.path.relpath(os.path.join(dp, d), root)] = None
+            for f in fn:
+                with open(os.path.join(dp, f), 'rb') as fh:
+                    out[os.path.relpath(os.path.join(dp, f), root)] = fh.read()
+        return out
+
+    def send(path, text):
+        seen.clear()
+        L.Setup._post_batch(Fake(), '/__setup/batch', json.dumps({'parent': L.frame_tree()[0], 'author': 'XYZ', 'message': 'x', 'changes': [{'path': path, 'text': text}]}).encode())
+        return seen[-1]
+    saved = (L.DATA, dict(L._frame_memo))
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            L.DATA = os.path.join(tmp, 'data')
+            for rel, text in (('local/personal_use.json', '{"on":true}'), ('local/xplane.json', '{}'), ('local/x.json', 'keep'), ('weather/w.json', 'w'),
+                              ('sia/raw.json', 'r'), ('_conflits/c.json', 'c'), ('pilot/ABC/flight.json', '{"a":1}')):
+                os.makedirs(os.path.dirname(os.path.join(L.DATA, rel)), exist_ok=True)
+                with open(os.path.join(L.DATA, rel), 'w', encoding='utf-8') as f:
+                    f.write(text)
+            before = tree(L.DATA)
+            bad = ['Local/x.json', 'LOCAL/x.json', 'local/x.json', 'GIT~1/x.json', 'Local/personal_use.json', 'Local/xplane.json', 'x/../Local/y.json', 'local./x.json',
+                   'WEATHER/w.json', 'weather/w.json', 'sia/raw.json', 'SIA/raw.json', 'SIA/base/x.json', '_CONFLITS/c.json', '_conflits/c.json', '_AVANT~1/c.json', 'pilot/_Conflits/c.json',
+                   'pilot/PROGRA~1/x.json', 'pilot/ABC/x~1.json', 'pilot/ABC/_INDEX.json', 'Pilot/ABC/x.json', 'zzz/x.json', 'x.json', '.git/HEAD', '.GIT/HEAD', 'pilot/.git/x.json']
+            got = {}
+            for p in bad:
+                for text in ('{"x":1}', None):
+                    got[(p, text is None)] = send(p, text)[0]
+            c.eq({k: v for k, v in got.items() if v != 400}, {}, 'every excluded or unknown path is refused (400), written or deleted', what='refused')
+            after = tree(L.DATA)
+            c.eq(sorted(k for k in set(before) | set(after) if before.get(k, 0) != after.get(k, 0)), [], 'the throwaway data folder is exactly as it was', what='tree')
+            # the paths the frame writes today are still accepted
+            good = ['pilot/ABC/current_flight.json', 'pilot/ABC/signalements/a.json', 'missions/m1/map.json', 'missions/affectations.json', 'airline/settings.json', 'airline/fleet.json', 'airline/map_profiles.json',
+                    'aircraft/sheets/a.json', 'planner/flight_performance_database_merged.fpdb.json', 'cr/reports/2026/id.json', 'utilisateurs/ABC.json', 'disponibilites/ABC/2026-W43.json',
+                    'disponibilites/ABC.json', 'config/centre.json', 'AircraftDB/aircraft_db.json', 'sia/base/fr/2026-10-29/airports.json', 'sia/vfr/LFXC.json', 'proc/manual/x.json', 'proc/local/x.json',
+                    'proc-seen/x.json', 'references/fleet.json', 'registry/x.json', 'scoop/x.json', 'hydro/x.json', 'helistations/x.json', 'pelicandromes/x.json', 'atc/2026-W43.json', 'odv/2026-W43.json',
+                    'route/index.json', 'lab/x.json']
+            codes = {p: send(p, '{}\n')[0] for p in good}
+            c.eq({k: v for k, v in codes.items() if v != 200}, {}, 'the paths of the documents the frame writes (pilot, missions, airline, aircraft, planner, cr, V2 folders, sia/base and sia/vfr…) are accepted', what='accepted')
+            c.ok(all(os.path.isfile(os.path.join(L.DATA, *p.split('/'))) for p in good), '', 'and written')
+            c.eq(send('pilot/ABC/current_flight.json', None)[0], 200, 'a deletion of a data file is accepted', what='delete')
+            c.ok(not os.path.exists(os.path.join(L.DATA, 'pilot', 'ABC', 'current_flight.json')), '', 'and deletes it')
+    finally:
+        L.DATA = saved[0]
+        L._frame_memo.clear()
+        L._frame_memo.update(saved[1])
