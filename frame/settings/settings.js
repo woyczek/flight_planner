@@ -264,6 +264,9 @@
       'Sicherung übernommen: {a} hinzugefügt, {u} aktualisiert, {k} unverändert behalten, {c} Konflikt(e).',
       'Copia retomada: {a} añadido(s), {u} actualizado(s), {k} conservado(s) tal cual, {c} conflicto(s).'
     ],
+    skipped: ['{n} élément(s) du fichier non repris.', '{n} item(s) of the file not taken.',
+      '{n} Element(e) der Datei nicht übernommen.', '{n} elemento(s) del fichero no retomado(s).'
+    ],
     badFile: ['Ce fichier n’est pas une sauvegarde d’appareil SOG.', 'This file is not a SOG device backup.',
       'Diese Datei ist keine SOG-Gerätesicherung.', 'Este fichero no es una copia de dispositivo SOG.'
     ],

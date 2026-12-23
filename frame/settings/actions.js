@@ -88,12 +88,17 @@
       k: bytes(d.counts.bytes, c.t, c.lang)
     }), 'ok');
   }
+  /** La phrase des éléments du fichier que la reprise n'a pas pris (chemin hors des préfixes que ce poste écrit, forme refusée, document trop gros) : jamais une reprise à moitié sans le dire ; rien s'il n'y en a pas. */
+  const skippedSay = (c, r) => r.skipped > 0 ? ` ${window.SogSettingsKit.agreeT(c.t)(T.skipped, {
+    n: r.skipped
+  })}` : '';
   /** Reprend une sauvegarde (FrameData.load) : fusion par défaut (rien d'ici n'est perdu), remplacement sur demande,
    *  chacun après une question qui dit ce qu'il fait. */
   async function importDevice(c, file, mode = 'merge') {
     let d = null;
     try {
-      d = JSON.parse(await file.text());
+      d = file.size > 64 * 1048576 ? null : JSON.parse(await file
+        .text()); // le plafond du fichier est vérifié avant de le lire (FrameData.load a le même)
     } catch {
       /* illisible */
     }
@@ -137,7 +142,7 @@
       u: r.updated,
       k: r.kept,
       c: r.conflicts
-    }), 'ok');
+    }) + skippedSay(c, r), 'ok');
     // SOG-0875 : le remplacement dit où est l'ancien état (archive datée) et en donne l'export, dans la forme de l'export (reprenable par « Importer ») ; la note ne dit que
     // ce qui est arrivé : les écritures en attente et les conflits seulement s'il y en a, la date dans l'écriture de la langue, l'heure à la minute
     const dayOf = P.cards.dayOf,
@@ -151,7 +156,7 @@
       c: r.conflicts
     }) : '') + (r.archive ? say(T.replacedArchive, {
       t: when
-    }) : c.t(T.replacedEnd)), 'ok', r.archive ? {
+    }) : c.t(T.replacedEnd)) + skippedSay(c, r), 'ok', r.archive ? {
       action: {
         label: c.t(T.archiveExport),
         run: () => exportArchive(c, r.archive)

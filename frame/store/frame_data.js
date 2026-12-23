@@ -471,6 +471,8 @@
   const reads = []; // { prefix, policy }
   const rules = []; // { prefix, rule }
   const caches = []; // préfixes écrits en politique « cache » (documents locaux, jamais synchronisés)
+  const writable =
+    new Set(); // TOUS les préfixes d'écriture déclarés (modules, cadre, aerodb) : la liste fermée de ce que CE poste écrit ; load n'en reprend pas d'autre
   /** Politique d'un chemin : 'document' ou 'reference' (préfixe déclaré le plus long), null s'il n'est lu par aucun
    *  module monté (pas tiré). */
   const policyOf = path => reads.filter(r => under(path, r.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0]?.policy ||
@@ -501,11 +503,13 @@
    *  (leur meta.writes), car une écriture en attente envoyée après un rechargement où le module n'est pas monté serait sinon fusionnée par « record » (le tableau entier, le plus
    *  récent gagne : une ligne disparaît). Un préfixe déjà déclaré garde sa règle (préfixe partagé : celle du premier qui le déclare). */
   function declareRules(writes) {
-    for (const w of [].concat(writes || []))
+    for (const w of [].concat(writes || [])) {
+      if (typeof(w?.prefix ?? w) === 'string') writable.add(w?.prefix ?? w); // la liste fermée de load, connue sans monter le module
       if (w && typeof w === 'object' && w.merge && typeof w.prefix === 'string' && !rules.some(r => r.prefix === w.prefix)) rules.push({
         prefix: w.prefix,
         rule: ruleFrom(w.merge)
       });
+    }
   }
   // SOG-0443 : le premier passage de synchronisation attend que les règles de tous les modules soient là (au plus 5 s : un module qui ne se charge pas ne bloque rien)
   let rulesReady = Promise.resolve();
@@ -2436,6 +2440,17 @@
     ARCHIVE_KEEP = 3;
   // SOG-0885 : les documents de l'appareil complétés champ par champ par un remplacement (le trigramme, l'accès : usages d'échange)
   const FIELDWISE = ['device/identity.json', 'device/usages.json'];
+  // SOG (audit du 23 déc. 2026) : ce qu'une sauvegarde peut reprendre. Un chemin du fichier n'est repris que s'il est de forme fermée (lettres, chiffres, « _ . - / » et espace ; ni « .. »,
+  // ni « / » initial, ni segment vide, ni segment « .git* » ; moins de 1024 signes) ET sous un préfixe d'écriture DÉCLARÉ ici (writable) : jamais data_tree.js, references/, AircraftDB/, .github/ (ce que le
+  // dépôt partagé sert à la V2). Les plafonds (le fichier, un document, le nombre d'éléments) sont mes bornes, non mesurées : au-delà, le fichier entier est refusé ou le document écarté, et DIT (r.skipped).
+  const IMPORT_MAX = {
+    file: 64 * 1048576,
+    doc: 16 * 1048576,
+    items: 20000
+  };
+  const pathShape = p => p.length > 0 && p.length < 1024 && /^[\p{L}\p{N}_./ -]+$/u.test(p) && !p.startsWith('/') && p.split('/').every(
+    s => s !== '' && s !== '.' && s !== '..' && !/^\.git/i.test(s));
+  const takable = p => pathShape(p) && [...writable].some(w => under(p, w));
   const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
@@ -2520,14 +2535,23 @@
    *  de l'appareil, base de référence : copie directe), une écriture en attente d'ici l'emporte toujours ; les réglages
    *  de l'appareil (device/ : usages, identité, niveau) ne sont jamais repris (une sauvegarde restaure des données, pas
    *  le transport ni l'identité de cet appareil) ; mode 'replace' : copies, file et conflits de cet appareil remplacés
-   *  par ceux de la sauvegarde, device/ compris (jamais de jeton : il n'est pas dans la sauvegarde). Rend { added,
+   *  par ceux de la sauvegarde, device/ compris (jamais de jeton : il n'est pas dans la sauvegarde). Rend { skipped (éléments du fichier non repris : chemin hors des préfixes déclarés ici ou de forme refusée, document trop gros), added,
    *  updated, kept, pending, conflicts, device (fichiers device/ laissés de côté) }. */
   async function load(input, {
     mode = 'merge'
   } = {}) {
+    if ((input instanceof Blob ? input.size : typeof input === 'string' ? input.length : 0) > IMPORT_MAX.file) throw new Error(
+      'frame/store: the file is over the size ceiling');
     const src = typeof input === 'string' ? JSON.parse(input) : input instanceof Blob ? JSON.parse(await input.text()) : input;
     if (src?.format !== EXPORT || !Array.isArray(src.docs)) throw new Error('frame/store: not a device export (sog-frame-export/1)');
+    // tout le fichier est vérifié AVANT la moindre écriture : le nombre d'éléments, puis chacun (forme du chemin, préfixe déclaré, taille) ; ce qui n'est pas repris est compté
+    const raw = [src.docs, src.pending || [], src.conflicts || []];
+    if (!raw.every(Array.isArray) || raw.reduce((n, l) => n + l.length, 0) > IMPORT_MAX.items) throw new Error(
+      'frame/store: the file holds too many items');
+    if (!writable.size) throw new Error(
+      'frame/store: no write prefix is declared yet'); // le cadre n'a pas fini de démarrer : rien n'est repris
     const r = {
+      skipped: 0,
       added: 0,
       updated: 0,
       kept: 0,
@@ -2535,11 +2559,14 @@
       conflicts: 0,
       device: 0
     };
-    let docs = src.docs.filter(d => d && typeof d.path === 'string' && typeof d.text === 'string' && saved(d.path)),
-      pend = (src.pending || []).filter(p => p && typeof p.path === 'string' && (typeof p.text === 'string' || p.text === null) &&
-        saved(p.path)),
-      confl = (src.conflicts || []).filter(c => c && typeof c.path === 'string');
+    const big = x => typeof x.text === 'string' && x.text.length > IMPORT_MAX.doc,
+      ok = x => !!x && typeof x.path === 'string' && takable(x.path) && !big(x);
+    let docs = src.docs.filter(d => ok(d) && typeof d.text === 'string' && saved(d.path)),
+      pend = raw[1].filter(p => ok(p) && (typeof p.text === 'string' || p.text === null) && saved(p.path)),
+      confl = raw[2].filter(ok);
     const paths = [];
+    // ce que le fichier porte et qui n'est pas repris (à part device/ en fusion, mis de côté exprès : r.device) : compté, dit par l'écran
+    const total = raw.reduce((n, l) => n + l.length, 0);
     if (mode !== 'replace') {
       // fusion : device/ laissé de côté (les usages d'un autre appareil changeraient le transport de celui-ci)
       const n = docs.length + pend.length;
@@ -2547,6 +2574,7 @@
       pend = pend.filter(p => !under(p.path, 'device/'));
       r.device = n - docs.length - pend.length;
     }
+    r.skipped = total - docs.length - pend.length - confl.length - r.device;
     if (mode === 'replace') {
       // SOG-0875 : l'état d'ici est gardé AVANT d'être remplacé (la V2 copiait les fichiers remplacés dans _avant_restauration/<date>/) ; sans archive, pas de remplacement
       const kept = await archiveDevice();

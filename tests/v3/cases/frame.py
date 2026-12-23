@@ -17225,7 +17225,7 @@ def a472(c):
     c.until("!![...document.querySelectorAll('#fNotes .f-note')].find(n => /remplac/i.test(n.textContent))", what='the final note')
     note = c.js("() => { const n = [...document.querySelectorAll('#fNotes .f-note')].find(x => /remplac/i.test(x.textContent)); const k = n.cloneNode(true); k.querySelectorAll('button').forEach(x => x.remove()); return { text: k.textContent.replace(/\s+/g, ' ').trim(), buttons: [...n.querySelectorAll('button')].map(b => b.textContent.trim()) } }")
     c.ok('archive' in note['text'].lower(), note, 'the final note says where the old state is')
-    c.ok(re.fullmatch(r'Appareil remplacé par la sauvegarde du 02/12/2026 : 1 fichier\. L’ancien état est gardé dans l’archive du \d\d/\d\d/\d{4} à \d\d h \d\d\.', note['text']), note['text'], 'the final note says only what happened: the date of the backup and its files, where the old state is (date and hour to the minute); no zero, no second, nothing the question said')
+    c.ok(re.fullmatch(r'Appareil remplacé par la sauvegarde du 02/12/2026 : 1 fichier\. L’ancien état est gardé dans l’archive du \d\d/\d\d/\d{4} à \d\d h \d\d\. 1 élément du fichier non repris\.', note['text']), note['text'], 'the final note says only what happened: the date of the backup and its files, where the old state is (date and hour to the minute), and the one item of the file that was not taken (the archive the file planted: K2339); no zero, no second, nothing the question said')
     c.ok(any('archive' in b.lower() for b in note['buttons']), note, 'and gives a button to export the archive')
     keys = c.js(_ARCH_KEYS)
     c.eq(len(keys), 1, 'one archive after the replacement', what='archives')
@@ -24100,3 +24100,56 @@ def k2338(c):
     c.ok(got and got.get('access_token') == 'AT-real', str(got)[:80], 'a second return without a new request changes nothing')
 
 
+_STORE_KEYS = "(st) => new Promise(res => { const r = indexedDB.open(FrameData.database); r.onsuccess = () => { const q = r.result.transaction(st).objectStore(st).getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.sort()) } } })"
+
+
+@case('K2339', 'Import (Settings › Backup): a file carrying paths nobody here writes (data_tree.js, references/, AircraftDB/, .github/, « a/../b »), a document of 17 MiB or a file over the ceiling brings nothing in, '
+               'is not taken by halves without saying so (« {n} élément(s) du fichier non repris. »), and what the file carries that this poste writes is taken', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'backup'),
+      rule="Security audit of the browser, 23 Dec 2026 (important, before the tag): FrameData.load in merge mode queued every document of the file as a write to the shared repository under the pilot's token, with no list of paths, no shape and no ceiling: a trapped backup could write data_tree.js or references/*.js, which the V2 executes.")
+def k2339(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!window.FrameData && !!window.FrameData.load && !!document.querySelector('[data-file]')", what='the frame data and the backup card')
+    c.wait(800)
+    doc = lambda path, text='{"a":1}': {'path': path, 'policy': 'document', 'at': 9, 'text': text}
+    trapped = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'docs': [
+        doc('data_tree.js', 'window.x=1'), doc('.github/x'), doc('a/../b'), doc('pilot/../data_tree.js'), doc('references/airports.js', 'x'), doc('AircraftDB/aircraft_db.js', 'x'),
+        doc('pilot/ABC/big.json', '"' + 'x' * (17 * 1048576) + '"'), doc('pilot/ABC/ok.json')],
+        'pending': [{'path': 'references/x.js', 'text': 'x', 'at': '2026-12-02T10:00:00Z'}, {'path': 'pilot/ABC/p.json', 'text': '{"p":1}', 'at': '2026-12-02T10:00:00Z'}],
+        'conflicts': [{'path': 'AircraftDB/aircraft_db.js', 'id': 1, 'base': None, 'ours': 'x', 'theirs': 'y'}]}
+    keys = lambda st: c.js(_STORE_KEYS, st)
+    # the synchronisation empties the queue at once: what is QUEUED is read at the door, every put into the store of the writes waiting
+    c.js("""() => { window.__queued = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'pending' && v && v.path) window.__queued.push(v.path); return put.call(this, v, k) } }""")
+    queued = lambda: sorted(set(c.js('() => window.__queued')))
+    c.eq((keys('pending'), keys('conflicts')), ([], []), 'nothing waits before the import', what='before')
+    note = lambda: norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+    # the gesture of the screen: the file chosen, the question, the answer
+    c.js("document.querySelector('[data-file]').dataset.mode = 'merge'")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(trapped).encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question before merging')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /non repris/.test(n.textContent))", timeout=30000, what='the count of what was not taken')
+    c.ok('9 éléments du fichier non repris.' in note(), note(), 'the note says the 9 items of the file that this poste does not write were not taken (7 documents, 1 write waiting, 1 conflict) (red before: nothing said, all taken)')
+    pend = queued()
+    c.eq(pend, ['pilot/ABC/ok.json', 'pilot/ABC/p.json'], 'only what this poste writes is queued: the two documents of pilot/ABC/ (red before: data_tree.js, .github/x, references/, AircraftDB/ were queued)', what='pending')
+    c.eq([k for k in keys('docs') if k.split('/')[0] in ('data_tree.js', '.github', 'references', 'AircraftDB', 'a')], [], 'no copy of a refused path in the device', what='docs')
+    c.eq(keys('conflicts'), [], 'no conflict of a refused path', what='conflicts')
+    # a file over the ceiling: refused as a whole, with the sentence of a file that is not a backup, nothing taken
+    before = (queued(), keys('docs'))
+    big = json.dumps({'format': 'sog-frame-export/1', 'docs': [doc('pilot/ABC/late.json')], 'pending': [], 'conflicts': []}).encode() + b' ' * (65 * 1048576)
+    c.js("document.querySelector('[data-file]').dataset.mode = 'merge'")
+    with tempfile.TemporaryDirectory() as tmp:  # the page driver refuses a buffer over 50 MB: the file is passed by its path
+        bigfile = Path(tmp) / 'big.json'
+        bigfile.write_bytes(big)
+        c.page.set_input_files('[data-file]', str(bigfile))
+        c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /pas une sauvegarde/.test(n.textContent))", timeout=30000, what='the file over the ceiling is refused')
+    c.eq((queued(), keys('docs')), before, 'a file over the ceiling brings nothing in', what='after the big file')
+    # too many items: refused whole as well
+    many = {'format': 'sog-frame-export/1', 'docs': [doc(f'pilot/ABC/n{i}.json') for i in range(20001)], 'pending': [], 'conflicts': []}
+    r = c.js("(b) => FrameData.load(b).then(() => 'taken', e => 'refused')", many)
+    c.eq((r, queued()), ('refused', before[0]), 'a file of 20 001 items is refused whole, nothing queued', what='too many')
+    # the shape of a path, on its own
+    c.js("""async () => { for (const p of ['pilot/ABC/a b.json', 'pilot//x', 'pilot/./x', '/pilot/x', 'pilot/.git/x', 'pilot/.github/x', 'pilot/ABC/' + 'x'.repeat(1100), 'pilot/a\\u0000b', 'pilot/ABC/ok2.json'])
+      await FrameData.load({ format: 'sog-frame-export/1', docs: [{ path: p, policy: 'document', at: 9, text: '{}' }], pending: [], conflicts: [] }).catch(() => {}) }""")
+    got = [k for k in queued() if k not in before[0]]
+    c.eq(got, ['pilot/ABC/a b.json', 'pilot/ABC/ok2.json'], 'of the odd paths, only the plain ones (a space is allowed) are queued: no empty or dot segment, no leading slash, no .git*, no control character, under 1024 signs', what='shapes')
