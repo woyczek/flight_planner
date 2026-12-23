@@ -1648,3 +1648,58 @@ def k2245(c):
         rows_of.setdefault(r['ltop'], set()).add(r['top'])
     c.eq({k: sorted(v) for k, v in rows_of.items() if len(v) > 1}, {}, 'the inputs of a row line up', what='misaligned rows')
     c.check_errors()
+
+
+# K2725: two flights of the same day, same callsign and registration (a round trip LFXC <-> LFXD) are two lines of the list, each
+# counted in the totals, found by the search and opened alone; a website-log line of each leg covers its own report, not the other.
+def _k_cr(date, mid, dep, arr, off, on, cs='GXXX1'):
+    return [f'cr/reports/{date[:4]}/{date}_{mid}.json',
+            {'metadata': {'date': date, 'missionId': mid}, 'family': 'AIRLIFT',
+             'aircraft': [{'callsign': cs, 'type': 'C172', 'registration': 'F-GXXX'}],
+             'timeline': {'tz': 'Z', 'offBlock': off, 'onBlock': on}, 'navigation': {'dep': dep, 'arr': arr}}, 'document']
+
+
+@case('K2725', 'Mes vols: a round trip of one day with one aircraft keeps its two legs', 'K', tags=('flightlog',), designs=('standard',),
+      langs4=False, rule='ergonomist 23/12: functional defects of Mes vols; a leg dropped = wrong list, wrong totals')
+def k2725(c):
+    log = lambda dep, arr, cs, d, t: {'date': d, 'time': t, 'callsign': cs, 'registration': 'F-GXXX', 'dep': dep, 'arr': arr, 'durationMin': 90}
+    docs = [_k_cr('2026-12-20', 'XA1', 'LFXC', 'LFXD', '08:00', '09:30'), _k_cr('2026-12-20', 'XA2', 'LFXD', 'LFXC', '10:30', '12:00'),
+            _k_cr('2026-12-18', 'XA3', 'LFXC', 'LFXC', '14:00', '15:00', cs='GXXX2'),
+            ['pilot/ABC/site_log.json', {'entries': [log('LFXC', 'LFXD', 'GXXX1', '2026-12-20', '08:00'), log('LFXD', 'LFXC', 'GXXX1', '2026-12-20', '10:30'),
+                                                   {'date': '2026-12-21', 'time': '07:00', 'callsign': 'GXXX3', 'registration': 'F-GXXX', 'dep': 'LFXD', 'arr': 'LFXC', 'durationMin': 45}]}, 'document']]
+    c.open('flightlog', docs=docs)
+    c.until("!!document.querySelector('[data-module=flightlog] .f-item')", timeout=10000, what='the list')
+    c.wait(800)
+    c.eq(c.count('[data-module=flightlog] .f-item'), 4, 'four lines: two legs of 20/12, one of 18/12, one of the log of 21/12', what='lines of the list')
+    c.eq(c.js("[...document.querySelectorAll('[data-module=flightlog] .f-tiles b')].map(b => b.textContent)"), ['4', '4:45', '1'],
+         'tiles: 4 flights, 1:30 + 1:30 + 1:00 + 0:45 = 4:45, 1 without report', what='tiles')
+    c.shot(f'K2725_list_{c.js("window.innerWidth")}.png')
+    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = 'LFXD'; i.dispatchEvent(new Event('input', {bubbles: true})) }")
+    c.wait(300)
+    c.eq(c.count('[data-module=flightlog] .f-item'), 3, 'searching LFXD: both legs of 20/12 and the log line of 21/12', what='lines after search')
+    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})) }")
+    c.wait(300)
+    c.tap('[data-module=flightlog] [data-key]:nth-child(2) .f-item')
+    c.wait(300)
+    c.eq([c.count('[data-module=flightlog] .fl-detail'), c.js("document.querySelector('[data-module=flightlog] .fl-detail')?.closest('[data-key]')?.querySelector('.f-item').textContent.includes('LFXD → LFXC') || false")],
+         [1, True], 'opening the 2nd leg (LFXD → LFXC) opens it alone', what='detail')
+    c.shot(f'K2725_open_{c.js("window.innerWidth")}.png')
+
+
+# K2726: two flights of the same route on one day (two circuits LFXC -> LFXC) with a website-log line each, the log's hours two
+# hours after the reports' (another time zone): four raw lines make TWO, the order matching each log line to a report; a log line
+# of another day that no report covers keeps its « without report » line.
+@case('K2726', 'Mes vols: two circuits of one day, log hours shifted by two hours: four lines make two, the uncovered one stays', 'K',
+      tags=('flightlog',), designs=('standard',), langs4=False,
+      rule='ergonomist 23/12: matching across sources by order (a constant zone offset never changes it); nothing uncovered is merged away')
+def k2726(c):
+    log = lambda d, t, mins: {'date': d, 'time': t, 'callsign': 'GXXX1', 'registration': 'F-GXXX', 'dep': 'LFXC', 'arr': 'LFXC', 'durationMin': mins}
+    docs = [_k_cr('2026-12-20', 'XB1', 'LFXC', 'LFXC', '08:00', '09:00'), _k_cr('2026-12-20', 'XB2', 'LFXC', 'LFXC', '10:00', '11:30'),
+            ['pilot/ABC/site_log.json', {'entries': [log('2026-12-20', '10:00', 60), log('2026-12-20', '12:00', 90), log('2026-12-19', '09:00', 45)]}, 'document']]
+    c.open('flightlog', docs=docs)
+    c.until("!!document.querySelector('[data-module=flightlog] .f-item')", timeout=10000, what='the list')
+    c.wait(800)
+    c.eq(c.count('[data-module=flightlog] .f-item'), 3, 'three lines: two circuits of 20/12 (each with its report) and the log line of 19/12', what='lines of the list')
+    c.eq(c.js("[...document.querySelectorAll('[data-module=flightlog] .f-tiles b')].map(b => b.textContent)"), ['3', '3:15', '1'],
+         'tiles: 3 flights, 1:00 + 1:30 + 0:45 = 3:15, only the log line of 19/12 without report', what='tiles')
+    c.shot(f'K2726_list_{c.js("window.innerWidth")}.png')

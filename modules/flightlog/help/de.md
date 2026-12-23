@@ -42,7 +42,8 @@ und VATSIM-Verbindungen neu zu lesen.
   angezeigt, nie als Flüge gespeichert.
 - **Ohne Doppelungen**: Derselbe Flug (gleiches Datum, gleiches Rufzeichen, gleiches Kennzeichen) erscheint nur einmal.
   Der Bericht geht vor dem Flugbuch, das Flugbuch vor dem Netz; ein Bericht ohne Stunden übernimmt die Blockzeit aus
-  dem Flugbuch.
+  dem Flugbuch. Zwei Flüge desselben Tages mit demselben Luftfahrzeug (Hin- und Rückflug) bleiben zwei Zeilen: Ein Bericht
+  deckt nur eine Zeile des Flugbuchs oder des Netzes ab, in der Reihenfolge der Flüge des Tages.
 
 ## Sonderfälle
 

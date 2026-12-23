@@ -739,7 +739,8 @@ VATSIM.
 - **La red**: sus conexiones IVAO y VATSIM de los últimos siete días (identificadores configurados en ⚙). Se muestran,
   nunca se guardan como vuelos.
 - **Sin duplicados**: un mismo vuelo (misma fecha, mismo indicativo, misma matrícula) aparece una sola vez. El informe
-  va antes que el diario, el diario antes que la red; un informe sin horas toma el tiempo de bloque del diario.
+  va antes que el diario, el diario antes que la red; un informe sin horas toma el tiempo de bloque del diario. Dos vuelos del mismo día con la misma aeronave (ida y vuelta) siguen siendo dos líneas:
+  un informe cubre una sola línea del diario o de la red, en el orden de los vuelos del día.
 
 ## Casos particulares
 

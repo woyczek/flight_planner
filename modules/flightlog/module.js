@@ -385,7 +385,7 @@ function render() {
 }
 /** Dessine les tuiles, les filtres, la liste et « Plus ». */
 function renderBody() {
-  const db = S.debrief && (S.flights || []).find(x => F.keyOf(x) === S.debrief);
+  const db = S.debrief && F.findByKey(S.flights || [], S.debrief);
   if (db) {
     S.body.innerHTML = DB.debriefHtml(db, DB.debriefOf(db, S.land.rows), {
       tt,
@@ -486,7 +486,7 @@ async function onClick(e) {
   if (!b) return;
   const rowEl = b.closest('[data-key]'),
     key = rowEl?.dataset.key || (b.closest('[data-debrief]') ? S.debrief : null),
-    f = key && (S.flights || []).find(x => F.keyOf(x) === key);
+    f = key && F.findByKey(S.flights || [], key);
   if (rowEl && b.parentElement === rowEl) {
     S.open = S.open === rowEl.dataset.key ? null : rowEl.dataset.key;
     return render();

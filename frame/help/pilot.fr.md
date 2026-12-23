@@ -724,7 +724,8 @@ ouvre le compte rendu, qui propose ce vol en premier ; une fois le compte rendu 
   montrées, jamais enregistrées comme vols.
 - **Sans doublon** : un même vol (même date, même indicatif, même immatriculation) n’apparaît qu’une fois. Le compte
   rendu passe avant le journal, le journal avant le réseau ; un compte rendu sans heures reprend le temps de bloc du
-  journal.
+  journal. Deux vols du même jour avec le même appareil (un aller-retour) restent deux lignes : un compte rendu ne couvre
+  qu’une ligne du journal ou du réseau, dans l’ordre des vols du jour.
 
 ## Cas particuliers
 

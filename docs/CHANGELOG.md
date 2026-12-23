@@ -70,6 +70,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the ICAO flight plan: a « Traitement spécial (STS/) » select (one reason of the Doc 4444, code and meaning in each option, never pre-filled) kept with the flight and written STS/ before PBN/ in item 18 (K2694).
 - `frame/lib/current_flight.js`: the field `fpl` (the ICAO flight plan of the flight, `{ sts }`, the special-handling reason STS/) is one of the fields Fuel writes, so `merge()` no longer loses it at the first write (Features, case K2694).
 - Fuel, the ICAO flight plan: an arrival or an alternate without a four-letter ICAO indicator gets ZZZZ and DEST/ or ALTN/ with its position, like the departure (SOG-0483 (b), K2505).
+- **« Mes vols » keeps both legs of a round trip flown the same day with the same aircraft, and matches a website-log or network line to a report by the order of the day's flights.** (Features SOG, 23 Dec 2026) The merge no longer folds two flights of one day, callsign and registration into one; the key of a flight now ends with its departure time.
 
 ## [6.0.0-alpha.8] — 2026-12-25
 

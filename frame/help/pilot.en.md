@@ -720,7 +720,8 @@ the report, which offers this flight first; once the report is saved, the line d
 - **The network**: your IVAO and VATSIM connections of the last seven days (IDs set in ⚙). They are shown, never saved
   as flights.
 - **No duplicates**: the same flight (same date, same callsign, same registration) appears only once. The report comes
-  before the log, the log before the network; a report without hours takes the block time from the log.
+  before the log, the log before the network; a report without hours takes the block time from the log. Two flights of the same day with the same aircraft (a round trip) stay two lines: a
+  report covers only one line of the log or the network, in the order of the day's flights.
 
 ## Special cases
 

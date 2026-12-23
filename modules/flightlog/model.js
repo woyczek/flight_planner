@@ -18,8 +18,9 @@ const RANK = {
   net: 2
 };
 
-/** Clé de rapprochement d'un vol (V2 keyOf) : date, indicatif et immatriculation sans séparateurs. */
-export const keyOf = f => [f.date, bare(f.callsign), bare(f.reg)].join('|');
+/** Clé d'un vol (V2 keyOf, plus l'heure de départ) : date, indicatif, immatriculation sans séparateurs et heure « HH:MM » de
+ *  départ : deux vols du même jour avec le même appareil (un aller-retour) sont deux lignes. */
+export const keyOf = f => [f.date, bare(f.callsign), bare(f.reg), String(f.time || '').slice(0, 5)].join('|');
 
 /** Minutes entre deux heures « HH:MM » (passage de minuit compris) ; null si une heure manque. */
 function between(a, b) {
@@ -151,30 +152,41 @@ export function fromNetwork(f, network) {
   };
 }
 
-/** Fusion de listes de vols : une ligne par clé, la source de meilleur rang gardée (sa durée complétée par une
- *  ligne couverte s'il n'en a pas) ; un vol du réseau (sans immatriculation) est couvert par une ligne de meilleur rang de même date et même indicatif. Du plus récent au plus
- *  ancien. */
+/** Clé de couverture : jour, indicatif et immatriculation (sans l'heure : les trois sources ne la disent pas dans la même convention). */
+const coverKey = f => [f.date, bare(f.callsign), bare(f.reg)].join('|');
+/** Fusion de listes de vols : un vol de rang moindre (journal, réseau) est couvert par UN vol de meilleur rang de même jour et
+ *  même indicatif et même immatriculation (un réseau, sans immatriculation : de même jour et même indicatif), qui n'en couvre
+ *  qu'un : parmi ceux de mêmes terrains (sinon tous), le premier du jour — l'ordre, que le décalage de fuseau d'une source ne change pas ; sa durée complète celle du vol gardé qui n'en a pas. Deux
+ *  vols de même rang et de clés (keyOf, avec l'heure) différentes, un aller-retour, restent deux lignes ; de même clé, c'est le
+ *  même vol. Du plus récent au plus ancien. */
 export function merge(...lists) {
   const all = lists.flat().filter(f => f && f.date).map(f => ({
       ...f
-    })).sort((a, b) => RANK[a.source] - RANK[b.source]),
-    out = new Map(),
-    seen = new Set();
+    })).sort((a, b) => RANK[a.source] - RANK[b.source] || String(a.time || '').localeCompare(String(b.time || ''))),
+    out = [],
+    used = new Map(); // vol gardé → rangs qui l'ont déjà couvert : un vol réel est couvert une fois par rang (journal, puis réseau)
   for (const f of all) {
-    const k = keyOf(f),
-      dc = `${f.date}|${bare(f.callsign)}`;
-    const had = out.get(k);
+    const k = keyOf(f);
+    if (out.some(g => RANK[g.source] === RANK[f.source] && keyOf(g) === k)) continue; // le même vol deux fois
+    const net = f.source === 'net' && !bare(f.reg),
+      cand = out.filter(g => RANK[g.source] < RANK[f.source] && !used.get(g)?.has(RANK[f.source]) && (net ? bare(f.callsign) && g.date === f
+        .date && bare(g.callsign) === bare(f.callsign) : coverKey(g) === coverKey(f))),
+      same = cand.filter(g => g.dep === f.dep && g.arr === f.arr),
+      had = (same.length ? same : cand).reduce((x, g) => !x || String(g.time || '') < String(x.time || '') ? g : x, null);
     // ligne couverte : sa durée sert au vol gardé qui n'en a pas (CR sans heures, journal qui en a une)
     if (had) {
+      used.set(had, (used.get(had) || new Set()).add(RANK[f.source]));
       if (had.block == null && f.block != null) had.block = f.block;
       continue;
     }
-    if (f.source === 'net' && bare(f.callsign) && seen.has(dc)) continue;
-    out.set(k, f);
-    seen.add(dc);
+    out.push(f);
   }
-  return [...out.values()].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  return out.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
 }
+
+/** Le vol d'une clé : la clé complète (keyOf, avec l'heure), sinon l'ancienne forme « jour|indicatif|immatriculation » (le lien
+ *  #flightlog?debrief= d'un autre écran) : le premier vol, dans l'ordre de la liste, qui y répond ; undefined sinon. */
+export const findByKey = (flights, key) => flights.find(f => keyOf(f) === key) || flights.find(f => coverKey(f) === key);
 
 /** Un vol n'a pas de compte rendu quand sa meilleure source n'est pas un CR (journal du site ou réseau) : une seule
  *  règle pour le filtre « Sans CR », la tuile de totaux et la liste publiée pour le cadre (pending). */
