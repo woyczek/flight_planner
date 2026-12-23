@@ -5464,7 +5464,9 @@ def a102(c):
         c.tap(plan_btn)
         c.until("!!document.querySelector('" + go_btn + "')", timeout=15000, what='the plan and its « Migrate » button')
         plan = norm(c.text(f'{box} [data-mig-plan]'))
-        c.ok(all(x in plan for x in ('SO Group Virtual', 'so', 'settings.json', 'map_profiles.json', 'fleet.json')) and norm(T('migFleet')) in plan, plan, 'the plan: the name, the code proposed, the three files, the fleet said empty')
+        c.eq(norm(c.text(f'{box} [data-mig-plan] p')), norm(T('migPlanned').replace('{n}', 'SO Group Virtual').replace('{c}', 'so')), 'the plan names the airline and the folder it will go to (data/airline/so/), the whole sentence', what='plan sentence')
+        c.eq(sorted(c.js("[...document.querySelectorAll('[data-card=\"onboard\"] [data-mig] [data-mig-plan] li')].map(li => li.textContent.split('(')[0].trim())")), ['fleet.json', 'map_profiles.json', 'settings.json'], 'the plan lists the three files and only them', what='plan files')
+        c.ok(norm(T('migFleet')) in plan, plan, 'the plan says the fleet will be empty')
         c.eq(c.js("document.querySelector('[data-card=\"onboard\"] [data-f=\"mig-code\"]').value"), 'so', 'the proposed code fills the field', what='proposed')
         c.ok(not (data / 'airline' / 'so').exists() and not (data / 'airline' / 'index.json').exists(), sorted(os.listdir(data / 'airline')), 'the plan wrote nothing')
         c.eq(norm(c.text(go_btn)), norm(T('migGo').replace('{c}', 'so')), 'the button names the folder', what='button')
@@ -9649,7 +9651,7 @@ def a154(c):
     c.check_errors()
 
 
-@case('A155', 'The three airlines of the user, as read on his device (itf, defa « SO Group Virtual » kind sog, perso; level 4): the header list, Settings › Company and FrameData.airlines() all show the three (SOG-0235, 12 Nov: the data were right, the display was blamed)', 'A',
+@case('A155', 'The three airlines of the user, as read on his device (itf, defa « DEFA Virtual » kind sog, perso; level 4): the header list, Settings › Company and FrameData.airlines() all show the three (SOG-0235, 12 Nov: the data were right, the display was blamed)', 'A',
       designs=('standard',), screens=True, night=False,
       rule='SOG-0235 (the user, 11 Nov evening: « toujours pas 3 compagnies, defa virtual a disparu »; the ergonomist read his device on 12 Nov: airline/index.json carries itf and defa, airline/defa/settings.json (kind sog, IVAO only) and fleet.json (no aircraft) exist, pilot/RBR/airline/perso/settings.json too, nothing pending, no conflict, level 4): with exactly that state every screen that lists the airlines lists the three, whatever the kind, the networks or an empty fleet (nothing filters DEFA out)')
 def a155(c):
