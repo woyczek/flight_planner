@@ -652,6 +652,21 @@ export function vfrVrpIds() {
  *  indiquant la main du TDP, et/ou tracé. pas la peine de rajouter une flèche si on a un sens de tdp ») ; leur numéro l'est. */
 /** Les traits des tracés VFR dessinés d'un terrain montré (circuits.js traceStrokes), [] pour un autre : les places de son numéro de piste les évitent (draw.js). */
 export const vfrStrokes = (toC, icao) => vfrShown().has(icao) ? traceStrokes(toC, icao) : [];
+/** The lines the VFR view draws for its shown aerodromes — their tracks (traceStrokes) and their sequence lines (seqLines: an itinerary read, a straight line
+ *  between reporting points) — as segments { a, b } through toC: the code of a minor aerodrome keeps off them (render.js offLines; the ergonomist, 23 Dec 2026, K2937). */
+export function vfrLines(toC) {
+  const out = [];
+  for (const icao of vfrShown()) {
+    out.push(...traceStrokes(toC, icao));
+    for (const l of seqLines(icao))
+      for (const run of l.runs)
+        for (let i = 1; i < run.length; i++) out.push({
+          a: toC(run[i - 1].lat, run[i - 1].lon),
+          b: toC(run[i].lat, run[i].lon)
+        });
+  }
+  return out;
+}
 export function vfrHandRunways(toC) {
   const out = new Set();
   if (!circDrawn())

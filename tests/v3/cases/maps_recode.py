@@ -25436,6 +25436,45 @@ def k2936(c):
     c.ok(len(m) >= 12 and all(f == s for f, s in m), m[:12], 'the Map: the marks of the bench aerodromes, each of the colour of the stroke of its sign', what='the Map: marks')
     c.check_errors()
 
+
+# K2937: the strokes the Map's canvas paints, each segment with its stroke (style, dash) in pixels of the canvas, from the last reset on (moveTo/lineTo through
+# the transform at their call, kept at stroke())
+_K2937_SPY = r"""() => { const P = CanvasRenderingContext2D.prototype; if (!P.__k2937) { P.__k2937 = 1; const mv = P.moveTo, ln = P.lineTo, bp = P.beginPath, st = P.stroke;
+  const on = g => window.__k2937 && g.canvas === window.__mp?.S?.canvas, at = (g, x, y) => { const m = g.getTransform(); return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] };
+  P.beginPath = function () { if (on(this)) this.__seg = []; return bp.apply(this, arguments) };
+  P.moveTo = function (x, y) { if (on(this)) this.__last = at(this, x, y); return mv.apply(this, arguments) };
+  P.lineTo = function (x, y) { if (on(this)) { const q = at(this, x, y); if (this.__last) (this.__seg ||= []).push([...this.__last, ...q]); this.__last = q } return ln.apply(this, arguments) };
+  P.stroke = function () { if (on(this) && this.__seg?.length) window.__k2937.push({ s: String(this.strokeStyle), d: this.getLineDash().join(','), a: this.globalAlpha, seg: this.__seg.slice() });
+    return st.apply(this, arguments) } } window.__k2937 = []; return true }"""
+# the segments of the strokes that cross the ink of a text (canvas pixels), with their style
+_K2937_CROSS = r"""(t) => { let box = null; for (const [s, x0, y0, x1, y1] of window.__k2864 || []) if (s === t) box = [x0, y0, x1, y1]; if (!box) return null;
+  const [X0, Y0, X1, Y1] = box, inR = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1,
+    cut = (a, b, c, d) => { if (inR(a, b) || inR(c, d)) return true; const E = [[X0, Y0, X1, Y0], [X1, Y0, X1, Y1], [X1, Y1, X0, Y1], [X0, Y1, X0, Y0]];
+      const o = (p, q, r, s, u, v) => Math.sign((r - p) * (v - q) - (s - q) * (u - p));
+      return E.some(([e, f, g, h]) => o(a, b, c, d, e, f) !== o(a, b, c, d, g, h) && o(e, f, g, h, a, b) !== o(e, f, g, h, c, d)) };
+  const out = []; for (const k of window.__k2937 || []) if (k.seg.some(([a, b, c, d]) => cut(a, b, c, d))) out.push([k.s, k.d, k.a]); return { box, out } }"""
+
+
+@case('K2937', 'The code of a minor aerodrome (a ULM platform, a heliport, a restricted field) is never crossed by a line drawn on the Map when one of its places is '
+      'free of lines; none free, it keeps its first place: the code never disappears for a line', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (K2934, the day capture: « XXUL » struck through by a grey dashed line): a minor code tries its places like the names of the '
+           'route (render_route.js routeLabels) and keeps off the strokes of the routes and of the lines drawn')
+def k2937(c):
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')
+    c.tap('[data-mp="layers"]')   # the setting of the capture of K2934: the sheet Couches open under the Map
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('[data-ad-lg]')", timeout=4000, what='the sheet Couches')
+    c.js(_K2864_SPY)
+    c.js(_K2937_SPY)
+    for z in (10,):
+        c.js("([z]) => { window.__k2864 = []; window.__k2937 = []; window.__mpMap.jumpTo({ center: [-0.70, 46.41], zoom: z }); return true }", [z])
+        c.wait(1800)
+        r = c.js(_K2937_CROSS, 'XXUL')
+        # by hand: XXUL is written (a line never silences it) and no line crosses its ink — the graticule apart (#365a6c at .3: the chart's grid, under every text)
+        c.ok(r is not None, r, f'z{z}: XXUL written', what=f'z{z}: XXUL written')
+        c.ok(not [o for o in r['out'] if not (o[0] == '#365a6c' and abs(o[2] - .3) < .01)], r, f'z{z}: no line crosses the code XXUL', what=f'z{z}: XXUL crossed')
+        c.shot(f'K2937_z{str(z).replace(".", "")}_{c.width}.png')
+    c.check_errors()
+
 # K2857: the five invented aerodromes of K2697 laid on THE dense bench (V1, K2193), each by a neighbour of the bench — a reporting point, a beacon, an itinerary —
 # where a new code could walk on another text. Codes en X : aucune région OACI, donc jamais un terrain réel.
 _K2857_ADS = [

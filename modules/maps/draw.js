@@ -90,7 +90,8 @@ import {
   vfrTags,
   vfrVrpIds,
   vfrHandRunways,
-  vfrStrokes
+  vfrStrokes,
+  vfrLines
 } from './vfr.js';
 import {
   drawWinds
@@ -1035,6 +1036,12 @@ function draw() {
     hideVrp: mission ? null : vfrVrpIds(),
     lines: mission || pick ? null : routeLines(),
     directs: mission || pick ? null : directTrails(S.route),
+    // K2937 (the ergonomist, 23 Dec 2026): the other lines drawn on the Map — the alternate's dashed line, the VFR lines — in the canvas's pixels: the code of a
+    // minor aerodrome keeps off them (render.js offLines)
+    strokes: mission || pick ? null : [...(altn ? [{
+      a: toCs(S.route.points.at(-1).lat, S.route.points.at(-1).lon), // from the arrival, as drawAltn draws it
+      b: toCs(altn.lat, altn.lon)
+    }] : []), ...vfrLines(toCs)],
     cov,
     coverZoom: COVER_ZOOM,
     runwayZoom: S.runwayZoom,

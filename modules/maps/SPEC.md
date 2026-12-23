@@ -209,7 +209,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     levels, ETA), TOC / TOD, the cartouches of the airways the path follows, and on a mission map its points; 5. the reporting points' codes (the
     base's and those of a read sequence, `vfr.js`); 6. the navaids' boxes; 7. the codes of the other aerodromes, then those of the minor fields
     (heliports, ULM platforms, restricted: `adMinor` of `lib/aero_symbols.js`) — a code without a place is not written at this zoom, its symbol
-    stays and a touch on it pins it; 8. the names of the flight's procedures and of their points; 9. the rest, in this order: airway boxes off
+    stays and a touch on it pins it; a minor code keeps off the lines drawn (the route, the great circle, the directs, the alternate's line, the VFR
+    lines: `render.js offLines`, K2937), trying below, above, right, left, then the four corners beside its symbol; none free of lines, it keeps
+    its first place (a line never silences a code); 8. the names of the flight's procedures and of their points; 9. the rest, in this order: airway boxes off
     the path and their true tracks, AAR and NAT names, airway fixes, obstacles, airspace names, MORA, graticule, towns, mission zones. No line
     is an obstacle (a circuit, an itinerary, a departure): a label moves off a label or a symbol, never off a stroke.
   - **Sliding before silence.** At a terminal the aerodrome of the route wins over the route; the route's ETA then tries, after

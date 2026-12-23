@@ -1222,7 +1222,29 @@
         boxes: [at(p.y + s * adExtent(ad) + 3)],
         around: [at(p.y - s * adExtent(ad) - 3 - +labelFont -
           2)], // au-dessus du symbole, quand la route traverse le dessous (SPEC § 3)
-        paint: r => haloText(ctx, label, p.x, r.y0, +labelFont, main, 'center', 'top')
+        // a minor field (K2937, the ergonomist, 23 Dec 2026): its code keeps off the lines drawn (render.js offLines), trying below, above, right, left, then the
+        // four corners beside the symbol (right and left, lowered or raised by half its size): two lines that frame a symbol leave a corner free
+        ...(adMinor(ad) && !ad.end ? {
+          offLines: true,
+          sides: [
+            [1, 0],
+            [-1, 0],
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1]
+          ].map(([k, v]) => {
+            const x = p.x + k * (s * adExtent(ad) + 3 + w / 2 + 2),
+              y = p.y - (+labelFont + 2) / 2 + v * (s * adExtent(ad) * .5 + (+labelFont + 2) / 2);
+            return {
+              x0: x - w / 2 - 2,
+              y0: y,
+              x1: x + w / 2 + 2,
+              y1: y + +labelFont + 2
+            };
+          })
+        } : {}),
+        paint: r => haloText(ctx, label, (r.x0 + r.x1) / 2, r.y0, +labelFont, main, 'center', 'top') // the middle of its place: below, above or beside
       });
     }
   }

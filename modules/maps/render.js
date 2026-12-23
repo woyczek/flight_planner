@@ -1548,6 +1548,7 @@
     hideVrp = null, // identifiants de VRP que l'écran dessine lui-même (terrain survolé ou épinglé) : pas deux fois
     lines = null, // suites de points que la route trace (null : toute la route), voir drawRoute
     directs = null, // les directs du vol (SOG-0326) : [{ lost, from, to }], voir drawDirects
+    strokes = null, // the other lines the screen draws (the alternate, the VFR lines): [{ a, b }] in the canvas's pixels, kept off by a minor code (offLines)
     cov = null, // couche « Procédures » : cov(icao) → niveau de couverture ('green' | 'orange' | 'red') ou rien, voir coverPins
     runwayZoom =
     11, // zoom à partir duquel les symboles de terrains ont leur pleine taille (le seuil des pistes de la compagnie, S.runwayZoom)
@@ -1681,9 +1682,40 @@
         'missionPoints'
       ]),
       LATE_BASE = new Set(['signs', 'texts']);
+    // K2937 (the ergonomist, 23 Dec 2026: « XXUL » struck through by the alternate's dashed line): a request marked `offLines` (the code of a minor aerodrome)
+    // tries first its places that no line drawn crosses — the route, the great circle, the directs, the screen's lines (strokes) — then the others in their order;
+    // none free of lines, it is asked as it is: a line never silences a code
+    const seg = (q, out) => {
+        for (let i = 1; i < q.length; i++)
+          if (q[i - 1] && q[i]) out.push({
+            a: q[i - 1],
+            b: q[i]
+          });
+        return out;
+      },
+      ll = q => q && Number.isFinite(+q.lat) && Number.isFinite(+q.lon) ? toC(+q.lat, +q.lon) : null,
+      segs = [...seg(rp, []), ...seg(gc || [], []), ...(directs || []).flatMap(t => [...seg((t.lost || []).map(ll), []), ...seg([ll(t.from), ll(t.to)], [])]),
+        ...(strokes || [])
+      ].filter(s => s.a && s.b),
+      lined = r => segs.some(s => cuts(s.a, s.b, r)),
+      offLines = pl => !segs.length ? pl : {
+        ask: req => {
+          if (!req.offLines) return pl.ask(req);
+          const all = [...(req.boxes || []), ...(req.around || []), ...(req.sides || [])].filter(Boolean),
+            cut = all.map(lined);
+          return cut.every(Boolean) ? pl.ask(req) : pl.ask({
+            ...req,
+            boxes: [...all.filter((r, i) => !cut[i]), ...all.filter((r, i) => cut[i])]
+          });
+        },
+        add: (r, rank) => pl.add(r, rank),
+        band: b => pl.band?.(b),
+        free: r => pl.free(r),
+        take: r => pl.take(r)
+      };
     return A().pass(ctx, (c, pl, first) => {
       if (first && keepOut) keepOut(pl); // au tour muet : les réservations sont recensées là, placées avant tout
-      return layered(c, offRoute(inView(pl)), first);
+      return layered(c, offLines(offRoute(inView(pl))), first);
     }, r => RANK.get(r));
 
     /** Les couches de la carte dans l'ordre de dessin de la SPEC § 3 (§ 10.29 d), sur le placeur pl de la passe : chacune { id,
