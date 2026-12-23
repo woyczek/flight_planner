@@ -36816,6 +36816,14 @@ def _airac():
     return importlib.import_module('aero_cycles').airac_start()
 
 
+def _airac_after(days=0):
+    """The start (AAAA-MM-JJ) of the AIRAC cycle AFTER the one in force (aero_cycles.airac_start of the start plus 28 days), plus `days` (-1: the last day of the cycle in force)."""
+    import datetime
+    import importlib
+    cur = _airac()
+    return (datetime.date.fromisoformat(importlib.import_module('aero_cycles').airac_start(datetime.date.fromisoformat(cur) + datetime.timedelta(days=28))) + datetime.timedelta(days=days)).isoformat()
+
+
 def _ground_held_kit():
     """The kit of the cases K2590-K2594 and K2660-K2663 (« the launcher does not ask Overpass again for what the repository holds »): the ground set of the launcher, an INVENTED answer, a counting GET (no network), a throwaway data folder; `ask(td, icao, auto)` runs ground/fetch as a job without a gesture (auto) or as the pilot's gesture."""
     import json
@@ -36885,9 +36893,28 @@ def k2590(c):
             c.eq((len(seen['calls']), seen['slept'], seen['commits'], tree(td) == before, os.path.exists(os.path.join(td, 'local', 'ground_state.json'))), (0, [], [], True, False),
                  'zero call to GET, no wait, no commit, nothing written or touched (not even data/local/ground_state.json: a held job says no failure and has nothing new to keep)', what='nothing')
             c.eq(RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {}, {'data': td})['aerodromes'], {}, 'the state of the ground still knows nothing of it', what='state')
-            # a later cycle is held too (the page holds the same rule: >=)
-            put(td, 'proc/ground/LFPG.json', doc('LFPG', '2999-01-01'))
-            c.eq((ask(td, 'LFPG', True).get('held'), len(seen['calls'])), (True, 0), 'a cycle later than the one in force: held as well', what='later')
+            # ONE rule (is_current, the ergonomist, 23 Dec 2026; it REPLACES the first form of this case, which held a cycle in the future): the start of the cycle in force included, the start of the next one excluded
+            put(td, 'proc/ground/LFPG.json', doc('LFPG', _airac_after(-1)))
+            c.eq((ask(td, 'LFPG', True).get('held'), len(seen['calls'])), (True, 0), 'the last day of the cycle in force: held', what='last day')
+            for name, day in (('the start of the NEXT cycle', _airac_after()), ('year 2999', '2999-01-01')):
+                put(td, 'proc/ground/LFPH.json', doc('LFPH', day))
+                reset()
+                r = ask(td, 'LFPH', True)
+                c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: a cycle to come is NOT held, ONE request (read once without a gesture)', what=name)
+            # the old file is replaced only AFTER a valid answer, never purged before: an answer without an element leaves it as it is
+            put(td, 'proc/ground/LFQQ.json', doc('LFQQ', '2999-01-01'))
+            old = tree(td)['proc\\ground\\LFQQ.json'] if os.sep == '\\' else tree(td)['proc/ground/LFQQ.json']
+            seen['replies'] = [(200, b'{"elements": []}')]
+            reset()
+            r = ask(td, 'LFQQ', True)
+            c.eq((r['reason'], len(seen['calls']), tree(td)[next(k for k in tree(td) if k.endswith('LFQQ.json'))] == old), ('no-data', 1, True), 'a file of the future and an answer without an element: no-data said, the old file untouched (nothing purged before a valid answer)', what='kept')
+            # the page does not judge with its own rule: ground/state gives `held` for the aerodromes asked, by the same function
+            stv, chk = RJ.REGISTRY[('ground', 'state')]
+            put(td, 'proc/ground/LFQR.json', doc('LFQR', '2999-01-01'))      # a file of the future that nobody read
+            r = stv(RJ.Job('ground', 'state', {}), {'icaos': ['LFPO', 'LFPG', 'LFQR', 'LFZZ']}, {'data': td})
+            c.eq(r['held'], {'LFPO': True, 'LFPG': True, 'LFQR': False, 'LFZZ': False}, 'ground/state { icaos }: held per aerodrome (current file true, last day true, a cycle to come false, no file false)', what='state held')
+            c.eq(('held' in stv(RJ.Job('ground', 'state', {}), {}, {'data': td}), chk({}), chk(None), chk({'icaos': ['LFPO']})), (False, {}, {}, {'icaos': ['LFPO']}), 'without icaos: no `held` field, as before', what='state plain')
+            c.eq([chk(a) for a in ({'icaos': []}, {'icaos': ['lfpo']}, {'icaos': ['LFPO', 'LFPO']}, {'icaos': ['A%03d' % i for i in range(21)]}, {'icaos': ['LFPO'], 'x': 1}, {'icaos': 'LFPO'}, {'icaos': [5]}, 'LFPO', {'x': 1})], [None] * 9, 'icaos: one to twenty codes of four capitals, no duplicate, nothing else', what='state check')
     finally:
         RJ.commit_outputs = real_commit
 
@@ -37051,6 +37078,10 @@ def k2660(c):
             c.eq((r['ok'], r.get('reason'), r.get('held'), r.get('why'), r.get('cycle'), r.get('reached'), 'LFZZ' in str(r.get('message'))), (False, 'no-data', True, 'no-data', cur, False, True),
                  'held: not ok, reason no-data (never « read »), held, why no-data, the day, reached false', what='result')
             c.eq((len(seen['calls']), seen['commits'], tree(td) == before, os.path.exists(os.path.join(td, 'proc', 'ground', 'LFZZ.json'))), (0, [], True, False), 'zero call, no commit, nothing written (the entry kept is untouched, its date too)', what='nothing')
+            c.eq(RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {'icaos': ['LFZZ', 'LFPO']}, {'data': td})['held'], {'LFZZ': True, 'LFPO': False}, 'ground/state { icaos }: the no-data of the cycle is held (the same function)', what='state held')
+            _ground_no_data(td, put, _airac_after(-1))
+            r = ask(td, 'LFZZ', True)
+            c.eq((r.get('held'), len(seen['calls'])), (True, 0), 'read on the last day of the cycle: held', what='last day')
     finally:
         RJ.commit_outputs = real_commit
 
@@ -37065,7 +37096,7 @@ def k2661(c):
     try:
         for name, kw in (('no-data of an older cycle', {'cycle_day': '2020-01-01'}), ('no-data the day before the cycle', {'cycle_day': (datetime.date.fromisoformat(cur) - datetime.timedelta(days=1)).isoformat()}),
                          ('failed this cycle', {'cycle_day': cur, 'reason': 'failed'}), ('cancelled this cycle', {'cycle_day': cur, 'reason': 'cancelled'}), ('ok this cycle, no file', {'cycle_day': cur, 'ok': True}),
-                         ('no-data in Arabic-Indic digits', {'cycle_day': '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0662\u0663'}), ('no-data in fullwidth digits', {'cycle_day': '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff12\uff13'})):
+                         ('no-data at the start of the NEXT cycle', {'cycle_day': _airac_after()}), ('no-data of the year 2999', {'cycle_day': '2999-01-01'}), ('no-data in Arabic-Indic digits', {'cycle_day': '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0662\u0663'}), ('no-data in fullwidth digits', {'cycle_day': '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff12\uff13'})):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 _ground_no_data(td, put, **kw)
                 reset()

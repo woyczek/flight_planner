@@ -16,7 +16,7 @@ import sys
 import time
 import urllib.error
 import urllib.parse
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
@@ -80,18 +80,25 @@ def _get(job, url):
         _pause(job, RETRY_WAITS[n])
 
 
-def _held(data, icao):
-    """Un travail `auto` (sans geste du pilote) ne redemande pas à Overpass ce que le dépôt tient déjà pour le cycle AIRAC en vigueur (la page garde la même règle, readGroundAuto) : ('file', cycle) si proc/ground/<OACI>.json (lu par le lecteur borné : un fichier du dépôt est non fiable) est celui de ce terrain, avec des éléments et un `cycle` (AAAA-MM-JJ) au moins du début du cycle ; ('no-data', jour) si le dernier résultat gardé (data/local/ground_state.json) est « l'éditeur n'a rien » de ce cycle ; None sinon (un échec n'est jamais tenu)."""
+def is_current(day):
+    """LA règle du « tenu », la seule : `day` (AAAA-MM-JJ, chiffres ASCII) est DANS le cycle AIRAC en cours, du début de ce cycle (inclus) au début du suivant (exclu : aero_cycles.airac_start). Un jour d'un cycle passé OU À VENIR n'est pas tenu : un fichier daté du futur est relu une fois d'office (l'ancien n'est remplacé qu'après une réponse valide, jamais purgé avant)."""
+    if not (isinstance(day, str) and DAY.fullmatch(day)):
+        return False
     start = aero_cycles.airac_start()
+    return start <= day < aero_cycles.airac_start(date.fromisoformat(start) + timedelta(days=28))
+
+
+def _held(data, icao):
+    """Un travail `auto` (sans geste du pilote) ne redemande pas à Overpass ce que le dépôt tient déjà pour le cycle AIRAC en cours (is_current : la règle du lanceur, que la page lit par ground/state, `held`) : ('file', cycle) si proc/ground/<OACI>.json (lu par le lecteur borné : un fichier du dépôt est non fiable) est celui de ce terrain, avec des éléments et un `cycle` (AAAA-MM-JJ) dans le cycle en cours (is_current) ; ('no-data', jour) si le dernier résultat gardé (data/local/ground_state.json) est « l'éditeur n'a rien » de ce cycle ; None sinon (un échec n'est jamais tenu)."""
     doc, why = safe_json.read(os.path.join(data, 'proc', 'ground', f'{icao}.json'), HELD_MAX)
     cycle = doc.get('cycle') if not why and isinstance(doc, dict) else None
-    if isinstance(cycle, str) and DAY.fullmatch(cycle) and cycle >= start and doc.get('icao') == icao and isinstance(doc.get('items'), list) and doc['items']:
+    if is_current(cycle) and doc.get('icao') == icao and isinstance(doc.get('items'), list) and doc['items']:
         return 'file', cycle
     st, why = safe_json.read(os.path.join(data, *STATE_FILE), HELD_MAX)
     e = st.get('aerodromes') if not why and isinstance(st, dict) else None
     e = e.get(icao) if isinstance(e, dict) else None
     day = str(e.get('at'))[:10] if isinstance(e, dict) and isinstance(e.get('at'), str) else ''
-    if isinstance(e, dict) and e.get('ok') is False and e.get('reason') == 'no-data' and DAY.fullmatch(day) and day >= start:
+    if isinstance(e, dict) and e.get('ok') is False and e.get('reason') == 'no-data' and is_current(day):
         return 'no-data', day
     return None
 
@@ -147,17 +154,21 @@ def _remember(data, icao, result):
 
 
 def state(job, args, ctx):
-    """Verbe ground/state (lecture seule) : { ok, aerodromes: { <OACI>: { at, ok, reason?, message? } } } — le dernier résultat de ground/fetch par terrain."""
-    try:
-        with open(os.path.join(ctx['data'], *STATE_FILE), encoding='utf-8') as f:
-            v = json.load(f)
-        return {'ok': True, 'aerodromes': v.get('aerodromes') if isinstance(v, dict) and isinstance(v.get('aerodromes'), dict) else {}}
-    except (OSError, ValueError):
-        return {'ok': True, 'aerodromes': {}}
+    """Verbe ground/state (lecture seule) : { ok, aerodromes: { <OACI>: { at, ok, reason?, message? } } } — le dernier résultat de ground/fetch par terrain. Avec `args: { icaos: [<OACI>…] }` (au plus 20) : `held: { <OACI>: booléen }` en plus, pour les terrains demandés : vrai quand
+    un travail d'office (auto) n'en demanderait rien parce que le dépôt les tient pour le cycle en cours (_held, la règle is_current) : la page n'a pas à juger avec sa propre règle."""
+    v, why = safe_json.read(os.path.join(ctx['data'], *STATE_FILE), HELD_MAX)
+    out = {'ok': True, 'aerodromes': v.get('aerodromes') if not why and isinstance(v, dict) and isinstance(v.get('aerodromes'), dict) else {}}
+    if args and args.get('icaos'):
+        out['held'] = {k: _held(ctx['data'], k) is not None for k in args['icaos']}
+    return out
 
 
 def check_state(a):
-    return {} if a == {} or a is None else None
+    """Contrôle d'arguments (→ 400 si None) : rien, ou { icaos: [1 à 20 codes OACI de 4 caractères majuscules, sans doublon] } et rien d'autre."""
+    if a == {} or a is None:
+        return {}
+    ok = isinstance(a, dict) and set(a) == {'icaos'} and isinstance(a['icaos'], list) and 1 <= len(a['icaos']) <= 20 and len(set(a['icaos'])) == len(a['icaos']) and all(isinstance(k, str) and ICAO.fullmatch(k) for k in a['icaos'])
+    return {'icaos': list(a['icaos'])} if ok else None
 
 
 def query(icao):
