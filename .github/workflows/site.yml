@@ -5,6 +5,8 @@
 # de contrôle dans une page. Elle ne tire AUCUNE image (lfs: false, --pointers) : avec « lfs: true », chaque poussée
 # tirait tout le LFS du commit (alerte de l'Audit, 23/12). Le refus d'un pointeur à la place d'une image reste la règle
 # de la construction qui publie (build.py sans --pointers, dans pages.yml). Pour voir le site : le construire sur son poste.
+# Actions : RESTENT À ÉPINGLER par SHA, les deux, sur un SHA prouvé chez l'éditeur, les mêmes que pages.yml et la ferme
+# (Sécurisation, 23 déc. 2026) : un SHA non prouvé n'est pas écrit ici.
 name: Site de présentation (contrôle)
 on:
   push:
@@ -24,11 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4      # à épingler par SHA
         with:
           lfs: false
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5      # à épingler par SHA
         with:
           python-version: '3.12'
       - name: Contrôler le site (pages, liens, images présentes)
