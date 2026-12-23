@@ -308,7 +308,7 @@
     "Vol hors compagnie (IVAO / VATSIM)",
     "Flight outside the airline (IVAO / VATSIM)",
     "Flug außerhalb der Fluggesellschaft (IVAO / VATSIM)",
-    "Vuelo fuera de la aerolínea (IVAO / VATSIM)"
+    "Vuelo fuera de la compañía (IVAO / VATSIM)"
    ],
    "couleur": "#ffd966",
    "ouverts": "none",
@@ -357,7 +357,7 @@
     "Contrôle hors compagnie (IVAO / VATSIM)",
     "Control outside the airline (IVAO / VATSIM)",
     "Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM)",
-    "Control fuera de la aerolínea (IVAO / VATSIM)"
+    "Control fuera de la compañía (IVAO / VATSIM)"
    ],
    "couleur": "#7030a0",
    "ouverts": "none",
