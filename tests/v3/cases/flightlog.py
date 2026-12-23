@@ -1983,3 +1983,73 @@ def k2881(c):
     c.eq(calls2, [], 'an empty field with no site stored: no call', what='empty, nothing stored')
     c.eq(said, [norm(_K281_SAVED)], 'the save of the other fields, once', what='notes 2')
     c.check_errors()
+
+
+_K2891_CHANGED = 'Les réglages de la compagnie ont changé depuis leur affichage. Rien n’a été modifié. Un second « Enregistrer la compagnie » les remplace par votre saisie.'
+
+
+@case('K2891', 'Site, the head that POST /__setup/company-site gives is ADOPTED by the data layer (ctx.data.adoptHead): after the site is set, a second « Enregistrer '
+      'la compagnie » of another field, with no read of the tree in between, does not say « the settings have changed », and its write leaves from the head given', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='The coordinator (24 Dec 2026), condition of train n° 8: Frame\'s adoptHead (e1a5821432, K2879) wired at the spot left for it; a FAKE launcher that serves '
+      'data/ (its tree, the file, the batch and the verb, each commit a new head), never a real one; invented company; French only')
+def k2891(c):
+    import hashlib
+    import time
+    from urllib.parse import urlparse
+    path = 'airline/settings.json'
+    blob = lambda text: hashlib.sha1(b'blob %d\0' % len(text.encode()) + text.encode()).hexdigest()
+    st = {'n': 1, 'text': json.dumps(_K281_SETTINGS, ensure_ascii=False)}
+    st['head'] = 'a%011x' % st['n']
+    batches, calls = [], []
+
+    def commit(text):
+        st['n'] += 1
+        st['head'], st['text'] = 'a%011x' % st['n'], text
+        return st['head']
+
+    def launcher(route):
+        req = route.request
+        u = urlparse(req.url)
+        ok = lambda body: route.fulfill(status=200, content_type='application/json', body=json.dumps(body, ensure_ascii=False))
+        if u.path.endswith('/__setup/status'):
+            return ok(dict(_K281_STATUS, data=True, dataGit=True))
+        if u.path.endswith('/__setup/changes'):
+            since = (u.query.split('since=')[1:] or [''])[0]
+            return ok({'head': st['head'], 'same': True} if since == st['head'] else {'head': st['head'], 'tree': {path: blob(st['text'])}})
+        if u.path.endswith('/data/' + path):
+            return route.fulfill(status=200, content_type='application/json', body=st['text'])
+        if u.path.endswith('/__setup/batch'):
+            b = json.loads(req.post_data or '{}')
+            ch = [x for x in b.get('changes', []) if x.get('path') == path]
+            batches.append({'parent': b.get('parent'), 'head': st['head'], 'site': json.loads(ch[0]['text']).get('site') if ch and ch[0].get('text') else None})
+            if b.get('parent') != st['head']:
+                return route.fulfill(status=409, content_type='application/json', body=json.dumps({'ok': False, 'message': 'conflict'}))
+            return ok({'ok': True, 'head': commit(ch[0]['text']) if ch else st['head']})
+        if u.path.endswith('/__setup/company-site'):
+            b = json.loads(req.post_data or 'null')
+            calls.append(b)
+            doc = json.loads(st['text'])
+            doc['site'] = b['site']
+            return ok({'ok': True, 'host': 'nouveau.example.test', 'head': commit(json.dumps(doc, ensure_ascii=False))})
+        return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
+    c.context.route(re.compile(r'/__setup/|/data/airline/'), launcher)
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('website', trigram='XXX', docs=[['device/level.json', {'level': 3}, 'cache']])
+    c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://ancien.example.test'", timeout=30000, what='the Airline card, read from the fake launcher')
+    said = _k281_save(c, site='https://nouveau.example.test')
+    c.eq([len(calls), said], [1, [norm(_K281_SAVED)]], 'the site set by the verb, the save said', what='first save')
+    c.wait(2500)                                                 # the write of the first save, if any, has left
+    given = st['head']                                           # the head of data/ now: the verb's, or the one after that write
+    first = len(batches)
+    said = _k281_save(c, name='Compagnie renommée')             # no read of the tree asked in between
+    c.eq(said, [norm(_K281_SAVED)], 'no « the settings have changed » (red before: said, the copy of the file being the old one)', what='second save')
+    c.js("async () => { await FrameData.sync({ reason: 'manual' }) }")      # the pass that sends it (the queue waits otherwise), as K2879
+    end = time.time() + 15
+    while len(batches) <= first and time.time() < end:
+        c.wait(300)
+    mine = batches[first:]
+    c.ok(bool(mine), batches, 'the write of the second save leaves', what='batch')
+    c.eq([mine[0]['parent'], mine[0]['site']], [given, 'https://nouveau.example.test'], 'it leaves from the head given, and carries the site the verb wrote (never the old one)', what='parent')
+    c.eq(json.loads(st['text']).get('name'), 'Compagnie renommée', 'the name is written', what='written')
+    c.check_errors()

@@ -71,8 +71,9 @@ absurd body; the module never cuts the text, the launcher validates). A refusal 
 « L’enregistrement du site de la compagnie » (never the launcher's message); no answer is the launcher gone, said by the frame's own
 note (`ctx.sayLauncher('down')`), and without a launcher `ctx.needLauncher` says why; nothing is said to be saved, the typed site stays
 in its field and the next « Save » sends it again. A success is said as before; a
-`warning` is said by the frame's words (`warningWords`, one information note), an unknown one not at all. Adopting `head` into the
-data layer is the frame's (not wired yet).
+`warning` is said by the frame's words (`warningWords`, one information note), an unknown one not at all. The `head` given (setting as
+removing) is handed to `ctx.data.adoptHead` (Frame e1a5821432): the copy of the file follows the verb's commit, so a second « Save » of
+another field does not say that the settings changed and its write leaves from that head (K2891).
 
 ## 5. Record the flight (`frame/lib/website.js`)
 

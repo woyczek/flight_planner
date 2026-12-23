@@ -671,7 +671,9 @@ async function saveAirline(s) {
     if (S === s) render();
     return;
   }
-  // adoption de head : forme de Frame, à brancher — r.head (la tête de data/ après le commit du verbe) sera remise ici à la couche des données ; rien n'est écrit au magasin d'ici là
+  // la tête de data/ après le commit du verbe (pose comme retrait) : la couche des données l'ADOPTE (ctx.data.adoptHead, Frame : l'arbre relu à cette tête, la copie du
+  // fichier la suit) — sans elle, un second « Enregistrer » trouvait la copie ancienne et disait à tort que les réglages avaient changé ; faux sans lanceur, rien changé
+  if (r !== true && r.head) await s.ctx.data.adoptHead?.(r.head);
   const saved = r === true ? { // le site n'a pas été envoyé : la carte montre celui qui est enregistré
     ...airline,
     site: stored
