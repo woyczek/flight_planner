@@ -1606,6 +1606,83 @@ def k2614(c):
          'are read without any sheet; a RAD workbook with a sheet the book does not keep gives the same entry (that sheet never read)', what='only')
 
 
+@case('K2615', 'Job route/import-rad, the reading of each workbook of Downloads (BUGS\' accord of 23 Dec 2026, around regen/route.py _scan and '
+      'read_book): every read error, of any kind, is ONE `failed` entry with a closed code (unreadable, too-large, invalid, refused) and the name of '
+      'the workbook — never the text of the exception, a part name or a cell text (that detail goes to the console); no exception escapes the loop and '
+      'the following workbooks are still read; a valid workbook is listed as before; the workbook read is the bounded child\'s (read_book_bounded) and '
+      'the files of Downloads stay on disk, their bytes intact', 'K', static=True,
+      tags=('route-core', 'launcher'), rule='Third audit of the security session, 23 Dec 2026, n° 4 (regen/route.py:362 caught ValueError, OSError and '
+      'KeyError only and put clean_error(str(e)) in `failed`); the written accord of BUGS: one `except Exception`, MemoryError apart (too-large), '
+      'closed codes, the raw text to the console, red cases first through the real route.py')
+def k2615(c):
+    import hashlib
+    import json
+    import tempfile
+    import zipfile
+    from xml.etree import ElementTree as ET
+    _regen_path()
+    import regen_jobs as RJ
+    if ('route', 'import-rad') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    import route_fixture as RF
+    from route_engine import import_books as I
+    secret = 'SECRET-CELL-9 xl/worksheets/sheet1.xml'
+    raised = {'RAD_2601_v1_0.xlsx': IndexError(secret), 'RAD_2602_v1_0.xlsx': TypeError(secret), 'RAD_2603_v1_0.xlsx': MemoryError(),
+              'RAD_2604_v1_0.xlsx': ValueError(secret), 'RAD_2605_v1_0.xlsx': zipfile.BadZipFile(secret), 'RAD_2606_v1_0.xlsx': ET.ParseError(secret)}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(data)
+        for name in raised:
+            RF.write_xlsx(os.path.join(dl, name), RF.rad_sheets())
+        with open(os.path.join(dl, 'RAD_2607_v1_0.xlsx'), 'wb') as f:
+            f.write(b'PK\x03\x04' + secret.encode())                           # not a zip: through the real bounded child
+        _xlsx_raw(os.path.join(dl, 'RAD_2608_v1_0.xlsx'), [('Cover', f'<row r="1"><c r="A1"><v>{secret}</c></row>'), ('Annex 1', '')])     # malformed XML: the real child
+        RF.write_xlsx(os.path.join(dl, 'RAD_2611_v1_0.xlsx'), RF.rad_sheets())
+        RF.write_xlsx(os.path.join(dl, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), RF.fra_sheets())
+
+        def sha(p):
+            with open(p, 'rb') as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        before = {n: sha(os.path.join(dl, n)) for n in os.listdir(dl)}
+        real = {k: getattr(I, k, None) for k in ('read_book', 'read_book_bounded')}
+
+        def patched(which):
+            def read(path, *a, **k):
+                e = raised.get(os.path.basename(path))
+                if e is not None:
+                    raise e
+                return real[which](path, *a, **k)
+            return read
+        details = []
+        job = RJ.Job('route', 'import-rad', {}, author='TST')
+        job.detail = details.append
+        ctx = {'data': data, 'secrets': td, 'downloads': lambda: [dl]}
+        verb, check = RJ.REGISTRY[('route', 'import-rad')]
+        try:
+            for k in real:
+                setattr(I, k, patched(k))
+            try:
+                plan = verb(job, check({}), ctx)
+            except BaseException as e:  # noqa: BLE001 — the case says which exception escaped the loop
+                plan = {'raised': type(e).__name__}
+        finally:
+            for k, v in real.items():
+                setattr(I, k, v)
+        after = {n: sha(os.path.join(dl, n)) for n in os.listdir(dl)}
+    failed = {f['name']: f['error'] for f in plan.get('failed', [])} if 'raised' not in plan else plan
+    c.eq(failed, {'RAD_2601_v1_0.xlsx': 'invalid', 'RAD_2602_v1_0.xlsx': 'invalid', 'RAD_2603_v1_0.xlsx': 'too-large', 'RAD_2604_v1_0.xlsx': 'invalid',
+                  'RAD_2605_v1_0.xlsx': 'invalid', 'RAD_2606_v1_0.xlsx': 'invalid', 'RAD_2607_v1_0.xlsx': 'invalid', 'RAD_2608_v1_0.xlsx': 'invalid'},
+         'every read error (IndexError, TypeError, MemoryError, ValueError, BadZipFile, ParseError; a file that is not a zip and a malformed XML through '
+         'the real child) is one `failed` entry with its closed code; no exception escapes the loop', what='failed')
+    c.eq(([(f['name'], f['kind'], f['cycle']) for f in plan['files']], all(set(f) <= {'name', 'error'} for f in plan['failed'])),
+         ([('RAD_2611_v1_0.xlsx', 'rad', '2026-10-29'), ('eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx', 'fra', '2026-10-29')], True),
+         'the workbooks after the failed ones are still read and listed as before; a `failed` entry carries the name and the code only', what='files')
+    c.eq(('SECRET' in json.dumps(plan), any('SECRET' in str(d) for d in details), after == before),
+         (False, True, True), 'the text of the exceptions is not in the answer, it is in the detail for the console; every file of Downloads is still there, '
+         'its bytes intact', what='kept')
+
+
 @case('K2616', 'Route engine, the .xlsx reader bounds the memory of ONE open element (third security audit, n° 4, review of Sécurisation): the '
       'elements built since the last one freed are counted at each opening and the workbook is refused (too-large) beyond MAX_HELD, the depth beyond '
       'MAX_DEPTH, the elements of a small part (styles, workbook) beyond MAX_TREE — a row of 200,000 cells, a shared string of 50,000 runs side by side '
@@ -2923,3 +3000,89 @@ def k3356(c):
         pdf_guard._run_child = real
     c.eq((seen, r1[1][0], r2[1][0], r3), ([[files], ['abcdef0123456789']], 'sources', 'sources', (None, ('sources', 'empreinte des sources illisible (un fichier source manque)'))),
          'trial gives the child the files\' fingerprint by default, the manifest\'s when given; a malformed one never reaches the child', what='trial')
+
+
+@case('K2739', 'Job route/import-rad, a workbook BOMB or a badly encoded workbook of Downloads (BUGS\' accord of 23 Dec 2026, n° 7 of the automatic RAD, around '
+      'regen/route.py import_rad): a workbook with ONE row of 50,000 `<c/>` is refused with a CLOSED code (too-large), a workbook with a UTF-16 part with `encoding` '
+      '(not `invalid`), a file that is not a workbook with `invalid`, and the three never by an exception nor by a sentence of the reader; NO automatic path reads '
+      'a workbook INSIDE the launcher (import_books.read_book is never called by the job: only the bounded child, read_book_bounded); the workbooks after them are '
+      'still read; nothing is written under data/ (a plan, and a take that names only the refused workbook)', 'K', static=True,
+      tags=('route-core', 'launcher'), rule='Third audit of the security session, 23 Dec 2026, n° 7 of the automatic RAD (regen/route.py read the workbooks of Downloads with read_book, '
+      'IN the launcher, and caught ValueError only): the bounded child for every automatic reading, the five closed codes of xlsx.CODES')
+def k2739(c):
+    import hashlib
+    import json
+    import tempfile
+    import tracemalloc
+    _regen_path()
+    import regen_jobs as RJ
+    if ('route', 'import-rad') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    import route_fixture as RF
+    from route_engine import import_books as I, xlsx
+    secret = 'SECRET-CELL-39'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(data)
+        bomb = _xlsx_raw(os.path.join(dl, 'RAD_2601_v1_0.xlsx'), [('Cover', ''), ('Annex 1', '<row r="1">' + '<c/>' * 50_000 + '</row>')])      # ONE row of 50,000 cells
+        utf16 = _xlsx_raw(os.path.join(dl, 'RAD_2602_v1_0.xlsx'), [('Cover', ''), ('Annex 1', '')],
+                          extra={'xl/worksheets/sheet2.xml': ('<?xml version="1.0"?><worksheet><sheetData><row r="1"><c><v>' + secret + '</v></c></row></sheetData></worksheet>').encode('utf-16')})
+        with open(os.path.join(dl, 'RAD_2603_v1_0.xlsx'), 'wb') as f:
+            f.write(b'PK\x03\x04' + secret.encode())
+        RF.write_xlsx(os.path.join(dl, 'RAD_2611_v1_0.xlsx'), RF.rad_sheets())
+        RF.write_xlsx(os.path.join(dl, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), RF.fra_sheets())
+
+        def sha(p):
+            with open(p, 'rb') as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        before = {n: sha(os.path.join(dl, n)) for n in os.listdir(dl)}
+        calls = {'process': 0, 'child': 0}
+        real = {k: getattr(I, k) for k in ('read_book', 'read_book_bounded')}
+
+        def spy(which, key):
+            def read(*a, **k):
+                calls[key] += 1
+                return real[which](*a, **k)
+            return read
+        details = []
+        job = RJ.Job('route', 'import-rad', {}, author='TST')
+        job.detail = details.append
+        ctx = {'data': data, 'secrets': td, 'downloads': lambda: [dl]}
+        verb, check = RJ.REGISTRY[('route', 'import-rad')]
+        got = {}
+
+        def run(args):
+            try:
+                return verb(job, check(args), ctx)
+            except BaseException as e:  # noqa: BLE001 — the case says which exception escaped the job
+                return {'raised': type(e).__name__}
+        try:
+            I.read_book, I.read_book_bounded = spy('read_book', 'process'), spy('read_book_bounded', 'child')
+            tracemalloc.start()
+            try:
+                plan = run({})
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            got['refused'] = {f['name']: f['error'] for f in plan.get('failed', [])} if 'raised' not in plan else plan
+            got['read'] = [(f['name'], f['kind']) for f in plan.get('files', [])]
+            got['calls'] = dict(calls)
+            got['small'] = peak < 64 * 1024 * 1024      # the launcher's own peak, the child's memory is not in it
+            got['plan wrote'] = sorted(os.listdir(data))
+            got['quiet'] = (secret in json.dumps(plan), any(secret in str(d) for d in details), len(details))
+            size = os.path.getsize(bomb)
+            take = run({'dry': False, 'books': [{'name': 'RAD_2601_v1_0.xlsx', 'size': size}]})
+            got['take bomb'] = (take.get('reason'), take.get('taken'), sorted(os.listdir(data)))
+        finally:
+            I.read_book, I.read_book_bounded = real['read_book'], real['read_book_bounded']
+        got['kept'] = {n: sha(os.path.join(dl, n)) for n in os.listdir(dl)} == before
+    c.eq(got['refused'], {'RAD_2601_v1_0.xlsx': 'too-large', 'RAD_2602_v1_0.xlsx': 'encoding', 'RAD_2603_v1_0.xlsx': 'invalid'},
+         'the bomb, the UTF-16 part and the file that is not a workbook are each ONE `failed` entry with a closed code of xlsx.CODES (no exception, no sentence of the reader)', what='refused')
+    c.eq((got['read'], got['calls'], got['small']), ([('RAD_2611_v1_0.xlsx', 'rad'), ('eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx', 'fra')], {'process': 0, 'child': 5}, True),
+         'the workbooks after the refused ones are still read; no workbook is read inside the launcher (read_book: 0 calls), all five by the bounded child (read_book_bounded), '
+         'the launcher\'s own peak of memory stays small', what='child')
+    c.eq((got['quiet'], got['plan wrote'], got['kept']), ((False, False, 3), [], True),
+         'no text of the workbooks in the answer nor in the detail (the child tells a code only; the detail of each of the three refusals goes to the console), a plan writes nothing under data/, the files of Downloads are intact', what='quiet')
+    c.eq(got['take bomb'], ('failed', [], []), 'a take that names only the refused workbook takes nothing and writes nothing', what='take')
+    c.eq(tuple(sorted(xlsx.CODES)), ('encoding', 'invalid', 'refused', 'too-large', 'unreadable'), 'the five closed codes of the reader, the ones the job says', what='codes')

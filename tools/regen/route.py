@@ -451,6 +451,13 @@ def _scan(ctx):
     return dict(sorted(found.items())[:MAX_BOOKS])
 
 
+def _read_code(e):
+    """The closed code of a failed reading of a workbook: the one of the reader (xlsx.CODES, the table is its own: too-large, invalid, refused, encoding, unreadable), else too-large for a memory error, unreadable for an error of the disk, invalid for any other."""
+    from route_engine import xlsx
+    code = getattr(e, 'code', None)
+    return code if isinstance(code, str) and code in xlsx.CODES else 'too-large' if isinstance(e, MemoryError) else 'unreadable' if isinstance(e, OSError) else 'invalid'
+
+
 def import_rad(job, args, ctx):
     from route_engine import import_books as I
     data, dry = ctx['data'], args['dry']
@@ -465,12 +472,17 @@ def import_rad(job, args, ctx):
         try:
             size = os.path.getsize(path)
             if size > BOOK_MAX:
-                raise ValueError('too-large')
-            kind, entry = I.read_book(path)
+                failed.append({'name': name, 'error': 'too-large'})
+                continue
+            kind, entry = I.read_book_bounded(path)      # NEVER read_book here: a workbook of Downloads is untrusted and is read in the bounded child (import_books.read_book_bounded), its entry checked again; the file stays where it is
             entries[name] = (kind, entry, size)
             files.append({'name': name, 'size': size, 'kind': kind, 'cycle': entry['start'], **({'title': entry['title']} if kind == 'rad' else {})})
-        except (ValueError, OSError, KeyError) as e:
-            failed.append({'name': name, 'error': 'unreadable' if isinstance(e, OSError) else regen_jobs.clean_error(str(e), ctx)[:100]})      # a file name or a path of the workstation never goes into an answer
+        except Exception as e:  # noqa: BLE001 — BUGS' accord (23 Dec 2026, third security audit n° 4/7): ANY read error of one workbook is a closed code in `failed`, the next workbooks are still read
+            failed.append({'name': name, 'error': _read_code(e)})      # never str(e): a part name, a cell text, a path of the workstation never goes into an answer
+            try:
+                job.detail(regen_jobs.clean_error(f'route/import-rad: {type(e).__name__}: {e}', ctx)[:300])      # the detail, cleaned, to the console of the launcher only
+            except Exception:  # noqa: BLE001 — the console never changes the answer
+                pass
     taken = []
     rad_new, fra_new = [], []
     commit = None      # kept in the answer for the page (it reads it): nothing of the import is committed any more
