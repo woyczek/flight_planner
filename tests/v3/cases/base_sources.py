@@ -5736,3 +5736,33 @@ def k2551(c):
         L.ivao_oauth_start = kept[0]
         L._ivao_oidc.clear()
         L._ivao_oidc.update(kept[1])
+
+
+@case('K2552', 'Security audit of tools/launch.py (23 Dec 2026, n. 3, remarks of Sécurisation): saving the GitLab instance — clearing the instance alone is allowed while a token is kept (without an instance nothing is sent), the NORMALISED form (trimmed, no final « / », lower case) is what is written, and Unicode digits in the port are refused',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, on K2550: « le code refuse d\'effacer l\'instance seule quand un jeton est gardé ; écris la forme normalisée avant l\'écriture (HTTPS://Hôte/ passait la validation, enregistré brut, refusé en silence par gitlab_cfg) ; re.ASCII sur le motif (chiffres Unicode dans le port) »')
+def k2552(c):
+    import shutil
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2552-'))
+    kept, kept_say = L.SECRETS, L.say
+    L.SECRETS = str(tmp)      # a throwaway folder of secrets: the real one is never read nor written
+    L.say = lambda m='': None
+    f_gl = tmp / 'gitlab.json'
+    read = lambda: json.loads(f_gl.read_text(encoding='utf-8'))
+    save = lambda values: L.secrets_save({'scope': 'app', 'service': 'gitlab', 'values': values})
+    try:
+        c.ok(save({'instance': 'https://gitlab.example.org', 'project': 'grp/data', 'token': 'glpat-INVENTED-1'})['ok'], '', 'the first save')
+        r = save({'instance': ''})
+        c.ok(r['ok'] and 'instance' not in read() and read()['token'] == 'glpat-INVENTED-1' and L.gitlab_cfg() is None, json.dumps(r)[:120],
+             'the instance cleared alone while a token is kept: allowed (gitlab_cfg has no instance, the token goes nowhere)')
+        r = save({'instance': ' HTTPS://New.Example.ORG:8443/ ', 'token': 'glpat-INVENTED-2'})
+        c.ok(r['ok'] and read()['instance'] == 'https://new.example.org:8443' and L.gitlab_cfg() is not None, json.dumps(read())[:160],
+             'the instance written is the normalised one (trimmed, final « / » removed, lower case), the one gitlab_cfg reads')
+        before = f_gl.read_text(encoding='utf-8')
+        r = save({'instance': 'https://h.example.org:\u0668\u0660\u0668\u0660', 'token': 'glpat-INVENTED-3'})
+        c.ok(r['ok'] is False and f_gl.read_text(encoding='utf-8') == before, json.dumps(r)[:120], 'Unicode digits in the port: refused, nothing written')
+    finally:
+        L.SECRETS, L.say = kept, kept_say
+        shutil.rmtree(tmp, ignore_errors=True)
