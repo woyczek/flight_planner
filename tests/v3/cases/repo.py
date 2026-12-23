@@ -1720,6 +1720,12 @@ def i21(c):
         def close(self):
             pass
 
+        def new_context(self, **kw):           # bench_browser.launch walls these two: the stand-in has them (it did not, and the case was in ERROR from the wall on)
+            return self
+
+        def new_page(self, **kw):
+            return self
+
     class Chromium:
         def launch(self, **kw):
             launched.append(1)
