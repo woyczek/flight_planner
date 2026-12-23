@@ -1,7 +1,7 @@
 // V3 missions — « Télécharger la fiche » (couloir C du 23/12 ; l'ergonome, 23/12 au soir) : la fiche du pilote en PDF — les faits de la
-// mission, l'aéronef, le résumé, la description, les risques, les équipes et les rendez-vous — bâtie depuis LA VUE DE LA FICHE (pilotView
-// du lecteur, drawers_run.js sees ; jamais le document lu : ce que la fiche ne montre pas ne peut pas y entrer, un champ ajouté plus tard
-// non plus), dans un document jsPDF que l'APPELANT passe (la bibliothèque
+// mission, l'aéronef, le résumé, la description, les risques, les équipes, les rendez-vous, les points tournants et les tiroirs
+// OUVERTS — bâtie depuis LA VUE DE LA FICHE (pilotView du lecteur, drawers_run.js sees ; jamais le document lu : ce que la fiche ne
+// montre pas ne peut pas y entrer, un champ ajouté plus tard non plus), dans un document jsPDF que l'APPELANT passe (la bibliothèque
 // est celle du dépôt, apps/cpco/jspdf.umd.min.js 4.2.1, chargée par export_view.js : jamais un CDN). Pur au sens du module : ni DOM, ni
 // stockage, ni réseau ; le document est rendu à l'appelant (il l'enregistre). Hors de cette passe : les cartes, l'exercice, la chronologie
 // (V2 : mission_editor.html exportPdf, 2840-2932). Tout texte du fichier de mission est NON FIABLE : il va dans le PDF par doc.text (jamais
@@ -25,7 +25,9 @@ export const TX = {
   info: ['Information', 'Information', 'Information', 'Información'],
   value: ['Valeur', 'Value', 'Wert', 'Valor'],
   colPos: ['Position', 'Position', 'Position', 'Posición'],
-  colDetails: ['Détails', 'Details', 'Details', 'Detalles']
+  colDetails: ['Détails', 'Details', 'Details', 'Detalles'],
+  // les mots de la section des tiroirs OUVERTS de la fiche (drawers_view.js, « Suite de la mission ») : la fiche et le PDF disent pareil
+  suite: ['Suite de la mission', 'Rest of the mission', 'Fortsetzung der Mission', 'Continuación de la misión']
 };
 
 const LEFT = 20,
@@ -174,6 +176,24 @@ export function pdfOf(JsPDF, d, tt, {
       .isFinite(+r.lon) ?
       `${num(r.lat)}, ${num(r.lon)}` : '', txt(r.role || arr(r.participants).map(txt).join(', '))
     ]), [18, 50, 44, 58]);
+  }
+  // les points tournants que la vue garde (ceux d'un tiroir fermé n'y sont pas, pilotView)
+  const turns = arr(v.turns).filter(t => t && typeof t === 'object');
+  if (turns.length) {
+    head(w('secPoints'));
+    table(['ID', w('colName'), w('colPos')], turns.map(t => [txt(t.id), txt(t.name), Number.isFinite(+t.lat) && Number.isFinite(+t.lon) ?
+      `${num(t.lat)}, ${num(t.lon)}` : ''
+    ]), [30, 80, 60]);
+  }
+  // les tiroirs OUVERTS que la fiche montre (Sécurisation, 23/12 : le PDF montre ce que la fiche montre) ; un fermé n'est pas dans la vue
+  const open = arr(v.drawers).filter(d => d && typeof d === 'object');
+  if (open.length) {
+    head(w('suite'));
+    for (const d of open) {
+      if (txt(d.title)) para(d.title, 11.5);
+      if (txt(d.message)) para(d.message);
+      if (txt(d.brief)) para(d.brief);
+    }
   }
   // le pied de chaque page : l'identifiant, la date, « n / N »
   const n = pdf.getNumberOfPages();

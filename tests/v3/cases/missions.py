@@ -20476,9 +20476,68 @@ def n386(c):
         c.eq([w for w in _DW_WITNESS if w in sheet], [], 'the sheet itself shows none of the witness words (the control)', what='sheet')
         with c.page.expect_download(timeout=20000) as dl:
             c.tap(f'{_EX_SLOT} [data-ex-pdf]')
-        raw = Path(dl.value.path()).read_bytes()
+        raw, name = Path(dl.value.path()).read_bytes(), dl.value.suggested_filename
         c.ok(b'Equipe Test' in raw and b'X-905A' in raw, raw[:60], 'the PDF holds what the sheet shows (the mission, a team)')
         c.eq([w for w in _DW_WITNESS if w.encode() in raw], [], 'no word of a closed drawer, no place only a drawer shows', what='witness')
+        # Sécurisation, 23/12: the name of the file and the properties of the document too (a title of a closed drawer nowhere)
+        props = [m.group(0) for m in re.finditer(rb'/(Title|Subject) \((?:\\.|[^\\)])*\)', raw)]
+        c.eq([len(props), [w for w in _DW_WITNESS if w in name or any(w.encode() in x for x in props)]], [2, []],
+             'nor in the name of the file, nor in the title and the subject of the properties', what='name, properties')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N387', 'Missions › « Télécharger la fiche » of MY mission with drawers, level 3: a word of a drawer is in the PDF IF AND ONLY IF the sheet shows it, '
+      'to the same pilot on the same view — none while the drawers are closed; once « Demander » opens one, its title, message, briefing, point and '
+      'rendezvous are in both; the drawer still closed in neither', 'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation, 23/12, on d3538df7c1: export_view.js reads the view again at the click (drawers_run.js sees); the PDF shows what the sheet '
+           'shows — an OPEN drawer the sheet shows is in it, a closed one nowhere (N84 for the sheet)')
+def n387(c):
+    import datetime
+    import json
+    from pathlib import Path
+    at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    idx = {'updatedAt': at(0), 'assignments': [{'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'ABC', 'callsign': 'TEST31',
+                                                'takeoff': at(-10), 'status': 'affectée', 'role': 'mission'}]}
+    WORDS_B = ('Point de recueil', 'rejoignez le point', 'Descendez', 'Point de treuillage', 'Rendez-vous du navire')
+    WORDS_C = ('Secteur de recherche', 'Fouillez', 'Balayage', 'Secteur du naufrage')
+    S = f'{M} [data-drawers]'
+
+    def both():
+        """The words of the drawers in the sheet (its whole text, the Detail included) and in the PDF downloaded now."""
+        sheet = c.js(f"document.querySelector('{M} .ms-sheet')?.textContent || ''")
+        with c.page.expect_download(timeout=20000) as dl:
+            c.tap(f'{_EX_SLOT} [data-ex-pdf]')
+        raw = Path(dl.value.path()).read_bytes()
+        # « Fiche téléchargée. » lies over the buttons on a phone until it fades: closed (as aircraft.py clear_notes)
+        for _ in range(12):
+            c.js("document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click())")
+            if not c.js("!!document.querySelector('#fNotes .f-note')"):
+                break
+            c.wait(100)
+        return {w: [w in sheet, w.encode() in raw] for w in WORDS_B + WORDS_C}
+
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DW_SECRET_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _DW_SECRET % ('X-905A', 'Recherche cachée')],
+                         ['missions/affectations.json', json.dumps(idx)]])
+        c.open('missions?open=X-905A', wait=False, app='company', docs=[['device/level.json', {'level': 3}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_EX_SLOT} [data-ex-pdf]') && !!document.querySelector('{_DW_ASK}')",
+                timeout=20000, what='the sheet of MY mission X-905A, « Demander la suite » and « Télécharger la fiche »')
+        c.settle()
+        w = both()
+        c.eq({k: v for k, v in w.items() if v != [False, False]}, {}, 'every drawer closed: no word of them in the sheet nor in the PDF', what='closed')
+        c.tap(_DW_ASK)
+        c.until(f"!!document.querySelector('{S} [data-dw-ask-yes]')", timeout=4000, what='the panel')
+        c.tap(f'{S} [data-dw-ask-yes]')
+        c.until(f"document.querySelector('{S} [data-dw=\"B\"]')?.dataset.open === 'hand'", timeout=8000, what='the drawer B is open on screen')
+        c.until(f"({_DW_PLACES}).rdv === 1", timeout=6000, what='the Detail lists the rendezvous of the open drawer')
+        w = both()
+        c.eq({k: v for k, v in w.items() if v[0] != v[1]}, {}, 'drawer B open: each word is in the PDF if and only if the sheet shows it', what='iff')
+        c.eq([k for k in WORDS_B if w[k] != [True, True]] + [k for k in WORDS_C if w[k] != [False, False]], [],
+             'its title, message, briefing, point and rendezvous in both; the drawer C still closed in neither', what='open')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

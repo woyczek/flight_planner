@@ -464,3 +464,6 @@
     said, at the Current level nothing is said (the sentence would name the drawers, SOG-0440). N384 holds the list against one witness
     case per field (N385 for `phases`).
   - The PDF of a mission with drawers was refused first (4d21264b66) until the PDF went through the view; that refusal is lifted.
+    The PDF shows what the sheet shows, read again at the click: an OPEN drawer of my mission (its title, message, briefing, and the
+    point and rendezvous it reveals) is in it, a closed one nowhere — a word is in the PDF if and only if the sheet shows it (N387);
+    nor in the file name, nor in the title and subject of the document's properties (N386).
