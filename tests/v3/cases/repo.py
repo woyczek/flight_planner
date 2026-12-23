@@ -1662,7 +1662,8 @@ def i20(c):
         srv.server_close()
     # the messages carry the code; no bare urlopen left in what the launcher runs (the loopback check ours() apart)
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
-    c.ok("f'IVAO discovery: {outbound.reason(e)}'" in src and 'IVAO discovery: {type(e).__name__}' not in src, '', 'the discovery error says « HTTP 403 »')
+    c.ok("say(f'IVAO discovery : {_clean(outbound.reason(e))}')" in src and 'IVAO discovery: {type(e).__name__}' not in src and "f'IVAO discovery: {outbound.reason(e)}'" not in src, '',
+         'the discovery error says « HTTP 403 » in the console only; the answer carries a constant sentence (5744df4f48)')
     bare = {f: (c.root / 'tools' / f).read_text(encoding='utf-8').count('urllib.request.urlopen(')
             for f in ('launch.py', 'regen_jobs.py', 'aero_fetch.py', 'proc_sia.py', 'proc_ead.py', 'regen/vfr.py', 'regen/proc.py', 'regen/base.py', 'regen/base_sources.py', 'regen/aircraft.py')}
     c.eq(bare, {**{f: 0 for f in bare}, 'launch.py': 1}, 'every outgoing call goes through tools/outbound.py (launch.py keeps its loopback check)', what='bare urlopen')
