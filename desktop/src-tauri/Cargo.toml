@@ -1,0 +1,18 @@
+[package]
+name = "sog-pilote"
+version = "0.1.0"
+description = "SOG Pilote - desktop shell of the V3 Pilot application"
+edition = "2021"
+rust-version = "1.77.2"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+panic = "abort"

@@ -1,9 +1,12 @@
 {
   "appId": "org.sogvirtual.flightplanner",
   "appName": "SOG Pilote",
-  "webDir": "../_site",
+  "webDir": "www",
   "server": {
     "hostname": "localhost"
+  },
+  "android": {
+    "backgroundColor": "#f5f6f8"
   },
   "ios": {
     "contentInset": "automatic",
