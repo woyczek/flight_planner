@@ -1707,3 +1707,171 @@ def k2726(c):
     c.eq(c.js("[...document.querySelectorAll('[data-module=flightlog] .f-tiles b')].map(b => b.textContent)"), ['3', '3:15', '1'],
          'tiles: 3 flights, 1:00 + 1:30 + 0:45 = 3:15, only the log line of 19/12 without report', what='tiles')
     c.shot(f'K2726_list_{c.js("window.innerWidth")}.png')
+
+
+# ---------------------------------------------------------------------------------------------- the site of the company (BUGS n° 8)
+# « Enregistrer la compagnie » writes the field `site` through the launcher's verb POST /__setup/company-site ONLY (decision J, tools/company_site.py), and
+# only when the pilot typed or changed it; the other fields keep the generic write (ctx.data.put). A FAKE launcher answered by routes: /__setup/status
+# says a launcher is here (its data/ not served: the documents stay in the browser's store, `c.doc`), the verb answers a fixture; nothing else of the
+# launcher is answered (a 404: a launcher that answers, so that the frame never takes it for gone), no real launcher write, no real network. Invented data only: the company, its site (example.test), the trigram XXX.
+_K281_STATUS = {'server': True, 'root': '', 'git': True, 'data': False, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+                'host': 'TEST', 'lan': False}
+# the stored site ends with « / »: the screen shows it without (airlineSettings), so a save that does not touch it must still not rewrite it
+_K281_OLD = 'https://ancien.example.test/'
+_K281_SETTINGS = {'schema': 1, 'name': 'Compagnie inventée', 'site': _K281_OLD,
+                  'pages': {'recordFlight': '/vol.php', 'log': '/log.php', 'fleet': '/flotte.php', 'aircraft': '/avion.php?id={id}'}}
+_K281_SAVED = 'Compagnie enregistrée : elle partira à la prochaine synchronisation.'
+# faultWords (frame/lib/fault_text.js) with the action of the screen, written here by hand
+_K281_FAILED = 'L’enregistrement du site de la compagnie n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'
+# no answer at all: the launcher is gone, said by the frame's own note (ctx.sayLauncher), with its « Réessayer »
+_K281_GONE = 'Le lanceur du poste ne répond pas : relancez-le, puis réessayez.Réessayer'
+
+
+def _k281_open(c, answers, trigram='XXX'):
+    """Opens the Site at 1280 (the Airline card is a form there) behind the fake launcher; `answers`: the fixtures of the verb, one per call, in order
+    ((status, body) or 'abort': no answer). Returns the list of the calls of the verb (method, body)."""
+    from urllib.parse import urlparse
+    calls, queue = [], list(answers)
+
+    def launcher(route):
+        req = route.request
+        path = urlparse(req.url).path
+        if path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(_K281_STATUS))
+        if path.endswith('/__setup/company-site'):
+            calls.append({'method': req.method, 'body': json.loads(req.post_data or 'null')})
+            a = queue.pop(0) if queue else (500, {'ok': False, 'code': 'failed', 'message': 'unexpected call'})
+            if a == 'abort':
+                return route.abort()
+            return route.fulfill(status=a[0], content_type='application/json', body=json.dumps(a[1]))
+        return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('website', trigram=trigram, docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', _K281_SETTINGS, 'document']])
+    c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://ancien.example.test'", timeout=20000, what='the Airline card, its site shown')
+    return calls
+
+
+def _k281_save(c, name=None, site=None):
+    """Types in the Airline card, then « Enregistrer la compagnie »; returns the notes said within 2.5 s."""
+    if name is not None:
+        c.page.fill('[data-a="name"]', name)
+    if site is not None:
+        c.page.fill('[data-a="site"]', site)
+    c.js("() => { window.__notes.length = 0 }")
+    c.js("() => document.querySelector('[data-do=\"airline\"]').click()")
+    c.until("window.__notes.length > 0", timeout=10000, what='the save says something')
+    c.wait(2500)
+    return [norm(x) for x in c.js('window.__notes')]
+
+
+@case('K2810', 'Site, « Enregistrer la compagnie » without touching the site: no call of the verb of the site (POST /__setup/company-site), the other fields saved as '
+      'before, and the stored site left exactly as it is (its final « / » too: the generic batch never changes `site`)', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): `site` written by its verb ONLY, called only when the pilot typed or changed it (decision J); '
+      'the generic batch of the frame refuses, whole, any change of `site` (tools/company_site.site_moved); a fake launcher, invented company; French only')
+def k2810(c):
+    calls = _k281_open(c, [])
+    said = _k281_save(c, name='Compagnie renommée')
+    doc = c.until_doc('airline/settings.json', lambda d: d and d.get('name') == 'Compagnie renommée', what='the name saved')
+    c.eq(calls, [], 'the site was not touched: no call of the verb', what='calls')
+    c.eq(doc.get('site'), _K281_OLD, 'the stored site is left as it is (red before: rewritten without its « / », a change the batch refuses whole)', what='site of the batch')
+    c.eq(doc.get('pages', {}).get('log'), '/log.php', 'the other fields as before', what='pages')
+    c.eq(said, [norm(_K281_SAVED)], 'the save is said, once', what='notes')
+    c.check_errors()
+
+
+@case('K2811', 'Site, « Enregistrer la compagnie » with a new site: exactly ONE call of POST /__setup/company-site with { site, author: the trigram, code }, '
+      'the site never in the generic write (the stored one kept there), the other fields saved, the save said', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): the closed body { site, author, code? } of tools/company_site.accept, author = the pilot\'s '
+      'trigram; the answer { ok, host, head }; a fake launcher, invented company and trigram XXX; French only')
+def k2811(c):
+    calls = _k281_open(c, [(200, {'ok': True, 'host': 'nouveau.example.test', 'head': 'abcdef0123456789'})])
+    said = _k281_save(c, name='Compagnie renommée', site='https://nouveau.example.test')
+    doc = c.until_doc('airline/settings.json', lambda d: d and d.get('name') == 'Compagnie renommée', what='the name saved')
+    c.eq(calls, [{'method': 'POST', 'body': {'site': 'https://nouveau.example.test', 'author': 'XXX', 'code': 'default'}}],
+         'one call of the verb, its closed body (red before: none)', what='calls')
+    c.eq(doc.get('site'), _K281_OLD, 'the typed site is not in the generic write: the stored one stays there, the verb writes the new one', what='site of the batch')
+    c.eq(said, [norm(_K281_SAVED)], 'the save is said, once', what='notes')
+    c.check_errors()
+
+
+@case('K2812', 'Site, the verb of the site refuses (an HTTP error, `ok: false`): the sentence of faultWords, the action named; no answer: the frame\'s note of '
+      'a launcher gone; nothing is said to be saved; the next « Enregistrer » tries the site again', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): a refusal of the launcher is said by faultWords (frame/lib/fault_text.js), never its message, '
+      'no new sentence; a fake launcher, invented company; French only; the capture at 390 after the refused save')
+def k2812(c):
+    w = c.width
+    calls = _k281_open(c, [(400, {'ok': False, 'code': 'invalid', 'message': 'Invalid request'}), (200, {'ok': False}), 'abort'])
+    said = _k281_save(c, site='https://nouveau.example.test')
+    c.eq(said, [norm(_K281_FAILED)], 'HTTP 400 `invalid`: the sentence of faultWords alone, no « Compagnie enregistrée » (red before: the save said)', what='400')
+    if w == 390:
+        c.page.set_viewport_size({'width': 390, 'height': 844})
+        c.wait(400)
+        c.shot('K2812_390_fr_refus.png')
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+        c.until("!!document.querySelector('[data-a=\"site\"]')", timeout=10000, what='the form again')
+    c.eq(c.js("document.querySelector('[data-a=\"site\"]').value"), 'https://nouveau.example.test', 'the typed site stays in its field', what='field')
+    said = _k281_save(c)
+    c.eq(said, [norm(_K281_FAILED)], '200 with `ok: false`: the same sentence', what='ok false')
+    said = _k281_save(c)
+    c.eq(said, [norm(_K281_GONE)], 'no answer: the frame\'s note of a launcher gone, once; no « Compagnie enregistrée »', what='no answer')
+    c.eq(len(calls), 3, 'each « Enregistrer » tried the site again (it was never written)', what='calls')
+    c.eq(c.doc('airline/settings.json').get('site'), _K281_OLD, 'the generic write never carries it', what='site of the batch')
+    c.check_errors()
+
+
+@case('K2813', 'Site, no trigram on the device: a new site is not sent (no call of the verb, which needs the author) and the refusal is said by faultWords; '
+      'the other fields are saved', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): `author` is the pilot\'s trigram, never ANON (tools/company_site.accept refuses it: `invalid`); '
+      'a fake launcher, invented company; French only')
+def k2813(c):
+    calls = _k281_open(c, [(200, {'ok': True, 'host': 'nouveau.example.test', 'head': 'abcdef0123456789'})], trigram='')
+    said = _k281_save(c, name='Compagnie renommée', site='https://nouveau.example.test')
+    doc = c.until_doc('airline/settings.json', lambda d: d and d.get('name') == 'Compagnie renommée', what='the name saved')
+    c.eq(calls, [], 'no trigram: no call', what='calls')
+    c.eq(said, [norm(_K281_FAILED)], 'the refusal is said, no « Compagnie enregistrée » (red before: the save said)', what='notes')
+    c.eq(doc.get('site'), _K281_OLD, 'the typed site is not written by the generic write either', what='site of the batch')
+    c.check_errors()
+
+
+@case('K2814', 'Site, the stored site changed elsewhere while the pilot typed another field (« the settings have changed », then a second « Enregistrer »): '
+      'the site the pilot never touched is not sent (no call of the verb) and stays as stored; the typed name is saved; the card shows the stored site', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): the verb is called only when the PILOT typed or changed the site; a field drawn before a change '
+      'made elsewhere is not a typed one (found by A437 on the first form of this lot); a fake launcher, invented company; French only')
+def k2814(c):
+    calls = _k281_open(c, [(200, {'ok': True, 'host': 'nouveau.example.test', 'head': 'abcdef0123456789'})])
+    c.page.fill('[data-a="name"]', 'Compagnie renommée')      # the focus stays in the card: the frame's new reading does not redraw it
+    other = dict(_K281_SETTINGS, site='https://ailleurs.example.test')
+    c.js("""async (doc) => { await window.FrameData.adapter({ id: 'case-airline', reads: ['airline/'], writes: [{ prefix: 'airline/', policy: 'document' }] })
+      .put('airline/settings.json', doc) }""", other)
+    c.wait(600)
+    _k281_save(c)                                               # « the settings have changed »: nothing written
+    said = _k281_save(c)
+    doc = c.until_doc('airline/settings.json', lambda d: d and d.get('name') == 'Compagnie renommée', what='the name saved by the second « Enregistrer »')
+    c.eq(calls, [], 'the pilot never touched the site: no call of the verb', what='calls')
+    c.eq(doc.get('site'), 'https://ailleurs.example.test', 'the stored site stays (red before: replaced by the field drawn before the change)', what='site')
+    c.eq(said, [norm(_K281_SAVED)], 'the save is said, once', what='notes')
+    c.eq(c.js("document.querySelector('[data-a=\"site\"]').value"), 'https://ailleurs.example.test', 'the card shows the stored site', what='field')
+    c.check_errors()
+
+
+@case('K2816', 'Site, the verb of the site answers `warning: \'merge-pending\'` (written, a merge waits in data/): the save is said as a success, and ONE '
+      'information note says the words of warningWords (frame/lib/fault_text.js), never an alert, nothing else invented', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8 and the coordinator (23 Dec 2026): the words of `merge-pending` are Frame\'s (warningWords, 48fabb3a4d, the ergonomist\'s sentence), '
+      'said by the screen once, as information; a fake launcher, invented company; French only')
+def k2816(c):
+    calls = _k281_open(c, [(200, {'ok': True, 'host': 'nouveau.example.test', 'head': 'abcdef0123456789', 'warning': 'merge-pending'})])
+    c.js("() => { window.__k2816 = []; window.addEventListener('frame-note', e => window.__k2816.push([e.detail.text, e.detail.kind])) }")
+    said = _k281_save(c, site='https://nouveau.example.test')
+    words = c.js("async () => (await import('/frame/lib/fault_text.js')).warningWords('merge-pending')?.[0] || ''")      # read in the page, never copied here
+    c.ok(bool(words), words, 'the words of warningWords are read in the page', what='words')
+    c.eq(len(calls), 1, 'one call of the verb (red before: none)', what='calls')
+    c.eq(sorted(said), sorted([norm(_K281_SAVED), norm(words)]), 'the success, and the words of warningWords once (red before: no call, no words)', what='notes')
+    c.eq([k for x, k in c.js('window.__k2816') if norm(x) == norm(words)], ['info'], 'an information note, never an alert', what='kind')
+    c.check_errors()

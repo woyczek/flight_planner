@@ -10393,7 +10393,7 @@ def k3112(c):
 # SOG-0935 follow-up (23 Dec 2026): the field `site` of the company is written by ONE verb of the launcher (POST /__setup/company-site) and by no generic batch. The writers of
 # airline[/<code>]/settings.json that still put `site` through the generic path, as « file:function »: the list only shrinks. The three sessions that own them (Features: the website
 # module; Settings: the airline wizard; Frame: the import of a configuration) empty it as each one migrates; the case is red for a NEW writer outside the list and for an entry that has migrated (stale)
-COMPANY_SITE_MIGRATION = ['modules/website/module.js:saveAirline']
+COMPANY_SITE_MIGRATION = []
 COMPANY_SITE_PATH = re.compile(r"airline/(?:\$\{[^}]+\}/)?settings\.json|\$\{airlineBase\([^)]*\)\}settings\.json|\b(?:SETTINGS|AIRLINE)\b")
 COMPANY_SITE_FN = re.compile(r'(?:\basync\s+)?\bfunction\s*\*?\s*(\w+)\s*\(|\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:\([^()]*\)|\w+)\s*=>')
 

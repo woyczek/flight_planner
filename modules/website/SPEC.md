@@ -51,6 +51,20 @@ a final "/", each page a path under the site (a leading "/" added) or a full add
 Edited on a computer screen (980 px and wider) in the Airline card; read only on a phone. The frame reads it and
 gives it to every module as `ctx.airline` (re-read when it changes). The log and fleet cards link to their pages.
 
+**The site is written by the launcher's verb only** (BUGS n° 8, decision J of the ergonomist, 23 Dec 2026): « Save the airline »
+writes the other fields by the generic write (`ctx.data.put`), which keeps the `site` of the file exactly as it is written there (the
+frame's generic batch refuses, whole, any change of `site`); then, ONLY when the pilot typed or changed the site — the field differs
+from the stored site AND from the one the card showed (both normalised): a site changed elsewhere while the pilot typed another field
+is not a typed one, it stays as stored and the card shows it —, it calls `POST /__setup/company-site` through `ctx.launcher` (`meta.launcher.routes: ['company-site']`) with the closed
+body `{ site, author, code }` — `author` the pilot's trigram, `code` `default` (the company of `airline/settings.json`) — and the
+launcher writes the site where it reads it and confirms its host; answer `{ ok, host, head, warning? }`. Site unchanged: no call.
+No trigram (or ANON): no call. A refusal (an HTTP error, `ok: false`, no trigram) is said by `faultWords` with the action
+« L’enregistrement du site de la compagnie » (never the launcher's message); no answer is the launcher gone, said by the frame's own
+note (`ctx.sayLauncher('down')`), and without a launcher `ctx.needLauncher` says why; nothing is said to be saved, the typed site stays
+in its field and the next « Save » sends it again. A success is said as before; a
+`warning` is said by the frame's words (`warningWords`, one information note), an unknown one not at all. Adopting `head` into the
+data layer is the frame's (not wired yet).
+
 ## 5. Record the flight (`frame/lib/website.js`)
 
 `flightFields(mission)`, `recordPage(airline)`, `recordUrl(airline, fields)`, `copyLine(fields)`, `BOOKMARKLET`

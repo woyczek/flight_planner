@@ -20,13 +20,18 @@ import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+import {
+  faultWords,
+  warningWords
+} from '../../frame/lib/fault_text.js'; // BUGS n° 8 : la phrase d'un refus du lanceur (faultWords) et les mots d'un avertissement d'une réponse réussie (warningWords)
 
 export {
   meta
 };
 
 const SETTINGS = 'airline/settings.json',
-  FLEET = 'airline/fleet.json';
+  FLEET = 'airline/fleet.json',
+  CODE = 'default'; // la compagnie de SETTINGS pour le verbe du site (tools/company_site.rel : `default` = airline/settings.json)
 
 // ---------------------------------------------------------------- textes [fr, en, de, es]
 const TX = {
@@ -192,6 +197,11 @@ const TX = {
   },
   pathHint: ['Chemin sous le site (/log_vols.php) ou adresse complète.', 'Path under the website (/log_vols.php) or full address.',
     'Pfad unter der Website (/log_vols.php) oder vollständige Adresse.', 'Ruta bajo el sitio (/log_vols.php) o dirección completa.'
+  ],
+  // BUGS n° 8 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords)
+  siteAction: ['L’enregistrement du site de la compagnie', 'Saving the airline’s website',
+    'Das Speichern der Website der Fluggesellschaft',
+    'El guardado del sitio de la aerolínea'
   ],
   saveAirline: ['Enregistrer la compagnie', 'Save the airline', 'Fluggesellschaft speichern', 'Guardar la aerolínea'],
   savedAirline: ['Compagnie enregistrée : elle partira à la prochaine synchronisation.',
@@ -550,7 +560,27 @@ async function apply(s) {
   s.html[p.kind] = '';
   render();
 }
-/** Enregistre la compagnie (champs de la carte), normalisée ; jamais sur des réglages que ces champs n'ont pas vus. */
+/** BUGS n° 8 (décision J) : le champ `site` s'écrit par le verbe du lanceur SEUL, POST /__setup/company-site { site, author, code } (tools/company_site.py) :
+ *  le lanceur l'écrit là où il le lit et confirme son hôte. Rend la réponse { ok: true, host, head, warning? }, ou null après avoir dit le refus (faultWords) :
+ *  sans trigramme (l'auteur du commit, jamais ANON) rien n'est demandé ; sans lanceur, ou sans réponse, la note du cadre dit pourquoi. */
+async function companySite(s, site, author) {
+  if (!author || author === 'ANON') return void s.ctx.notify(s.ctx.t(faultWords('invalid', TX.siteAction)), 'err');
+  const L = s.ctx.needLauncher();
+  if (!L) return null;
+  const r = await L.call('company-site', {
+    site,
+    author,
+    code: CODE
+  });
+  // pas de réponse : le lanceur est parti, le cadre le dit (sa note, une fois, avec « Réessayer ») ; jamais « pas de réseau » d'ici
+  if (r?.offline) return void s.ctx.sayLauncher('down');
+  // une erreur HTTP ou `ok: false` : la phrase de faultWords par le code, jamais le message du lanceur
+  if (r?.ok !== true) return void s.ctx.notify(s.ctx.t(faultWords(r, TX.siteAction)), 'err');
+  return r;
+}
+/** Enregistre la compagnie (champs de la carte), normalisée ; jamais sur des réglages que ces champs n'ont pas vus. Le site ne passe jamais par
+ *  l'écriture générique (le lot du cadre refuse en entier tout changement de `site`) : elle garde celui du fichier tel quel ; le verbe du site n'est
+ *  appelé que si le pilote l'a tapé ou changé (comparé au site enregistré). */
 async function saveAirline(s) {
   if (moved(s)) return load(s); // abandon, dit
   const airline = typed(s),
@@ -558,18 +588,25 @@ async function saveAirline(s) {
     by = tri();
   if (!airline) return;
   s.airline = airline;
+  let stored;
   try {
     const file = await s.ctx.data.get(SETTINGS),
-      now = JSON.stringify(fromFile(s, file));
+      was = fromFile(s, file),
+      now = JSON.stringify(was);
     if (stamp(s) !== at) return load(s); // changé pendant la relecture : rien n'est écrit
     if (now !== s.base && now !== JSON.stringify(airline)) {
       s.base = now;
       if (HELD.has('airline')) HELD.get('airline').base = now;
       return s.ctx.notify(s.ctx.t(TX.airlineChanged), 'warn');
     }
+    stored = was.site;
+    const {
+      site: _typed, // le site tapé : au verbe seul, plus bas
+      ...rest
+    } = airline;
     await s.ctx.data.put(SETTINGS, {
-      ...(file || {}),
-      ...airline,
+      ...(file || {}), // `site` du fichier gardé tel quel, sa forme écrite comprise
+      ...rest,
       schema: 1,
       updated_at: new Date().toISOString(),
       by
@@ -577,9 +614,30 @@ async function saveAirline(s) {
   } catch (e) {
     return hold(s, 'airline', e, airline, SETTINGS, at, s.base);
   }
-  s.base = JSON.stringify(airline);
   drop('airline');
+  // le pilote a tapé ou changé le site : différent de celui que la carte a montré (s.shownSite, le fichier lu) ET de celui qui est enregistré ; un site
+  // changé ailleurs pendant la saisie (« Les réglages de la compagnie ont changé… », puis un second « Enregistrer ») n'est pas une saisie : il reste
+  const r = airline.site === stored || airline.site === s.shownSite ? true : await companySite(s, airline.site, by);
+  if (!r) {
+    s.base = JSON.stringify({ // les autres champs sont écrits ; le site tapé reste dans son champ, le prochain « Enregistrer » le renvoie
+      ...airline,
+      site: stored
+    });
+    if (S === s) render();
+    return;
+  }
+  // adoption de head : forme de Frame, à brancher — r.head (la tête de data/ après le commit du verbe) sera remise ici à la couche des données ; rien n'est écrit au magasin d'ici là
+  const saved = r === true ? { // le site n'a pas été envoyé : la carte montre celui qui est enregistré
+    ...airline,
+    site: stored
+  } : airline;
+  s.airline = saved;
+  s.base = JSON.stringify(saved);
+  s.shownSite = saved.site;
   s.ctx.notify(s.ctx.t(TX.savedAirline), 'ok');
+  // un avertissement d'une réponse réussie (`warning: 'merge-pending'`) : les mots du cadre (warningWords), une note d'information, une fois ; aucun code inconnu n'est dit
+  const warn = r !== true && warningWords(r);
+  if (warn) s.ctx.notify(s.ctx.t(warn), 'info');
   if (S === s) render();
 }
 /** (Re)lit ce que l'écran montre, au montage et quand le trigramme ou le dépôt a changé : ce qui n'est pas écrit et ne vaut
@@ -596,6 +654,7 @@ async function load(s) {
   const held = HELD.get('airline');
   s.at = at;
   s.airline = held?.work || fromFile(s, settings);
+  s.shownSite = fromFile(s, settings).site; // le site enregistré quand la carte se remplit : un site tapé en diffère
   s.base = held ? held.base : JSON.stringify(s.airline);
   s.logDoc = logDoc;
   s.fleetDoc = fleetDoc;
@@ -658,6 +717,7 @@ export async function mount(el, ctx) {
     const v = await Promise.resolve().then(() => ctx.data.read(SETTINGS)).then(r => r?.value).catch(() => null);
     if (S !== self || !S.body || moved(S) || S.body.contains(document.activeElement)) return;
     S.airline = fromFile(S, v);
+    S.shownSite = S.airline.site;
     S.base = JSON.stringify(S.airline);
     render();
   };

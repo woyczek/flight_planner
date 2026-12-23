@@ -79,6 +79,20 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   Sécurisation's second refusal, the same day (case A439): the check was made before the reread of the file only; a
   change during it let the old repository's fleet replace the new one. Every await on a file before a write or a preview is
   now followed by the same look at the trigram and the repository.
+- **23 Dec 2026 — the site of the company through the launcher's verb only** (BUGS n° 8, decided by the ergonomist; decision J: the
+  launcher reads only the host of the setting it reads, and writes it itself, `tools/company_site.py`; cases K2810–K2814, K2816):
+  « Save the airline » kept writing `site` in the generic write, and rewrote it even when untouched (`https://x.test/` saved as
+  `https://x.test`): a change of `site` that the frame's batch now refuses whole, the other fields with it. Now the generic write keeps
+  the file's `site` as it is; the verb `POST /__setup/company-site { site, author, code: 'default' }` is called only when the typed site
+  differs from the stored one AND from the one the card showed, with the trigram as author (none or ANON: no call). The second rule came
+  from A437: after « the settings have changed », a second « Save » would have sent the site field drawn before the change, never typed. A refusal is said by `faultWords`, never as saved;
+  no answer at all is not « pas de réseau » (faultWords `network`) but the launcher gone: the frame's own note, once (`sayLauncher`),
+  which the frame says anyway when a call gets no answer. The function that calls the verb is named `companySite`: K2804 (BUGS) reads
+  `saveAirline` as migrated, and its entry leaves `COMPANY_SITE_MIGRATION`.
+  Without a trigram the sentence is faultWords' `invalid` one (what the verb would answer), whose « the detail is in the launcher's
+  black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
+  Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
+  cannot be cleared (the verb takes an https address only).
 - **4 Dec 2026 — a refused « Save » is said** (SOG-0828, second commit, the ergonomist; case A436): `apply()` and `saveAirline()` had no
   `catch`: nothing on screen, and the « kept » line already showed what was not written. The sentences are SOG-0606's (« Travail non
   gardé »), named after the card's title; no new word. The record is replaced only after a confirmed write.
