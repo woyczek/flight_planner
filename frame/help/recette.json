@@ -6992,7 +6992,7 @@
    "title": {
     "fr": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts"
    },
-   "test": "Carburant, deux terrains sans route calculée : au-dessus de « Copier pour Eurocontrol », la ligne « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
+   "test": "Carburant, deux terrains sans route calculée, base aéronautique construite : au-dessus de « Copier pour Eurocontrol », la ligne « Pas de route calculée : le vol est compté en ligne droite de … à … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
    "since": "2026-11-30",
    "state": "todo"
   },
@@ -8681,7 +8681,7 @@
      },
      {
       "gesture": "Garde les deux terrains et vide la route (aucune route calculée) ; regarde au-dessus de « Copier pour Eurocontrol ». Puis colle une route avec un saut de plus de 1 000 NM entre deux points.",
-      "expect": "(1) « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler. (2) Le saut est dit une seule fois, sous la route ; rien au-dessus du bouton ; la notification de la copie le redit.",
+      "expect": "(1) Avec la base construite, « Pas de route calculée : le vol est compté en ligne droite de … à … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler. (2) Le saut est dit une seule fois, sous la route ; rien au-dessus du bouton ; la notification de la copie le redit.",
       "fiches": [
        "SOG-0734",
        "SOG-0735"
