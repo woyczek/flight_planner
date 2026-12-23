@@ -75,7 +75,7 @@ TOOLS = (
     'atomic_gestures.py build_world_weather.py chart_cache.py chart_catalogue.py chart_commit.py chart_keep.py chart_lock.py chart_original.py charts_delivery.py charts_queue.py charts_tracks.py charts_verdict.py check_binaries.py code_stamp.py company_site.py console_log.py csp_policy.py '
 
     'data_carry.py data_guard.py data_inventory.py data_root.py data_sync.py defa_reference.py device_access.py device_forget.py dfs_proc.py ead_probe.py eaip_annexe15.py eaip_fr_package.py '
-    'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py instance_mark.py iso9660.py '
+    'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py host_gate.py install_libs.py instance_mark.py iso9660.py '
     'job_cause.py jobs_view.py launch.py launcher_sites.py launch_lnm.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_hosts.py net_relay.py network_reads.py nosim_dirs.py optional_libs.py outbound.py pair_texts.py '
     'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_pool.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
     'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py pkg_build.py pkg_fetch.py pkg_lock.py pkg_plan.py pkg_wheel.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
@@ -83,7 +83,7 @@ TOOLS = (
     'proc_ils_segments_annex.py proc_inline_tab.py proc_it_es.py proc_layouts.py proc_local_corpus.py proc_manual.py proc_named_rnp.py '
     'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_pdf_titles.py proc_point_table.py proc_reader_contract.py proc_readers.py '
     'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_rowspan_html.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
-    'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py rad_archive.py rad_archive_book.py rad_archive_child.py refusals.py regen_answer.py regen_auto.py regen_fast.py regen_policy.py regen_jobs.py registry_fr.py registry_models.py report_bridge.py '
+    'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py rad_archive.py rad_archive_book.py rad_archive_child.py refusals.py regen_answer.py regen_auto.py regen_fast.py regen_pair.py regen_policy.py regen_jobs.py registry_fr.py registry_models.py report_bridge.py '
     'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py state_roots.py suite_update.py '
     'suite_stop.py suite_stop_jobs.py suite_stop_wait.py tree_memo.py uk_package.py ukmil_aip.py ukmil_child.py ukmil_isolated.py upload_cleanup.py vac_index.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
     'vfr_import.py weather_keep.py xplane_net.py zip_guard.py zone_publish.py '

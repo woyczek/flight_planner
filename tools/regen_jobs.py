@@ -31,6 +31,7 @@ import urllib.request
 import uuid
 
 import regen_auto  # 20 déc. : la lecture d'office des procédures du SIA (ses limites, son refus)
+import regen_pair  # 23 déc. : la paire du clic sur un terrain (le sol à côté des procédures)
 from regen_policy import (  # la politique de la reprise d'office, déplacée telle quelle (tools/regen_policy.py ; I65)
     ARRIVALS_MAX, AUTO_NAT, AUTO_OK, DOWNLOADS, FOLLOW_UP, PERSIST_QUEUE, RESUME_BOUNDS, RESUME_MAX, RESUME_QUIET_S, RESUME_TRIES, RESUME_TTL_S, auto_allowed)
 import job_cause  # le mot d'un travail échoué (liste fermée), posé une fois à sa fin
@@ -726,14 +727,19 @@ class Jobs:
         with self.lock:
             if self.held:
                 return {'ok': False, 'status': 409, 'reason': self.held, 'message': f'no job starts now ({self.held})'}
-            side = False
-            if self.cur and self.cur.data['state'] == 'running':
+            side, pair = False, regen_pair.slot(self, key)      # la paire du clic (le sol et les procédures, tools/regen_pair.py) : l'un part à côté de l'autre
+            alone = None if pair else regen_pair.holder(self)
+            if pair:
+                side = pair == 'side'
+            elif self.cur and self.cur.data['state'] == 'running':
                 if key in SIDE and (self.cur.data.get('set'), self.cur.data.get('verb')) in BACKGROUND and not (self.side and self.side.data['state'] == 'running'):
                     side = True       # à côté de la lecture de fond, jamais à côté d'un autre travail
                 else:
                     if (queued := regen_auto.queue_busy(self, key, a, author, why, screen, page_auto, _resume)) is not None:      # route/rad-take `auto` : la file de reprise, jamais un 409
                         return queued
                     return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': self.cur.id, 'running': self._summary(self.cur)}
+            elif alone is not None:      # le travail de la paire qui reste court sur la place d'à côté : il tient la place pour toute autre opération
+                return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': alone.id, 'running': self._summary(alone)}
             free = _gap_free(key, a)      # SOG-0666 : la lecture de l'état (sans réseau) ne compte pas dans l'attente et n'y est pas soumise
             gap, now = None if free else self.min_gap.get(key), time.time()
             if gap and key in self.last and now - self.last[key] < gap and not (_resume and resumable):
@@ -779,7 +785,7 @@ class Jobs:
     def _yield_auto(self, key=None):
         """SOG-0525 (3) : le travail courant a été lancé par le lanceur lui-même (le synoptique monde, jusqu'à deux minutes) : un geste de la page ne reçoit JAMAIS « occupé » à cause de lui. Il est arrêté (ses échéances déjà lues sont gardées et reprises, SOG-0429) et la place revient ; au plus huit secondes d'attente, au-delà le refus habituel. Les lectures pures (PARALLEL) ne passent pas par ici : elles partent à côté sans l'arrêter."""
         with self.lock:
-            cur = self.cur
+            cur = regen_pair.blocker(self, key)      # celui de la place, ou (la paire du clic) le travail du même verbe sur la place d'à côté ; None quand la demande part à côté
         if cur is None or not getattr(cur, 'auto', False) or cur.data['state'] != 'running':
             return
         if key in SIDE and (cur.data.get('set'), cur.data.get('verb')) in BACKGROUND:
@@ -1175,8 +1181,8 @@ class Jobs:
         if give_way:
             self._yield_auto()
         with self.lock:
-            j = self.cur
-            return self._summary(j) if j and j.data['state'] == 'running' else None
+            j = self.cur if self.cur and self.cur.data['state'] == 'running' else regen_pair.holder(self)      # le travail de la paire qui reste à côté tient aussi la place
+            return self._summary(j) if j else None
 
     def release_job(self, id_, author=''):
         """Libère la place d'un travail qui ne répond plus (SOG-0245) : seulement s'il est « stuck » ou si son fil n'est plus là ; le lanceur arrête les processus que le travail a déclarés (Job.track), le travail se termine
@@ -1556,6 +1562,15 @@ def commit_outputs(ctx, author, paths, message):
     def run(*args):
         return subprocess.run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
                               timeout=60, env=env)
+    with _COMMIT:      # un commit à la fois : deux travaux qui finissent ensemble (la paire du clic) se heurteraient sur .git/index.lock
+        return _commit(run, paths, author, message, ctx)
+
+
+_COMMIT = threading.Lock()
+
+
+def _commit(run, paths, author, message, ctx):
+    """add, puis commit de CES chemins, puis le SHA (commit_outputs, sous son verrou)."""
     try:
         a = run('add', '--', *paths)
         if a.returncode != 0:

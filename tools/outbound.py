@@ -15,6 +15,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import host_gate  # 23 déc. 2026 : une requête à la fois vers le SIA (l'ergonome ; accord de BUGS)
+
 PROJECT = 'https://framagit.org/asr/flight_planner'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -113,7 +115,9 @@ def opener(*handlers, what='', quiet=()):
     def open_(req, data=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, what=what):
         # what : le service dit en console, celui de l'ouvreur ou celui de l'appel (un ouvreur partagé : IVAO, GitLab, relais)
         try:
-            return raw(req, data, timeout)
+            url = getattr(req, 'full_url', req)      # la porte par hôte (tools/host_gate.py) : une requête à la fois vers le SIA, le geste d'abord ; transparente pour le reste
+            method = req.get_method() if hasattr(req, 'get_method') else ('POST' if data is not None else 'GET')
+            return host_gate.open_through(url, method, what == 'cartes', lambda: raw(req, data, timeout))
         except urllib.error.HTTPError as e:
             if e.code not in quiet:
                 log(getattr(req, 'full_url', req), e, what)
