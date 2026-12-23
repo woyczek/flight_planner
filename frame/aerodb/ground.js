@@ -227,9 +227,6 @@
             'proc/ground/index.json'
           ])).catch(() => null);
           else await Promise.resolve(reader.evict?.(path)).catch(() => 0);
-          emit({
-            ground: k
-          });
           return {
             ok: true,
             icao: k,
@@ -242,12 +239,17 @@
           };
         })();
         groundBusy.set(k, run);
+        let out = null;
         try {
-          const out = await run;
+          out = await run;
           noteGround(k, out, auto === true && dry !== true);
           return out;
         } finally {
           groundBusy.delete(k);
+          // 23 déc. 2026 (« le sol est écrit mais la page dit aucun ») : l'annonce d'un sol écrit vient APRÈS le résultat gardé et le travail retiré ; avant, elle partait dans le travail : la page qui la reçoit lisait « en cours » et rien ne suivait
+          if (out?.ok === true && out.dry !== true) emit({
+            ground: k
+          });
         }
       },
       /** Où en est la couche sol d'un terrain (SOG-0135, refus de recette du 10 nov. : une lecture du sol qui échoue ne se tait plus) : { state: 'none' (rien lu, rien tenté) | 'reading' | 'ok' | 'failed', reason?, message?, at?, wait? }. `failed` garde la raison

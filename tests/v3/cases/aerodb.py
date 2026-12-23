@@ -37258,3 +37258,35 @@ def k2482(c):
     c.eq((r['ids'], r['cov']), (['be'], {'ids': ['be'], 'stored': True}), 'then the block of the base asks ONE country, and the station coverage is that country (not the three published ones)', what='block')
     c.eq(r['kept'], [['cache/data/coverage.json', ['fr', 'zz-unknown', 'be']]], 'a coverage file that exists is only added to: nothing removed, a zone this suite does not know kept', what='kept')
     c.eq(r['grown'], [['cache/data/coverage.json', ['gb', 'be']]], 'another file: the country is appended, nothing else changes', what='grown')
+
+
+@case('K2483', "The ground layer that follows the procedures (readGroundAfter) is ANNOUNCED when it is there, and the page never reads « none » while it is read or after it is written (the ergonomist's relay, 23 Dec 2026: « le sol est écrit mais la page dit « aucun » »; invented aerodrome LFXC): on the reading of the procedures of an aerodrome the ground read starts (a `change` with `ground` says the state `reading` the moment it starts), and when the launcher has written the file the last `change` with `ground` finds the state `ok` and the layer (not `reading`, not `none`); the status asked at any time after is `ok`",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist (relay), 23 Dec 2026, a defect found by Optimisation: « le sol est écrit mais la page dit « aucun » (readGroundAfter) » ; the click on an aerodrome downloads its VAC and its ground at once (the user's word)")
+def k2483(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const files = {}, clone = v => JSON.parse(JSON.stringify(v)), seen = [];
+      const layer = { icao: 'LFXC', cycle: '2099-01-01', source: 'osm', attribution: '© OpenStreetMap contributors, ODbL', items: [{ id: 'w1', kind: 'twy', name: 'A', line: [[-1.7, 48.1], [-1.69, 48.11]] }] };
+      const gate = {};
+      const launcher = { info: () => ({ data: true, lan: false }), request: async () => null,
+        job: async (route, body) => {
+          if (body.set === 'proc') { files['proc/manual/LFXC.json'] = { icao: 'LFXC', procedures: [] }; return { state: 'done', result: { ok: true, icao: 'LFXC', warnings: [] } }; }
+          if (body.set === 'ground' && body.verb === 'state') return { state: 'done', result: { ok: true, aerodromes: {} } };
+          if (body.set === 'ground' && body.verb === 'fetch') { await new Promise(res => gate.go = res); files['proc/ground/LFXC.json'] = clone(layer); return { state: 'done', result: { ok: true, icao: 'LFXC', items: { twy: 1, park: 0, hold: 0 }, bytes: 90 } }; }
+          return null; } };
+      const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' + Object.keys(files).length } : null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => Date.parse('2026-12-23T12:00:00Z') });
+      db.on('change', e => { if (e && e.ground) seen.push(db.groundStatus('LFXC').then(s => [s.state, !!e.groundFailed])); });
+      const out = await db.fetchProcedures('LFXC', {});
+      await new Promise(res => setTimeout(res, 50));
+      out.during = (await db.groundStatus('LFXC')).state;
+      gate.go && gate.go();
+      await new Promise(res => setTimeout(res, 100));
+      return { ok: out.ok, during: out.during, events: await Promise.all(seen), final: (await db.groundStatus('LFXC')).state, layer: !!(await db.ground('LFXC')) };
+    }""")
+    c.eq(r['ok'], True, 'the reading of the procedures itself succeeded', what='procedures')
+    c.eq(r['during'], 'reading', 'while the launcher reads the ground the status says `reading`, not « none »', what='during')
+    c.eq(r['final'], 'ok', 'when the file is written the status is `ok`', what='final')
+    c.eq(r['layer'], True, 'the layer is readable', what='layer')
+    c.ok(len(r['events']) >= 1 and r['events'][-1] == ['ok', False], r['events'], 'the last announce of the ground (`change` with `ground`) finds the state `ok` (the page is told when it is there)')

@@ -598,7 +598,7 @@ RULES = [
     ('tools/vfr_circuits.py', ['K1463', 'K1464', 'K1462', 'K469', 'K', 'I'], 'SOG-0841: the bound of the compiled file that aero_traces opens (the verb vfr/circuits is gone: K2156)'),
     ('tools/vfr_import.py', ['K142', 'K242', 'K1582', 'I18', 'I'], 'SOG-0863: the VFR points matched with the base of the cycle of the chart, the parserVersion written'),
     ('tools/regen/vfr.py', ['K1460', 'K1462', 'K1582', 'K142', 'I18', 'K2156'], 'SOG-0841: the bounds of the base of the French aerodromes and of the state of a cache; vfr/status is a read beside a long job (vfr/circuits is gone: K2156)'),
-    ('frame/aerodb/ground.js', ['K85', 'K110', 'K128', 'K1481', 'K1482', 'K1483', 'K1484', 'K1485', 'I26', 'I65'], 'the ground layer of an aerodrome, moved out of aerodb.js (7 Dec 2026): its reads, its status, the read after the procedures'),
+    ('frame/aerodb/ground.js', ['K85', 'K110', 'K128', 'K1481', 'K1482', 'K1483', 'K1484', 'K1485', 'K2483', 'I26', 'I65'], 'the ground layer of an aerodrome, moved out of aerodb.js (7 Dec 2026): its reads, its status, the read after the procedures'),
     ('frame/aerodb/aerodb.js', ['K128', 'K186', 'K1481', 'K1482', 'K1483', 'K1484', 'K1485'], 'SOG-0841 lot 2 (3): the reads without a gesture marked auto, a busy launcher is « not now », groundStatus none with procs'),
     ('frame/aerodb/aerodb.js', ['K1550', 'K1551', 'K1558', 'K1561', 'K1565'], 'SOG-0843: the cycle of a chart and « périmé » (older than the cycle in force), in chartPages and in chartUrl(proc, { detail: true }) for every form'),
     ('frame/aerodb/chart_pages.js', ['K1550', 'K1558', 'K1560', 'K1561', 'K1565', 'K1584', 'K1610'], 'SOG-0843: the cycle of an entry revalidated; each page and the page to superpose say cycle and outdated'),
