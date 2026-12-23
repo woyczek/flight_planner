@@ -166,7 +166,7 @@
       type: 'occupe',
       label: L4('Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the airline (IVAO / VATSIM)',
         'Flug außerhalb der Fluggesellschaft (IVAO / VATSIM)',
-        'Vuelo fuera de la aerolínea (IVAO / VATSIM)'),
+        'Vuelo fuera de la compañía (IVAO / VATSIM)'),
       couleur: '#FFD966',
       ouverts: 'none',
       odv: ['G']
@@ -193,7 +193,7 @@
       groupe: 'occupe',
       type: 'atc',
       label: L4('Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the airline (IVAO / VATSIM)',
-        'Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM)', 'Control fuera de la aerolínea (IVAO / VATSIM)'),
+        'Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM)', 'Control fuera de la compañía (IVAO / VATSIM)'),
       couleur: '#7030A0',
       ouverts: 'none',
       odv: ['AT']
