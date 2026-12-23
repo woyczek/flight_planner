@@ -910,6 +910,35 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         'airline/DEF/settings.json.bak', 'airline/DEF/settings.jsonx', 'xairline/DEF/settings.json'
       ].every(p => got[p] === 'refused'), got);
     },
+    // 24 déc. 2026 (Features, K2995) : un préfixe SANS barre finale n'est que lui-même, au chemin exact ; avec une barre finale, c'est un dossier
+    async 'writes: a prefix without a final slash is that one path, never a longer name; with a slash it is a folder'() {
+      await fresh();
+      const d = FD.adapter({
+        id: 'files',
+        reads: ['airline/'],
+        writes: ['airline/settings.json', 'pilot/']
+      });
+      const tried = async p => {
+        try {
+          await d.put(p, {});
+          return 'ok';
+        } catch (e) {
+          return /may not write/.test(e.message) ? 'refused' : e.message;
+        }
+      };
+      const got = {};
+      for (const p of ['airline/settings.json', 'airline/settings.json.bak', 'airline/settings.jsonx', 'airline/settings.json/x',
+          'airline/settings.js', 'airline/fleet.json', 'pilot/TST/x.json', 'pilotx/y.json'
+        ])
+        got[p] = await tried(p);
+      check('the file named is written', got['airline/settings.json'] === 'ok', got);
+      check('a longer name, a path below it or a shorter one is refused', ['airline/settings.json.bak', 'airline/settings.jsonx',
+          'airline/settings.json/x', 'airline/settings.js', 'airline/fleet.json'
+        ]
+        .every(p => got[p] === 'refused'), got);
+      check('a prefix with a final slash is a folder, and only that folder', got['pilot/TST/x.json'] === 'ok' && got[
+        'pilotx/y.json'] === 'refused', got);
+    },
     async 'local transport (single user): the queue becomes the cache, nothing sent'() {
       await FD.reset();
       FD.configure({

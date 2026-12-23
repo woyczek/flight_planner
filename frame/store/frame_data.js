@@ -2816,7 +2816,9 @@
   function adapter(decl = {}) {
     declare(decl);
     const writes = [].concat(decl.writes || []).map(w => typeof w === 'string' ? w : w.prefix);
-    const allowed = path => writes.some(w => under(path, w));
+    // le garde est plus étroit que `under` (lecture, règles) : un préfixe qui finit par « / » est un dossier ; un préfixe SANS « / » final n'est que lui-même, au chemin
+    // exact (« airline/settings.json » ne laisse pas passer « airline/settings.json.bak ») ; un motif à étoile : `under` (un segment par étoile)
+    const allowed = path => writes.some(w => !w || w.includes('*') ? under(path, w) : w.endsWith('/') ? path.startsWith(w) : path === w);
     const guard = path => {
       if (!allowed(path)) throw new Error(`frame/store: ${decl.id || 'module'} may not write ${path} (not in its declared writes)`);
     };
