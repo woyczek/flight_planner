@@ -273,16 +273,7 @@ export function classify(sigmets, points, {
       continue;
     }
     // les parties de la route dans la zone, d'un morceau à l'autre jointes (le même passage coupé aux jonctions)
-    const spans = [];
-    for (const p of pieces)
-      for (const c of crossings(s, p.a, p.b)) spans.push([p.d0 + c.t0 * p.len, p.d0 + c.t1 * p.len]);
-    spans.sort((x, y) => x[0] - y[0]);
-    const merged = [];
-    for (const sp of spans) {
-      const last = merged.at(-1);
-      if (last && sp[0] <= last[1] + 1) last[1] = Math.max(last[1], sp[1]);
-      else merged.push([...sp]);
-    }
+    const merged = spansOf(s, pieces);
     // chaque passage est jugé à son entrée, à son milieu et à sa sortie (le vol monte ou descend pendant qu'il le traverse) : le meilleur
     let best = null;
     for (const [from, to] of merged) {
@@ -312,6 +303,64 @@ export function classify(sigmets, points, {
   out.items.sort((x, y) => x.fromNm - y.fromNm);
   out.undrawn.sort((x, y) => String(x.firName).localeCompare(String(y.firName)));
   return out;
+}
+
+/** Les passages de la route dans la zone d'un SIGMET : [[fromNm, toNm]] depuis le départ, joints d'un morceau à l'autre (le même passage
+ *  coupé aux jonctions des morceaux, à 1 NM près), sans regarder ni les niveaux ni l'heure. */
+function spansOf(s, pieces) {
+  const spans = [];
+  for (const p of pieces)
+    for (const c of crossings(s, p.a, p.b)) spans.push([p.d0 + c.t0 * p.len, p.d0 + c.t1 * p.len]);
+  spans.sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const sp of spans) {
+    const last = merged.at(-1);
+    if (last && sp[0] <= last[1] + 1) last[1] = Math.max(last[1], sp[1]);
+    else merged.push([...sp]);
+  }
+  return merged;
+}
+
+/** Les BANDES des SIGMET pour une coupe verticale de la route (maquette sigmet_coupe.html, validée le 23 déc. 2026) : une bande par
+ *  passage de la route dans la zone d'un SIGMET tracé → [{ s, fromNm, toNm, baseFt, topFt, cls }] triées par distance d'entrée ; baseFt
+ *  et topFt sont ceux du SIGMET (null : pas de borne, la bande va au bord de la coupe ; les deux null : « niveaux non donnés »).
+ *  Deux lectures :
+ *   - la coupe du VOL (atS absent) : points portent altFt et when ; chaque passage est jugé comme classify (entrée, milieu, sortie) :
+ *     cls 'on' (au niveau et à l'heure de passage) ou 'near' ; un passage ni l'un ni l'autre n'a pas de bande ;
+ *   - la coupe MÉTÉO (atS = l'instant affiché, s) : toute zone valable à cet instant que la route traverse, cls 'valid', sans regarder le
+ *     niveau ni l'heure de passage (la coupe montre un instant, pas le vol).
+ *  Un SIGMET sans zone tracée n'a pas de distance : jamais de bande (il reste dans la carte). */
+export function bandsOf(sigmets, points, {
+  atS = null,
+  marginMin = SIGMET_MARGIN_MIN,
+  pieceNm = PIECE_NM
+} = {}) {
+  const R = routeOf(points),
+    out = [];
+  if (R.pts.length < 2) return out;
+  const pieces = piecesOf(R.pts, pieceNm);
+  for (const s of sigmets || []) {
+    if (!s?.areas?.length) continue;
+    if (atS != null && !(s.fromS <= atS && atS <= s.toS)) continue;
+    for (const [from, to] of spansOf(s, pieces)) {
+      let cls = atS != null ? 'valid' : null;
+      if (atS == null)
+        for (const d of [from, (from + to) / 2, to]) {
+          const x = R.at(d),
+            j = judge(s, x.altFt, x.when, marginMin * 60);
+          if (j && (!cls || j.cls === 'on')) cls = j.cls;
+        }
+      if (cls) out.push({
+        s,
+        fromNm: from,
+        toNm: to,
+        baseFt: s.baseFt ?? null,
+        topFt: s.topFt ?? null,
+        cls
+      });
+    }
+  }
+  return out.sort((x, y) => x.fromNm - y.fromNm);
 }
 
 /** Le mot de l'aléa (une classe fermée du lecteur) : [fr, en, de, es]. */

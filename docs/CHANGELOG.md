@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: `bandsOf` of `modules/fuel/sigmet_route.js` gives, for a vertical section of the route, one band per SIGMET crossed (entry and exit distance, base and top), for the flight's section and for the weather section at an instant; pure code, drawn by nothing yet.
 - Fuel's SIGMET card keeps, among the SIGMET without a drawn area, only those of the FIRs the route crosses once AeroDB provides `firsAlong` (detected; without it, all those valid during the flight as before).
 - Fuel, the ergonomist's corrections: one capacity sentence instead of two for an over-capacity quote (the capacity is the smaller of the type's maximum fuel and the sheet's usable fuel), typed values beyond a bound kept and marked, the SIGMET card shown only when the frame can read (phrases agreed per hazard and qualifier, read at most every 30 min), the TAF probability as a figure, a « Voir le brief du vol » link on the Result step; the new cases use the invented aerodromes only.
 - Fuel: a « Brief » button on the Departure step opens a read-only, printable flight brief that gathers the quote, the points of attention with their source, what is not read (NOTAM, zones' real activity, SIGMET until they are read), the weather with the raw METAR and TAF at each aerodrome's hour, the masses, the route, the times and the navigation plan; it computes and reads nothing new (cases F480 to F485).

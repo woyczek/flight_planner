@@ -1092,6 +1092,12 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   answers, when part of the route is in no known FIR (`uncovered` > 0: the list may be incomplete) or when the answer rests on VATSIM
   boundaries (their licence would have to be cited on the page: not done), no sorting by FIR: those valid during the flight (margin
   included) and overlapping the flight's altitudes are folded in « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+- **For a vertical section** (the user, 23 Dec 2026: « le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans
+  le profil vertical » « (y compris meteo) »; mock-up `maquette/sigmet_coupe.html`, validated): `bandsOf(sigmets, points, { atS })` →
+  one band per passage of the route in a drawn SIGMET, `{ s, fromNm, toNm, baseFt, topFt, cls }`. The FLIGHT section (no `atS`): `cls`
+  'on' or 'near' judged as above, a passage that is neither has no band. The WEATHER section (`atS` = the instant shown): every SIGMET
+  valid at that instant that the route crosses, `cls` 'valid', whatever the level and the hour of passage. A null bound goes to the edge
+  of the section; an undrawn SIGMET never has a band. The drawing belongs to the Map's sections (another writer): pure code only here.
 - **Shown**: one line per SIGMET sorted by entry distance — the hazard as a PHRASE of a closed table per couple (hazard class, qualifier), agreed with the noun and never an
   invariable adjective glued on (« Turbulence forte », « Givrage fort », « Ondes orographiques fortes », « Orages noyés dans la masse », « Orages obscurcis »,
   « Orages fréquents / isolés / occasionnels », « Ligne de grains »; MOD « modérée / modéré »; « … avec grêle » when the hazard says hail; never « sévère »); a couple
