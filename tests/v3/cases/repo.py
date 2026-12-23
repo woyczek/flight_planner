@@ -2566,6 +2566,54 @@ def i116(c):
          'not wired', 'run_one closes through close_context and worker_run gives the next run a fresh browser')
 
 
+@case('I117', 'The static server of the bench does not serve what lies under data/ (tests/v3/static_server.py `send_head`; 23 Dec 2026, D297): 404 however the address is written (percent-encoding, dot segments, doubled slash, the case of the letters), judged on the '
+      'file the path really names; a file whose name only begins with « data » is served', 'I', static=True,
+      rule="the relay and the ergonomist, 23 Dec 2026: with a data/ beside the code (the main checkout) a request for /data/... answered on one machine and 404'd on another; the data of the workstation is not the bench's to serve (the launcher hides data/local)")
+def i117(c):
+    import socket
+    import time
+    here = c.root / 'tests' / 'v3'
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / 'data').mkdir()
+        (root / 'data' / 'x.txt').write_text('secret', encoding='utf-8')
+        (root / 'data2.txt').write_text('open', encoding='utf-8')
+        (root / 'a').mkdir()
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+        srv = subprocess.Popen([sys.executable, str(here / 'static_server.py'), str(port), str(root)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                try:
+                    socket.create_connection(('127.0.0.1', port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+
+            def code(path):
+                import http.client
+                h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+                try:
+                    h.request('GET', path)
+                    r_ = h.getresponse()
+                    r_.read()
+                    return r_.status
+                finally:
+                    h.close()
+            got = {x: code(x) for x in ('/data2.txt', '/data/x.txt', '/data', '/%64ata/x.txt', '/./data/x.txt', '/a/../data/x.txt', '//data/x.txt', '/DATA/x.txt', '/data/../data/x.txt')}
+            c.eq(got['/data2.txt'], 200, 'a file whose name only begins with « data » is served', what='lookalike')
+            bad = {k: v for k, v in got.items() if k != '/data2.txt' and v == 200}
+            c.eq(bad, {}, 'nothing under data/ is served, however the address is written (percent-encoding, dot segments, doubled slash, case)', what='served')
+        finally:
+            srv.terminate()
+            try:
+                srv.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                srv.kill()
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):

@@ -19,6 +19,7 @@ Usage: python tests/v3/static_server.py <port> <root> [--parent <pid>]
 """
 import http.server
 import socketserver
+import os
 import sys
 from functools import partial
 
@@ -49,6 +50,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
+
+    def send_head(self):
+        # the data of the workstation is not the bench's to serve: a case that needs a document of data/ routes it itself (like the launcher, which hides data/local); with a data/ beside
+        # the code (the main checkout) a request for /data/... would otherwise answer on one machine and 404 on another.  Judged on the file the path REALLY names (percent-encoding,
+        # dot segments, doubled slashes, the case of the letters on Windows all land on the same file), never on the text of the address.
+        try:
+            target = os.path.normcase(os.path.realpath(self.translate_path(self.path)))
+            data = os.path.normcase(os.path.realpath(os.path.join(self.directory, 'data')))
+        except Exception:  # noqa: BLE001
+            target = data = None
+        if target and (target == data or target.startswith(data + os.sep)):
+            self.send_error(404, 'data/ is not served by the bench')
+            return None
+        return super().send_head()
 
     def log_message(self, *args):
         pass
