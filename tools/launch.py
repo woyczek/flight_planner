@@ -1744,7 +1744,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(vfr_publish(a.get('compiled'), str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'errors': [_fault(e, 'vfr_publish')['message']], 'summary': {}})
+            fault = _fault(e, 'vfr_publish')
+            return self._json({'ok': False, 'errors': [fault['message']], 'code': fault['code'], 'summary': {}})
 
     @route('POST', '/__setup/aircraft-publish', public='poste')
     def _post_aircraft_publish(self, path, body):
@@ -1755,7 +1756,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(aircraft_publish(str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'remove': [], 'copy': [], 'message': _fault(e, 'aircraft_publish')['message']})
+            return self._json({'ok': False, 'remove': [], 'copy': [], **_fault(e, 'aircraft_publish')})
 
     @route('POST', '/__setup/defa-site', public='poste')
     def _post_defa_site(self, path, body):
@@ -2569,7 +2570,8 @@ def vatsim_bookings():
         with outbound.urlopen(req, timeout=15) as r:
             data = json.load(r)
     except (OSError, ValueError) as e:
-        return {'error': _fault(e, 'vatsim_bookings')['message']}
+        fault = _fault(e, 'vatsim_bookings')
+        return {'error': fault['message'], 'code': fault['code']}
     _vatsim.update(at=time.time(), data={'bookings': data if isinstance(data, list) else []})
     return _vatsim['data']
 
@@ -2890,7 +2892,7 @@ def gitlab_call(method, path, body=None, root=False):
         msg = j.get('message') or j.get('error') or e.reason
         return e.code, {'message': data_sync.clean_text(str(msg if isinstance(msg, str) else json.dumps(msg)))[:300].replace(tok, '…')}
     except (OSError, ValueError) as e:
-        return 0, {'message': _fault(e, 'gitlab')['message']}
+        return 0, _fault(e, 'gitlab')
 
 
 def gitlab_refusal(code, j):
@@ -3149,7 +3151,7 @@ def secrets_save(a):
         elif os.path.exists(path):
             os.remove(path)
     except OSError as e:
-        return {'ok': False, 'message': _fault(e, 'secrets_save')['message']}
+        return {'ok': False, **_fault(e, 'secrets_save')}
     if scope == 'app' and service == 'ivao':
         _ivao.update(at=0.0, areas=None)  # clé changée : zones relues
     return {'ok': True, **secrets_view(tri)}
@@ -3164,10 +3166,10 @@ def ivao_fail(e):
     """{ error, key? } d'un échec d'appel à l'API IVAO : clé refusée (401 / 403), trop de demandes (429), réseau."""
     code = getattr(e, 'code', None)
     if code in (401, 403):
-        return {'error': f'clé IVAO refusée (HTTP {code})', 'key': 'refused'}
+        return {'error': f'clé IVAO refusée (HTTP {code})', 'key': 'refused', 'code': 'denied'}
     if code == 429:
-        return {'error': 'IVAO : HTTP 429 (trop de demandes : réessayer plus tard)'}
-    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {_fault(e, "ivao")["message"]}'}
+        return {'error': 'IVAO : HTTP 429 (trop de demandes : réessayer plus tard)', 'code': 'network'}
+    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {_fault(e, "ivao")["message"]}', 'code': fault_code(e)}
 
 
 DATA_LISTS = ('utilisateurs/demandes',)  # dossiers de data/ dont la page peut demander la liste
@@ -3730,7 +3732,7 @@ def site_allow(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'origin': o, 'message': _fault(e, 'site_allow')['message']}
+        return {'ok': False, 'origin': o, **_fault(e, 'site_allow')}
     return {'ok': True, 'origin': o, 'message': f'{o} : autorisé.'}
 
 
@@ -3742,7 +3744,7 @@ def site_remove(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'message': _fault(e, 'site_remove')['message']}
+        return {'ok': False, **_fault(e, 'site_remove')}
     return {'ok': True, 'origin': o}
 
 
@@ -3884,7 +3886,7 @@ def defa_refresh(force=False, auto=False, pages=None):
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
                 r.update(ok=p.returncode == 0, message=_out((p.stdout + p.stderr).strip(), 'defa_refresh')[-600:])
             except (OSError, ValueError, subprocess.SubprocessError) as e:
-                r.update(ok=False, message=_fault(e, 'defa_refresh')['message'])
+                r.update(ok=False, **_fault(e, 'defa_refresh'))
             finally:
                 if tmp:
                     try:
@@ -4169,9 +4171,10 @@ def vatsim_last_flight(cid='', connection=''):
                                  hm(fp.get('hrsfuel'), fp.get('minsfuel'))) if fp else ''
         }
     except urllib.error.HTTPError as e:
-        return {'error': f'VATSIM : HTTP {e.code}' + (' (trop de demandes : réessayer plus tard)' if e.code == 429 else '')}
+        return {'error': f'VATSIM : HTTP {e.code}' + (' (trop de demandes : réessayer plus tard)' if e.code == 429 else ''), 'code': fault_code(e)}
     except (OSError, ValueError) as e:
-        return {'error': f'VATSIM : {_fault(e, "vatsim")["message"]}'}
+        fault = _fault(e, 'vatsim')
+        return {'error': f'VATSIM : {fault["message"]}', 'code': fault['code']}
 
 
 _ivao_book = {}  # date → (instant, réservations du jour)

@@ -5250,6 +5250,7 @@ def k2448(c):
     L = importlib.import_module('launch')
     raw = re.compile(r'urlopen|WinError|Errno|Traceback|getaddrinfo|Permission|actively|C:\\\\|Users|bob|timed out|File "', re.I)
     leak = r'C:\Users\bob\data\secrets\ivao.json'
+    KEY = 'TESTKEY-7f3a9c1e-not-a-real-key'      # a recognisable value: it must be in NO answer and not on the console (Sécurisation, 23 Dec 2026)
     answers = {}
     saved = (L._write_json, L.outbound, dict(L._vatsim))
     err = io.StringIO()
@@ -5265,7 +5266,7 @@ def k2448(c):
         L.outbound = Net()
         L._vatsim.update(at=0, data=None)
         with contextlib.redirect_stdout(err):
-            answers['secrets_save'] = L.secrets_save({'scope': 'app', 'service': 'ivao', 'values': {'apiKey': 'abc'}})
+            answers['secrets_save'] = L.secrets_save({'scope': 'app', 'service': 'ivao', 'values': {'apiKey': KEY}})
             answers['site_remove'] = L.site_remove('https://example.org/')
             answers['vatsim'] = L.vatsim_bookings()
             answers['ivao'] = L.ivao_fail(urllib.error.URLError(OSError(11001, 'getaddrinfo failed')))
@@ -5278,8 +5279,12 @@ def k2448(c):
     shown = json.dumps(answers, ensure_ascii=False)
     m = raw.search(shown)
     c.ok(not m, shown[max(0, (m.start() if m else 0) - 80):(m.end() if m else 0) + 80], 'no answer carries the text of an exception, a path or a trace')
-    c.eq((answers['fault']['code'], answers['secrets_save'], answers['out']), ('denied', {'ok': False, 'message': L.FAULTS['denied']}, 'fine line\nlast fine line'),
+    c.eq((answers['fault']['code'], answers['secrets_save'], answers['out']), ('denied', {'ok': False, 'code': 'denied', 'message': L.FAULTS['denied']}, 'fine line\nlast fine line'),
          'a refused write says the CODE and the constant sentence; the lines of a trace of a child are removed, the others stay', what='codes')
+    # ALPHA 7 (23 Dec 2026, « le lanceur donne le CODE, l'écran a les MOTS ») : EVERY answer that carries a constant sentence carries the code of the closed list beside it, the screen says the words (faultWords of frame/lib/fault_text.js)
+    c.eq({k: answers[k].get('code') for k in ('secrets_save', 'site_remove', 'vatsim', 'ivao')}, {'secrets_save': 'denied', 'site_remove': 'denied', 'vatsim': 'network', 'ivao': 'network'},
+         'a refused write is `denied`; a site that does not answer or a name that does not resolve is `network`: the code of the closed list beside every sentence of the launcher', what='code beside the sentence')
     c.ok('Permission denied' in err.getvalue() and 'bob' not in err.getvalue(), err.getvalue()[:300], 'the detail goes to the console of the launcher, still without the account of the workstation')
+    c.ok(KEY not in shown and KEY not in err.getvalue(), 'key in an answer or on the console', 'the value sent to secrets_save is in no answer and not on the console')
 
 
