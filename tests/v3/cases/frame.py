@@ -20945,7 +20945,7 @@ def k1737(c):
     here = ('Base aéronautique pas encore construite sur ce poste.', 'Aeronautical base not built yet on this computer.', 'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.',
             'Base aeronáutica aún no construida en este equipo.')[i]
     # no launcher and no access (the online site): the card says « for looking around » and offers the installation notice (15 Dec 2026, AeroDB's online variant, K1744)
-    online = ('Version en ligne : pour regarder', 'Online version: for looking around', 'Online-Version: zum Ansehen', 'Versión en línea: para mirar')[i]
+    online = ('Version en ligne : le devis marche ici', 'Online version: the quote works here', 'Online-Version: Die Berechnung funktioniert hier', 'Versión en línea: el cálculo funciona aquí')[i]
     how = ('Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)')[i]
     notice = 'installation.fr.html' if c.lang == 'fr' else 'installation.en.html'
     home_label = ('Indiquer mon terrain habituel', 'Set my home aerodrome', 'Meinen Heimatflugplatz angeben', 'Indicar mi aeródromo habitual')[i]
