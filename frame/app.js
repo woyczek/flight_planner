@@ -689,43 +689,8 @@
     loopForeign: ['pas du cadre (navigation « {type} »)', 'not the frame ({type} navigation)', 'nicht vom Rahmen (Navigation „{type}“)',
       'no del marco (navegación «{type}»)'
     ],
-    // ctx.needLauncher : la raison, dite pareil dans tous les modules (SOG-0208) ; « lan » n'est pas ici : sa phrase est celle de busy.js (stLan)
-    need: {
-      none: [
-        'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.',
-        'This function goes through the workstation’s launcher, and no launcher serves this page: open the suite through your computer’s launcher.',
-        'Diese Funktion läuft über den Starter des Arbeitsplatzes, und diese Seite wird von keinem Starter ausgeliefert: Öffnen Sie die Suite über den Starter Ihres Rechners.',
-        'Esta función pasa por el lanzador del puesto y ningún lanzador sirve esta página: abra la suite desde el lanzador de su ordenador.'
-      ],
-      down: ['Le lanceur du poste ne répond pas : relancez-le, puis réessayez.',
-        'The workstation’s launcher is not answering: start it again, then retry.',
-        'Der Starter des Arbeitsplatzes antwortet nicht: Starten Sie ihn neu und versuchen Sie es erneut.',
-        'El lanzador del puesto no responde: vuelva a iniciarlo y reintente.'
-      ],
-      undeclared: ['Ce module n’a pas déclaré les routes du lanceur dont il a besoin (meta.launcher).',
-        'This module has not declared the launcher routes it needs (meta.launcher).',
-        'Dieses Modul hat die benötigten Starter-Routen nicht deklariert (meta.launcher).',
-        'Este módulo no ha declarado las rutas del lanzador que necesita (meta.launcher).'
-      ],
-      // la suite a été arrêtée voulument depuis cet onglet : une seule voix, sans « Réessayer » (le geste en attente s'oublie)
-      stopped: ['La suite est arrêtée sur ce poste. Pour la retrouver, relancez {quoi}.',
-        'The suite is stopped on this computer. To get it back, start {quoi} again.',
-        'Die Suite ist auf diesem Rechner beendet. Um sie wieder zu nutzen, starten Sie {quoi} neu.',
-        'La suite está detenida en este equipo. Para recuperarla, vuelva a iniciar {quoi}.'
-      ],
-      // l'ordre d'arrêt a été donné mais le lanceur répond toujours (l'armement de 30 s tombe) : jamais en silence
-      notStopped: ['La suite ne s’est pas arrêtée. Réessayez.', 'The suite did not stop. Try again.',
-        'Die Suite wurde nicht beendet. Versuchen Sie es erneut.',
-        'La suite no se ha detenido. Inténtelo de nuevo.'
-      ],
-      retry: ['Réessayer', 'Retry', 'Erneut versuchen', 'Reintentar'],
-      back: ['Le lanceur répond de nouveau.', 'The launcher is answering again.', 'Der Starter antwortet wieder.',
-        'El lanzador responde de nuevo.'
-      ],
-      still: ['Le lanceur ne répond toujours pas.', 'The launcher is still not answering.', 'Der Starter antwortet weiterhin nicht.',
-        'El lanzador sigue sin responder.'
-      ]
-    },
+    need: FrameNeedWords
+      .need, // ctx.needLauncher : la raison, dite pareil dans tous les modules (SOG-0208) ; « lan » n'est pas ici : sa phrase est celle de busy.js (stLan) ; les mots : frame/lib/need_words.js
     tabsNav: ['Navigation principale', 'Main navigation', 'Hauptnavigation', 'Navegación principal'],
     // bloc d'état en tête des Réglages et pastille du ⚙ de l'en-tête (frame/SPEC.md § 3.1)
     info: {
@@ -3958,14 +3923,15 @@
    *  modules (SOG-0208) ; « Réessayer » (none, down) cherche le lanceur de nouveau : trouvé, il le dit et rappelle `retry`, sinon la raison revient,
    *  avec son « Réessayer ». */
   let launcherNote = null;
+  // la phrase d'une raison du lanceur (la note et ctx.needLauncherText la disent pareil) ; « lan » : la phrase du lanceur, écrite une fois (frame/lib/busy.js, stLan)
+  const needText = k => t(k === 'lan' ? LC?.BUSY_WORDS.stLan : T.need[k], {
+    quoi: relaunchWhat()
+  });
   const sayLauncher = (why, retry, together) => (launcherNote ||= window.FrameLauncherNote
     .create({ // les gestes en attente et « Réessayer » : frame/lib/launcher_note.js
       notify,
       dismissNote,
-      // « lan » : la phrase du lanceur, écrite une fois (frame/lib/busy.js, stLan)
-      text: k => t(k === 'lan' ? LC?.BUSY_WORDS.stLan : T.need[k], {
-        quoi: relaunchWhat()
-      }),
+      text: needText,
       recheck: recheckLauncher,
       state: launcherState
     })).say(why === 'down' && launcherStopped() ? 'stopped' : why, retry, together);
@@ -4035,7 +4001,7 @@
         return null;
       },
       // la même raison en texte, sans notification ni geste ('' quand le lanceur peut servir) ; needTrigram() : { text, href } de « Indiquez votre trigramme », null une fois réglé
-      needLauncherText: () => (k => k ? t(T.need[k]) : '')(FrameNeedWords.launcherKey(launcherState(), !!meta.launcher)),
+      needLauncherText: () => (k => k ? needText(k) : '')(FrameNeedWords.launcherKey(launcherState(), !!meta.launcher)),
       needTrigram: () => identity.trigram ? null : FrameNeedWords.trigramFor(t),
       // publication de fichiers générés par l'accès GitHub de l'appareil (INTEGRATION § 15.2) : chemins de meta.publish
       publish: (groups, opts) => publishFor(entry.id, meta, groups, opts),
