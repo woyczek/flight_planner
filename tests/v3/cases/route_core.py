@@ -22,6 +22,10 @@ Rules covered
     for each route: the verdicts are the written ones for two invented flights, a second judgement reads no text again, a text over the
     bound is neither decided nor kept, a dense text over MAX_KEPT_TEXT is judged without being kept, and the kept forms are bounded in
     signs of text (the least recently read forgotten first).
+  * K2610-K2614 (third security audit, 23 Dec 2026, n° 7 and n° 4) the compiled books are read within bounds (decompressed bytes, depth), a
+    refused book is no book and says why with a closed code; the .xlsx reader reads in a stream against the budgets of the WHOLE workbook,
+    refuses with a closed code and a fixed sentence, reads only the sheets asked for and gives what it gave before; a workbook is read for
+    the launcher in a bounded child whose answer is checked again, the file read staying intact.
 """
 import os
 import sys
@@ -1246,3 +1250,353 @@ def k2529(c):
           'A resumed and done': (va.get('result') or {}).get('ok'), 'A never an error': sorted(a_words, key=str), 'asked again': again},
          {'A started': True, 'B started': True, 'B done': True, 'A gave way': True, 'A resumed and done': True, 'A never an error': [], 'asked again': []},
          'the gesture on B passes; A says « waiting » (queued), resumes after B, ends done, and no address is asked twice', what='resume')
+
+
+# ----------------------------------------------------------------------------------------------------------------------- third security audit (23 Dec 2026): the compiled books and the workbooks are read within bounds
+def _books_world(td, bomb_bytes):
+    """Invented compiled books in `td`: a good RAD book and a good FRA book, the same books followed by `bomb_bytes` blanks once decompressed
+    (a gzip bomb that is still valid JSON), and the same books with one field nested 40 levels deep. Returns {name: path}."""
+    import gzip
+    import json
+    rad = [{'file': 'RAD_2611_v1_0.xlsx', 'title': 'invented', 'start': '2026-10-29', 'end_exclusive': '2026-11-26', 'sha256': '0' * 64,
+            'headers': {}, 'sheets': {'Annex 1': [{'row': 2, 'v': ['', '', '', 'FIXGRP', '(LFPO)'], 'strike_removed': False}]}}]
+    fra = [{'file': 'eurocontrol-airac-2611-fra-points-x.xlsx', 'start': '2026-10-29', 'sha256': '0' * 64, 'rows': []}]
+    out = {}
+    for name, books in (('rad', rad), ('fra', fra)):
+        text = json.dumps(books).encode('utf-8')
+        out[name] = os.path.join(td, name + '.json.gz')
+        with gzip.open(out[name], 'wb', compresslevel=1) as f:
+            f.write(text)
+        out[name + '-bomb'] = os.path.join(td, name + '-bomb.json.gz')
+        with gzip.open(out[name + '-bomb'], 'wb', compresslevel=1) as f:
+            f.write(text[:-1])
+            blank = b' ' * (1 << 20)
+            left = bomb_bytes
+            while left > 0:
+                f.write(blank[:min(left, len(blank))])
+                left -= len(blank)
+            f.write(b']')
+        deep = [dict(books[0], extra=json.loads('[' * 40 + ']' * 40))]
+        out[name + '-deep'] = os.path.join(td, name + '-deep.json.gz')
+        with gzip.open(out[name + '-deep'], 'wb') as f:
+            f.write(json.dumps(deep).encode('utf-8'))
+    return out
+
+
+@case('K2610', 'Route engine, the compiled books rad.json.gz and fra.json.gz are read within bounds (third security audit, n° 7): the engine '
+      '(Rad, Fra) and the importer (import_books.load) read at most BOOKS_MAX decompressed bytes and BOOKS_DEPTH levels; a gzip bomb or a '
+      'deep nesting is refused with a closed code, the engine then behaves as with no book that covers the date (RAD: « contrôle RAD '
+      'indisponible »; FRA: no free route), the importer refuses a book too large instead of rewriting it without its cycles', 'K', static=True,
+      tags=('route-core',), rule='Third audit of the security session, 23 Dec 2026, n° 7 (engine.py Rad, fra.py Fra, import_books.load: '
+      'gzip + json.load without bound); the same path as tools/fra_routes.py (safe_json); a compiled datum is never purged')
+def k2610(c):
+    import datetime
+    import tempfile
+    engine, _rust = _engine()
+    from route_engine import fra, import_books as I
+    limit = getattr(I, 'BOOKS_MAX', 256 * 1024 * 1024)
+    day = datetime.date(2026, 11, 1)
+    saved = (engine.RAD_FILE, fra.FRA_FILE)
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        w = _books_world(td, limit)
+        try:
+            for kind in ('', '-bomb', '-deep'):
+                engine.RAD_FILE, fra.FRA_FILE = w['rad' + kind], w['fra' + kind]
+                r, f = engine.Rad(day), fra.Fra(None, day, 30)
+                got['rad' + kind] = (r.book is not None, getattr(r, 'refused', 'no code'))
+                got['fra' + kind] = (f.book is not None, getattr(f, 'refused', 'no code'))
+                try:
+                    loaded = [b['start'] for b in I.load(w['rad' + kind])]
+                except ValueError as e:
+                    loaded = ('refused', getattr(e, 'code', str(e)[:40]))
+                got['load' + kind] = loaded
+            engine.RAD_FILE, fra.FRA_FILE = os.path.join(td, 'absent.json.gz'), os.path.join(td, 'absent.json.gz')
+            try:
+                engine.Rad(day)
+                got['rad-absent'] = 'read'
+            except FileNotFoundError as e:
+                got['rad-absent'] = ('FileNotFoundError', td in str(e))
+            got['fra-absent'] = fra.Fra(None, day, 30).book
+            got['load-absent'] = I.load(os.path.join(td, 'absent.json.gz'))
+        finally:
+            engine.RAD_FILE, fra.FRA_FILE = saved
+    c.eq(got, {'rad': (True, ''), 'fra': (True, ''), 'load': ['2026-10-29'],
+               'rad-bomb': (False, 'too-large'), 'fra-bomb': (False, 'too-large'), 'load-bomb': ('refused', 'too-large'),
+               'rad-deep': (False, 'too-deep'), 'fra-deep': (False, 'too-deep'), 'load-deep': [],
+               'rad-absent': ('FileNotFoundError', False), 'fra-absent': None, 'load-absent': []},
+         'a good book is read (no code); a book over the decompressed bound or the depth is not read and says why with a closed code; the engine then has '
+         'no book; the importer refuses the book too large (a ValueError with its code: nothing is rewritten) and reads a malformed one as empty; an absent '
+         'book is as before (the RAD book says it is missing without the path)', what='books')
+    c.eq((limit, getattr(I, 'BOOKS_DEPTH', None)), (256 * 1024 * 1024, 32), 'the bounds: 256 MB decompressed, 32 levels', what='bounds')
+
+
+def _xlsx_raw(path, sheets, shared=None, extra=None):
+    """An invented .xlsx written part by part: `sheets` [(name, sheet XML body)], `shared` the body of sharedStrings.xml (None: no part),
+    `extra` {part: bytes} written as is (a part replaced or added). The XML bodies are written inside the namespace of SpreadsheetML."""
+    import zipfile
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    parts = {'[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+             'xl/workbook.xml': f'<?xml version="1.0"?><workbook {ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                                + ''.join(f'<sheet name="{n}" sheetId="{i}" r:id="rId{i}"/>' for i, (n, _) in enumerate(sheets, 1)) + '</sheets></workbook>',
+             'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                           + ''.join(f'<Relationship Id="rId{i}" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(sheets) + 1)) + '</Relationships>'}
+    for i, (_n, body) in enumerate(sheets, 1):
+        parts[f'xl/worksheets/sheet{i}.xml'] = f'<?xml version="1.0"?><worksheet {ns}><sheetData>{body}</sheetData></worksheet>'
+    if shared is not None:
+        parts['xl/sharedStrings.xml'] = f'<?xml version="1.0"?><sst {ns}>{shared}</sst>'
+    parts.update(extra or {})
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, blob in parts.items():
+            if blob is not None:
+                z.writestr(name, blob)
+    return path
+
+
+def _far_rows(n, first=1):
+    """`n` rows that each hold ONE cell in column 200 (GR): a few bytes each, but a row padded to the width of the sheet is 200 cells."""
+    return ''.join(f'<row r="{r}"><c r="GR{r}" t="inlineStr"><is><t>x</t></is></c></row>' for r in range(first, first + n))
+
+
+def _xlsx_try(xlsx, path):
+    """('read', number of cells) or ('refused', code, the text of the error) or ('raised', the type of the exception)."""
+    try:
+        book = xlsx.sheets(path)
+        return ('read', sum(len(cells) for _n, rows in book for _r, cells in rows))
+    except xlsx.XlsxError as e:
+        return ('refused', getattr(e, 'code', None), str(e))
+    except Exception as e:  # noqa: BLE001 — the case says which exception escaped
+        return ('raised', type(e).__name__)
+
+
+@case('K2611', 'Route engine, the .xlsx reader bounds the WHOLE workbook (third security audit, n° 4): the cells produced, padding included, the '
+      'decompressed XML of all its parts, the shared strings and the text are counted against global budgets and the workbook is refused '
+      '(XlsxError too-large) as soon as one is passed, before the rows are built; a 200-column sheet of 20,000 rows and three sheets of '
+      '8,000 rows (each under the budget, together over it) are refused; the RAD and FRA workbooks of the fixtures are read as before', 'K', static=True,
+      tags=('route-core',), rule='Third audit of the security session, 23 Dec 2026, n° 4: MAX_ROWS x MAX_COLS x MAX_SHEETS multiplied (a 242 KB '
+      'workbook reached 335 MB in memory); global budgets for the whole workbook')
+def k2611(c):
+    import tempfile
+    _engine()
+    _regen_path()
+    import route_fixture as RF
+    from route_engine import import_books as I, xlsx
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        one = _xlsx_raw(os.path.join(td, 'one.xlsx'), [('Annex 2B', _far_rows(20_000))])
+        three = _xlsx_raw(os.path.join(td, 'three.xlsx'), [(f'Annex {i}', _far_rows(8_000)) for i in range(3)])
+        small = _xlsx_raw(os.path.join(td, 'small.xlsx'), [('Annex 1', _far_rows(4_000))])
+        got['one sheet'] = _xlsx_try(xlsx, one)[:2]
+        got['three sheets'] = _xlsx_try(xlsx, three)[:2]
+        got['small'] = _xlsx_try(xlsx, small)[:2]
+        shared = _xlsx_raw(os.path.join(td, 'shared.xlsx'), [('S', '<row r="1"><c r="A1" t="s"><v>0</v></c></row>')], shared='<si><t>a</t></si>' * 1001)
+        text = _xlsx_raw(os.path.join(td, 'text.xlsx'), [('S', ''.join(f'<row r="{r}"><c r="A{r}" t="s"><v>0</v></c></row>' for r in range(1, 1001)))],
+                         shared='<si><t>' + 'w' * 1000 + '</t></si>')
+        saved = {k: getattr(xlsx, k, None) for k in ('MAX_SHARED', 'MAX_TEXT', 'MAX_XML', 'MAX_PART')}
+        try:
+            xlsx.MAX_SHARED = 1000
+            got['shared strings'] = _xlsx_try(xlsx, shared)[:2]
+            xlsx.MAX_SHARED = saved['MAX_SHARED']
+            xlsx.MAX_TEXT = 500_000
+            got['text'] = _xlsx_try(xlsx, text)[:2]
+            xlsx.MAX_TEXT = saved['MAX_TEXT']
+            xlsx.MAX_XML = 100_000
+            got['xml'] = _xlsx_try(xlsx, small)[:2]
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    if hasattr(xlsx, k):
+                        delattr(xlsx, k)
+                else:
+                    setattr(xlsx, k, v)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets(True), strike_style_cells={('Annex 2B', 3, 8)}, rich_strike={('Annex 2B', 3, 12): ('Kept ', 'struck')})
+        kind, book = I.read_book(rad)
+        row = book['sheets']['Annex 2B'][1]
+        got['rad'] = (kind, book['start'], len(book['sheets']['Annex 2B']), row['v'][7], row['v'][11], row['strike_removed'])
+    c.eq(got, {'one sheet': ('refused', 'too-large'), 'three sheets': ('refused', 'too-large'), 'small': ('read', 800_000),
+               'shared strings': ('refused', 'too-large'), 'text': ('refused', 'too-large'), 'xml': ('refused', 'too-large'),
+               'rad': ('rad', '2026-10-29', 3, '', 'Kept', True)},
+         'one sheet over the cell budget once padded, three sheets over it together, too many shared strings, too much text, too much decompressed '
+         'XML: refused (too-large); a sheet under the budgets and the fixture RAD workbook are read as before (struck cell, struck run)', what='budgets')
+    c.eq((getattr(xlsx, 'MAX_CELLS', None), getattr(xlsx, 'MAX_XML', None), getattr(xlsx, 'MAX_SHARED', None), getattr(xlsx, 'MAX_TEXT', None)),
+         (3_000_000, 160 * 1024 * 1024, 1_000_000, 32_000_000), 'the global budgets of a workbook', what='values')
+
+
+def _regen_path():
+    """tests/v3 on the path (route_fixture) and tools/ (the launcher's modules)."""
+    import sys
+    for p in (str(ROOT / 'tests' / 'v3'), str(ROOT / 'tools')):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+
+@case('K2612', 'Route engine, the .xlsx reader says a refusal with a closed code and a fixed sentence (third security audit, n° 4): XlsxError '
+      'carries `code` (too-large, invalid, refused, encoding, unreadable) and the sentence of that code, never a part name nor a cell text; a DOCTYPE '
+      'is refused, a file that is not a zip, a missing part, a malformed XML, a shared string out of range and a style that is not a number are '
+      'invalid — no other exception escapes the reader', 'K', static=True,
+      tags=('route-core',), rule='Third audit of the security session, 23 Dec 2026, n° 4: « XlsxError messages and any other exception must '
+      'never carry cell text or part names to the screen »')
+def k2612(c):
+    import tempfile
+    _engine()
+    from route_engine import xlsx
+    secret = 'SECRET-CELL-7'
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        row = f'<row r="1"><c r="A1" t="inlineStr"><is><t>{secret}</t></is></c></row>'
+        cases = {
+            'doctype': _xlsx_raw(os.path.join(td, 'doctype.xlsx'), [('S', row)], extra={'xl/sharedStrings.xml': b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><sst><si><t>&a;</t></si></sst>'}),
+            'not a zip': os.path.join(td, 'notzip.xlsx'),
+            'no rels': _xlsx_raw(os.path.join(td, 'norels.xlsx'), [('S', row)], extra={'xl/_rels/workbook.xml.rels': None}),
+            'malformed': _xlsx_raw(os.path.join(td, 'malformed.xlsx'), [('S', row + f'<row r="2"><c r="A2"><v>{secret}</c></row>')]),
+            'shared index': _xlsx_raw(os.path.join(td, 'index.xlsx'), [('S', row + '<row r="2"><c r="A2" t="s"><v>99</v></c></row>')], shared=f'<si><t>{secret}</t></si>'),
+            'style': _xlsx_raw(os.path.join(td, 'style.xlsx'), [('S', row + f'<row r="2"><c r="A2" s="{secret}"><v>1</v></c></row>')]),
+            'part too large': _xlsx_raw(os.path.join(td, 'large.xlsx'), [('S', _far_rows(3_000))]),
+        }
+        with open(cases['not a zip'], 'wb') as f:
+            f.write(b'PK' + secret.encode())
+        saved = {k: getattr(xlsx, k, None) for k in ('MAX_XML', 'MAX_PART')}
+        try:
+            for what, path in cases.items():
+                if what == 'part too large':
+                    xlsx.MAX_XML = xlsx.MAX_PART = 50_000
+                got[what] = _xlsx_try(xlsx, path)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    if hasattr(xlsx, k):
+                        delattr(xlsx, k)
+                else:
+                    setattr(xlsx, k, v)
+    messages = getattr(xlsx, 'MESSAGES', {})
+    told = {k: (v[0], v[1], v[1] in messages and v[2] == messages[v[1]] and secret not in v[2] and 'xl/' not in v[2]) if v[0] == 'refused' else v for k, v in got.items()}
+    c.eq(told, {'doctype': ('refused', 'refused', True), 'not a zip': ('refused', 'invalid', True), 'no rels': ('refused', 'invalid', True),
+                'malformed': ('refused', 'invalid', True), 'shared index': ('refused', 'invalid', True), 'style': ('refused', 'invalid', True),
+                'part too large': ('refused', 'too-large', True)},
+         'each refusal is an XlsxError with its closed code and the fixed sentence of that code (no cell text, no part name); no other exception escapes', what='codes')
+    c.eq((sorted(messages), issubclass(xlsx.XlsxError, ValueError)), (['encoding', 'invalid', 'refused', 'too-large', 'unreadable'], True),
+         'five codes (encoding: the refusals of 9562648a21, a part that is not UTF-8 text), one fixed sentence each; XlsxError stays a ValueError (the callers that catch ValueError still catch it)', what='closed')
+
+
+@case('K2613', 'Route engine, a workbook is read in a BOUNDED CHILD (import_books.read_book_bounded, tools/route_engine/book_child.py through '
+      'pdf_guard._run_child: python -I, an empty folder, a cleaned environment, memory and time bounded): the RAD and FRA workbooks of the '
+      'fixtures give the same entry as the reading in the process; a workbook over the budgets, a DOCTYPE, a file that is not a workbook, a '
+      'child over its time and a child that answers a forged entry give a closed code (XlsxError); the file read stays on disk, its bytes '
+      'intact; the name and the SHA-256 of the entry are the parent\'s own', 'K', static=True,
+      tags=('route-core',), rule='Third audit of the security session, 23 Dec 2026, n° 4; the target of the ergonomist: « la lecture dans un '
+      'enfant borné ; le lanceur ne rend que des codes ; les octets reçus sont gardés même si la lecture échoue »')
+def k2613(c):
+    import hashlib
+    import tempfile
+    _engine()
+    _regen_path()
+    import route_fixture as RF
+    from route_engine import import_books as I, xlsx
+
+    def sha(p):
+        with open(p, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    bounded = getattr(I, 'read_book_bounded', None)
+    c.ok(callable(bounded), repr(bounded), 'import_books.read_book_bounded, the bounded reader of a workbook', what='reader')
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets(True), strike_style_cells={('Annex 2B', 3, 8)}, rich_strike={('Annex 2B', 3, 12): ('Kept ', 'struck')})
+        fra = os.path.join(td, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx')
+        RF.write_xlsx(fra, RF.fra_sheets())
+        got['rad'] = bounded(rad) == I.read_book(rad)
+        got['fra'] = bounded(fra) == I.read_book(fra)
+        bad = {'bomb': _xlsx_raw(os.path.join(td, 'RAD_2612_v1_0.xlsx'), [('Cover', ''), ('Annex 2B', _far_rows(20_000))]),      # RAD by its sheet names: its sheets are read
+               'doctype': _xlsx_raw(os.path.join(td, 'RAD_2613_v1_0.xlsx'), [('Cover', ''), ('Annex 1', '')], extra={'xl/sharedStrings.xml': b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "a">]><sst/>'}),
+               'not a book': os.path.join(td, 'RAD_2614_v1_0.xlsx')}
+        with open(bad['not a book'], 'wb') as f:
+            f.write(b'PK\x03\x04 not a workbook')
+        before = {k: sha(p) for k, p in bad.items()}
+
+        def code(fn):
+            try:
+                fn()
+                return 'read'
+            except xlsx.XlsxError as e:
+                return getattr(e, 'code', None)
+        for k, p in bad.items():
+            got[k] = code(lambda p=p: bounded(p))
+        saved = I.CHILD_TIMEOUT
+        I.CHILD_TIMEOUT = 0.01
+        try:
+            got['timeout'] = code(lambda: bounded(rad))
+        finally:
+            I.CHILD_TIMEOUT = saved
+        forged = os.path.join(td, 'forged_child.py')
+        with open(forged, 'w', encoding='utf-8') as f:
+            f.write('import json, sys\n'
+                    'kind = sys.argv[1].endswith("RAD_2611_v1_0.xlsx")\n'
+                    'entry = {"file": "elsewhere.xlsx", "title": "t", "start": "2026-10-29", "end_exclusive": "2026-11-26", "sha256": "f" * 64, "headers": {}, "sheets": {}}\n'
+                    'if not kind: entry["start"] = "C:/Users/someone"\n'
+                    'json.dump({"kind": "rad", "entry": entry}, open(sys.argv[2], "w"))\n')
+        ok = bounded(rad, child=forged)
+        got['forged names'] = (ok[1]['file'], ok[1]['sha256'] == sha(rad))
+        got['forged entry'] = code(lambda: bounded(fra, child=forged))
+        got['kept'] = all(os.path.isfile(p) and sha(p) == before[k] for k, p in bad.items())
+    c.eq(got, {'rad': True, 'fra': True, 'bomb': 'too-large', 'doctype': 'refused', 'not a book': 'invalid', 'timeout': 'too-large',
+               'forged names': ('RAD_2611_v1_0.xlsx', True), 'forged entry': 'invalid', 'kept': True},
+         'the child gives the same entries as the process; every failure is a closed code; the forged names are replaced by the parent\'s own, a forged '
+         'date is refused; the files read stay on disk, unchanged', what='child')
+
+
+_K2614_STYLES = ('<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm"/></numFmts>'
+                 '<fonts count="2"><font><sz val="11"/></font><font><strike/><sz val="11"/></font></fonts>'
+                 '<cellXfs count="4"><xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1"/><xf numFmtId="14" fontId="0"/><xf numFmtId="164" fontId="0"/></cellXfs></styleSheet>')
+_K2614_SHARED = '<si><t>Head</t></si><si><r><t xml:space="preserve">Kept </t></r><r><rPr><strike/></rPr><t>gone</t></r></si><si><t>x &amp; y</t></si>'
+_K2614_A = ('<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Inline</t></is></c><c r="D1"><v>42</v></c><c r="E1"><v>3.25</v></c></row>'
+            '<row r="3"><c r="A3" t="b"><v>1</v></c><c r="B3" t="str"><v>formula text</v></c><c r="C3" t="e"><v>#N/A</v></c><c r="D3" s="2"><v>45000</v></c><c r="E3" s="3"><v>45000.5</v></c></row>'
+            '<row r="4"><c r="A4" s="1" t="s"><v>0</v></c><c r="B4" t="s"><v>1</v></c></row><row r="5"/>')
+_K2614_B = '<row r="2"><c r="C2" t="s"><v>2</v></c></row>'
+# what the reader of 5b771fa370 (before the streaming reader) gave for this workbook, written here once (measured on 23 Dec 2026)
+_K2614_OLD = [('A', [(1, [('Head', False), ('Inline', False), ('', False), ('42', False), ('3.25', False)]),
+                     (3, [('True', False), ('formula text', False), ('#N/A', False), ('2023-03-15 00:00:00', False), ('2023-03-15 12:00:00', False)]),
+                     (4, [('', True), ('Kept ', True), ('', False), ('', False), ('', False)]), (5, [('', False)] * 5)]),
+              ('B', [(2, [('', False), ('', False), ('x & y', False)])])]
+
+
+@case('K2614', 'Route engine, the .xlsx reader reads in a stream and only the sheets it is asked for (third security audit, n° 4, the RAD framing of the '
+      'ergonomist): an invented workbook (shared and inline strings, numbers, a boolean, a formula text, an error, two date formats, a struck style, a '
+      'struck run, an empty row, a row gap) gives exactly what the reader before it gave; sheets(path, only=…) reads the named sheets alone — another '
+      'sheet is never decompressed nor counted (a DOCTYPE or a sheet over the budget there changes nothing); import_books.read_book reads the sheets '
+      'rad_book and fra_book use (Cover, the annexes; COVER, FRA Points)', 'K', static=True,
+      tags=('route-core',), rule='Third audit of the security session, 23 Dec 2026, n° 4; the ergonomist\'s RAD framing: a streaming reader, one budget, '
+      'a sheet filter, the API and its results unchanged for the existing callers')
+def k2614(c):
+    import tempfile
+    _engine()
+    _regen_path()
+    import route_fixture as RF
+    from route_engine import import_books as I, xlsx
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        base = [('A', _K2614_A), ('B', _K2614_B)]
+        plain = _xlsx_raw(os.path.join(td, 'plain.xlsx'), base, shared=_K2614_SHARED, extra={'xl/styles.xml': _K2614_STYLES})
+        c.eq(xlsx.sheets(plain), _K2614_OLD, 'the streaming reader gives what the reader before it gave, cell for cell', what='same')
+        junk = _xlsx_raw(os.path.join(td, 'junk.xlsx'), base + [('Junk', '<row r="1"><c r="A1"><v>1</v></c></row>'), ('Big', _far_rows(20_000))], shared=_K2614_SHARED,
+                         extra={'xl/styles.xml': _K2614_STYLES, 'xl/worksheets/sheet3.xml': b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "a">]><worksheet/>'})
+        got = {'all': _xlsx_try(xlsx, junk)[:2]}
+        try:
+            got['only'] = xlsx.sheets(junk, only={'A', 'B'}) == _K2614_OLD
+            got['names'] = xlsx.sheet_names(junk)
+        except (TypeError, AttributeError, ValueError) as e:
+            got['only'] = got['names'] = type(e).__name__
+        rad, rad_junk = os.path.join(td, 'RAD_2611_v1_0.xlsx'), os.path.join(td, 'RAD_2612_v1_0.xlsx')
+        sheets = RF.rad_sheets(True)
+        RF.write_xlsx(rad, sheets)
+        RF.write_xlsx(rad_junk, sheets + [('Notes', [['x'] * 200] * 20_000)])      # a sheet the book does not keep, over the cell budget once read
+        strip = lambda kb: (kb[0], {k: v for k, v in kb[1].items() if k not in ('file', 'sha256')})
+        try:
+            got['rad'] = strip(I.read_book(rad_junk)) == strip(I.read_book(rad))
+        except ValueError as e:
+            got['rad'] = ('refused', getattr(e, 'code', None))
+        got['used'] = (sorted(getattr(I, 'used_sheets', lambda k, n: set())('rad', ['Cover', 'Annex 1', 'Notes'])),
+                       sorted(getattr(I, 'used_sheets', lambda k, n: set())('fra', ['COVER', 'FRA Points', 'Column Explanation'])))
+    c.eq(got, {'all': ('refused', 'refused'), 'only': True, 'names': ['A', 'B', 'Junk', 'Big'], 'rad': True,
+               'used': (['Annex 1', 'Cover'], ['COVER', 'FRA Points'])},
+         'the whole workbook is refused (its DOCTYPE), the two sheets asked for are read as before, their parts alone decompressed; the names of the sheets '
+         'are read without any sheet; a RAD workbook with a sheet the book does not keep gives the same entry (that sheet never read)', what='only')

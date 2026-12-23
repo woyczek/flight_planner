@@ -1,9 +1,10 @@
 """RouteSim: local AeroDB routing and conservative RAD pre-check. Standard library only."""
 from __future__ import annotations
-import argparse, collections, datetime as dt, fnmatch, functools, gzip, heapq, json, math, re
+import argparse, collections, datetime as dt, fnmatch, functools, heapq, json, math, re
 from pathlib import Path
 from . import flight_profile                                  # SOG-0081 : imports relatifs (le moteur est le paquet tools/route_engine), seul changement avec les chemins ci-dessous
 from . import fra as fra_module
+from . import import_books      # troisième audit de Sécurisation (23/12/2026, n° 7) : l'UNE lecture bornée du livre RAD compilé (read_books)
 from . import procedures as procedure_module
 from . import planning
 from . import rad_flight
@@ -861,8 +862,11 @@ class Nav:
 
 
 class Rad:
+    refused=''      # le code fermé d'un livre refusé à la lecture ('' : lu)
     def __init__(self,date):
-        with gzip.open(RAD_FILE or HERE/'rad.json.gz','rt',encoding='utf-8') as f: books=json.load(f)   # SOG-0081 : RAD_FILE
+        books,self.refused=import_books.read_books(RAD_FILE or HERE/'rad.json.gz')   # SOG-0081 : RAD_FILE ; troisième audit (n° 7) : au plus BOOKS_MAX octets décompressés et BOOKS_DEPTH niveaux, jamais une exception du fichier
+        if self.refused=='missing':raise FileNotFoundError(2,'RAD book missing')      # comme avant : le livre absent est une erreur (le lanceur pose un livre vide, regen/route._book) ; le message ne dit pas le chemin
+        books=books or []      # un livre refusé (trop gros, trop imbriqué, illisible) : aucun livre ne couvre la date, le calcul le dit (« contrôle RAD indisponible »)
         self.book=next((b for b in books if b['start']<=str(date)<b['end_exclusive']),None)
         self.date=date; self.groups={}
         self._match={}; self._cand=None; self._blk={}      # SOG-0424 : ce qui ne dépend que du classeur et du couple de terrains est calculé une fois par contexte (les évaluations d'une demande : la route, les variantes, les reprises RAD)

@@ -1,42 +1,143 @@
 """Lecteur minimal de classeurs .xlsx, bibliothèque standard seulement (zipfile + xml.etree) — pour l'import des classeurs RAD et FRA d'EUROCONTROL (SOG-0081).
 
 Pourquoi pas openpyxl : le lanceur et ses travaux n'ont que la bibliothèque standard (CLAUDE.md : seules exceptions déclarées, pypdf et l'OCR) ; ce lecteur rend ce que l'import d'origine (RouteSim 2,
-import_rad.py, openpyxl) lisait : les VALEURS en cache (data_only), le texte BARRÉ retiré (style de la cellule, ou passage barré d'un texte riche), les lignes avec leur numéro. Un classeur est une
-entrée non fiable : taille, nombre de feuilles, de lignes et de colonnes bornés, aucune expansion externe (xml.etree n'expanse que les entités internes ; les DOCTYPE sont refusés).
+import_rad.py, openpyxl) lisait : les VALEURS en cache (data_only), le texte BARRÉ retiré (style de la cellule, ou passage barré d'un texte riche), les lignes avec leur numéro.
 
-API : sheets(path) → [(nom, [ligne…])] où une ligne est (numéro, [cellules]) et une cellule (valeur texte, barrée) ; les valeurs sont celles qu'openpyxl rendrait, écrites par str()."""
+Un classeur est une entrée NON FIABLE (troisième audit de Sécurisation, 23/12/2026, n° 4 : des bornes par feuille MULTIPLIÉES — lignes × colonnes × feuilles, chaque ligne complétée à la largeur
+de sa feuille — laissaient un classeur de 242 Ko occuper 335 Mo, et 0,5 Mo en aurait pris 13 Go). Les bornes sont donc des BUDGETS du classeur ENTIER, comptés pendant la lecture et refusés dès
+qu'ils sont passés, avant que les lignes ne soient construites : les cellules rendues, complétion comprise (MAX_CELLS), les octets XML décompressés de toutes ses parties (MAX_XML), les chaînes
+partagées (MAX_SHARED), les signes de texte rendus (MAX_TEXT) ; par feuille, la largeur (MAX_COLS : une cellule au-delà est ignorée) et les lignes (MAX_ROWS). Les parties sont lues EN FLUX
+(XMLPullParser, une ligne ou une chaîne partagée à la fois, vidée après lecture) : la mémoire suit ce qui est rendu, jamais la taille du XML. Aucune expansion : un DOCTYPE ou une ENTITY, où qu'ils
+soient dans une partie, font refuser le classeur.
+
+Un refus est une XlsxError à `code` FERMÉ (CODES) et à phrase FIXE (MESSAGES) : jamais un nom de partie, jamais un texte de cellule ; toute autre erreur de lecture (zip abîmé, XML mal formé, indice
+hors liste, nombre illisible…) devient XlsxError('invalid') : aucune autre exception ne sort de `sheets`.
+
+Les budgets (des classeurs réels d'EUROCONTROL, attendus par import_books) : le RAD tient en quelques dizaines de milliers de lignes de ses annexes sur ~17 colonnes (quelques centaines de milliers
+de cellules, quelques millions de signes, quelques dizaines de Mo de XML) ; les points FRA, quelques milliers de lignes sur 15 colonnes. Chaque budget laisse une marge de 5 à 10 fois.
+
+API : sheets(path, only=None) → [(nom, [ligne…])] où une ligne est (numéro, [cellules]) et une cellule (valeur texte, barrée) ; les valeurs sont celles qu'openpyxl rendrait, écrites par str() ;
+`only` borne la lecture aux feuilles nommées (import_books.read_book ne lit que celles qu'il garde). sheet_names(path) → [noms des feuilles], sans lire aucune feuille."""
 import datetime as dt
+import os
 import re
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 
 MAX_BYTES = 64 * 1024 * 1024        # taille d'un classeur
-MAX_PART = 256 * 1024 * 1024        # taille décompressée d'une partie XML
-MAX_ROWS = 200_000
-MAX_COLS = 200
+MAX_XML = 160 * 1024 * 1024         # octets XML décompressés, TOUTES les parties lues du classeur
+MAX_CELLS = 3_000_000               # cellules rendues, TOUTES les feuilles, complétion à la largeur de la feuille comprise
+MAX_TEXT = 32_000_000               # signes de texte rendus, toutes les cellules
+MAX_SHARED = 1_000_000              # chaînes partagées
+MAX_ROWS = 200_000                  # lignes d'une feuille
+MAX_COLS = 200                      # largeur d'une feuille (une cellule au-delà est ignorée)
 MAX_SHEETS = 40
+CHUNK = 1 << 16
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 PKG_REL = '{http://schemas.openxmlformats.org/package/2006/relationships}'
 EPOCH = dt.datetime(1899, 12, 30)
 BUILTIN_DATE_IDS = set(range(14, 23)) | {27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58}
 DATE_FMT = re.compile(r'(?<![\\_*"\[])[dmyhs]', re.I)
+MESSAGES = {'too-large': 'classeur au-delà des bornes de lecture', 'invalid': 'pas un classeur .xlsx lisible',
+            'refused': 'DOCTYPE refusé', 'encoding': 'encodage refusé', 'unreadable': 'classeur illisible sur le disque'}      # « DOCTYPE refusé » et « encodage refusé » : les phrases de 9562648a21 (K2434)
+CODES = tuple(MESSAGES)
 
 
 class XlsxError(ValueError):
-    pass
+    """Un classeur refusé : `code` dans CODES, le message est la phrase fixe de ce code (rien du classeur)."""
+
+    def __init__(self, code):
+        code = code if code in MESSAGES else 'invalid'
+        super().__init__(MESSAGES[code])
+        self.code = code
+
+
+class _Budget:
+    """Les budgets du classeur entier, décomptés pendant la lecture ; `take` refuse (too-large) dès qu'un budget est passé."""
+
+    def __init__(self):
+        self.left = {'xml': MAX_XML, 'cells': MAX_CELLS, 'text': MAX_TEXT, 'shared': MAX_SHARED}
+
+    def take(self, what, n):
+        self.left[what] -= n
+        if self.left[what] < 0:
+            raise XlsxError('too-large')
+
+    def room(self, what, n):
+        """Refuse si `n` dépasse ce qui reste de `what`, sans le prendre (une borne vérifiée avant d'être consommée)."""
+        if n > self.left[what]:
+            raise XlsxError('too-large')
+
+
+def _chunks(zf, name, budget):
+    """Les octets décompressés de la partie `name`, par morceaux comptés sur le budget XML. Refusés (9562648a21, remarques de Sécurisation, gardées dans la lecture en flux) :
+    un DOCTYPE ou une ENTITY n'importe où dans la partie (refused) ; une partie qui n'est pas du texte UTF-8 (encoding) — une marque UTF-16 / UTF-32, un octet nul n'importe où (que
+    le garde des octets ASCII ne verrait pas, et qu'expat lit), une partie vide ou qui ne commence pas par `<` après une marque UTF-8 et des blancs (EBCDIC, qu'expat lit par les
+    codecs de Python)."""
+    budget.room('xml', zf.getinfo(name).file_size)      # la taille annoncée d'abord (zipfile n'en rend jamais plus : un en-tête qui ment se lit tronqué, CRC faux)
+    tail, head = b'', b''      # head : le début de la partie tant que son premier octet utile n'est pas vu ; None ensuite
+    with zf.open(name) as f:
+        while True:
+            chunk = f.read(CHUNK)
+            if not chunk:
+                if head is not None:
+                    raise XlsxError('encoding')      # vide, ou rien que des blancs
+                return
+            budget.take('xml', len(chunk))
+            if b'\x00' in chunk:
+                raise XlsxError('encoding')
+            if head is not None:
+                head += chunk
+                if head[:2] in (b'\xff\xfe', b'\xfe\xff'):
+                    raise XlsxError('encoding')
+                body = (head[3:] if head[:3] == b'\xef\xbb\xbf' else head).lstrip(b' \t\r\n')
+                if body:
+                    if not body.startswith(b'<'):
+                        raise XlsxError('encoding')
+                    head = None
+            look = tail + chunk
+            if b'<!DOCTYPE' in look or b'<!ENTITY' in look:
+                raise XlsxError('refused')
+            tail = chunk[-16:]
+            yield chunk
 
 
 def _parse(zf, name):
-    info = zf.getinfo(name)
-    if info.file_size > MAX_PART:
-        raise XlsxError(f'partie trop grande : {name}')
-    data = zf.read(name)
-    if data[:2] in (b'\xff\xfe', b'\xfe\xff') or b'\x00' in data[:4] or not data[3 if data[:3] == b'\xef\xbb\xbf' else 0:].lstrip(b' \t\r\n').startswith(b'<'):      # UTF-16 / UTF-32 (a BOM, or null bytes): the guard below looks for ASCII bytes that such a part does not hold, and the parser reads it; a workbook of Excel is UTF-8; and a one-byte code page that expat reads through the codecs of Python (EBCDIC cp037): the part must begin, after a UTF-8 BOM and blanks, with `<`
-        raise XlsxError('encodage refusé')
-    if b'<!DOCTYPE' in data or b'<!ENTITY' in data:      # the WHOLE part (an entity declared after a long comment passed when only the first bytes were read; the part is already bounded by MAX_PART)
-        raise XlsxError('DOCTYPE refusé')
-    return ET.fromstring(data)
+    """L'arbre d'une partie lue seule, sous un budget neuf (les mêmes refus que la lecture d'un classeur) : la forme qu'appelle le cas K2434 de 9562648a21."""
+    return _tree(zf, name, _Budget())
+
+
+def _tree(zf, name, budget):
+    """L'arbre d'une petite partie (classeur, relations, styles), lue par morceaux bornés."""
+    parser = ET.XMLParser()
+    for chunk in _chunks(zf, name, budget):
+        parser.feed(chunk)
+    return parser.close()
+
+
+def _elements(zf, name, budget, tag):
+    """Les éléments `tag` d'une grande partie (feuille, chaînes partagées), EN FLUX : chacun est rendu fermé puis vidé, et retiré de son parent."""
+    parser = ET.XMLPullParser(('start', 'end'))
+    stack = []
+
+    def drain():
+        for event, el in parser.read_events():
+            if event == 'start':
+                stack.append(el)
+                continue
+            stack.pop()
+            if el.tag == tag:
+                yield el
+                el.clear()
+                if stack:
+                    stack[-1].remove(el)
+    for chunk in _chunks(zf, name, budget):
+        parser.feed(chunk)
+        yield from drain()
+    parser.close()
+    yield from drain()
 
 
 def _strike(rpr):
@@ -47,12 +148,13 @@ def _strike(rpr):
     return s is not None and s.get('val') not in ('0', 'false')
 
 
-def _shared(zf):
+def _shared(zf, budget):
     """Chaînes partagées : [(texte, texte sans les passages barrés, barré ?)]."""
     if 'xl/sharedStrings.xml' not in zf.namelist():
         return []
     out = []
-    for si in _parse(zf, 'xl/sharedStrings.xml').findall(NS + 'si'):
+    for si in _elements(zf, 'xl/sharedStrings.xml', budget, NS + 'si'):
+        budget.take('shared', 1)
         runs = si.findall(NS + 'r')
         if runs:
             parts = [(''.join(t.text or '' for t in r.findall(NS + 't')), _strike(r.find(NS + 'rPr'))) for r in runs]
@@ -63,11 +165,11 @@ def _shared(zf):
     return out
 
 
-def _styles(zf):
+def _styles(zf, budget):
     """Par indice de style de cellule (cellXfs) : (police barrée ?, format de date ?)."""
     if 'xl/styles.xml' not in zf.namelist():
         return []
-    root = _parse(zf, 'xl/styles.xml')
+    root = _tree(zf, 'xl/styles.xml', budget)
     fonts = [(f.find(NS + 'strike') is not None and f.find(NS + 'strike').get('val') not in ('0', 'false')) for f in (root.find(NS + 'fonts') if root.find(NS + 'fonts') is not None else [])]
     custom = {}
     nf = root.find(NS + 'numFmts')
@@ -84,8 +186,12 @@ def _styles(zf):
 
 
 def _col(ref):
+    """Le numéro de colonne d'une référence (« GR12 » → 200) ; plus de trois lettres : au-delà de toute largeur lue (jamais un entier géant calculé)."""
+    letters = re.match(r'[A-Z]+', ref).group(0)
+    if len(letters) > 3:
+        return MAX_COLS + 1
     n = 0
-    for ch in re.match(r'[A-Z]+', ref).group(0):
+    for ch in letters:
         n = n * 26 + ord(ch) - 64
     return n
 
@@ -97,58 +203,95 @@ def _number(text):
     return float(text)
 
 
-def sheets(path):
-    """[(nom de feuille, [(numéro de ligne, [(texte, barré)…])…])…] ; la ligne est complétée jusqu'à la dernière colonne de la feuille par des cellules vides ('', False)."""
-    import os
-    if os.path.getsize(path) > MAX_BYTES:
-        raise XlsxError('classeur trop gros')
-    try:
-        zf = zipfile.ZipFile(path)
-    except zipfile.BadZipFile as e:
-        raise XlsxError('pas un classeur .xlsx') from e
-    with zf:
-        names = zf.namelist()
-        if 'xl/workbook.xml' not in names:
-            raise XlsxError('pas un classeur .xlsx')
-        shared, styles = _shared(zf), _styles(zf)
-        rels = {r.get('Id'): r.get('Target') for r in _parse(zf, 'xl/_rels/workbook.xml.rels').findall(PKG_REL + 'Relationship')}
-        out = []
-        listed = _parse(zf, 'xl/workbook.xml').find(NS + 'sheets')
-        for sh in list(listed if listed is not None else [])[:MAX_SHEETS]:
-            target = rels.get(sh.get(REL + 'id'), '')
-            part = target.lstrip('/') if target.startswith('/') else 'xl/' + target
-            if part not in names:
+def _cell(c, shared, styles):
+    """(texte, barré) d'une cellule <c>."""
+    t, v, s = c.get('t'), c.find(NS + 'v'), int(c.get('s') or 0)
+    style_struck, is_date = styles[s] if 0 <= s < len(styles) else (False, False)
+    struck = style_struck
+    text = ''
+    if t == 's' and v is not None:
+        full, kept, any_strike = shared[int(v.text)]
+        text = kept if any_strike else full
+        struck = struck or any_strike          # un passage barré d'un texte riche : retiré du texte, et la ligne le dit (strike_removed)
+    elif t == 'inlineStr':
+        text = ''.join(x.text or '' for x in c.iter(NS + 't'))
+    elif t == 'b' and v is not None:
+        text = 'True' if v.text == '1' else 'False'
+    elif t in ('str', 'e') and v is not None:
+        text = v.text or ''
+    elif v is not None and v.text not in (None, ''):
+        num = _number(v.text)
+        text = str(EPOCH + dt.timedelta(days=num)) if is_date else str(num)
+    if style_struck:
+        text = ''                          # police barrée sur toute la cellule : sa valeur est retirée
+    return text, struck
+
+
+def _sheet(zf, part, shared, styles, budget):
+    """[(numéro de ligne, [(texte, barré)…])…] d'une feuille, chaque ligne complétée jusqu'à la dernière colonne de la feuille ; le budget des cellules est tenu AVANT la construction des lignes."""
+    rows, width = [], 0
+    for row in _elements(zf, part, budget, NS + 'row'):
+        if len(rows) >= MAX_ROWS:
+            raise XlsxError('too-large')
+        cells = {}
+        for c in row.findall(NS + 'c'):
+            n = _col(c.get('r'))
+            if n > MAX_COLS:
                 continue
-            rows, width = [], 0
-            for row in _parse(zf, part).iter(NS + 'row'):
-                if len(rows) >= MAX_ROWS:
-                    raise XlsxError('trop de lignes')
-                cells = {}
-                for c in row.findall(NS + 'c'):
-                    n = _col(c.get('r'))
-                    if n > MAX_COLS:
-                        continue
-                    t, v = c.get('t'), c.find(NS + 'v')
-                    style_struck, is_date = styles[int(c.get('s') or 0)] if styles and int(c.get('s') or 0) < len(styles) else (False, False)
-                    struck = style_struck
-                    text = ''
-                    if t == 's' and v is not None:
-                        full, kept, any_strike = shared[int(v.text)]
-                        text = kept if any_strike else full
-                        struck = struck or any_strike          # un passage barré d'un texte riche : retiré du texte, et la ligne le dit (strike_removed)
-                    elif t == 'inlineStr':
-                        text = ''.join(x.text or '' for x in c.iter(NS + 't'))
-                    elif t == 'b' and v is not None:
-                        text = 'True' if v.text == '1' else 'False'
-                    elif t in ('str', 'e') and v is not None:
-                        text = v.text or ''
-                    elif v is not None and v.text not in (None, ''):
-                        num = _number(v.text)
-                        text = str(EPOCH + dt.timedelta(days=num)) if is_date else str(num)
-                    if style_struck:
-                        text = ''                          # police barrée sur toute la cellule : sa valeur est retirée
-                    cells[n] = (text, struck)
-                    width = max(width, n)
-                rows.append((int(row.get('r')), cells))
-            out.append((sh.get('name'), [(r, [cells.get(i, ('', False)) for i in range(1, width + 1)]) for r, cells in rows]))
-        return out
+            text, struck = _cell(c, shared, styles)
+            budget.take('text', len(text))
+            cells[n] = (text, struck)
+            width = max(width, n)
+        rows.append((int(row.get('r')), cells))
+        budget.room('cells', len(rows) * width)      # la largeur et les lignes ne font que croître : la complétion finale est au moins ce produit (refusée avant d'être construite)
+    budget.take('cells', len(rows) * width)
+    return [(r, [cells.get(i, ('', False)) for i in range(1, width + 1)]) for r, cells in rows]
+
+
+def _listed(zf, budget):
+    """Les feuilles annoncées par xl/workbook.xml (au plus MAX_SHEETS) : [(nom, partie)]."""
+    rels = {r.get('Id'): r.get('Target') for r in _tree(zf, 'xl/_rels/workbook.xml.rels', budget).findall(PKG_REL + 'Relationship')}
+    listed = _tree(zf, 'xl/workbook.xml', budget).find(NS + 'sheets')
+    out = []
+    for sh in list(listed if listed is not None else [])[:MAX_SHEETS]:
+        target = rels.get(sh.get(REL + 'id'), '')
+        out.append((sh.get('name'), target.lstrip('/') if target.startswith('/') else 'xl/' + target))
+    return out
+
+
+def _read(path, only, names_only=False):
+    if os.path.getsize(path) > MAX_BYTES:
+        raise XlsxError('too-large')
+    budget = _Budget()
+    with zipfile.ZipFile(path) as zf:
+        names = set(zf.namelist())
+        if 'xl/workbook.xml' not in names:
+            raise XlsxError('invalid')
+        if names_only:
+            return [n for n, part in _listed(zf, budget) if part in names]
+        shared, styles = _shared(zf, budget), _styles(zf, budget)
+        return [(n, _sheet(zf, part, shared, styles, budget)) for n, part in _listed(zf, budget) if part in names and (only is None or n in only)]      # une feuille hors de `only` n'est jamais décompressée
+
+
+def _guarded(path, only, names_only=False):
+    try:
+        return _read(path, only, names_only)
+    except XlsxError:
+        raise
+    except MemoryError:
+        raise XlsxError('too-large') from None
+    except (zipfile.BadZipFile, zlib.error, EOFError, ET.ParseError, KeyError, IndexError, ValueError, TypeError, AttributeError, ArithmeticError, RecursionError, NotImplementedError):
+        raise XlsxError('invalid') from None      # un zip abîmé, un XML mal formé, une partie absente, un indice ou un nombre illisible : jamais leur texte (un nom de partie, une valeur de cellule)
+    except OSError:
+        raise XlsxError('unreadable') from None
+
+
+def sheet_names(path):
+    """Les noms des feuilles du classeur, dans l'ordre (seuls xl/workbook.xml et ses relations sont lus) ; XlsxError (code fermé) sinon."""
+    return _guarded(path, None, True)
+
+
+def sheets(path, only=None):
+    """[(nom de feuille, [(numéro de ligne, [(texte, barré)…])…])…] ; la ligne est complétée jusqu'à la dernière colonne de la feuille par des cellules vides ('', False). `only` : un ensemble de
+    noms de feuilles, les seules lues (les autres ne sont ni décompressées ni comptées dans les budgets) ; None : toutes. XlsxError (code fermé) sinon."""
+    return _guarded(path, None if only is None else set(only))

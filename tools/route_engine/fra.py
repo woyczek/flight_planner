@@ -2,10 +2,11 @@
 Point roles, numeric levels, simple UTC windows and entry/exit FLOS are enforced.
 The workbooks do not provide area polygons or NPZ geometry; links remain candidates.
 """
-import array,collections,datetime as dt,gzip,heapq,json,math,re
+import array,collections,datetime as dt,heapq,math,re
 from pathlib import Path
 from . import clock      # l'horloge du calcul : chaque horaire jugé y dit quand il change d'état
 from . import geo,rust_core      # SOG-0468 (3) ; le cœur Rust : le graphe de route libre quand le module est compilé sur le poste
+from . import import_books      # troisième audit de Sécurisation (23/12/2026, n° 7) : l'UNE lecture bornée du livre FRA compilé (read_books)
 CORRIDOR_EXCESS_NM=250   # SOG-0161 : détour maximal d'un point FRA par rapport à un tronçon dep → passages → arr (recherche « normale »)
 LEVEL_HINT=None   # SOG-0587 : l'ensemble des niveaux du CLIC en cours (posé par plan.levels, rendu à None à sa fin) : les voisins de route libre de chaque point sont calculés UNE fois pour tous ces niveaux, la sélection est refaite par niveau ; None : le niveau seul
 KEEP_LEVELS=frozenset(range(10,661))   # les voisins d'un calcul qui essaie plusieurs niveaux sont faits pour TOUS les niveaux FL010 à FL660 (un sur-ensemble : la sélection reste faite à
@@ -67,6 +68,7 @@ def parity(value,fl,role):
 class Fra:
     _neigh=None      # SOG-0587 : par défaut dans la CLASSE (un Fra fait sans __init__, comme celui du cas K373, n'a ni cache ni compteur)
     near_pairs=0
+    refused=''      # le code fermé d'un livre refusé à la lecture ('' : lu ; 'missing' : pas de livre)
     neigh_from=0      # `near_pairs` quand le contexte gardé a été fait : le travail fait depuis borne ce qu'il garde (Fra.trim), pour les deux moteurs
     def __init__(self,nav,date,nm):
         self.nav=nav;self.nm=nm;self.records=[];self.by_key=collections.defaultdict(list);self.book=None
@@ -74,8 +76,9 @@ class Fra:
         self._neigh=None      # SOG-0587 : (clé, contexte) des voisins du clic en cours : un seul gardé, vidé avec les autres caches du graphe (Nav.release_graph_caches)
         self.by_row={};self.by_id=collections.defaultdict(list);self.discards=[]      # SOG-0610 : les lignes par numéro de ligne et par nom de point ; les entrées et sorties écartées pour leur seule orientation, au dernier graphe
         path=Path(FRA_FILE) if FRA_FILE else Path(__file__).resolve().parent/'fra.json.gz'   # SOG-0081 : FRA_FILE
-        if not path.exists():return
-        with gzip.open(path,'rt',encoding='utf-8') as f:books=json.load(f)
+        if not path.exists():self.refused='missing';return
+        books,self.refused=import_books.read_books(path)      # troisième audit (n° 7) : au plus BOOKS_MAX octets décompressés et BOOKS_DEPTH niveaux ; refusé (code fermé) : comme sans livre, pas de route libre
+        if self.refused:return
         possible=[b for b in books if b['start']<=str(date)<str(dt.date.fromisoformat(b['start'])+dt.timedelta(days=28))]
         if not possible:return
         self.book=max(possible,key=lambda b:b['start'])

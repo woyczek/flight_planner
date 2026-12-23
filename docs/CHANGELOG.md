@@ -22,6 +22,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Security: the outbound guard of the test launcher (`net_guard`) now raises a class of its own, `NetCut(OSError)`, for a refused host (same condition, same message), and `ground._no_contact` reads a refusal of the guard by that class instead of the words of its message (K2945 against the real guard).
 - The strict JSON reader judges the depth level by level at C speed when no text predicate is given, with the same values and refusals: the RAD and FRA books and every untrusted file read faster (K2686).
 - The launcher loads each verb set once, so an automatic read of the procedures that gives way to a gesture now resumes after it instead of being refused for 45 minutes (K2529).
+- The compiled RAD and FRA books and the RAD and FRA workbooks are read within bounds, in a stream for the workbooks, and a file too large or malformed is refused with a closed code (K2610–K2614).
 
 ## [6.0.0-alpha.8] — 2026-12-25
 
