@@ -3318,3 +3318,17 @@ a false state — the result bar stayed hidden over a base that existed. AeroDB 
 (`aerodb:basestate` on window, `detail.state` ok / stale / absent, 44836dd77a); `no_base.js` `watch` reads `baseAbsent({ home })` again
 on it and gives the answer to Fuel, which sets `S.noBase` from it and refreshes. The card is not redrawn: it keeps AeroDB's « à jour »
 sentence. Case K2249 (red before: the bar never came back on the same screen).
+
+## 23 December 2026 — The weather at the hour of passage (inventory W1, W21, W2; cases F460 to F462)
+
+- The winds aloft are read at the hour the flight passes each place: the frame's `aloft` already takes one instant per place, so there
+  is no grouping and no extra network call; a flight across midnight UTC reads two day files.
+- The hours come from the previous quote's minutes (the rule of `etaOf`), else an estimate without wind, never a loop quote → weather →
+  quote. The forecast key stays route + date: a first read made with the estimate is not redone.
+- The weather card reads each aerodrome at its own hour: departure at the flight date, a corridor aerodrome abeam, the arrival at its
+  ETA, the alternate at the arrival's ETA plus its leg. The arrival's runway wind of the procedure card follows the same reading.
+- Each cruise leg takes its own ISA deviation. TAS follows √T and the flow depends on the engine: no single ratio holds, so one model per
+  deviation rounded to 5 °C, in a bounded cache of 8 (`performance_model.js`); a leg within 2.5 °C of the flight uses the flight's model.
+- Climb, descent, ceiling and alternate keep the mean; the level curve keeps one deviation per level (its cost unchanged).
+- Known gaps: the card's departure hour has no taxi time while the winds have it (about 10 min on the alternate); after a route change the
+  hours may come once from the previous quote's minutes.

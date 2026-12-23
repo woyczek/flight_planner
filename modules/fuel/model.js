@@ -98,8 +98,10 @@ import {
   };
   /** La croisière découpée par niveau et par tronçon (SOG-0281) : segs [{ nm0, nm1, tas, ff }] (les portions de croisière à leur niveau),
    *  legs [{ nm0, nm1, course, wind: { dirDeg, speedKt } | null }] (les tronçons du chemin, sur la même échelle de distance), fallback : le
-   *  vent du vol (un tronçon sans vent lu le prend ; sans lui, sans vent). → [{ nm0, nm1, leg, tas, gs, min, fuel }] dans l'ordre. */
-  function cruisePieces(segs, legs, fallback = null) {
+   *  vent du vol (un tronçon sans vent lu le prend ; sans lui, sans vent). → [{ nm0, nm1, leg, tas, gs, min, fuel }] dans l'ordre.
+   *  cruiseAt(ft, isaDev) → { tas, ff } | null (facultatif) : la croisière à l'écart ISA d'un tronçon (legs[].isaDev, sa température prévue),
+   *  quand le tronçon en porte un ; null ou absent : la TAS et le débit du niveau, ceux du vol. */
+  function cruisePieces(segs, legs, fallback = null, cruiseAt = null) {
     const ok = w => w && Number.isFinite(+w.dirDeg) && Number.isFinite(+w.speedKt),
       out = [];
     for (const g of segs || [])
@@ -108,16 +110,22 @@ import {
           a = Math.max(+g.nm0, +L.nm0),
           b = Math.min(+g.nm1, +L.nm1);
         if (!(b > a)) continue;
-        const w = ok(L.wind) ? L.wind : ok(fallback) ? fallback : null,
-          gs = groundSpeed(g.tas, +L.course || 0, w ? +w.dirDeg : null, w ? +w.speedKt : null);
+        const pc = cruiseAt && finite(L.isaDev) ? cruiseAt(g.ft, +L.isaDev) : null,
+          tas = pc ? pc.tas : g.tas,
+          ff = pc ? pc.ff : g.ff,
+          w = ok(L.wind) ? L.wind : ok(fallback) ? fallback : null,
+          gs = groundSpeed(tas, +L.course || 0, w ? +w.dirDeg : null, w ? +w.speedKt : null);
         out.push({
           nm0: a,
           nm1: b,
           leg: i,
-          tas: g.tas,
+          tas,
           gs,
           min: (b - a) / gs * 60,
-          fuel: (b - a) / gs * (g.ff || 0)
+          fuel: (b - a) / gs * (ff || 0),
+          ...(pc ? {
+            isa: finite(L.isaMean) ? +L.isaMean : +L.isaDev // l'écart ISA du tronçon : ce qui a servi, et de quoi le dire
+          } : {})
         });
       }
     return out.sort((x, y) => x.nm0 - y.nm0);
@@ -432,8 +440,12 @@ import {
       takeoffMass = 0,
       mtowKg = 0,
       steps = null,
-      // SOG-0281 : les tronçons du chemin [{ nm0, nm1, course, wind }] sur l'échelle de distanceNm ; sans eux, un seul cap (trackDeg)
-      legs = null
+      // SOG-0281 : les tronçons du chemin [{ nm0, nm1, course, wind, isaDev, isaMean }] sur l'échelle de distanceNm ; sans eux, un seul cap (trackDeg) ;
+      // isaDev : l'écart ISA de la température prévue du tronçon (météo réelle seulement), isaMean : le même, pour le dire
+      legs = null,
+      // perfAt(dIsa) → modèle de performances à cet écart ISA (le module le tient dans le cache borné de performance_model.js) ; absent : la
+      // croisière de tous les tronçons est celle du modèle du vol, un seul écart (la courbe de décision des niveaux ne le donne pas)
+      perfAt = null
     } = input || {};
     // sans vitesse vraie de croisière lue (fiche, table, catalogue, SimBrief, estimation), pas de devis : aucun temps n'est inventé
     // (l'ergonome, 14/12 ; sheet_gaps.js dit le champ manquant)
@@ -563,7 +575,20 @@ import {
     const legList = Array.isArray(legs) ? legs.filter(l => l && finite(l.nm0) && finite(l.nm1) && +l.nm1 > +l.nm0) : [],
       legWind = legList.some(l => l.wind && finite(l.wind.dirDeg) && finite(l.wind.speedKt)),
       byLeg = legList.length > 0 && (windKnown || legWind),
-      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null) : null;
+      // la croisière d'un tronçon à SON écart ISA : le modèle du vol s'il est à moins de 2,5 °C (même objet : rien de changé), sinon le modèle
+      // de l'écart arrondi à 5 °C (au plus quelques modèles par vol) ; sans modèle calibré, la source, comme avant
+      cruiseAt = perf && typeof perfAt === 'function' ? (ft, dev) => {
+        const m = Math.abs(dev - (+perf.dIsa || 0)) < 2.5 ? perf : perfAt(Math.max(-60, Math.min(60, Math.round(dev / 5) * 5))),
+          pc = m ? m.cruise(ft, 'normal') : null;
+        return pc?.ok ? pc : null;
+      } : null,
+      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null, cruiseAt) : null,
+      // l'écart ISA de la croisière, dit seulement quand les tronçons diffèrent de 3 °C ou plus : { from (premier tronçon), to (dernier) }
+      isaVals = pieces ? pieces.filter(p => p.isa !== undefined).map(p => p.isa) : [],
+      isaSpan = isaVals.length && Math.max(...isaVals) - Math.min(...isaVals) >= 3 ? {
+        from: isaVals[0],
+        to: isaVals.at(-1)
+      } : null;
     const cNom = byLeg ? pieces.reduce((t, p) => t + p.fuel, 0) : cruiseFuelFor(windKnown ? wc : 0),
       cLo = byLeg ? cNom : cruiseFuelFor(low),
       cHi = byLeg ? cNom : cruiseFuelFor(high),
@@ -596,7 +621,8 @@ import {
         60, 0),
       // la composante équivalente du vent par tronçon (vitesse sol moyenne pondérée par la distance, moins la TAS) : pour ce qui la lit
       wcLeg = byLeg && cruiseNm > 0 ? pieces.reduce((t, p) => t + (p.gs - p.tas) * (p.nm1 - p.nm0), 0) / cruiseNm : 0,
-      tasAlt = cruiseNm > 0 ? segs.reduce((t, g) => t + g.tas * g.nm, 0) / cruiseNm : segs[0].tas,
+      tasAlt = isaVals.length && cruiseNm > 0 ? pieces.reduce((t, p) => t + p.tas * (p.nm1 - p.nm0), 0) / cruiseNm : cruiseNm > 0 ? segs
+      .reduce((t, g) => t + g.tas * g.nm, 0) / cruiseNm : segs[0].tas,
       ffAlt = cruiseMin > 0 ? cNom / (cruiseMin / 60) : segs[0].ff;
     const mtow = convertFuel(+mtowKg || 0, 'kg', sheet.unit || 'kg'),
       tow = +takeoffMass || 0;
@@ -634,7 +660,10 @@ import {
         fuelHigh: cHi,
         map: cruisePhase.map ? cruisePhase : null,
         byLeg, // SOG-0281 : le vent compté tronçon par tronçon
-        pieces // [{ nm0, nm1, leg, tas, gs, min, fuel }] ou null
+        pieces, // [{ nm0, nm1, leg, tas, gs, min, fuel, isa? }] ou null
+        ...(isaSpan ? {
+          isaSpan
+        } : {}) // l'écart ISA au départ et à l'arrivée de la croisière, quand il change de 3 °C ou plus
       },
       steps: trans.length ? {
         min: stepMin,

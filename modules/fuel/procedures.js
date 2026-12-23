@@ -1316,8 +1316,8 @@ export function createProcedures(host) {
       mainRec = byId.get(o[side === 'dep' ? 'sid' : 'star']);
     val('rwy', v.rwyText);
     const hm = /^(\d{2})(\d{2})$/.exec(String(m.wind?.at || ''));
-    src('rwy', m.wind && Number.isFinite(+m.wind.dir) ? tt(TX.procMetarSrc, {
-      at: hm ? tt(TX.procMetarAt, {
+    src('rwy', m.wind && Number.isFinite(+m.wind.dir) ? tt(m.wind.src === 'TAF' ? TX.procTafSrc : TX.procMetarSrc, {
+      at: m.wind.src === 'TAF' && hm ? `${hm[1]}:${hm[2]}Z` : hm ? tt(TX.procMetarAt, {
         h: hm[1],
         m: hm[2]
       }) : m.wind.at ? `${m.wind.at}Z` : '—',
@@ -1484,7 +1484,7 @@ export function createProcedures(host) {
       // suggestion par le vent ne revient que sans piste d'ATIS
       if (p && !atis.length && PR.rwNum(p.r.id) !== cur && !said.has(PR.rwNum(p.r.id))) {
         const pw = runwayWind(m, p.r, +host.crossLimit?.() || 0);
-        lines.push(`<span class="fu-rwyline" data-metarline><button type="button" data-do="rwyprob" data-side="${side}" data-rwy="${esc(p.r.id)}" title="${esc(tt(TX.procRwyProb, { rwy: PR.rwNum(p.r.id), at: m.wind.at ? `${m.wind.at}Z` : '—', dir: String(Math.round(+m.wind.dir)).padStart(3, '0'), kt: Math.round(+m.wind.kt) }))}">${esc(tt(pw?.c?.head > 0 ? TX.procRwyTakeHead : TX.procRwyTakeOne, { rwy: PR.rwNum(p.r.id) }))}</button></span>`);
+        lines.push(`<span class="fu-rwyline" data-metarline><button type="button" data-do="rwyprob" data-side="${side}" data-rwy="${esc(p.r.id)}" title="${esc(tt(m.wind.src === 'TAF' ? TX.procRwyProbTaf : TX.procRwyProb, { rwy: PR.rwNum(p.r.id), at: m.wind.at ? m.wind.src === 'TAF' ? `${m.wind.at.slice(0, 2)}:${m.wind.at.slice(2)}Z` : `${m.wind.at}Z` : '—', dir: String(Math.round(+m.wind.dir)).padStart(3, '0'), kt: Math.round(+m.wind.kt) }))}">${esc(tt(pw?.c?.head > 0 ? TX.procRwyTakeHead : TX.procRwyTakeOne, { rwy: PR.rwNum(p.r.id) }))}</button></span>`);
       }
       rp.hidden = !lines.length;
       setHtml(rp, lines.join(''));

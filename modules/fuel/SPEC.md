@@ -834,6 +834,16 @@ No field, import, preview or removal here (F79).
   `aerodromes({ bbox, lite: true })` of each leg's box widened by the radius of the quote settings (`wxRadiusNm`, default 10 NM, 0 to
   50), kept within that radius of the route (projection on the nearest leg), departure and arrival excluded, sorted by distance
   along the route, recomputed when the points or the radius change; an aerodrome without METAR or TAF is left out (F82).
+- **The hour each line is read for** (`wx_hours.js` `stationWhen`, F460, F461): the departure at the flight date; a corridor aerodrome at the
+  hour of passage abeam it (its `along` distance over the route's length, through the flight's clock, below); the arrival at its ETA (date
+  + taxi + the quote's minutes: the rule of `frame/lib/flight_time.js` `etaOf`, the Map's); the alternate at the arrival ETA plus the
+  alternate leg's time (`quote.alternate.leg.min`) when the quote has it, else the arrival ETA — no time is invented. The clock (`clockOf`)
+  takes the minutes of the PREVIOUS quote (`legTimes`, read from the flight: winds, holds and level changes are in them), else an
+  estimate without wind (distance along ÷ cruise TAS, plus taxi), else the flight date (no quote and no speed: as before). Never a loop
+  quote → weather → quote: one read, the next natural recompute starts from fresher times. A flight with no date has no hour (METAR).
+  Each line says it: « TAF pour 16:40Z », or, when no TAF covers that hour, « METAR 14:05Z · pour 16:40Z ». The runway-wind line of the
+  procedure card for the ARRIVAL (`host.wind`) reads the same way: the TAF over the arrival ETA when the flight is dated and a TAF covers
+  it (the source then says « TAF pour hh:mmZ »), else the METAR as before; the departure keeps its METAR.
 - **Which message**: with a flight date (`current_flight.planned_at`) inside the TAF's validity, the TAF — its base group (the last
   group without change, BECMG or FM covering the time) and its temporary groups (TEMPO, PROB) covering it; otherwise the METAR (F80).
 - **Shown per aerodrome**: flight category (LIFR: ceiling < 500 ft or visibility < 1 SM; IFR: < 1,000 ft or < 3 SM; MVFR: ≤ 3,000 ft
@@ -854,10 +864,17 @@ No field, import, preview or removal here (F79).
 
 - **Source**: the frame's weather layer, `ctx.weather.aloft(samples, when)` (frame INTEGRATION § 14): temperature, wind speed and
   direction at 14 pressure levels (1000 to 200 hPa) at up to 24 places — the route's points plus a place about every 50 NM
-  (`samples`) — at the hour nearest to the flight date (else now); the model chosen by the route's middle (`ctx.weather.modelFor`),
+  (`samples`) — at the hour nearest to the hour the flight PASSES each place (`when` is an array, one instant per place: the clock of § 10 from the flight
+  date, else now); the model chosen by the route's middle (`ctx.weather.modelFor`),
   with its run time. The layer answers from its reserve and asks Open-Meteo only for what is missing, counts its calls for the
   device, and serves its reserve only offline. Fuel keeps no copy of its own (an old `cache/fuel/aloft.json` is removed once). Read
   with the aerodromes' weather, again when the route's points or the flight hour change (F80 winds bench; F29).
+- **One read, one hour per place** (F460, F462): the frame takes an array `when` (`weather_store.js` `aloftRequest`: one request, the same
+  grid and variables; the days asked run from today to the day of the LAST passage): no grouping by hour, and no network call beyond the
+  day files the store reads per model, cell and UTC day (a flight crossing midnight UTC reads two days; the device's call counter is not
+  multiplied). `S.aloft` keeps `whens` (the hour asked per place), `times` (the forecast hour read) and `basis` (`quote`, `estimate` or
+  none). The key of the kept forecast stays the route's points and the flight hour: the quote's times do not re-read (a changed route or
+  date does).
 - **At a level**: a flight level is a pressure (ISA): wind (as a vector) and temperature are interpolated in ln(pressure) between the
   two levels around it; ISA deviation = temperature − ISA temperature at that pressure altitude. The level of each place is the
   altitude of the profile there (climb, levels, descent), not the cruise level everywhere (F29, F80).
@@ -865,8 +882,18 @@ No field, import, preview or removal here (F79).
   its two ends weighted by its length; preferred to the METARs' surface wind, the fallback. Source shown under the wind fields (F80).
 - **While a new forecast loads**: the previous wind aloft stays, « forecast loading… » in the result (`windSource.pending`); only a
   failed reading hands over to the surface wind, said as such (`windSource.aloftFailed`, « forecast aloft unavailable ») (no case).
-- **Current flight**: `route.points[].wind = { dirDeg, kt, tempC, levelFt, at }`, for the Map's arrows (F29).
-- **Shown**: step 3, a table per route point (level, wind, temperature, ISA deviation) with model, hour, run and reading time; step 4,
+- **Temperature per leg** (« Real weather » ticked and read; F460): each cruise leg takes ITS ISA deviation for its true airspeed and flow
+  — the mean of the forecast ISA deviation at the cruise level (`WD.levelAt`) at its two ends (`wx_hours.js` `legIsa`, `cruiseIsaList`),
+  passed in the quote's `legs[].isaDev` with `perfAt(dIsa)`, the model of that deviation (`FuelModel.quote`). A leg within 2.5 °C of the
+  flight's deviation uses the flight's own model (same object, same figures); another uses the model of its deviation rounded to 5 °C, from
+  the bounded cache of `performance_model.js` `create` (8 entries, the least recently used out, frozen objects; a build is 1.5 to 6 ms,
+  a hit nothing). The climb and the descent keep the flight's mean deviation, and so do the ceiling and the alternate. The level-decision
+  curve keeps ONE deviation per level (the quote it re-runs gets `perfAt: null`). When the legs differ by 3 °C or more the cruise row of
+  the result says « ISA +9 °C au départ, −3 °C à l'arrivée » (`quote.cruise.isaSpan`, from the first leg to the last); else nothing more
+  than today. With a typed deviation or no forecast: today's quote, byte for byte.
+- **Current flight**: `route.points[].wind = { dirDeg, kt, tempC, levelFt, at }` (`at`: the forecast hour read at that point), for the Map's arrows (F29).
+- **Shown**: step 3, a table per route point (hour of passage, level, wind, temperature, ISA deviation) with model, hours (first → last
+  when they differ by half an hour or more), run and reading time; the source line under the wind fields says « à l'heure de passage »; step 4,
   under the density altitude chart, the real atmosphere at departure — temperature by pressure altitude against ISA (dashed),
   inversion layers shaded and listed, the planned level marked, and at that level the temperature, ISA deviation and density
   altitude (no case).

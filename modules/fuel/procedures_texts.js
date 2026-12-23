@@ -460,6 +460,13 @@ export const TX = {
   procMarkOk: ['complet', 'complete', 'vollständig', 'completo'],
   procMarkTodo: ['à choisir', 'to choose', 'zu wählen', 'por elegir'],
   procMarkOld: ['procédures périmées', 'outdated procedures', 'veraltete Verfahren', 'procedimientos caducados'],
+  // le vent de l'ARRIVÉE lu dans le TAF à l'heure d'arrivée prévue (et non dans le METAR d'avant) : la source le dit
+  procTafSrc: ['TAF pour {at}, {dir}° / {kt} kt', 'TAF for {at}, {dir}° / {kt} kt', 'TAF für {at}, {dir}° / {kt} kt',
+    'TAF para las {at}, {dir}° / {kt} kt'
+  ],
+  procRwyProbTaf: ['Piste probable : {rwy} (TAF pour {at}, vent {dir}/{kt})', 'Probable runway: {rwy} (TAF for {at}, wind {dir}/{kt})',
+    'Wahrscheinliche Piste: {rwy} (TAF für {at}, Wind {dir}/{kt})', 'Pista probable: {rwy} (TAF para las {at}, viento {dir}/{kt})'
+  ],
   procMetarSrc: ['METAR de {at}, {dir}° / {kt} kt', 'METAR of {at}, {dir}° / {kt} kt', 'METAR von {at}, {dir}° / {kt} kt',
     'METAR de las {at}, {dir}° / {kt} kt'
   ],

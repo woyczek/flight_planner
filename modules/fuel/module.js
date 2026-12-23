@@ -27,6 +27,8 @@ as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (A
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
+import *
+as WH from './wx_hours.js'; // la météo à l'heure de passage : les heures des lieux de lecture et des terrains, l'écart ISA par tronçon
 import * as PG from './progress.js';
 import * as NAV from './nav_plan.js'; // SOG-0928 : le plan de navigation écrit dans le vol (quote.nav), lu par la Carte
 import * as MAG from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
@@ -732,10 +734,21 @@ const TX = {
   ageOld: ['plus de 12 h', 'over 12 h', 'über 12 h', 'más de 12 h'],
   aloftCols: [
     ['Point', 'Point', 'Punkt', 'Punto'],
+    ['Heure', 'Time', 'Zeit', 'Hora'], // l'heure à laquelle le vol passe ce point (la prévision y est lue)
     ['Niveau', 'Level', 'Fläche', 'Nivel'],
     ['Vent', 'Wind', 'Wind', 'Viento'],
     ['Temp.', 'Temp.', 'Temp.', 'Temp.'],
     ['ISA ±', 'ISA ±', 'ISA ±', 'ISA ±']
+  ],
+  aloftSrcPass: ['Vent : moyenne au niveau planifié le long de la route, prévision {m}, à l’heure de passage.',
+    'Wind: average at the planned level along the route, {m} forecast, at the hour of passage.',
+    'Wind: Mittel auf der geplanten Fläche entlang der Route, {m}-Vorhersage, zur Passagezeit.',
+    'Viento: media al nivel planificado a lo largo de la ruta, previsión {m}, a la hora de paso.'
+  ],
+  wxFor: ['pour {t}', 'for {t}', 'für {t}', 'para las {t}'], // la ligne d'un terrain dit l'heure pour laquelle elle se lit
+  isaSpan: ['ISA {a} °C au départ, {b} °C à l’arrivée', 'ISA {a} °C at departure, {b} °C at arrival',
+    'ISA {a} °C beim Abflug, {b} °C bei der Ankunft',
+    'ISA {a} °C a la salida, {b} °C a la llegada'
   ],
   aloftSrc: ['Vent : moyenne au niveau planifié le long de la route, prévision {m}.',
     'Wind: average at the planned level along the route, {m} forecast.',
@@ -1662,13 +1675,14 @@ function compute() {
       simbrief: apd?.simbrief,
       estimate: A?.estimate?.([sheet.type, sheet.icao, sheet.id].filter(Boolean)) || null
     }),
+    db = {
+      [code]: {
+        description: A?.record?.(code)?.description
+      }
+    },
     perf = M.perfModel(sheet, source, {
       apd,
-      db: {
-        [code]: {
-          description: A?.record?.(code)?.description
-        }
-      },
+      db,
       dIsa: +f.isaDev || 0
     }),
     o = perf ? {
@@ -1699,7 +1713,14 @@ function compute() {
       // les paliers (alt_ft des points de la route) sur le chemin volé, sinon sur la route : la lecture du cadre (SOG-0927)
       steps: stepLevels(fp || f.route?.points, distanceNm),
       holds: holdsOf(f.route, levelFt), // le temps sur zone par point (§ 1 bis)
-      legs: quoteLegs(distanceNm) // SOG-0281 : le vent tronçon par tronçon
+      legs: quoteLegs(distanceNm), // SOG-0281 : le vent tronçon par tronçon (et, avec la météo réelle, l'écart ISA de chaque tronçon)
+      // le modèle de performances d'un autre écart ISA (celui d'un tronçon de croisière, arrondi à 5 °C), tenu par le cache borné de
+      // performance_model.js : le devis ne le demande que pour les tronçons dont la température diffère de celle du vol
+      perfAt: perf ? dIsa => M.perfModel(sheet, source, {
+        apd,
+        db,
+        dIsa
+      }) : null
     },
     // SOG-0435 : la signature des entrées de la suite (toutes des fonctions pures de ces données) : le devis, la série des niveaux et
     // le guide de montée — l'intégrale de la montée à chaque niveau, 85 % d'un refresh mesuré par V3 Frame — ne sont refaits que si
@@ -3041,11 +3062,16 @@ async function aloftFetch(loud = false) {
   const key = aloftKey();
   if (S.aloft?.key === key && !S.aloft.cached) return aloftApply();
   S.aloftState = 'loading';
+  // l'heure de chaque lieu = l'heure à laquelle le vol y PASSE (wx_hours.js), pas celle du départ pour toute la route : UNE lecture, un instant
+  // par lieu (la couche météo du cadre le prend en tableau : mêmes fichiers par modèle, case et jour, aucun appel de plus ; un vol qui passe
+  // minuit UTC lit deux jours), les minutes du devis précédent ou une estimation sans vent ; le calcul suivant repart des heures plus fraîches
   const smp = WD.samples(pts),
     t = wxWhen() ?? Math.round(Date.now() / 1000),
+    clock = flightClock(t),
+    whens = WH.sampleWhens(clock, smp),
     W = s.ctx.weather,
     offline = s.ctx.net?.online?.() === false,
-    ask = cacheOnly => W.aloft(smp, t, {
+    ask = cacheOnly => W.aloft(smp, whens, {
       cacheOnly,
       stale: () => gone(s)
     });
@@ -3073,6 +3099,10 @@ async function aloftFetch(loud = false) {
       short: r.model.short,
       run: r.run,
       time: r.time ?? t,
+      times: r.times, // l'heure de prévision lue à chaque lieu (celle du modèle la plus proche de l'heure de passage)
+      whens, // l'heure de passage demandée à chaque lieu (secondes)
+      basis: clock
+        .basis, // d'où viennent les heures : 'quote' (le devis précédent), 'estimate' (sans vent), null (la date du vol partout)
       at: new Date().toISOString(),
       samples: smp,
       profiles: r.profiles,
@@ -3126,7 +3156,8 @@ function aloftCalc() {
         tempC: w.tC,
         isaDev: w.isaDev,
         levelFt: lv,
-        at
+        at: A.times?.[k] != null ? new Date(A.times[k] * 1000).toISOString() : at, // l'heure de prévision lue à ce point
+        when: A.whens?.[k] ?? null // l'heure de passage (affichée)
       } : null;
     })
   };
@@ -3162,10 +3193,12 @@ function renderAloft(c = aloftCalc()) {
   const A = S.aloft;
   if (!c) return box.innerHTML = `<p class="f-muted">${esc(tt(TX.aloftNone))}</p>`;
   const hh = sec => fmtZ(sec * 1000),
-    pts = S.flight.route.points;
-  box.innerHTML = `<p class="f-muted" data-aloftat>${esc(tt(TX.aloftAt, { m: A.model, t: hh(A.time), run: A.run ? tt(TX.aloftRun, { r: hh(A.run) }) : '', r: fmtDateZ(A.at, S.ctx.lang()) }))}${ageHtml(A.run || Date.parse(A.at) / 1000)}</p>
+    pts = S.flight.route.points,
+    // les heures de passage : du premier au dernier lieu quand elles diffèrent d'une demi-heure ou plus, sinon l'heure de la prévision lue
+    span = A.basis && A.whens?.length && A.whens.at(-1) - A.whens[0] >= 1800 ? `${hh(A.whens[0])} → ${hh(A.whens.at(-1))}` : hh(A.time);
+  box.innerHTML = `<p class="f-muted" data-aloftat>${esc(tt(TX.aloftAt, { m: A.model, t: span, run: A.run ? tt(TX.aloftRun, { r: hh(A.run) }) : '', r: fmtDateZ(A.at, S.ctx.lang()) }))}${ageHtml(A.run || Date.parse(A.at) / 1000)}</p>
     <div class="f-scroll"><table class="f-table"><thead><tr>${TX.aloftCols.map((h, i) => `<th${i ? ' class="f-num"' : ''}>${esc(tt(h))}</th>`).join('')}</tr></thead><tbody>
-    ${c.points.map((w, i) => w ? `<tr><td>${esc(pts[i].id || '')}</td><td class="f-num">${flTxt(w.levelFt)}</td><td class="f-num">${String(w.dirDeg).padStart(3, '0')}° ${esc(speedTxt(w.kt))}</td><td class="f-num">${w.tempC} °C</td><td class="f-num">${w.isaDev > 0 ? '+' : ''}${w.isaDev}</td></tr>` : '').join('')}
+    ${c.points.map((w, i) => w ? `<tr><td>${esc(pts[i].id || '')}</td><td class="f-num" data-passhour>${w.when ? esc(WH.hhmmZ(w.when)) : '—'}</td><td class="f-num">${flTxt(w.levelFt)}</td><td class="f-num">${String(w.dirDeg).padStart(3, '0')}° ${esc(speedTxt(w.kt))}</td><td class="f-num">${w.tempC} °C</td><td class="f-num">${w.isaDev > 0 ? '+' : ''}${w.isaDev}</td></tr>` : '').join('')}
     </tbody></table></div>`;
 }
 /** Source du vent du devis, en court : « vent : METAR LFRS, TAF LFML », « vent : prévision ICON FL060 », « vent saisi » ;
@@ -3199,8 +3232,13 @@ function resultContext(q, range, short) {
       return short && i && /^FL\d+$/.test(t) ? t.slice(2) : t;
     }).join(short ? '→' : ' → '),
     wind = range ? tt(short ? TX.windRangeS : TX.windRange) : windShort(short);
-  return `${tt(short ? TX.blockS : TX.block)} · ${fl}${unitOf('alt') !== 'ft' ? ` (${altTxt(q.levelFt)})` : ''}${q.approx ? ` · ${tt(TX.approx)}` : ''}${wind ? ` · ${wind}` : ''}${q.cruise?.byLeg ? ` · ${tt(TX.windByLeg)}` : ''}`;
+  return `${tt(short ? TX.blockS : TX.block)} · ${fl}${unitOf('alt') !== 'ft' ? ` (${altTxt(q.levelFt)})` : ''}${q.approx ? ` · ${tt(TX.approx)}` : ''}${wind ? ` · ${wind}` : ''}${q.cruise?.byLeg ? ` · ${tt(TX.windByLeg)}` : ''}${!short && q.cruise?.isaSpan ? ` · ${isaSpanTxt(q.cruise.isaSpan)}` : ''}`;
 }
+/** « ISA +9 °C au départ, −3 °C à l'arrivée » : l'écart de la croisière quand ses tronçons diffèrent de 3 °C ou plus (quote.cruise.isaSpan). */
+const isaSpanTxt = sp => tt(TX.isaSpan, {
+  a: signed(sp.from),
+  b: signed(sp.to)
+});
 /** Profil réel au départ (premier lieu de lecture) : température par altitude pression, atmosphère type en tirets,
  *  inversions surlignées, niveau planifié ; lignes de lecture (température, écart ISA et altitude-densité au niveau,
  *  inversions). Chaîne HTML, vide sans prévision. */
@@ -3303,6 +3341,28 @@ const wxWhen = () => {
   const t = Date.parse(S?.flight?.planned_at || ''); // SOG-0493 : un montage dont le vol n'est pas encore lu n'a pas de date
   return Number.isFinite(t) ? Math.round(t / 1000) : null;
 };
+/** L'horloge du vol pour dater la météo (wx_hours.js) : les minutes cumulées du devis PRÉCÉDENT (celles que la Carte lit, legTimes du cadre),
+ *  sinon une estimation sans vent à la vitesse vraie de croisière ; t0 : la date du vol en secondes (sinon maintenant, donné par l'appelant).
+ *  Aucune boucle : elle ne lit que ce qui est déjà calculé. */
+function flightClock(t0) {
+  let T = null;
+  try {
+    T = CF.legTimes(S.flight);
+  } catch {
+    T = null;
+  }
+  return WH.clockOf({
+    t0,
+    times: T ? {
+      cum: T.cum,
+      min: T.min,
+      taxi: T.taxi
+    } : null,
+    taxiMin: +S.settings.taxiMin || 0,
+    tasKt: +S.C?.source?.tas || 0,
+    totalNm: +S.flight.route?.distanceNm || 0
+  });
+}
 /** SOG-0690 : l'heure du départ (ms) pour juger la météo — la date du vol, sinon maintenant (un vol sans date part maintenant, whenField). */
 const depMs = () => Date.parse(S?.flight?.planned_at || '') || Date.now();
 /** Résumés des terrains (METAR, ou TAF si la date du vol tombe dans sa validité). */
@@ -3310,21 +3370,32 @@ const wxStations = () => {
   const r = S.flight.route || {},
     corr = new Map((S.wxCorr?.list || []).map(x => [x.id, x])),
     pts = S.wxCorr?.pts || [],
-    total = pts.length >= 2 ? pts.slice(1).reduce((t, p, i) => t + rhumbNm(pts[i], p), 0) : null;
+    total = pts.length >= 2 ? pts.slice(1).reduce((t, p, i) => t + rhumbNm(pts[i], p), 0) : null,
+    // l'heure pour laquelle chaque terrain se lit (wx_hours.js stationWhen) : le départ à la date du vol, un terrain du couloir à l'heure de son
+    // passage, l'arrivée à son ETA, le dégagement à l'ETA de l'arrivée plus son trajet quand le devis le donne ; sans date du vol, aucune (METAR)
+    t0 = wxWhen(),
+    clock = t0 != null ? flightClock(t0) : null,
+    alt = S.C?.q?.alternate;
   return wxIds().map(id => {
     const ad = S.wxAd?.[id] || null,
       role = id === r.dep ? 'dep' : id === r.arr ? 'arr' : id === r.altn && !corr.has(id) ? 'altn' : 'mid',
-      along = role === 'dep' ? 0 : role === 'arr' ? total : corr.get(id)?.along ?? null;
+      along = role === 'dep' ? 0 : role === 'arr' ? total : corr.get(id)?.along ?? null,
+      when = clock ? WH.stationWhen(role, clock, {
+        along,
+        total: total || 0,
+        altnMin: alt?.state === 'ok' ? alt.leg?.min : null
+      }) : null;
     return {
       id,
       ad,
       role,
       along,
+      when,
       fromArr: role === 'altn' && ad && pts.length ? gcNm(pts.at(-1), {
         lat: +ad.lat,
         lon: +ad.lon
       }) : null,
-      st: WX.station(S.wx?.metar?.[id], S.wx?.taf?.[id], wxWhen())
+      st: WX.station(S.wx?.metar?.[id], S.wx?.taf?.[id], when)
     };
   }).filter(x => x.st || x.role !== 'mid'); // terrain du couloir sans METAR ni TAF : ignoré
 };
@@ -3343,6 +3414,10 @@ function renderWx() {
     },
     hhmm = s => s ? new Date(s * 1000).toISOString().slice(11, 16) + 'Z' : '',
     vis = v => !v ? '—' : v.plus && v.sm >= 6 ? '≥ 10 km' : `${(v.sm * 1.609).toFixed(v.sm < 3 ? 1 : 0)} km`,
+    // la source et l'heure pour laquelle la ligne se lit : « TAF pour 16:40Z », ou, le TAF ne couvrant pas l'heure, « METAR 14:05Z · pour 16:40Z » ;
+    // sans date du vol (aucune heure visée), la source et l'heure du message comme avant
+    forTxt = x => x.when == null ? `${x.st.source} ${hhmm(x.st.at)}` : x.st.source === 'TAF' ? `TAF ${tt(TX.wxFor, { t: hhmm(x.when) })}` :
+    `METAR ${hhmm(x.st.at)} · ${tt(TX.wxFor, { t: hhmm(x.when) })}`,
     wind = (d, sp, g) => sp == null ? '—' : `${d == null ? '—' : typeof d === 'number' ? `${String(d).padStart(3, '0')}°` : d} ${sp} kt${g ? ` G${g}` : ''}`;
   const where = x => x.role === 'altn' ? x.fromArr != null ? tt(TX.wxAltnAt, {
       d: distTxt(x.fromArr)
@@ -3357,7 +3432,7 @@ function renderWx() {
       } = x;
       if (!st) return `<div class="f-item"><span><b>${esc(id)}</b> <span class="f-muted">${esc([where(x), tt(TX.wxNoData)].filter(Boolean).join(' · '))}</span></span></div>`;
       const rw = ad ? WIND.bestRunwayEnd(ad.bearing, ad.magVar, st.wdir, st.wspd) : null;
-      return `<div class="fu-wx"><div class="f-row"><b>${esc(id)}</b><span class="f-muted">${esc([ad?.name, where(x), `${st.source} ${hhmm(st.at)}`].filter(Boolean).join(' · '))}</span>${ageHtml(st.source === 'TAF' ? +S.wx?.taf?.[id]?.validTimeFrom : st.at)}${st.cat ? `<span class="f-badge" data-kind="${kinds[st.cat] || 'accent'}">${esc(st.cat)}</span>` : ''}</div>
+      return `<div class="fu-wx"><div class="f-row"><b>${esc(id)}</b><span class="f-muted">${esc([ad?.name, where(x), forTxt(x)].filter(Boolean).join(' · '))}</span>${ageHtml(st.source === 'TAF' ? +S.wx?.taf?.[id]?.validTimeFrom : st.at)}${st.cat ? `<span class="f-badge" data-kind="${kinds[st.cat] || 'accent'}">${esc(st.cat)}</span>` : ''}</div>
       <dl class="f-dl"><dt>${esc(tt(TX.wxWind))}</dt><dd>${esc(wind(st.wdir, st.wspd, st.wgst))}</dd>
       ${rw ? `<dt>${esc(tt(TX.wxRwy, { r: rw.ident }))}</dt><dd>${esc(tt(TX.wxComp, { h: Math.abs(rw.head), hw: tt(rw.head >= 0 ? TX.wxHead : TX.wxTail), c: rw.cross, s: tt(rw.side === 'L' ? TX.wxLeft : TX.wxRight) }))} <span class="f-muted">(${esc(tt(TX.wxRwyHint))})</span></dd>` : ''}
       <dt>${esc(tt(TX.wxCeil))}</dt><dd>${st.ceil != null ? `${st.ceil.toLocaleString(S.ctx.lang())} ft` : esc(tt(TX.wxNoCeil))}${st.wx ? ` · ${esc(st.wx)}` : ''}</dd>
@@ -3399,7 +3474,10 @@ function applyRealWind() {
       model: S.aloft.model,
       short: S.aloft.short,
       levelFt: +f.level?.ft || 0,
-      at: new Date(S.aloft.time * 1000).toISOString()
+      at: new Date(S.aloft.time * 1000).toISOString(),
+      ...(S.aloft.basis ? {
+        passing: true // lu à l'heure de passage de chaque lieu (la source le dit)
+      } : {})
     };
     const d = S.body?.querySelector('[data-k="wdir"]'),
       k = S.body?.querySelector('[data-k="wkt"]'),
@@ -3459,7 +3537,7 @@ function windSourceLine(text) {
   const src = S.flight.windSource,
     line = text || (src?.kind === 'weather' ? tt(TX.wxSrc, {
       l: src.ids.join(', ')
-    }) + (src.aloftFailed ? ` ${tt(TX.aloftFailed)}` : '') : src?.kind === 'aloft' ? tt(TX.aloftSrc, {
+    }) + (src.aloftFailed ? ` ${tt(TX.aloftFailed)}` : '') : src?.kind === 'aloft' ? tt(src.passing ? TX.aloftSrcPass : TX.aloftSrc, {
       m: src.model
     }) + (src.pending ? ` (${tt(TX.aloftPending)})` : '') : ''),
     // SOG-0527 (3) : l'âge de ce qui donne le vent — la sortie de la prévision (sinon sa lecture), le plus vieux des METAR moyennés
@@ -7066,7 +7144,8 @@ function quoteLegs(D) {
   const k = raw.at(-1) > 0 ? D / raw.at(-1) : 0;
   if (!k) return null;
   const W = WD.legWindsOf(P);
-  return P.slice(1).map((p, i) => ({
+  // la croisière de chaque tronçon prend SON écart ISA (la température prévue à ses deux bouts, au niveau de croisière) quand la météo réelle est lue
+  return WH.legIsa(P.slice(1).map((p, i) => ({
     nm0: raw[i] * k,
     nm1: raw[i + 1] * k,
     course: rhumbCourse(P[i], p),
@@ -7074,7 +7153,29 @@ function quoteLegs(D) {
       dirDeg: W[i].dirDeg,
       speedKt: W[i].kt
     } : null
-  }));
+  })), D, cruiseIsaList());
+}
+/** Les écarts ISA de la croisière aux lieux de lecture de la prévision, [{ f (part de la route), isa }] : la température prévue au niveau de
+ *  croisière (le niveau du plan, ou le palier en vigueur : WD.levelAt), pas à l'altitude du profil (la montée et la descente ne sont pas la
+ *  croisière). Seulement avec la météo réelle lue pour cette route et cette heure (la règle d'aloftMeanAt) : un écart ISA saisi, ou aucune
+ *  prévision, rend null, et le devis garde son écart unique. */
+function cruiseIsaList() {
+  const A = S.aloft,
+    pts = S.flight.route?.points || [],
+    plan = +S.flight.level?.ft || 0,
+    total = +A?.samples?.at(-1)?.nm || 0;
+  if (!S.flight.weather?.real || S.flight.windSource?.kind !== 'aloft' || !A?.profiles?.length || A.key !== aloftKey() || !(plan > 0) ||
+    !(total > 0) || pts.length < 2) return null;
+  const nmPts = [0];
+  for (let i = 1; i < pts.length; i++) nmPts.push(nmPts[i - 1] + rhumbNm(pts[i - 1], pts[i]));
+  const list = A.samples.map((smp, i) => {
+    const w = WD.atLevel(A.profiles[i], WD.levelAt(pts, nmPts, plan, smp.nm));
+    return w ? {
+      f: smp.nm / total,
+      isa: w.isaDev
+    } : null;
+  }).filter(Boolean);
+  return list.length ? list : null;
 }
 // ---------------------------------------------------------------- SOG-0545 : le temps et le carburant de chaque route proposée
 /** La durée « 1 h 28 » (l'ergonome : sans étiquette, « 1:28 » se lit comme une heure). */
@@ -8493,7 +8594,7 @@ function refresh(now = false) {
   // détail du devis (replié)
   const det = $('[data-details]');
   if ($('[data-fold="details"]').open) det.innerHTML = q?.hasFuel ? `<table class="f-table"><tbody>
-      ${[[TX.taxi, q.taxi], [TX.climb, q.climb], [TX.cruise, q.cruise], ...(q.steps ? [[TX.steps, q.steps]] : []), [TX.descent, q.descent]].map(([l, p]) => `<tr><td>${esc(tt(l))}</td><td class="f-num">${p?.min != null ? hmm(p.min) : ''}</td><td class="f-num">${p?.nm != null ? esc(distTxt(p.nm)) : ''}</td><td class="f-num">${esc(fuelTxt(p?.fuel ?? p, unit))}</td></tr>`).join('')}
+      ${[[TX.taxi, q.taxi], [TX.climb, q.climb], [TX.cruise, q.cruise], ...(q.steps ? [[TX.steps, q.steps]] : []), [TX.descent, q.descent]].map(([l, p]) => `<tr><td>${esc(tt(l))}${p === q.cruise && p?.isaSpan ? ` <span class="f-muted" data-isaspan>${esc(isaSpanTxt(p.isaSpan))}</span>` : ''}</td><td class="f-num">${p?.min != null ? hmm(p.min) : ''}</td><td class="f-num">${p?.nm != null ? esc(distTxt(p.nm)) : ''}</td><td class="f-num">${esc(fuelTxt(p?.fuel ?? p, unit))}</td></tr>`).join('')}
       ${(q.holds || []).map(h => `<tr data-holdrow="${esc(h.id)}"><td>${esc(tt(h.min !== h.max ? TX.holdLineRange : TX.holdLine, { id: h.id, min: h.min, max: h.max, n: h.count }))}</td><td class="f-num">${hmm(h.count)}</td><td></td><td class="f-num">${esc(fuelTxt(h.fuel, unit))}</td></tr>`).join('')}
       <tr><td><b>${esc(tt(TX.trip))}</b></td><td class="f-num">${hmm(q.minutes)}</td><td></td><td class="f-num"><b>${esc(fuelTxt(q.trip, unit))}</b></td></tr>
       <tr><td>${esc(tt(TX.contingency))}</td><td></td><td></td><td class="f-num">${esc(fuelTxt(q.contingency, unit))}</td></tr>
@@ -8828,13 +8929,21 @@ export async function mount(el, ctx) {
       return null;
     },
     wind: icao => {
-      const st = WX.station(self.wx?.metar?.[icao], null);
+      // l'ARRIVÉE (et elle seule : le départ part à la date du vol, déjà celle du METAR le plus proche) se lit à son ETA, comme sur la carte
+      // météo : le TAF qui couvre cette heure quand le vol a une date, sinon le METAR (S.wx de ce montage : self, jamais un autre)
+      const t0 = Date.parse(self.flight?.planned_at || ''),
+        arr = String(self.flight?.route?.arr || '').toUpperCase() === String(icao || '').toUpperCase(),
+        when = S === self && arr && Number.isFinite(t0) ? WH.stationWhen('arr', flightClock(Math.round(t0 / 1000))) : null,
+        st = WX.station(self.wx?.metar?.[icao], self.wx?.taf?.[icao], when),
+        taf = st?.source === 'TAF';
       return st && st.wspd != null ? {
         dir: st.wdir,
         kt: st.wspd,
         magVar: self.wxAd?.[icao]?.magVar,
-        at: (/\b\d{2}(\d{4})Z\b/.exec(String(st.raw || '')) || [])[1] ||
-          '' // l'heure du METAR (SOG-0090 : « piste probable (METAR 1230Z, …) »)
+        src: st.source,
+        at: taf ? new Date(when * 1000).toISOString().slice(11, 16).replace(':', '') : (/\b\d{2}(\d{4})Z\b/.exec(String(st.raw ||
+            '')) || [])[1] ||
+          '' // l'heure du METAR (SOG-0090 : « piste probable (METAR 1230Z, …) ») ; celle du TAF : l'heure pour laquelle il est lu
       } : null;
     },
     // SOG-0090, second lot : ce que l'ATIS de chaque réseau du vol dit de la piste d'un côté (lu par atisRead, jamais en minuterie)
@@ -10015,7 +10124,8 @@ function altnCost(from, to, q, qIn, sheet, cruiseFt) {
       taxiMin: 0,
       reserveMin: 0,
       contingencyPct: 0,
-      steps: null
+      steps: null,
+      perfAt: null // l'écart ISA par tronçon est celui de la route du vol, pas celui du trajet de dégagement
     });
     fuel = aq?.hasFuel ? +aq.trip : null;
     min = aq ? +aq.minutes : null;

@@ -18343,3 +18343,91 @@ def k2468(c):
     c.eq(r['nb'], '', 'with a base: no line « Sans base, … »', what='no base line')
     c.eq(len(r['direct']), 1, 'the orange sentence is there, once', what='orange once')
     c.ok(r['direct'] and r['direct'][0].startswith('Pas de route calculée : le vol est compté en ligne droite de LFRN à LFRS.'), str(r['direct']), 'its words', what='words')
+
+
+@case('F460', 'The weather at the right hour (pure bench): the hour a flight PASSES each place, the UTC days a flight across midnight reads, the hour of each '
+      'aerodrome of the card, the ISA deviation of each leg in the quote, the bounded cache of calibrated models', 'F', tags=('fuel', 'weather'),
+      designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 10 and 11 (23 Dec 2026): a place is read at the flight date + taxi + the time elapsed to it (the previous quote\'s minutes, else '
+      'distance / cruise speed without wind, else the flight date); the departure at the flight date, a corridor aerodrome abeam, the arrival at its ETA, the '
+      'alternate at the arrival ETA + the alternate leg when the quote has it; each cruise leg takes ITS ISA deviation (mean of its two ends) for its true '
+      'airspeed and flow, only with the real weather; a table of 8 calibrated models, the oldest out. Red before: wx_hours.js does not exist, the bench '
+      'writes no verdict')
+def f460(c):
+    c.page.goto(f'{c.base}/modules/fuel/test/wx_hours.html', wait_until='load')
+    try:
+        c.page.wait_for_function("/: (OK|FAIL) \\(/.test(document.title)", timeout=30000)
+    except Exception:
+        raise Fail('the weather hours bench never wrote its verdict in its title', 'a finished bench', 'modules/fuel/test/wx_hours.html') from None
+    t = c.js('document.title')
+    c.ok(': OK (' in t, t, 'every check of the weather hours bench passes')
+
+
+def _wx_hours_open(c, ahead_h=3):
+    """A flight dated `ahead_h` hours from now (inside the two days of the seeded forecast), the METARs of the three aerodromes answered by the test,
+    the step Weather shown; returns the flight date written in the record (ISO UTC)."""
+    route_metar(c, {'LFRS': (270, 10), 'LFML': (300, 12), 'LFMT': (280, 9)})
+    c.open('fuel', flight=True, forecast=True, airfields=True)
+    wait_quote(c)
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); "
+                 "return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", ahead_h)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    d = cf_doc(c, lambda d: bool(d.get('planned_at')) and len(((d.get('quote') or {}).get('legs')) or []) == 4, 'the date and the legs of the quote written')
+    to_step(c, 2)
+    return d['planned_at']
+
+
+def _hm(text):
+    """The last « hh:mmZ » of a text, in minutes of the day; None without one."""
+    m = re.findall(r'(\d\d):(\d\d)Z', text or '')
+    return int(m[-1][0]) * 60 + int(m[-1][1]) if m else None
+
+
+@case('F461', 'The weather card says the hour each line is read for: the departure at the flight date, the arrival at its ETA (later), « pour hh:mmZ »', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
+      rule='modules/fuel SPEC 10 (23 Dec 2026): each aerodrome of the card is read at ITS hour — the departure at the flight date, the arrival at the ETA '
+      '(date + taxi + the quote\'s minutes: the rule of frame/lib/flight_time.js etaOf, the one of the Map) — and the line says it; with no TAF over that hour the '
+      'METAR answers and the line says « METAR hh:mmZ · pour hh:mmZ ». Red before: every line carried the hour of the message only, the arrival was read at the '
+      'departure hour')
+def f461(c):
+    planned = _wx_hours_open(c)
+    pour = norm(row(c, 'wxFor').replace('{t}', '').strip())
+    lines = """() => [...document.querySelectorAll('[data-module=fuel] [data-wx] .fu-wx')].map(x => [x.querySelector('.f-row b')?.textContent.trim(),
+        (x.querySelector('.f-row .f-muted')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')])"""
+    c.until(f"({lines})().filter(l => ['LFRS', 'LFML'].includes(l[0]) && /\\d\\d:\\d\\dZ.*\\d\\d:\\d\\dZ|pour|for|f\\u00fcr|para/.test(l[1])).length === 2", timeout=20000,
+            what='the departure and the arrival lines of the weather card, each with its hour')
+    got = {k: v for k, v in c.js(lines)}
+    c.ok(pour in norm(got['LFML']) and pour in norm(got['LFRS']), f'{got}', 'both lines say « pour hh:mmZ » (the word of the language)')
+    dep, arr = _hm(got['LFRS']), _hm(got['LFML'])
+    c.eq(dep, c.js("(t) => { const d = new Date(t); return d.getUTCHours() * 60 + d.getUTCMinutes() }", planned), 'the departure is read for the flight date', what='departure hour')
+    r = c.doc('pilot/ABC/current_flight.json')
+    eta = c.js("(f) => import('/frame/lib/current_flight.js').then(m => m.etaOf(f))", r)
+    want = c.js("(e) => { const d = new Date(e.at(-1).at); return d.getUTCHours() * 60 + d.getUTCMinutes() }", eta)
+    # the card is drawn from the quote of the moment (the estimate before the first quote, a few minutes off): the arrival is the ETA within 20 minutes,
+    # and in every case well after the departure — never the departure hour (before: every line at the departure hour)
+    c.ok(abs(((arr - want + 720) % 1440) - 720) <= 20, f'arrival {arr}, etaOf {want}', 'the arrival is read at its ETA (etaOf), within the 20 minutes of an estimate')
+    c.ok(((arr - dep) % 1440) >= 30, f'departure {dep}, arrival {arr}', 'the arrival hour is at least 30 minutes after the departure hour')
+
+
+@case('F462', 'Winds aloft read at the hour of passage: the per-point table gains the hour of each row, the source line says « à l\'heure de passage »', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
+      rule='modules/fuel SPEC 11 (23 Dec 2026): ctx.weather.aloft takes one instant per place (the hour the flight passes it), one read, no more network call '
+      'than the day files; the table of step 3 says each row\'s hour, increasing along the route, the first one the flight date + taxi; the source line under '
+      'the wind fields says the winds are read at the hour of passage. Red before: no hour column (5 columns), the source line without the hour of passage')
+def f462(c):
+    planned = _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-k="wxreal"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-aloft] [data-passhour]').length >= 4", timeout=25000,
+            what='the table of the winds aloft, a row per route point, each with its hour')
+    hours = c.js(f"[...document.querySelectorAll('{FUEL} [data-aloft] [data-passhour]')].map(e => e.textContent.trim())")
+    c.ok(all(re.fullmatch(r'\d\d:\d\dZ', h) for h in hours), f'{hours}', 'every row says its hour « hh:mmZ »')
+    mins = [_hm(h) for h in hours]
+    steps = [(b - a) % 1440 for a, b in zip(mins, mins[1:])]
+    c.ok(all(0 <= s < 720 for s in steps) and any(s > 0 for s in steps), f'{hours}', 'the hours increase along the route (the flight passes the places one after the other)')
+    c.ok(10 <= ((mins[0] - c.js("(t) => { const d = new Date(t); return d.getUTCHours() * 60 + d.getUTCMinutes() }", planned)) % 1440) <= 11, f'{hours}',
+         'the first row is the flight date + the taxi time (10 min)')
+    heads = c.js(f"[...document.querySelectorAll('{FUEL} [data-aloft] thead th')].length")
+    c.eq(heads, 6, 'six columns: point, hour, level, wind, temperature, ISA', what='columns')
+    pas = norm(row(c, 'aloftSrcPass').split('{m}')[1]).strip(' ,.')    # « à l'heure de passage », the end of the sentence in the language of the run
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-lines-box=meteo] [data-windsrc]')].some(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(pas)}))",
+            timeout=15000, what='the source line under the wind fields says the winds are read at the hour of passage')

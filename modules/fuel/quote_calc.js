@@ -40,7 +40,8 @@ export function quoteCalc(a, memo) {
       // de la prévision à ce niveau quand la météo réelle le donne, sans les paliers de la route (un point calculé
       // autrement que ses voisins fait un pic) ; le devis réel du plan est le repère à part (D.plan)
       wind: windAt(h) || qIn.wind,
-      steps: null
+      steps: null,
+      perfAt: null // un seul écart ISA par niveau (celui du modèle du vol) : la courbe ne multiplie pas son coût par les tronçons
     }), {
       h: levelFt,
       quote: q

@@ -759,13 +759,16 @@
   // SOG-0731 (l'ergonome, passe de performances) : Carburant demandait le même modèle 3 fois à froid et 2 fois à chaud à l'ouverture,
   // entrées inchangées, et son calibrage (calibrateP0, l'altitude de référence : climbWith → vy → golden) faisait l'essentiel des
   // tâches longues. build ne lit que ses arguments, plus deux choses hors d'eux : la langue des notes et, sans db ou avec la base
-  // commune, la motorisation du catalogue commun (powerOf). Le dernier modèle rendu est donc gardé pour des arguments identiques EN
-  // VALEUR — une seule entrée ; la clé est faite de TOUS les arguments (le profil et l'objet d'options entier : db, dIsa, apd, et toute
-  // autre clé — l'ergonome : aucun laissé de côté « parce qu'il ne change jamais »), plus ces deux lectures, jamais d'un état d'écran —
-  // et refait dès que l'un change (apd arrivé, dIsa, fiche, langue).
-  let last = null;
-  /** Modèle de performances calibré (voir build) ; le même objet, figé, pour des arguments identiques en valeur à ceux de l'appel
-   *  précédent. build lit le profil et apd aussi plus tard (vitesse de montée…) : il reçoit leurs copies, qu'un appelant qui
+  // commune, la motorisation du catalogue commun (powerOf). Les derniers modèles rendus sont donc gardés pour des arguments identiques EN
+  // VALEUR — UNE petite table bornée (MODEL_KEPT entrées, la plus anciennement utilisée sortie la première) ; la clé est faite de TOUS les
+  // arguments (le profil et l'objet d'options entier : db, dIsa, apd, et toute autre clé — l'ergonome : aucun laissé de côté « parce qu'il ne
+  // change jamais »), plus ces deux lectures, jamais d'un état d'écran — et refait dès que l'un change (apd arrivé, dIsa, fiche, langue).
+  // Pourquoi plus d'une entrée : le devis lit un modèle par écart ISA (celui du vol, puis un par tronçon de croisière à 5 °C près quand la
+  // météo réelle donne la température de chaque tronçon) ; avec une seule entrée, ces appels alternés refaisaient le calibrage à chaque fois.
+  const MODEL_KEPT = 8,
+    kept = new Map();
+  /** Modèle de performances calibré (voir build) ; le même objet, figé, pour des arguments identiques en valeur à ceux d'un des derniers
+   *  appels. build lit le profil et apd aussi plus tard (vitesse de montée…) : il reçoit leurs copies, qu'un appelant qui
    *  modifierait les siens ne peut pas changer ; le modèle et ses notes sont figés, un lecteur ne peut pas changer celui du suivant. */
   function create(profile, opts = {}) {
     const {
@@ -782,7 +785,12 @@
     } catch {
       key = own = null; // un argument qui ne se copie ni ne se sérialise : pas de clé, le modèle est refait à chaque appel
     }
-    if (key !== null && last?.key === key) return last.m;
+    if (key !== null && kept.has(key)) {
+      const hit = kept.get(key);
+      kept.delete(key); // le plus récemment utilisé passe en queue de table
+      kept.set(key, hit);
+      return hit;
+    }
     // db tel quel, jamais copié : powerOf le compare à la base commune (window.AIRCRAFT_DB) et le calcul ne le lit qu'à la création
     const m = own ? build(own[0], {
       ...own[1],
@@ -790,10 +798,10 @@
     }) : build(profile, opts);
     Object.freeze(m.notes);
     Object.freeze(m);
-    if (key !== null) last = {
-      key,
-      m
-    };
+    if (key !== null) {
+      kept.set(key, m);
+      if (kept.size > MODEL_KEPT) kept.delete(kept.keys().next().value); // la moins récemment utilisée sort
+    }
     return m;
   }
   /** Cartographie moteur (table RPM / N1 → débit) ramenée à l'altitude h (ft). Chaque ligne peut porter une altitude

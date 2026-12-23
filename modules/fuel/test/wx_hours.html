@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fuel — weather hours bench</title>
+<!-- Banc de la météo à la bonne heure (modules/fuel/wx_hours.js, SPEC §§ 10 et 11) : l'heure de passage de chaque lieu de lecture
+     (minutes du devis précédent, sinon estimation sans vent, sinon la date du vol), les jours UTC lus par un vol qui passe minuit, l'heure
+     de chaque terrain (départ, couloir, arrivée, dégagement), l'écart ISA de chaque tronçon et son effet sur le devis (TAS, débit, temps :
+     un modèle par écart, le cache borné de performance_model.js). Fiche d'essai fictive. Page d'outil, hors des applications. -->
+<style>
+  :root {
+    color-scheme: light
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    background: #f4f6f8;
+    color: #17202a;
+    font: 13px/1.4 system-ui, sans-serif
+  }
+  pre {
+    white-space: pre-wrap;
+    background: #fff;
+    border: 1px solid #0002;
+    padding: 8px;
+    font-size: 12px
+  }
+  .ok {
+    color: #1b7a3a
+  }
+  .ko {
+    color: #b3261e;
+    font-weight: 600
+  }
+</style></head>
+<body>
+<h1 style="font-size:16px;margin:0 0 8px">fuel — weather hours bench</h1>
+<pre id="out">running…</pre>
+<script src="../performance_model.js?v=0"></script>
+<!-- model.js importe le cadre (frame/lib/vertical_path.js) : un module, comme dans l'appli ; le banc en est un aussi -->
+<script type="module" src="../model.js?v=0"></script>
+<script type="module">
+  import * as H from '../wx_hours.js?v=0';
+  import * as W from '../winds.js?v=0';
+  const lines = [];
+  let pass = 0,
+    fail = 0;
+  const check = (label, got, want) => {
+    const g = JSON.stringify(got),
+      w = JSON.stringify(want),
+      ok = g === w;
+    ok ? pass++ : fail++;
+    lines.push(`<span class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '✗'}</span> ${label}: ${g}${ok ? '' : ` (expected ${w})`}`);
+  };
+  // un vol de 5 h (roulage compris) qui passe minuit UTC : départ 22:00Z, 1 000 NM, minutes du devis 0, 100, 250 à 0, 400, 1 000 NM
+  const T0 = Date.parse('2026-12-23T22:00:00Z') / 1000,
+    times = {
+      cum: [0, 400, 1000],
+      min: [0, 100, 250],
+      taxi: 10
+    },
+    samples = [0, 250, 500, 750, 1000].map(nm => ({
+      nm
+    })),
+    Q = H.clockOf({
+      t0: T0,
+      times,
+      taxiMin: 10,
+      tasKt: 240,
+      totalNm: 1000
+    });
+  lines.push('<b>hour of each place (the previous quote)</b>');
+  check('basis', Q.basis, 'quote');
+  // 0 NM : roulage seul (22:10) ; 250 NM : 62,5 min + 10 ; 500 NM : 100 + 100/600 × 150 = 125 min + 10 ; 750 : 187,5 + 10 = 197,5 min ; 1000 : 250 + 10
+  check('hours of the places', H.sampleWhens(Q, samples).map(H.hhmmZ), ['22:10Z', '23:12Z', '00:15Z', '01:17Z', '02:20Z']);
+  check('the days read (UTC): two, the flight crosses midnight', H.utcDays(H.sampleWhens(Q, samples)), ['2026-12-23', '2026-12-24']);
+  check('a flight that stays inside one day reads one', H.utcDays(H.sampleWhens(H.clockOf({
+    t0: Date.parse('2026-12-23T08:00:00Z') / 1000,
+    times,
+    taxiMin: 10
+  }), samples)), ['2026-12-23']);
+  const E = H.clockOf({
+    t0: T0,
+    times: null,
+    taxiMin: 10,
+    tasKt: 250,
+    totalNm: 1000
+  });
+  lines.push('<b>no quote yet: the estimate without wind</b>');
+  check('basis', E.basis, 'estimate');
+  check('arrival = date + taxi + 1 000 NM / 250 kt (4 h)', H.hhmmZ(H.sampleWhens(E, samples).at(-1)), '02:10Z');
+  const N = H.clockOf({
+    t0: T0,
+    times: null,
+    taxiMin: 10,
+    tasKt: 0,
+    totalNm: 1000
+  });
+  check('no quote and no speed: the flight date everywhere (as before), said by basis null', [N.basis, H.sampleWhens(N, samples).map(H.hhmmZ)], [null,
+    Array(5).fill('22:00Z')
+  ]);
+  check('an invalid quote (a point without minute) falls back to the estimate', H.clockOf({
+    t0: T0,
+    times: {
+      cum: [0, 400, 1000],
+      min: [0, null, 250],
+      taxi: 10
+    },
+    taxiMin: 10,
+    tasKt: 250,
+    totalNm: 1000
+  }).basis, 'estimate');
+  lines.push('<b>the hour of each aerodrome of the card</b>');
+  check('departure: the flight date', H.hhmmZ(H.stationWhen('dep', Q)), '22:00Z');
+  check('corridor aerodrome abeam the middle of the route (500 of 1 000 NM)', H.hhmmZ(H.stationWhen('mid', Q, {
+    along: 500,
+    total: 1000
+  })), '00:15Z');
+  check('arrival: its ETA', H.hhmmZ(H.stationWhen('arr', Q)), '02:20Z');
+  check('alternate: the ETA plus the alternate leg (28 min)', H.hhmmZ(H.stationWhen('altn', Q, {
+    altnMin: 28
+  })), '02:48Z');
+  check('alternate with no leg time in the quote: the arrival ETA (no time invented)', H.hhmmZ(H.stationWhen('altn', Q, {})), '02:20Z');
+  check('no hour of a place: nothing', H.hhmmZ(null), '');
+  lines.push('<b>the ISA deviation of each leg</b>');
+  check('snap to 5 °C', [-12, -2.4, 2.6, 7.4, 8, 99, -99].map(H.snapIsa), [-10, 0, 5, 5, 10, 60, -60]);
+  const list = [{
+    f: 0,
+    isa: 12
+  }, {
+    f: .5,
+    isa: 0
+  }, {
+    f: 1,
+    isa: -6
+  }];
+  check('interpolated at a part of the route', [0, .25, .5, .75, 1, 2].map(f => H.isaAtFrac(list, f)), [12, 6, 0, -3, -6, -6]);
+  check('legs get the mean of their two ends', H.legIsa([{
+    nm0: 0,
+    nm1: 400
+  }, {
+    nm0: 400,
+    nm1: 800
+  }, {
+    nm0: 800,
+    nm1: 1200
+  }], 1200, list).map(l => [l.isaDev, l.isaMean]), [[8, 8], [1, 1], [-4, -4]]);
+  check('no list: the legs are returned as they are (one deviation for the flight)', H.legIsa([{
+    nm0: 0,
+    nm1: 10
+  }], 10, null), [{
+    nm0: 0,
+    nm1: 10
+  }]);
+  // ---- the quote per leg (a fictive turboprop sheet: no OACI nor EUROCONTROL data)
+  const M = window.FuelModel,
+    sheet = M.normalizeSheet({
+      id: 'TEST_TP',
+      icao: 'ZZTP',
+      unit: 'kg',
+      propulsion: 'turboprop',
+      cruise: {
+        tasKt: 300,
+        fuelFlowPerHour: 1000,
+        refAltFt: 20000,
+        ceilingFt: 25000
+      },
+      climb: {
+        iasKt: 180,
+        rateFpm: 1500,
+        fuelFlowPerHour: 1300,
+        tasKt: 220
+      },
+      descent: {
+        rateFpm: -1500,
+        tasKt: 250,
+        fuelFlowPerHour: 450
+      },
+      taxi: {
+        fuelFlowPerHour: 200
+      },
+      reserveFuelFlowPerHour: 700,
+      tod: {
+        gradientFtPerNm: 300,
+        bufferNm: 5
+      },
+      rpmFuelCurve: []
+    }),
+    src = M.cruiseSource({
+      sheet,
+      altFt: 20000,
+      entryKg: null,
+      apd: null,
+      simbrief: null,
+      estimate: null
+    }),
+    perf = M.perfModel(sheet, src, {
+      dIsa: 0
+    }),
+    perfAt = d => M.perfModel(sheet, src, {
+      dIsa: d
+    }),
+    base = {
+      sheet,
+      source: src,
+      perf,
+      distanceNm: 1500,
+      levelFt: 20000,
+      trackDeg: 90,
+      wind: {
+        dirDeg: 270,
+        speedKt: 20
+      },
+      taxiMin: 10,
+      reserveMin: 30,
+      contingencyPct: 5
+    },
+    legs = dev => [0, 1, 2].map(i => ({
+      nm0: i * 500,
+      nm1: (i + 1) * 500,
+      course: 90,
+      wind: {
+        dirDeg: 270,
+        speedKt: 20
+      },
+      ...(dev ? {
+        isaDev: dev[i],
+        isaMean: dev[i]
+      } : {})
+    })),
+    q0 = M.quote({
+      ...base,
+      legs: legs(null)
+    }),
+    q1 = M.quote({
+      ...base,
+      legs: legs([0, 0, 0]),
+      perfAt
+    }),
+    qa = M.quote({
+      ...base,
+      legs: legs([15, 15, 15]),
+      perfAt
+    }),
+    qb = M.quote({
+      ...base,
+      legs: legs([-15, -15, -15]),
+      perfAt
+    }),
+    qm = M.quote({
+      ...base,
+      legs: legs([15, 0, -15]),
+      perfAt
+    }),
+    qc = M.quote({
+      ...base,
+      legs: legs([15, 0, -15])
+    }),
+    qk = M.quote({
+      ...base,
+      legs: legs([15, 0, -15]),
+      perfAt: null
+    });
+  lines.push('<b>the quote, leg by leg</b>');
+  check('no deviation on the legs: the same quote as before (JSON)', JSON.stringify(q0), JSON.stringify(M.quote({
+    ...base,
+    legs: legs(null),
+    perfAt
+  })));
+  check('every leg at the deviation of the flight (0): the same figures, no span', [q1.trip, q1.minutes, q1.cruise.tas, q1.cruise.isaSpan], [q0.trip, q0.minutes, q0.cruise
+    .tas, undefined
+  ]);
+  check('+15 °C on every leg: a faster cruise (true airspeed up)', qa.cruise.tas > q0.cruise.tas && qa.cruise.min < q0.cruise.min, true);
+  check('−15 °C on every leg: a slower cruise', qb.cruise.tas < q0.cruise.tas && qb.cruise.min > q0.cruise.min, true);
+  check('the legs differ: the first leg is faster than the last, as the pieces say', qm.cruise.pieces[0].tas > qm.cruise.pieces[2].tas, true);
+  check('the span is said for legs 30 °C apart: from the first leg to the last', qm.cruise.isaSpan, {
+    from: 15,
+    to: -15
+  });
+  check('legs 2 °C apart: no span (the single value as today)', M.quote({
+    ...base,
+    legs: legs([1, 0, -1]),
+    perfAt
+  }).cruise.isaSpan, undefined);
+  check('without perfAt (the level-decision curve): the legs keep the flight\'s single deviation', JSON.stringify(qk), JSON.stringify(q0));
+  check('perfAt absent and legs with deviations: the quote ignores them', JSON.stringify(qc), JSON.stringify(q0));
+  lines.push('<b>the cache of calibrated models: a small bounded table</b>');
+  const P = window.FlightPerfModel,
+    profile = {
+      id: 'T',
+      unit: 'kg',
+      propulsion: 'turboprop',
+      cruise: {
+        tasKt: 300,
+        fuelFlowPerHour: 1000,
+        refAltFt: 20000,
+        ceilingFt: 25000
+      },
+      climb: {
+        iasKt: 180,
+        rateFpm: 1500,
+        fuelFlowPerHour: 1300,
+        tasKt: 220
+      },
+      descent: {
+        rateFpm: -1500,
+        tasKt: 250,
+        fuelFlowPerHour: 450
+      }
+    };
+  const a = P.create(profile, {
+      dIsa: 0
+    }),
+    b = P.create(profile, {
+      dIsa: 5
+    }),
+    c = P.create(profile, {
+      dIsa: -5
+    });
+  check('alternating deviations return the same frozen object each time (one calibration each)', [P.create(profile, {
+    dIsa: 0
+  }) === a, P.create(profile, {
+    dIsa: 5
+  }) === b, P.create(profile, {
+    dIsa: -5
+  }) === c, Object.isFrozen(a)], [true, true, true, true]);
+  for (let d = 10; d <= 90; d += 5) P.create(profile, {
+    dIsa: d > 60 ? 60 - (d - 60) : d
+  });
+  check('the table is bounded: the oldest are out after many other entries', P.create(profile, {
+    dIsa: 0
+  }) === a, false);
+  document.getElementById('out').innerHTML = `${pass} passed, ${fail} failed\n` + lines.join('\n');
+  document.title = `fuel — weather hours bench: ${fail ? 'FAIL' : 'OK'} (${pass}/${pass + fail})`;
+</script>
+</body></html>
