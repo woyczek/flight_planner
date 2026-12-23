@@ -7980,19 +7980,6 @@
    "recommended": 0
   },
   {
-   "id": "Q-0443",
-   "fiche": "",
-   "app": "",
-   "question": "À faire par toi : copier ici la ligne du Journal de ton lanceur pour la lecture des procédures de LFPO qui a dit « the request is not valid ».",
-   "context": "Correction du 23/12 : cette phrase est de chez nous, pas du SIA. C'est le message fermé du lanceur quand une de ses passes bute sur une valeur inattendue. Rien de ce que la lecture avait pris n'a été jeté ; les fichiers sont sur ton poste, et une nouvelle lecture les reprend du disque. La ligne du Journal (elle commence par le nom de la passe, par exemple « synchronisation ») dit laquelle a buté. Aucune session ne lit ton poste. Mets la ligne dans ta réponse (Autre).",
-   "options": [
-    "Copiée (dans ma réponse)",
-    "Pas encore"
-   ],
-   "since": "2026-12-23",
-   "state": "todo"
-  },
-  {
    "id": "Q-0444",
    "fiche": "",
    "app": "",
@@ -8005,19 +7992,6 @@
    "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
-  },
-  {
-   "id": "Q-0445",
-   "fiche": "",
-   "app": "",
-   "question": "Pas de calcul de route sur base neuve : de quel vol parles-tu ? Départ, arrivée, règles de vol (VFR ou IFR) et niveau, en une ligne dans ta réponse (Autre).",
-   "context": "Features et AeroDB cherchent la cause au code. Quatre branches sont décidées d'avance : boutons restés éteints après la construction (défaut, α7) ; refus faute de RAD (le calcul part sans RAD et l'écran le dit, α7) ; routes de ta lecture HTML pas encore dans le calcul (intégration de tes commits, α7) ; ou rien trouvé sous les voies (l'écran dit pourquoi, vol compté en ligne droite). Ton vol dit laquelle.",
-   "options": [
-    "Répondu (dans ma réponse)",
-    "Pas encore"
-   ],
-   "since": "2026-12-23",
-   "state": "todo"
   }
  ],
  "readers": [
@@ -8039,6 +8013,14 @@
    "closes": "Effet visible : les tracés de cet encart sont posés à l’échelle de la page, donc dessinés au mauvais endroit sur la Carte. Spécification de correction, au choix de l’auteur : le lecteur note le second dessin d’une page de VACH comme il le fait pour une VAC (le rectangle de l’encart, sa flèche du nord ou son échelle graphique). Un essai sur une VACH inventée avec un encart de plan en bas de page : le second dessin est noté.",
    "state": "todo",
    "blocks": "Rien d’autre que ces tracés : aucune règle de retrait ne compense côté Carte (déduire le cadre d’une carte à partir d’une autre serait un second lecteur caché, décision de l’ergonome du 20/12). Ton lecteur est dans TOOL_FILES : toutes les cartes seraient relues."
+  },
+  {
+   "id": "Q-0446",
+   "file": "tools/report-vfr (vac_track_metadata, lecteur des tours de piste)",
+   "question": "Ton lecteur des tours de piste ne donne un type (planeur, ULM, remorqueur) que s'il est écrit ou dessiné près du tracé. Un tracé tireté sans mot ni pictogramme reste « tous aéronefs » : sur la Carte, un tour d'ULM ou de remorqueur ne paraîtra donc presque jamais comme tel. Comment veux-tu qu'il lise le style du trait ?",
+   "closes": "",
+   "state": "todo",
+   "blocks": "L'affichage par type des tours de piste sur la Carte (lot de Features, α7) : il peint le type LU ; sans lecture du style, ULM et remorqueur restent rares."
   }
  ],
  "paths": {
