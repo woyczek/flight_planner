@@ -2603,6 +2603,20 @@ def i117(c):
                 finally:
                     h.close()
             got = {x: code(x) for x in ('/data2.txt', '/data/x.txt', '/data', '/%64ata/x.txt', '/./data/x.txt', '/a/../data/x.txt', '//data/x.txt', '/DATA/x.txt', '/data/../data/x.txt')}
+            # a junction (mklink /J, no privilege needed) to data/ from outside: the path names the same files, so it is refused too (Sécurisation r2); a symbolic link is not measured (skipped when mklink /D is refused)
+            link = {}
+            (root / 'other').mkdir()
+            if sys.platform == 'win32':
+                r_ = subprocess.run(['cmd', '/c', 'mklink', '/J', str(root / 'other' / 'jl'), str(root / 'data')], capture_output=True, text=True)
+                link['junction'] = '/other/jl/x.txt' if r_.returncode == 0 else ''
+            else:
+                try:
+                    os.symlink(root / 'data', root / 'other' / 'jl')
+                    link['junction'] = '/other/jl/x.txt'
+                except OSError:
+                    link['junction'] = ''
+            if link['junction']:
+                got[link['junction']] = code(link['junction'])
             c.eq(got['/data2.txt'], 200, 'a file whose name only begins with « data » is served', what='lookalike')
             bad = {k: v for k, v in got.items() if k != '/data2.txt' and v == 200}
             c.eq(bad, {}, 'nothing under data/ is served, however the address is written (percent-encoding, dot segments, doubled slash, case)', what='served')
@@ -2612,6 +2626,10 @@ def i117(c):
                 srv.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 srv.kill()
+            try:
+                os.rmdir(root / 'other' / 'jl')      # the link first: the clean-up of the folder must not follow it into the files it names
+            except OSError:
+                pass
 
 
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,

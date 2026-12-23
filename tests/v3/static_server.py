@@ -58,9 +58,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             target = os.path.normcase(os.path.realpath(self.translate_path(self.path)))
             data = os.path.normcase(os.path.realpath(os.path.join(self.directory, 'data')))
-        except Exception:  # noqa: BLE001
-            target = data = None
-        if target and (target == data or target.startswith(data + os.sep)):
+        except Exception:  # noqa: BLE001 - fail CLOSED: what cannot be judged is not served (Sécurisation r1, 23 Dec 2026)
+            self.send_error(404, 'data/ is not served by the bench')
+            return None
+        if target == data or target.startswith(data + os.sep):
             self.send_error(404, 'data/ is not served by the bench')
             return None
         return super().send_head()
