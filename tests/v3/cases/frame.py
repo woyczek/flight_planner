@@ -24258,6 +24258,54 @@ def k2878(c):
     c.check_errors()
 
 
+@case('K2879', 'The launcher commits into data/ for a verb (company-site) and gives its new head: the data layer ADOPTS it (FrameData adapter `adoptHead`) — the tree is read again at that head and the copy of the file follows, no conflict — instead of finding it out at the next send; an unreadable head, or none, changes nothing', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The ergonomist (relay), 23 Dec 2026, condition of the n° 8 of BUGS (company-site): without the adoption of `head`, a second « Enregistrer » says wrongly that the settings have changed; the adoption comes in the same train as the verb")
+def k2879(c):
+    import hashlib
+    path = 'airline/settings.json'
+    blob = lambda text: hashlib.sha1(b'blob %d\0' % len(text.encode()) + text.encode()).hexdigest()
+    old = json.dumps({'name': 'DEFA', 'site': 'https://ancien.example.test'})
+    new = json.dumps({'name': 'DEFA', 'site': 'https://nouveau.example.test'})
+    state = {'head': 'a1b2c3d4e5f6', 'text': old}
+    asked = []
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        if u.path.endswith('/__setup/changes'):
+            since = urllib.parse.parse_qs(u.query).get('since', [''])[0]
+            asked.append(since)
+            body = {'head': state['head'], 'same': True} if since == state['head'] else {'head': state['head'], 'tree': {path: blob(state['text'])}}
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        if u.path.endswith('/data/' + path):
+            return route.fulfill(status=200, content_type='application/json', body=state['text'])
+        route.fulfill(status=200, content_type='application/json', body='{}')
+    c.context.route(re.compile(r'/__setup/|/data/airline/'), launcher)
+    c.open('hello')
+    c.until("!!window.FrameData && !!FrameData.launcher", timeout=20000, what='the data layer')
+    c.js("""() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'TST' } });
+      window.__reg = FrameData.adapter({ id: 'website', reads: ['airline/'], writes: [{ prefix: 'airline/', merge: 'record' }] }) }""")
+    c.eq(c.js("async () => typeof window.__reg.adoptHead", ), 'function', 'the adapter of a module offers adoptHead', what='api')
+    c.js("async () => { await FrameData.sync({ reason: 'manual' }) }")
+    got = c.js("async () => (await window.__reg.get('airline/settings.json'))?.site")
+    c.eq(got, 'https://ancien.example.test', 'the copy of the file is the one of the launcher', what='before')
+    # the verb commits: the head moves under the data layer
+    state.update(head='b2c3d4e5f607', text=new)
+    c.eq(c.js("async () => (await window.__reg.get('airline/settings.json'))?.site"), 'https://ancien.example.test', 'without the adoption the copy is still the old one (the situation to avoid)', what='stale')
+    before = len(asked)
+    c.eq(c.js("async () => await window.__reg.adoptHead('b2c3d4e5f607')"), True, 'the head given by the launcher is adopted', what='adopted')
+    c.eq(c.js("async () => (await window.__reg.get('airline/settings.json'))?.site"), 'https://nouveau.example.test', 'the copy of the file now carries what the verb wrote', what='after')
+    c.ok(len(asked) > before, str(asked), 'the tree was read again at the new head')
+    c.eq(c.js("async () => (await FrameData.diagnostic?.() || {}).conflictList?.length || 0"), 0, 'no conflict', what='conflicts')
+    # a send after the adoption: nothing is found different (the head is the one adopted)
+    c.js("async () => { await FrameData.sync({ reason: 'manual' }) }")
+    c.eq(c.js("async () => (await window.__reg.get('airline/settings.json'))?.site"), 'https://nouveau.example.test', 'and the next pass keeps it', what='next pass')
+    # an unreadable head, or none: false, nothing changed
+    r = c.js("async () => [await window.__reg.adoptHead('zz'), await window.__reg.adoptHead(''), await window.__reg.adoptHead(undefined), await window.__reg.adoptHead('<b>x</b>')]")
+    c.eq(r, [False, False, False, False], 'an unreadable head or none changes nothing', what='bad heads')
+    c.check_errors()
+
+
 @case('K2338', 'The return of the IVAO sign-in is taken only after a request made from this tab, less than 15 minutes ago, and only once: a link « #ivao-return?access_token=… » opened without one keeps nothing (the account of another pilot is not laid on this device) and says the plain « no request in progress » sentence', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
       rule="Security audit of the browser, 23 Dec 2026 (minor): takeIvaoReturn (frame/app.js) accepted #ivao-return?access_token=… without a request in progress: a forged link could lay the tokens of an account of the attacker.")

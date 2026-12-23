@@ -191,6 +191,8 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
   commit each — that was the loop. **Break the cause**: a module that writes in answer to a `watch` event must test that it has something to say
   (the guard is a seat belt, not a design).
 
+**A verb of the launcher that commits into `data/`** (BUGS n° 8, `POST /__setup/company-site`: the launcher writes the `site` of the airline where it reads it and answers `{ ok, host, head, warning? }`): the module hands the `head` it received to `ctx.data.adoptHead(head)`. The data layer **adopts** it: the tree is read again at that head, the copies without a waiting write follow (a waiting write merges as for any write that comes from elsewhere), under the lock of the passes (never at the same time as a send); without it a second « Save » finds the copy of the file old and says wrongly that the settings changed. Answer `true`; `false` and nothing changed for a head that is not 7 to 64 hexadecimal signs, without a launcher, or when the launcher does not answer. Case K2879.
+
 ## 6. Reacting and the rest of the context
 
 - **Times are in UTC with the suffix Z**, through `frame/lib/time.js`: `fmtZ`, `fmtDateZ`, and `fmtZLocal` (the local

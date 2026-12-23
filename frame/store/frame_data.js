@@ -1604,6 +1604,27 @@
     emitStatus(false);
     return syncing;
   }
+  /** Le lanceur vient de commiter dans data/ pour un VERBE (company-site : le champ `site`) et rend la nouvelle tête : la couche l'ADOPTE — l'arbre est relu à cette tête, les copies sans écriture en attente la suivent,
+   *  une écriture en attente se fusionne comme pour toute écriture venue d'ailleurs — au lieu de la découvrir au prochain envoi (un second « Enregistrer » disait à tort que les réglages avaient changé). Sous le
+   *  verrou des passages (jamais en même temps qu'un envoi). Faux, rien changé : sans lanceur, tête illisible (hexadécimale de 7 à 64 signes), ou lanceur qui ne répond pas. */
+  function adoptHead(head) {
+    const h = /^[0-9a-f]{7,64}$/i.test(String(head || '')) ? String(head).toLowerCase() : '',
+      T = cfg.transport;
+    if (!h || T?.id !== 'launcher') return Promise.resolve(false);
+    const lock = fn => navigator.locks?.request ? navigator.locks.request(`sog-frame-sync${OWN}`, fn) : fn();
+    return lock(async () => {
+      await rulesReady;
+      T.noteHead?.(h);
+      const out = await pull(T, h);
+      if (out.paths.length) changed([...new Set(out.paths)]);
+      if (out.conflicts) window.dispatchEvent(new CustomEvent('frame-data-conflict', {
+        detail: {
+          count: out.conflicts
+        }
+      }));
+      return true;
+    }).catch(() => false);
+  }
   // SOG-0235 / SOG-0136 : les conflits VUS depuis plus de 30 jours sont retirés (une fois par chargement, au premier passage) ; un conflit non vu, ou récent, reste, avec sa version perdante.
   const CONFLICT_KEEP_MS = 30 * 864e5;
   let trimmed = false;
@@ -2815,6 +2836,7 @@
         return sendNow(list);
       },
       watch: watchHeld,
+      adoptHead, // le lanceur a commité (un verbe) et rend la tête : la couche la prend (frame_data.js adoptHead)
       status,
       onStatus: onStatusHeld,
       // { gesture: true } : le geste de l'utilisateur dans le module (« Publier ») — un passage 'manual', comme le bouton de

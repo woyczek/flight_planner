@@ -124,6 +124,13 @@
         };
         return j.head;
       },
+      /** La tête que le lanceur vient de donner (un verbe qui a commité dans data/ : company-site) : la prochaine lecture de la tête la prend, pas celle d'avant (HEAD_FRESH). */
+      noteHead(head) {
+        shared.seen = {
+          head,
+          at: Date.now()
+        };
+      },
       async tree(head) {
         if (shared.last?.head === head) return shared.last.tree;
         const j = await changes('__setup/changes');
