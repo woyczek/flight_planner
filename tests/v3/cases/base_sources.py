@@ -5767,3 +5767,61 @@ def k2552(c):
     finally:
         L.SECRETS, L.say = kept, kept_say
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2553', 'Security audit of tools/launch.py (23 Dec 2026, n. 3, Sécurisation): the GitLab instance is read the SAME way in the four places of the launcher that look at it — written by secrets_save and gitlab_admin_save, read by gitlab_cfg and gitlab_where: an instance in mixed case is the same normalised host everywhere, a port in Arabic-Indic digits is refused (or not read) everywhere, an ordinary host is unchanged',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026: « UNE fonction gitlab_instance(value) (strip, sans « / » final, minuscules, 500 signes, motif avec re.ASCII ; la forme normalisée ou None) appelée aux quatre endroits, pour qu\'un cinquième ne dérive pas »')
+def k2553(c):
+    import shutil
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2553-'))
+    kept = (L.SECRETS, L.say, L._data_gitlab_project, L.gitlab_admin_test)
+    L.SECRETS = str(tmp)      # a throwaway folder of secrets: the real one is never read nor written
+    L.say = lambda m='': None
+    L._data_gitlab_project = lambda: ('', '')
+    L.gitlab_admin_test = lambda: {}      # no network: the test of the token is not what is looked at here
+    f_gl = tmp / 'gitlab.json'
+    mixed, arabic, plain = ' HTTPS://Gitlab.Example.ORG:8443/ ', 'https://h.example.org:\u0668\u0660', 'https://gitlab.example.org'
+    seen = {}
+    try:
+        for name, inst in (('mixed', mixed), ('arabic', arabic), ('plain', plain)):
+            row = {}
+            if f_gl.exists():
+                f_gl.unlink()
+            ok = L.secrets_save({'scope': 'app', 'service': 'gitlab', 'values': {'instance': inst, 'project': 'grp/data', 'token': 'glpat-INVENTED'}})['ok']
+            row['secrets_save'] = (ok, json.loads(f_gl.read_text(encoding='utf-8')).get('instance') if ok else None)
+            if f_gl.exists():
+                f_gl.unlink()
+            ok = L.gitlab_admin_save({'instance': inst, 'project': 'grp/data', 'token': 'glpat-INVENTED'}).get('saved') is True
+            row['gitlab_admin_save'] = (ok, json.loads(f_gl.read_text(encoding='utf-8')).get('instance') if ok else None)
+            f_gl.write_text(json.dumps({'instance': inst, 'project': 'grp/data', 'token': 'glpat-INVENTED'}), encoding='utf-8')      # written by hand: what an older launcher or a person left there
+            cfg = L.gitlab_cfg()
+            row['gitlab_cfg'] = (cfg is not None, cfg[0][:-len('/api/v4')].replace('https://', '', 1) if cfg else None)
+            host = L.gitlab_where()['instance']
+            row['gitlab_where'] = (bool(host), host or None)
+            seen[name] = row
+    finally:
+        L.SECRETS, L.say, L._data_gitlab_project, L.gitlab_admin_test = kept
+        shutil.rmtree(tmp, ignore_errors=True)
+    shown = json.dumps(seen)
+    c.eq({k: v[0] for k, v in seen['arabic'].items()}, {k: False for k in seen['arabic']}, 'a port in Arabic-Indic digits: refused by the two writers, not read by the two readers ' + shown, what='arabic digits')
+    c.eq({k: v for k, v in seen['plain'].items()}, {'secrets_save': (True, 'https://gitlab.example.org'), 'gitlab_admin_save': (True, 'https://gitlab.example.org'),
+                                                    'gitlab_cfg': (True, 'gitlab.example.org'), 'gitlab_where': (True, 'gitlab.example.org')}, 'an ordinary host is unchanged in the four places', what='plain host')
+    c.eq({k: v for k, v in seen['mixed'].items()}, {'secrets_save': (True, 'https://gitlab.example.org:8443'), 'gitlab_admin_save': (True, 'https://gitlab.example.org:8443'),
+                                                    'gitlab_cfg': (True, 'gitlab.example.org:8443'), 'gitlab_where': (True, 'gitlab.example.org:8443')}, 'an instance in mixed case, with a final « / »: the same normalised host written and read in the four places', what='mixed case')
+
+
+@case('K2554', 'Security audit of tools/launch.py (23 Dec 2026, n. 3, Sécurisation): data_sync.gitlab_instance(value) — the one rule of a GitLab instance: https://host[:port] in its normalised form (trimmed, no final « / », lower case, at most 500 characters, ASCII only), or None',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026: « UNE fonction gitlab_instance(value) … rend la forme normalisée ou None »')
+def k2554(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    f = DS.gitlab_instance
+    c.eq([f('https://gitlab.example.org'), f(' HTTPS://Gitlab.Example.ORG:8443// '), f('https://a.b-c.example')], ['https://gitlab.example.org', 'https://gitlab.example.org:8443', 'https://a.b-c.example'],
+         'an ordinary host unchanged; a mixed case, a space and final slashes normalised; a port kept', what='accepted')
+    bad = ['', None, 0, 'gitlab.example.org', 'http://gitlab.example.org', 'https://h.example.org/x', 'https://u:p@h.example.org', 'https://h.example.org@evil.example.net',
+           'https://h.example.org#f', 'https://h.example.org?x=1', 'https://h.example.org:', 'https://h.example.org:\u0668\u0660', 'https://h\u00e9.example.org', 'https://' + 'a' * 600 + '.example.org']
+    c.eq([f(v) for v in bad], [None] * len(bad), 'nothing, no scheme, http, a path, credentials, an at sign, a fragment, a query, an empty port, Unicode digits or letters, more than 500 characters: None', what='refused')

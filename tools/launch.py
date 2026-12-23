@@ -2874,9 +2874,9 @@ def _gitlab_request(url, method, body, tok):
 def gitlab_cfg():
     """(api, projet encodé, jeton) de secrets/gitlab.json, ou None : instance en https seulement."""
     s = _read_json(_secret_file('app', service='gitlab'))
-    inst, proj, tok = str(s.get('instance') or '').strip().rstrip('/'), str(s.get('project') or '').strip().strip('/'), str(
+    inst, proj, tok = data_sync.gitlab_instance(s.get('instance')), str(s.get('project') or '').strip().strip('/'), str(
         s.get('token') or '').strip()
-    if not (re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?', inst) and re.fullmatch(r'[\w.-]+(?:/[\w.-]+)+', proj) and tok):
+    if not (inst and re.fullmatch(r'[\w.-]+(?:/[\w.-]+)+', proj) and tok):
         return None
     return f'{inst}/api/v4', urllib.parse.quote(proj, safe=''), tok
 
@@ -2998,7 +2998,7 @@ def gitlab_where():
     s = _read_json(_secret_file('app', service='gitlab'))
     saved = s.get('savedAt') if isinstance(s.get('savedAt'), dict) else {}
     inst, proj = str(s.get('instance') or ''), str(s.get('project') or '')
-    host = urllib.parse.urlsplit(inst).netloc if re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?/?', inst) else ''
+    host = urllib.parse.urlsplit(data_sync.gitlab_instance(inst) or '').netloc
     return {'set': bool(s.get('token')), 'at': str(saved.get('token') or '')[:20] if s.get('token') else '', 'instance': host,
             'project': proj if re.fullmatch(r'[\w.-]+(?:/[\w.-]+)+', proj) else ''}
 
@@ -3118,7 +3118,7 @@ def gitlab_admin_save(a):
     same = lambda x, y: str(x or '').strip().rstrip('/').lower() == str(y or '').strip().rstrip('/').lower()
     if cur.get('token') and not vals['token'] and not same(inst, cur.get('instance')):
         return {'saved': False, 'ok': False, 'status': 400, 'reason': 'token-required', 'message': 'a new instance needs its own token'}
-    if not (re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?', inst) and re.fullmatch(r'[\w.-]+(?:/[\w.-]+)+', proj)
+    if not (data_sync.gitlab_instance(inst) and re.fullmatch(r'[\w.-]+(?:/[\w.-]+)+', proj)
             and (vals['token'] or cur.get('token'))):
         return {'saved': False, 'ok': False, 'status': 400, 'reason': 'form', 'message': 'https instance, group/project and token expected'}
     r = secrets_save({'scope': 'app', 'service': 'gitlab', 'values': {k: v for k, v in vals.items() if v}})
@@ -3142,8 +3142,9 @@ def secrets_save(a):
     cur = _read_json(path)
     if scope == 'app' and service == 'gitlab' and 'instance' in values:
         # un jeton ne vaut que pour son instance (même règle que gitlab_admin_save) : jamais l'ancien envoyé au nouvel hôte, et une instance est https://hôte[:port] seulement
-        inst, same = str(values['instance'] or '').strip()[:500].rstrip('/').lower(), str(cur.get('instance') or '').strip().rstrip('/').lower()
-        if inst and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?', inst, re.ASCII):
+        want, same = str(values['instance'] or '').strip(), data_sync.gitlab_instance(cur.get('instance')) or ''
+        inst = data_sync.gitlab_instance(want) or ''
+        if want and not inst:
             return {'ok': False, 'code': 'invalid', 'message': FAULTS['invalid'], 'reason': 'form'}
         if inst and cur.get('token') and inst != same and 'token' not in values:      # sans instance gitlab_cfg rend None : le jeton ne part nulle part
             return {'ok': False, 'code': 'invalid', 'message': FAULTS['invalid'], 'reason': 'token-required'}

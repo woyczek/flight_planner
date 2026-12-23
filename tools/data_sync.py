@@ -98,6 +98,14 @@ def same_repo(a, b):
     return bool(a and b) and norm(a) == norm(b)
 
 
+def gitlab_instance(value):
+    """L'instance GitLab du dépôt des données : https://hôte[:port] sous sa forme normalisée (espaces et « / » final ôtés, minuscules,
+    500 caractères au plus, ASCII seulement : pas de chemin, d'identifiants, de « @ », de requête ni de fragment), sinon None. La seule
+    règle : secrets_save, gitlab_admin_save, gitlab_cfg et gitlab_where de tools/launch.py la lisent ici (audit de Sécurisation, 23 déc. 2026)."""
+    v = str(value or '').strip().rstrip('/').lower()      # plus de 500 caractères : refusée, jamais coupée (un hôte coupé serait un autre hôte)
+    return v if len(v) <= 500 and re.fullmatch(r'https://[A-Za-z0-9.-]+(?::\d+)?', v, re.ASCII) else None
+
+
 def remote_info(data):
     """Dépôt distant de data/ : { repo, remote (nom), url, branch }."""
     if not is_repo(data):
