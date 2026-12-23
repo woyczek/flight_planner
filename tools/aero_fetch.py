@@ -731,19 +731,19 @@ def helistations_list(data):
     return ([entry] if entry else []), ([error] if error else [])
 
 
-def _rad_rec(v):
-    """Un enregistrement de la mémoire, relu comme une entrée NON FIABLE : une forme fermée ou rien (None)."""
+def _rad_rec(v, now):
+    """Un enregistrement de la mémoire, relu comme une entrée NON FIABLE : une forme fermée ou rien (None) ; son heure `at` ne dépasse pas maintenant + 24 h (une heure d'un futur lointain, écrite à la main, tiendrait l'adresse des siècles : l'enregistrement est ignoré)."""
     if not isinstance(v, dict) or v.get('out') not in ('ok', 'http', 'format', 'too-large', 'too-slow', 'network', 'write'):
         return None
     status, at, tries = v.get('status'), v.get('at'), v.get('tries')
     num = lambda x, lo, hi: type(x) is int and lo <= x <= hi
     text = lambda x, rx: isinstance(x, str) and (x == '' or re.fullmatch(rx, x) is not None)
-    if not ((status is None or num(status, 100, 599)) and num(at, 0, 10 ** 11) and num(tries, 0, 99) and text(v.get('sha256'), r'[0-9a-f]{64}') and text(v.get('lm'), r'[\x20-\x7e]{1,200}') and text(v.get('etag'), r'[\x20-\x7e]{1,200}')):
+    if not ((status is None or num(status, 100, 599)) and num(at, 0, int(now) + RAD_HOLD_S) and num(tries, 0, 99) and text(v.get('sha256'), r'[0-9a-f]{64}') and text(v.get('lm'), r'[\x20-\x7e]{1,200}') and text(v.get('etag'), r'[\x20-\x7e]{1,200}')):
         return None
     return {'out': v['out'], 'status': status, 'at': at, 'tries': tries, 'sha256': v['sha256'], 'lm': v['lm'], 'etag': v['etag']}
 
 
-def _rad_memo(data):
+def _rad_memo(data, now):
     """La mémoire de la prise : { cycle: { emplacement: enregistrement } }. Lue par safe_json (bornée), chaque champ revalidé ; un fichier absent ou illisible : une mémoire vide."""
     held, why = safe_json.read(os.path.join(data, *RAD_MEMO.split('/')), RAD_MEMO_BYTES)
     cycles = held.get('cycles') if not why and isinstance(held, dict) and held.get('v') == 1 else None
@@ -751,7 +751,7 @@ def _rad_memo(data):
     for cycle, slots in (cycles.items() if isinstance(cycles, dict) else ()):
         if isinstance(cycle, str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', cycle) and isinstance(slots, dict):
             for slot in RAD_SLOTS:
-                rec = _rad_rec(slots.get(slot))
+                rec = _rad_rec(slots.get(slot), now)
                 if rec:
                     out.setdefault(cycle, {})[slot] = rec
     return out
@@ -797,10 +797,10 @@ def _rad_said(out, rec, entry=None):
     return {**out, 'state': state, 'reason': None if rec['out'] == 'ok' else rec['out'], 'status': rec['status'], 'sha256': rec['sha256'], 'entry': entry}
 
 
-def rad_remembered(data, today=None):
+def rad_remembered(data, today=None, now=None):
     """Ce que la mémoire dit du cycle en vigueur, par emplacement : { current | next: { state, reason, status } } (les codes de rad_archive) ; un emplacement jamais demandé ce cycle n'y est pas. Une lecture : aucun réseau, rien n'est écrit."""
     import aero_cycles
-    memo = _rad_memo(data).get(aero_cycles.airac_start(today), {})
+    memo = _rad_memo(data, time.time() if now is None else now).get(aero_cycles.airac_start(today), {})
     return {slot: {k: _rad_said({}, rec)[k] for k in ('state', 'reason', 'status')} for slot, rec in memo.items()}
 
 
@@ -823,7 +823,7 @@ def rad_archive(data, date=None, today=None, now=None):
     path = os.path.join(data, *RAD_RELS[RAD_SLOTS.index(slot)].split('/'))
     entry = lambda changed: {'name': os.path.basename(path), 'folder': os.path.dirname(RAD_RELS[RAD_SLOTS.index(slot)]), 'bytes': os.path.getsize(path), 'unchanged': not changed} if os.path.isfile(path) else None
     with _RAD_LOCK:      # une seule prise à la fois dans ce processus : deux travaux ne demandent jamais la même adresse ensemble
-        memo = _rad_memo(data)
+        memo = _rad_memo(data, now)
         held = _rad_hold(memo, cycle, slot, now)
         if held is not None and not (held['out'] == 'ok' and not os.path.isfile(path)):      # une archive répondue mais retirée du disque est redemandée (rien d'autre ne l'est)
             return _rad_said(out, held, entry(False) if held['out'] == 'ok' else None)

@@ -274,6 +274,16 @@ def k2622(c):
                 r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + 60)
                 (rad / 'current.zip').unlink(missing_ok=True)
                 seen[what] = (r['state'], r['requests'], net.count())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # an hour of the far future (a hand-written memory) would hold the address for centuries: the record is ignored; the hour of tomorrow still holds
+            rad = Path(td) / 'local' / 'rad'
+            rad.mkdir(parents=True)
+            for what, at in (('future 2200', 7258118400), ('future +25 h', int(EPOCH) + day + 3600), ('future +23 h', int(EPOCH) + day - 3600)):
+                rec = {'out': 'http', 'status': 429, 'at': at, 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
+                (rad / '.take.json').write_text(json.dumps({'v': 1, 'cycles': {CYCLE: {'current': rec}}}), encoding='ascii')
+                net.script[CUR] = [('ok', ZIP, 'application/zip')]
+                r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
+                (rad / 'current.zip').unlink(missing_ok=True)
+                seen[what] = (r['state'], r['requests'], net.count(), AF.rad_remembered(td, today=TODAY, now=EPOCH).get('current', {}).get('state'))
     want = {
         'next': (('next', 'taken', None, 200, 1), [NXT], ['next.zip']), 'beyond': ('refused', 'cycle', 0, 0),
         '404 next': (('next', 'refused', 'http', 404, 1), ('next', 'refused', 'http', 404, 0), ('next', 'taken', None, 200, 1), 2),
@@ -284,6 +294,7 @@ def k2622(c):
         'network new cycle': (('taken', None, 200, 1), 1),
         'garbage': ('taken', 1, 1, 1), 'shape': ('taken', 1, 1, 1), 'big': ('taken', 1, 1, 1), 'depth': ('taken', 1, 1, 1),
         'arabic key': ('taken', 1, 1), 'fullwidth key': ('taken', 1, 1), 'ascii key': ('refused', 0, 0),      # the control: the same record under an ASCII cycle key DOES hold the address
+        'future 2200': ('taken', 1, 1, 'unchanged'), 'future +25 h': ('taken', 1, 1, 'unchanged'), 'future +23 h': ('refused', 0, 0, 'refused'),
     }
     c.eq(seen, want, 'the slot follows the date, the holds are the ones decided, and a bad memory file is an empty memory (rewritten whole)', what='slots and holds')
 
