@@ -47,12 +47,20 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   that day (« Pour tout 22–01Z », the next day's hour on two digits), counted whole for « libre » that day, nothing of it the next
   day; two declared slots of the same category end to end at midnight show as one. A slot longer than 24 hours (holidays over three
   days) stays cut by day. `covers` keeps REAL time: Wednesday 00:30Z is covered by Tuesday's 22–03Z when that week's document is in
-  `weeks`. Limit: only the document of THE week of the day is read, so on a Monday the slot of the Sunday before (previous week's
-  file) is not seen — neither shown nor counted for a take-off on Monday just after midnight.
+  `weeks`. Limit, for the Semaine at the DAY only: only the document of THE week is read, so on a Monday the slot of the Sunday
+  before (previous week's file) is not seen. The reading at the HOUR reads the week before too (entry below).
 - **23 Dec 2026 — L4: « rien de déclaré » is a state of the WEEK, one place** (the ergonomist, OUI de pose): under the name only
   when the pilot declared nothing in the whole week (`weekNone` on every day), at 1280 as at 390, and it stays under the name when
   his line is opened; the cell of a mission never says it again. A pilot who declared something in the week but nothing that day
-  shows nothing under his name; his opened line says « Rien de déclaré ce jour. ».
+  says « Rien de déclaré ce jour. » on his line at 390 (the line is the day's: never a bare line; the opened line does not say it
+  again), and has an empty cell at 1280 (its side panel says it).
 - **23 Dec 2026 — L4: the code and the maquette apart**: the Semaine's code is posable without `occ_mock.js`; `occupationsOf` is
   wired at the merge (Création's, `../missions/assigned.js`). Until then the posable Semaine shows nobody occupied, so the L4 parts
   of N319 are green only with an `occupationsOf` wired (the maquette's or Création's).
+- **23 Dec 2026 — L4: the reading at the HOUR takes the week BEFORE too** (the coordinator): `freeOn` takes `prev`, the documents of
+  the previous ISO week, read again like `weeks`; `weeksToRead(dayMs)` gives [week of the day, week before] for the caller to list
+  and read. A slot that ends after Sunday midnight is written in two files (`spillOf`, as the V2: Sunday 22–24Z, Monday 0–3Z), so the
+  Monday part was already counted by `covers`; what `prev` adds is the WHOLE slot: a take-off on Monday 00:30Z shows « 22–03Z ».
+  `prev` serves only `covers` and the slot that covers `at`, shown whole in place of its piece of the day; it never makes a pilot
+  free on the day and adds nothing else to the slots of the day. A single range from Sunday to Monday in ONE file is not a written
+  form: `readWeek` refuses it. The Semaine at the day does not read `prev` (limit above).

@@ -50,16 +50,23 @@ The frame mounts only the modules of its table (`frame/app.js`, `APPS.company.mo
 Missions (« Affecter cette mission », `modules/missions/assign_view.js`) imports `modules/cpco/free.js` and nothing else of Coordination;
 `free.js` imports only `dispos.js` (no cycle). The rule of « libre » exists once there; `week.js` uses it.
 
-- The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day. `weekFilesFor(paths, week)` → `[{ tri, path }]`
+- The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day and, for the reading at the hour, the week
+  before. `weeksToRead(dayMs)` → `[week of the day, week before]` (« YYYY-Wnn », ISO across the year: Monday 4 January 2027 →
+  `['2027-W01', '2026-W53']`; `[]` for an unreadable day). `weekFilesFor(paths, week)` → `[{ tri, path }]` for each of them
   from `data.list('disponibilites/')`: one per valid trigram, the path made again from the trigram, 200 at most (`MAX_PILOTS`).
-- `freeOn(weeks, dayMs, { occupied, lang, config, at })` → `[{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]`:
+- `freeOn(weeks, dayMs, { occupied, lang, config, at, prev })` → `[{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]`:
   `weeks` is `{ TRI: document as read }` (each read again by `readWeek`, untrusted); `dayMs` the UTC day (any instant of it);
   `occupied` is `{ TRI: [{ from, to, … }] }`, the OCCUPATIONS of each pilot as intervals [from, to[ in ms (finite numbers, from < to;
   other keys allowed and ignored) — what `occupationsOf(index, { from: day, to: day + 24 h })` of `modules/missions/assigned.js` gives
   (a mission from its take-off to two hours after, a standby from ready to its end, a ferry from its take-off to the take-off of the
   mission), for ANY mission, not only the one shown; untrusted: own keys only, an unreadable interval is ignored, `OCC_MAX` (5 000)
   read per pilot; `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document `config/disponibilites.json` as read (optional);
-  `at` the instant of the take-off in ms (optional; not a finite number: no hour).
+  `at` the instant of the take-off in ms (optional; not a finite number: no hour); `prev` (optional) is `{ TRI: document as read }`
+  of the week BEFORE, read again like `weeks` (untrusted, bounded; looked up only for a trigram that has a key in `weeks`). `prev`
+  serves the HOUR only: a slot Sunday 22:00Z → Monday 03:00Z is written in two files (`spillOf`, as the V2), and with `prev` a
+  take-off on Monday 00:30Z sees it whole (`covers`, and the slot shown « 22–03Z » in place of its Monday piece « 0–3Z »); Sunday
+  22–24Z + Monday 0–1:30Z does not cover Monday 00:30Z (one hour left). `prev` never makes a pilot free on the day and adds nothing
+  else to the slots of the day.
   The slots of a day: a slot across midnight is ONE slot of the day it starts, whole (« Pour tout 22–01Z » on Tuesday, nothing of
   it on Wednesday); two declared slots of the same category end to end at midnight make one; a slot longer than 24 hours stays cut
   by day. Free (the ergonomist, 23/12, with his measure): in the slots of the day that open a mission theme, an UNCOVERED piece of at
@@ -67,7 +74,9 @@ Missions (« Affecter cette mission », `modules/missions/assign_view.js`) impor
   (`sharesTheme(catA, catB, domains)`, exported: « Pour tout » + « Vol exercice » yes, « Vol exercice » + « Ctrl exercice » no) —
   18–22Z free, 18–20Z free, 18–23Z with a standby 19–23Z NOT free. `covers`: [at, at + OCCUPY_MS[ lies whole in such an uncovered
   piece, in REAL time (a take-off on Wednesday 00:30Z is covered by Tuesday's 22–03Z: that pilot is returned, with that slot, even
-  if not free on Wednesday; false for all without `at`) — 18–22Z: available at 19:00Z and 20:00Z, not at 21:00Z. Those that cover first, then the others; inside each, by the hour of the first slot then
+  if not free on Wednesday; false for all without `at`) — 18–22Z: available at 19:00Z and 20:00Z, not at 21:00Z. The slot that
+  covers `at`, when it is not a slot of the day as it is (another day's, or the day before's joined with its piece of the day),
+  comes first in `pieces`, in place of the pieces of the day it contains. Those that cover first, then the others; inside each, by the hour of the first slot then
   trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
   (L4; alpha: no backward compatibility).
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).

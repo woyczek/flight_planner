@@ -19444,7 +19444,9 @@ def n319(c):
       '« Sécu. civile » + « Défense » no); a slot across midnight ONE slot of the day it starts (« 22–03Z » on Tuesday, nothing on Wednesday), '
       'two declared slots of one category joined at midnight, covers in real time (Wednesday 00:30Z by Tuesday 22–03Z); the union of '
       'intervals given in disorder; the order; the hour of the take-off (absent or hostile); « journée » in four languages; the airline\'s categories; hostile '
-      'inputs and hostile intervals (from ≥ to, NaN, texts, inherited keys, __proto__, 10 000 intervals); the bounds; the EXACT form of the result)',
+      'inputs and hostile intervals (from ≥ to, NaN, texts, inherited keys, __proto__, 10 000 intervals); the bounds; the EXACT form of the result; the week BEFORE '
+      'for the hour (prev: Sunday 22–24Z + Monday 0–3Z covers Monday 00:30Z, shown « 22–03Z »; 0–1:30Z does not; prev never free on the day; '
+      'hostile prev) and weeksToRead (2027-W01 → 2026-W53))',
       'N', tags=('missions',), designs=('standard',), screens=False,
       rule='SOG-0826 lots L3 and L4 (briefs of 23/12; the ergonomist\'s rule of the occupations, 23/12): one definition of « libre » for the Week '
       'and for « Affecter cette mission »; freeOn(weeks, dayMs, { occupied, lang, config, at }) → [{ pilot, covers, pieces: [{ cat, short, label, '
@@ -19459,5 +19461,5 @@ def n320(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/free.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 49, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (49 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 57, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (57 at least)')

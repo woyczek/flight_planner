@@ -426,6 +426,114 @@
   ck('une journée entière : whole, et le mot du jour dans les quatre langues (journée, all day, ganztägig, todo el día)', whole.every(p => p
     ?.whole === true) && whole.map(p => p.hours).join('|') === 'journée|all day|ganztägig|todo el día', whole);
 
+  // ---- L4 : la lecture À L'HEURE prend aussi la semaine d'AVANT (`prev`), la Semaine au jour non
+  // Une plage du dimanche 22:00Z au lundi 03:00Z s'écrit en DEUX fichiers (dispos.js spillOf, comme la V2) : dimanche 22–24Z dans la
+  // W51, lundi 0–3Z dans la W52 ; c'est la forme lue ici.
+  const W0 = '2026-W51',
+    at0030 = MON + 30 * 60e3;
+  const wk = F.weeksToRead;
+  ck('weeksToRead : [la semaine du jour, celle d\'avant] ; un instant du jour vaut son jour ; le passage d\'année (2027-W01 → 2026-W53, le vendredi 1er janvier 2027 est en 2026-W53) ; un jour illisible : []',
+    typeof wk === 'function' && JSON.stringify([wk(MON), wk(MON + 15 * 3600e3), wk(Date.UTC(2027, 0, 4)), wk(Date.UTC(2027, 0, 1)), wk(
+        NaN),
+      wk('lundi'), wk(null)
+    ]) === JSON.stringify([
+      ['2026-W52', '2026-W51'],
+      ['2026-W52', '2026-W51'],
+      ['2027-W01', '2026-W53'],
+      ['2026-W53', '2026-W52'],
+      [],
+      [],
+      []
+    ]), typeof wk === 'function' ? [wk(MON), wk(Date.UTC(2027, 0, 4)), wk(Date.UTC(2027, 0, 1)), wk(NaN)] : 'weeksToRead absent');
+  const sunPrev = {
+      PQR: doc('PQR', [
+        ['2026-12-20T22:00', '2026-12-21T00:00', 'tout']
+      ], W0)
+    },
+    monCur = until => ({
+      PQR: doc('PQR', [
+        ['2026-12-21T00:00', until, 'tout'],
+        ['2026-12-21T18:00', '2026-12-21T22:00', 'exercice_vol']
+      ])
+    });
+  const p1 = F.freeOn(monCur('2026-12-21T03:00'), MON, {
+    at: at0030,
+    prev: sunPrev
+  });
+  ck('(i) dimanche 22–24Z (W51, dans prev) + lundi 0–3Z (W52) : un décollage lundi 00:30Z est couvert, la plage montrée ENTIÈRE « 22–03Z », les autres plages du jour inchangées',
+    p1.length === 1 && p1[0].covers === true && JSON.stringify(p1[0].pieces.map(x => x.hours)) === JSON.stringify(['22–03Z', '18–22Z']),
+    p1);
+  const p2 = F.freeOn(monCur('2026-12-21T01:30'), MON, {
+    at: at0030,
+    prev: sunPrev
+  });
+  ck('(ii) dimanche 22–24Z + lundi 0–1:30Z, même heure : pas covers (il reste une heure) ; libre par son exercice du soir, plages du jour seules',
+    p2.length === 1 && p2[0].covers === false && JSON.stringify(p2[0].pieces.map(x => x.hours)) === JSON.stringify(['0–1:30Z', '18–22Z']),
+    p2);
+  const p3 = F.freeOn(monCur('2026-12-21T03:00'), MON, {
+    at: at0030
+  });
+  ck('(iii) la même plage SANS prev : le lundi 0–3Z est dans le fichier de la W52, donc covers vrai, mais la plage n\'est vue que du lundi (« 0–3Z »), le comportement d\'avant',
+    p3.length === 1 && p3[0].covers === true && JSON.stringify(p3[0].pieces.map(x => x.hours)) === JSON.stringify(['0–3Z', '18–22Z']), p3);
+  const onlySun = F.freeOn({
+    PQR: doc('PQR', [])
+  }, MON, {
+    at: MON,
+    prev: {
+      PQR: doc('PQR', [
+        ['2026-12-20T14:00', '2026-12-21T00:00', 'tout']
+      ], W0)
+    }
+  });
+  ck('prev ne rend jamais libre le lundi ni ne couvre seul : dimanche 14–24Z et rien le lundi, décollage lundi 00:00Z — personne', onlySun
+    .length === 0,
+    onlySun);
+  const short1 = F.freeOn({
+    PQR: doc('PQR', [
+      ['2026-12-21T00:00', '2026-12-21T01:00', 'tout']
+    ])
+  }, MON, {
+    prev: sunPrev
+  });
+  ck('prev ne compte pas pour « libre » au jour : dimanche 22–24Z + lundi 0–1Z (trois heures bout à bout) — pas libre le lundi (une heure ce jour-là)',
+    short1.length === 0, short1);
+  const literal = safe(() => F.freeOn({
+    PQR: doc('PQR', [])
+  }, MON, {
+    at: at0030,
+    prev: {
+      PQR: doc('PQR', [
+        ['2026-12-20T22:00', '2026-12-21T03:00', 'tout']
+      ], W0)
+    }
+  }));
+  ck('une plage de la W51 qui déborde sur la W52 (22:00Z → 03:00Z dans UN fichier) n\'est pas une forme écrite (spillOf la coupe) : readWeek la refuse, personne, sans exception',
+    literal.ok && literal.v.length === 0, literal);
+  const base = JSON.stringify(F.freeOn(weeks, MON, {
+    at: MON + 19 * 3600e3
+  }));
+  const manyPrev = doc('ABC', Array.from({
+    length: 10000
+  }, (_, k) => ['2026-12-20T22:00', '2026-12-21T00:00', k % 2 ? 'tout' : 'vol_hors']), W0);
+  const hostilePrev = [null, 'x', 42, [sunPrev.PQR], JSON.parse(
+    '{"__proto__":{"pilot":"ABC","week":"2026-W51","schema":3,"ranges":[{"start":"2026-12-20T22:00","end":"2026-12-21T00:00","cat":"tout"}]}}'
+  ), {
+    ABC: manyPrev
+  }, {
+    ABC: doc('ABC', [
+      ['2026-12-20T22:00', '2026-12-21T00:00', 'tout']
+    ])
+  }, {
+    ABC: 'texte',
+    DEF: null,
+    GHI: [1]
+  }].map(prev => safe(() => JSON.stringify(F.freeOn(weeks, MON, {
+    at: MON + 19 * 3600e3,
+    prev
+  }))));
+  ck('prev hostile (null, un texte, un nombre, une liste, « __proto__ », 10 000 plages, un document de la W52 donné pour la W51, des valeurs illisibles) : sans exception, le même résultat que sans prev',
+    hostilePrev.every(r => r.ok && r.v === base), hostilePrev.filter(r => !r.ok || r.v !== base));
+
   // ---- les catégories de la compagnie
   const config = {
     categories: [{

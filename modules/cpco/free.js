@@ -6,14 +6,19 @@
 // ------------------------------------------------------------------------------------------------------------------------------ CONTRAT
 // Ce qui suit est un contrat avec Missions : une signature ou une forme changée fait rejouer les cas d'« Affecter » (et N320).
 //
-//   Les fichiers à lire : disponibilites/<TRI>/<AAAA>-Wnn.json, un par pilote et par semaine ISO (la semaine du jour : isoWeek(dayMs)).
+//   Les fichiers à lire : disponibilites/<TRI>/<AAAA>-Wnn.json, un par pilote et par semaine ISO : ceux de la semaine du jour, et pour
+//   la lecture À L'HEURE ceux de la semaine d'avant (weeksToRead).
+//
+//   weeksToRead(dayMs) → [semaine du jour, semaine d'avant] (« AAAA-Wnn »), [] pour un jour illisible. Pur. Le passage d'année suit les
+//       semaines ISO : un lundi 4 janvier 2027 → ['2027-W01', '2026-W53']. Chacune se lit par weekFilesFor ; la première donne `weeks`
+//       à freeOn, la seconde `prev`.
 //
 //   weekFilesFor(paths, week) → [{ tri, path }]
 //       Les fichiers de la semaine `week` (« 2026-W52 ») parmi des chemins listés (ctx.data.list('disponibilites/')) : un par trigramme
 //       valide (trois capitales), par trigramme, MAX_PILOTS au plus. Le chemin rendu est REFAIT du trigramme et de la semaine : un
 //       « ../x », un trigramme en minuscules, une autre semaine n'y entrent pas. [] pour une semaine invalide ou une liste qui n'en est pas une.
 //
-//   freeOn(weeks, dayMs, { occupied, lang, config, at }) → [{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]
+//   freeOn(weeks, dayMs, { occupied, lang, config, at, prev }) → [{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]
 //       Les pilotes LIBRES le jour UTC qui commence à dayMs (minuit UTC ; un instant du jour est ramené à son minuit).
 //       · weeks : { TRI: document } — les documents TELS QUE LUS (data.get) des fichiers de weekFilesFor ; chacun est relu ici par
 //         dispos.js readWeek (non fiable : clés propres, 200 plages au plus, dates bornées à la semaine, le pilote et la semaine du
@@ -28,7 +33,12 @@
 //         l'ordre donné ; leur ordre est libre (ils sont triés ici) ;
 //       · lang : 'fr' | 'en' | 'de' | 'es' ou 0..3 — la langue des mots (short, label, hours d'une journée entière) ;
 //       · config : le document config/disponibilites.json tel que lu (facultatif : les catégories de la compagnie, sinon celles de la V2) ;
-//       · at : l'instant du décollage, en ms (facultatif) ; un nombre qui n'est pas fini (NaN, un texte, absent) vaut « pas d'heure ».
+//       · at : l'instant du décollage, en ms (facultatif) ; un nombre qui n'est pas fini (NaN, un texte, absent) vaut « pas d'heure » ;
+//       · prev : { TRI: document } de la semaine ISO d'AVANT (facultatif), tel que lu, relu comme weeks (readWeek, non fiable, borné) ;
+//         seul le pilote qui a une clé dans weeks y est cherché. Il ne sert qu'à l'HEURE (covers, et la plage qui couvre `at`) : une
+//         plage du dimanche 22:00Z au lundi 03:00Z s'écrit en deux fichiers (dispos.js spillOf, comme la V2 : dimanche 22–24Z, lundi
+//         0–3Z) ; avec prev, un décollage lundi 00:30Z la voit entière, montrée « 22–03Z ». prev ne rend jamais un pilote libre au jour
+//         et n'ajoute rien aux plages du jour, sauf la plage qui couvre `at`, montrée entière à la place de son morceau du jour.
 //       Les plages d'un jour (ergonome, 23/12) : une plage qui passe minuit est UNE plage du jour où elle commence, entière (« Pour tout
 //       22–01Z » le mardi, rien d'elle le mercredi) ; deux plages DÉCLARÉES de même catégorie bout à bout à minuit n'en font qu'une. Une
 //       plage de plus de 24 heures (des congés sur trois jours) reste coupée par jour, comme en L2.
@@ -37,17 +47,18 @@
 //       ouvrent au moins UN thème commun (sharesTheme : 18–19Z « Pour tout » + 19–20Z « Vol exercice » font deux heures ; « Vol exercice »
 //       + « Ctrl exercice » non) ; les occupations bout à bout s'additionnent. Exemples : 18–22Z sans occupation, libre ; 18–20Z, libre
 //       (deux heures pile) ; 18–23Z avec une astreinte 19–23Z, PAS libre (une heure découverte).
-//       pieces : TOUTES les plages du jour du pilote (voir plus haut), dans l'ordre des heures, plus celle d'un autre jour qui couvre `at`
-//       (voir covers) — cat : l'identifiant de la catégorie ; short : son mot court (14 signes au plus) ; label : son libellé entier ;
+//       pieces : TOUTES les plages du jour du pilote (voir plus haut), dans l'ordre des heures ; quand covers, la plage qui couvre `at`
+//       vient en tête si elle n'est pas une plage du jour telle quelle (une plage d'un autre jour, ou de la veille avec sa suite du
+//       jour : elle remplace alors ce morceau) — cat : l'identifiant de la catégorie ; short : son mot court (14 signes au plus) ; label : son libellé entier ;
 //       hours : « 18–22Z », « 18:30–22Z », « 22–24Z », « 22–01Z » (le lendemain sur deux chiffres), « 22–01:30Z », ou le mot de la
 //       journée entière (« journée », « all day », « ganztägig », « todo el día ») ; whole : vrai pour une journée entière ; color : le
 //       jeton de couleur du groupe (« var(--sog-ok) »…), jamais une couleur d'un fichier.
 //       covers : vrai quand [at, at + OCCUPY_MS[ est ENTIER dans les plages qui ouvrent un thème commun et n'est touché par aucune
 //       occupation — en temps RÉEL : un décollage mercredi 00:30Z est couvert par la plage de mardi 22–03Z (ce pilote est alors rendu,
 //       avec cette plage, même s'il n'est pas libre le mercredi). Bornes [début, fin[ partout (une plage 18–22Z rend disponible à 20:00Z,
-//       deux heures pile, pas à 20:30Z ; une occupation qui finit à 18:00Z ne touche pas 18:00Z). Seul le document de LA semaine du jour
-//       est lu : le lundi, la plage d'un dimanche de la semaine d'avant n'est pas vue (DECISIONS). Sans `at`, ou `at` hors du jour :
-//       false pour tous. Exemple : plage 18–22Z sans occupation : disponible à 19:00Z, pas à 21:00Z.
+//       deux heures pile, pas à 20:30Z ; une occupation qui finit à 18:00Z ne touche pas 18:00Z). Les plages de prev y comptent (un
+//       dimanche 22–24Z et sa suite lundi 0–3Z couvrent lundi 00:30Z ; 22–24Z et 0–1:30Z non, il reste une heure). Sans `at`, ou `at`
+//       hors du jour : false pour tous. Exemple : plage 18–22Z sans occupation : disponible à 19:00Z, pas à 21:00Z.
 //       Ordre : ceux qui couvrent `at` d'abord, puis les autres libres du jour ; dans chaque groupe, par l'heure de la première plage du
 //       jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
 //
@@ -275,40 +286,62 @@ export function hoursOf(piece, day) {
   return piece?.whole ? '' : `${hShort(piece.a, d)}–${hShort(piece.b, d)}Z`;
 }
 
+/** Les semaines à lire pour un jour (voir le contrat) : [semaine du jour, semaine d'avant], [] pour un jour illisible. Pur. */
+export function weeksToRead(dayMs) {
+  if (typeof dayMs !== 'number' || !Number.isFinite(dayMs)) return [];
+  const week = D.isoWeek(Math.floor(dayMs / DAY) * DAY),
+    before = week ? D.shiftWeek(week, -1) : '';
+  return week && before ? [week, before] : [];
+}
+
+/** Un document de semaine relu (readWeek, non fiable), null s'il ne se lit pas. */
+function readOf(doc, tri, week, cats) {
+  try {
+    return D.readWeek(doc, {
+      tri,
+      week,
+      cats
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Les pilotes libres un jour (voir le contrat). */
 export function freeOn(weeks, dayMs, {
   occupied,
   lang,
   config,
-  at
+  at,
+  prev
 } = {}) {
   if (!Number.isFinite(dayMs) || weeks === null || typeof weeks !== 'object' || Array.isArray(weeks)) return [];
   const day = Math.floor(dayMs / DAY) * DAY,
     week = D.isoWeek(day),
+    before = D.shiftWeek(week, -1),
+    earlierOk = prev !== null && typeof prev === 'object' && !Array.isArray(prev),
     li = langIndex(lang),
     cats = D.categoriesOf(config),
     when = typeof at === 'number' && Number.isFinite(at) ? at : NaN; // « pas d'heure » : jamais vrai dans une comparaison
   const out = [];
   for (const tri of Object.keys(weeks).filter(k => TRI.test(k)).sort().slice(0, MAX_PILOTS)) { // des clés PROPRES : jamais « __proto__ »
-    let model = null;
-    try {
-      model = D.readWeek(weeks[tri], {
-        tri,
-        week,
-        cats
-      });
-    } catch {
-      model = null;
-    }
-    const all = piecesOfWeek(model),
+    const model = readOf(weeks[tri], tri, week, cats),
+      earlier = earlierOk ? readOf(ownOf(prev, tri), tri, before, cats) : null,
+      all = piecesOfWeek(model),
+      // pour l'HEURE seulement : la semaine d'avant devant celle du jour — le dimanche 22–24Z rejoint sa suite du lundi 0–3Z (même
+      // catégorie, bout à bout à minuit), ce que spillOf avait coupé en deux fichiers
+      around = earlier ? piecesOfWeek({
+        ranges: [...earlier.ranges, ...(model ? model.ranges : [])]
+      }) : all,
       spans = spansOf(occupied, tri),
-      today = all.filter(x => x.day === day),
-      // disponible à l'heure, en temps réel : toutes les plages de la semaine, une plage de la veille qui passe minuit comprise
-      covers = coversAt(gapsOf(all, spans, cats), when, day);
+      today = all.filter(x => x.day === day), // le jour : sa semaine seule (prev n'y ajoute rien)
+      // disponible à l'heure, en temps réel : une plage de la veille qui passe minuit comprise, celle de la semaine d'avant aussi
+      covers = coversAt(gapsOf(around, spans, cats), when, day);
     if (!covers && !isFreeDay(today, spans, cats)) continue;
-    // la plage d'un autre jour qui couvre `at` est dite aussi (celle qui le rend disponible)
-    const pieces = covers && !today.some(x => x.a <= when && when < x.b) ? [...all.filter(x => x.day !== day && x.a <= when && when < x
-      .b), ...today] : today;
+    // la plage qui couvre `at`, quand elle n'est pas une plage du jour telle quelle, est dite en tête, entière, à la place des
+    // morceaux du jour qu'elle contient (celle qui le rend disponible)
+    const hit = covers ? around.filter(x => x.a <= when && when < x.b && !today.some(t => t.a === x.a && t.b === x.b)) : [],
+      pieces = hit.length ? [...hit, ...today.filter(t => !hit.some(h => h.a <= t.a && t.b <= h.b))] : today;
     out.push({
       pilot: tri,
       covers,
