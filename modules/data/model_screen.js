@@ -173,10 +173,14 @@ export function orderZones(ids, zones) {
   const rank = new Map((zones || []).map((z, i) => [z.id, i]));
   return [...ids].sort((a, b) => (rank.has(a) ? rank.get(a) : 1e6) - (rank.has(b) ? rank.get(b) : 1e6) || a.localeCompare(b));
 }
-/** Nom d'une zone dans la langue (index li : 0 fr, 1 en, 2 de, 3 es) ; son identifiant si la zone est inconnue. */
-export function zoneName(zones, id, li) {
+/** Nom d'une zone dans la langue (index li : 0 fr, 1 en, 2 de, 3 es) ; '' si la zone est inconnue ou sans nom. */
+export function zoneNamed(zones, id, li) {
   const z = (zones || []).find(x => x.id === id);
-  return z?.names?.[li] || z?.names?.[0] || id;
+  return z?.names?.[li] || z?.names?.[0] || '';
+}
+/** Nom d'une zone dans la langue ; son identifiant si la zone est inconnue (pour une clé ou un attribut ; l'écran passe par state.js `zoneText`). */
+export function zoneName(zones, id, li) {
+  return zoneNamed(zones, id, li) || id;
 }
 /** Zones de la couverture nourries par une source : toutes pour `'*'`, celles de sa liste sinon. */
 export function fedZones(src, ids) {

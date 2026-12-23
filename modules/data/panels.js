@@ -50,7 +50,8 @@ import {
   li,
   S,
   handFileCount,
-  tt
+  tt,
+  zoneText
 } from './state.js';
 import {
   chap,
@@ -334,7 +335,7 @@ function zoneWord(r, verb, set = 'base') {
 /** Le nom d'un élément d'un jeu dans la langue : la zone (base), l'État (procédures), « Cycle 2611 » (le cycle, désigné par sa date d'effet), le
  *  type OACI tel quel. */
 export function itemName(set, id) {
-  if (set === 'base') return M.zoneName(S.d?.zones, id, li());
+  if (set === 'base') return zoneText(S.d?.zones, id);
   if (set === 'proc') return M.bulkName(S.d?.byState, id, li());
   if (set === 'vfr') return S.airac && /^\d{4}-\d{2}-\d{2}$/.test(id) ? tt(TX.cycle, {
     c: M.cycleName(S.airac, id)

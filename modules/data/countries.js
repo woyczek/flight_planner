@@ -39,7 +39,8 @@ import {
   launcherState,
   serial,
   tt,
-  untilPlace
+  untilPlace,
+  zoneText
 } from './state.js';
 import {
   chap
@@ -277,10 +278,9 @@ const builtBefore = id => {
   const c = Object.hasOwn(S.status?.zones || {}, id) ? S.status.zones[id].builtCycle : null;
   return !!c && !!S.airac && !byEdition(id) && M.staleLevel(S.airac, c, S.now) !== null;
 };
-/** Le nom d'un pays dans la langue : celui de zones() d'aerodb, à défaut celui de son contour, à défaut son identifiant. */
+/** Le nom d'un pays dans la langue : celui de zones() d'aerodb, à défaut celui de son contour, à défaut « zone sans nom ({code}) » (state.js zoneText). */
 export function nameOf(id) {
-  const z = (S.d?.zones || []).find(x => x.id === id);
-  return z ? M.zoneName(S.d.zones, id, li()) : M.own(S.outlines, id)?.name?.[li()] || id;
+  return zoneText(S.d?.zones, id, M.own(S.outlines, id)?.name?.[li()]);
 }
 /** Vrai de la première étape de la chaîne « Tout mettre à jour » à la relecture de l'état qui suit sa fin, pour les pays de sa part de la base : entre deux verbes `S.run` est vide un instant, et la publication n'est pas une étape de la base ; le pays ne repasse pas par sa teinte d'avant (SOG-0324). */
 function chainHolds(id) {

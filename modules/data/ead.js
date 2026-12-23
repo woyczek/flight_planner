@@ -24,7 +24,8 @@ import {
   li,
   S,
   serial,
-  tt
+  tt,
+  zoneText
 } from './state.js';
 import {
   sourcesIndex
@@ -424,7 +425,7 @@ export const eadBlocked = () => (S.ead?.upd?.configured && S.ead.upd.blockedSeco
 /** L'EAD se lirait-il maintenant : le compte est configuré ET aucun blocage en cours (« Mettre à jour » n'y envoie alors pas les pays). */
 export const eadReadable = () => eadConfigured() === true && !eadBlocked() && S.certified === true;
 /** Le nom d'un pays (l'écran général dit le PAYS, jamais l'éditeur). */
-const zoneLabel = z => M.zoneName(S.d?.zones, z, li()) || String(z);
+const zoneLabel = z => zoneText(S.d?.zones, z);
 /** Des pays dits en une liste, sans doublon. */
 const zonesText = zs => [...new Set(zs)].map(zoneLabel).join(', ');
 /** Le jour et l'heure de la fin du blocage, en UTC avec « Z » (SOG-0825 : la fonction commune) : { d, h }. */

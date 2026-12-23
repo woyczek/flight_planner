@@ -30,14 +30,15 @@ import {
   li,
   ROUTE,
   S,
-  tt
+  tt,
+  zoneText
 } from './state.js';
 import {
   chap
 } from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
 
 /** Le nom d'une zone dans la langue (celui de la liste de la couverture, à défaut l'identifiant). */
-const zoneName = z => (S.d?.zones ? M.zoneName(S.d.zones, z, li()) : '') || z;
+const zoneName = z => zoneText(S.d?.zones, z);
 /** Les colonnes triables : le pays (texte : son nom dans la langue) puis les six nombres de COV_COLS ; un compte de 0 (« non ») est une valeur connue : il se trie comme le nombre 0 (le vide « toujours en dernier » du bloc vaut pour l'inconnu, qu'un compte n'a pas). */
 const COLS = [{
   key: 'zone',

@@ -18,7 +18,8 @@ import {
   covers
 } from './model_sets.js';
 import {
-  dateText as dayWritten
+  dateText as dayWritten,
+  zoneNamed
 } from './model_screen.js';
 
 export const COVERAGE = 'cache/data/coverage.json'; // { zones: [id], updated_at } : la couverture de ce poste (SPEC § 3.2)
@@ -78,6 +79,10 @@ export const dateWords = v => dateText(v) ?? tt(TX.noDate);
 export const runText = run => typeof run === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(run) ? `${dateWords(run)} ${run.slice(11, 16)}Z` : run ? String(run) : '';
 /** Rang de la langue de l'appli dans une ligne [fr, en, de, es]. */
 export const li = () => Math.max(0, LANGS.indexOf(lang()));
+/** Le nom d'une zone pour l'écran, dans la langue : celui de `zones` ; à défaut `other` (un autre nom connu, le contour) ; à défaut « zone sans nom ({code}) » (TX.zoneUnnamed) : LE seul écrivain du repli, jamais le code nu ; le code est une donnée (jamais traduit ni décodé). */
+export const zoneText = (zones, id, other = '') => zoneNamed(zones, id, li()) || other || tt(TX.zoneUnnamed, {
+  code: id
+});
 /** Le « s » du pluriel d'un participe accordé avec n (« 1 pays ajouté », « 14 pays ajoutés ») : '' ou 's' ; le cadre accorde les marques « (s) » d'après un nombre `{n}`, pas d'après « 14 pays » (count). */
 export const sOf = n => plural(lang(), n, ['', 's']);
 /** « 3 zones » : le nombre et le nom de l'unité, au singulier ou au pluriel (TX.unit). */

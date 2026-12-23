@@ -11,6 +11,8 @@ const REPLACED = ['La lecture actuelle est remplacée.', 'The current reading is
 export const TX = {
   // ce qui est dit à la place d'une date absente ou illisible : « ? », le mot déjà écrit par le registre, les changements et la carte ; dit par UN seul écrivain, state.js `dateWords`
   noDate: ['?', '?', '?', '?'],
+  // ce qui est dit d'une zone dont aucun nom n'est connu (garde-fou : une ligne sans nom ne désignerait plus rien) ; {code} est une DONNÉE (l'identifiant, jamais traduit ni décodé) ; dit par UN seul écrivain, state.js `zoneText`
+  zoneUnnamed: ['zone sans nom ({code})', 'unnamed zone ({code})', 'Zone ohne Namen ({code})', 'zona sin nombre ({code})'],
   title: meta.title, // SOG-0728 : écrit dans meta.js, que le cadre lit sans ouvrir le module
   // une vue plus haute que le niveau de l'appareil, ouverte par son adresse (#data) : le module ne la dessine pas (meta.js, LEVELS.views)
   locked: ['Cette page demande le niveau {l} : changez de niveau dans Réglages.',

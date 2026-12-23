@@ -21030,3 +21030,93 @@ console.log(JSON.stringify(out));
     c.eq([got.get('unknown'), got.get('silent'), got.get('absent'), got.get('noargs'), got.get('empty')], [base] * 5, 'no known name (zoneWords says nothing), no FrameJobsView, no zone: the sentence has no bracket, and NEVER the code of a zone', what='no bracket')
     c.eq(got.get('many'), f'{base} (France, Royaume-Uni et 3 autres)', 'a long list is the string of zoneWords, kept as it is (« et 3 autres »)', what='many')
     c.eq(got.get('seen'), [['fr', 'gb'], 'function', 'fr'], 'the zones, the translator of the frame and the language of the screen are handed to zoneWords', what='arguments')
+
+
+@case('K2839', 'Données: a zone with no known name is said « zone sans nom ({code}) » in four languages by ONE text (TX.zoneUnnamed, written by state.js zoneText) in the four places that fell back to the bare code: the coverage table, the EAD sentence, the sheet title (nameOf) and the folded line of the base (itemName); the code is data, never translated',
+      'K', static=True, tags=('data', 'launcher'),
+      rule='The ergonomist, 23 Dec 2026: in a table whose subject is the zone, a row with no name would designate nothing: the fall back stays as a guard but never says the bare code (covtable.js `|| z`, ead.js `|| String(z)`, countries.js nameOf `|| id`, panels.js itemName which came back to the id of aerodb.zoneName); ONE text, four languages, the code a datum (no translation, no decoding).')
+def k2839(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    d = ROOT / 'modules' / 'data'
+    texts = (d / 'texts.js').read_text(encoding='utf-8')
+    m = re.search(r"^  zoneUnnamed: \[(.*?)\],?\r?$", texts, re.S | re.M)
+    c.ok(m is not None, '', 'texts.js holds TX.zoneUnnamed (one text of the module, four languages)')
+    row = re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1)) if m else []
+    c.eq(row, ['zone sans nom ({code})', 'unnamed zone ({code})', 'Zone ohne Namen ({code})', 'zona sin nombre ({code})'], 'the four languages, the code a {code} the screen fills (never written, never translated)', what='text')
+    st = (d / 'state.js').read_text(encoding='utf-8')
+    c.ok(re.search(r'^export const zoneText = ', st, re.M) is not None, '', 'state.js writes the zone words once (zoneText)')
+    c.ok(len(re.findall(r'tt\(TX\.zoneUnnamed', ''.join((d / f).read_text(encoding='utf-8') for f in sorted(p.name for p in d.glob('*.js'))))) == 1, '', 'TX.zoneUnnamed is used by ONE writer (state.js zoneText), not by each of the four places')
+    cov = (d / 'covtable.js').read_text(encoding='utf-8')
+    ead = (d / 'ead.js').read_text(encoding='utf-8')
+    cty = (d / 'countries.js').read_text(encoding='utf-8')
+    pan = (d / 'panels.js').read_text(encoding='utf-8')
+    fns = {
+        'cov': re.search(r'^const zoneName = .*;\r?$', cov, re.M),
+        'ead': re.search(r'^const zoneLabel = .*;\r?$', ead, re.M),
+        'nameOf': re.search(r'^export function nameOf\(id\) \{\r?\n.*?^\}', cty, re.S | re.M),
+        'itemName': re.search(r'^export function itemName\(set, id\) \{\r?\n.*?^\}', pan, re.S | re.M),
+    }
+    for k, mm in fns.items():
+        c.ok(mm is not None, k, f'{k} is read from the real source (the function itself, not a copy)')
+        if mm:
+            c.ok('zoneText(' in mm.group(0), mm.group(0)[:200], f'{k} says the zone through zoneText')
+    node = shutil.which('node')
+    if not all(fns.values()):
+        return
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the fall back was not run')
+        return
+    script = r"""
+const fs = require('fs'), path = require('path');
+const root = process.cwd();
+const rd = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, '');
+(async () => {
+  const url = f => 'file:///' + path.join(root, f).replace(/\\/g, '/');
+  const st = await import(url('modules/data/state.js'));
+  const M = await import(url('modules/data/model.js'));
+  const { TX } = await import(url('modules/data/texts.js'));
+  const out = { phrase: {}, got: {} };
+  const grab = (src, re) => src.match(re)[0].replace(/^export /, '');
+  const cov = grab(rd('modules/data/covtable.js'), /^const zoneName = .*;$/m);
+  const ead = grab(rd('modules/data/ead.js'), /^const zoneLabel = .*;$/m);
+  const nameOf = grab(rd('modules/data/countries.js'), /^export function nameOf\(id\) \{\n[\s\S]*?^\}/m);
+  const itemName = grab(rd('modules/data/panels.js'), /^export function itemName\(set, id\) \{\n[\s\S]*?^\}/m);
+  for (const lang of ['fr', 'en', 'de', 'es']) {
+    const idx = ['fr', 'en', 'de', 'es'].indexOf(lang);
+    st.setState({
+      ctx: { lang: () => lang, t: (row, v) => String(Array.isArray(row) ? row[idx] ?? row[0] : row).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m) },
+      d: { zones: [{ id: 'fr', names: ['France', 'France', 'Frankreich', 'Francia'] }] },
+      outlines: { ol: { name: ['Contour', 'Outline', 'Umriss', 'Contorno'] } },
+    });
+    const run = (src, name, args) => new Function('M', 'S', 'li', 'tt', 'zoneText', 'return (() => {' + src + '\nreturn ' + name + ';})()')(M, st.S, st.li, st.tt, st.zoneText)(...args);
+    const r = {};
+    for (const code of ['zz', 'ZZ-9', '{n}', '<b>']) {
+      r[code] = [run(cov, 'zoneName', [code]), run(ead, 'zoneLabel', [code]), run(nameOf, 'nameOf', [code]), run(itemName, 'itemName', ['base', code])];
+    }
+    r.known = [run(cov, 'zoneName', ['fr']), run(ead, 'zoneLabel', ['fr']), run(nameOf, 'nameOf', ['fr']), run(itemName, 'itemName', ['base', 'fr'])];
+    r.outline = run(nameOf, 'nameOf', ['ol']);
+    r.text = st.tt(TX.zoneUnnamed, { code: 'zz' });
+    out.got[lang] = r;
+  }
+  console.log(JSON.stringify(out));
+})().catch(e => { console.log(JSON.stringify({ error: String(e && e.stack || e).slice(0, 600) })); });
+"""
+    r = subprocess.run([node, '-'], input=script.encode('utf-8'), cwd=str(c.root), capture_output=True, timeout=60)
+    out = r.stdout.decode('utf-8', 'replace').strip()
+    got = json.loads(out.splitlines()[-1]) if r.returncode == 0 and out else {'error': r.stderr.decode('utf-8', 'replace')[:400]}
+    c.ok('error' not in got, str(got.get('error')), 'the four places run under Node with the real state.js and model.js')
+    if 'error' in got:
+        return
+    words = {'fr': 'zone sans nom', 'en': 'unnamed zone', 'de': 'Zone ohne Namen', 'es': 'zona sin nombre'}
+    names = {'fr': 'France', 'en': 'France', 'de': 'Frankreich', 'es': 'Francia'}
+    outl = {'fr': 'Contour', 'en': 'Outline', 'de': 'Umriss', 'es': 'Contorno'}
+    for lang, w in words.items():
+        g = got['got'][lang]
+        for code in ('zz', 'ZZ-9', '{n}', '<b>'):
+            c.eq(g[code], [f'{w} ({code})'] * 4, f'{lang}: an unknown zone is said « {w} ({{code}}) » by the four places, the code as it is (a datum)', what=f'{lang} {code}')
+        c.eq(g['known'], [names[lang]] * 4, f'{lang}: a zone with a name is said by its name', what=f'{lang} known')
+        c.eq(g['outline'], outl[lang], f'{lang}: nameOf still prefers the name of the outline to the fall back', what=f'{lang} outline')
+        c.eq(g['text'], f'{w} (zz)', f'{lang}: the text of TX.zoneUnnamed filled with a code', what=f'{lang} text')
