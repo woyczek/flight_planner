@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SOG Pilote",
+  "mainBinaryName": "sog-pilote",
+  "version": "0.1.0",
+  "identifier": "org.sogvirtual.flightplanner",
+  "build": {
+    "frontendDist": "../web"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "title": "SOG Pilote",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 360,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Utility",
+    "shortDescription": "SOG Pilote",
+    "longDescription": "The Pilot application of the SO Group Virtual suite. No data is bundled."
+  }
+}
