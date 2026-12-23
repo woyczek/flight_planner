@@ -23901,3 +23901,30 @@ def k2927(c):
         c.wait(300)
         c.shot(f'K2927_{c.design}_{c.width}_{c.lang}_ferme.png')
     c.check_errors()
+
+
+@case('K2932', 'Fuel, a level above the DECLARED ceiling: touching the result bar « Pas de devis : au-dessus du plafond… », from the step Result, leads to the step Flight, '
+      'its Level field in the middle of the screen and taken; the cause stays said once (no second sentence under the field)', 'K', tags=('fuel',),
+      designs=('standard',), langs4=False,
+      rule='the ergonomist (23 Dec 2026), a complement of K2858: a cause said at steps 2 to 5 must have its path; invented sheet XT02 (ceiling 25 000 ft), LFXC → LFXD')
+def k2932(c):
+    fu_clock(c)
+    docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT02.json', _K2756_SHEET, 'document'] for d in k8_docs(30000)]
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'XT02'
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-overceil]')", timeout=15000, what='the result bar says why there is no quote')
+    to_step(c, 3)
+    c.wait(400)
+    c.page.click('[data-module=fuel] [data-overceil]')
+    c.until("() => { const i = document.querySelector('[data-module=fuel] input[data-k=fl]'); return !!i && document.activeElement === i && window.__t.shown(i) }",
+            timeout=5000, what='the Level field of the step Flight is shown and taken (red before: the bar led nowhere)')
+    c.ok(c.js("() => { const s = document.querySelector('[data-module=fuel] section.fu-step[data-s=\"0\"]'); return !!s && !s.hidden }"), '', 'the step Flight is shown')
+    n = c.js("() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' '); const M = document.querySelector('[data-module=fuel]');"
+             " return [...M.querySelectorAll('*')].filter(e => window.__t.shown(e) && [...e.childNodes].some(t => t.nodeType === 3 && /plafond du C30J/.test(n(t.textContent)))).length }")
+    c.eq(n, 1, 'the cause still said once, in the bar: no second sentence under the field', what='sentences')
+    if c.width == 390:
+        c.wait(300)
+        c.shot(f'K2932_{c.design}_{c.width}_{c.lang}_niveau.png')
+    c.check_errors()

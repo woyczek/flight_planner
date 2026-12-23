@@ -1899,6 +1899,7 @@ ${AWX.CSS}
 @media (max-width:599px){[data-module="fuel"] .fu-mpane{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:70vh}} /* téléphone : le volet en bas de l'écran */
 [data-module="fuel"] .fu-linkbtn{min-height:var(--sog-touch,44px);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer}
 [data-module="fuel"] .fu-linkbtn:is(:hover,:focus,:active,:disabled){background:none;box-shadow:none;border:0}
+[data-module="fuel"] .fu-linkbtn[data-overceil]{color:var(--sog-warn);text-align:start} /* K2932 : la barre garde l'encre de sa cause, soulignée : un toucher mène au champ Niveau */
 [data-module="fuel"] .fu-pt{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
 [data-module="fuel"] .fu-ptid{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 [data-module="fuel"] .fu-ptid small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -8533,8 +8534,9 @@ function refresh(now = false) {
   res.parentElement.toggleAttribute('data-overcap', !!LD?.v.result?.overCap);
   // résultat collant (SOG-0048) ; sans base, pas de barre (lot B) ; sans aéronef non plus (le champ le dit)
   res.parentElement.hidden = !q && (nb || !sheet);
-  // l'ergonome, 22 déc. 2026 : rien de choisi, rien de dit ; sinon UNE ligne « Pas de devis : {cause courte} », sans bouton (le geste est sur la ligne de l'aéronef)
-  if (!q) res.innerHTML = nb || !sheet ? '' : C.overCeil ? `<span class="f-warn" data-overceil>${esc(CEIL.overLine(C, C.levelFt, ceilType(C), tt))}</span>` : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc, true) || SG
+  // l'ergonome, 22 déc. 2026 : rien de choisi, rien de dit ; sinon UNE ligne « Pas de devis : {cause courte} », sans bouton (le geste est sur la ligne de l'aéronef) ;
+  // K2932 : au-dessus du plafond, la ligne elle-même mène au champ Niveau de l'étape Vol (une cause dite aux étapes 2 à 5 a son chemin)
+  if (!q) res.innerHTML = nb || !sheet ? '' : C.overCeil ? `<button type="button" class="fu-linkbtn f-warn" data-do="rgolevel" data-overceil>${esc(CEIL.overLine(C, C.levelFt, ceilType(C), tt))}</button>` : SG.gapHtml(C, 'quote', tt, S, maintenanceLink, esc, true) || SG
     .noSheetHtml(C, tt, S, esc) ||
     `<span class="f-warn" data-nodistance>${esc(tt(SG.TX.quoteNoDistance))}</span>`;
   else if (!q.hasFuel) res.innerHTML = SG.html(SG.say(C, 'quote', tt, S, maintenanceLink, tt(TX.noFuel)), esc,

@@ -787,6 +787,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Map on a phone: the « no base » note steps aside when another note with an action is asked, so « Ouvrir » of a mission message is the one shown (N271).
 - Map, sheet expanded on a phone: the notes grow to 14 em only when they hold the « no base » block, so the touch under « Caler à la main » opens again (K2420).
 - Map: the note « no aeronautical base » on a phone is said once per mount again, so coming back to the Map says it (D5b).
+- **Fuel: above the declared ceiling, touching the result bar « Pas de devis : … » leads to the Level field of the Flight step**, the cause still said once (K2932).
 - **Fuel: in the level decision the curve stops at the calculated climb limit, now named on the chart, and a tinted band goes from it to the declared ceiling**, where the plan's diamonds stay and a tap still picks a level; the name replaces the amber line under Level (K2859).
 - **Fuel: a point of the route list that is an aerodrome the base says closed says « fermé » on its line**, the nature and the word read from AeroDB (natureOf, natureWord), nothing copied (K2927).
 - **Fuel mounted before the trigram is set hears the current flight written under it by another module**: the watch follows frame-owner, and with no record the base is Fuel's empty flight, never written back over the incoming one (K2924).
