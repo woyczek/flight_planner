@@ -31,12 +31,12 @@ import {
 
 export const TX = {
   head: ['Exporter', 'Export', 'Exportieren', 'Exportar'],
-  // au niveau 3, le nom du format peut paraître (l'ergonome, 23/12) ; deux boutons qui ne se ressemblent pas
+  // au niveau 3, le nom du format peut paraître (l'ergonome, 23/12) : deux fichiers relus, deux libellés parallèles, seul le format change
   yaml: ['Exporter le fichier de mission (YAML)', 'Export the mission file (YAML)', 'Missionsdatei exportieren (YAML)',
     'Exportar el archivo de misión (YAML)'
   ],
-  md: ['Exporter le texte de la mission (Markdown)', 'Export the mission text (Markdown)', 'Missionstext exportieren (Markdown)',
-    'Exportar el texto de la misión (Markdown)'
+  md: ['Exporter le fichier de mission (Markdown)', 'Export the mission file (Markdown)', 'Missionsdatei exportieren (Markdown)',
+    'Exportar el archivo de misión (Markdown)'
   ],
   drawersRefused: ['Cette mission à tiroirs n’est pas exportée : son contenu se découvre en vol.',
     'This mission with drawers is not exported: its content is discovered in flight.',

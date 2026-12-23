@@ -2,7 +2,7 @@
 // [data-actslot] de la rangée des actions (comme « Affecter… ») :
 //   · « Télécharger la fiche » (le PDF), au niveau Courant et au-delà : un fichier que personne ne relit, son contenu est EXACTEMENT ce
 //     que la fiche montre à cet instant — la vue de la fiche (drawers_run.js sees : pilotView du lecteur), jamais le document lu ;
-//   · « Exporter le fichier de mission (YAML) », « Exporter le texte de la mission (Markdown) », au niveau 3 seulement : des fichiers
+//   · « Exporter le fichier de mission (YAML) », « Exporter le fichier de mission (Markdown) », au niveau 3 seulement : des fichiers
 //     que l'atelier RELIT ; ils donnent le fichier COMPLET (un fichier amputé qui a l'air d'une mission est un piège).
 // Une mission qui porte un champ découvert en vol (export.js IN_FLIGHT : les tiroirs) n'offre aucun fichier ; au niveau 3 c'est DIT
 // (« Cette mission à tiroirs n'est pas exportée : son contenu se découvre en vol. ») ; au niveau Courant rien n'est dit, la phrase
