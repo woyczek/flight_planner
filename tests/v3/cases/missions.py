@@ -5742,8 +5742,10 @@ def n89(c):
     # the note's text then its action (the log keeps the whole textContent of the note): B1, « Annuler » undoes the « Affecter »
     c.ok(fmt('done', p='ABC', m='X-905A', t='20:00Z') + fmt('undo') in [norm(n) for n in c.note_log()], c.note_log()[-2:],
          'the notification « ABC est affecté à X-905A, décollage 20:00Z. », with its action « Annuler »')
-    c.ok(c.js(f"['pilot', 'callsign', 'date', 'time', 'registration'].every(k => document.querySelector('{_AS_BOX} [data-as=' + k + ']').value === '')")
-         and c.js(f"document.querySelector('{_AS_BOX} [data-as=type]').value") == 'EC25', '', 'the fields are emptied, the type stays')
+    # L4 (the ergonomist, 23/12): the form is pre-filled for the wingman — Pilote emptied, the next callsign, date, time and type kept
+    got = c.js(f"['pilot', 'callsign', 'date', 'time', 'type', 'registration'].map(k => document.querySelector('{_AS_BOX} [data-as=' + k + ']').value)")
+    c.eq(got, ['', 'TEST32', today, '20:00', 'EC25', ''], 'the wingman: Pilote emptied, the next callsign, date, time and type kept',
+         what='the form after « Affecter »')
     c.shot(f'N89_{c.design}_{c.width}_{c.lang}_list.png')
     # XYZ, then « Retirer » ABC
     fill(pilot='XYZ', callsign='TEST32', date=today, time='20:02')

@@ -306,7 +306,9 @@
     '.ms-asbar'));
   const top = [...box().children].filter(e => !e.matches('datalist,h2,.ms-asbar'));
   const items = [...top.flatMap(e => e.matches('.ms-asfields') ? [...e.children] : [e])];
-  ck('sept éléments au plus sous le titre (champs, liste, conflit, actions)', items.length <= 7, items.map(e => e.className));
+  ck('sept éléments au plus sous le titre (champs, liste, conflit, actions), et les deux cases de L4 (l\'ergonome, 23/12) décochées',
+    items.filter(e => !e.matches('.ms-ascheck')).length <= 7 && qa('.ms-ascheck input:checked').length === 0 && qa('.ms-ascheck')
+    .length === 2, items.map(e => e.className));
   ck('les quatre champs dans l\'ordre de la maquette : Pilote, Indicatif, Décollage (UTC), Aéronef', J(qa('.ms-asfields > .f-field > span')
     .map(e => e.textContent)) === J(['Pilote', 'Indicatif', 'Décollage (UTC)', 'Aéronef']));
   ck('RETOUCHE 1 : aucune ligne d\'aide sous un champ — chaque champ n\'a que son nom et sa saisie ; l\'immatriculation dit « (facultative) » DANS le champ',
@@ -382,8 +384,10 @@
   ck('la liste : « Affectations de cette mission », une ligne « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST » et « Retirer »', text(
       '[data-as-list] h3') === 'Affectations de cette mission' && qa('[data-as-line]').length === 1 && text('[data-as-line] span') ===
     'ABC · TEST31 · décollage 20:00Z · EC25 F-TEST' && text('[data-as-remove]') === 'Retirer', text('[data-as-list]'));
-  ck('les champs se vident, le type reste ; plus de ligne d\'état', ['pilot', 'callsign', 'date', 'time', 'registration'].every(k => q(
-    `[data-as="${k}"]`).value === '') && q('[data-as="type"]').value === 'EC25' && !q('[data-as-taken]'));
+  ck('L4 l\'ailier : Pilote et immatriculation vidés, l\'indicatif suivant proposé (TEST32), la date, l\'heure et le type gardés ; plus de ligne d\'état',
+    ['pilot', 'registration'].every(k => q(`[data-as="${k}"]`).value === '') && q('[data-as="callsign"]').value === 'TEST32' && q(
+      '[data-as="date"]').value === TODAY && q('[data-as="time"]').value === '20:00' && q('[data-as="type"]').value === 'EC25' && !q(
+      '[data-as-taken]'), ['pilot', 'callsign', 'date', 'time', 'type'].map(k => q(`[data-as="${k}"]`).value));
   // la même clé : mise à jour
   fill({
     pilot: 'ABC',
@@ -692,7 +696,8 @@
     type: 'EC25'
   });
   await go(cf);
-  ck('L3 : après « Affecter », les champs se vident (le type reste) : sans date, plus de liste', !q('[data-as-free-list]'));
+  ck('L4 : après « Affecter », Pilote vidé, la date et l\'heure gardées (l\'ailier)', q('[data-as="pilot"]').value === '' && q(
+    '[data-as="date"]').value === '2026-12-21' && q('[data-as="time"]').value === '19:00');
   setWhen('2026-12-21', '19:00');
   await readyFree();
   const abcNote = cf.opts;
@@ -762,6 +767,116 @@
   ck('« Annuler » après un changement d\'ailleurs : rien n\'est écrit, une note « warn » le dit', cf.puts.length === puts1 && J(cf.notes
       .at(-1)) === J(['warn', 'Cette affectation a changé depuis : rien n\'a été écrit.']) && abcLine().callsign === 'TEST77', cf.notes
     .at(-1));
+  DV.stop();
+  stage.innerHTML = '';
+
+  // ---- 7. SOG-0826 L4 : l'astreinte et le convoyage (les décisions de l'ergonome du 23/12)
+  const c7 = fakeCtx({
+      docs: {
+        [P]: index(),
+        'pilot/ABC/a.json': {},
+        'pilot/XYZ/a.json': {}
+      }
+    }),
+    click = sel => q(sel).click(),
+    group = sel => q(sel)?.closest('.f-field,.ms-ascheck');
+  mount(c7);
+  btn().click();
+  await until(() => !!box() && !!q('#asPilots option'));
+  click('[data-as="standby"]');
+  await until(() => !!q('[data-as="notice"]'));
+  ck('L4 astreinte cochée : la case JUSTE AU-DESSUS du décollage, qui devient « Prêt à (UTC) » ; Préavis puis Fin JUSTE EN DESSOUS ; la case garde le focus',
+    group('[data-as="standby"]').nextElementSibling === group('[data-as="date"]') && text('[data-as="date"]', ) === '' && group(
+      '[data-as="date"]').querySelector('span').textContent === 'Prêt à (UTC)' && group('[data-as="date"]').nextElementSibling ===
+    group('[data-as="notice"]') && group('[data-as="notice"]').nextElementSibling === group('[data-as="end"]') && document
+    .activeElement === q('[data-as="standby"]'), qa('.ms-asfields > *').map(e => e.className));
+  fill({
+    pilot: 'XYZ',
+    callsign: 'SOG901',
+    date: TODAY,
+    time: '20:00',
+    notice: '30',
+    end: '02:00'
+  });
+  ck('L4 : une fin plus tôt que « prêt » est lue le lendemain, et le champ le DIT (« le lendemain » à côté de l\'heure)', text(
+    '[data-as-shift="end"]') === 'le lendemain');
+  fill({
+    end: '23:00'
+  });
+  ck('L4 : une fin plus tard que « prêt » : rien n\'est dit', text('[data-as-shift="end"]') === '');
+  fill({
+    end: ''
+  });
+  await go(c7);
+  ck('L4 : une fin vide est refusée par « Affecter », qui dit pourquoi AU CHAMP (note « warn », le champ marqué et sous le doigt) ; rien n\'est écrit',
+    J(c7.notes.at(-1)) === J(['warn', 'Fin de l’astreinte : une heure UTC.']) && q('[data-as="end"]').getAttribute('aria-invalid') ===
+    'true' && document.activeElement === q('[data-as="end"]') && c7.puts.length === 0, c7.notes.at(-1));
+  fill({
+    end: '23:00'
+  });
+  ck('L4 : le champ retouché n\'est plus marqué', !q('[data-as="end"]').hasAttribute('aria-invalid'));
+  click('[data-as="ferry"]');
+  await until(() => !!q('[data-as="ferryFrom"]'));
+  const fromIn = q('[data-as="ferryFrom"]');
+  ck('L4 convoyage coché (l\'astreinte reste cochée, indépendante) : sous l\'Aéronef, le départ est LE champ de terrain commun (combobox, sa ligne de nom, sa liste), puis son décollage, puis Convoyeur (la liste des pilotes)',
+    q('[data-as="standby"]').checked && q('[data-as="notice"]').value === '30' && group('[data-as="registration"]')
+    .nextElementSibling === group('[data-as="ferry"]') && group('[data-as="ferry"]').nextElementSibling === q('[data-as-ferry]') &&
+    fromIn.getAttribute('role') === 'combobox' && fromIn.getAttribute('aria-controls') === 'as-adsug' && !!q(
+      '[data-as-ferry] [data-adline="asferry"]') && !!q('#as-adsug[data-adsug]') && q('[data-as="ferryPilot"]').getAttribute(
+      'list') === 'asPilots', qa('.ms-asfields > *').map(e => e.className));
+  fill({
+    ferryFrom: 'lfxc',
+    ferryTime: '21:00',
+    ferryPilot: 'ABC'
+  });
+  ck('L4 : un convoyage plus tard que la mission est lu la veille, et le champ le DIT (« la veille »)', text('[data-as-shift="ferry"]') ===
+    'la veille');
+  ck('L4 : le Convoyeur a la ligne d\'état de Pilote (ABC, déjà sur X-901A ce jour-là)', text('[data-as-ftaken]') ===
+    'ABC est déjà affecté à X-901A à 19:40Z.' && q('[data-as-ftaken]').previousElementSibling === group('[data-as="ferryPilot"]'),
+    text('[data-as-ftaken]'));
+  fill({
+    ferryTime: '15:00'
+  });
+  ck('L4 : un convoyage plus tôt que la mission : rien n\'est dit', text('[data-as-shift="ferry"]') === '');
+  await go(c7);
+  const d7 = c7.store.get(P),
+    xyz = d7.assignments.find(l => l.mission === ID && l.pilot === 'XYZ'),
+    abcC = d7.assignments.find(l => l.mission === ID && l.pilot === 'ABC');
+  ck('L4 « Affecter » : la ligne de XYZ (astreinte + convoyage) et celle du convoyeur ABC, écrites en UNE écriture', c7.puts.length === 1 &&
+    J(xyz?.alert) === J({
+      ready_at_utc: `${TODAY}T20:00:00.000Z`,
+      aerodrome: 'XTST',
+      notice_min: 30,
+      window_end_utc: `${TODAY}T23:00:00.000Z`
+    }) && J(xyz?.ferry) === J({
+      from: 'LFXC',
+      to: 'XTST',
+      takeoff: `${TODAY}T15:00:00.000Z`,
+      pilot: 'ABC'
+    }) && abcC?.role === 'convoyage' && abcC.for_pilot === 'XYZ', d7.assignments);
+  ck('L4 l\'ailier : l\'indicatif suivant (SOG902), les deux cases décochées, leurs champs partis', q('[data-as="callsign"]').value ===
+    'SOG902' && !q('[data-as="standby"]').checked && !q('[data-as="ferry"]').checked && !q('[data-as="notice"]') && !q(
+      '[data-as-ferry]'));
+  ck('L4 la liste : « ABC · convoyage pour XYZ · … »', qa('[data-as-line] span').some(e => e.textContent.replace(/\s+/g, ' ')
+    .startsWith('ABC · convoyage pour XYZ')), qa('[data-as-line] span').map(e => e.textContent));
+  fill({
+    pilot: 'XYZ'
+  });
+  ck('L4 la ligne d\'état d\'une astreinte : « XYZ est en astreinte pour X-905A de 20:00Z à 23:00Z. »', text('[data-as-taken]') ===
+    'XYZ est en astreinte pour X-905A de 20:00Z à 23:00Z.', text('[data-as-taken]'));
+  fill({
+    pilot: 'ABC'
+  });
+  ck('L4 la ligne d\'état d\'un convoyage : « ABC est en convoyage pour X-905A à 15:00Z. », après sa mission de 19:40Z dans l\'ordre des heures',
+    J(qa('[data-as-taken] p').map(e => e.textContent)) === J(['ABC est en convoyage pour X-905A à 15:00Z.',
+      'ABC est déjà affecté à X-901A à 19:40Z.'
+    ]), qa('[data-as-taken] p').map(e => e.textContent));
+  const puts7 = c7.puts.length;
+  c7.opts.action.run();
+  await until(() => c7.puts.length > puts7);
+  await sleep(30);
+  ck('L4 « Annuler » : les deux lignes ôtées d\'un coup, le fichier tel qu\'avant', J(c7.store.get(P).assignments) === J(index()
+    .assignments), c7.store.get(P).assignments);
   DV.stop();
   stage.innerHTML = '';
 

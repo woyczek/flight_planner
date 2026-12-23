@@ -20,9 +20,18 @@
 //     mission (assign.js busyOn). Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
 //   · « Retirer » écrit tout de suite ; sa notification offre « Annuler », qui remet la ligne telle qu'elle était (assign.js restored),
 //     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ;
-//   · sous le champ Pilote, une ligne d'état par mission que ce pilote a déjà CE jour-là (toute mission, par heure) : « {TRI} est déjà
-//     affecté à {mission} à {heure}. », en encre ordinaire (le choix B1 de l'ergonome, 23/12 : elle remplace l'avertissement « à moins
-//     de deux heures », dans « À trancher » de l'utilisateur) ; « Affecter » écrit au premier geste, sa note offre « Annuler » ;
+//   · sous le champ Pilote, une ligne d'état par occupation de ce pilote CE jour-là (occupationsOf de assigned.js, par heure) : « {TRI}
+//     est déjà affecté à {mission} à {heure}. », « … est en astreinte pour {mission} de {a} à {b}. », « … est en convoyage pour
+//     {mission} à {heure}. », en encre ordinaire (B1 puis L4, l'ergonome, 23/12) ; « Affecter » écrit au premier geste, sa note offre
+//     « Annuler » ;
+//   · SOG-0826 L4 (l'ergonome, 23/12 : l'effet d'un geste se voit là où est le doigt) : la case « Astreinte » juste AU-DESSUS du
+//     décollage, qui devient « Prêt à (UTC) » ; « Préavis (minutes) » et « Fin de l'astreinte (UTC) » juste SOUS lui, « le lendemain »
+//     dit à côté d'une fin plus tôt que « prêt ». Après l'Aéronef, la case « Convoyage avant la mission » : son départ (LE champ de
+//     terrain de la suite, frame/lib/ad_field.js, celui de Carburant et de l'atelier), son décollage (« la veille » dit à côté d'une heure
+//     plus tardive que la mission), son convoyeur (le même champ que Pilote, la même ligne d'état dessous) ; les deux cases sont
+//     indépendantes. Un champ refusé est dit par la note « warn » ET marqué au champ (aria-invalid, le focus y va) ;
+//   · après « Affecter », le formulaire est pré-rempli pour l'ailier : l'équipe, le type, la date et l'heure gardés, l'indicatif suivant
+//     proposé (assign.js nextCallsign, jamais imposé), Pilote vidé ;
 // Celui qui affecte ne voit de la mission que sa partie VISIBLE (pilotView, mine: false) : rien d'un tiroir n'entre dans le formulaire
 // ni dans la ligne écrite (titre, terrain de départ, types de la mission).
 //
@@ -37,6 +46,12 @@ import {
   pilotView
 } from '../../frame/lib/mission.js'; // la partie visible de la mission (SOG-0448) : la règle du lecteur, écrite une fois
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+import {
+  createAdField
+} from '../../frame/lib/ad_field.js'; // L4 : le départ du convoyage, LE champ de terrain de la suite (Carburant, l'atelier)
+import {
+  occupationsOf
+} from './assigned.js'; // L4 : ce qui occupe un pilote, une seule fonction (la Semaine de Coordination la lit aussi)
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 import {
   isoWeek
@@ -66,6 +81,25 @@ export const TX = {
   taken: ['{p} est déjà affecté à {m} à {t}.', '{p} is already assigned to {m} at {t}.', '{p} ist bereits {m} um {t} zugewiesen.',
     '{p} ya está asignado a {m} a las {t}.'
   ],
+  // SOG-0826 L4 : la ligne d'état d'une astreinte ({a}, {b} : « 19:00Z ») et d'un convoyage
+  takenStandby: ['{p} est en astreinte pour {m} de {a} à {b}.', '{p} is on standby for {m} from {a} to {b}.',
+    '{p} ist für {m} von {a} bis {b} in Bereitschaft.', '{p} está de guardia para {m} de {a} a {b}.'
+  ],
+  takenFerry: ['{p} est en convoyage pour {m} à {t}.', '{p} is ferrying for {m} at {t}.', '{p} ist um {t} auf Überführung für {m}.',
+    '{p} está en traslado para {m} a las {t}.'
+  ],
+  // L4 : l'astreinte (la case juste au-dessus du décollage, qui devient l'heure où le pilote est prêt) et le convoyage d'avant
+  standby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
+  ready: ['Prêt à (UTC)', 'Ready at (UTC)', 'Bereit um (UTC)', 'Listo a las (UTC)'],
+  notice: ['Préavis (minutes)', 'Notice (minutes)', 'Vorlaufzeit (Minuten)', 'Preaviso (minutos)'],
+  end: ['Fin de l’astreinte (UTC)', 'End of standby (UTC)', 'Ende der Bereitschaft (UTC)', 'Fin de la guardia (UTC)'],
+  nextDay: ['le lendemain', 'the next day', 'am Folgetag', 'al día siguiente'],
+  ferry: ['Convoyage avant la mission', 'Ferry flight before the mission', 'Überführung vor der Mission', 'Traslado antes de la misión'],
+  ferryFrom: ['Départ du convoyage', 'Ferry departure', 'Abflugort der Überführung', 'Salida del traslado'],
+  ferryTime: ['Décollage du convoyage (UTC)', 'Ferry take-off (UTC)', 'Start der Überführung (UTC)', 'Despegue del traslado (UTC)'],
+  ferryPilot: ['Convoyeur', 'Ferry pilot', 'Überführungspilot', 'Piloto del traslado'],
+  prevDay: ['la veille', 'the day before', 'am Vortag', 'el día anterior'],
+  lineFerry: ['convoyage pour {p}', 'ferry for {p}', 'Überführung für {p}', 'traslado para {p}'],
   // les notifications flottantes
   done: ['{p} est affecté à {m}, décollage {t}.', '{p} is assigned to {m}, take-off {t}.', '{p} ist {m} zugewiesen, Start {t}.',
     '{p} está asignado a {m}, despegue {t}.'
@@ -89,6 +123,26 @@ export const TX = {
   ],
   badRegistration: ['Immatriculation : jusqu\'à 10 lettres, chiffres ou tirets.', 'Registration: up to 10 letters, digits or hyphens.',
     'Kennzeichen: bis zu 10 Buchstaben, Ziffern oder Bindestriche.', 'Matrícula: hasta 10 letras, cifras o guiones.'
+  ],
+  badNotice: ['Préavis : de 0 à 240 minutes.', 'Notice: 0 to 240 minutes.', 'Vorlaufzeit: 0 bis 240 Minuten.',
+    'Preaviso: de 0 a 240 minutos.'
+  ],
+  badEnd: ['Fin de l’astreinte : une heure UTC.', 'End of standby: a UTC time.', 'Ende der Bereitschaft: eine UTC-Uhrzeit.',
+    'Fin de la guardia: una hora UTC.'
+  ],
+  badFerryFrom: ['Départ du convoyage : le code OACI d’un terrain.', 'Ferry departure: the ICAO code of an aerodrome.',
+    'Abflugort der Überführung: der ICAO-Code eines Flugplatzes.', 'Salida del traslado: el código OACI de un aeródromo.'
+  ],
+  badFerryTime: ['Décollage du convoyage : une heure UTC.', 'Ferry take-off: a UTC time.', 'Start der Überführung: eine UTC-Uhrzeit.',
+    'Despegue del traslado: una hora UTC.'
+  ],
+  badFerryPilot: ['Convoyeur : un trigramme de trois lettres.', 'Ferry pilot: a trigram of three letters.',
+    'Überführungspilot: ein Trigramm aus drei Buchstaben.', 'Piloto del traslado: un trigrama de tres letras.'
+  ],
+  badFerryTo: ['Convoyage : la mission n’a pas de terrain de départ où mener l’aéronef.',
+    'Ferry flight: the mission has no departure aerodrome to take the aircraft to.',
+    'Überführung: Die Mission hat keinen Startflugplatz, zu dem das Luftfahrzeug gebracht werden kann.',
+    'Traslado: la misión no tiene aeródromo de salida al que llevar la aeronave.'
   ],
   // le fichier ne se réécrit pas (une notification « err ») : rien n'est écrit
   badFile: ['Le fichier des affectations est illisible : rien n\'a été écrit.',
@@ -170,10 +224,19 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-asfnote{color:var(--sog-muted)}
 [data-module="missions"] .ms-astaken{grid-column:1/-1;margin:-4px 0 8px}
 [data-module="missions"] .ms-astaken>p{margin:0}
+[data-module="missions"] .ms-ascheck{grid-column:1/-1;margin:0 0 4px}
+[data-module="missions"] .ms-asday{flex:1 1 auto;align-self:center;white-space:nowrap} /* « le lendemain », « la veille » : à côté de l'heure */
+[data-module="missions"] .ms-asferry{grid-column:1/-1;position:relative;display:grid;min-width:0} /* la liste des terrains s'y pose */
+[data-module="missions"] .ms-asferry .ms-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* la ligne de nom du champ commun, hauteur réservée */
+[data-module="missions"] .ms-asferry .ms-adname[data-state="unknown"]{font-style:italic}
+[data-module="missions"] .ms-asferry .ms-adsug{position:absolute;left:0;right:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;background:var(--sog-surface,#fff);border:1px solid var(--sog-border,#ccc);box-shadow:var(--sog-shadow)}
+[data-module="missions"] .ms-asferry .ms-adsug[hidden]{display:none}
+[data-module="missions"] .ms-asferry .ms-adsug .fu-sugitem{display:block;width:100%;min-height:var(--sog-touch, 44px);text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
+[data-module="missions"] .ms-asferry .ms-adsug .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
 @container (min-width: 850px){
   [data-module="missions"] [data-pane="mission"].ms-sheet[data-assigning] .ms-first{display:block}
   [data-module="missions"] .ms-asfields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  [data-module="missions"] .ms-asfields>.f-field:last-child{grid-column:1/-1} /* l'Aéronef sur toute la largeur : « immatriculation (facultative) » entière */
+  [data-module="missions"] .ms-asfields>[data-as-aircraft]{grid-column:1/-1} /* l'Aéronef sur toute la largeur : « immatriculation (facultative) » entière */
 }`;
 const esc = globalThis.FrameEsc,
   PATH = 'missions/affectations.json', // le seul document écrit
@@ -188,7 +251,18 @@ const BAD = {
   callsign: TX.badCallsign,
   takeoff: TX.badTakeoff,
   type: TX.badType,
-  registration: TX.badRegistration
+  registration: TX.badRegistration,
+  notice: TX.badNotice,
+  end: TX.badEnd,
+  ferryFrom: TX.badFerryFrom,
+  ferryTime: TX.badFerryTime,
+  ferryPilot: TX.badFerryPilot,
+  ferryTo: TX.badFerryTo
+};
+// le champ d'un refus : marqué (aria-invalid) et le focus y va (l'ergonome, L4 : « dit pourquoi au champ ») ; ferryTo : le départ
+const AT = {
+  takeoff: 'date',
+  ferryTo: 'ferryFrom'
 };
 let W = null; // le formulaire d'une fiche : une à la fois
 
@@ -218,6 +292,7 @@ function visibleOf(id, mission) {
 /** La fiche se ferme ou le module se démonte : le bouton et le formulaire retirés, la fiche rendue à elle-même. */
 export function stop() {
   if (!W) return;
+  W.ad?.stop();
   W.btn?.remove();
   W.box?.remove();
   W.sheet?.removeAttribute('data-assigning');
@@ -285,7 +360,15 @@ function readForm(box) {
     time: v('time'),
     type: v('type'),
     registration: v('registration'),
-    team: v('team')
+    team: v('team'),
+    // L4 : une case cochée se lit « on » ; ses champs ne sont lus que s'ils sont à l'écran
+    standby: box?.querySelector('[data-as="standby"]')?.checked ? 'on' : '',
+    notice: v('notice'),
+    end: v('end'),
+    ferry: box?.querySelector('[data-as="ferry"]')?.checked ? 'on' : '',
+    ferryFrom: v('ferryFrom'),
+    ferryTime: v('ferryTime'),
+    ferryPilot: v('ferryPilot')
   };
 }
 
@@ -299,7 +382,32 @@ const fresh = (w, keepType = null) => ({
   }),
   type: keepType ?? w.mission.types[0] ?? '',
   registration: '',
-  team: ''
+  team: '',
+  ...OFF
+});
+
+/** Les cases de L4 décochées et leurs champs vides (à l'ouverture, et pour l'ailier). */
+const OFF = Object.freeze({
+  standby: '',
+  notice: '',
+  end: '',
+  ferry: '',
+  ferryFrom: '',
+  ferryTime: '',
+  ferryPilot: ''
+});
+
+/** Le formulaire pré-rempli pour l'ailier après « Affecter » (l'ergonome, L4) : l'équipe, le type, la date et l'heure gardés,
+ *  l'indicatif suivant proposé quand le précédent finit par un nombre (sinon vide), Pilote vidé, les cases décochées. */
+const wingman = (form, v) => ({
+  pilot: '',
+  callsign: A.nextCallsign(v.callsign),
+  date: form.date,
+  time: form.time,
+  type: v.type,
+  registration: '',
+  team: v.team || '',
+  ...OFF
 });
 
 /** « Affecter… » touché : le formulaire prend la place de la fiche ; les affectations de la mission et les trigrammes sont lus. */
@@ -322,6 +430,8 @@ function onOpen(e) {
 
 /** Referme le formulaire (« ← Fiche ») : la fiche revient, rien n'est écrit. */
 function close(w) {
+  w.ad?.stop();
+  w.ad = null;
   w.open = false;
   w.box?.remove();
   w.box = null;
@@ -472,28 +582,71 @@ function updateFree(w) {
   ensureWeek(w, v);
 }
 
-/** La ligne d'état sous le champ Pilote (voir l'en-tête) : '' sans pilote lisible, sans date lisible ou sans mission ce jour-là. */
-function takenHtml(w, v) {
+/** Les lignes d'état d'un pilote (voir l'en-tête) : une par occupation qui touche le jour UTC des champs Décollage, par heure ; '' sans
+ *  pilote lisible, sans date lisible ou sans occupation. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). */
+function stateHtml(w, tri, v, attr) {
   const {
     day
   } = whenOf(v),
-    list = Number.isFinite(day) ? A.takenOn(w.idx, v.pilot, day) : [];
-  return list.length ? `<div class="ms-astaken" data-as-taken>${list.map(x => `<p>${esc(w.tt(TX.taken, {
-    p: x.tri,
-    m: x.mission,
-    t: fmtZ(x.takeoff)
-  }))}</p>`).join('')}</div>` : '';
+    me = A.meOf(String(tri || '').trim().toUpperCase()),
+    list = me && Number.isFinite(day) ? occupationsOf(w.idx, {
+      from: day,
+      to: day + DAY
+    })[me] || [] : [],
+    z = ms => fmtZ(new Date(ms).toISOString()),
+    say = o => o.kind === 'standby' ? w.tt(TX.takenStandby, {
+      p: me,
+      m: o.mission,
+      a: z(o.from),
+      b: z(o.to)
+    }) : w.tt(o.kind === 'ferry' ? TX.takenFerry : TX.taken, {
+      p: me,
+      m: o.mission,
+      t: z(o.from)
+    });
+  return list.length ? `<div class="ms-astaken" ${attr}>${list.map(o => `<p>${esc(say(o))}</p>`).join('')}</div>` : '';
 }
 
-/** La ligne d'état redessinée sur place (le pilote ou la date a changé) : les champs ne sont pas touchés. */
+/** La ligne d'état sous le champ Pilote. */
+const takenHtml = (w, v) => stateHtml(w, v.pilot, v, 'data-as-taken');
+
+/** La ligne d'état sous le champ Convoyeur : la même. */
+const ferryTakenHtml = (w, v) => stateHtml(w, v.ferryPilot, v, 'data-as-ftaken');
+
+/** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
 function updateTaken(w) {
   if (!w.box) return;
-  const html = takenHtml(w, readForm(w.box)),
-    old = w.box.querySelector('[data-as-taken]');
-  if (old) {
-    if (html) old.outerHTML = html;
-    else old.remove();
-  } else if (html) w.box.querySelector('[data-as="pilot"]')?.closest('.f-field')?.insertAdjacentHTML('afterend', html);
+  const v = readForm(w.box);
+  for (const [attr, html, field] of [
+      ['data-as-taken', takenHtml(w, v), 'pilot'],
+      ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot']
+    ]) {
+    const old = w.box.querySelector(`[${attr}]`);
+    if (old) {
+      if (html) old.outerHTML = html;
+      else old.remove();
+    } else if (html) w.box.querySelector(`[data-as="${field}"]`)?.closest('.f-field')?.insertAdjacentHTML('afterend', html);
+  }
+}
+
+/** « le lendemain » à côté de la fin de l'astreinte, « la veille » à côté du décollage du convoyage : jamais d'interprétation muette
+ *  (l'ergonome, L4) ; '' quand l'heure tombe du bon côté, ou sans heure lisible. */
+function shiftWord(w, v, which) {
+  const {
+    at
+  } = whenOf(v),
+    r = Number.isFinite(at) ? A.shiftOf(new Date(at).toISOString(), which === 'end' ? v.end : v.ferryTime, which === 'end' ? 1 : -1) :
+    null;
+  return r?.shifted ? w.tt(which === 'end' ? TX.nextDay : TX.prevDay) : '';
+}
+
+/** Les deux mots redessinés sur place. */
+function updateShifts(w) {
+  const v = readForm(w.box);
+  for (const k of ['end', 'ferry']) {
+    const e = w.box?.querySelector(`[data-as-shift="${k}"]`);
+    if (e) e.textContent = shiftWord(w, v, k);
+  }
 }
 
 /** Le choix marqué : la ligne du pilote du champ, et elle seule, aria-pressed. */
@@ -516,16 +669,45 @@ function onInput(e) {
   const w = W,
     k = e.target?.dataset?.as;
   if (!w || !w.box?.contains(e.target)) return;
+  e.target.removeAttribute?.('aria-invalid'); // retouché : le refus n'est plus dit au champ
+
+  // une case de L4 : ses champs s'ouvrent ou se ferment là où est le doigt (le formulaire redessiné, la case garde le focus)
+  if (k === 'standby' || k === 'ferry') {
+    paint(true);
+    return void w.box?.querySelector(`[data-as="${k}"]`)?.focus();
+  }
+  if (k === 'ferryFrom') w.ad?.onInput(e);
   if (k === 'date' || k === 'time') updateFree(w);
-  if (k === 'pilot' || k === 'date') updateTaken(w);
+  if (k === 'pilot' || k === 'date' || k === 'ferryPilot') updateTaken(w);
   if (k === 'pilot') syncPicked(w);
+  if (k === 'date' || k === 'time' || k === 'end' || k === 'ferryTime') updateShifts(w);
 }
 
 /** Le texte d'une affectation listée : « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST ». */
 function lineText(w, l) {
-  return [l.tri, l.callsign, l.takeoff ? w.tt(TX.lineOff, {
+  return [l.tri, l.role === 'convoyage' ? w.tt(TX.lineFerry, {
+    p: l.forPilot
+  }) : l.callsign, l.takeoff ? w.tt(TX.lineOff, {
     t: fmtZ(l.takeoff)
   }) : '', [l.type, l.registration].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+}
+
+/** Les champs de l'astreinte, juste sous « Prêt à (UTC) » : le préavis, la fin et son mot (« le lendemain »). */
+function standbyHtml(w, v) {
+  const tt = w.tt;
+  return `<label class="f-field"><span>${esc(tt(TX.notice))}</span><input data-as="notice" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(v.notice)}"></label>
+    <div class="f-field" role="group" aria-label="${esc(tt(TX.end))}"><span>${esc(tt(TX.end))}</span><div class="ms-asrow"><input type="time" data-as="end" aria-label="${esc(tt(TX.end))}" value="${esc(v.end)}"><span class="ms-asday" data-as-shift="end">${esc(shiftWord(w, v, 'end'))}</span></div></div>`;
+}
+
+/** Les champs du convoyage, juste sous sa case : le départ (le champ de terrain commun, sa ligne de nom et sa liste), le décollage et
+ *  son mot (« la veille »), le convoyeur (le champ de Pilote) et sa ligne d'état. */
+function ferryHtml(w, v) {
+  const tt = w.tt;
+  return `<div class="ms-asferry" data-as-ferry>
+    <label class="f-field"><span>${esc(tt(TX.ferryFrom))}</span><input data-as="ferryFrom" data-k="asferry" value="${esc(v.ferryFrom)}" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="as-adsug"><small class="ms-adname" data-adline="asferry"></small></label><div class="ms-adsug" id="as-adsug" data-adsug role="listbox" hidden></div>
+    <div class="f-field" role="group" aria-label="${esc(tt(TX.ferryTime))}"><span>${esc(tt(TX.ferryTime))}</span><div class="ms-asrow"><input type="time" data-as="ferryTime" aria-label="${esc(tt(TX.ferryTime))}" value="${esc(v.ferryTime)}"><span class="ms-asday" data-as-shift="ferry">${esc(shiftWord(w, v, 'ferry'))}</span></div></div>
+    <label class="f-field"><span>${esc(tt(TX.ferryPilot))}</span><input data-as="ferryPilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.ferryPilot)}"></label>${ferryTakenHtml(w, v)}
+  </div>`;
 }
 
 /** Le formulaire (voir l'en-tête) ; tout texte venu du fichier ou de la mission passe par esc. */
@@ -535,15 +717,22 @@ function formHtml(w) {
     row = (l, i) => `<div class="ms-asline" data-as-line="${i}"><span>${esc(lineText(w, l))}</span><button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
     rows = w.lines.map(row),
     list = rows.length ? `<div class="ms-aslist" data-as-list><h3>${esc(tt(TX.listHead))}</h3>${rows.slice(0, SEVEN).join('')}${rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(tt(TX.more, { n: rows.length - SEVEN }))}</summary>${rows.slice(SEVEN).join('')}</details>` : ''}</div>` : '',
-    types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>';
+    types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>',
+    sb = v.standby === 'on',
+    fy = v.ferry === 'on',
+    when = sb ? TX.ready : TX.takeoff; // l'heure où le pilote d'astreinte est prêt EST le décollage écrit (ready_at_utc)
   return `<div class="ms-asbar"><button type="button" class="f-linkbtn" data-as-back>${esc(tt(TX.back))}</button><b>${esc([w.id, w.mission.title].filter(Boolean).join(' '))}</b></div>
     <h2>${esc(tt(TX.head))}</h2>${list}${freeHtml(w, v)}
     <div class="ms-asfields">
     <label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>${takenHtml(w, v)}
     <label class="f-field"><span>${esc(tt(TX.callsign))}</span><input data-as="callsign" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.callsign)}"></label>
-    <div class="f-field" role="group" aria-label="${esc(tt(TX.takeoff))}"><span>${esc(tt(TX.takeoff))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
+    <label class="f-check ms-ascheck"><input type="checkbox" data-as="standby"${sb ? ' checked' : ''}> ${esc(tt(TX.standby))}</label>
+    <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
+    ${sb ? standbyHtml(w, v) : ''}
     ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
-    <div class="f-field" role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>
+    <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>
+    <label class="f-check ms-ascheck"><input type="checkbox" data-as="ferry"${fy ? ' checked' : ''}> ${esc(tt(TX.ferry))}</label>
+    ${fy ? ferryHtml(w, v) : ''}
     </div><datalist id="asPilots">${w.pilots.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
     <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(TX.go))}</button></div>`;
 }
@@ -559,11 +748,35 @@ function paint(keep) {
   box.innerHTML = formHtml(w);
   box.addEventListener('click', onClick);
   box.addEventListener('input', onInput);
+  // le champ de terrain commun du convoyage : ses touches (↑ ↓ Entrée Échap), sa sortie, son toucher d'une proposition
+  for (const [t, f] of [
+      ['keydown', 'onKey'],
+      ['focusout', 'onFocusOut'],
+      ['pointerdown', 'onPointerDown']
+    ])
+    box.addEventListener(t, ev => ev.target?.closest?.('[data-as-ferry]') && w.ad?.[f](ev));
   w.box?.remove();
   w.box = box;
   w.sheet.append(box);
   w.sheet.setAttribute('data-assigning', '');
+  mountAd(w);
   ensureWeek(w, w.vals);
+}
+
+/** Le champ de terrain de la suite sur le départ du convoyage (frame/lib/ad_field.js, appelé tel quel), à chaque dessin où il est. */
+function mountAd(w) {
+  w.ad?.stop();
+  w.ad = null;
+  if (!w.box?.querySelector('[data-as-ferry]')) return;
+  const box = w.box;
+  w.ad = createAdField({
+    ctx: w.ctx,
+    body: () => W === w && w.box === box ? box.querySelector('[data-as-ferry]') : null,
+    gone: () => W !== w || w.box !== box,
+    keys: ['asferry'],
+    idPrefix: 'as-sug'
+  });
+  w.ad.paint();
 }
 
 /** Les gestes du formulaire : « ← Fiche » (la seule sortie : « Annuler » ne fait que défaire, dans la note), « Affecter », « Retirer »,
@@ -571,6 +784,7 @@ function paint(keep) {
 function onClick(e) {
   const w = W,
     b = e.target.closest?.('[data-as-back],[data-as-go],[data-as-remove],[data-as-free]');
+  if (w && e.target?.closest?.('[data-as-ferry] [data-adsug]')) return void w.ad?.onClick(e); // une proposition du champ de terrain
   if (!w || !b || !w.box?.contains(b)) return;
   e.stopPropagation();
   if (b.hasAttribute('data-as-free')) return void pick(w, b.dataset.asFree);
@@ -619,11 +833,18 @@ async function put(w, doc) {
  *  ligne de SA clé écrite ; la liste se met à jour, les champs se vident (le type gardé), une notification « ok ». */
 async function submit(w) {
   if (w.busy) return;
-  const c = A.check(readForm(w.box), {
-    types: w.mission.types,
-    teams: w.mission.teams.length >= 2 ? w.mission.teams.length : 0
-  });
-  if (!c.ok) return void w.ctx.notify?.(w.tt(BAD[c.why]), 'warn');
+  const form = readForm(w.box),
+    c = A.check(form, {
+      types: w.mission.types,
+      teams: w.mission.teams.length >= 2 ? w.mission.teams.length : 0,
+      departure: w.mission.departure
+    });
+  if (!c.ok) {
+    const f = w.box.querySelector(`[data-as="${AT[c.why] || c.why}"]`);
+    f?.setAttribute('aria-invalid', 'true');
+    f?.focus?.();
+    return void w.ctx.notify?.(w.tt(BAD[c.why]), 'warn');
+  }
   const by = A.meOf(w.ctx.identity?.trigram);
   if (!by) return void w.ctx.notify?.(w.tt(TX.noTrigram), 'err');
   w.busy = true;
@@ -636,7 +857,18 @@ async function submit(w) {
         by,
         now
       }),
-      out = line ? A.withLine(got.doc, line, now) : {
+      other = v.ferry && v.ferry.pilot !== v.pilot, // un autre convoyeur : sa ligne `convoyage`
+      convoy = other ? A.convoyLineOf(w.mission, v, {
+        by,
+        now
+      }) : null,
+      out = line && (!other || convoy) ? A.affected(got.doc, {
+        line,
+        convoy
+      }, {
+        by,
+        now
+      }) : {
         error: 'line'
       };
     if (out.error) return void w.ctx.notify?.(w.tt(out.error === 'size' ? TX.bigFile : out.error === 'shape' ? TX.badFile : TX.noWrite, {
@@ -646,7 +878,7 @@ async function submit(w) {
     Object.assign(w, {
       idx: out.doc, // le pilote affecté n'est plus libre ce jour-là
       lines: A.listOf(out.doc, w.id),
-      vals: fresh(w, v.type)
+      vals: wingman(form, v) // l'ailier : le même vol, le pilote à choisir
     });
     paint(false);
 
@@ -657,7 +889,7 @@ async function submit(w) {
       p: v.pilot,
       m: w.id,
       t: fmtZ(v.takeoff)
-    }), 'ok', undoNote(w, line, out.before));
+    }), 'ok', undoNote(w, out.steps));
   } finally {
     w.busy = false;
   }
@@ -673,7 +905,7 @@ async function withdraw(w, i) {
   try {
     const got = await reread(w);
     if (!got || W !== w) return;
-    const out = A.withdrawn(got.doc, ref, {
+    const out = A.withdrawnAll(got.doc, ref, {
       by,
       now: Date.now()
     });
@@ -696,7 +928,7 @@ async function withdraw(w, i) {
     w.ctx.notify?.(w.tt(TX.removed, {
       p: ref.tri,
       m: w.id
-    }), 'ok', undoNote(w, out.line, out.before));
+    }), 'ok', undoNote(w, out.steps));
   } finally {
     w.busy = false;
   }
@@ -704,27 +936,27 @@ async function withdraw(w, i) {
 
 /** Les options de la note d'un geste écrit : « Annuler » (le mécanisme des notes du cadre, at 'gesture') ; la note d'un second geste
  *  remplace la première. */
-function undoNote(w, wrote, before) {
+function undoNote(w, steps) {
   return {
     key: 'missions-assign-undo',
     at: 'gesture',
     action: {
       label: w.tt(TX.undo),
-      run: () => undo(w, wrote, before)
+      run: () => undo(w, steps)
     }
   };
 }
 
 /** « Annuler » de la note de « Retirer » ou d'« Affecter » : le fichier tel qu'avant le geste, si personne n'a changé la ligne depuis
  *  (le fichier relu). */
-async function undo(w, wrote, before) {
+async function undo(w, steps) {
   if (W !== w || w.busy) return;
   w.busy = true;
   try {
     const got = await reread(w);
     if (!got || W !== w) return;
 
-    const out = A.restored(got.doc, wrote, before, {
+    const out = A.restoredAll(got.doc, steps, {
       now: Date.now()
     });
     if (out.error) return void w.ctx.notify?.(w.tt(out.error === 'gone' ? TX.changed : out.error === 'size' ? TX.bigFile : TX.badFile),

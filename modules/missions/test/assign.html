@@ -35,7 +35,9 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
 <script type="module">
   import * as A from '../assign.js?v=0';
   import {
-    mine
+    mine,
+    occupationsOf,
+    OCCUPY_MS
   } from '../assigned.js?v=0';
   import {
     seanceOf
@@ -333,9 +335,9 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   }, L, NOW);
   ck('ré-affecter une ligne annulée : la même clé, de nouveau « affectée » — pas « mise à jour »', !back.updated && back.doc.assignments
     .length === 1 && back.doc.assignments[0].status === 'affectée');
-  ck('une ligne refusée (rôle autre que « mission », pilote faux) : rien n\'est écrit', A.withLine(base, {
+  ck('une ligne refusée (rôle autre que « mission » ou « convoyage » (L4), pilote faux) : rien n\'est écrit', A.withLine(base, {
     ...L,
-    role: 'convoyage'
+    role: 'chef'
   }).error === 'line' && A.withLine(base, {
     ...L,
     pilot: '../'
@@ -441,19 +443,20 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         role: 'convoyage'
       }]
     };
-  ck('takenOn : les missions NON annulées de CE pilote CE jour UTC, par heure (« abc » est ABC) ; ni une annulée, ni le lendemain à minuit',
-    J(A.takenOn(dayIdx, 'ABC', DAY18 + 5 * H)) === J([{
-      tri: 'ABC',
-      mission: 'X-901A',
-      takeoff: '2026-11-18T19:40:00.000Z'
-    }, {
-      tri: 'ABC',
-      mission: 'X-902A',
-      takeoff: '2026-11-18T21:30:00.000Z'
-    }]), A.takenOn(dayIdx, 'ABC', DAY18));
-  ck('takenOn : toute mission, tout rôle (un convoyage aussi) ; un autre pilote, un trigramme illisible, une date illisible : rien',
-    A.takenOn(dayIdx, 'XYZ', DAY18).length === 1 && A.takenOn(dayIdx, 'DEF', DAY18).length === 0 && A.takenOn(dayIdx, '../', DAY18)
-    .length === 0 && A.takenOn(dayIdx, 'ABC', NaN).length === 0 && J([...A.busyOn(dayIdx, DAY18)].sort()) === J(['ABC', 'XYZ']));
+  const occ = occupationsOf(dayIdx, {
+      from: DAY18,
+      to: DAY18 + 24 * H
+    }),
+    span = o => [o.kind, o.mission, new Date(o.from).toISOString().slice(11, 16), new Date(o.to).toISOString().slice(11, 16)];
+  ck('occupationsOf (L4) : une mission occupe son pilote de son décollage à OCCUPY_MS (2 h, l\'ancien seuil) après ; par début ; « abc » est ABC ; ni une annulée, ni le lendemain à minuit',
+    OCCUPY_MS === 2 * H && J((occ.ABC || []).map(span)) === J([
+      ['mission', 'X-901A', '19:40', '21:40'],
+      ['mission', 'X-902A', '21:30', '23:30']
+    ]), occ.ABC);
+  ck('occupationsOf : une ligne de convoyage occupe son pilote ; un pilote sans ligne n\'y est pas ; busyOn = les pilotes occupés ce jour',
+    (occ.XYZ || []).length === 1 && occ.XYZ[0].kind === 'ferry' && !occ.DEF && J([...A.busyOn(dayIdx, DAY18)].sort()) === J(['ABC',
+      'XYZ'
+    ]) && A.busyOn(dayIdx, NaN).size === 0, occ);
   const fresh1 = A.withLine({
       assignments: [other]
     }, L, NOW),
@@ -476,6 +479,209 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     undoUpd.line?.callsign === L.callsign && undoUpd.doc.assignments.length === 2 && undoUpd.line.updated_at === new Date(NOW + 2 * MIN)
     .toISOString(), undoUpd);
   ck('restored d\'un ajout que la ligne a changé depuis : « gone », rien n\'est ôté', A.restored(upd1.doc, L, null).error === 'gone');
+
+  // ---- 5 bis. SOG-0826 L4 : l'astreinte, le convoyage, l'ailier, les gestes de plusieurs lignes, les occupations qu'ils écrivent
+  const SB = {
+      standby: 'on',
+      notice: '30',
+      end: '23:00'
+    },
+    FY = {
+      ferry: 'on',
+      ferryFrom: 'lfxc',
+      ferryTime: '15:00',
+      ferryPilot: 'def'
+    },
+    chk = more => A.check(input(more), {
+      types: TYPES,
+      departure: 'XTST'
+    });
+  const sb = chk(SB);
+  ck('L4 astreinte : préavis 30, fin 23:00 le jour du décollage (20:00Z) — { endAt, noticeMin, nextDay: false }', sb.ok && J(sb.value
+    .standby) === J({
+    endAt: '2026-11-18T23:00:00.000Z',
+    noticeMin: 30,
+    nextDay: false
+  }), sb);
+  const sbNext = chk({
+    ...SB,
+    end: '02:00'
+  });
+  ck('L4 astreinte : une fin plus tôt que « prêt » se lit LE LENDEMAIN, et le dit (nextDay) ; la même heure aussi (24 h)', sbNext.value
+    ?.standby?.endAt === '2026-11-19T02:00:00.000Z' && sbNext.value.standby.nextDay === true && chk({
+      ...SB,
+      end: '20:00'
+    }).value?.standby?.endAt === '2026-11-19T20:00:00.000Z', sbNext);
+  ck('L4 astreinte : fin vide → « end » ; préavis vide, 241, « 3a » → « notice » ; case décochée : ni préavis ni fin demandés', chk({
+    ...SB,
+    end: ''
+  }).why === 'end' && ['', '241', '3a'].every(n => chk({
+    ...SB,
+    notice: n
+  }).why === 'notice') && chk({
+    ...SB,
+    standby: '',
+    end: ''
+  }).ok && !chk({
+    standby: ''
+  }).value.standby);
+  const fy = chk(FY);
+  ck('L4 convoyage : LFXC à 15:00 le jour de la mission, convoyé par DEF — { from, takeoff, pilot, prevDay: false }', fy.ok && J(fy.value
+    .ferry) === J({
+    from: 'LFXC',
+    takeoff: '2026-11-18T15:00:00.000Z',
+    pilot: 'DEF',
+    prevDay: false
+  }), fy);
+  const fyPrev = chk({
+    ...FY,
+    ferryTime: '21:00'
+  });
+  ck('L4 convoyage : une heure plus tardive que la mission se lit LA VEILLE, et le dit (prevDay)', fyPrev.value?.ferry?.takeoff ===
+    '2026-11-17T21:00:00.000Z' && fyPrev.value.ferry.prevDay === true, fyPrev);
+  ck('L4 convoyage : départ « XT123 » (une hélistation : pas un OACI) ou vide → ferryFrom ; heure vide → ferryTime ; convoyeur vide → ferryPilot ; mission sans départ → ferryTo',
+    chk({
+      ...FY,
+      ferryFrom: 'XT123'
+    }).why === 'ferryFrom' && chk({
+      ...FY,
+      ferryFrom: ''
+    }).why === 'ferryFrom' && chk({
+      ...FY,
+      ferryTime: ''
+    }).why === 'ferryTime' && chk({
+      ...FY,
+      ferryPilot: ''
+    }).why === 'ferryPilot' && A.check(input(FY), {
+      types: TYPES
+    }).why === 'ferryTo');
+  ck('L4 : l\'ordre des refus est celui de l\'écran — l\'heure de fin (sous le décollage) avant le type, le convoyage en dernier', chk({
+    ...SB,
+    ...FY,
+    end: '',
+    type: 'H160',
+    ferryFrom: ''
+  }).why === 'end' && chk({
+    ...FY,
+    type: 'H160',
+    ferryFrom: ''
+  }).why === 'type');
+  const both = chk({
+      ...SB,
+      ...FY
+    }).value,
+    LB = A.lineOf(MISSION, both, {
+      by: 'QRS',
+      now: NOW
+    });
+  ck('L4 la ligne : `alert` { ready_at_utc = le décollage, aerodrome = le départ, notice_min, window_end_utc } et `ferry` { from, to = le départ, takeoff, pilot }',
+    J(LB?.alert) === J({
+      ready_at_utc: '2026-11-18T20:00:00.000Z',
+      aerodrome: 'XTST',
+      notice_min: 30,
+      window_end_utc: '2026-11-18T23:00:00.000Z'
+    }) && J(LB?.ferry) === J({
+      from: 'LFXC',
+      to: 'XTST',
+      takeoff: '2026-11-18T15:00:00.000Z',
+      pilot: 'DEF'
+    }), LB);
+  const readSb = mine({
+    assignments: [LB]
+  }, 'ABC', NOW)[0];
+  ck('L4 : le lecteur (mine) lit l\'astreinte écrite telle quelle (standby { readyAt, endAt, noticeMin })', J(readSb?.standby) === J({
+    readyAt: '2026-11-18T20:00:00.000Z',
+    endAt: '2026-11-18T23:00:00.000Z',
+    noticeMin: 30
+  }), readSb);
+  const self = A.lineOf(MISSION, chk({
+      ...FY,
+      ferryPilot: 'abc'
+    }).value, {
+      by: 'QRS',
+      now: NOW
+    }),
+    readSelf = mine({
+      assignments: [self]
+    }, 'ABC', NOW)[0];
+  ck('L4 : convoyé « par lui-même » (le convoyeur est le pilote) : le lecteur lit son convoyage d\'avant (ferryLeg), pas de ligne de convoyeur',
+    J(readSelf?.ferryLeg) === J({
+      from: 'LFXC',
+      to: 'XTST',
+      takeoff: '2026-11-18T15:00:00.000Z'
+    }) && A.convoyLineOf(MISSION, chk({
+      ...FY,
+      ferryPilot: 'abc'
+    }).value, {
+      by: 'QRS',
+      now: NOW
+    }) === null, readSelf);
+  const CV = A.convoyLineOf(MISSION, both, {
+      by: 'QRS',
+      now: NOW
+    }),
+    readCv = mine({
+      assignments: [CV]
+    }, 'DEF', Date.parse('2026-11-18T15:00:00Z'))[0];
+  ck('L4 : un autre convoyeur (DEF) a SA ligne `role: convoyage` (for_pilot ABC, de LFXC au départ XTST, à 15:00Z), lue par son lecteur',
+    CV?.role === 'convoyage' && CV.pilot === 'DEF' && CV.for_pilot === 'ABC' && CV.departure === 'LFXC' && CV.destination === 'XTST' &&
+    readCv?.ferry === true && readCv.forPilot === 'ABC' && readCv.takeoff === '2026-11-18T15:00:00.000Z', [CV, readCv]);
+  ck('L4 l\'ailier : l\'indicatif suivant (SOG901 → SOG902, SOG09 → SOG10, X-99 → X-100) ; rien quand il ne finit pas par un nombre',
+    A.nextCallsign('SOG901') === 'SOG902' && A.nextCallsign('sog09') === 'SOG10' && A.nextCallsign('X-99') === 'X-100' && A
+    .nextCallsign('ALPHA') === '' && A.nextCallsign('') === '' && A.nextCallsign(null) === '' && A.nextCallsign(
+      'ABCDEFGHIJK9') === '');
+  // les gestes de plusieurs lignes : « Affecter » avec un autre convoyeur, puis « Annuler » ; « Retirer » emporte le convoyage
+  const g1 = A.affected(base, {
+    line: LB,
+    convoy: CV
+  }, {
+    by: 'QRS',
+    now: NOW
+  });
+  ck('L4 « Affecter » : la ligne et celle du convoyeur écrites ; deux pas gardés pour « Annuler »', !g1.error && g1.doc.assignments
+    .length === 3 && g1.steps.length === 2 && g1.steps.every(st => st.before === null), g1);
+  const occ4 = occupationsOf(g1.doc, {
+    from: DAY18,
+    to: DAY18 + 24 * H
+  });
+  ck('L4 occupationsOf : ABC en astreinte de 20:00Z à 23:00Z (pas en plus « mission ») ; DEF en convoyage de 15:00Z au « prêt » de la mission, dit UNE fois (la ligne de mission et la sienne)',
+    J((occ4.ABC || []).map(span)) === J([
+      ['mission', 'X-901A', '19:40', '21:40'],
+      ['standby', ID, '20:00', '23:00']
+    ]) && J((occ4.DEF || []).map(span)) === J([
+      ['ferry', ID, '15:00', '20:00']
+    ]) && occ4.DEF[0].label === 'LFXC', occ4);
+  const u1 = A.restoredAll(g1.doc, g1.steps, {
+    now: NOW + MIN
+  });
+  ck('L4 « Annuler » d\'un « Affecter » de deux lignes : le fichier redevient tel qu\'avant (les deux ôtées)', J(u1.doc?.assignments) === J(
+    base.assignments), u1);
+  // la même clé réaffectée sans convoyage : l'ancienne ligne de DEF ne vaut plus, elle est annulée (dans les pas)
+  const g2 = A.affected(g1.doc, {
+    line: L
+  }, {
+    by: 'QRS',
+    now: NOW + MIN
+  });
+  ck('L4 : réaffecté sans convoyage, l\'ancienne ligne du convoyeur est ANNULÉE (jamais orpheline) ; « Annuler » la remet', !g2.error && g2
+    .doc.assignments.find(l => l.role === 'convoyage')?.status === 'annulée' && g2.steps.length === 2 && J(A.restoredAll(g2.doc, g2
+      .steps).doc?.assignments.map(l => [l.pilot, l.role, l.status])) === J(g1.doc.assignments.map(l => [l.pilot, l.role, l.status])),
+    g2);
+  const r1 = A.withdrawnAll(g1.doc, {
+    mission: ID,
+    pilot: 'ABC',
+    role: 'mission'
+  }, {
+    by: 'QRS',
+    now: NOW + MIN
+  });
+  ck('L4 « Retirer » la ligne d\'ABC retire aussi le convoyage écrit pour lui ; « Annuler » remet les deux', !r1.error && r1.doc
+    .assignments.filter(l => l.status === 'annulée').length === 2 && r1.steps.length === 2 && J(A.restoredAll(r1.doc, r1.steps).doc
+      ?.assignments.map(l => [l.pilot, l.status])) === J(g1.doc.assignments.map(l => [l.pilot, l.status])), r1);
+  const changed = JSON.parse(JSON.stringify(g1.doc));
+  changed.assignments[2].takeoff = '2026-11-18T14:00:00Z';
+  ck('L4 « Annuler » quand une des lignes a changé depuis : « gone », RIEN n\'est défait (jamais un geste à moitié)', A.restoredAll(
+    changed, g1.steps).error === 'gone' && A.restoredAll(g1.doc, []).error === 'gone');
 
   // ---- 6. la liste d'une mission
   const list = A.listOf({
@@ -532,20 +738,22 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   }];
   ck('fichier hostile (accesseur qui lève, ligne qui lève, cycle, texte, tableau, nombre, assignments d\'un autre type) : readIndex « shape »',
     hostile.every(d => safe(() => A.readIndex(d)).why === 'shape'), hostile.map(d => safe(() => A.readIndex(d))));
-  ck('… withLine et withdrawn rendent une erreur, sans fichier à écrire ; takenOn et listOf [] — rien ne lève', hostile.every(d => {
-    const w = safe(() => A.withLine(d, L, NOW)),
-      r = safe(() => A.withdrawn(d, {
-        mission: ID,
-        pilot: 'ABC',
-        role: 'mission'
-      }, {
-        by: 'QRS',
-        now: NOW
-      }));
-    return w.error && !w.doc && r.error && !r.doc && J(safe(() => A.takenOn(d, 'ABC', Date.UTC(2026, 10, 18)))) === '[]' && J(safe(
-      () => A
-      .listOf(d, ID))) === '[]';
-  }));
+  ck('… withLine et withdrawn rendent une erreur, sans fichier à écrire ; occupationsOf {} et listOf [] — rien ne lève', hostile.every(
+    d => {
+      const w = safe(() => A.withLine(d, L, NOW)),
+        r = safe(() => A.withdrawn(d, {
+          mission: ID,
+          pilot: 'ABC',
+          role: 'mission'
+        }, {
+          by: 'QRS',
+          now: NOW
+        }));
+      return w.error && !w.doc && r.error && !r.doc && J(safe(() => occupationsOf(d, {}))) === '{}' && safe(() => A.busyOn(d, Date.UTC(
+        2026, 10, 18))).size === 0 && J(safe(
+        () => A
+        .listOf(d, ID))) === '[]';
+    }));
   const big = {
     assignments: Array.from({
       length: A.MAX_LINES + 1
@@ -560,7 +768,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       by: 'QRS',
       now: NOW
     }).error === 'size' && J(A
-      .listOf(big, ID)) === '[]' && A.takenOn(big, 'AAA', Date.UTC(2026, 10, 18)).length === 0);
+      .listOf(big, ID)) === '[]' && A.busyOn(big, Date.UTC(2026, 10, 18)).size === 0);
   const giant = {
     updatedAt: '2026-11-18T08:00:00.000Z',
     assignments: [other, {
@@ -627,9 +835,9 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       }, L, NOW);
       return A.listOf({
         assignments: [weird]
-      }, ID).length === 0 && A.takenOn({
+      }, ID).length === 0 && J(occupationsOf({
         assignments: [weird]
-      }, 'ABC', Date.parse(L.takeoff)).length === 0 && w.doc.assignments[0] === weird;
+      }, {})) === '{}' && w.doc.assignments[0] === weird;
     })());
 
   // ---- 8. la fusion : la règle déclarée par meta.js, jouée par la couche de données du cadre (frame/store/frame_data.js)

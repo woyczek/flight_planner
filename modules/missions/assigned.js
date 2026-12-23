@@ -23,6 +23,14 @@
 //     annulées de la mission, un par pilote), huit au plus ; `more` : ceux qui ne sont pas dits (« et {n} autres », jamais une coupe muette).
 //   orderState(line, readAt, now) → 'unread' | 'changed' | '' : « ordre non lu » sans lecture ; « ordre modifié » quand `updated_at` de la
 //     ligne est après ma lecture — une date future ou illisible n'est pas une modification (décision de l'ergonome du 04/12).
+//   occupationsOf(doc | lines, { from, to }) → { TRI: [{ from, to, kind, mission, label }] } : ce qui occupe chaque pilote, en
+//     intervalles [from, to[ (millisecondes), par début, ceux qui touchent la fenêtre [from, to[ seulement (SOG-0826 L4, la décision de
+//     l'ergonome du 23/12 : UNE fonction, lue par « Affecter » et par la Semaine de Coordination, jamais deux calculs). kind :
+//     'mission' (du décollage à OCCUPY_MS après), 'standby' (l'astreinte : de « prêt » à sa fin, OCCUPY_MS sans fin lisible),
+//     'ferry' (le convoyeur, de son décollage au décollage de la mission — ou au « prêt » de son astreinte —, qu'il soit le pilote de
+//     la mission ou un autre ; lu dans `ferry` de la ligne de mission ET dans une ligne `role: 'convoyage'`, le même vol dit une fois).
+//     label : l'indicatif (mission, astreinte) ou le terrain de départ (convoyage), du texte brut que l'écran ne traduit pas. Les
+//     lignes annulées n'occupent personne ; une ligne illisible est écartée ; rien ne lève ; OCCUPY_MAX intervalles par pilote.
 
 import * as MS from '../../frame/lib/mission.js'; // le trigramme : la règle du lecteur
 import {
@@ -32,6 +40,10 @@ import {
 const MEET_KINDS = ['discord', 'srs', 'joinfs', 'teamspeak', 'other'];
 /** Les vols qu'une mission peut faire préparer, la liste fermée de l'adresse (§ 6 bis) : ma ligne, ma ligne de convoyage, mon convoyage d'avant. */
 export const KINDS = Object.freeze(['mission', 'convoyage', 'ferry']);
+/** Une mission occupe son pilote de son décollage à deux heures après : le seuil de l'ancien avertissement d'« Affecter »
+ *  (CONFLICT_MS, retiré par B1 le 23/12), repris tel quel par la décision de l'ergonome (L4, point 5) — pas un nombre neuf. */
+export const OCCUPY_MS = 2 * 3600e3,
+  OCCUPY_MAX = 60; // intervalles gardés par pilote
 /** Les lignes lues au plus, les équipiers dits au plus. */
 export const LINES_MAX = 5000,
   MATES_MAX = 8;
@@ -235,4 +247,107 @@ export function orderState(line, readAt, now = Date.now()) {
   if (!Number.isFinite(readAt)) return 'unread';
   const u = Date.parse(line?.updatedAt || '');
   return Number.isFinite(u) && u <= now && u > readAt ? 'changed' : '';
+}
+
+/** Un instant lu (ISO), en millisecondes, sinon null. */
+const msAt = v => {
+  const iso = isoOf(v);
+  return iso ? Date.parse(iso) : null;
+};
+
+/** Ce qui occupe chaque pilote (voir l'en-tête). `src` : le fichier des affectations, ou ses lignes déjà sorties. */
+export function occupationsOf(src, {
+  from,
+  to
+} = {}) {
+  const lo = Number.isFinite(from) ? from : -Infinity,
+    hi = Number.isFinite(to) ? to : Infinity,
+    out = {},
+    seen = new Set();
+
+  // un intervalle gardé s'il touche la fenêtre et n'a pas déjà été dit (le convoyage lu des deux côtés)
+  const add = (tri, o) => {
+    if (!(o.to > o.from) || o.to <= lo || o.from >= hi) return;
+    const k = `${tri}|${o.kind}|${o.mission}|${o.from}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    (out[tri] ||= []).push(o);
+  };
+
+  try {
+    const lines = (Array.isArray(src) ? src.slice(0, LINES_MAX) : linesIn(src)).filter(a => a && typeof a === 'object' && !Array
+        .isArray(a) && own(a, 'status') !== 'annulée'),
+      triIn = (o, k) => {
+        const v = String(own(o, k) ?? '').toUpperCase();
+        return TRI.test(v) ? v : '';
+      },
+      midIn = a => {
+        const v = cut(own(a, 'mission'), 12).toUpperCase();
+        return MS.MISSION_ID.test(v) ? v : '';
+      };
+
+    // le début de chaque ligne de mission (son décollage, ou le « prêt » de son astreinte) : la fin d'une ligne de convoyage
+    const starts = new Map();
+    for (const a of lines) {
+      if (own(a, 'role') === 'convoyage') continue;
+      const start = msAt(standbyOf(a)?.readyAt) ?? msAt(own(a, 'takeoff'));
+      if (start !== null) starts.set(`${midIn(a)}|${triIn(a, 'pilot')}`, start);
+    }
+
+    for (const a of lines) {
+      const tri = triIn(a, 'pilot'),
+        mission = midIn(a),
+        t = msAt(own(a, 'takeoff'));
+      if (!tri || !mission) continue;
+
+      // une ligne de convoyage (V2, ou écrite par « Affecter » pour un autre convoyeur) : jusqu'au début de la mission de son pilote
+      if (own(a, 'role') === 'convoyage') {
+        const end = starts.get(`${mission}|${triIn(a, 'for_pilot')}`);
+        if (t !== null) add(tri, {
+          from: t,
+          to: end > t ? end : t + OCCUPY_MS,
+          kind: 'ferry',
+          mission,
+          label: adOf(a, 'departure')
+        });
+        continue;
+      }
+
+      // la ligne de mission : son astreinte, sinon son vol ; puis le convoyage d'avant qu'elle porte
+      const cs = cut(own(a, 'callsign'), 12).toUpperCase(),
+        label = CALLSIGN.test(cs) ? cs : '',
+        sb = standbyOf(a),
+        ready = msAt(sb?.readyAt),
+        start = ready ?? t;
+      if (ready !== null) add(tri, {
+        from: ready,
+        to: msAt(sb.endAt) ?? ready + OCCUPY_MS,
+        kind: 'standby',
+        mission,
+        label
+      });
+      else if (t !== null) add(tri, {
+        from: t,
+        to: t + OCCUPY_MS,
+        kind: 'mission',
+        mission,
+        label
+      });
+      const f = sub(a, 'ferry'),
+        fp = triIn(f, 'pilot'),
+        ft = msAt(own(f, 'takeoff'));
+      if (fp && ft !== null && start !== null && ft < start) add(fp, {
+        from: ft,
+        to: start,
+        kind: 'ferry',
+        mission,
+        label: adOf(f, 'from')
+      });
+    }
+  } catch {
+    return {}; // une ligne qui ne se lit pas (un accesseur qui lève) : personne n'est dit occupé plutôt qu'un calcul à moitié
+  }
+
+  for (const k of Object.keys(out)) out[k] = out[k].sort((x, y) => x.from - y.from || x.to - y.to).slice(0, OCCUPY_MAX);
+  return out;
 }
