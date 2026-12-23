@@ -374,6 +374,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Aircraft sheets on a phone: the read RPM table has no « ft » column, its altitude group says it, a single curve included (23 Dec 2026).**
 - **Aircraft sheets on a phone: the columns of the read RPM table have fixed widths, the same in every altitude group (23 Dec 2026).**
 - **Aircraft sheets: « + Ligne » under each altitude group puts the row in that group, « + Altitude » opens a new altitude (23 Dec 2026).**
+- Every circuit label of the Map is anchored the same way (the sign astride its own track with the text on one side, « départ » astride too), a label with no place slides along its track then keeps its sign alone, and each sign of the legend sits on a piece of its own stroke.
 - The circuit of a glider is drawn in dashes 7/4, that of a microlight in dashes 14/10 and that of a tug in 12-7-dot-7 on the Map; the aeroplane, the helicopter and the track for all types stay solid (case K2759).
 - The aircraft-type signs of the Map are anchored on their own track (astride a branch, never inside the outline of another track), and the legend says each sign with one word, the black ink reading « fixed wing » (cases K2792, K2793, K2605).
 - The five aircraft-type signs now replace the word of the type on the traffic-pattern tracks of the Map (22 px, 33 for the tug, upright, in the ink of the track; the track for all types stays bare, a departure keeps its word), and stand at 28 px in the legend and in the sheet (cases K2604, K2605, K2606).

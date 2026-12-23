@@ -70,6 +70,7 @@ import {
   paint,
   paintVertex,
   traceSwatch,
+  traceInk,
   inkDot
 } from './lib/trace_paint.js'; // le trait des séquences : le peintre et sa table, jamais un style écrit ici
 import {
@@ -895,7 +896,9 @@ export function vfrTags(ctx, toC, pl) {
  *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change.
  *  Each line sits under the box that draws its mark: the itineraries under « Points de report VFR », the circuits and the
  *  departure under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
-const LG_INKS = ['fixed', 'rotary', 'departure'],
+const LG_PIECE =
+  100, // px: the piece of its own trace under each sign of the legend (long enough to show the dashes on both sides of the sign)
+  LG_INKS = ['fixed', 'rotary', 'departure'],
   LG_SIGNS = ['ac-helicopter', 'ac-plane', 'ac-glider', 'ac-tug',
     'ac-microlight'
   ]; // the signs of the aircraft types, in the order of the ergonomist
@@ -911,6 +914,14 @@ export function circLegendSync() {
     ['vrpHead', '', tt(TX.layerNames.vrp)]
   ];
   legendFill(circ, [...head, ...(vrp ? [] : vrpRows), ...legendRows('circ')]);
+}
+
+/** One sign of the legend (the ergonomist, 23 Dec 2026): the sign astride a piece of ITS OWN trace (plain for the plane and the helicopter, dashes for the glider and the
+ *  microlight, dash-dot for the tug: the stroke the Map gives it), its word below. */
+function signPiece(k) {
+  const aircraft = k === 'ac-helicopter' ? 'rotary' : 'fixed',
+    cv = `<canvas data-swatch="sign-${k}" data-sw='${esc(JSON.stringify({ sign: k, aircraft }))}' style="position:absolute;left:0;top:19px"></canvas>`;
+  return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><span style="position:relative;display:block;width:${LG_PIECE}px;height:50px">${cv}<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;padding:3px;background:${esc(S.theme?.bg || '#ffffff')};color:${traceInk({ aircraft }, !!S.theme?.dark)}">${signHtml(k)}</span></span><span>${esc(tt(TX.lgVfr.typeNames[k]))}</span></span>`;
 }
 
 /** The lines of the legend for the marks one box draws at this drawing (`g`: 'circ' or 'vrp', the prefix of S.lgVfrNow). */
@@ -943,7 +954,7 @@ function legendRows(g) {
       }), tt(TX.lgVfr.other)],
       // the types on the tracks are SIGNS (28 px, l'ergonome et l'utilisateur, 23 déc. 2026), no longer words: the signs present, side by side, no word of ours
       // each sign over its word (the ergonomist, 23 Dec 2026: « un mot par signe »), side by side and wrapping
-      signs.length && ['types', signs.map(k => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px">${signHtml(k)}<span>${esc(tt(TX.lgVfr.typeNames[k]))}</span></span>`).join(''), ''],
+      signs.length && ['types', signs.map(signPiece).join(''), ''],
       has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
       has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
     ].filter(Boolean);
@@ -961,7 +972,7 @@ function legendFill(ul, rows) {
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {
     const o = JSON.parse(cv.dataset.sw),
-      w = o.dot ? 12 : 28; // trois pastilles côte à côte tiennent dans la place d'un échantillon
+      w = o.dot ? 12 : o.sign ? LG_PIECE : 28; // trois pastilles côte à côte tiennent dans la place d'un échantillon
     cv.width = w * dpr;
     cv.height = h * dpr;
     cv.style.width = `${w}px`;
@@ -976,6 +987,7 @@ function legendFill(ul, rows) {
       kind: o.kind || 'circuit',
       aircraft: o.aircraft || 'fixed',
       phase: o.phase || null,
+      sign: o.sign || null,
       theme: {
         bg: S.theme?.bg,
         dark: !!S.theme?.dark

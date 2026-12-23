@@ -1348,10 +1348,13 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
     const sg = tr.sign ? signGlyph(tr.sign, SIGN_PX) : null,
       at = (tr.label || sg) && labelPlaces(ctx, toC, tr, tr.label || ' ', traceAxis(toC, icao, tr, ad));
     if (!at) continue;
-    if (sg) withSign(ctx, toC, tr, at, sg, shown.filter(o => o.tr !== tr).map(o => ({
+    const circuit = tr.kind === 'circuit';
+    if (circuit) labelAstride(ctx, toC, tr, at, sg, shown.filter(o => o.tr !== tr).map(o => ({
       segs: segsOf(toC, o.tr),
       rings: ringsOf(toC, o.tr)
     })));
+    if (!at.boxes.length) continue; // no place on the visible part of its track: nothing
+    const spec = at.boxes;
     MapsRender.kit.ask(pl, {
       layer: 'points',
       rank: 'runway',
@@ -1361,17 +1364,16 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
       boxes: at.boxes,
       paint: r => (S.trkLab ||= []).push({
         r,
+        // which place the pass kept: the sign alone, or the text on the left
+        spec: spec.reduce((m, b) => !m || Math.abs(b.x0 - r.x0) + Math.abs(b.y0 - r.y0) < Math.abs(m.x0 - r.x0) + Math.abs(m.y0 - r
+          .y0) ? b : m, null),
         text: tr.label || '',
         tr
       })
     });
   }
 }
-/** The boxes of a label that carries a sign (the aircraft type, on the left of the text), ANCHORED ON ITS OWN TRACK (the ergonomist, 23 Dec 2026: « le signe et son altitude sont
- *  ancrés sur leur propre trait, à cheval sur une branche de leur circuit, avec leur fond ; jamais flottants à côté ; aucune étiquette à l'intérieur du rectangle d'un autre
- *  tracé quand une autre branche du sien est libre »): each place labelPlaces gave is moved onto the nearest point of the track, the box wider by the sign and a gap and
- *  as high as the sign. The places that cover a stroke of another track, or fall inside the closed outline of another track, come after the free ones — and are left
- *  out when a free one exists. `others`: the tracks of the aerodrome other than this one, { segs: [{ a, b }], rings: [[pts]] } in px. */
+/** Geometry of the labels with a sign: the margin around the sign in its box, the gap before the text (labelAstride, paintSigned). */
 const SIGN_PAD = 3,
   SIGN_GAP = 4;
 const segsOf = (toC, tr) => (tr.segments || []).flatMap(sg => {
@@ -1415,51 +1417,130 @@ const inRing = (ring, x, y) => {
   return on;
 };
 
-function withSign(ctx, toC, tr, at, sg, others) {
+/** THE one rule of the labels of the circuits (the ergonomist, 23 Dec 2026): the label is ANCHORED ON ITS OWN TRACK, astride a point of the track. With a sign, it is the SIGN
+ *  whose centre sits on the track and the text follows on one side (the sign alone says the type: the distance from its centre to its own track is nil); without one
+ *  (« départ », « arrivée »), the box itself is astride. What is tried, in this order, the pass keeping the first place that is free and on the screen (the kit drops the
+ *  places off the screen: a label SLIDES along the VISIBLE part of its track): 1. the places labelPlaces prefers, moved onto the track; 2. then along the longest branches, from
+ *  the middle outwards; the text on the right of the sign, then on the left; 3. no place for the whole: the SIGN ALONE on the track, without the text, the same places;
+ *  4. nothing — never an altitude detached from its track. The places that cover a stroke of another track, or fall inside the closed outline of another, come after all the free
+ *  ones. Each place says `bare` (the sign alone) and `left` (the text on the left). `others`: the other tracks of the aerodrome, { segs, rings } in px. */
+const SLIDE = [.5, .25, .75, .1, .9, 0, 1],
+  SLIDE_SEGS = 16;
+
+function labelAstride(ctx, toC, tr, at, sg, others) {
   const own = segsOf(toC, tr);
   ctx.save();
   ctx.font = LABEL_FONT;
   const tw = tr.label ? Math.ceil(ctx.measureText(tr.label).width) : 0;
   ctx.restore();
-  const w = 2 * SIGN_PAD + sg.w + (tw ? SIGN_GAP + tw : 0),
-    h = Math.max(15, sg.h + 2 * SIGN_PAD),
-    // the nearest point of the track to the old centre of the place
-    snap = b => {
+  const sgw = sg ? sg.w : 0,
+    h = sg ? Math.max(15, sg.h + 2 * SIGN_PAD) : 15,
+    wFull = sg ? 2 * SIGN_PAD + sgw + (tw ? SIGN_GAP + tw : 0) : tw + 6,
+    wBare = 2 * SIGN_PAD + sgw,
+    // the nearest point of the track to a point
+    snap = (x, y) => {
       let best = null;
       for (const s of own) {
         const vx = s.b.x - s.a.x,
           vy = s.b.y - s.a.y,
           l2 = vx * vx + vy * vy,
-          t = l2 ? Math.max(0, Math.min(1, ((b.cx - s.a.x) * vx + (b.cy - s.a.y) * vy) / l2)) : 0,
+          t = l2 ? Math.max(0, Math.min(1, ((x - s.a.x) * vx + (y - s.a.y) * vy) / l2)) : 0,
           p = {
             x: s.a.x + vx * t,
             y: s.a.y + vy * t
-          };
-        if (!best || Math.hypot(p.x - b.cx, p.y - b.cy) < best.d) best = {
+          },
+          d = Math.hypot(p.x - x, p.y - y);
+        if (!best || d < best.d) best = {
           ...p,
-          d: Math.hypot(p.x - b.cx, p.y - b.cy)
+          d
         };
       }
-      return best ? {
-        x0: best.x - w / 2,
-        x1: best.x + w / 2,
-        y0: best.y - h / 2,
-        y1: best.y + h / 2,
-        cx: best.x,
-        cy: best.y
-      } : b;
+      return best;
     },
-    free = b => !others.some(o => o.segs.some(s => segHitsBox(s, b)) || o.rings.some(r => inRing(r, b.cx, b.cy))),
-    boxes = at.boxes.map(snap),
-    ok = boxes.filter(free);
-  at.boxes = ok.length ? ok : boxes;
+    // the place of a point of the track: the sign centred on it, the text on the right or on the left
+    place = (p, bare, left) => {
+      const w = bare ? wBare : wFull;
+      let x0 = p.x - w / 2;
+      if (sg) x0 = left ? p.x + sgw / 2 + SIGN_PAD - w : p.x - sgw / 2 - SIGN_PAD;
+      return {
+        x0,
+        x1: x0 + w,
+        y0: p.y - h / 2,
+        y1: p.y + h / 2,
+        cx: (2 * x0 + w) / 2,
+        cy: p.y,
+        px: p.x,
+        py: p.y,
+        bare,
+        left
+      };
+    },
+    pts = [];
+  for (const b of at.boxes) {
+    const q = snap(b.cx, b.cy);
+    if (q) pts.push(q);
+  }
+  // the VISIBLE part of each branch (clipped to the screen less a margin), the longest first: the label slides along it
+  const cw = ctx.canvas?.clientWidth || 0,
+    ch = ctx.canvas?.clientHeight || 0,
+    M = 16,
+    vis = own.map(s => {
+      if (!cw || !ch) return s;
+      const dx = s.b.x - s.a.x,
+        dy = s.b.y - s.a.y;
+      let t0 = 0,
+        t1 = 1;
+      for (const [pp, q] of [
+          [-dx, s.a.x - M],
+          [dx, cw - M - s.a.x],
+          [-dy, s.a.y - M],
+          [dy, ch - M - s.a.y]
+        ]) {
+        if (pp === 0) {
+          if (q < 0) return null;
+        } else {
+          const r = q / pp;
+          if (pp < 0) t0 = Math.max(t0, r);
+          else t1 = Math.min(t1, r);
+        }
+      }
+      return t0 > t1 ? null : {
+        a: {
+          x: s.a.x + dx * t0,
+          y: s.a.y + dy * t0
+        },
+        b: {
+          x: s.a.x + dx * t1,
+          y: s.a.y + dy * t1
+        }
+      };
+    }).filter(Boolean);
+  for (const s of vis.sort((u, v) => Math.hypot(v.b.x - v.a.x, v.b.y - v.a.y) - Math.hypot(u.b.x - u.a.x, u.b.y - u.a.y)).slice(0,
+      SLIDE_SEGS))
+    for (const t of SLIDE) pts.push({
+      x: s.a.x + (s.b.x - s.a.x) * t,
+      y: s.a.y + (s.b.y - s.a.y) * t
+    });
+  const free = b => !others.some(o => o.segs.some(s => segHitsBox(s, b)) || o.rings.some(r => inRing(r, b.px, b.py))),
+    lefts = sg && tw ? [false, true] : [false],
+    // wholly on the screen: the visible part of the track only (the pass lets a place that touches the view through: a text cut at the edge)
+    shown = b => !cw || !ch || b.x0 >= 2 && b.x1 <= cw - 2 && b.y0 >= 2 && b.y1 <= ch - 2,
+    wholes = pts.flatMap(p => lefts.map(l => place(p, false, l))).filter(shown),
+    bares = sg && tw ? pts.map(p => place(p, true, false)).filter(shown) : [],
+    // the free places first, whole then sign alone; the pass keeps the first it accepts, so a place that covers another track comes only when no free one is accepted
+    fine = wholes.filter(free).concat(bares.filter(free)),
+    rest = wholes.filter(b => !free(b)).concat(bares.filter(b => !free(b)));
+  at.boxes = fine.concat(rest);
 }
 /** Peint une étiquette à signe dans sa place : le fond de la carte, le signe à gauche (22 px de haut, droit : jamais tourné avec le tracé), puis le texte, à l'encre du tracé. */
-function paintSigned(ctx, r, text, tr, theme) {
+function paintSigned(ctx, r, text, tr, theme, spec = null) {
   const sg = signGlyph(tr.sign, SIGN_PX),
     ink = traceInk(tr, !!theme.dark),
     cy = (r.y0 + r.y1) / 2;
   if (!sg) return paintLabel(ctx, r, text, tr, theme);
+  const left = !!spec?.left,
+    bare = !!spec?.bare,
+    sx = left ? r.x1 - SIGN_PAD - sg.w : r.x0 + SIGN_PAD;
   ctx.save();
   ctx.globalAlpha = .88;
   ctx.fillStyle = theme.bg || '#ffffff';
@@ -1467,15 +1548,15 @@ function paintSigned(ctx, r, text, tr, theme) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = ink;
   ctx.save();
-  ctx.translate(r.x0 + SIGN_PAD, cy - sg.h / 2);
+  ctx.translate(sx, cy - sg.h / 2);
   ctx.scale(sg.k, sg.k);
   ctx.fill(sg.path, 'evenodd');
   ctx.restore();
-  if (text) {
+  if (text && !bare) {
     ctx.font = LABEL_FONT;
-    ctx.textAlign = 'left';
+    ctx.textAlign = left ? 'right' : 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, r.x0 + SIGN_PAD + sg.w + SIGN_GAP, cy + .5);
+    ctx.fillText(text, left ? sx - SIGN_GAP : sx + sg.w + SIGN_GAP, cy + .5);
   }
   ctx.restore();
 }
@@ -1579,7 +1660,8 @@ export function paintTraceLabels(ctx) {
     bg: S.theme?.bg,
     dark: !!S.theme?.dark
   };
-  for (const L of S.trkLab || []) L.tr.sign ? paintSigned(ctx, L.r, L.text, L.tr, theme) : paintLabel(ctx, L.r, L.text, L.tr, theme);
+  for (const L of S.trkLab || []) L.tr.sign ? paintSigned(ctx, L.r, L.text, L.tr, theme, L.spec) : paintLabel(ctx, L.r, L.text, L.tr,
+    theme);
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {

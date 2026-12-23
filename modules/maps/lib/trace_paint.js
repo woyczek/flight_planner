@@ -512,7 +512,8 @@ export function traceSwatch(ctx, x, y, w, h, look, {
   theme = {},
   aircraft = 'fixed',
   kind = 'circuit',
-  phase = null
+  phase = null,
+  sign = null
 } = {}) {
   if (!(w > 8) || !(h > 0)) return false;
   const m = y + h / 2;
@@ -523,6 +524,7 @@ export function traceSwatch(ctx, x, y, w, h, look, {
     aircraft,
     kind,
     phase,
+    sign, // the sign of the type: its stroke (plain, dashes, dash-dot) as on the Map
     segments: [
       [{
         lat: m,

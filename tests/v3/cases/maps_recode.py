@@ -23153,8 +23153,11 @@ def k2115(c):
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
     # the labels: one each, rôle · type · cote, placed by THE collision pass, painted over every stroke, never on another label nor on a runway number
     o = c.js(_K2115_ORDER)
-    c.eq(sorted(l['t'] for l in o['lab']), ['', 'arrivée', 'arrivée · 1100 ft (1000)', 'départ'], 'one label each, rôle · cote, the type a SIGN (23 Dec 2026): the glider has the sign alone, '
-         'the departure says « départ » (no more « voilure tournante »)', what='labels')
+    # the glider circuit is wholly off the screen at this zoom (west of the view): no place on the visible part of its track, so no label (23 Dec 2026: the sign alone, or nothing)
+    off = c.js("""() => { const m = window.__mpMap, e = m.getContainer(), g = ${G}; return g.filter(q => { const p = m.project(q); return p.x > 2 && p.x < e.clientWidth - 2 && p.y > 2 && p.y < e.clientHeight - 2 }).length }""".replace('${G}', json.dumps(_K2115_FOUND['traces'][3]['segments'][0])))
+    c.eq(off, 0, 'no vertex of the glider circuit on the screen at this zoom', what='glider off the view')
+    c.eq(sorted(l['t'] for l in o['lab']), ['arrivée', 'arrivée · 1100 ft (1000)', 'départ'], 'one label each, rôle · cote, the type a SIGN (23 Dec 2026): the departure says « départ » (no more '
+         '« voilure tournante »); the glider, off the view, has none', what='labels')
     c.ok(o['firstLabel'] > o['lastStroke'] >= 0, str([o['firstLabel'], o['lastStroke']]), 'the labels painted AFTER the last stroke of the tracks: no stroke crosses '
          'a cote (the ergonomist, 20 Dec 2026; red before: painted with each track, under the sequences)', what='over the strokes')
     hit = lambda a, b: a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
@@ -23185,8 +23188,8 @@ def k2115(c):
       d = g.getImageData(0, 0, w, h).data, at = (x, y) => d[(y * w + x) * 4 + 3] > 200; return [cv.style.width, at(w >> 1, h >> 1), at(w >> 1, 1), at(1, h >> 1)] })""")
     c.eq(dots, [['12px', True, False, False]] * 3, 'the inks: three filled DOTS (inked in the middle, not at the edge of their square), not three bits of line read '
          'as a dash (the ergonomist, 20 Dec 2026)', what='dots')
-    c.eq([sw for _, _, sw in q['lines']], [[True], [True, True, True], [], []], 'a swatch painted by the common painter for each mark drawn (the itinerary under its own box, R2), three for the '
-         'inks; none for the words and the state', what='swatches')
+    c.eq([sw for _, _, sw in q['lines']], [[True], [True, True, True], [True, True, True], []], 'a swatch painted by the common painter for each mark drawn (the itinerary under its own box, R2), three for the '
+         'inks, one for each sign (its piece of track, 23 Dec 2026); none for the state', what='swatches')
     c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
     c.wait(400)
     c.shot(f'K2115_legende_{c.width}.png')
@@ -23200,7 +23203,7 @@ def k2115(c):
     # the bare background, close: the arrows (the hands by the runways, the heads on the tracks) are reserved in the pass before the labels — a label yields to an
     # arrow, never the reverse (the ergonomist, 20 Dec 2026)
     o = c.js(_K2115_ORDER)
-    c.ok(len(o['arrows']) > 0 and len(o['lab']) == 2, str(o), 'the arrows of the aerodrome reserved in the pass; two labels placed in this close view (the departure and the glider, each ON its track; the two others have no free place on their own track: silent, 23 Dec 2026)', what='arrows reserved')
+    c.ok(len(o['arrows']) > 0 and sorted(l['t'] for l in o['lab']) == ['', 'arrivée', 'arrivée · 1100 ft (1000)', 'départ'], str(o), 'the arrows of the aerodrome reserved in the pass; the four labels placed in this close view, each ON its own track (the plane and the helicopter slid along theirs, 23 Dec 2026)', what='arrows reserved')
     c.eq([[l['t'], b] for l in o['lab'] for b in o['arrows'] + o['rw'] if hit(l['r'], b)], [], 'no label on an arrow nor on a runway number (red before: « départ · '
          'voilure tournante » on the green arrow by « 05 », only its tip seen)', what=str(o))
     c.shot(f'K2115_fond_nu_{c.width}.png')
@@ -24014,7 +24017,7 @@ _K2604_GEO = {'10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131
 _K2604_SIGNS = {'H1': ('ac-helicopter', 22), 'P1': ('ac-plane', 22), 'G1': ('ac-glider', 22), 'T1': ('ac-tug', 33), 'M1': ('ac-microlight', 22)}
 
 
-def _k2604_open(c, tone=None):
+def _k2604_open(c, tone=None, found=None, view=([-0.70, 46.397], 12)):
     """The Map in its VFR view, LFXC (invented, 46.40 -0.70) pinned, the seven invented tracks of _K2604_FOUND found on its VAC, the zoom where the circuits are drawn."""
     f = flight()   # the Map draws with a flight: LFXC, invented, its departure
     pts = [{'id': 'LFXC', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
@@ -24033,9 +24036,9 @@ def _k2604_open(c, tone=None):
       A.runways = async icao => icao === 'LFXC' ? Object.keys(o.geo).map(id => ({ id, lat: o.geo[id][0], lon: o.geo[id][1], approx: false })) : [];
       S.runways = new Map(S.runways || []).set('LFXC', await A.runways('LFXC'));
       S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null;
-      return true }""", {'found': _K2604_FOUND, 'geo': _K2604_GEO})
-    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXC', name: 'Terrain Inventé C', lat: 46.4, lon: -0.7 });
-      document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.70, 46.397], zoom: 12 }); return true }""")
+      return true }""", {'found': found or _K2604_FOUND, 'geo': _K2604_GEO})
+    c.js("""async (v) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXC', name: 'Terrain Inventé C', lat: 46.4, lon: -0.7 });
+      document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: v[0], zoom: v[1] }); return true }""", list(view))
     c.wait(2500)
 
 
@@ -24107,7 +24110,7 @@ def k2605(c):
     c.wait(400)
     q = c.js("""() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]');
       return { lines: [...u.querySelectorAll('li')].map(l => l.dataset.lg), signs: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.dataset.i, Math.round(s.getBoundingClientRect().height * 10) / 10]),
-        names: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.nextElementSibling.textContent, s.nextElementSibling.getBoundingClientRect().top >= s.getBoundingClientRect().bottom - 1]),
+        names: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => { const w = s.parentElement.parentElement.nextElementSibling; return [w.textContent, w.getBoundingClientRect().top >= s.getBoundingClientRect().bottom - 1] }),
         inks: u.querySelector('li[data-lg=inks] > span').textContent.replace(/[\\u00a0\\u202f]/g, ' '), words: u.textContent.replace(/\\s+/g, ' ') } }""")
     c.eq(q['signs'], [['ac-helicopter', 28], ['ac-plane', 28], ['ac-glider', 28], ['ac-tug', 42], ['ac-microlight', 28]],
          'the legend shows the five signs, 28 px high, the tug 42 (red before: no sign, « Planeur : écrit sur le trait »)', what=str(q))
@@ -24115,6 +24118,21 @@ def k2605(c):
     c.eq(q['names'], [['hélicoptère', True], ['avion', True], ['planeur', True], ['remorqueur', True], ['ULM', True]],
          'one word under each sign (the ergonomist, 23 Dec 2026: « un mot par signe »), in the words of the user', what='names')
     c.eq(q['inks'], 'Noir : voilure fixe ; vert : hélicoptères ; violet : départ', 'the line of the inks says « voilure fixe » for the black, the words of the user', what='inks')
+    # each sign sits on a piece of ITS OWN track: the stroke the Map gives its type (plain, 7/4, 14/10, dash-dot), one sample for each sign, no other line
+    p = c.js("""async () => { const P = CanvasRenderingContext2D.prototype, sd = P.setLineDash, st = P.stroke, out = {}; let dash = '';
+      P.setLineDash = function (a) { dash = a.join(','); return sd.apply(this, arguments) };
+      P.stroke = function () { const k = this.canvas?.dataset?.swatch; if (k && k.startsWith('sign-') && Math.abs(this.lineWidth - 2.4) < .01) out[k] = dash; return st.apply(this, arguments) };
+      const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.dataset.key = ''; (await import('/modules/maps/vfr.js')).circLegendSync();
+      P.setLineDash = sd; P.stroke = st;
+      const cv = [...u.querySelectorAll('li[data-lg=types] canvas')], sv = [...u.querySelectorAll('li[data-lg=types] svg')];
+      return { dashes: out, n: [cv.length, sv.length, u.querySelectorAll('li[data-lg=types] ~ li canvas[data-swatch^=sign]').length],
+        centred: cv.map((e, i) => { const a = e.getBoundingClientRect(), b = sv[i].getBoundingClientRect();
+          return [Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) <= 2, Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 3, b.left - a.left >= 14, a.right - b.right >= 14] }) } }""")
+    c.eq(p['dashes'], {'sign-ac-helicopter': '', 'sign-ac-plane': '', 'sign-ac-glider': '7,4', 'sign-ac-tug': '12,7,0,7', 'sign-ac-microlight': '14,10'},
+         'each sign sits on a piece of ITS OWN track: plain for the helicopter and the plane, tight dashes for the glider, long dashes for the microlight, dash-dot for the tug '
+         '(red before: no piece of track under the signs)', what=str(p))
+    c.eq(p['n'], [5, 5, 0], 'one sample for each sign, no other line', what=str(p))
+    c.eq(p['centred'], [[True] * 4] * 5, 'each sign astride the middle of its piece, the track showing on both sides of it', what=str(p))
     for tone in ('jour', 'nuit'):
         if tone == 'nuit':
             _k2604_open(c, 'night')
@@ -24165,6 +24183,18 @@ _K2792_READ = """async (found) => { const m = window.__mpMap, S = window.__mp.S;
     return [id, segs(own).some(s => hit(s, b)), others.filter(o => segs(o).some(s => hit(s, b))).map(o => o.id),
       others.filter(o => o.closed && inRing(o.pts, cx, cy)).map(o => o.id)] }) }"""
 
+# the distance from the CENTRE of the sign of each label (the middle of the box for a label without a sign) to its OWN track, in px of the view; the sign sits on the right or on
+# the left of its box according to the side of its text, the nearer of the two counts (a bare sign has the two the same): [id, text, distance, width of the box]
+_K2889_DIST = """async (found) => { const m = window.__mpMap, S = window.__mp.S, W = { 'ac-helicopter': 22, 'ac-plane': 41, 'ac-glider': 48, 'ac-tug': 32, 'ac-microlight': 48 };
+  const px = (lon, lat) => { const p = m.project([lon, lat]); return { x: p.x, y: p.y } };
+  const trk = Object.fromEntries(found.traces.map(t => [t.id.split(':').pop(), t.segments[0].map(q => px(q[0], q[1]))]));
+  const d2 = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2)) : 0;
+    return Math.hypot(a.x + vx * t - p.x, a.y + vy * t - p.y) };
+  return (S.trkLab || []).map(l => { const id = l.tr.id.split(':').pop(), pts = trk[id], sw = l.tr.sign ? W[l.tr.sign] * 22 / 32 : 0, y = (l.r.y0 + l.r.y1) / 2,
+      xs = l.tr.sign ? [l.r.x0 + 3 + sw / 2, l.r.x1 - 3 - sw / 2] : [(l.r.x0 + l.r.x1) / 2];
+    const d = Math.min(...xs.flatMap(x => pts.slice(1).map((b, i) => d2({ x, y }, pts[i], b))));
+    return [id, l.text, Math.round(d * 10) / 10, Math.round((l.r.x1 - l.r.x0) * 10) / 10] }) }"""
+
 
 @case('K2792', 'The label of a track that carries a sign (the sign and its altitude) is ANCHORED ON ITS OWN TRACK: astride one branch of its circuit, never floating beside it, and it '
       'covers no stroke of another track and falls inside no outline of another track (the altitude of a plane never read as the one of the helicopter)', 'K', tags=('maps',),
@@ -24182,6 +24212,11 @@ def k2792(c):
          '(red before: the plane\'s label beside its rectangle, in the helicopter\'s)', what=str(signed))
     c.eq([[x[0], x[2], x[3]] for x in signed], [[k, [], []] for k in ['G1', 'H1', 'M1', 'P1', 'T1']], 'no label covers the stroke of another track nor falls inside the outline '
          'of another track (red before: « 1100 ft (1000) » of the plane inside the green rectangle of the helicopter)', what=str(signed))
+    # ONE rule for every label (23 Dec 2026, the ergonomist): the SIGN is astride the track, the text follows on one side; « départ » astride too
+    d = c.js(_K2889_DIST, _K2604_FOUND)
+    c.eq(sorted(x[0] for x in d), ['D1', 'G1', 'H1', 'M1', 'P1', 'T1'], 'one label for each track that says something', what=str(d))
+    c.eq([[x[0], x[2] <= 1.5] for x in sorted(d)], [[k, True] for k in ['D1', 'G1', 'H1', 'M1', 'P1', 'T1']], 'the centre of each sign (the middle of the box of « départ ») is ON its own track, '
+         'at 1.5 px at most — the plane\'s sign no longer floats at the end of its box (red before: the box of « 1100 ft (1000) » and the one of « départ » were centred on the stroke)', what=str(d))
     c.check_errors()
 
 
@@ -24232,4 +24267,34 @@ def k2759(c):
             _k2604_open(c, 'night')
         c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
         c.shot(f'K2759_tirets_{c.width}_{tone}.png')
+    c.check_errors()
+
+
+# K2889 (the ergonomist, 23 Dec 2026): the view of K2115 — the circuits of K2115 on LFXC (invented), close: the label that has no place whole SLIDES along the visible part of its track,
+# then the SIGN ALONE stays on it, then nothing; never an altitude detached from its track
+_K2889_FOUND = {'state': 'ok', 'traces': [
+    _K2604_TRK('A1', [[-0.7257, 46.3969], [-0.6859, 46.4208], [-0.6774, 46.4140], [-0.6872, 46.4081]], ['powered-aircraft'], phase='arrival', altitudeFt=1100, heightFt=1000, closed=False),
+    _K2604_TRK('H1', [[-0.690, 46.380], [-0.672, 46.380], [-0.672, 46.390], [-0.690, 46.390], [-0.690, 46.380]], ['helicopter'], phase='arrival'),
+    _K2604_TRK('H2', [[-0.700, 46.398], [-0.716, 46.386], [-0.738, 46.381]], ['helicopter'], phase='departure', closed=False),
+    _K2604_TRK('G1', [[-0.760, 46.404], [-0.738, 46.404], [-0.738, 46.416], [-0.760, 46.416], [-0.760, 46.404]], ['glider'])]}
+
+
+@case('K2889', 'On the crowded close view of K2115 (circuits of the plane, the helicopter and the glider around a runway), the plane and the helicopter keep at least their SIGN on '
+      'their own track: a label with no place whole slides along its track, then the sign alone stays, never an altitude detached from its track', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, 23 Dec 2026: « une étiquette sans place GLISSE le long de la partie visible de son trait ; sinon le SIGNE SEUL reste sur le trait, sans le texte ; sinon rien ; '
+           'jamais une altitude détachée de son trait ». Invented aerodrome LFXC and tracks (the geometry of K2115)')
+def k2889(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c, found=_K2889_FOUND, view=([-0.716, 46.398], 11.6))
+    d = c.js(_K2889_DIST, _K2889_FOUND)
+    ids = sorted(x[0] for x in d)
+    c.ok('A1' in ids and 'H1' in ids, str(d), 'the plane (A1) and the helicopter (H1) keep at least their sign on their track (red before: no label at all for them in this view)', what='signs kept')
+    c.eq([[x[0], x[2] <= 1.5] for x in sorted(d)], [[x[0], True] for x in sorted(d)], 'every label sits on its own track, the sign (or « départ ») centred on it, 1.5 px at most: no altitude detached', what=str(d))
+    c.eq([x[0] for x in d if 'ft' in x[1]], ['A1'], 'the only altitude is the plane\'s', what=str(d))
+    labs = c.js("() => (window.__mp.S.trkLab || []).map(l => [l.tr.id.split(':').pop(), l.r.x0, l.r.y0, l.r.x1, l.r.y1])")
+    c.eq([[a[0], b[0]] for i, a in enumerate(labs) for b in labs[i + 1:] if a[1] < b[3] and a[3] > b[1] and a[2] < b[4] and a[4] > b[2]], [], 'no two labels overlap', what=str(labs))
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.shot(f'K2889_vue_K2115_{c.width}.png')
     c.check_errors()
