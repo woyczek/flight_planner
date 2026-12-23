@@ -7535,6 +7535,10 @@ def a128(c):
             # the registry of the missions (the count of « Rejoindre », SOG-0202 B4): two at the code « so », one personal (no airline), one at another code, one organisation
             ['missions/mission_registry.yaml', {'missions': [{'id': 'F-001', 'folder': 'F_FIRE/F-001', 'airline': 'so'}, {'id': 'F-002', 'folder': 'F_FIRE/F-002', 'airline': 'so'}, {'id': 'F-003', 'folder': 'F_FIRE/F-003'},
                                                               {'id': 'F-004', 'folder': 'F_FIRE/F-004', 'airline': 'other'}, {'id': 'F-005Z', 'folder': 'F_FIRE/F-005Z', 'airline': 'so'}]}, 'document']]
+    # the frame reads the launcher status first: without an announced launcher the verb is never sent
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'POSTE', 'lan': False, 'lnm': []})))
+    site_posts = []
+    c.context.route(re.compile(r'/__setup/company-site'), lambda r: (site_posts.append(json.loads(r.request.post_data or '{}')), r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'host': 'sog.example', 'head': 'abc123'})))[1])
     c.page.add_init_script("""(() => { let fd; window.__puts = []; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => fd, set: v => { fd = v; const a = v.adapter; v.adapter = function () { const ad = a.apply(this, arguments); const put = ad.put; ad.put = async function (p) { window.__puts.push(p); return put.apply(this, arguments) }; return ad } } }) })()""")
     c.open('settings?card=company', docs=docs)
     c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 2 && !!document.querySelector('[data-join]')", timeout=15000, what='the card and the joining assistant')
@@ -7602,7 +7606,8 @@ def a128(c):
     c.until("document.querySelector('[data-join]').dataset.step === 'done'", timeout=8000, what='joined')
     c.eq(c.js('window.__puts'), ['airline/sog/settings.json', 'airline/sog/fleet.json', 'airline/index.json'], 'the settings, the fleet read, and the index last', what='order')
     st = c.doc('airline/sog/settings.json')
-    c.eq([st['name'], st['kind'], st['networks'], st['site']], [parsed[2][:60], 'sog', {'ivao': True, 'vatsim': False, 'offline': False}, 'https://sog.example/flotte'], 'the settings: name, kind, networks, the address of the site (https, no final slash)', what='settings')
+    c.eq([st['name'], st['kind'], st['networks'], 'site' in st], [parsed[2][:60], 'sog', {'ivao': True, 'vatsim': False, 'offline': False}, False], 'the settings: name, kind, networks, and NO `site` in the batch (the launcher\'s verb writes it)', what='settings')
+    c.eq(site_posts, [{'site': 'https://sog.example/flotte', 'author': 'ABC', 'code': 'sog'}], 'the address of the site (https, no final slash) goes by ITS verb: one POST, { site, author, code } and nothing else', what='verb')
     fl = c.doc('airline/sog/fleet.json')
     c.eq(sorted(a['registration'] for a in fl['aircraft']), sorted(['F-RBAA', 'F-RBAB', 'F-RJAA', 'F-ZZZZ']), 'the aircraft of the page, by registration', what='fleet')
     c.eq([[a['type'], a['operational'], a['callsigns']] for a in fl['aircraft'] if a['registration'] == 'F-RBAB'], [['A400M', True, ['COTAM2', 'COTAM3']]], 'with their type, state and callsigns', what='one aircraft')
@@ -27733,3 +27738,74 @@ def k2770(c):
         c.open('settings', app='maintenance', docs=[['device/level.json', {'level': lv}, 'cache']])
         c.until("!!document.querySelector('[data-card=\"status\"]') && !!document.querySelector('[data-card=\"display\"]')", what=f'level {lv}: the list is drawn without a launcher')
         c.eq(c.count('a[data-group="admin"]'), 0, f'level {lv}: no line without a launcher', what=f'level {lv} none')
+
+
+@case('K2760', 'Join an airline (« Rejoindre ») with a website: the address of the site never goes in the settings batch — ONE POST /__setup/company-site { site, author, code }, the trigram of the device as author; without a trigram nothing is sent and the screen says so; a refusal of the launcher is said by the closed list (never its sentence) and the airline is joined all the same',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('join', 'airline'),
+      rule='BUGS, 23 Dec 2026 (the verb /__setup/company-site, the guard of the generic batch): « le champ `site` ne s\'écrit que par son verbe » ; the ergonomist: the launcher gives the CODE, the screen has the WORDS, no new word where Identity has one')
+def k2760(c):
+    lang = c.lang
+    leak = 'LANCEUR-PHRASE-ANGLAISE'
+    need = {'fr': 'Indiquez votre trigramme : Réglages › Identité', 'en': 'Enter your trigram: Settings › Identity', 'de': 'Geben Sie Ihr Kürzel an: Einstellungen › Identität', 'es': 'Indique su trigrama: Ajustes › Identidad'}[lang]
+    denied = {'fr': 'L’enregistrement du site de la compagnie\u202f: accès refusé à un fichier de ce poste.', 'en': 'Saving the airline’s website: access to a file on this computer was refused.',
+              'de': 'Das Speichern der Website der Fluggesellschaft: Zugriff auf eine Datei dieses Rechners verweigert.', 'es': 'El guardado del sitio de la aerolínea: acceso denegado a un archivo de este equipo.'}[lang]
+    page = '\n'.join(['SO Group', 'A400M Atlas\tF-RBAA\t01\t1\tCOTAM1\tLFOB\tLFOB\t-\toui'])
+    docs = [['device/level.json', {'level': 3}, 'cache'],
+            ['airline/index.json', {'schema': 1, 'airlines': [{'code': 'aaa', 'name': 'Alpha Air'}]}, 'document'],
+            ['airline/aaa/settings.json', {'schema': 1, 'name': 'Alpha Air', 'networks': {'ivao': True}, 'kind': 'va'}, 'document'],
+            ['airline/aaa/fleet.json', {'schema': 1, 'aircraft': []}, 'document']]
+    posts, verb = [], {'status': 200, 'body': {'ok': True, 'host': 'sog.example', 'head': 'abc123'}}
+
+    def handler(route):
+        posts.append(json.loads(route.request.post_data or '{}'))
+        route.fulfill(status=verb['status'], content_type='application/json', body=json.dumps(verb['body']))
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'POSTE', 'lan': False, 'lnm': []})))
+    c.context.route(re.compile(r'/__setup/company-site'), handler)
+
+    def join(code, trigram):
+        c.open('settings?card=company', docs=docs + ([] if trigram else [['device/identity.json', {'trigram': ''}, 'cache']]), trigram=trigram)
+        c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 2 && !!document.querySelector('[data-join]')", timeout=15000, what='the card and the joining assistant')
+        c.js("document.querySelector('[data-airline-join]').open = true")
+        c.page.fill('[data-join] [data-f="jn-page"]', page)
+        c.tap('[data-act="companyJnNext"]')
+        c.until("document.querySelector('[data-join]').dataset.step === 'read'", timeout=8000, what='what was read')
+        c.page.fill('[data-join] [data-f="jn-code"]', code)
+        c.page.fill('[data-join] [data-f="jn-site"]', 'https://sog.example/flotte/')
+        for _try in range(3):
+            c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click()); document.querySelector('[data-act=companyJnGo]').scrollIntoView({ block: 'center' })")
+            c.tap('[data-act="companyJnGo"]')
+            for _ in range(15):
+                if c.js("document.querySelector('[data-join]').dataset.step === 'done' || !document.querySelector('[data-join] [data-jn-msg]').textContent.trim()"):
+                    break
+                c.wait(200)
+            else:
+                continue
+            break
+        c.until("document.querySelector('[data-join]').dataset.step === 'done'", timeout=8000, what='joined')
+    # 1. the verb accepts: ONE post with the three keys, the trigram of the device, the code typed; the batch carries no `site`
+    join('sga', 'ABC')
+    c.eq(posts, [{'site': 'https://sog.example/flotte', 'author': 'ABC', 'code': 'sga'}], 'ONE post to the verb: { site, author, code } and nothing else (no parent, no auto)', what='verb')
+    c.eq('site' in (c.doc('airline/sga/settings.json') or {'site': 1}), False, 'the settings written by the batch carry no `site`', what='no site in batch')
+    # 2. no trigram: nothing is sent (the verb refuses « ANON »), the airline is joined all the same, the screen says what to do with the words of Identity
+    join('sgb', '')
+    c.eq(len(posts), 1, 'without a trigram nothing is sent to the verb', what='no post')
+    c.ok(norm(need) in norm(c.text('#fNotes')), norm(c.text('#fNotes')), 'a note says to give the trigram (the sentence Identity already has)')
+    # 3. the launcher refuses: the sentence of the closed list, never its own; the airline is joined
+    verb.update(status=403, body={'ok': False, 'code': 'denied', 'message': leak + ' <b>gras</b>'})
+    join('sgc', 'ABC')
+    c.eq(len(posts), 2, 'the verb was asked once more', what='asked')
+    notes = norm(c.text('#fNotes'))
+    c.ok(norm(denied) in notes, notes, 'the refusal is said by the closed list of the launcher\'s faults, with the name of what was done')
+    c.eq([leak in c.text('body'), c.count('#fNotes b')], [False, 0], 'the launcher\'s own sentence is nowhere, and its markup draws nothing', what='no launcher sentence')
+    # 4. the verb answers ok with a warning (a merge waits in data/: the site is saved on this computer, the commit follows): ONE information note, the words of the frame (warningWords), never an alert; an unknown code says nothing
+    warn = {'fr': 'Site enregistré sur ce poste. Il partira avec le reste à la prochaine synchronisation.', 'en': 'Site saved on this computer. It will go out with the rest at the next synchronisation.',
+            'de': 'Website auf diesem Rechner gespeichert. Sie wird mit dem Rest bei der nächsten Synchronisierung gesendet.', 'es': 'Sitio guardado en este equipo. Saldrá con el resto en la próxima sincronización.'}[lang]
+    verb.update(status=200, body={'ok': True, 'host': 'sog.example', 'head': 'abc123', 'warning': 'merge-pending'})
+    join('sgd', 'ABC')
+    c.eq(len(posts), 3, 'the verb was asked a third time', what='asked 3')
+    c.ok(norm(warn) in norm(c.text('#fNotes')), norm(c.text('#fNotes')), 'a warning of the verb is said ONCE, in the words of the frame (warningWords)')
+    c.eq(c.count('#fNotes .f-note[data-kind="warn"], #fNotes .f-note[data-kind="err"]'), 0, 'as an information note, never an alert', what='no alert')
+    verb.update(body={'ok': True, 'host': 'sog.example', 'head': 'abc123', 'warning': 'LANCEUR-AVERTISSEMENT-INCONNU'})
+    join('sge', 'ABC')
+    c.eq([len(posts), 'LANCEUR-AVERTISSEMENT-INCONNU' in c.text('body'), norm(warn) in norm(c.text('#fNotes'))], [4, False, False], 'an unknown warning says nothing: the screen never copies a text of the launcher', what='unknown warning')
+    c.check_errors()
