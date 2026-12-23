@@ -41,7 +41,8 @@ export function quoteCalc(a, memo) {
       // autrement que ses voisins fait un pic) ; le devis réel du plan est le repère à part (D.plan)
       wind: windAt(h) || qIn.wind,
       steps: null,
-      perfAt: null // un seul écart ISA par niveau (celui du modèle du vol) : la courbe ne multiplie pas son coût par les tronçons
+      perfAt: null, // un seul écart ISA par niveau (celui du modèle du vol) : la courbe ne multiplie pas son coût par les tronçons
+      massExtra: 0 // le dégagement n'est pas dans la série des niveaux : il n'est pas non plus compté à bord
     }), {
       h: levelFt,
       quote: q

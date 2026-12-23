@@ -101,8 +101,9 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
    *  legs [{ nm0, nm1, course, wind: { dirDeg, speedKt } | null }] (les tronçons du chemin, sur la même échelle de distance), fallback : le
    *  vent du vol (un tronçon sans vent lu le prend ; sans lui, sans vent). → [{ nm0, nm1, leg, tas, gs, min, fuel }] dans l'ordre.
    *  cruiseAt(ft, isaDev) → { tas, ff } | null (facultatif) : la croisière à l'écart ISA d'un tronçon (legs[].isaDev, sa température prévue),
-   *  quand le tronçon en porte un ; null ou absent : la TAS et le débit du niveau, ceux du vol. */
-  function cruisePieces(segs, legs, fallback = null, cruiseAt = null) {
+   *  quand le tronçon en porte un ; null ou absent : la TAS et le débit du niveau, ceux du vol.
+   *  fx(portion { nm0, nm1, ft, tas }) → facteur de masse du débit de cette portion (facultatif : modules/fuel/mass.js). */
+  function cruisePieces(segs, legs, fallback = null, cruiseAt = null, fx = null) {
     const ok = w => w && Number.isFinite(+w.dirDeg) && Number.isFinite(+w.speedKt),
       out = [];
     for (const g of segs || [])
@@ -123,7 +124,13 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
           tas,
           gs,
           min: (b - a) / gs * 60,
-          fuel: (b - a) / gs * (ff || 0),
+          // masse (FuelMass) : le débit de la portion, corrigé de la masse à son milieu ; sans correction, le calcul d'avant
+          fuel: (b - a) / gs * (ff || 0) * (fx ? fx({
+            nm0: a,
+            nm1: b,
+            ft: g.ft,
+            tas
+          }) : 1),
           ...(pc ? {
             isa: finite(L.isaMean) ? +L.isaMean : +L.isaDev // l'écart ISA du tronçon : ce qui a servi, et de quoi le dire
           } : {})
@@ -417,7 +424,9 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
    *  (direction et vitesse connues : vent connu ; vitesse seule : fourchette ±vitesse ; rien : fourchette
    *  ±sheet.typicalWindKt, 25 kt par défaut), taxiMin, reserveMin, contingencyPct, contingencyMinHoldMin (5 : policy.js), extraFuel (le
    *  supplément du vol), climbLaw (loi de montée réglée, perf.manualLaw…, facultative), takeoffMass (unité de la fiche, facultative), mtowKg, steps (paliers facultatifs :
-   *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu).
+   *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu), massFx
+   *  (facultatif, rien sans masse : modules/fuel/mass.js) { cruise(portion { nm0, nm1, ft, tas }) → facteur du débit de croisière de cette
+   *  portion, reserve → facteur du débit de la réserve finale } ; montée et descente ne sont pas corrigées.
    *  Carburants dans l'unité de la fiche. Sortie : { hasFuel, approx, windKnown, wc, low, high, levelFt, endFt, ceiling,
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
    *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency (contingencyRule 'pct' | 'hold', contingencyPctFuel, contingencyHoldFuel),
@@ -447,6 +456,7 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       takeoffMass = 0,
       mtowKg = 0,
       steps = null,
+      massFx = null,
       // SOG-0281 : les tronçons du chemin [{ nm0, nm1, course, wind, isaDev, isaMean }] sur l'échelle de distanceNm ; sans eux, un seul cap (trackDeg) ;
       // isaDev : l'écart ISA de la température prévue du tronçon (météo réelle seulement), isaMean : le même, pour le dire
       legs = null,
@@ -576,7 +586,8 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       stepFuel = trans.reduce((t, x) => t + x.fuel, 0),
       cruiseNm = segs.reduce((t, g) => t + g.nm, 0);
     /** Carburant de croisière avec une composante de vent w (vitesse sol de 80 kt au moins), tronçon par tronçon. */
-    const cruiseFuelFor = w => segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + w) * g.ff, 0);
+    const cruiseFuelFor = w => segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + w) * g.ff * (massFx?.cruise ? massFx.cruise(g) : 1),
+      0);
     // SOG-0281 : avec les tronçons du chemin et un vent connu (le vol, ou un tronçon), la croisière par niveau ET par tronçon, au triangle
     // des vitesses ; sans vent connu nulle part, la fourchette ± sur le cap unique reste
     const legList = Array.isArray(legs) ? legs.filter(l => l && finite(l.nm0) && finite(l.nm1) && +l.nm1 > +l.nm0) : [],
@@ -589,7 +600,7 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
           pc = m ? m.cruise(ft, 'normal') : null;
         return pc?.ok ? pc : null;
       } : null,
-      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null, cruiseAt) : null,
+      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null, cruiseAt, massFx?.cruise || null) : null,
       // l'écart ISA de la croisière, dit seulement quand les tronçons diffèrent de 3 °C ou plus : { from (premier tronçon), to (dernier) }
       isaVals = pieces ? pieces.filter(p => p.isa !== undefined).map(p => p.isa) : [],
       isaSpan = isaVals.length && Math.max(...isaVals) - Math.min(...isaVals) >= 3 ? {
@@ -599,7 +610,7 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
     const cNom = byLeg ? pieces.reduce((t, p) => t + p.fuel, 0) : cruiseFuelFor(windKnown ? wc : 0),
       cLo = byLeg ? cNom : cruiseFuelFor(low),
       cHi = byLeg ? cNom : cruiseFuelFor(high),
-      reserve = phaseFuel(+reserveMin || 0, sheet.reserveFuelFlowPerHour || cruiseFF * .65),
+      reserve = phaseFuel(+reserveMin || 0, sheet.reserveFuelFlowPerHour || cruiseFF * .65) * (massFx?.reserve > 0 ? massFx.reserve : 1),
       // temps sur zone : au débit d'attente de la fiche s'il existe, sinon à la croisière du niveau du point (le modèle, sinon la source) ;
       // dans l'étape, donc avant la contingence (§ 1 bis : « la somme entre dans le bloc avant la contingence »)
       holdRows = (Array.isArray(holds) ? holds : []).filter(h => +h?.count > 0).slice(0, 40).map(h => {

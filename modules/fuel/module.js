@@ -84,6 +84,7 @@ import {
 } from './mission_names.js'; // les noms et les verrous des points imposés par la mission (extrait, I65)
 import *
 as PV from './policy_view.js'; // les règles du carburant du devis dites à l'écran : réserve de route, réserve finale, supplément, repères
+import * as MV from './mass_view.js'; // les masses à l'écran : le bloc du détail, les limites dépassées (mass.js calcule)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
@@ -164,7 +165,8 @@ const OFP_PATH = 'cache/fuel/last_ofp.json',
   LIBS = [
     ['FlightPerfModel', 'performance_model.js'],
     ['FuelModel', 'model.js'],
-    ['FuelLevels', 'levels.js']
+    ['FuelLevels', 'levels.js'],
+    ['FuelMass', 'mass.js'] // les masses du vol et leur effet sur le débit (SPEC « Masses »)
   ];
 
 // ---------------------------------------------------------------- textes [fr, en, de, es]
@@ -630,9 +632,6 @@ const TX = {
   windRange: ['vent inconnu : fourchette', 'unknown wind: range', 'Wind unbekannt: Spanne', 'viento desconocido: horquilla'],
   // SOG-0737 (l'ergonome, train 24) : le bloc au-dessus du carburant utilisable de la fiche ; français seul (dette SOG-0680)
   overUsable: ['Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : étape hors d’autonomie.'],
-  overMtow: ['Masse à l’atterrissage au-dessus de la MTOW.', 'Landing mass above MTOW.', 'Landemasse über MTOW.',
-    'Masa al aterrizaje por encima de la MTOW.'
-  ],
   details: ['Détail du devis', 'Quote details', 'Einzelheiten', 'Detalle del cálculo'],
   taxi: ['Roulage', 'Taxi', 'Rollen', 'Rodaje'],
   climb: ['Montée', 'Climb', 'Steigflug', 'Ascenso'],
@@ -1643,6 +1642,59 @@ function normProcedures(f) {
 // ---------------------------------------------------------------- calcul du devis et de la décision
 /** Fiche du vol (normalisée) : celle de l'appareil choisi, sinon son type seul (estimation aerodb) ; null tant
  *  qu'aucun appareil n'est choisi (plus de première fiche de la liste par défaut : le devis attend le choix). */
+/** Les entrées de masse du devis (mass.js) : les limites du type lues dans la fiche d'aerodb déjà lue (apd, aucune lecture de plus) et la
+ *  charge. Aujourd'hui la charge vient de la mission du vol (S.mload : fret + passagers) ; les curseurs « Passagers » et « Emport » du premier
+ *  écran s'y brancheront : passengers, cargoKg (la charge) et loadedFuel (l'emport, unité de la fiche) sont les trois entrées pures. */
+function massIn(sheet, apd) {
+  const ml = S.mload?.id && S.mload.id === S.flight.mission ? S.mload : null;
+  return {
+    limits: window.FuelMass?.limitsOf(apd) || {},
+    passengers: ml?.passengers ?? null,
+    cargoKg: ml?.massKg ?? null
+  };
+}
+/** Le carburant du dégagement (unité de la fiche) d'un devis q, 0 sans dégagement lu : de quoi compter ce qui est déjà à bord. */
+function altnFuelOf(q, qIn, sheet, ft) {
+  const r = S.flight.route || {},
+    g = String(r.altn || '') ? altnGeo(r) : null;
+  return g?.state === 'ok' ? altnCost(g.arr, g.alt, q, qIn, sheet, ft)?.fuel || 0 : 0;
+}
+/** Le bloc « Masses » du détail : les quatre lignes, ou la phrase qui dit pourquoi elles manquent. */
+function massBlock(q, sheet) {
+  const FM = window.FuelMass,
+    m = S.C?.qIn?.mass;
+  return FM && m ? MV.detailHtml(mvH(sheet), q, FM.status(m), FM.sourcesOf(m.limits), !!S.mload?.id && S.mload.id === S.flight.mission) :
+    '';
+}
+/** Les aides d'affichage du bloc des masses (mass_view.js) : une masse en kg dans l'unité du devis, kg ou lb (jamais un volume). */
+const mvH = sheet => ({
+  tt,
+  esc,
+  paxKg: window.FuelMass?.PAX_KG,
+  kgTxt: kg => {
+    const lb = fuelUnitOf(sheet?.unit) === 'lb',
+      x = lb ? window.FuelModel.convertFuel(kg, 'kg', 'lb') : kg;
+    return `${Math.round(x).toLocaleString(S.ctx.lang())} ${lb ? 'lb' : 'kg'}`;
+  }
+});
+/** La charge de la mission du vol (fret, passagers), lue une fois par mission : S.mload = { id, massKg, passengers } ; jamais attendue
+ *  par le devis, qui se refait à son arrivée. */
+async function mloadRead(id) {
+  const s = S;
+  s.mloadAsk = id;
+  let pl = null;
+  try {
+    pl = (await loadMission(s.ctx, id)).mission?.payload || null;
+  } catch {}
+  if (gone(s)) return;
+  s.mload = {
+    id,
+    massKg: pl?.massKg ?? null,
+    passengers: pl?.passengers ?? null
+  };
+  if (S === s && S.flight.mission === id) refresh();
+}
+
 function currentSheet() {
   // SOG-0873 : la fiche du type quand le vol n'en nomme pas (choisi avant qu'elle existe) ; la longueur de piste mini et son origine d'aerodb
   const a = S.flight.aircraft || {},
@@ -1685,6 +1737,7 @@ function compute() {
       db,
       dIsa: +f.isaDev || 0
     }),
+    mass = massIn(sheet, apd),
     o = perf ? {
       profileIas: +M.modelSheet(sheet, source, apd).climb.iasKt || 0,
       curve: sheet.rpmFuelCurve
@@ -1721,7 +1774,8 @@ function compute() {
         apd,
         db,
         dIsa
-      }) : null
+      }) : null,
+      mass // les limites du type et la charge (mass.js) : sans masse calculable, le devis est celui d'avant
     },
     // SOG-0435 : la signature des entrées de la suite (toutes des fonctions pures de ces données) : le devis, la série des niveaux et
     // le guide de montée — l'intégrale de la montée à chaque niveau, 85 % d'un refresh mesuré par V3 Frame — ne sont refaits que si
@@ -1744,8 +1798,17 @@ function compute() {
       }
     })();
   // le devis, la décision du niveau et le guide de montée, gardés pour une signature inchangée (SOG-0435) : quote_calc.js (SOG-0750)
+  const FM = window.FuelMass,
+    // le devis autour du point fixe de la masse (mass.js) ; le dégagement est déjà à bord au décollage
+    MQ = FM ? {
+      ...M,
+      quote: i => FM.quote(M, i, {
+        extra: q0 => altnFuelOf(q0, qIn, sheet, levelFt)
+      })
+    } : M;
+  S.mq = MQ;
   const r = QC.quoteCalc({
-    M,
+    M: MQ,
     L,
     qIn,
     goal,
@@ -2656,6 +2719,8 @@ async function newFlight() {
     series: ''
   };
   S.ofp = null;
+  S.mload = null; // la charge de la mission quittée (masses)
+  S.mloadAsk = null;
   S.procs = null;
   S.step = 0;
   // SOG-0194 : rien de l'ancien vol ne reste à l'écran ni pour la Carte — la météo lue et les vents (le ✓ de l'étape Météo), les
@@ -7234,7 +7299,7 @@ function legsFromPoints(P, D) {
  *  seulement, jamais écrites. Gardé par la signature du devis (S.figMemo). */
 function routeFigures(points, nm, fl) {
   const qIn = S.C?.qIn,
-    M = window.FuelModel;
+    M = S.mq || window.FuelModel; // le devis avec la masse, comme celui du plan
   if (!qIn || !M?.quote || !(nm > 0) || !(fl > 0)) return null;
   const P = (Array.isArray(points) ? points : []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
     key = JSON.stringify([S.computeMemo?.sig || '', nm, fl, P.map(p => [p.id || '', +p.lat, +p.lon])]);
@@ -8580,21 +8645,21 @@ function refresh(now = false) {
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
       <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
-      ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
+      ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();
   // détail du devis (replié)
   const det = $('[data-details]'),
     pol = q?.hasFuel ? PV.rowsHtml(q, tt, esc, fuelTxt, unit, S.ctx.lang()) : {};
   if ($('[data-fold="details"]').open) det.innerHTML = q?.hasFuel ? `<table class="f-table"><tbody>
-      ${[[TX.taxi, q.taxi], [TX.climb, q.climb], [TX.cruise, q.cruise], ...(q.steps ? [[TX.steps, q.steps]] : []), [TX.descent, q.descent]].map(([l, p]) => `<tr><td>${esc(tt(l))}${p === q.cruise && p?.isaSpan ? ` <span class="f-muted" data-isaspan>${esc(isaSpanTxt(p.isaSpan))}</span>` : ''}</td><td class="f-num">${p?.min != null ? hmm(p.min) : ''}</td><td class="f-num">${p?.nm != null ? esc(distTxt(p.nm)) : ''}</td><td class="f-num">${esc(fuelTxt(p?.fuel ?? p, unit))}</td></tr>`).join('')}
+      ${[[TX.taxi, q.taxi], [TX.climb, q.climb], [TX.cruise, q.cruise], ...(q.steps ? [[TX.steps, q.steps]] : []), [TX.descent, q.descent]].map(([l, p]) => `<tr><td>${esc(tt(l))}${p === q.cruise && p?.isaSpan ? ` <span class="f-muted" data-isaspan>${esc(isaSpanTxt(p.isaSpan))}</span>` : ''}</td><td class="f-num">${p?.min != null ? hmm(p.min) : ''}</td><td class="f-num">${p?.nm != null ? esc(distTxt(p.nm)) : ''}</td><td class="f-num">${esc(fuelTxt(p?.fuel ?? p, unit))}</td></tr>${l === TX.cruise ? MV.corrLine(mvH(sheet), q) : ''}`).join('')}
       ${(q.holds || []).map(h => `<tr data-holdrow="${esc(h.id)}"><td>${esc(tt(h.min !== h.max ? TX.holdLineRange : TX.holdLine, { id: h.id, min: h.min, max: h.max, n: h.count }))}</td><td class="f-num">${hmm(h.count)}</td><td></td><td class="f-num">${esc(fuelTxt(h.fuel, unit))}</td></tr>`).join('')}
       <tr><td><b>${esc(tt(TX.trip))}</b></td><td class="f-num">${hmm(q.minutes)}</td><td></td><td class="f-num"><b>${esc(fuelTxt(q.trip, unit))}</b></td></tr>
       ${pol.cont}
       ${altnRow(q, unit)}
       ${pol.reserve}${pol.extra}
       <tr><td><b>${esc(tt(TX.block))}</b></td><td></td><td></td><td class="f-num"><b>${esc(fuelTxt(q.block, unit))}</b></td></tr>
-    </tbody></table>${PV.reperesHtml(q, tt, esc, fuelTxt, unit)}${q.lawFailed ? `<p class="f-warn">${esc(tt(TX.lawFailed))}</p>` : ''}` : '';
+    </tbody></table>${PV.reperesHtml(q, tt, esc, fuelTxt, unit)}${q.lawFailed ? `<p class="f-warn">${esc(tt(TX.lawFailed))}</p>` : ''}${massBlock(q, sheet)}` : '';
   // consignes de montée (repliées)
   const cl = $('[data-climb]'),
     // colonne d'altitude : niveaux de vol tant que l'unité d'altitude est le pied, sinon l'altitude dans l'unité choisie
@@ -8610,6 +8675,8 @@ function refresh(now = false) {
     </tbody></table></div>${G.reached ? '' : `<p class="f-warn">${esc(tt(TX.notReached, { r: vsTxt(20) }))}</p>`}` : (!C.perf && SG.gapHtml(C,
     'level', tt, S, maintenanceLink, esc)) || `<p class="f-muted">${esc(tt(C.perf ? TX.noDistance : TX.noModel))}</p>`;
   climbNow(); // SOG-0761
+  // la charge de la mission du vol, lue une fois par mission (masses : S.mload)
+  if (S.flight.mission && S.mloadAsk !== S.flight.mission) mloadRead(S.flight.mission);
   // débit de ce vol (dans les réglages)
   const eb = $('[data-entrybox]');
   // dans l'unité du devis (SOG-0059 : la case disait kg/h et lisait des kg/h quelle que soit l'unité choisie), le libellé la dit
@@ -10135,7 +10202,8 @@ function altnCost(from, to, q, qIn, sheet, cruiseFt) {
     ga = altnFlatOf(sheet, 'goAroundMin', ALTN_GOAROUND_MIN),
     ap = altnFlatOf(sheet, 'approachMin', ALTN_APPROACH_MIN);
   ga.fuel = ga.min / 60 * climbFf;
-  ap.fuel = ap.min / 60 * holdFf;
+  // l'approche au débit d'attente, à la masse d'atterrissage quand les masses sont calculées (mass.js : q.mass.corr.holdFactor)
+  ap.fuel = ap.min / 60 * holdFf * (q.mass?.corr?.holdFactor > 0 ? q.mass.corr.holdFactor : 1);
   return {
     nm,
     fl,

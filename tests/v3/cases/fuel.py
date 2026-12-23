@@ -18698,3 +18698,160 @@ def f479(c):
     c.page.locator(sel).blur()
     c.until(f"!document.querySelector('{FUEL} [data-extrarow]')", timeout=8000, what='no line for a supplement of 0')
     c.eq(norm(c.text('[data-module=fuel] [data-extrasrc]') or ''), 'aucun', 'the field says none', what='none')
+
+
+# ---------------------------------------------------------------- Masses (lot « masses », 23 Dec 2026) : F450 to F459
+# The pure code of modules/fuel/mass.js and mass_view.js under the browser, invented values; the expectations are written here from the
+# rules (zero-fuel = empty + load; take-off = zero-fuel + fuel on board − taxi; landing = take-off − trip; flow factor p + i·r²).
+_F450_JS = """async () => {
+  await import('/modules/fuel/performance_model.js?v=0'); await import('/modules/fuel/model.js?v=0'); await import('/modules/fuel/mass.js?v=0');
+  return window.FuelMass;
+}"""
+
+
+@case('F450', 'Masses: the limits of the type with their source (SimBrief, then EUROCONTROL, then Airframe DB), the load = cargo + passengers × '
+      '100 kg (forfait), and the status — no empty mass or no load: nothing is calculated', 'F', tags=('fuel',), designs=('standard',),
+      screens=False, langs4=False,
+      rule='lot masses: limits read from the catalogues already on the device, each with its source; an unknown limit is unknown; the passenger is a flat 100 kg; '
+      'red before: no mass.js')
+def f450(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const FM = await (""" + _F450_JS + """)();
+      const apd = { simbrief: { oewKg: 42000, mtowKg: 79000, mzfwKg: 62500, mlwKg: 66000, maxFuelKg: 20000 }, takeoff: { mtowKg: 78000 },
+        airframedb: { emptyKg: 41000, mtowKg: 77000 } };
+      const only = { takeoff: { mtowKg: 78000 }, airframedb: { emptyKg: 41000, mtowKg: 77000 } };
+      const L1 = FM.limitsOf(apd), L2 = FM.limitsOf(only), L3 = FM.limitsOf(null);
+      return [L1, L2, L3, FM.sourcesOf(L2), FM.loadOf({ passengers: 12, cargoKg: 1200 }), FM.loadOf({ passengers: 3 }), FM.loadOf({ cargoKg: 0 }),
+        FM.loadOf({}), FM.PAX_KG, FM.status({ limits: L1, passengers: 1 }), FM.status({ limits: L1 }), FM.status({ limits: L3, passengers: 1 }),
+        FM.refMass(L1), FM.refMass(L2)];
+    }""")
+    c.eq(got[0], {'oew': {'kg': 42000, 'src': 'SimBrief'}, 'mtow': {'kg': 79000, 'src': 'SimBrief'}, 'mzfw': {'kg': 62500, 'src': 'SimBrief'},
+                  'mlw': {'kg': 66000, 'src': 'SimBrief'}, 'maxFuel': {'kg': 20000, 'src': 'SimBrief'}}, 'SimBrief wins on every limit it has', what='simbrief')
+    c.eq(got[1], {'oew': {'kg': 41000, 'src': 'Airframe DB'}, 'mtow': {'kg': 78000, 'src': 'EUROCONTROL'}, 'mzfw': None, 'mlw': None, 'maxFuel': None},
+         'without SimBrief: MTOW from EUROCONTROL, empty mass from Airframe DB; MZFW, MLW and maximum fuel unknown (null, not zero)', what='others')
+    c.eq(got[2], {'oew': None, 'mtow': None, 'mzfw': None, 'mlw': None, 'maxFuel': None}, 'no catalogue record: everything unknown', what='none')
+    c.eq(got[3], ['Airframe DB', 'EUROCONTROL'], 'the sources named once each', what='sources')
+    c.eq([got[4]['kg'], got[5]['kg'], got[6]['kg'], got[7]['kg'], got[8]], [2400, 300, 0, None, 100],
+         '12 passengers × 100 + 1200 kg = 2400; 3 passengers = 300; a cargo of 0 is a load (0); nothing given: null; PAX_KG 100', what='load')
+    c.eq(got[9:12], ['ok', 'noLoad', 'noEmpty'], 'status: ok; no load; no empty mass of the type', what='status')
+    c.eq(got[12:], [70750, None], 'reference mass = (MZFW + MTOW) / 2 = 70 750; null when MZFW is unknown', what='ref')
+
+
+@case('F451', 'Masses: zero-fuel, ramp, take-off and landing masses, and the four limit checks, each only when its limit is known', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='lot masses: zero-fuel = empty + load; ramp = zero-fuel + fuel; take-off = ramp − taxi; landing = take-off − trip; MZFW, MTOW, MLW, maximum fuel')
+def f451(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const FM = await (""" + _F450_JS + """)();
+      const lim = (o) => ({ oew: { kg: 40000, src: 'S' }, mtow: o.mtow ? { kg: o.mtow, src: 'S' } : null, mzfw: o.mzfw ? { kg: o.mzfw, src: 'S' } : null,
+        mlw: o.mlw ? { kg: o.mlw, src: 'S' } : null, maxFuel: o.maxFuel ? { kg: o.maxFuel, src: 'S' } : null });
+      const run = o => FM.masses({ limits: lim(o), loadKg: 10000, blockKg: 8000, taxiKg: 200, tripKg: 5000 });
+      const over = m => m.checks.filter(x => x.over).map(x => x.k);
+      return [run({}), over(run({ mzfw: 49000 })), over(run({ mtow: 57000 })), over(run({ mlw: 52000 })), over(run({ maxFuel: 7000 })),
+        over(run({ mzfw: 50000, mtow: 57800, mlw: 52800, maxFuel: 8000 })), over(run({ mzfw: 60000, mtow: 60000, mlw: 60000, maxFuel: 9000 }))];
+    }""")
+    m = got[0]
+    c.eq([m['zfm'], m['ramp'], m['tow'], m['ldw']], [50000, 58000, 57800, 52800], '40 000 + 10 000; + 8 000 block; − 200 taxi; − 5 000 trip', what='masses')
+    c.eq([x['limit'] for x in m['checks']], [None] * 4, 'no limit known: no check is made, none is over', what='unknown')
+    c.eq([any(x['over'] for x in m['checks'])], [False], 'nothing over without limits', what='no over')
+    c.eq(got[1:5], [['zfm'], ['tow'], ['ldw'], ['fuel']], 'each limit exceeded alone is the one flagged: MZFW on zero-fuel, MTOW on TAKE-OFF, MLW on landing, maximum fuel on the block', what='each')
+    c.eq(got[5:], [[], []], 'a mass exactly at its limit is not over; under every limit: none', what='boundary')
+
+
+@case('F452', 'Masses: the flow factor of the model — 1 at the reference mass, p + i·r² with x = Ve / veMd, the holding factor at x = 1', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='lot masses: drag(m)/drag(ref) = p + i·(m/ref)², i = 1/(1+x⁴), p = x⁴/(1+x⁴); holding near minimum drag: i = p = 0.5')
+def f452(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const FM = await (""" + _F450_JS + """)();
+      const r4 = v => Math.round(v * 10000) / 10000;
+      return [[.8, 1, 1.2].map(r => r4(FM.factor(1, r))), [.9, 1, 1.1].map(r => r4(FM.holdFactor(r))), r4(FM.factor(10, 1.2)), r4(FM.factor(.2, 1.2))]; }""")
+    c.eq(got[0], [0.82, 1.0, 1.22], 'x = 1: 0.5 + 0.5 r² — 0.82 at r = 0.8, 1 at 1, 1.22 at 1.2', what='x=1')
+    c.eq(got[1], [0.905, 1.0, 1.105], 'holding factor 0.5 + 0.5 r²: 0.905 / 1 / 1.105', what='hold')
+    c.ok(abs(got[2] - 1) < 0.001, f'x = 10, r = 1.2: {got[2]}', 'far above veMd the mass hardly matters (parasite drag)', what='fast')
+    c.ok(abs(got[3] - 1.44) < 0.01, f'x = 0.2, r = 1.2: {got[3]}', 'far below veMd the induced drag dominates: r²', what='slow')
+
+
+@case('F453', 'Masses: the quote with a mass — unchanged without empty mass or load (the same JSON), computed with them, heavier means more trip fuel, '
+      'the fixed point is consistent', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='lot masses: without a mass the quote is exactly FuelModel.quote; take-off = zero-fuel + block − taxi; landing = take-off − trip; '
+      'flow = flow_ref × (p + i·(m/ref)²) per cruise portion, reserve at the landing mass; invented jet')
+def f453(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const FM = await (""" + _F450_JS + """)(), M = window.FuelModel;
+      const sheet = M.normalizeSheet({ id: 'ZZJT', icao: 'ZZJT', name: 'Test jet', unit: 'kg', propulsion: 'jet',
+        cruise: { tasKt: 450, fuelFlowPerHour: 2400, refAltFt: 35000, ceilingFt: 41000, iasKt: 280 },
+        climb: { iasKt: 250, rateFpm: 2200, fuelFlowPerHour: 4500, tasKt: 300 }, descent: { rateFpm: -2000, tasKt: 300, fuelFlowPerHour: 900 },
+        taxi: { fuelFlowPerHour: 600 }, reserveFuelFlowPerHour: 1800, tod: { gradientFtPerNm: 300, bufferNm: 5 }, rpmFuelCurve: [] });
+      const source = M.cruiseSource({ sheet, altFt: 35000, entryKg: null, apd: null, simbrief: null, estimate: null }),
+        perf = M.perfModel(sheet, source, {});
+      const base = { sheet, source, perf, apd: null, distanceNm: 1500, levelFt: 35000, trackDeg: 90, wind: { dirDeg: 270, speedKt: 40 },
+        taxiMin: 15, reserveMin: 30, contingencyPct: 5, holds: [] };
+      const lim = { oew: { kg: 42000, src: 'SimBrief' }, mtow: { kg: 79000, src: 'SimBrief' }, mzfw: { kg: 62500, src: 'SimBrief' },
+        mlw: { kg: 66000, src: 'SimBrief' }, maxFuel: { kg: 20000, src: 'SimBrief' } };
+      const Q = mass => FM.quote(M, { ...base, mass }, {}), plain = JSON.stringify(M.quote(base));
+      const light = Q({ limits: lim, cargoKg: 0 }), heavy = Q({ limits: lim, cargoKg: 20000 }), full = Q({ limits: lim, passengers: 100, cargoKg: 2000, loadedFuel: 21000 }),
+        req = Q({ limits: lim, passengers: 100, cargoKg: 2000 }).mass.requiredKg, short = Q({ limits: lim, passengers: 100, cargoKg: 2000, loadedFuel: req - 1000 }),
+        ok = Q({ limits: lim, passengers: 100, cargoKg: 2000, loadedFuel: req + 500 });
+      return [JSON.stringify(Q({ limits: { ...lim, oew: null }, cargoKg: 5000 })) === plain, JSON.stringify(Q({ limits: lim })) === plain,
+        JSON.stringify(FM.quote(M, base, {})) === plain, !!light.mass, light.trip < heavy.trip, light.cruise.fuel < heavy.cruise.fuel,
+        [heavy.mass.kg.tow, heavy.mass.kg.zfm + heavy.mass.kg.block - heavy.taxi], [heavy.mass.kg.ldw, heavy.mass.kg.tow - heavy.trip],
+        heavy.mass.corr.state, [short.mass.short, short.mass.overCapacity], [ok.mass.short, ok.mass.overCapacity], [full.mass.short, full.mass.overCapacity],
+        Math.round(ok.mass.kg.tow - (ok.mass.kg.zfm + (req + 500) - ok.taxi)), ok.mass.passes <= 3,
+        Q({ limits: { ...lim, mzfw: null }, cargoKg: 20000 }).mass.corr.state, JSON.stringify(Q({ limits: { ...lim, mzfw: null }, cargoKg: 20000 }).trip) === JSON.stringify(M.quote(base).trip)];
+    }""")
+    c.eq(got[:3], [True, True, True], 'no empty mass, no load, no mass at all: the JSON of the quote is the one of FuelModel.quote, byte for byte', what='invariant')
+    c.eq(got[3:6], [True, True, True], 'with an empty mass and a load the masses are calculated; a heavier load burns more in cruise and in the trip', what='heavier')
+    c.ok(abs(got[6][0] - got[6][1]) < 1 and abs(got[7][0] - got[7][1]) < 1, str(got[6:8]), 'take-off = zero-fuel + block − taxi; landing = take-off − trip', what='sums')
+    c.eq(got[8], 'on', 'the flow is corrected when MZFW, MTOW and the model are known', what='state')
+    c.eq([got[9], got[10], got[11]], [[True, False], [False, False], [False, True]],
+         'loaded fuel 1 000 below the block required: short; 500 above: neither; 21 000 against a maximum fuel of 20 000: over capacity (and not short)', what='flags')
+    c.ok(abs(got[12]) < 1, str(got[12]), 'with a loaded fuel the take-off mass takes THAT fuel, not the required block', what='loaded tow')
+    c.eq([got[13], got[14], got[15]], [True, 'noRef', True], 'at most 3 passes; MZFW unknown: no reference mass, the trip is the sheet\'s and the line says it (noRef)', what='noref')
+
+
+@case('F454', 'Masses: the warnings say what they compare, in four languages — take-off mass against the MTOW (the old text said « Landing mass above MTOW »)',
+      'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='lot masses, defect of 23 Dec 2026: the check compared the take-off mass but the text said landing; zero-fuel / MZFW, take-off / MTOW, landing / MLW, fuel / maximum fuel')
+def f454(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const MV = await import('/modules/fuel/mass_view.js?v=0');
+      const h = { tt: (row, v = {}) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), esc: s => s, kgTxt: kg => kg + ' kg', paxKg: 100 };
+      const mk = k => ({ mass: { kg: { checks: [{ k, kg: 1, limit: 2, over: true }] } } });
+      return [['zfm', 'tow', 'ldw', 'fuel'].map(k => MV.warnHtml(h, mk(k)).replace(/<[^>]+>/g, '')), MV.TX.overTow, MV.TX.noEmpty[0],
+        MV.warnHtml(h, { mass: { kg: { checks: [{ k: 'tow', kg: 1, limit: 2, over: false }, { k: 'ldw', kg: 1, limit: null, over: false }] } } })];
+    }""")
+    c.eq(got[0], ['Masse sans carburant (1 kg) au-dessus de la MZFW (2 kg).', 'Masse au décollage (1 kg) au-dessus de la MTOW (2 kg).',
+                  'Masse à l’atterrissage (1 kg) au-dessus de la MLW (2 kg).', 'Carburant au bloc (1 kg) au-dessus du carburant maximal du type (2 kg).'],
+         'each warning names the mass it compares and the limit; the MTOW one says TAKE-OFF', what='texts')
+    c.ok(len(got[1]) == 4 and 'décollage' in got[1][0] and 'take-off' in got[1][1].lower() and 'Start' in got[1][2] and 'despegue' in got[1][3], str(got[1]),
+         'the take-off / MTOW text exists in the four languages', what='4 langs')
+    c.eq(got[2], 'Masse à vide du type inconnue\u202f: masses non calculées', 'the sentence without an empty mass, narrow no-break space before the colon', what='sentence')
+    c.eq(got[3], '', 'a mass under its limit, or a limit unknown: no warning', what='silent')
+
+
+@case('F455', 'Masses: the « Masses » block of the detail — four lines with « value / limit max », the source of the limits, the unknown limits said; '
+      'the cruise line says the correction', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='lot masses: lines Sans carburant, Au décollage, À l\'atterrissage, Charge; « 61 200 kg / 62 500 kg max »; « limites : SimBrief »; an unknown limit is said')
+def f455(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const MV = await import('/modules/fuel/mass_view.js?v=0');
+      const h = { tt: (row, v = {}) => row[0].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), esc: s => s, kgTxt: kg => kg + ' kg', paxKg: 100 };
+      const q = { mass: { kg: { zfm: 50000, tow: 57800, ldw: 52800, load: 10000, checks: [{ k: 'zfm', kg: 50000, limit: 62500, over: false },
+        { k: 'tow', kg: 57800, limit: 79000, over: false }, { k: 'ldw', kg: 52800, limit: null, over: false }, { k: 'fuel', kg: 8000, limit: null, over: false }] },
+        load: { kg: 10000, passengers: 12, cargoKg: 1200 }, corr: { state: 'on', depart: 0.06, arrive: -0.04 } } };
+      const txt = s => s.replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|');
+      return [txt(MV.detailHtml(h, q, 'ok', ['SimBrief'], true)), txt(MV.corrLine(h, q)), txt(MV.detailHtml(h, null, 'noEmpty', [])),
+        txt(MV.corrLine(h, { mass: { corr: { state: 'noRef' } } }))];
+    }""")
+    for part in ['Sans carburant|50000 kg / 62500 kg max', 'Au décollage|57800 kg / 79000 kg max', 'À l’atterrissage|52800 kg', 'Charge|10000 kg',
+                 'limites\u202f: SimBrief', 'MLW, carburant maximal', 'Mission\u202f: 1200 kg + 12 passagers × 100 kg, forfait']:
+        c.ok(part in got[0], got[0], f'the block says « {part} »', what=part[:20])
+    c.ok('+6\u202f%' in got[1] and '\u22124\u202f%' in got[1] and 'débit corrigé de la masse' in got[1], got[1], 'the cruise line: +6 % at the start, −4 % at the end', what='corr')
+    c.ok('Masse à vide du type inconnue\u202f: masses non calculées' in got[2], got[2], 'without an empty mass: the sentence only', what='no empty')
+    c.ok('débit non corrigé de la masse' in got[3] and 'masses limites du type inconnues' in got[3], got[3], 'without a reference mass the cruise line says why', what='noref')

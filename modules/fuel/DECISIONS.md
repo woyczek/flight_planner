@@ -3344,3 +3344,17 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
   minutes × flow (V2 stored them and read none).
 - « Repères » read cautiously on a wind range: take-off at the high end, landing at the low end.
 - Each navigation row carries `fuel` and `remaining`; the rows add up to the trip. Their display belongs to the Map's view.
+
+## 23 December 2026 — Masses in the quote (inventory M1 to M5, L2 to L4, S1, S8; cases F450 to F455)
+
+- Masses enter the quote only when the type's empty mass AND a load are known; otherwise the quote is today's JSON. Load 0 is explicit.
+- Limits come from the catalogues already on the device (SimBrief, EUROCONTROL, Airframe DB — its `emptyKg` is an empty mass, not an
+  operating one; the source is named). The sheet's own fields wait for AeroDB's word on the schema.
+- Flow = flow of the sheet × (p + i·r²), r = mass ÷ reference mass, reference = (MZFW + MTOW) / 2: the induced part of the model's polar
+  grows with the weight squared; sheets are asked « at average weight ». A light aircraft therefore burns LESS than its sheet (a test jet
+  at 50 t for a 70.75 t reference: −11 % at the start of the cruise): the reference is the choice to validate with the user.
+- The fixed point (block ↔ mass) is iterated in `FuelMass` around `FuelModel.quote` through the hook `massFx`; three passes at most.
+- The alternate's fuel is on board at take-off, but not in the level curve. Climb, descent, holds and the alternate's own flight are not
+  corrected: known limits. The passenger is 100 kg, « forfait ».
+- The warning that said « landing mass above MTOW » compared the take-off mass: each warning now names what it compares.
+- The screen (two sliders on the step Flight, Passengers and fuel carried) follows the mock-up `maquette/chargement.html`, in its own lot.
