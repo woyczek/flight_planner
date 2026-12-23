@@ -24397,3 +24397,46 @@ def k2348(c):
     c.eq([r for r in raised if r is None], [], 'an extra argument that undoes the wall (proxy, resolver, WebRTC) raises, never a Chrome without the wall', what='undoing')
     c.eq(m.checked_extra(['--ignore-certificate-errors']), ['--ignore-certificate-errors'], 'a harmless extra argument passes', what='harmless')
     c.ok(src.count("sys.path.append(os.path.join(ROOT, 'tests', 'v3'))") == 1 and 'sys.path.insert(0' not in src.split('import bench_browser')[0].split('LE MUR')[-1], 'sys.path', 'tests/v3 is added at the END of the path: it never hides a standard module', what='path')
+
+@case('K2531', 'Settings › About › « Copy the diagnostic »: the file leaves with ONE filter — the name of the computer is removed (twice: launcher and page.launcher), and every path « X:\\… », « /Users/… », « /home/… », « \\\\server… » or « file:///… » of a raw text (a read error, the failures, the refused writes, the failed reads, the base) becomes « … »; a path of the repository stays (SOG-0235, Sécurisation)',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('diagnostic', 'security'),
+      rule='Sécurisation / V3 Frame, 23 Dec 2026: the user is asked to paste « Copier le diagnostic » into a conversation; it carries no token, no key, no content, but the computer\'s name came out twice and raw exception texts came out unfiltered — a path of the computer can pass')
+def k2531(c):
+    host = 'MON-ORDINATEUR-JANE'
+    c.context.add_init_script("""window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async s => { window.__copied.push(String(s)) } } }) } catch (e) {}""")
+    status = {'server': True, 'data': True, 'dataGit': True, 'host': host, 'lan': False, 'lnm': []}
+
+    def launcher(route):
+        p = urllib.parse.urlparse(route.request.url).path
+        body = status if p.endswith('/__setup/status') else {'head': 'h-0', 'tree': {}} if p.endswith('/__setup/changes') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.FrameData && !!document.querySelector('[data-diagbox]')", timeout=20000, what='the About card')
+    # the data layer answers raw texts that carry a path of the computer (what an exception can say), then the diagnostic is painted again
+    raws = {'lastReadError': {'path': 'airline/settings.json', 'message': 'EACCES: open C:\\Users\\jane\\data\\airline\\settings.json', 'at': '2026-12-18T09:05:33.201Z'},
+            'failures': [{'at': 1, 'error': 'ENOENT pilot/ABC/x.json at /home/jane/data/pilot/ABC/x.json on mon-ordinateur-jane'}],
+            'writeFailures': [{'at': 1, 'head': 'put', 'raw': 'refused c:/Users/jane/x.json', 'file': 'pilot/ABC/x.json'}],
+            'aerodbError': 'cannot open /Users/jane/aerodb.sqlite and \\\\server\\share\\a.db and file:///home/jane/b', 'host': host}
+    c.js("""(r) => { const o = FrameData.diagnostic; FrameData.diagnostic = async () => { const d = await o(); return { ...d, lastReadError: r.lastReadError, failures: r.failures,
+        page: { ...(d.page || {}), launcher: { ...(d.page?.launcher || {}), host: r.host }, writeFailures: r.writeFailures }, aerodb: { ...(d.aerodb || {}), error: r.aerodbError } } } }""", raws)
+    c.page.evaluate("location.hash = '#help'")
+    c.wait(300)
+    c.page.evaluate("location.hash = '#settings'")
+    c.js("() => { const d = document.querySelector('[data-diagbox]'); if (d) { d.open = true; d.closest('details.f-group')?.setAttribute('open', '') } }")
+    c.until("!!document.querySelector('[data-diag] dd[data-dg=\"lastReadError\"]')", timeout=15000, what='the diagnostic is painted')
+    c.wait(600)
+    c.js("() => document.querySelector('[data-diagbox] [data-act=\"copy\"]').click()")
+    c.until("(window.__copied || []).length > 0", timeout=10000, what='the diagnostic copied')
+    out = c.js("window.__copied.at(-1)")
+    json.loads(out)
+    leaks = [out[max(0, out.index(x) - 50):out.index(x) + 40] for x in (host, 'C:\\\\Users', 'c:/Users', '/home/jane', '/Users/jane', '\\\\\\\\server', 'file:///home', 'jane') if x in out]
+    c.eq(leaks, [], 'the copied diagnostic holds neither the name of the computer nor any path of the computer', what='no name, no path')
+    # what is not a path of the computer stays: the path of the repository, the time
+    c.eq([x for x in ('airline/settings.json', 'pilot/ABC/x.json') if x not in out], [], 'a path of the repository stays (it is the information)', what='repository paths')
+    c.ok('\u2026' in out or '…' in out, out[:200], 'a path of the computer is replaced by « … »')
+    # the same filter, called on a shape the case cannot reach from the page (the failed reads of the frame)
+    got = c.js("""() => SogSettingsParts.diagnostic.scrub({ launcher: { host: 'X', lan: false }, said: 'no route to pc-jane.LOCAL', readFailures: [{ at: 1, head: 'GET', raw: 'boom C:\\\\Users\\\\jane\\\\x and https://example.org/a/b', file: 'data/x.json' }], n: 3, ok: true }, 'PC-JANE.local')""")
+    c.eq(got, {'launcher': {'lan': False}, 'said': 'no route to …', 'readFailures': [{'at': 1, 'head': 'GET', 'raw': 'boom … and https://example.org/a/b', 'file': 'data/x.json'}], 'n': 3, 'ok': True},
+         'the filter removes the name, replaces a path of the computer, keeps an address of the web, a repository path, numbers and booleans', what='filter')
+    c.check_errors()

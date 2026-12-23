@@ -172,6 +172,29 @@
   /** Un chemin du dépôt de données : relatif, sans « .. », sans barre inverse ni lettre de lecteur ni adresse (un chemin du poste n'est jamais dit). */
   const repoPath = p => typeof p === 'string' && p !== '' && p.length <= 200 && !/^([a-z][a-z0-9+.-]*:|[\\/~])/i.test(p) && !p.includes(
     '\\') && !/(^|\/)\.\.(\/|$)/.test(p);
+  /** Le filtre UNIQUE de la sortie de « Copier » (SOG-0235 : l'utilisateur colle ce texte dans une conversation). Il rend une COPIE de `v` : le nom de l'ordinateur (la clé `host` sous un `launcher`, où qu'il soit : « launcher » et
+   *  « page.launcher ») est retiré, et tout chemin du poste d'un texte (« X:\… », « \\serveur\… », « /Users/… », « /home/… », « file:///… ») devient « … » ; un chemin du dépôt (relatif) et une adresse du web restent. Les nombres et
+   *  les booléens passent ; au-delà de 12 niveaux, ou pour une valeur qui n'est ni objet, ni liste, ni texte, ni nombre, ni booléen : null. */
+  const PC_PATHS = [/file:\/\/\/[^\s"'`<>|]*/gi, /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'`<>|]*/g, /\\\\[^\s"'`<>|]+/g,
+    /(?<![\w.:/-])\/(?:Users|home)\/[^\s"'`<>|]*/g
+  ];
+  const scrubText = (x, hostRe) => PC_PATHS.reduce((a, re) => a.replace(re, '…'), String(x)).replace(hostRe, '…');
+  const scrubWalk = (v, hostRe, inLauncher, depth) => {
+    if (typeof v === 'string') return scrubText(v, hostRe);
+    if (v === null || typeof v === 'number' || typeof v === 'boolean') return v;
+    if (depth > 12 || typeof v !== 'object') return null;
+    if (Array.isArray(v)) return v.map(x => scrubWalk(x, hostRe, inLauncher, depth + 1));
+    const out = {};
+
+    for (const [k, x] of Object.entries(v)) {
+      if (inLauncher && k === 'host') continue;
+      out[k] = scrubWalk(x, hostRe, inLauncher || k === 'launcher', depth + 1);
+    }
+    return out;
+  };
+  /** `host` : le nom de l'ordinateur (launcher.host) ; toute occurrence dans un texte, sans égard à la casse, devient aussi « … » (une erreur peut le citer : « \\\\NOM\\partage »). */
+  const scrub = (v, host = '') => scrubWalk(v, host && String(host).length >= 2 ? new RegExp(String(host).replace(/[.*+?^${}()|[\]\\]/g,
+    '\\$&'), 'gi') : /(?!)/g, false, 0);
   /** La ligne « Dernière erreur de lecture » (d.lastReadError = { path, message, at } du cadre) : « {date et heure} UTC, {chemin} : {message} » ; '' sans erreur (la ligne dit « — »). Le message est celui d'un tiers : à poser par textContent,
    *  jamais comme du HTML ; « Copier » met cette phrase telle quelle. */
   function readErrorText(e, t) {
@@ -337,7 +360,7 @@
     const dg = c.diagnostic ? await c.diagnostic().catch(e => ({
       error: e?.message || String(e)
     })) : {};
-    env.diagJson = JSON.stringify({
+    env.diagJson = JSON.stringify(scrub({
       at: now(),
       app: 'pilot',
       ...dg,
@@ -357,7 +380,7 @@
       } : null,
       online: navigator.onLine,
       agent: navigator.userAgent
-    }, null, 1);
+    }, c.launcher()?.host || dg.page?.launcher?.host), null, 1);
     paintDiag(view.querySelector('[data-diag]'), dg, t, c.readFailures?.() || [], await engRead);
   }
   /** Actions : copier le diagnostic ; l'ouvrir depuis la carte Administration. */
@@ -395,6 +418,7 @@
     acts: ['copy', 'diagOpen', 'profiler', 'updCheck', 'updReload', 'updReloadApp'],
     aboutHtml,
     live,
-    run
+    run,
+    scrub // le filtre de « Copier » (le cas K2531 l'appelle sur des formes que la page n'atteint pas)
   };
 })();
