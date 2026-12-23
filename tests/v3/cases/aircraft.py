@@ -1889,6 +1889,8 @@ XRPM = dict(EC25, id='XRPM', name='XRPM', icao='XRPM', unit='kg', cruise={'tasKt
                           {'rpm': 2600, 'altFt': 4000, 'fuelFlowPerHour': 47, 'tasKt': 150}, {'rpm': 2200, 'altFt': 8000, 'fuelFlowPerHour': 31},
                           {'rpm': 2400, 'altFt': 8000, 'fuelFlowPerHour': 37}, {'rpm': 2600, 'altFt': 8000, 'fuelFlowPerHour': 43}])
 XRPM.pop('_fields', None)
+# one curve only, at 6000 ft
+XONE = dict(XRPM, id='XONE', name='XONE', icao='XONE', rpmFuelCurve=[{'rpm': 2200, 'altFt': 6000, 'fuelFlowPerHour': 33}, {'rpm': 2500, 'altFt': 6000, 'fuelFlowPerHour': 41}])
 
 
 def _rpm_card(c):
@@ -1900,7 +1902,7 @@ def _open_xrpm(c, width=None):
     if width:
         c.page.set_viewport_size({'width': width, 'height': 844})
     no_examples(c)
-    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, XRPM)]
+    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, XRPM, XONE)]
     c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + docs + [TYPES, ['cache/aircraft/ui.json', {'view': 'sheets'}, 'cache']],
            wait=False, app='maintenance')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list')
@@ -1982,3 +1984,10 @@ def k2712(c):
     c.eq([[g, t] for g, t, _ in h], [['4000', ['RPM', 'kg/h', 'TAS kt']], ['8000', ['RPM', 'kg/h', 'TAS kt']]], 'three columns, no « ft »', what='headers')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
          [['2200', '34', '135'], ['2400', '38 / 40 / 42', '142'], ['2600', '47', '150']], 'the rows of 4000 ft: rpm, flow (min / nominal / max), TAS', what='rows')
+    # one curve with an altitude: no « ft » column either, so its group says it (the flat table said it in its column)
+    c.tap(f'{M} {SHEETS} [data-do="back"]')
+    edit_sheet(c, 'XONE')
+    h = _read_heads(c)
+    c.eq([[g, t] for g, t, _ in h], [['6000', ['RPM', 'kg/h', 'TAS kt']]], 'one curve at 6000 ft: one group, « 6000 ft · 2 régimes »', what='one curve')
+    c.ok(norm(c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary') or '').startswith('6000 ft'), c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary'),
+         'the altitude is said by the group')

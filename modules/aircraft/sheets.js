@@ -1208,19 +1208,19 @@ export function createSheetsView(host) {
           keys = [...new Set(rows.map(x => x.h))].sort((a, b) => a === null ? -1 : b === null ? 1 : a - b),
           edit = rpmEditable(),
           head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">ft</th><th class="f-num">${esc(FLOW[vu])} min</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">${esc(FLOW[vu])} max</th><th class="f-num">TAS kt</th><th></th></tr>` :
-          `<tr><th class="f-num">RPM</th><th class="f-num">ft</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">TAS kt</th></tr>`,
+          `<tr><th class="f-num">RPM</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">TAS kt</th></tr>`, // lue : sans « ft », le groupe la dit
           line = ({
             r,
             i
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
-          `<tr><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(r.altFt ?? '')}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
+          `<tr><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
           add = h => edit ? `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>` : '',
           // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »
           // à droite dans un groupe, au milieu dans l'autre, quand chaque table prenait la largeur de ses chiffres)
           cols = edit ? '' :
-          '<colgroup><col style="width:22%"><col style="width:18%"><col style="width:38%"><col style="width:22%"></colgroup>',
+          '<colgroup><col style="width:30%"><col style="width:45%"><col style="width:25%"></colgroup>',
           table = (list, h) => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>${add(h)}`,
           group = h => {
             const list = rows.filter(x => x.h === h),
@@ -1230,7 +1230,8 @@ export function createSheetsView(host) {
               n = list.length;
             return `<details class="ac-rpmgroup" data-rpmgroup="${esc(key)}"${open ? ' open' : ''}><summary>${esc(`${h === null ? tt(TX.rpmNoAlt) : `${h} ft`} · ${tt(n === 1 ? TX.rpmN1 : TX.rpmN, { n })}`)}</summary>${table(list, h)}</details>`;
           },
-          body = keys.length > 1 ? keys.map(group).join('') : table(rows, keys[0] ?? null);
+          // une seule courbe : la table à plat, sauf lue avec une altitude (la colonne « ft » ôtée, son groupe la dit)
+          body = keys.length > 1 || (!edit && keys[0] != null) ? keys.map(group).join('') : table(rows, keys[0] ?? null);
         // SOG-0385 : le pli de la table dit sa source, comme les autres
         const srcLine = (src => src ? ` <small class="f-muted ac-sources" data-rpmsources>${esc(src)}</small>` : '')(sourcesOf(p, ['rpmFuelCurve']));
         if (edit) return `<details class="f-card" open><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<div class="f-row ac-rpmfoot"><button type="button" data-do="rpmaddalt">${esc(tt(TX.rpmAddAlt))}</button><button type="button" data-do="measure">${esc(tt(TX.measure))}</button></div><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
