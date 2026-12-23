@@ -2,10 +2,10 @@
 // modules/website/SPEC.md, INTEGRATION.md) : le site de la compagnie, sans API, par collage. Trois cartes :
 //   · Mon journal des vols : la page « Log des vols » collée (HTML du presse-papiers d'abord, texte sinon) → mes lignes
 //     (trigramme) dans pilot/<trigramme>/site_log.json, après l'aperçu de ce qui change ;
-//   · Flotte de la compagnie : la page « Flotte » collée → airline/fleet.json (règles de fusion de la V2), après aperçu ;
+//   · Flotte de la compagnie : la page « Flotte » collée → fleet.json du dossier de la compagnie courante (ctx.airline.root), après aperçu ;
 //   · « Lire depuis le lanceur » sur ces deux cartes : la page du site par ctx.net (GET, relais du lanceur), mêmes
 //     analyseurs, même aperçu ; site injoignable d'ici : « collage seulement » ;
-//   · Compagnie : airline/settings.json (nom, adresse du site, pages), modifiable sur écran d'ordinateur, en lecture sur
+//   · Compagnie : settings.json du même dossier (nom, adresse du site, pages), modifiable sur écran d'ordinateur, en lecture sur
 //     téléphone ; le cadre l'expose aux modules en ctx.airline.
 // Jamais de POST vers le site, jamais la connexion du pilote, aucune adresse dans le code. « Inscrire le vol » (report)
 // est servi par frame/lib/website.js. Calcul pur dans model.js.
@@ -29,9 +29,12 @@ export {
   meta
 };
 
-const SETTINGS = 'airline/settings.json',
-  FLEET = 'airline/fleet.json',
-  CODE = 'default'; // la compagnie de SETTINGS pour le verbe du site (tools/company_site.rel : `default` = airline/settings.json)
+// le rangement par compagnie (Frame 5c9a908fd9, BUGS 15c08f0b74) : le dossier de la compagnie courante tel que le cadre le calcule (ctx.airline.root : airline/,
+// airline/<code>/, pilot/<TRI>/airline/perso/), jamais une copie de sa règle ; son code va au verbe du site (`default` : celle d'avant les compagnies)
+const rootOf = s => s.ctx.airline?.root || 'airline/',
+  codeOf = s => s.ctx.airline?.code || 'default',
+  settingsOf = s => `${rootOf(s)}settings.json`,
+  fleetOf = s => `${rootOf(s)}fleet.json`;
 
 // ---------------------------------------------------------------- textes [fr, en, de, es]
 const TX = {
@@ -135,6 +138,21 @@ const TX = {
     'Das Trigramm oder das Datenrepository wurde geändert: Ihre Eingabe in „{card}“ wird verworfen. Nichts wurde geändert.',
     'El trigrama o el repositorio de datos cambió: lo que usted escribió en «{card}» se descarta. No se modificó nada.'
   ],
+  // le rangement par compagnie : la compagnie courante a changé (seule), ce qui n'est pas écrit était celui de l'autre — phrases du module, aucune du cadre ne le dit
+  movedCo: ['La compagnie a changé depuis la lecture : cette lecture est abandonnée. Rien n’a été modifié. Refaites « Lire ».',
+    'The airline has changed since the read: this read is dropped. Nothing was changed. “Read” again.',
+    'Die Fluggesellschaft wurde seit dem Lesen gewechselt: Dieses Lesen wird verworfen. Nichts wurde geändert. Erneut „Lesen“.',
+    'La aerolínea cambió desde la lectura: esta lectura se descarta. No se modificó nada. Vuelva a pulsar «Leer».'
+  ],
+  movedCoAirline: ['La compagnie a changé : votre saisie dans « {card} » est abandonnée. Rien n’a été modifié.',
+    'The airline has changed: what you typed in “{card}” is dropped. Nothing was changed.',
+    'Die Fluggesellschaft wurde gewechselt: Ihre Eingabe in „{card}“ wird verworfen. Nichts wurde geändert.',
+    'La aerolínea cambió: lo que usted escribió en «{card}» se descarta. No se modificó nada.'
+  ],
+  // « Personnel » n'a pas de site (tools/company_site.code_fault : `perso` refusé) : la cause sous le champ éteint — phrase du module, le cadre n'en a aucune
+  persoSite: ['« Personnel » n’a pas de site de compagnie.', '“Personal” has no airline website.',
+    '„Persönlich“ hat keine Website einer Fluggesellschaft.', '«Personal» no tiene sitio de aerolínea.'
+  ],
   readChanged: {
     log: [
       'Le journal enregistré a changé depuis la lecture : les nombres affichés sont recalculés. Rien n’a été modifié. Vérifiez-les, puis « Enregistrer ».',
@@ -234,6 +252,10 @@ const tri = () => String(S.ctx.identity.trigram || '').trim().toUpperCase();
  *  lanceur d'abord — why : l'état du lanceur ('none', 'lan', 'down', 'undeclared') —, puis 'trigram'. Les mots sont ceux du cadre, lus et jamais recopiés (Frame baa3e92d58) :
  *  ctx.needLauncherText() (la phrase de needLauncher, sans note) et ctx.needTrigram() ({ text, href } de « Indiquez votre trigramme », le lien de la carte Identité). */
 const siteCause = s => {
+  if (codeOf(s) === 'perso') return { // « Personnel » d'abord : jamais de site, avec ou sans lanceur
+    why: 'perso',
+    text: s.ctx.t(TX.persoSite)
+  };
   const need = s.ctx.needLauncherText(),
     st = s.ctx.launcherState?.() || 'none',
     tri = s.ctx.needTrigram();
@@ -247,8 +269,11 @@ const siteCause = s => {
 };
 /** Chemin de mon journal du site. */
 const logPath = () => `pilot/${tri()}/site_log.json`;
-/** Pour qui et pour quel dépôt l'écran travaille : le trigramme et le rang du lieu des données (ctx.dataPlace, SOG-0828). */
-const stamp = s => `${String(s.ctx.identity.trigram || '').trim().toUpperCase()}|${s.ctx.dataPlace ?? ''}`;
+/** Pour qui, pour quel dépôt et pour quelle compagnie l'écran travaille : le trigramme, le rang du lieu des données (ctx.dataPlace, SOG-0828) et le dossier de la
+ *  compagnie courante (ce qui n'est pas écrit n'est jamais écrit sous une autre). */
+const stamp = s => `${String(s.ctx.identity.trigram || '').trim().toUpperCase()}|${s.ctx.dataPlace ?? ''}|${rootOf(s)}`;
+/** Seule la compagnie a changé entre deux tampons (même trigramme, même dépôt) : ses phrases à elle. */
+const coOnly = (a, b) => !!a && !!b && a !== b && a.split('|').slice(0, 2).join('|') === b.split('|').slice(0, 2).join('|');
 /** La compagnie telle que son fichier la dit (ou, sans fichier, telle que le cadre la connaît). */
 const fromFile = (s, v) => W.airlineSettings(v || s.ctx.airline || {});
 /** Les champs de la carte Compagnie, tels qu'ils sont à l'écran ; null quand la carte n'est pas un formulaire. */
@@ -442,10 +467,11 @@ function abandon(s, at) {
     read = !!s.preview && s.preview.at !== at,
     form = s.at && s.at !== at && typed(s),
     edited = !!form && JSON.stringify(form) !== s.base;
+  const co = coOnly(s.at, at);
   for (const [kind] of stale) drop(kind);
   if (read) s.preview = null;
-  if (read || stale.some(([k]) => k !== 'airline')) s.ctx.notify(s.ctx.t(TX.moved), 'warn');
-  if (edited || stale.some(([k]) => k === 'airline')) s.ctx.notify(s.ctx.t(TX.movedAirline, {
+  if (read || stale.some(([k]) => k !== 'airline')) s.ctx.notify(s.ctx.t(co ? TX.movedCo : TX.moved), 'warn');
+  if (edited || stale.some(([k]) => k === 'airline')) s.ctx.notify(s.ctx.t(co ? TX.movedCoAirline : TX.movedAirline, {
     card: s.ctx.t(TX.airline) // la carte, nommée par son titre
   }), 'warn');
 }
@@ -469,7 +495,7 @@ async function read(kind) {
     kind,
     trigram: tri(),
     at: stamp(s),
-    file: log ? logPath() : FLEET,
+    file: log ? logPath() : fleetOf(s),
     when: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     host: s.html[kind] && s.from[kind]?.html === s.html[kind] ? s.from[kind].host :
       '' // SOG-0050 : l'hôte lu, seulement pour un texte venu du site
@@ -588,13 +614,13 @@ async function apply(s) {
 /** BUGS n° 8 (décision J) : le champ `site` s'écrit par le verbe du lanceur SEUL, POST /__setup/company-site { site, author, code } (tools/company_site.py) :
  *  le lanceur l'écrit là où il le lit et confirme son hôte. Rend la réponse { ok: true, host, head, warning? }, ou null après avoir dit le refus (faultWords) ;
  *  sans réponse (ou le lanceur parti depuis le dessin de la carte), la note du cadre dit pourquoi. L'appelant n'appelle qu'avec un trigramme qui signe (siteCause). */
-async function companySite(s, site, author) {
+async function companySite(s, site, author, code) {
   const L = s.ctx.needLauncher();
   if (!L) return null;
   const r = await L.call('company-site', {
     site,
     author,
-    code: CODE
+    code // la compagnie de la carte quand le pilote a cliqué (ctx.airline.code), jamais une constante
   });
   // pas de réponse : le lanceur est parti, le cadre le dit (sa note, une fois, avec « Réessayer ») ; jamais « pas de réseau » d'ici
   if (r?.offline) return void s.ctx.sayLauncher('down');
@@ -609,12 +635,15 @@ async function saveAirline(s) {
   if (moved(s)) return load(s); // abandon, dit
   const airline = typed(s),
     at = s.at,
-    by = tri();
+    by = tri(),
+    where = settingsOf(
+      s), // le dossier et le code de la compagnie de la carte, pris au clic : une compagnie changée pendant l'écriture ne la reçoit pas
+    code = codeOf(s);
   if (!airline) return;
   s.airline = airline;
   let stored;
   try {
-    const file = await s.ctx.data.get(SETTINGS),
+    const file = await s.ctx.data.get(where),
       was = fromFile(s, file),
       now = JSON.stringify(was);
     if (stamp(s) !== at) return load(s); // changé pendant la relecture : rien n'est écrit
@@ -628,7 +657,7 @@ async function saveAirline(s) {
       site: _typed, // le site tapé : au verbe seul, plus bas
       ...rest
     } = airline;
-    await s.ctx.data.put(SETTINGS, {
+    await s.ctx.data.put(where, {
       ...(file || {}), // `site` du fichier gardé tel quel, sa forme écrite comprise
       ...rest,
       schema: 1,
@@ -636,7 +665,7 @@ async function saveAirline(s) {
       by
     });
   } catch (e) {
-    return hold(s, 'airline', e, airline, SETTINGS, at, s.base);
+    return hold(s, 'airline', e, airline, where, at, s.base);
   }
   drop('airline');
   // le pilote a tapé ou changé le site : différent de celui que la carte a montré (s.shownSite, le fichier lu) ET de celui qui est enregistré ; un site
@@ -644,7 +673,7 @@ async function saveAirline(s) {
   const touched = airline.site !== stored && airline.site !== s.shownSite,
     // le trigramme ôté depuis le dessin de la carte : le site tapé n'est pas envoyé, il reste dans son champ, la cause est redessinée sous lui
     waits = touched && siteCause(s)?.why === 'trigram',
-    r = touched && !waits ? await companySite(s, airline.site, by) : true;
+    r = touched && !waits ? await companySite(s, airline.site, by, code) : true;
   if (!r) {
     s.base = JSON.stringify({ // les autres champs sont écrits ; le site tapé reste dans son champ, le prochain « Enregistrer » le renvoie
       ...airline,
@@ -676,9 +705,10 @@ async function load(s) {
   const at = stamp(s),
     logDoc = tri() ? await s.ctx.data.get(logPath()) : null;
   if (S !== s) return false;
-  const fleetDoc = await s.ctx.data.get(FLEET);
+  const fleetDoc = await s.ctx.data.get(fleetOf(s));
   if (S !== s) return false;
-  const settings = await s.ctx.data.get(SETTINGS); // lue en dernier : un « frame-airline » arrivé pendant les autres lectures est dedans
+  const settings = await s.ctx.data.get(settingsOf(
+    s)); // lue en dernier : un « frame-airline » arrivé pendant les autres lectures est dedans
   if (S !== s) return false;
   abandon(s, at);
   const held = HELD.get('airline');
@@ -744,7 +774,7 @@ export async function mount(el, ctx) {
     const self = S;
     if (self && moved(self)) return void load(self); // le dépôt a changé : tout est relu, ce qui n'est pas écrit abandonné
     if (!self?.body || !self.at || self.body.contains(document.activeElement) || HELD.has('airline')) return;
-    const v = await Promise.resolve().then(() => ctx.data.read(SETTINGS)).then(r => r?.value).catch(() => null);
+    const v = await Promise.resolve().then(() => ctx.data.read(settingsOf(S))).then(r => r?.value).catch(() => null);
     if (S !== self || !S.body || moved(S) || S.body.contains(document.activeElement)) return;
     S.airline = fromFile(S, v);
     S.shownSite = S.airline.site;

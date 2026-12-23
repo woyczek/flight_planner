@@ -2060,3 +2060,81 @@ def k2891(c):
     c.eq([mine[0]['parent'], mine[0]['site']], [given, 'https://nouveau.example.test'], 'it leaves from the head given, and carries the site the verb wrote (never the old one)', what='parent')
     c.eq(json.loads(st['text']).get('name'), 'Compagnie renommée', 'the name is written', what='written')
     c.check_errors()
+
+
+# two invented airlines in one data repository (data/airline/index.json; one folder each), and « Personnel »
+_K2884_PAGES = {'recordFlight': '/vol.php', 'log': '/log.php', 'fleet': '/flotte.php', 'aircraft': '/avion.php?id={id}'}
+_K2884_FILES = {
+    'airline/index.json': {'airlines': [{'code': 'xa', 'name': 'Compagnie XA'}, {'code': 'xb', 'name': 'Compagnie XB'}]},
+    'airline/xa/settings.json': {'schema': 1, 'code': 'xa', 'name': 'Compagnie XA', 'site': 'https://xa.example.test', 'pages': _K2884_PAGES},
+    'airline/xa/fleet.json': {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'aircraft': [{'registration': 'F-XAAA', 'type': 'A320'}]},
+    'airline/xb/settings.json': {'schema': 1, 'code': 'xb', 'name': 'Compagnie XB', 'site': 'https://xb.example.test', 'pages': _K2884_PAGES},
+    'airline/xb/fleet.json': {'schema': 1, 'updated_at': '2026-12-01T10:00:00Z', 'aircraft': [{'registration': 'F-XBBA', 'type': 'A321'}, {'registration': 'F-XBBB', 'type': 'A321'}]},
+}
+
+
+@case('K2884', 'Site, one folder per airline (ctx.airline.root): switching ten times between two airlines, the card shows the files of the current one, '
+      '« Enregistrer la compagnie » writes under its folder and sends its code to the verb of the site; no write refused, no extra copy, the site of xa never '
+      'written under xb; « Personnel » offers no site (its field off, its cause under it)', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='The coordinator (24 Dec 2026), the storage by airline in the train of BUGS (cc7376220d, 15c08f0b74) and Frame (5c9a908fd9: ctx.airline.root); '
+      'a fake launcher, invented airlines xa and xb; French only; the form of the Airline card at 1280')
+def k2884(c):
+    from lib import SHOTS
+    calls = []
+
+    def launcher(route):
+        req = route.request
+        path = re.sub(r'\?.*$', '', req.url)
+        if path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(_K281_STATUS))
+        if path.endswith('/__setup/company-site'):
+            b = json.loads(req.post_data or 'null')
+            calls.append(b)
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'host': re.sub(r'^https://|/.*$', '', b.get('site') or '')}))
+        return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('website', trigram='XXX', docs=[['device/level.json', {'level': 3}, 'cache']] + [[k, v, 'document'] for k, v in _K2884_FILES.items()])
+    shown = lambda: c.js("""(() => ({ site: document.querySelector('[data-a="site"]')?.value ?? null, name: document.querySelector('[data-a="name"]')?.value ?? null,
+      fleet: (document.querySelector('[data-kind="fleet"]')?.textContent || '').match(/Gardée\\s*:\\s*(\\d+)\\s*aéronef/)?.[1] || '' }))()""")
+    want = {'xa': {'site': 'https://xa.example.test', 'name': 'Compagnie XA', 'fleet': '1'}, 'xb': {'site': 'https://xb.example.test', 'name': 'Compagnie XB', 'fleet': '2'}}
+    read = lambda p: c.js("async p => await FrameData.adapter({ id: 'case-read', reads: ['airline/', 'pilot/'] }).get(p)", p)
+    paths = lambda: sorted(d['path'] for d in c.js("async () => await FrameData.cached('')") if d['path'].startswith(('airline/', 'pilot/')))
+    c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://xa.example.test'", timeout=30000, what='the first airline of the index, xa')
+    before = paths()
+    seen = []
+    for i in range(10):
+        code = 'xb' if i % 2 == 0 else 'xa'
+        c.js("async code => { await FrameData.setAirline(code) }", code)
+        c.until("w => { const s = document.querySelector('[data-a=\"site\"]')?.value, f = (document.querySelector('[data-kind=\"fleet\"]')?.textContent || '').match(/Gardée\\s*:\\s*(\\d+)\\s*aéronef/)?.[1]; return s === w.site && f === w.fleet }",
+                want[code], timeout=15000, what=f'switch {i + 1}: the card of {code}')
+        got = shown()
+        seen.append(got == want[code])
+        if i == 3:                                               # on xa: a new site typed and saved
+            said = _k281_save(c, site='https://xa2.example.test')
+            c.eq(said, [norm(_K281_SAVED)], 'the save of xa, said once', what='xa saved')
+            # the fake launcher writes nothing into the data of the page: back on xa, the card shows the site of its file again
+        if i == 6:                                               # on xb: the name changed, the site untouched
+            said = _k281_save(c, name='Compagnie XB renommée')
+            c.eq(said, [norm(_K281_SAVED)], 'the save of xb, said once', what='xb saved')
+            want['xb']['name'] = 'Compagnie XB renommée'
+    c.eq(seen, [True] * 10, 'every switch shows the files of the airline chosen', what='switches')
+    c.eq(calls, [{'site': 'https://xa2.example.test', 'author': 'XXX', 'code': 'xa'}], 'one call of the verb, with the code of xa (red before: `default`)', what='calls')
+    xb = read('airline/xb/settings.json') or {}
+    c.eq([xb.get('name'), xb.get('site'), (read('airline/xa/settings.json') or {}).get('name')], ['Compagnie XB renommée', 'https://xb.example.test', 'Compagnie XA'],
+         'xb written under its folder, its site untouched; xa untouched by the save of xb', what='files')
+    c.eq(paths(), before, 'no extra copy: the same files under airline/ and pilot/ (red before: airline/settings.json written)', what='paths')
+    # « Personnel »: no site
+    c.js("async () => { await FrameData.setAirline('perso') }")
+    c.until("document.querySelector('[data-a=\"site\"]')?.disabled === true", timeout=15000, what='Personnel: the site field off')
+    why = c.js("document.querySelector('[data-site-need]')?.dataset.siteNeed || ''")
+    c.eq(why, 'perso', 'Personnel: its cause under the field', what='perso')
+    SHOTS.mkdir(exist_ok=True)
+    c.page.locator('[data-module=website] .f-card:has([data-a="site"])').screenshot(path=str(SHOTS / 'K2884_personnel_fr.png'))
+    said = _k281_save(c, name='Personnel')
+    c.eq(len(calls), 1, 'Personnel: no call of the verb', what='perso calls')
+    # every write of the module went to the folder the frame gives (ctx.airline.root): the only new files are the two of « Personnel », created by the frame
+    c.eq(sorted(set(paths()) - set(before)), ['pilot/XXX/airline/perso/fleet.json', 'pilot/XXX/airline/perso/settings.json'],
+         'no file outside the folders of the frame (a module computing its own folder writes elsewhere for Personnel)', what='perso paths')
+    c.check_errors()

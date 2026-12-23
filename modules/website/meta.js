@@ -7,11 +7,11 @@ export const meta = {
   apps: ['pilot'],
   level: 2,
   reads: ['airline/', 'pilot/'],
+  // le rangement par compagnie (ctx.airline.root) : settings.json et fleet.json sous airline/ (default), airline/<code>/ ou pilot/<TRI>/airline/perso/ ; le garde du cadre
+  // n'a que des préfixes (frame_data.js adapter) : « airline/ » est le plus étroit qui couvre airline/<code>/ (le module n'y écrit que ces deux fichiers) ;
+  // pilot/ : le dossier de « Personnel » et mon journal (pilot/<TRI>/site_log.json)
   writes: [{
-    prefix: 'airline/settings.json',
-    merge: 'record'
-  }, {
-    prefix: 'airline/fleet.json',
+    prefix: 'airline/',
     merge: 'record'
   }, {
     prefix: 'pilot/',

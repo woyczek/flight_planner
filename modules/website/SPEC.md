@@ -24,7 +24,17 @@ pasting their public pages, the airline setting (site address and pages), and th
   "Save" writes the record whole `{ schema: 1, updated_at, by: 'website', entries }` (flightlog SPEC § 3), "Cancel"
   writes nothing.
 
-## 3. Airline fleet (`airline/fleet.json`)
+## 2 bis. One folder per airline
+
+The airline files are those of the **current airline**, in the folder the frame gives (`ctx.airline.root`, Frame 5c9a908fd9: `airline/`
+for `default`, `airline/<code>/`, `pilot/<TRI>/airline/perso/` for « Personnel »): `settings.json` and `fleet.json` there, never a fixed
+path; my log stays `pilot/<TRI>/site_log.json`, per pilot. Switching airline re-reads the three cards; a read, a preview or the typed Airline
+card of the other airline is dropped and said (« La compagnie a changé… », the module's words: the frame has none). « Personnel » has no
+site (`tools/company_site.code_fault` refuses `perso`): its site field is off, « « Personnel » n’a pas de site de compagnie. » under it
+(the module's words: the frame names « Personnel » in Settings, never its site). `meta.writes`: `airline/` and `pilot/` (the frame's guard
+takes prefixes only: `airline/` is the narrowest that covers `airline/<code>/`). K2884.
+
+## 3. Airline fleet (`fleet.json` of the airline's folder)
 
 - Paste the "Flotte" page (HTML: operator headings and rows; text: an operator alone on its line, columns by tabs).
 - Aircraft (V2 `data_admin.js` / `update_fleet.py` rules): `{ operator (spelling fixed), type, variant (A332 MRTT →
@@ -44,7 +54,7 @@ pasting their public pages, the airline setting (site address and pages), and th
   or a direct call that fails (no launcher: another origin) — removes the button for the session with "paste only";
   pasting stays the door on a phone without a launcher. Another HTTP status: said, paste the page.
 
-## 4. Airline setting (`airline/settings.json`)
+## 4. Airline setting (`settings.json` of the airline's folder)
 
 `{ schema: 1, updated_at, by, name, site, pages: { recordFlight, log, fleet, aircraft } }`: the site address without
 a final "/", each page a path under the site (a leading "/" added) or a full address; `aircraft` may hold `{id}`.
@@ -56,7 +66,7 @@ writes the other fields by the generic write (`ctx.data.put`), which keeps the `
 frame's generic batch refuses, whole, any change of `site`); then, ONLY when the pilot typed or changed the site — the field differs
 from the stored site AND from the one the card showed (both normalised): a site changed elsewhere while the pilot typed another field
 is not a typed one, it stays as stored and the card shows it —, it calls `POST /__setup/company-site` through `ctx.launcher` (`meta.launcher.routes: ['company-site']`) with the closed
-body `{ site, author, code }` — `author` the pilot's trigram, `code` `default` (the company of `airline/settings.json`) — and the
+body `{ site, author, code }` — `author` the pilot's trigram, `code` the current airline's (`ctx.airline.code`, taken at the click) — and the
 launcher writes the site where it reads it and confirms its host; answer `{ ok, host, head, warning? }`. Site unchanged: no call.
 **Removing the site** (BUGS 9f018ece37; K2881): the pilot empties the field of a site shown → `site: ''` (the empty string, never null nor
 left out); the launcher takes the field out of the setting and forgets the confirmed host; `host: ''` → the field stays empty, the pages
