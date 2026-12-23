@@ -2696,7 +2696,7 @@ def k283(c):
     c.eq({k: v['hand'] for k, v in BS.SOURCES.items()},
          # d5efd8abe (Slovenia, SOG-0765): the source `sloveniacontrol` joins the sources that this case measures, with the value of `lps` (no cycle, a hand-only deposit); nothing else changes
          # 4 Dec 2026 (Hungary): the source `hungarocontrol` joins the sources that this case measures, with the value of `anslt` (the EAD, read by the user's gesture); nothing else changes
-         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'only', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'fallback', 'lvnl': 'fallback', 'eans': 'fallback', 'anslt': 'only', 'anscr': 'only', 'lps': 'only', 'albcontrol': 'only', 'sloveniacontrol': 'only', 'hungarocontrol': 'only', 'kazaeronavigatsia': 'only', 'lgs': 'none', 'avinor': 'none', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
+         {'sia': 'only', 'nats': 'only', 'lfv': 'only', 'dircam': 'only', 'navpt': 'fallback', 'aimbe': 'only', 'naviair': 'only', 'enav': 'only', 'skyguide': 'only', 'austrocontrol': 'only', 'fintraffic': 'fallback', 'lvnl': 'fallback', 'eans': 'fallback', 'anslt': 'only', 'anscr': 'only', 'lps': 'only', 'albcontrol': 'only', 'sloveniacontrol': 'only', 'hungarocontrol': 'only', 'kazaeronavigatsia': 'only', 'lgs': 'none', 'avinor': 'none', 'avians': 'fallback', 'ukmil': 'fallback', 'openaip': 'fallback', 'faa': 'fallback',
           'faaclass': 'none', 'enaire': 'none', 'airnav': 'none', 'dfs': 'none', 'enr51': 'none', 'navcan': 'none', 'nat': 'none', 'xplane': 'none', 'mora': 'none'},
          'the catalogue says how the hand enters each source: `only` (the launcher tries nothing: SIA, NATS, LFV, DIRCAM and NAV Portugal, SOG-0318), `fallback` (taken alone, the deposit is only a fallback: Iceland, UK Mil, openAIP, FAA), `none` (the others)', what='hand')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
@@ -2719,8 +2719,8 @@ def k283(c):
         data = _repo(DS, Path(td), {})
         r = fn(RJ.Job('base', 'cycle', {}), check({'personal': []}), {**_ctx(DS, data), 'downloads': lambda: [], 'today': datetime.date(2026, 11, 16)})
         modes = {i['id']: (i['regime'], i['handMode']) for i in r['items']}
-    c.eq((modes['navpt'], modes['avians'], modes['sia'], modes['openaip'], modes['enaire']), (('auto', 'only'), ('auto', 'fallback'), ('hand', 'only'), ('auto', 'fallback'), ('auto', 'none')),
-         'the cycle list renders `handMode` on each line next to `regime`: NAV Portugal has the regime « auto » yet `only` as hand mode (its disk is taken by hand, SOG-0318), Iceland `fallback`', what='handMode')
+    c.eq((modes['navpt'], modes['avians'], modes['sia'], modes['openaip'], modes['enaire']), (('auto', 'fallback'), ('auto', 'fallback'), ('hand', 'only'), ('auto', 'fallback'), ('auto', 'none')),
+         'the cycle list renders `handMode` on each line next to `regime`: NAV Portugal has the regime « auto » yet `fallback` as hand mode (its three pages are taken by the launcher since 23 Dec 2026, the package taken by hand is looked at first, SOG-0318), Iceland `fallback`', what='handMode')
     dep = line(['zones/is/avians_is_enr_dep_20261110.geojson'])
     c.eq((dep.get('deposited'), dep.get('datedBy')), ('2026-11-10', 'file'), 'a hand deposit of Iceland is in the LINE of the cycle list: the date of the deposit (read in the name of the file) and `datedBy: file`', what='deposit')
     site = line(['zones/is/avians_is_enr_20261029.geojson'])

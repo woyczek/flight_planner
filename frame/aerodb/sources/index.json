@@ -514,9 +514,10 @@
    "cadence": "editions",
    "personal": true,
    "intake": [
+    "fetch",
     "deposit-package"
    ],
-   "hand": "only"
+   "hand": "fallback"
   },
   {
    "id": "sia",

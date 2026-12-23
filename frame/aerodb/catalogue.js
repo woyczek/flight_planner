@@ -1796,10 +1796,10 @@
     },
     steps: {
       why: [
-        'NAV Portugal publie son eAIP hors ligne par éditions (01 oct., 26 nov. 2026), pas par cycle AIRAC : le disque ISO se prend à la main',
-        'NAV Portugal publishes its offline eAIP by editions (01 Oct, 26 Nov 2026), not by AIRAC cycle: the ISO disk is taken by hand',
-        'NAV Portugal veröffentlicht seine Offline-eAIP in Ausgaben (01. Okt., 26. Nov. 2026), nicht nach AIRAC-Zyklus: die ISO-Disk wird von Hand genommen',
-        'NAV Portugal publica su eAIP sin conexión por ediciones (01 oct., 26 nov. 2026), no por ciclo AIRAC: el disco ISO se toma a mano'
+        'NAV Portugal publie son eAIP hors ligne par éditions (01 oct., 26 nov. 2026), pas par cycle AIRAC : le lanceur en lit trois pages sur son site ; le disque ISO complet n’est qu’un repli, pris à la main',
+        'NAV Portugal publishes its offline eAIP by editions (01 Oct, 26 Nov 2026), not by AIRAC cycle: the launcher reads three pages of its site; the complete ISO disk is only a fallback, taken by hand',
+        'NAV Portugal veröffentlicht seine Offline-eAIP in Ausgaben (01. Okt., 26. Nov. 2026), nicht nach AIRAC-Zyklus: der Starter liest drei Seiten der Website; die komplette ISO-Disk ist nur ein Ersatz und wird von Hand genommen',
+        'NAV Portugal publica su eAIP sin conexión por ediciones (01 oct., 26 nov. 2026), no por ciclo AIRAC: el lanzador lee tres páginas del sitio; el disco ISO completo es solo un recurso, tomado a mano'
       ],
       page: {
         url: 'https://ais.nav.pt/eaip-downloads-en/',

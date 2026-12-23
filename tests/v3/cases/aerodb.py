@@ -28297,11 +28297,11 @@ def k748(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     from aip import sources
     import avians_eaip
-    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'aip.enaire.es': 'ENAIRE', 'aim-prod.avinor.no': 'Avinor', 'www.ais.fi': 'FINTRAFFIC ANS', 'www.lvnl.nl': 'LVNL', 'eaip.lvnl.nl': 'LVNL', 'aim.eans.ee': 'EANS', 'eaip.eans.ee': 'EANS', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'eaip.isavia.is': 'Avians'}, 'the closed list is decided host by host, each for its publisher (nothing else; the host of the Spanish AIP joined with the profile of ENAIRE, SOG-0741 0c lot 3)', what='hosts')
+    c.eq(dict(sources.HOSTS), {'www.airnav.ie': 'AirNav Ireland', 'eaip.avians.is': 'Avians', 'aip.enaire.es': 'ENAIRE', 'aim-prod.avinor.no': 'Avinor', 'www.ais.fi': 'FINTRAFFIC ANS', 'www.lvnl.nl': 'LVNL', 'eaip.lvnl.nl': 'LVNL', 'aim.eans.ee': 'EANS', 'eaip.eans.ee': 'EANS', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'eaip.isavia.is': 'Avians', 'ais.nav.pt': 'NAV Portugal'}, 'the closed list is decided host by host, each for its publisher (nothing else; the host of the Spanish AIP joined with the profile of ENAIRE, SOG-0741 0c lot 3; the host of NAV Portugal, 23 Dec 2026: the code asks its three pages, so the profile says it)', what='hosts')
     c.ok(all(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,80}\.[a-z]{2,}', h) for h in sources.HOSTS), str(sorted(sources.HOSTS)), 'plain host names: no scheme, no path, no port')
     profiles = sources.load()
     fetched = {i: p for i, p in profiles.items() if 'fetch' in p['intake']}
-    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians'), 'avinor': ('aim-prod.avinor.no', 'Avinor'), 'enaire': ('aip.enaire.es', 'ENAIRE'), 'eans': ('eaip.eans.ee', 'EANS'), 'fintraffic': ('www.ais.fi', 'FINTRAFFIC ANS'), 'lgs': ('ais.lgs.lv', 'Latvijas Gaisa Satiksme'), 'lvnl': ('www.lvnl.nl', 'LVNL')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
+    c.eq({i: (p['host'], p['publisher']) for i, p in sorted(fetched.items())}, {'airnav': ('www.airnav.ie', 'AirNav Ireland'), 'avians': ('eaip.avians.is', 'Avians'), 'avinor': ('aim-prod.avinor.no', 'Avinor'), 'enaire': ('aip.enaire.es', 'ENAIRE'), 'eans': ('eaip.eans.ee', 'EANS'), 'fintraffic': ('www.ais.fi', 'FINTRAFFIC ANS'), 'lgs': ('ais.lgs.lv', 'Latvijas Gaisa Satiksme'), 'lvnl': ('www.lvnl.nl', 'LVNL'), 'navpt': ('ais.nav.pt', 'NAV Portugal')}, 'the sources that are fetched, each with its entry host registered for its publisher', what='fetched')
     airnav, avians = profiles['airnav'], profiles['avians']
     c.eq((sources.may_follow(avians, 'eaip.avians.is'), sources.may_follow(avians, 'eaip.isavia.is'), sources.may_follow(airnav, 'www.airnav.ie')), (True, True, True), 'Avians: its entry host and its second host; AirNav: its own', what='same publisher')
     c.eq((sources.may_follow(avians, 'www.airnav.ie'), sources.may_follow(airnav, 'eaip.avians.is'), sources.may_follow(airnav, 'eaip.isavia.is')), (False, False, False), 'a host of the list but of ANOTHER publisher is refused, both ways', what='another publisher')
@@ -28337,9 +28337,9 @@ def k749(c):
     c.eq({s: (BS.SOURCE_FACTS[s], BS.HANDS[s], BS.EXTRA[four[s]], BS.sources_of(four[s])) for s in four},
          {'airnav': (('primary', 'airac', ('points', 'airways')), 'none', ('airnav',), ('airnav', 'openaip', 'mora', 'xplane')),
           'avians': (('primary', 'airac', ('points', 'airways')), 'fallback', ('avians',), ('avians', 'openaip', 'mora', 'xplane')),
-          'navpt': (('primary', 'editions', ('points', 'airways')), 'only', ('navpt',), ('navpt', 'openaip', 'mora', 'xplane')),
+          'navpt': (('primary', 'editions', ('points', 'airways')), 'fallback', ('navpt',), ('navpt', 'openaip', 'mora', 'xplane')),
           'lfv': (('primary', 'airac', ('points', 'airways')), 'only', ('lfv',), ('lfv', 'openaip', 'mora', 'xplane'))},
-         'the three facts, the hand, the sources of the zone: what the written tables said (AirNav fetched alone, Avians fetched with a deposit of pages as a fallback, NAV Portugal and LFV by deposit only)', what='facts')
+         'the three facts, the hand, the sources of the zone: what the written tables said (AirNav fetched alone, Avians fetched with a deposit of pages as a fallback, NAV Portugal fetched from its three pages with a deposit of the package as a fallback since 23 Dec 2026, LFV by deposit only)', what='facts')
     names = {'zones/ie/airnav_ie_enr_20261029.geojson': ('airnav', '2026-10-29'), 'zones/is/avians_is_enr_20261126.geojson': ('avians', '2026-11-26'), 'zones/pt/navpt_pt_enr_20261001.geojson': ('navpt', '2026-10-01'),
              'zones/se/lfv_se_enr_20261126.geojson': ('lfv', '2026-11-26'), 'zones/se/lfv_se_enr_20261340.geojson': None, 'zones/fr/airnav_ie_enr_20261029.geojson': None, 'zones/ie/airnav_ie_enr_20261029.json': None,
              'zones/ie/airnav_ie_enr_99990101.geojson': None}
@@ -28355,7 +28355,7 @@ def k749(c):
     folder = ROOT / 'frame' / 'aerodb' / 'sources'
     prof = {i: json.loads((folder / f'{i}.json').read_text(encoding='utf-8')) for i in ('airnav', 'avians', 'navpt', 'lfv')}
     c.eq({i: (p['intake'], p['file']) for i, p in prof.items()},
-         {'airnav': (['fetch'], 'airnav_ie_enr_{effective}.geojson'), 'avians': (['fetch', 'deposit-pages'], 'avians_is_enr_{effective}.geojson'), 'navpt': (['deposit-package'], 'navpt_pt_enr_{effective}.geojson'), 'lfv': (['deposit-package'], 'lfv_se_enr_{effective}.geojson')},
+         {'airnav': (['fetch'], 'airnav_ie_enr_{effective}.geojson'), 'avians': (['fetch', 'deposit-pages'], 'avians_is_enr_{effective}.geojson'), 'navpt': (['fetch', 'deposit-package'], 'navpt_pt_enr_{effective}.geojson'), 'lfv': (['deposit-package'], 'lfv_se_enr_{effective}.geojson')},
          'the ways in and the template of the file of each: one date, the day of effect of the edition (a template with one date is an edition)', what='profiles')
     legacy = importlib.import_module('aip.readers')
     c.eq({i: (p['reader'], legacy.contract_of(p['reader'])) for i, p in prof.items()}, {'airnav': ('airnav_eaip', 'legacy'), 'avians': ('avians_eaip', 'legacy'), 'navpt': ('eaip_annexe15', 'legacy'), 'lfv': ('lfv_eaip', 'legacy')}, 'their readers are the ones written before the contract, in the closed table as `legacy` (kept as they are until their turn)', what='readers')

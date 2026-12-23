@@ -12,8 +12,10 @@
   "cadence": "editions",
   "licence": "personal",
   "intake": [
+    "fetch",
     "deposit-package"
   ],
+  "host": "ais.nav.pt",
   "file": "navpt_pt_enr_{effective}.geojson",
   "reader": "eaip_annexe15",
   "cases": [
