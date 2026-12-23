@@ -290,8 +290,8 @@ commit it packages and checks the commit and the SHA-256. This workflow builds a
 | macOS | `macos-15` | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined by `lipo` | `route-core-native-macos-universal2` | `libroute_core_native.dylib` |
 
 Each artifact holds the module, `route_core_native.provenance.json`, `THIRD_PARTY_LICENSES.txt` and `SHA256SUMS.txt`.
-One module per system serves every Python from 3.10 on (`abi3`); the job loads it with the Python that built it and
-with Python 3.10.
+One module per system serves every Python from 3.10 on (`abi3`); the job loads it with the Python that built it
+(3.12), with Python 3.10 and with Python 3.14.
 
 What a job does, in order (`.github/farm/route_core_artifact.py`, standard library, reads `tools/route_core/` and
 changes nothing there):
@@ -326,11 +326,13 @@ Open, decided with the delivery and not here:
   cut from, and the workstation's token cannot start a run by hand (section 9), so the branch or the tags of the
   delivery have to be among the triggers;
 - **how long the artifact is kept** (7 days today) against the time between a tag and its package;
-- **line endings**: the module's own fingerprint (FNV-1a over the bytes of the three sources) is the one of the
-  commit, with LF. A checkout that converts line endings (Windows, `core.autocrlf`) has other bytes, and
-  `rust_core.py`, which hashes the files it finds, would refuse the farm's module there. The package must carry the
-  sources as the commit has them, or the comparison must not depend on line endings: a point for the owners of
-  `rust_core.py` and `publish_dist.py`;
+- **line endings**: the module's own fingerprint (FNV-1a over the bytes of the three sources) is today the one of the
+  bytes it was built from. A checkout that converts line endings (Windows) has other bytes, and `rust_core.py`, which
+  hashes the files it finds, refuses there a module built from the commit. The owner of the module corrects it in his
+  lot: both sides will hash the text with every CRLF as LF. The farm's fingerprints are already computed that way
+  (the same values, the commit having no CRLF); **a module built before that correction carries the old fingerprint:
+  build again after it**;
+- **the fields a package manifest will read** are kept stable: `module.sha256`, `sources.sha256`, `target`, `commit`;
 - **Linux**: built against the glibc of `ubuntu-22.04`; an older system would need an older base or a `manylinux`
   container;
 - a signature, a pinned public key and a revocation list, before any signed delivery.
