@@ -173,10 +173,18 @@
   const repoPath = p => typeof p === 'string' && p !== '' && p.length <= 200 && !/^([a-z][a-z0-9+.-]*:|[\\/~])/i.test(p) && !p.includes(
     '\\') && !/(^|\/)\.\.(\/|$)/.test(p);
   /** Le filtre UNIQUE de la sortie de « Copier » (SOG-0235 : l'utilisateur colle ce texte dans une conversation). Il rend une COPIE de `v` : le nom de l'ordinateur (la clé `host` sous un `launcher`, où qu'il soit : « launcher » et
-   *  « page.launcher ») est retiré, et tout chemin du poste d'un texte (« X:\… », « \\serveur\… », « /Users/… », « /home/… », « file:///… ») devient « … » ; un chemin du dépôt (relatif) et une adresse du web restent. Les nombres et
+   *  « page.launcher ») est retiré, et tout chemin du poste d'un texte (« X:\… », « \\serveur\… » (espaces permis), « /Users/… », « /home/… », « /root/ », « /Volumes/ », « /mnt/ », « /media/ », « /run/media/ », « /private/ », « /var/folders/ », « file:///… ») devient « … » ; un chemin du dépôt (relatif) et une adresse du web restent. Les nombres et
    *  les booléens passent ; au-delà de 12 niveaux, ou pour une valeur qui n'est ni objet, ni liste, ni texte, ni nombre, ni booléen : null. */
-  const PC_PATHS = [/file:\/\/\/[^\s"'`<>|]*/gi, /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'`<>|]*/g, /\\\\[^\s"'`<>|]+/g,
-    /(?<![\w.:/-])\/(?:Users|home)\/[^\s"'`<>|]*/g
+  // la fin d'un chemin : un nom sans espace, OU (un nom de fichier peut en avoir) jusqu'à une extension, sur 80 signes au plus ; les segments d'un dossier peuvent avoir des espaces (« Jean Dupont »)
+  // et vont jusqu'au DERNIER séparateur : nettoyer trop est sans danger, laisser fuir ne l'est pas (Sécurisation, 23 déc. 2026)
+  const TAIL = String.raw`(?:[^\\/:*?"'<>|\r\n]{0,80}?\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9])|[^\s\\/:*?"'<>|]*)`;
+  const DIRS = String.raw`(?:[^\\/:*?"'<>|\r\n]*[\\/])*`;
+  const UNIX_ROOTS = 'Users|home|root|Volumes|mnt|media|run/media|private|var/folders';
+  const PC_PATHS = [
+    /file:\/\/\/[^\s"'`<>|]*/gi,
+    new RegExp(String.raw`(?<![A-Za-z0-9])[A-Za-z]:[\\/]${DIRS}${TAIL}`, 'g'), // X:\… et X:/…
+    new RegExp(String.raw`\\\\[^\s\\/:*?"'<>|]+(?:\\${DIRS}${TAIL})?`, 'g'), // \\serveur\partage nom\…
+    new RegExp(String.raw`(?<![\w.:/-])/(?:${UNIX_ROOTS})/${DIRS}${TAIL}`, 'g') // /Users/…, /home/…, /mnt/c/…, /Volumes/…
   ];
   const scrubText = (x, hostRe) => PC_PATHS.reduce((a, re) => a.replace(re, '…'), String(x)).replace(hostRe, '…');
   const scrubWalk = (v, hostRe, inLauncher, depth) => {
@@ -188,7 +196,8 @@
 
     for (const [k, x] of Object.entries(v)) {
       if (inLauncher && k === 'host') continue;
-      out[k] = scrubWalk(x, hostRe, inLauncher || k === 'launcher', depth + 1);
+      out[scrubText(k, hostRe)] = scrubWalk(x, hostRe, inLauncher || k === 'launcher', depth +
+        1); // le NOM d'une clé est un texte aussi
     }
     return out;
   };

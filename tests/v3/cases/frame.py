@@ -24417,9 +24417,12 @@ def k2531(c):
     raws = {'lastReadError': {'path': 'airline/settings.json', 'message': 'EACCES: open C:\\Users\\jane\\data\\airline\\settings.json', 'at': '2026-12-18T09:05:33.201Z'},
             'failures': [{'at': 1, 'error': 'ENOENT pilot/ABC/x.json at /home/jane/data/pilot/ABC/x.json on mon-ordinateur-jane'}],
             'writeFailures': [{'at': 1, 'head': 'put', 'raw': 'refused c:/Users/jane/x.json', 'file': 'pilot/ABC/x.json'}],
-            'aerodbError': 'cannot open /Users/jane/aerodb.sqlite and \\\\server\\share\\a.db and file:///home/jane/b', 'host': host}
+            'aerodbError': 'cannot open /Users/jane/aerodb.sqlite and \\\\server\\share\\a.db and file:///home/jane/b', 'host': host,
+            'spaced': ['EACCES C:\\Users\\Jean Dupont\\Mes documents\\a b.pdf', '\\\\PC-JEAN\\Partage perso\\x', '/Users/Jean Dupont/Library/x', '/mnt/c/Users/Jean Dupont/Desktop/f.txt',
+                       '/Volumes/Disque dur/Mes fichiers/a.json', '/root/.ssh/x', '/private/var/folders/ab/T/x.tmp', '/run/media/jean/USB KEY/a.txt'],
+            'keyPath': 'C:\\Users\\Jean Dupont\\k.json'}
     c.js("""(r) => { const o = FrameData.diagnostic; FrameData.diagnostic = async () => { const d = await o(); return { ...d, lastReadError: r.lastReadError, failures: r.failures,
-        page: { ...(d.page || {}), launcher: { ...(d.page?.launcher || {}), host: r.host }, writeFailures: r.writeFailures }, aerodb: { ...(d.aerodb || {}), error: r.aerodbError } } } }""", raws)
+        page: { ...(d.page || {}), launcher: { ...(d.page?.launcher || {}), host: r.host }, writeFailures: r.writeFailures, spaced: r.spaced, [r.keyPath]: 1 }, aerodb: { ...(d.aerodb || {}), error: r.aerodbError } } } }""", raws)
     c.page.evaluate("location.hash = '#help'")
     c.wait(300)
     c.page.evaluate("location.hash = '#settings'")
@@ -24430,7 +24433,7 @@ def k2531(c):
     c.until("(window.__copied || []).length > 0", timeout=10000, what='the diagnostic copied')
     out = c.js("window.__copied.at(-1)")
     json.loads(out)
-    leaks = [out[max(0, out.index(x) - 50):out.index(x) + 40] for x in (host, 'C:\\\\Users', 'c:/Users', '/home/jane', '/Users/jane', '\\\\\\\\server', 'file:///home', 'jane') if x in out]
+    leaks = [out[max(0, out.index(x) - 50):out.index(x) + 40] for x in (host, 'C:\\\\Users', 'c:/Users', '/home/jane', '/Users/jane', '\\\\\\\\server', 'file:///home', 'jane', 'Dupont', 'Jean', 'PC-JEAN', 'Mes documents', 'Partage', 'Library', 'Desktop', 'Disque dur', '.ssh', 'USB KEY', 'b.pdf') if x in out]
     c.eq(leaks, [], 'the copied diagnostic holds neither the name of the computer nor any path of the computer', what='no name, no path')
     # what is not a path of the computer stays: the path of the repository, the time
     c.eq([x for x in ('airline/settings.json', 'pilot/ABC/x.json') if x not in out], [], 'a path of the repository stays (it is the information)', what='repository paths')
