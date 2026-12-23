@@ -97,8 +97,9 @@ jobs:
           cargo fetch --locked
           # the build scripts of the crates run code on this machine: they have no secret to find, and on Linux no network either
           if [ "$RUNNER_OS" = Linux ]; then
-            if sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://index.crates.io/ 2>/dev/null; then echo "the network is OPEN in such a namespace: the proof is void"; exit 1; fi
-            echo "no network in the namespace the build runs in"
+            # closed = curl itself says it could not resolve or connect (6, 7) or timed out (28); any other code proves nothing
+            code=0; sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://index.crates.io/ 2>/dev/null || code=$?
+            case "$code" in 6|7|28) echo "no network in the namespace the build runs in (curl: $code)";; *) echo "curl ended with $code in such a namespace: the network is not proven closed"; exit 1;; esac
             sudo unshare -n -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} "CARGO_TERM_COLOR=never" cargo build --release --locked --offline
           else
             cargo build --release --locked --offline
@@ -123,8 +124,8 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             # the same namespace the program gets: nothing answers in it
-            if sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://pypi.org/ 2>/dev/null; then echo "the network is OPEN in such a namespace: the proof is void"; exit 1; fi
-            echo "no network in such a namespace"
+            code=0; sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://pypi.org/ 2>/dev/null || code=$?
+            case "$code" in 6|7|28) echo "no network in such a namespace (curl: $code)";; *) echo "curl ended with $code in such a namespace: the network is not proven closed"; exit 1;; esac
             "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" --no-network
           else
             "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
