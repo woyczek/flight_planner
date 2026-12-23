@@ -25047,13 +25047,19 @@ _K2695_LINE = r"""(k) => { const S = window.__mp.S, box = S.layersEl.querySelect
   while (n && n.tagName === 'UL') n = n.nextElementSibling;
   const line = n && n.tagName === 'SMALL' && window.__t.shown(n) ? n.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
   return { ticked: !!box && box.checked, line, eff: +S.mapEl.dataset.zoomEff, ink: line ? getComputedStyle(n).color : null, rowInk: row ? getComputedStyle(row).color : null } }"""
+# the sentence, written by hand (the ergonomist, 23 Dec 2026: one sentence for every layer, the line under its layer does not say its name again)
+_K2695_SAY = 'Couche masquée à ce zoom : zoomez.'
+# the place held under a ticked layer above its threshold: its height, its vertical margins, the height of one line of its text
+_K2695_HELD = r"""(k) => { const n = window.__mp.S.layersEl.querySelector(`[data-under="${k}"]`), cs = getComputedStyle(n), fs = parseFloat(cs.fontSize);
+  return { h: Math.round(n.getBoundingClientRect().height * 10) / 10, margins: [parseFloat(cs.marginTop), parseFloat(cs.marginBottom)],
+           one: Math.round((cs.lineHeight === 'normal' ? fs * 1.25 : parseFloat(cs.lineHeight)) * 10) / 10, visible: cs.visibility } }"""
 # where the rows AFTER the two lines sit in the Layers content (px from its top, whatever its scroll): the line never makes the panel jump as the zoom changes
 _K2695_ROWS = r"""() => { const L = window.__mp.S.layersEl, top = L.getBoundingClientRect().top, y = k => Math.round(L.querySelector(`input[data-layer="${k}"]`).closest('label').getBoundingClientRect().top - top);
   return { awLabels: y('awLabels'), graticule: y('graticule'), navaids: y('navaids') } }"""
 
 
-@case('K2695', 'A ticked layer under its zoom threshold says so on its line in Layers: « Voies hautes : masquées à ce zoom : zoomez » (upper airways, threshold 5), '
-      '« Villes : masquées à ce zoom : zoomez » (towns, under the medium towns\' 6.5); the line follows the zoom — at zoom 6 the upper airways\' line is gone; at the '
+@case('K2695', 'A ticked layer under its zoom threshold says so on its line in Layers, one sentence for every layer: « Couche masquée à ce zoom : zoomez. » under « Voies hautes » '
+      '(threshold 5) and under « Villes » (under the medium towns\' 6.5); the line follows the zoom, its place held while ticked (one line high, no margin) — at zoom 6 the upper airways\' line is gone; at the '
       'whole flight LFXC → LFXD (65 NM) neither line is there', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
       rule="The relay, 23 Dec 2026: « La ligne de la couche le dit sous son seuil : \"Voies hautes : masquées à ce zoom : zoomez\", et de même pour Villes, sous 6,5 pour les "
            "villes moyennes. Pas de mot neuf, quatre langues par la même clé. Un cas : zoom de tout le vol, la ligne affichée ; au zoom 6, elle disparaît. »")
@@ -25074,11 +25080,11 @@ def k2695(c):
     up, town = c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
     rows0 = c.js(_K2695_ROWS)
     # the whole flight: the thresholds written here by hand (upper airways 5, medium towns 6.5) against the effective zoom of the drawing
-    want = ('Voies hautes : masquées à ce zoom : zoomez' if up['eff'] < 5 else None, 'Villes : masquées à ce zoom : zoomez' if up['eff'] < 6.5 else None)
+    want = (_K2695_SAY if up['eff'] < 5 else None, _K2695_SAY if up['eff'] < 6.5 else None)
     c.eq((up['line'], town['line']), want, f'the whole flight LFXC → LFXD (effective zoom {up["eff"]}): each line as its threshold says (red before: no line)', what='whole flight')
     c.js("() => { document.querySelector('input[data-layer=cities]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
-    c.shot(f'K2695_couches_{c.width}.png')
+    c.shot(f'K2695_couches_{c.width}_v2.png')
 
     def zoom(z, test):
         c.js("(z) => { window.__mp.S.map.jumpTo({ zoom: z }); return true }", z)
@@ -25088,20 +25094,23 @@ def k2695(c):
         return c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
 
     up, town = zoom(4.2, 'e < 5')
-    c.eq(up['line'], 'Voies hautes : masquées à ce zoom : zoomez', f'zoom 4.2 (effective {up["eff"]}): the line of « Voies hautes » says it (red before: no line)', what='upper at 4.2')
-    c.eq(town['line'], 'Villes : masquées à ce zoom : zoomez', f'zoom 4.2: the line of « Villes » says it (red before: no line)', what='towns at 4.2')
+    c.eq(up['line'], _K2695_SAY, f'zoom 4.2 (effective {up["eff"]}): the line of « Voies hautes » says it (red before: no line)', what='upper at 4.2')
+    c.eq(town['line'], _K2695_SAY, f'zoom 4.2: the line of « Villes » says it (red before: no line)', what='towns at 4.2')
     c.js("() => { document.querySelector('input[data-layer=awHigh]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
     c.shot(f'K2695_layers_zoom42_{c.width}.png')
     up, town = zoom(6, 'e >= 5 && e < 6.5')
     town6 = town
     c.eq(up['line'], None, f'zoom 6 (effective {up["eff"]}): the line of « Voies hautes » is gone', what='upper at 6')
-    c.eq(town['line'], 'Villes : masquées à ce zoom : zoomez', f'zoom 6: the line of « Villes » stays (under 6.5)', what='towns at 6')
+    c.eq(town['line'], _K2695_SAY, f'zoom 6: the line of « Villes » stays (under 6.5)', what='towns at 6')
     c.js("() => { document.querySelector('input[data-layer=awHigh]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
     c.shot(f'K2695_layers_zoom6_{c.width}.png')
     up, town = zoom(8, 'e >= 6.5')
     c.eq((up['line'], town['line']), (None, None), 'zoom 8: neither line', what='at 8')
+    held = c.js(_K2695_HELD, 'cities')
+    c.ok(held['margins'] == [0, 0] and held['h'] > 0 and held['h'] <= held['one'] + 1, str(held),
+         'zoom 8: the place held under « Villes » is one line high, no margin more (the ergonomist, 23 Dec 2026)')
     c.eq(town6['ink'], town6['rowInk'], 'the line is in the ordinary ink, the one of its layer\'s name (never muted)', what='ink')
     # unticked, no line even under the threshold
     zoom(4.2, 'e < 5')

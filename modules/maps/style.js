@@ -224,7 +224,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-circ-lg[hidden]{display:none}
 /* la ligne d'une couche cochée que le zoom coupe (layers.js ZOOM_UNDER) : toute la largeur, sous sa case, alignée sur son libellé, à l'encre ordinaire ; au-dessus du
    seuil sa place reste tenue (data-off : invisible), le volet ne saute pas au zoom (§ 3.14) ; décochée, elle part */
-[data-module="maps"] .mp-l-under{grid-column:1/-1;margin:0 0 6px;padding:0 0 0 26px;font-size:var(--sog-size-s,.9em)}
+[data-module="maps"] .mp-l-under{grid-column:1/-1;margin:0;padding:0 0 0 26px;font-size:var(--sog-size-s,.9em)}
 [data-module="maps"] .mp-l-under[hidden]{display:none}
 [data-module="maps"] .mp-l-under[data-off]{visibility:hidden}
 [data-module="maps"] .mp-circ-lg li{display:flex;align-items:center;gap:8px;min-height:22px}

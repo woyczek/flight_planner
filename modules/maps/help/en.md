@@ -96,7 +96,7 @@ view is read, at the same density everywhere, filtered by complexity alone — e
 the flight anyway (the box says so, with its reason). Unticking the box lowers the Complexity at once when the view is wide (a line says so); raise it if you wish, and ticking again gives the earlier one back. Close up, everything is drawn anyway. Each element of the map has its zoom range: VFR reporting points appear only
 very close, CTRs close up, TMAs in a medium view, FIRs from afar. The size of the map counts too: in a small frame
 (phone, pane of the dual view) it shows fewer elements than a large one at the same zoom, as if you were further out
-(the zoom is corrected by the mean of the frame’s height and width, 900 px meaning no correction). Under its threshold, a ticked layer says so on its line of the list: “Upper airways: hidden at this zoom: zoom in”; likewise “Towns”, under the threshold of the medium towns. The line follows the zoom.
+(the zoom is corrected by the mean of the frame’s height and width, 900 px meaning no correction). Under its threshold, a ticked layer says so on the line under its box: “Layer hidden at this zoom: zoom in.” (the upper airways; the towns, under the threshold of the medium towns). The line follows the zoom; its place is held while the layer is ticked.
 
 <a id="maps-airspaces"></a>**Tap or hover to learn more.** Tap, click or hover over an airway’s name, an airspace’s label or a wind barb: a small
 bubble gives the essentials in two lines — for an airway, the segment (point → point), its distance, its tracks, its

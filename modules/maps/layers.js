@@ -555,9 +555,7 @@ export function fillLayers() {
     const k = u.dataset.under,
       on = under.has(k),
       held = !!L[k],
-      txt = held ? tt(TX.zoomUnder, {
-        l: tt(TX.layerNames[k])
-      }) : '',
+      txt = held ? tt(TX.zoomUnder) : '',
       box = S.layersEl.querySelector(`input[data-layer="${k}"]`);
     if (u.textContent !== txt) u.textContent = txt;
     if (u.hidden === held) u.hidden = !held;
