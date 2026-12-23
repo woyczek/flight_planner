@@ -24005,3 +24005,25 @@ def k2335(c):
     c.ok('[^/\\s]+' not in src.split('GITLAB_API =')[1].split('\n')[0], src.split('GITLAB_API =')[1].split('\n')[0][:120], 'the settings cleaner (transport_github.js) uses the same closed host form')
 
 
+@case('K2336', 'The service worker keeps, on a « precache » message, only addresses of its own origin and scope: an address of another site, an unreadable one or a scheme that is not http(s) is neither fetched nor kept', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security audit of the browser, 23 Dec 2026 (minor): frame/sw.js precache kept any address of the message, without ours().")
+def k2336(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    r = c.js("""async () => {
+      const src = await (await fetch('/frame/sw.js', { cache: 'no-store' })).text(), fetched = [], l = {};
+      const self = { location: new URL('https://example.test/frame/sw.js'), addEventListener: (t, f) => l[t] = f, skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [] },
+        SOG_FRAME_CACHE: 'sog-frame-test-v9' };
+      new Function('self', 'fetch', src)(self, async u => { fetched.push(String(u)); return new Response('x') });
+      const ws = [];
+      l.message({ data: { type: 'precache', urls: ['https://evil.example/frame/lib/a.js', 'http://example.test/frame/lib/b.js', '//evil.example/frame/lib/c.js', 'javascript:alert(1)', 'https://[bad',
+        '/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js', 'https://example.test/other/not-ours.js'] }, ports: [], waitUntil: p => ws.push(p) });
+      await Promise.all(ws);
+      const kept = (await (await caches.open('sog-frame-test-v9')).keys()).map(r => r.url).sort();
+      await caches.delete('sog-frame-test-v9');
+      return { fetched: fetched.sort(), kept } }""")
+    want = ['/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js']  # as the message gave them: the worker resolves them against its own address
+    c.eq(r['fetched'], want, 'only the addresses of the origin and the scope of the application are fetched (red before: every address of the message was)', what='fetched')
+    c.eq(r['kept'], ['https://example.test/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js'], 'and only those are kept', what='kept')
+
+

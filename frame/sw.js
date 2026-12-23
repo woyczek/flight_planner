@@ -147,6 +147,15 @@ self.addEventListener('message', e => {
     const c = await store();
     if (!c) return;
     for (const url of e.data.urls || []) {
+      // une adresse d'un autre site (un message mal formé ou forgé) n'est ni lue ni gardée : seulement ce que le cadre sert lui-même (ours)
+      let u = null;
+
+      try {
+        u = new URL(url, self.location);
+      } catch {
+        /* adresse illisible : ignorée */
+      }
+      if (!u || !ours(u)) continue;
       if (await c.match(keyOf(url))) continue;
       try {
         const r = await fetch(url, {
