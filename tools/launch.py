@@ -1983,7 +1983,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if out.pop('_close', False):
             self.close_connection = True       # le corps n'a pas été lu : cette connexion ne sert plus
         if out.get('reason') == 'unrecognised' and isinstance(out.get('message'), str):
-            say(f"Envoi non reconnu ({out.get('code') or 'sans code'}) : {_clean(out['message'])}")      # ALPHA 7 : la phrase du lecteur (un chemin du poste, un texte d'exception, un mot du fichier) va à la fenêtre du lanceur ; l'écran ne dessine que des mots fermés
+            out['message'] = _clean(out['message'])      # la réponse aussi (journal réseau, capture) : jamais le chemin du poste ni le compte, même quand l'écran ne dessine pas la phrase
+            say(f"Envoi non reconnu ({out.get('code') or 'sans code'}) : {out['message']}")      # ALPHA 7 : la phrase du lecteur (un chemin du poste, un texte d'exception, un mot du fichier) va à la fenêtre du lanceur ; l'écran ne dessine que des mots fermés
         return self._json(out, code)
 
     @route('POST', '/__setup/regen/job/claim', public='poste')

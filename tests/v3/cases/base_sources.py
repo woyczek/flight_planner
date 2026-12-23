@@ -11273,3 +11273,36 @@ def k2496(c):
     i = src.index("def _post_base_upload")
     body = src[i:src.index('@route(', i)]
     c.ok("say(" in body and "'message'" in body and "unrecognised" in body, body[-600:], 'the route of the upload writes the text of an unrecognised file in the window of the launcher (say), beside the refusal')
+
+
+
+@case('K2498', 'ALPHA 7 (Sécurisation, 23 Dec 2026): the answer of /__setup/base/upload for a file the readers did not recognise does not carry the text of the reader raw either — a path of the workstation (the OSError of a read) or the name of the account is cleaned out of `message` in the answer AND in the window of the launcher; the reason and the code stay, a refusal of another reason is left as it is',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (after the OUI to f2065e12de): the raw text stays in the JSON seen by the network journal or a capture, even when the screen does not draw it')
+def k2498(c):
+    import launch as L
+    seen, said = [], []
+
+    class Fake:
+        _lan = lambda self: False
+        headers = {'Content-Length': '0', 'X-SOG-Name': 'x.zip', 'X-SOG-Source': ''}
+        rfile = None
+
+        def _json(self, out, code=200):
+            seen.append((code, out))
+    path = os.path.join(L.DATA, 'local', 'upload', '.recv-123.part')
+    raw = f'lecture impossible : [Errno 13] Permission denied: {chr(39)}{path}{chr(39)}'
+    real_receive, real_say = L.base_upload.receive, L.say
+    try:
+        L.say = said.append
+        for reason, message, code in (('unrecognised', raw, None), ('unrecognised', 'Aucune voie lisible dans ces pages.', 'no-routes'), ('type', 'Ni zip ni xml', None)):
+            L.base_upload.receive = lambda *a, _r=reason, _m=message, _c=code, **k: (422, {'ok': False, 'reason': _r, 'message': _m, **({'code': _c} if _c else {})})
+            L.Setup._post_base_upload(Fake(), '/__setup/base/upload', None)
+    finally:
+        L.base_upload.receive, L.say = real_receive, real_say
+    first, second, third = [x[1] for x in seen]
+    c.ok(path not in first['message'] and 'Permission denied' in first['message'], first['message'], 'the answer for an unrecognised file carries the text of the reader cleaned of the path of the workstation', what='answer cleaned')
+    c.eq((first['reason'], first.get('code')), ('unrecognised', None), 'its reason is kept (and no code is invented)', what='reason kept')
+    c.eq((second['message'], second['code']), ('Aucune voie lisible dans ces pages.', 'no-routes'), 'a phrase of the suite with its closed code passes unchanged (the screen draws it)', what='be phrase')
+    c.eq(third['message'], 'Ni zip ni xml', 'another reason is not touched by this change', what='other reason')
+    c.ok(len(said) == 2 and all(path not in x for x in said) and 'Permission denied' in said[0], str(said), 'the window of the launcher has the text of each unrecognised refusal, cleaned of the path as well (two refusals, two lines)', what='console')
