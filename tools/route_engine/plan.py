@@ -116,7 +116,7 @@ def request_instant(request):
 MAX_CONTEXTS = 2
 IDLE_S = 3600
 MAX_FILES = 200_000                    # fichiers comptés au plus dans l'empreinte (un dossier de données hors norme ne la fait pas durer)
-_CONTEXTS = collections.OrderedDict()   # (racine, données, RAD, FRA, date) → { nav_sig, rad_sig, nav, rad, at, horizon, rad_horizon }
+_CONTEXTS = collections.OrderedDict()   # (racine, données, FRA, date) → { nav_sig, rad_sig, nav, rad, at, horizon, rad_horizon }
 CONTEXT_STATS = {'built': 0, 'reused': 0, 'rad_only': 0}      # pour le diagnostic et les essais ; rad_only : le Nav gardé, le seul RAD relu (n° 8)
 
 
@@ -187,7 +187,7 @@ def context(request, root):
     now = time.monotonic()
     for k in [k for k, v in _CONTEXTS.items() if now - v['at'] > IDLE_S]:
         del _CONTEXTS[k]
-    key = (str(root), str(engine.DATA_DIR), str(engine.RAD_FILE), str(fra.FRA_FILE), date)
+    key = (str(root), str(engine.DATA_DIR), str(fra.FRA_FILE), date)      # SANS le chemin du RAD : un livre par cycle (cadrage du RAD automatique, n° 4 et n° 7) change de chemin, et c'est rad_sig qui le voit : le Nav reste
     nav_sig, rad_sig = fingerprints()
     hit = _CONTEXTS.get(key)
     if hit and hit['nav_sig'] == nav_sig:
@@ -201,9 +201,13 @@ def context(request, root):
         # RAD automatique (n° 8) : seul le livre RAD a changé (un classeur importé) : le Nav, sa base de graphe et ses graphes sont GARDÉS.
         # Sûr : le Nav ne lit pas le RAD ; la base de graphe n'en dépend pas (graph_build : base_key sans blocks ni _rad_avoid) ; le graphe
         # de routage le porte dans sa clé (blocks) : un graphe d'avant le nouveau livre n'est jamais servi pour lui. Le RAD est relu seul.
-        hit['rad'] = None      # l'ancien livre part avant que le neuf soit lu : jamais deux livres pour la même clé en mémoire
-        with clock.record() as rad_horizon:
-            hit['rad'] = engine.Rad(date)
+        hit['rad'] = hit['rad_sig'] = None      # l'ancien livre part avant que le neuf soit lu : jamais deux livres pour la même clé en mémoire
+        try:
+            with clock.record() as rad_horizon:
+                hit['rad'] = engine.Rad(date)
+        except BaseException:
+            _CONTEXTS.pop(key, None)      # Sécurisation (R1) : une relecture qui échoue (livre absent) ne laisse jamais une entrée à demi vraie
+            raise
         hit['rad_sig'], hit['rad_horizon'] = rad_sig, rad_horizon
         CONTEXT_STATS['rad_only'] += 1
         return hit['nav'], hit['rad']

@@ -11384,12 +11384,59 @@ def k238(c):
             r5, n5, ok5 = run()
             c.eq((stats(), P.CONTEXT_STATS.get('rad_only', 0) - only, P._CONTEXTS[key]['nav'] is nav_before, P._CONTEXTS[key]['rad'] is rad_before, ok5 and r5 == r1),
                  ((s0[0] + 3, s0[1] + 1), 1, True, False, True), 'the RAD book with another modification time: the Nav is KEPT, the RAD alone is read again (RAD automatique, n° 8)', what='rad')
+            # a NEW book that forbids a segment of the route (A1 SITET KEPAD): through the RAD-only path, the route changes or is refused
+            only = P.CONTEXT_STATS.get('rad_only', 0)
+            blocking = os.path.join(td, 'RAD_2611_v1_1.xlsx')
+            RF.write_xlsx(blocking, RF.rad_sheets(block_segment=True))
+            I.write(rp, I.merge([], [I.read_book(blocking)[1]]))
+            def judged():
+                p = fn(RJ.Job('route', 'compute', {}, author='TST'), {'dep': 'LFPO', 'arr': 'EIDW', 'fl': 350, 'date': '2026-11-10T12:00', 'enable_fra': False}, ctx)['plan']['primary']
+                return p.get('route'), sorted(m.get('id') for m in p.get('rad', [])), sorted(i.get('text', '') for i in p.get('issues', []))
+            kept = judged()
+            through_kept = (P.CONTEXT_STATS.get('rad_only', 0) - only, P._CONTEXTS[key]['nav'] is nav_before)
+            P.drop_contexts()
+            fresh = judged()
+            c.eq((through_kept, 'LF9003' in kept[1], kept == fresh), ((1, True), True, True),
+                 'a new RAD book that forbids a segment of the previous route (A1 SITET KEPAD, the only way): through the RAD-only path the answer names '
+                 'the broken rule LF9003, and it is the very answer of a context built anew (route, RAD mentions, issues)', what='rad forbids')
+            I.write(rp, I.merge([], [I.read_book(rad)[1]]))
+            run()
+            key = [k for k in P._CONTEXTS][-1]
+            # the RAD book at another path (one file per cycle): the Nav is kept too, the RAD of that file is read
+            import shutil
+            from route_engine import engine as E, fra as F
+            other = os.path.join(td, 'rad_cycle.json.gz')
+            shutil.copyfile(rp, other)
+            saved_paths = (E.DATA_DIR, E.RAD_FILE, F.FRA_FILE)
+            E.DATA_DIR, E.RAD_FILE, F.FRA_FILE = data, rp, os.path.join(data, 'route', 'fra.json.gz')
+            try:
+                n_a, r_a = P.context({}, key[0])
+                E.RAD_FILE = other
+                n_b, r_b = P.context({}, key[0])
+            finally:
+                E.DATA_DIR, E.RAD_FILE, F.FRA_FILE = saved_paths
+            c.eq((n_b is n_a, r_b is r_a), (True, False), 'the RAD book at another path: the Nav is kept, the book of that path is read', what='rad path')
+            # the book removed, then put back identical: a failed reading never leaves a half-true entry (Sécurisation, R1)
+            E.DATA_DIR, E.RAD_FILE, F.FRA_FILE = data, other, os.path.join(data, 'route', 'fra.json.gz')
+            try:
+                os.rename(other, other + '.away')
+                try:
+                    P.context({}, key[0])
+                    failed = False
+                except FileNotFoundError:
+                    failed = True
+                os.rename(other + '.away', other)
+                n_c, r_c = P.context({}, key[0])
+            finally:
+                E.DATA_DIR, E.RAD_FILE, F.FRA_FILE = saved_paths
+            c.eq((failed, r_c is not None and hasattr(r_c, 'book')), (True, True), 'the RAD book removed then put back identical: the removal fails, the return gives a RAD, never None', what='rad back')
             # a NAT message appears: rebuilt, and the layer is there
+            b0 = stats()
             os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
             with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
                 json.dump({'tracks': [{'id': 'A', 'route': ['SITET', '51/20', 'KEPAD'], 'east': ['350'], 'west': [], 'from': '2026-11-10T01:00:00Z', 'to': '2026-11-10T08:00:00Z'}]}, f)
             run()
-            c.eq(stats(), (s0[0] + 4, s0[1] + 1), 'a NAT file that appears: rebuilt', what='nat')
+            c.eq(stats(), (b0[0] + 1, b0[1]), 'a NAT file that appears: rebuilt', what='nat')
             key = [k for k in P._CONTEXTS][-1]
             c.eq(P._CONTEXTS[key]['nav'].nat['tracks'], ['A'], 'and the new context carries its tracks', what='nat tracks')
             # the bound: two contexts at most, the oldest leaves
