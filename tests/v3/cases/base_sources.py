@@ -11005,3 +11005,47 @@ def k2560(c):
          'the answer is the status and the reason of the closed list with ONE constant sentence per reason (the screen says the words from the reason)', what='constant sentences')
     quiet = [k for k, (s, o, say, data) in seen.items() if (MARK not in say and k != 'folder') or data in say or 'upload (' not in say]
     c.eq(quiet, [], 'the detail of each failure is on the console of the launcher, cleaned (the data folder is « data », never its path)', what='console')
+
+@case('K2561', 'ALPHA 7 (BUGS, 23 Dec 2026): POST /__setup/aero-fetch (the download buttons of Maintenance) — an error of aero_fetch that carries the text of an exception (a path of the workstation, « Errno ») does not leave the launcher: the answer says ONE constant sentence and the detail (cleaned) is on the console; a sentence written by the suite (a `Failure`: unknown provider, an HTTP status) still reaches the screen, cleaned',
+      'K', static=True, tags=('launcher',),
+      rule='ALPHA 7 (the ergonomist, 22 Dec 2026): « aucune chaîne d\'exception vers un écran ni vers une réponse /__setup/ » ; audit de Sécurisation du 23 déc. 2026, n° 7 : tools/aero_fetch.py f\'… : {e}\' rendu sans nettoyage par launch.py')
+def k2561(c):
+    import contextlib
+    import io
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    AF = importlib.import_module('aero_fetch')
+    console_log = importlib.import_module('console_log')
+    MARK = 'LEAKMARK-9b2e'
+    leak = r'C:\Users\bob\suite\data\sia\aixm5\x.xml'
+    seen = []
+
+    class Fake:
+        headers = {}
+
+        def _lan(self):
+            return False
+
+        def _json(self, out, code=200):
+            seen.append((code, out))
+
+    def refused(*a, **k):
+        raise OSError(13, f'{MARK} Permission denied', leak)
+    saved = (AF.get, L.DATA)
+    con = io.StringIO()
+    console_log._state.update(last=None, count=0)
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            AF.get, L.DATA = refused, tmp
+            with contextlib.redirect_stdout(con):
+                L.Setup._post_aero_fetch(Fake(), '/__setup/aero-fetch', json.dumps({'provider': 'enaire'}).encode())
+                L.Setup._post_aero_fetch(Fake(), '/__setup/aero-fetch', json.dumps({'provider': 'nowhere'}).encode())
+        finally:
+            AF.get, L.DATA = saved
+    shown = json.dumps([o for s, o in seen], ensure_ascii=False)
+    c.eq(len(seen), 2, 'both requests are answered', what='answers')
+    c.ok(not re.search(r'LEAKMARK|bob|Errno|Permission|WinError|x\.xml', shown), shown[:300], 'the answer of a failed download carries no text of an exception and no path of the workstation')
+    c.eq(seen[0][1].get('errors'), [AF.SCREEN_FAILED], 'the failure of a site or a disk is ONE constant sentence', what='constant')
+    c.eq(seen[1][1].get('errors'), ['fournisseur inconnu : nowhere'], 'a sentence written by the suite (a `Failure`) still reaches the screen', what='own sentence')
+    out = con.getvalue()
+    c.ok(MARK in out and 'bob' not in out and 'x.xml' in out, out[:300], 'the detail is on the console of the launcher, with the account of the workstation cleaned out')

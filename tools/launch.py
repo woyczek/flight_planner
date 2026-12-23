@@ -2045,7 +2045,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = {}
         args = [str(x)[:12] for x in (a.get('args') or [])][:40]
         with AERO_LOCK:
-            return self._json(fresh(aero_fetch).fetch(DATA, str(a.get('provider') or ''), args))
+            tool = fresh(aero_fetch)
+            return self._json(tool.for_screen(tool.fetch(DATA, str(a.get('provider') or ''), args), DATA))      # ALPHA 7 : le texte d'une exception n'atteint pas l'écran
 
     @route('POST', '/__setup/jeu-essai', public='poste')
     def _post_jeu_essai(self, path, body):

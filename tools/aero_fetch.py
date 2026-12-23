@@ -1560,8 +1560,26 @@ def fetch(data, provider, args=()):
     elif provider == 'nat':
         files, errors = nat(data)
     else:
-        return {'ok': False, 'files': [], 'errors': [f'fournisseur inconnu : {provider}']}
+        return {'ok': False, 'files': [], 'errors': [failure(f'fournisseur inconnu : {provider[:40]}')]}
     return {'ok': bool(files) and not errors, 'files': files, 'errors': errors}
+
+
+SCREEN_FAILED = 'The download failed (the detail is on the console of the launcher).'      # the ONE sentence that stands for the text of an exception on a screen (ALPHA 7)
+
+
+def for_screen(result, data=''):
+    """`fetch()` as the launcher answers a page (POST /__setup/aero-fetch; ALPHA 7, « le lanceur donne le CODE, l'écran a les MOTS »): a `Failure` (a sentence written by the suite) goes through, cleaned (the data folder is « data », any user folder « ~ ») ;
+    any other error is the text of an exception (« ENAIRE : [Errno 13] … 'C:\\Users\\…' ») : the page gets ONE constant sentence and the console of the launcher the detail, cleaned."""
+    import console_log
+    import data_sync
+    errors = []
+    for item in result.get('errors') or []:
+        if isinstance(item, Failure):
+            errors.append(data_sync.clean_text(str(item), data))
+        else:
+            console_log.emit(data_sync.clean_text(f'aero-fetch : {item}', data))
+            errors.append(SCREEN_FAILED)
+    return {**result, 'errors': errors}
 
 
 def main():
