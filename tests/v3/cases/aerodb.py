@@ -37782,7 +37782,16 @@ def k2511(c):
     if ('base', 'update') not in RJ.REGISTRY:
         RJ.load_verbs()
     update, check = RJ.REGISTRY[('base', 'update')]
-    BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
+    class Live:  # the REAL globals of the verb (as K2489): a COPY of them (the old SimpleNamespace) did not change what the verb calls, so `sources_of` stayed real and the verb asked s3.openaip.net behind the wall
+        def __init__(self, g):
+            object.__setattr__(self, 'g', g)
+
+        def __getattr__(self, k):
+            return self.g[k]
+
+        def __setattr__(self, k, v):
+            self.g[k] = v
+    BS = Live(RJ.REGISTRY[('base', 'fetch')][0].__globals__)
     AF = importlib.import_module('aero_fetch')
     day = datetime.date(2032, 1, 25)
     cycle = aero_cycles.airac_start(day)
