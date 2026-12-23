@@ -7356,7 +7356,8 @@ _NN_GATES = {'chart_cache': ({'chart_keep'}, {'split', 'FILE_MAX', 'FREE_MIN'}),
              'proc_sia': ({'aero_chart_local', 'chart_points', 'eaip_fr_package'}, {'MENU_NAME', 'cache_complete', 'icao_list', 'local_cycle', 'region_of', 'CYCLE_DIR', 'ICAO_RE', 'VAC_INDEX', 'page_name', 'pdf_names', 'procedure_files'}),
              'regen_jobs': ({'base_charts'}, {'Cancelled', 'clean_error', 'merge_pending', 'shielded'}),
              'chart_catalogue': ({'aero_charts'}, {'families'}),
-             'proc_pdf': ({'eaip_fr_package'}, {'safe_path'})}      # proc_pdf starts a child that imports the module it is given (`_child`): the chain takes safe_path only, never `limited`
+             'proc_pdf': ({'eaip_fr_package'}, {'safe_path'}),      # proc_pdf starts a child that imports the module it is given (`_child`): the chain takes safe_path only, never `limited`
+             'aip.readers': ({'sources'}, {'known', 'DATERS'})}      # the profiles of the sources (aero_cycles → aip.sources) check their reader against the closed table; `load` imports a module of that table by name, and a legacy one of them (airnav_eaip) holds a capture that asks a site: never taken
 
 
 def _nn_net(name):
@@ -7390,6 +7391,7 @@ def _nn_gate_uses(tree, gate):
                 return n
         return None
     aliases, attrs, bad, imported = {}, set(), [], False
+    pkg, _, leaf = gate.rpartition('.')      # a gate of a package (`aip.readers`) is taken by `from aip import readers [as X]`
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             for a in n.names:
@@ -7400,6 +7402,11 @@ def _nn_gate_uses(tree, gate):
             imported = True
             for a in n.names:
                 attrs.add(a.name) if a.name != '*' else bad.append('*')
+        elif isinstance(n, ast.ImportFrom) and pkg and n.module == pkg and not n.level:
+            for a in n.names:
+                if a.name == leaf:
+                    imported = True
+                    aliases.setdefault(scope(n), set()).add(a.asname or a.name)
     for n in ast.walk(tree):
         if isinstance(n, ast.Name):
             s, names = scope(n), set()
@@ -7455,19 +7462,45 @@ def _nn_pure(tree, attr):
     return bad
 
 
-def _nn_scan(root, over=None, gates=None):
-    """The closed set of the reading of the charts, from its roots, by `ast` (late imports included): (problems, the files reached, { gate: the attributes taken }). `over`: { file: text } replaces or adds a source in memory (the red proof)."""
-    over, gates = over or {}, gates or _NN_GATES
+def _nn_cut(tree, entries):
+    """The part of a module that runs when only the functions `entries` are called (a module that holds a verb with a network beside the one the reading queues): every statement of the module that is not a def or a class (they run at import, shallow: a name they
+    mention does not make a def reachable), and the defs, classes and assignments reachable BY NAME from the entries. (a tree of that part, the names reached)."""
+    top = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            top.setdefault(n.name, []).append(n)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name):
+                        top.setdefault(x.id, []).append(n)
+    reached, todo = set(), list(entries)
+    while todo:
+        a = todo.pop()
+        if a in reached or a not in top:
+            continue
+        reached.add(a)
+        todo += [x.id for node in top[a] for x in ast.walk(node) if isinstance(x, ast.Name)]
+    keep = [n for n in tree.body if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    keep += [n for a in sorted(reached) for n in top[a] if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n not in keep]
+    return ast.Module(body=keep, type_ignores=[]), reached
+
+
+def _nn_scan(root, over=None, gates=None, extra=(), entries=None, reach=None):
+    """The closed set of the reading of the charts, from its roots, by `ast` (late imports included, packages followed: `from aip import sources`): (problems, the files reached, { gate: the attributes taken }). `over`: { file: text } replaces or adds a source in memory (the red proof).
+    `extra`: more roots; `entries`: { file: the functions called }, the file is then read only for what those reach (_nn_cut), and `reach` (a dict) receives { file: the names reached }."""
+    over, gates, entries = over or {}, gates or _NN_GATES, entries or {}
     tools = root / 'tools'
 
     def text(rel):
         return over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8') if (tools / rel).is_file() else None
 
     def find(name):
-        return next((r for r in (f'{name}.py', f'report-vfr/{name}.py', f'regen/{name}.py') if text(r) is not None), None)
+        path, head = name.replace('.', '/'), name.split('.')[0]
+        return next((r for r in (f'{path}.py', f'{path}/__init__.py') + ((f'report-vfr/{name}.py', f'regen/{name}.py') if name == head else ()) if text(r) is not None), None)
     problems, seen, taken = [], {}, {g: set() for g in gates}
     local = ast.literal_eval(next(n.value for n in ast.parse(text('aero_chart_local.py')).body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'TOOL_FILES' for t in n.targets)))
-    todo = list(_NN_CHAIN) + ['/'.join(p) for p in local]
+    todo = list(_NN_CHAIN) + ['/'.join(p) for p in local] + list(extra)
     for rel in todo:
         if text(rel) is None:
             problems.append(f'{rel}: a file of the chain is missing')
@@ -7476,13 +7509,18 @@ def _nn_scan(root, over=None, gates=None):
         if rel in seen or text(rel) is None:
             continue
         tree = seen[rel] = ast.parse(text(rel))
+        if rel in entries:
+            tree, got = _nn_cut(tree, entries[rel])
+            seen[rel] = tree
+            if reach is not None:
+                reach[rel] = got
         stem = rel.rsplit('/', 1)[-1][:-3]
         for n in ast.walk(tree):
             mods = [a.name for a in n.names] if isinstance(n, ast.Import) else ([n.module] + [f'{n.module}.{a.name}' for a in n.names] if n.module else []) if isinstance(n, ast.ImportFrom) and not n.level else []
             for m in mods:
                 if _nn_net(m):
                     problems.append(f'{rel}: imports the network module {m}')
-                elif m.split('.')[0] not in gates and find(m.split('.')[0]) and m == m.split('.')[0]:
+                elif m not in gates and m.split('.')[0] not in gates and find(m):
                     todo.append(find(m))
             if isinstance(n, ast.Attribute) and _nn_net(_nn_dotted(n) or '-'):
                 problems.append(f'{rel}: names {_nn_dotted(n)}')
@@ -7495,7 +7533,7 @@ def _nn_scan(root, over=None, gates=None):
             taken[gate] |= attrs
             problems += [f'{rel}: takes {gate}.{a}, outside {sorted(allowed)}' for a in sorted(attrs - allowed)] + [f'{rel}: uses {gate} as a value ({b})' for b in bad]
     for gate, (importers, allowed) in gates.items():
-        tree = ast.parse(text(f'{gate}.py'))
+        tree = ast.parse(text(find(gate)))
         problems += [f'{gate}.{a}: reaches {b}' for a in sorted(allowed) for b in _nn_pure(tree, a)]
     return sorted(set(problems)), sorted(seen), taken
 
@@ -7540,3 +7578,132 @@ def k2847(c):
     wide = {**_NN_GATES, 'chart_cache': (_NN_GATES['chart_cache'][0], _NN_GATES['chart_cache'][1] | {'prepare', 'post'})}
     red('the exemption of chart_cache widened to prepare and post: they reach the network in their own module', 'chart_cache.post: reaches', {'chart_keep.py': '\ndef _x(h):\n    return chart_cache.post(h, b"")\n'}, wide)
     red('a function allowed in proc_sia that gains an urlopen', 'proc_sia.page_name: reaches', {'proc_sia.py': '\ndef page_name(icao):\n    return urlopen(icao)\n'})
+
+
+# ---------------------------------------------------------------------------------------------------------------- what the reading of the charts queues by itself asks no origin site either (alpha 7)
+_NN_GIT = ('push', 'pull', 'clone', 'ls-remote', 'remote', 'submodule', 'lfs')      # the sub-commands of git that talk to another machine: the commit of the outputs (regen_jobs.commit_outputs, the unstage of the verb) uses `add`, `diff`, `commit`, `rev-parse` and `reset`, never one of these
+_NN_VFR_GATES = {**_NN_GATES, 'regen_jobs': ({'base_charts', 'vfr'}, _NN_GATES['regen_jobs'][1] | {'TRIGRAM', 'commit_outputs'})}      # the verb vfr/build takes two more names of the base of the launcher: the shape of a trigram and the one local commit
+
+
+def _nn_hooks(root, over=None):
+    """What the launcher runs at the end of a job, derived from the files and never written here: (the file of the module that `Jobs._follow_up` imports by name, the function it calls, the verb vfr/build's function, the other functions of the verbs of that module)."""
+    tools, over = root / 'tools', over or {}
+    text = lambda rel: over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8')
+    follow = next(n for n in ast.walk(ast.parse(text('regen_jobs.py'))) if isinstance(n, ast.FunctionDef) and n.name == '_follow_up')
+    hook = next(n for n in ast.walk(follow) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Call) and getattr(n.value.func, 'attr', '') == 'import_module' and n.value.args and isinstance(n.value.args[0], ast.Constant))
+    rel = hook.value.args[0].value.replace('.', '/') + '.py'
+    verbs = next(n.value for n in ast.parse(text(rel)).body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'VERBS' for t in n.targets))
+    fns = {ast.literal_eval(k): v.elts[0].id for k, v in zip(verbs.keys, verbs.values)}
+    return rel, hook.attr, fns[('vfr', 'build')], sorted(f for k, f in fns.items() if k != ('vfr', 'build'))
+
+
+def _nn_git(root, over=None, reach=None):
+    """The words of git that talk to another machine, found as strings in the part of vfr.py that the reading reaches and in regen_jobs.commit_outputs: [] when none."""
+    tools, over = root / 'tools', over or {}
+    text = lambda rel: over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8')
+    cut, _ = _nn_cut(ast.parse(text('regen/vfr.py')), reach or ())
+    commit = next(n for n in ast.parse(text('regen_jobs.py')).body if isinstance(n, ast.FunctionDef) and n.name == 'commit_outputs')
+    return sorted({f'{where}: git {x.value}' for where, tree in (('vfr.py', cut), ('regen_jobs.commit_outputs', commit)) for x in ast.walk(tree) if isinstance(x, ast.Constant) and x.value in _NN_GIT})
+
+
+def _nn_queues(td, start, hook=None):
+    """The jobs that the end of a job queues BY ITSELF, played through the real `Jobs._follow_up` (with the real hook of regen/vfr.py, or `hook`: a module standing for it) on an invented tree (the VAC of two aerodromes at the cache, a trigram known), from `start`
+    and from what it queues in turn, every end that can happen (done with and without `chartsNext`, error; with no argument and with the arguments of a vfr/build). (the keys reached, { key: the keys it queues })."""
+    J, _ = _imports()
+    J.load_verbs()
+    V = importlib.import_module('regen.vfr')
+    data, cycle = Path(td) / 'data', V.cycle_in_force()
+    cards = Path(V.cache_dir(str(data), cycle))
+    cards.mkdir(parents=True)
+    (data / 'sia' / 'vfr').mkdir(parents=True)
+    for k in ('LFAA', 'LFAB'):
+        (cards / f'AD-2.{k}.pdf').write_bytes(b'%PDF-1.4 invented')
+    jobs = J.Jobs(dict(J.REGISTRY), ctx={'data': str(data), 'secrets': str(data)}, min_gap={}, auto_resume=False)
+    jobs.last_author = 'TST'
+    kept = sys.modules.get('regen.vfr')
+    if hook is not None:
+        sys.modules['regen.vfr'] = hook
+    try:
+        reached, todo, edges = set(), [start], {}
+        while todo:
+            key = todo.pop()
+            if key in reached:
+                continue
+            reached.add(key)
+            edges[key] = set()
+            for state, res in (('done', {'ok': True}), ('done', {'ok': True, 'chartsNext': True}), ('error', {'ok': False})):
+                for args in ({}, {'cycle': cycle, 'icaos': ['LFAA']}):
+                    jobs.queue.clear()
+                    jobs.vfr_skip.clear()
+                    jobs._follow_up(types.SimpleNamespace(data={'set': key[0], 'verb': key[1], 'state': state, 'args': args, 'result': res}, author='TST', auto=True))
+                    edges[key] |= {e['key'] for e in jobs.queue}
+            todo += sorted(edges[key])
+    finally:
+        if hook is not None:
+            sys.modules['regen.vfr'] = kept
+    return reached, edges
+
+
+@case('K2919', 'What the reading of the charts queues BY ITSELF asks no origin site either (alpha 7, release sheet: « sans rien retélécharger »): at its end the launcher queues vfr/build for the aerodromes whose points are not built (regen/vfr.after_job) and nothing else; by the real `Jobs._follow_up` on an invented tree the closure of what '
+      'a finished base/charts-build queues is exactly base/charts-build and vfr/build (never vfr/fetch, never an AUTO_OK verb that asks a site: ground/fetch, base/update, proc/eaip-fetch); by `ast` the closed set of the files that vfr/build runs (regen/vfr.py read for the verb and the hook only, vfr_import, report-vfr/vfr_core, and every module they import, packages included) imports and names no network, '
+      'the commit is local (no push, pull, clone, remote), the fetch of the same module is not reachable; red by simulation: an `import urllib.request` in vfr_import, an `urlopen` in vfr_core, a build that calls fetch or a download, a hook that queues vfr/fetch or ground/fetch, a commit that pushes',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (alpha 7, release sheet, 23 Dec 2026): « sans rien retélécharger » is for everything the new reading of the charts starts alone, not the reading only (at its end vfr/build is queued for the aerodromes whose VAC just arrived)')
+def k2919(c):
+    tools = c.root / 'tools'
+    rel, hook, build, others = _nn_hooks(c.root)
+    c.eq((rel, hook, build, 'fetch' in others), ('regen/vfr.py', 'after_job', 'build', True), 'the hook of the end of a job and the verb vfr/build are derived from regen_jobs._follow_up and the VERBS of the module it imports; the same module holds the verb that asks a site (vfr/fetch)', what='derived')
+    reach = {}
+    problems, closure, taken = _nn_scan(c.root, None, _NN_VFR_GATES, (rel,), {rel: (hook, build)}, reach)
+    c.eq(problems, [], 'the files that the reading and vfr/build run import and name nothing of the network, and reach the gates only by their closed lists of pure attributes', what='clean')
+    c.ok({'vfr_import.py', 'report-vfr/vfr_core.py', 'aero_cycles.py', 'pdf_guard.py', 'aip/sources.py'} <= set(closure) and rel in closure, len(closure), 'the closure holds what vfr/build loads (the compiler, the control, the cycle, the reader of the PDF), and a package (aip: the profiles of aero_cycles)', what='closure')
+    c.eq(sorted(set(others) & reach[rel]), [], 'the part of regen/vfr.py that runs does not reach the other verbs of the module (the fetch, the purge, the status)', what='no fetch')
+    c.ok({'fetch', '_get', 'GET'}.isdisjoint(reach[rel]) and {hook, build} <= reach[rel], sorted(reach[rel] & {'fetch', '_get', 'GET'}), 'the download (fetch, its helper _get, the replaceable GET) is not reached from the hook nor from vfr/build', what='download')
+    c.eq(_nn_git(c.root, None, reach[rel]), [], 'the commit of the points (the module and regen_jobs.commit_outputs) uses no git sub-command that talks to another machine', what='git')
+    c.eq(taken['regen_jobs'], _NN_VFR_GATES['regen_jobs'][1], 'the names taken from regen_jobs by base_charts and by regen/vfr.py together are exactly the list, each one pure in its own module', what='regen_jobs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        reached, edges = _nn_queues(td, ('base', 'charts-build'))
+        c.eq(reached, {('base', 'charts-build'), ('vfr', 'build')}, 'what a finished chart reading queues, and what that queues in turn: the chart reading and vfr/build, nothing else (not vfr/fetch, not ground/fetch, base/update, proc/eaip-fetch)', what='closure of the queue')
+        c.eq(edges, {('base', 'charts-build'): {('vfr', 'build')}, ('vfr', 'build'): {('vfr', 'build')}}, 'the chart reading queues vfr/build; vfr/build queues vfr/build (the next batch) and nothing else', what='edges')
+    pol = importlib.import_module('regen_policy')
+    c.eq(sorted(pol.PERSIST_QUEUE), [('base', 'charts-build')], 'the queue kept from one start of the launcher to the next holds the chart reading and nothing else', what='persist')
+
+    class Full(str):      # a whole source (a line of it replaced), against the text that red() adds at the end of the file
+        pass
+
+    def over(rel_, old, new):
+        got = (tools / rel_).read_text(encoding='utf-8')
+        assert got.count(old) == 1, (rel_, old)
+        return {rel_: Full(got.replace(old, new))}
+
+    def red(why, needle, mods, gates=None):
+        got = _nn_scan(c.root, {k: v if isinstance(v, Full) or not (tools / k).is_file() else (tools / k).read_text(encoding='utf-8') + v for k, v in mods.items()}, gates or _NN_VFR_GATES, (rel,), {rel: (hook, build)})[0]
+        c.ok(any(needle in p for p in got), got[:4], f'RED: {why}', what=why[:40])
+    red('an import of urllib.request in the control of vfr/build', 'vfr_import.py: imports the network module urllib.request', {'vfr_import.py': '\nimport urllib.request\n'})
+    red('an urlopen in the compiler', 'names urlopen', {'report-vfr/vfr_core.py': '\ndef _later(u):\n    return urlopen(u)\n'})
+    red('a late import of http.client in the compiler', 'imports the network module http.client', {'report-vfr/vfr_core.py': '\ndef _later():\n    import http.client\n'})
+    red('a NEW module that vfr_import imports and that opens a socket', 'vfr_net_probe.py: imports the network module socket', {'vfr_net_probe.py': 'import socket\n', 'vfr_import.py': '\nimport vfr_net_probe\n'})
+    red('the module of the cycle imports the network', 'aero_cycles.py: imports the network module socket', {'aero_cycles.py': '\nimport socket\n'})
+    red('a module of the package of the profiles imports the network', 'aip/sources.py: imports the network module urllib.request', {'aip/sources.py': '\nimport urllib.request\n'})
+    red('the profiles take the loader of the readers (the closed table imports a module by name)', 'takes aip.readers.load', {'aip/sources.py': '\ndef _x(p):\n    from aip import readers\n    return readers.load(p)\n'})
+    red('vfr/build calls the download of the same module', 'regen/vfr.py: imports proc_sia', over('regen/vfr.py', "    view.set(state='building', total=3)\n", "    view.set(state='building', total=3)\n    fetch(job, args, ctx)\n"))
+    red('vfr/build takes a download of the base of the launcher', 'takes regen_jobs.download', over('regen/vfr.py', "    view.set(state='building', total=3)\n", "    view.set(state='building', total=3)\n    regen_jobs.download('x', 1)\n"))
+    red('the hook calls the replaceable GET', 'takes regen_jobs.download', over('regen/vfr.py', "    nxt, state = ('vfr', 'build'), job.data.get('state')\n", "    nxt, state = ('vfr', 'build'), job.data.get('state')\n    GET('x')\n"))
+    red('a name of regen_jobs outside the lists', 'takes regen_jobs.chart_names', over('regen/vfr.py', "    view.set(state='building', total=3)\n", "    view.set(state='building', total=3)\n    regen_jobs.chart_names(ctx)\n"))
+    red('a name of regen_jobs that gains an urlopen in its own module', 'regen_jobs.commit_outputs: reaches', over('regen_jobs.py', "        a = run('add', '--', *paths)\n", "        a = run('add', '--', *paths)\n        urlopen('x')\n"))
+    git = _nn_git(c.root, over('regen_jobs.py', "        h = run('rev-parse', 'HEAD')\n", "        h = run('push')\n"), reach[rel])
+    c.ok(git == ['regen_jobs.commit_outputs: git push'], git, 'RED: a push in the commit of the outputs', what='git push')
+    git = _nn_git(c.root, over('regen/vfr.py', "        subprocess.run(git('-C', data, 'reset', '-q', '--', *rels)", "        subprocess.run(git('-C', data, 'pull', '--', *rels)"), reach[rel] | {'_unstage'})
+    c.ok(git == ['vfr.py: git pull'], git, 'RED: a pull in the unstage of the verb', what='git pull')
+    wide = {**_NN_VFR_GATES, 'regen_jobs': (_NN_VFR_GATES['regen_jobs'][0], _NN_VFR_GATES['regen_jobs'][1] | {'download'})}
+    red('the list of regen_jobs widened to download: it asks a site in its own module', 'regen_jobs.download: reaches', over('regen/vfr.py', "    view.set(state='building', total=3)\n", "    view.set(state='building', total=3)\n    regen_jobs.download('x', 1)\n"), wide)
+    src = (tools / 'regen' / 'vfr.py').read_text(encoding='utf-8')
+    for other in (('vfr', 'fetch'), ('ground', 'fetch'), ('proc', 'eaip-fetch')):
+        old = "    nxt, state = ('vfr', 'build'), job.data.get('state')\n"
+        assert src.count(old) == 1
+        mod = types.ModuleType('regen.vfr')
+        mod.__file__ = str(tools / 'regen' / 'vfr.py')
+        exec(compile(src.replace(old, f"    nxt, state = {other!r}, job.data.get('state')\n"), mod.__file__, 'exec'), mod.__dict__)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+            reached, _ = _nn_queues(td, ('base', 'charts-build'), mod)
+        c.ok(other in reached and other != ('vfr', 'build'), sorted(reached), f'RED: a hook that queues {other[0]}/{other[1]} is found in the closure of what the reading queues', what='hook ' + other[0] + '/' + other[1])
