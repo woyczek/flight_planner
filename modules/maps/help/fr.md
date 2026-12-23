@@ -10,7 +10,7 @@ de dégagement en tirets gris. La piste, la SID, la STAR et l’approche choisie
 
 **La carte et ce qu’elle montre.** Autour de la route : les espaces aériens qu’elle traverse ou frôle (zones
 réglementées, dangereuses, interdites, espaces contrôlés), les voies aériennes basses ou hautes selon votre niveau,
-les terrains (pas un terrain fermé, sauf s’il est un terrain de votre vol) et les balises, et dans chaque carré d’un degré l’altitude minimale de sécurité (le chiffre brun, en
+les terrains (pas un terrain fermé, sauf s’il est un terrain de votre vol ou que sa fiche est ouverte : son étiquette dit alors « fermé ») et les balises, et dans chaque carré d’un degré l’altitude minimale de sécurité (le chiffre brun, en
 milliers et centaines de pieds : « 3⁵ » veut dire 3 500 ft). Les petits chiffres violets le long de la route sont les
 distances depuis le départ, en milles nautiques. Faites glisser la carte avec un doigt, écartez deux doigts pour
 zoomer (pendant le geste, la carte se réduit à ses traits — espaces, voies, route avec la SID et la STAR choisies, terrains et balises en petits ronds, ceux-là mêmes qu’elle montre au repos — et ses

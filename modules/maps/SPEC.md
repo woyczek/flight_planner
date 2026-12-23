@@ -356,6 +356,9 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   nature) has no symbol, no code, no label, at any zoom, in every mode and on a mission map, and nothing takes it at a touch. One place: render.js `byZoom`, by
   the `drawFrame` option `closed` that draw.js gives; the light drawing of a gesture and the touch list (`S.adHits`) follow what is drawn. A kept aerodrome
   (above: the flight's ends, the alternate, the sheet open) is still drawn: the pilot's own point is never hidden.
+- **A kept closed aerodrome says so on its label** (the ergonomist, 24 Dec 2026; case K2893): while a closed aerodrome is drawn because it is kept (its sheet
+  open, the flight naming it), its label on the map is its code followed by the word of `aerodb.natureWord('ferme')` in the language of the screen, « XXFE
+  fermé »; no new sign. draw.js `keptAds` sets that `label` (nature.js `closedText`, the one reader of the nature on the Map); the sheet closed, it is gone.
 
 ## 4. The screen
 

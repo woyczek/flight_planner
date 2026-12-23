@@ -113,6 +113,9 @@ import {
   layOpacity
 } from './chart_overlay.js';
 import {
+  closedText
+} from './nature.js';
+import {
   reserveBands,
   slideVectors
 } from './paint_aids.js'; // the runway bands told to the collision pass (B, 21 Dec 2026); the vectors off the beacon symbols (21 Dec 2026)
@@ -466,7 +469,11 @@ function keptAds(route, altn) {
   if (S.vfrPin) add(S.vfrPin, S.vfrCard);
   if (S.consult?.icao) add(S.consult.icao, null);
   wantAdRecs([...codes.keys()]);
-  return [...codes].map(([k, f]) => S.adRecs?.get(k) || f).filter(Boolean);
+  // un terrain fermé gardé (sa fiche ouverte, le vol qui le nomme) : son étiquette porte le mot, « XXFE fermé » (l'ergonome, 24 déc. 2026 ; nature.js)
+  return [...codes].map(([k, f]) => (a => a && closedText(k) ? {
+    ...a,
+    label: `${k} ${closedText(k)}`
+  } : a)(S.adRecs?.get(k) || f)).filter(Boolean);
 }
 /** Les fiches des terrains gardés : une demande à aerodb par code (S.adRecs : undefined demandée, null introuvable), le dessin refait à l'arrivée. */
 function wantAdRecs(codes) {

@@ -323,7 +323,7 @@ beacons, airways, minimum altitudes. The flight’s route can also be changed on
 airfield in grey dashes. The runway, SID, STAR and approach chosen in Fuel are drawn over the route (SID in green, STAR in orange, approach in blue), named as in Fuel ("ROYAN6P", "ILS 06"). Its summary (level, distance, planned or in-flight) is not written over the drawing (the drawing shows it): the tooltip of the data block’s handle under the map gives it, with departure and arrival, alternate and aircraft type. When the flight changes in Fuel, the map follows by itself.
 
 **The map and what it shows.** Around the route: the airspaces it crosses or skirts (restricted, danger and prohibited
-areas, controlled airspace), the low or high airways depending on your level, the airfields (not a closed one, unless it is an airfield of your flight) and the beacons, and in each
+areas, controlled airspace), the low or high airways depending on your level, the airfields (not a closed one, unless it is an airfield of your flight or its sheet is open: its label then says “closed”) and the beacons, and in each
 one-degree square the minimum safe altitude (the brown figure, in thousands and hundreds of feet: “3⁵” means 3,500 ft).
 The small purple figures along the route are the distances from the departure, in nautical miles. Drag the map with one
 finger, spread two fingers to zoom (during the gesture the map keeps only its lines — airspaces, airways, route with the chosen SID and STAR,

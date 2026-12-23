@@ -5,6 +5,10 @@
 // « à vérifier » ; leur trait est celui du peintre de tracés, lib/trace_paint.js).
 
 import {
+  natureOfCode,
+  natureText
+} from './nature.js';
+import {
   tagBoxes,
   segHits
 } from './paint_aids.js';
@@ -532,18 +536,6 @@ export function unpinAd() {
   endData('ad');
   releaseAd();
 }
-/** La nature d'un terrain que sa fiche dit sur sa ligne, toute nature d'AeroDB (une seule règle, l'ergonome, 23 déc. 2026) : le mot de natureWord dans la langue de
- *  l'écran (« fermé », « altiport », « plate-forme ULM »…), '' sans nature — jamais un mot à nous.
- *  Lue sur ce qui a ouvert la fiche, sinon sur le terrain lu pour le vol (S.adRecs), dessiné ou lu pour la vue. */
-function natureSaid(icao) {
-  const A = S.ctx?.aerodb,
-    k = String(icao || '').toUpperCase(),
-    rec = S.adRecs?.get(k) || [...(S.adHits || []).map(h => h.a), ...(S.data?.data?.aerodromes || [])].find(a => MapsRender.adCode(a) ===
-      k),
-    n = S.vfrCard?.nature || A?.natureOf?.(rec),
-    w = n ? A?.natureWord?.(n) : null;
-  return w ? tt(w) : '';
-}
 /** Contenu d'un terrain épinglé, dans le bloc de données (à la place du profil vertical) : ses points de report (base
  *  publiée, couleur avion ou hélicoptère, nom long), puis, si la compilation VAC est importée, l'analyse, les séquences,
  *  les points restreints, les sommets manuels et les consignes repliées par page ; sinon « séquences VAC : non
@@ -560,7 +552,7 @@ function showAdCard(icao) {
       name: c.name
     }),
     // « XXFE · fermé · Nom » : la nature juste après le code, avant le nom (la ligne trop longue se coupe par la fin, fitTitle)
-    nat = natureSaid(icao),
+    nat = natureText(natureOfCode(icao)), // toute nature d'AeroDB, une seule règle (nature.js)
     head = nat ? tt(TX.adCardTitle, {
       ad: icao,
       n: nat

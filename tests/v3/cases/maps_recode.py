@@ -24755,6 +24755,37 @@ def k2865(c):
     c.check_errors()
 
 
+_K2893_LABEL = r"""(k) => { const h = (window.__mp.S.adHits || []).find(h => h.a.icao === k); return h ? (h.a.label || null) : 'absent' }"""
+
+
+@case('K2893', 'A CLOSED aerodrome whose sheet is open stays drawn, and its label on the Map carries the word: « XXFE fermé » (natureWord, the language of the screen), '
+      'as long as it is there; the sheet closed, it is gone', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 24 Dec 2026 (relayed by Features): « Fiche ouverte : le terrain fermé RESTE dessiné, comme aujourd'hui. Mais son ÉTIQUETTE sur la carte porte le "
+           "mot, « XXFE fermé », tant qu'il est là, par natureWord. Pas de signe neuf. Fiche fermée, il disparaît. »")
+def k2893(c):
+    closed = {'fr': 'fermé', 'en': 'closed', 'de': 'geschlossen', 'es': 'cerrado'}[c.lang]   # by hand, NATURE.ferme of frame/aerodb/aerodb.js
+    _k2860_open(c, 'vfr')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [0.125, 46.25], zoom: 9.5 }); return true }")
+    c.wait(2000)
+    c.eq(c.js(_K2893_LABEL, 'XXFE'), 'absent', 'before: the closed aerodrome is not drawn', what='before')
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+    c.page.keyboard.type('XXFE')
+    c.until("() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.dataset.code === 'XXFE')", timeout=8000, what='XXFE proposed by its full code')
+    c.page.keyboard.press('ArrowDown')
+    c.page.keyboard.press('Enter')
+    c.until("() => !!document.querySelector('.mp-find [data-find=\"sheet\"]')", timeout=6000, what='« Fiche du terrain »')
+    c.tap('.mp-find [data-find="sheet"]')
+    c.until("() => window.__mp.S.vfrPin === 'XXFE'", timeout=8000, what='the sheet of XXFE opens')
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.icao === 'XXFE')", timeout=10000, what='the sheet open: XXFE drawn')
+    c.wait(1200)
+    c.eq(c.js(_K2893_LABEL, 'XXFE'), f'XXFE {closed}', f'its label says « XXFE {closed} » (red before: the code alone)', what='label')
+    c.shot(f'K2893_closed_label_{c.width}_{c.lang}.png')
+    c.js("() => { window.__vf.unpinAd(); return true }")
+    c.until("() => !(window.__mp.S.adHits || []).some(h => h.a.icao === 'XXFE')", timeout=10000, what='the sheet closed: XXFE is gone')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}

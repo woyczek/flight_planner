@@ -330,7 +330,7 @@ radioayudas, aerovías, altitudes mínimas. La ruta del vuelo también se modifi
 aeródromo alternativo en guiones grises. La pista, la SID, la STAR y la aproximación elegidas en Combustible se trazan sobre la ruta (SID en verde, STAR en naranja, aproximación en azul), con su nombre como en Combustible («ROYAN6P», «ILS 06»). Su resumen (nivel, distancia, previsto o en vuelo) no se escribe sobre el dibujo (el dibujo lo muestra): el texto emergente del asa del bloque de datos bajo el mapa lo da, con salida y llegada, alternativa y tipo de aeronave. Cuando el vuelo cambia en Combustible, el mapa lo sigue por sí solo.
 
 **El mapa y lo que muestra.** Alrededor de la ruta: los espacios aéreos que atraviesa o roza (zonas restringidas,
-peligrosas, prohibidas, espacios controlados), las aerovías bajas o altas según su nivel, los aeródromos (no uno cerrado, salvo si es un aeródromo de su vuelo) y las
+peligrosas, prohibidas, espacios controlados), las aerovías bajas o altas según su nivel, los aeródromos (no uno cerrado, salvo si es un aeródromo de su vuelo o su ficha está abierta: su etiqueta dice entonces «cerrado») y las
 radioayudas, y en cada cuadro de un grado la altitud mínima de seguridad (la cifra marrón, en miles y centenas de pies:
 «3⁵» quiere decir 3500 ft). Las pequeñas cifras violetas a lo largo de la ruta son las distancias desde la salida, en
 millas náuticas. Deslice el mapa con un dedo, separe dos dedos para hacer zoom (durante el gesto el mapa conserva solo sus trazos — espacios, aerovías,
