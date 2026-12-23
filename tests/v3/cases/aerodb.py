@@ -7933,7 +7933,7 @@ def k126(c):
 
     c.eq(r['suedeAll'], ['ESSA:AD', 'ESGG:AD', 'ESSB:AD', 'ESKN:AD', 'ESMM:MIL', 'ESHE:HP'], 'at equal rank the civil aerodromes come before the military base (longest runway of all, 3 900 m) and the heliport: AD, then MIL / HP, each by runway length (SOG-0158: the types come from the light index)', what='types')
 
-@case('K128', 'A failed ground reading is never silent (SOG-0046 / SOG-0135, refused at the acceptance): the job retries a busy Overpass, keeps the last result of each aerodrome (ground/state), and AeroDb.groundStatus says « failed », why and with which text, also after the page is reloaded', 'K', tags=('aerodb',), phone=False,
+@case('K128', 'A failed ground reading is never silent (SOG-0046 / SOG-0135, refused at the acceptance): the job retries an unreachable Overpass, keeps the last result of each aerodrome (ground/state), and AeroDb.groundStatus says « failed », why and with which text, also after the page is reloaded', 'K', tags=('aerodb',), phone=False,
       rule='SOG-0135 (10 Nov 2026, refused: « rien », data/proc/ground/ never written): after the procedures of LFPO the launcher DID start ground/fetch (its start is in tools/.regen_last.json, 36 s after the procedures job) and it wrote nothing: the failure (a busy Overpass, a refusal while the launcher sent, no data) was swallowed by the background reading and was kept nowhere; K110 saw nothing because its launcher always said yes; the job now retries a busy or unreachable Overpass twice (8 s, 20 s), keeps each aerodrome’s last result in data/local/ground_state.json (read by the read-only job ground/state), and the page keeps and announces the failure (groundStatus; on(‘change’, { ground, groundFailed }))')
 def k128(c):
     import json
@@ -7957,17 +7957,17 @@ def k128(c):
         run = lambda icao: G.fetch(RJ.Job('ground', 'fetch', {'icao': icao}, author='TST'), {'icao': icao, 'dry': False}, ctx)
         state = lambda: RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {}, ctx)['aerodromes']
         c.eq(state(), {}, 'ground/state: nothing yet', what='empty')
-        # a busy Overpass twice, then the answer: retried (8 s then 20 s), written, the success kept
-        seq['replies'] = [(429, b''), (504, b''), (200, answer)]
+        # an unreachable Overpass twice, then the answer: retried (8 s then 20 s), written, the success kept (23 Dec 2026: only a failure of the network is retried, an answer of the publisher never is)
+        seq['replies'] = [urllib.error.URLError('down'), OSError('reset'), (200, answer)]
         r = run('LFPO')
         c.eq((r['ok'], len(calls), slept, os.path.isfile(os.path.join(td, 'proc', 'ground', 'LFPO.json')), state()['LFPO']['ok']), (True, 3, [8, 20], True, True),
-             'HTTP 429 then 504 then 200: two retries (8 s, 20 s), the file is written and the success is kept', what='retry')
-        # busy for good: failed after three tries, said with its text and kept
+             'no answer twice then 200: two retries (8 s, 20 s), the file is written and the success is kept', what='retry')
+        # a busy server: its answer (429) is the answer, ONE request, said with its text and kept
         calls.clear(); slept.clear()
         seq['replies'] = [(429, b'')]
         r = run('LFPG')
         st = state()['LFPG']
-        c.eq((r['ok'], r['reason'], '429' in r['message'], len(calls), st['ok'], st['reason'], '429' in st['message']), (False, 'failed', True, 3, False, 'failed', True), 'a server busy for the three tries: failed, said (429) and kept for the aerodrome', what='busy')
+        c.eq((r['ok'], r['reason'], '429' in r['message'], len(calls), slept, st['ok'], st['reason'], '429' in st['message']), (False, 'failed', True, 1, [], False, 'failed', True), 'a server busy (429): ONE request, no retry, failed, said (429) and kept for the aerodrome', what='busy')
         # an unreachable server: the exception is retried, then said, kept
         calls.clear(); slept.clear()
         seq['replies'] = [urllib.error.URLError('timed out')]
@@ -36899,7 +36899,7 @@ def k2591(c):
     RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
     cur = _airac()
     bad = {'older cycle': doc('LFPO', '2020-01-01'), 'unreadable': b'{not json', 'no cycle': {k: v for k, v in doc('LFPO', cur).items() if k != 'cycle'}, 'cycle not a date': doc('LFPO', 'today'),
-           'cycle a number': {**doc('LFPO', cur), 'cycle': 20261223}, 'another aerodrome': doc('LFPG', cur), 'no items': {**doc('LFPO', cur), 'items': []}, 'not an object': [1, 2], 'NaN': b'{"icao":"LFPO","cycle":NaN}',
+           'cycle a number': {**doc('LFPO', cur), 'cycle': 20261223}, 'cycle in Arabic-Indic digits': doc('LFPO', '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0662\u0663'), 'cycle in fullwidth digits': doc('LFPO', '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff12\uff13'), 'another aerodrome': doc('LFPG', cur), 'no items': {**doc('LFPO', cur), 'items': []}, 'not an object': [1, 2], 'NaN': b'{"icao":"LFPO","cycle":NaN}',
            'too deep': b'[' * 100000 + b']' * 100000, 'absent': None}
     try:
         for name, v in bad.items():
@@ -36954,18 +36954,21 @@ def k2593(c):
         RJ.commit_outputs = real_commit
 
 
-@case('K2594', 'Launcher ground/fetch: a network failure on the first try, then an answer that is refused: exactly TWO requests (not three)', 'K', static=True, tags=('launcher',),
-      rule='Audit C5 (3): only the failure of the network (OSError, URLError, status 0) and a busy server (429, 502, 503, 504: refused before answering) are retried, 8 s then 20 s; the answer that arrives is never asked again')
+@case('K2594', 'Launcher ground/fetch: only a network failure (no answer) is retried, 8 s then 20 s; a network failure then an answer refused = exactly TWO requests; an answer of the publisher (429, 502, 503, 504) is NEVER asked again, and a 429, the word of the HOST, stops every read without a gesture for an hour, for any aerodrome', 'K', static=True, tags=('launcher',),
+      rule='Audit C5 (3) and the ergonomist (23 Dec 2026, « c\'est la consigne tenue »): the retries (8 s, 20 s) are for the failure of the network only (OSError, URLError); a busy answer is an answer; after a 429 NO job without a gesture asks Overpass for ONE hour, whatever the aerodrome; the hour is written in data/local/ground_state.json (`host.refused429`), holds after a restart of the launcher, a forged hour of the future beyond an hour is ignored; the pilot\'s gesture keeps its right (with the gap of 30 s)')
 def k2594(c):
+    import json
+    import os
     import tempfile
+    import time
     import urllib.error
-    RJ, G, seen, ask, tree, put, doc, reset, real_commit, _answer = _ground_held_kit()
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
     real_build = G.build
 
     def boom(*a, **k):
         raise ValueError('out of frame')
     try:
-        for name, first, body, build in (('not JSON', urllib.error.URLError('timed out'), b'<html>x</html>', real_build), ('OSError then build raises', OSError('reset'), b'{"elements": []}', boom), ('busy then not JSON', (503, b''), b'nope', real_build)):
+        for name, first, body, build in (('not JSON', urllib.error.URLError('timed out'), b'<html>x</html>', real_build), ('OSError then build raises', OSError('reset'), b'{"elements": []}', boom)):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 G.build = build
                 seen['replies'] = [first, (200, body)]
@@ -36973,11 +36976,56 @@ def k2594(c):
                 r = ask(td, 'LFPO', False)
                 c.eq((name, r['ok'], r['reason'], len(seen['calls']), seen['slept']), (name, False, 'failed', 2, [8]), f'{name}: TWO requests, one wait of 8 s, the answer refused is not asked again', what=name)
         G.build = real_build
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:   # the busy server keeps its three tries, the gap of 30 s stays
-            seen['replies'] = [(429, b'')]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            seen['replies'] = [urllib.error.URLError('down')]
             reset()
             r = ask(td, 'LFPO', False)
-            c.eq((r['ok'], len(seen['calls']), seen['slept'], G.MIN_GAP), (False, 3, [8, 20], {('ground', 'fetch'): 30}), 'a busy server (429): the three tries and the gap of 30 s do not change', what='busy')
+            c.eq((r['ok'], len(seen['calls']), seen['slept'], G.MIN_GAP), (False, 3, [8, 20], {('ground', 'fetch'): 30}), 'no answer at all: the three tries (8 s, 20 s) and the gap of 30 s do not change', what='network')
+            seen['replies'] = [urllib.error.URLError('down'), urllib.error.URLError('down'), (200, answer)]
+            reset()
+            c.eq((ask(td, 'LFPO', False)['ok'], len(seen['calls']), seen['slept']), (True, 3, [8, 20]), 'two network failures then the answer: written', what='network ok')
+        for code in (502, 503, 504):      # an answer of the publisher is an answer: ONE request, no wait, no refusal of the host
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                seen['replies'] = [(code, b'')]
+                reset()
+                r = ask(td, 'LFPO', code == 503)
+                c.eq((code, r['ok'], len(seen['calls']), seen['slept'], 'host' in json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())), (code, False, 1, [], False), f'HTTP {code}: ONE request, no retry, the host is not refused', what=f'busy {code}')
+        # 429: the word of the host
+        host = lambda td: json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read()).get('host')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            seen['replies'] = [(429, b'')]
+            reset()
+            r = ask(td, 'LFPO', True)
+            c.eq((r['ok'], '429' in r['message'], len(seen['calls']), seen['slept'], abs(host(td)['refused429'] - time.time()) < 30), (False, True, 1, [], True), 'a 429: ONE request, no retry, the hour of the refusal is written (host.refused429) and stays beside the aerodrome entry', what='429')
+            seen['replies'] = [(200, answer)]
+            reset()
+            r = ask(td, 'LFPG', True)
+            c.eq((r['ok'], r.get('held'), r.get('why'), r.get('reached'), len(seen['calls']), os.path.exists(os.path.join(td, 'proc', 'ground', 'LFPG.json')), sorted(json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())['aerodromes'])),
+                 (False, True, 'host-429', False, 0, False, ['LFPO']), 'ANOTHER aerodrome without a gesture: ZERO request, held for the host, nothing written, no entry kept for it', what='other')
+            c.ok('429' in r['message'] and r['until'] > time.time(), str(r), 'and the sentence says why and until when')
+            kit2 = _ground_held_kit()      # a restart of the launcher: the module is loaded again, the hour is read from the file
+            reset()
+            kit2[2]['replies'] = [(200, answer)]
+            r = kit2[3](td, 'LFPG', True)
+            c.eq((r.get('why'), len(kit2[2]['calls'])), ('host-429', 0), 'after a restart of the launcher (module loaded again): still held, the hour comes from the file', what='restart')
+            kit2[2]['replies'] = [(200, answer)]
+            r = kit2[3](td, 'LFPG', False)
+            c.eq((r['ok'], r.get('held'), len(kit2[2]['calls'])), (True, None, 1), 'the pilot\'s gesture during the hour: ONE request, it keeps its right', what='gesture')
+            for n, (name, at, blocked) in enumerate((('an hour and a second ago', time.time() - 3601, False), ('59 minutes ago', time.time() - 3540, True), ('in 30 minutes (clock set back)', time.time() + 1800, True), ('forged, in two hours', time.time() + 7200, False),
+                                      ('a string', 'now', False), ('true', True, False), ('a huge number', 1e308, False), ('a negative number', -5, False))):
+                put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}, 'host': {'refused429': at}})
+                kit2[2]['replies'] = [(200, answer)]
+                reset()
+                kit2[2]['calls'].clear()
+                r = kit2[3](td, 'LF' + chr(65 + n) * 2, True)      # one aerodrome per try: a file written by the one before would hold the next
+                c.eq((name, r.get('why') == 'host-429', len(kit2[2]['calls'])), (name, blocked, 0 if blocked else 1), f'{name}: ' + ('held for the host, zero request' if blocked else 'not held (the hour is over, or it is not a time we trust): ONE request'), what=name)
+            put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}})
+            kit2[2]['replies'] = [(429, b'')]
+            kit2[2]['calls'].clear()
+            kit2[3](td, 'LFPO', False)      # a 429 received during a GESTURE writes the hour as well
+            kit2[2]['replies'] = [(200, answer)]
+            kit2[2]['calls'].clear()
+            c.eq((kit2[3](td, 'LFMN', True).get('why'), len(kit2[2]['calls'])), ('host-429', 0), 'a 429 received during a gesture stops the reads without a gesture for an hour too', what='gesture 429')
     finally:
         G.build = real_build
         RJ.commit_outputs = real_commit
@@ -37016,7 +37064,8 @@ def k2661(c):
     cur = _airac()
     try:
         for name, kw in (('no-data of an older cycle', {'cycle_day': '2020-01-01'}), ('no-data the day before the cycle', {'cycle_day': (datetime.date.fromisoformat(cur) - datetime.timedelta(days=1)).isoformat()}),
-                         ('failed this cycle', {'cycle_day': cur, 'reason': 'failed'}), ('cancelled this cycle', {'cycle_day': cur, 'reason': 'cancelled'}), ('ok this cycle, no file', {'cycle_day': cur, 'ok': True})):
+                         ('failed this cycle', {'cycle_day': cur, 'reason': 'failed'}), ('cancelled this cycle', {'cycle_day': cur, 'reason': 'cancelled'}), ('ok this cycle, no file', {'cycle_day': cur, 'ok': True}),
+                         ('no-data in Arabic-Indic digits', {'cycle_day': '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0662\u0663'}), ('no-data in fullwidth digits', {'cycle_day': '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff12\uff13'})):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 _ground_no_data(td, put, **kw)
                 reset()

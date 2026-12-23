@@ -8,7 +8,7 @@ met ~30 s et le serveur est public : un appel par terrain, MIN_GAP 30 s entre de
     items: [{ id, kind: 'twy' | 'park' | 'hold' | 'apron', name, rwy? (un point d'arrêt : la piste de son repère, « 02/20 »), gate?: vrai (une porte), line: [[lon, lat]…] (twy, apron) | point: [lon, lat] (park, hold, apron : son centre) }] } et le manifeste proc/ground/index.json ({ aerodromes: { <OACI>: { cycle, twy, park, hold, bytes } } }),
     UN commit (regen_jobs.commit_outputs, au nom de l'auteur, sans push). Noms bornés à 16 signes (sans signe de commande), éléments bornés à 5 000, coordonnées arrondies à 1e-6 ; rien n'est écrit
     sans un seul élément (« no-data »). Licence : base dérivée sous ODbL, dépôt privé de la compagnie (décision de l'utilisateur du 6 nov. 2026) ; l'attribution est dans le fichier.
-Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan } ; ou, pour un travail `auto` (sans geste du pilote) que le dépôt tient déjà pour le cycle AIRAC en vigueur, SANS aucune demande : { ok: true, held: true, why: 'file', icao, file, cycle, reached: false } (le fichier est du cycle) ou { ok: false, reason: 'no-data', held: true, why: 'no-data', cycle, reached: false } (l'éditeur n'avait rien ce cycle) ; un geste du pilote redemande toujours."""
+Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan } ; ou, pour un travail `auto` (sans geste du pilote) que le dépôt tient déjà pour le cycle AIRAC en vigueur, SANS aucune demande : { ok: true, held: true, why: 'file', icao, file, cycle, reached: false } (le fichier est du cycle) ou { ok: false, reason: 'no-data', held: true, why: 'no-data', cycle, reached: false } (l'éditeur n'avait rien ce cycle) ou { ok: false, reason: 'failed', held: true, why: 'host-429', until, message, reached: false } (Overpass a refusé en 429 il y a moins d'une heure : aucune demande d'office, pour aucun terrain) ; un geste du pilote redemande toujours."""
 import json
 import os
 import re
@@ -45,11 +45,12 @@ def _download(url, timeout=120):
 GET = _download  # remplacé par les essais : aucun appel réel dans la noreg
 _REAL_SLEEP = time.sleep
 SLEEP = _REAL_SLEEP   # idem : les essais ne dorment pas ; tel quel, le travail attend par job.pause (que l'arrêt d'une cession interrompt)
-RETRY_WAITS = (8, 20)   # SOG-0135 : un Overpass occupé (429, 502, 503, 504) ou injoignable est réessayé deux fois (8 s puis 20 s) avant de dire l'échec : un « rien » silencieux a été vu sur le poste de l'utilisateur
+RETRY_WAITS = (8, 20)   # SOG-0135 : un Overpass INJOIGNABLE (aucune réponse : OSError, URLError) est réessayé deux fois (8 s puis 20 s) avant de dire l'échec ; une RÉPONSE de l'éditeur (429, 502, 503, 504 compris) n'est jamais redemandée (23 déc. 2026, l'ergonome)
+HOST_PAUSE = 3600       # après un 429 (le mot de l'HÔTE, pas du terrain), aucune demande d'office (job.auto) à Overpass pendant une heure, pour aucun terrain ; l'heure du refus est dans data/local/ground_state.json, champ de tête `host` : { refused429: epoch }
 STATE_FILE = ('local', 'ground_state.json')   # le dernier résultat par terrain (data/local/ : jamais commité) : la page le relit pour dire « Sol non lu : <raison> », même après un rechargement
 STATE_MAX = 300
 HELD_MAX = 8 * 1024 * 1024    # un fichier de terrain ou l'état du sol lu pour le « tenu » : au-delà, illisible, rien n'est tenu
-DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
+DAY = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # [0-9], jamais \d : des chiffres Unicode (arabo-indiens…) passent \d et se comparent au-dessus de « 9 »
 NO_DATA = 'OpenStreetMap has no taxiway, stand or holding point inside the aerodrome area tagged icao={}'
 
 
@@ -67,21 +68,16 @@ def _pause(job, seconds):
 
 
 def _get(job, url):
-    """(statut, octets) d'Overpass, réessayé si le serveur est occupé ou injoignable ; l'exception d'un dernier essai est relevée telle quelle."""
+    """(statut, octets) d'Overpass. Réessayé (8 s, puis 20 s) SEULEMENT quand la requête n'a reçu aucune réponse (panne de réseau : OSError, URLError ; l'exception du dernier essai est relevée telle quelle) ; une réponse du serveur, 429, 502, 503 ou 504 compris, est LA réponse : jamais redemandée (le 429 est dit à l'hôte par _note_refusal)."""
     for n in range(len(RETRY_WAITS) + 1):
         try:
-            status, body = _call(job, url)
+            return _call(job, url)
         except (OSError, urllib.error.URLError) as e:
             if n >= len(RETRY_WAITS) or job.cancelled():
                 raise
-            status, body, why = 0, b'', type(e).__name__
-        else:
-            why = f'HTTP {status}'
-        if status not in (0, 429, 502, 503, 504) or n >= len(RETRY_WAITS) or job.cancelled():
-            return status, body
+            why = type(e).__name__
         job.log(f'Overpass : {why}, nouvel essai dans {RETRY_WAITS[n]} s')
         _pause(job, RETRY_WAITS[n])
-    return status, body
 
 
 def _held(data, icao):
@@ -100,17 +96,43 @@ def _held(data, icao):
     return None
 
 
+def _load_state(path):
+    """Le document de data/local/ground_state.json (lecteur borné) ; un fichier absent, illisible ou d'une autre forme : un document neuf. Ses champs de tête (`host`) sont gardés tels quels."""
+    v, why = safe_json.read(path, HELD_MAX)
+    return v if not why and isinstance(v, dict) and isinstance(v.get('aerodromes'), dict) else {'schema': 1, 'aerodromes': {}}
+
+
+def _store_state(path, state):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False)
+    os.replace(path + '.tmp', path)
+
+
+def _note_refusal(data):
+    """Un 429 : l'heure du refus d'Overpass (l'hôte) est écrite dans le fichier d'état, `host: { refused429: epoch }` ; elle tient au redémarrage du lanceur ; ne lève jamais."""
+    try:
+        path = os.path.join(data, *STATE_FILE)
+        state = _load_state(path)
+        state['host'] = {'refused429': int(time.time())}
+        _store_state(path, state)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _blocked(data):
+    """L'heure (epoch) du dernier 429 si elle date de moins d'une heure (HOST_PAUSE), None sinon ; une heure du futur au-delà d'une heure, ou qui n'est pas un nombre, est ignorée."""
+    st, why = safe_json.read(os.path.join(data, *STATE_FILE), HELD_MAX)
+    host = st.get('host') if not why and isinstance(st, dict) else None
+    at, now = host.get('refused429') if isinstance(host, dict) else None, time.time()
+    return int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at <= now + HOST_PAUSE and now < at + HOST_PAUSE else None
+
+
 def _remember(data, icao, result):
     """Garde le résultat d'un terrain dans data/local/ground_state.json : { at, ok, reason?, message? } ; ne lève jamais."""
     path = os.path.join(data, *STATE_FILE)
     try:
-        try:
-            with open(path, encoding='utf-8') as f:
-                state = json.load(f)
-            if not isinstance(state, dict) or not isinstance(state.get('aerodromes'), dict):
-                raise ValueError
-        except (OSError, ValueError):
-            state = {'schema': 1, 'aerodromes': {}}
+        state = _load_state(path)
         entry = {'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': result.get('ok') is True}
         if not entry['ok']:
             entry['reason'] = str(result.get('reason') or 'failed')[:20]
@@ -119,10 +141,7 @@ def _remember(data, icao, result):
         state['aerodromes'][icao] = entry
         while len(state['aerodromes']) > STATE_MAX:
             state['aerodromes'].pop(next(iter(state['aerodromes'])))
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + '.tmp', 'w', encoding='utf-8') as f:
-            json.dump(state, f, ensure_ascii=False)
-        os.replace(path + '.tmp', path)
+        _store_state(path, state)
     except (OSError, TypeError, ValueError):
         pass
 
@@ -167,7 +186,7 @@ NO_ENTRY = re.compile(r'no[\s_-]*entry', re.I)
 HOLD_LABEL = re.compile(r"(?:point\s+d['’]\s*(?:arr[êée]t|attente)|holding\s+(?:point|position)|hold(?:ing)?\s+point)\s*[:\-]?\s*", re.I)
 
 
-HOLD_RWY = re.compile(r'(.+?)\s*@\s*(\d{2}[LRC]?(?:\s*/\s*\d{2}[LRC]?)?)')      # « W28@02/20 » : le repère, puis la piste que le point protège
+HOLD_RWY = re.compile(r'(.+?)\s*@\s*([0-9]{2}[LRC]?(?:\s*/\s*[0-9]{2}[LRC]?)?)')      # « W28@02/20 » : le repère, puis la piste que le point protège
 
 
 def _name_rwy(tags, hold=False):
@@ -314,10 +333,17 @@ def _fetch(job, args, ctx):
             # `ok: False` / `no-data` pour un terrain sans donnée (la page le dit comme la première fois : jamais « lu »)
             more = {'ok': False, 'reason': 'no-data', 'message': NO_DATA.format(icao)} if held[0] == 'no-data' else {'ok': True, 'icao': icao, 'file': f'proc/ground/{icao}.json'}
             return {**more, 'held': True, 'why': held[0], 'cycle': held[1], 'reached': False}
+        until = _blocked(data)
+        if until:      # le 429 est le mot de l'HÔTE : aucune demande d'office, pour aucun terrain, pendant une heure (un geste du pilote garde son droit)
+            job.log(f'{icao}: Overpass a refusé (429) il y a moins d\'une heure, aucune demande d\'office')
+            return {'ok': False, 'reason': 'failed', 'message': 'Overpass refused a request (HTTP 429) less than an hour ago: no automatic read before ' + datetime.fromtimestamp(until + HOST_PAUSE, timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
+                    'held': True, 'why': 'host-429', 'until': until + HOST_PAUSE, 'reached': False}
     warnings = []
     try:
         job.step(f'{icao}: Overpass ({HOST}), une requête', 0, 1, 'requête')
         status, body = _get(job, URL + urllib.parse.quote(query(icao)))
+        if status == 429:      # le mot de l'hôte, pour un geste comme pour un travail d'office : les travaux d'office s'arrêtent une heure (le geste lui-même n'est pas bloqué)
+            _note_refusal(data)
         if job.cancelled():
             return {'ok': False, 'reason': 'cancelled'}
         if status != 200:

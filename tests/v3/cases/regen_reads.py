@@ -815,7 +815,9 @@ def k1477(c):
 
         def get(url, timeout=120):
             calls.append(url)
-            return (429, b'') if len(calls) == 1 else (200, net.answer)
+            if len(calls) == 1:
+                raise OSError('no answer')      # a network failure (no answer) is the only thing retried after a pause: a 429 is an answer and is never asked again (23 Dec 2026)
+            return 200, net.answer
 
         def pause(seconds):      # the pause of the job between two attempts: it ends when the place is asked (as Job.pause does)
             paused.set()
@@ -826,7 +828,7 @@ def k1477(c):
         _auto(jobs)
         origin = jobs.cur
         held.append(origin)
-        c.ok(paused.wait(8), '', 'the first attempt got 429: the job pauses before the next one')
+        c.ok(paused.wait(8), '', 'the first attempt got no answer: the job pauses before the next one')
         clk[0] = 1.0
         jobs.start('gesture', 'run', {}, author='TST')
         origin.thread.join(5)
