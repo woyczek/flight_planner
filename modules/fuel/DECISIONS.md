@@ -3332,3 +3332,15 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
 - Climb, descent, ceiling and alternate keep the mean; the level curve keeps one deviation per level (its cost unchanged).
 - Known gaps: the card's departure hour has no taxi time while the winds have it (about 10 min on the alternate); after a route change the
   hours may come once from the previous quote's minutes.
+
+## 23 December 2026 — Fuel lines that are only rules (inventory F3, F5, F7, F10, F11; cases F470 to F479)
+
+- The contingency is the greater of the percentage of the trip and 5 min at the holding flow: the usual rule. It moves short flights ON
+  PURPOSE (a 40 NM piston flight: 0.6 → 1.9 kg); a pilot who sets 0 % still gets the minimum.
+- The final reserve when the pilot set nothing: 45 min for a piston, 30 min otherwise. « Never set » is the absence of the key in
+  `fuel.json`: no stored file is rewritten, and a `reserveMin: 30` written by an older version stays the pilot's value.
+- ONE field « Supplément » (a single pilot is both operator and captain), kept per sheet, defaulting to the sheet's `extraFuel`; the
+  sheet's `contingencyPercent` is the default percentage. `taxiFuel` and `reserveFuel` stay unread: a flat quantity would fight
+  minutes × flow (V2 stored them and read none).
+- « Repères » read cautiously on a wind range: take-off at the high end, landing at the low end.
+- Each navigation row carries `fuel` and `remaining`; the rows add up to the trip. Their display belongs to the Map's view.

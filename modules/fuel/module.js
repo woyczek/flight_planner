@@ -82,6 +82,8 @@ import {
   locksOf,
   markLocks
 } from './mission_names.js'; // les noms et les verrous des points imposés par la mission (extrait, I65)
+import *
+as PV from './policy_view.js'; // les règles du carburant du devis dites à l'écran : réserve de route, réserve finale, supplément, repères
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
@@ -636,8 +638,6 @@ const TX = {
   climb: ['Montée', 'Climb', 'Steigflug', 'Ascenso'],
   cruise: ['Croisière', 'Cruise', 'Reiseflug', 'Crucero'],
   descent: ['Descente', 'Descent', 'Sinkflug', 'Descenso'],
-  contingency: ['Contingence', 'Contingency', 'Zuschlag', 'Contingencia'],
-  reserve: ['Réserve', 'Reserve', 'Reserve', 'Reserva'],
   climbGuide: ['Consignes de montée', 'Climb instructions', 'Steigflug-Vorgaben', 'Consignas de ascenso'],
   // le régime de montée de la fiche (SOG-0061 : « on a les yeux rivés sur les rpms ») ; jamais inventé : rien sans climb.rpmNominal
   climbRpm: ['Montée : {r} rpm', 'Climb: {r} rpm', 'Steigflug: {r} U/min', 'Ascenso: {r} rpm'],
@@ -1707,8 +1707,9 @@ function compute() {
       trackDeg: +f.route?.trackDeg || 0,
       wind: f.wind || null,
       taxiMin: +S.settings.taxiMin,
-      reserveMin: +S.settings.reserveMin,
-      contingencyPct: +S.settings.contingencyPct,
+      // policy.js : la réserve finale (45 min pour un moteur à pistons, 30 sinon), le pourcentage (celui de la fiche) et le supplément (sa
+      // saisie, sinon le carburant extra de la fiche) tant que le pilote n'a rien réglé ; sources : ce que le devis en dit
+      ...window.FuelPolicy.inputsOf(S.settings, sheet, perf, FU.toKg, M.convertFuel, num),
       climbLaw: perf ? L.tripLaw(perf, goal, o) : null,
       // les paliers (alt_ft des points de la route) sur le chemin volé, sinon sur la route : la lecture du cadre (SOG-0927)
       steps: stepLevels(fp || f.route?.points, distanceNm),
@@ -2464,12 +2465,15 @@ function onPlanInput(e) {
       saveSettings();
       return scheduleWx();
     case 'taxiMin':
-    case 'reserveMin':
       S.settings[k] = num(v) ?? 0;
       saveSettings();
       return refresh();
+      // policy.js : réserve, pourcentage (vidés : le défaut du moteur, de la fiche), supplément et débit de ce vol (gardés en kg par fiche)
+    case 'reserveMin':
     case 'contPct':
-      S.settings.contingencyPct = num(v) ?? 0;
+    case 'extra':
+    case 'entry':
+      if (!window.FuelPolicy.edit(S.settings, k, v, num, S.C?.sheet?.id, x => FU.toKg(x, fuelUnitOf(S.C?.sheet?.unit)))) return;
       saveSettings();
       return refresh();
     case 'unit':
@@ -2495,18 +2499,6 @@ function onPlanInput(e) {
       saveSettings();
       renderPlan();
       return S.body.querySelector(`[data-k="${k}"]`)?.focus();
-    }
-    case 'entry': {
-      const id = S.C?.sheet?.id;
-      if (!id) return;
-      S.settings.entries = {
-        ...S.settings.entries
-      };
-      // saisi dans l'unité du devis (SOG-0059), gardé en kg/h (la clé de toujours) : la conversion est celle du cadre
-      const kg = num(v) ? FU.toKg(num(v), fuelUnitOf(S.C?.sheet?.unit)) : null;
-      kg > 0 ? S.settings.entries[id] = Math.round(kg * 1000) / 1000 : delete S.settings.entries[id];
-      saveSettings();
-      return refresh();
     }
   }
   saveFlight();
@@ -8592,16 +8584,17 @@ function refresh(now = false) {
   }
   instDraw();
   // détail du devis (replié)
-  const det = $('[data-details]');
+  const det = $('[data-details]'),
+    pol = q?.hasFuel ? PV.rowsHtml(q, tt, esc, fuelTxt, unit, S.ctx.lang()) : {};
   if ($('[data-fold="details"]').open) det.innerHTML = q?.hasFuel ? `<table class="f-table"><tbody>
       ${[[TX.taxi, q.taxi], [TX.climb, q.climb], [TX.cruise, q.cruise], ...(q.steps ? [[TX.steps, q.steps]] : []), [TX.descent, q.descent]].map(([l, p]) => `<tr><td>${esc(tt(l))}${p === q.cruise && p?.isaSpan ? ` <span class="f-muted" data-isaspan>${esc(isaSpanTxt(p.isaSpan))}</span>` : ''}</td><td class="f-num">${p?.min != null ? hmm(p.min) : ''}</td><td class="f-num">${p?.nm != null ? esc(distTxt(p.nm)) : ''}</td><td class="f-num">${esc(fuelTxt(p?.fuel ?? p, unit))}</td></tr>`).join('')}
       ${(q.holds || []).map(h => `<tr data-holdrow="${esc(h.id)}"><td>${esc(tt(h.min !== h.max ? TX.holdLineRange : TX.holdLine, { id: h.id, min: h.min, max: h.max, n: h.count }))}</td><td class="f-num">${hmm(h.count)}</td><td></td><td class="f-num">${esc(fuelTxt(h.fuel, unit))}</td></tr>`).join('')}
       <tr><td><b>${esc(tt(TX.trip))}</b></td><td class="f-num">${hmm(q.minutes)}</td><td></td><td class="f-num"><b>${esc(fuelTxt(q.trip, unit))}</b></td></tr>
-      <tr><td>${esc(tt(TX.contingency))}</td><td></td><td></td><td class="f-num">${esc(fuelTxt(q.contingency, unit))}</td></tr>
+      ${pol.cont}
       ${altnRow(q, unit)}
-      <tr><td>${esc(tt(TX.reserve))}</td><td></td><td></td><td class="f-num">${esc(fuelTxt(q.reserve, unit))}</td></tr>
+      ${pol.reserve}${pol.extra}
       <tr><td><b>${esc(tt(TX.block))}</b></td><td></td><td></td><td class="f-num"><b>${esc(fuelTxt(q.block, unit))}</b></td></tr>
-    </tbody></table>${q.lawFailed ? `<p class="f-warn">${esc(tt(TX.lawFailed))}</p>` : ''}` : '';
+    </tbody></table>${PV.reperesHtml(q, tt, esc, fuelTxt, unit)}${q.lawFailed ? `<p class="f-warn">${esc(tt(TX.lawFailed))}</p>` : ''}` : '';
   // consignes de montée (repliées)
   const cl = $('[data-climb]'),
     // colonne d'altitude : niveaux de vol tant que l'unité d'altitude est le pied, sinon l'altitude dans l'unité choisie
@@ -8626,8 +8619,10 @@ function refresh(now = false) {
     eb.dataset.for = ek;
     const kg = S.settings.entries?.[sheet.id],
       shown = Number.isFinite(+kg) && kg !== '' && kg !== null ? Math.round(FU.fromKg(+kg, eu) * 10) / 10 : '';
-    eb.innerHTML = `<label class="f-field">${esc(tt(TX.entry, { u: `${eu}/h` }))}<input data-k="entry" inputmode="decimal" value="${esc(shown)}"></label>`;
+    eb.innerHTML = `<label class="f-field">${esc(tt(TX.entry, { u: `${eu}/h` }))}<input data-k="entry" inputmode="decimal" value="${esc(shown)}"></label>${PV.extraField(tt, esc, S.settings.extras?.[sheet.id], eu, FU.fromKg)}`;
   }
+  PV.footDraw($, eb, q, tt, fuelTxt,
+    unit); // policy_view.js : la valeur prise par « Réserve » et « Contingence » vides, la source du supplément
   // SOG-0400 : le premier résultat dessiné après le montage : son repère, puis les repères écrits
   if (S.mtime && S.mtime.result == null) {
     mtMark('result');
@@ -9041,9 +9036,9 @@ export async function mount(el, ctx) {
   S.base = CF.routeBase(kept); // ce que l'enregistrement dit de la route et du niveau (R-F4 : on n'écrit que ce qui en diffère)
   rwyTextSync(); // SOG-0089 : le texte d'un vol d'avant ce lot refait depuis le modèle, avant le premier dessin, en mémoire
   S.settings = {
+    // reserveMin et contingencyPct ne sont PAS ici : tant que le pilote n'en a tapé ou gardé aucun, le devis prend le défaut de son
+    // moteur et de sa fiche (policy.js), et le dit ; une valeur gardée par une version précédente reste la sienne
     taxiMin: 10,
-    reserveMin: 30,
-    contingencyPct: 5,
     displayUnit: 'kg',
     displaySpeed: 'kt',
     displayAlt: 'ft',
@@ -10124,6 +10119,8 @@ function altnCost(from, to, q, qIn, sheet, cruiseFt) {
       taxiMin: 0,
       reserveMin: 0,
       contingencyPct: 0,
+      contingencyMinHoldMin: 0, // le trajet du dégagement : ni réserve de route ni supplément (policy.js)
+      extraFuel: 0,
       steps: null,
       perfAt: null // l'écart ISA par tronçon est celui de la route du vol, pas celui du trajet de dégagement
     });

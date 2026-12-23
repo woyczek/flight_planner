@@ -18431,3 +18431,270 @@ def f462(c):
     pas = norm(row(c, 'aloftSrcPass').split('{m}')[1]).strip(' ,.')    # « à l'heure de passage », the end of the sentence in the language of the run
     c.until(f"[...document.querySelectorAll('{FUEL} [data-lines-box=meteo] [data-windsrc]')].some(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(pas)}))",
             timeout=15000, what='the source line under the wind fields says the winds are read at the hour of passage')
+
+
+# ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
+# The pure rules are called in the page with an invented piston sheet (reserve flow 30 kg/h: 5 min of holding = 2.5 kg exactly) and an
+# invented jet sheet; every expectation is written here from the rule, never read from the texts file.
+_POL_PRELUDE = """
+  await import('/modules/fuel/performance_model.js'); await import('/modules/fuel/model.js');
+  const M = window.FuelModel, P = window.FuelPolicy;
+  const piston = (x = {}) => M.normalizeSheet({ id: 'ZP', name: 'Piston', icao: 'ZZPI', unit: 'kg', propulsion: 'piston',
+    cruise: { tasKt: 120, fuelFlowPerHour: 36, refAltFt: 6000, ceilingFt: 14000 }, climb: { iasKt: 75, rateFpm: 700, fuelFlowPerHour: 45, tasKt: 80 },
+    descent: { rateFpm: -500, tasKt: 110, fuelFlowPerHour: 20 }, taxi: { fuelFlowPerHour: 6 }, reserveFuelFlowPerHour: 30, rpmFuelCurve: [], ...x });
+  const jet = (x = {}) => M.normalizeSheet({ id: 'ZJ', name: 'Jet', icao: 'ZZJT', unit: 'kg', propulsion: 'jet',
+    cruise: { tasKt: 440, fuelFlowPerHour: 2400, refAltFt: 35000, ceilingFt: 41000 }, climb: { iasKt: 280, rateFpm: 2500, fuelFlowPerHour: 4500, tasKt: 330 },
+    descent: { rateFpm: -2000, tasKt: 300, fuelFlowPerHour: 900 }, taxi: { fuelFlowPerHour: 400 }, reserveFuelFlowPerHour: 1600, rpmFuelCurve: [], ...x });
+  const quote = (sh, dist, fl, extra = {}) => { const source = M.cruiseSource({ sheet: sh, altFt: fl * 100 }), perf = M.perfModel(sh, source, {});
+    return { perf, q: M.quote({ sheet: sh, source, perf, distanceNm: dist, levelFt: fl * 100, trackDeg: 90, wind: { dirDeg: 270, speedKt: 10 },
+      taxiMin: 10, reserveMin: 30, contingencyPct: 5, ...extra }) } };
+"""
+
+
+def _pol(body):
+    """A page function: the prelude (the two sheets, `quote`), then `body` (it returns the measures)."""
+    return 'async () => {' + _POL_PRELUDE + body + '}'
+
+
+def _pol_page(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')   # an origin for the imports of the pure files
+
+
+@case('F470', 'Fuel quote, the contingency never under 5 minutes of holding: the greater of the percentage of the trip and 5 min at the holding flow '
+      '(the flow of the final reserve), and the quote says which one applied', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 3 bis (policy.js, 23 Dec 2026, the usual rule): contingency = max(% x trip, 5 min x holding flow); a short flight '
+      'is moved on purpose (its block grows), a long one is not; the holding flow is the sheet\'s reserveFuelFlowPerHour, else 65 % of the cruise flow')
+def f470(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const s = piston(), a = quote(s, 40, 60).q, b = quote(s, 400, 60).q, z = quote(s, 40, 60, { contingencyMinHoldMin: 0 }).q,
+        free = quote(piston({ reserveFuelFlowPerHour: 0 }), 40, 60).q;
+      return { min: P.CONTINGENCY_MIN_HOLD_MIN, short: [a.contingency, a.contingencyRule, a.contingencyPctFuel, a.trip], long: [b.contingency, b.contingencyRule, b.trip],
+        off: [z.contingency, z.contingencyRule, z.trip], cruiseFlow: free.contingencyHoldFuel, tie: P.contingency({ trip: 50, pct: 5, holdFlow: 30 }),
+        blockShort: [a.block, a.taxi + a.trip + a.contingency + a.reserve] };"""))
+    c.eq(r['min'], 5, 'the constant is 5 minutes', what='constant')
+    c.eq(r['short'][1], 'hold', '40 NM: 5 % of the trip is under 5 min of holding, the minimum applies', what='short rule')
+    c.eq(round(r['short'][0], 6), 2.5, '5 min x 30 kg/h = 2.5 kg (the sheet\'s holding flow), not 5 % of the trip', what='short figure')
+    c.ok(abs(r['short'][2] - r['short'][3] * .05) < 1e-9 and r['short'][2] < 2.5, r['short'], 'the percentage it replaces is still reported (« donnerait ... »)')
+    c.eq([round(r['long'][0], 6), r['long'][1]], [round(r['long'][2] * .05, 6), 'pct'], '400 NM: 5 % of the trip is above the minimum, the percentage applies (the figure of before)', what='long')
+    c.eq([round(r['off'][0], 6), r['off'][1]], [round(r['off'][2] * .05, 6), 'pct'], 'no minimum asked (the alternate\'s own trip): the percentage alone', what='off')
+    c.eq(round(r['cruiseFlow'], 6), round(36 * .65 * 5 / 60, 6), 'no holding flow on the sheet: 65 % of the cruise flow, as the final reserve', what='flow fallback')
+    c.eq([r['tie']['rule'], round(r['tie']['fuel'], 6)], ['pct', 2.5], 'at equality the percentage is said', what='tie')
+    c.ok(abs(r['blockShort'][0] - r['blockShort'][1]) < 1e-9, r['blockShort'], 'block = taxi + trip + contingency + reserve with the minimum')
+
+
+@case('F471', 'Fuel quote, the final reserve by engine when the pilot has set nothing: 45 min for a piston aircraft, 30 min otherwise; the pilot\'s own value always wins',
+      'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 3 bis (policy.js): reserveMinOf({ set, kind }); the engine class is the one the quote knows (perf.kind, else the sheet\'s '
+      'propulsion: turboshaft counts as turboprop, electric as piston); a value of 0 typed is the pilot\'s; an unknown engine keeps 30, said unknown')
+def f471(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const R = o => { const x = P.reserveMinOf(o); return [x.min, x.source] };
+      return { piston: R({ kind: 'piston' }), turbo: R({ kind: 'turboprop' }), jet: R({ kind: 'jet' }), mine: R({ set: 40, kind: 'piston' }), zero: R({ set: 0, kind: 'jet' }),
+        unk: R({}), nul: R({ set: null, kind: 'piston' }),
+        kinds: [P.engineClass(quote(piston(), 40, 60).perf, piston()), P.engineClass(quote(jet(), 300, 300).perf, jet()), P.engineClass(null, { propulsion: 'turboshaft' }),
+          P.engineClass(null, { propulsion: 'electric' }), P.engineClass(null, { engineType: 'jet' }), P.engineClass(null, {})] };"""))
+    c.eq([r['piston'], r['turbo'], r['jet']], [[45, 'piston'], [30, 'turbine'], [30, 'turbine']], 'piston 45 min, turboprop and jet 30 min', what='defaults')
+    c.eq([r['mine'], r['zero'], r['nul']], [[40, 'setting'], [0, 'setting'], [45, 'piston']], 'a value the pilot set is kept (0 included); null is « never set »', what='setting wins')
+    c.eq(r['unk'], [30, 'unknown'], 'an engine class nobody knows: 30 min, said unknown (never presented as a piston or a turbine)', what='unknown')
+    c.eq(r['kinds'], ['piston', 'jet', 'turboprop', 'piston', 'jet', ''], 'the class: the performance model\'s, else the sheet\'s propulsion, else its old engineType, else none', what='classes')
+
+
+@case('F472', 'Fuel quote, the supplement: one entry in the unit of the quote, added to the block after the final reserve; its default is the sheet\'s extra fuel; '
+      'a 0 typed means none', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 3 bis (policy.js extraOf; model.js quote extraFuel): block = taxi + trip + contingency + reserve + extra; the sheet\'s extraFuel is read in '
+      'the sheet\'s unit (kg or lb, never a volume); the pilot\'s entry (kg, 0 allowed) wins; no number is invented without a source')
+def f472(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const toKg = (v, u) => u === 'kg' ? v : v / 2.20462262185, s = piston();
+      const a = quote(s, 200, 60).q, b = quote(s, 200, 60, { extraFuel: 12.5 }).q, w = quote(s, 200, 60, { wind: null }).q, wx = quote(s, 200, 60, { wind: null, extraFuel: 12.5 }).q;
+      const E = o => { const x = P.extraOf({ toKg, ...o }); return [x.kg == null ? null : Math.round(x.kg * 1e6) / 1e6, x.source] };
+      return { block: [a.block, b.block, b.extra, a.extra], parts: [b.block, b.taxi + b.trip + b.contingency + b.reserve + b.extra], range: [wx.blockLow - w.blockLow, wx.blockHigh - w.blockHigh],
+        sheetKg: E({ sheet: { extraFuel: 40, unit: 'kg' } }), sheetLb: E({ sheet: { extraFuel: 100, unit: 'lb' } }), entry: E({ entryKg: 7, sheet: { extraFuel: 40, unit: 'kg' } }),
+        zero: E({ entryKg: 0, sheet: { extraFuel: 40, unit: 'kg' } }), vol: E({ sheet: { extraFuel: 40, unit: 'gal' } }), none: E({ sheet: {} }), zeroSheet: E({ sheet: { extraFuel: 0, unit: 'kg' } }) };"""))
+    c.ok(abs(r['block'][1] - r['block'][0] - 12.5) < 1e-9 and r['block'][2] == 12.5 and r['block'][3] == 0, r['block'], 'the block grows by the supplement, nothing without it')
+    c.ok(abs(r['parts'][0] - r['parts'][1]) < 1e-9, r['parts'], 'block = taxi + trip + contingency + reserve + supplement')
+    c.ok(abs(r['range'][0] - 12.5) < 1e-9 and abs(r['range'][1] - 12.5) < 1e-9, r['range'], 'wind unknown: both ends of the range carry the supplement')
+    c.eq([r['sheetKg'], r['sheetLb']], [[40, 'sheet'], [45.359237, 'sheet']], 'the sheet\'s extra fuel by default, its lb converted by the frame\'s rule', what='sheet default')
+    c.eq([r['entry'], r['zero']], [[7, 'entry'], [0, 'entry']], 'the pilot\'s entry wins, and 0 means none even when the sheet carries one', what='entry')
+    c.eq([r['vol'], r['none'], r['zeroSheet']], [[None, 'none']] * 3, 'a sheet in volume, no field, or 0 (the default of a Little Navmap file): no supplement, nothing invented', what='no source')
+
+
+@case('F473', 'Fuel quote, the contingency percentage: the pilot\'s value, else the sheet\'s contingencyPercent, else 5 %', 'F', tags=('fuel',), designs=('standard',),
+      screens=False, rule='modules/fuel SPEC 3 bis (policy.js contingencyPctOf): V2 only stored this field (import and export of Little Navmap profiles) and never read it for '
+      'the quote; V3 reads it as the default of the percentage when the pilot never set one; 0 on a sheet is the file\'s default, not a choice')
+def f473(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const C = o => { const x = P.contingencyPctOf(o); return [x.pct, x.source] };
+      return { none: C({}), sheet: C({ sheetPct: 10 }), mine: C({ set: 7, sheetPct: 10 }), mine0: C({ set: 0, sheetPct: 10 }), sheet0: C({ sheetPct: 0 }), bad: C({ sheetPct: 'x' }) };"""))
+    c.eq([r['none'], r['sheet'], r['mine'], r['mine0']], [[5, 'default'], [10, 'sheet'], [7, 'setting'], [0, 'setting']], 'default 5, the sheet\'s 10, the pilot\'s 7, the pilot\'s 0', what='order')
+    c.eq([r['sheet0'], r['bad']], [[5, 'default']] * 2, 'a sheet value of 0 or unreadable is not a choice', what='sheet 0')
+
+
+@case('F474', 'Fuel quote, the three figures the pilot flies with: minimum fuel at take-off, fuel expected at landing, minimum fuel for the diversion at destination; '
+      'wind unknown: the high end for the first, the low end for the second', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 3 bis (policy.js reperes): take-off = block - taxi; landing = block - taxi - trip; diversion = alternate + final reserve (no alternate: the '
+      'final reserve alone). With a range of blocks the cautious reading: take-off at the high end, landing at the smaller of the two ends\' block - taxi - trip')
+def f474(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const base = { block: 1000, taxi: 50, trip: 600, windKnown: true, reserve: 200 };
+      const R = q => { const x = P.reperes(q); return x && [x.takeoff, x.landing, x.diversion, x.range, x.diversionKind] };
+      return { altn: R({ ...base, alternate: { state: 'ok', fuel: 100, id: 'LFXX' } }), none: R({ ...base, alternate: { state: 'none' } }), noField: R(base),
+        unk: R({ ...base, alternate: { state: 'unknown', id: 'LFZZ' } }),
+        range: R({ ...base, windKnown: false, blockLow: 900, blockHigh: 1100, tripLow: 550, tripHigh: 650, alternate: { state: 'ok', fuel: 100, id: 'LFXX' } }),
+        flat: R({ ...base, windKnown: false, blockLow: 1000, blockHigh: 1000, tripLow: 600, tripHigh: 600 }), nul: R(null),
+        real: (() => { const { q } = quote(jet(), 900, 350, { wind: null }); const x = P.reperes(q); return [x.takeoff - (q.blockHigh - q.taxi), x.landing - Math.min(q.blockLow - q.taxi - q.tripLow, q.blockHigh - q.taxi - q.tripHigh), x.diversion - q.reserve] })() };"""))
+    c.eq(r['altn'], [950, 350, 300, False, 'ok'], 'take-off 1000-50, landing 1000-50-600, diversion 100 + 200', what='with an alternate')
+    c.eq([r['none'], r['noField']], [[950, 350, 200, False, 'none']] * 2, 'no alternate: the final reserve alone', what='no alternate')
+    c.eq(r['unk'], [950, 350, 200, False, 'unknown'], 'an alternate whose fuel is not known is not counted, and the figure says so', what='alternate unknown')
+    c.eq(r['range'], [1050, 300, 300, True, 'ok'], 'range 900-1100: take-off at the high end (1100-50), landing at the smaller of 900-50-550 and 1100-50-650', what='range')
+    c.eq(r['flat'][3], False, 'a range whose two ends round alike is not a range', what='flat range')
+    c.eq(r['nul'], None, 'no quote, no figure', what='null')
+    c.eq([round(x, 6) for x in r['real']], [0, 0, 0], 'on a real quote of unknown wind the figures follow the same ends', what='real quote')
+
+
+@case('F475', 'Fuel navigation plan: each row carries the fuel burnt on the leg and the fuel on board at the point; the rows\' fuel adds up to the trip of the quote',
+      'F', tags=('fuel',), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 9 (nav_plan.js, quote.nav): fuel and remaining in the unit of the quote, rounded to a tenth ON THE CUMULATIVE (like the minutes), so the '
+      'sum of the fuel of the rows is the trip to the rounding; remaining = block - taxi - burnt since take-off; the climb spread over its rows by their minutes')
+def f475(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const [NAV, PG] = await Promise.all([import('/modules/fuel/nav_plan.js'), import('/modules/fuel/progress.js')]);
+      const out = [];
+      for (const [sh, d, fl] of [[piston(), 40, 40], [jet(), 900, 350]]) {
+        const { q } = quote(sh, d, fl), lat = 45, lon = nm => nm / (60 * Math.cos(lat * Math.PI / 180)),
+          pts = [{ id: 'AAA', lat, lon: 0 }, { id: 'MID', lat, lon: lon(d * .4) }, { id: 'BBB', lat, lon: lon(d) }],
+          wind = { dirDeg: 270, speedKt: 10 },
+          Pl = PG.plan({ points: pts, distanceNm: d, taxiMin: 10, q, legWinds: [], wind, windComponent: M.windComponent, groundSpeed: M.groundSpeed }),
+          nav = NAV.navRows({ points: pts, P: Pl, marks: [{ kind: 'toc', nm: q.climb.nm }, { kind: 'tod', nm: d - q.descent.nm }], path: [], q, planTasKt: q.cruise.tas,
+            legWinds: [], wind, triangle: M.windTriangle, course: () => ({ magVar: 0 }) }),
+          rows = nav.rows, sum = rows.reduce((t, x) => t + x.fuel, 0);
+        out.push({ to: rows.map(x => x.to), sum, trip: q.trip, last: rows.at(-1).remaining, want: q.block - q.taxi - q.trip,
+          decreasing: rows.every((x, i) => i === 0 || x.remaining <= rows[i - 1].remaining), positive: rows.every(x => x.fuel > 0),
+          first: [rows[0].fuel, rows[0].remaining, q.block - q.taxi, q.climb.fuel] });
+      }
+      return out;"""))
+    for x in r:
+        c.eq(x['to'], ['TOC', 'MID', 'TOD', 'BBB'], 'the rows of the plan: the TOC, the point, the TOD, the arrival', what='rows')
+        c.ok(abs(x['sum'] - x['trip']) <= .06, [x['sum'], x['trip']], 'the fuel of the rows adds up to the trip of the quote (to a tenth)')
+        c.ok(abs(x['last'] - x['want']) <= .06, [x['last'], x['want']], 'on board at the arrival = block - taxi - trip')
+        c.ok(x['decreasing'] and x['positive'], x, 'every leg burns fuel and the fuel on board only goes down')
+        c.ok(abs(x['first'][0] - x['first'][3]) <= .06 and abs(x['first'][1] - (x['first'][2] - x['first'][3])) <= .06, x['first'],
+             'the climb row (up to the TOC) burns the climb of the quote and leaves block - taxi - climb on board')
+
+
+@case('F476', 'Fuel quote, invariant: a long flight with the pilot\'s own reserve and no supplement has the block of before (no rule moves it)', 'F', tags=('fuel',),
+      designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 3 bis: the minimum holding only moves a flight whose contingency is under 5 min of holding, and the supplement is zero without a source; a jet '
+      'at 900 NM, a pilot reserve of 30 min: block = taxi + trip + 5 % of the trip + reserve, as V2 wrote it (apps/planner/flight_planner.js calculate)')
+def f476(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const out = [];
+      for (const [sh, d, fl] of [[jet(), 900, 350], [jet(), 1500, 370], [piston(), 400, 60]]) {
+        const q = quote(sh, d, fl).q;
+        out.push([q.block, q.taxi + q.trip + q.trip * .05 + q.reserve, q.contingencyRule, q.extra]);
+      }
+      return out;"""))
+    for x in r:
+        c.ok(abs(x[0] - x[1]) < 1e-9 and x[2] == 'pct' and x[3] == 0, x, 'block = taxi + trip + 5 % of the trip + reserve, the percentage applied, no supplement')
+
+
+@case('F477', 'Fuel quote, the contingency of a quote asked for the alternate\'s own trip stays nil: no minimum, no supplement', 'F', tags=('fuel',), designs=('standard',),
+      screens=False, rule='modules/fuel SPEC 3 bis: altnCost asks the model for the trip of the alternate with reserveMin 0, contingencyPct 0, no minimum holding '
+      '(contingencyMinHoldMin 0) and no extraFuel: its fuel is the trip only, never a reserve of route counted twice')
+def f477(c):
+    _pol_page(c)
+    r = c.js(_pol("""
+      const q = quote(piston(), 40, 40, { reserveMin: 0, contingencyPct: 0, contingencyMinHoldMin: 0, extraFuel: 0, taxiMin: 0 }).q;
+      return [q.contingency, q.reserve, q.extra, q.block - q.trip];"""))
+    c.eq([round(x, 9) for x in r], [0, 0, 0, 0], 'contingency, reserve, supplement: nothing; block = trip', what='trip only')
+    src = (ROOT / 'modules' / 'fuel' / 'module.js').read_text(encoding='utf-8')
+    c.ok('contingencyMinHoldMin: 0' in src and 'extraFuel: 0' in src, 'module.js altnCost', 'altnCost passes both to the model (red before: neither existed)')
+
+
+def _pol_flight(extra_sheet=None, fuel=None, level=5000):
+    """A short flight on an invented piston sheet C30J (reserve flow 30 kg/h), no alternate, its settings document `fuel`."""
+    sheet = {'id': 'C30J', 'name': 'Piston test', 'icao': 'C30J', 'unit': 'kg', 'propulsion': 'piston', 'usableFuel': 400,
+             'cruise': {'tasKt': 130, 'fuelFlowPerHour': 40, 'refAltFt': 5000, 'ceilingFt': 14000},
+             'climb': {'iasKt': 80, 'rateFpm': 700, 'fuelFlowPerHour': 50, 'tasKt': 85}, 'descent': {'rateFpm': -500, 'tasKt': 110, 'fuelFlowPerHour': 20},
+             'taxi': {'fuelFlowPerHour': 6}, 'reserveFuelFlowPerHour': 30, **(extra_sheet or {})}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+            d[1]['route']['altn'] = ''
+            d[1]['level'] = {'ft': level}
+    docs.append(['pilot/ABC/fuel.json', {'schema': 1, 'entries': {}, **(fuel or {})}, 'document'])
+    docs.append(['cache/fuel/ui.json', {'open': {'details': True}, 'step': 3}, 'cache'])
+    return docs + [['aircraft/sheets/C30J.json', sheet, 'document']]
+
+
+_POL_ROWS_JS = f"""() => ({{ cont: document.querySelector('{FUEL} [data-controw]')?.children[0].textContent || '', reserve: document.querySelector('{FUEL} [data-reserverow]')?.children[0].textContent || '',
+  reserveKey: document.querySelector('{FUEL} [data-reserverow]')?.dataset.reserverow || '', extra: document.querySelector('{FUEL} [data-extrarow]')?.children[0].textContent || '',
+  contKey: document.querySelector('{FUEL} [data-controw]')?.dataset.controw || '',
+  rep: Object.fromEntries([...document.querySelectorAll('{FUEL} [data-reperes] [data-rep]')].map(e => [e.dataset.rep, [e.textContent, (e.querySelector('b')?.textContent || '').replace(/[^0-9]/g, '')]])),
+  nums: [...document.querySelectorAll('{FUEL} [data-details] table tr')].map(tr => (tr.children[3]?.textContent || '').replace(/[^0-9]/g, '')).filter(x => x) }})"""
+
+
+@case('F478', 'Fuel quote, the detail lines say their rules: « Réserve de route : 5 min d\'attente (minimum ; … donnerait … kg) », « Réserve finale : 45 min (moteur à pistons) » '
+      'then « 40 min (votre réglage) », and the foot of the detail carries « Repères »', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='modules/fuel SPEC 3 bis: a short flight on a piston sheet (reserve flow 30 kg/h) with 0,5 % contingency set by the pilot: 5 min of holding applies and the line says what the '
+      'percentage would give; no reserve set: 45 min for a piston; the pilot types 40: « votre réglage »; the three figures at the foot; French only')
+def f478(c):
+    c.open('fuel', docs=_pol_flight(fuel={'contingencyPct': 0.5}))
+    wait_quote(c)
+    to_step(c, 3)
+    c.until(f"!!document.querySelector('{FUEL} [data-reperes]')", timeout=12000, what='the « Repères » block at the foot of the detail')
+    r = c.js(_POL_ROWS_JS)
+    c.eq(r['contKey'], 'hold', 'the minimum holding applied (0,5 % of this short trip is under 2.5 kg)', what='rule')
+    c.ok(norm(r['cont']).startswith('Réserve de route : 5 min d’attente (minimum ; 0,5 % de l’étape donnerait ') and norm(r['cont']).endswith(' kg)'), norm(r['cont']),
+         'the line says which rule applied and what the percentage would give')
+    c.eq([norm(r['reserve']), r['reserveKey']], ['Réserve finale : 45 min (moteur à pistons)', 'piston'], 'no reserve set: 45 min, for a piston', what='reserve default')
+    # the figures, from the rows of the table (taxi first, block last): take-off = block - taxi
+    taxi, block = int(r['nums'][0]), int(r['nums'][-1])
+    rep = r['rep']
+    c.ok(abs(int(rep['takeoff'][1]) - (block - taxi)) <= 1, [rep['takeoff'], block, taxi], '« Carburant minimum au décollage » = bloc - roulage')
+    c.ok(norm(rep['takeoff'][0]).startswith('Carburant minimum au décollage ') and norm(rep['landing'][0]).startswith('Carburant attendu à l’atterrissage ')
+         and norm(rep['diversion'][0]).startswith('Carburant minimum du déroutement à destination '), [x[0] for x in rep.values()], 'the three figures, by their words')
+    c.ok('sans dégagement : la réserve finale' in norm(rep['diversion'][0]), rep['diversion'], 'no alternate: « sans dégagement : la réserve finale »')
+    # the pilot types 40 min: « votre réglage »
+    c.js("""() => { const i = document.querySelector('[data-module=fuel] input[data-k="reserveMin"]'); i.focus(); i.value = '40';
+      i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); i.blur() }""")
+    c.until(f"document.querySelector('{FUEL} [data-reserverow]')?.dataset.reserverow === 'setting'", timeout=8000, what='the reserve line after the pilot typed 40')
+    c.eq(norm(c.js(_POL_ROWS_JS)['reserve']), 'Réserve finale : 40 min (votre réglage)', 'the pilot\'s value, said so', what='reserve setting')
+
+
+@case('F479', 'Fuel quote, the « Supplément » entry: the sheet\'s extra fuel by default (said under the field), the pilot\'s own value for this flight, 0 for none; '
+      'its line only when not zero, after the final reserve', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='modules/fuel SPEC 3 bis: stored in kg in pilot/<trigram>/fuel.json extras (like the cruise-flow entry), typed in the unit of the quote; the line says « de la fiche » '
+      'or « saisi pour ce vol »; one field (a single pilot is both operator and captain); French only')
+def f479(c):
+    c.open('fuel', docs=_pol_flight(extra_sheet={'extraFuel': 25}))
+    wait_quote(c)
+    to_step(c, 3)
+    c.js("document.querySelector('[data-module=fuel] details[data-fold=settings]').open = true")
+    sel = '[data-module=fuel] [data-entrybox] input[data-k=extra]'
+    c.until(f"!!document.querySelector('{sel}')", what='the field « Supplément »')
+    c.until(f"!!document.querySelector('{FUEL} [data-extrarow]')", timeout=10000, what='the line of the supplement (the sheet\'s 25)')
+    r0 = c.js(_POL_ROWS_JS)
+    c.eq(norm(r0['extra']), 'Supplément (de la fiche)', 'the sheet\'s extra fuel, its source said', what='sheet line')
+    c.eq(norm(c.text('[data-module=fuel] [data-extrasrc]') or ''), '25 kg · de la fiche', 'the source under the field', what='source under the field')
+    block0 = int(r0['nums'][-1])
+    c.page.fill(sel, '100')
+    c.page.locator(sel).blur()
+    d = c.until_doc('pilot/ABC/fuel.json', lambda d: d and (d.get('extras') or {}).get('C30J') == 100, 'the supplement is kept, in kg, by sheet')
+    c.eq((d.get('extras') or {}).get('C30J'), 100, 'kept as typed (the unit of the quote is the kg here)', what='kept')
+    c.until(f"document.querySelector('{FUEL} [data-extrarow]')?.dataset.extrarow === 'entry'", timeout=8000, what='the line after the entry')
+    r1 = c.js(_POL_ROWS_JS)
+    c.eq(norm(r1['extra']), 'Supplément (saisi pour ce vol)', 'the pilot\'s own value for this flight', what='entry line')
+    c.ok(abs(int(r1['nums'][-1]) - (block0 + 75)) <= 1, [block0, r1['nums']], 'the block grew by the difference (100 - 25)')
+    c.page.fill(sel, '0')
+    c.page.locator(sel).blur()
+    c.until(f"!document.querySelector('{FUEL} [data-extrarow]')", timeout=8000, what='no line for a supplement of 0')
+    c.eq(norm(c.text('[data-module=fuel] [data-extrasrc]') or ''), 'aucun', 'the field says none', what='none')

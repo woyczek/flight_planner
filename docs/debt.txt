@@ -376,3 +376,4 @@ documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées j
 
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
 documentation | modules/fuel/wx_hours.js | new | Carburant : vents et terrains lus à l'heure de passage (colonne Heure, « pour hh:mmZ »), ISA de croisière par tronçon dite dès 3 °C d'écart, vent de piste de l'arrivée lu dans le TAF
+documentation | modules/fuel/policy.js | new | Carburant : réserve de route jamais sous 5 min d'attente, réserve finale par moteur, champ « Supplément », bloc « Repères », carburant par tronçon du plan de navigation

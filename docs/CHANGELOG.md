@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: the contingency is never under 5 min of holding, the final reserve defaults to 45 min for a piston aircraft and 30 min otherwise, the sheet's contingency percentage and extra fuel are read, the quote ends with take-off, landing and diversion fuel figures, and each navigation row carries its fuel (cases F470 to F479). Short flights and piston quotes without a pilot's setting move on purpose.
 - Fuel reads the winds aloft at the hour the flight passes each place and the aerodrome weather at each aerodrome's own hour (arrival at its ETA, alternate after it; the arrival's runway wind follows), and the cruise takes each leg's forecast ISA deviation (cases F460 to F462).
 - Fuel, a move only: the texts of the Route step, the NAT tracks, the ICAO flight plan, the alternate and the automatic airways leave `modules/fuel/module.js` for `modules/fuel/route_texts.js` (8,914 lines of code against 9,666; the I65 ceiling can go down).
 - Fuel, an inventory (no code): `modules/fuel/PREFLIGHT_GAPS.md` lists every weather, mass, fuel-policy, performance, notice and output parameter a real fuel quote and a real pre-flight briefing need, with what the suite does with each today.

@@ -3,6 +3,7 @@ import {
   tasFromIas,
   VERTICAL_DEFAULTS
 } from '../../frame/lib/vertical_path.js'; // SOG-0928 : la seule conversion Badin → vitesse vraie, celle du cadre
+import './policy.js'; // les règles de la réserve de route et du supplément (window.FuelPolicy) : le devis les appelle
 
 (() => {
   'use strict';
@@ -414,13 +415,13 @@ import {
    *  sheet (fiche normalisée), source (cruiseSource), perf (perfModel ou null), apd (EUROCONTROL, pour les varios de
    *  repli et la MTOW), distanceNm, levelFt (niveau retenu, épingle comprise), trackDeg, wind { dirDeg, speedKt }
    *  (direction et vitesse connues : vent connu ; vitesse seule : fourchette ±vitesse ; rien : fourchette
-   *  ±sheet.typicalWindKt, 25 kt par défaut), taxiMin, reserveMin, contingencyPct, climbLaw (loi de montée réglée,
-   *  perf.manualLaw…, facultative), takeoffMass (unité de la fiche, facultative), mtowKg, steps (paliers facultatifs :
+   *  ±sheet.typicalWindKt, 25 kt par défaut), taxiMin, reserveMin, contingencyPct, contingencyMinHoldMin (5 : policy.js), extraFuel (le
+   *  supplément du vol), climbLaw (loi de montée réglée, perf.manualLaw…, facultative), takeoffMass (unité de la fiche, facultative), mtowKg, steps (paliers facultatifs :
    *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu).
    *  Carburants dans l'unité de la fiche. Sortie : { hasFuel, approx, windKnown, wc, low, high, levelFt, endFt, ceiling,
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
-   *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency, reserve, block,
-   *  blockLow, blockHigh, minutes, lawUsed, lawFailed (le début de descente est descent.nm : SOG-0927, Q-0383),
+   *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency (contingencyRule 'pct' | 'hold', contingencyPctFuel, contingencyHoldFuel),
+   *  reserve, extra, block, blockLow, blockHigh, minutes, lawUsed, lawFailed (le début de descente est descent.nm : SOG-0927, Q-0383),
    *  landingMass, overMtow }. Sans palier, le devis est celui d'un niveau unique. */
   function quote(input) {
     const {
@@ -435,6 +436,12 @@ import {
       taxiMin = 0,
       reserveMin = 0,
       contingencyPct = 0,
+      // policy.js : la réserve de route ne descend pas sous ces minutes d'attente (0 : aucun minimum, pour un devis de dégagement) et le
+      // supplément de ce vol (unité de la fiche), ajouté au bloc après la réserve finale
+      contingencyMinHoldMin = window.FuelPolicy.CONTINGENCY_MIN_HOLD_MIN,
+      extraFuel = 0,
+      sources =
+      null, // d'où viennent la réserve finale, le pourcentage et le supplément (policy.js) : rendus tels quels, pour que le devis les dise
       holds = [], // le temps sur zone par point (CONCEPTION 11/11 § 1 bis) : [{ id, min, max, count (minutes comptées), ft }]
       climbLaw = null,
       takeoffMass = 0,
@@ -593,7 +600,6 @@ import {
       cLo = byLeg ? cNom : cruiseFuelFor(low),
       cHi = byLeg ? cNom : cruiseFuelFor(high),
       reserve = phaseFuel(+reserveMin || 0, sheet.reserveFuelFlowPerHour || cruiseFF * .65),
-      cont = (+contingencyPct || 0) / 100,
       // temps sur zone : au débit d'attente de la fiche s'il existe, sinon à la croisière du niveau du point (le modèle, sinon la source) ;
       // dans l'étape, donc avant la contingence (§ 1 bis : « la somme entre dans le bloc avant la contingence »)
       holdRows = (Array.isArray(holds) ? holds : []).filter(h => +h?.count > 0).slice(0, 40).map(h => {
@@ -612,10 +618,23 @@ import {
       holdFuel = holdRows.reduce((t, h) => t + h.fuel, 0),
       holdMin = holdRows.reduce((t, h) => t + h.count, 0),
       trip = climbFuel + cNom + stepFuel + descentFuel + holdFuel,
-      contingency = trip * cont,
-      block = taxiFuel + trip + contingency + reserve,
-      bLo = taxiFuel + (climbFuel + cLo + stepFuel + descentFuel + holdFuel) * (1 + cont) + reserve,
-      bHi = taxiFuel + (climbFuel + cHi + stepFuel + descentFuel + holdFuel) * (1 + cont) + reserve,
+      // policy.js : la réserve de route est le plus grand du pourcentage de l'étape et de contingencyMinHoldMin minutes au débit
+      // d'attente (celui de la réserve finale) ; aux deux bornes de la fourchette de vent, l'étape de chaque borne
+      holdFf = window.FuelPolicy.holdFlow(sheet, cruiseFF),
+      contOf = t => window.FuelPolicy.contingency({
+        trip: t,
+        pct: +contingencyPct || 0,
+        holdFlow: holdFf,
+        minHoldMin: contingencyMinHoldMin
+      }),
+      contRule = contOf(trip),
+      contingency = contRule.fuel,
+      extra = Math.max(0, +extraFuel || 0),
+      block = taxiFuel + trip + contingency + reserve + extra,
+      tLo = climbFuel + cLo + stepFuel + descentFuel + holdFuel,
+      tHi = climbFuel + cHi + stepFuel + descentFuel + holdFuel,
+      bLo = taxiFuel + tLo + contOf(tLo).fuel + reserve + extra,
+      bHi = taxiFuel + tHi + contOf(tHi).fuel + reserve + extra,
       cruiseMin = byLeg ? pieces.reduce((t, p) => t + p.min, 0) : segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + (windKnown ? wc :
           0)) *
         60, 0),
@@ -685,7 +704,17 @@ import {
       taxi: taxiFuel,
       trip,
       contingency,
+      contingencyRule: contRule.rule, // 'pct' : le pourcentage de l'étape ; 'hold' : le minimum d'attente (policy.js)
+      contingencyPctFuel: contRule.pctFuel, // ce que le pourcentage donnait, pour dire ce que l'autre règle aurait donné
+      contingencyHoldFuel: contRule.holdFuel, // ce que les minutes d'attente donnaient
+      contingencyPct: +contingencyPct || 0,
+      contingencyHoldMin: Math.max(0, +contingencyMinHoldMin || 0),
       reserve,
+      reserveMin: +reserveMin || 0,
+      reserveSrc: sources?.reserve || '',
+      contingencySrc: sources?.contingency || '',
+      extraSrc: sources?.extra || '',
+      extra, // le supplément de ce vol (0 : aucun), dans le bloc après la réserve finale
       block,
       // SOG-0553 : l'étape aux deux bornes de la même fourchette que le bloc (vent inconnu) ; égales à trip quand le vent est connu
       tripLow: Math.min(climbFuel + cLo, climbFuel + cHi) + stepFuel + descentFuel + holdFuel,

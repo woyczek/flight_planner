@@ -35,7 +35,9 @@ with a sticky result (§ 9; F1, F2, F4).
   sheet's `engineType`, then the base and the cruise TAS (F80 quote bench, F10 sheets bench).
 - **Flight**: distance (NM), level (ft; a level pinned on the chart wins over the plan's), true track, wind (direction and speed, or
   speed only, or nothing), taxi time, reserve time (min), contingency (% of the trip), take-off mass (sheet unit, optional), ISA
-  deviation (°C) (F80).
+  deviation (°C) (F80). The reserve time and the contingency are the pilot's value when he typed or kept one (`settings.reserveMin`,
+  `settings.contingencyPct`, absent from the defaults: « never set » is the absence of the key, see § 3 bis), plus the supplement of this
+  flight (`extraFuel`, sheet unit) and `contingencyMinHoldMin` (5; 0 for the alternate's own trip) (F470–F473).
 - **Type data** from aerodb (`aircraft()`): the EUROCONTROL record (`perf(code)`, its `simbrief` part), the cruise estimate
   (`estimate(codes)`), the engine class (`classify`); optionally a Poll-Schumann function (F80).
 - **Entry for this flight**: a cruise fuel flow typed for this flight (sheet unit per hour), which replaces the sheet's (F80).
@@ -110,12 +112,47 @@ All checked by the quote and levels benches (F80) unless said.
   steps) and a legend line (« Plan: FL160, 856 kg, 0:54 »); `FuelLevels.requoteSeries(D, quoteAt, { h, quote })` (pure) rewrites the
   series and gives `D.plan = { h, fuel, minutes, stepped }`. Least fuel and fastest are the minima of the flat series (the « Use
   FLxxx » buttons follow them); the result bar keeps the plan's real quote. Beyond the ceiling the model's extension stays (dotted).
-- **Totals**: trip = climb + cruise + steps + descent; contingency = trip × %; block = taxi + trip + contingency + reserve.
+- **Totals**: trip = climb + cruise + steps + descent; contingency = the greater of trip × % and 5 min at the holding flow (§ 3 bis); block =
+  taxi + trip + contingency + reserve + supplement (the alternate's fuel is added to the block by the screen, after these).
 - **Time and TOD**: time = climb + cruise + steps + descent minutes; TOD = the descent the fuel counts, `descent.nm` = descent TAS ×
   last level ÷ descent rate (the sheet's, else 1 500 ft/min; the TAS as under « Descent »). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
   « Calcul carbu. »): the tile « TOD avant l'arrivée », `profile.todNm`, the TOD mark of the cut and the winds of the route read it; the
   sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
+
+## 3 bis. Fuel lines that are only rules (`policy.js`, `window.FuelPolicy`; 23 Dec 2026, cases F470–F479)
+
+Pure rules, called by `model.js` `quote` (contingency, supplement) and by `module.js` `compute` (`inputsOf`: reserve, percentage, supplement); the
+sentences are `policy_view.js` (four languages). The detail of the quote says, on each line, which rule applied.
+
+- **Contingency never under 5 min of holding**: contingency = max(% × trip, `CONTINGENCY_MIN_HOLD_MIN` (5) min × the holding flow), the holding
+  flow being the final reserve's (`reserveFuelFlowPerHour`, else 65 % of the cruise flow). The quote returns `contingencyRule` (`pct` | `hold`,
+  `pct` at equality), `contingencyPctFuel` and `contingencyHoldFuel` (what each rule gives, so the line can say what the other would). Line:
+  « Réserve de route : 5 % de l'étape » (« … (fiche) » when the percentage is the sheet's) or « Réserve de route : 5 min d'attente (minimum ;
+  5 % de l'étape donnerait 12 kg) ». Each end of the wind range has its own trip, so its own rule. It moves the block of short flights ON PURPOSE
+  (a 40 NM piston flight: the contingency goes from 0,6 to 1,9 kg); a flight whose percentage is above the minimum is not moved. The trip of
+  the alternate (`altnCost`) asks for no minimum (`contingencyMinHoldMin: 0`) and no supplement.
+- **Final reserve by engine when the pilot set nothing**: `reserveMinOf({ set, kind })`: the pilot's value (typed or kept in `fuel.json`, 0
+  included), else 45 min for a piston (`kind`: the performance model's `perf.kind`, else the sheet's `propulsion`, `engineType`; turboshaft
+  counts as turboprop, electric as piston) and 30 min for a jet or a turboprop; an unknown class keeps 30 min and says « moteur non renseigné ».
+  « Never set » is the absence of the key: `settings` no longer carries `reserveMin` and `contingencyPct` in its defaults, and a field the
+  pilot empties deletes its key (the field then shows the value the quote takes as its placeholder). A `fuel.json` written by an older version
+  holds `reserveMin: 30`: it is the pilot's value, nothing rewrites it. Line: « Réserve finale : 45 min (moteur à pistons) » / « 30 min (turbine) »
+  / « 40 min (votre réglage) ».
+- **Contingency percentage default**: the pilot's, else the sheet's `contingencyPercent` when positive (0 is a Little Navmap file's default, not
+  a choice), else 5 %.
+- **Supplement** (one field: a single pilot is both operator and captain): `settings.extras[sheet.id]`, kg, typed in the unit of the quote and
+  converted like « débit de ce vol » (`frame/lib/fuel_units.js`; 0 = none, even when the sheet carries one; empty = the sheet's). Default: the
+  sheet's `extraFuel` in the sheet's unit (kg or lb; a sheet in volume is not converted: no supplement, no invented density). Added to the block
+  after the final reserve (and to both ends of the range), shown as its own line « Supplément (de la fiche) » / « (saisi pour ce vol) » only when
+  not zero; the field says its source under it (« 25 kg · de la fiche »). V2 stored `taxiFuel`, `reserveFuel`, `contingencyPercent` and
+  `extraFuel` (Little Navmap `lnmperf`, SimBrief, CSV import and export) and its `calculate` read none of them: taxi was minutes × the taxi flow,
+  the reserve minutes × the holding flow, the percentage the page field; V3 reads `contingencyPercent` and `extraFuel` only. `taxiFuel` and
+  `reserveFuel` stay unread (a flat quantity would fight minutes × flow).
+- **Repères** (`FuelPolicy.reperes(q)`, drawn at the foot of the detail): minimum fuel at take-off = block − taxi; fuel expected at landing =
+  block − taxi − trip; minimum fuel for the diversion at destination = alternate + final reserve (« sans dégagement : la réserve finale » without
+  one; an alternate whose fuel is unknown is not counted and the line says so). Wind unknown (a range of blocks): the cautious reading, the HIGH
+  end for take-off and the smaller of the two ends' block − taxi − trip for landing, the line saying « vent inconnu : borne haute / basse ».
 
 ## 4. The current flight shared with the Map
 
@@ -734,7 +771,7 @@ before the start, in step 5 after (F11).
   arrival, type, route points, registration, callsign, alternate, level), SkyVector (`?fpl=` with the speed / level group, departure,
   points, arrival), Navigraph and ChartFox (departure and arrival pages); plain links in a new tab, an entry greyed with what it lacks
   (no case). The quote's **details** (taxi, climb, cruise, descent with time and distance, contingency, reserve, block, in full
-  words); the **climb instructions** (their title says the sheet's climb rpm, « Consignes de montée · Montée : 8000 rpm », from
+  words; the contingency, final reserve and supplement lines say their rule, then the « Repères » block, § 3 bis); the **climb instructions** (their title says the sheet's climb rpm, « Consignes de montée · Montée : 8000 rpm », from
   `climb.rpmNominal` only, nothing without it, SOG-0061, F104; a drawing of altitude against time with the IAS at each reading, then
   the table: throttle, RPM, IAS, rate, fuel flow, Mach, time, fuel); the **quote settings** (taxi and reserve minutes, contingency, displayed units, this
   flight's cruise fuel flow, the weather radius) (no case).
@@ -936,7 +973,12 @@ No field, import, preview or removal here (F79).
 - **Navigation plan** (SOG-0928, `nav_plan.js`, case F441): Fuel writes `quote.nav = { rows, windKnown, magKnown, tasKt }` next to
   `quote.legs`, one row per leg of the flown path, cut at the TOC and the TOD of `profile.marks`. A row: `{ to, kind (point, toc,
   tod), nm, legNm, phase, ft, trueDeg, magDeg, magVar, wind, tasKt, iasKt, iasWhy, wcaDeg, headingTrueDeg, headingMagDeg, gsKt, min,
-  cum }`. The times come from the planned timeline above (the minutes are rounded on the running total, so the rows add up to
+  cum, fuel, remaining }`. `fuel` is the fuel burnt on the leg and `remaining` the fuel on board at the point (block − taxi − burnt since
+  take-off; with an unknown wind the nominal block), in the unit of the quote, rounded to a tenth on the running total like the minutes: the rows'
+  `fuel` add up to the trip of the quote to the rounding. They come from the timeline's phases (`progress.js` `plan`: climb, cruise piece by
+  piece, descent, each at its own flow, the climb spread over its rows by their minutes); a hold at a point falls in the next row, like its
+  minutes. A plan without times (`navLegs`) carries both as null. Fuel draws no table of these rows: the Map's view (`modules/maps`) would add
+  two columns, « Carburant » (`fuel`) and « À bord » (`remaining`), after the minutes (F475). The times come from the planned timeline above (the minutes are rounded on the running total, so the rows add up to
   `quote.minutes`). The heading is the route plus `windTriangle`'s drift correction, minus the declination of the frame
   (`mag_course.js` `magVarCache`, never estimated: null without it). The cruise TAS is the flight plan's (`fpl.js` `planTasKt`), the
   cruise IAS `iasFromTas` at the level in the ISA deviation of the leg's forecast temperatures; the climb and descent IAS are the

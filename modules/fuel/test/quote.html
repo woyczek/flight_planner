@@ -97,6 +97,12 @@
         contingency: 49,
         reserve: 350,
         time: '1 h 02'
+      },
+      // policy.js, CONTINGENCY_MIN_HOLD_MIN: the contingency is never under 5 min of holding (700 kg/h → 58 kg; 5 % of the trip gave 49,
+      // V2's figure), so the block grows by the difference
+      minHold: {
+        block: [1425],
+        contingency: 58
       }
     }, {
       name: 'unknown wind (±25 kt), 300 NM, FL200',
@@ -118,6 +124,11 @@
         contingency: 52,
         reserve: 350,
         time: '1 h 06'
+      },
+      // policy.js, CONTINGENCY_MIN_HOLD_MIN: 5 min of holding = 58 kg against 52 (5 % of the trip, V2); each end of the range has its own trip
+      minHold: {
+        block: [1434, 1544],
+        contingency: 58
       }
     }, {
       name: 'speed only 40 kt (±40), 120 NM, FL100',
@@ -140,6 +151,11 @@
         contingency: 22,
         reserve: 350,
         time: '0 h 28'
+      },
+      // policy.js, CONTINGENCY_MIN_HOLD_MIN: a short flight, the minimum counts (58 kg against 22, V2); block = V2's + the difference
+      minHold: {
+        block: [853, 936],
+        contingency: 58
       }
     }];
     const M = window.FuelModel,
@@ -179,8 +195,14 @@
         }),
         r = Math.round;
       lines.push(`<b>${c.name}</b> — ceiling ${q.ceiling}`);
-      check('block', q.windKnown ? String(r(q.block)) : `${r(q.blockLow)}–${r(q.blockHigh)}`, c.v2.block.join('–'));
-      for (const k of ['taxi', 'trip', 'contingency', 'reserve']) check(k, r(q[k]), c.v2[k]);
+      // V2's figures, except the ones the rule of the minimum holding moves (minHold: block and contingency; the trip is unchanged)
+      const want = {
+        ...c.v2,
+        ...c.minHold
+      };
+      check('block', q.windKnown ? String(r(q.block)) : `${r(q.blockLow)}–${r(q.blockHigh)}`, want.block.join('–'));
+      for (const k of ['taxi', 'trip', 'contingency', 'reserve']) check(k, r(q[k]), want[k]);
+      check('contingency: the minimum holding applied', q.contingencyRule, 'hold');
       check('climb', r(q.climb.fuel), c.v2.climb);
       check('cruise (no wind)', r(q.cruise.fuel), c.v2.cruise);
       check('descent', r(q.descent.fuel), c.v2.descent);

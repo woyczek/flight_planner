@@ -20,10 +20,12 @@
 //     ligne : { to, kind ('point' | 'toc' | 'tod'), nm (depuis le départ), legNm, phase ('climb' | 'cruise' | 'descent'), ft (le niveau de
 //     croisière, l'altitude d'un TOC ou d'un TOD), trueDeg, magDeg, magVar, wind ({ dirDeg, kt } ou null), tasKt, iasKt, iasWhy (null, ou
 //     'default' | 'sheetTas' | 'model' : la vitesse qui a fait le temps quand la Vi manque), wcaDeg, headingMagDeg, headingTrueDeg, gsKt,
-//     min (minutes entières), cum (minutes entières depuis le lâcher des freins) }.
+//     min (minutes entières), cum (minutes entières depuis le lâcher des freins), fuel (le carburant brûlé sur le tronçon), remaining (le
+//     carburant à bord au point : bloc − roulage − brûlé depuis le départ) } — les deux dans l'unité du devis, arrondis au dixième sur le
+//     cumul (comme les minutes : la somme des fuel de toutes les lignes est exactement l'étape du devis, à l'arrondi du dixième).
 //   navLegs({ points, distanceNm, legWinds, wind, course, missing }) → { rows, windKnown, magKnown, tasKt: null, missing } ou null : le plan SANS
 //     horaire (l'ergonome, 14/12 : la vitesse vraie manque, aucun temps n'est inventé) — une ligne par point, la distance et la route
-//     (vraie, magnétique), le vent ; cap, vitesses et temps à null (« — » à l'écran) ; missing : ce qui manque à la fiche (sheet_gaps.js
+//     (vraie, magnétique), le vent ; cap, vitesses, temps, fuel et remaining à null (« — » à l'écran) ; missing : ce qui manque à la fiche (sheet_gaps.js
 //     carry : champs, libellés, fiche), dit une fois en tête du plan par la Carte.
 //   timeless(nav, S) → le résumé du devis écrit dans le vol quand la vitesse vraie manque : { block, trip, minutes, legs: null, nav, … } — aucun
 //     carburant ni temps (null), le plan sans horaire ; null sans plan. S : l'état de Carburant (S.C.sheet, S.C.nm, S.flight.level, S.settings).
@@ -47,6 +49,15 @@ function timeAt(P, d) {
   const s = P.segs.find(x => x.phase !== 'taxi' && d <= x.d1 + 1e-6) || P.segs.at(-1),
     f = s.d1 > s.d0 ? Math.max(0, Math.min(1, (d - s.d0) / (s.d1 - s.d0))) : 1;
   return s.t0 + f * (s.t1 - s.t0) - (P.segs[0]?.phase === 'taxi' ? P.segs[0].t1 : 0);
+}
+
+/** Le carburant brûlé (unité du devis) à la distance d depuis le lâcher des freins, roulage exclu : le même premier instant que timeAt, la
+ *  montée, la croisière et la descente chacune à son propre débit (f0 → f1 du segment, comme le temps t0 → t1 : le carburant de la montée
+ *  se répartit donc sur ses lignes au prorata de leurs minutes). */
+function fuelAt(P, d) {
+  const s = P.segs.find(x => x.phase !== 'taxi' && d <= x.d1 + 1e-6) || P.segs.at(-1),
+    f = s.d1 > s.d0 ? Math.max(0, Math.min(1, (d - s.d0) / (s.d1 - s.d0))) : 1;
+  return s.f0 + f * (s.f1 - s.f0) - (P.segs[0]?.phase === 'taxi' ? P.segs[0].f1 : 0);
 }
 
 /** La phase de l'horaire à la distance d (le segment qui la contient, hors roulage et attente). */
@@ -95,9 +106,13 @@ export function navRows({
       dirDeg: +wind.dirDeg,
       kt: +wind.speedKt
     } : null,
-    rows = [];
+    rows = [],
+    // le carburant à bord au départ du vol (après le roulage) : le bloc du devis (avec le dégagement et le supplément) moins le roulage ;
+    // vent inconnu, le bloc nominal (le devis dit sa fourchette à part)
+    onBoard = Number.isFinite(+q.block) ? +q.block - (+q.taxi || 0) : null;
   let prev = 0,
-    prevCum = 0;
+    prevCum = 0,
+    prevFuel = 0;
   for (const c of cuts) {
     const mid = (prev + c.nm) / 2,
       i = Math.max(0, P.cum.findIndex((x, k) => k > 0 && mid <= x + 1e-9) - 1),
@@ -117,7 +132,8 @@ export function navRows({
       mv = typeof course === 'function' ? course(a, b)?.magVar ?? null : null,
       wca = tri ? tri.wcaDeg : 0,
       exact = timeAt(P, c.nm) - timeAt(P, prev),
-      cum = Math.round(timeAt(P, c.nm));
+      cum = Math.round(timeAt(P, c.nm)),
+      burnt = r1(fuelAt(P, c.nm));
     rows.push({
       to: c.to,
       kind: c.kind,
@@ -142,10 +158,13 @@ export function navRows({
       headingMagDeg: mv == null ? null : r1(turn(trueDeg + wca - mv)),
       gsKt: exact > 0 ? Math.round((c.nm - prev) / exact * 60) : null,
       min: cum - prevCum,
-      cum
+      cum,
+      fuel: r1(burnt - prevFuel),
+      remaining: onBoard == null ? null : r1(onBoard - burnt)
     });
     prev = c.nm;
     prevCum = cum;
+    prevFuel = burnt;
   }
   return {
     rows,
@@ -203,7 +222,9 @@ export function navLegs({
         headingMagDeg: null,
         gsKt: null,
         min: null,
-        cum: null
+        cum: null,
+        fuel: null,
+        remaining: null
       };
     });
   return {
