@@ -375,7 +375,7 @@ function mapHtml() {
   if (!S.outlines || S.outlines === 'loading') return '';
   const all = drawn();
   if (!all.length) return '';
-  const cov = new Set(buildZones().ids),
+  const cov = new Set(S.d.cov.ids), // la liste des pays (celle de la carte), pas la portée de « Mettre à jour »
     open = S.cw.grp ? new Set(packList().find(x => x.pack.id === S.cw.grp)?.state.known || []) : new Set(),
     procs = S.cw.proc?.zones || {},
     covBoxes = all.filter(p => cov.has(p.id)).map(p => p.box),
@@ -1077,7 +1077,7 @@ function sourceHtml(id, zone, z, inCov, msg) {
     ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}</section>`;
 }
 /** Jamais construit (ni lu par l'appli, ni construit d'après le lanceur) : le geste de la fiche dit « Construire », « Mettre à jour » ensuite (l'ergonome, 14 déc. 2026). */
-const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);
+const neverBuilt = id => M.neverBuilt(id, S.d.pub?.base?.[id], S.status?.zones?.[id]?.state);
 /** Ce qu'il faut faire MAINTENANT pour un pays, d'après l'état du lanceur : { k: 'fresh' | 'pick' | 'file' | 'tick' | 'update' } (une seule chose) ; null quand rien n'est dit (pas de lanceur, état non lu, geste grisé pour une autre raison). La phrase de tête de la fiche et le bouton « Mettre à jour ce pays » le lisent
  *  tous deux : ils ne peuvent pas se contredire (SOG-0318). `seenAny` : un fichier est vu dans Téléchargements pour une source à la main du pays. */
 function nowOf(id, seenAny, rename = '') {

@@ -19621,7 +19621,7 @@ def k1735(c):
          and 'S.settling = false' in src('modules', 'data', 'status.js') and "baseBuilding: ['Construction en cours…'," in texts, '',
          'from the gesture to « Base construite. » the head says the build is running, the state read after it included', what='building')
     sheet = flat(src('modules', 'data', 'countries.js'))
-    c.ok("const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);" in sheet
+    c.ok("const neverBuilt = id => M.neverBuilt(id, S.d.pub?.base?.[id], S.status?.zones?.[id]?.state);" in sheet
          and 'neverBuilt(id) ? byZone(id, T.build, T.buildZone) : byZone(id, T.update, T.updateZone)' in sheet and "n.k === 'update' && neverBuilt(id) ? TX.now.build :" in sheet
          and "build: ['Construire ce pays'," in texts, '', 'a country never built: « Construire ce pays », and the sentence above it names the same button', what='sheet')
     node = shutil.which('node')
@@ -20835,3 +20835,116 @@ const f = (set, verb, g, ids = ['fr', 'gb']) => A.setArgs(set, verb, { ids, pers
     }
     c.eq(seen, {'state': True, 'startUpdate': True, 'zoneUpdate': True, 'runStep': True, 'elsewhere': [], 'launch': True, 'fetchThenBuild': True, 'startOp': True},
          'the touch is read at the entry of startUpdate and zoneUpdate (before any await) and rides only their download; fetchThenBuild (a file chosen) and startOp (« Télécharger ») do not carry it', what='who sends the gesture')
+
+
+_K3289_NODE = """
+import { pathToFileURL } from 'node:url';
+const M = await import(pathToFileURL('modules/data/model.js').href);
+const safe = f => { try { return f() } catch (e) { return 'error: ' + e.message } };
+// invented fixtures: fr built; xx = files but NO meta.json (interrupted: cycles {}); yy the same with an inForce of null; zz unknown to the publication
+const built = c => ({ inForce: c, cycles: { [c]: { parserVersion: 3, at: '2026-11-01T10:00:00Z', by: 'ABC', format: 'split' } } });
+const pub = { base: { fr: built('2026-10-29'), xx: { cycles: {} }, yy: { inForce: null, cycles: {} } } };
+const zl = [{ id: 'fr', published: true }, { id: 'xx', published: true }, { id: 'yy', published: true }, { id: 'de', published: false }];
+const out = {
+  none: safe(() => M.coverageIds(null, zl, pub)),
+  keys: safe(() => M.coverageIds(null, null, pub)),
+  stored: safe(() => M.coverageIds({ zones: ['fr', 'xx', 'zz', 'xx'] }, zl, pub)),
+  inject: safe(() => M.coverageIds(null, zl, pub, e => false)),
+  injectAll: safe(() => M.coverageIds(null, zl, pub, e => true)),
+  built: safe(() => [M.zoneBuilt(pub.base.fr), M.zoneBuilt(pub.base.xx), M.zoneBuilt(pub.base.yy), M.zoneBuilt(undefined), M.zoneBuilt(null), M.zoneBuilt({}), M.zoneBuilt({ cycles: 'x' })]),
+  held: safe(() => [M.heldZones(['fr', 'xx', 'yy', 'zz'], pub), M.heldZones(null, pub), M.heldZones(['xx'], null)]),
+  scope: safe(() => M.scopeOf(['fr', 'xx', 'zz', 'yy'], pub)),
+  listed: safe(() => M.listedOf(M.coverageIds(null, zl, pub))),
+  never: safe(() => ({
+    interrupted: M.neverBuilt('xx', pub.base.xx, 'never-built'), failed: M.neverBuilt('xx', pub.base.xx, 'failed'), noState: M.neverBuilt('xx', pub.base.xx, undefined),
+    builtFr: M.neverBuilt('fr', pub.base.fr, 'stale'), absent: M.neverBuilt('zz', undefined, 'never-built'), absentUpToDate: M.neverBuilt('zz', undefined, 'up-to-date'),
+    interruptedUpToDate: M.neverBuilt('xx', pub.base.xx, 'up-to-date'), nat: M.neverBuilt('nat', undefined, 'never-built')
+  })),
+};
+console.log(JSON.stringify(out));
+"""
+
+
+def _k2482_run():
+    import subprocess
+    r = subprocess.run(['node', '--input-type=module', '-e', _K3289_NODE], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    return r, (json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {})
+
+
+@case('K3289', "Données: a zone whose files exist without a built cycle (`publication().base[zone] = { cycles: {} }`: a build interrupted before its meta.json) is NOT in what « Mettre à jour » takes — `coverageIds` leaves it out of `ids` and names it in `held`, `scopeOf` drops it, the injectable `built` (default `zoneBuilt`: at least one cycle) decides — and it is still a country the screen LISTS (`listedOf`) whose sheet gesture says « Construire » (`neverBuilt`)",
+      'K', static=True, tags=('data',),
+      rule="the ergonomist (23 Dec 2026): « Mettre à jour ma base » (AeroDB) does not retake an interrupted zone (zoneBuilt = at least one cycle, shared with coverageIds of Données); his condition on Données: the zone does not DISAPPEAR from the screen: it stays in the list of the countries with its state (« à faire » / « en échec ») and the build gesture of its own sheet, as a country never built")
+def k2482(c):
+    r, got = _k2482_run()
+    c.eq(r.returncode, 0, 'the model of the module loads in node', what=r.stderr[-300:] or 'loads')
+    none = got.get('none')
+    c.eq([none.get('ids'), none.get('stored')] if isinstance(none, dict) else none, [['fr'], False],
+         'without a stored coverage: the zones with files and no cycle (xx, yy) are not in `ids`, what « Mettre à jour » takes', what='coverageIds ids')
+    c.eq(none.get('held') if isinstance(none, dict) else none, ['xx', 'yy'], 'they are named in `held`, in the order of the publication', what='coverageIds held')
+    keys = got.get('keys')
+    c.eq([keys.get('ids'), keys.get('held')] if isinstance(keys, dict) else keys, [['fr'], ['xx', 'yy']], 'the same when the zones() read is down (the keys of publication().base)', what='coverageIds keys')
+    st = got.get('stored')
+    c.eq([st.get('ids'), st.get('held'), st.get('stored')] if isinstance(st, dict) else st, [['fr', 'zz'], ['xx'], True],
+         'with the stored list (written by the screen itself, interrupted zones included): a zone unknown to the publication (zz: never built) is taken, an interrupted one (xx) is held, never a double', what='stored list')
+    inj = got.get('inject')
+    c.eq([inj.get('ids'), inj.get('held')] if isinstance(inj, dict) else inj, [[], ['fr', 'xx', 'yy']], 'the `built` rule is injectable (AeroDB zoneBuilt later): a rule that says « not built » holds every zone of the publication', what='built injected')
+    ia = got.get('injectAll')
+    c.eq([ia.get('ids'), ia.get('held')] if isinstance(ia, dict) else ia, [['fr', 'xx', 'yy'], []], 'a rule that says « built » holds nothing: the old behaviour', what='built all')
+    c.eq(got.get('built'), [True, False, False, False, False, False, False], 'zoneBuilt: at least one cycle; `{}`, nothing, `cycles: {}` or a cycles that is not an object say false', what='zoneBuilt')
+    c.eq(got.get('held'), [['xx', 'yy'], [], []], 'heldZones: only the zones the publication HAS with no cycle (zz, absent, is « never built », not held); no list or no publication: none', what='heldZones')
+    c.eq(got.get('scope'), ['fr', 'zz'], 'scopeOf: the countries of a list that « Mettre à jour » takes (a zone never built is taken, an interrupted one is not)', what='scopeOf')
+    c.eq(got.get('listed'), ['fr', 'xx', 'yy'], 'listedOf: the list of the countries the screen shows (and writes): what is taken, then the held zones: they do not disappear', what='listedOf')
+    nv = got.get('never')
+    c.eq(nv, {'interrupted': True, 'failed': True, 'noState': True, 'builtFr': False, 'absent': True, 'absentUpToDate': False, 'interruptedUpToDate': False, 'nat': False},
+         'neverBuilt (the label « Construire » of the sheet): an interrupted zone is never built, as one the publication does not have; not when the launcher says up to date or stale (built on this workstation); never the zone « nat »', what='neverBuilt')
+
+
+_K3290_NODE = """
+import { pathToFileURL } from 'node:url';
+const M = await import(pathToFileURL('modules/data/model.js').href);
+const safe = f => { try { return f() } catch (e) { return 'error: ' + e.message } };
+const pub = { base: { fr: { inForce: '2026-10-29', cycles: { '2026-10-29': { parserVersion: 3, at: null, by: null, format: 'split' } } }, xx: { cycles: {} } } };
+const zl = [{ id: 'fr', published: true }, { id: 'xx', published: true }];
+const cov = M.coverageIds(null, zl, pub), listed = M.listedOf(cov);
+const z = (state, extra = {}) => ({ state, reasons: [], notices: [], buildable: true, ...extra });
+const mk = (xx) => ({ zones: { fr: z('up-to-date'), xx } });
+const out = {};
+for (const [name, state] of [['todo', z('never-built')], ['failed', z('failed', { reasons: [{ code: 'build-failed' }] })]]) {
+  const status = mk(state);
+  out[name] = safe(() => ({
+    tone: M.toneOf(status, 'xx', listed.includes('xx'), false),               // the colour of the country on the map: the state of the launcher, not « hors couverture »
+    toneOut: M.toneOf(status, 'xx', cov.ids.includes('xx'), false),           // what it would be if the zone left the list
+    plan: (p => ({ fetch: p.fetch, build: p.build }))(M.downloadPlan(status, ['xx'])),   // the gesture of its own sheet takes it
+    scopePlan: (p => ({ fetch: p.fetch, build: p.build, upToDate: p.upToDate }))(M.downloadPlan(status, M.scopeOf(listed, pub))),   // the button of the base does not
+    never: M.neverBuilt('xx', pub.base.xx, status.zones.xx.state),
+    tally: M.tally(['fr', 'xx'], listed, id => M.toneOf(status, id, true, false)),
+  }));
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@case('K3290', "Données: the interrupted zone (files, no cycle) keeps its STATE and its GESTURE: in the list it takes the colour and the word of the state the launcher says (« à faire » / « en échec », never « hors couverture »), its own sheet plan fetches and builds it (the button « Construire »), the plan of the button of the base leaves it out; and the screen, the base panel, the packs and the sheet are wired to that one rule (the sources read)",
+      'K', static=True, tags=('data',),
+      rule="the ergonomist (23 Dec 2026), condition on the screen Données: the interrupted zone is still in the list of the countries with its state and its own build gesture; « Mettre à jour » of the base and of a pack does not take it")
+def k2483(c):
+    import re
+    r = __import__('subprocess').run(['node', '--input-type=module', '-e', _K3290_NODE], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(r.returncode, 0, 'the model of the module loads in node', what=r.stderr[-300:] or 'loads')
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {}
+    for name, tone in (('todo', 'warn'), ('failed', 'err')):
+        g = got.get(name) or {}
+        c.eq(g.get('tone'), tone, f'« {name} »: the country is drawn with the tone of the state of the launcher', what=f'{name}: tone')
+        c.eq(g.get('toneOut'), 'muted', f'« {name} »: out of the list it would be « hors couverture » (muted): that is what the screen no longer does', what=f'{name}: muted out of the list')
+        c.eq(g.get('plan'), {'fetch': ['xx'], 'build': ['xx']}, f'« {name} »: the plan of its own sheet (« Construire ») fetches and builds it', what=f'{name}: sheet plan')
+        c.eq(g.get('scopePlan'), {'fetch': [], 'build': [], 'upToDate': ['fr']}, f'« {name} »: the plan of the button of the base (scopeOf of the list) does not take it', what=f'{name}: base plan')
+        c.eq(g.get('never'), True, f'« {name} »: the sheet says « Construire », as for a country never built', what=f'{name}: never built')
+        c.eq((g.get('tally') or {}).get('inCov'), 2, f'« {name} »: a pack that holds it counts it in the coverage', what=f'{name}: tally')
+    root = ROOT / 'modules' / 'data'
+    rd = lambda f: (root / f).read_text(encoding='utf-8')
+    screen, panels, countries, packs, module = (rd(f) for f in ('screen.js', 'panels.js', 'countries.js', 'packs.js', 'module.js'))
+    c.ok(re.search(r'ids:\s*M\.listedOf\(covRead\)', screen) is not None, '', 'screen.js: the list of the countries (S.d.cov.ids, what the map and the sheets read) is listedOf, the held zones included — and it is the list written as the coverage')
+    c.ok(re.search(r'export function buildZones\(\)\s*\{\s*const ids = M\.orderZones\(M\.scopeOf\(S\.d\.cov\.ids, S\.d\.pub\)', panels) is not None, '', 'panels.js: buildZones (the scope of « Mettre à jour ») is scopeOf of the list')
+    c.ok(re.search(r"const neverBuilt = id => M\.neverBuilt\(id, S\.d\.pub\?\.base\?\.\[id\], S\.status\?\.zones\?\.\[id\]\?\.state\);", countries) is not None, '', 'countries.js: the label of the sheet gesture reads the ONE rule M.neverBuilt')
+    c.ok('new Set(S.d.cov.ids)' in countries, '', 'countries.js: the map frames and ranks the list of the countries, not the scope of the update')
+    c.ok(len(re.findall(r'M\.scopeOf\(', packs)) == 1 and 'M.scopeOf(M.packState(p, S.d.zones, S.d.cov.ids).inCoverage, S.d.pub)' in module, '', 'the « Mettre à jour (n) » of a pack (its count, its gate and its run) takes scopeOf of its countries')

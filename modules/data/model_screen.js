@@ -134,19 +134,40 @@ export function pickState(f) {
 }
 /** Les éléments d'une liste sans doublon, dans l'ordre. */
 const unique = list => [...new Set(list)];
+/** Une zone de la publication est-elle CONSTRUITE : au moins un cycle (`cycles` non vide) ? Une zone dont des fichiers existent sans `meta.json` (construction interrompue) a `cycles: {}` : elle n'est pas construite. Le défaut de `coverageIds` ; BUGS le remplacera par `ctx.aerodb.zoneBuilt` quand AeroDB le posera (même règle, une seule définition). */
+export const zoneBuilt = entry => entry?.cycles !== null && typeof entry?.cycles === 'object' && Object.keys(entry.cycles).length > 0;
+/** Les zones d'une liste dont la publication a des fichiers mais AUCUN cycle construit (construction interrompue) : listées avec leur état et leur geste, mais jamais prises par « Mettre à jour ». Une zone absente de la publication n'en est pas (« jamais construite »). */
+export function heldZones(ids, publication, built = zoneBuilt) {
+  const base = publication?.base || {};
+  return (Array.isArray(ids) ? ids : []).filter(z => Object.hasOwn(base, z) && !built(base[z]));
+}
 /** Les zones de la couverture de ce poste : celles de cache/data/coverage.json si le fichier existe ; sinon toutes les zones
- *  publiées (zones() avec published, à défaut les clés de publication().base). { ids, stored } : stored dit si le fichier existe. */
-export function coverageIds(stored, zones, publication) {
-  if (Array.isArray(stored?.zones)) return {
-    ids: unique(stored.zones.filter(z => typeof z === 'string' && z)),
-    stored: true
-  };
-  const pub = (Array.isArray(zones) ? zones : []).filter(z => z?.published).map(z => z.id);
+ *  publiées (zones() avec published, à défaut les clés de publication().base). { ids, stored, held } : stored dit si le fichier existe ;
+ *  `ids` est ce que « Mettre à jour » prend, `held` les zones de la couverture à fichiers sans cycle construit (heldZones) : elles RESTENT dans la liste
+ *  des pays (l'écran montre ids puis held : leur état et le geste « Construire » de leur fiche) mais ne sont pas dans `ids`. `built` : `entry => boolean`
+ *  (zoneBuilt par défaut). */
+export function coverageIds(stored, zones, publication, built = zoneBuilt) {
+  const list = Array.isArray(stored?.zones) ? unique(stored.zones.filter(z => typeof z === 'string' && z)) : (() => {
+      const pub = (Array.isArray(zones) ? zones : []).filter(z => z?.published).map(z => z.id);
+      return unique(pub.length ? pub : Object.keys(publication?.base || {}));
+    })(),
+    held = heldZones(list, publication, built);
   return {
-    ids: unique(pub.length ? pub : Object.keys(publication?.base || {})),
-    stored: false
+    ids: list.filter(z => !held.includes(z)),
+    stored: Array.isArray(stored?.zones),
+    held
   };
 }
+/** La liste des pays que l'écran montre (et que la couverture écrite garde) d'après `coverageIds` : ceux que « Mettre à jour » prend, puis les zones à fichiers sans cycle construit. */
+export const listedOf = cov => [...cov.ids, ...(cov.held || [])];
+/** Ce que « Mettre à jour » prend d'une liste de pays : sans les zones à fichiers sans cycle (heldZones), que la fiche du pays reprend à sa demande. */
+export const scopeOf = (ids, publication, built = zoneBuilt) => {
+  const held = new Set(heldZones(ids, publication, built));
+  return ids.filter(z => !held.has(z));
+};
+/** Un pays jamais construit : ni publié avec au moins un cycle, ni construit d'après le lanceur (`state` : 'up-to-date' ou 'stale') ; 'nat' (zone hors pays) jamais. Le geste de sa fiche dit « Construire ». Une zone à fichiers sans cycle (construction interrompue) est « jamais construite » : même geste. */
+export const neverBuilt = (id, entry, state, built = zoneBuilt) => id !== 'nat' && !built(entry) && !['up-to-date', 'stale'].includes(
+  state);
 /** Les identifiants dans l'ordre de zones() (l'ordre alphabétique français), les inconnus à la fin dans l'ordre de leur nom. */
 export function orderZones(ids, zones) {
   const rank = new Map((zones || []).map((z, i) => [z.id, i]));

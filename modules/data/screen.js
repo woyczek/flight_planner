@@ -382,8 +382,14 @@ export async function load(fresh = false) {
     if (S !== me) return;
   }
   if (S.outlines === false) S.outlines = null; // un échec de lecture des contours : la lecture suivante réessaie
+  // la liste des pays : ceux que « Mettre à jour » prend, puis ceux dont les fichiers n'ont aucun cycle construit (construction interrompue) — listés avec leur état et le geste
+  // « Construire » de leur fiche, mais hors de la portée de « Mettre à jour » (buildZones, M.scopeOf) ; la couverture écrite est cette liste
   const list = Array.isArray(zones) ? zones : null,
-    cov = M.coverageIds(stored, list, pub);
+    covRead = M.coverageIds(stored, list, pub),
+    cov = {
+      ids: M.listedOf(covRead),
+      stored: covRead.stored
+    };
   S.d = {
     cat,
     pub,

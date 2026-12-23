@@ -54,12 +54,13 @@ function notesHtml(p, st) {
 const zonesAttr = st => ` data-zones="${esc(st.known.join(','))}"`;
 /** Le « Mettre à jour (n) » d'un paquet (SOG-0188) : le parcours de mise à jour sur les seuls pays du paquet qui sont dans la couverture (n), sans toucher à la sélection ; absent quand aucun pays du paquet n'y est ; grisé pour la raison du geste (une opération en cours, pas de lanceur, verbe inconnu). */
 export function packUpdateHtml(p, st) {
-  if (!st.inCoverage.length) return '';
+  const ids = M.scopeOf(st.inCoverage, S.d.pub); // sans les pays à fichiers sans cycle construit : la fiche du pays les reprend
+  if (!ids.length) return '';
   // SOG-0589 : le nombre dit ce que le geste FERA — les pays que le plan traitera vraiment (télécharger + construire, comptés comme « Tout mettre à jour ») et non les pays du paquet ; à zéro, le bouton n'est PAS montré (jamais un bouton grisé) ; sans état du lanceur le geste est grisé par sa raison et dit les pays du paquet
-  const plan = S.status && statusKnown() ? M.downloadPlan(S.status, st.inCoverage) : null,
-    n = plan ? new Set([...plan.fetch, ...plan.build]).size : st.inCoverage.length;
+  const plan = S.status && statusKnown() ? M.downloadPlan(S.status, ids) : null,
+    n = plan ? new Set([...plan.fetch, ...plan.build]).size : ids.length;
   if (plan && !n) return '';
-  const gate = updateGate(st.inCoverage),
+  const gate = updateGate(ids),
     off = frozen() || gate.disabled,
     reason = off ? gate.reason || 'busy' : '',
     carded = reason === 'busy' && !!busyCardHtml('base', 'group'); // la carte de l'opération en cours, dans le paquet, le dit déjà

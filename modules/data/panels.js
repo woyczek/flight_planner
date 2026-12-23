@@ -126,7 +126,8 @@ import {
 /** L'assistant de première installation (page V2 servie par le lanceur : SPEC § 6.5), adresse fixe du dépôt, jamais prise d'une réponse. */
 /** Les zones de la couverture dans l'ordre de zones() et, parmi elles, les cochées. */
 export function buildZones() {
-  const ids = M.orderZones(S.d.cov.ids, S.d.zones);
+  const ids = M.orderZones(M.scopeOf(S.d.cov.ids, S.d.pub), S.d
+    .zones); // sans les zones à fichiers sans cycle construit : leur fiche les reprend, « Mettre à jour » non
   return {
     ids,
     ticked: ids.filter(z => S.ticked?.has(z))

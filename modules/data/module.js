@@ -335,7 +335,7 @@ function onClick(e) {
   if (up) {
     startGesture(up);
     const p = (S.d?.packs || []).find(x => x.id === up.dataset.pack);
-    return up.disabled || !p ? undefined : startUpdate(M.packState(p, S.d.zones, S.d.cov.ids).inCoverage);
+    return up.disabled || !p ? undefined : startUpdate(M.scopeOf(M.packState(p, S.d.zones, S.d.cov.ids).inCoverage, S.d.pub));
   }
   const sb = e.target.closest?.(
     '[data-act="sel-add"], [data-act="sel-update"], [data-act="sel-cancel"]'); // le bandeau de la sélection de pays (select.js)
