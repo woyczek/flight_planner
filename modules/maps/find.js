@@ -170,6 +170,22 @@ const search = q => searchPlaces(q, S.ctx?.aerodb);
 const kindText = kind => tt(TX.findKinds[kind] || TX.findKinds.point);
 /** La nature d'un terrain proposé : le mot qu'AeroDB.proposal lui donne (said), dans la langue de l'écran (l'ergonome, 23 et 24 déc. 2026), '' sans mot. */
 const natureText = p => Array.isArray(p.word) ? tt(p.word) : '';
+/** Le mot de nature d'une ligne proposée n'est jamais coupé (l'ergonome, 24 déc. 2026 : pas de proposition sans sa nature, et un mot coupé par « … »
+ *  ne se lit pas) : la ligne d'un terrain qui a un mot est posée en trois morceaux sur la même ligne, la tête (son code, ou son nom sans code), le
+ *  mot, la suite ; le mot ne rétrécit jamais, le NOM porte l'ellipse (dans la suite d'un terrain à code, en tête d'un terrain sans code), le code
+ *  jamais. Le texte de la ligne ne change pas : les mêmes mots, dans le même ordre. */
+function wholeWords(el, h) {
+  const rows = el.querySelectorAll('.mp-find-sug [role=option][data-code]');
+  h.forEach((p, i) => {
+    const w = natureText(p),
+      sp = rows[i]?.firstElementChild;
+    if (!w || sp?.tagName !== 'SPAN') return;
+    const named = p.name !== p.value,
+      rest = [named ? p.name : '', kindText(p.kind)].filter(Boolean).join(' · ');
+    sp.dataset.findRow = '';
+    sp.innerHTML = `<b${named ? '' : ' data-find-cut'}>${esc(p.value)}</b> <span data-find-word>${esc(w)}</span>${rest ? ` <span${named ? ' data-find-cut' : ''}>· ${esc(rest)}</span>` : ''}`;
+  });
+}
 /** Centre la carte sur le lieu (la caméra est ensuite celle de l'utilisateur) ; sur le fond uni, le cadre se pose autour de lui. */
 function centerOn(p) {
   S.userMoved = true;
@@ -244,6 +260,7 @@ function open() {
       // « XXUL plate-forme ULM · Nom · aérodrome » : la nature juste après le code, comme la ligne de la fiche (une ligne trop longue se coupe par la fin)
       label: [natureText(p), p.name !== p.value ? p.name : '', kindText(p.kind)].filter(Boolean).join(' · ')
     })));
+    wholeWords(el, h);
   };
   const run = async () => {
     const q = input.value.split(' — ')[0].trim(), // un texte repris après un choix (« LFMT — LFMT TEST ») : le code seul

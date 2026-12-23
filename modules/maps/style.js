@@ -575,6 +575,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-find-sug .fu-sugitem:last-child{border-bottom:0}
 [data-module="maps"] .mp-find-sug .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
 [data-module="maps"] .mp-find-sug .fu-sugitem span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="maps"] .mp-find-sug .fu-sugitem span[data-find-row]{display:flex;gap:.3em}
+[data-module="maps"] .mp-find-sug .fu-sugitem span[data-find-row]>*{flex:0 0 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="maps"] .mp-find-sug .fu-sugitem span[data-find-row]>[data-find-cut]{flex-shrink:1}
 [data-module="maps"] .mp-find-act{display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;border-top:1px solid var(--sog-border)}
 [data-module="maps"] .mp-find-why{flex-basis:100%;margin:0}
 [data-module="maps"] .mp-find-none{margin:0;padding:8px 12px;border-top:1px solid var(--sog-border)}

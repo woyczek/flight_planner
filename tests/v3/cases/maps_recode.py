@@ -24905,6 +24905,36 @@ def k2928(c):
     c.check_errors()
 
 
+# the nature words of the rows proposed, measured by their WIDTH (the whole text of a row is always there, an ellipsis hides its end): for each
+# row whose text holds one of the words, [code, word, right edge of the word, right edge of what clips it, less the « … » of a box that overflows] — the word
+# is whole when the first is not past the second
+_K2895_WHOLE = r"""words => [...document.querySelectorAll('.mp-find-sug [role=option]')].flatMap(o => {
+  const out = [], walk = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const w of words) {
+    const i = n.data.indexOf(w);
+    if (i < 0) continue;
+    const r = document.createRange();
+    r.setStart(n, i);
+    r.setEnd(n, i + w.length);
+    let clip = Infinity;
+    for (let e = n.parentElement; e && o.contains(e); e = e.parentElement) {
+      const cs = getComputedStyle(e), b = e.getBoundingClientRect();
+      if (cs.overflowX === 'visible') continue;
+      let edge = b.right - parseFloat(cs.borderRightWidth) - (e === o ? parseFloat(cs.paddingRight) : 0);
+      if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 0.5) {   // its end hidden under « … »: the word must stop before it
+        const g = document.createElement('canvas').getContext('2d');
+        g.font = cs.font;
+        edge -= g.measureText('\u2026').width;
+      }
+      clip = Math.min(clip, edge);
+    }
+    clip = Math.min(clip, o.getBoundingClientRect().right - parseFloat(getComputedStyle(o).paddingRight));
+    out.push([o.dataset.code || '', w, Math.round(r.getBoundingClientRect().right), Math.round(clip)]);
+  }
+  return out;
+})"""
+
+
 _K2895_OPTS = r"""() => [...document.querySelectorAll('.mp-find-sug [role=option]')].map(o => [o.dataset.code || '', o.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()])"""
 
 
@@ -24921,7 +24951,8 @@ _K2895_EXTRA = {'aerodromes': _K2865_EXTRA['aerodromes'] + [{'name': 'TERRAIN IN
       'duplicate; each passes AeroDB.proposal (shown or not, and its word), no rule of nature of ours: (i) the name of a CLOSED aerodrome typed is not '
       'proposed; (ii) its full code is, with « fermé »; (iii) the name of a microlight site is proposed with its nature; (iv) a microlight site WITHOUT a code '
       'named as a coded aerodrome: both are proposed; (v) that microlight site without a code, by a part of its name: proposed with its word; (vi) a CLOSED site '
-      'without a code: not proposed by a part of its name, proposed with « fermé » by its full name', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      'without a code: not proposed by a part of its name, proposed with « fermé » by its full name; in each scene, the nature word of every row is WHOLE in its box, '
+      'measured by its width (the name takes the ellipsis)', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
       rule="The ergonomist, 24 Dec 2026 (relayed by Features), way A: « La loupe prend suggest d'abord, dans son ordre, puis COMPLÈTE par find pour les terrains que "
            "suggest n'a pas (les sans-code OACI), sans doublon. La règle de nature reste chez AeroDB, à UN endroit … La loupe ne fait que fusionner. »")
 def k2895(c):
@@ -24936,6 +24967,12 @@ def k2895(c):
     c.until("() => !!window.__mp.S && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight LFXC → LFXD')
     c.tap('[data-mp="find"]')
     c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+
+    def whole(what):
+        # every nature word of the rows proposed is WHOLE in its box (the ergonomist: no proposal without its nature; a word cut by « … » is not read)
+        seen = c.js(_K2895_WHOLE, [closed, ulm])
+        c.ok(bool(seen) and all(r[2] <= r[3] + 1 for r in seen), seen, 'each nature word of the rows proposed: whole in its box, measured by its width '
+             '(the name takes the ellipsis, never the word; red before at 390: « plate-forme UL… »)', what=f'{what}, word whole')
 
     def ask(text, code):
         c.js("() => { const q = document.querySelector('.mp-find-q'); q.focus(); q.select(); return true }")
@@ -24954,10 +24991,12 @@ def k2895(c):
     opts = ask('XXFE', 'XXFE')
     row = next(o[1] for o in opts if o[0] == 'XXFE')
     c.ok(row.startswith(f'XXFE {closed}'), row, f'its full code: proposed, « XXFE {closed} … »', what='(ii) code')
+    whole('(ii)')
     # (iii) the name of a microlight site: proposed with its nature
     opts = ask('PLATEFORME', 'XXUL')
     row = next(o[1] for o in opts if o[0] == 'XXUL')
     c.ok(row.startswith(f'XXUL {ulm}'), row, f'the name of a microlight site: « XXUL {ulm} … »', what='(iii) ulm')
+    whole('(iii)')
     c.shot(f'K2895_ulm_{c.width}_{c.lang}.png')
     # (iv) the full name of the coded XXFO, which is also the name of a microlight site without a code: both are proposed, the suggestion's first
     opts = ask('TERRAIN INVENTE EST', 'XXFO')
@@ -24967,6 +25006,7 @@ def k2895(c):
     opts = ask('INVENTE EST', 'TERRAIN INVENTE EST')
     row = next(o[1] for o in opts if o[0] == 'TERRAIN INVENTE EST')
     c.ok(ulm in row, row, f'a part of its name: « TERRAIN INVENTE EST … {ulm} »', what='(v) no code, word')
+    whole('(v)')
     c.shot(f'K2895_nocode_{c.width}_{c.lang}.png')
     # (vi) a part of the name of a CLOSED site without a code: not proposed (the list empty: « Aucun lieu trouvé »); its full name: proposed, with the word
     c.js("() => { const q = document.querySelector('.mp-find-q'); q.focus(); q.select(); return true }")
@@ -24979,6 +25019,7 @@ def k2895(c):
     opts = ask('BANDE ABANDONNEE SUD', 'BANDE ABANDONNEE SUD')
     row = next(o[1] for o in opts if o[0] == 'BANDE ABANDONNEE SUD')
     c.ok(closed in row, row, f'its full name: proposed, « BANDE ABANDONNEE SUD … {closed} »', what='(vi) closed, full name')
+    whole('(vi)')
     c.check_errors()
 
 
