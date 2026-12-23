@@ -76,11 +76,11 @@ export function marquer(el, why, tt) {
   el.setAttribute('aria-invalid', 'true');
   el.title = tt(ENTRY_TX[why]);
 }
-/** UNE saisie jugée et marquée : la phrase est dite (say(texte)) à la sortie du champ (`type` 'change') ; rend le jugement. */
-export function judgeMark(el, k, type, tt, say, o) {
+/** UNE saisie jugée et marquée : la phrase est dite (ctx.notify) à la sortie du champ (`type` 'change') ; rend le jugement. */
+export function judgeMark(el, k, type, tt, ctx, o) {
   const j = judgeEntry(k, el?.value, o);
   marquer(el, j.ok ? '' : j.why, tt);
-  if (!j.ok && type === 'change') say(tt(ENTRY_TX[j.why]));
+  if (!j.ok && type === 'change') ctx.notify(tt(ENTRY_TX[j.why]), 'warn');
   return j;
 }
 // « Démarrer le vol » : éteint avec sa raison tant que le départ, l'arrivée ou une route de deux points manque. `short` : les mots de la Carte (modules/maps/texts.js followWhyOf.short),

@@ -3023,8 +3023,7 @@ function onPlanInput(e) {
   // automatique) n'écrit pas dans le vol d'attente — completeMount le remplace par le vol lu, et le niveau, le départ ou
   // l'appareil tapés là disparaîtraient en laissant un devis « 0 ft » ; le dernier état lu gagne, les champs sont redessinés
   if (S.flightPending) return;
-  const r = f.route ||= emptyFlight().route,
-    say = m => S.ctx.notify(m, 'warn'); // la phrase d'une saisie invalide : une notification
+  const r = f.route ||= emptyFlight().route;
   if (k === 'theme' || k === 'series') return themeSet(k, v);
   if (k === 'direct') return; // SOG-0088 : le champ du direct ne touche pas le vol (« Préparer le direct » le lit)
   if (k === 'directresume') return S.direct && directPrepare(S.direct.to, null, +v); // le point où la route reprend
@@ -3105,8 +3104,8 @@ function onPlanInput(e) {
       if (e.type === 'change') renderRinfo();
       break;
     case 'fl': {
-      const j = EC.judgeMark(e.target, 'fl', e.type, tt,
-        say); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
+      const j = EC.judgeMark(e.target, 'fl', e.type, tt, S
+        .ctx); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
       if (!j.ok) return;
       autoStop(); // SOG-0529 : un niveau saisi arrête la recherche de « Auto » ; il n'est jamais remplacé
       f.level = {
@@ -3122,8 +3121,8 @@ function onPlanInput(e) {
     case 'wkt': {
       const dEl = S.body.querySelector('[data-k="wdir"]'),
         kEl = S.body.querySelector('[data-k="wkt"]'),
-        jd = EC.judgeMark(dEl, 'wdir', k === 'wdir' ? e.type : '', tt, say),
-        jk = EC.judgeMark(kEl, 'wkt', k === 'wkt' ? e.type : '', tt, say, {
+        jd = EC.judgeMark(dEl, 'wdir', k === 'wdir' ? e.type : '', tt, S.ctx),
+        jk = EC.judgeMark(kEl, 'wkt', k === 'wkt' ? e.type : '', tt, S.ctx, {
           parse: speedParse
         });
       if (!jd.ok || !jk.ok) return; // un vent invalide n'entre pas dans le calcul : le dernier vent valide reste
@@ -7509,7 +7508,8 @@ function renderPts() {
   // SOG-0081 : les segments fautifs du dernier contrôle, s'il porte sur le texte d'aujourd'hui
   const rc = S.rcheck && S.rcheck.text === String(S.flight.route?.text || '') ? S.rcheck.segments : null;
   box.innerHTML = pts.length ? unRows(-1) + pts.map((p, i) => {
-    const mid = i > 0 && i < pts.length - 1,
+    const mid = i > 0 && i < pts.length -
+      1, // le premier et le dernier point SONT le départ et l'arrivée : ni ↑ sur le 2e, ni ↓ sur l'avant-dernier, ils changent par leurs champs
       hint = cur > 0 ? Math.round(cur / 100) : '';
     if (mid && p.alt_ft > 0) cur = p.alt_ft;
     const before = i === pts.length - 1 && i > 0 ? groups.filter(g => g.kind !== 'sid').map(group).join('') : '',
@@ -7522,7 +7522,7 @@ function renderPts() {
       bad = rc ? rc.find(g => g.state === 'error' && g.to === String(p.id || '').toUpperCase()) : null;
     return `${before}<div class="f-item fu-pt${bad ? ' fu-pterr' : ''}${mid && holdShown(p) ? ' fu-pthas' : ''}"${p.id ? ` data-hover-pt="${id}"` : ''}${bad ? ` data-segerr="${esc(`${bad.from}-${bad.to}`)}"` : ''}>${bad ? `<small class="fu-segwhy" data-segwhy>${esc(RR.segLine(bad.reasons, RLMH))}</small>` : ''}<span class="fu-ptid">${p.place ? `<b data-place>${esc(p.place)}</b><small class="f-muted">${id}</small>` : `<b>${id}</b><small class="f-muted">${(+p.lat).toFixed(2)} ${(+p.lon).toFixed(2)}</small>`}${lock ? `<small class="fu-ptlock" data-lock>${svg('pin')} ${esc(tt(TX.ptLock, { id: p.mission || p.id }))}</small>` : ''}${mid && !holdShown(p) ? holdAdd(p, i) : ''}</span>
       ${mid ? `<input data-k="ptalt" data-i="${i}" inputmode="numeric" maxlength="3" value="${p.alt_ft > 0 ? Math.round(p.alt_ft / 100) : ''}" placeholder="${hint}" aria-label="${esc(tt(TX.ptLevel, { id: p.id }))}">` : '<span class="fu-ptgap"></span>'}
-      <button type="button" data-do="ptup" data-i="${i}" ${i && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptUp, { id: p.id }))}">${svg('chevron-up')}</button><button type="button" data-do="ptdown" data-i="${i}" ${i < pts.length - 1 && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptDown, { id: p.id }))}">${svg('chevron-down')}</button><button type="button" data-do="ptdel" data-i="${i}"${off} aria-label="${esc(tt(TX.ptDel, { id: p.id }))}">${svg('x')}</button>${mid && holdShown(p) ? holdField(p, i) : ''}</div>${after}${unRows(i)}`;
+      <button type="button" data-do="ptup" data-i="${i}" ${i > 1 && i < pts.length - 1 && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptUp, { id: p.id }))}">${svg('chevron-up')}</button><button type="button" data-do="ptdown" data-i="${i}" ${i > 0 && i < pts.length - 2 && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptDown, { id: p.id }))}">${svg('chevron-down')}</button><button type="button" data-do="ptdel" data-i="${i}"${off} aria-label="${esc(tt(TX.ptDel, { id: p.id }))}">${svg('x')}</button>${mid && holdShown(p) ? holdField(p, i) : ''}</div>${after}${unRows(i)}`;
   }).join('') : `<p class="f-muted">${esc(tt(TX.ptsNone))}</p>`;
   const n = S.body.querySelector('[data-ptsn]');
   if (n) n.textContent = tt(TX.ptsN, {
@@ -7558,8 +7558,8 @@ async function pointAction(act, i) {
   if (['ptup', 'ptdown', 'ptdel'].includes(act) && pts[i]?.lock === 'mission') return S.ctx.notify(tt(TX.ptLocked, {
     id: pts[i].mission || pts[i].id
   }), 'warn'); // SOG-0193 L3 : un point imposé par la mission
-  if (act === 'ptup' && i > 0)[pts[i - 1], pts[i]] = [pts[i], pts[i - 1]];
-  else if (act === 'ptdown' && i < pts.length - 1)[pts[i + 1], pts[i]] = [pts[i], pts[i + 1]];
+  if (act === 'ptup' && i > 1 && i < pts.length - 1)[pts[i - 1], pts[i]] = [pts[i], pts[i - 1]];
+  else if (act === 'ptdown' && i > 0 && i < pts.length - 2)[pts[i + 1], pts[i]] = [pts[i], pts[i + 1]];
   else if (act === 'ptdel') pts.splice(i, 1);
   else if (act === 'addpt') {
     S.addptAsked = '';

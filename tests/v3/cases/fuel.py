@@ -19339,3 +19339,12 @@ def k2599(c):
     c.shot(f'K2599_demarrer_{c.width}_{c.lang}.png')
     # the Map's words, the same
     c.eq(tx('modules/maps/texts.js', 'short', c.lang, after='followWhyOf'), tx('modules/fuel/entry_check.js', 'short', c.lang), 'the words are the Map\'s (4 languages)', what='same words')
+    # f. the first and the last point ARE the departure and the arrival: no arrow moves them past, they change through their own fields
+    pts = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XTM1', 'lat': 46.10, 'lon': -0.40}, {'id': 'XTM2', 'lat': 45.85, 'lon': 0.0}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    k8_open(c, points=pts)
+    to_step(c, 1)
+    c.js("() => { const d = document.querySelector('[data-module=fuel] [data-ptsn]'); d?.closest('details')?.setAttribute('open', '') }")
+    c.until("document.querySelectorAll('[data-module=fuel] [data-do=ptup]').length === 4", what='the four points are listed')
+    st = c.js("() => [...document.querySelectorAll('[data-module=fuel] [data-do=ptup]')].map((b, i) => [b.disabled, document.querySelectorAll('[data-module=fuel] [data-do=ptdown]')[i].disabled])")
+    c.eq(st, [[True, True], [True, False], [False, True], [True, True]],
+         'per point [↑ off, ↓ off]: the departure moves nowhere, the 2nd point has no ↑, the second-to-last no ↓, the arrival moves nowhere (red before: the 2nd ↑ and the 1st ↓ are on)', what='arrows')
