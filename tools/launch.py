@@ -3899,6 +3899,8 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
     if not DEFA_LOCK.acquire(blocking=False):
         return {**s, 'busy': True}
     try:
+        if company_site.room(DATA, code, airline_host(code), s['alone']):
+            return {**s, 'refused': 'kept-full'}      # la borne des copies mises de côté est atteinte et il faudrait en refaire une : refusé AVANT d'avoir rien déplacé, écrit ou demandé au site (company_site.room)
         s['last'] = datetime.datetime.now().isoformat(timespec='seconds')
         refusal = company_site.gate(s, airline_host(code), force, code)      # le geste de ce poste confirme l'hôte (puis lit) ; une lecture d'office ne lit que l'hôte confirmé
         _defa_save(s)  # les autres onglets voient la tentative du jour
@@ -3920,8 +3922,8 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
                 with tempfile.NamedTemporaryFile(delete=False, suffix='.html') as f:
                     f.write(raw)
                     tmp = f.name
-                s['note'] = company_site.keep(os.path.join(DATA, 'references', out), code, airline_host(code), s['alone']) or s.get('note', '')      # l'ancien fichier de la seule compagnie est adopté (marque posée) ; tout autre est mis de côté avant d'être refait, et la page le dit une fois (note : 'reread')
-                p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out), '--company=' + code, '--host=' + airline_host(code)],
+                dest = company_site.settle(DATA, code, airline_host(code), out, s['alone'], s)      # le fichier de CETTE compagnie (son dossier, references/<code>/ ; `default` : l'adresse des pages) ; l'ancien de la seule compagnie est adopté (marque posée) ; tout autre est mis de côté avant d'être refait, et la page le dit une fois (note : 'reread')
+                p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + dest, '--company=' + code, '--host=' + airline_host(code)],
                                    cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
                 r.update(ok=p.returncode == 0, message=_out((p.stdout + p.stderr).strip(), 'defa_refresh')[-600:])
@@ -3945,7 +3947,7 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
 def _data_rows(name, key, code=None):
     """Lignes d'un fichier de données de data/references/ (format AircraftDB/datafile.py : « let data = {…}; ») ; `code` : celui de la compagnie, le fichier doit dire qu'il vient d'elle et de son hôte, sinon aucune ligne."""
     try:
-        with open(os.path.join(DATA, 'references', name), encoding='utf-8') as f:
+        with open(company_site.produced(DATA, code, name), encoding='utf-8') as f:      # le fichier de la compagnie : son dossier (company_site.produced)
             text = f.read()
         m = re.search(r'let data = (\{.*?\n\});', text, re.S)
         return (json.loads(m.group(1)) if m and company_site.owned(text, code, airline_host(code or '')) else {}).get(key) or []
@@ -4322,7 +4324,7 @@ def regen():
                 # aircraft_publish : la publication de la base des types (verbe aircraft/publish, tools/regen/aircraft.py) reste ici, avec
                 # la synchronisation qu'elle déclenche ; le jeu la reçoit par son contexte
                 REGEN = regen_jobs.Jobs(regen_jobs.REGISTRY, {'code_guard': code_stamp.GUARD, 'data': DATA, 'nat_refresh': True, 'secrets': SECRETS, 'git_cmd': g, 'git_env': env,
-                                                              'aircraft_publish': aircraft_publish, 'base_publish': base_publish_sync, 'downloads': downloads_dirs, 'sync_lock': SYNC_LOCK, 'lnm_folder': lnm_db_folder},
+                                                              'aircraft_publish': aircraft_publish, 'base_publish': base_publish_sync, 'downloads': downloads_dirs, 'sync_lock': SYNC_LOCK, 'lnm_folder': lnm_db_folder, 'defa_state': DEFA_STATE, 'defa_lock': DEFA_LOCK},
                                         store=os.path.join(ROOT, 'tools', '.regen_last.json'))
     return REGEN
 _loaded = {}  # module → date du fichier au chargement

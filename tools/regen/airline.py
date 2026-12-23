@@ -7,7 +7,8 @@ le résultat le dit, `fleet: 'empty'`), et data/airline/index.json (`{ schema: 1
 settings.json (et map_profiles.json) restent en place comme copie jusqu'au cycle suivant. Aucun fichier existant n'est écrasé (dit dans `conflicts`). À blanc par défaut :
 le plan dit les fichiers et leur taille, jamais un chemin complet ; la migration réelle écrit chaque fichier par un .tmp puis un remplacement.
 
-Résultat : { ok, dry, code, proposed, name, files: [{ name, bytes }], conflicts: [{ name, why }], fleet: 'empty', index: 'created' | 'updated' | 'unchanged', reason? }.
+Résultat : { ok, dry, code, proposed, name, files: [{ name, bytes }], conflicts: [{ name, why }], fleet: 'empty', index: 'created' | 'updated' | 'unchanged', site: 'confirmed' | 'none', reason? }.
+`site` : 'confirmed' quand la migration RÉELLE a reporté l'hôte que le geste de ce poste avait confirmé pour `default` vers le code neuf (company_site.carry : même hôte exact, jamais d'écrasement, rien lu au réseau), 'none' sinon (le geste « Relire maintenant » le confirmera).
 `reason` : 'no-source' (pas de settings.json lisible), 'bad-code' (code refusé), 'exists' (le dossier de la compagnie a déjà un settings.json : rien n'est écrit), 'failed'."""
 import json
 import os
@@ -18,6 +19,7 @@ import unicodedata
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
+import company_site  # noqa: E402  (code_fault : le code est un nom de dossier ; carry : le report de l'hôte confirmé)
 import data_sync  # noqa: E402  (data_path : un chemin sous data/, jamais ailleurs)
 
 CODE = re.compile(r'[a-z0-9]{2,8}')
@@ -32,7 +34,7 @@ def check_migrate(a):
     if not isinstance(a, dict) or not set(a) <= {'dry', 'code'}:
         return None
     dry, code = a.get('dry', True), a.get('code')
-    if not isinstance(dry, bool) or not (code is None or isinstance(code, str) and CODE.fullmatch(code)):
+    if not isinstance(dry, bool) or not (code is None or isinstance(code, str) and CODE.fullmatch(code) and code != 'default' and not company_site.code_fault(code)):      # `default` reste à la racine de airline/ ; un nom réservé ou `perso` n'est pas un dossier de compagnie : refusé avant tout
         return None
     return {'dry': dry, 'code': code}
 
@@ -75,14 +77,14 @@ def migrate(job, args, ctx):
     """Verbe airline/migrate (voir l'en-tête). À blanc : le plan seul ; réel : les copies, la flotte vide et l'index."""
     data, dry = ctx['data'], args['dry']
     src_raw, src = _read(data_sync.data_path(data, 'airline/settings.json') or '')
-    res = {'ok': False, 'dry': dry, 'code': '', 'proposed': '', 'name': '', 'files': [], 'conflicts': [], 'fleet': 'empty', 'index': 'unchanged'}
+    res = {'ok': False, 'dry': dry, 'code': '', 'proposed': '', 'name': '', 'files': [], 'conflicts': [], 'fleet': 'empty', 'index': 'unchanged', 'site': 'none'}
     if not isinstance(src, dict):
         return {**res, 'reason': 'no-source'}
     name = str(src.get('name') or '')[:80]
     proposed = propose(name)
     code = args.get('code') or proposed
     res.update(name=name, proposed=proposed, code=code or '')
-    if not code or not CODE.fullmatch(code):
+    if not code or not CODE.fullmatch(code) or code == 'default' or company_site.code_fault(code):
         return {**res, 'reason': 'bad-code'}
     base = f'airline/{code}'
     dest = lambda leaf: data_sync.data_path(data, f'{base}/{leaf}')
@@ -121,6 +123,8 @@ def migrate(job, args, ctx):
             res['conflicts'].append({'name': 'index.json', 'why': 'full'})
     except OSError:
         return {**res, 'reason': 'failed'}
+    if any(n == 'settings.json' for n, _ in plan) and not getattr(job, 'auto', False):      # la compagnie est NEUVE (le réglage vient d'être copié) et le geste est celui du pilote (jamais un lancement d'office)
+        res['site'] = company_site.carry(ctx.get('defa_state'), data, code, ctx.get('defa_lock')) or 'none'
     job.log(f'compagnie {code} : {len(plan)} fichier(s) copiés ou créés')
     return {**res, 'ok': not res['conflicts'], **({'reason': 'partial'} if res['conflicts'] else {})}
 

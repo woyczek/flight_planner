@@ -14,6 +14,11 @@ l'ergonome, 23 déc. 2026) :
   · l'ÉTAT de la lecture (la tentative du jour, les pages lues : `companies[code]` de tools/.defa_site.json) et les FICHIERS produits (`aircraft_fleet.js`, `defa_reference.js` : `company` et `host` dans leur META) DISENT de quelle
     compagnie et de quel hôte ils viennent ; ceux d'une autre compagnie, d'un autre hôte, ou d'avant les compagnies se lisent comme absents (« jamais »), sans rien effacer : le fichier qu'une lecture remplace est mis de côté (`.kept`) ; sauf l'ADOPTION : l'ancien fichier et l'ancien état sans marque sont ceux de la compagnie quand elle est seule
     sur le poste et que rien ne dit le contraire (`alone`), la marque est alors posée et rien d'autre ne change ;
+  · le RANGEMENT : les fichiers produits sont UN DOSSIER PAR COMPAGNIE, `references/<code>/` (`produced`) ; `default` garde l'adresse que chargent les pages (`references/aircraft_fleet.js`, comme `airline/settings.json` est son réglage). `references/` n'est pas dans
+    POOL (data_sync) : ces dossiers restent sur le poste, jamais au dépôt des autres compagnies. Changer de compagnie ne déplace donc rien et ne met rien de côté (`.kept`) : seul un fichier qui n'est pas celui de la case de la compagnie (un ancien sans marque quand
+    plusieurs compagnies sont réglées, un autre hôte) est mis de côté, et la borne atteinte REFUSE la lecture AVANT d'avoir rien déplacé (`room`, `refused: 'kept-full'`) : la lecture d'une compagnie dont les fichiers sont les siens n'est jamais refusée ;
+  · `airline/migrate` (tools/regen/airline.py) COPIE le réglage de `default` vers `airline/<code>/` : l'ancien reste. Un réglage qui dit le MÊME site public et le MÊME nom que celui de `default` est LA MÊME compagnie (`same`, un fait lu) : elle n'est pas comptée deux fois
+    (`alone`), reprend l'enregistrement de `default` (`state`) et adopte ses fichiers (copiés dans son dossier, marque posée, l'ancien reste : `settle`). L'hôte CONFIRMÉ, lui, n'est jamais déduit à la lecture : le geste de migration seul le reporte (`carry`) ;
   · https seul, l'hôte exact (net_hosts.host_of : ni identifiant, ni fragment, ni port autre que 443, ni nom internationalisé) ;
   · une adresse locale ou privée est refusée, d'après sa FORME : la boucle locale, le réseau privé, le lien local, l'adresse unique locale, un nom sans point,
     un nom de réseau local (.local, .lan, .internal…), une adresse écrite en chiffres autrement qu'en notation pointée (2130706433, 0x7f.0.0.1) ;
@@ -81,6 +86,33 @@ def rel(code):
     return '' if code_fault(code) else 'airline/settings.json' if code == 'default' else f'airline/{code}/settings.json'
 
 
+FILES = ('aircraft_fleet.js', 'defa_reference.js')      # les fichiers que le lanceur produit pour une compagnie (le troisième, aircraft_personal.js, n'est celui d'aucune)
+
+
+def produced(data, code, name):
+    """Le chemin d'un fichier produit : `data/references/<name>` pour `default` (l'adresse que les pages chargent, et le dossier de la compagnie unique d'avant) et pour `code` None (un fichier qui n'est d'aucune compagnie), `data/references/<code>/<name>` pour une autre compagnie.
+    Construit APRÈS la validation du code (`code_fault`) et d'un nom sans séparateur : '' (aucun chemin) sinon. `references/` n'est pas dans POOL (data_sync) : rien de ce dossier ne part au dépôt des autres compagnies."""
+    if not data or os.path.basename(str(name)) != name or not name or (code is not None and code_fault(code)):
+        return ''
+    return os.path.join(data, 'references', *(() if code in (None, 'default') else (code,)), name)
+
+
+def _setting(data, code):
+    """(hôte public du site, nom) du réglage de la compagnie `code` (airline/settings.json, airline/<code>/settings.json), None s'il manque ou si le site n'est pas public : le fait lu qui dit de quelle compagnie il s'agit."""
+    path = rel(code)
+    doc = safe_json.read(os.path.join(data, *path.split('/')), MAX_SETTINGS)[0] if path and data else None
+    host = (urllib.parse.urlsplit(str(doc.get('site') or '').strip()).hostname or '').lower() if isinstance(doc, dict) else ''
+    name = ' '.join(str(doc.get('name') or '').split()).casefold() if isinstance(doc, dict) else ''
+    return (host, name) if name and public(host) else None
+
+
+def same(data, code):
+    """Vrai quand le réglage de `code` est la COPIE de celui de `default` (`airline/migrate` : l'ancien settings.json reste en place) : un site public, et un nom, identiques, dans les deux réglages lus. Un fait lu, jamais une supposition : un réglage qui diffère par l'un ou
+    l'autre est une autre compagnie (les fichiers de l'une se lisent « jamais » pour l'autre). `default` n'est pas la copie de lui-même."""
+    mine = _setting(data, code) if code != 'default' else None
+    return mine is not None and mine == _setting(data, 'default')
+
+
 def confirmed(state):
     """`confirmed_host` de l'état : { code : hôte } ; vide si l'état n'en a pas (ou en a une forme ancienne)."""
     c = state.get('confirmed_host')
@@ -94,6 +126,7 @@ def alone(data, raw, code, host):
     (sans marque) par la compagnie : dans tous les autres cas ils se lisent comme absents. Les hôtes que gardent l'ancien état (l'adresse de ses pages) et les fichiers produits (leur META : une compagnie ou un hôte autre que ceux d'aujourd'hui) sont ceux d'aujourd'hui."""
     if code_fault(code) or not host or not data:
         return False
+    one = lambda c: 'default' if same(data, c) else c      # la copie que `airline/migrate` a faite de `default` est la même compagnie : comptée une fois
     known = {code, *(raw['companies'] if isinstance(raw.get('companies'), dict) else {}), *confirmed(raw)}
     try:
         root = os.path.join(data, 'airline')
@@ -104,16 +137,16 @@ def alone(data, raw, code, host):
         pass
     try:
         refs = os.path.join(data, 'references')
-        kept = any(n.endswith('.kept') for n in os.listdir(refs))
-        for name in ('aircraft_fleet.js', 'defa_reference.js'):      # ce que disent les fichiers produits : l'entête seule (le META y est), jamais un lien suivi
+        kept = any(n.endswith('.kept') or (not code_fault(n) and os.path.isdir(os.path.join(refs, n)) and any(m.endswith('.kept') for m in os.listdir(os.path.join(refs, n)))) for n in os.listdir(refs))      # une copie mise de côté, ici ou dans un dossier de compagnie
+        for name in FILES:      # ce que disent les fichiers produits : l'entête seule (le META y est), jamais un lien suivi
             if os.path.isfile(os.path.join(refs, name)) and not os.path.islink(os.path.join(refs, name)):
                 with open(os.path.join(refs, name), encoding='utf-8', errors='replace') as f:
                     who, at = owner(f.read(16384))
-                kept = kept or who not in ('', code) or at not in ('', host)
+                kept = kept or (who != '' and one(who) != one(code)) or at not in ('', host)
     except OSError:
         kept = True      # ce qui ne se lit pas ne prouve rien : pas d'adoption
     seen = [urllib.parse.urlsplit(str(p.get('url') or '')).hostname for p in (raw['pages'] if isinstance(raw.get('pages'), dict) else {}).values() if isinstance(p, dict)]      # l'hôte d'où l'ancien état a lu
-    return known == {code} and not kept and confirmed(raw).get(code, host) == host and all(h in (None, host) for h in seen)
+    return {one(c) for c in known} == {one(code)} and not kept and confirmed(raw).get(code, host) == host and all(h in (None, host) for h in seen)
 
 
 def state(raw, code, host, data=''):
@@ -128,6 +161,9 @@ def state(raw, code, host, data=''):
     one = alone(data, raw, code, host)
     mine = isinstance(rec, dict) and bool(host) and rec.get('company') == code and rec.get('host') == host
     old = raw.get('pages') if isinstance(raw.get('pages'), dict) else {}
+    peer = same(data, code) and isinstance(recs.get('default'), dict) and recs['default'].get('company') == 'default' and recs['default'].get('host') == host
+    if not mine and rec is None and peer:
+        rec, mine = recs['default'], True      # la copie de `default` (`same`) reprend son enregistrement : la même compagnie, le même site ; la marque de la copie est posée à l'enregistrement suivant
     if not mine and rec is None and one and (raw.get('last') or old):
         rec, mine = {'last': raw.get('last'), 'pages': old}, True      # l'adoption de l'ancien état : un fait lu, la marque est posée à l'enregistrement suivant
     return {'auto': raw.get('auto', True), 'last': str(rec.get('last') or '') if mine else '', 'pages': dict(rec['pages']) if mine and isinstance(rec.get('pages'), dict) else {},
@@ -210,12 +246,23 @@ def _plain(path):
         return f.read(KEPT_BYTES + 1)
 
 
-def keep(path, code, host, alone=False):
+class Full(OSError):
+    """La borne des copies mises de côté est atteinte (KEPT_MAX) : rien n'est copié, rien n'est remplacé."""
+
+
+def _stamped(text, code, host):
+    """Le texte d'un fichier produit avec la marque (compagnie, hôte) posée dans son META et RIEN d'autre ; None si le fichier n'a pas de META lisible (la marque ne peut pas être posée)."""
+    m = re.search(r'const META = (\{[^\n]*\});', text)
+    meta = safe_json.loads(m.group(1))[0] if m else None
+    return text[:m.start(1)] + json.dumps({**meta, 'company': code, 'host': host}, ensure_ascii=False, separators=(',', ':')) + text[m.end(1):] if isinstance(meta, dict) else None
+
+
+def keep(path, code, host, alone=False, dry=False):
     """Avant qu'une lecture ne remplace un fichier produit, ce qu'il faut en faire. Un fichier absent, ou celui de `code` à `host`, est laissé. Un fichier SANS marque (ancien) que la compagnie ADOPTE (`alone` : elle est
     seule sur ce poste et rien ne dit le contraire, `company_site.alone` ; son hôte, s'il le garde, est celui d'aujourd'hui) reçoit sa marque, dans son META, et RIEN d'autre : ni les lignes ni les dates ne changent, aucune
     copie. Tout autre fichier (celui d'une autre compagnie, d'un autre hôte, un ancien dans un autre cas) est mis de côté, à côté, avant d'être refait : `<fichier>.<compagnie ou legacy>.kept`, puis `.2.kept` … `.9.kept` quand
     le contenu diffère de ce qui y est déjà (une copie n'écrase jamais l'autre ; un contenu identique ne crée rien) ; rend alors 'reread' (le code fermé de la note de l'écran), sinon ''. Jamais un lien suivi : OSError
-    (la page n'est alors pas lue, le fichier n'est pas remplacé) pour un lien, ce qui n'est pas un fichier ordinaire, ou la dixième copie ; la copie passe par `_put`."""
+    (la page n'est alors pas lue, le fichier n'est pas remplacé) pour un lien, ce qui n'est pas un fichier ordinaire, ou la dixième copie (`Full`) ; la copie passe par `_put`. `dry` : tout est jugé, rien n'est écrit (`room`)."""
     raw = _plain(path)
     if raw is None:
         return ''
@@ -223,10 +270,9 @@ def keep(path, code, host, alone=False):
     if owned(text, code, host):
         return ''
     who, at = owner(text)
-    m = re.search(r'const META = (\{[^\n]*\});', text)
-    meta = safe_json.loads(m.group(1))[0] if m else None
-    if alone and not who and at in ('', host) and isinstance(meta, dict):
-        if not _put(path, (text[:m.start(1)] + json.dumps({**meta, 'company': code, 'host': host}, ensure_ascii=False, separators=(',', ':')) + text[m.end(1):]).encode('utf-8')):
+    mark = _stamped(text, code, host) if alone and not who and at in ('', host) else None
+    if mark is not None:
+        if not dry and not _put(path, mark.encode('utf-8')):
             raise OSError('stamp')
         return ''
     base = path + '.' + (who if re.fullmatch(r'[a-z0-9]{2,8}', who) else 'legacy')
@@ -234,12 +280,82 @@ def keep(path, code, host, alone=False):
         dest = base + ('.kept' if n == 1 else f'.{n}.kept')
         have = _plain(dest)
         if have is None:
-            if not _put(dest, raw):
+            if not dry and not _put(dest, raw):
                 raise OSError('copy')
             return 'reread'
         if have == raw:
             return 'reread'
-    raise OSError('too many copies')
+    raise Full('too many copies')
+
+
+def carry(path, data, code, lock=None):
+    """Le report de l'hôte confirmé de `default` vers la compagnie NEUVE `code` que `airline/migrate` vient de créer (appelé par ce verbe seul, dans son geste, jamais d'office) : 'confirmed' ou ''. Rien n'est reporté sauf si (1) l'hôte du site COPIÉ dans
+    airline/<code>/settings.json, normalisé comme `accept` (minuscules, IDNA), est EXACTEMENT l'hôte que le geste de ce poste a confirmé pour `default` ; (2) `code` n'a pas déjà d'hôte confirmé (jamais d'écrasement) et est un code permis (`code_fault`,
+    jamais `default`) ; (3) l'hôte est public ; (4) l'écriture se fait sous `lock` (le verrou de la lecture du site) et SAVE_LOCK, par `_put` (un fichier temporaire puis `os.replace`). Rien n'est lu au réseau : un site venu d'un autre pilote par la synchronisation n'est
+    jamais l'hôte confirmé, seul ce report ou un geste le devient. `path` : tools/.defa_site.json."""
+    doc = safe_json.read(os.path.join(data, *rel(code).split('/')), MAX_SETTINGS)[0] if data and code != 'default' and rel(code) else None
+    got = accept({'site': str(doc.get('site') or ''), 'author': 'SOG'}) if isinstance(doc, dict) else ('', '', '', 'invalid', '')      # la même forme que le verbe qui écrit le site : https, hôte exact, minuscules, IDNA, public
+    host = '' if got[3] else got[1]
+    if not host or not path or (lock is not None and not lock.acquire(timeout=5)):
+        return ''
+    try:
+        with SAVE_LOCK:
+            raw = safe_json.load(path, MAX_SETTINGS, {})
+            raw = raw if isinstance(raw, dict) else {}
+            known = confirmed(raw)
+            if code in known or known.get('default') != host or not public(host):
+                return ''
+            return 'confirmed' if _put(path, json.dumps({**raw, 'confirmed_host': {**known, code: host}}, ensure_ascii=False, indent=1).encode('utf-8')) else ''
+    finally:
+        if lock is not None:
+            lock.release()
+
+
+def room(data, code, host, alone=False):
+    """'' quand la lecture pour `code` peut avoir lieu, 'kept-full' (le code fermé de la réponse : `refused`) quand elle devrait mettre de côté un fichier de plus et que la borne est atteinte : jugé AVANT d'avoir rien déplacé, copié, écrit
+    ou demandé au site, le poste reste octet pour octet ce qu'il était. Une compagnie dont les fichiers sont les siens (ou absents) n'a rien à mettre de côté : sa lecture n'est jamais refusée. Un lien ou un fichier qui n'en est pas un n'est pas
+    jugé ici (`settle` le refuse, page par page)."""
+    for name in FILES:
+        path = produced(data, code, name)
+        try:
+            if path:
+                keep(path, code, host, alone, dry=True)
+        except Full:
+            return 'kept-full'
+        except (OSError, ValueError):
+            pass
+    return ''
+
+
+def _adopt(legacy, dest, code, host):
+    """L'ancien fichier de `references/` (sans marque, ou marqué de cette compagnie ou de `default` dont elle est la copie : `alone` l'a jugé) COPIÉ dans le dossier de `code` avec la marque de `code`, rien d'autre ne change ; l'ancien reste où il est (aucune
+    suppression). Rien n'est fait pour un lien, ce qui n'est pas un fichier ordinaire, un fichier d'un autre hôte, ou sans META lisible : la case de `code` reste alors vide, et la lecture la remplit."""
+    try:
+        raw = _plain(legacy)
+        text = raw.decode('utf-8') if raw is not None else ''
+    except (OSError, ValueError):
+        return
+    mark = _stamped(text, code, host) if text and owner(text)[1] in ('', host) else None
+    if mark is not None and not _put(dest, mark.encode('utf-8')):
+        raise OSError('adopt')
+
+
+def settle(data, code, host, name, alone=False, s=None):
+    """Le chemin du fichier produit `name` de la compagnie `code`, prêt à être refait : son dossier est créé (jamais un lien suivi : un lien, ou un fichier à la place du dossier, est refusé, OSError) ; la case vide d'une compagnie SEULE (`alone`) reçoit l'ancien
+    fichier de `references/` adopté (`_adopt`) ; puis `keep` met de côté ce qui n'est pas le fichier de la compagnie (`s['note']` = 'reread' une fois, la note de l'écran). OSError (code refusé, lien, copie impossible) : la page n'est pas lue."""
+    dest = produced(data, code, name)
+    if not dest:
+        raise OSError('code')
+    if code != 'default':
+        if os.path.islink(os.path.dirname(dest)):
+            raise OSError('link')
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if alone and not os.path.lexists(dest):
+            _adopt(produced(data, 'default', name), dest, code, host)
+    note = keep(dest, code, host, alone)
+    if s is not None:
+        s['note'] = note or s.get('note', '')
+    return dest
 
 
 def gate(state, setting, force, code='default'):

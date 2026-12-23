@@ -33,21 +33,45 @@
     }
   };
   /** Appel au lanceur (/__setup/defa-site) : GET sans corps (état), POST avec corps JSON (passe, réglage) ; renvoie la
-   *  réponse JSON, null si le lanceur est absent ou en erreur. */
-  const api = body => fetch(new URL('/__setup/defa-site', location.origin), {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      'X-SOG-Setup': '1',
-      'Content-Type': 'application/json'
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: 'no-store'
-  }).then(r => r.ok ? r.json() : null).catch(() => null);
+   *  réponse JSON, null si le lanceur est absent ou en erreur. `code` : la compagnie que l'appelant demande (le cadre V3 la connaît, les pages V2
+   *  non : elles n'en envoient aucun, le lanceur lit alors `default`) ; envoyée telle quelle, le lanceur la valide (`code_fault`), la page n'invente rien. */
+  const api = (body, code) => {
+    const url = new URL('/__setup/defa-site', location.origin);
+    if (code && !body) url.searchParams.set('code', code);
+    return fetch(url, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'X-SOG-Setup': '1',
+        'Content-Type': 'application/json'
+      },
+      body: body ? JSON.stringify(code ? {
+        ...body,
+        code
+      } : body) : undefined,
+      cache: 'no-store'
+    }).then(r => r.ok ? r.json() : null).catch(() => null);
+  };
   /** Première ligne du compte rendu d'un script (les comptes : appareils, vols, pilotes). */
   const last = r => String(r?.message || '').trim().split('\n')[0];
 
   /** Notifications d'une passe : pages mises à jour, échecs, version du navigateur qui masque un fichier. */
   function report(s) {
+    // `refused` (code fermé du lanceur : 'kept-full') : la lecture n'a pas eu lieu, rien n'a été touché sur le poste (trop d'anciens fichiers gardés : ce cas ne devrait pas arriver) ; jamais un chemin. La queue « Signalez-le… » n'est dite que si
+    // le bouton « Signaler » de l'en-tête du cadre (frame/app.js, `fSignal`, montré pendant les préversions) est dans la page ET montré à l'instant de la notification : un fait lu ici, les pages hors du cadre n'ont pas ce bouton
+    if (s?.refused === 'kept-full') {
+      const signal = document.getElementById('fSignal');
+      notify(t([
+        'Flotte et journal non relus sur le site de la compagnie : trop d’anciens fichiers sont gardés sur ce poste. Rien n’a été modifié.',
+        'Fleet and flight log not read again from the company’s website: too many old files are kept on this computer. Nothing has been modified.',
+        'Flotte und Flugbuch wurden nicht neu von der Website der Fluggesellschaft gelesen: Auf diesem Rechner sind zu viele alte Dateien aufbewahrt. Nichts wurde geändert.',
+        'Flota y diario no releídos desde el sitio de la aerolínea: se conservan demasiados archivos antiguos en este equipo. No se ha modificado nada.'
+      ]) + (signal && !signal.hidden ? ' ' + t([
+        'Signalez-le par le bouton « Signaler un problème ou une demande », en haut de l’écran : cela ne devrait pas arriver.',
+        'Report it with the button “Report a problem or make a request”, at the top of the screen: this should not happen.',
+        'Melden Sie es mit der Schaltfläche „Ein Problem melden oder einen Wunsch äußern“ oben auf dem Bildschirm: Das sollte nicht vorkommen.',
+        'Comuníquelo con el botón «Informar de un problema o hacer una petición», en la parte superior de la pantalla: no debería ocurrir.'
+      ]) : ''), 'err');
+    }
     if (!s?.ran) return;
     const all = Object.entries(s.pages || {}).filter(([p]) => PAGES[p]),
       ok = all.filter(([, r]) => r.ok),
@@ -134,14 +158,15 @@
   /** Une passe (force : même déjà faite aujourd'hui ou réglage coupé) ; état du lanceur, null sans lanceur. */
   async function refresh({
     force = false,
-    auto = false
+    auto = false,
+    code
   } = {}) {
     const s = await api({
       refresh: true,
       force,
       auto,
       pages: pageUrls()
-    });
+    }, code);
     report(s);
     return s;
   }
@@ -158,7 +183,9 @@
   } catch {}
   window.DefaSite = {
     PAGES,
-    status: () => api(),
+    status: ({
+      code
+    } = {}) => api(undefined, code),
     refresh,
     active,
     sentence,
