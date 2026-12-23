@@ -90,7 +90,14 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-row>.mp-fl-open{flex:1 1 0;min-width:0;align-self:stretch;display:flex;align-items:center;color:var(--sog-accent);text-decoration:none}
 /* SOG-0903 : la ligne de la carte que le lanceur garde, sous son titre */
 [data-module="maps"] .mp-fl-kept{flex:0 0 100%;order:9;box-sizing:border-box;padding:0 0 6px;font-size:12px;color:var(--sog-muted)}
-[data-module="maps"] .mp-fl-row .mp-fl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="maps"] .mp-fl-row .mp-fl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} /* un titre d'une pièce ; celui d'une feuille est en deux morceaux (.mp-sn) */
+/* le libellé d'une feuille (chart_overlay.js sheetLabelHtml, l'ergonome, 23 déc. 2026) : ce que c'est (a), puis quelle feuille (b) ; b passe à la ligne ENTIER quand les
+   deux ne tiennent pas, seul a se coupe. Le « · » de b est dans sa marge de gauche : en tête de ligne, la boîte décalée (mp-sn-i) le pousse hors de mp-sn, qui le cache */
+[data-module="maps"] .mp-sn{display:block;min-width:0;overflow:hidden}
+[data-module="maps"] .mp-sn-i{display:flex;flex-wrap:wrap;margin-left:-.8em}
+[data-module="maps"] .mp-sn-a{flex:0 1 auto;min-width:0;padding-left:.8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="maps"] .mp-sn-b{flex:none;padding-left:.8em;white-space:nowrap}
+[data-module="maps"] .mp-sn-d{display:inline-block;width:.8em;margin-left:-.8em;text-align:center}
 /* SOG-0850 : la section « Cartes » de la fiche d'un terrain (la maquette validée) : l'intitulé de piste d'un pli de plus de sept cartes, les lignes « non calées » et « pas encore lues », l'intertitre « Points de report VFR » */
 [data-module="maps"] .mp-fl-charts>li.mp-fl-rwy{display:block;padding:10px 10px 2px;border-bottom:1px solid var(--sog-border);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted)}
 [data-module="maps"] .mp-ad-charts{margin-top:6px}
@@ -110,10 +117,10 @@ export const STYLE = `
 [data-module="maps"] .mp-lay-op{gap:8px;padding:0 12px 0 0;border-top:1px solid var(--sog-border);font-weight:600}
 [data-module="maps"] .mp-lay-op input{flex:1 1 auto;min-width:96px;height:var(--sog-touch,44px);margin:0;cursor:pointer}
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
-/* le titre (un bouton : il amène la vue sur la carte) : ce qui distingue la carte d'abord, entier ; le nom ensuite, que la coupe mange ; les marques sur une ligne quand elles tiennent */
+/* le titre (un bouton : il amène la vue sur la carte) : le libellé de la feuille en deux morceaux (.mp-sn) — le terrain et le genre en gras, le nom en maigre ; les marques sur une ligne quand elles tiennent */
 [data-module="maps"] .mp-lay-t{display:flex;align-items:baseline;gap:0 6px;max-width:100%;min-width:0;min-height:var(--sog-touch,44px);padding:0;font:inherit;font-weight:600;color:inherit;background:none;border:0;text-align:left;cursor:pointer}
-[data-module="maps"] .mp-lay-k{flex:none;white-space:nowrap}
-[data-module="maps"] .mp-lay-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+[data-module="maps"] .mp-lay-k{white-space:nowrap}
+[data-module="maps"] .mp-lay-n{font-weight:400}
 [data-module="maps"] .mp-lay-t>span{align-self:center}
 [data-module="maps"] .mp-lay-m{display:flex;flex-wrap:wrap;gap:4px 8px;min-width:0}
 [data-module="maps"] a.mp-lay-auto{position:relative;text-decoration:underline;text-underline-offset:2px}

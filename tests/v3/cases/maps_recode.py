@@ -9409,7 +9409,7 @@ def d384(c):
     c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
     c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('LFRS · SID') }}", timeout=20000, what='the SID laid in its place')
     m = c.js(_D384_LAID)
-    c.eq([m['chip'], m['n'], c.js(_D384_ROWS)], [['LFRS · SID SID RWY 21 — LUGEN 1A, carte inventée', '×'], 1,
+    c.eq([m['chip'], m['n'], c.js(_D384_ROWS)], [['LFRS · SID · SID RWY 21 — LUGEN 1A, carte inventée', '×'], 1,  # « terrain · genre · nom » (the ergonomist, 23 Dec 2026, K2753)
          [['VAC', 'Superposer', 'false'], ['ADC', None, None], ['APDC', None, None], ['SID', 'Retirer', 'true']]],
          'one chart at a time: the SID replaces the VAC (a current native calage: no mark)', what='replaced')
     # « × » of the chip, then « Retirer » of the row, take it away
@@ -21659,11 +21659,23 @@ _K2753_SET = r"""([a, b]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'h
   A.chartOriginal = async (s, n) => { window.__k2753.push(n); return new Promise(() => {}) };
   S.adCharts = null; S.laid = null; S.adChartsUp = null;
   return true }"""
-# the chip: its whole text, and whether its END is readable — the last part of its title not cut (no ellipsis) and left of « × »
-_K2753_CHIP = r"""() => { const t = document.querySelector('.mp-lay-chip .mp-lay-t'), x = document.querySelector('.mp-lay-chip [data-lay-off]');
-  if (!t) return null;
-  const last = [...t.children].at(-1), r = last.getBoundingClientRect();
-  return { text: t.textContent.replace(/\s+/g, ' ').trim(), end: last.textContent.trim(), whole: last.scrollWidth <= last.clientWidth + 1 && r.right <= x.getBoundingClientRect().left + 1 } }"""
+# a sheet label (the chip or a row of the list), read without knowing its markup: `text` its words; `lines` the lines it takes; for a string `tail` (what tells
+# the sheet apart) and `name`: 'whole' when every glyph lies inside every clipping box of the label (and left of « × ») on ONE line, 'cut' when some glyph is out (an
+# ellipsis, a box too narrow), 'broken' over two lines, 'absent'; `h` the height of the chip (the row for the list)
+_K2753_LABEL = r"""([sel, tail, name]) => { const root = document.querySelector(sel); if (!root) return null;
+  const top = root.closest('.mp-lay-chip, .mp-fl-row'), x = top.querySelector('[data-lay-off]');
+  // the clip of a text: every box between it and the chip (the row) that hides what overflows, and « × »
+  const clip = n => { let L = -1e9, R = x ? x.getBoundingClientRect().left : 1e9;
+    for (let e = n.parentElement; e && e !== top.parentElement; e = e.parentElement) if (getComputedStyle(e).overflowX !== 'visible') { const r = e.getBoundingClientRect(); L = Math.max(L, r.left); R = Math.min(R, r.right) }
+    return [L, R] };
+  const find = str => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const i = n.data.indexOf(str); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + str.length); return g } } return null };
+  const rows = rs => { const t = rs.map(r => r.top).sort((a, b) => a - b); return t.filter((v, i) => !i || v - t[i - 1] > 6).length };
+  const seen = str => { const g = str && find(str); if (!g) return 'absent'; const rs = [...g.getClientRects()].filter(r => r.width > 0), [L, R] = clip(g.startContainer);
+    return !rs.length || rs.some(r => r.left < L - 1 || r.right > R + 1) ? 'cut' : rows(rs) > 1 ? 'broken' : 'whole' };
+  const all = document.createRange(); all.selectNodeContents(root);
+  const [L, R] = clip(root.firstChild || root);
+  return { text: root.textContent.replace(/\s+/g, ' ').trim(), lines: rows([...all.getClientRects()].filter(r => r.width > 2 && r.right > L + 2 && r.left < R - 2)),
+    tail: seen(tail), name: seen(name), h: Math.round(top.getBoundingClientRect().height) } }"""
 _K2753_WORDS = {'fr': ('page', 'plan du terrain'), 'en': ('page', 'aerodrome plan'), 'de': ('Seite', 'Flugplatzplan'), 'es': ('página', 'plano del aeródromo')}
 
 
@@ -21689,15 +21701,41 @@ def k2753(c):
     c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
     c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='page 2 laid')
     c.wait(300)
-    c.eq(c.js(_K2753_CHIP), {'text': f'LFXC · VAC · {pg} 2', 'end': f'LFXC · VAC · {pg} 2', 'whole': True},
-         'page 2 of a VAC: the aerodrome, the kind, the page — whole (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
-    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}.png')
+    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2', 'LFXC · VAC'])
+    c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · VAC · {pg} 2', 1, 'whole', 'whole'],
+         'page 2 of a VAC: the aerodrome, the kind, the page, on ONE line (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
+    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v2.png')
     c.tap(f'[data-ad-charts] [data-lay="{b}:1:plan"]')
     c.until("() => window.__k2753.length === 2", timeout=8000, what='the plan laid')
     c.wait(300)
-    got = c.js(_K2753_CHIP)
-    c.eq([got['text'].startswith('LFXC · VAC Atterrissage à vue'), got['end'], got['whole']], [True, f'· {plan}', True],
-         'the plan of a sheet with a long title: the title kept and cut if it must, its end « plan du terrain » whole and readable', what=str(got))
+    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', plan, 'Atterrissage à vue'])
+    c.eq([got['text'].startswith('LFXC · VAC · Atterrissage à vue'), got['text'].endswith(f' · {plan}'), got['lines'], got['tail'], got['name']], [True, True, 2, 'whole', 'whole'],
+         'the plan of a sheet with a long title: what it is on the first line (its long title cut at its END if it must), « plan du terrain » whole on the second', what=str(got))
+    # 3. an approach whose page 2 carries two drawings (K2752's): the NAME is what tells a procedure apart, never cut away; the row and the chip
+    v = hashlib.sha256(b'k2753-c').hexdigest()
+    c.js(_K2752_SET, [v, {'p1': False, 'overlay': False, 'order': False}])
+    c.js(_K2752_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its approach read')
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details:has([data-lay])'); if (d && !d.open) d.querySelector(':scope > summary').click(); return true }")
+    c.until("() => document.querySelectorAll('[data-ad-charts] details[open] [data-lay]').length === 2", timeout=5000, what='the two rows of the approach')
+    c.wait(300)
+    row = lambda k, t: c.js(_K2753_LABEL, [f'[data-ad-charts] .mp-fl-row:has([data-lay="{v}:{k}"]) .mp-fl-open', t, 'RNP RWY 05'])
+    got = [row('2', f'{pg} 2'), row('2:plan', f'{pg} 2 · {plan}')]
+    c.eq([[g['text'].endswith(t), g['lines'] <= 2, g['tail'], g['name']] for g, t in zip(got, (f' · {pg} 2', f' · {pg} 2 · {plan}'))],
+         [[True, True, 'whole', 'whole']] * 2, 'the two rows: the name of the approach, then « page 2 · plan du terrain » WHOLE, on the next line when it must (red before: '
+         '« … · plan du terr… »)', what=str(got))
+    c.tap(f'[data-ad-charts] [data-lay="{v}:2:plan"]')
+    c.until(f"() => window.__mp.S.laid?.id === '{v}:2:plan' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='the plan of the approach laid')
+    c.wait(300)
+    # the name read whole at 390 in fr, en, de; in es « Aproximación RNP RWY 05 » is 6 px too long: the last resort of the rule, the ellipsis at the END of the name
+    # (« … RNP RWY… »), never the second part — said to the ergonomist (23 Dec 2026)
+    nm = 'RNP RWY' if c.lang == 'es' and c.width < 1000 else 'RNP RWY 05'
+    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2 · {plan}', nm])
+    c.eq([got['text'].startswith('LFXC · IAC · '), got['text'].endswith(f'RNP RWY 05 · {pg} 2 · {plan}'), got['lines'], got['tail'], got['name']],
+         [True, True, 2 if c.width < 1000 else 1, 'whole', 'whole'], 'the chip: « LFXC · IAC · <its name> », then « page 2 · plan du terrain » under it (one line '
+         'when they fit, at 1280), nothing cut (red before: the name reduced to '
+         '« A »)', what=str(got))
+    c.shot(f'K2753_chip_approach_plan_{c.lang}_{c.width}_v2.png')
     c.check_errors()
 
 
@@ -21758,6 +21796,29 @@ def k2752(c):
     c.tap('[data-ad-charts] details[open] [data-lay]')
     c.until("() => window.__k2752.length === 1", timeout=8000, what='laid')
     c.eq(c.js("() => { const L = window.__mp.S.laid; return [L.page, L.drawing, L.box] }"), [2, '', [100, 100, 500, 300]], 'page 2 laid in ITS frame, not the plan', what='laid')
+    # 3. for the eye (the ergonomist, 23 Dec 2026): ONE page of the approach carrying two drawings (page 2 and its plan, page 1 not calibrated, no key), the original
+    # drawn by the real pdf.js (the invented two-page PDF of K2714: page 2 blue with its yellow band) — the two rows, then each laid in turn with its chip
+    c.js("async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }")
+    c.eq(card({'p1': False, 'overlay': False, 'order': False}), ['2', '2:plan'], 'one page, two drawings: two rows', what='two drawings')
+    c.js("([b64]) => { window.__mp.S.ctx.aerodb.chartOriginal = async (s, n) => { window.__k2752.push(n); const bin = atob(b64), u = new Uint8Array(bin.length); "
+         "for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { ok: true, bytes: u.buffer } }; return true }", [base64.b64encode(_k2714_pdf()).decode()])
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details:has([data-lay])'); if (d && !d.open) d.querySelector(':scope > summary').click(); d?.scrollIntoView({ block: 'center' }); return true }")
+    c.until("() => document.querySelectorAll('[data-ad-charts] details[open] [data-lay]').length === 2", timeout=5000, what='the two rows shown')
+    c.wait(300)
+    c.shot(f'K2752_proc_fiche_{c.width}_v2.png')
+    hh = "() => Math.round(document.querySelector('.mp-lay-chip')?.getBoundingClientRect().height || 0)"
+    for n, key in ((1, f'{v}:2'), (2, f'{v}:2:plan')):
+        c.tap(f'[data-ad-charts] [data-lay="{key}"]')
+        c.until(f"() => window.__mp.S.laid?.id === '{key}' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what=f'sheet {n}: its chip')
+        h = [c.js(hh)]                            # at the gesture, the original still read
+        c.until(f"() => window.__mp.S.laid?.state === 'on'", timeout=20000, what=f'sheet {n} laid')
+        c.wait(1500)
+        h.append(c.js(hh))                        # drawn, the seconds after
+        c.tap('.mp-lay-chip [data-lay-go]')       # « Voir »: the pilot's gesture frames the sheet laid
+        c.wait(1000)
+        h.append(c.js(hh))
+        c.eq(len(set(h)), 1, f'sheet {n}: the height of the chip is set at the gesture, nothing jumps after (the ergonomist, 23 Dec 2026)', what=str(h))
+        c.shot(f'K2752_proc_pose{n}_{c.width}_v2.png')
     c.check_errors()
 
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)

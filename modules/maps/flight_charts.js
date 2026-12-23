@@ -57,6 +57,7 @@ import {
   overlaysOf,
   sheetTitle,
   sheetParts,
+  sheetLabelHtml,
   canLay,
   whyNot
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
@@ -935,7 +936,7 @@ export function rowHtml(r, said = false, rep = null) {
   const more = r.more ? `<li class="mp-fl-row" data-vac-more="${r.more.n}">${chartsAnchor(tt(plural(S.ctx?.lang?.() || 'fr', r.more.n, TX.flPagesUncal), {
     n: r.more.n
   }), r.more.at)}</li>` : '';
-  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>${more}`;
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${r.parts ? sheetLabelHtml(esc(r.parts.lead), r.parts.tail) : esc(r.title)}</span></a>${old}${lay}${keptLine}</li>${more}`;
 }
 
 /** Le geste de keptState sur la ligne d'une carte (l'ergonome, 19 déc. 2026 : un geste, une place — la ligne de la carte, pas celle du tour de piste) : « Réessayer » relit

@@ -208,6 +208,14 @@ export function sheetParts(title, l, alone, kind) {
   };
 }
 
+/** Le libellé d'une feuille à l'écran, en deux morceaux (l'ergonome, 23 déc. 2026) : `a`, CE QUE C'EST (du HTML déjà échappé : la pastille y met le terrain et le
+ *  genre, la liste le nom) ; `b`, QUELLE FEUILLE (« page 2 · plan du terrain », sheetParts tail). Une ligne quand ils tiennent ; sinon `b` passe à la ligne, ENTIER, et
+ *  les points de suspension ne mangent que `a`. La mise en page seule en décide (style.js .mp-sn), aucune mesure : la hauteur est celle du geste, rien ne saute
+ *  après. Le « · » qui les sépare tombe hors de la boîte quand `b` commence une ligne ; il est muet pour un lecteur d'écran (aria-hidden), qui lit les deux
+ *  morceaux l'un après l'autre. */
+export const sheetLabelHtml = (a, b) =>
+  `<span class="mp-sn"><span class="mp-sn-i"><span class="mp-sn-a">${a}</span>${b ? `<span class="mp-sn-b"><span class="mp-sn-d" aria-hidden="true"> · </span>${esc(b)}</span>` : ''}</span></span>`;
+
 /** Superposer est offert : AeroDB sait donner l'original (le poste, non appairé : chartPages l'a déjà dit en répondant « ok »). */
 export const canLay = () => typeof S?.ctx?.aerodb?.chartOriginal === 'function';
 
@@ -554,14 +562,13 @@ export function chipDraw() {
   }
   const marks =
     `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? chartsAnchor(tt(reserveOf(L)), { icao: L.icao, sha: L.sha256, page: L.page, drawing: L.drawing }, { cls: 'mp-lay-auto', data: 'data-lay-cal' }) : ''}`, // SOG-0961 : la marque EST le lien vers cette carte dans Maintenance › Cartes, pas un mot de plus ; le texte nu là où Cartes n'est pas atteignable
-    // le terrain, le genre, puis ce qui distingue la feuille (l'ergonome, 23 déc. 2026) : une VAC (VACH) sans titre propre tait les mots de son genre (« LFXC · VAC ·
-    // page 2 ») ; la fin (« page n », « plan du terrain ») ne se coupe jamais (mp-lay-k), seul le titre se coupe (mp-lay-n)
+    // ce que c'est : le terrain, le genre, le nom — que l'on tait quand il ne fait que redire le genre (une VAC sans titre propre : « LFXC · VAC ») ; puis quelle
+    // feuille (« page 2 · plan du terrain »), entière, à la ligne si elle ne tient pas (sheetLabelHtml, l'ergonome, 23 déc. 2026)
     P = L.parts,
     bare = !!P && P.generic && (L.kind === 'VAC' || L.kind === 'VACH'),
-    head = bare ? [L.head, P.tail].filter(Boolean).join(' · ') : L.head,
     name = bare ? '' : P ? P.lead : L.title,
-    tail = bare || !P?.tail ? '' : `· ${P.tail}`,
-    html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${head ? `<span class="mp-lay-k">${esc(head)}</span> ` : ''}${name ? `<span class="mp-lay-n">${esc(name)}</span>` : ''}${tail ? `<span class="mp-lay-k">${esc(tail)}</span>` : ''}</button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
+    what = [L.head ? `<span class="mp-lay-k">${esc(L.head)}</span>` : '', name ? `<span class="mp-lay-n">${esc(name)}</span>` : ''].filter(Boolean).join(' · '),
+    html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${sheetLabelHtml(what, P?.tail || '')}</button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
   const row = el.querySelector(':scope > .mp-lay-r');
   if (row.dataset.html !== html) {
