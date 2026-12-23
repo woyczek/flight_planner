@@ -4,9 +4,10 @@
 //     que la fiche montre à cet instant — la vue de la fiche (drawers_run.js sees : pilotView du lecteur), jamais le document lu ;
 //   · « Exporter le fichier de mission (YAML) », « Exporter le fichier de mission (Markdown) », au niveau 3 seulement : des fichiers
 //     que l'atelier RELIT ; ils donnent le fichier COMPLET (un fichier amputé qui a l'air d'une mission est un piège).
-// Une mission qui porte un champ découvert en vol (export.js IN_FLIGHT : les tiroirs) n'offre aucun fichier ; au niveau 3 c'est DIT
-// (« Cette mission à tiroirs n'est pas exportée : son contenu se découvre en vol. ») ; au niveau Courant rien n'est dit, la phrase
-// nommerait les tiroirs (SOG-0440). Échec fermé : une mission qui ne se lit pas compte « à tiroirs ». Les fichiers sont bâtis par
+// Une mission qui porte un champ découvert en vol (export.js IN_FLIGHT : les tiroirs) n'offre aucun FICHIER de mission ; au niveau 3
+// c'est DIT (« Le fichier de cette mission à tiroirs n'est pas exporté : son contenu se découvre en vol. ») ; au niveau Courant rien
+// n'est dit, la phrase nommerait les tiroirs (SOG-0440). Sa fiche en PDF reste offerte : bâtie depuis la vue, elle ne porte que ce
+// que la fiche montre (N386 : aucun mot d'un tiroir fermé). Échec fermé : une mission qui ne se lit pas compte « à tiroirs ». Les fichiers sont bâtis par
 // export.js et export_pdf.js (purs) ; le téléchargement est un Blob, son adresse blob: révoquée deux secondes après le clic — aucun réseau.
 //
 // Le PDF charge jsPDF à la demande, depuis le dépôt (apps/cpco/jspdf.umd.min.js, 4.2.1 : la CSP du cadre n'autorise que 'self').
@@ -93,11 +94,12 @@ export function show(host, {
   const slot = host?.closest?.('.ms-sheet')?.querySelector('.ms-actions [data-actslot]') || null,
     level = Number(ctx?.level);
   if (!ctx || !slot || !id || !mission || !doc || typeof doc !== 'object' || !(level >= 2)) return stop();
-  const refused = inFlight(doc);
-  // au niveau Courant, le refus n'est pas dit : la phrase nommerait les tiroirs, dont l'existence même est cachée au pilote (SOG-0440)
-  if (refused && level < 3) return stop();
-  const kinds = refused ? [] : level >= 3 ? ['pdf', 'yaml', 'md'] : ['pdf'],
-    sig = `${id}|${kinds.join(',')}|${ctx.lang?.() || ''}`;
+  // une mission à tiroirs : la fiche en PDF reste (bâtie depuis la vue, elle ne porte que ce que la fiche montre — N386), les fichiers
+  // de mission non ; au niveau Courant le refus des fichiers n'est pas dit (rien ne lui manque, et la phrase nommerait les tiroirs)
+  const refused = inFlight(doc),
+    kinds = refused ? ['pdf'] : level >= 3 ? ['pdf', 'yaml', 'md'] : ['pdf'],
+    said = refused && level >= 3,
+    sig = `${id}|${kinds.join(',')}|${said}|${ctx.lang?.() || ''}`;
   if (B && (B.group.parentNode !== slot || B.sig !== sig)) stop();
   if (!B) {
     const group = document.createElement('span');
@@ -106,14 +108,6 @@ export function show(host, {
     group.style.display = 'inline-flex';
     group.style.flexWrap = 'wrap';
     group.style.gap = '4px';
-    if (!kinds.length) {
-      // une mission à tiroirs : le refus est DIT (l'ergonome, 23/12), jamais un bouton qui manque en silence
-      const p = document.createElement('span');
-      p.className = 'f-muted';
-      p.setAttribute('data-ex-refused', '');
-      p.textContent = ctx.t(X.TX.drawersRefused);
-      group.append(p);
-    }
     for (const kind of kinds) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -122,6 +116,14 @@ export function show(host, {
       b.textContent = ctx.t(kind === 'pdf' ? PDF.TX.pdf : X.TX[kind]);
       b.onclick = () => onClick(kind);
       group.append(b);
+    }
+    if (said) {
+      // le refus des fichiers est DIT (l'ergonome, 23/12), jamais un bouton qui manque en silence
+      const p = document.createElement('span');
+      p.className = 'f-muted';
+      p.setAttribute('data-ex-refused', '');
+      p.textContent = ctx.t(X.TX.filesRefused);
+      group.append(p);
     }
     B = {
       group,

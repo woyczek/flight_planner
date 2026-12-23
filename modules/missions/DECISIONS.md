@@ -454,3 +454,13 @@
     `paint(s, prepare)`; `module.js` keeps `prepareHtml`, which the sheet draws too, and hands it over). `module.js`: 2 923 lines.
   - N315 red before (the row's first drawing without « En vol » nor the group; three places; the list drawn under the sheet), green
     after; the loaded list captured before and after, identical to the pixel at 390 and 1280.
+- **23 Dec 2026 — Exporter: a file read back gives the FILE, a file nobody reads back gives the VIEW; a closed list guards what is discovered
+  in flight** (the ergonomist's rulings of 23/12, lane C then the lift of the PDF refusal).
+  - « Exporter le fichier de mission (YAML) » and « (Markdown) », level 3: the workshop reads both back (the Markdown carries the YAML in a
+    fenced block, N349), so both give the complete file — a cut-down file that looks like a mission is a trap at re-import.
+  - « Télécharger la fiche » (PDF), Current level: built from the view of the sheet (`drawers_run.js` `sees`, pilotView), never from the
+    file (N383: witness words in fields the sheet does not show; N386: words of a closed drawer and of places only a drawer shows).
+  - `export.js` `IN_FLIGHT` (today `['phases']`): a mission carrying one of these fields offers no mission file; at level 3 the refusal is
+    said, at the Current level nothing is said (the sentence would name the drawers, SOG-0440). N384 holds the list against one witness
+    case per field (N385 for `phases`).
+  - The PDF of a mission with drawers was refused first (4d21264b66) until the PDF went through the view; that refusal is lifted.

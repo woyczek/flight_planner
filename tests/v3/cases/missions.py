@@ -5642,7 +5642,7 @@ phases:
 """
 _AS_OPEN = f'{M} [data-actslot] > [data-as-open]'
 _AS_BOX = f'{M} .ms-sheet > [data-assign]'
-_AS_SLOT = f"""[...(document.querySelector('{M} .ms-sheet [data-actslot]')?.children || [])].map(x => x.hasAttribute('data-dw-ask') ? 'ask' : x.hasAttribute('data-as-open') ? 'assign' : x.tagName)"""
+_AS_SLOT = f"""[...(document.querySelector('{M} .ms-sheet [data-actslot]')?.children || [])].map(x => x.hasAttribute('data-dw-ask') ? 'ask' : x.hasAttribute('data-as-open') ? 'assign' : x.hasAttribute('data-ex') ? 'export' : x.tagName)"""
 
 
 @case('N89', 'Missions: « Affecter… » in the sheet of a mission — at the Current level, the button at the end of the place of the actions '
@@ -5709,8 +5709,9 @@ def n89(c):
     device('QRS', 2)
     sheet()
     c.until(f"!!document.querySelector('{_AS_OPEN}')", timeout=10000, what='« Affecter… » in the row')
-    c.ok(c.js(_AS_SLOT) == ['assign'] and norm(c.text(_AS_OPEN)) == norm(row('open')) and c.count(f'{M} [data-as-open]') == 1,
-         [c.js(_AS_SLOT), c.text(_AS_OPEN)], 'at the Current level (2): « Affecter… » once, in the place of the actions row (a mission I only browse: no « Demander la suite » before it)')
+    c.ok(c.js(_AS_SLOT) == ['assign', 'export'] and norm(c.text(_AS_OPEN)) == norm(row('open')) and c.count(f'{M} [data-as-open]') == 1,
+         [c.js(_AS_SLOT), c.text(_AS_OPEN)], 'at the Current level (2): « Affecter… » once, in the place of the actions row (a mission I only browse: no « Demander la suite » before it), '
+         'then « Télécharger la fiche » (the view of the sheet, N386)')
     c.tap(_AS_OPEN)
     c.until(f"!!document.querySelector('{_AS_BOX} #asPilots option')", timeout=6000, what='the form and the list of the pilots')
     c.settle()
@@ -20345,15 +20346,17 @@ def n359(c):
         c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
                 what='the sheet of X-905A (a mission with one drawer) and its row of actions')
         c.settle()
-        c.eq(c.count(f'{M} .ms-sheet [data-ex]'), 0, 'the Current level: no export, and no sentence (it would name the drawers, SOG-0440)',
-             what='drawers')
+        c.until(f"!!document.querySelector('{M} .ms-sheet [data-ex-pdf]')", timeout=8000, what='« Télécharger la fiche »')
+        c.eq([[b.split('data-ex-')[-1] for b in c.js(f"[...document.querySelectorAll('{M} .ms-sheet [data-ex] button')].map(b => [...b.attributes].map(a => a.name).find(n => n.startsWith('data-ex-')))")],
+              c.count(f'{M} .ms-sheet [data-ex-refused]')], [['pdf'], 0],
+             'the Current level: « Télécharger la fiche » alone (the view of the sheet), no sentence (it would name the drawers, SOG-0440)', what='drawers')
         c.ok('secret' not in (c.text(f'{M} .ms-sheet') or '').lower(), '', 'nothing of the drawer on the sheet', what='sheet')
         # level 3: the refusal is SAID (the ergonomist, 23/12), no button missing in silence
         c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 3}, 'cache']])
         c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{M} .ms-sheet [data-ex-refused]')",
                 timeout=20000, what='level 3: the refusal')
-        c.eq([c.count(f'{M} .ms-sheet [data-ex] button'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]'))], [0, norm(tx(EX, 'drawersRefused', c.lang))],
-             'level 3: no file, the refusal said', what='said')
+        c.eq([c.count(f'{M} .ms-sheet [data-ex] button'), c.count(f'{M} .ms-sheet [data-ex-pdf]'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]'))],
+             [1, 1, norm(tx(EX, 'filesRefused', c.lang))], 'level 3: the sheet (PDF), no mission file, the refusal of the files said', what='said')
         # the same mission without its drawer: the export is there
         c.js(_TEXTS_JS, [['missions/X_TIR/X-905A/missionX-905A.yaml', _EX_MISSION]])
         c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
@@ -20411,8 +20414,8 @@ def n384(c):
     c.ok(bool(m), '', 'export.js declares IN_FLIGHT, frozen')
     c.eq(sorted(ast.literal_eval(m.group(1))), sorted(_IN_FLIGHT_WITNESS), 'one witness case per field of the list, no more, no less', what='list')
     view = (root / 'modules/missions/export_view.js').read_text(encoding='utf-8')
-    c.ok('X.inFlightOf(doc)' in view and 'if (refused && level < 3) return stop();' in view, '', 'the sheet refuses through the list (and stays '
-         'silent at the Current level)')
+    c.ok('X.inFlightOf(doc)' in view and "refused ? ['pdf']" in view, '', 'the sheet refuses the mission files through the list (the sheet in PDF, '
+         'built from the view, stays)')
 
 
 @case('N385', 'Missions › witness of the field « phases » (the drawers, discovered in flight): a mission carrying it, even with no drawer the reader '
@@ -20432,9 +20435,50 @@ def n385(c):
         c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
                 what='the sheet of X-905A and its row of actions')
         c.settle()
-        c.eq([c.count(f'{M} .ms-sheet [data-ex] button'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]') or '')], [0, norm(tx(EX, 'drawersRefused', c.lang))],
-             'the field « phases » present: no file, the refusal said', what='refused')
+        c.eq([c.count(f'{M} .ms-sheet [data-ex-yaml]') + c.count(f'{M} .ms-sheet [data-ex-md]'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]') or '')],
+             [0, norm(tx(EX, 'filesRefused', c.lang))], 'the field « phases » present: no mission file, the refusal said', what='refused')
         c.ok('TEMOINPHA' not in (c.text(f'{M} .ms-sheet') or ''), '', 'the witness word is nowhere on the sheet', what='witness')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+# the witness words of a drawer: its title, message, brief, a rendezvous and a target that only the drawer would show (cited nowhere else)
+_DW_WITNESS = ['TEMOINTIT', 'TEMOINMSG', 'TEMOINBRF', 'TEMOINRVS', 'TEMOINCIB']
+_DW_WITNESS_MISSION = _EX_MISSION + """target: { name: TEMOINCIB, lat: 44.7, lon: 1.2 }
+rendezvous: [{ id: RVS, name: TEMOINRVS, lat: 44.65, lon: 1.25 }]
+teams: [{ name: Equipe Test, service: SAMU }]
+phases:
+  - id: B
+    title: TEMOINTIT
+    message: "TEMOINMSG"
+    brief: TEMOINBRF
+    trigger_zone: { centre: { lat: 44.6, lon: 1.3 }, radius_km: 4 }
+    fallback_delay_min: 90
+"""
+
+
+@case('N386', 'Missions › « Télécharger la fiche » of a mission WITH drawers: the PDF is the sheet the pilot sees — no word of a closed drawer (title, message, '
+      'brief) nor of a place only a drawer shows (a rendezvous, the target) is in any byte of it', 'N', tags=('missions', 'security'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23/12: the PDF is built from the view of the sheet (pilotView), so the refusal of 4d21264b66 is lifted for it; N383 extended to '
+           'the drawers; the mission files (YAML, Markdown) stay refused (export.js IN_FLIGHT)')
+def n386(c):
+    from pathlib import Path
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _DW_WITNESS_MISSION]])
+        c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_EX_SLOT} [data-ex-pdf]')", timeout=20000,
+                what='the sheet of X-905A (one closed drawer) with « Télécharger la fiche »')
+        sheet = c.text(f'{M} .ms-sheet') or ''
+        c.eq([w for w in _DW_WITNESS if w in sheet], [], 'the sheet itself shows none of the witness words (the control)', what='sheet')
+        with c.page.expect_download(timeout=20000) as dl:
+            c.tap(f'{_EX_SLOT} [data-ex-pdf]')
+        raw = Path(dl.value.path()).read_bytes()
+        c.ok(b'Equipe Test' in raw and b'X-905A' in raw, raw[:60], 'the PDF holds what the sheet shows (the mission, a team)')
+        c.eq([w for w in _DW_WITNESS if w.encode() in raw], [], 'no word of a closed drawer, no place only a drawer shows', what='witness')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

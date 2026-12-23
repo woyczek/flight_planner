@@ -4,7 +4,8 @@
 // La règle de l'ergonome (23/12) : un fichier RELU par l'atelier exporte le FICHIER, complet (auteur, date, méta, paramètres du générateur :
 // des champs techniques, pas des secrets) — un YAML amputé qui a l'air d'une mission serait un piège à la réimportation ; ce que personne
 // ne relit (le PDF, export_pdf.js) exporte LA VUE de la fiche. La garde : ce que le pilote ne doit découvrir QU'EN VOL — la liste FERMÉE
-// IN_FLIGHT ; une mission qui en porte un seul champ n'est exportée en fichier nulle part hors de l'atelier (export_view.js le dit).
+// IN_FLIGHT ; une mission qui en porte un seul champ n'est exportée en fichier nulle part hors de l'atelier (export_view.js le dit) ;
+// sa fiche en PDF, bâtie depuis la vue, reste offerte.
 //
 // Deux fichiers relus, un même nom de base :
 //   · le YAML de la mission, complet (la V2 : mission_editor.html, « Exporter la mission (YAML) ») ; les commentaires du fichier ne
@@ -38,10 +39,11 @@ export const TX = {
   md: ['Exporter le fichier de mission (Markdown)', 'Export the mission file (Markdown)', 'Missionsdatei exportieren (Markdown)',
     'Exportar el archivo de misión (Markdown)'
   ],
-  drawersRefused: ['Cette mission à tiroirs n’est pas exportée : son contenu se découvre en vol.',
-    'This mission with drawers is not exported: its content is discovered in flight.',
-    'Diese Mission mit Schubladen wird nicht exportiert: ihr Inhalt wird im Flug entdeckt.',
-    'Esta misión con cajones no se exporta: su contenido se descubre en vuelo.'
+  // la fiche en PDF reste offerte (la vue) : seul le FICHIER de mission est refusé, la phrase le dit
+  filesRefused: ['Le fichier de cette mission à tiroirs n’est pas exporté : son contenu se découvre en vol.',
+    'The file of this mission with drawers is not exported: its content is discovered in flight.',
+    'Die Datei dieser Mission mit Schubladen wird nicht exportiert: ihr Inhalt wird im Flug entdeckt.',
+    'El archivo de esta misión con cajones no se exporta: su contenido se descubre en vuelo.'
   ],
   yamlDone: ['YAML exporté.', 'YAML exported.', 'YAML exportiert.', 'YAML exportado.'],
   mdDone: ['Markdown exporté.', 'Markdown exported.', 'Markdown exportiert.', 'Markdown exportado.'],
