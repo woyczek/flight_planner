@@ -69,18 +69,19 @@ One script, standard library only, used by the three workflows and by a local bu
   | the rest | 34 | 1.2 | none | `FuelDashboard/`, `assets/`, `AircraftDB/` (icons and type list), `config/`, licences, the start page |
 
   `docs/tutorial/` is there because the delivery list names it and the help screen (`frame/help/help.js`, the first-start
-  page) shows the tutorials with their pictures; the installation tutorial of the launcher is of little use in a shell
-  and could be left out of the scope (its screenshots are a third of the LFS weight) — a decision, not taken here.
+  page) shows the tutorials with their pictures. The installation tutorial of the launcher is of little use in a shell,
+  but it stays: the help lists it, and leaving it out of the scope would break its pictures. A help that knows it runs
+  in a shell is a later lot of the frame.
 
-  **No aeronautical data of a publisher is carried**: no SIA or other AIP base, no chart, no procedure, no cycle, no
-  airspace; they live in the private data repository and reach a device through the frame's data layer. `data/` is
-  not in `INCLUDE`, and the second lock below refuses it whatever the lists become. What a shell does carry, because
-  it is part of the suite's public code and of the delivery archive, is **reference material in the public domain or
-  under an open licence**: the airport list `frame/aerodb/airports_extract.json` (OurAirports, public domain: code,
-  name, city, country, position of 22 000 aerodromes), the country outlines `shared/carto/aero_zones_geo.js` (Natural
-  Earth), the cities `shared/carto/villes_geonames.csv` (GeoNames), the example performance sheets
-  `frame/aerodb/demo_sheets.json`, and the profiles of the publishers' sites (`frame/aerodb/sources/*.json`:
-  addresses, no data). If one of these must not be in an application, it leaves by the delivery list or by `INCLUDE`.
+  **The rule is about publishers' data, not about the public domain.** A shell carries no data of a publisher: no AIP
+  base (SIA or other), no chart, no procedure, no RAD, no cycle, no airspace, no X-Plane file; they live in the private
+  data repository and reach a device through the frame's data layer. `data/` is not in `INCLUDE`, and the second lock
+  below refuses it whatever the lists become. A shell does carry the reference material in the public domain or under
+  an open licence that is part of the suite's code and of the delivery archive (delivery agreed on 21 December 2026):
+  the airport list `frame/aerodb/airports_extract.json` (OurAirports: code, name, city, country, position of 22 000
+  aerodromes), the country outlines `shared/carto/aero_zones_geo.js` (Natural Earth), the cities
+  `shared/carto/villes_geonames.csv` (GeoNames), the example performance sheets `frame/aerodb/demo_sheets.json`, and
+  the profiles of the publishers' sites (`frame/aerodb/sources/*.json`: addresses, no data).
 - `sparse` prints the tracked files a shell carries as sparse-checkout patterns (below).
 - **Second lock**: `check-dir`, `check-zip`, `check-list` fail on a forbidden path: `data/` at the root of the carried
   site (`modules/data/` is code and is allowed), a *folder* named `organisation`, `secrets`, `lab`, `proc_work`, `rad`,
