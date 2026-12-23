@@ -55,8 +55,8 @@ tools as you need them. You change level whenever you want, in Settings.
 ## Open source
 
 Pilot is published by **ASR — Aeronautics Software Resources**, a French non-profit association (“Aviate, Source, Release”). The code is under the MPL 2.0 licence, the documentation and images under CC BY-SA 4.0. The project lives at
-[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Four languages: French, English,
-German, Spanish.
+[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). The application exists in French, English,
+German and Spanish.
 
 ## Get started
 

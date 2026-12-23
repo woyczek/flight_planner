@@ -76,8 +76,15 @@
   @media (max-width: 860px) {
     .hero, .two { grid-template-columns: 1fr; }
     .steps, .grid { grid-template-columns: 1fr; }
-    nav.top { display: none; }
+    nav.top a { display: none; }
+    nav.top a[hreflang] { display: inline; margin-left: 0; }   /* le lien de langue reste, seul */
+    /* le tableau des appareils : un bloc par appareil (le nom, puis « Aujourd’hui : », puis « Se prépare : ») */
+    table, tbody, tr, td { display: block; }
+    tr.head { display: none; }
+    tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    td { border: 0; padding: 2px 0; }
     td:first-child { white-space: normal; }
+    td[data-label]::before { content: attr(data-label); color: var(--soft); }
   }
 </style>
 </head>
@@ -103,14 +110,14 @@
     <h1>Préparez, volez, racontez.</h1>
     <p class="lead">Pilote rassemble dans une seule application ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte, la météo, le compte rendu et le carnet de vos vols.</p>
     <div class="cta">
-      <a class="btn main" href="../tutorial/installation.fr.html">Installer</a>
+      <a class="btn main" href="../../frame/" data-app>Essayer dans le navigateur</a>
+      <a class="btn" href="../tutorial/installation.fr.html">Installer</a>
       <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
-      <a class="btn" href="../../frame/" data-app>Essayer dans le navigateur</a>
     </div>
     <ul class="facts">
       <li>Aucun compte à ouvrir</li>
       <li>Téléphone et ordinateur</li>
-      <li>Marche sans réseau</li>
+      <li>Le devis marche sans réseau</li>
       <li>Libre</li>
     </ul>
   </div>
@@ -173,10 +180,10 @@
   <h2>Sur quel appareil</h2>
   <p class="sub">La suite est en préversion (alpha 7). Voici ce qui existe, et ce qui se prépare.</p>
   <table>
-    <tr><th>Appareil</th><th>Aujourd’hui</th><th>Ce qui se prépare</th></tr>
-    <tr><td>Ordinateur Windows</td><td>Une archive à dézipper, un double-clic sur « lancer ».</td><td>Un installeur en un geste, sans fenêtre noire.</td></tr>
-    <tr><td>Ordinateur macOS, Linux</td><td>La même archive ; parcours pas encore confirmé par un testeur.</td><td>Le même installeur.</td></tr>
-    <tr><td>Téléphone, tablette</td><td>Dans le navigateur, relié à votre ordinateur par un code.</td><td>Une application iPhone et Android.</td></tr>
+    <tr class="head"><th>Appareil</th><th>Aujourd’hui</th><th>Ce qui se prépare</th></tr>
+    <tr><td>Ordinateur Windows</td><td data-label="Aujourd’hui : ">Une archive à dézipper, un double-clic sur « lancer ».</td><td data-label="Se prépare : ">Un installeur en un geste, sans fenêtre noire.</td></tr>
+    <tr><td>Ordinateur macOS, Linux</td><td data-label="Aujourd’hui : ">La même archive ; parcours pas encore confirmé par un testeur.</td><td data-label="Se prépare : ">Le même installeur.</td></tr>
+    <tr><td>Téléphone, tablette</td><td data-label="Aujourd’hui : ">Dans le navigateur, relié à votre ordinateur par un code.</td><td data-label="Se prépare : ">Une application iPhone et Android.</td></tr>
   </table>
 </section>
 
@@ -192,7 +199,7 @@
 <footer>
   <p class="asr"><picture><source srcset="img/asr-horizontal.webp" media="(prefers-color-scheme: light)"><img src="img/asr-horizontal-on-dark.webp" width="1493" height="640" alt="ASR — Aeronautics Software Resources. Aviate, Source, Release"></picture></p>
   <p>Pilote est édité par ASR — <span lang="en">Aeronautics Software Resources</span>, association loi 1901. Code sous licence MPL 2.0 ; documentation et images sous CC BY-SA 4.0.
-  Projet : <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. Français, anglais, allemand, espagnol.</p>
+  Projet : <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. L’application existe en français, anglais, allemand et espagnol.</p>
 </footer>
 
 </div>

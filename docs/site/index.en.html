@@ -76,8 +76,15 @@
   @media (max-width: 860px) {
     .hero, .two { grid-template-columns: 1fr; }
     .steps, .grid { grid-template-columns: 1fr; }
-    nav.top { display: none; }
+    nav.top a { display: none; }
+    nav.top a[hreflang] { display: inline; margin-left: 0; }   /* le lien de langue reste, seul */
+    /* le tableau des appareils : un bloc par appareil (le nom, puis « Aujourd’hui : », puis « Se prépare : ») */
+    table, tbody, tr, td { display: block; }
+    tr.head { display: none; }
+    tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    td { border: 0; padding: 2px 0; }
     td:first-child { white-space: normal; }
+    td[data-label]::before { content: attr(data-label); color: var(--soft); }
   }
 </style>
 </head>
@@ -103,14 +110,14 @@
     <h1>Prepare, fly, debrief.</h1>
     <p class="lead">Pilot brings together in one application what you need for a virtual flight: fuel and level, the map, the weather, the report and the log of your flights.</p>
     <div class="cta">
-      <a class="btn main" href="../tutorial/installation.en.html">Install</a>
+      <a class="btn main" href="../../frame/" data-app>Try it in the browser</a>
+      <a class="btn" href="../tutorial/installation.en.html">Install</a>
       <a class="btn" href="../tutorial/premiers_pas.en.html">See the first steps</a>
-      <a class="btn" href="../../frame/" data-app>Try it in the browser</a>
     </div>
     <ul class="facts">
       <li>No account to open</li>
       <li>Phone and computer</li>
-      <li>Works offline</li>
+      <li>The quote works offline</li>
       <li>Open source</li>
     </ul>
   </div>
@@ -173,10 +180,10 @@
   <h2>On which device</h2>
   <p class="sub">The suite is a pre-release (alpha 7). Here is what exists, and what is being prepared.</p>
   <table>
-    <tr><th>Device</th><th>Today</th><th>Being prepared</th></tr>
-    <tr><td>Windows computer</td><td>An archive to unzip, a double-click on “lancer”.</td><td>A one-step installer, no black window.</td></tr>
-    <tr><td>macOS or Linux computer</td><td>The same archive; path not yet confirmed by a tester.</td><td>The same installer.</td></tr>
-    <tr><td>Phone, tablet</td><td>In the browser, linked to your computer by a code.</td><td>An iPhone and Android application.</td></tr>
+    <tr class="head"><th>Device</th><th>Today</th><th>Being prepared</th></tr>
+    <tr><td>Windows computer</td><td data-label="Today: ">An archive to unzip, a double-click on “lancer”.</td><td data-label="Coming: ">A one-step installer, no black window.</td></tr>
+    <tr><td>macOS or Linux computer</td><td data-label="Today: ">The same archive; path not yet confirmed by a tester.</td><td data-label="Coming: ">The same installer.</td></tr>
+    <tr><td>Phone, tablet</td><td data-label="Today: ">In the browser, linked to your computer by a code.</td><td data-label="Coming: ">An iPhone and Android application.</td></tr>
   </table>
 </section>
 
@@ -192,7 +199,7 @@
 <footer>
   <p class="asr"><picture><source srcset="img/asr-horizontal.webp" media="(prefers-color-scheme: light)"><img src="img/asr-horizontal-on-dark.webp" width="1493" height="640" alt="ASR — Aeronautics Software Resources. Aviate, Source, Release"></picture></p>
   <p>Pilot is published by ASR — Aeronautics Software Resources, a French non-profit association. Code under the MPL 2.0 licence; documentation and images under CC BY-SA 4.0.
-  Project: <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. French, English, German, Spanish.</p>
+  Project: <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. The application exists in French, English, German and Spanish.</p>
 </footer>
 
 </div>

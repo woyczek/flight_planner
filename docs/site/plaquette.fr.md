@@ -55,8 +55,8 @@ outils à mesure que vous en avez besoin. Vous changez de niveau quand vous voul
 ## Libre
 
 Pilote est édité par **ASR — Aeronautics Software Resources**, association loi 1901 (« Aviate, Source, Release »). Le code est sous licence MPL 2.0, la documentation et les images sous CC BY-SA 4.0. Le projet vit sur
-[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Quatre langues : français, anglais,
-allemand, espagnol.
+[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). L’application existe en français, anglais,
+allemand et espagnol.
 
 ## Commencer
 
