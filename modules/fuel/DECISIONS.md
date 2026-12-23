@@ -3372,3 +3372,16 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
   frame file (`FUEL_FIELDS` of `frame/lib/current_flight.js`, asked of its owner). Until then they are the pilot's, cleared by « Nouveau vol ».
 - The older amber « hors d'autonomie » line stays beside the new red sentence (case F363 reads it).
 - Not measured: a drag recomputes the quote and the level series at each animation frame.
+
+## 23 December 2026 — SIGMET on the route (inventory W20; cases F463 to F466)
+
+- The pilot's question is « a SIGMET on MY route, at MY level, at the hour I pass? », not the world's list: a SIGMET concerns the flight
+  when a piece of the route crosses its area, the altitude there is within its levels and its validity holds the hour of passage.
+- Margin of 30 min each side: the flight is rarely on time. « Near » = under 4,000 ft off, or under 2 h off: what a change of level or
+  hour would meet. Each crossing is judged at its entry, middle and exit (the flight climbs or descends while crossing).
+- Legs are cut into pieces of 120 NM at most: the reader's crossing is a straight line in latitude / longitude.
+- The reader is the Map session's `frame/lib/sigmet.js` (c82cec6328), brought unchanged by a :construction: commit that falls when it is
+  on v3. Fuel calls no host: the read is `ctx.weather.sigmet()`, AWAITED from the frame (contract in SPEC § 11 bis); the card detects it.
+- No « FIRs crossed by a route » exists in aerodb: an undrawn SIGMET is listed, folded, when it is valid during the flight and overlaps
+  its altitudes — worldwide, so possibly many. A `firsAlong(points)` of aerodb would narrow it (asked of its owner).
+- Known gap: the card is reclassified through the aloft rendering; with a failed aloft read a level change waits for the next read.

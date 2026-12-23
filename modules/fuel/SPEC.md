@@ -997,6 +997,41 @@ No field, import, preview or removal here (F79).
 - **Across the date line**: `samples` interpolates the places' longitudes on the unrolled route (`frame/lib/geo.js`: 177.7° E →
   165.4° W goes 177.7° → 194.6°) and returns them wrapped in [-180, 180[ (a longitude already inside is returned as written) (F80).
 
+## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js`; 23 Dec 2026, cases F463–F466)
+
+- **Question answered**: « is there a SIGMET on MY route, at MY level, at the hour I pass? » — not the world's list. A card « SIGMET » under
+  the aerodromes' weather card of the step Weather.
+- **Source, awaited from the frame**: the SIGMET read is `await ctx.weather.sigmet({ cacheOnly })` → `{ items, at (ms), source:
+  'aviationweather.gov', cacheOnly }`, `items` already read by `frame/lib/sigmet.js` (the frame's weather layer keeps them 30 min and
+  throws like `ctx.weather.metar` when the source does not answer). It is awaited from the frame: where `ctx.weather.sigmet` is not a
+  function the card says « SIGMET : non lus sur cette version. » (one muted line, no gesture) and nothing else happens; when the method
+  exists the lot works without another change. Fuel calls no host. The read goes with the aerodromes' weather (same gesture, same
+  automatic read, `wxFetch`); a failed read says its cause of the closed list (`wxCause`) or `SIGMET : lecture impossible.`, never the
+  text of the exception (console and `ctx.readFailure`), and the automatic read waits `WX_RETRY_MS` as for the METAR.
+- **The route**: the route points with the altitude of the profile at each (the same per-point altitude as the aloft read: climb,
+  levels, descent) and the hour of passage (`wx_hours.js` clock: the flight date or now, plus the quote's minutes or the no-wind
+  estimate). A leg longer than 120 NM (`PIECE_NM`) is cut into pieces of at most 120 NM before the reader's `crossings` (a straight
+  line in latitude / longitude); altitude and hour are interpolated in distance. No level on the flight: levels are not compared, and the card says so.
+- **Classes** (`classify`): `on` — a piece crosses the area, the altitude there is within the SIGMET's levels (a null bound does not
+  bound) and the hour of passage there is in its validity with a **marge de 30 min** each side (`SIGMET_MARGIN_MIN`); `near` — the
+  area is crossed and the hour fits but the altitude is outside by less than 4,000 ft (« au-dessus / au-dessous de votre niveau »), or
+  the levels fit and the hour is outside the margin by less than 2 h (« avant / après votre passage »); `undrawn` — no area drawn
+  (`areas` []). Everything else is ignored. A crossing is judged at its entry, middle and exit (the flight climbs or descends while
+  crossing): the best counts. aerodb gives no FIR a route crosses (only a centre's FIR, and the VATSIM boundaries as a raw file), so an
+  undrawn SIGMET cannot be matched to a crossed FIR: those valid during the flight (margin included) and overlapping the flight's
+  altitudes are folded in one line « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+- **Shown**: one line per SIGMET sorted by entry distance — hazard in words of a closed list from `hazardClass` (orages, turbulence,
+  givrage, ondes orographiques, cendres volcaniques, cyclone tropical, poussière / sable, convection, autre), qualifier, the levels
+  (the message's own text, else base–top in ft), « de 112 à 187 NM après le départ, vers 11:24Z » — then a muted line (FIR name,
+  validity, movement « se déplace vers 090° à 25 kt », « s'intensifie / faiblit / sans changement »), the raw text folded. `on` in the
+  warning style with the sentence « Sur votre route, à votre niveau et à votre heure. », `near` muted with its reason. None
+  concerning the flight: « Aucun SIGMET sur la route à l'heure de passage (n lus, à hh:mmZ). » with the « OK » badge when the read is
+  under 30 min old; older, a muted « … dans ceux lus à hh:mmZ ».
+- **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
+  while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.
+- Four languages for every word (`sigmet_route.js` `TX`). Cases: F463 (the classes, pure bench), F464 (the card with an `on` SIGMET
+  through a stubbed `ctx.weather.sigmet`), F465 (method absent), F466 (the failed read).
+
 ## 12. Progress of a started flight (`modules/fuel/progress.js`)
 
 - **Start, cancel**: « Start the flight » first redoes everything for now — the flight date goes back to now, the aerodromes' weather

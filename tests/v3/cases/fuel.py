@@ -18433,6 +18433,115 @@ def f462(c):
             timeout=15000, what='the source line under the wind fields says the winds are read at the hour of passage')
 
 
+# ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
+@case('F463', 'SIGMET of the flight (pure bench): crossed at level and hour = on, 3,000 ft above = near, ended 3 h before = ignored, no area = undrawn, a 400 NM leg is cut',
+      'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (23 Dec 2026): a SIGMET concerns the flight when a piece (at most 120 NM) of a leg crosses its area, the altitude of the profile there is '
+      'within its levels (a null bound does not bound) and the hour of passage is in its validity with a margin of 30 min; near: altitude out by less than 4,000 ft, or '
+      'hour out by less than 2 h; without area: undrawn, listed apart; the entry and exit distances are within 5 NM of the hand computation. Red before: '
+      'sigmet_route.js does not exist')
+def f463(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js?v=0');
+      const T0 = 1800000000, H = 3600;
+      const ring = (la0, la1, lo0, lo1) => [{ lat: la0, lon: lo0 }, { lat: la0, lon: lo1 }, { lat: la1, lon: lo1 }, { lat: la1, lon: lo0 }];
+      const mk = (id, hazard, from, to, base, top, coords) => ({ icaoId: 'LFFF', firId: 'LFFF', firName: 'LFFF PARIS', seriesId: id, hazard, validTimeFrom: from,
+        validTimeTo: to, base, top, coords, rawSigmet: id });
+      const list = S.readIsigmets([mk('ON', 'TURB', T0, T0 + 6 * H, 30000, 40000, ring(44, 46, 6, 7)), mk('NEAR', 'ICE', T0, T0 + 6 * H, 38000, 45000, ring(44, 46, 8, 9)),
+        mk('OLD', 'TS', T0 - 8 * H, T0 - 3 * H, null, null, ring(44, 46, 10, 11)), mk('UNDR', 'TS', T0, T0 + 6 * H, null, null, null),
+        mk('WIDE', 'TS', T0, T0 + 6 * H, null, null, ring(44, 46, 5, 11.5))]);
+      // three legs along 45 N: 3 degrees (two pieces), 9.5 degrees (about 400 NM, four pieces), 1.5 degrees
+      const pts = [{ lat: 45, lon: 0, altFt: 0, when: T0 }, { lat: 45, lon: 3, altFt: 35000, when: T0 + 1500 }, { lat: 45, lon: 12.5, altFt: 35000, when: T0 + 5000 },
+        { lat: 45, lon: 14, altFt: 0, when: T0 + 6500 }];
+      const r = R.classify(list, pts), id = x => x.s.raw;
+      const nm = lon => 2 * 3440.065 * Math.asin(Math.cos(45 * Math.PI / 180) * Math.sin(lon * Math.PI / 360));
+      const w = r.items.find(x => id(x) === 'WIDE');
+      return { items: r.items.map(x => [id(x), x.cls, x.reason]), undrawn: r.undrawn.map(x => x.raw), wide: [w.fromNm, nm(5), w.toNm, nm(11.5)], margin: R.SIGMET_MARGIN_MIN,
+        late: R.classify(list.filter(x => x.raw === 'ON'), pts.map(p => ({ ...p, when: p.when + 7 * H }))).items.map(x => [x.cls, x.reason]) };
+    }""")
+    c.eq(got['items'], [['WIDE', 'on', None], ['ON', 'on', None], ['NEAR', 'near', 'above']],
+         'crossed at level and hour: on; 3,000 ft above the flight: near (above your level); ended 3 h before the passage: not listed; sorted by entry distance', what='classes')
+    c.eq(got['undrawn'], ['UNDR'], 'a SIGMET without an area valid during the flight is undrawn, apart', what='undrawn')
+    c.ok(abs(got['wide'][0] - got['wide'][1]) < 5 and abs(got['wide'][2] - got['wide'][3]) < 5, str(got['wide']),
+         'across the 400 NM leg the cut into pieces finds the entry and the exit within 5 NM of the hand computation', what='cut')
+    c.eq(got['margin'], 30, 'the margin is 30 minutes', what='margin')
+    c.eq(got['late'], [['near', 'before']], 'a passage 7 h later (ended 1 h before, beyond the margin, under 2 h out): near, valid before your passage', what='hour near')
+
+
+def _sig_stub(c, mode='ok'):
+    """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
+    frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;
+    'boom': an error whose text must never reach the screen."""
+    src = (ROOT / 'modules' / 'fuel' / 'module.js').read_text(encoding='utf-8')
+    head = 'export async function mount(el, ctx) {'
+    assert src.count(head) == 1
+    patched = src.replace(head, head + "\n  if (window.__sigMode) ctx = Object.create(ctx, { weather: { value: Object.create(ctx.weather, { sigmet: { value: "
+                         "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });")
+    c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+    c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
+      window.__sigmetStub = async () => {
+        window.__sigCalls++;
+        if (window.__sigMode === 'down') throw Object.assign(new Error('SECRET boom'), { unreachable: true });
+        if (window.__sigMode === 'boom') throw new Error('SECRET boom');
+        const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000);
+        const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
+        return { items: S.readIsigmets([{ icaoId: 'LFFF', firId: 'LFFF', firName: 'LFFF PARIS', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSFR31 LFFF TEST' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false };
+      };""" % json.dumps(mode))
+
+
+@case('F464', 'The SIGMET card of the step Weather: a SIGMET over the whole route is shown « on » in the warning style with its sentence, the hazard in words, its entry '
+      'distance, the FIR and the validity; read once with the weather', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis: ctx.weather.sigmet (awaited from the frame, stubbed here) is read with the aerodromes\' weather; a SIGMET that concerns the flight is one line '
+      '« Turbulence · sévère · … · de a à b après le départ, vers hh:mmZ », then the muted line (FIR, « valable hh:mmZ–hh:mmZ »), the sentence in the warning style, the raw text '
+      'folded. Red before: no card [data-sigmet]')
+def f464(c):
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET of the stub in the card')
+    got = c.js(f"""(() => {{ const i = document.querySelector('{FUEL} [data-sigmet] [data-sigitem]');
+      return [i.dataset.cls, i.querySelector('b').textContent, i.querySelectorAll('p')[0].textContent, i.querySelector('.f-warn')?.textContent, !!i.querySelector('details pre'), window.__sigCalls] }})()""")
+    c.eq(got[0], 'on', 'a SIGMET over the route, with no level and valid now: on', what='class')
+    head = norm(got[1])
+    c.ok(head.startswith('Turbulence · sévère · niveaux non donnés · de ') and ' après le départ, vers ' in head and re.search(r'\d\d:\d\dZ$', head), head,
+         'hazard in words, qualifier, levels said not given, the distances, the hour of entry', what='line')
+    c.ok('LFFF PARIS' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
+    c.eq(norm(got[3]), 'Sur votre route, à votre niveau et à votre heure.', 'the warning style with its sentence', what='sentence')
+    c.ok(got[4], 'the raw text is folded', what='raw')
+    c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
+
+
+@case('F465', 'The SIGMET card says « non lus sur cette version » when the weather layer has no SIGMET method — one muted line, nothing else happens', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis: ctx.weather.sigmet is awaited from the frame; feature-detected, absent: « SIGMET : non lus sur cette version. » and no other change. '
+      'Red before: no card')
+def f465(c):
+    _sig_stub(c, 'absent')
+    _wx_hours_open(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate]')", timeout=25000, what='the SIGMET card says its state')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]'); return [b.textContent, b.querySelectorAll('[data-sigitem]').length, b.querySelector('p').className] }})()""")
+    c.eq(norm(got[0]), 'SIGMET : non lus sur cette version.', 'one line, narrow no-break space before the colon', what='sentence')
+    c.eq(got[1:], [0, 'f-muted'], 'no SIGMET shown, the line is muted', what='muted')
+
+
+@case('F466', 'A SIGMET read that fails says its cause of the closed list (source météo injoignable) or the plain sentence — never the text of the exception', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (as SPEC 10 « a read that fails », F409): the source does not answer: « SIGMET : lecture impossible (source météo injoignable). »; any other '
+      'error: « SIGMET : lecture impossible. »; the exception text goes to the console only. Red before: no card')
+def f466(c):
+    _sig_stub(c, 'down')
+    _wx_hours_open(c)
+    c.until(f"/lecture impossible/.test(document.querySelector('{FUEL} [data-sigmet]')?.textContent || '')", timeout=25000, what='the failed read said in the card')
+    txt = lambda: norm(c.js(f"document.querySelector('{FUEL} [data-sigmet]').textContent"))
+    c.eq(txt(), 'SIGMET : lecture impossible (source météo injoignable).', 'a source that does not answer: the cause of the closed list', what='cause')
+    c.js("window.__sigMode = 'boom'")
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"document.querySelector('{FUEL} [data-sigmet]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === 'SIGMET : lecture impossible.'", timeout=25000,
+            what='another error: the plain sentence')
+    c.ok('SECRET' not in txt(), txt(), 'the text of the exception never reaches the screen', what='no exception text')
+
+
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
 # The pure rules are called in the page with an invented piston sheet (reserve flow 30 kg/h: 5 min of holding = 2.5 kg exactly) and an
 # invented jet sheet; every expectation is written here from the rule, never read from the texts file.

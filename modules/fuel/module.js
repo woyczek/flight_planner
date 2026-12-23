@@ -29,6 +29,7 @@ import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une 
 import * as WD from './winds.js';
 import *
 as WH from './wx_hours.js'; // la météo à l'heure de passage : les heures des lieux de lecture et des terrains, l'écart ISA par tronçon
+import * as SR from './sigmet_route.js'; // SPEC § 11 bis : les SIGMET du vol (classement pur, texte de la carte)
 import * as PG from './progress.js';
 import * as NAV from './nav_plan.js'; // SOG-0928 : le plan de navigation écrit dans le vol (quote.nav), lu par la Carte
 import * as MAG from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
@@ -2322,7 +2323,8 @@ function renderPlanBody() {
       <div class="f-row"><button type="button" data-do="wx">${esc(tt(TX.wxRead))}</button></div>
     </div>
   <div class="f-card"><h2>${esc(tt(TX.wxTitle))}</h2><div data-wx></div></div>
-  <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>`)}
+  <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>
+  <div class="f-card" data-block="sigmet"><h2>${esc(tt(SR.TX.title))}</h2><div data-sigmet></div></div>`)}
   ${sec(3, `${fold({ cls: 'f-card', key: 'settings', open: !!S.ui.open?.settings, sumAttrs: { 'data-settingssum': true }, title: `${tt(TX.settings)} · ${S.settings.displayUnit || 'kg'}/h`, body: `
     <div class="f-grid fu-g3 fu-pairs">${fld('taxiMin', TX.taxiMin, S.settings.taxiMin, 'inputmode="numeric"')}${fld('reserveMin', TX.reserveMin, S.settings.reserveMin, 'inputmode="numeric"')}${fld('contPct', TX.contPct, S.settings.contingencyPct, 'inputmode="decimal"')}${fld('wxRadius', TX.wxRadius, S.settings.wxRadiusNm ?? 10, 'inputmode="numeric"')}
     </div>
@@ -3122,6 +3124,7 @@ async function wxFetch(loud = false) {
     }).catch(() => null)) || [])[0] || null;
   if (gone(s)) return;
   await aloftFetch(loud);
+  await sigFetch(); // SPEC § 11 bis : les SIGMET lus avec la météo des terrains (même geste, même lecture automatique)
   if (gone(s) || !S.body) return;
   renderWx();
   altnChkDraw(S.C); // SOG-0398 : la météo lue : le critère météo du dégagement
@@ -3208,6 +3211,109 @@ async function aloftFetch(loud = false) {
   }
   if (!gone(s)) aloftApply();
 }
+// ---------------------------------------------------------------- SIGMET du vol (SPEC § 11 bis, sigmet_route.js)
+/** Lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet, attendue du cadre : sans elle, la carte le dit et rien ne se passe) ;
+ *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. */
+async function sigFetch() {
+  const s = S,
+    W = s.ctx.weather;
+  if (typeof W?.sigmet !== 'function') return void(s.sigmet = null);
+  try {
+    const r = await W.sigmet({
+      cacheOnly: s.ctx.net?.online?.() === false
+    });
+    if (gone(s)) return;
+    s.sigmet = {
+      items: Array.isArray(r?.items) ? r.items : [],
+      at: +r?.at || Date.now(),
+      cached: !!r?.cacheOnly
+    };
+    s.sigFail = null;
+  } catch (e) {
+    if (gone(s)) return;
+    s.sigFail = wxCause(e);
+    if (s.sigmet) s.sigmet.cached = true; // les anciens SIGMET restent, datés
+    s.wxFailAt = Date.now(); // la lecture automatique attend une minute (WX_RETRY_MS), le geste relit aussitôt
+    console.warn('fuel: SIGMET not read', e);
+    s.ctx.readFailure?.(e, {
+      head: tt(SR.TX.failedPlain)
+    });
+  }
+}
+/** Les points du vol pour les SIGMET : position, altitude du profil (comme la lecture en altitude) et heure de passage (wx_hours.js). */
+function sigPoints() {
+  const pts = (S.flight.route?.points || []).filter(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lon)),
+    plan = +S.flight.level?.ft || 0,
+    nm = [0];
+  for (let i = 1; i < pts.length; i++) nm.push(nm[i - 1] + rhumbNm(pts[i - 1], pts[i]));
+  const fp = fpNow(),
+    toF = CF.routeNmToFlown(S.flight, fp),
+    clock = flightClock(wxWhen() ?? Math.round(Date.now() / 1000)),
+    total = nm.at(-1) || 0;
+  return pts.map((p, i) => {
+    const c = plan > 0 ? WD.levelAt(pts, nm, plan, nm[i]) : null,
+      a = c == null ? null : CF.altitudeAt(S.flight, toF(nm[i]), {
+        cruiseFt: c,
+        flown: fp
+      });
+    return {
+      lat: +p.lat,
+      lon: +p.lon,
+      altFt: c == null ? null : a == null ? c : Math.round(a / 100) * 100,
+      when: clock.at(total > 0 ? nm[i] / total : 0)
+    };
+  });
+}
+/** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
+ *  concernent le vol : items { s, cls, reason, fromNm, toNm, whenS }, undrawn), n, at (ms), cached } ; le classement est gardé tant que
+ *  la lecture et les points n'ont pas changé. */
+function sigmetOf() {
+  const A = S.sigmet,
+    typed = typeof S.ctx.weather?.sigmet === 'function';
+  if (!typed) return {
+    state: 'absent'
+  };
+  if (!A) return S.sigFail ? {
+    state: 'failed',
+    fail: S.sigFail
+  } : {
+    state: 'unread'
+  };
+  const pts = sigPoints(),
+    key = JSON.stringify(pts);
+  if (pts.length < 2) return {
+    state: 'noroute'
+  };
+  if (S.sigRes?.A !== A || S.sigRes.key !== key) S.sigRes = {
+    A,
+    key,
+    res: SR.classify(A.items, pts)
+  };
+  return {
+    state: 'ok',
+    res: S.sigRes.res,
+    n: A.items.length,
+    at: A.at,
+    cached: A.cached,
+    ...(S.sigFail ? {
+      fail: S.sigFail
+    } : {})
+  };
+}
+/** La carte « SIGMET » de l'étape Météo. */
+function sigRender() {
+  const box = S.body?.querySelector('[data-sigmet]');
+  if (box) box.innerHTML = SR.cardHtml({
+    tt,
+    esc,
+    fold,
+    distTxt,
+    ageHtml
+  }, {
+    ...sigmetOf(),
+    nowMs: Date.now()
+  });
+}
 /** Vents et températures à l'altitude prévue (profil : montée, paliers, descente) : aux lieux de lecture et aux points de la route ;
  *  null sans prévision pour cette route. */
 function aloftCalc() {
@@ -3276,6 +3382,7 @@ function aloftApply() {
 /** Carte « Vents et températures en altitude » : source (modèle, heure visée, run, lecture) et une ligne par point de
  *  la route — niveau, vent, température, écart ISA. */
 function renderAloft(c = aloftCalc()) {
+  sigRender(); // la route, le niveau ou l'heure ont changé : les SIGMET sont reclassés (aucune nouvelle lecture)
   const box = S.body?.querySelector('[data-aloft]');
   if (!box) return;
   const A = S.aloft;

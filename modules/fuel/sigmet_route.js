@@ -1,0 +1,388 @@
+// V3 fuel — les SIGMET DU VOL (SPEC § 11 bis « SIGMET on the route ») : parmi tous les SIGMET du monde, ceux qui concernent CE vol,
+// à CE niveau et à l'heure où il passe. Code pur : ni page, ni stockage, ni réseau. La lecture des SIGMET est celle du cadre
+// (frame/lib/sigmet.js : le format, la zone, les croisements) ; leur lecture sur le réseau est attendue du cadre (ctx.weather.sigmet,
+// jamais un hôte appelé ici). module.js donne la route (les points avec leur altitude du profil et leur heure de passage) et
+// affiche le résultat.
+//
+// La règle : un SIGMET CONCERNE le vol (« on ») quand un tronçon de la route traverse sa zone, que l'altitude du profil à cet endroit
+// est dans ses niveaux (une borne absente ne borne pas) et que l'heure de passage y est dans sa validité, avec une marge de
+// SIGMET_MARGIN_MIN minutes de chaque côté (le vol est rarement à l'heure). Il est « proche » (« near ») quand il traverse la zone et
+// que l'heure convient mais que l'altitude est hors des niveaux de moins de NEAR_FT, ou que les niveaux conviennent mais que l'heure
+// est hors de la marge de moins de NEAR_H heures. Sans zone tracée (areas []), la FIR du SIGMET ne se retrouve pas ici (aucune
+// géométrie de FIR dans Fuel : aerodb ne donne pas les FIR qu'une route traverse) : il est « undrawn », listé à part s'il est valable
+// pendant le vol aux niveaux du vol. Le reste est ignoré.
+// Un tronçon de plus de PIECE_NM est coupé en morceaux avant `crossings` (le lecteur le suppose droit en latitude / longitude) ;
+// l'altitude et l'heure d'un endroit sont interpolées en distance entre les deux points qui l'encadrent. Une altitude inconnue (aucun
+// niveau au vol) ne borne pas : le résultat le dit (noLevel).
+//
+// API :
+//   classify(sigmets, points, { marginMin?, pieceNm? }) → { items, undrawn, noLevel } ; points = [{ lat, lon, altFt (null inconnu), when
+//     (secondes UTC) }] au moins deux, dans l'ordre de la route ; items = [{ s, cls ('on' | 'near'), reason (null | 'above' | 'below' |
+//     'before' | 'after'), fromNm, toNm, whenS, altFt }] triés par distance d'entrée ; undrawn = [s] triés par nom de FIR.
+//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
+//     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
+//   hazardWord(cls) → [fr, en, de, es] ; levelsOf(s) → texte des niveaux ; TX.
+
+import {
+  crossings
+} from '../../frame/lib/sigmet.js';
+import {
+  gcNm
+} from '../../frame/lib/geo.js';
+import {
+  hhmmZ
+} from './wx_hours.js';
+
+export const SIGMET_MARGIN_MIN = 30,
+  PIECE_NM = 120,
+  NEAR_FT = 4000,
+  NEAR_H = 2,
+  FRESH_MIN = 30; // une lecture de moins de 30 min est « fraîche » (la durée de garde de la couche météo)
+
+// la fine insécable avant « : » (typographie française)
+const NN = '\u202f';
+
+export const TX = {
+  title: ['SIGMET', 'SIGMET', 'SIGMET', 'SIGMET'],
+  absent: [`SIGMET${NN}: non lus sur cette version.`, 'SIGMET: not read on this version.', 'SIGMET: in dieser Version nicht gelesen.',
+    'SIGMET: no se leen en esta versión.'
+  ],
+  noRoute: [`SIGMET${NN}: route à donner (deux points au moins).`, 'SIGMET: route to be given (two points at least).',
+    'SIGMET: Route erforderlich (mindestens zwei Punkte).', 'SIGMET: falta la ruta (dos puntos como mínimo).'
+  ],
+  unread: [`SIGMET${NN}: pas encore lus — « Lire la météo des terrains » les lit aussi.`, 'SIGMET: not read yet — “Read the aerodromes’ weather” reads them too.',
+    'SIGMET: noch nicht gelesen — „Flugplatzwetter lesen“ liest sie mit.',
+    'SIGMET: aún sin leer — «Leer la meteorología» también los lee.'
+  ],
+  failed: [`SIGMET${NN}: lecture impossible ({why}).`, 'SIGMET: could not be read ({why}).', 'SIGMET: Lesen nicht möglich ({why}).',
+    'SIGMET: lectura imposible ({why}).'
+  ],
+  failedPlain: [`SIGMET${NN}: lecture impossible.`, 'SIGMET: could not be read.', 'SIGMET: Lesen nicht möglich.', 'SIGMET: lectura imposible.'],
+  source: [`aviationweather.gov · lus à {t} ({n} SIGMET)`, 'aviationweather.gov · read at {t} ({n} SIGMET)',
+    'aviationweather.gov · gelesen um {t} ({n} SIGMET)', 'aviationweather.gov · leídos a las {t} ({n} SIGMET)'
+  ],
+  none: ['Aucun SIGMET sur la route à l’heure de passage ({n} lus, à {t}).',
+    'No SIGMET on the route at the hour of passage ({n} read, at {t}).',
+    'Kein SIGMET auf der Route zur Durchflugzeit ({n} gelesen, um {t}).',
+    'Ningún SIGMET en la ruta a la hora de paso ({n} leídos, a las {t}).'
+  ],
+  noneOld: ['Aucun SIGMET sur la route à l’heure de passage dans ceux lus à {t} ({n}).',
+    'No SIGMET on the route at the hour of passage among those read at {t} ({n}).',
+    'Kein SIGMET auf der Route zur Durchflugzeit unter den um {t} gelesenen ({n}).',
+    'Ningún SIGMET en la ruta a la hora de paso entre los leídos a las {t} ({n}).'
+  ],
+  ok: ['OK', 'OK', 'OK', 'OK'],
+  noLevel: ['Niveau du vol non donné : les niveaux des SIGMET ne sont pas comparés.',
+    'Flight level not given: the SIGMET levels are not compared.',
+    'Flugfläche nicht angegeben: die Höhen der SIGMET werden nicht verglichen.',
+    'Nivel del vuelo no indicado: no se comparan los niveles de los SIGMET.'
+  ],
+  on: ['Sur votre route, à votre niveau et à votre heure.', 'On your route, at your level and at your hour.',
+    'Auf Ihrer Route, in Ihrer Höhe und zu Ihrer Zeit.', 'En su ruta, a su nivel y a su hora.'
+  ],
+  above: ['Au-dessus de votre niveau.', 'Above your level.', 'Über Ihrer Flugfläche.', 'Por encima de su nivel.'],
+  below: ['Au-dessous de votre niveau.', 'Below your level.', 'Unter Ihrer Flugfläche.', 'Por debajo de su nivel.'],
+  before: ['Valable avant votre passage.', 'Valid before your passage.', 'Gültig vor Ihrem Durchflug.', 'Válido antes de su paso.'],
+  after: ['Valable après votre passage.', 'Valid after your passage.', 'Gültig nach Ihrem Durchflug.', 'Válido después de su paso.'],
+  span: ['de {a} à {b} après le départ, vers {t}', '{a} to {b} after departure, around {t}', 'von {a} bis {b} nach dem Start, gegen {t}',
+    'de {a} a {b} tras la salida, hacia las {t}'
+  ],
+  valid: ['valable {a}–{b}', 'valid {a}–{b}', 'gültig {a}–{b}', 'válido {a}–{b}'],
+  moves: ['se déplace vers {d}° à {s} kt', 'moving towards {d}° at {s} kt', 'zieht nach {d}° mit {s} kt',
+    'se desplaza hacia {d}° a {s} kt'
+  ],
+  still: ['stationnaire', 'stationary', 'ortsfest', 'estacionario'],
+  intsf: ['s’intensifie', 'intensifying', 'verstärkt sich', 'se intensifica'],
+  wkn: ['faiblit', 'weakening', 'schwächt sich ab', 'se debilita'],
+  nc: ['sans changement', 'no change', 'unverändert', 'sin cambios'],
+  severity: ['gravité {n}', 'severity {n}', 'Schweregrad {n}', 'gravedad {n}'],
+  levels: ['niveaux {a}', 'levels {a}', 'Höhen {a}', 'niveles {a}'],
+  noLevels: ['niveaux non donnés', 'levels not given', 'Höhen nicht angegeben', 'niveles no indicados'],
+  raw: ['Message brut', 'Raw message', 'Originalmeldung', 'Mensaje original'],
+  undrawn: ['{n} SIGMET sans zone tracée, valables pendant le vol', '{n} SIGMET without a drawn area, valid during the flight',
+    '{n} SIGMET ohne gezeichnete Zone, gültig während des Fluges', '{n} SIGMET sin zona trazada, válidos durante el vuelo'
+  ],
+  undrawnHint: ['Zone non tracée : la FIR n’est pas comparée à la route.', 'No area drawn: the FIR is not compared with the route.',
+    'Keine Zone gezeichnet: die FIR wird nicht mit der Route verglichen.', 'Sin zona trazada: la FIR no se compara con la ruta.'
+  ],
+  hz: {
+    ts: ['Orages', 'Thunderstorms', 'Gewitter', 'Tormentas'],
+    turb: ['Turbulence', 'Turbulence', 'Turbulenz', 'Turbulencia'],
+    ice: ['Givrage', 'Icing', 'Vereisung', 'Engelamiento'],
+    mtw: ['Ondes orographiques', 'Mountain waves', 'Leewellen', 'Ondas de montaña'],
+    va: ['Cendres volcaniques', 'Volcanic ash', 'Vulkanasche', 'Ceniza volcánica'],
+    tc: ['Cyclone tropical', 'Tropical cyclone', 'Tropischer Wirbelsturm', 'Ciclón tropical'],
+    dust: ['Poussière / sable', 'Dust / sand', 'Staub / Sand', 'Polvo / arena'],
+    conv: ['Convection', 'Convection', 'Konvektion', 'Convección'],
+    other: ['Autre phénomène', 'Other phenomenon', 'Anderes Phänomen', 'Otro fenómeno']
+  },
+  // le qualificatif du message (liste close ; un autre est montré tel quel, échappé)
+  ql: {
+    SEV: ['sévère', 'severe', 'schwer', 'severo'],
+    MOD: ['modéré', 'moderate', 'mäßig', 'moderado'],
+    EMBD: ['noyé dans les nuages', 'embedded', 'eingebettet', 'incrustado'],
+    OBSC: ['masqué', 'obscured', 'verdeckt', 'oculto'],
+    FRQ: ['fréquent', 'frequent', 'häufig', 'frecuente'],
+    ISOL: ['isolé', 'isolated', 'vereinzelt', 'aislado'],
+    OCNL: ['occasionnel', 'occasional', 'gelegentlich', 'ocasional'],
+    SQL: ['ligne de grains', 'squall line', 'Böenlinie', 'línea de turbonadas']
+  }
+};
+
+const finite = x => Number.isFinite(+x) && x !== null && x !== '';
+
+/** Le point à la fraction f du tronçon a → b (latitude / longitude en ligne droite, comme le lecteur ; l'antiméridien suivi). */
+function lerp(a, b, f) {
+  let d = b.lon - a.lon;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  let lon = a.lon + d * f;
+  if (lon > 180) lon -= 360;
+  if (lon < -180) lon += 360;
+  return {
+    lat: a.lat + (b.lat - a.lat) * f,
+    lon
+  };
+}
+
+/** La route préparée : les points valables avec leur distance cumulée, et l'altitude et l'heure à une distance (interpolées entre les
+ *  deux points qui l'encadrent ; une altitude inconnue à un bout : inconnue). */
+function routeOf(points) {
+  const pts = (points || []).filter(p => finite(p?.lat) && finite(p?.lon) && finite(p?.when)).map(p => ({
+    lat: +p.lat,
+    lon: +p.lon,
+    altFt: finite(p.altFt) ? +p.altFt : null,
+    when: +p.when
+  }));
+  let cum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i) cum += gcNm(pts[i - 1], pts[i]) || 0;
+    pts[i].nm = cum;
+  }
+  const at = d => {
+    let i = 1;
+    while (i < pts.length - 1 && d > pts[i].nm) i++;
+    const a = pts[i - 1],
+      b = pts[i],
+      f = b.nm > a.nm ? Math.max(0, Math.min(1, (d - a.nm) / (b.nm - a.nm))) : 0;
+    return {
+      altFt: a.altFt != null && b.altFt != null ? a.altFt + (b.altFt - a.altFt) * f : null,
+      when: a.when + (b.when - a.when) * f
+    };
+  };
+  return {
+    pts,
+    at,
+    total: cum
+  };
+}
+
+/** Les morceaux de la route, de PIECE_NM au plus : { a, b, d0, len } (d0 : la distance cumulée du début). */
+function piecesOf(pts, pieceNm) {
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    const L = pts[i].nm - pts[i - 1].nm,
+      n = Math.max(1, Math.ceil(L / pieceNm));
+    for (let k = 0; k < n; k++) out.push({
+      a: lerp(pts[i - 1], pts[i], k / n),
+      b: lerp(pts[i - 1], pts[i], (k + 1) / n),
+      d0: pts[i - 1].nm + L * k / n,
+      len: L / n
+    });
+  }
+  return out;
+}
+
+/** Ce que vaut un SIGMET en un endroit du vol : { cls, reason, miss } ; miss : de combien il s'en faut (ft, ou secondes), pour choisir le meilleur. */
+function judge(s, altFt, whenS, marginS) {
+  let altMiss = 0,
+    altWhy = null,
+    hourMiss = 0,
+    hourWhy = null;
+  if (altFt != null) {
+    if (s.baseFt != null && altFt < s.baseFt) altMiss = s.baseFt - altFt, altWhy = 'above'; // le SIGMET commence au-dessus du vol
+    else if (s.topFt != null && altFt > s.topFt) altMiss = altFt - s.topFt, altWhy = 'below';
+  }
+  if (whenS < s.fromS - marginS) hourMiss = s.fromS - marginS - whenS, hourWhy = 'after'; // il commence après le passage
+  else if (whenS > s.toS + marginS) hourMiss = whenS - s.toS - marginS, hourWhy = 'before';
+  if (!altMiss && !hourMiss) return {
+    cls: 'on',
+    reason: null,
+    miss: 0
+  };
+  if (altMiss && altMiss < NEAR_FT && !hourMiss) return {
+    cls: 'near',
+    reason: altWhy,
+    miss: altMiss
+  };
+  if (hourMiss && hourMiss < NEAR_H * 3600 && !altMiss) return {
+    cls: 'near',
+    reason: hourWhy,
+    miss: hourMiss
+  };
+  return null;
+}
+
+/** Voir l'en-tête. */
+export function classify(sigmets, points, {
+  marginMin = SIGMET_MARGIN_MIN,
+  pieceNm = PIECE_NM
+} = {}) {
+  const R = routeOf(points),
+    marginS = marginMin * 60,
+    out = {
+      items: [],
+      undrawn: [],
+      noLevel: false
+    };
+  if (R.pts.length < 2) return out;
+  const alts = R.pts.map(p => p.altFt).filter(x => x != null),
+    lo = alts.length ? Math.min(...alts) : null,
+    hi = alts.length ? Math.max(...alts) : null,
+    t0 = R.pts[0].when,
+    t1 = R.pts.at(-1).when,
+    pieces = piecesOf(R.pts, pieceNm);
+  out.noLevel = !alts.length;
+  for (const s of sigmets || []) {
+    if (!s) continue;
+    // sans zone tracée : valable pendant le vol (avec la marge) et aux niveaux du vol, la FIR n'étant pas retrouvée
+    if (!s.areas?.length) {
+      const hours = s.fromS <= t1 + marginS && s.toS >= t0 - marginS,
+        levels = lo == null || (s.baseFt == null || s.baseFt <= hi) && (s.topFt == null || s.topFt >= lo);
+      if (hours && levels) out.undrawn.push(s);
+      continue;
+    }
+    // les parties de la route dans la zone, d'un morceau à l'autre jointes (le même passage coupé aux jonctions)
+    const spans = [];
+    for (const p of pieces)
+      for (const c of crossings(s, p.a, p.b)) spans.push([p.d0 + c.t0 * p.len, p.d0 + c.t1 * p.len]);
+    spans.sort((x, y) => x[0] - y[0]);
+    const merged = [];
+    for (const sp of spans) {
+      const last = merged.at(-1);
+      if (last && sp[0] <= last[1] + 1) last[1] = Math.max(last[1], sp[1]);
+      else merged.push([...sp]);
+    }
+    // chaque passage est jugé à son entrée, à son milieu et à sa sortie (le vol monte ou descend pendant qu'il le traverse) : le meilleur
+    let best = null;
+    for (const [from, to] of merged) {
+      for (const d of [from, (from + to) / 2, to]) {
+        const x = R.at(d),
+          j = judge(s, x.altFt, x.when, marginS);
+        if (j && (!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = {
+          ...j,
+          fromNm: from,
+          toNm: to
+        };
+      }
+    }
+    if (best) {
+      const e = R.at(best.fromNm);
+      out.items.push({
+        s,
+        cls: best.cls,
+        reason: best.reason,
+        fromNm: best.fromNm,
+        toNm: best.toNm,
+        whenS: e.when,
+        altFt: e.altFt
+      });
+    }
+  }
+  out.items.sort((x, y) => x.fromNm - y.fromNm);
+  out.undrawn.sort((x, y) => String(x.firName).localeCompare(String(y.firName)));
+  return out;
+}
+
+/** Le mot de l'aléa (une classe fermée du lecteur) : [fr, en, de, es]. */
+export const hazardWord = cls => TX.hz[cls] || TX.hz.other;
+
+/** Les niveaux : ceux du message, sinon bâtis de la base et du sommet (en pieds : le flux ne dit pas niveau de vol ou altitude) ; '' sans niveau. */
+export function levelsOf(s) {
+  if (s.levelText) return s.levelText;
+  const f = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' ft';
+  if (s.baseFt == null && s.topFt == null) return '';
+  return `${s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt)}–${s.topFt == null ? '' : f(s.topFt)}`;
+}
+
+/** Le HTML d'un SIGMET : la ligne, la ligne discrète (FIR, validité, mouvement), la raison ou la phrase, le message brut replié. */
+function itemHtml(h, it, mode) {
+  const {
+    tt,
+    esc
+  } = h, s = it.s,
+    hz = hazardWord(s.hazardClass),
+    ql = s.qualifier && TX.ql[s.qualifier.toUpperCase()] ? tt(TX.ql[s.qualifier.toUpperCase()]) : s.qualifier,
+    lv = levelsOf(s),
+    head = [tt(hz) + (s.hazardClass === 'other' && s.hazard ? ` (${s.hazard})` : ''), ql, s.severity != null ? tt(TX.severity, {
+      n: s.severity
+    }) : '', lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
+      a: h.distTxt(it.fromNm),
+      b: h.distTxt(it.toNm),
+      t: hhmmZ(it.whenS)
+    }) : ''].filter(Boolean).join(' · '),
+    move = s.moveSpd === 0 ? tt(TX.still) : s.moveSpd > 0 && s.moveDir != null ? tt(TX.moves, {
+      d: String(Math.round(s.moveDir)).padStart(3, '0'),
+      s: Math.round(s.moveSpd)
+    }) : '',
+    chg = s.change === 'INTSF' ? tt(TX.intsf) : s.change === 'WKN' ? tt(TX.wkn) : s.change === 'NC' ? tt(TX.nc) : '',
+    sub = [s.firName || s.icaoId, tt(TX.valid, {
+      a: hhmmZ(s.fromS),
+      b: hhmmZ(s.toS)
+    }), move, chg].filter(Boolean).join(' · '),
+    // « on » : le style d'avertissement et sa phrase (jamais la couleur seule) ; « near » : discret, avec sa raison
+    why = mode === 'near' ? `<p class="f-muted" data-sigreason="${esc(it.reason)}">${esc(tt(TX[it.reason]))}</p>` : mode === 'on' ?
+    `<p class="f-warn">${esc(tt(TX.on))}</p>` : '';
+  return `<div class="fu-wx" data-sigitem data-cls="${mode}"><div class="f-row"><b>${esc(head)}</b></div>
+    <p class="f-muted">${esc(sub)}</p>${why}
+    ${h.fold({ title: tt(TX.raw), body: `<pre>${esc(s.raw || '')}</pre>` })}</div>`;
+}
+
+/** La carte « SIGMET » (voir l'en-tête). */
+export function cardHtml(h, st) {
+  const {
+    tt,
+    esc
+  } = h, p = (cls, text, attrs = '') => `<p class="${cls}"${attrs}>${esc(text)}</p>`;
+  if (st.state === 'absent') return p('f-muted', tt(TX.absent), ' data-sigstate="absent"');
+  if (st.state === 'noroute') return p('f-muted', tt(TX.noRoute), ' data-sigstate="noroute"');
+  if (st.state === 'unread') return p('f-muted', tt(TX.unread), ' data-sigstate="unread"');
+  if (st.state === 'failed') return p('f-muted', st.fail === true || !st.fail ? tt(TX.failedPlain) : tt(TX.failed, {
+    why: st.fail
+  }), ' data-sigstate="failed"');
+  const res = st.res || {
+      items: [],
+      undrawn: []
+    },
+    t = hhmmZ(st.at / 1000),
+    fresh = st.nowMs - st.at < FRESH_MIN * 60000,
+    on = res.items.filter(x => x.cls === 'on'),
+    near = res.items.filter(x => x.cls === 'near'),
+    top = `<p class="f-muted" data-sigsource>${esc(tt(TX.source, { t, n: st.n }))}${h.ageHtml(st.at / 1000)}</p>`;
+  let html = (st.fail ? p('f-muted', st.fail === true ? tt(TX.failedPlain) : tt(TX.failed, {
+    why: st.fail
+  }), ' data-sigstate="failed"') : '') + top;
+  if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
+  if (!res.items.length) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
+    n: st.n,
+    t
+  }))}</p>` : p('f-muted', tt(TX.noneOld, {
+    n: st.n,
+    t
+  }), ' data-signone data-fresh="old"');
+  html += on.map(x => itemHtml(h, x, 'on')).join('') + near.map(x => itemHtml(h, x, 'near')).join('');
+  if (res.undrawn.length) html += h.fold({
+    attrs: {
+      'data-sigundrawn': true
+    },
+    key: 'sigundrawn',
+    title: tt(TX.undrawn, {
+      n: res.undrawn.length
+    }),
+    body: `<p class="f-muted">${esc(tt(TX.undrawnHint))}</p>` + res.undrawn.map(s => itemHtml(h, {
+      s,
+      fromNm: null
+    }, 'undrawn')).join('')
+  });
+  return html;
+}
