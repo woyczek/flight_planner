@@ -3358,3 +3358,17 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
   corrected: known limits. The passenger is 100 kg, « forfait ».
 - The warning that said « landing mass above MTOW » compared the take-off mass: each warning now names what it compares.
 - The screen (two sliders on the step Flight, Passengers and fuel carried) follows the mock-up `maquette/chargement.html`, in its own lot.
+
+## 23 December 2026 — The load sliders of the Flight step (cases F456 to F459; mock-up `maquette/chargement.html`, validated by the user)
+
+- The user's rules: passengers and fuel carried are sliders on the first step; the fuel slider turns red under the quote; the slider that
+  makes a mass limit overflow turns red; the QUOTE turns red when it needs more than the capacity. Ours, told to him: a typed value, a
+  sentence with every red, the fuel follows the quote until moved (« Revenir au devis »), the fuel slider stops at the capacity.
+- The load is explicit as soon as the sliders show: 0 passengers computes the masses, so the quote of every type with an empty mass moves
+  (an invented jet over 600 NM: 4,917 → 4,551 kg, −7 %). On purpose; a type without an empty mass keeps its quote, byte for byte.
+- No seat count exists in the data: the passengers maximum is what the zero-fuel mass allows plus 20 %, so that the red can be reached
+  and said (« 82 au plus »).
+- The two values are kept in `settings.load` of `fuel.json`, written at the gesture's end: the flight record cannot take a key without a
+  frame file (`FUEL_FIELDS` of `frame/lib/current_flight.js`, asked of its owner). Until then they are the pilot's, cleared by « Nouveau vol ».
+- The older amber « hors d'autonomie » line stays beside the new red sentence (case F363 reads it).
+- Not measured: a drag recomputes the quote and the level series at each animation frame.

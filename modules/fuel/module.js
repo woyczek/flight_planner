@@ -85,6 +85,11 @@ import {
 import *
 as PV from './policy_view.js'; // les règles du carburant du devis dites à l'écran : réserve de route, réserve finale, supplément, repères
 import * as MV from './mass_view.js'; // les masses à l'écran : le bloc du détail, les limites dépassées (mass.js calcule)
+import * as LV from './load_view.js';
+import {
+  createLoadCtl
+} from './load_ctl.js'; // les gestes des curseurs Passagers et Emport, l'état gardé du vol
+// le chargement à l'écran : les curseurs Passagers et Emport, la barre rouge (load.js calcule)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
@@ -166,7 +171,8 @@ const OFP_PATH = 'cache/fuel/last_ofp.json',
     ['FlightPerfModel', 'performance_model.js'],
     ['FuelModel', 'model.js'],
     ['FuelLevels', 'levels.js'],
-    ['FuelMass', 'mass.js'] // les masses du vol et leur effet sur le débit (SPEC « Masses »)
+    ['FuelMass', 'mass.js'], // les masses du vol et leur effet sur le débit (SPEC « Masses »)
+    ['FuelLoad', 'load.js'] // le chargement choisi à l'étape Vol : passagers et emport (SPEC « Chargement »)
   ];
 
 // ---------------------------------------------------------------- textes [fr, en, de, es]
@@ -1643,14 +1649,23 @@ function normProcedures(f) {
 /** Fiche du vol (normalisée) : celle de l'appareil choisi, sinon son type seul (estimation aerodb) ; null tant
  *  qu'aucun appareil n'est choisi (plus de première fiche de la liste par défaut : le devis attend le choix). */
 /** Les entrées de masse du devis (mass.js) : les limites du type lues dans la fiche d'aerodb déjà lue (apd, aucune lecture de plus) et la
- *  charge. Aujourd'hui la charge vient de la mission du vol (S.mload : fret + passagers) ; les curseurs « Passagers » et « Emport » du premier
- *  écran s'y brancheront : passengers, cargoKg (la charge) et loadedFuel (l'emport, unité de la fiche) sont les trois entrées pures. */
+ *  charge : les passagers choisis au curseur de l'étape Vol (sinon ceux de la mission du vol, S.mload, sinon 0 : une charge explicite), le
+ *  fret de la mission, et l'emport choisi (loadedFuel, unité de la fiche ; null : il suit le devis). Voir load_ctl.js. */
 function massIn(sheet, apd) {
-  const ml = S.mload?.id && S.mload.id === S.flight.mission ? S.mload : null;
+  const ml = S.mload?.id && S.mload.id === S.flight.mission ? S.mload : null,
+    FL = window.FuelLoad,
+    limits = window.FuelMass?.limitsOf(apd) || {},
+    ls = LOAD.state(),
+    toKg = v => window.FuelModel.convertFuel(+v || 0, sheet?.unit || 'kg', 'kg'),
+    cap = FL ? FL.capOf(limits, sheet, toKg) : null,
+    // l'emport choisi, jamais au-delà de la capacité (une autre fiche peut en avoir une plus petite) ; null : il suit le devis
+    fuelKg = ls.fuelKg === null ? null : cap ? Math.min(ls.fuelKg, cap) : ls.fuelKg;
   return {
-    limits: window.FuelMass?.limitsOf(apd) || {},
-    passengers: ml?.passengers ?? null,
-    cargoKg: ml?.massKg ?? null
+    limits,
+    // la charge est explicite dès que l'étape montre les curseurs : 0 passager est une charge (le point de départ : ceux de la mission)
+    passengers: ls.passengers ?? ml?.passengers ?? 0,
+    cargoKg: ml?.massKg ?? null,
+    loadedFuel: fuelKg === null ? null : window.FuelModel.convertFuel(fuelKg, 'kg', sheet?.unit || 'kg')
   };
 }
 /** Le carburant du dégagement (unité de la fiche) d'un devis q, 0 sans dégagement lu : de quoi compter ce qui est déjà à bord. */
@@ -1676,6 +1691,17 @@ const mvH = sheet => ({
       x = lb ? window.FuelModel.convertFuel(kg, 'kg', 'lb') : kg;
     return `${Math.round(x).toLocaleString(S.ctx.lang())} ${lb ? 'lb' : 'kg'}`;
   }
+});
+/** Les curseurs Passagers et Emport du bloc « Chargement » (load_ctl.js) : la page, la traduction et les écritures lui sont passées. */
+const LOAD = createLoadCtl({
+  S: () => S,
+  tt,
+  esc,
+  FU,
+  unitOf: u => fuelUnitOf(u),
+  kgTxt: sheet => mvH(sheet).kgTxt,
+  refresh: () => refresh(),
+  saveSettings: () => saveSettings()
 });
 /** La charge de la mission du vol (fret, passagers), lue une fois par mission : S.mload = { id, massKg, passengers } ; jamais attendue
  *  par le devis, qui se refait à son arrivée. */
@@ -2202,6 +2228,7 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-result:is(:has(>[data-res]:empty),[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
+${LV.CSS}
 ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instruments.js) */
 [data-module="fuel"] .fu-big{font-size:var(--sog-h1);font-weight:700;line-height:1.2}
 @container (max-width: 759px){
@@ -2268,6 +2295,7 @@ function renderPlanBody() {
       <div class="fu-altnchk" data-altnchk aria-live="polite"></div>
       <div class="f-grid fu-flight"><label class="f-field">${esc(tt(TX.level))}<span class="fu-when"><input data-k="fl" value="${esc(f.level?.ft ? Math.round(f.level.ft / 100) : '')}" inputmode="numeric"><button type="button" data-do="levelauto" aria-pressed="${!!f.level?.auto}" title="${esc(tt(TX.levelAutoHint))}">${esc(tt(TX.levelAuto))}</button></span><small class="f-muted" data-lvlauto></small></label><label class="f-field" title="${esc(tt(TX.wxDateHint))}">${esc(wxDateParts()[0])}<span class="fu-when"><input data-k="wxdate" type="datetime-local" value="${esc(whenField(f.planned_at))}"><button type="button" data-do="when30" aria-label="${esc(tt(TX.when30))}" title="${esc(tt(TX.when30))}">${svg('clock')}<b>+30</b></button><button type="button" data-do="whennow" aria-label="${esc(tt(TX.whenNowLong))}" title="${esc(tt(TX.whenNowLong))}">${esc(tt(TX.whenNow))}</button></span><small class="f-muted" data-datenote>${esc(wxDateParts()[1])}</small></label></div>
       <div data-lines-box="vol"></div>
+      <div class="fu-load" data-load hidden></div>
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
@@ -2378,6 +2406,7 @@ function onPlanInput(e) {
   if (S.flightPending) return;
   const r = f.route ||= emptyFlight().route;
   if (k === 'theme' || k === 'series') return themeSet(k, v);
+  if (k.startsWith('ld')) return LOAD.input(e); // les curseurs Passagers et Emport et leurs cases (load_ctl.js)
   if (k === 'direct') return; // SOG-0088 : le champ du direct ne touche pas le vol (« Préparer le direct » le lit)
   if (k === 'directresume') return S.direct && directPrepare(S.direct.to, null, +v); // le point où la route reprend
   switch (k) {
@@ -2720,6 +2749,7 @@ async function newFlight() {
   };
   S.ofp = null;
   S.mload = null; // la charge de la mission quittée (masses)
+  LOAD.clear(); // « Nouveau vol » : les passagers et l'emport choisis sont effacés
   S.mloadAsk = null;
   S.procs = null;
   S.step = 0;
@@ -2767,6 +2797,7 @@ function revertAd(el, hits = 0) {
 }
 /** Clic dans Devis : SimBrief, niveau pris sur la courbe ou par un bouton. */
 function onPlanClick(e) {
+  if (e.target.closest('[data-do="ldback"]')) return LOAD.back(); // « Revenir au devis » : l'emport suit de nouveau le calcul
   if (e.target.closest('[data-nboff]')) return; // « Auto » et « Calculer » éteints sans base : le bloc de la base dit pourquoi
   const st = e.target.closest('[data-step]');
   if (st) return goStep(+st.dataset.step);
@@ -3658,6 +3689,7 @@ function pickAircraft(hit) {
     at: new Date().toISOString()
   });
   S.manual = null;
+  LOAD.newAircraft(); // les passagers restent au vol, l'emport suit de nouveau le devis de cet aéronef
   if (S.ralts?.ac !== undefined && S.ralts.ac !== acKey()) proposalsEnd(); // SOG-0224 : un autre aéronef finit les propositions
   const field = S.body.querySelector('input[data-k="acsearch"]'); // la recherche de la vue Fiches, vidée
   if (field) field.value = '';
@@ -8448,6 +8480,7 @@ const routeReading = () => !!S.routeSeq && S.routeDone !== S.routeSeq && Date.no
  *  distance du devis) : quote.legsAt dit alors quand ils ont été réécrits. Rien n'est écrit tant que les procédures choisies ne
  *  sont pas lues (un devis passager sur la route seule). */
 function shareProfile(C) {
+  if (S.loadDrag) return; // un curseur du chargement est tenu : rien n'est écrit avant la fin du geste (load_ctl.js)
   // SOG-0377 (a) : une série de choix de procédures pas finie, ou la relecture de la route qui la suit : c'est sa fin qui écrit le vol
   if (procsPending() || routeReading() || S.P?.settling?.()) return;
   const p = profileOf(C),
@@ -8630,7 +8663,9 @@ function refresh(now = false) {
     <div class="f-row"><button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
-  const res = $('[data-block="result"] > [data-res]');
+  const LD = LOAD.draw(C), // les curseurs Passagers et Emport (sur place) ; le modèle dit aussi si la barre du résultat est rouge
+    res = $('[data-block="result"] > [data-res]');
+  res.parentElement.toggleAttribute('data-overcap', !!LD?.v.result?.overCap);
   // résultat collant (SOG-0048) ; sans base, pas de barre (lot B) ; sans aéronef non plus (le champ le dit)
   res.parentElement.hidden = !q && (nb || !sheet);
   // l'ergonome, 22 déc. 2026 : rien de choisi, rien de dit ; sinon UNE ligne « Pas de devis : {cause courte} », sans bouton (le geste est sur la ligne de l'aéronef)
@@ -8643,7 +8678,7 @@ function refresh(now = false) {
         .blockHigh),
       au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
-      <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
+      <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>${LOAD.line(LD) ? `<div class="f-err fu-capline" data-capline>${esc(LOAD.line(LD))}</div>` : ''}
       <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }

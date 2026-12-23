@@ -18855,3 +18855,189 @@ def f455(c):
     c.ok('+6\u202f%' in got[1] and '\u22124\u202f%' in got[1] and 'débit corrigé de la masse' in got[1], got[1], 'the cruise line: +6 % at the start, −4 % at the end', what='corr')
     c.ok('Masse à vide du type inconnue\u202f: masses non calculées' in got[2], got[2], 'without an empty mass: the sentence only', what='no empty')
     c.ok('débit non corrigé de la masse' in got[3] and 'masses limites du type inconnues' in got[3], got[3], 'without a reference mass the cruise line says why', what='noref')
+
+
+# ---------------------------------------------------------------- Chargement (lot « chargement », 23 Dec 2026) : F456 to F459
+# The block « Chargement » of step 1 (load.js, load_view.js, load_ctl.js), from the mock-up the user validated (maquette/chargement.html).
+# An invented turboprop ZZT4 (sheet) with an invented catalogue record (SimBrief limits): empty 5 000, MZFW 6 500, MTOW 9 000, MLW 8 500, maximum
+# fuel 4 000 kg; the flight is the bench's LFRS → LFML (366 NM). The expectations are written from the rules, never read from the texts file.
+_LD_SHEET = {'id': 'ZZT4', 'name': 'Inventé ZZT4', 'icao': 'ZZT4', 'unit': 'kg', 'usableFuel': 4000, 'cruise': {'tasKt': 250, 'fuelFlowPerHour': 400, 'refAltFt': 20000}}
+_LD_LIMITS = {'oewKg': 5000, 'mtowKg': 9000, 'mzfwKg': 6500, 'mlwKg': 8500, 'maxFuelKg': 4000}
+
+
+def _ld_open(c, limits=None, sheet=None):
+    sheet = _LD_SHEET if sheet is None else sheet
+    limits = _LD_LIMITS if limits is None else limits
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-XZZT'}
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZT4.json', sheet, 'document'],
+                                ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T', 'model': 'Inventé ZZT4'}}, 'document'],
+                                ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': limits}}, 'document']])
+    to_step(c, 0)
+    c.until(f"!!document.querySelector('{FUEL} [data-sl=\"fuel\"]:not([hidden]) [data-say]')?.textContent", timeout=15000, what='the block « Chargement » with its quote')
+    c.settle()
+
+
+_LD_READ = """() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'),
+  one = k => { const r = M.querySelector('[data-sl="' + k + '"]'), g = r.querySelector('input[type=range]'), b = r.querySelector('input[data-k$="n"]');
+    return { hidden: r.hidden, bad: r.hasAttribute('data-bad'), say: n(r.querySelector('[data-say]').textContent), max: n(r.querySelector('[data-max]').textContent),
+      box: n(b.value), range: +g.value, rangeMax: +g.max, trackHidden: r.querySelector('[data-track]').hidden, back: !!r.querySelector('[data-do=ldback]'),
+      cargo: r.querySelector('[data-cargo]') && !r.querySelector('[data-cargo]').hidden ? n(r.querySelector('[data-cargo]').textContent) : null } },
+  bar = M.querySelector('[data-block="result"]'), cl = bar.querySelector('[data-capline]');
+  return { pax: one('pax'), fuel: one('fuel'), over: bar.hasAttribute('data-overcap'), line: cl ? n(cl.textContent) : null,
+    barBorder: getComputedStyle(bar).borderTopColor, lineColor: cl ? getComputedStyle(cl).color : null,
+    labelFor: [...M.querySelectorAll('.fu-sltop label')].map(l => l.htmlFor && !!document.getElementById(l.htmlFor)) } }"""
+
+
+def _ld_box(c, k, value):
+    """Types an exact value in a value box and validates it (the `change` of the blur: a typed value is a gesture only at its end)."""
+    c.page.fill(f'{FUEL} [data-k="{k}"]', str(value))
+    c.js("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    c.settle()
+
+
+@case('F456', 'Load block, fuel carried: it FOLLOWS the quote (« Suit le devis : N kg. »); under the quote its slider turns red with « Sous le devis : il manque … » '
+      'and « Revenir au devis » gives it back; dragging never rebuilds the block; the value box and the slider are in step; one row per slider from 440 px',
+      'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=True, langs4=False,
+      rule="The user's rules of 23 Dec 2026: the fuel carried is a slider on the first screen; lower than the computed quote it turns from blue to red; never colour "
+      'alone (its sentence); by default it follows the quote, « Revenir au devis » gives it back; a tick marks the quote; stops at the capacity (4 000 kg); the value is '
+      'also typed; written at the gesture\'s END; the wide layout from 440 px of the block (one row: label, track, box). Red before: no block at all; invented ZZT4')
+def f456(c):
+    _ld_open(c)
+    r = c.js(_LD_READ)
+    m = re.fullmatch(r'Suit le devis : ([\d ]+) kg\.', r['fuel']['say'])
+    c.ok(m is not None, r['fuel']['say'], 'by default the fuel follows the quote: « Suit le devis : N kg. »', what='follows')
+    need = int(m.group(1).replace(' ', ''))
+    c.eq([r['fuel']['bad'], r['pax']['bad'], r['over']], [False, False, False], 'quote within the capacity, no mass over its limit: nothing red', what='blue')
+    c.eq([r['fuel']['rangeMax'], r['fuel']['max']], [4000, 'max 4 000 kg'], 'the slider stops at the capacity: the maximum fuel of the type', what='capacity')
+    c.ok(abs(r['fuel']['range'] - need) <= 25 and r['fuel']['box'].replace(' ', '') == str(need), f"{r['fuel']['range']} {r['fuel']['box']} {need}",
+         'the box says the quote, the slider is at it (one step of 50 at most)', what='in step')
+    c.eq(r['labelFor'], [True, True], 'each label points at its slider (for)', what='labels')
+    c.ok(c.js("!!document.querySelector('[data-module=fuel] [data-tick]')?.title"), 'tick', 'a tick marks the quote on the track', what='tick')
+    # a drag: input events only, the block is never rebuilt (the thumb keeps the finger), the red comes with its sentence
+    c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').__keep = 1")
+    c.js("""() => { const g = document.querySelector('[data-module=fuel] input[type=range][data-k="ldfuel"]');
+      for (const v of [3000, 2000, 1000, 100]) { g.value = v; g.dispatchEvent(new Event('input', { bubbles: true })) } }""")
+    c.until(f"document.querySelector('{FUEL} [data-sl=\"fuel\"]').hasAttribute('data-bad')", timeout=5000, what='the slider turns red under the quote')
+    r = c.js(_LD_READ)
+    c.eq(c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').__keep"), 1, 'the slider is the same element after the drag', what='no rebuild')
+    c.ok(re.fullmatch(r'Sous le devis : il manque [\d ]+ kg\. Revenir au devis', r['fuel']['say']) is not None and r['fuel']['box'] == '100', r['fuel'],
+         'red WITH its sentence, and the box follows the slider', what='short')
+    c.eq([r['pax']['bad'], r['over']], [False, False], 'only the fuel slider is red', what='only fuel')
+    c.js("document.querySelector('[data-module=fuel] input[type=range][data-k=\"ldfuel\"]').dispatchEvent(new Event('change', { bubbles: true }))")
+    d = c.until_doc('pilot/ABC/fuel.json', lambda d: d and (d.get('load') or {}).get('fuelKg') == 100, 'the value is written at the end of the gesture', timeout=8000)
+    c.eq(d['load'], {'fuelKg': 100}, 'kept as the pilot\'s choice (kg), no passengers key before he moved them', what='written')
+    # wide layout: one row (label, track, box) from 440 px of the block, the phone layout below
+    g = c.js("""() => { const M = document.querySelector('[data-module=fuel]'), r = M.querySelector('[data-sl="fuel"]'), t = r.querySelector('[data-track]').getBoundingClientRect(),
+      b = r.querySelector('input[data-k="ldfueln"]').getBoundingClientRect(), L = M.querySelector('[data-load]').getBoundingClientRect();
+      return { w: Math.round(L.width), sameRow: Math.abs((t.top + t.height / 2) - (b.top + b.height / 2)) < 14, boxAbove: b.bottom <= t.top + 2, noScroll: document.documentElement.scrollWidth <= window.innerWidth + 1 } }""")
+    c.eq([g['sameRow'], g['boxAbove']], [True, False] if g['w'] >= 440 else [False, True],
+         f"the block is {g['w']} px wide: " + ('one row per slider from 440 px (track and box share a row)' if g['w'] >= 440 else 'the phone layout, the box above the track'), what='layout')
+    c.ok(g['noScroll'], g, 'no horizontal scroll', what='scroll')
+    c.js(f"document.querySelector('{FUEL} [data-load]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F456_{c.design}_{c.width}_{c.lang}_short.png')
+    # « Revenir au devis »: the quote again, blue, the key gone from the document
+    c.tap(f'{FUEL} [data-do="ldback"]')
+    c.until(f"/^Suit le devis/.test(document.querySelector('{FUEL} [data-sl=\"fuel\"] [data-say]').textContent.trim())", timeout=6000, what='« Suit le devis » again')
+    r = c.js(_LD_READ)
+    c.eq([r['fuel']['bad'], r['fuel']['back']], [False, False], 'the slider is blue again, the link gone', what='back')
+    c.until_doc('pilot/ABC/fuel.json', lambda d: d and not (d.get('load') or {}).get('fuelKg'), 'the fuel follows the quote again in the document', timeout=8000)
+    # the typed value: 1 500 kg in the box, validated at the end
+    _ld_box(c, 'ldfueln', 4000)
+    r = c.js(_LD_READ)
+    c.ok(r['fuel']['box'].replace(' ', '') == '4000' and r['fuel']['range'] == 4000 and r['fuel']['back'], r['fuel'], 'a typed 4 000 (the capacity): box and slider say it, manual', what='typed')
+    _ld_box(c, 'ldfueln', 99999)
+    r = c.js(_LD_READ)
+    c.eq(r['fuel']['box'].replace(' ', ''), '4000', 'a typed value above the capacity is brought back to it', what='clamped')
+    c.check_errors()
+
+
+@case('F457', 'Load block, passengers: over the MZFW the PASSENGERS slider turns red (not the fuel one) with « Masse sans carburant dépassée de … : 15 au plus. »; '
+      'the maximum reads « 15 au plus » (never « sièges »); the slider goes 20 % beyond what fits so that the red can be reached',
+      'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=False, langs4=False,
+      rule="The user's rules of 23 Dec 2026: passengers are a slider on the first screen; the one that makes the quote overflow turns red — passengers when the zero-fuel "
+      'mass exceeds the MZFW, the fuel one when the take-off mass exceeds the MTOW or the landing mass the MLW and the zero-fuel mass is within its limit; the maximum = '
+      'floor((MZFW − empty − cargo) / 100) + 20 % (no seat count in the data). ZZT4: (6 500 − 5 000) / 100 = 15, 15 + 20 % = 18; red before: no block')
+def f457(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _ld_open(c)
+    r = c.js(_LD_READ)
+    c.eq([r['pax']['box'], r['pax']['max'], r['pax']['rangeMax']], ['0', '15 au plus', 18],
+         'no passenger chosen: 0 (a load of 0, the masses are computed); the right says 15 au plus; the track goes to 18 (15 + 20 %)', what='start')
+    c.ok('sièges' not in r['pax']['max'] and re.fullmatch(r'0 kg · 100 kg par passager, forfait', r['pax']['say']) is not None, r['pax'],
+         'the sentence says the flat allowance, never seats', what='forfait')
+    _ld_box(c, 'ldpaxn', 15)
+    r = c.js(_LD_READ)
+    c.eq([r['pax']['bad'], r['fuel']['bad']], [False, False], '15 passengers: zero-fuel mass 6 500 = the MZFW, not over', what='boundary')
+    _ld_box(c, 'ldpaxn', 18)
+    r = c.js(_LD_READ)
+    c.eq([r['pax']['bad'], r['fuel']['bad'], r['over']], [True, False, False],
+         '18 passengers: 6 800 over the MZFW 6 500: the PASSENGERS slider is red, not the fuel one (the heavier take-off is theirs too)', what='red')
+    c.eq(r['pax']['say'], 'Masse sans carburant dépassée de 300 kg : 15 au plus.', 'red WITH its sentence: 300 kg over, 15 at most', what='sentence')
+    c.js(f"document.querySelector('{FUEL} [data-load]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F457_{c.design}_{c.width}_{c.lang}_passengers.png')
+    _ld_box(c, 'ldpaxn', 500)
+    r = c.js(_LD_READ)
+    c.eq(r['pax']['box'], '18', 'a typed 500 is brought back to the end of the track', what='clamp')
+    c.check_errors()
+
+
+@case('F458', 'Load block, capacity: a quote that needs more than the capacity turns the RESULT BAR red with « Le devis dépasse la capacité : N kg pour 300 kg utilisables. », '
+      'the fuel slider at its maximum with « Réservoirs pleins : il manque … »; a capacity unknown: no slider, only the box, « capacité inconnue », nothing checked',
+      'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=True, langs4=False,
+      rule="The user's rules of 23 Dec 2026: if the quote needs more than the capacity, the quote (the sticky result bar) turns red with its sentence; the fuel slider stops at the "
+      'capacity (the maximum fuel of the type, else the sheet\'s usable fuel); neither known: not shown, only the box, « capacité inconnue ». ZZT4 with a maximum fuel of 300 kg; red before: no block')
+def f458(c):
+    _ld_open(c, limits={**_LD_LIMITS, 'maxFuelKg': 300})
+    r = c.js(_LD_READ)
+    m = re.fullmatch(r'Le devis dépasse la capacité : ([\d ]+) kg pour 300 kg utilisables\.', r['line'] or '')
+    c.ok(r['over'] and m is not None and int(m.group(1).replace(' ', '')) > 300, [r['over'], r['line']],
+         'the bar is red and says the sentence, the quote above the 300 kg', what='bar')
+    c.ok(r['barBorder'] == r['lineColor'], [r['barBorder'], r['lineColor']], 'the bar\'s border is the error colour of the frame, the same as its sentence', what='colour')
+    c.eq([r['fuel']['bad'], r['fuel']['range'], r['fuel']['rangeMax'], r['fuel']['box']], [True, 300, 300, '300'],
+         'the fuel slider is at its maximum (the capacity), red', what='slider')
+    c.ok(re.fullmatch(r'Réservoirs pleins : il manque [\d ]+ kg\.', r['fuel']['say']) is not None, r['fuel']['say'], 'red WITH its sentence', what='sentence')
+    c.js(f"document.querySelector('{FUEL} [data-block=\"result\"]').scrollIntoView({{block: 'end'}})")
+    c.shot(f'F458_{c.design}_{c.width}_{c.lang}_capacity.png')
+    # the capacity of the type unknown, no usable fuel on the sheet: no slider, the box, « capacité inconnue », no capacity check
+    sheet = {k: v for k, v in _LD_SHEET.items() if k != 'usableFuel'}
+    _ld_open(c, limits={k: v for k, v in _LD_LIMITS.items() if k != 'maxFuelKg'}, sheet=sheet)
+    r = c.js(_LD_READ)
+    c.eq([r['fuel']['trackHidden'], r['fuel']['max'], r['over'], r['line']], [True, 'capacité inconnue', False, None],
+         'no capacity known: no track, « capacité inconnue », the bar is not red', what='unknown')
+    c.ok(re.fullmatch(r'Suit le devis : [\d ]+ kg\.', r['fuel']['say']) is not None and r['fuel']['box'] != '', r['fuel'], 'the box still says the quote', what='box')
+    c.check_errors()
+
+
+@case('F459', 'Load block, the values belong to the flight: kept at the gesture\'s end, still there after a reload, cleared by « Nouveau vol »',
+      'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=False, langs4=False,
+      rule="The user's rules of 23 Dec 2026 and SPEC § 9 Writes: the two values are written at the end of the gesture (the box validated), not on each input; they survive a reload "
+      '(the pilot\'s document, synchronised); « Nouveau vol » clears both. Stored in settings.load of pilot/<trigram>/fuel.json (the flight record would need FUEL_FIELDS: frame file). Red before: no block')
+def f459(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _ld_open(c)
+    _ld_box(c, 'ldpaxn', 12)
+    _ld_box(c, 'ldfueln', 1234)
+    d = c.until_doc('pilot/ABC/fuel.json', lambda d: d and d.get('load') == {'passengers': 12, 'fuelKg': 1234}, 'both values written', timeout=8000)
+    c.eq(d['load'], {'passengers': 12, 'fuelKg': 1234}, 'passengers (a count) and fuel (kg, exact) in the pilot\'s document', what='written')
+    c.page.reload(wait_until='load')
+    to_step(c, 0)
+    c.until(f"!!document.querySelector('{FUEL} [data-sl=\"fuel\"]:not([hidden]) [data-say]')?.textContent", timeout=15000, what='the block after the reload')
+    c.settle()
+    r = c.js(_LD_READ)
+    c.eq([r['pax']['box'], r['fuel']['box'].replace(' ', ''), r['fuel']['back']], ['12', '1234', True],
+         'after a reload: 12 passengers, 1 234 kg, the fuel manual (« Revenir au devis » offered)', what='reload')
+    # a drag writes nothing before its end
+    before = c.doc('pilot/ABC/fuel.json')['load']
+    c.js("""() => { const g = document.querySelector('[data-module=fuel] input[type=range][data-k="ldpax"]'); g.value = 3; g.dispatchEvent(new Event('input', { bubbles: true })) }""")
+    c.wait(1500)
+    c.eq(c.doc('pilot/ABC/fuel.json')['load'], before, 'input events alone write nothing: only the end of the gesture does', what='no write on input')
+    # « Nouveau vol »: both cleared
+    c.tap(f'{FUEL} [data-do="newflight"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until_doc('pilot/ABC/fuel.json', lambda d: d and 'load' not in d, 'both values cleared', timeout=8000)
+    c.until(f"document.querySelector('{FUEL} input[data-k=\"ldpaxn\"]')?.value === '0'", timeout=6000, what='the passengers back to 0')
+    c.check_errors()

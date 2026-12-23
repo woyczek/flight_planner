@@ -120,15 +120,17 @@ All checked by the quote and levels benches (F80) unless said.
   sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
 
-### 3.1 Masses (`modules/fuel/mass.js`, `mass_view.js`; cases F450 to F455)
+### 3.1 Masses (`modules/fuel/mass.js`, `mass_view.js`; cases F450 to F455; the load block: `load.js`, `load_view.js`, `load_ctl.js`, cases F456 to F459)
 
 The aircraft mass enters the quote only when it can be computed; otherwise the quote is exactly `FuelModel.quote` (same JSON, no key added).
 
 - **Inputs** (`input.mass`, pure): `limits` (read from the catalogues already on the device, no new read: `apd.simbrief` { `oewKg`, `mtowKg`,
   `mzfwKg`, `mlwKg`, `maxFuelKg` }, `apd.takeoff.mtowKg` (EUROCONTROL), `apd.airframedb` { `emptyKg`, `mtowKg` }; each limit carries its source,
   SimBrief first; an unknown limit is null and its check is not made), `passengers` (count), `cargoKg`, optional `loadedFuel` (the fuel the pilot
-  carries, sheet unit). Load = `cargoKg` + `passengers` × `PAX_KG` (100 kg, a flat allowance « forfait »). Today the screen feeds the mission's
-  payload only (`massIn`, `S.mload`); nothing typed means no load.
+  carries, sheet unit). Load = `cargoKg` + `passengers` × `PAX_KG` (100 kg, a flat allowance « forfait »). The screen feeds it from the « Chargement »
+  block (§ 3.1 « Load block »): passengers chosen, else the mission's (`S.mload`), else 0 — the load is explicit as soon as the step shows the
+  sliders, so 0 passengers is a load of 0 and the masses ARE computed (and the flow corrected) for a type with an empty mass; a type without one
+  keeps today's quote exactly.
 - **Status**: no empty mass of the type: `noEmpty` (« Masse à vide du type inconnue : masses non calculées »); no load given: `noLoad`;
   in both nothing is calculated and the quote is today's.
 - **Masses** (kg): zero-fuel = empty + load; ramp = zero-fuel + fuel on board; take-off = ramp − taxi; landing = take-off − trip. Fuel on board
@@ -148,6 +150,35 @@ The aircraft mass enters the quote only when it can be computed; otherwise the q
 - **Screen**: the detail's « Masses » block (four lines, « 61 200 kg / 62 500 kg max » when the limit is known, « limites : SimBrief », the
   unknown limits said), the correction on the cruise line (« +6 % au départ, −4 % à l'arrivée »), amber warnings under the tiles, each naming
   what it compares (the old « Landing mass above MTOW » compared the take-off mass).
+
+**Load block** (`load.js` pure `window.FuelLoad`; `load_view.js` texts in four languages, HTML, in-place update; `load_ctl.js` the gestures;
+23 Dec 2026, mock-up `maquette/chargement.html` validated by the user, cases F456 to F459):
+
+- **Two sliders on step 1**, between the line « Croisière : … » and the row Famille / Série: **Passagers** and **Emport de carburant**, each
+  with a value box (numeric keyboard) kept in step with the slider, a sentence under the track and the maximum at its right. The step's
+  block is its own container: from 440 px of width one row per slider (label 150 px, track, value box 138 px; the sentence under track and
+  box), below it the phone layout (label and box, track, sentence).
+- **Passengers**: 0 to floor((MZFW − empty mass − mission cargo) / `PAX_KG`) + 20 % (the right of the sentence says « 82 au plus », the number that
+  fits; never « sièges »: there is no seat count in the data); MZFW or empty mass unknown: 0 to 20 (the box takes up to 999) and « MZFW inconnue »;
+  no empty mass: the sentence says « Masse à vide du type inconnue : masses non calculées » (the count is still kept). The mission's passenger
+  count is the starting value until the pilot moves it; its cargo is a fixed line « Fret de la mission : 1 200 kg » when not zero.
+- **Fuel carried** (`loadedFuel`): by default it FOLLOWS the quote (« Suit le devis : 4 350 kg. », nothing passed to `FuelMass`); moving the slider
+  or typing makes it manual; « Revenir au devis » gives it back. A tick on the track marks the quote. The slider stops at the capacity
+  (`limits.maxFuel`, else the sheet's `usableFuel`); neither known: no slider, only the box, « capacité inconnue », no capacity check. Step 50 above 2 000 of
+  capacity (in the display unit, kg or lb), 10 up to 200, 1 under 200; the top of the track is the capacity itself. A chosen fuel is clamped to the capacity.
+- **Colours, never alone** (each red carries its sentence): the passengers slider is red when the zero-fuel mass exceeds the MZFW (« Masse sans
+  carburant dépassée de … : 80 au plus. »); the fuel slider is red when it is below the quote (« Sous le devis : il manque … »; with the tanks full:
+  « Réservoirs pleins : il manque … ») or when it makes the take-off mass exceed the MTOW or the landing mass the MLW and the zero-fuel mass is within its
+  limit (« Masse au décollage dépassée de … »). When the quote needs more than the capacity the RESULT BAR turns red (border, figure) with « Le devis
+  dépasse la capacité : 9 400 kg pour 9 000 kg utilisables. » (`data-overcap`, `data-capline`); the amber line « hors d'autonomie » (SOG-0737) stays.
+- **Gestures**: while dragging (`input`) the value box, colour, sentence and the result bar are redrawn from a quote recomputed at most once per
+  animation frame, the block itself is never rebuilt (the thumb keeps the finger; an unchanged DOM value is not rewritten) and the flight's profile and
+  quote are not written; at the gesture's end (`change`, slider or box) the value is kept and written.
+- **Storage**: `passengers` and `fuelKg` (null: follows the quote) are kept in `settings.load` of `pilot/<trigram>/fuel.json` (the pilot's quote
+  settings, synchronised between his devices), written at the gesture's end. They belong to the FLIGHT, not to the sheet: « Nouveau vol » clears both; another
+  aircraft keeps the passengers and gives the fuel back to the quote. **Known limit**: the current flight record (`current_flight.json`) cannot take
+  the keys without adding them to `FUEL_FIELDS` of `frame/lib/current_flight.js` (frame file), so they are the pilot's, not the flight's, for the
+  other readers (the Map, the report) and another device with another flight shows these values until « Nouveau vol ».
 
 ## 3 bis. Fuel lines that are only rules (`policy.js`, `window.FuelPolicy`; 23 Dec 2026, cases F470–F479)
 
