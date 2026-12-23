@@ -37,4 +37,15 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   [at, at + two hours[ uncovered. The slots are taken whole (a slot across midnight is not cut for the measure). `OCCUPY_MS` is
   declared in `free.js`; Création agreed (23/12) that `free.js` imports it from `../missions/assigned.js`: the import is put in at
   the merge, its export not being on this base yet.
-
+- **23 Dec 2026 — L4: slots end to end add up only with a COMMON THEME** (the ergonomist, OUI de pose with four retouches): for the
+  two-hour measure, slots end to end join only when they open at least one common theme, from the table category → themes (`open`:
+  « all » meets everything, « domain:d » and « prefs:d » the domain d and its themes, a list its themes, « none » nothing; the domains
+  and their themes are those of the V2, `DOMAINS` in `free.js`, « prefs:d » taken as the whole domain since no pilot preference is
+  read here). A run goes on as long as ONE theme stays common to all its slots; each slot starts its own run (« Vol exercice »,
+  « Pour tout », « Ctrl exercice »: 18–20Z then 19–21Z).
+- **23 Dec 2026 — L4: a slot across midnight belongs to the day it STARTS** (replaces the L2 rule « cut in two days »): shown whole on
+  that day (« Pour tout 22–01Z », the next day's hour on two digits), counted whole for « libre » that day, nothing of it the next
+  day; two declared slots of the same category end to end at midnight show as one. A slot longer than 24 hours (holidays over three
+  days) stays cut by day. `covers` keeps REAL time: Wednesday 00:30Z is covered by Tuesday's 22–03Z when that week's document is in
+  `weeks`. Limit: only the document of THE week of the day is read, so on a Monday the slot of the Sunday before (previous week's
+  file) is not seen — neither shown nor counted for a take-off on Monday just after midnight.

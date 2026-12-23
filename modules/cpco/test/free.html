@@ -28,6 +28,7 @@
 <pre id="out"></pre>
 <script type="module">
   import * as F from '../free.js?v=0';
+  import * as D from '../dispos.js?v=0';
   const out = document.getElementById('out'),
     rows = [];
   /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
@@ -213,6 +214,48 @@
   ], [], H(18));
   ck('deux plages qui ouvrent un thème, bout à bout (18–19Z « Pour tout », 19–20Z « Vol exercice ») : deux heures, libre et disponible à 18:00Z',
     glued.length === 1 && glued[0].covers === true, glued);
+  // (a) bout à bout, elles ne s'additionnent que si elles ouvrent au moins UN thème commun (ergonome, 23/12)
+  const C = id => D.catById(null, id),
+    pairs = [
+      ['tout', 'exercice_vol', true],
+      ['exercice_vol', 'exercice_ctrl', false],
+      ['secu', 'defense', false],
+      ['secu', 'secu_perso', true],
+      ['defense_perso', 'defense', true],
+      ['tout', 'vol_hors', false],
+      ['vol_hors', 'vol_hors', false],
+      ['exercice_vol', 'defense', false]
+    ],
+    shared = pairs.map(([a, b]) => F.sharesTheme(C(a), C(b))),
+    back = pairs.map(([a, b]) => F.sharesTheme(C(b), C(a)));
+  ck('sharesTheme : « Pour tout » + « Vol exercice » oui ; « Vol exercice » + « Ctrl exercice » (EXERCICE / CONTROLE) non ; « Sécu. civile » + « Défense » non ; un domaine et ses préférences oui ; « none » ne recoupe rien ; dans les deux sens',
+    shared.every((v, k) => v === pairs[k][2]) && back.every((v, k) => v === pairs[k][2]), [shared, back]);
+  const custom = {
+    id: 'x',
+    open: ['SAR']
+  };
+  ck('sharesTheme : une liste de thèmes recoupe ses thèmes (« SAR » et le domaine secu oui, « SAR » et défense non) ; une catégorie illisible ou absente : non',
+    F.sharesTheme(custom, C('secu')) && !F.sharesTheme(custom, C('defense')) && F.sharesTheme(custom, custom) && !F.sharesTheme(null, C(
+      'tout')) &&
+    !F.sharesTheme({
+      open: 42
+    }, C('tout')), [F.sharesTheme(custom, C('secu')), F.sharesTheme(custom, C('defense'))]);
+  const apart = [
+    ['exercice_vol', 'exercice_ctrl'],
+    ['secu', 'defense']
+  ].map(([a, b]) => one([
+    ['2026-12-21T18:00', '2026-12-21T19:00', a],
+    ['2026-12-21T19:00', '2026-12-21T20:00', b]
+  ], []).length);
+  ck('la mesure : 18–19Z « Vol exercice » + 19–20Z « Ctrl exercice », 18–19Z « Sécu. civile » + 19–20Z « Défense » : rien de commun, une heure chacune — pas libre',
+    apart.every(n => n === 0), apart);
+  const chain3 = one([
+    ['2026-12-21T18:00', '2026-12-21T19:00', 'exercice_vol'],
+    ['2026-12-21T19:00', '2026-12-21T20:00', 'tout'],
+    ['2026-12-21T20:00', '2026-12-21T21:00', 'exercice_ctrl']
+  ], [], H(19));
+  ck('trois plages bout à bout (« Vol exercice », « Pour tout », « Ctrl exercice ») : 18–20Z (EXERCICE) puis 19–21Z (CONTROLE) — libre, et disponible à 19:00Z',
+    chain3.length === 1 && chain3[0].covers === true, chain3);
   const two = one([
     ['2026-12-21T08:00', '2026-12-21T10:00', 'tout'],
     ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
@@ -338,8 +381,45 @@
   };
   const tue = F.freeOn(cross, MON + DAY),
     wed = F.freeOn(cross, MON + 2 * DAY);
-  ck('une plage à cheval sur minuit compte dans les deux jours, coupée : « 22–24Z » le mardi, « 0–3Z » le mercredi', tue[0]?.pieces[0]
-    .hours === '22–24Z' && wed[0]?.pieces[0].hours === '0–3Z', [tue, wed]);
+  ck('(b) une plage à cheval sur minuit est UNE plage du jour où elle commence : « 22–03Z » le mardi, rien d\'elle le mercredi', tue[0]
+    ?.pieces
+    .length === 1 && tue[0].pieces[0].hours === '22–03Z' && !tue[0].pieces[0].whole && wed.length === 0, [tue, wed]);
+  const real = F.freeOn(cross, MON + 2 * DAY, {
+    at: MON + 2 * DAY + 30 * 60e3
+  });
+  ck('(b) covers garde le temps réel : un décollage mercredi 00:30Z est couvert par la plage de mardi 22–03Z (ABC rendu, covers vrai, sa plage dite)',
+    real.length === 1 && real[0].covers === true && real[0].pieces.map(x => x.hours).join() === '22–03Z', real);
+  const glue = {
+    ABC: doc('ABC', [
+      ['2026-12-22T22:00', '2026-12-23T00:00', 'tout'],
+      ['2026-12-23T00:00', '2026-12-23T01:00', 'tout']
+    ]),
+    DEF: doc('DEF', [
+      ['2026-12-22T22:00', '2026-12-23T00:00', 'tout'],
+      ['2026-12-23T00:00', '2026-12-23T01:00', 'exercice_vol']
+    ])
+  };
+  const gTue = F.freeOn(glue, MON + DAY),
+    gWed = F.freeOn(glue, MON + 2 * DAY, {
+      at: MON + DAY + 23 * 3600e3
+    }),
+    dTue = F.freeOn(glue, MON + DAY, {
+      at: MON + DAY + 23 * 3600e3
+    });
+  ck('(b) deux plages DÉCLARÉES de même catégorie bout à bout à minuit (mardi 22–24Z, mercredi 0–1Z) : UNE ligne le mardi, « 22–01Z », rien le mercredi',
+    JSON.stringify(gTue.map(x => [x.pilot, x.pieces.map(p => p.hours)])) === JSON.stringify([
+      ['ABC', ['22–01Z']],
+      ['DEF', ['22–24Z']]
+    ]) && gWed.length === 0, [gTue, gWed]);
+  ck('(b) de catégories différentes : deux plages, chacune à son jour (DEF : « 22–24Z » mardi) ; pour la mesure elles s\'additionnent (un thème commun) : DEF disponible mardi 23:00Z',
+    dTue.find(x => x.pilot === 'DEF')?.covers === true, dTue);
+  const long = F.freeOn({
+    ABC: doc('ABC', [
+      ['2026-12-21T00:00', '2026-12-23T00:00', 'tout']
+    ])
+  }, MON + DAY)[0]?.pieces;
+  ck('une plage de plus de 24 heures (lundi 0h → mercredi 0h) reste coupée par jour : « journée » le mardi',
+    long?.length === 1 && long[0].whole === true, long);
   const whole = ['fr', 'en', 'de', 'es'].map(l => F.freeOn(cross, MON + 3 * DAY, {
     lang: l
   })[0]?.pieces[0]);

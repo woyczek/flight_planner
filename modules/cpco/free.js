@@ -29,30 +29,37 @@
 //       · lang : 'fr' | 'en' | 'de' | 'es' ou 0..3 — la langue des mots (short, label, hours d'une journée entière) ;
 //       · config : le document config/disponibilites.json tel que lu (facultatif : les catégories de la compagnie, sinon celles de la V2) ;
 //       · at : l'instant du décollage, en ms (facultatif) ; un nombre qui n'est pas fini (NaN, un texte, absent) vaut « pas d'heure ».
-//       Libre (décision de l'ergonome du 23/12, avec sa MESURE) = il reste un morceau DÉCOUVERT d'au moins OCCUPY_MS (deux heures) des
-//       plages d'une catégorie qui ouvre un thème de mission (dispos.js opensMission), et un décollage de deux heures peut y commencer
-//       ce jour-là. Les plages qui ouvrent un thème bout à bout s'additionnent (18–19Z « Pour tout » + 19–20Z « Vol exercice » : deux
-//       heures) ; les occupations aussi ; une plage qui passe minuit compte entière (22:00Z → 01:30Z : libre le jour de 22:00Z, pas le
-//       lendemain, où aucun décollage de deux heures ne commence). Exemples : 18–22Z sans occupation, libre ; 18–20Z, libre (deux heures
-//       pile) ; 18–23Z avec une astreinte 19–23Z, PAS libre (une heure découverte).
-//       pieces : TOUTES les plages du jour du pilote, coupées aux bornes UTC du jour (une plage qui passe minuit compte dans les deux
-//       jours), dans l'ordre des heures — cat : l'identifiant de la catégorie ; short : son mot court (14 signes au plus) ; label : son
-//       libellé entier ; hours : « 18–22Z », « 18:30–22Z », « 0–1:30Z », « 22–24Z », ou le mot de la journée entière (« journée »,
-//       « all day », « ganztägig », « todo el día ») ; whole : vrai pour une journée entière ; color : le jeton de couleur du groupe
-//       (« var(--sog-ok) »…), jamais une couleur d'un fichier.
-//       covers : vrai quand [at, at + OCCUPY_MS[ est ENTIER dans les plages qui ouvrent un thème et n'est touché par aucune
-//       occupation — le morceau découvert qui contient `at` commence au plus tard à `at` et va jusqu'à `at` + deux heures au moins. Bornes
-//       [début, fin[ partout (une plage 18–22Z rend disponible à 20:00Z, deux heures pile, pas à 20:30Z ; une occupation qui finit à
-//       18:00Z ne touche pas 18:00Z) ; une plage qui passe minuit compte entière (22:00Z → 02:00Z : disponible à 23:00Z). Sans `at`, ou
-//       `at` hors du jour : false pour tous. Exemple : plage 18–22Z sans occupation : disponible à 19:00Z, pas à 21:00Z.
-//   OCCUPY_MS : deux heures (2 × 3 600 000 ms), exporté ici — la durée d'une mission et la mesure de « libre ».
+//       Les plages d'un jour (ergonome, 23/12) : une plage qui passe minuit est UNE plage du jour où elle commence, entière (« Pour tout
+//       22–01Z » le mardi, rien d'elle le mercredi) ; deux plages DÉCLARÉES de même catégorie bout à bout à minuit n'en font qu'une. Une
+//       plage de plus de 24 heures (des congés sur trois jours) reste coupée par jour, comme en L2.
+//       Libre (ergonome, 23/12, avec sa MESURE) = il reste, dans les plages du jour qui ouvrent un thème de mission (dispos.js
+//       opensMission), un morceau DÉCOUVERT d'au moins OCCUPY_MS (deux heures). Des plages bout à bout ne s'additionnent que si elles
+//       ouvrent au moins UN thème commun (sharesTheme : 18–19Z « Pour tout » + 19–20Z « Vol exercice » font deux heures ; « Vol exercice »
+//       + « Ctrl exercice » non) ; les occupations bout à bout s'additionnent. Exemples : 18–22Z sans occupation, libre ; 18–20Z, libre
+//       (deux heures pile) ; 18–23Z avec une astreinte 19–23Z, PAS libre (une heure découverte).
+//       pieces : TOUTES les plages du jour du pilote (voir plus haut), dans l'ordre des heures, plus celle d'un autre jour qui couvre `at`
+//       (voir covers) — cat : l'identifiant de la catégorie ; short : son mot court (14 signes au plus) ; label : son libellé entier ;
+//       hours : « 18–22Z », « 18:30–22Z », « 22–24Z », « 22–01Z » (le lendemain sur deux chiffres), « 22–01:30Z », ou le mot de la
+//       journée entière (« journée », « all day », « ganztägig », « todo el día ») ; whole : vrai pour une journée entière ; color : le
+//       jeton de couleur du groupe (« var(--sog-ok) »…), jamais une couleur d'un fichier.
+//       covers : vrai quand [at, at + OCCUPY_MS[ est ENTIER dans les plages qui ouvrent un thème commun et n'est touché par aucune
+//       occupation — en temps RÉEL : un décollage mercredi 00:30Z est couvert par la plage de mardi 22–03Z (ce pilote est alors rendu,
+//       avec cette plage, même s'il n'est pas libre le mercredi). Bornes [début, fin[ partout (une plage 18–22Z rend disponible à 20:00Z,
+//       deux heures pile, pas à 20:30Z ; une occupation qui finit à 18:00Z ne touche pas 18:00Z). Seul le document de LA semaine du jour
+//       est lu : le lundi, la plage d'un dimanche de la semaine d'avant n'est pas vue (DECISIONS). Sans `at`, ou `at` hors du jour :
+//       false pour tous. Exemple : plage 18–22Z sans occupation : disponible à 19:00Z, pas à 21:00Z.
 //       Ordre : ceux qui couvrent `at` d'abord, puis les autres libres du jour ; dans chaque groupe, par l'heure de la première plage du
 //       jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
+//
+//   sharesTheme(catA, catB, domains) → deux catégories (dispos.js catById) ouvrent-elles au moins UN thème commun ? D'après leur champ
+//       `open` : « all » recoupe tout ce qui ouvre quelque chose ; « domain:d » et « prefs:d » recoupent le domaine d et ses thèmes ; une
+//       liste de thèmes recoupe ses thèmes ; « none » (ou illisible) ne recoupe rien. domains : { d: [thèmes] }, DOMAINS de la V2 sinon.
+//   OCCUPY_MS : deux heures (2 × 3 600 000 ms), exporté ici — la durée d'une mission et la mesure de « libre ».
 //
 //   Pas de `busy` : il est remplacé par `occupied` (L4 ; α, pas de compatibilité ascendante).
 // ------------------------------------------------------------------------------------------------------------------------------
 //
-// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, hoursOf.
+// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, hoursOf, sharesTheme.
 import * as D from './dispos.js'; // la relecture bornée d'une semaine, les catégories, « ouvre un thème » (opensMission), les semaines ISO
 
 const DAY = 864e5;
@@ -66,6 +73,40 @@ export const OCC_MAX = 5000;
 // OCCUPY_MS de missions/assigned.js : import à poser à la pose, accord de Création 23/12
 /** Deux heures : ce qu'occupe une mission, et la mesure de « libre » (un morceau découvert d'au moins cette durée). */
 export const OCCUPY_MS = 2 * 3600e3;
+
+/** Les domaines et leurs thèmes (familles de mission), ceux de la V2 (shared/dispos.js) : ce que « domain:d » et « prefs:d » ouvrent
+ *  (sans les préférences d'un pilote, « prefs:d » ouvre tout le domaine, comme la V2 sans préférence). */
+export const DOMAINS = Object.freeze({
+  secu: Object.freeze(['HEMS', 'SAR', 'FIRE', 'LE', 'HADR']),
+  defense: Object.freeze(['COMBAT', 'ISR', 'COMMAND', 'AAR', 'AIRLIFT', 'AIRBORNE', 'MARITIME', 'SPECIAL'])
+});
+
+/** Tout : ce qu'ouvre « all ». */
+const ALL = '*';
+
+/** Les thèmes qu'ouvre une catégorie, en ensemble : { '*' } pour « all » ; le domaine (« @d ») et ses thèmes pour « domain:d » et
+ *  « prefs:d » ; ses thèmes pour une liste ; vide pour « none » ou ce qui ne se lit pas. */
+function themesOf(cat, domains) {
+  const o = cat !== null && typeof cat === 'object' ? ownOf(cat, 'open') : undefined;
+  if (o === 'all') return new Set([ALL]);
+  if (Array.isArray(o)) return new Set(o.slice(0, 50).filter(x => typeof x === 'string' && x !== ALL));
+  const m = typeof o === 'string' ? /^(?:domain|prefs):([a-z][a-z0-9_]{0,31})$/.exec(o) : null;
+  if (!m) return new Set();
+  const list = ownOf(domains !== null && typeof domains === 'object' ? domains : DOMAINS, m[1]);
+  return new Set([`@${m[1]}`, ...(Array.isArray(list) ? list.slice(0, 50).filter(x => typeof x === 'string' && x !== ALL) : [])]);
+}
+
+/** Ce que deux ensembles de thèmes ont en commun (« * » : tout ce que l'autre ouvre). */
+function common(a, b) {
+  if (a.has(ALL)) return new Set(b);
+  if (b.has(ALL)) return new Set(a);
+  return new Set([...a].filter(x => b.has(x)));
+}
+
+/** Deux catégories ouvrent-elles au moins UN thème commun (voir le contrat) ? Pur. */
+export function sharesTheme(catA, catB, domains = DOMAINS) {
+  return common(themesOf(catA, domains), themesOf(catB, domains)).size > 0;
+}
 
 /** Les mots de l'écran que porte ce contrat, [fr, en, de, es] : la journée entière (celui de « Mes disponibilités »). */
 export const TX = {
@@ -94,18 +135,48 @@ export function weekFilesFor(paths, week) {
   }));
 }
 
-/** Les plages d'une semaine relue (readWeek), coupées aux bornes de la journée day (minuit UTC) : [{ a, b, cat, whole }] par heure ;
- *  whole : de minuit à minuit. */
+/** Les plages d'une semaine relue (readWeek) rangées par jour (voir le contrat) : [{ a, b, cat, day, whole }] par heure — une plage
+ *  de 24 heures au plus est UNE plage du jour où elle commence, entière ; deux plages de même catégorie bout à bout à minuit n'en font
+ *  qu'une ; une plage de plus de 24 heures est coupée par jour ; whole : de minuit à minuit. */
+export function piecesOfWeek(model) {
+  const ranges = (Array.isArray(model?.ranges) ? model.ranges : []).map(r => ({
+      a: D.minuteOf(r.start),
+      b: D.minuteOf(r.end),
+      cat: r.cat
+    })).filter(x => x.a < x.b).sort((x, y) => x.a - y.a),
+    joined = [];
+  for (const x of ranges) {
+    const last = joined[joined.length - 1];
+    if (last && last.cat === x.cat && last.b === x.a && x.a % DAY === 0) last.b = x.b; // bout à bout à minuit, même catégorie : une plage
+    else joined.push({
+      ...x
+    });
+  }
+  const out = [];
+  for (const x of joined) {
+    if (x.b - x.a <= DAY) {
+      const day = Math.floor(x.a / DAY) * DAY;
+      out.push({
+        ...x,
+        day,
+        whole: x.a === day && x.b === day + DAY
+      });
+      continue;
+    }
+    for (let day = Math.floor(x.a / DAY) * DAY; day < x.b; day += DAY) out.push({ // plus de 24 heures : un morceau par jour
+      a: Math.max(x.a, day),
+      b: Math.min(x.b, day + DAY),
+      cat: x.cat,
+      day,
+      whole: x.a <= day && x.b >= day + DAY
+    });
+  }
+  return out;
+}
+
+/** Les plages du jour day (minuit UTC) d'une semaine relue : [{ a, b, cat, day, whole }] par heure (piecesOfWeek). */
 export function piecesOfDay(model, day) {
-  const end = day + DAY;
-  return (Array.isArray(model?.ranges) ? model.ranges : []).map(r => ({
-    a: Math.max(D.minuteOf(r.start), day),
-    b: Math.min(D.minuteOf(r.end), end),
-    cat: r.cat
-  })).filter(x => x.a < x.b).map(x => ({
-    ...x,
-    whole: x.a === day && x.b === end
-  })).sort((x, y) => x.a - y.a);
+  return piecesOfWeek(model).filter(x => x.day === day);
 }
 
 /** La valeur d'une clé PROPRE d'un objet (jamais une clé héritée, jamais « __proto__ » d'un prototype), undefined sinon. */
@@ -131,41 +202,43 @@ export function spansOf(occupied, tri) {
   return out.sort((x, y) => x.from - y.from || x.to - y.to);
 }
 
-/** Les plages d'une semaine relue (readWeek), entières (jamais coupées à minuit) : [{ a, b, cat }]. */
-function rangesOf(model) {
-  return (Array.isArray(model?.ranges) ? model.ranges : []).map(r => ({
-    a: D.minuteOf(r.start),
-    b: D.minuteOf(r.end),
-    cat: r.cat
-  })).filter(x => x.a < x.b);
-}
-
-/** Les morceaux DÉCOUVERTS des plages qui ouvrent un thème : leur union (bout à bout, elles s'additionnent) moins l'union des occupations
- *  (spans, triées par from : spansOf) — [{ a, b }] par heure. ranges : [{ a, b, cat }] (entières, ou coupées au jour : piecesOfDay). */
-export function gapsOf(ranges, spans, cats) {
-  const open = (ranges || []).filter(x => x.a < x.b && D.opensMission(D.catById(cats, x.cat))).sort((x, y) => x.a - y.a),
-    merged = [];
-  for (const x of open) {
-    const last = merged[merged.length - 1];
-    if (last && x.a <= last.b) last.b = Math.max(last.b, x.b); // bout à bout ou chevauchées : une seule plage
-    else merged.push({
+/** Les morceaux DÉCOUVERTS des plages qui ouvrent un thème : leurs suites bout à bout qui ouvrent au moins un thème commun (sharesTheme,
+ *  étendu à toute la suite), moins l'union des occupations (spans, triées par from : spansOf) — [{ a, b }]. Chaque plage commence une
+ *  suite qui va aussi loin qu'un thème reste commun (« Vol exercice », « Pour tout », « Ctrl exercice » bout à bout : 18–20Z puis
+ *  19–21Z) ; les morceaux de suites qui se recoupent peuvent se recouper. ranges : [{ a, b, cat }] ; domains : voir sharesTheme. */
+export function gapsOf(ranges, spans, cats, domains = DOMAINS) {
+  const open = (ranges || []).filter(x => x.a < x.b && D.opensMission(D.catById(cats, x.cat))).sort((x, y) => x.a - y.a).map(x => ({
       a: x.a,
-      b: x.b
+      b: x.b,
+      th: themesOf(D.catById(cats, x.cat), domains)
+    })),
+    runs = [];
+  for (let i = 0; i < open.length; i++) {
+    let th = open[i].th,
+      b = open[i].b;
+    for (let j = i + 1; j < open.length && open[j].a <= b; j++) {
+      const both = common(th, open[j].th);
+      if (!both.size) break; // plus de thème commun : la suite s'arrête là
+      th = both;
+      b = Math.max(b, open[j].b);
+    }
+    if (!runs.some(r => r.a <= open[i].a && b <= r.b)) runs.push({ // une suite déjà contenue dans une autre n'apporte rien
+      a: open[i].a,
+      b
     });
   }
   const occ = Array.isArray(spans) ? spans : [],
     out = [];
-  let k = 0; // les occupations sont triées : celles qui finissent avant une plage ne servent plus aux suivantes
-  for (const r of merged) {
-    while (k < occ.length && occ[k].to <= r.a) k++;
+  for (const r of runs) {
     let cur = r.a; // découvert à partir d'ici
-    for (let i = k; i < occ.length && occ[i].from < r.b; i++) {
-      if (occ[i].to <= cur) continue;
-      if (occ[i].from > cur) out.push({
+    for (const o of occ) {
+      if (o.to <= cur) continue;
+      if (o.from >= r.b) break;
+      if (o.from > cur) out.push({
         a: cur,
-        b: occ[i].from
+        b: o.from
       });
-      cur = Math.max(cur, occ[i].to);
+      cur = Math.max(cur, o.to);
       if (cur >= r.b) break;
     }
     if (cur < r.b) out.push({
@@ -176,32 +249,30 @@ export function gapsOf(ranges, spans, cats) {
   return out;
 }
 
-/** Un morceau découvert rend-il libre le jour day : deux heures au moins, et un décollage de deux heures peut y commencer ce jour-là. */
-const freeGap = (g, day) => g.b - g.a >= OCCUPY_MS && g.a < day + DAY && g.b - OCCUPY_MS >= day;
-
-/** LA règle (ergonome, 23/12, avec sa mesure) : libre = un morceau découvert d'au moins OCCUPY_MS des plages qui ouvrent un thème.
- *  spans : les occupations du pilote, triées par from (spansOf). Avec day et model (la semaine relue) : les plages entières, et un
- *  décollage possible ce jour-là ; sans eux, les morceaux du jour (pieces) seuls. */
-export function isFreeDay(pieces, spans, cats, day, model) {
-  const whole = Number.isFinite(day) && model,
-    gaps = gapsOf(whole ? rangesOf(model) : pieces, spans, cats);
-  return whole ? gaps.some(g => freeGap(g, day)) : gaps.some(g => g.b - g.a >= OCCUPY_MS);
+/** LA règle (ergonome, 23/12, avec sa mesure) : libre = dans les plages du jour (pieces : piecesOfDay), un morceau découvert d'au moins
+ *  OCCUPY_MS. spans : les occupations du pilote, triées par from (spansOf) ; domains : voir sharesTheme. */
+export function isFreeDay(pieces, spans, cats, domains = DOMAINS) {
+  return gapsOf(pieces, Array.isArray(spans) ? spans : [], cats, domains).some(g => g.b - g.a >= OCCUPY_MS);
 }
 
-/** Disponible à l'heure at (dans le jour day) : [at, at + OCCUPY_MS[ entier dans un morceau découvert. */
+/** Disponible à l'heure at (dans le jour day), en temps réel : [at, at + OCCUPY_MS[ entier dans un morceau découvert. */
 const coversAt = (gaps, at, day) => at >= day && at < day + DAY && gaps.some(g => g.a <= at && at + OCCUPY_MS <= g.b);
 
-/** L'heure courte de la V2 (hShort de shared/dispos_timeline.js) : « 18 », « 8:30 », « 0 » ; minuit du lendemain : « 24 ». */
+/** L'heure courte de la V2 (hShort de shared/dispos_timeline.js) : « 18 », « 8:30 », « 0 » ; minuit du lendemain : « 24 » ; une heure
+ *  du lendemain sur deux chiffres : « 01 », « 01:30 » (la plage passe minuit). */
 function hShort(ms, day) {
   if (ms === day + DAY) return '24';
   const d = new Date(ms),
-    m = d.getUTCMinutes();
-  return m ? `${d.getUTCHours()}:${String(m).padStart(2, '0')}` : String(d.getUTCHours());
+    m = d.getUTCMinutes(),
+    h = ms > day + DAY ? String(d.getUTCHours()).padStart(2, '0') : String(d.getUTCHours());
+  return m ? `${h}:${String(m).padStart(2, '0')}` : h;
 }
 
-/** Les heures d'un morceau de plage : « 18–22Z », « 18:30–22Z » ; '' pour une journée entière (l'écran écrit alors son mot). */
+/** Les heures d'une plage du jour : « 18–22Z », « 18:30–22Z », « 22–01Z » ; '' pour une journée entière (l'écran écrit alors son mot).
+ *  day : le jour de la plage (piece.day, sinon celui donné). */
 export function hoursOf(piece, day) {
-  return piece?.whole ? '' : `${hShort(piece.a, day)}–${hShort(piece.b, day)}Z`;
+  const d = Number.isFinite(piece?.day) ? piece.day : day;
+  return piece?.whole ? '' : `${hShort(piece.a, d)}–${hShort(piece.b, d)}Z`;
 }
 
 /** Les pilotes libres un jour (voir le contrat). */
@@ -229,13 +300,18 @@ export function freeOn(weeks, dayMs, {
     } catch {
       model = null;
     }
-    const pieces = piecesOfDay(model, day),
-      gaps = gapsOf(rangesOf(model), spansOf(occupied, tri), cats); // les plages entières : une plage qui passe minuit compte d'un trait
-    if (!gaps.some(g => freeGap(g, day))) continue;
+    const all = piecesOfWeek(model),
+      spans = spansOf(occupied, tri),
+      today = all.filter(x => x.day === day),
+      // disponible à l'heure, en temps réel : toutes les plages de la semaine, une plage de la veille qui passe minuit comprise
+      covers = coversAt(gapsOf(all, spans, cats), when, day);
+    if (!covers && !isFreeDay(today, spans, cats)) continue;
+    // la plage d'un autre jour qui couvre `at` est dite aussi (celle qui le rend disponible)
+    const pieces = covers && !today.some(x => x.a <= when && when < x.b) ? [...all.filter(x => x.day !== day && x.a <= when && when < x
+      .b), ...today] : today;
     out.push({
       pilot: tri,
-      // disponible à l'heure : [at, at + deux heures[ entier dans un morceau découvert
-      covers: coversAt(gaps, when, day),
+      covers,
       first: pieces[0].a,
       pieces: pieces.map(x => {
         const c = D.catById(cats, x.cat);
@@ -243,7 +319,7 @@ export function freeOn(weeks, dayMs, {
           cat: x.cat,
           short: c ? D.shortLabel(c, li) : String(x.cat),
           label: c ? c.label[li] || c.label[0] : String(x.cat),
-          hours: x.whole ? TX.whole[li] : hoursOf(x, day),
+          hours: x.whole ? TX.whole[li] : hoursOf(x),
           whole: x.whole,
           color: D.groupById(c?.group)?.color || 'var(--sog-muted)'
         };
