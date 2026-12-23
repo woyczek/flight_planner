@@ -93,6 +93,12 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
+- **24 Dec 2026 — the cause is said before the gesture** (the ergonomist on BUGS n° 8; case K2880, K2813 changed on purpose): the missing
+  trigram is not a refusal of the launcher (no more faultWords for it), and the missing launcher was found only at the click
+  (`ctx.needLauncher`'s note after typing an address). Now `siteCause` gives the reason, the launcher first: the site field is off and the
+  reason is under it, with existing words only — those of `ctx.needLauncher` (frame/app.js `T.need`, copied: the frame does not give them
+  to a module without saying them) and those of the Synchronisation card with its link (frame/settings/sync_summary.js `syncNeedTrigram`).
+  `maxlength="2048"` on the field (Sécurisation's remark on 5f23dc94fc).
 - **4 Dec 2026 — a refused « Save » is said** (SOG-0828, second commit, the ergonomist; case A436): `apply()` and `saveAirline()` had no
   `catch`: nothing on screen, and the « kept » line already showed what was not written. The sentences are SOG-0606's (« Travail non
   gardé »), named after the card's title; no new word. The record is replaced only after a confirmed write.

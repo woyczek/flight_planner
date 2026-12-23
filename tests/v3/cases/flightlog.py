@@ -1823,18 +1823,19 @@ def k2812(c):
     c.check_errors()
 
 
-@case('K2813', 'Site, no trigram on the device: a new site is not sent (no call of the verb, which needs the author) and the refusal is said by faultWords; '
-      'the other fields are saved', 'G',
+@case('K2813', 'Site, no trigram on the device: the site field is off (its cause is said before any gesture: K2880), « Enregistrer la compagnie » saves the other '
+      'fields, makes no call of the verb, says the save once and no refusal; the stored site stays', 'G',
       tags=('website',), designs=('standard',), screens=True, langs4=False,
-      rule='BUGS n° 8, decided by the ergonomist (23 Dec 2026): `author` is the pilot\'s trigram, never ANON (tools/company_site.accept refuses it: `invalid`); '
-      'a fake launcher, invented company; French only')
+      rule='BUGS n° 8 and the ergonomist (24 Dec 2026): the missing trigram is NOT a refusal of the launcher (no faultWords), it is said BEFORE the gesture; '
+      '`author` is the pilot\'s trigram, never ANON (tools/company_site.accept); a fake launcher, invented company; French only')
 def k2813(c):
     calls = _k281_open(c, [(200, {'ok': True, 'host': 'nouveau.example.test', 'head': 'abcdef0123456789'})], trigram='')
-    said = _k281_save(c, name='Compagnie renommée', site='https://nouveau.example.test')
+    c.eq(c.js("document.querySelector('[data-a=\"site\"]').disabled"), True, 'the site field is off', what='field')
+    said = _k281_save(c, name='Compagnie renommée')
     doc = c.until_doc('airline/settings.json', lambda d: d and d.get('name') == 'Compagnie renommée', what='the name saved')
     c.eq(calls, [], 'no trigram: no call', what='calls')
-    c.eq(said, [norm(_K281_FAILED)], 'the refusal is said, no « Compagnie enregistrée » (red before: the save said)', what='notes')
-    c.eq(doc.get('site'), _K281_OLD, 'the typed site is not written by the generic write either', what='site of the batch')
+    c.eq(said, [norm(_K281_SAVED)], 'the save of the other fields is said, once; no refusal (red before: the field was on)', what='notes')
+    c.eq(doc.get('site'), _K281_OLD, 'the stored site stays', what='site of the batch')
     c.check_errors()
 
 
@@ -1874,4 +1875,60 @@ def k2816(c):
     c.eq(len(calls), 1, 'one call of the verb (red before: none)', what='calls')
     c.eq(sorted(said), sorted([norm(_K281_SAVED), norm(words)]), 'the success, and the words of warningWords once (red before: no call, no words)', what='notes')
     c.eq([k for x, k in c.js('window.__k2816') if norm(x) == norm(words)], ['info'], 'an information note, never an alert', what='kind')
+    c.check_errors()
+
+
+# the causes said BEFORE the gesture, under the site field (the words of ctx.needLauncher and of the Synchronisation card, written here by hand)
+_K2880_NONE = 'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.'
+_K2880_TRIGRAM = 'Indiquez votre trigramme : Réglages › Identité'
+
+
+@case('K2880', 'Site, why the site cannot be saved here is said BEFORE any gesture, under its field, which is off: no launcher (the words of ctx.needLauncher), '
+      'then, a launcher being there, no trigram (the words of the Synchronisation card, a link to the Identity card); the trigram set, the field comes back', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='The ergonomist (24 Dec 2026) on BUGS n° 8: the missing trigram is not a refusal of the launcher; the pilot must not find out after typing an address '
+      'and touching « Enregistrer »; ONE function, two causes, the launcher first; existing words only; a fake launcher, invented company; French only; '
+      'the form of the Airline card exists from 980 px: the captures are of the card at 1280, taken in the 390 run')
+def k2880(c):
+    from lib import SHOTS
+    mode = {'up': False}
+    _k281_open_fn = _k281_open
+
+    def gate(route):                               # scene 1: no launcher at all (no answer on /__setup/); scene 2: the fake launcher of the other cases
+        if not mode['up']:
+            return route.abort()
+        route.fallback()
+    c.context.route(re.compile(r'/__setup/'), gate)
+    form = lambda: c.js("""(() => { const i = document.querySelector('[data-a="site"]'), p = i?.closest('div')?.querySelector('[data-site-need]'), a = p?.querySelector('a');
+      return i ? { off: i.disabled, max: i.getAttribute('maxlength'), why: p?.dataset.siteNeed || '', text: (p?.textContent || '').replace(/[\\s\u00a0\u202f]+/g, ' ').trim(),
+        href: a?.getAttribute('href') || '' } : null })()""")
+
+    def shot(name):
+        SHOTS.mkdir(exist_ok=True)
+        c.page.locator('[data-module=website] .f-card:has([data-a="site"])').screenshot(path=str(SHOTS / name))
+    # scene 1: no launcher serves the page, a trigram is set
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.open('website', trigram='XXX', launcher='none', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', _K281_SETTINGS, 'document']])
+    c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://ancien.example.test'", timeout=20000, what='the Airline card')
+    c.wait(800)
+    got = form()
+    c.eq([got['off'], got['why'], norm(got['text']), got['href'], got['max']], [True, 'none', norm(_K2880_NONE), '', '2048'],
+         'no launcher: the site field is off, the cause of ctx.needLauncher under it, before any gesture (red before: on, nothing said)', what='no launcher')
+    shot('K2880_sans_lanceur_fr.png')
+    # scene 2: the launcher is there, no trigram
+    mode['up'] = True
+    c.js("""async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
+      .put('device/identity.json', { trigram: '' }) }""")      # the trigram of scene 1 kept by the device: taken away
+    calls = _k281_open_fn(c, [], trigram='')
+    c.wait(800)
+    got = form()
+    c.eq([got['off'], got['why'], norm(got['text']), got['href']], [True, 'trigram', norm(_K2880_TRIGRAM), '#settings?card=identity'],
+         'no trigram: the field is off, the words of the Synchronisation card under it, a link to the Identity card', what='no trigram')
+    shot('K2880_sans_trigramme_fr.png')
+    # the trigram set: the field comes back, nothing said under it
+    c.js("""async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
+      .put('device/identity.json', { trigram: 'XXX' }) }""")
+    c.until("document.querySelector('[data-a=\"site\"]')?.disabled === false", timeout=10000, what='the field comes back with the trigram')
+    c.eq(form()['why'], '', 'nothing under the field', what='trigram set')
+    c.eq(calls, [], 'no call of the verb at any moment', what='calls')
     c.check_errors()

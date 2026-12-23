@@ -58,7 +58,12 @@ from the stored site AND from the one the card showed (both normalised): a site 
 is not a typed one, it stays as stored and the card shows it —, it calls `POST /__setup/company-site` through `ctx.launcher` (`meta.launcher.routes: ['company-site']`) with the closed
 body `{ site, author, code }` — `author` the pilot's trigram, `code` `default` (the company of `airline/settings.json`) — and the
 launcher writes the site where it reads it and confirms its host; answer `{ ok, host, head, warning? }`. Site unchanged: no call.
-No trigram (or ANON): no call. A refusal (an HTTP error, `ok: false`, no trigram) is said by `faultWords` with the action
+**Why the site cannot be saved here is said BEFORE any gesture** (the ergonomist, 24 Dec 2026; K2880): one function, two causes, the
+launcher first — no launcher serving the page (`ctx.launcherState()` `none`, `lan` or `down`: the words of `ctx.needLauncher`), then no
+trigram (empty or ANON: the words of the Synchronisation card, « Indiquez votre trigramme : Réglages › Identité », a link to
+`#settings?card=identity`). The site field is then off, the cause under it in ordinary ink; it follows `frame-launcher` and the trigram.
+The other fields are saved as before, no call is made, no refusal is said. The field takes 2,048 characters at most (`maxlength`: no
+absurd body; the module never cuts the text, the launcher validates). A refusal (an HTTP error, `ok: false`) is said by `faultWords` with the action
 « L’enregistrement du site de la compagnie » (never the launcher's message); no answer is the launcher gone, said by the frame's own
 note (`ctx.sayLauncher('down')`), and without a launcher `ctx.needLauncher` says why; nothing is said to be saved, the typed site stays
 in its field and the next « Save » sends it again. A success is said as before; a

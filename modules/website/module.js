@@ -203,6 +203,31 @@ const TX = {
     'Das Speichern der Website der Fluggesellschaft',
     'El guardado del sitio de la aerolínea'
   ],
+  // pourquoi le site ne peut pas s'enregistrer ici, dit AVANT le geste, sous le champ éteint (siteCause) — des mots qui existent, repris tels quels, jamais une phrase neuve :
+  //   · sans lanceur : ceux de ctx.needLauncher (frame/app.js T.need : none, lan, down) ;
+  //   · sans trigramme (l'auteur du commit du verbe) : ceux de la carte Synchronisation et son lien vers la carte Identité (frame/settings/sync_summary.js syncNeedTrigram)
+  siteCause: {
+    none: [
+      'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.',
+      'This function goes through the workstation’s launcher, and no launcher serves this page: open the suite through your computer’s launcher.',
+      'Diese Funktion läuft über den Starter des Arbeitsplatzes, und diese Seite wird von keinem Starter ausgeliefert: Öffnen Sie die Suite über den Starter Ihres Rechners.',
+      'Esta función pasa por el lanzador del puesto y ningún lanzador sirve esta página: abra la suite desde el lanzador de su ordenador.'
+    ],
+    lan: ['Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.',
+      'This function is offered only on the computer that runs the launcher, not on a paired device.',
+      'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.',
+      'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'
+    ],
+    down: ['Le lanceur du poste ne répond pas : relancez-le, puis réessayez.',
+      'The workstation’s launcher is not answering: start it again, then retry.',
+      'Der Starter des Arbeitsplatzes antwortet nicht: Starten Sie ihn neu und versuchen Sie es erneut.',
+      'El lanzador del puesto no responde: vuelva a iniciarlo y reintente.'
+    ],
+    trigram: ['Indiquez votre trigramme : Réglages › Identité', 'Enter your trigram: Settings › Identity',
+      'Geben Sie Ihr Kürzel an: Einstellungen › Identität',
+      'Indique su trigrama: Ajustes › Identidad'
+    ]
+  },
   saveAirline: ['Enregistrer la compagnie', 'Save the airline', 'Fluggesellschaft speichern', 'Guardar la aerolínea'],
   savedAirline: ['Compagnie enregistrée : elle partira à la prochaine synchronisation.',
     'Airline saved: it will leave at the next synchronisation.',
@@ -226,6 +251,13 @@ const esc = globalThis.FrameEsc;
 const tt = (row, v) => S.ctx.t(row, v);
 /** Trigramme de l'identité, majuscules. */
 const tri = () => String(S.ctx.identity.trigram || '').trim().toUpperCase();
+/** Pourquoi le site ne peut pas s'enregistrer ici (BUGS n° 8 : il passe par le verbe du lanceur, signé du trigramme) : '' s'il le peut ; sinon la cause, le lanceur
+ *  d'abord — 'none', 'lan', 'down' (ctx.launcherState) —, puis 'trigram' (vide ou ANON : tools/company_site.accept le refuse). */
+const siteCause = s => {
+  const st = s.ctx.launcherState?.() ?? 'none',
+    by = String(s.ctx.identity.trigram || '').trim().toUpperCase();
+  return st !== 'up' ? st : !by || by === 'ANON' ? 'trigram' : '';
+};
 /** Chemin de mon journal du site. */
 const logPath = () => `pilot/${tri()}/site_log.json`;
 /** Pour qui et pour quel dépôt l'écran travaille : le trigramme et le rang du lieu des données (ctx.dataPlace, SOG-0828). */
@@ -252,7 +284,9 @@ const when = iso => iso ? fmtDateZ(iso, S.ctx.lang()) || '—' : '—';
 // ---------------------------------------------------------------- écran
 // placement seulement (primitives et jetons du cadre : frame/design/INTEGRATION.md) : aperçu borné en hauteur
 const STYLE = `
-[data-module="website"] .f-callout .f-scroll{max-height:260px;overflow-y:auto}`;
+[data-module="website"] .f-callout .f-scroll{max-height:260px;overflow-y:auto}
+[data-module="website"] .f-grid{align-items:start}
+[data-module="website"] .f-grid>div>.f-field{margin:0}`; // la cause sous le champ du site : le champ voisin n'est ni étiré ni décalé
 
 /** Carte de collage d'une page du site (kind : log | fleet) : aide, lien vers la page, zone, boutons, aperçu. */
 function pasteCard(kind) {
@@ -285,9 +319,14 @@ function airlineCard() {
       <dt>${esc(tt(TX.name))}</dt><dd>${esc(a.name || tt(TX.unset))}</dd><dt>${esc(tt(TX.site))}</dt><dd>${esc(a.site || tt(TX.unset))}</dd>
       ${keys.map(k => `<dt>${esc(tt(TX.pages[k], { id: '{id}' }))}</dt><dd>${esc(a.pages[k] || tt(TX.unset))}</dd>`).join('')}</dl>
       <p class="f-muted">${esc(tt(TX.readOnly))}</p></div>`;
-  const fld = (k, label, v, hint = '') => `<label class="f-field"><span>${esc(label)}</span><input data-a="${k}" value="${esc(v)}"${hint ? ` placeholder="${esc(hint)}"` : ''}></label>`;
+  const fld = (k, label, v, hint = '', more = '') => `<label class="f-field"><span>${esc(label)}</span><input data-a="${k}" value="${esc(v)}"${hint ? ` placeholder="${esc(hint)}"` : ''}${more}></label>`,
+    // le site : une borne de longueur contre un corps absurde (le module ne coupe jamais le texte, le lanceur valide) ; s'il ne peut pas s'enregistrer ici, le champ est
+    // éteint et sa cause dite dessous, avant tout geste (le trigramme : un lien vers la carte Identité)
+    why = siteCause(S),
+    cause = why ? tt(TX.siteCause[why] || TX.siteCause.none) : '',
+    need = !why ? '' : `<p class="f-muted" data-site-need="${why}">${why === 'trigram' ? `<a href="#settings?card=identity">${esc(cause)}</a>` : esc(cause)}</p>`;
   return `<div class="f-card"><h2>${esc(tt(TX.airline))}</h2><div class="f-grid" style="--f-min:220px">
-      ${fld('name', tt(TX.name), a.name)}${fld('site', tt(TX.site), a.site, 'https://…')}
+      ${fld('name', tt(TX.name), a.name)}<div>${fld('site', tt(TX.site), a.site, 'https://…', ` maxlength="2048"${why ? ' disabled' : ''}`)}${need}</div>
       ${keys.map(k => fld(`pages.${k}`, tt(TX.pages[k], { id: '{id}' }), a.pages[k], '/…')).join('')}</div>
       <p class="f-muted">${esc(tt(TX.pathHint))}</p>
       <button type="button" class="primary" data-do="airline">${esc(tt(TX.saveAirline))}</button></div>`;
@@ -561,10 +600,9 @@ async function apply(s) {
   render();
 }
 /** BUGS n° 8 (décision J) : le champ `site` s'écrit par le verbe du lanceur SEUL, POST /__setup/company-site { site, author, code } (tools/company_site.py) :
- *  le lanceur l'écrit là où il le lit et confirme son hôte. Rend la réponse { ok: true, host, head, warning? }, ou null après avoir dit le refus (faultWords) :
- *  sans trigramme (l'auteur du commit, jamais ANON) rien n'est demandé ; sans lanceur, ou sans réponse, la note du cadre dit pourquoi. */
+ *  le lanceur l'écrit là où il le lit et confirme son hôte. Rend la réponse { ok: true, host, head, warning? }, ou null après avoir dit le refus (faultWords) ;
+ *  sans réponse (ou le lanceur parti depuis le dessin de la carte), la note du cadre dit pourquoi. L'appelant n'appelle qu'avec un trigramme qui signe (siteCause). */
 async function companySite(s, site, author) {
-  if (!author || author === 'ANON') return void s.ctx.notify(s.ctx.t(faultWords('invalid', TX.siteAction)), 'err');
   const L = s.ctx.needLauncher();
   if (!L) return null;
   const r = await L.call('company-site', {
@@ -617,7 +655,10 @@ async function saveAirline(s) {
   drop('airline');
   // le pilote a tapé ou changé le site : différent de celui que la carte a montré (s.shownSite, le fichier lu) ET de celui qui est enregistré ; un site
   // changé ailleurs pendant la saisie (« Les réglages de la compagnie ont changé… », puis un second « Enregistrer ») n'est pas une saisie : il reste
-  const r = airline.site === stored || airline.site === s.shownSite ? true : await companySite(s, airline.site, by);
+  const touched = airline.site !== stored && airline.site !== s.shownSite,
+    // le trigramme ôté depuis le dessin de la carte : le site tapé n'est pas envoyé, il reste dans son champ, la cause est redessinée sous lui
+    waits = touched && siteCause(s) === 'trigram',
+    r = touched && !waits ? await companySite(s, airline.site, by) : true;
   if (!r) {
     s.base = JSON.stringify({ // les autres champs sont écrits ; le site tapé reste dans son champ, le prochain « Enregistrer » le renvoie
       ...airline,
@@ -631,7 +672,7 @@ async function saveAirline(s) {
     ...airline,
     site: stored
   } : airline;
-  s.airline = saved;
+  s.airline = waits ? airline : saved;
   s.base = JSON.stringify(saved);
   s.shownSite = saved.site;
   s.ctx.notify(s.ctx.t(TX.savedAirline), 'ok');
@@ -722,6 +763,9 @@ export async function mount(el, ctx) {
     render();
   };
   window.addEventListener('frame-airline', S.onAirline);
+  // le lanceur arrive, part ou revient : la cause sous le champ du site suit (siteCause), sans attendre un geste ; pas pendant une saisie dans le module
+  S.onLauncher = () => S?.body && !S.body.contains(document.activeElement) && render();
+  window.addEventListener('frame-launcher', S.onLauncher);
   if (!await load(s)) return;
   // passage écran ↔ téléphone : carte Compagnie redessinée
   S.mq = matchMedia('(min-width: 980px)');
@@ -734,6 +778,7 @@ export function unmount() {
   window.removeEventListener('frame-titled', S.srTitle);
   S.mq?.removeEventListener('change', S.onMq);
   window.removeEventListener('frame-airline', S.onAirline);
+  window.removeEventListener('frame-launcher', S.onLauncher);
   S.body = null;
   S = null;
 }
