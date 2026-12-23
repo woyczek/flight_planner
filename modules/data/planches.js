@@ -92,6 +92,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-filters{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;margin-bottom:6px}
 [data-planches] .pl-filters :is(select,input){min-height:var(--sog-touch);min-width:0;box-sizing:border-box}
 [data-planches] .pl-next{width:100%;margin-bottom:4px}
+[data-planches] .pl-next[hidden]{display:none}
 [data-planches] .pl-ad{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:8px 0 4px;font-size:1rem}
 [data-planches] .pl-ad span{color:var(--sog-muted);font-weight:400}
 [data-planches] .pl-ad em{font-style:normal;font-weight:400;font-size:var(--sog-size-s);color:var(--sog-accent);border:1px solid currentColor;border-radius:4px;padding:0 6px}
@@ -255,10 +256,9 @@ function drawList() {
   // le second groupe : l'état des tracés trouvés, à part du calage ; un seul tour à la fois (une puce de l'un éteint l'autre : V.chip est unique)
   put($('[data-tchips]'), `<span class="pl-chips-label" aria-hidden="true">${esc(t(TXP.tracksChipsWord))}</span>${M.TRACK_CHIPS.map(chip).join('')}`);
   drawLine();
-  // « Suivante » sous « À vérifier » (le calage) et sous « À juger » (les tracés), chacune avec son mot
-  $('[data-next]').hidden = V.chip !== 'pending' && V.chip !== 'tracks-todo';
-  $('[data-next]').textContent = t(V.chip === 'tracks-todo' ? TXP.nextTrack : TXP.nextOne);
   const list = grouped(),
+    // une carte à atteindre : un pli de pages sans grille n'est pas une carte à juger (sa ligne est repliée)
+    cardsShown = list.some(g => g.cards.length),
     row = (c, cls = '') => {
       const k = M.keyOf(c),
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
@@ -274,11 +274,16 @@ function drawList() {
       }
       return line(word ? `<span class="pl-w">${esc(word)}</span>` : '');
     };
-  put($('[data-groups]'), list.length ? list.map(g => {
+  // « Suivante » sous « À vérifier » (le calage) et sous « À juger » (les tracés), chacune avec son mot ; sans carte où aller elle n'est pas dessinée (rien à faire :
+  // l'état le dit, la phrase de la liste vide, SOG-0568)
+  $('[data-next]').hidden = V.chip !== 'pending' && V.chip !== 'tracks-todo' || !cardsShown;
+  $('[data-next]').textContent = t(V.chip === 'tracks-todo' ? TXP.nextTrack : TXP.nextOne);
+  // la phrase de la liste vide se dit dès qu'AUCUNE carte n'est montrée, le pli des pages sans grille ne la remplace pas (la dernière carte jugée laissait une liste muette)
+  put($('[data-groups]'), (cardsShown ? '' : emptyList(n)) + (list.length ? list.map(g => {
     const open = V.open.has(g.icao),
       n = g.noGrid.length;
     return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(M.fill(t(n > 1 ? TXP.noGridN : TXP.noGrid1), { n }))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
-  }).join('') : emptyList(n));
+  }).join('') : ''));
   fitHandLines();
 }
 

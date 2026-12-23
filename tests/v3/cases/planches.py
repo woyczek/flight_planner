@@ -252,7 +252,7 @@ _LIST = """() => { const r = document.querySelector('[data-planches]');
     ads: [...r.querySelectorAll('.pl-ad')].map(h => h.textContent.trim().replace(/\\s+/g, ' ')),
     rows: [...r.querySelectorAll('[data-key] .pl-t')].map(e => e.textContent), words: [...r.querySelectorAll('[data-key] .pl-w')].map(e => e.textContent),
     folds: [...r.querySelectorAll('[data-nogrid]')].map(b => b.textContent.trim().replace(/^[▸▾]\\s*/, '')),
-    next: !r.querySelector('[data-next]').hidden, over: document.documentElement.scrollWidth - window.innerWidth,
+    next: !!r.querySelector('[data-next]').offsetParent, over: document.documentElement.scrollWidth - window.innerWidth,
     listShown: !!r.querySelector('.pl-list').offsetParent, paneShown: !!r.querySelector('.pl-detail').offsetParent,
     low: [...r.querySelectorAll('button, select, input[type=search]')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.textContent.trim().slice(0, 20)) } }"""
 
@@ -5055,4 +5055,28 @@ def k2381(c):
     c.tap('[data-planches] .pl-nogrid')
     c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]')", timeout=15000, what='the opened page without a frame offers « Caler à la main »')
     c.eq(c.js("document.querySelector('[data-planches] [data-gesture=byHand]').textContent.trim()"), 'Caler à la main', 'the gesture is the one of the hand calibration')
+    c.check_errors()
+
+
+@case('K2382', 'Cartes: « À vérifier » vide (tout est jugé) mais un pli de pages sans grille reste — la liste dit où sont les cartes (phrase de la liste vide) et « Suivante à vérifier » n\u2019est pas dessiné : rien à atteindre, jamais un bouton sans effet',
+      'K', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 23 Dec 2026 (K2, a read of the screen at 390 and 1280): the last chart judged left an empty list, mute, and a « Suivante » that went nowhere; SOG-0568, nothing to do is not drawn and the state says it')
+def k2382(c):
+    if c.lang != 'fr':
+        return
+    cs = [card('old', 'LFXD', 'VAC', 'verified', 'manual', verdictAt='2026-12-14T09:00:00Z'), card('park', 'LFXC', 'VAC', 'nogrid', part=2, name='Plan de terrain inventé')]
+    cs[1]['page'] = 2
+    _open(c, cards=cs, ready=False)
+    c.until("!!document.querySelector('[data-planches] [data-nogrid]')", timeout=20000, what='the fold of the page without a grid is drawn')
+    c.settle()
+    got = c.js(_LIST)
+    c.eq(got['chips'][0], 'pending:0*', 'nothing to check: the chip « À vérifier » is on and counts 0')
+    c.eq(got['rows'], [], 'no chart line under it')
+    c.eq(got['folds'], ['1 page sans grille'], 'the fold of the page without a grid is still there')
+    c.eq(c.count('[data-planches] [data-empty-list]'), 1, 'the list says where the charts are, the fold or not')
+    c.ok('Vérifiées' in c.text('[data-planches] [data-empty-list]'), c.text('[data-planches] [data-empty-list]'), 'the sentence names the chip that holds the verified chart')
+    c.eq(got['next'], False, '« Suivante à vérifier » is not drawn: it has nowhere to go')
+    _shot(c, 'K2382_vide')
+    c.tap('[data-planches] [data-empty-list] [data-chip=verified]')
+    c.eq(len(c.js(_LIST)['rows']), 1, 'the name of the chip in the sentence leads to it')
     c.check_errors()
