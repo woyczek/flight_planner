@@ -23149,7 +23149,7 @@ def k2115(c):
     p = c.js(_K2115_PAINT, 'LFXA')
     c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
          'thin VIOLET (red before: hollow strokes 2.4 / 4.4, the departure green)', what='inks and widths')
-    c.eq(p['dashes'], [''], 'every stroke solid: no dash (the dash says « variante » only, none read)', what='solid')
+    c.eq(p['dashes'], ['', '7,4'], 'every stroke solid but the glider\'s (C1, 23 Dec 2026: the dashes say the type, 7/4 for the glider; the aeroplane and the helicopter solid)', what='solid')
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
     # the labels: one each, rôle · type · cote, placed by THE collision pass, painted over every stroke, never on another label nor on a runway number
     o = c.js(_K2115_ORDER)
@@ -24199,4 +24199,37 @@ def k2793(c):
         hit = [[a[0], b[0]] for i, a in enumerate(labs) for b in labs[i + 1:] if a[1] < b[3] and a[3] > b[1] and a[2] < b[4] and a[4] > b[2]]
         c.eq(hit, [], f'zoom {z}: no two labels overlap ({len(labs)} labels drawn: {sorted(x[0] for x in labs)})', what=str(labs))
         c.shot(f'K2793_zoom_{str(z).replace(".", "_")}_{c.width}.png')
+    c.check_errors()
+
+
+
+
+# the main stroke (2.4 px, 2 px) of each track in the order of the drawing, with the dash asked just before it: [dash, width] — the Map draws on a canvas, not on an SVG
+_K2759_DASHES = """async () => { const P = CanvasRenderingContext2D.prototype, out = [], ink = ['#111111', '#2e7d32', '#7b1fa2', '#f2f2f2'];
+  const sd = P.setLineDash, st = P.stroke; let dash = '';
+  P.setLineDash = function (a) { dash = a.join(','); return sd.apply(this, arguments) };
+  P.stroke = function () { if (Math.abs(this.lineWidth - 2.4) < .01 && window.__k2759) window.__k2759.push([dash, Math.round(this.lineWidth * 10) / 10]);
+    return st.apply(this, arguments) };
+  window.__k2759 = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
+  const r = window.__k2759; window.__k2759 = null; P.setLineDash = sd; P.stroke = st; return r }"""
+
+
+@case('K2759', 'The circuit of a glider is drawn in dashes 7/4, that of a microlight 14/10, that of a tug 12-7-dot-7; the aeroplane, the helicopter and the track for all types stay solid '
+      '(the dashes asked of the canvas by the Map, measured with its setLineDash)', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, C1, 23 Dec 2026: « planeur : tirets 7/4 ; ULM : tirets 14/10 ; remorqueur : 12-7-point-7 ; la trace pour tous ne change pas ». Invented aerodrome LFXC and tracks')
+def k2759(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c)
+    got = c.js(_K2759_DASHES)
+    # the order of the drawing is the order of the answer: H1 helicopter, P1 plane, G1 glider, T1 tug, M1 microlight, A1 for all, D1 departure
+    want = [['', 2.4], ['', 2.4], ['7,4', 2.4], ['12,7,0,7', 2.4], ['14,10', 2.4], ['', 2.4]]
+    c.ok(len(got) >= 6 and len(got) % 6 == 0 and all(got[i:i + 6] == want for i in range(0, len(got), 6)), str(got),
+         'the thick strokes of the six circuits, in order: helicopter, plane SOLID; glider 7,4; tug 12,7,0,7; microlight 14,10; the track for all types SOLID (the thin departure aside) '
+         '(red before: every stroke solid)', what='dashes')
+    for tone in ('jour', 'nuit'):
+        if tone == 'nuit':
+            _k2604_open(c, 'night')
+        c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.shot(f'K2759_tirets_{c.width}_{tone}.png')
     c.check_errors()

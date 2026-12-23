@@ -245,6 +245,13 @@ function ticks(ctx, q, w, ink) {
   ctx.restore();
 }
 
+/** Le trait d'un tour de piste selon le type d'aéronef (l'ergonome, couloir C1, 23 déc. 2026) : le planeur en tirets 7/4, l'ULM 14/10, le remorqueur tiret-point
+ *  12 · 7 · point · 7 (un segment de longueur nulle, le bout rond fait le point) ; l'avion, l'hélicoptère et le tracé pour tous restent pleins. trace.sign : le nom du signe (circuits.js typeSign). */
+const SIGN_DASH = {
+  'ac-glider': [7, 4],
+  'ac-microlight': [14, 10],
+  'ac-tug': [12, 7, 0, 7]
+};
 /** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un itinéraire : trait fin), phase: 'departure' (violet, fin) | autre,
  *  segments: [[{ lat, lon }, …], …]
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
@@ -304,7 +311,8 @@ export function paint(ctx, toC, trace, {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
       ctx.setLineDash(!(i || schema) ? [] : dots ? [0, lw * 2.2] :
-    []); // le liseré du fond est continu sous les points ; un trait plein, sinon
+        i === strokes.length - 1 && SIGN_DASH[trace.sign] || []
+      ); // le liseré du fond est continu sous les points ; un trait plein, sinon — sauf le trait du tour d'un type (le couloir C1)
       ctx.beginPath();
       q.forEach((p, j) => j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.stroke();
