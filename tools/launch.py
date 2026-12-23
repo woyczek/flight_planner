@@ -1489,7 +1489,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         v = gitlab_branch_open()
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
-    @route('POST', '/__setup/gitlab/admin', public='poste')
+    @route('POST', '/__setup/gitlab/admin', public='poste', obj=True)
     def _post_gitlab_admin(self, path, body):
         # le jeton de l'administrateur (et l'instance, le projet) posé depuis l'écran « Jetons des pilotes », puis testé : plus
         # de secrets/gitlab.json à écrire à la main
@@ -1703,7 +1703,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         r, code = frame_batch(a)
         return self._json(r, code)
 
-    @route('POST', '/__setup/sync', public='lan', relay=True)
+    @route('POST', '/__setup/sync', public='lan', relay=True, obj=True)
     def _post_sync(self, path, body):
         # un passage de synchronisation (commit au nom du trigramme, fusion fiche par fiche, envoi), un à la fois
         try:
@@ -1712,6 +1712,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = {}
         if self._relay() and getattr(self, 'relay_device', None) and isinstance(a, dict):
             a['author'] = self.relay_device['trigram']  # relais : l'auteur du jeton de l'appareil
+        author = str(a.get('author') or '').upper()
+        if not re.fullmatch(r'[A-Z0-9]{2,5}', author) or author == 'ANON': return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)      # un passage a un auteur, comme un lot (frame_batch)
         with SYNC_LOCK.by(jobs_view.who(a, self._lan() or self._relay())):      # SOG-0916 : la liste des travaux dit qui tient et qui attend (trigramme, écran, « appareil appairé »)
             # pont du registre avant (le registre rejoué part dans ce passage) et après (comptes rendus reçus : le
             # registre rejoué partira au passage suivant)
@@ -1721,7 +1723,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 # SOG-0347 : la réponse à une demande (« Envoyer », « Remettre comme dans le dépôt ») ne vient que du poste
                 # lui-même ; un appareil appairé ou le relais ne peut ni envoyer des suppressions ni remettre des fichiers
                 decision = a.get('decision') if isinstance(a, dict) and not (self._lan() or self._relay()) else None
-                r = data_sync.run(DATA, str(a.get('author') or '').upper(), str(a.get('name') or '')[:60], sync_gesture(a), decision)
+                r = data_sync.run(DATA, author, str(a.get('name') or '')[:60], sync_gesture(a), decision)
                 if r.get('received'):
                     registry_bridge()
             except Exception as e:  # SOG-0155 : jamais une erreur 500 sans texte : la page dit la cause (le détail nettoyé de data_sync, le type de l'erreur sinon)

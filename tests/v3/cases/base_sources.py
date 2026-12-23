@@ -6240,7 +6240,7 @@ def k2578(c):
         c.eq(missing, [], 'every POST handler that reads its JSON body as an object without testing it is declared `obj=True` in its @route', what='routes without obj')
         c.eq(sorted(p.rsplit('/', 1)[1] for ps in found.values() for p in ps), sorted(OBJECT_POSTS),
              'the handlers the guard finds are the 13 paths of the audit (the others test `isinstance(a, dict)` themselves)', what='handlers found')
-        c.eq(sorted(L.ROUTE_OBJ), sorted('/__setup/' + n for n in OBJECT_POSTS), 'the table of the launcher holds exactly those paths', what='ROUTE_OBJ')
+        c.eq(sorted(L.ROUTE_OBJ), sorted('/__setup/' + n for n in OBJECT_POSTS + ('sync', 'gitlab/admin')), 'the table of the launcher holds exactly those paths, /__setup/sync and /__setup/gitlab/admin (they test `isinstance(a, dict)` themselves; K2800 declares them `obj=True`: the trigram rule of the synchronisation, no body read as `{}`)', what='ROUTE_OBJ')
         c.eq(_obj_posts_missing(src.replace("'/__setup/relax', public='poste', obj=True", "'/__setup/relax', public='poste'"))[0], ['/__setup/relax'],
              'a copy of the source without `obj=True` on a path: the guard goes red and names the path', what='red copy')
     finally:
@@ -6715,10 +6715,10 @@ def k2800(c):
 
         def __getattr__(self, attr):
             return trap(f'{self.name}.{attr}')
-    paths = sorted(L.ROUTE_OBJ)
-    c.ok(len(paths) >= 13, paths, 'the table ROUTE_OBJ holds the routes of the audit (13 or more)')
+    extra = {'/__setup/sync', '/__setup/gitlab/admin'}      # sync: open to the network and the relay, it reads an object and a trigram; gitlab/admin: a body that is not an object was read as `{}`, which saves the file of the secret again and tests the instance (sweep of 23 Dec 2026)
+    paths = sorted(set(L.ROUTE_OBJ) | extra)
     handlers = sorted({L.ROUTES[('POST', p)][0] for p in paths})
-    keep = {'json', 'safe_json', 'device_access'}      # device_access: the gates of the request use it before any handler
+    keep = {'json', 're', 'safe_json', 'device_access'}      # device_access: the gates of the request use it before any handler
     safe = {'_fault', 'say', '_clean', 'fault_code'}      # the console and the closed codes: no effect
     swapped = {}
     for name in handlers:
@@ -6774,6 +6774,16 @@ def k2800(c):
                         st, out = e.__class__.__name__, None
                     if st not in (400, 403, 404) or reached or opened:
                         got[f'{p.rsplit("/", 1)[1]} {next(iter(who))}'] = (st, out, list(reached), list(opened))
+            for who in ({}, {'lan': True}):      # the synchronisation never runs without a valid trigram (the rules of frame_batch): none, ANON, a wrong shape, a wrong type
+                for author in ('', 'ANON', 'anon', 'A', 'ABCDEF', 'A B', '+++', 5, ['ABC'], None):
+                    del reached[:], opened[:]
+                    body = json.dumps({'gesture': True} if author is None else {'author': author, 'gesture': True}).encode()
+                    try:
+                        st, out = _caps_request(L, 'POST', '/__setup/sync', body, **who)
+                    except Exception as e:
+                        st, out = e.__class__.__name__, None
+                    if not (st == 400 and isinstance(out, dict) and out.get('ok') is False and out.get('code') in L.FAULTS) or reached or opened:
+                        got[f'sync author {author!r} {next(iter(who), "poste")}'] = (st, out, list(reached), list(opened))
             after = (sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), state())
     finally:
         L.DATA = saved_data
@@ -6784,3 +6794,19 @@ def k2800(c):
     c.eq(got, {}, 'every illegible body, on every route of ROUTE_OBJ, is refused 400 with `ok: false` and a closed code, before any effect (the entries: route and body, then status, answer, effects, files opened for writing)', what='refused')
     c.eq(after[0], before[0], 'the folder of data is the same', what='tree')
     c.eq(after[1], before[1], 'no table, list or set of the launcher changed', what='state')
+    # a valid body with a valid trigram goes through as before: the trigram in capitals reaches the synchronisation, the relay's is its device's
+    ran = []
+    kept = (L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA)
+    try:
+        L.data_sync.run = lambda data, author, name='', gesture=False, decision=None, build=False: (ran.append((author, gesture)) or {'ok': True})
+        L.registry_bridge, L.sync_status_reset = (lambda: None), (lambda: None)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            sts = [_caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'abc', 'gesture': True}).encode())[0],
+                   _caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'Z9'}).encode(), lan=True)[0],
+                   _caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'XYZ'}).encode(), relay=True)[0]]
+    finally:
+        L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA = kept
+    c.eq((sts, ran), ([200, 200, 200], [('ABC', True), ('Z9', False), ('ABC', False)]),
+         'a valid trigram (lower case is put in capitals) reaches the synchronisation, from the workstation and from a device of the network; a relayed device signs with its own trigram, never the page\'s', what='valid author')
+    c.ok(extra <= set(L.ROUTE_OBJ), sorted(L.ROUTE_OBJ), 'the table ROUTE_OBJ holds the routes of the audit, /__setup/sync and /__setup/gitlab/admin')
