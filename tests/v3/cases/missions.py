@@ -5590,7 +5590,9 @@ def n181(c):
       'tools/data_sync.py) — with « record » one line of two devices is lost')
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
-    for path, least in (('modules/missions/test/assign.html', 59), ('modules/missions/test/assign_view.html', 48)):
+    # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
+    for path, least in (('modules/missions/test/assign.html', 59), ('modules/missions/test/assign_view.html', 48),
+                        ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
             c.page.wait_for_function('window.__bench && window.__bench.done', timeout=60000)
