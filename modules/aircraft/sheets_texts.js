@@ -125,8 +125,12 @@ export const TX = {
   rpmMinWord: ['min', 'min', 'min', 'mín.'],
   rpmMaxWord: ['max', 'max', 'max', 'máx.'],
   rpmFlow: ['Débit ({u})', 'Fuel flow ({u})', 'Verbrauch ({u})', 'Consumo ({u})'],
-  rpmFlowMin: ['Débit min (facultatif)', 'Min fuel flow (optional)', 'Min. Verbrauch (optional)', 'Consumo mín. (opcional)'],
-  rpmFlowMax: ['Débit max (facultatif)', 'Max fuel flow (optional)', 'Max. Verbrauch (optional)', 'Consumo máx. (opcional)'],
+  // les trois débits sans « (facultatif) » : au moins un des trois est demandé, la ligne d'aide permanente le dit sous eux (K2856)
+  rpmFlowMin: ['Débit min', 'Min fuel flow', 'Min. Verbrauch', 'Consumo mín.'],
+  rpmFlowMax: ['Débit max', 'Max fuel flow', 'Max. Verbrauch', 'Consumo máx.'],
+  rpmFlowHelp: ['Au moins une des trois valeurs.', 'At least one of the three values.', 'Mindestens einer der drei Werte.',
+    'Al menos uno de los tres valores.'
+  ],
   // sous une borne de débit incohérente avec le nominal, dans la boîte d'une ligne (K2795) : la ligne n'entre pas dans la fiche
   rpmBelowNom: ['au-dessous du débit nominal', 'below the nominal fuel flow', 'unter dem Nennverbrauch',
     'por debajo del consumo nominal'
@@ -137,17 +141,17 @@ export const TX = {
     'RPM {r}: Verbrauchsbereich passt nicht zum Nennverbrauch, Zeile nicht gespeichert',
     'RPM {r}: rango de consumo incoherente con el nominal, fila no guardada'
   ],
-  // une ligne dont la saisie est restée hors de la fiche (sa plage incohérente) : la table la marque, « Enregistrer » le demande (K2852, K2853)
+  // une ligne dont la saisie est restée hors de la fiche (sa plage incohérente, ou sans débit) : la table la marque, « Enregistrer » le
+  // demande, une seule phrase pour les deux cas (K2852, K2853)
   rpmToFix: ['à corriger', 'to fix', 'zu korrigieren', 'por corregir'],
-  rpmPendingAsk: ['Une ligne de la table n’est pas enregistrée : sa saisie est incohérente.',
-    'A row of the table is not saved: its entry is inconsistent.',
-    'Eine Zeile der Tabelle ist nicht gespeichert: ihre Eingabe ist widersprüchlich.',
-    'Una fila de la tabla no está guardada: su entrada es incoherente.'
+  rpmPendingAsk: ['Une ligne de la table n’est pas enregistrée : sa saisie est à corriger.',
+    'A row of the table is not saved: its entry needs fixing.',
+    'Eine Zeile der Tabelle ist nicht gespeichert: ihre Eingabe ist zu korrigieren.',
+    'Una fila de la tabla no está guardada: su entrada debe corregirse.'
   ],
   rpmFixRow: ['Corriger la ligne', 'Fix the row', 'Zeile korrigieren', 'Corregir la fila'],
   rpmSaveWithout: ['Enregistrer sans elle', 'Save without it', 'Ohne sie speichern', 'Guardar sin ella'],
-  // une ligne sans aucun débit (ni min, ni nominal, ni max) : « Débit » à remplir (K2856, K2890)
-  rpmEmpty: ['à remplir', 'to fill in', 'auszufüllen', 'por rellenar'],
+  // l'aperçu d'une ligne sans aucun débit (ni min, ni nominal, ni max), restée hors de la fiche (K2856, K2890)
   rpmHeldEmpty: ['RPM {r} : débit à remplir, ligne non enregistrée', 'RPM {r}: fuel flow to fill in, row not saved',
     'RPM {r}: Verbrauch auszufüllen, Zeile nicht gespeichert', 'RPM {r}: consumo por rellenar, fila no guardada'
   ],

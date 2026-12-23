@@ -59,8 +59,7 @@ const esc = globalThis.FrameEsc;
 /** La phrase sous un débit en faute, par sa raison (flowFaults, rpm_dialog.js). */
 const RPM_WHY = {
   below: TX.rpmBelowNom,
-  above: TX.rpmAboveNom,
-  empty: TX.rpmEmpty
+  above: TX.rpmAboveNom
 };
 /** Nombre lu dans un champ (virgule décimale admise) ; null si vide ou illisible. */
 const num = v => {
@@ -1233,7 +1232,8 @@ export function createSheetsView(host) {
       su = storeUnit(p),
       rpmCell = (i, k, v) => {
         const shown = FLOW_KEYS.has(k) ? fuelShown(p, v) : String(v ?? '');
-        return `<td class="f-num"><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}" style="width:7em" aria-label="${esc(k)}"></td>`;
+        // le champ dans sa propre boîte (.ac-rpmcell) : la phrase posée sous lui commence à son bord gauche (l'ergonome, 23 déc. 2026)
+        return `<td class="f-num"><span class="ac-rpmcell"><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}" style="width:7em" aria-label="${esc(k)}"></span></td>`;
       },
       // SOG-0028 (3) et (4) : la table groupée par altitude (une courbe par altitude, repliable ; une seule courbe : la table à plat,
       // comme avant) et une colonne TAS facultative par ligne ; l'état ouvert / fermé de chaque groupe est gardé d'un dessin à l'autre
@@ -1262,7 +1262,9 @@ export function createSheetsView(host) {
           // à droite dans un groupe, au milieu dans l'autre, quand chaque table prenait la largeur de ses chiffres)
           cols = edit ? '' :
           '<colgroup><col style="width:30%"><col style="width:45%"><col style="width:25%"></colgroup>',
-          grid = list => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody></table></div>`,
+          // en champs : sous les trois débits, la ligne d'aide permanente (K2856), la phrase d'une ligne sans débit
+          foot = list => edit ? `<tfoot><tr><td></td><td></td><td colspan="3"><small id="ac-rpm-help-${list[0]?.i ?? 'x'}" data-rpmhelp>${esc(tt(TX.rpmFlowHelp))}</small></td><td></td><td></td></tr></tfoot>` : '',
+          grid = list => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody>${foot(list)}</table></div>`,
           table = (list, h) => grid(list) + add(h),
           group = h => {
             const list = rows.filter(x => x.h === h),
@@ -1407,6 +1409,7 @@ export function createSheetsView(host) {
         u: FLOW[vu]
       })), field('tasKt', tt(FIELD_TX['TAS (kt)'])), field('fuelFlowMin', tt(TX.rpmFlowMin)), field('fuelFlowMax', tt(TX
         .rpmFlowMax))].join(''),
+      help: tt(TX.rpmFlowHelp),
       close: tt(TX.close),
       remove: tt(TX.rpmDelRow),
       faults: el => rpmFaults(el),
@@ -1417,16 +1420,21 @@ export function createSheetsView(host) {
   /** Les bornes de débit d'une ligne contre son nominal (la règle de rpm_dialog.js) : dans la boîte (el), ou la ligne i de la table de
    *  l'ordinateur (el : l'éditeur), lues telles que tapées (une seule unité) → [{ k, why, text }], la phrase dite sous le champ. */
   function rpmFaults(el, i = null) {
-    const v = k => num(el.querySelector(`input${i === null ? '' : `[data-rpm="${i}"]`}[data-rk="${k}"]`)?.value);
-    // « à remplir » attend le régime : une ligne sans régime n'est pas une ligne (retirée à la fermeture et à l'enregistrement)
+    const v = k => num(el.querySelector(`input${i === null ? '' : `[data-rpm="${i}"]`}[data-rk="${k}"]`)?.value),
+      // aucun débit : les trois champs renvoient à la ligne d'aide sous eux, qui sert de phrase (K2856), celle de la boîte ou de la table
+      help = i === null ? 'ac-rpmdlg-help' : el.querySelector(`input[data-rpm="${i}"]`)?.closest('table')?.querySelector('[data-rpmhelp]')?.id;
+    // la marque d'une ligne sans débit attend le régime : une ligne sans régime n'est pas une ligne (retirée à la fermeture et à l'enregistrement)
     return flowFaults({
       min: v('fuelFlowMin'),
       nom: v('fuelFlowPerHour'),
       max: v('fuelFlowMax')
-    }).filter(f => f.why !== 'empty' || v('rpm') !== null).map(f => ({
+    }).filter(f => f.why !== 'empty' || v('rpm') !== null).map(f => f.why === 'empty' ? {
+      ...f,
+      ref: help
+    } : {
       ...f,
       text: tt(RPM_WHY[f.why])
-    }));
+    });
   }
   /** Table de l'ordinateur (K2819) : les champs de débit de la ligne i (toutes sans i) marqués comme dans la boîte. */
   function rpmMark(b, i = null) {

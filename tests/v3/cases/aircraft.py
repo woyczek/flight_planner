@@ -2033,7 +2033,8 @@ _DLG_STATE = ("(() => { const d = document.querySelector('.f-modal.ac-rpmdlg [ro
       'reader (data-rpm); « + Ligne » of a group opens the box on a new row of that group; saved, the sheet carries the rows and Fuel\'s quote reads them',
       'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='The ergonomist (23 Dec 2026, mockup 2, the box of the frame confirmed by Frame): read in a table, typed row by row on a phone; labels « RPM », '
-      '« Altitude (ft) », « Débit (<unit>) », « TAS (kt) », « Débit min / max (facultatif) »; « Fermer » and « Supprimer cette ligne » at the bottom; '
+      '« Altitude (ft) », « Débit (<unit>) », « TAS (kt) », « Débit min », « Débit max » (no « (facultatif) » since K2856: at least one of the three '
+      'flows); « Fermer » and « Supprimer cette ligne » at the bottom; '
       'the title « 4000 ft · 2400 RPM »; Escape closes; the focus goes to the first field and comes back to the opener. Before: the table was read only '
       'under 761 px (the debt « RPM table read-only on a phone » of DECISIONS 30 Oct)')
 def k2713(c):
@@ -2046,8 +2047,8 @@ def k2713(c):
     c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row is open')
     st = c.js(_DLG_STATE)
     c.eq(st, {'title': '4000 ft · 2400 RPM', 'modal': 'true', 'focus': 'rpm',
-              'fields': [['RPM', '2400'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '40'], ['TAS (kt)', '142'], ['Débit min (facultatif)', '38'],
-                         ['Débit max (facultatif)', '42']]}, 'the row 2400 / 4000 in its box: labelled fields, the focus in « RPM »', what='box')
+              'fields': [['RPM', '2400'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '40'], ['TAS (kt)', '142'], ['Débit min', '38'],
+                         ['Débit max', '42']]}, 'the row 2400 / 4000 in its box: labelled fields, the focus in « RPM »', what='box')
     c.shot('K2713_box_390_fr.png')
     c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2450')
     c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '41')   # inside 38–42 (a nominal out of its range: K2795)
@@ -2269,7 +2270,7 @@ _ASK_STATE = ("(() => { const d = document.querySelector('.f-modal:not(.ac-rpmdl
               "return { text: [...d.querySelectorAll('p')].map(p => p.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).join(' | ') || "
               "d.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), ok: d.querySelector('[data-ok]')?.textContent.trim(), "
               "okPrimary: !!d.querySelector('[data-ok]')?.classList.contains('primary'), no: d.querySelector('[data-no]')?.textContent.trim() } })()")
-_PENDING_Q = {'text': 'Une ligne de la table n’est pas enregistrée : sa saisie est incohérente.', 'ok': 'Corriger la ligne', 'okPrimary': True,
+_PENDING_Q = {'text': 'Une ligne de la table n’est pas enregistrée : sa saisie est à corriger.', 'ok': 'Corriger la ligne', 'okPrimary': True,
               'no': 'Enregistrer sans elle'}
 
 
@@ -2357,6 +2358,10 @@ def k2853(c):
     rows = c.js(_RPM_ROWS)
     a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
     c.eq(_row_faults(c, a), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'the row still marked', what='row after the save')
+    c.eq(c.js(f"(() => {{ const i = document.querySelector('{M} {SHEETS} input[data-rpm=\"{a}\"][data-rk=fuelFlowMax]'), "
+              "s = document.getElementById(i.getAttribute('aria-describedby')), a = i.getBoundingClientRect(), b = s.getBoundingClientRect(); "
+              "return [Math.abs(a.left - b.left) <= 1, b.width <= a.width + 1, b.top >= a.bottom - 1] })()"), [True, True, True],
+         'the sentence under the field starts at its left edge, within its width', what='sentence aligned on the field')
 
 
 @case('K2882', 'Fuel: a row of the RPM table without nominal flow gives the SAME flow by the three paths of the quote (FuelModel.interpRange, '
@@ -2379,11 +2384,16 @@ def k2882(c):
          '38–42 without nominal: 40 by the three paths; « max 50 » alone: 50', what='flow of a row without nominal')
 
 
+# the permanent help line under the three flows of the box (K2856): its text, in the ink of the labels
+_HELP = ("(() => { const h = document.querySelector('.f-modal.ac-rpmdlg [data-rpmhelp]'), l = document.querySelector('.f-modal.ac-rpmdlg label span'); "
+         "return [h?.textContent.trim(), !!h && getComputedStyle(h).color === getComputedStyle(l).color] })()")
+_NO_FLOW_BOX = [[k, 'true', 'Au moins une des trois valeurs.'] for k in ('fuelFlowPerHour', 'fuelFlowMin', 'fuelFlowMax')]
 _ROWS_NOM = f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"
 
 
 @case('K2890', 'Sheets on a phone: a row without nominal flow says what it is, by the existing forms — « (min 30) », « (38–42) », « (max 52) », never a bare '
-      'number read as a nominal — in the read table and in the review; a row typed without any flow is refused (« Débit » marked « à remplir »)',
+      'number read as a nominal — in the read table and in the review; a row typed without any flow is refused (its three flow fields marked, the '
+      'permanent line « Au moins une des trois valeurs. » under them as their sentence)',
       'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='The ergonomist (23 Dec 2026), after reading the source of the S210 sheet (rows « min » alone, typed by the user): at least one of the three '
       'flows (min, nominal, max) at edition; a bound alone written « (min 2080) » or « (max 52) », a range without nominal « (38–42) »')
@@ -2395,9 +2405,12 @@ def k2890(c):
     # a new row without any flow: refused
     c.tap(f'{M} {SHEETS} details[data-rpmgroup="4000"] [data-do=rpmadd]')
     c.until(f"!!document.querySelector('{_DLG}')", what='the box of a new row')
+    c.eq(c.js(_HELP), ['Au moins une des trois valeurs.', True], 'the permanent help line under the flows, ordinary ink, before anything typed', what='help line')
     c.page.fill(f'{_DLG} input[data-rk="rpm"]', '3000')
-    c.eq(c.js(_FAULTS), [['fuelFlowPerHour', 'true', 'à remplir']], 'an rpm without any flow: « Débit » marked « à remplir »', what='faults of a row without flow')
-    c.shot('K2890_a_remplir_390_fr.png')
+    c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'an rpm without any flow: the three flow fields marked, the help line as their sentence',
+         what='faults of a row without flow')
+    c.eq(c.count(f'{_DLG} small[data-rpmfault]'), 0, 'no sentence of its own under a field', what='no « à remplir »')
+    c.shot('K2890_au_moins_un_390_fr.png')
     c.tap(f'{_DLG} [data-rpmdlg=close]')
     c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
     # the review writes the same forms: two rows removed
@@ -2421,8 +2434,9 @@ def k2890(c):
          [[2400, 38, None, 42], [2800, None, 55, None]], 'the row without any flow did not enter; the range without nominal stays as it is', what='stored rows')
 
 
-@case('K2856', 'Sheets: a row whose three flows are emptied does not enter the sheet — « Débit » marked « à remplir » (the box on a phone, the field on a '
-      'computer); a row of the sheet with one flow, nominal or not, is read and saved as it is, never marked',
+@case('K2856', 'Sheets: a row whose three flows are emptied does not enter the sheet — its three flow fields marked, the permanent line « Au moins une '
+      'des trois valeurs. » under them as their sentence (the box on a phone, the fields on a computer); a row of the sheet with one flow, nominal or not, '
+      'is read and saved as it is, never marked',
       'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='The ergonomist (23 Dec 2026): at least one of the three flows at edition; the rows « min » alone of the user stay valid')
 def k2856(c):
@@ -2438,7 +2452,7 @@ def k2856(c):
         c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(4)")   # 2800, 55
         c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2800')
         c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '')
-        c.eq(c.js(_FAULTS), [['fuelFlowPerHour', 'true', 'à remplir']], 'no flow left: « Débit » marked « à remplir »', what='faults emptied')
+        c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'no flow left: the three flow fields marked, the help line as their sentence', what='faults emptied')
         c.shot('K2856_a_remplir_390_fr.png')
         c.tap(f'{_DLG} [data-rpmdlg=close]')
         c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
@@ -2449,7 +2463,11 @@ def k2856(c):
     idx = {r[3]: r[0] for r in rows}
     c.eq([_row_faults(c, idx[k]) for k in ('2200', '2400', '2600')], [[], [], []], 'the rows of the sheet without nominal are not marked', what='faults on drawing')
     c.page.fill(f'{M} {SHEETS} input[data-rpm="{idx["2800"]}"][data-rk="fuelFlowPerHour"]', '')
-    c.eq(_row_faults(c, idx['2800']), [['fuelFlowPerHour', 'true', 'à remplir']], 'no flow left: « kg/h » marked « à remplir »', what='faults emptied')
+    c.eq(_row_faults(c, idx['2800']), [[k, 'true', 'Au moins une des trois valeurs.'] for k in ('fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax')],
+         'no flow left: the three flow fields marked, the help line under them as their sentence', what='faults emptied')
+    c.eq([c.count(f'{M} {SHEETS} small[data-rpmfault]'), c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{idx['2800']}\"]')"
+          ".closest('table').querySelector('tfoot [data-rpmhelp]')?.textContent.trim()")], [0, 'Au moins une des trois valeurs.'],
+         'no sentence of its own under a field; the help line under the three flow columns', what='help line')
     c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{idx['2800']}\"]').scrollIntoView({{block: 'center'}})")
     c.settle(quiet=300)
     c.shot('K2856_a_remplir_1280_fr.png')

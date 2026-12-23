@@ -13,7 +13,7 @@ const esc = globalThis.FrameEsc;
  * fausse) : min ≤ nominal ≤ max, chaque borne comparée au nominal quand les deux sont données (null : non donnée) ; et au moins un des
  * trois débits (l'ergonome, 23 déc. 2026, K2856 : une borne seule, « min » seul comme dans la fiche S210, est un débit ; le nominal
  * n'est pas exigé). flowFaults({ min, nom, max }) → [{ k, why }] : le champ en faute (fuelFlowMin, fuelFlowMax, fuelFlowPerHour) et
- * 'above' (un min au-dessus du nominal), 'below' (un max au-dessous) ou 'empty' (aucun débit, « Débit » à remplir) ; [] : la ligne tient.
+ * 'above' (un min au-dessus du nominal), 'below' (un max au-dessous) ou 'empty' (aucun débit : les trois champs, K2856) ; [] : la ligne tient.
  */
 export function flowFaults({
   min,
@@ -21,10 +21,10 @@ export function flowFaults({
   max
 }) {
   const out = [];
-  if (nom === null && min === null && max === null) out.push({
-    k: 'fuelFlowPerHour',
+  if (nom === null && min === null && max === null) out.push(...['fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax'].map(k => ({
+    k,
     why: 'empty'
-  });
+  })));
   if (nom !== null && min !== null && min > nom) out.push({
     k: 'fuelFlowMin',
     why: 'above'
@@ -37,8 +37,9 @@ export function flowFaults({
 }
 
 /**
- * markFaults(inputs, faults, idOf) : les champs en faute (faults : [{ k, text }], k le data-rk du champ) marqués aria-invalid, leur
+ * markFaults(inputs, faults, idOf) : les champs en faute (faults : [{ k, text, ref }], k le data-rk du champ) marqués aria-invalid, leur
  * phrase posée juste sous eux (<small data-rpmfault>, d'identifiant idOf(k), reliée par aria-describedby) ; les autres rendus nets.
+ * ref : l'identifiant d'une phrase déjà dans la page (la ligne d'aide « Au moins une des trois valeurs. », K2856), reliée sans rien poser.
  * La phrase est en encre ordinaire : seul le champ porte la marque, son contour (l'ergonome, 23 déc. 2026 : pas de texte rouge dans la page).
  * Le même marquage pour la boîte du téléphone et pour la table en champs de l'ordinateur (K2795, K2819).
  */
@@ -55,14 +56,16 @@ export function markFaults(inputs, faults, idOf) {
       continue;
     }
     i.setAttribute('aria-invalid', 'true');
-    i.setAttribute('aria-describedby', id);
-    i.insertAdjacentHTML('afterend', `<small id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
+    const ref = faults.find(f => f.k === k).ref;
+    i.setAttribute('aria-describedby', ref || id);
+    if (!ref) i.insertAdjacentHTML('afterend', `<small id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
   }
 }
 
 /**
  * openRpmDialog({ title, fields, close, remove, faults, onClose, onRemove }) → { drop }
  * - title : la ligne de tête (« 4000 ft · 2400 RPM ») ; fields : le HTML des champs (des label.f-field) ;
+ * - help : la ligne d'aide permanente sous les champs (<small id="ac-rpmdlg-help" data-rpmhelp>, l'encre ordinaire), absente sans elle ;
  * - close, remove : les mots de « Fermer » et de « Supprimer cette ligne » ;
  * - faults(el) → [{ k, text }] : les champs en faute (data-rk) et la phrase dite sous chacun ; relu à l'ouverture et à chaque frappe,
  *   le champ marqué aria-invalid ; la boîte garde ce qui est tapé ;
@@ -72,6 +75,7 @@ export function markFaults(inputs, faults, idOf) {
 export function openRpmDialog({
   title,
   fields,
+  help,
   close,
   remove,
   faults,
@@ -80,7 +84,7 @@ export function openRpmDialog({
 }) {
   const el = document.createElement('div');
   el.className = 'f-modal ac-rpmdlg';
-  el.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="ac-rpmdlg-t"><b id="ac-rpmdlg-t">${esc(title)}</b><div class="f-grid ac-g3">${fields}</div><div class="f-row"><button type="button" data-rpmdlg="close">${esc(close)}</button><button type="button" data-rpmdlg="remove">${esc(remove)}</button></div></div>`;
+  el.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="ac-rpmdlg-t"><b id="ac-rpmdlg-t">${esc(title)}</b><div class="f-grid ac-g3">${fields}</div>${help ? `<small id="ac-rpmdlg-help" data-rpmhelp>${esc(help)}</small>` : ''}<div class="f-row"><button type="button" data-rpmdlg="close">${esc(close)}</button><button type="button" data-rpmdlg="remove">${esc(remove)}</button></div></div>`;
   let done = false;
   const off = () => {
       done = true;
