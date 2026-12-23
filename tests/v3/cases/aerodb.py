@@ -37841,3 +37841,48 @@ def k2511(c):
       return { done: !!box.querySelector('[data-state="done"]'), line: (box.querySelector('[data-routes]') || {}).textContent || null };
     }""", {'state': 'done', 'result': {'ok': True, 'fetched': res['fetched']}})      # the `fetched` part of the REAL answer of the verb; `ok` is set here because the build of a zone from five pages alone is not what is under test (it fails on invented data)
     c.eq(r['line'], 'Voies de France\u202f: 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier).', 'the answer that the launcher gave, carried as it is, is told by the block (the shape of K2489 and the shape of K2510 are ONE shape)')
+
+
+@case('K2434', 'The reader of the workbooks (tools/route_engine/xlsx.py) refuses a DOCTYPE or an ENTITY ANYWHERE in a part, not only in its first bytes (Sécurisation r1, 23 Dec 2026; a workbook may come from an archive taken on the network): an entity declared after a long comment is refused as one declared at once, a normal part is still read, and an « <!ENTITY » written in a cell (escaped) is not a false refusal',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (r1 on the RAD reading: `data[:2048]` / `data[:4096]` let an entity declared further on pass) ; Optimisation, written accord of 23 Dec 2026')
+def k2434(c):
+    import io
+    import zipfile
+    _regen()
+    from route_engine import xlsx as X
+
+    def part(xml):
+        bio = io.BytesIO()
+        with zipfile.ZipFile(bio, 'w') as zf:
+            zf.writestr('xl/p.xml', xml)
+        return zipfile.ZipFile(io.BytesIO(bio.getvalue()))
+
+    def verdict(xml):
+        try:
+            X._parse(part(xml), 'xl/p.xml')
+            return 'read'
+        except X.XlsxError as e:
+            return str(e)
+
+    head = '<?xml version="1.0"?>'
+    pad = '<!-- ' + 'x' * 9000 + ' -->'
+    c.eq(verdict(head + '<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>'), 'DOCTYPE refusé', 'a DOCTYPE at once: refused', what='doctype first')
+    c.eq(verdict(head + pad + '<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>'), 'DOCTYPE refusé', 'a DOCTYPE after a long comment (beyond 4096 bytes): refused', what='doctype after a comment')
+    c.eq(verdict(head + pad + '<a/><!-- <!ENTITY e "x"> -->'), 'DOCTYPE refusé', 'an ENTITY far in the part: refused', what='entity far')
+    c.eq(verdict(head + pad + '<a>normal</a>'), 'read', 'a normal part, long or not: still read', what='normal')
+    c.eq(verdict(head + '<a>&lt;!ENTITY e&gt;</a>'), 'read', 'an « <!ENTITY » written in a cell arrives escaped: no false refusal', what='escaped')
+
+    # a part in UTF-16 / UTF-32 does not hold the ASCII bytes the guard looks for, and the parser reads it: refused by its first bytes (Sécurisation, 23 Dec 2026; a workbook of Excel is UTF-8)
+    def raw(data):
+        try:
+            X._parse(part(data), 'xl/p.xml')
+            return 'read'
+        except X.XlsxError as e:
+            return str(e)
+    doc = '<?xml version="1.0" encoding="utf-16"?><!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>'
+    c.eq([raw(doc.encode('utf-16')), raw(doc.encode('utf-16-be')), raw(doc.encode('utf-16-le')), raw(doc.encode('utf-32'))], ['encodage refusé'] * 4, 'UTF-16 (with a BOM, or without) and UTF-32: refused', what='utf16')
+    ebc = '<?xml version="1.0" encoding="cp037"?><!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>'.encode('cp037')
+    c.eq([raw(ebc), raw(b'garbage'), raw(b'')], ['encodage refusé'] * 3, 'a part that does not begin with « < » (EBCDIC, which expat reads, or anything else): refused', what='ebcdic')
+    c.eq(raw(b'\r\n  <a>x</a>'), 'read', 'blanks before the first « < » (no declaration): read', what='leading blanks')
+    c.eq(raw(b'\xef\xbb\xbf' + (head + '<a>x</a>').encode('utf-8')), 'read', 'UTF-8, with its BOM or not, is read', what='utf8 bom')

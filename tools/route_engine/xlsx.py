@@ -32,7 +32,9 @@ def _parse(zf, name):
     if info.file_size > MAX_PART:
         raise XlsxError(f'partie trop grande : {name}')
     data = zf.read(name)
-    if b'<!DOCTYPE' in data[:2048] or b'<!ENTITY' in data[:4096]:
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff') or b'\x00' in data[:4] or not data[3 if data[:3] == b'\xef\xbb\xbf' else 0:].lstrip(b' \t\r\n').startswith(b'<'):      # UTF-16 / UTF-32 (a BOM, or null bytes): the guard below looks for ASCII bytes that such a part does not hold, and the parser reads it; a workbook of Excel is UTF-8; and a one-byte code page that expat reads through the codecs of Python (EBCDIC cp037): the part must begin, after a UTF-8 BOM and blanks, with `<`
+        raise XlsxError('encodage refusé')
+    if b'<!DOCTYPE' in data or b'<!ENTITY' in data:      # the WHOLE part (an entity declared after a long comment passed when only the first bytes were read; the part is already bounded by MAX_PART)
         raise XlsxError('DOCTYPE refusé')
     return ET.fromstring(data)
 
