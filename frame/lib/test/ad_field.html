@@ -259,6 +259,25 @@
     target: input
   });
   await wait(50);
+  // le nom seul d'un [data-adtext] le dit aussi (règle sans exception de l'ergonome) ; la clé de l'élément change, le texte suit
+  const adt = screen.querySelector('[data-adtext]');
+  adt.dataset.code = 'xfrm';
+  input.value = 'XFRM';
+  F.paint();
+  await wait(50);
+  ck('fermé : le nom seul d’un [data-adtext] dit « Nom · fermé » et porte l’état', /Terrain Ferme/i.test(adt.textContent) && / · fermé$/
+    .test(adt.textContent) && adt.dataset.nature === 'ferme', JSON.stringify([adt.textContent, adt.dataset.nature]));
+  adt.dataset.code = 'xtst';
+  F.paint();
+  await wait(50);
+  ck('fermé : un [data-adtext] d’un terrain ordinaire revient au nom seul, sans l’état', /Base Test/i.test(adt.textContent) && !/fermé/
+    .test(adt.textContent) && adt.dataset.nature === undefined, JSON.stringify([adt.textContent, adt.dataset.nature]));
+  input.value = 'XULM';
+  F.onInput({
+    type: 'change',
+    target: input
+  });
+  await wait(50);
   ck('un terrain d’une autre nature (ULM) : jamais « fermé »', /XULM/.test(line.textContent) && !/fermé|ULM ·/.test(line.textContent) &&
     line.dataset.nature === undefined, JSON.stringify([line.textContent, line.dataset.nature]));
   // une base sans natureOf / natureWord (ancienne, simulée) : la ligne est celle d'avant, rien ne casse

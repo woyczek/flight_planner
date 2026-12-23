@@ -27,11 +27,11 @@
 //   zoneAt(zones, p) : la zone d'une position (exporté pour modules/fuel/zone_gap.js)
 //
 // Le marquage de l'écran : un champ [data-k="<clé>"] par clé ; facultatifs, une ligne [data-adline="<clé>"] sous un champ (le nom
-// et le code ; hauteur à réserver par l'écran) et des [data-adtext][data-code] ailleurs (le nom seul). La liste est un seul élément
+// et le code ; hauteur à réserver par l'écran) et des [data-adtext][data-code] ailleurs (le nom seul ; « Nom · fermé » pour un terrain fermé). La liste est un seul élément
 // [data-adsug] du conteneur des champs. Le nom vient de aerodb.coords, gardé par code jusqu'au prochain changement de la base ; sa règle
 // de texte est celle de adnames.js (Carburant et la Carte).
 // Un terrain que la base dit FERMÉ (AeroDB.natureOf(fiche) === 'ferme'; le mot, AeroDB.natureWord('ferme') : une seule table) est dit tel : la ligne
-// « LFXX — Nom · fermé » (data-nature="ferme" sur la ligne) et la proposition « Nom (fermé) » ; aucune autre nature ne se dit ici.
+// « LFXX — Nom · fermé » (data-nature="ferme" sur la ligne) et la proposition « Nom (fermé) » ; aucune autre nature ne se dit ici ; le nom seul de chaque [data-adtext] le dit aussi (« Nom · fermé »).
 import {
   adLabel,
   adLine,
@@ -277,9 +277,13 @@ export function createAdField(host) {
         .nature; // l'écran et les cas lisent l'état, jamais le mot
     }
     for (const el of b.querySelectorAll('[data-adtext]')) {
-      const got = nameOf(String(el.dataset.code || '').toUpperCase()),
-        n = typeof got === 'string' ? got : '';
+      const code = String(el.dataset.code || '').toUpperCase(),
+        got = nameOf(code),
+        closed = typeof got === 'string' && got && shut.has(
+          code), // « Nom · fermé » : le même mot que sous le champ, sans exception (ergonome, K2894)
+        n = typeof got === 'string' ? closed ? `${got} · ${tt(shut.get(code))}` : got : '';
       if (el.textContent !== n) el.textContent = n;
+      if ((el.dataset.nature || '') !== (closed ? 'ferme' : '')) closed ? el.dataset.nature = 'ferme' : delete el.dataset.nature;
     }
   }
 
