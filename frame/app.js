@@ -1492,8 +1492,9 @@
    *  l'historique, ni la page, ni un journal ne les gardent ; une erreur est dite. */
   async function takeIvaoReturn() {
     if (!location.hash.startsWith('#ivao-return?')) return;
-    const q = new URLSearchParams(location.hash.slice('#ivao-return?'.length));
-    history.replaceState(null, '', `${location.pathname}${location.search}#settings?card=ivao`);
+    // un retour sans demande faite ici (un lien forgé qui poserait le compte d'un autre), ou vieille de plus de 15 minutes (9e5 ms ; 13 = longueur de « #ivao-return? »), ou déjà reprise, se lit comme « state » : rien n'est gardé ; la marque est retirée au remplacement de l'adresse (replaceState reçoit undefined : pas d'état)
+    const q = new URLSearchParams(Date.now() - sessionStorage.sogIvao < 9e5 ? location.hash.slice(13) : 'error=state');
+    history.replaceState(sessionStorage.removeItem('sogIvao'), '', `${location.pathname}${location.search}#settings?card=ivao`);
     const at = q.get('access_token') || '',
       err = (q.get('error') || 'refused').slice(0, 60);
     // la vraie raison : un retour sans demande en cours (expirée, lanceur redémarré, faite ailleurs), un refus d'IVAO avec son code, une application absente ; jamais « state » seul
@@ -1527,7 +1528,8 @@
         json: {}
       });
       if (r?.body?.ok && /^https:\/\//.test(r.body.url || '')) {
-        location.assign(r.body.url);
+        // la demande est notée dans cet onglet (sessionStorage) avant de partir chez IVAO : takeIvaoReturn ne reprend qu'un retour qui la suit
+        location.assign((sessionStorage.setItem('sogIvao', Date.now()), r.body.url));
         return {
           ok: true
         };

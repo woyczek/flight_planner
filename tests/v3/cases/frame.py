@@ -1301,12 +1301,14 @@ def a41(c):
     exp = int(_t.time()) + 3600
     c.open('fuel', wait=False)
     c.until("!!window.FrameData", timeout=15000, what='the frame')
+    c.js("() => sessionStorage.setItem('sogIvao', String(Date.now()))")  # the request made from this tab (ctx.ivao.connect), before the trip to IVAO
     c.page.goto(f'{c.base}/frame/index.html#ivao-return?access_token=AT-secret&refresh_token=RT-secret&expires_at={exp}&scope=tracker', wait_until='load')
     c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced by the settings')
     c.ok('secret' not in c.js('location.href'), c.js('location.href'), 'no token left in the address')
     keys = c.js("""() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').get('device/keys.json');
       q.onsuccess = () => res(q.result ? JSON.parse(q.result.text).ivao : null) } })""")
     c.ok(keys and keys.get('access_token') == 'AT-secret' and keys.get('refresh_token') == 'RT-secret', str(keys)[:80], 'the tokens kept with the device keys')
+    c.js("() => sessionStorage.setItem('sogIvao', String(Date.now()))")
     c.page.goto(f'{c.base}/frame/index.html#ivao-return?error=denied', wait_until='load')
     c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced after an error')
     c.until("window.__notes && window.__notes.some(n => /IVAO/.test(n))", timeout=5000, what='the refusal said')
@@ -24055,5 +24057,46 @@ def k2337(c):
     c.eq(got['none']['message'], 'HTTP 502', 'no text at all: the status', what='none')
     src = c.js("async () => await (await fetch('/frame/settings/settings.js', { cache: 'no-store' })).text()")
     c.ok('c.notify(err?.message || String(err)' not in src and src.count('zoneFail:') == 1 and 'T.zoneFail' in src, 'zoneFail' in src, 'a zone that fails says the sentence of the screen, not the text of the exception')
+
+
+@case('K2338', 'The return of the IVAO sign-in is taken only after a request made from this tab, less than 15 minutes ago, and only once: a link « #ivao-return?access_token=… » opened without one keeps nothing (the account of another pilot is not laid on this device) and says the plain « no request in progress » sentence', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security audit of the browser, 23 Dec 2026 (minor): takeIvaoReturn (frame/app.js) accepted #ivao-return?access_token=… without a request in progress: a forged link could lay the tokens of an account of the attacker.")
+def k2338(c):
+    import time as _t
+    exp = int(_t.time()) + 3600
+    read = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').get('device/keys.json');
+      q.onsuccess = () => res(q.result ? (JSON.parse(q.result.text).ivao || null) : null) } })"""
+    ret = lambda at: f'{c.base}/frame/index.html#ivao-return?access_token={at}&refresh_token=RT&expires_at={exp}&scope=tracker'
+    c.open('fuel', wait=False)
+    c.until("!!window.FrameData", timeout=15000, what='the frame')
+    # 1. no request made from this tab: nothing kept, the address replaced, the plain sentence
+    c.js("() => sessionStorage.removeItem('sogIvao')")
+    c.page.goto(ret('AT-forged'), wait_until='load')
+    c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced')
+    c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.trim())", what='a notification')
+    note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
+    c.ok(norm(tx('frame/app.js', 'ivaoFailState', c.lang)) in note, note[:200], 'the plain sentence of a return without a request in progress')
+    c.eq(c.js(read), None, 'a return without a request keeps no token (red before: the forged one was kept)', what='forged return')
+    # 2. a request more than 15 minutes old is not one
+    c.js("() => sessionStorage.setItem('sogIvao', String(Date.now() - 16 * 60 * 1000))")
+    c.page.goto(ret('AT-late'), wait_until='load')
+    c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced')
+    c.wait(400)
+    c.eq(c.js(read), None, 'a return 16 minutes after the request keeps no token', what='late return')
+    # 3. the return of a request made now is kept, then the mark is spent
+    c.js("() => sessionStorage.setItem('sogIvao', String(Date.now()))")
+    c.page.goto(ret('AT-real'), wait_until='load')
+    c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced')
+    c.until("!!window.FrameData", timeout=15000, what='the frame')
+    c.wait(400)
+    got = c.js(read)
+    c.ok(got and got.get('access_token') == 'AT-real', str(got)[:80], 'the return that follows a request is kept')
+    c.eq(c.js("() => sessionStorage.getItem('sogIvao')"), None, 'and the mark of the request is spent', what='mark spent')
+    c.page.goto(ret('AT-again'), wait_until='load')
+    c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced')
+    c.wait(400)
+    got = c.js(read)
+    c.ok(got and got.get('access_token') == 'AT-real', str(got)[:80], 'a second return without a new request changes nothing')
 
 

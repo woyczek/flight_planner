@@ -392,6 +392,7 @@ RULES = [
     ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138', 'K2139', 'K2300', 'K2346', 'K2347', 'K2349', 'A178', 'A266', 'K1743'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
     ('frame/store/transport_gitlab.js', ['K2335'], 'the api of a GitLab instance: a plain host, never an « @ »'),
     ('frame/store/transport_github.js', ['K2335'], 'the settings cleaner keeps the same closed host form for a GitLab api'),
+    ('frame/app.js', ['K2338', 'A41', 'A44'], 'the return of the IVAO sign-in follows a request made from this tab'),
     ('frame/sw.js', ['K2336'], 'the precache keeps only addresses of its own origin and scope'),
     ('frame/lib/launcher.js', ['K2337'], 'a coded refusal never carries the launcher text to the screens; an uncoded one is bounded'),
     ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
