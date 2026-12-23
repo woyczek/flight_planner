@@ -2832,6 +2832,15 @@
         zones,
         valueOf, launcher)),
       zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
+      /** Le vol d'exemple livré (demo_flight.json, à côté de demo_sheets.json ; le geste « Voir la démo » du premier démarrage, Frame) : LFBO → LFBD sur la fiche d'exemple du C172, sans immatriculation, sans niveau, sans profil (Carburant les calcule).
+       *  `{ ok: true, flight: { aircraft: { sheetId, type }, route: { text, dep, arr, points: [{ id, lat, lon }], distanceNm, trackDeg }, example: true } }` ou `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }` ('no-sheet' : la fiche d'exemple n'est pas visible, le pilote a déjà sa fiche de ce type) ; jamais d'exception ; rien n'est écrit. */
+      demoFlight: () => Promise.all([loadOwn('demo_flight.js', 'AeroDBDemoFlight'), api.aircraft()]).then(([, a]) => window
+        .AeroDBDemoFlight.read({
+          sheets: a.sheets
+        }), () => ({
+          ok: false,
+          reason: 'invalid'
+        })),
       /** Le nom COURT d'une zone pour un écran de pilote (« France », « Atlantique Nord ») : le nom de AERODB_ZONES dans la langue (`lang` : 'fr' | 'en' | 'de' | 'es' ou 0 à 3, 'fr' par défaut) sans sa précision entre parenthèses ; null pour une zone inconnue, JAMAIS son code. */
       zoneName: (id, lang = 'fr') => {
         const n = typeof id === 'string' && Object.hasOwn(zones, id) ? zones[id]?.n?.[typeof lang === 'number' ? lang : ['fr', 'en',

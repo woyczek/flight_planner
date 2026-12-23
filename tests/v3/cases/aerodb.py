@@ -38103,3 +38103,81 @@ def k2820(c):
     c.eq(o.get('none'), [None] * 7, 'an unknown zone, an empty one, nothing, a number, a name of the prototype: null, never the code', what='none')
     c.eq(o.get('plain'), 'Andorre', 'a name with no brackets is kept as it is', what='plain')
     c.eq(o.get('all'), [], 'every zone of the table has a short name without brackets in English', what='all')
+
+
+@case('K2821', 'The demo flight shipped with the suite (frame/aerodb/demo_flight.json, next to demo_sheets.json; the ergonomist, 23 Dec 2026, for the « Voir la démo » gesture of the first start): LFBO to LFBD on the example sheet of the C172, no registration, no level, no alternate, no wind; its two aerodromes are the ones of the shipped airports file (same coordinates), its distance and track are the great circle of its two points (within 1 NM and 1 degree), its sheet is a shipped example sheet of the same type; `aerodb.demoFlight()` hands it over as `{ ok: true, flight }` after a closed check (extra key, missing key, bad coordinate, a route that does not start at its departure, a sheet that is not an example or of another type: `{ ok: false }`, never an exception); the two files are in the offline list of the service worker',
+      'K', tags=('aerodb', 'demo'), static=True,
+      rule="the ergonomist through the relay, 23 Dec 2026: « le fichier du vol d'exemple est à toi, à côté de frame/aerodb/demo_sheets.json : LFBO → LFBD, fiche d'exemple C172, sans dégagement, niveau vide » ; Frame reads it by an API function that validates it (closed shape) and serves it offline; Features guarantees the shape Fuel reads by a case of its own")
+def k2821(c):
+    import math
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    aero = ROOT / 'frame' / 'aerodb'
+    file = aero / 'demo_flight.json'
+    c.ok(file.exists(), 'demo_flight.json is shipped', 'demo_flight.json is shipped', what='file')
+    if not file.exists():
+        return
+    raw = file.read_text(encoding='utf-8')
+    d = json.loads(raw)
+    c.ok(len(raw) <= 4096, len(raw), 'the file stays under 4 KB', what='size')
+    ap = {r[0]: r for r in json.loads((aero / 'airports_extract.json').read_text(encoding='utf-8'))['rows']}
+    pts = d['route']['points']
+    c.eq([p['id'] for p in pts], ['LFBO', 'LFBD'], 'LFBO to LFBD', what='route')
+    c.eq([(p['lat'], p['lon']) for p in pts], [(ap[p['id']][4], ap[p['id']][5]) for p in pts], 'the two points are the ones of the shipped airports file', what='coordinates')
+    (la1, lo1), (la2, lo2) = [(math.radians(p['lat']), math.radians(p['lon'])) for p in pts]
+    dl = lo2 - lo1
+    nm = math.acos(math.sin(la1) * math.sin(la2) + math.cos(la1) * math.cos(la2) * math.cos(dl)) * 3440.065
+    trk = (math.degrees(math.atan2(math.sin(dl) * math.cos(la2), math.cos(la1) * math.sin(la2) - math.sin(la1) * math.cos(la2) * math.cos(dl))) + 360) % 360
+    c.ok(abs(nm - d['route']['distanceNm']) <= 1 and abs(trk - d['route']['trackDeg']) <= 1, (nm, trk), 'the distance and the track are the great circle of the two points', what='great circle')
+    c.eq(sorted(d), ['aircraft', 'example', 'route', 'schema'], 'no level, no wind, no alternate, no profile, no quote: Fuel computes them', what='keys')
+    sheets = {s['id']: s for s in json.loads((aero / 'demo_sheets.json').read_text(encoding='utf-8'))['sheets']}
+    sh = sheets.get(d['aircraft']['sheetId'])
+    c.ok(bool(sh) and sh.get('example') is True and sh['icao'] == d['aircraft']['type'] == 'C172', d['aircraft'], 'its sheet is the shipped example sheet of the C172', what='sheet')
+    aero_js = (aero / 'aerodb.js').read_text(encoding='utf-8')
+    sw = (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8')
+    c.ok('demoFlight' in aero_js and 'demo_flight.js' in aero_js, 'aerodb.js hands demoFlight over to demo_flight.js', 'aerodb.js hands demoFlight over to demo_flight.js', what='wired')
+    c.ok("'aerodb/demo_flight.js'" in sw and "'aerodb/demo_flight.json'" in sw, 'the two files are kept for offline', 'the two files are kept for offline', what='offline')
+    src = (aero / 'demo_flight.js').read_text(encoding='utf-8') if (aero / 'demo_flight.js').exists() else ''
+    script = ("globalThis.window = {}; globalThis.location = { href: 'https://site.example/v3/frame/aerodb/aerodb.js' }; globalThis.document = {};\n" + src + """
+(async () => {
+  const D = window.AeroDBDemoFlight, base = %s, out = {};
+  const sheetOk = { get: async id => id === 'C172-EXEMPLE' ? { id, example: true, icao: 'C172' } : null };
+  const run = (doc, sheets = sheetOk) => D.read({ sheets, fetcher: async () => ({ ok: true, text: async () => typeof doc === 'string' ? doc : JSON.stringify(doc) }) });
+  const mut = f => { const x = JSON.parse(JSON.stringify(base)); f(x); return x; };
+  out.good = await run(base);
+  out.bad = {
+    extraKey: await run(mut(x => { x.level = { ft: 5500 }; })),
+    withRegistration: await run(mut(x => { x.aircraft.registration = 'F-GXXX'; })),
+    missingKey: await run(mut(x => { delete x.route.trackDeg; })),
+    extraInRoute: await run(mut(x => { x.route.altn = 'LFPG'; })),
+    badLat: await run(mut(x => { x.route.points[0].lat = 95; })),
+    badId: await run(mut(x => { x.route.points[1].id = 'lfbd'; })),
+    notAtDep: await run(mut(x => { x.route.dep = 'LFPG'; })),
+    notExample: await run(mut(x => { x.example = false; })),
+    badSheetId: await run(mut(x => { x.aircraft.sheetId = '../x'; })),
+    control: await run(mut(x => { x.route.text = 'LFBO\u0000LFBD'; })),
+    tooMany: await run(mut(x => { x.route.points = Array.from({ length: 21 }, () => ({ id: 'LFBO', lat: 1, lon: 1 })); x.route.arr = 'LFBO'; })),
+    notJson: await run('{nope'),
+    big: await run(' '.repeat(5000)),
+    otherType: await run(mut(x => { x.aircraft.type = 'A319'; })),
+    noSheet: await run(base, { get: async () => null }),
+    notExampleSheet: await run(base, { get: async id => ({ id, example: false, icao: 'C172' }) }),
+    noRegistry: await run(base, null),
+    throwsFetch: await D.read({ sheets: sheetOk, fetcher: async () => { throw new Error('C:/secret'); } })
+  };
+  out.noFetchOk = await D.read({ sheets: sheetOk, fetcher: async () => ({ ok: false }) });
+  process.stdout.write(JSON.stringify(out));
+})();""" % json.dumps(d))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    want = {'aircraft': d['aircraft'], 'route': d['route'], 'example': True}
+    c.eq(o['good'], {'ok': True, 'flight': want}, 'the shipped flight is handed over closed: aircraft, route, example (no schema)', what='good')
+    c.eq({k: v for k, v in o['bad'].items() if v.get('ok') is not False}, {}, 'every hostile variant is refused, none throws', what='hostile')
+    c.eq({k: v['reason'] for k, v in o['bad'].items()}, {'extraKey': 'invalid', 'withRegistration': 'invalid', 'missingKey': 'invalid', 'extraInRoute': 'invalid', 'badLat': 'invalid', 'badId': 'invalid', 'notAtDep': 'invalid', 'notExample': 'invalid', 'badSheetId': 'invalid', 'control': 'invalid', 'tooMany': 'invalid', 'notJson': 'invalid', 'big': 'absent', 'otherType': 'no-sheet', 'noSheet': 'no-sheet', 'notExampleSheet': 'no-sheet', 'noRegistry': 'no-sheet', 'throwsFetch': 'invalid'}, 'the closed reasons: absent (no file or too big), invalid (shape), no-sheet (the sheet is not a shipped example of that type)', what='reasons')
+    c.eq(o['noFetchOk'], {'ok': False, 'reason': 'absent'}, 'a file that does not load is absent', what='absent')

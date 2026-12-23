@@ -1744,3 +1744,8 @@ The page says nothing of the secret: it is read by the launcher (`regen_jobs._ea
 ## Short name of a zone (23 Dec 2026; K2820)
 
 - `AeroDB.zoneName(id, lang)` gives the short name of a zone for a pilot's screen, from the table AERODB_ZONES (`lang`: `'fr'` by default, `'en'`, `'de'`, `'es'` or 0 to 3): « France », « Atlantique Nord », without the precision in brackets; **null** for a zone with no known name, never its code (Frame leaves the brackets out then). `zoneNames(id)` keeps giving the full names.
+
+## The demo flight (23 Dec 2026; K2821)
+
+- `AeroDB.demoFlight()` → `{ ok: true, flight: { aircraft: { sheetId, type }, route: { text, dep, arr, points: [{ id, lat, lon }], distanceNm, trackDeg }, example: true } }`, or `{ ok: false, reason }` with `reason` one of `absent` (no file, or more than 4 KB), `invalid` (the shape is closed: a key more or less, a bad coordinate, a route that does not start at `dep` and end at `arr`, any read error) and `no-sheet` (the sheet named is not a shipped example sheet of the same type in the registry: the pilot who already holds a sheet of that type hides the example). Never an exception, nothing is written.
+- The file is `frame/aerodb/demo_flight.json`, next to `demo_sheets.json`: LFBO to LFBD, the example sheet `C172-EXEMPLE`, **no registration, no level, no alternate, no wind, no profile, no quote**: Fuel computes them. The two aerodromes are the ones of the shipped airports file; the distance and the track are their great circle (K2821 checks both).

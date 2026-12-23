@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "example": true,
+  "aircraft": {
+    "sheetId": "C172-EXEMPLE",
+    "type": "C172"
+  },
+  "route": {
+    "text": "LFBO LFBD",
+    "dep": "LFBO",
+    "arr": "LFBD",
+    "points": [
+      {
+        "id": "LFBO",
+        "lat": 43.6291,
+        "lon": 1.36382
+      },
+      {
+        "id": "LFBD",
+        "lat": 44.82865,
+        "lon": -0.71536
+      }
+    ],
+    "distanceNm": 115,
+    "trackDeg": 310
+  }
+}

@@ -306,6 +306,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 - Map, legend of the VFR tracks: the grey of the other runways is said like the other inks, a dot then « tour d’une autre piste », no colour named (K2996).
 - Map, legend of the VFR tracks: each ink is a dot followed by its word (« voilure fixe », « hélicoptères », « départ »), no colour named, since by night the fixed wing is white (K2996).
+- `AeroDB.demoFlight()` hands over the demo flight shipped with the suite (`frame/aerodb/demo_flight.json`, LFBO to LFBD on the example sheet of the C172, no registration, no level, no profile) for the « Voir la démo » gesture: `{ ok: true, flight }` after a closed check, or `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }`; both files are kept for offline use.
 - `AeroDB.zoneName(id, lang)` gives the short name of a zone for a pilot's screen (« France », « Atlantique Nord ») from the table of the zones, in four languages; null for a zone it does not know, never its code.
 - L132 expects the regime `package` for NAV Portugal (a source that fetches since its profile says so); its other expectations are unchanged.
 - Three bench expectations follow the decisions on NAV Portugal and the second source of France: K76 compares the page table with `ZONE_SOURCE` (the primary source of each zone), L87 and L129 give Portugal the `awaitsTick` the launcher now says.

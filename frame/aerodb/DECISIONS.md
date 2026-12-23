@@ -6528,3 +6528,8 @@ The user (about LFRN sheet 2, the plan of the aerodrome printed under the map): 
 ## 23 Dec 2026 — short name of a zone
 
 - `zoneName` returns the name without its precision in brackets (« France (métropole et outre-mer) » → « France »), by a rule on the one table AERODB_ZONES, not by a second list of short names; null for an unknown zone, never the code (Frame's decision, against the first proposal).
+
+## 23 Dec 2026 — the demo flight
+
+- The shape is the one the ergonomist and Features fixed: `aircraft { sheetId, type }` (the registration `F-GXXX` of the first draft is gone: an example aircraft would be a fleet entry, and none is shipped), `route { text, dep, arr, points, distanceNm, trackDeg }`, `example: true`; the level stays empty. The reader refuses any key more or less (closed shape, 4 KB) rather than trusting a shipped file.
+- `no-sheet` is kept apart from `invalid`: the registry hides the example sheet of a type for a pilot who holds his own sheet of that type, so the demo can honestly be unavailable; Frame says the same single sentence for the three failures.
