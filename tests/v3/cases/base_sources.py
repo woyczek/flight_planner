@@ -11095,6 +11095,35 @@ def k2562(c):
     c.eq(own.get('message'), 'aucune page de « AIP for INVENTED » : ce n’est pas cet eAIP', 'a FIXED sentence of the reader (the reason in clear, SOG-0244) stays', what='fixed sentence')
     text = con.getvalue()
     c.ok(MARK in text and member in text and tmp not in text, text[:300], 'the detail of the reader is on the console, the data folder written « data »')
+    # the guard of the list of the fixed sentences: every f-string raised by the reader whose beginning is in EAIP_OWN interpolates only constants of the module (a future sentence that puts `name`, `e` or `path` after such a beginning reddens here)
+    import ast
+
+    def unsafe(source):
+        tree = ast.parse(source)
+        consts = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name) and t.id.isupper()}
+
+        def fine(node):
+            if isinstance(node, ast.Constant):
+                return True
+            if isinstance(node, ast.Name):
+                return node.id in consts
+            if isinstance(node, ast.BinOp):
+                return fine(node.left) and fine(node.right)
+            if isinstance(node, ast.Subscript):      # profile["title"], profile["points_section"]: the profile is a constant table of the suite
+                return isinstance(node.value, ast.Name) and node.value.id == 'profile' and isinstance(node.slice, ast.Constant) and node.slice.value in ('title', 'points_section')
+            if isinstance(node, ast.Call):      # profile["points_section"].replace("-", " ")
+                return isinstance(node.func, ast.Attribute) and node.func.attr == 'replace' and fine(node.func.value) and all(fine(a) for a in node.args)
+            return False
+        bad = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and getattr(node.exc.func, 'id', '') == 'ValueError' and node.exc.args and isinstance(node.exc.args[0], ast.JoinedStr):
+                parts = node.exc.args[0].values
+                head = parts[0].value if parts and isinstance(parts[0], ast.Constant) else ''
+                if U.EAIP_OWN.match(head) and not all(fine(v.value) for v in parts if isinstance(v, ast.FormattedValue)):
+                    bad.append(ast.unparse(node.exc.args[0]))
+        return bad
+    c.eq(unsafe((c.root / 'tools' / 'eaip_annexe15.py').read_text(encoding='utf-8')), [], 'no sentence of the reader of the eAIP that EAIP_OWN lets through interpolates anything but constants', what='guard')
+    c.eq(unsafe("PKG = 1\ndef f(name):\n    raise ValueError(f'page trop grande : {name}')\n    raise ValueError(f'trop de fichiers : {PKG}')"), ["f'page trop grande : {name}'"], 'the guard itself reddens on a name, not on a constant', what='guard catches')
 
 
 @case('K2563', 'ALPHA 7 (BUGS, 23 Dec 2026): base_upload._direction_native — the text of a ValueError of the positioned reader (a path, a member) is replaced by ONE constant sentence under the code `bad-values`, its detail on the console; a PdfError of pdf_guard (a sentence written by the suite) keeps its sentence',
@@ -11136,6 +11165,37 @@ def k2563(c):
     c.eq(seen['pdf'], ('unrecognised', 'pdf-timeout', 'lecture abandonnée après 5 s'), 'a refusal of pdf_guard is a sentence of the suite: it stays', what='pdf')
     text = con.getvalue()
     c.ok(MARK in text and 'member-ZZ9' in text and tmp not in text, text[:300], 'the detail of the reader is on the console, cleaned')
+    # the capture through the EAD (`_ead_install_pdf`, the real one; `take_pdf` replaced): the text of an EadError that is not one of the fixed sentences of ead_take (a path, an address, an identifier) never reaches `message`
+    ead_take = importlib.import_module('aip.ead_take')
+    FAKE_ID, FAKE_URL = 'pilot-fake-id-77', 'https://www.ead.eurocontrol.int/fwf-eadbasic/secret/page.faces'
+    got = {}
+    keep = ead_take.take_pdf
+    con = io.StringIO()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, 'data')
+            os.makedirs(data)
+            for name, error in (('free', ead_take.EadError('failed', f'[Errno 13] {FAKE_ID} {os.path.join(data, "x.part")} {FAKE_URL} MARK-EAD', stop=True)),
+                                ('outside', ead_take.EadError('outside-ead', f'adresse hors de www.ead.eurocontrol.int refusée: {FAKE_URL}', stop=True)),
+                                ('fixed', ead_take.EadError('no-credentials', 'no access to the EAD is declared')),
+                                ('name', ead_take.EadError('missing-or-ambiguous-documents', 'EY_ENR_3_2_en.pdf: exactly one document is expected in the EAD'))):
+                def take(*a, **k):
+                    raise error
+                ead_take.take_pdf = take
+                console_log._state.update(last=None, count=0)
+                with contextlib.redirect_stdout(con):
+                    try:
+                        U._ead_install_pdf(data, {}, 'x', tmp, None, None)
+                        got[name] = None
+                    except U.Refused as r:
+                        got[name] = (r.code, r.message, r.stop)
+    finally:
+        ead_take.take_pdf = keep
+    c.eq(got, {'free': ('failed', 'The capture through the EAD failed.', True), 'outside': ('outside-ead', 'The EAD answered from an address outside its site: refused.', True),
+               'fixed': ('no-credentials', 'no access to the EAD is declared', False), 'name': ('missing-or-ambiguous-documents', 'EY_ENR_3_2_en.pdf: exactly one document is expected in the EAD', False)},
+         'a text of the EAD that is not a fixed sentence of the suite is ONE constant sentence under its code (the stop is kept); the fixed sentences (and the document name, validated) stay', what='ead')
+    out = con.getvalue()
+    c.ok('MARK-EAD' in out and FAKE_URL in out and 'x.part' in out and tmp not in out, out[:400], 'the detail of the EAD is on the console, the path cleaned')
 
 
 @case('K2564', 'ALPHA 7 (BUGS, 23 Dec 2026): the console and the cleaning are never a way to lose the answer — receive (disk) and aero_fetch.for_screen answer their constant sentence even when console_log or data_sync raises',

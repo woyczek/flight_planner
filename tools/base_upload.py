@@ -935,7 +935,7 @@ def _ead_install(data, source, secrets_dir, today, library_factory, say, session
         g, n_points, n_legs, info, (eff, dep), proof = ead_take.take(p, base, secrets_dir, library_factory, day, say, session, cancelled=cancelled)
         ead_take.unstopped(session.cancelled if session is not None else cancelled)
     except ead_take.EadError as e:
-        raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
+        raise _ead_refusal(e, base) from None
     except common.Refusal as r:
         raise Refused('unrecognised', r.message, [], code=r.reason) from None
     rule = sets.Rule(p)
@@ -955,6 +955,25 @@ def _ead_install(data, source, secrets_dir, today, library_factory, say, session
     return {**result, 'via': 'ead', 'documents': len(proof['files'])}
 
 
+# What of an EadError of tools/aip/ead_take.py reaches a screen (ALPHA 7): its FIXED sentences (a document name validated by the profile, a status code of the host) stay; any other text (`clean(e)`: an exception, an address, the answer of the host, a path) is replaced by ONE constant sentence per state, the detail goes to the console
+EAD_OWN = re.compile(r'no access to the EAD is declared|the EAD did not accept these credentials|the EAD library does not open|the bound of requests is reached|the authority or the section is not offered by the EAD|the list of documents of the EAD is incomplete|the EAD refused a connection less than 24 hours ago: nothing is asked of it|stopped by the user: nothing more is asked of the EAD, nothing is installed|the 5 minutes of a session are over: nothing more is asked of the EAD|the profile does not name ONE document, its ENR 3\.2|the documents of the profile are not those of one authority of the EAD|no data folder: the EAD is not opened|the session is closed|the retained original is a link|the EAD refused the request \((?:\d{3}|protection)\)|[A-Z]{2}_[A-Za-z0-9_]+\.pdf: (?:exactly one document is expected in the EAD|the EAD does not give a PDF within the bound|more pages than the bound)|a document is not read: [a-z]+')
+EAD_WORDS = {'outside-ead': 'The EAD answered from an address outside its site: refused.', 'host-refused': 'The EAD refused the request.', 'credentials-refused': 'The EAD did not accept these credentials.', 'library-unavailable': 'The EAD library does not open.', 'document-unavailable-or-invalid': 'The EAD did not give a document that can be read.', 'failed': 'The capture through the EAD failed.'}
+
+
+def _ead_refusal(error, data=''):
+    """The Refused of an EadError: its code is its state, its message a fixed sentence of the suite (EAD_OWN) or the constant of the state (EAD_WORDS, `failed` otherwise); the text it carried, cleaned of the secrets and tokens (proc_ead.sanitize) and of the paths, goes to the console. The secret itself is removed at the source (`EadSession.clean`)."""
+    text = str(getattr(error, 'message', '') or '')
+    if EAD_OWN.fullmatch(text):
+        return _stopping(Refused('unrecognised', _own(text, data) or EAD_WORDS['failed'], [], code=error.state), error)
+    try:
+        import proc_ead
+        text = proc_ead.sanitize(text)
+    except Exception:
+        text = ''
+    _said(f'ead {error.state}', RuntimeError(text), data)
+    return _stopping(Refused('unrecognised', EAD_WORDS.get(error.state, EAD_WORDS['failed']), [], code=error.state), error)
+
+
 def _stopping(refused, error):
     """SOG-0772: the refusal says that the WHOLE sub-phase of an update stops (a refusal of the host, a SystemExit of the library, a bound); SOG-0825: and until when the EAD is suspended."""
     refused.stop = bool(getattr(error, 'stop', False))
@@ -969,7 +988,7 @@ def _ead_install_pdf(base, p, source, secrets_dir, library_factory, say, session
         body, name = ead_take.take_pdf(p, secrets_dir, library_factory, say, session, data=base, today=today, cancelled=cancelled)
         ead_take.unstopped(session.cancelled if session is not None else cancelled)
     except ead_take.EadError as e:
-        raise _stopping(Refused('unrecognised', e.message, [], code=e.state), e) from None
+        raise _ead_refusal(e, base) from None
     import io
     status, out = receive(io.BytesIO(body), len(body), name, base, expect_source=source)
     if not out.get('ok'):
