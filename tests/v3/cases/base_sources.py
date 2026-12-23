@@ -5530,3 +5530,71 @@ def k2544(c):
         c.eq(g(b, 'rev-parse', 'HEAD')[1], before, 'data/ is put back as it was (the same commit)', what='head')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2545', 'Audit of the launcher (BUGS, 23 Dec 2026, point 2): the sandbox of the .html and .svg files of data/ and the guard of its .js files are decided on the path the server READS (decoded, normalised), not on the string received — `/%64ata/…`, `/data/x/e.htm%6c`, `/data/x.j%73`, `/DATA/…`, a trailing dot get the same answer as `/data/x/e.html`; the plain paths are unchanged',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of tools/launch.py, 23 Dec 2026, point 2: « le bac à sable des .html et .svg de data/ et la garde des .js se décident sur le chemin BRUT de la requête : le script s\'exécute dans l\'origine du lanceur »')
+def k2545(c):
+    import http.client
+    import threading
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    page, svg, bad = '<script>parent.pwned = 1</script>', '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>', 'parent.pwned = 1;\n'
+    good = 'window.AIRCRAFT_PERF = {"a": 1};\n'
+
+    def fill(data):                  # invented fixtures: a page, an image, a script that is not data, a script that is
+        (data / 'x').mkdir(parents=True)
+        (data / 'x' / 'e.html').write_text(page, encoding='utf-8')
+        (data / 'x' / 'e.svg').write_text(svg, encoding='utf-8')
+        (data / 'x.js').write_text(bad, encoding='utf-8')
+        (data / 'ok.js').write_text(good, encoding='utf-8')
+
+    def get(port, path):
+        k = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+        try:
+            k.request('GET', path, headers={'Sec-Fetch-Site': 'same-origin'})
+            r = k.getresponse()
+            body = r.read()
+            return r.status, (r.getheader('Content-Security-Policy') or '').startswith('sandbox'), body
+        finally:
+            k.close()
+    # the two layouts: the data folder chosen with --data (outside the folder of the suite), and the usual one (data/ inside it; on Windows `/DATA/` is the same folder)
+    saved = (L.ROOT, L.DATA, L.Setup.port, L.Setup.purge)
+    seen = {}
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td, 'suite')
+        root.mkdir()
+        (root / 'index.html').write_text('<p>page of the suite</p>', encoding='utf-8')
+        for name, (r, d) in {'--data': (saved[0], Path(td, 'other')), 'in the suite': (root, root / 'data')}.items():
+            fill(d)
+            L.ROOT, L.DATA, L.Setup.purge = str(r), str(d), False
+            server = L.Server(('127.0.0.1', 0), lambda *a, **k: L.Setup(*a, directory=L.ROOT, **k))
+            L.Setup.port = server.server_port
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                port = server.server_port
+                seen[name] = {p: get(port, p) for p in (
+                    '/data/x/e.html', '/data/x/e.svg', '/data/x.js', '/data/ok.js',
+                    '//data/x/e.html', '/%64ata/x/e.html', '/data/x/e.htm%6c', '/data/x/%65.svg', '/data//x/e.html', '/data/y/../x/e.html', '/data/x/./e.html',
+                    '/data/x/e.html.', '/data/x/e.html%20', '/data/x.j%73', '/%64ata/x.js', '/DATA/x/e.html', '/DATA/x.js', '/data/x/..%2fe.html', '/data/ok.j%73', '/data/x/e.HTML')}
+                seen[name]['/index.html'] = get(port, '/index.html') if name == 'in the suite' else None
+            finally:
+                server.shutdown(); server.server_close(); worker.join(timeout=5)
+                L.ROOT, L.DATA, L.Setup.port, L.Setup.purge = saved
+    for name, got in seen.items():
+        anchor = {p: got[p][:2] for p in ('/data/x/e.html', '/data/x/e.svg')}
+        c.eq(anchor, {'/data/x/e.html': (200, True), '/data/x/e.svg': (200, True)}, f'{name}: the plain paths of a page and an image of data/ are served in a sandbox', what=f'{name} plain')
+        c.eq((got['/data/x.js'][0], got['/data/ok.js'][:2], got['/data/ok.js'][2].strip()), (403, (200, False), good.strip().encode()), f'{name}: a script of data/ that is not data is refused, one that is data is served', what=f'{name} scripts')
+        # the paths that DECODE to the same file: the same answer as the plain one — never the page served without its sandbox, never the script served
+        for p in ('//data/x/e.html', '/%64ata/x/e.html', '/data/x/e.htm%6c', '/data/x/%65.svg', '/data//x/e.html', '/data/y/../x/e.html', '/data/x/./e.html', '/data/x/e.HTML'):
+            c.eq(got[p][:2], (200, True), f'{name}: {p} reads the same file as the plain path: served in the same sandbox', what=f'{name} {p}')
+        for p in ('/data/x.j%73', '/%64ata/x.js'):
+            c.eq(got[p][0], 403, f'{name}: {p} reads the script that is not data: refused like the plain path', what=f'{name} {p}')
+        c.eq(got['/data/ok.j%73'][:2], (200, False), f'{name}: the encoded name of a script that is data is served like the plain one', what=f'{name} ok')
+        # the paths that may or may not reach the file (the case of the name, a dot, a space, a `..` that leaves the folder): never served without the sandbox, never the script
+        for p in ('/DATA/x/e.html', '/data/x/e.html.', '/data/x/e.html%20', '/data/x/..%2fe.html'):
+            c.ok(got[p][0] in (403, 404) or got[p][1], (p, got[p][:2]), f'{name}: {p} is not served as a page without its sandbox')
+        c.ok(got['/DATA/x.js'][0] in (403, 404), (name, got['/DATA/x.js'][:2]), f'{name}: /DATA/x.js is not served')
+    c.eq(seen['in the suite']['/index.html'][:2], (200, False), 'a page of the suite itself is served without the sandbox of data/', what='suite page')

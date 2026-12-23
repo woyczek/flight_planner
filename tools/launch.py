@@ -358,6 +358,7 @@ def route(method, *paths, public='poste', relay=False, body=None, unpaired=False
 
 class Setup(http.server.SimpleHTTPRequestHandler):
     port = 0
+    directory = ROOT  # dossier servi par défaut (le serveur donne le sien à chaque requête) : end_headers lit le chemin du fichier même sur un gestionnaire sans requête
     MAX_UPLOAD = 512 * 1024 * 1024  # archive des données ou journal : 512 Mo au plus
 
     def log_message(self, *a):
@@ -835,14 +836,19 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         self.send_error(404)
         return None
 
+    def _data_file(self, kinds):
+        """Fichier de data/ que cette requête lit, d'une des extensions `kinds`, '' sinon : décidé sur le chemin DÉCODÉ et normalisé
+        par translate_path (celui du fichier servi : %64ata, %6c, « // », « .. », casse, point ou espace final), jamais sur la chaîne reçue."""
+        f = self.translate_path(getattr(self, 'path', '') or '')
+        if not f.lower().rstrip('. ').endswith(kinds):
+            return ''
+        # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/
+        return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)))) else ''
+
     def _data_script(self):
         """Chemin d'un .js du dossier de données, '' sinon."""
-        path = self.path.split('?', 1)[0].split('#', 1)[0]
-        if not path.lower().endswith('.js'):
-            return ''
-        real = os.path.realpath(self.translate_path(self.path))
-        b = os.path.normcase(os.path.realpath(DATA))
-        return real if os.path.normcase(real).startswith(b + os.sep) else ''
+        f = self._data_file(('.js',))
+        return os.path.realpath(f) if f else ''
 
     def translate_path(self, path):
         """/data/… : dossier de données choisi (--data), s'il n'est pas celui de la suite."""
@@ -876,7 +882,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # requête illisible (TLS sur le port HTTP, version inconnue) : send_error passe par ici avant que path existe
         raw = getattr(self, 'path', '') or ''
         path = raw.split('?', 1)[0].lower()
-        sandbox = path.startswith('/data/') and path.endswith(SANDBOXED)
+        sandbox = bool(self._data_file(SANDBOXED))  # le fichier lu, pas la chaîne reçue (audit 23/12, point 2)
         self.send_header('Content-Security-Policy', framed or strict or ("sandbox; " if sandbox else '') + csp_policy(path if path in cspmod.PAGES else ''))
         # SOG-0430 (A2) : le profileur du navigateur (JS Self-Profiling, `Profiler`) n'existe que pour un document servi avec cet en-tête ; il ne décrit que le code de la MÊME origine (noms de fonctions et lignes,
         # jamais un argument ni une valeur) et n'ouvre aucune autre porte. Posé sur les SEULES pages HTML du cadre servies ici : jamais un script, un fichier de data/, un JSON, ni une page avec sa propre politique (strict).
