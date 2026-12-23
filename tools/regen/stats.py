@@ -158,7 +158,10 @@ def output(job, args, ctx):
 
 def _set_folder(data, raw, setting):
     """Garde le dossier choisi dans data/local/ (un chemin absolu qui existe, hors du dossier des données et de la suite) ; None si gardé, sinon la réponse de refus."""
-    folder = os.path.abspath(os.path.expanduser(raw))
+    raw = os.path.expanduser(raw)
+    if xplane_net.path_shape(raw):      # la forme d'abord, AVANT tout test sur le disque : un chemin UNC ou à préfixe de périphérique ouvrirait une session SMB sortante
+        return {'ok': False, 'reason': 'refused', 'message': 'that folder path is not accepted'}
+    folder = os.path.abspath(raw)
     if not os.path.isdir(folder):
         return {'ok': False, 'reason': 'no-folder', 'message': 'that folder does not exist'}
     root = os.path.dirname(TOOLS)
@@ -178,7 +181,7 @@ def _landings_own(data):
     import safe_json
     v, why = safe_json.read(os.path.join(data, *LANDINGS_SETTING), 4096, encoding='utf-8')
     p = v.get('folder') if not why and isinstance(v, dict) else ''
-    return p if isinstance(p, str) and p and os.path.isdir(p) else ''
+    return p if isinstance(p, str) and p and not xplane_net.path_shape(p) and os.path.isdir(p) else ''
 
 
 def _landings_status(data):

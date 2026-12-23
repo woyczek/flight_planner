@@ -6365,3 +6365,38 @@ def k2568(c):
         c.eq(got, {f: ((400, {'ok': False, 'reason': 'refused'}), (False, got[f][1][1]), True, [], False) for f in UNC_FORMS}, 'a UNC form is refused by set_path and check_folder, nothing is tested on it, nothing is written', what='refused')
         c.ok(all(got[f][1][1] in ('unc', 'relative') for f in UNC_FORMS), str({f: got[f][1][1] for f in UNC_FORMS}), 'the reason is `unc` (or `relative` for a mixed-slash form on a system that reads it so), never a test on the disk')
         c.eq((XN.set_path(data, good)[0], XN.path_shape(good), XN.path_problem(good)), (200, '', ''), 'a local folder is accepted as before', what='accepted')
+@case('K2566', 'Securisation audit of launch.py (23 Dec 2026, no. 15): the folder that a page chooses for the Fuel Phase Monitor journals or the landing files (stats/output and stats/landings, action `set`) is refused BEFORE any test on it when it is a UNC path, takes a \\\\?\\ or \\\\.\\ prefix, is relative, has « .. » or a control character (answer `refused`, nothing written, no isdir / stat / open on it: a UNC test opens an outgoing SMB session); a local folder is accepted as before',
+      'K', static=True, tags=('launcher',),
+      rule='Securisation 23 Dec 2026: « un chemin UNC choisi par une page ouvre une session SMB sortante » ; BUGS: regen/stats._set_folder asks xplane_net.path_shape, the same function as the X-Plane folder')
+def k2566(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    S = importlib.import_module('regen.stats')
+    RJ = importlib.import_module('regen_jobs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        data, good = os.path.join(td, 'data'), os.path.join(td, 'Sim', 'Output')
+        os.makedirs(data)
+        os.makedirs(good)
+        ctx = {'data': data, 'secrets': td}
+        job = RJ.Job('stats', 'output', {}, author='TST')
+        bad = UNC_FORMS + ['Sim/Output', 'Sim\\Output', os.path.join(td, 'a', '..', 'Sim'), good + '\x07']
+        got = {}
+        for verb, fn, setting in (('output', S.output, 'xp_output.json'), ('landings', S.landings, 'landings_folder.json')):
+            for form in bad:
+                with _UncTrap() as t:
+                    r = fn(job, {'action': 'set', 'folder': form}, ctx)
+                got[verb, form] = (r.get('reason'), t.calls, os.path.exists(os.path.join(data, 'local', setting)))
+        c.eq(got, {(v, f): ('refused', [], False) for v in ('output', 'landings') for f in bad},
+             'a folder of that shape is refused (`refused`), nothing is tested on it, nothing is written', what='refused')
+        os.makedirs(os.path.join(data, 'local'), exist_ok=True)
+        keep = lambda form: Path(data, 'local', 'landings_folder.json').write_text(json.dumps({'folder': form}), encoding='utf-8')
+        seen = {}
+        for form in bad:
+            keep(form)
+            with _UncTrap() as t:
+                seen[form] = (S._landings_own(data), t.calls)
+        c.eq(seen, {f: ('', []) for f in bad}, 'a landing-files folder kept by the setting, of that shape, is read as « not set », nothing is tested on it', what='setting read back')
+        r = (S.output(job, {'action': 'set', 'folder': good}, ctx), S.landings(job, {'action': 'set', 'folder': good}, ctx))
+        c.eq([x.get('ok') for x in r] + [os.path.isfile(os.path.join(data, 'local', n)) for n in ('xp_output.json', 'landings_folder.json')], [True, True, True, True], 'a local folder is accepted and kept, as before', what='accepted')
+
+
