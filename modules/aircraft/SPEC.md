@@ -134,7 +134,12 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   a completion would replace is unticked); nothing is written before « Appliquer »; an unticked field keeps its value; one sheet at a
   time (M8, M9, M13).
 - **The form follows the schema**: `PROFILE_FIELDS` gives the groups and fields, `maxCrosswindKt` included; the RPM / fuel-flow table is
-  its own block, editable on a computer, read on a phone; the provenance of a filled field is a mark « • » at the end of its label
+  its own block, fields on a computer; on a phone read in a table and typed row by row (the frame's box, `.f-modal`, K2713): a tap on a
+  row opens it in the box (`role="dialog"`, labelled fields « RPM », « Altitude (ft) », « Débit (<unit of the sheet>) », « TAS (kt) »,
+  « Débit min / max (facultatif) », the same reader `data-rpm` as the computer table; « Fermer » or Escape writes it to the draft, a row
+  left without RPM is dropped; « Supprimer cette ligne »; the focus goes to the first field, then back to the row); « + Ligne » of a group
+  opens the box on a new row of that group. **The typing of a row on a phone waits for `.f-modal.f-form` (Frame, after the tag)**:
+  with a keyboard open (390 × 420) the box, capped at 70vh, hides « Fermer » under its edge, K2713 stays red until then; the provenance of a filled field is a mark « • » at the end of its label
   (`<span class="ac-mark" data-origin="<path>">`, « source · dd/mm » and the kept values in its title, said by a tap), never a line
   under the field, and each card says the distinct sources of its fields once in its title (`data-sources`, « Sources : base V2 ·
   11/01, import · 11/01 »; under the title on a phone) (SOG-0057, V3 spec § 10.43; M33); « Carburant en volume » and « Densité »

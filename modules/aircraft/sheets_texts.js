@@ -117,6 +117,13 @@ export const TX = {
   rpmAdd: ['+ Ligne', '+ Row', '+ Zeile', '+ Fila'],
   // « + Ligne » pose la ligne dans son groupe d'altitude ; « + Altitude », en bas de la carte, une ligne sans altitude (l'ergonome, 23 déc. 2026)
   rpmAddAlt: ['+ Altitude', '+ Altitude', '+ Höhe', '+ Altitud'],
+  // la boîte d'une ligne de la table au téléphone (l'ergonome, 23 déc. 2026) : ses champs étiquetés, le débit dans l'unité de la fiche
+  rpmAlt: ['Altitude (ft)', 'Altitude (ft)', 'Höhe (ft)', 'Altitud (ft)'],
+  rpmFlow: ['Débit ({u})', 'Fuel flow ({u})', 'Verbrauch ({u})', 'Consumo ({u})'],
+  rpmFlowMin: ['Débit min (facultatif)', 'Min fuel flow (optional)', 'Min. Verbrauch (optional)', 'Consumo mín. (opcional)'],
+  rpmFlowMax: ['Débit max (facultatif)', 'Max fuel flow (optional)', 'Max. Verbrauch (optional)', 'Consumo máx. (opcional)'],
+  rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],
+  close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
   // la ligne « Sources » d'une carte de l'éditeur (SOG-0057) : les sources distinctes de ses champs ; « ? » : l'aide d'un champ
   sourcesLine: ['Sources : {l}', 'Sources: {l}', 'Quellen: {l}', 'Fuentes: {l}'],
   hintHelp: ['Aide', 'Help', 'Hilfe', 'Ayuda'],

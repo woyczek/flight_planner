@@ -40,6 +40,9 @@ import {
   createAircraftField,
   TYPE_CODE
 } from '../../frame/lib/aircraft_field.js'; // le champ d'aéronef commun (« Nouvelle fiche »)
+import {
+  openRpmDialog
+} from './rpm_dialog.js'; // la boîte d'une ligne de la table régime / débit au téléphone (la boîte du cadre, .f-modal)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** SOG-0521 (1) : l'adresse du champ « Dossier d'X-Plane » de Données (il vient dans la vue, avec le focus) : le dossier Output du poste s'en déduit, il n'y a plus de second réglage ici. */
@@ -56,6 +59,8 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] details.ac-rpmgroup>summary{cursor:pointer;margin:6px 0 2px;font-weight:600}
 [data-module="aircraft"] details.ac-curves>summary{cursor:pointer;margin:4px 0;font-weight:600}
 [data-module="aircraft"] .ac-rpmread{table-layout:fixed}
+[data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]{cursor:pointer}
+.f-modal.ac-rpmdlg .ac-g3{--f-min:150px;align-items:start} /* la boîte d'une ligne (posée hors du module) : deux champs de front au téléphone */
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
@@ -92,7 +97,7 @@ const num = v => {
 const plain = p => JSON.parse(JSON.stringify(p, (k, v) => k.startsWith('_') ? undefined : v));
 /** Clé d'une ligne RPM (régime et altitude), comme celle de l'aperçu de la V2. */
 const rpmKey = r => `${Math.round(Number(r.rpm) * 1000)}@${r.altFt ?? ''}`;
-/** Table régime / débit modifiable : écran d'ordinateur seulement (sur téléphone, en lecture). */
+/** Table régime / débit en champs : écran d'ordinateur ; au téléphone, lue en table et saisie ligne par ligne dans une boîte. */
 const rpmEditable = () => matchMedia('(min-width: 761px)').matches;
 
 /** Propose au pilote un fichier créé ici (export). */
@@ -509,8 +514,15 @@ export function createSheetsView(host) {
           altFt: h,
           fuelFlowPerHour: null
         });
-        return editor(p.id, F.normalize(d));
+        await editor(p.id, F.normalize(d));
+        // au téléphone, la ligne neuve s'ouvre dans sa boîte ; le focus revient ensuite au même geste
+        if (!rpmEditable() && st.edit?.id === p.id) rpmOpen(st.edit, st.edit.rpmFuelCurve.findIndex(r => r.rpm === null && num(r
+            .altFt) === h),
+          b.dataset.do === 'rpmadd' ? `[data-do="rpmadd"][data-alt="${b.dataset.alt}"]` : '[data-do="rpmaddalt"]');
+        return;
       }
+      case 'rpmrow': // au téléphone : une ligne lue s'ouvre dans sa boîte
+        return rpmOpen(p, +b.dataset.i, null);
       case 'rpmdel': {
         const d = readEditor(p, true);
         d.rpmFuelCurve.splice(+b.dataset.i, 1);
@@ -1179,9 +1191,13 @@ export function createSheetsView(host) {
     const b = body();
     if (!b) return;
     // les groupes d'altitude ouverts ou fermés à la main restent tels quels d'un dessin à l'autre de la même fiche (SOG-0028 (3))
-    if (st.edit?.id === id)
+    if (st.edit?.id === id) {
       for (const d of b.querySelectorAll('details[data-rpmgroup]'))(st.rpmOpen ||= new Map()).set(d.dataset.rpmgroup, d.open);
-    else st.rpmOpen = new Map();
+      st.rpmCard = !!b.querySelector('details[data-rpmcard]')?.open; // la carte de la table, ouverte au téléphone, le reste
+    } else {
+      st.rpmOpen = new Map();
+      st.rpmCard = false;
+    }
     if (st.output?.id !== id && rpmEditable()) {
       st.output = {
         id,
@@ -1214,9 +1230,9 @@ export function createSheetsView(host) {
             i
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
-          `<tr><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
+          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
-          add = h => edit ? `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>` : '',
+          add = h => `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>`,
           // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »
           // à droite dans un groupe, au milieu dans l'autre, quand chaque table prenait la largeur de ses chiffres)
           cols = edit ? '' :
@@ -1234,8 +1250,7 @@ export function createSheetsView(host) {
           body = keys.length > 1 || (!edit && keys[0] != null) ? keys.map(group).join('') : table(rows, keys[0] ?? null);
         // SOG-0385 : le pli de la table dit sa source, comme les autres
         const srcLine = (src => src ? ` <small class="f-muted ac-sources" data-rpmsources>${esc(src)}</small>` : '')(sourcesOf(p, ['rpmFuelCurve']));
-        if (edit) return `<details class="f-card" open><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<div class="f-row ac-rpmfoot"><button type="button" data-do="rpmaddalt">${esc(tt(TX.rpmAddAlt))}</button><button type="button" data-do="measure">${esc(tt(TX.measure))}</button></div><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
-        return rows.length ? `<details class="f-card"><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}</details>` : '';
+        return `<details class="f-card" data-rpmcard${edit || st.rpmCard ? ' open' : ''}><summary>${esc(tt(TX.rpmTable))}${srcLine}</summary>${curvesHtml()}${body}<div class="f-row ac-rpmfoot"><button type="button" data-do="rpmaddalt">${esc(tt(TX.rpmAddAlt))}</button><button type="button" data-do="measure">${esc(tt(TX.measure))}</button></div><input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden>${outputHtml(p)}${measuredHtml(p)}</details>`;
       },
       // SOG-0055 : « Courbes », le débit selon le régime, une couleur par altitude (les lignes de même altFt), la légende, et les points
       // mesurés de « Proposer depuis les mesures » en surimpression (carrés) ; dans l'unité de lecture ; rien sous deux lignes chiffrées
@@ -1324,6 +1339,61 @@ export function createSheetsView(host) {
     <div class="f-row"><button type="button" class="primary" data-do="save">${esc(tt(TX.save))}</button><button type="button" data-do="lnm">${esc(tt(TX.exportLnm))}</button><button type="button" data-do="json">${esc(tt(TX.exportJson))}</button><button type="button" data-do="del">${esc(tt(TX.remove))}</button></div>`;
     revealField(b); // SOG-0872
   }
+  /** Le lecteur de la table : les champs data-rpm (ligne) / data-rk (clé) de root — la table de l'ordinateur ou la boîte d'une ligne au
+   *  téléphone — écrits dans out.rpmFuelCurve (les débits dans l'unité de la fiche ; un champ vidé efface sa valeur). */
+  function readRpm(p, out, root) {
+    out.rpmFuelCurve = out.rpmFuelCurve.map(r => ({
+      ...r
+    }));
+    for (const i of root.querySelectorAll('[data-rpm]')) {
+      const row = out.rpmFuelCurve[+i.dataset.rpm],
+        k = i.dataset.rk;
+      if (!row) continue;
+      const v = i.hasAttribute('data-fu') ? fuelRead(p, i, row[k]) : num(i.value);
+      if (v !== null || (row[k] !== undefined && row[k] !== null && row[k] !== '')) row[k] = v;
+    }
+  }
+  /** Au téléphone (l'ergonome, 23 déc. 2026) : la ligne i de la fiche en cours dans la boîte du cadre, ses champs étiquetés (ceux du
+   *  lecteur, data-rpm) ; « Fermer » ou Échap écrit la ligne dans le brouillon (une ligne laissée sans régime est retirée), « Supprimer
+   *  cette ligne » la retire ; l'éditeur est redessiné et le focus rendu à la ligne, sinon à `opener` (le sélecteur du geste). */
+  function rpmOpen(p, i, opener) {
+    const r = p.rpmFuelCurve[i];
+    if (!r) return;
+    st.rpmDlg?.drop();
+    const vu = viewUnit(p),
+      h = num(r.altFt),
+      n = num(r.rpm),
+      field = (k, label) => {
+        const shown = FLOW_KEYS.has(k) ? fuelShown(p, r[k]) : String(r[k] ?? '');
+        return `<label class="f-field"><span>${esc(label)}</span><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}"></label>`;
+      };
+    st.rpmDlg = openRpmDialog({
+      title: h === null && n === null ? tt(TX.rpmAddAlt) : [h === null ? tt(TX.rpmNoAlt) : `${h} ft`, n === null ? '' : `${n} RPM`]
+        .filter(Boolean).join(' · '),
+      fields: [field('rpm', 'RPM'), field('altFt', tt(TX.rpmAlt)), field('fuelFlowPerHour', tt(TX.rpmFlow, {
+        u: FLOW[vu]
+      })), field('tasKt', tt(FIELD_TX['TAS (kt)'])), field('fuelFlowMin', tt(TX.rpmFlowMin)), field('fuelFlowMax', tt(TX
+        .rpmFlowMax))].join(''),
+      close: tt(TX.close),
+      remove: tt(TX.rpmDelRow),
+      onClose: el => rpmDone(p, i, el, false, opener),
+      onRemove: el => rpmDone(p, i, el, true, opener)
+    });
+  }
+  async function rpmDone(p, i, el, remove, opener) {
+    st.rpmDlg = null;
+    const q = st.edit,
+      F = SH();
+    if (!q || q.id !== p.id || gone() || !body()) return;
+    const d = readEditor(q, true);
+    if (!remove) readRpm(q, d, el);
+    const row = remove ? null : d.rpmFuelCurve[i];
+    if (remove || num(row?.rpm) === null) d.rpmFuelCurve.splice(i, 1);
+    await editor(q.id, F.normalize(d));
+    const b = body(),
+      j = row && num(row.rpm) !== null ? st.edit?.rpmFuelCurve.findIndex(r => rpmKey(r) === rpmKey(row)) : -1;
+    (j >= 0 ? b?.querySelector(`[data-do="rpmrow"][data-i="${j}"]`) : opener ? b?.querySelector(opener) : null)?.focus();
+  }
   /** Fiche de l'éditeur avec les valeurs des champs (nombres lus, vides → null). */
   function readEditor(p, keepEmpty = false) {
     const F = SH(),
@@ -1332,15 +1402,7 @@ export function createSheetsView(host) {
     // table RPM saisie (écran d'ordinateur) : chaque ligne reprend ses autres champs ; sans régime, retirée à
     // l'enregistrement
     if (b.querySelector('[data-rpm]')) {
-      out.rpmFuelCurve = out.rpmFuelCurve.map(r => ({
-        ...r
-      }));
-      for (const i of b.querySelectorAll('[data-rpm]')) {
-        const row = out.rpmFuelCurve[+i.dataset.rpm],
-          k = i.dataset.rk,
-          v = i.hasAttribute('data-fu') ? fuelRead(p, i, row[k]) : num(i.value);
-        if (v !== null || (row[k] !== undefined && row[k] !== null && row[k] !== '')) row[k] = v;
-      }
+      readRpm(p, out, b);
       if (!keepEmpty) out.rpmFuelCurve = out.rpmFuelCurve.filter(r => r.rpm !== null);
     }
     for (const i of b.querySelectorAll('[data-path]')) {
@@ -1456,7 +1518,14 @@ export function createSheetsView(host) {
     onInput,
     onChange,
     // le champ de « Nouvelle fiche » : clavier, focus, appui sur la liste (les écouteurs du module)
-    onKey: e => NF.onKey(e),
+    onKey: e => {
+      // une ligne lue de la table (téléphone) s'ouvre aussi au clavier
+      if ((e.key === 'Enter' || e.key === ' ') && e.target?.matches?.('[data-module="aircraft"] tr[data-do="rpmrow"]')) {
+        e.preventDefault();
+        return e.target.click();
+      }
+      return NF.onKey(e);
+    },
     onFocusIn: e => NF.onFocusIn(e),
     onFocusOut: e => NF.onFocusOut(e),
     onPointerDown: e => NF.onPointerDown(e),
@@ -1471,6 +1540,7 @@ export function createSheetsView(host) {
     /** Arrête le suivi des fiches. */
     stop() {
       st.stopped = true;
+      st.rpmDlg?.drop(); // la boîte d'une ligne, posée hors du module
       for (const f of st.stops) try {
         f?.();
       } catch {

@@ -1991,3 +1991,82 @@ def k2712(c):
     c.eq([[g, t] for g, t, _ in h], [['6000', ['RPM', 'kg/h', 'TAS kt']]], 'one curve at 6000 ft: one group, « 6000 ft · 2 régimes »', what='one curve')
     c.ok(norm(c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary') or '').startswith('6000 ft'), c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary'),
          'the altitude is said by the group')
+
+
+_DLG = '.f-modal.ac-rpmdlg [role=dialog]'
+_DLG_STATE = ("(() => { const d = document.querySelector('.f-modal.ac-rpmdlg [role=dialog]'); if (!d) return null; "
+              "return { title: (d.querySelector('#ac-rpmdlg-t')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), modal: d.getAttribute('aria-modal'), "
+              "fields: [...d.querySelectorAll('label.f-field')].map(l => [l.querySelector('span').textContent.trim(), l.querySelector('input').value]), "
+              "focus: document.activeElement?.dataset?.rk || null } })()")
+
+
+@case('K2713', 'Sheets on a phone: a row of the read RPM table opens in the frame\'s box (.f-modal), labelled fields; « Fermer » writes it through the same '
+      'reader (data-rpm); « + Ligne » of a group opens the box on a new row of that group; saved, the sheet carries the rows and Fuel\'s quote reads them',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026, mockup 2, the box of the frame confirmed by Frame): read in a table, typed row by row on a phone; labels « RPM », '
+      '« Altitude (ft) », « Débit (<unit>) », « TAS (kt) », « Débit min / max (facultatif) »; « Fermer » and « Supprimer cette ligne » at the bottom; '
+      'the title « 4000 ft · 2400 RPM »; Escape closes; the focus goes to the first field and comes back to the opener. Before: the table was read only '
+      'under 761 px (the debt « RPM table read-only on a phone » of DECISIONS 30 Oct)')
+def k2713(c):
+    from lib import flight_docs
+    _open_xrpm(c, 390)
+    _read_heads(c)   # the card of the table opened
+    row = f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(2)"
+    c.until(f"document.querySelector('{row}')?.dataset.do === 'rpmrow'", timeout=3000, what='a row of the read table is a gesture (it opens its box)')
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row is open')
+    st = c.js(_DLG_STATE)
+    c.eq(st, {'title': '4000 ft · 2400 RPM', 'modal': 'true', 'focus': 'rpm',
+              'fields': [['RPM', '2400'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '40'], ['TAS (kt)', '142'], ['Débit min (facultatif)', '38'],
+                         ['Débit max (facultatif)', '42']]}, 'the row 2400 / 4000 in its box: labelled fields, the focus in « RPM »', what='box')
+    c.shot('K2713_box_390_fr.png')
+    c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2450')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '44')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
+         [['2200', '34', '135'], ['2450', '38 / 44 / 42', '142'], ['2600', '47', '150']], 'the row read again with what was typed', what='4000 ft rows')
+    c.eq(c.js("[document.activeElement?.dataset?.do, document.activeElement?.cells?.[0]?.textContent.trim()]"), ['rpmrow', '2450'],
+         'the focus is back on the row', what='focus after close')
+    # « + Ligne » of the 8000 ft group: the box on a new row of that group
+    c.tap(f'{M} {SHEETS} details[data-rpmgroup="8000"] [data-do=rpmadd]')
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of a new row')
+    st = c.js(_DLG_STATE)
+    c.eq([st['title'], st['fields'][:3], st['focus']], ['8000 ft', [['RPM', ''], ['Altitude (ft)', '8000'], ['Débit (kg/h)', '']], 'rpm'],
+         'a new row of the 8000 ft group: its altitude filled, the RPM to type', what='new row box')
+    c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2800')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '49')
+    c.shot('K2713_390_fr.png')
+    # the keyboard of a phone of 844 px leaves about 420 px: the focused last field and « Fermer » must both be in the window
+    c.page.set_viewport_size({'width': 390, 'height': 420})
+    c.js(f"document.querySelector('{_DLG} input[data-rk=\"fuelFlowMax\"]').focus()")
+    c.settle(quiet=400)
+    c.shot('K2713_keyboard_390_fr.png')
+    seen = c.js(f"[document.querySelector('{_DLG} input[data-rk=\"fuelFlowMax\"]'), document.querySelector('{_DLG} [data-rpmdlg=close]')]"
+                ".map(e => { const r = e.getBoundingClientRect(), d = e.closest('[role=dialog]').getBoundingClientRect(); "
+                "return r.top >= Math.max(0, d.top) - 1 && r.bottom <= Math.min(innerHeight, d.bottom) + 1 })")
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.page.keyboard.press('Escape')
+    c.until(f"!document.querySelector('{_DLG}')", what='Escape closes the box')
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"8000\"] tbody tr')].map(r => r.cells[0].textContent.trim())"),
+         ['2200', '2400', '2600', '2800'], 'the new row in the 8000 ft group', what='8000 ft rows')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XRPM.json', lambda d: d and len(d['rpmFuelCurve']) == 7, 'the sheet is written with its seventh row')
+    got = sorted([r['rpm'], r.get('altFt'), r.get('fuelFlowPerHour')] for r in d['rpmFuelCurve'])
+    c.eq(got, [[2200, 4000, 34], [2200, 8000, 31], [2400, 8000, 37], [2450, 4000, 44], [2600, 4000, 47], [2600, 8000, 43], [2800, 8000, 49]],
+         'the sheet carries the typed rows', what='stored table')
+    # Fuel's quote reads the table typed on the phone: 2400 rpm (the cruise) between 2200 and 2450 rpm on the 4000 ft curve
+    docs = flight_docs()
+    for x in docs:
+        if x[0].endswith('current_flight.json'):
+            x[1]['level'] = {'ft': 4000}
+            x[1]['aircraft']['sheetId'] = 'XRPM'
+    c.open('fuel', docs=docs + [['aircraft/sheets/XRPM.json', d, 'document']])
+    c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=15000, what='the quote is computed')
+    c.settle()
+    src = norm(c.js("document.querySelector('[data-module=fuel] [data-src]')?.textContent || ''"))
+    c.ok('2400 rpm entre 2200 et 2450 rpm' in src, src, 'the quote reads the row typed on the phone (2450 rpm)')
+    c.eq(seen, [True, True], 'with the keyboard (390 × 420), the focused « Débit max » and « Fermer » are both in the window', what='keyboard')

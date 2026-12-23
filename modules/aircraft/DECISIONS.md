@@ -241,3 +241,12 @@
 - **Done**: the address takes `new=<type>` (the creation of `newFor(type)`, the gesture of « Créer la fiche » of the list, moved into a function)
   and `field=<path>` (`revealField`: the field's group opened, the field centred and focused, once); a sheet created from the address opens in its
   editor after « Appliquer » (`applyReview`). Both keys bounded: a type of 8 letters or digits, a path of letters, digits and dots.
+- **23 Dec 2026 — the RPM table on a phone: read in a table, typed row by row in the frame's box** (the ergonomist, mockups 1 and 2 at
+  390; Frame named the block: `.f-modal`, as Missions' bricks, not `frame/lib/sheet.js`, which is the sheet of a fixed view under a map).
+  Closes the debt « the RPM table read-only on a phone » of 30 Oct (no case then): K2713. A first mockup (six unlabelled inputs per
+  row) was refused: a wall of fields, the reading lost. The box is `rpm_dialog.js` (no word of its own); its fields are read by the
+  editor's reader (`readRpm`, `data-rpm` / `data-rk`), so the computer table and the box write the same way. **The typing of a row on a
+  phone waits for `.f-modal.f-form` (Frame, after the tag)**: measured at 390 × 420 (a keyboard on a phone of 844 px), the dialog is
+  centred and inside the window (63 → 357 px) but capped at 70vh (294 px) for a content of 347 px, so « Fermer » (350 → 394) is under
+  its own edge; not worked around (moving « Fermer » to the top would be a second block of the frame). This branch is not delivered
+  until then. « + Ligne » of a group, « + Altitude », the fixed columns and « ft » out of the reading are delivered apart (K2710-K2712).
