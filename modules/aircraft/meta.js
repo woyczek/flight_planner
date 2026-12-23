@@ -11,7 +11,7 @@ export const meta = {
   // module) : la ligne « Créer F-XXXX » du champ d'aéronef ouvre la Flotte, au niveau Courant
   level: 2,
   title: ['Aéronefs', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves'],
-  files: ['meta.js', 'fleet.js', 'registry_read.js', 'sheets.js', 'sheets_texts.js', 'rpm_dialog.js', 'perf_prompt.js',
+  files: ['meta.js', 'fleet.js', 'registry_read.js', 'sheets.js', 'sheets_texts.js', 'rpm_dialog.js', 'sheets_style.js', 'perf_prompt.js',
     '../fuel/suggest.js',
     '../../frame/lib/suggest_list.js', '../../frame/lib/ad_field.js', '../../frame/lib/aircraft_field.js', '../../frame/lib/adnames.js',
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)

@@ -354,6 +354,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **The Map never says « No planned flight » for a flight with a departure and an arrival.** Positions not readable yet: it waits and draws when the base answers (`aerodb:basestate` re-asks the misses); a code the base does not know says « Position of X unknown: the route cannot be drawn. » in four languages (K2869, K2892).
 - **The Map draws the straight line departure → arrival for a Fuel flight written without route points (with a line of state, and the link to compute the route only where it can be computed), and says « Départ ou arrivée manquant » instead of « Aucun vol prévu » for a flight lacking an end.**
 - **The TOC and TOD labels carry « ≈ » (« TOC ≈ 62 NM ») on the map and the profile while the vertical path is estimated, and none once it comes from Fuel.**
+- **Aircraft sheets: the style of the sheets view moves as is from sheets.js to sheets_style.js (I65), no change of behaviour (23 Dec 2026).**
 - **Fuel: a row of the RPM table without nominal flow is read as the middle of its range by every path of the quote, one function (FlightPerfModel.flowRange); model.js took the minimum (23 Dec 2026).**
 - **Aircraft sheets: a row whose entry stays out of the sheet is never lost in silence: the phone table says « à corriger » and « Enregistrer » asks to fix it or to save without it, in four languages (23 Dec 2026).**
 - **Aircraft sheets: the sentence under a marked flow field is in ordinary ink; only the field carries the mark (23 Dec 2026).**
