@@ -36,11 +36,13 @@ import {
   progressOn
 } from './zoneop.js';
 
-/** Le nom de l'opération, en mots : « Procédures · Télécharger (fr, gb) » ; les mots de l'écran d'abord (quatre langues), puis ceux du cadre (SETS, VERBS : français seul) ; le jeu ou le verbe tel que le lanceur le nomme seulement quand aucun des deux n'a son mot. */
+/** Le nom de l'opération, en mots : « Procédures · Télécharger (France, Royaume-Uni) » ; les mots de l'écran d'abord (quatre langues), puis ceux du cadre (SETS, VERBS : français seul) ; le jeu ou le verbe tel que le lanceur le nomme seulement quand aucun des deux n'a son mot. */
 export function opName(r) {
   const set = M.own(TX.groups, r.set) || M.own(TX.setLabel, r.set) || M.own(TX.busy.sets, r.set),
     verb = M.own(TX.busy.verbs, r.verb),
-    zones = r.args?.zones?.length ? ` (${r.args.zones.join(', ')})` : '';
+    // les zones DITES par la vue du cadre (aerodb.zoneName, quatre langues), jamais leur code : une zone sans nom connu n'est pas dite et la parenthèse s'en va
+    said = globalThis.FrameJobsView?.zoneWords?.(r.args?.zones, S.ctx.t, lang()) || '',
+    zones = said ? ` (${said})` : '';
   const frame = (table, k) => typeof k === 'string' && Object.hasOwn(table, k) ? table[k] : '',
     text = [set ? tt(set) : frame(SETS, r.set) || r.set, verb ? tt(verb) : frame(VERBS, r.verb) || r.verb].filter(Boolean).join(' · ');
   return (text || '?') + zones;

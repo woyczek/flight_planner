@@ -12918,8 +12918,9 @@ def l189(c):
                                        " S.run = null; S.chain = null; S.zop = null; S.updating = false; Object.assign(S, setup); const h = B.greyBusyHtml(here); Object.assign(S, keep); return h }", [setup, here])
     plain = lambda h: norm(re.sub(r'<[^>]+>', '', h))
     G = lambda key: _trow(key, lang, after='    greyBusy: [')
+    ZONES_FR_GB = {'fr': 'France, Royaume-Uni', 'en': 'France, United Kingdom', 'de': 'Frankreich, Vereinigtes Königreich', 'es': 'Francia, Reino Unido'}
     h = html({'run': {'phase': 'running', 'set': 'proc', 'verb': 'fetch', 'args': {'zones': ['fr', 'gb']}}})
-    want = norm(G('greyBusy').replace('{op}', f"{_trow('proc', lang, after='  groups: {')} · {_trow('fetch', lang, after='Ruta (RAD, FRA)')} (fr, gb)")) + ' ' + norm(G('seeBusy'))
+    want = norm(G('greyBusy').replace('{op}', f"{_trow('proc', lang, after='  groups: {')} · {_trow('fetch', lang, after='Ruta (RAD, FRA)')} ({ZONES_FR_GB[lang]})")) + ' ' + norm(G('seeBusy'))   # the zones in WORDS, never their codes (K2835): the short names of aerodb.zoneName
     c.eq(plain(h), want, 'a run of the screen: the sentence NAMES the operation (the set, the verb, the countries) and the link follows', what='named run')
     c.ok('data-act="see-busy"' in h, h, 'the link is the action « see-busy »')
     c.eq(plain(html({'chain': {'phase': 'running'}})), norm(G('greyBusy').replace('{op}', _trow('updateAll', lang))) + ' ' + norm(G('seeBusy')), 'the chain « Tout mettre à jour » is named by its button', what='named chain')
@@ -20970,3 +20971,62 @@ def k2483(c):
     c.ok(re.search(r"const neverBuilt = id => M\.neverBuilt\(id, S\.d\.pub\?\.base\?\.\[id\], S\.status\?\.zones\?\.\[id\]\?\.state\);", countries) is not None, '', 'countries.js: the label of the sheet gesture reads the ONE rule M.neverBuilt')
     c.ok('new Set(S.d.cov.ids)' in countries, '', 'countries.js: the map frames and ranks the list of the countries, not the scope of the update')
     c.ok(len(re.findall(r'M\.scopeOf\(', packs)) == 1 and 'M.scopeOf(M.packState(p, S.d.zones, S.d.cov.ids).inCoverage, S.d.pub)' in module, '', 'the « Mettre à jour (n) » of a pack (its count, its gate and its run) takes scopeOf of its countries')
+
+
+@case('K2835', 'Données: the grey sentence names the zones of the running operation in WORDS (modules/data/busy.js opName asks FrameJobsView.zoneWords), never their codes: a zone with no known name is not said, the bracket goes with it, and the screen holds no table and no fall back to the code of its own',
+      'K', static=True, tags=('data', 'launcher'),
+      rule='The ergonomist, 23 Dec 2026 (yes for the grey sentence of Données): « no zone identifier, ever the code » holds for every screen of a pilot; opName wrote `args.zones.join(\', \')` (« fr, gb »); the names are those of aerodb.zoneName through FrameJobsView.zoneWords (frame/lib/jobs_view.js), the screen writes none and keeps no copy.')
+def k2835(c):
+    import json
+    import os
+    import re
+    import shutil
+    import subprocess
+    src = (ROOT / 'modules' / 'data' / 'busy.js').read_text(encoding='utf-8')
+    m = re.search(r'^export function opName\(r\) \{\r?\n.*?^\}', src, re.S | re.M)
+    c.ok(m is not None, '', 'opName is read from the real source of modules/data/busy.js (the function itself, not a copy)')
+    c.ok(not re.search(r'zones\.join\(', m.group(0)), m.group(0)[:300], 'opName does not write the identifiers of the zones (no `zones.join(`)')
+    c.ok('zoneWords' in m.group(0), '', 'opName asks FrameJobsView.zoneWords for the words of the zones')
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: opName was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const src = fs.readFileSync('modules/data/busy.js', 'utf8').replace(/\r/g, '');
+const fn = src.match(/^export function opName\(r\) \{\n[\s\S]*?^\}/m)[0].replace(/^export /, '');
+const rows = { fetch: ['Télécharger', 'Download', 'Herunterladen', 'Descargar'] };
+const M = { own: (o, k) => typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : undefined };
+const TX = { groups: { proc: ['Procédures', 'Procedures', 'Verfahren', 'Procedimientos'] }, setLabel: {}, busy: { sets: {}, verbs: rows } };
+const S = { ctx: { t: row => Array.isArray(row) ? row[0] : row, lang: () => 'fr' } };
+const tt = row => S.ctx.t(row), lang = () => S.ctx.lang();
+const SETS = {}, VERBS = {};
+const run = new Function('M', 'TX', 'S', 'tt', 'lang', 'SETS', 'VERBS', fn + '\nreturn opName;')(M, TX, S, tt, lang, SETS, VERBS);
+const op = zones => run({ set: 'proc', verb: 'fetch', args: { zones } });
+const seen = [];
+const mk = out => ({ zoneWords: (ids, t, l) => { seen.push([ids, typeof t, l]); return out(ids); } });
+const out = {};
+globalThis.FrameJobsView = mk(ids => ids.map(z => ({ fr: 'France', gb: 'Royaume-Uni' })[z]).filter(Boolean).join(', '));
+out.named = op(['fr', 'gb']);
+out.one = op(['fr']);
+out.unknown = op(['zz']);
+out.mixed = op(['zz', 'fr']);
+globalThis.FrameJobsView = mk(() => '');
+out.silent = op(['fr', 'gb']);
+globalThis.FrameJobsView = mk(() => 'France, Royaume-Uni et 3 autres');
+out.many = op(['fr', 'gb', 'es', 'us', 'de']);
+delete globalThis.FrameJobsView;
+out.absent = op(['fr', 'gb']);
+out.noargs = run({ set: 'proc', verb: 'fetch' });
+out.empty = op([]);
+out.seen = seen.length > 0 ? seen[0] : null;
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-'], input=script.encode('utf-8'), cwd=str(c.root), capture_output=True, timeout=60)   # the script goes by the standard input: its words are not ASCII
+    out = r.stdout.decode('utf-8', 'replace').strip()
+    got = json.loads(out.splitlines()[-1]) if r.returncode == 0 and out else {'error': r.stderr.decode('utf-8', 'replace')[:400]}
+    base = 'Procédures · Télécharger'
+    c.eq([got.get('named'), got.get('one'), got.get('mixed')], [f'{base} (France, Royaume-Uni)', f'{base} (France)', f'{base} (France)'], 'the zones are said as FrameJobsView.zoneWords says them (the names of the zones, one string)', what='named')
+    c.eq([got.get('unknown'), got.get('silent'), got.get('absent'), got.get('noargs'), got.get('empty')], [base] * 5, 'no known name (zoneWords says nothing), no FrameJobsView, no zone: the sentence has no bracket, and NEVER the code of a zone', what='no bracket')
+    c.eq(got.get('many'), f'{base} (France, Royaume-Uni et 3 autres)', 'a long list is the string of zoneWords, kept as it is (« et 3 autres »)', what='many')
+    c.eq(got.get('seen'), [['fr', 'gb'], 'function', 'fr'], 'the zones, the translator of the frame and the language of the screen are handed to zoneWords', what='arguments')

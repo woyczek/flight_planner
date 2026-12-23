@@ -542,7 +542,7 @@ RULES = [
     ('modules/data/status.js', ['K3275'], 'the reason of an EAD source of a past cycle says it is to be read again with the EAD, never « à déposer » (31 Dec 2026)'),
     ('modules/data/model_countries.js', ['K3275'], 'a source named by the reasons of the state of a country is one of the sources of its sheet (31 Dec 2026)'),
     ('modules/data/busy.js', ['K3272'], 'A read refused for want of a place (409 busy with max_reads, no named job) is not an operation in progress: nothing is switched off (31 Dec 2026)'),
-    ('modules/data/busy.js', ['K1811', 'K1812', 'L', 'I'], 'SOG-0929 c, d: the sentences of the postponed readings (deferredText)'),
+    ('modules/data/busy.js', ['K1811', 'K1812', 'K2835', 'L', 'I'], 'SOG-0929 c, d: the sentences of the postponed readings (deferredText); the zones of the running operation are said in words, never their codes (opName)'),
     ('modules/data/scope.js', ['K1812', 'L', 'I'], 'SOG-0929 d: the line of the title says when the reading of the state of the post is postponed'),
     ('modules/data/countries.js', ['K1812', 'K3281', 'L', 'I'], 'SOG-0929 d: the line of Downloads on a sheet says when its reading is postponed; the line « Voies et points périmés » of a sheet ends by what base/scope says (31 Dec 2026)'),
     ('modules/data/zone_stale.js', ['K3281', 'L191', 'L192', 'L', 'I'], 'the ends of the sentence « Voies et points périmés »: one sentence per end, none-found only when proved (31 Dec 2026)'),
