@@ -3167,20 +3167,20 @@ def _alt(i, name, route, nm, fl, segs, sid=True):
             'faults': sum(1 for s in segs if s['state'] == 'error'), 'segments': segs}
 
 
-def _route_launcher(c, verbs):
+def _route_launcher(c, verbs, alts=None, checked=None):
     """A FAKE launcher (c.context.route on /__setup/, never a real one, never RouteSim): regen/verbs lists `verbs`; the job route/compute
     answers in the form of the Fuel screen: a computed route and two alternatives to `compute`, two faulty segments to `check`; the posted
-    bodies are kept."""
+    bodies are kept. `alts` / `checked`: the routes answered, when a case brings its own (invented codes); else the usual ones."""
     import urllib.parse
     st = {'posts': [], 'verbs': verbs, 'norad': False}
     # SOG-0296: the first request (no `alternatives`) answers the head route only; the second (alternatives true) all of them; a refused
     # plan's proposals come at once (its recourse); st['delay_alt'], st['fail_alt'], st['cache'] shape the second / both
     phase = lambda lst, a: lst if a.get('alternatives') or (lst and lst[0].get('proposal')) else lst[:1]
-    alts = [_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]),
+    alts = alts or [_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML', 370, 270, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]),
             _alt(2, 'Direct · FL250', 'LFRS NTS1A NEPIX MEN1A LFML', 365, 250, [_seg('LFRS', 'NEPIX'), _seg('NEPIX', 'LFML')]),
             _alt(3, 'Direct · FL190', 'LFRS LUGEN LFML', 380, 190, [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'LFML', {'kind': 'ceiling', 'text': 'plafond 19500 ft', 'deltaFt': 500})],
                  sid=False)]
-    checked = _alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270,
+    checked = checked or _alt(1, 'Direct', 'LFRS LUGEN NEPIX LFML', 370, 270,
                    [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX', {'kind': 'RAD', 'text': 'Interdiction RAD LF9999', 'ruleId': 'LF9999'}),
                     _seg('NEPIX', 'LFML', {'kind': 'ceiling', 'text': 'plafond 19500 ft, prévu 27000 ft', 'deltaFt': 7500})], sid=False)
     common = {'rad': {'title': 'RAD test', 'start': '2026-10-29'}, 'fra': None, 'report': '', 'limitation': 'Précontrôle de simulation, jamais une validation IFPS.',
@@ -22436,11 +22436,16 @@ def k3003(c):
     c.check_errors()
 
 
-# NOTE (24 Dec 2026): these four cases (K2600 to K2603) show REAL airfields (LFRS, LFML...) in the routes answered by the fake launcher, under an invented flight (LFXC to LFXD):
-# to be moved to LFXC / LFXD after the tag; do NOT take them as a model. Their data is not changed tonight.
 # K2600 to K2603 — « RAD automatique », lot n° 10 (modules/fuel/rad_need.js): AeroDB's radEnsure / radState are a DOUBLE of the case (the real ones are not written yet);
 # the launcher is the fake one of _route_launcher; LFXC and LFXD are invented
 _K2600_NOTES = "window.__radnotes = []; if (!window.__radL) { window.__radL = 1; addEventListener('frame-note', e => window.__radnotes.push([e.detail.kind, e.detail.text])) }"
+# the routes of the fake launcher: invented codes only (LFXC, LFXD, and points in XX), the same shapes as the usual ones
+_K2600_ALTS = [_alt(1, 'Via XXA10', 'LFXC XXNA XXNB XXA10 XXNC LFXD', 370, 270, [_seg('LFXC', 'XXNB'), _seg('XXNB', 'XXNC'), _seg('XXNC', 'LFXD')], sid=False),
+               _alt(2, 'Direct · FL250', 'LFXC XXNA XXNC LFXD', 365, 250, [_seg('LFXC', 'XXNC'), _seg('XXNC', 'LFXD')], sid=False),
+               _alt(3, 'Direct · FL190', 'LFXC XXNB LFXD', 380, 190, [_seg('LFXC', 'XXNB'), _seg('XXNB', 'LFXD', {'kind': 'ceiling', 'text': 'plafond 19500 ft', 'deltaFt': 500})], sid=False)]
+_K2600_CHECKED = _alt(1, 'Direct', 'LFXC XXNB XXNC LFXD', 370, 270,
+                      [_seg('LFXC', 'XXNB'), _seg('XXNB', 'XXNC', {'kind': 'RAD', 'text': 'Interdiction RAD LF9999', 'ruleId': 'LF9999'}),
+                       _seg('XXNC', 'LFXD', {'kind': 'ceiling', 'text': 'plafond 19500 ft, prévu 27000 ft', 'deltaFt': 7500})], sid=False)
 _K2600_STUB = """(() => { window.__rad = { asks: [], answer: { state: 'running' }, now: null }; let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
     real = v && { ...v, create: (...a) => { const db = v.create(...a); try { db.radEnsure = async f => { window.__rad.asks.push(f); return window.__rad.answer };
       db.radState = async () => window.__rad.now || window.__rad.answer } catch (e) {} return db } } } }) })()"""
@@ -22455,13 +22460,13 @@ def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True, lev
         c.page.add_init_script(_K2600_STUB)
     if answer:
         c.page.add_init_script(f"window.__rad.answer = {json.dumps(answer)}")
-    st = _route_launcher(c, ['route/compute'])
+    st = _route_launcher(c, ['route/compute'], _K2600_ALTS, _K2600_CHECKED)
     st['norad'] = norad
     route = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}
     if rules:                                      # the rule of flight is READ from the text (« VFR » / « IFR » beside the departure), withRules writes route.rules
         route['text'] = f"LFXC {'VFR' if rules == 'V' else 'IFR'} LFXD"
         route['rules'] = rules                     # and the letter a previous editing of the text has written in the flight
-    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'planned_at': '2026-12-24T09:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'planned_at': '2026-12-24T09:00:00Z', 'aircraft': {'type': 'ZZ01', 'registration': 'F-GXXX', 'sheetId': 'ZZ01'},
               'route': route, 'level': {'ft': ft}}
     c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']],
            aero_extra={'aerodromes': _K2476_AD}, **({'level': level} if level else {}))
@@ -22483,7 +22488,6 @@ def _k2600_shot(c, sel, name):
         shutil.copy(ROOT / got, out / name)
 
 
-# K2600: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2600', 'RAD automatique (lot 10): saving an IFR flight at FL200 asks AeroDB for the RAD once, with the facts of the flight; the same flight again asks nothing more; FL180 and a VFR flight ask nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
       rule='RAD automatique, framing of 23 Dec 2026 (§ 3 n° 10, D2): Fuel gives AeroDB the facts of the flight (departure, arrival, level from FL195, rules — absent: not VFR —, date) through radEnsure, memoised on the facts, and the launcher judges; below FL195 or VFR nothing goes; AeroDB\'s radEnsure is a double of the case')
@@ -22510,7 +22514,6 @@ def k2600(c):
     c.eq([a['rules'] for a in c.js("() => window.__rad.asks")], ['I'], 'an IFR flight (rules I) asks, the rule in the facts', what='IFR')
 
 
-# K2601: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2601', 'RAD automatique (lot 10): without radEnsure in AeroDB the lot shows NOTHING new (the routes zone, no note, no call); with it, a compute during the take answers at once with the running line', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='RAD automatique, D1, D6 and the condition of the ergonomist (23 Dec 2026): on a real workstation, where neither the frame nor the launcher has radEnsure yet, the lot shows nothing new: the zone of the routes keeps the ordinary noRad line of the base; with radEnsure the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. »')
@@ -22546,7 +22549,6 @@ def _k2602_arrive(c, other_step):
     return st
 
 
-# K2602: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2602', 'RAD automatique (lot 10): when the take lands the line offers « Recalculer avec le RAD » under its sentence, the list is byte-identical until the click, and the floating note comes ONLY when the Route step is not on screen', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='RAD automatique, D1 (binding) and the ergonomist (23 Dec 2026): nothing displayed — the route list, the route taken, the Auto level — changes until « Recalculer avec le RAD » is pressed; the line (ordinary ink, the sentence then the button below) says « Les restrictions du RAD sont maintenant sur ce poste. »; the result comes without a gesture: ONE floating note at the arrival only if the Route step is not on screen (if the pilot looks at it, the line is enough: never the same sentence twice)')
@@ -22581,7 +22583,6 @@ def k2602(c):
     c.eq(len(c.js("() => window.__radnotes")), 1, 'still one note (never two)', what='notes')
 
 
-# K2603: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2603', 'RAD automatique (lot 10): a refused take, an unreadable file, a closed cause (no network) and a last-resort failure say their words with the Data link, OFF below Complet (levels 1 and 2) with its cause and a link to the level setting, open at Complet; a code AeroDB has not named says nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='RAD automatique, D6 and the ergonomist (23 Dec 2026): « RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC. » (no HTTP code on screen), « RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC. », the common words of the faults for a closed cause, « RAD : le téléchargement automatique n’a pas abouti. » as the last resort, each with « Importer le RAD dans Données » made by the SAME function as the ordinary noRad line (off below Complet, its cause « Au niveau Complet (Réglages) », « Réglages » opening the card of the level); ordinary ink; the note only when the Route step is not on screen; a state or a reason AeroDB has not named (not-needed, out-of-range, refused without a status, an unknown code) says nothing')
