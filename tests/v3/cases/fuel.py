@@ -22452,7 +22452,7 @@ _K2600_STUB = """(() => { window.__rad = { asks: [], answer: { state: 'running' 
 _K2600_PLAIN = "(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null })"
 
 
-def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True, level=None):
+def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True, level=None, hook=None):
     """The Route step of LFXC → LFXD at `ft` (route.rules `rules`), the fake launcher, the double of radEnsure answering `answer`; returns the launcher's state."""
     c.page.set_viewport_size({'width': c.width, 'height': c.height})
     c.page.add_init_script(_K2600_NOTES)
@@ -22462,6 +22462,8 @@ def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True, lev
         c.page.add_init_script(f"window.__rad.answer = {json.dumps(answer)}")
     st = _route_launcher(c, ['route/compute'], _K2600_ALTS, _K2600_CHECKED)
     st['norad'] = norad
+    if hook:                                       # K2866: a handler registered AFTER the fake launcher's (Playwright asks the last one first)
+        hook(c, st)
     route = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}
     if rules:                                      # the rule of flight is READ from the text (« VFR » / « IFR » beside the departure), withRules writes route.rules
         route['text'] = f"LFXC {'VFR' if rules == 'V' else 'IFR'} LFXD"
@@ -22640,3 +22642,46 @@ def k2603(c):
         c.eq(c.js(f"() => [document.querySelectorAll('{FUEL} [data-radstate]').length, window.__radnotes.length, document.body.innerHTML.includes('brut')]"), [0, 0, False], f'{ans}: nothing said, no raw text', what=str(ans))
         asks = c.js("() => window.__rad.asks")
         c.eq(asks, [{'dep': 'LFXC', 'arr': 'LFXD', 'fl': 200, 'rules': '', 'date': '2026-12-24'}] * (2 if ans['state'] in ('not-needed', 'out-of-range') else 1), 'the safety net asks again with the SAME facts (five keys) when nothing was needed; otherwise once', what=str(asks))
+
+
+def _k2866_launcher(c, st):
+    """The REAL AeroDB rad_take.js talks to this fake launcher: the take (verb rad-take) and the look (rad-state) both end with the answer of a launcher whose
+    automatic take is SWITCHED OFF (tools/regen/rad.py AUTO_TAKE = False): { ok: true, state: 'off', reason: null, status: null }, before any network."""
+    import urllib.parse
+    st['rad_jobs'] = []
+    off = {'ok': True, 'state': 'off', 'reason': None, 'status': None}
+
+    def handler(route):
+        req, u = route.request, urllib.parse.urlparse(route.request.url)
+        if not u.path.endswith('/__setup/regen/job'):
+            return route.fallback()
+        if req.method == 'POST':
+            body = json.loads(req.post_data or '{}')
+            if body.get('verb') not in ('rad-take', 'rad-state'):
+                return route.fallback()
+            st['rad_jobs'].append(body.get('verb'))
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'job': f"jr{len(st['rad_jobs'])}"}))
+        jid = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+        if not jid.startswith('jr'):
+            return route.fallback()
+        return route.fulfill(status=200, content_type='application/json',
+                             body=json.dumps({'id': jid, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': off}))
+    c.context.route(re.compile(r'/__setup/'), handler)
+
+
+@case('K2866', 'RAD automatique switched OFF at the launcher: the screen shows NOTHING new — the ordinary « sans contrôle RAD » line with its link to Data, and no sentence of the take (running, landed, refused, unread, general)', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule="the ergonomist's rule (23 Dec 2026): when the launcher's automatic take is off (AUTO_TAKE = False: route/rad-take auto answers state 'off' before any network), the Fuel screen is what it was before the take existed; AeroDB's REAL rad_take.js turns the unknown state 'off' into 'failed' today, so Fuel says the general sentence — red until AeroDB maps 'off' to 'not-needed'")
+def k2866(c):
+    link = '?app=maintenance#data?source=eurocontrol_rad'
+    st = _k2600_open(c, stub=False, level=3, hook=_k2866_launcher)     # the REAL AeroDB radEnsure / radState (rad_take.js), a launcher that answers 'off'
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the routes computed without RAD')
+    c.wait(3500)                                   # the take has answered (and a look at it would have come by now): the line is at rest
+    c.ok('rad-take' in st['rad_jobs'], str(st['rad_jobs']), 'the real AeroDB asked the launcher for the take (the double of K2600 is not in play)')
+    c.eq(c.js("(s => [...document.querySelectorAll(s)].map(e => [e.dataset.radstate, e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim()]))", f'{FUEL} [data-routealts] [data-radstate]'), [], 'no sentence of the take: none of running, landed, refused, unread, general (every one carries data-radstate)', what='radstate')
+    said = c.js(_NORAD_SAY + f"('{FUEL} [data-routealts] [data-rnorad]')")
+    c.eq(said, [_NORAD_FR.replace('\u202f', ' '), link], 'the ordinary line alone, with its link to the RAD line of Data', what=str(said))
+    for words in ('téléchargement en cours', 'sont maintenant sur ce poste', 'a refusé la demande', 'n’a pas pu être lu', 'la prise automatique n’a pas abouti'):
+        c.ok(words not in (c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts]')") or ''), words, f'the screen does not say « {words} »')
+    _k2600_shot(c, f'{FUEL} [data-routealts] [data-rnorad]', f'K2866_off_{c.width}_fr.png')
