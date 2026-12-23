@@ -823,12 +823,7 @@ function drawVfrAds(ctx, toC, ads, part) {
       ctx.lineWidth = 2;
       if (p.restrictions.length) ctx.setLineDash([3, 2]); // usage restreint : cercle tireté (le bloc de données dit lequel)
       ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = S.theme.bg;
-      ctx.lineWidth = 3;
-      ctx.strokeText(name, q.x + 10, q.y);
-      ctx.fillStyle = col;
-      ctx.fillText(name, q.x + 10, q.y);
+      ctx.setLineDash([]); // its code: asked to the pass of the labels (vfrTags), not painted here
       S.vfrHits.push({
         x: q.x,
         y: q.y,
@@ -853,6 +848,39 @@ export function vfrTags(ctx, toC, pl) {
   for (const icao of vfrShown()) {
     const ad = adPos(icao); // the aerodrome: a label is measured from its runway, else from it (circuits.js traceAxis)
     askTraceLabels(ctx, toC, icao, pl, ad ? toC(ad.lat, ad.lon) : null);
+    // the reporting points (K2864, the ergonomist, 23 Dec 2026): their ring reserved as a symbol, their code asked to the ONE placement at the rank of the reporting
+    // points (render.js drawVrp), at its right then its left; no place, it is silent (the touch says it, tips.js)
+    ctx.font = '700 11px Arial,sans-serif';
+    for (const p of vrpDrawn(icao) ? reportPoints(icao) : []) {
+      const q = toC(p.lat, p.lon),
+        w = ctx.measureText(p.code).width,
+        row = (x0, x1) => ({
+          x0,
+          y0: q.y - 7,
+          x1,
+          y1: q.y + 7
+        });
+      pl?.add?.(row(q.x - 9, q.x + 9), 'vrpSymbol');
+      MapsRender.kit.ask(pl, {
+        layer: 'vrp',
+        rank: 'vrp',
+        key: `${p.id}@${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`,
+        anchor: q,
+        boxes: [row(q.x + 9, q.x + 11 + w), row(q.x - 11 - w, q.x - 9)],
+        paint: r => {
+          ctx.save();
+          ctx.font = '700 11px Arial,sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = S.theme.bg;
+          ctx.lineWidth = 3;
+          ctx.strokeText(p.code, r.x0 + 1, q.y);
+          ctx.fillStyle = MapsRender.vrpColor(p.id);
+          ctx.fillText(p.code, r.x0 + 1, q.y);
+          ctx.restore();
+        }
+      });
+    }
   }
   const view = S.box?.getBoundingClientRect?.();
   for (const icao of vfrShown()) {

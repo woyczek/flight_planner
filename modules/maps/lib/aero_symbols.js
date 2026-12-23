@@ -1185,6 +1185,10 @@
   /** La place que réserve le symbole d'un terrain, en fois sa taille (SOG-0569 : le symbole DESSINÉ tout entier) : les repères d'un terrain ouvert
    *  dépassent à 1,95 fois sa taille, le rectangle d'une longue piste à 1,7, un rond seul à 1,2. La même mesure pour la réservation du symbole
    *  (drawPoints) et pour la place de son étiquette (aerodromeLabel) : une seule règle, toutes natures. */
+  /** A minor field (the ergonomist, 23 Dec 2026, K2864): a heliport, a ULM platform, a restricted aerodrome — the kinds the profiles do not light by default
+   *  (render.js adOk, the zoom adMinor); its code comes after those of the other aerodromes. */
+  const adMinor = a => a.type === 'HP' || a.type === 'LS' || (!a.state && a.public === false);
+
   const adExtent = a => a.hardLen > 2300 ? 1.7 : adPublic(a) && !a.state ? 1.95 : 1.2;
 
   /** Étiquette d'un aérodrome (code OACI, nom, altitude, fréquence) près de son symbole. */
@@ -1204,7 +1208,8 @@
       });
       ask(place, {
         layer: 'points',
-        rank: 'aerodrome',
+        // a point of the route first, then the ordinary aerodromes, then the minor fields (render.js RANK, K2864)
+        rank: ad.end ? 'aerodrome' : adMinor(ad) ? 'adMinor' : 'adCode',
         key: ad.icao || label,
         force: ad.end ? 'reserve' :
         false, // un terrain de la route : toujours écrit ET réservé (SOG-0760 : aucun nom de procédure ne le recouvre), la route n'en écrit pas un second

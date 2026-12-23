@@ -2868,7 +2868,7 @@ _DENSE_ADS = [{'icao': f'LFX{chr(65 + i)}' if i < 26 else f'LFY{chr(39 + i)}', '
 _LIGHT_SET = """async () => { const S = window.__mp.S, L = await import('/modules/maps/light.js'), r = S.canvas.getBoundingClientRect(),
   inside = h => h.x >= 0 && h.y >= 0 && h.x <= r.width && h.y <= r.height,
   // the full drawing's aerodromes: one name request per symbol drawn, in the map's pass (an independent reading of drawPoints)
-  full = [...new Set((window.__mapPass || []).filter(x => x.rank === 'aerodrome').map(x => x.key))].filter(k => /^LF[XY]/.test(k)).sort(),
+  full = [...new Set((window.__mapPass || []).filter(x => /^(aerodrome|adCode|adMinor)$/.test(x.rank)).map(x => x.key))].filter(k => /^LF[XY]/.test(k)).sort(),
   lite = (S.lightSrc?.aerodromes || []).map(a => a.icao).filter(k => /^LF[XY]/.test(k)).sort(),
   cv = document.createElement('canvas'); cv.width = r.width; cv.height = r.height;
   const n = L.drawLight(cv.getContext('2d'), L.lightPaths(S.lightSrc), { project: ll => S.map.project(ll), zoom: S.map.getZoom(), W: r.width,
@@ -25316,4 +25316,82 @@ def k2857(c):
              [z, [-0.69, 46.41]])
         c.wait(1500)
         c.shot(f'K2857_vfr_z{str(z).replace(".", "")}_{c.width}_dense.png')
+    c.check_errors()
+
+
+# K2864: the texts painted on the Map's canvas, each with the rectangle of its ink (measureText at the context's own alignment and baseline, through its
+# transform), from the last reset on — in pixels of S.box, those of the hits
+_K2864_SPY = r"""() => { const P = CanvasRenderingContext2D.prototype; if (!P.__k2864) { const o = P.fillText; P.__k2864 = 1;
+  P.fillText = function (t, x, y, w) { const S = window.__mp?.S; if (S && this.canvas === S.canvas && window.__k2864) { const m = this.getTransform(), k = this.measureText(String(t));
+      window.__k2864.push([String(t), m.a * (x - k.actualBoundingBoxLeft) + m.e, m.d * (y - k.actualBoundingBoxAscent) + m.f, m.a * (x + k.actualBoundingBoxRight) + m.e,
+        m.d * (y + k.actualBoundingBoxDescent) + m.f]) } return o.call(this, t, x, y, w) } } window.__k2864 = []; return true }"""
+# the last painting of each text, and the symbols drawn (reporting points of the read sequence, beacons, aerodromes), in pixels of S.box
+_K2864_READ = r"""() => { const S = window.__mp.S, cv = S.canvas, cr = cv.getBoundingClientRect(), br = S.box.getBoundingClientRect(), sx = cv.width / cr.width, sy = cv.height / cr.height,
+  X = v => v / sx + cr.left - br.left, Y = v => v / sy + cr.top - br.top, texts = {};
+  for (const [t, x0, y0, x1, y1] of window.__k2864 || []) texts[t] = [X(x0), Y(y0), X(x1), Y(y1)];
+  return { texts, vrp: (S.vfrHits || []).map(h => [h.p.code, h.x, h.y]), nav: (S.navHits || []).map(h => [h.n.id, h.x, h.y]), ad: (S.adHits || []).map(h => [h.a.icao, h.x, h.y]) } }"""
+_K2864_CODES = ('XXHB', 'XXUL', 'XXIN', 'XXH1', 'XXH2')
+
+
+def _k2864_clash(got):
+    """By hand: the codes of the five new aerodromes and every other text of the bench that is a word of its own (the reporting points, the route's aerodrome, the
+    beacons' boxes): a code painted keeps 2 px of air from every other such text and from every symbol drawn but its own (a reporting point's ring: 8 px of
+    radius; a beacon: 7). The lines (circuits, itineraries, departures, the route) are no obstacle (the ergonomist, 23 Dec 2026)."""
+    tx = got['texts']
+    words = {t: r for t, r in tx.items() if t in _K2864_CODES or t in ('NA', 'NB', 'NC', 'LFXC') or t.startswith(('XAV', 'XN'))}
+    near = lambda a, b: a[0] < b[2] + 2 and b[0] < a[2] + 2 and a[1] < b[3] + 2 and b[1] < a[3] + 2
+    disc = lambda r, x, y, d: max(r[0] - x, 0, x - r[2]) ** 2 + max(r[1] - y, 0, y - r[3]) ** 2 < (d + 2) ** 2
+    out = []
+    for k in _K2864_CODES:
+        r = words.get(k)
+        if not r:
+            continue
+        out += [f'{k} on {t}' for t, q in words.items() if t != k and near(r, q)]
+        out += [f'{k} on the ring of {n}' for n, x, y in got['vrp'] if disc(r, x, y, 8)]
+        out += [f'{k} on the beacon {n}' for n, x, y in got['nav'] if disc(r, x, y, 7)]
+    # and the reporting points' own codes, priority over every aerodrome code: never under the route's aerodrome nor a beacon's box
+    for k in ('NA', 'NB', 'NC'):
+        r = words.get(k)
+        out += [f'{k} under {t}' for t, q in words.items() if r and t != k and not t in _K2864_CODES and near(r, q)]
+    return sorted(set(out))
+
+
+@case('K2864', 'The dense bench under LFXC, VFR view at zoom 10 and 8.2: the code of a new aerodrome never touches another text (a reporting point, the route\'s '
+      'aerodrome, a beacon\'s box) nor a symbol (a reporting point\'s ring, a beacon) — it goes through the ONE placement of the labels, after the route, the '
+      'reporting points and the beacons; without a place it is not written, its symbol stays and a touch on it says its code', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026, on K2857_vfr_z10 and z8.2 (dense): « XXHB » stuck under « NA », « XXIN » written against the VOR XAV, « LFXC » over « NA ». "
+           "The priority: the route and its points, then the reporting points, then the beacons, then the aerodromes' codes, then those of the minor fields; a code "
+           "without a place is not written at this zoom, the touch says it; no line counts as an obstacle — a label moves off a label or a symbol, never off a stroke")
+def k2864(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')
+    c.js("w => { window.__mp.S.sh?.set?.(w < 600 ? 'collapsed' : 'default', true); return true }", c.width)
+    c.js(_K2864_SPY)
+    at = {a['icao']: (a['lat'], a['lon']) for a in _K2857_ADS}
+    bad, seen = {}, {}
+    for z in (10, 8.2):
+        c.js("([z, at]) => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: at, zoom: z }); return true }",
+             [z, [-0.69, 46.41]])
+        c.wait(1500)
+        c.js("async () => { window.__k2864 = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+        c.wait(1200)
+        got = c.js(_K2864_READ)
+        bad[z] = _k2864_clash(got)
+        seen[z] = {'written': sorted(k for k in _K2864_CODES + ('NA', 'NB', 'NC') if k in got['texts']), 'drawn': sorted(a for a, x, y in got['ad'] if a in _K2864_CODES)}
+        c.shot(f'K2864_z{str(z).replace(".", "")}_{c.width}.png')
+    c.eq(bad, {10: [], 8.2: []}, str(seen), what='no code on a text or a symbol, at zoom 10 and 8.2')
+    # by hand: at zoom 10 the five symbols stay drawn, and the three reporting points (their priority) are written
+    c.eq(seen[10]['drawn'], sorted(_K2864_CODES), str(seen), what='zoom 10: the five symbols drawn')
+    c.eq([k for k in ('NA', 'NB', 'NC') if k in seen[10]['written']], ['NA', 'NB', 'NC'], str(seen), what='zoom 10: the reporting points written')
+    # the touch says the code, written or not (a code without a place: its symbol, touched, opens its card): at zoom 10, each of the five
+    c.js("([z, at]) => { window.__mpMap.jumpTo({ center: at, zoom: z }); return true }", [10, [-0.69, 46.41]])
+    c.wait(1500)
+    # (the view put back at zoom 10 before each touch: a pinned aerodrome may bring the camera nearer its reporting points)
+    tap = r"""async ([k, lat, lon]) => { const S = window.__mp.S, T = await import('/modules/maps/tips.js'); window.__mpMap.jumpTo({ center: [-0.69, 46.41], zoom: 10 });
+      await new Promise(r => setTimeout(r, 900)); const h = (S.adHits || []).find(h => h.a.icao === k); if (!h) return 'not drawn';
+      T.tapAt(h.x, h.y, lat, lon); await new Promise(r => setTimeout(r, 600)); return S.vfrPin || null }"""
+    cards = {k: c.js(tap, [k, *at[k]]) for k in _K2864_CODES}
+    c.eq(cards, {k: k for k in _K2864_CODES}, 'a touch on each symbol pins its aerodrome (its card, its code)', what='the touch says the code')
     c.check_errors()

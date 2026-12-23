@@ -969,6 +969,13 @@
         ctx.strokeStyle = col;
         ctx.lineWidth = 1.5 * scale;
         ctx.stroke();
+        // its symbol reserved: a label moves off it (K2864, the ergonomist, 23 Dec 2026)
+        pl?.add?.({
+          x0: p.x - r - 1,
+          y0: p.y - r - 1,
+          x1: p.x + r + 1,
+          y1: p.y + r + 1
+        }, 'vrpSymbol');
         if (lab && text) {
           const w = text.length * f * .62;
           A().ask(pl, {
@@ -1464,20 +1471,26 @@
    *  Les symboles se réservent à leur rang (pl.add) : ceux des terrains avant tout, ceux des balises après les numéros de piste (un
    *  numéro au seuil passe avant le symbole d'un DME posé au seuil). */
   const RANK = new Map([
-    ['adSymbol'],
+    // the symbols first (an aerodrome, a reporting point: a label moves off them — K2864)
+    ['adSymbol', 'vrpSymbol'],
+    // the name of an aerodrome of the route (its ends, the pinned, the consulted: `end`; the choose mode's code): a point of the route, before the runway numbers
     ['aerodrome'],
     ['runway'],
     ['navSymbol'],
-    ['navaid'],
     ['procedure'],
     ['ground'],
+    // the ergonomist, 23 Dec 2026 (K2864, the dense bench): the route and its points, then the reporting points, then the beacons, then the aerodromes' codes,
+    // then those of the minor fields (heliports, ULM platforms, restricted: lib/aero_symbols.js adMinor); a code without a place is not written at this zoom
     ['route', 'missionPoint'],
+    ['vrp'],
+    ['navaid'],
+    ['adCode'],
+    ['adMinor'],
     [
       'procTag'
     ], // SOG-0760 : les noms des procédures du vol et de leurs points, APRÈS les points de la route, TOC / TOD et les terrains : ils les laissent lisibles
     ['airway', 'track'],
     ['fix'],
-    ['vrp'],
     ['obstacle'],
     ['zone'],
     ['mora'],

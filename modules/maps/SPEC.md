@@ -200,15 +200,19 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     The map's list is `RANK` of `render.js`; the vertical profile goes through the same pass (`profile_view.js`, the profile's
     canvas and its own placer) with its own list `PROFILE_RANK`: TOC / TOD, the chosen procedures' constraints, the cruise levels,
     the airspaces' names, the obstacles' elevations, the airway points; its "+n" box is reserved before them.
-  - **The closed priority list** (the user's arbitration of 30 Oct 2026; no number scattered in the layers), `RANK` of
-    `render.js`: aerodrome symbols (reserved, not written); 1. the aerodrome's name (code, and name from `runwayZoom`; the choose
-    mode's code first); 2. the runway numbers at the threshold; navaid symbols (the symbol of a DME standing on a threshold gives way
-    to the runway number: without it « 32L » vanished under TBN at LFBO); 3. the navaids' boxes; 4. the procedures' labels (in the order the screen asks: the highlighted procedure,
-    the chosen ones, the touched family, the others; in flight, the names, then the points and constraints); 5. the route: its
-    points (names, levels, ETA), TOC / TOD, the cartouches of the airways the path follows, and on a mission map its
-    points; 6. the rest, in this order: airway boxes off the path and their true tracks, AAR and NAT names, airway fixes, VRP,
-    obstacles, airspace names, MORA, graticule, towns, mission zones.
-  - **Sliding before silence.** At a terminal the aerodrome and its navaids win over the route; the route's ETA then tries, after
+  - **The closed priority list** (the user's arbitration of 30 Oct 2026, the ergonomist's of 23 Dec 2026 for the route, the reporting points, the
+    beacons and the aerodromes — K2864; no number scattered in the layers), `RANK` of `render.js`: the symbols of the aerodromes and of the
+    reporting points (reserved, not written: a label moves off them); 1. the name of an aerodrome of the route (`end`: its ends, the pinned, the
+    consulted; code, and name from `runwayZoom`; the choose mode's code first); 2. the runway numbers at the threshold; navaid symbols (the symbol
+    of a DME standing on a threshold gives way to the runway number: without it « 32L » vanished under TBN at LFBO); 3. the procedures' labels (in
+    the order the screen asks: the highlighted procedure, the chosen ones, the touched family, the others); 4. the route: its points (names,
+    levels, ETA), TOC / TOD, the cartouches of the airways the path follows, and on a mission map its points; 5. the reporting points' codes (the
+    base's and those of a read sequence, `vfr.js`); 6. the navaids' boxes; 7. the codes of the other aerodromes, then those of the minor fields
+    (heliports, ULM platforms, restricted: `adMinor` of `lib/aero_symbols.js`) — a code without a place is not written at this zoom, its symbol
+    stays and a touch on it pins it; 8. the names of the flight's procedures and of their points; 9. the rest, in this order: airway boxes off
+    the path and their true tracks, AAR and NAT names, airway fixes, obstacles, airspace names, MORA, graticule, towns, mission zones. No line
+    is an obstacle (a circuit, an itinerary, a departure): a label moves off a label or a symbol, never off a stroke.
+  - **Sliding before silence.** At a terminal the aerodrome of the route wins over the route; the route's ETA then tries, after
     its four places around the point (under the name, above, left, above left), places beside the trace 16, 32, 48 and 64 px
     along the next and the previous legs; TOC and TOD try their four corners, then the same corners around a point of the trace
     16 to 64 px on either side (following the profile's path, `MapsProfile.posAt`); never off the trace, and silent when nothing
