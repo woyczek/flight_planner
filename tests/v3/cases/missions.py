@@ -20307,3 +20307,118 @@ def n359(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+# ---- Couloir D (23/12) : Éditeur › identification et enregistrement (copie, lettres d'équipe, auteur et date, ligne d'état, théâtre)
+
+def _ed_open_edit(c, mission_id='X-001A'):
+    """Opens an invented mission of the registry in « Modifier », the whole workshop, the Cadre unfolded on the tab « Mission »."""
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-rowid="{mission_id}"]')
+    c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+    ed_reveal(c)
+    _tab(c, 'mission')
+    c.tap(f'{E} [data-steps] [data-step="cadre"]')
+    c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", what='the Cadre unfolded')
+    _tab(c, 'mission')
+
+
+@case('N352', 'Missions › editor, « Dupliquer » (V2 parity): the copy of a mission carries the title « … (copie) » (never twice), the date of the copy and '
+      'the identifier it comes from (meta.duplicated_from); the original is untouched', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='23 Dec 2026, lane D: V2 mission_store.duplicate (title « (copie) », meta.duplicated_from) — the copy is recognised at a glance in the registry')
+def n352(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-rowid="X-001A"]')
+    c.tap(f'{R} [data-regsheet] [data-do="eddup"]')
+    ed_reveal(c)
+    _tab(c, 'mission')
+    c.until(f"document.querySelector('{E} input[data-k=edid]')?.value === 'X-002'", timeout=10000, what='the duplicate proposes X-002')
+    title = c.js(f"document.querySelector('{E} input[data-k=edtitle]')?.value")
+    c.eq(title, 'Mission complète (copie)', 'the copy\'s title is marked « (copie) »', what='the title of the copy')
+    c.tap(f'{E} [data-do="edsave"]')
+    c.until(f"!!document.querySelector('{E} [data-edpending]')", timeout=10000, what='saved')
+    d = c.js(_TEXT_OF, 'missions/X_REG/X-002/missionX-002.yaml') or ''
+    c.ok('title: Mission complète (copie)' in d and 'duplicated_from: X-001A' in d, d[:500], 'the file of the copy: the marked title and where it comes from')
+    c.ok(re.search(r"^date: '?\d{4}-\d{2}-\d{2}'?$", d, re.M), d[:500], 'the copy carries the date of the day')
+    c.ok('title: Mission complète\n' in (c.js(_TEXT_OF, 'missions/X_REG/X-001A/missionX-001A.yaml') or ''), 'changed', 'the original is untouched')
+    c.js(_REG_CLEAR)
+
+
+@case('N353', 'Missions › editor, Identification of the Cadre (V2 parity): the identifier proposes the crew letters of its operation (A, B, C, Z) and takes '
+      'six signs; the Cadre has the author and the date of the document, written to the file', 'N', tags=('missions',), designs=('standard',), screens=False,
+      langs4=False, rule='23 Dec 2026, lane D: V2 mission_editor.html 897 (list of the identifier) and 548, 913-914 (author, document date)')
+def n353(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    _ed_open_edit(c)
+    opts = c.js("[...document.querySelectorAll('datalist#ms-edids option')].map(o => o.value)")
+    c.eq(opts, ['X-001', 'X-001A', 'X-001B', 'X-001C', 'X-001Z'], 'the crew letters of the operation are proposed on the identifier', what='the list')
+    c.eq(c.js(f"document.querySelector('{E} input[data-k=edid]')?.getAttribute('list')"), 'ms-edids', 'the identifier field takes its list', what='list')
+    c.ok(int(c.js(f"document.querySelector('{E} input[data-k=edid]')?.maxLength") or 0) >= 6, 'too short', 'the identifier takes six signs (a crew letter is the sixth)')
+    c.ok(c.count(f'{E} input[data-k=edauthor]') == 1 and c.count(f'{E} input[data-k=eddate]') == 1, 'missing', 'the Cadre has the author and the date')
+    c.page.fill(f'{E} input[data-k=edauthor]', 'Auteur Inventé')
+    c.page.fill(f'{E} input[data-k=eddate]', '2026-01-05')
+    c.tap(f'{E} [data-do="edsave"]')
+    c.until(f"!!document.querySelector('{E} [data-edpending]')", timeout=10000, what='saved')
+    t = c.js(_TEXT_OF, 'missions/X_REG/X-001A/missionX-001A.yaml') or ''
+    c.ok('author: Auteur Inventé' in t and re.search(r"^date: '?2026-01-05'?$", t, re.M), t[:400], 'the author and the date are written to the file')
+    c.ok('Danger cinq' in t, t[:200], 'and the rest of the file is kept')
+    c.shot('N353_390_identification.png')
+    c.js(_REG_CLEAR)
+
+
+@case('N354', 'Missions › editor, the save-state line (V2 parity): « Identique à la version enregistrée » and « Enregistrer » not put forward when nothing '
+      'changed; after a change « Modifications non enregistrées depuis … · 1 champ » and « Enregistrer » put forward; a new mission says it is not saved yet',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='23 Dec 2026, lane D: V2 mission_store.renderSaveState (« modifié il y a n min », number of fields) and mission_editor.html 1557-1568 (the Save button put forward)')
+def n354(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    _ed_open_edit(c)
+    line = f'{E} [data-edsavestate]'
+    txt = lambda: norm(c.js(f"document.querySelector('{line}')?.textContent || ''"))
+    primary = lambda: c.js(f"document.querySelector('{E} [data-do=edsave]')?.classList.contains('primary')")
+    c.ok('Identique' in txt(), txt(), 'untouched: « Identique à la version enregistrée »')
+    c.eq(primary(), False, '« Enregistrer » is not put forward when nothing changed', what='the button')
+    _ed_fill(c, 'edtitle', 'Mission retouchée')
+    c.until(f"document.querySelector('{line}')?.textContent.includes('1 champ')", what='the line counts the changed field')
+    c.ok('Modifications non enregistrées' in txt() and 'à l\'instant' in txt(), txt(), 'changed: the line says since when and how many fields')
+    c.eq(primary(), True, '« Enregistrer » is put forward once something changed', what='the button')
+    c.shot('N354_390_etat.png')
+    c.tap(f'{E} [data-do="edsave"]')
+    c.until(f"!!document.querySelector('{E} [data-edpending]')", timeout=10000, what='saved')
+    c.until(f"document.querySelector('{line}')?.textContent.includes('Identique')", what='saved: the line is back to « identique »')
+    c.eq(primary(), False, '« Enregistrer » steps back once saved', what='the button')
+    # a new mission is not saved yet
+    ed_leave(c)
+    c.until(_REG_READ, timeout=20000, what='back to the registry')
+    c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)
+    _tab(c, 'mission')
+    c.until(f"!!document.querySelector('{line}')", what='the line of a new mission')
+    c.ok('Pas encore enregistrée' in txt(), txt(), 'a new mission: « Pas encore enregistrée »')
+    c.eq(primary(), True, '« Enregistrer » is put forward on a new mission', what='the button')
+    c.js(_REG_CLEAR)
+
+
+@case('N355', 'Missions › editor, a theatre that the departure airfield contradicts (V2 parity): the Cadre says it and a button sets the right theatre',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='23 Dec 2026, lane D: V2 mission_editor.html 550 and 3366-3404 (renderTheatreHint: « Théâtre …, départ … », « Mettre … »)')
+def n355(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)
+    c.until(f"!!document.querySelector('{E}')", what='the editor')
+    _tab(c, 'mission')
+    c.page.select_option(f'{E} select[data-k=edth]', 'Corse')
+    c.ok(c.count(f'{E} [data-edtheatre]') == 0, 'shown', 'no departure yet: nothing to contradict')
+    _end_open(c, 'dep')
+    _ed_fill(c, 'eddep', 'LFXC')
+    _tab(c, 'mission')
+    c.page.select_option(f'{E} select[data-k=edth]', 'Corse')
+    c.until(f"!!document.querySelector('{E} [data-edtheatre]')", what='the hint: Corse against LFXC')
+    c.ok('métropole' in norm(c.js(f"document.querySelector('{E} [data-edtheatre]').textContent")), 'wrong theatre', 'the hint names the theatre of the departure')
+    c.shot('N355_390_theatre.png')
+    c.tap(f'{E} [data-edtheatre] [data-do=edthfix]')
+    c.until(f"document.querySelector('{E} select[data-k=edth]')?.value === 'métropole' && !document.querySelector('{E} [data-edtheatre]')", what='the button sets the theatre')
+    c.js(_REG_CLEAR)

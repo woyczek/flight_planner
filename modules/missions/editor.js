@@ -65,7 +65,9 @@
 //   endsAt(doc, posOf) → le document (le même objet quand rien ne manque) dont le départ et l'arrivée sans position prennent celle
 //     que posOf(code) donne de la base (SOG-0506) — pour DESSINER la route et le profil, jamais pour écrire le fichier.
 //   blank() → le document d'une mission neuve (schéma de la V2, helo-xp-mission 2.0), vide.
-//   duplicate(doc) → une copie : l'opération et l'historique retirés, le reste gardé (l'identifiant se change ensuite par withCadre).
+//   duplicate(doc) → une copie : l'opération et l'historique retirés, le titre « … (copie) », la date du jour, meta.duplicated_from ; le reste
+//     gardé (l'identifiant se change ensuite par withCadre).
+//   IDENT : l'identification du Cadre (editor_ident.js) — les lettres d'équipe, l'auteur et la date, la ligne d'état « enregistrer », le théâtre du départ.
 //   numbering(rows, family, letter) → { id, series, nextSeries } : l'identifiant suivant de la famille (« T-086 »), sa série en cours.
 //   pathFor(letter, family, id) → 'missions/<lettre>_<FAMILLE>/<ID>/mission<ID>.yaml' ; '' si l'un n'a pas sa forme.
 //   blocking(cadre, { rows, letter, own }) → [clé] : ce qui empêche d'enregistrer (famille, format de l'identifiant, lettre de la
@@ -296,6 +298,12 @@ const durationClean = out => {
   return out;
 };
 
+/** La date d'un document, « AAAA-MM-JJ » : js-yaml lit une date nue en objet Date (jamais un texte) ; '' sans date lisible. */
+const dayOf = v => {
+  const t = v instanceof Date ? (Number.isNaN(+v) ? '' : v.toISOString()) : typeof v === 'string' ? v : '';
+  return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : '';
+};
+
 /** Le cadre d'une mission (voir l'en-tête). */
 export function cadreOf(doc) {
   const m = obj(obj(doc).mission);
@@ -310,7 +318,9 @@ export function cadreOf(doc) {
     arr: placeText(obj(doc).destination),
     airline: MS.airlineCode(m.airline ?? obj(doc).airline),
     aircraft: cut(obj(arrOf(obj(doc).aircraft)[0]).type, 60),
-    duration: durationOf(doc)
+    duration: durationOf(doc),
+    author: cut(obj(doc).author ?? obj(doc).auteur, 80),
+    date: dayOf(obj(doc).date)
   };
 }
 
@@ -352,7 +362,8 @@ export function withCadre(doc, cadre) {
     prev = cadreOf(doc),
     // audit 182 : seul ce que le pilote a changé est écrit — un champ inchangé garde la valeur du fichier telle quelle (jamais recoupée)
     changed = k => String(c[k] ?? '') !== String(prev[k] ?? '');
-  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft', 'duration'].some(changed))
+  if (!['id', 'family', 'subtype', 'series', 'theatre', 'title', 'dep', 'arr', 'airline', 'aircraft', 'duration', 'author', 'date'].some(
+      changed))
     return durationClean(out);
   const m = out.mission = {
     ...obj(out.mission)
@@ -377,6 +388,17 @@ export function withCadre(doc, cadre) {
     else delete m.theatre;
   }
   if (changed('title')) out.title = cut(c.title, 200);
+  // l'auteur et la date du document (V2 : « Identification ») : la clé que le fichier portait (`auteur` des anciens fichiers), sinon `author` ;
+  // une date qui n'est pas « AAAA-MM-JJ » ne s'écrit pas (la clé part), une date inchangée n'est jamais réécrite
+  if (changed('author')) {
+    const key = out.author === undefined && out.auteur !== undefined ? 'auteur' : 'author';
+    if (cut(c.author, 80)) out[key] = cut(c.author, 80);
+    else delete out[key];
+  }
+  if (changed('date')) {
+    if (dayOf(c.date)) out.date = dayOf(c.date);
+    else delete out.date;
+  }
   // SOG-0664 : la durée estimée du vol (le Cadre, le squelette) — un nombre entier de minutes dans ses bornes, sinon la clé part
   if (changed('duration')) {
     const n = Number(String(c.duration ?? '').trim()),
@@ -2074,6 +2096,9 @@ export function deadRefs(doc) {
   });
 }
 
+/** Le jour d'aujourd'hui, « AAAA-MM-JJ », à l'heure locale (la date d'un document neuf ou copié). */
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 /** Le document d'une mission neuve (voir l'en-tête). */
 export function blank() {
   return {
@@ -2081,16 +2106,29 @@ export function blank() {
     schema_version: '2.0',
     mission: {},
     title: '',
+    date: today(),
     summary: '',
     detailed_description: ''
   };
 }
 
 /** Une copie (voir l'en-tête). */
-export function duplicate(doc) {
-  const out = structuredClone(obj(doc));
+export function duplicate(doc, now = new Date()) {
+  const out = structuredClone(obj(doc)),
+    from = cut(obj(out.mission).id, 40);
   delete out.operation;
   if (out.meta && typeof out.meta === 'object') delete out.meta.history;
+  // la copie se reconnaît (V2 : mission_store.duplicate) : le titre porte « (copie) » — jamais deux fois —, la date est celle de la copie,
+  // et le fichier garde d'où elle vient (meta.duplicated_from) ; un titre vide reste vide (il est à donner)
+  if (cut(out.title, 200)) out.title = `${cut(out.title, 200).replace(/\s*\(copie\)$/i, '')} (copie)`;
+  out.date = today(now);
+  out.meta = {
+    ...obj(out.meta),
+    ...from ? {
+      duplicated_from: from
+    } : {},
+    duplicated_at: now.toISOString()
+  };
   return out;
 }
 
@@ -2385,3 +2423,6 @@ export function yamlText(doc, Y, now = new Date().toISOString()) {
     noRefs: true
   })}`;
 }
+
+/** L'identification du Cadre (lettres d'équipe, auteur et date, ligne d'état d'« Enregistrer », théâtre du départ) : voir editor_ident.js. */
+export * as IDENT from './editor_ident.js';

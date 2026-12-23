@@ -1315,7 +1315,7 @@ function edLine(s, doc, k) {
 
 /** Le contenu d'un groupe déplié : le formulaire de son étape (inchangé). L'itinéraire a son cadre (edItinHtml). */
 const edGroupBody = (s, k) => k === 'teams' ? edTeamsHtml(s) : k === 'story' ? edStoryHtml(s) : k === 'risks' ? edRisksHtml(s) : k ===
-  'timeline' ? edTimelineHtml(s) : edCadreHtml(s);
+  'timeline' ? edTimelineHtml(s) : ED.IDENT.cadre(s, edCadreHtml(s)); // IDENT : l'identification du Cadre (editor_ident.js)
 
 /** Ce que dit la ligne d'un tiroir de sa clé (lot 3 : la clé n'est plus une ligne en retrait, elle est dite ici) : « clé : objet à trouver · OBJ-1 Naufragé »,
  *  « clé : heure · H + 60 min », « clé : zone de passage · ZONE-1 » — les phrases de clé d'aujourd'hui (atKey_<sorte>), puis ce qu'elle désigne. `d` : un tiroir du lecteur. */
@@ -4249,8 +4249,8 @@ export function edHtml(s) {
     <h2 data-edhead>${esc([e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '))}</h2>
     ${e.pending ? `<span class="f-badge ms-edpend" data-kind="warn" data-edpending>${esc(s.tt(TX.edPending))}</span>` : ''}
     <div class="ms-atgrid"><div class="ms-atmain">${edMapHtml(s, doc, run)}${edProfHtml(s)}</div><div class="ms-atside">${edTabsHtml(s)}${run ? edTrialHtml(s, run) : ''}${edItinHtml(s, doc, run)}${edSheetHtml(s, doc)}</div></div>
-    <div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = edTodoHtml(s, doc)}</div>
-    <div class="ms-atbar"><button type="button" class="primary" data-do="edsave"${e.busy ? ' disabled' : ''}>${esc(s.tt(TX.edSave))}</button><button type="button" class="ms-edcancel" data-do="edcancel">${esc(s.tt(EDTX.dwWinClose))}</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn aria-expanded="${!!e.todoOpen}">${edTodoBtnHtml(s, doc)}</button></div></div></div>`;
+    ${ED.IDENT.stateHtml(s, doc)}<div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = edTodoHtml(s, doc)}</div>
+    <div class="ms-atbar"><button type="button" class="${ED.IDENT.saveClass(s, doc)}" data-do="edsave"${e.busy ? ' disabled' : ''}>${esc(s.tt(TX.edSave))}</button><button type="button" class="ms-edcancel" data-do="edcancel">${esc(s.tt(EDTX.dwWinClose))}</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn aria-expanded="${!!e.todoOpen}">${edTodoBtnHtml(s, doc)}</button></div></div></div>`;
 }
 
 /** Une saisie de l'éditeur : un texte met à jour l'aperçu, les pastilles et l'en-tête seuls (le champ garde son curseur) ; une liste
@@ -4372,7 +4372,7 @@ export function edInput(s, ev) {
     edarr: 'arr',
     edco: 'airline',
     edac: 'aircraft'
-  } [k];
+  } [k] ?? ED.IDENT.KEYS[k]; // IDENT : l'auteur et la date
   if (!key) return;
   if (key === 'dep' || key === 'arr') { // SOG-0465 : le champ de terrain de la suite prend la frappe d'abord (sa ligne, sa liste)
     edAd(s).onInput(ev);
@@ -4488,7 +4488,7 @@ function edRefresh(s) {
   const e = s.ed,
     doc = edDoc(e),
     q = sel => s.el.querySelector(sel);
-  put(q('[data-edhead]'), [e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '));
+  put(q('[data-edhead]'), ED.IDENT.follow(s, doc, q, [e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · ')));
   putProp(q('[data-grp="skel"]'), 'hidden', !SV.on(e, GESTES, doc)); // SOG-0664 : une chose écrite, le squelette n'est plus offert
   for (const k of ED.STEPS) {
     const ok = edStepOk(e, doc, k) && (k !== 'places' || edItinOk(s, doc)),
@@ -4783,7 +4783,7 @@ export function edClick(s, b) {
     idx = Number.isInteger(+b.dataset.rid) ? +b.dataset.rid : -1,
     line = r?.lines.find(x => x.idx === idx);
   // SOG-0459 : dans l'atelier voilé, rien d'un tiroir ni de l'essai ne joue — même d'une page forgée
-  if (s.ed?.veil && VEILED_OFF.has(b.dataset.do)) return;
+  if ((s.ed?.veil && VEILED_OFF.has(b.dataset.do)) || ED.IDENT.act(s, b, draw)) return; // IDENT : le bouton du théâtre du Cadre
   const vue = vueDuGeste(b.dataset.do);
   if (vue) return vue.act(s, b, GESTES); // une vue sortie (le Déroulé, le Squelette) joue ses propres gestes
   switch (b.dataset.do) {

@@ -12,6 +12,34 @@
 //     par : la route de la mission · le tiroir B (…). « Supprimer quand même » le supprime avec ces citations. »
 
 export const EDTX = {
+  // Identification du Cadre (23/12, lot « identification et enregistrement ») : l'auteur et la date du document, les lettres d'équipe de
+  // l'identifiant, la ligne d'état d'« Enregistrer » et le théâtre que le terrain de départ contredit (V2 : mission_editor.html)
+  idAuthor: ['Auteur', 'Author', 'Autor', 'Autor'],
+  idDate: ['Date du document', 'Document date', 'Dokumentdatum', 'Fecha del documento'],
+  idCrewTip: ["Une lettre d'équipe (A, B, C…) quand l'opération en a plusieurs, ou Z pour l'organisation d'un exercice : M-016A, M-016Z.",
+    'A crew letter (A, B, C…) when the operation has several, or Z for the organisation of an exercise: M-016A, M-016Z.',
+    'Ein Besatzungsbuchstabe (A, B, C…), wenn die Operation mehrere hat, oder Z für die Organisation einer Übung: M-016A, M-016Z.',
+    'Una letra de tripulación (A, B, C…) cuando la operación tiene varias, o Z para la organización de un ejercicio: M-016A, M-016Z.'
+  ],
+  ssNew: ['Pas encore enregistrée', 'Not saved yet', 'Noch nicht gespeichert', 'Aún sin guardar'],
+  ssNewDirty: ['Pas encore enregistrée · modifiée {a} · {n} champ(s)', 'Not saved yet · changed {a} · {n} field(s)',
+    'Noch nicht gespeichert · geändert {a} · {n} Feld(er)', 'Aún sin guardar · modificada {a} · {n} campo(s)'
+  ],
+  ssDirty: ['Modifications non enregistrées depuis {a} · {n} champ(s)', 'Unsaved changes since {a} · {n} field(s)',
+    'Ungespeicherte Änderungen seit {a} · {n} Feld(er)', 'Cambios sin guardar desde {a} · {n} campo(s)'
+  ],
+  ssSame: ['Identique à la version enregistrée', 'Same as the saved version', 'Wie die gespeicherte Version',
+    'Igual que la versión guardada'
+  ],
+  ssNow: ["à l'instant", 'just now', 'gerade eben', 'hace un momento'],
+  ssMin: ['il y a {n} min', '{n} min ago', 'vor {n} Min.', 'hace {n} min'],
+  ssHour: ['il y a {n} h', '{n} h ago', 'vor {n} Std.', 'hace {n} h'],
+  thWrong: ['Théâtre « {t} », mais le départ ({i}) relève du théâtre « {w} ».',
+    'Theatre “{t}”, but the departure ({i}) belongs to the theatre “{w}”.',
+    'Einsatzgebiet „{t}“, aber der Abflug ({i}) gehört zum Einsatzgebiet „{w}“.',
+    'Teatro «{t}», pero la salida ({i}) pertenece al teatro «{w}».'
+  ],
+  thFix: ['Mettre « {w} »', 'Set “{w}”', '„{w}“ setzen', 'Poner «{w}»'],
   // SOG-0482 : le bas de la fiche d'un lieu (supprime le lieu et ses citations) et la bande sous la ligne choisie (sort la ligne de sa route)
   itRemove: ["Retirer de l'itinéraire", 'Remove from the itinerary', 'Aus der Reiseroute entfernen', 'Quitar del itinerario'],
   itDelPlace: ['Supprimer le lieu', 'Delete the place', 'Ort löschen', 'Eliminar el lugar'],
