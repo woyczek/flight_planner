@@ -9,7 +9,7 @@ Rules covered
     readable day and night (H5); on a phone it is neither offered nor applied, the device's choice is kept, and not one of its
     images is fetched (H6).
 
-Cases: H1 H2 H3 H4 H5 H6.  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
+Cases: H1 H2 H3 H4 H5 H6 H7 H8 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
 text colour is `--sog-fg`, which is what is checked (and `--sog-ink` is not required).
 """
 from urllib.parse import urlparse
@@ -165,6 +165,55 @@ def h6(c):
     c.wait(6000)                                  # late loads (the help, the precache) included
     c.eq(seen, [], what='requests for frame/design/aqua/ on a phone')
 
+
+
+FLIGHTLOG = [['device/design.json', {'design': 'flightlog', 'tone': 'day'}, 'cache']]
+FL_OFFERED_JS = """() => !!document.querySelector('[data-design-pick="flightlog"]')"""
+
+
+def flightlog_requests(c):
+    """Starts recording the requests for the flight log's images (frame/design/flightlog/); returns the list it fills."""
+    seen = []
+    c.page.on('request', lambda r: seen.append(urlparse(r.url).path) if '/frame/design/flightlog/' in r.url else None)
+    return seen
+
+
+@case('H7', 'Flight log (Carnet de vol) on a computer', 'H', tags=('design', 'flightlog'), phone=False,
+      rule='frame/design/SPEC.md § 3 (flightlog: computers only, like aqua)')
+def h7(c):
+    seen = flightlog_requests(c)
+    for tone in ('day', 'night'):
+        c.open('fuel', docs=[['device/design.json', {'design': 'flightlog', 'tone': tone}, 'cache']])
+        h = c.js("() => ({ design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk') })")
+        c.ok(h['desk'], f'html.f-desk absent at {c.width} with a mouse', 'the frame marks a computer (INTEGRATION § 9.1)')
+        c.eq(h['design'], 'flightlog', what=f'design applied on a computer ({tone})')
+        r = c.js(CONTRAST_JS)
+        c.ge(round(r['ratio'], 2), 4.5, f'header name {r["fg"]} over {r["bg"]}', what=f'flightlog {tone}: contrast ratio')
+    c.ok(any(p.endswith('/brushed.webp') for p in seen), f'requests: {seen}', 'the brushed aluminium of the header and rail is drawn')
+    c.ok(any(p.endswith('/parchment.webp') for p in seen), f'requests: {seen}', 'the parchment of the page is drawn')
+    for target, tone in (('fuel', 'day'), ('fuel', 'night'), ('settings', 'day'), ('settings', 'night')):
+        c.open(target, docs=[['device/design.json', {'design': 'flightlog', 'tone': tone}, 'cache']])
+        c.ok(any(f'/flightlog/{tone}/{target}.webp' in p for p in seen), f'requests: {seen[-4:]}', f'the {target} panel ({tone}) is drawn')
+        ratio, what = panel_contrast(c)
+        c.ge(ratio, 4.5, f'{target} {tone}: {what}', what='contrast of page text over the panel (worst pixel)')
+    c.open('settings', docs=FLIGHTLOG)
+    c.ok(c.js(FL_OFFERED_JS), 'no "Carnet de vol" in the Design card', 'the flight log offered on a computer')
+
+
+@case('H8', 'Flight log (Carnet de vol) kept off a phone', 'H', tags=('design', 'flightlog'), screens=False, designs=('standard',),
+      rule='frame/design/SPEC.md § 3 (flightlog: nothing skeuomorphic on a phone)')
+def h8(c):
+    seen = flightlog_requests(c)
+    c.open('settings', docs=FLIGHTLOG)
+    h = c.js("() => ({ design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk'),"
+             " mirror: localStorage.getItem('sogFrame:design') })")
+    c.ok(not h['desk'], 'html.f-desk on a phone', 'no f-desk at 390 with touch')
+    c.eq(h['design'], 'standard', what='design applied on a phone with flightlog chosen')
+    c.ok('"flightlog"' in (h['mirror'] or ''), f'mirror {h["mirror"]}', "the device's choice (flightlog) is kept")
+    c.ok(not c.js(FL_OFFERED_JS), '"Carnet de vol" offered in the Design card', 'the flight log not offered on a phone')
+    c.go('fuel')
+    c.wait(6000)
+    c.eq(seen, [], what='requests for frame/design/flightlog/ on a phone')
 
 
 _FORM_JS = """() => { const h = document.documentElement, nav = document.querySelector('.f-nav');

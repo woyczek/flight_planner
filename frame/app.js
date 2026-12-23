@@ -2080,6 +2080,12 @@
       label: ['Aqua', 'Aqua', 'Aqua', 'Aqua'],
       textured: true,
       desktop: true
+    }, {
+      // ordinateur seulement, comme Aqua : couleurs de Cabinet, aluminium brossé, parchemin, panneaux du Carnet de vol V2 (frame/design/flightlog.css)
+      id: 'flightlog',
+      label: ['Carnet de vol', 'Flight log', 'Flugbuch', 'Cuaderno de vuelo'],
+      textured: true,
+      desktop: true
     }],
     TONES = ['auto', 'day', 'night'],
     DESIGN_MIRROR = 'sogFrame:design';

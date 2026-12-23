@@ -149,8 +149,9 @@
   --sog-radius-s: 3px
 }
 
-/* ---- cabinet : parchemin, encre, marine et laiton (V2 « Cabinet »), jour */
-[data-design="cabinet"] {
+/* ---- cabinet : parchemin, encre, marine et laiton (V2 « Cabinet »), jour ; flightlog (Carnet de vol, ordinateur seulement)
+   en prend les couleurs, sa matière est dans design/flightlog.css */
+:is([data-design="cabinet"], [data-design="flightlog"]) {
   color-scheme: light;
   --sog-bg: #efe3c4;
   --sog-surface: #fbf5e6;
@@ -584,7 +585,7 @@
     --sog-chart-grid: #2f363e;
     --sog-chart-bg: #1c2127
   }
-  [data-design="cabinet"][data-tone="night"] {
+  :is([data-design="cabinet"], [data-design="flightlog"])[data-tone="night"] {
     color-scheme: dark;
     --sog-bg: #121722;
     --sog-surface: #1c2230;
@@ -926,7 +927,7 @@
     --sog-chart-grid: #2f363e;
     --sog-chart-bg: #1c2127
   }
-  :root[data-design="cabinet"]:not([data-tone="day"]) {
+  :root:is([data-design="cabinet"], [data-design="flightlog"]):not([data-tone="day"]) {
     color-scheme: dark;
     --sog-bg: #121722;
     --sog-surface: #1c2230;

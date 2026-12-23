@@ -15,6 +15,7 @@ Module side: [INTEGRATION.md](INTEGRATION.md).
 | `frame/design/cupertino.css` | the rules of the `cupertino` design that tokens cannot carry (mock-up, pending decision), all behind `[data-design="cupertino"]` |
 | `frame/design/material.css` | the rules of the `material` design that tokens cannot carry (mock-up, pending decision), all behind `[data-design="material"]` |
 | `frame/design/aqua.css` | the matter of the `aqua` design (computers only): its skin tokens (gel buttons, glass cards, sunk fields, brushed header and rail) and its textures, all behind `html.f-desk[data-design="aqua"]`; no rule on a selector another design styles |
+| `frame/design/flightlog.css`, `frame/design/flightlog/` | the matter and the images of the `flightlog` design (computers only), built like Aqua's (§ 3; `flightlog/CREDITS.md`) |
 | `frame/design/aqua/` | Aqua's images: `brushed.webp` (header and rail), `day/<module>.webp` and `night/<module>.webp` (one panel per module); fetched only on a computer in Aqua, kept offline once seen; sources in [aqua/CREDITS.md](aqua/CREDITS.md) |
 | `frame/design/demo_metro.html` | the mock-up page of the four designs (`?design=metro` by default, `swiss`, `cupertino`, `material`): scenes (phone and screen, day and night) of the real frame markup and primitives; the file kept its name, the link is known |
 | `frame/frame.css` | the application's chrome (header, rail, bottom tab bar, view, notes, dialogs); imports the two files above, so a page that loads `frame.css` has everything |
@@ -120,6 +121,14 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
     (fuel, day), 14.1 (fuel, night), 5.0 (settings, day, muted text), 8.0 (settings, night).
   - Open: objects inside the modules (V2's notebooks, register sheet) — "to see later" (user), they are part of the interest of
     a skeuomorphic design; the dual view shows the main module's panel only.
+- **`flightlog`** (« Carnet de vol », **asked by the user** on 23 Dec 2026: « tu me remets le thème flightlog, à l'image
+  de aqua »; **computers only**, the same rule as Aqua): V2's aeronautical variant of Cabinet. Cabinet's colours, font and
+  square angles (tokens.css); its matter in `flightlog.css`: brushed aluminium header and rail with a brass rule, buttons
+  as aluminium plates (navy ink), the primary button navy with a brass rim, cards as notebook sheets with a brass rule, the
+  page in parchment (dark parchment at night). **One panel per module**, V2's « Carnet de vol » panels (light set by day,
+  navy set at night), the same module → theme map as Aqua, at 30 % by day, 55 % at night; the day parchment under a 72 %
+  veil of the page colour (bare, its grain gave 4.1 : 1 under the fuel title). Same guards as Aqua: `html.f-desk` only, left out of `designs()` elsewhere, the saved choice kept, not one
+  image fetched on a phone (tests H7, H8).
 - **Bottom tab bar** (phone, `frame/frame.css`; the frame draws the markup, `APP.tabs`, frame SPEC § 3.1). Markup:
   `nav.f-tabbar > ul > li > a[data-tab][data-landmark]` holding `span.f-tab-ico` (the line icon and the filled one, the
   stylesheet shows one) and `span.f-tab-lbl`; the selected tab has `aria-current="page"`. Default (`standard`, `cabinet`,

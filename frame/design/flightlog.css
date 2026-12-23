@@ -1,0 +1,206 @@
+/* V3 design — « Carnet de vol » (flightlog) : la matière d'un second design d'ordinateur, sur le modèle d'Aqua
+   (frame/design/SPEC.md § 3). Ses couleurs, sa police et ses rayons sont ceux de Cabinet (tokens.css) : en V2, le Carnet
+   de vol en était la déclinaison aéronautique. Ici, seulement : les jetons d'habillage (--sog-btn-*, --sog-card-*,
+   --sog-head-*, --sog-nav-* : plaques d'aluminium brossé, feuilles du carnet, filets laiton) et les textures, posées sur des
+   éléments qu'aucun autre design ne dessine (pseudo-éléments de l'en-tête et du rail, fond de la page). Tout est derrière
+   html.f-desk : hors ordinateur, le cadre pose standard (frame/app.js, applyDesign), aucune image n'est demandée. Écran
+   seulement. Pas d'url() dans un jeton d'habillage : --fl-panel est déclaré et lu dans cette feuille. */
+@media screen {
+  /* ---- jour */
+  html.f-desk[data-design="flightlog"] {
+    /* boutons : plaques d'aluminium brossé (V2 : plaques de titre), encre marine ; le principal : marine, filet laiton */
+    --sog-btn-bg: linear-gradient(#f2f3f1, #d9dcd8 50%, #cdd0cc 51%, #e4e6e2);
+    --sog-btn-ink: #18212e;
+    --sog-btn-border: 1px solid #4a4d4a;
+    --sog-btn-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #00000026, 0 1px 3px #28190a40;
+    --sog-btn-text-shadow: 0 1px 0 #ffffffb3;
+    --sog-btn-primary-bg: linear-gradient(#2c4a75, #1d3557 55%, #162a46);
+    --sog-btn-primary-border: #c9a24a;
+    --sog-btn-primary-text-shadow: 0 -1px 0 #00000059;
+    --sog-field-shadow: inset 0 1px 2px #3c28102e;
+    /* cartes : feuille du carnet, filet laiton, ombre portée chaude */
+    --sog-card-bg: linear-gradient(180deg, #fbf5e6f5, #f6eed8ee);
+    --sog-card-border: 1px solid #9c7a44;
+    --sog-card-shadow: inset 0 0 0 3px #ffffff59, 0 2px 6px #281e0a4d;
+    --sog-bar-bg: linear-gradient(180deg, #fbf5e6fa, #f1e7cdf5);
+    --sog-bar-radius: 0;
+    /* en-tête et rail : aluminium brossé (texture sur leur pseudo-élément), filet laiton */
+    --sog-head-bg: #c9ccc9;
+    --sog-head-border: 2px solid #c9a24a;
+    --sog-head-shadow: inset 0 1px 0 #fff, 0 3px 6px #28190a4d;
+    --sog-head-text-shadow: 0 1px 0 #ffffffb3;
+    --sog-nav-bg: transparent;
+    --sog-nav-border: 2px solid #c9a24a
+  }
+
+  /* ---- nuit (forcée) */
+  html.f-desk[data-design="flightlog"][data-tone="night"] {
+    --sog-btn-bg: linear-gradient(#3a4250, #2a313c 50%, #232a34 51%, #313946);
+    --sog-btn-ink: #efe6cf;
+    --sog-btn-border: 1px solid #0c1018;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff1f, 0 1px 3px #00000080;
+    --sog-btn-text-shadow: 0 -1px 0 #00000080;
+    --sog-btn-primary-bg: linear-gradient(#f7e7b0, #f3de98 55%, #d9c27a);
+    --sog-btn-primary-border: #8a6526;
+    --sog-btn-primary-text-shadow: 0 1px 0 #ffffff59;
+    --sog-field-shadow: inset 0 1px 3px #00000080;
+    --sog-card-bg: linear-gradient(180deg, #1c2230f5, #171c28ee);
+    --sog-card-border: 1px solid #7a6440;
+    --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
+    --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
+    --sog-head-bg: #2a303a;
+    --sog-head-border: 2px solid #8a6526;
+    --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
+    --sog-head-text-shadow: 0 -1px 0 #00000099;
+    --sog-nav-bg: transparent;
+    --sog-nav-border: 2px solid #8a6526
+  }
+
+  /* ---- textures : aluminium brossé de l'en-tête et du rail (leur pseudo-élément, sous leurs boutons) ; page en parchemin */
+  html.f-desk[data-design="flightlog"] :is(.f-head, .f-nav)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(#ffffff59, #ffffff00 50%, #0000001f), url("flightlog/brushed.webp") center/256px, var(--sog-head-bg)
+  }
+  html.f-desk[data-design="flightlog"] .f-nav::before {
+    background: linear-gradient(90deg, #ffffff40, #ffffff00 70%, #0000000f), url("flightlog/brushed.webp") center/256px, #cfd2cf
+  }
+  html.f-desk[data-design="flightlog"] body {
+    /* voile de la couleur de la page : le grain reste, l'encre garde 4,5 : 1 au pire pixel */
+    background-image: linear-gradient(#efe3c4b8, #efe3c4b8), url("flightlog/parchment.webp");
+    background-size: auto, 512px
+  }
+
+  /* ---- panneau de fond du module affiché (data-landmark) : une planche du carnet calée à droite, effacée vers la gauche où
+     se pose le texte ; seule l'image du module affiché est chargée (CREDITS.md) */
+  html.f-desk[data-design="flightlog"][data-landmark="fuel"] {
+    --fl-panel: url("flightlog/day/fuel.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="maps"] {
+    --fl-panel: url("flightlog/day/maps.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="report"] {
+    --fl-panel: url("flightlog/day/report.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="flightlog"] {
+    --fl-panel: url("flightlog/day/flightlog.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="website"] {
+    --fl-panel: url("flightlog/day/website.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="atmosphere"] {
+    --fl-panel: url("flightlog/day/atmosphere.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="settings"] {
+    --fl-panel: url("flightlog/day/settings.webp")
+  }
+  html.f-desk[data-design="flightlog"] body::before {
+    content: "";
+    position: fixed;
+    inset: var(--f-head-h) 0 0 0;
+    z-index: -2;
+    pointer-events: none;
+    background: var(--fl-panel, none) right center/cover no-repeat;
+    opacity: .3;
+    -webkit-mask-image: linear-gradient(90deg, #0000 0, #00000040 40%, #000 85%);
+    mask-image: linear-gradient(90deg, #0000 0, #00000040 40%, #000 85%)
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"] :is(.f-head, .f-nav)::before {
+    background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("flightlog/brushed.webp") center/256px, #2a303a;
+    background-blend-mode: normal, multiply, normal
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"] .f-nav::before {
+    background-color: #232831
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"] body {
+    background-image: url("flightlog/parchment-dark.webp");
+    background-size: 512px
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"] body::before {
+    opacity: .55
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="fuel"] {
+    --fl-panel: url("flightlog/night/fuel.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="maps"] {
+    --fl-panel: url("flightlog/night/maps.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="report"] {
+    --fl-panel: url("flightlog/night/report.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="flightlog"] {
+    --fl-panel: url("flightlog/night/flightlog.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="website"] {
+    --fl-panel: url("flightlog/night/website.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="atmosphere"] {
+    --fl-panel: url("flightlog/night/atmosphere.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="settings"] {
+    --fl-panel: url("flightlog/night/settings.webp")
+  }
+}
+
+/* ---- nuit demandée par le système (sauf html[data-tone="day"]) : mêmes valeurs que la nuit forcée */
+@media screen and (prefers-color-scheme: dark) {
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"]) {
+    --sog-btn-bg: linear-gradient(#3a4250, #2a313c 50%, #232a34 51%, #313946);
+    --sog-btn-ink: #efe6cf;
+    --sog-btn-border: 1px solid #0c1018;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff1f, 0 1px 3px #00000080;
+    --sog-btn-text-shadow: 0 -1px 0 #00000080;
+    --sog-btn-primary-bg: linear-gradient(#f7e7b0, #f3de98 55%, #d9c27a);
+    --sog-btn-primary-border: #8a6526;
+    --sog-btn-primary-text-shadow: 0 1px 0 #ffffff59;
+    --sog-field-shadow: inset 0 1px 3px #00000080;
+    --sog-card-bg: linear-gradient(180deg, #1c2230f5, #171c28ee);
+    --sog-card-border: 1px solid #7a6440;
+    --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
+    --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
+    --sog-head-bg: #2a303a;
+    --sog-head-border: 2px solid #8a6526;
+    --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
+    --sog-head-text-shadow: 0 -1px 0 #00000099;
+    --sog-nav-bg: transparent;
+    --sog-nav-border: 2px solid #8a6526
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"]) :is(.f-head, .f-nav)::before {
+    background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("flightlog/brushed.webp") center/256px, #2a303a;
+    background-blend-mode: normal, multiply, normal
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"]) .f-nav::before {
+    background-color: #232831
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"]) body {
+    background-image: url("flightlog/parchment-dark.webp");
+    background-size: 512px
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"]) body::before {
+    opacity: .55
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="fuel"] {
+    --fl-panel: url("flightlog/night/fuel.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="maps"] {
+    --fl-panel: url("flightlog/night/maps.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="report"] {
+    --fl-panel: url("flightlog/night/report.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="flightlog"] {
+    --fl-panel: url("flightlog/night/flightlog.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="website"] {
+    --fl-panel: url("flightlog/night/website.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="atmosphere"] {
+    --fl-panel: url("flightlog/night/atmosphere.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="settings"] {
+    --fl-panel: url("flightlog/night/settings.webp")
+  }
+}
