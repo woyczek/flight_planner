@@ -73,7 +73,7 @@ TOOLS = (
     'atomic_gestures.py build_world_weather.py chart_cache.py chart_catalogue.py chart_commit.py chart_keep.py chart_lock.py chart_original.py charts_delivery.py charts_queue.py charts_tracks.py charts_verdict.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
     'data_guard.py data_inventory.py data_sync.py defa_reference.py device_access.py device_forget.py dfs_proc.py ead_probe.py eaip_annexe15.py eaip_fr_package.py '
     'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py instance_mark.py iso9660.py '
-    'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_hosts.py net_relay.py nosim_dirs.py optional_libs.py outbound.py pair_texts.py '
+    'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_hosts.py net_relay.py network_reads.py nosim_dirs.py optional_libs.py outbound.py pair_texts.py '
     'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_pool.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
     'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py pkg_build.py pkg_fetch.py pkg_lock.py pkg_plan.py pkg_wheel.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
     'proc_fr_iac.py proc_geometry.py proc_html_cells.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
