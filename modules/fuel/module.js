@@ -3333,10 +3333,14 @@ function sigmetOf() {
   if (pts.length < 2) return {
     state: 'noroute'
   };
-  if (S.sigRes?.A !== A || S.sigRes.key !== key) S.sigRes = {
+  const firs = sigFirs(pts, key);
+  if (S.sigRes?.A !== A || S.sigRes.key !== key || S.sigRes.firs !== firs) S.sigRes = {
     A,
     key,
-    res: SR.classify(A.items, pts)
+    firs,
+    res: SR.classify(A.items, pts, {
+      firs
+    })
   };
   return {
     state: 'ok',
@@ -3348,6 +3352,27 @@ function sigmetOf() {
       fail: S.sigFail
     } : {})
   };
+}
+/** Les codes des FIR que la route traverse (aerodb.firsAlong), pour ne garder des SIGMET sans zone tracée que ceux de ces FIR ; null tant
+ *  que la base ne sait pas le dire, pendant la lecture, ou quand une partie de la route n'est dans aucune FIR connue (uncovered > 0 : la
+ *  liste peut être incomplète, on ne trie alors pas). Demandée une fois par route ; sa réponse redessine la carte. */
+function sigFirs(pts, key) {
+  const fn = S.ctx.aerodb?.firsAlong;
+  if (typeof fn !== 'function') return null;
+  if (S.sigFir?.key === key) return S.sigFir.codes;
+  S.sigFir = {
+    key,
+    codes: null
+  };
+  Promise.resolve().then(() => fn.call(S.ctx.aerodb, pts.slice(0, 500).map(p => ({
+    lat: p.lat,
+    lon: p.lon
+  })))).then(r => {
+    // des limites VATSIM dans la réponse : la page devrait citer leur licence ; tant qu'elle ne le fait pas, on ne trie pas avec elles
+    if (S.sigFir?.key !== key || !r?.ok || r.uncovered > 0 || r.vatsim) return;
+    S.sigFir.codes = (r.firs || []).map(f => String(f.code || '').toUpperCase()).filter(Boolean);
+    sigRender();
+  }).catch(() => {}); // une base qui ne répond pas : pas de tri par FIR, la carte reste celle d'avant
 }
 /** La carte « SIGMET » de l'étape Météo. */
 function sigRender() {

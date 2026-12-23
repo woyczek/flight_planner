@@ -1086,9 +1086,12 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   area is crossed and the hour fits but the altitude is outside by less than 4,000 ft (« au-dessus / au-dessous de votre niveau »), or
   the levels fit and the hour is outside the margin by less than 2 h (« avant / après votre passage »); `undrawn` — no area drawn
   (`areas` []). Everything else is ignored. A crossing is judged at its entry, middle and exit (the flight climbs or descends while
-  crossing): the best counts. aerodb gives no FIR a route crosses (only a centre's FIR, and the VATSIM boundaries as a raw file), so an
-  undrawn SIGMET cannot be matched to a crossed FIR: those valid during the flight (margin included) and overlapping the flight's
-  altitudes are folded in one line « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+  crossing): the best counts. An undrawn SIGMET is matched to the FIRs the route crosses when the base can
+  name them: `aerodb.firsAlong(points)` (awaited from AeroDB, 31c9401236; detected, asked once per route) → kept only if its `firId`
+  is one of the crossed FIRs' codes, folded in « n SIGMET sans zone tracée dans les FIR de la route ». Without that function, while it
+  answers, when part of the route is in no known FIR (`uncovered` > 0: the list may be incomplete) or when the answer rests on VATSIM
+  boundaries (their licence would have to be cited on the page: not done), no sorting by FIR: those valid during the flight (margin
+  included) and overlapping the flight's altitudes are folded in « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
 - **Shown**: one line per SIGMET sorted by entry distance — the hazard as a PHRASE of a closed table per couple (hazard class, qualifier), agreed with the noun and never an
   invariable adjective glued on (« Turbulence forte », « Givrage fort », « Ondes orographiques fortes », « Orages noyés dans la masse », « Orages obscurcis »,
   « Orages fréquents / isolés / occasionnels », « Ligne de grains »; MOD « modérée / modéré »; « … avec grêle » when the hazard says hail; never « sévère »); a couple

@@ -98,6 +98,12 @@ export const TX = {
   undrawn: ['{n} SIGMET sans zone tracée, valables pendant le vol', '{n} SIGMET without a drawn area, valid during the flight',
     '{n} SIGMET ohne gezeichnete Zone, gültig während des Fluges', '{n} SIGMET sin zona trazada, válidos durante el vuelo'
   ],
+  undrawnFir: ['{n} SIGMET sans zone tracée dans les FIR de la route', '{n} SIGMET without a drawn area in the route’s FIRs',
+    '{n} SIGMET ohne gezeichnete Zone in den FIR der Route', '{n} SIGMET sin zona trazada en las FIR de la ruta'
+  ],
+  undrawnFirHint: ['Zone non tracée : toute la FIR est à considérer.', 'No area drawn: consider the whole FIR.',
+    'Keine Zone gezeichnet: die gesamte FIR ist zu beachten.', 'Sin zona trazada: considere toda la FIR.'
+  ],
   undrawnHint: ['Zone non tracée : la FIR n’est pas comparée à la route.', 'No area drawn: the FIR is not compared with the route.',
     'Keine Zone gezeichnet: die FIR wird nicht mit der Route verglichen.', 'Sin zona trazada: la FIR no se compara con la ruta.'
   ],
@@ -238,14 +244,16 @@ function judge(s, altFt, whenS, marginS) {
 /** Voir l'en-tête. */
 export function classify(sigmets, points, {
   marginMin = SIGMET_MARGIN_MIN,
-  pieceNm = PIECE_NM
+  pieceNm = PIECE_NM,
+  firs = null // les codes des FIR que la route traverse (aerodb.firsAlong), ou null : inconnues, aucun tri par FIR
 } = {}) {
   const R = routeOf(points),
     marginS = marginMin * 60,
     out = {
       items: [],
       undrawn: [],
-      noLevel: false
+      noLevel: false,
+      byFir: !!firs // les SIGMET sans zone sont ceux des FIR traversées (sinon : tous ceux valables pendant le vol)
     };
   if (R.pts.length < 2) return out;
   const alts = R.pts.map(p => p.altFt).filter(x => x != null),
@@ -257,11 +265,11 @@ export function classify(sigmets, points, {
   out.noLevel = !alts.length;
   for (const s of sigmets || []) {
     if (!s) continue;
-    // sans zone tracée : valable pendant le vol (avec la marge) et aux niveaux du vol, la FIR n'étant pas retrouvée
+    // sans zone tracée : valable pendant le vol (avec la marge), aux niveaux du vol et, quand les FIR traversées sont connues, dans l'une d'elles
     if (!s.areas?.length) {
       const hours = s.fromS <= t1 + marginS && s.toS >= t0 - marginS,
         levels = lo == null || (s.baseFt == null || s.baseFt <= hi) && (s.topFt == null || s.topFt >= lo);
-      if (hours && levels) out.undrawn.push(s);
+      if (hours && levels && (!firs || firs.includes(String(s.firId || '').toUpperCase()))) out.undrawn.push(s);
       continue;
     }
     // les parties de la route dans la zone, d'un morceau à l'autre jointes (le même passage coupé aux jonctions)
@@ -411,10 +419,10 @@ export function cardHtml(h, st) {
       'data-sigundrawn': true
     },
     key: 'sigundrawn',
-    title: tt(TX.undrawn, {
+    title: tt(res.byFir ? TX.undrawnFir : TX.undrawn, {
       n: res.undrawn.length
     }),
-    body: `<p class="f-muted">${esc(tt(TX.undrawnHint))}</p>` + res.undrawn.map(s => itemHtml(h, {
+    body: `<p class="f-muted">${esc(tt(res.byFir ? TX.undrawnFirHint : TX.undrawnHint))}</p>` + res.undrawn.map(s => itemHtml(h, {
       s,
       fromNm: null
     }, 'undrawn')).join('')
