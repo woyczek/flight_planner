@@ -23846,5 +23846,9 @@ def k2317(c):
     # a real click: the device is cleared (this origin is the suite\'s alone), the page restarts
     c.tap('[data-card="reset"] [data-act="resetAll"]')
     c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window again')
+    c.js("window.zzBefore = 1")
     c.page.locator('[data-device-reset] [data-go]').click()
     c.until("localStorage.getItem('zzSentinel') === null", timeout=15000, what='the device is cleared')
+    # the page restarts: the case ends on the restarted page, loaded (a reload still in flight at the end kept the browser context from closing, I116)
+    c.page.wait_for_function("!window.zzBefore && document.readyState === 'complete'", timeout=20000)
+    c.wait(800)
