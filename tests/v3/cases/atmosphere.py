@@ -981,3 +981,67 @@ def e105(c):
     c.ok(r['fuel30'] == 0 and r['atmo30'] is not None and abs(r['atmo30']) < .1, f'{r}', 'below the tropopause nothing moves: -44.4 °C at 30 000 ft is ISA +0')
     c.ok(not r['isaC'], f'{r}', 'no second ISA: isaC is gone from winds.js and atmo.js')
 
+
+
+_K2575_NODE = r"""
+const { createWx } = await import('./modules/atmosphere/wx.js');
+const { fromRecord, fromText } = await import('./modules/atmosphere/flight.js');
+const T = k => '<' + k + '>';
+const wx = createWx({}, T, () => false);
+const dirty = 'Failed to fetch dynamically imported module: http://192.168.1.9:8000/modules/atmosphere/screen_layers.js?apikey=SECRET C:\\Users\\bob\\x.js';
+const own = [];
+try { fromRecord({}, 'x', 'DEUX POINTS'); } catch (e) { own.push(e); }
+try { await fromText('LFRS', { aerodb: { coords: async () => ({}) } }, { err: 'DEUX POINTS TEXTE', from: 'x' }); } catch (e) { own.push(e); }
+console.log(JSON.stringify({
+  foreign: [new Error(dirty), new TypeError('x'), 'just a string', null, { message: dirty }].map(e => wx.why(e)),
+  own: own.map(e => wx.why(e)),
+  known: [{ quota: true }, { status: 429 }, { reason: 'busy' }, { reason: 'http-503' }, { offline: true }, { unreachable: true }, { incomplete: true }].map(e => wx.why(e))
+}));
+"""
+
+
+@case('K2575', 'ALPHA 7 (BUGS, 23 Dec 2026, audit of the launcher): the Météo module\'s `wx.why` — the words of every failure shown on its screens — says a closed phrase for an error it does not know, never the text of the exception (an address, a module path, a key); the phrases of the module itself (a route of fewer than two points, no file) and the marks of the weather layer keep their words', 'K', static=True, tags=('launcher', 'atmosphere'),
+      rule='ALPHA 7 (the ergonomist, 22 Dec 2026): the layer gives the CODE, the screen has the WORDS, never a text of exception on a screen. modules/atmosphere/wx.js why() ended on `String(e?.message || e)`: a failed dynamic import, a refused fetch, a JSON.parse of a dropped file said its own text (address, path) on the status line and in a notification. Run in Node on the real wx.js and flight.js: skipped when Node is not here')
+def k2575(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the words were not run')
+        return
+    r = subprocess.run([node, '--input-type=module', '-e', _K2575_NODE], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:300]}
+    c.eq(out.get('foreign'), ['<whyOther>'] * 5, 'an error the module does not know says its closed phrase (whyOther), never its text', what='foreign')
+    c.eq(out.get('own'), ['DEUX POINTS', 'DEUX POINTS TEXTE'], 'the module\'s own phrases (marked say) are still said as they are', what='own')
+    c.eq(out.get('known'), ['<quotaDay>', '<quotaIp>', '<whyBusy>', '<whyHttp>', '<offline>', '<notReachable>', '<incomplete>'], 'the marks of the weather layer keep their words', what='known')
+
+
+@case('K2576', 'ALPHA 7 (BUGS, 23 Dec 2026): the Météo module\'s lazy sheet that cannot be loaded (a failed dynamic import) says « This panel could not be loaded. » in four languages, never the text of the import error; the text of the exception goes to the console', 'K', static=True, tags=('launcher', 'atmosphere'),
+      rule='ALPHA 7: modules/atmosphere/module.js, the rejection of `LAZY[name]()`, notified `String(e?.message || e)` (an import error carries the address or the path of the module). It notifies T(\'lazyFailed\'), a row of four texts, and the exception goes to console.warn')
+def k2576(c):
+    src = (ROOT / 'modules' / 'atmosphere' / 'module.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    i = src.index('LAZY[name]()')
+    j = src.index('\n    return null;', i)
+    block = src[i:j]
+    c.ok(not re.search(r'notify\([^)]*(?:\.message|String\()', block), block[-300:], 'the rejection of the lazy import does not notify the text of the exception (red before: String(e?.message || e))')
+    c.ok("notify(T('lazyFailed')" in block, block[-300:], 'it notifies the closed phrase lazyFailed')
+    c.ok('console.warn(e)' in block, block[-300:], 'and the exception goes to the console')
+    for lang in ('fr', 'en', 'de', 'es'):
+        t = tx('modules/atmosphere/texts.js', 'lazyFailed', lang)
+        c.ok(t and 'import' not in t.lower(), t, f'lazyFailed says a phrase in {lang}')
+    c.eq(len(set(tx('modules/atmosphere/texts.js', 'lazyFailed', l) for l in ('fr', 'en', 'de', 'es'))), 4, 'four different texts', what='four')
+
+
+@case('K2577', 'ALPHA 7 (BUGS, 23 Dec 2026): nothing in modules/atmosphere/*.js sends the text of an exception (`.message`, `String(e)`) to a notification or to a text of the screen — the only reads of a message are the tests of the quota mark and the module\'s own marked phrases (`say`)', 'K', static=True, tags=('launcher', 'atmosphere'),
+      rule='ALPHA 7: the guard of the whole module (the lines found by the audit of 23 Dec: module.js 314, wx.js 142, and the screens that call wx.why)')
+def k2577(c):
+    bad = []
+    for p in sorted((ROOT / 'modules' / 'atmosphere').glob('*.js')):
+        for n, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+            code = line.split('//')[0]
+            if re.search(r'String\((?:e|err|error|ex)\b', code) or re.search(r'\b(?:e|err|error|ex)\??\.message\b', code):
+                bad.append(f'{p.name}:{n}: {line.strip()}')
+    # the allowed reads: the quota mark's test (wx.js), the module's own phrase said by wx.why (say)
+    bad = [b for b in bad if 'limit exceeded' not in b and 'e.message : T(' not in b]
+    c.eq(bad, [], 'no text of exception reaches a screen from the module (red before: module.js:314, wx.js:142)', what='guard')

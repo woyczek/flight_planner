@@ -62,7 +62,9 @@ const pointsOf = list => A.unwrapLons(list.filter(p => Number.isFinite(+p?.lat) 
  *  null. err : le message d'une route de moins de deux points. */
 export function fromRecord(rec, from, err) {
   const pts = pointsOf(rec?.route?.points || []);
-  if (pts.length < 2) throw new Error(err);
+  if (pts.length < 2) throw Object.assign(new Error(err), {
+    say: true
+  });
   return {
     points: pts,
     levelFt: +rec.level?.ft || +rec.quote?.levelFt || 0,
@@ -106,7 +108,9 @@ export async function fromText(text, ctx, {
       else skipped.push(t.id);
     }
   }
-  if (pts.length < 2) throw new Error(err);
+  if (pts.length < 2) throw Object.assign(new Error(err), {
+    say: true
+  });
   // départ et arrivée au sol
   pts[0].alt_ft = 0;
   pts.at(-1).alt_ft = 0;

@@ -311,7 +311,9 @@ export async function mount(el, ctx) {
         else if (alive && S.view === VIEW_OF[name]) drawData();
       }, e => {
         delete lazyMods[name];
-        app.notify(String(e?.message || e), true);
+        // un échec d'import dit les mots du module, jamais le texte de l'exception (adresse, chemin) : celui-ci va à la console
+        console.warn(e);
+        app.notify(T('lazyFailed'), true);
       })
     };
     return null;
@@ -712,7 +714,9 @@ export async function mount(el, ctx) {
       return r.flight;
     }
     if (o.src === 'file') {
-      if (!o.file) throw new Error(T('errFile'));
+      if (!o.file) throw Object.assign(new Error(T('errFile')), {
+        say: true
+      });
       return fromRecord(JSON.parse(await o.file.text()), o.file.name, err);
     }
     const rec = await data.get(flightPath);
@@ -843,6 +847,7 @@ export async function mount(el, ctx) {
       } catch (e) {
         if (!stale() && !e?.stale) {
           S.gridRun = 'failed';
+          console.warn(e);
           S.gridWhy = wx.why(e);
           layersCard();
           app.notify(T('mapUnreachable', {

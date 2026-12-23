@@ -236,7 +236,10 @@ export function createCut(app) {
       if (r.weight) app.status();
       if (S.view === 'slice') app.drawData();
     } catch (e) {
-      if (!e?.stale) app.notify(app.wx.why(e), true);
+      if (!e?.stale) {
+        console.warn(e);
+        app.notify(app.wx.why(e), true);
+      }
     }
   }
   /** La tranche montrée : le sondage (température, point de rosée, atmosphère type, nuages, vents, niveaux du vol) et sa

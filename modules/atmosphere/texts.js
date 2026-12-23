@@ -447,6 +447,10 @@ export const TX = {
   whyHttp: ['le service a répondu HTTP {c}', 'the service answered HTTP {c}', 'der Dienst antwortete mit HTTP {c}',
     'el servicio respondió HTTP {c}'
   ],
+  lazyFailed: ['Ce volet n’a pas pu être chargé.', 'This panel could not be loaded.', 'Dieser Bereich konnte nicht geladen werden.',
+    'Este panel no se pudo cargar.'
+  ],
+  whyOther: ['erreur inattendue', 'unexpected error', 'unerwarteter Fehler', 'error inesperado'],
   notReachable: ['service non autorisé depuis cet appareil', 'service not allowed from this device',
     'Dienst von diesem Gerät aus nicht erlaubt',
     'servicio no permitido desde este dispositivo'

@@ -139,7 +139,9 @@ export function createWx(ctx, T, demo) {
   const why = e => e?.quota ? T('quotaDay') : e?.status === 429 || /limit exceeded/i.test(e?.message || '') ? T('quotaIp') :
     REASON[e?.reason] ? T(REASON[e.reason]) : http(e) ? T('whyHttp', {
       c: http(e)
-    }) : e?.offline ? T('offline') : e?.unreachable ? T('notReachable') : e?.incomplete ? T('incomplete') : String(e?.message || e);
+    }) : e?.offline ? T('offline') : e?.unreachable ? T('notReachable') : e?.incomplete ? T('incomplete') :
+    // le texte d'une erreur n'est dit que s'il est du module (say : ses phrases traduites) ; tout autre va à la console
+    e?.say ? e.message : T('whyOther');
 
   return {
     forecast,
