@@ -21188,7 +21188,7 @@ def k2005(c):
 
 
 @case('K2996', 'The legend of the VFR inks names no colour, in the four languages: one dot then its word (« ● voilure fixe ● hélicoptères ● départ »), since by night '
-      'the fixed wing is white', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, phone=False, langs4=False,
+      'the fixed wing is white', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, phone=False, langs4=False,
       rule='The ergonomist, 24 Dec 2026 (the night capture of K2605: « Noir : voilure fixe » under a WHITE dot): a legend does not name a colour the theme changes; '
            'three pairs dot + word, no colour name (x4). Red before: « noir : voilure fixe », « vert : hélicoptères », « violet : départ ».')
 def k2996(c):
