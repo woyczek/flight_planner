@@ -805,7 +805,7 @@ async function edOpen(s, mode, line = null, draft = null) {
       mode,
       step: 'cadre',
       base,
-      cadre: ED.cadreOf(base),
+      cadre: ED.IDENT.withAuthor(s, ED.cadreOf(base), mode), // IDENT : l'auteur prérempli depuis le trigramme (l'ergonome, 23/12)
       path: '',
       regIdx: -1,
       regId: '',
@@ -848,7 +848,7 @@ async function edOpen(s, mode, line = null, draft = null) {
     e: got.err
   }), 'warn');
   const base = mode === 'dup' ? ED.duplicate(got.doc) : mode === 'edit' && draft ? draft : got.doc,
-    cadre = ED.cadreOf(base);
+    cadre = ED.IDENT.withAuthor(s, ED.cadreOf(base), mode); // IDENT : l'auteur prérempli (une copie ; jamais « Modifier »)
   // audit 182 : rien n'est prérempli d'ailleurs que du fichier (sinon « Enregistrer » sans rien toucher l'écrirait) ; la série du
   // registre, quand le fichier n'en porte pas, n'est montrée qu'en indication dans le champ ; la famille de la ligne sert à la copie seule
   const regSeries = /^\d{1,5}$/.test(String(line.raw?.series ?? '')) ? String(line.raw.series) : '';

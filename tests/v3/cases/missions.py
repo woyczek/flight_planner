@@ -20422,3 +20422,37 @@ def n355(c):
     c.tap(f'{E} [data-edtheatre] [data-do=edthfix]')
     c.until(f"document.querySelector('{E} select[data-k=edth]')?.value === 'métropole' && !document.querySelector('{E} [data-edtheatre]')", what='the button sets the theatre')
     c.js(_REG_CLEAR)
+
+
+@case('N382', 'Missions › editor, the author of the Cadre: a new mission takes the trigram of the device (ABC), still editable; « Modifier » never '
+      'prefills it; without a trigram the field stays empty', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23/12 (answer 5 on lane D): « prérempli depuis le trigramme, modifiable ; sans trigramme, le champ reste vide » — '
+           'audit 182 keeps « Modifier » free of any prefill (saving without touching leaves the file identical)')
+def n382(c):
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    author = f"document.querySelector('{E} input[data-k=edauthor]')?.value"
+    unfold = lambda: (_tab(c, 'mission'), c.tap(f'{E} [data-steps] [data-step="cadre"]') if not c.count(f'{E} input[data-k=edauthor]') else None,
+                      c.until(f"!!document.querySelector('{E} input[data-k=edauthor]')", what='the author field'))
+    # without a trigram (first: a fresh browser holds no identity yet): a new mission, the field empty
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _ED_TEXTS)
+    c.open('missions', wait=False, app='company', trigram='')
+    c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='the Registry button')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.until(_REG_READ, timeout=20000, what='the registry read')
+    c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)
+    c.until(f"!!document.querySelector('{E} select[data-k=edfam]')", timeout=10000, what='a new mission on its Cadre')
+    unfold()
+    c.eq(c.js(author), '', 'no trigram: the author stays empty', what='no trigram')
+    c.js(_REG_CLEAR)
+    _ed_new(c, 'REG')
+    unfold()
+    c.eq(c.js(author), 'ABC', 'a new mission: the author is the trigram of the device', what='new')
+    c.page.fill(f'{E} input[data-k=edauthor]', 'Auteur Inventé')
+    c.eq(c.js(author), 'Auteur Inventé', 'and it stays editable', what='editable')
+    c.js(_REG_CLEAR)
+    _ed_open_edit(c)
+    c.eq(c.js(author), '', '« Modifier » a mission without author: nothing prefilled', what='modify')
+    c.js(_REG_CLEAR)

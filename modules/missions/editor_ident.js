@@ -15,6 +15,8 @@
 //     text) la tient à jour à la frappe (text est rendu tel quel : il s'emploie à la place d'une écriture déjà là) ; act(s, b, draw) : le bouton
 //     du théâtre.
 //   La ligne d'état se rafraîchit seule toutes les 30 s (« il y a n min »), tant qu'elle est à l'écran.
+//   withAuthor(s, cadre, mode) → le cadre, son auteur prérempli du trigramme de l'appareil (l'ergonome, 23/12 : modifiable ; sans trigramme
+//     lisible, vide) pour une mission neuve ou une copie, jamais pour « Modifier » (rien n'est prérempli d'ailleurs que du fichier, audit 182).
 
 import {
   EDTX
@@ -99,6 +101,13 @@ function endOfDiv(html, from) {
   return -1;
 }
 
+/** L'auteur prérempli (voir l'en-tête). */
+export function withAuthor(s, cadre, mode) {
+  const tri = String(s?.ctx?.identity?.trigram ?? '').trim().toUpperCase();
+  if (mode !== 'edit' && cadre && !cadre.author && /^[A-Z]{3}$/.test(tri)) cadre.author = tri;
+  return cadre;
+}
+
 /** Le Cadre complété (voir l'en-tête). `html` est celui d'editor_view.js (edCadreHtml) ; ce qui manque s'y insère sans en retirer rien, la
  *  seule retouche étant l'identifiant : sa liste de lettres d'équipe, et sa longueur permise (le format est « T-086 » puis une lettre). */
 export function cadre(s, html) {
@@ -113,10 +122,8 @@ export function cadre(s, html) {
   const bad = theatreMismatch(c),
     hint = bad ? `<p class="f-muted ms-edtheatre" data-edtheatre>${esc(s.tt(EDTX.thWrong, bad))} <button type="button" data-do="edthfix" data-w="${esc(
       bad.w)}">${esc(s.tt(EDTX.thFix, bad))}</button></p>` : '';
-  const authorHint = String(s.ctx?.identity?.trigram || '').toUpperCase(),
-    field = (k, label, input) => `<label class="f-field"><span>${esc(tt(label))}</span>${input}</label>`,
-    row = `<div class="f-row" data-edident>${field('edauthor', 'idAuthor', `<input data-k="edauthor" value="${esc(c.author)}" maxlength="80" autocomplete="off"${
-      authorHint ? ` placeholder="${esc(authorHint)}"` : ''}>`)}${field('eddate', 'idDate', `<input data-k="eddate" type="date" value="${esc(c.date)}">`)}</div>`,
+  const field = (k, label, input) => `<label class="f-field"><span>${esc(tt(label))}</span>${input}</label>`,
+    row = `<div class="f-row" data-edident>${field('edauthor', 'idAuthor', `<input data-k="edauthor" value="${esc(c.author)}" maxlength="80" autocomplete="off">`)}${field('eddate', 'idDate', `<input data-k="eddate" type="date" value="${esc(c.date)}">`)}</div>`,
     at = out.indexOf('<div class="f-row ms-cadrepair">'),
     end = at < 0 ? -1 : endOfDiv(out, at);
   // sous la ligne du théâtre (le Cadre d'une liaison n'en a pas : tout au bout)
