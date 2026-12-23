@@ -18502,3 +18502,83 @@ def k2500(c):
     finally:
         shutil.rmtree(td, ignore_errors=True)
 
+
+def _k2501_launcher(c, st):
+    """A fake launcher of a workstation whose base is BUILDING (the job of the base started elsewhere — the first start, the Map — and found running at the
+    opening: GET regen/job without id answers it): it runs while st['hold'] is true, then ends done; route/compute answers st['answer']. Nothing of the
+    network, no real launcher."""
+    import urllib.parse
+    job = lambda state: {'id': 'j1', 'state': state, 'set': 'base', 'verb': 'update', 'args': {'zones': ['fr']}, 'step': 'x', 'done': 0 if state == 'running' else 1,
+                         'total': 1, 'unit': 'zones', 'started': 1, **({'result': {'ok': True}} if state == 'done' else {})}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        j = lambda b: route.fulfill(status=200, content_type='application/json', body=json.dumps(b))
+        q = urllib.parse.parse_qs(u.query or '')
+        if u.path.endswith('/__setup/status'):
+            return j(_LAUNCHER_STATUS)   # `data: false`: the documents of the device stay those of the bench (with `data: true` the store reads them from this fake launcher, which has none)
+        if u.path.endswith('/regen/verbs'):
+            return j({'verbs': ['base/update', 'route/compute']})
+        if u.path.endswith('/regen/job') and req.method == 'POST':
+            body = json.loads(req.post_data or '{}')
+            if body.get('set') == 'route':
+                st['posts'].append(body)
+                return j({'job': 'r%d' % len(st['posts'])})
+            return j({'job': 'n1'})
+        if u.path.endswith('/regen/job'):
+            i = (q.get('id') or [''])[0]
+            if i.startswith('r') and i[1:].isdigit():
+                return j({'id': i, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': st['answer']})
+            if i == 'n1':
+                return j({'id': 'n1', 'state': 'done', 'done': 1, 'total': 1, 'unit': 'zones', 'result': {'ok': True}})
+            return j(job('running' if st['hold'] else 'done'))
+        j({})   # anything else answers empty, as the launcher of the other cases of Fuel does (_route_launcher): a 404 there loses the sheet of the device on the bench
+    c.context.route(re.compile(r'/__setup/'), handler)
+
+
+@case('K2501', 'Fuel, the step Route on a workstation whose base is BUILDING (LFXC → LFXD): « Auto », « Calculer A → B » and « Contrôler » are off under the block « Base aéronautique en '
+      'construction… »; the base is published and the job ends while the screen is open — the three buttons light again by themselves, and « Calculer » computes (no reload, no touch)',
+      'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7, its case (a) (the relay, 23 Dec 2026: « une vraie construction de banc »): the build is followed by AeroDB's block (base_absent.js adopt → finish → "
+           "aerodb:basestate), the base read again from the store — never the stub of baseAbsent nor an event dispatched by the case (K2465 did both)")
+def k2501(c):
+    st = {'hold': True, 'posts': [], 'answer': {'ok': True, 'alternatives': [_alt(1, 'Via UN10', 'LFXC LUGEN UN10 LFXD', 80, 50, [_seg('LFXC', 'LUGEN'), _seg('LUGEN', 'LFXD')], sid=False)],
+                                                 'segments': [], 'issues': [], 'message': '', 'fra': None, 'rad': {'title': 'RAD test', 'start': '2026-10-29'}, 'gaps': []}}
+    _k2501_launcher(c, st)
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': 5000}}
+    # the usual aerodrome names the country that builds (fr), as at the first start (K2472)
+    c.open('fuel', docs=[['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']], identity={'home': 'LFRN'})
+    to_step(c, 1)
+    OFF = f"""() => ['rauto', 'rcompute', 'rcheck'].map(k => document.querySelector('{FUEL} [data-do="' + k + '"]')?.getAttribute('aria-disabled') === 'true')"""
+    c.until(f"!!document.querySelector('{FUEL} [data-nobase] [data-state=building]')", timeout=15000, what='the block follows the build')
+    c.eq(c.js(OFF), [True, True, True], 'while the base builds: the three buttons off', what='off')
+    c.js(f"document.querySelector('{FUEL} [data-nobase]')?.scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2501_en_construction_{c.width}.png')
+    # the build publishes the base (the documents the launcher writes, read by the store), then its job ends
+    from lib import _SEED_JS
+    base = aero_docs(extra={'aerodromes': _K2476_AD})
+    c.page.evaluate(_SEED_JS, base)
+    # ... and says so as the store of another tab does (frame_data.js: the copies of these paths kept in memory forgotten, the paths changed)
+    c.js("(paths) => { const b = new BroadcastChannel('sog-frame-docmem'); for (const k of paths) b.postMessage({ k }); return true }", [d[0] for d in base])
+    c.wait(300)   # the copies forgotten BEFORE the paths are said changed (two channels: their order is not kept between them)
+    c.js("(paths) => { new BroadcastChannel('sog-frame-data').postMessage({ paths }); return true }", [d[0] for d in base])
+    st['hold'] = False
+    c.until(f"""() => ['rauto', 'rcompute', 'rcheck'].every(k => document.querySelector('{FUEL} [data-do="' + k + '"]')?.getAttribute('aria-disabled') !== 'true')""",
+            timeout=20000, what='the three buttons lit again by themselves', diag=OFF)
+    c.until(f"!document.querySelector('{FUEL} [data-nobase] [data-state=building]')", timeout=15000, what='the job ended: the block no longer says « en construction »')
+    c.wait(800)
+    said = c.js(f"(b => b && b.offsetParent ? b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '')(document.querySelector('{FUEL} [data-nobase]'))")
+    c.js(f"document.querySelector('{FUEL} .fu-step[data-s=\"1\"]')?.scrollIntoView({{block: 'start'}})")
+    c.shot(f'K2501_fin_construction_{c.width}.png')
+    c.eq(c.js(f"document.querySelector('{FUEL}').textContent.match(/Pas de devis[^.]*\\./)?.[0] || ''"), '', 'the aircraft sheet is still read (no « Pas de devis : pas de fiche pour ZZ01. »)', what='sheet')
+    c.ok('pas abouti' not in said and 'pas encore construite' not in said, said, 'the end of the build is never said as a failure nor as « pas encore construite »', what='block')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-alt]').length >= 1", timeout=10000, what='« Calculer » computes: the route listed')
+    c.ok(any((p.get('args') or {}).get('action') == 'compute' for p in st['posts']), [(p.get('args') or {}).get('action') for p in st['posts']], 'the computation asked to the launcher', what='posts')
+    c.js(f"document.querySelector('{FUEL} [data-alt]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2501_base_construite_{c.width}.png')
+    c.check_errors()
+
