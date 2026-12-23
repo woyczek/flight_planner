@@ -5207,7 +5207,11 @@ def k6zz(c):
       rule='the ergonomist, 22 Dec 2026 (ALPHA 7): « le lanceur rend un code de liste fermée, jamais un texte libre ; aucune chaîne d\'exception ne sort du lanceur vers un écran ou une réponse /__setup/ : elle va au Journal du lanceur »')
 def k2445(c):
     RJ, BS, AF, DS = _mods()
-    saved = AF.enr51_pages
+    saved = (AF.enr51_pages, AF.get)
+
+    def refuse(url, *a, **k):      # the other sources of France (openAIP: s3.openaip.net) are called by « Construire ce pays » as well: nothing real is reached (23 Dec 2026: the guard of the bench refuses a real attempt)
+        raise OSError('simulated: the real network is never reached')
+    AF.get = refuse
     raw = re.compile(r'urlopen|WinError|Errno|Traceback|getaddrinfo|\\\\Users|C:\\\\', re.I)
     seen = {}
     try:
@@ -5224,7 +5228,7 @@ def k2445(c):
             m = raw.search(shown)
             seen[what] = ({k: entry.get(k) for k in ('state', 'error', 'offline', 'host')}, m and shown[max(0, m.start() - 60):m.end() + 40] or False, 'message' in entry)
     finally:
-        AF.enr51_pages = saved
+        AF.enr51_pages, AF.get = saved
     host = BS.host_of('enr51')
     c.ok(host == 'www.sia.aviation-civile.gouv.fr', host, 'the site comes from the table of the hosts')
     c.eq(seen, {'refused': ({'state': 'failed', 'error': 'network', 'offline': None, 'host': host}, False, False),
