@@ -13230,6 +13230,49 @@ def k2868(c):
     c.check_errors()
 
 
+@case('K2797', 'TOC and TOD labels carry « ≈ » while the vertical path is estimated (standard or aircraft rates), on the map and on the profile; none once Fuel\'s path is there', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='the user, 23 Dec 2026: « oui pour « TOC ≈ 62 NM » »: while the vertical path is ESTIMATED (SOG-0006, SPEC 8.2: the aircraft\'s rates or the standard rates: planSource other than path), the labels TOC / TOD say « ≈ » before the distance on the profile (« TOC ≈ 62 NM », U+202F after the sign) and after the name on the map (« TOC ≈ », no distance there); from Fuel\'s path (planSource path) none. One decision: MapsProfile.planEstimated')
+def k2797(c):
+    def put(g, dt):
+        c.js("""async ([f, dt]) => { const S = window.__mp.S, p = 'pilot/ABC/current_flight.json'; f.updated_at = new Date(Date.now() + dt).toISOString(); await S.ctx.data.put(p, f); return true }""", [g, dt])
+    f = _awy_flight()
+    f['level'] = {'ft': 8000}
+    f.pop('profile', None)
+    c.open('maps', docs=fdocs(f), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.plan)", timeout=15000, what='the estimated path')
+    c.wait(1200)
+    L = "() => ({ src: window.__mp.S.prof.planSource, cut: (document.querySelector('canvas.mp-pc')?.dataset.toc || '').split('|').filter(Boolean), map: window.__mp.S.planNames || [] })"
+    r = c.js(L)
+    c.eq(r['src'], 'default', 'a level and nothing else: the standard rates', what=str(r))
+    c.ok(len(r['cut']) == 2 and all(re.fullmatch(r'TO[CD] ≈\u202f\d+ NM', t) for t in r['cut']), str(r), 'standard rates: « TOC ≈ 62 NM » and « TOD ≈ n NM » on the profile (U+202F after the sign)')
+    c.eq(r['map'], ['TOC ≈', 'TOD ≈'], 'and « ≈ » after the names on the map', what=str(r))
+    c.shot(f'K2797_approx_{c.width}.png')
+    # the aircraft\'s rates: estimated as well
+    h = _awy_flight()
+    h['level'] = {'ft': 8000}
+    h['profile'] = {'climbFpm': 700, 'climbKt': 100, 'descentFpm': 600, 'descentKt': 110}
+    put(h, 1000)
+    c.until("() => window.__mp.S.prof?.planSource === 'rates'", timeout=15000, what='the aircraft rates')
+    c.wait(1200)
+    r = c.js(L)
+    c.ok(len(r['cut']) == 2 and all('≈' in t for t in r['cut']) and r['map'] == ['TOC ≈', 'TOD ≈'], str(r), 'the aircraft\'s rates are estimated too: « ≈ » on both')
+    # Fuel\'s path: 20 NM and 150 NM, no sign
+    T = c.js("() => Math.round(window.__mp.S.prof.total / 1852)")
+    g = _awy_flight()
+    g['profile'] = {'path': [{'nm': 0, 'ft': 0}, {'nm': 20, 'ft': 8000}, {'nm': 150, 'ft': 8000}, {'nm': T, 'ft': 0}],
+                    'marks': [{'kind': 'toc', 'nm': 20, 'ft': 8000}, {'kind': 'tod', 'nm': 150, 'ft': 8000}]}
+    g['by'] = 'fuel'
+    put(g, 2000)
+    c.until("() => window.__mp.S.prof?.planSource === 'path'", timeout=15000, what='Fuel\'s path')
+    c.wait(1200)
+    r = c.js(L)
+    c.eq([r['cut'], r['map']], [['TOC 20 NM', 'TOD 150 NM'], ['TOC', 'TOD']], 'Fuel\'s path: no « ≈ », on the profile or on the map', what=str(r))
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

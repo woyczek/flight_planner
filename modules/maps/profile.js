@@ -526,7 +526,13 @@
     return best;
   }
 
+  /** La trajectoire verticale de la coupe est-elle ESTIMÉE (SOG-0006) ? Vrai pour toute source autre que le chemin du devis de Carburant ('path') :
+   *  les taux de la fiche de l'appareil ('rates') ou les taux standard ('default') ; faux sans trajectoire. L'UNE décision : les étiquettes TOC / TOD
+   *  de la carte et de la coupe y mettent « ≈ » (la phrase sous la coupe, elle, ne dit que les taux standard). */
+  const planEstimated = prof => !!prof?.plan && prof.planSource !== 'path';
+
   window.MapsProfile = {
+    planEstimated,
     build,
     draw,
     xOf,

@@ -1308,7 +1308,10 @@ relative to the ground are raised by the terrain of each sample.
   aircraft's `climbFpm / climbKt / descentFpm / descentKt`), `default` (1,000 ft/min at 140 kt up, 800 ft/min at 160 kt down).
   **What is missing is said** in the sheet's notes: without a level, « Vertical path not drawn: no cruise level » with a button to
   Fuel; on the standard rates, « Vertical path estimated: climb and descent at standard rates (the aircraft's performance is not
-  read from Fuel) ». A write of the record that changes only fuel's rates, `tocNm` or `todNm` redraws the profile (they are part of
+  read from Fuel) ». **TOC and TOD say when they are estimated** (the user, 23 Dec 2026): while `prof.planSource` is not `path`
+  (`MapsProfile.planEstimated(prof)`, the one decision) the labels carry « ≈ » — « TOC ≈ 62 NM » on the profile (U+202F after the sign),
+  « TOC ≈ » on the map, which writes no distance there; from fuel's path none (case K2797). The sentence above still speaks only of
+  the standard rates: the aircraft's rates (`rates`) are estimated too and have no sentence. A write of the record that changes only fuel's rates, `tocNm` or `todNm` redraws the profile (they are part of
   the route's signature, `sigOf`): the profile used to keep the path of the previous performance.
 - **Transitions, one list for the profile and the map.** `plan.steps` [{ s, alt, kind }]: each point where the regime changes — the
   end of a climb or descent (`reach`, the altitude reached), the start of the next (`leave`). On fuel's path they are its

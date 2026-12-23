@@ -271,6 +271,7 @@ export function drawProfile() {
   S.lgFixes = g.fixes > 0; // la légende ne dit que ce qui est dessiné
   setData(S.pc, 'axis', g.axisOk ? '1' : '0');
   setData(S.pc, 'marks', String(g.marks));
+  setData(S.pc, 'toc', g.drawn?.tocTexts?.join('|') || ''); // les étiquettes TOC / TOD écrites sur la coupe (les cas)
   // la fenêtre au centième de NM, comme la coupe (deux arrondis différents d'une même fenêtre ne se comparent pas)
   setData(S.pc, 'window', `${(g.w0 / FT_NM).toFixed(2)},${(g.w1 / FT_NM).toFixed(2)}`);
   setData(S.pc, 'scale', `${g.bottom},${g.top}`);

@@ -152,7 +152,7 @@ the profile.
 
 **Climb and descent.** The purple diamonds mark the top of climb (TOC) and the top of descent (TOD), on the map as on
 the profile. They come from the Fuel calculation; without it, the map estimates them with common rates of climb and
-descent. When room is short, the map writes the aerodrome’s name first, then the runway numbers, the beacons, the
+descent, and then write « ≈ » after TOC / TOD (« TOC ≈ 62 NM »). When room is short, the map writes the aerodrome’s name first, then the runway numbers, the beacons, the
 procedures, the route (names, times, TOC / TOD), then the rest; an estimated time or the name of TOC / TOD slides
 along the route before it gives up (the diamond stays).
 

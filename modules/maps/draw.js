@@ -1213,14 +1213,18 @@ function planMarks(ctx, toC) {
   if (!pr?.plan) return null;
   ctx.save();
   ctx.font = '700 11px Arial,sans-serif';
-  const out = [];
+  const out = [],
+    est = MapsProfile.planEstimated(
+      pr); // trajectoire estimée (taux de l'aéronef ou standard) : « TOC ≈ », calculée par Carburant : « TOC »
   // TOC, TOD, puis les transitions intermédiaires (le niveau atteint pour nom, rien pour le début d'un palier) : SOG-0008
   const marks = [
-    [pr.plan.toc, 'TOC', 'toc'],
-    [pr.plan.tod, 'TOD', 'tod'], ...(pr.plan.steps || []).map((m, i) => [m, m.kind === 'reach' ? level(m.alt) : '', `step:${i}`])
+    [pr.plan.toc, est ? 'TOC ≈' : 'TOC', 'toc'],
+    [pr.plan.tod, est ? 'TOD ≈' : 'TOD', 'tod'], ...(pr.plan.steps || []).map((m, i) => [m, m.kind === 'reach' ? level(m.alt) : '',
+      `step:${i}`
+    ])
   ];
   for (const [m, name, id] of marks) {
-    if (!m || (name === 'TOD' && pr.plan.toc && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
+    if (!m || (name.startsWith('TOD') && pr.plan.toc && Math.abs(pr.plan.tod.s - pr.plan.toc.s) < pr.total * .005)) continue;
     const at = s => {
         const g = MapsProfile.posAt(pr, s);
         return toC(g.lat, g.lon);
@@ -1255,7 +1259,9 @@ function drawPlanOnMap(ctx, toC, planned = []) {
   ctx.font = '700 11px Arial,sans-serif';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  for (const m of planMarks(ctx, toC) || []) {
+  const marks = planMarks(ctx, toC) || [];
+  S.planNames = marks.filter(m => !m.step).map(m => m.name); // les noms de TOC / TOD écrits sur la carte (les cas)
+  for (const m of marks) {
     const q = m.q,
       r = planned.find(p => p.id === m.id)?.r,
       k = m.step ? 4.5 : 7; // un losange creux, plus petit, pour une transition intermédiaire

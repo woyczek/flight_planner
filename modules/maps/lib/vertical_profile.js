@@ -1130,6 +1130,7 @@
     // plan de vol : trajectoire prévue (violet), TOC / TOD, niveaux des paliers
     const plan = data.plan;
     let tocShown = false;
+    const tocTexts = []; // les étiquettes TOC / TOD écrites (les cas les lisent)
     if (plan) {
       const col = '#6a1b9a';
       ctx.strokeStyle = col;
@@ -1173,7 +1174,7 @@
         ctx.lineTo(x - 4 * scale, y);
         ctx.closePath();
         ctx.fill();
-        const t = `${name} ${(m.s / NM).toFixed(0)} NM`,
+        const t = `${name} ${window.MapsProfile?.planEstimated?.(data) ? '≈\u202f' : ''}${(m.s / NM).toFixed(0)} NM`, // « TOC ≈ 62 NM » tant que la trajectoire est estimée (profile.js planEstimated)
           w = ctx.measureText(t).width + 6 * scale,
           lx = Math.min(W - padR - w / 2, Math.max(padL + w / 2, x)), // près du bord de la fenêtre, le libellé reste dans le cadre
           r = {
@@ -1195,6 +1196,7 @@
         ctx.fillStyle = col;
         ctx.font = `bold ${f}px Arial, sans-serif`;
         ctx.fillText(t, lx, (r.y0 + r.y1) / 2);
+        tocTexts.push(t);
         ctx.font = `${f}px Arial, sans-serif`;
       }
       // transitions intermédiaires (fin et début des montées et descentes aux paliers) : petits losanges creux, les mêmes que sur la carte ;
@@ -1295,6 +1297,7 @@
       drawn: { // V3 maps : ce que la coupe a dessiné (la légende de la feuille le lit, jamais un texte fixe)
         plan: !!data.plan,
         tocTod: tocShown,
+        tocTexts,
         zones: [...drawnZones],
         marks: placed.length,
         obstacles: obs.length

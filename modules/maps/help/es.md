@@ -158,7 +158,7 @@ giro de la ruta también se marcan en el perfil.
 
 **Ascenso y descenso.** Los rombos violetas marcan el final del ascenso (TOC) y el inicio del descenso (TOD), tanto en
 el mapa como en el perfil. Vienen del cálculo de Combustible; sin él, el mapa los estima con regímenes de ascenso y de
-descenso habituales. Cuando falta sitio, el mapa escribe primero el nombre del aeródromo, luego los números de pista,
+descenso habituales, y escribe entonces « ≈ » tras TOC / TOD (« TOC ≈ 62 NM »). Cuando falta sitio, el mapa escribe primero el nombre del aeródromo, luego los números de pista,
 las radioayudas, los procedimientos, la ruta (nombres, horas, TOC / TOD) y por último lo demás; una hora estimada o el
 nombre de TOC / TOD se desliza a lo largo de la ruta antes de callarse (el rombo queda).
 
