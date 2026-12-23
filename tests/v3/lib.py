@@ -995,6 +995,89 @@ def attempts_known():
     return callable(getattr(NG, 'attempts', None))
 
 
+CLOSE_CAP_S = 30           # the most a run waits for the end of its browser context (23 Dec 2026: K2317 ended on a reload still asking its files, and ctx.close() never came back)
+_BROWSER_NAME = re.compile(r'chrome|chromium|headless_shell|msedge', re.I)
+
+
+def _processes():
+    """[(pid, parent pid, image name)] of every process of the machine, without a library (ctypes on Windows, `ps` elsewhere); [] when it cannot be read."""
+    out = []
+    try:
+        if os.name == 'nt':
+            import ctypes
+            from ctypes import wintypes
+
+            class ENTRY(ctypes.Structure):
+                _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD), ('th32DefaultHeapID', ctypes.c_size_t),
+                            ('th32ModuleID', wintypes.DWORD), ('cntThreads', wintypes.DWORD), ('th32ParentProcessID', wintypes.DWORD), ('pcPriClassBase', wintypes.LONG),
+                            ('dwFlags', wintypes.DWORD), ('szExeFile', ctypes.c_char * 260)]
+            k = ctypes.windll.kernel32
+            k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+            snap = k.CreateToolhelp32Snapshot(0x2, 0)
+            e = ENTRY()
+            e.dwSize = ctypes.sizeof(ENTRY)
+            ok = k.Process32First(snap, ctypes.byref(e))
+            while ok:
+                out.append((e.th32ProcessID, e.th32ParentProcessID, e.szExeFile.decode('mbcs', 'replace')))
+                ok = k.Process32Next(snap, ctypes.byref(e))
+            k.CloseHandle(snap)
+        else:
+            import subprocess
+            for ln in subprocess.run(['ps', '-e', '-o', 'pid=,ppid=,comm='], capture_output=True, text=True).stdout.splitlines():
+                parts = ln.split(None, 2)
+                if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                    out.append((int(parts[0]), int(parts[1]), parts[2]))
+    except Exception:  # noqa: BLE001 - nothing to kill is better than a watchdog that fails
+        return []
+    return out
+
+
+def kill_browsers_below(pid):
+    """Kills the browser processes (Chromium and its helpers) that descend from `pid`, and only those: the driver of Playwright and this process stay.  Returns how many.
+    The calls that wait on the browser (a context closing, a page) then end with « Target … closed » at once, and the worker goes on with a fresh browser."""
+    procs = _processes()
+    kids = {}
+    for p, pp, name in procs:
+        kids.setdefault(pp, []).append((p, name))
+    todo, below, seen = [pid], [], {pid}
+    while todo:
+        for p, name in kids.get(todo.pop(), []):
+            if p not in seen:
+                seen.add(p)
+                todo.append(p)
+                below.append((p, name))
+    n = 0
+    for p, name in below:
+        if _BROWSER_NAME.search(name):
+            try:
+                os.kill(p, 9 if os.name != 'nt' else 15)
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
+def close_context(ctx, cap):
+    """ctx.close() under a ceiling: after `cap` seconds a timer kills the browser of this process, which frees the call. Returns '' when it closed in time, else a sentence for the report."""
+    import threading
+    fired = []
+
+    def fire():
+        fired.append(kill_browsers_below(os.getpid()))
+    t = threading.Timer(cap, fire)
+    t.daemon = True
+    t.start()
+    try:
+        ctx.close()
+    except Exception:  # noqa: BLE001 - a context that cannot close is not the verdict of the case
+        pass
+    finally:
+        t.cancel()
+    if fired:
+        return f'the browser context did not close within {cap:g} s (a request or a reload still in flight at the end of the case): the browser was closed by force ({fired[0]} process(es))'
+    return ''
+
+
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """One run, then G2: a run that TRIED to reach a real host fails, even if the case swallowed the exception (the guard refused it, nothing left the computer)."""
     _attempts(clear=True)
@@ -1069,10 +1152,12 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
         shot = c.shot(name)
         if shot:
             res['shot'] = shot
-    try:
-        ctx.close()
-    except Exception:
-        pass
+    stuck = close_context(ctx, getattr(c, 'close_cap', CLOSE_CAP_S))
+    if stuck:                                  # a close that hangs is said, never a freeze: the case ran to its end, so a green turns ERROR, a red keeps its verdict and says it too
+        res['browser_lost'] = True             # the worker gives the next run a fresh browser (worker_run)
+        res['close_hung'] = stuck
+        if res['status'] == 'PASS':
+            res.update(status='ERROR', measured=stuck, expected='the browser context closes at the end of the case', rule='')
     res['secs'] = round(time.time() - t0, 1)
     return res
 
@@ -1144,6 +1229,8 @@ def _run_or_crash(job):
 def worker_run(job):
     case_id, width, design, lang, tone = job
     res, crash = _run_or_crash(job)
+    if res and res.get('browser_lost'):          # the context did not close and its browser was killed (close_context): the next run starts on a fresh one
+        _relaunch()
     if crash:
         _relaunch()
         res, again = _run_or_crash(job)

@@ -2511,6 +2511,60 @@ def i113(c):
         else:
             sys.modules['net_guard'] = kept
 
+_CLOSE_SCRIPT = r"""
+import sys, json, time
+sys.path.insert(0, sys.argv[1])
+import lib
+from playwright.sync_api import sync_playwright
+mode = sys.argv[2]
+@lib.case('ZZ1', 'ends on a call that never returns', 'I', phone=False, screens=True)
+def zz1(c):
+    c.page.goto('about:blank')
+    if mode == 'hang':
+        page = c.page
+        c.context.close = lambda: page.wait_for_event('download', timeout=0)   # a call that waits on the browser and never ends by itself
+        c.close_cap = 3
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=lib.CHROME, args=['--no-sandbox'])
+    t = time.time()
+    r = lib.run_one(b, 'http://127.0.0.1:1', 'ZZ1', 1280, 'standard', 'fr', 'day')
+    print('RESULT ' + json.dumps({'status': r.get('status'), 'lost': bool(r.get('browser_lost')), 'said': str(r.get('close_hung') or ''), 'secs': round(time.time() - t, 1)}))
+    try:
+        b.close()
+    except Exception:
+        pass
+"""
+
+
+@case('I116', 'The end of a run is under a ceiling (tests/v3/lib.py `close_context`, `kill_browsers_below`, `run_one`): a context that does not close within CLOSE_CAP_S seconds (K2317, 23 Dec 2026: the case ended on a reload still asking its files '
+      'to the routes of the bench, and ctx.close() never came back, ten minutes and more) has the browser of the run closed by force and the run says it, an ERROR that reads « the browser context did not close within … s » and `browser_lost` for the '
+      'worker (it relaunches its browser), never a freeze; a context that closes is untouched. Played in a process of its own with a real browser: a throw-away case whose close is a Playwright call that waits for ever', 'I', static=True,
+      rule="the relay, 23 Dec 2026 (K2317 froze a pass: no ceiling on the closing of the context)")
+def i116(c):
+    import lib
+    if not lib.CHROME:
+        raise Skip('no browser on this machine')
+    here = str(Path(lib.__file__).resolve().parent)
+
+    def play(mode):
+        try:
+            p = subprocess.run([sys.executable, '-W', 'ignore', '-c', _CLOSE_SCRIPT, here, mode], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
+        except subprocess.TimeoutExpired:
+            return None, 'still running after 90 s: the end of the run froze'
+        lines = [ln for ln in p.stdout.splitlines() if ln.startswith('RESULT ')]
+        return (json.loads(lines[-1][7:]) if lines else None), (p.stderr or p.stdout)[-300:]
+    ok, why = play('ok')
+    c.ok(ok is not None and ok['status'] == 'PASS' and not ok['lost'] and not ok['said'], why, 'a context that closes: PASS, no browser lost, nothing said')
+    hang, why = play('hang')
+    c.ok(hang is not None, why, 'a close that never returns ends the run')
+    c.eq((hang['status'], hang['lost']), ('ERROR', True), 'the run is an ERROR and tells the worker its browser is gone', what='verdict')
+    c.ok('did not close within 3 s' in hang['said'] and 'closed by force' in hang['said'], hang['said'], 'the sentence says the context did not close and the browser was closed by force')
+    c.ok(hang['secs'] < 20, str(hang['secs']), 'it ends within seconds of the ceiling, not after minutes')
+    src = (c.root / 'tests' / 'v3' / 'lib.py').read_text(encoding='utf-8', errors='replace')
+    c.ok('stuck = close_context(ctx, getattr(c, \'close_cap\', CLOSE_CAP_S))' in src and "if res and res.get('browser_lost'):" in src and "_relaunch()" in src.split("if res and res.get('browser_lost'):")[1][:320],
+         'not wired', 'run_one closes through close_context and worker_run gives the next run a fresh browser')
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):
