@@ -77,7 +77,9 @@ jobs:
           LFS_DOWNLOAD: ${{ inputs.lfs_download }}
           LFS_FILES: ${{ steps.carried.outputs.files }}
         run: |
+          # .gitattributes says « text=auto »: without core.eol, a Windows checkout still writes CRLF
           git config core.autocrlf false
+          git config core.eol lf
           git lfs install --local
           if [ "$CACHE_HIT" = true ]; then
             # Git LFS gets an address that answers nothing: an object the cache lacks fails the checkout, it is not fetched
