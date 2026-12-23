@@ -332,8 +332,8 @@
     'data-assigning') && c.puts.length === 0 && btn().getAttribute('aria-expanded') === 'false');
   btn().click();
   await until(() => !!box());
-  q('[data-as-cancel]').click();
-  ck('« Annuler » : le même — refermé, rien d\'écrit', !box() && c.puts.length === 0);
+  ck('pas de « Annuler » au pied du formulaire : « ← Fiche » en est la sortie, « Annuler » ne fait que défaire (la note)', !q(
+    '[data-as-cancel]') && qa('[data-as-back]').length === 1 && !/Annuler/.test(text('.ms-asacts')), text('.ms-asacts'));
 
   // ---- 3. « Affecter » : refus d'une saisie ; la ligne d'état sous le champ Pilote (SOG-0826 B1) ; un seul geste écrit
   btn().click();
@@ -636,9 +636,9 @@
   await until(() => !!box());
   setWhen('2026-12-21', '19:00');
   await readyFree();
-  ck('L3 : la liste est au-dessus du champ Pilote (après le titre, avant les champs) ; « Disponibles à 19:00Z » puis « Libres à d\'autres heures ce jour »',
+  ck('L3 : la liste est au-dessus du champ Pilote (après le titre, avant les champs) ; « Disponibles à 19:00Z » puis « Libres à d’autres heures ce jour »',
     q('[data-as-free-list]').nextElementSibling === q('.ms-asfields') && J(heads()) === J(['Disponibles à 19:00Z',
-      'Libres à d\'autres heures ce jour'
+      'Libres à d’autres heures ce jour'
     ]), heads());
   ck('L3 : ABC couvre 19:00Z (premier groupe), STU est libre plus tôt (second groupe, discret) ; GHI déjà en mission ce jour-là, JKL en congés, VWX d\'une autre semaine : absents',
     J(freeOf('.ms-asfgroup:not([data-quiet])')) === J(['ABC']) && J(freeOf('.ms-asfgroup[data-quiet]')) === J(['STU']), [freeOf(
@@ -666,8 +666,8 @@
   ck('L3 : un trigramme tapé au champ marque sa ligne', q('[data-as-free="STU"]').getAttribute('aria-pressed') === 'true');
   pf.focus();
   setWhen('2026-12-21', '13:00');
-  ck('L3 : l\'heure change, la liste se redessine sur place : « Aucun pilote disponible à 13:00Z. » au-dessus de « Libres à d\'autres heures ce jour » (STU 08Z, puis ABC 18Z) ; le champ Pilote garde sa frappe',
-    text('.ms-asfnone') === 'Aucun pilote disponible à 13:00Z.' && J(heads()) === J(['Libres à d\'autres heures ce jour']) && J(freeOf(
+  ck('L3 : l\'heure change, la liste se redessine sur place : « Aucun pilote disponible à 13:00Z. » au-dessus de « Libres à d’autres heures ce jour » (STU 08Z, puis ABC 18Z) ; le champ Pilote garde sa frappe',
+    text('.ms-asfnone') === 'Aucun pilote disponible à 13:00Z.' && J(heads()) === J(['Libres à d’autres heures ce jour']) && J(freeOf(
       '[data-as-free-list]')) === J(['STU', 'ABC']) && q('[data-as="pilot"]').value === 'stu' && q('[data-as-free="STU"]')
     .getAttribute('aria-pressed') === 'true', [text('[data-as-free-list]'), q('[data-as="pilot"]').value]);
   setWhen('2026-12-21', '');

@@ -10,8 +10,8 @@
 //     hors d'une fiche (pas de .ms-sheet ni de place) : rien ;
 //   · « Affecter cette mission » prend la place de la fiche (l'attribut data-assigning sur .ms-sheet : la première page cachée au
 //     téléphone, le détail à côté d'elle sur un module large) : en tête les affectations NON annulées de cette mission (« Retirer »),
-//     puis les pilotes libres ce jour-là, puis Pilote, Indicatif, Décollage (UTC), Aéronef, « Affecter » et « Annuler » — sept éléments
-//     au plus ; « ← Fiche » (au téléphone) et « Annuler » le referment ;
+//     puis les pilotes libres ce jour-là, puis Pilote, Indicatif, Décollage (UTC), Aéronef, « Affecter » — sept éléments au plus ;
+//     « ← Fiche », à toute largeur, le referme : la seule sortie (l'ergonome, 23/12 : « Annuler » ne veut plus dire que défaire) ;
 //   · les pilotes libres (SOG-0826 L3, la lecture de l'ergonome du 23/12) : au-dessus du champ Pilote, la règle de « libre » de la
 //     Semaine de Coordination (modules/cpco/free.js freeOn, un contrat : N320 et les cas d'« Affecter »), au jour ET à l'heure lus aux
 //     champs Décollage (UTC), redessinés quand ils changent. « Disponibles à {heure} » d'abord, puis, plus discret, « Libres à d'autres
@@ -58,7 +58,6 @@ export const TX = {
   type: ['Type de l\'aéronef', 'Aircraft type', 'Luftfahrzeugmuster', 'Tipo de aeronave'],
   registration: ['immatriculation (facultative)', 'registration (optional)', 'Kennzeichen (optional)', 'matrícula (opcional)'],
   go: ['Affecter', 'Assign', 'Zuweisen', 'Asignar'],
-  cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   remove: ['Retirer', 'Remove', 'Entfernen', 'Retirar'],
   back: ['← Fiche', '← Sheet', '← Blatt', '← Ficha'],
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
@@ -115,7 +114,7 @@ export const TX = {
 
   // SOG-0826 L3 : les pilotes libres au-dessus du champ Pilote ({t} : « 20:00Z » ; {d} : « mardi 23 décembre »)
   freeAt: ['Disponibles à {t}', 'Available at {t}', 'Verfügbar um {t}', 'Disponibles a las {t}'],
-  freeOther: ['Libres à d\'autres heures ce jour', 'Free at other times that day', 'An diesem Tag zu anderen Zeiten frei',
+  freeOther: ['Libres à d’autres heures ce jour', 'Free at other times that day', 'An diesem Tag zu anderen Zeiten frei',
     'Libres a otras horas ese día'
   ],
   freeDay: ['Libres le {d}', 'Free on {d}', 'Frei am {d}', 'Libres el {d}'], // sans heure lisible au champ : un seul groupe
@@ -161,7 +160,9 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-asfree h3{font-size:var(--sog-size-s,.875rem);margin:6px 0 4px}
 [data-module="missions"] .ms-asfree [data-quiet] h3{font-weight:normal;color:var(--sog-muted)}
 [data-module="missions"] .ms-asfree .f-list{gap:4px;margin:0}
-[data-module="missions"] .ms-asfp{grid-template-columns:3.2em minmax(0,1fr);font:inherit;cursor:pointer}
+/* deux aspects seulement, choisie (aria-pressed) ou non : le surlignage du toucher restait peint sur la rangée quittée (l'ergonome, 23/12 ;
+   le même remède que button.f-sg-big de frame.css, SOG-0950) */
+[data-module="missions"] .ms-asfp{grid-template-columns:3.2em minmax(0,1fr);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 [data-module="missions"] .ms-asfp[aria-pressed="true"]{border-color:var(--sog-accent);box-shadow:inset 0 0 0 1px var(--sog-accent);font-weight:600}
 [data-module="missions"] .ms-asfrgs{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0;font-size:var(--sog-size-s,.875rem)}
 [data-module="missions"] .ms-asfrg{border-left:4px solid var(--as-c,var(--sog-muted));padding-left:6px;white-space:nowrap}
@@ -171,7 +172,6 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-astaken>p{margin:0}
 @container (min-width: 850px){
   [data-module="missions"] [data-pane="mission"].ms-sheet[data-assigning] .ms-first{display:block}
-  [data-module="missions"] .ms-asbar{display:none}
   [data-module="missions"] .ms-asfields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   [data-module="missions"] .ms-asfields>.f-field:last-child{grid-column:1/-1} /* l'Aéronef sur toute la largeur : « immatriculation (facultative) » entière */
 }`;
@@ -320,7 +320,7 @@ function onOpen(e) {
   refresh(w);
 }
 
-/** Referme le formulaire (« ← Fiche », « Annuler ») : la fiche revient, rien n'est écrit. */
+/** Referme le formulaire (« ← Fiche ») : la fiche revient, rien n'est écrit. */
 function close(w) {
   w.open = false;
   w.box?.remove();
@@ -545,7 +545,7 @@ function formHtml(w) {
     ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
     <div class="f-field" role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>
     </div><datalist id="asPilots">${w.pilots.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
-    <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(TX.go))}</button><button type="button" data-as-cancel>${esc(tt(TX.cancel))}</button></div>`;
+    <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(TX.go))}</button></div>`;
 }
 
 /** Pose (ou repose) le formulaire dans la fiche ; `keep` : les valeurs tapées sont relues avant (un dessin ne les efface pas). */
@@ -566,10 +566,11 @@ function paint(keep) {
   ensureWeek(w, w.vals);
 }
 
-/** Les gestes du formulaire : « ← Fiche », « Annuler », « Affecter », « Retirer », un pilote libre. */
+/** Les gestes du formulaire : « ← Fiche » (la seule sortie : « Annuler » ne fait que défaire, dans la note), « Affecter », « Retirer »,
+ *  un pilote libre. */
 function onClick(e) {
   const w = W,
-    b = e.target.closest?.('[data-as-back],[data-as-cancel],[data-as-go],[data-as-remove],[data-as-free]');
+    b = e.target.closest?.('[data-as-back],[data-as-go],[data-as-remove],[data-as-free]');
   if (!w || !b || !w.box?.contains(b)) return;
   e.stopPropagation();
   if (b.hasAttribute('data-as-free')) return void pick(w, b.dataset.asFree);

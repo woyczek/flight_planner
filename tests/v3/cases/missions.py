@@ -5830,6 +5830,11 @@ def n321(c):
     c.settle()
     c.eq(heads(), [fmt('freeAt', t='19:00Z'), fmt('freeOther')], 'the two groups: « Disponibles à 19:00Z », then « Libres à d\'autres heures ce jour »',
          what='groups')
+    if c.lang == 'fr':  # the ergonomist, 23/12: the typographic apostrophe of the suite
+        c.eq(heads()[1], 'Libres à d’autres heures ce jour', 'the quiet group written with the typographic apostrophe (’)', what='apostrophe')
+    c.ok(c.count(f'{_AS_BOX} [data-as-cancel]') == 0 and c.count(f'{_AS_BOX} [data-as-back]') == 1 and c.box(f'{_AS_BOX} [data-as-back]')['shown'],
+         [c.count(f'{_AS_BOX} [data-as-cancel]'), c.box(f'{_AS_BOX} [data-as-back]')],
+         'no « Annuler » at the foot of the form: « ← Fiche », shown at every width, is the way out; « Annuler » only undoes (the note)')
     c.ok(group(False) == ['ABC'] and group(True) == ['STU'], [group(False), group(True)],
          'ABC covers 19:00Z, STU is free earlier; GHI (already on X-901A today) and JKL (on leave) are not listed')
     c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as-free-list]').nextElementSibling?.matches('.ms-asfields')")
@@ -5852,6 +5857,11 @@ def n321(c):
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line of GHI')
     c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), fmt('taken', p='GHI', m='X-901A', t='09:00Z'),
          'GHI already on X-901A today: « GHI est déjà affecté à X-901A à 09:00Z. » under the field', what='the state line')
+    # a row has two looks only, chosen (aria-pressed) or not: ABC, touched twice, the pointer still where the finger left it, is drawn
+    # like STU (the ergonomist, 23/12: the screen never states two pilots)
+    ab, st = c.box(f'{_AS_BOX} [data-as-free="ABC"]'), c.box(f'{_AS_BOX} [data-as-free="STU"]')
+    px = c.pixels([(ab['x'] + ab['w'] - 24, ab['y'] + ab['h'] / 2), (st['x'] + st['w'] - 24, st['y'] + st['h'] / 2)])
+    c.ok(pressed('ABC') == 'false' and px[0] == px[1], px, 'the row ABC left by the finger looks like any row not chosen (no hover stuck to it)')
     c.shot(f'N321_{c.design}_{c.width}_{c.lang}_taken.png')
     c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'STU')
     c.until(f"!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='STU, no mission today: no state line')
