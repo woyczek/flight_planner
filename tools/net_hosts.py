@@ -110,6 +110,12 @@ def host_of(url):
     return host
 
 
+def ivao_endpoint(url):
+    """True for a point of IVAO's own sign-in (authorization, token, revocation): `host_of` accepts it and its host is `ivao.aero` or ends in `.ivao.aero`."""
+    host = host_of(url)
+    return host is not None and (host == 'ivao.aero' or host.endswith('.ivao.aero'))
+
+
 def _hosts(tables):
     """The set of the hosts of the tables (dicts, tuples or sets of exact hosts)."""
     out = set()

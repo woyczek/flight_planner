@@ -38,6 +38,7 @@ import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée
 import console_log
 import zip_guard
 import net_relay  # le corps d'une réponse relayée : plafond, gzip, journal (SOG-0381)
+import net_hosts  # les hôtes permis ; ici : les points de connexion d'IVAO
 import outbound  # requêtes sortantes : un User-Agent nommé, chaque échec dit en console (hôte, chemin, code)
 import tree_memo  # mémoire des empreintes de data/ gardée dans data/local/frame_tree.json : un démarrage ne recalcule que les fichiers changés (SOG-0400)
 import suite_update  # mise à jour de la suite par canal (stable, early, suivi) : plan d'abord, avance rapide seulement
@@ -2332,15 +2333,13 @@ def _oidc_json(req):
 
 
 def ivao_oidc_meta(disc):
-    """Points d'autorisation et de jeton d'IVAO (document de découverte, gardé une heure) ; https seulement."""
+    """Points d'autorisation, de jeton et de révocation d'IVAO (document de découverte, gardé une heure) ; https chez ivao.aero seulement."""
     if _ivao_oidc['meta'] and time.time() - _ivao_oidc['at'] < 3600:
         return _ivao_oidc['meta']
     m = _oidc_json(urllib.request.Request(disc, headers={'Accept': 'application/json'}))
-    meta = {k: str(m.get(k) or '') for k in ('authorization_endpoint', 'token_endpoint')}
-    if not all(v.startswith('https://') for v in meta.values()):
-        raise ValueError('IVAO discovery: https endpoints expected')
-    rev = str(m.get('revocation_endpoint') or '')  # facultatif (RFC 7009) : https seulement, sinon pas de révocation
-    meta['revocation_endpoint'] = rev if rev.startswith('https://') else ''
+    meta = {k: str(m.get(k) or '') for k in ('authorization_endpoint', 'token_endpoint', 'revocation_endpoint')}  # révocation facultative (RFC 7009)
+    if not all(net_hosts.ivao_endpoint(v) for k, v in meta.items() if v or k != 'revocation_endpoint'):  # le secret et le code ne partent que chez IVAO
+        raise ValueError('IVAO discovery: https endpoints on ivao.aero expected')
     _ivao_oidc.update(meta=meta, at=time.time())
     return meta
 

@@ -15,6 +15,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Pages workflow: its five actions are pinned by commit SHA, at the versions it already ran (no major version changed).
 - Pages workflow: the Git LFS objects of develop and v3 are kept in the Actions cache, so a run with no new image asks nothing of the LFS server (228 MB a run before); a pointer file left in a tree or in the site stops the run before it publishes.
 
+- Security (BUGS SOG, 23 Dec 2026): the IVAO sign-in follows the discovery document only to IVAO's own hosts — the authorization, token and revocation points must be https on `ivao.aero` or `*.ivao.aero` (`net_hosts.ivao_endpoint`), otherwise the launcher refuses before the client secret or the code is sent anywhere (case K2735).
+
 ## [6.0.0-alpha.7] — 2026-12-24
 
 Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is

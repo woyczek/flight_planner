@@ -979,8 +979,8 @@ def i14(c):
     def fake(req, timeout=20, what=''):
         seen.append((req.full_url, req.get_header('Authorization'), req.data))
         if 'well-known' in req.full_url:
-            return Resp(json.dumps({'authorization_endpoint': 'https://sso.ivao.test/authorize', 'token_endpoint': 'https://api.ivao.test/oauth/token',
-                                    **({'revocation_endpoint': 'https://api.ivao.test/oauth/revoke'} if rev[0] else {})}).encode())
+            return Resp(json.dumps({'authorization_endpoint': 'https://opensso.ivao.aero/authorize', 'token_endpoint': 'https://api.ivao.aero/oauth/token',
+                                    **({'revocation_endpoint': 'https://api.ivao.aero/oauth/revoke'} if rev[0] else {})}).encode())
         if req.full_url.endswith('/revoke'):
             if rev[0] == 'refuse':
                 raise L.urllib.error.HTTPError(req.full_url, 400, 'bad', {}, None)
@@ -1003,11 +1003,11 @@ def i14(c):
         no = L.ivao_oauth_start('', 'http://127.0.0.1:8000/__relay/ivao/callback')
         c.eq((no.get('redirect'), no.get('relay')), ('http://127.0.0.1:8000/__relay/ivao/callback', False),
              'on the workstation: its own return address, not the relay', what='without secret, workstation')
-        (tmp / 'ivao_oauth.json').write_text(json.dumps({'clientId': 'cid', 'clientSecret': 'S3CRET', 'discovery': 'https://ivao.test/.well-known/openid-configuration'}), encoding='utf-8')
+        (tmp / 'ivao_oauth.json').write_text(json.dumps({'clientId': 'cid', 'clientSecret': 'S3CRET', 'discovery': 'https://api.ivao.aero/.well-known/openid-configuration'}), encoding='utf-8')
         s = L.ivao_oauth_start('d1', 'https://relay/__relay/ivao/callback')
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(s['url']).query)
         ch[0] = q['code_challenge'][0]
-        c.ok(s['ok'] and s['url'].startswith('https://sso.ivao.test/authorize?') and q['code_challenge_method'] == ['S256'] and 'S3CRET' not in s['url']
+        c.ok(s['ok'] and s['url'].startswith('https://opensso.ivao.aero/authorize?') and q['code_challenge_method'] == ['S256'] and 'S3CRET' not in s['url']
              and q['redirect_uri'] == ['https://relay/__relay/ivao/callback'], s['url'][:160], 'the authorization address from the discovery, PKCE S256, never the secret')
         c.eq(L.ivao_oauth_finish(q['state'][0], 'C', '', 'd2', 'https://relay/__relay/ivao/callback'), {'ok': False, 'error': 'state'},
              'another device cannot use the state', what='state of another device')
@@ -1028,7 +1028,7 @@ def i14(c):
         # Délier : révocation chez IVAO (RFC 7009), client authentifié ; sans point de révocation ou refusée : revoked faux
         rv = L.ivao_oauth_revoke('RT-long-enough')
         last = seen[-1]
-        c.ok(rv == {'ok': True, 'revoked': True} and last[0] == 'https://api.ivao.test/oauth/revoke' and (last[1] or '').startswith('Basic ')
+        c.ok(rv == {'ok': True, 'revoked': True} and last[0] == 'https://api.ivao.aero/oauth/revoke' and (last[1] or '').startswith('Basic ')
              and urllib.parse.parse_qs(last[2].decode()).get('token') == ['RT-long-enough'], str((rv, last[0])), 'unlink revokes the token at IVAO, client authenticated')
         rev[0] = 'refuse'
         c.eq(L.ivao_oauth_revoke('RT-long-enough'), {'ok': True, 'revoked': False}, 'a refused revocation is said', what='revocation refused')
@@ -1590,7 +1590,7 @@ def i20(c):
                 self.send_response(403)
                 self.end_headers()
                 return
-            body = json.dumps({'authorization_endpoint': 'https://sso.example.invalid/authorize', 'token_endpoint': 'https://api.example.invalid/token'}).encode()
+            body = json.dumps({'authorization_endpoint': 'https://opensso.ivao.aero/authorize', 'token_endpoint': 'https://api.ivao.aero/token'}).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Content-Length', str(len(body)))
@@ -1619,7 +1619,7 @@ def i20(c):
         finally:
             L._ivao_oidc.clear()
             L._ivao_oidc.update(kept)
-        c.eq(meta.get('token_endpoint'), 'https://api.example.invalid/token', 'the IVAO discovery passes a server that refuses urllib’s User-Agent', what='discovery')
+        c.eq(meta.get('token_endpoint'), 'https://api.ivao.aero/token', 'the IVAO discovery passes a server that refuses urllib’s User-Agent', what='discovery')
         with L.NO_REDIRECT_OPEN(base + '/api', timeout=5, what='GitLab') as r:
             r.read()
         st, _ = RJ.download(base + '/file', 5)

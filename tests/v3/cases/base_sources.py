@@ -7360,3 +7360,75 @@ def k2840(c):
         N.USAGE.clear()
         N.USAGE.update(saved[1])
     c.ok('overpass-api.de' in _k2840_known(), 'restored', 'the tables are put back: nothing of the test stays', what='restored')
+
+
+@case('K2735', 'Security audit (BUGS SOG, 23 Dec 2026): the IVAO discovery document is followed only to `ivao.aero` — the authorization, token and revocation points must be https on `ivao.aero` or `*.ivao.aero` (exact host, no credentials, no port but 443, no fragment, no backslash), else `ivao_oidc_meta` refuses BEFORE anything is asked or kept (no request to the named host, nothing cached, the sign-in and the revocation answer with the constant sentence and the code `network`, no pending sign-in); a document whose points are on api.ivao.aero / opensso.ivao.aero passes',
+      'K', static=True, tags=('launcher',),
+      rule='Audit launch.py 23 Dec 2026 (Sécurisation, R2): the secret and the code go to the host that the discovery names — only IVAO\'s own')
+def k2735(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2735-'))
+    kept = L.SECRETS, L.NO_REDIRECT_OPEN, dict(L._ivao_oidc)
+    doc, seen = {}, []
+
+    class Resp:
+        def read(self):
+            return json.dumps(doc).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake(req, timeout=20, what=''):
+        seen.append(req.full_url)
+        return Resp()
+    good = {'authorization_endpoint': 'https://opensso.ivao.aero/authorize', 'token_endpoint': 'https://api.ivao.aero/oauth/token', 'revocation_endpoint': 'https://api.ivao.aero/oauth/revoke'}
+    bad = ['https://evil.example/x', 'https://ivao.aero.evil.example/x', 'https://evilivao.aero/x', 'https://ivao.aero@evil.example/x', 'http://api.ivao.aero/x',
+           'https://api.ivao.aero:8443/x', 'https://api.ivao.aero/x#f', 'https://api.ivao.aero\\@evil.example/x', 'https://API.ivao.aero/x', '/x']
+    refused, leaks, started = [], [], []
+    try:
+        L.SECRETS, L.NO_REDIRECT_OPEN = str(tmp), fake
+        (tmp / 'ivao_oauth.json').write_text(json.dumps({'clientId': 'cid', 'clientSecret': 'S3CRET', 'discovery': 'https://api.ivao.aero/.well-known/openid-configuration'}), encoding='utf-8')
+        for key in good:
+            for url in bad:
+                L._ivao_oidc.update(meta=None, at=0.0, pending={})
+                seen.clear()
+                doc.clear()
+                doc.update(good, **{key: url})
+                try:
+                    L.ivao_oidc_meta('https://api.ivao.aero/.well-known/openid-configuration')
+                    refused.append((key, url, 'passed'))
+                except ValueError:
+                    pass
+                if L._ivao_oidc['meta'] or seen != ['https://api.ivao.aero/.well-known/openid-configuration']:
+                    leaks.append((key, url, 'cached or asked', seen[1:]))
+                if key != 'authorization_endpoint':
+                    continue
+                answer = L.ivao_oauth_start('d1', 'https://relay/__relay/ivao/callback')
+                started.append((url, answer.get('ok'), answer.get('code'), len(L._ivao_oidc['pending'])))
+        L._ivao_oidc.update(meta=None, at=0.0, pending={})
+        seen.clear()
+        doc.clear()
+        doc.update(good, revocation_endpoint='https://evil.example/revoke')
+        rv = L.ivao_oauth_revoke('RT-long-enough')
+        c.ok(rv == {'ok': True, 'revoked': False} and seen == ['https://api.ivao.aero/.well-known/openid-configuration'], str((rv, seen)), 'a revocation point on another host is never asked (the token is not sent there)')
+        L._ivao_oidc.update(meta=None, at=0.0, pending={})
+        doc.clear()
+        doc.update(good)
+        meta = L.ivao_oidc_meta('https://api.ivao.aero/.well-known/openid-configuration')
+        L._ivao_oidc.update(meta=None, at=0.0, pending={})
+        doc.pop('revocation_endpoint')
+        no_rev = L.ivao_oidc_meta('https://api.ivao.aero/.well-known/openid-configuration')
+    finally:
+        L.SECRETS, L.NO_REDIRECT_OPEN = kept[0], kept[1]
+        L._ivao_oidc.clear()
+        L._ivao_oidc.update(kept[2])
+    c.eq(refused, [], 'each of the three points on another host, in http, with a port, an identifier, a fragment or a backslash is refused', what='points that passed')
+    c.eq(leaks, [], 'a refusal asks nothing of the named host and keeps nothing', what='request or cache after a refusal')
+    c.eq(sorted({(a, b) for _, a, b, _ in started}), [(False, 'network')], 'the sign-in on a refused document answers the constant refusal (code network)', what='sign-in refused')
+    c.eq(sum(n for *_, n in started), 0, 'no sign-in is left pending by a refusal', what='pending')
+    c.eq(meta, good, 'a document whose points are on api.ivao.aero / opensso.ivao.aero passes', what='good document')
+    c.eq(no_rev.get('revocation_endpoint'), '', 'the revocation point stays optional (absent: no revocation)', what='no revocation point')
