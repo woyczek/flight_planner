@@ -1,0 +1,149 @@
+# Build farm, a TRIAL: optical reading by one Rust program (.github/farm/ocr_rust), beside the two Python engines.
+# The question: does a single program, with three models and no Python library, give back the cells of a procedure
+# table WITH their spaces as well as the engines of today, and for what weight?
+#  - a trial branch only: nothing here goes to v3, nothing is delivered, the program is not kept (the artifact holds
+#    the readings, the summary, the lock file and the list of crates, not the binary);
+#  - the page is INVENTED and drawn by the trial itself; no chart, no data of the suite, no file of a workstation;
+#  - what is downloaded, and from where: the crates of the program (crates.io), and from PyPI the two Python engines
+#    it is compared with, the library that renders the page, and the rapidocr wheel the three models are taken from
+#    (by their exact names, through the zip guard of the suite). Nothing else: the program itself has no network code
+#    (its lock file is checked against a list of network crates, and what it imports from the system is read), is
+#    built offline once its crates are fetched, and on Linux is built and run with no network at all;
+#  - no repository secret is read; the job can only read the repository; every action is pinned by commit.
+# Runs on demand and on a push to the trial's own branch that touches these files.
+name: Essai (lecture optique en Rust)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/ferme-essai-ocr-rust']
+    paths:
+      - '.github/workflows/ocr_rust_trial.yml'
+      - '.github/farm/ocr_rust_trial.py'
+      - '.github/farm/ocr_rust/**'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GIT_LFS_SKIP_SMUDGE: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  CARGO_TERM_COLOR: never
+jobs:
+  read:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    steps:
+      # the trial's own files and nothing else of the suite
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/farm
+            tools/zip_guard.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: py312
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: py314
+        with:
+          python-version: '3.14'
+      - name: Two Python engines, each in its own environment (wheels only)
+        shell: bash
+        env:
+          PY312: ${{ steps.py312.outputs.python-path }}
+          PY314: ${{ steps.py314.outputs.python-path }}
+        run: |
+          bin=bin; [ "$RUNNER_OS" = Windows ] && bin=Scripts
+          "$PY312" -m venv "$RUNNER_TEMP/old"
+          "$PY314" -m venv "$RUNNER_TEMP/new"
+          echo "OLD=$RUNNER_TEMP/old/$bin/python" >> "$GITHUB_ENV"
+          echo "NEW=$RUNNER_TEMP/new/$bin/python" >> "$GITHUB_ENV"
+          # the engine of the suite today (Python 3.11 and 3.12 only); a system without its wheels is said, not worked around
+          "$RUNNER_TEMP/old/$bin/python" -m pip install --only-binary :all: 'rapidocr-onnxruntime==1.4.4' \
+            || echo "::warning::the old engine does not install on $RUNNER_OS $RUNNER_ARCH: its column stays empty"
+          # its successor, and what renders the page for the three
+          "$RUNNER_TEMP/new/$bin/python" -m pip install --only-binary :all: 'rapidocr==3.10.1' 'onnxruntime==1.32.0' 'pypdfium2==5.16.0' 'pillow==13.0.0'
+          # the wheel the three models are taken from: the file itself, not installed
+          "$RUNNER_TEMP/new/$bin/python" -m pip download --no-deps --only-binary :all: -d "$RUNNER_TEMP/wheel" 'rapidocr==3.10.1'
+      - name: The invented page, its pixels, the three models
+        shell: bash
+        run: |
+          "$NEW" .github/farm/ocr_rust_trial.py page out
+          "$NEW" .github/farm/ocr_rust_trial.py render out
+          "$NEW" .github/farm/ocr_rust_trial.py models "$RUNNER_TEMP"/wheel/rapidocr-3.10.1-*.whl "$RUNNER_TEMP/models"
+          "$NEW" .github/farm/ocr_rust_trial.py config
+          cp "$RUNNER_TEMP/models/models.json" out/models.json
+      - name: The parts of the program that need no engine, tested alone (no crate)
+        shell: bash
+        working-directory: .github/farm/ocr_rust
+        run: |
+          rustc --version && cargo --version
+          rustc --edition 2021 --test src/lib.rs -o "$RUNNER_TEMP/pure_tests"
+          "$RUNNER_TEMP/pure_tests"
+      - name: The crates, fetched once (crates.io), then the program built OFFLINE
+        shell: bash
+        working-directory: .github/farm/ocr_rust
+        run: |
+          if [ -f Cargo.lock ]; then echo "Cargo.lock of the repository: versions are fixed"; else echo "::notice::no Cargo.lock yet: this run resolves the versions; the file is in the artifact, to commit"; cargo generate-lockfile; fi
+          "$NEW" "$GITHUB_WORKSPACE/.github/farm/ocr_rust_trial.py" lock Cargo.lock
+          cargo fetch --locked
+          # the build scripts of the crates run code on this machine: they have no secret to find, and on Linux no network either
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo unshare -n -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} "CARGO_TERM_COLOR=never" cargo build --release --locked --offline
+          else
+            cargo build --release --locked --offline
+          fi
+          cp Cargo.lock "$GITHUB_WORKSPACE/out/Cargo.lock"
+          cargo tree --locked --offline --prefix none -e normal --format '{p} | {l}' | sort -u > "$GITHUB_WORKSPACE/out/crates.txt"
+          echo "$(wc -l < "$GITHUB_WORKSPACE/out/crates.txt") crates; licences:"; cut -d'|' -f2 "$GITHUB_WORKSPACE/out/crates.txt" | sort | uniq -c | sort -rn
+          exe=target/release/sog-ocr; [ "$RUNNER_OS" = Windows ] && exe=target/release/sog-ocr.exe
+          ls -l "$exe"
+          echo "EXE=$PWD/$exe" >> "$GITHUB_ENV"
+      - name: Reading, old engine
+        shell: bash
+        run: |
+          "$OLD" -c "import rapidocr_onnxruntime" 2>/dev/null && "$OLD" .github/farm/ocr_rust_trial.py read old out \
+            || echo "::warning::no reading by the old engine on $RUNNER_OS $RUNNER_ARCH"
+      - name: Reading, new engine
+        shell: bash
+        run: |
+          "$NEW" .github/farm/ocr_rust_trial.py read new out
+      - name: Reading, the Rust program (on Linux, with no network at all)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo unshare -n -- "$NEW" -c "import urllib.request,sys
+          try:
+              urllib.request.urlopen('https://pypi.org/', timeout=10); sys.exit('the network is OPEN in this namespace: the proof is void')
+          except OSError as e:
+              print('no network in this namespace:', type(e).__name__)"
+            sudo unshare -n -- "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
+            sudo chown -R "$(id -u):$(id -g)" out
+          else
+            "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
+          fi
+      - name: What the compiled program imports from the system (nothing of the network)
+        shell: bash
+        run: |
+          "$NEW" .github/farm/ocr_rust_trial.py imports "$EXE" out
+      - name: The three readings against the known cells, with their spaces
+        if: always()
+        shell: bash
+        run: |
+          "$NEW" .github/farm/ocr_rust_trial.py judge out
+          rm -f out/page.rgb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sog-ocr-rust-trial-${{ matrix.os }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: warn
