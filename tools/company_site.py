@@ -5,8 +5,11 @@ une ligne de table : il est BORNÉ par des règles, toutes tenues AVANT le moind
 l'ergonome, 23 déc. 2026) :
 
   · l'hôte demandé est CELUI du réglage lu par le lanceur ; sans réglage de compagnie, rien n'est demandé ;
-  · une lecture d'office (`auto`) ne lit que l'hôte CONFIRMÉ par un GESTE de ce poste (`force` : « Relire maintenant ») : `confirmed_host`, gardé dans tools/.defa_site.json,
-    hors des données. Le réglage est synchronisé (data/airline/settings.json est dans le dépôt des données) : un réglage empoisonné n'est jamais contacté d'office, puis retenu.
+  · le rangement V3 est UN DOSSIER PAR COMPAGNIE : `airline/<code>/settings.json` (champ `site`), `default` = l'ancienne compagnie unique, `airline/settings.json` à la racine ;
+    « personnel » (`perso`) n'a jamais de site contacté. Le code courant est un réglage de l'APPAREIL : la PAGE l'envoie dans chaque appel, le lanceur n'en retient aucun ;
+    le code est `default` ou 2 à 8 signes [a-z0-9] (la même expression que le cadre), tout autre (dont `perso`) est refusé sans rien lire ni écrire ;
+  · une lecture d'office (`auto`) ne lit que l'hôte CONFIRMÉ, POUR CE CODE, par un GESTE de ce poste (`force` : « Relire maintenant ») : `confirmed_host` { code : hôte }, gardé
+    dans tools/.defa_site.json, hors des données (rien n'est hérité d'une autre compagnie). Le réglage est synchronisé (data/airline/settings.json est dans le dépôt des données) : un réglage empoisonné n'est jamais contacté d'office, puis retenu.
     Le refus n'est pas muet : le code `denied` et un motif fermé `why` (`unset`, `unconfirmed`, `changed`) avec l'hôte du réglage s'il est public ;
   · https seul, l'hôte exact (net_hosts.host_of : ni identifiant, ni fragment, ni port autre que 443, ni nom internationalisé) ;
   · une adresse locale ou privée est refusée, d'après sa FORME : la boucle locale, le réseau privé, le lien local, l'adresse unique locale, un nom sans point,
@@ -22,6 +25,7 @@ Bibliothèque standard seulement ; rien ici ne touche le réseau sauf `fetch`, p
 import ipaddress
 import json
 import os
+import re
 import tempfile
 import time
 import urllib.parse
@@ -57,26 +61,49 @@ def public(host):
     return len(labels) >= 2 and all(labels) and (labels[-1].isalpha() or labels[-1].startswith('xn--')) and h != 'localhost' and not h.endswith(LOCAL_SUFFIXES)
 
 
-def gate(state, setting, force):
-    """Le geste de CE poste confirme l'hôte du réglage ; une lecture d'office ne lit que l'hôte confirmé. `state` : l'état de tools/.defa_site.json (modifié : `confirmed_host`) ;
-    `setting` : l'hôte du réglage lu par le lanceur ; `force` : le geste. Rend None (la lecture peut avoir lieu) ou { why, host? } : `unset` (aucun réglage public lu par le lanceur,
+def code_fault(code):
+    """'' pour un code de compagnie permis (`default`, ou 2 à 8 signes [a-z0-9] : l'expression du cadre), `denied` pour `perso` (aucun site contacté), `invalid` pour tout autre."""
+    if not isinstance(code, str) or not (code == 'default' or re.fullmatch(r'[a-z0-9]{2,8}', code)):
+        return 'invalid'
+    return 'denied' if code == 'perso' else ''
+
+
+def rel(code):
+    """Le chemin sous data/ du réglage d'une compagnie (champ `site`), construit APRÈS la validation du code : airline/settings.json pour `default`, airline/<code>/settings.json sinon ;
+    '' (aucun chemin : rien n'est lu ni écrit) pour un code refusé."""
+    return '' if code_fault(code) else 'airline/settings.json' if code == 'default' else f'airline/{code}/settings.json'
+
+
+def confirmed(state):
+    """`confirmed_host` de l'état : { code : hôte } ; vide si l'état n'en a pas (ou en a une forme ancienne)."""
+    c = state.get('confirmed_host')
+    return {k: v for k, v in c.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(c, dict) else {}
+
+
+def gate(state, setting, force, code='default'):
+    """Le geste de CE poste confirme l'hôte du réglage DE CE CODE ; une lecture d'office ne lit que l'hôte confirmé pour ce code. `state` : l'état de tools/.defa_site.json (modifié :
+    `confirmed_host`) ; `setting` : l'hôte du réglage de ce code lu par le lanceur ; `force` : le geste ; `code` : la compagnie que la page envoie. Rend None (la lecture peut avoir lieu) ou
+    { why, host? } : `code` (code refusé : `code` du refus = `invalid` ou `denied`, rien n'est lu ni confirmé), `unset` (aucun réglage public lu par le lanceur,
     par exemple le réglage de la V2 gardé par le navigateur seul), `unconfirmed` (jamais confirmé par un geste), `changed` (le réglage a changé depuis) ; `host` : le réglage, seulement
     s'il est public. Le geste confirme PUIS lit : une lecture qui échoue laisse l'hôte confirmé. Le geste est ce que la page déclare : le lanceur ne distingue pas un clic d'un `force`
     posé par une page (limite acceptée, les pages sont celles de l'appli) ; une requête qui se dit d'office (`auto`) n'est jamais un geste (launch._post_defa_site)."""
+    if code_fault(code):
+        return {'why': 'code', 'code': code_fault(code)}
     if not public(setting):
         return {'why': 'unset'}
     host = str(setting).lower()
     if force:
-        state['confirmed_host'] = host
+        state['confirmed_host'] = {**confirmed(state), code: host}
         return None
-    confirmed = str(state.get('confirmed_host') or '')
-    return None if confirmed == host else {'why': 'changed' if confirmed else 'unconfirmed', 'host': host}
+    before = confirmed(state).get(code, '')
+    return None if before == host else {'why': 'changed' if before else 'unconfirmed', 'host': host}
 
 
-def view(setting, state):
-    """La ligne « le site de votre compagnie » de la liste des sites contactés (GET /__setup/sites) : { company: { host, name, confirmed } } quand un site public est réglé, {} sinon."""
+def view(setting, state, code='default'):
+    """La ligne « le site de votre compagnie » de la liste des sites contactés (GET /__setup/sites?code=…) : { company: { host, name, confirmed } } quand un site public est réglé pour ce code,
+    {} sinon ; `confirmed` : l'hôte confirmé POUR CE CODE est celui du réglage."""
     host = str(setting or '').lower()
-    return {'company': {'host': host, 'name': NAME, 'confirmed': str(state.get('confirmed_host') or '') == host}} if public(host) else {}
+    return {'company': {'host': host, 'name': NAME, 'confirmed': confirmed(state).get(code, '') == host}} if public(host) else {}
 
 
 def check(url, setting):
@@ -111,7 +138,7 @@ def fetch(url, setting, refusal=None):
     """(octets, code, raison) de la page : le refus de `gate` s'il y en a un (`denied`), `check` ensuite (rien n'est ouvert sans eux), puis la lecture bornée ; octets None dès qu'un
     code est rendu, jamais une page coupée. Codes : `denied` et `invalid` (check, ou un type ou une taille hors des bornes), `network` (le site n'a pas répondu, une redirection refusée, l'échéance)."""
     if refusal:
-        return None, 'denied', refusal['why']
+        return None, refusal.get('code', 'denied'), refusal['why']
     host, code, why = check(url, setting)
     if code:
         return None, code, why
@@ -142,43 +169,50 @@ def fetch(url, setting, refusal=None):
 
 
 def accept(a):
-    """(url, hôte, code, raison) du corps { site } du verbe qui écrit le site : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
+    """(url, hôte, compagnie, code, raison) du corps { site, code } du verbe qui écrit le site (`code` : la compagnie que la page envoie, `default` sans lui) : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
     `xn--…`, jamais décodée ensuite) et son hôte, ou un code : `denied` (un corps qui dit `auto`, ou une adresse locale ou privée), `invalid` (tout autre corps, une adresse qui n'est pas en
     https d'un hôte exact). Rien n'est lu au réseau."""
     if isinstance(a, dict) and 'auto' in a:
-        return '', '', 'denied', 'of its own accord'
-    if not isinstance(a, dict) or set(a) != {'site'} or not isinstance(a['site'], str):
-        return '', '', 'invalid', 'body'
+        return '', '', '', 'denied', 'of its own accord'
+    if not isinstance(a, dict) or not {'site'} <= set(a) <= {'site', 'code'} or not isinstance(a['site'], str):
+        return '', '', '', 'invalid', 'body'
+    company = a.get('code', 'default')
+    if code_fault(company):
+        return '', '', '', code_fault(company), 'company code'
     s = a['site'].strip()
     try:
         u = urllib.parse.urlsplit(s)
         host, port = u.hostname, u.port
     except ValueError:
-        return '', '', 'invalid', 'not an address'
+        return '', '', '', 'invalid', 'not an address'
     if not s or len(s) > MAX_URL or u.scheme != 'https' or not host or len(host) > 253 or u.username is not None or u.password is not None or port not in (None, 443):
-        return '', '', 'invalid', 'not an https address of an exact host'
+        return '', '', '', 'invalid', 'not an https address of an exact host'
     if not host.isascii():
         try:
             u = u._replace(netloc=host.encode('idna').decode('ascii'))
         except UnicodeError:
-            return '', '', 'invalid', 'name'
+            return '', '', '', 'invalid', 'name'
     url = urllib.parse.urlunsplit(u._replace(netloc=u.netloc.lower()))
     host = net_hosts.host_of(url, idn=True)
     if host is None:
-        return '', '', 'invalid', 'not an https address of an exact host'
-    return (url, host, '', '') if public(host) else ('', host, 'denied', 'local or private address')
+        return '', '', '', 'invalid', 'not an https address of an exact host'
+    return (url, host, company, '', '') if public(host) else ('', host, company, 'denied', 'local or private address')
 
 
 def write(body, L):
-    """(réponse, statut) de POST /__setup/company-site : le LANCEUR écrit le champ `site` de data/airline/settings.json (l'endroit où il le lit : `launch.airline_host`) et confirme dans le
-    MÊME appel l'hôte qu'il vient d'écrire (`confirmed_host` : celui de la valeur reçue normalisée, jamais celui relu du fichier). Corps : { site } seul. Réponse : { ok, host } (l'hôte retenu,
-    sa forme ASCII telle quelle) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 500 `failed`). Une écriture sans `site` ne confirme rien. L : le module du lanceur
+    """(réponse, statut) de POST /__setup/company-site : le LANCEUR écrit le champ `site` du réglage de la compagnie (airline/settings.json pour `default`, airline/<code>/settings.json sinon :
+    l'endroit où il le lit, `launch.airline_host`) et confirme dans le MÊME appel, POUR CE CODE, l'hôte qu'il vient d'écrire (celui de la valeur reçue normalisée, jamais celui relu du fichier).
+    Corps : { site, code } (`code` : la compagnie que la page envoie ; `default` sans lui ; rien d'autre). Réponse : { ok, host } (l'hôte retenu, sa forme ASCII telle quelle) ou
+    { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est pas créé, 500 `failed`). Une écriture sans `site` ne confirme
+    rien. L : le module du lanceur
     (DATA, data_file, FRAME_LOCK, _tree_forget, DEFA_LOCK, defa_state, _defa_save, say, FAULTS)."""
     a = safe_json.loads(body.decode('utf-8', 'replace'))[0] if isinstance(body, bytes) and len(body) <= MAX_BODY else None
-    url, host, code, why = accept(a)
+    url, host, company, code, why = accept(a)
     if not code:
         code, why = 'failed', 'not written'
-        full = L.data_file('airline/settings.json')
+        full = L.data_file(rel(company))
+        if full and company != 'default' and not os.path.isdir(os.path.dirname(full)):
+            code, why, full = 'missing', 'no folder for this company', ''
         if full and L.DEFA_LOCK.acquire(timeout=5):
             try:
                 with L.FRAME_LOCK:
@@ -195,7 +229,7 @@ def write(body, L):
                             raise
                         L._tree_forget()
                         s = L.defa_state()
-                        s['confirmed_host'] = host
+                        s['confirmed_host'] = {**confirmed(s), company: host}
                         L._defa_save(s)
                         return {'ok': True, 'host': host}, 200
             except OSError:
@@ -203,4 +237,4 @@ def write(body, L):
             finally:
                 L.DEFA_LOCK.release()
     L.say(f'site de la compagnie : refusé ({why})')
-    return {'ok': False, 'code': code, 'message': L.FAULTS[code]}, {'denied': 403, 'invalid': 400}.get(code, 500)
+    return {'ok': False, 'code': code, 'message': L.FAULTS[code]}, {'denied': 403, 'invalid': 400, 'missing': 404}.get(code, 500)

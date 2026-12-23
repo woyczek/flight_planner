@@ -7976,13 +7976,25 @@ def _company_post(L, name, body):
     return f.out[-1]
 
 
-def _company_file(L):
-    p = Path(L.DATA, 'airline', 'settings.json')
+def _company_path(L, code='default'):
+    """The airline setting of a company: the root of airline/ for `default`, airline/<code>/ for the others (V3: one folder per company)."""
+    return Path(L.DATA, 'airline', 'settings.json') if code == 'default' else Path(L.DATA, 'airline', code, 'settings.json')
+
+
+def _company_file(L, code='default'):
+    p = _company_path(L, code)
     return json.loads(p.read_text(encoding='utf-8')) if p.exists() else None
 
 
-def _company_set(L, site):
-    Path(L.DATA, 'airline', 'settings.json').write_text(json.dumps({'name': 'Invented Virtual', 'site': site}), encoding='utf-8')
+def _company_set(L, site, code='default'):
+    p = _company_path(L, code)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({'name': 'Invented Virtual', 'site': site}), encoding='utf-8')
+
+
+def _company_confirmed(L, code='default'):
+    """`confirmed_host` of a company, in tools/.defa_site.json (one host PER code)."""
+    return (_company_state(L).get('confirmed_host') or {}).get(code, '')
 
 
 @case('K2674', 'The site of the company (decision J, 23 Dec 2026): `pages` that name another host than the airline setting read by the LAUNCHER are refused closed (`denied`) before any call — no open, no child process, nothing kept; the host of the setting is read (the control); a read of its own accord reads only the host that a gesture of THIS workstation confirmed (`confirmed_host`), and says `changed` when the synchronised setting moved to another host',
@@ -8015,7 +8027,7 @@ def k2674(c):
         seen = []
         try:
             r = L.defa_refresh(force=True, pages=pa)
-            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host')))
+            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_confirmed(L)))
             mode['fail'] = False
             _company_new_day(L)
             w['opens'].clear()
@@ -8026,10 +8038,10 @@ def k2674(c):
             w['opens'].clear()
             r = L.defa_refresh(auto=True, pages=pb)
             f = r['pages']['flotte']
-            seen.append((len(w['opens']), f.get('ok'), f.get('code'), f.get('why'), f.get('host'), _company_state(L).get('confirmed_host')))
+            seen.append((len(w['opens']), f.get('ok'), f.get('code'), f.get('why'), f.get('host'), _company_confirmed(L)))
             _company_new_day(L)
             r = L.defa_refresh(force=True, pages=pb)
-            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host')))
+            seen.append((len(w['opens']), r['pages']['flotte'].get('ok'), _company_confirmed(L)))
         finally:
             _company_restore(L, CS, w)
         c.eq(seen, [(1, False, 'a.example.org'), (1, True), (0, False, 'denied', 'changed', 'b.example.org', 'a.example.org'), (1, True, 'b.example.org')],
@@ -8040,9 +8052,9 @@ def k2674(c):
         pa = {'flotte': 'https://a.example.org/flotte.php', 'log': ''}
         try:
             code, r = _company_post(L, '_post_defa_site', {'auto': True, 'force': True, 'pages': pa})
-            lured = (code, len(w['opens']), r['pages']['flotte'].get('code'), r['pages']['flotte'].get('why'), _company_state(L).get('confirmed_host'))
+            lured = (code, len(w['opens']), r['pages']['flotte'].get('code'), r['pages']['flotte'].get('why'), _company_confirmed(L))
             code, r = _company_post(L, '_post_defa_site', {'force': True, 'pages': pa})
-            gesture = (code, len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host'))
+            gesture = (code, len(w['opens']), r['pages']['flotte'].get('ok'), _company_confirmed(L))
         finally:
             _company_restore(L, CS, w)
         c.eq((lured, gesture), ((200, 0, 'denied', 'unconfirmed', ''), (200, 1, True, 'a.example.org')), 'POST { auto, force } is of its own accord: no call, `denied` + `unconfirmed`, nothing confirmed; POST { force } alone is the gesture', what='auto and force')
@@ -8051,12 +8063,12 @@ def k2674(c):
         L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer())
         seen = {}
         try:
-            seen['write'] = (_company_post(L, '_post_company_site', {'site': 'https://b.example.org'}), _company_file(L), _company_state(L).get('confirmed_host'))
-            before = (_company_file(L), _company_state(L).get('confirmed_host'))
+            seen['write'] = (_company_post(L, '_post_company_site', {'site': 'https://b.example.org'}), _company_file(L), _company_confirmed(L))
+            before = (_company_file(L), _company_confirmed(L))
             seen['auto'] = _company_post(L, '_post_company_site', {'site': 'https://c.example.org', 'auto': True})[0]
             seen['no site'] = [_company_post(L, '_post_company_site', b)[0] for b in ({}, {'name': 'x'}, {'site': 'https://c.example.org', 'extra': 1}, {'site': 7}, b'not json', [])]
-            seen['kept'] = (_company_file(L), _company_state(L).get('confirmed_host')) == before
-            seen['idn'] = (_company_post(L, '_post_company_site', {'site': 'https://exämple.org/'}), _company_file(L)['site'], _company_state(L).get('confirmed_host'))
+            seen['kept'] = (_company_file(L), _company_confirmed(L)) == before
+            seen['idn'] = (_company_post(L, '_post_company_site', {'site': 'https://exämple.org/'}), _company_file(L)['site'], _company_confirmed(L))
             w['opens'].clear()
             r = L.defa_refresh(auto=True, pages={'flotte': 'https://xn--exmple-cua.org/flotte.php', 'log': ''})      # the confirmed host written in ASCII is read, as it is
             seen['read'] = (len(w['opens']), r['pages']['flotte'].get('ok'))
@@ -8069,10 +8081,44 @@ def k2674(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         L, CS, w = _company_world(td, None, lambda url, answer: answer())
         try:
-            got = (_company_post(L, '_post_company_site', {'site': 'https://flotte.example.org'}), _company_file(L), _company_state(L).get('confirmed_host'))
+            got = (_company_post(L, '_post_company_site', {'site': 'https://flotte.example.org'}), _company_file(L), _company_confirmed(L))
         finally:
             _company_restore(L, CS, w)
         c.eq(got, ((200, {'ok': True, 'host': 'flotte.example.org'}), {'site': 'https://flotte.example.org'}, 'flotte.example.org'), 'with no airline file yet the verb creates it with the field `site` alone, and confirms', what='no file')
+    # V3: ONE FOLDER PER COMPANY (airline/<code>/settings.json; `default` = airline/settings.json at the root); the page sends the code in every call, the launcher keeps none; `confirmed_host` is PER CODE
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, 'https://d.example.org/', lambda url, answer: answer())
+        _company_set(L, 'https://a.example.org/', 'aa')
+        _company_set(L, 'https://b.example.org/', 'bb')
+        pg = lambda h: {'flotte': f'https://{h}.example.org/flotte.php', 'log': ''}
+        read = lambda **k: _company_post(L, '_post_defa_site', k)[1]['pages']['flotte']
+        seen = {}
+        try:
+            seen['gestures'] = [read(force=True, code='aa', pages=pg('a')).get('ok'), read(force=True, code='bb', pages=pg('b')).get('ok'), (_company_state(L).get('confirmed_host') or {})]
+            _company_set(L, 'https://c.example.org/', 'bb')      # the setting of B is synchronised to another host
+            _company_new_day(L)
+            w['opens'].clear()
+            a_, opens_a = read(auto=True, code='aa', pages=pg('a')), len(w['opens'])
+            _company_new_day(L)      # the attempt of the day is one for the whole launcher (not per company): asked again here
+            b_ = read(auto=True, code='bb', pages=pg('c'))
+            seen['own accord'] = (a_.get('ok'), opens_a, b_.get('code'), b_.get('why'), b_.get('host'), len(w['opens']))
+            _company_new_day(L)
+            d_ = read(auto=True, code='default', pages=pg('d'))
+            seen['default'] = (d_.get('code'), d_.get('why'), d_.get('host'), len(w['opens']))
+            d_ = read(force=True, code='default', pages=pg('d'))
+            seen['root'] = (d_.get('ok'), len(w['opens']), _company_confirmed(L, 'default'), _company_confirmed(L, 'aa'))
+            other = read(force=True, code='aa', pages=pg('d'))
+            seen['other company'] = (other.get('code'), len(w['opens']))
+            seen['verb'] = (_company_post(L, '_post_company_site', {'site': 'https://a2.example.org', 'code': 'aa'}), _company_file(L, 'aa')['site'], _company_confirmed(L, 'aa'), _company_confirmed(L, 'bb'), _company_file(L, 'bb')['site'])
+            seen['no folder'] = (_company_post(L, '_post_company_site', {'site': 'https://x.example.org', 'code': 'zz'})[0], (Path(L.DATA) / 'airline' / 'zz').exists(), _company_confirmed(L, 'zz'))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(seen['gestures'], [True, True, {'aa': 'a.example.org', 'bb': 'b.example.org'}], 'a gesture per company confirms the host of THAT company (airline/aa/settings.json, airline/bb/settings.json), one host per code', what='gestures')
+        c.eq(seen['own accord'], (True, 1, 'denied', 'changed', 'c.example.org', 1), 'the setting of B moved: of its own accord A is read (one open) and B is refused (`changed`, no call): nothing is shared between companies', what='two companies')
+        c.eq(seen['default'], ('denied', 'unconfirmed', 'd.example.org', 1), 'the root `default` company, never confirmed, inherits nothing from the others: `unconfirmed`, no call', what='default unconfirmed')
+        c.eq((seen['root'], seen['other company']), ((True, 2, 'd.example.org', 'a.example.org'), ('denied', 2)), '`default` reads airline/settings.json at the root; the pages of the setting of another company are refused for this code, no call', what='root and others')
+        c.eq(seen['verb'], ((200, {'ok': True, 'host': 'a2.example.org'}), 'https://a2.example.org', 'a2.example.org', 'b.example.org', 'https://c.example.org/'), 'the verb with a code writes airline/<code>/settings.json and confirms THAT code only', what='verb with a code')
+        c.eq(seen['no folder'], (404, False, ''), 'a company that has no folder gets none from the verb (`missing`): nothing written, nothing confirmed', what='no folder')
 
 
 @case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`) and says why (`unset`, no host); a company set but never confirmed by a gesture of this workstation is read by no read of its own accord (`unconfirmed`, with the host)',
@@ -8126,7 +8172,7 @@ def k2676(c):
         L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
         try:
             for label, url, host in forms:
-                L.airline_host = lambda host=host: host      # the setting says that very host: the refusal comes from the form of the address, not from a mismatch
+                L.airline_host = lambda code='default', host=host: host      # the setting says that very host: the refusal comes from the form of the address, not from a mismatch
                 r = L.defa_refresh(force=True, pages={'flotte': url, 'log': ''})
                 got[label] = r['pages']['flotte'].get('code')
             L.airline_host = w['saved'][-1]
@@ -8135,12 +8181,27 @@ def k2676(c):
         finally:
             _company_restore(L, CS, w)
     c.eq({k: v for k, v in got.items() if v not in ('denied', 'invalid')}, {}, 'every form is refused with a code of the closed list (`denied` or `invalid`), none is read', what='refused')
+    # a code of company that is not `default` or two to eight signs of [a-z0-9] (the expression of the frame) — and never `perso` — reads nothing and writes nothing, in either verb
+    bad = ['A_b', 'perso', 'abcdefghi', '..', 'a', 'AB', 'a-b', '', '../x', 'aa/bb', 7, None, ['aa']]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        _company_set(L, 'https://flotte.example.org/', 'aa')
+        try:
+            before = (sorted(str(p.relative_to(L.DATA)) for p in Path(L.DATA).rglob('*')), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else {})
+            reads = [_company_post(L, '_post_defa_site', {'force': True, 'code': k, 'pages': dict(PAGE)})[1]['pages']['flotte'].get('code') for k in bad]
+            writes = [_company_post(L, '_post_company_site', {'site': SITE, 'code': k})[0] for k in bad]
+            after = (sorted(str(p.relative_to(L.DATA)) for p in Path(L.DATA).rglob('*')), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else {})
+            ok_codes = [_company_post(L, '_post_defa_site', {'force': True, 'code': k, 'pages': dict(PAGE)})[1]['pages']['flotte'].get('code') for k in ('aa', 'a1b2c3d4', 'default')]
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(([r for r in reads if r not in ('invalid', 'denied')], [x for x in writes if x not in (400, 403)], w['opens'][:0]), ([], [], []), 'an invalid code (a hyphen, an underscore, capitals, one or nine signs, a path, `perso`, not a text) is refused by the read and by the write', what='bad codes')
+        c.eq((after, [r for r in ok_codes if r in ('invalid',)]), (before, []), 'and nothing was read or written for them: the files and the confirmations are as they were; the valid shapes are not refused as codes', what='nothing')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
         try:
-            before = (_company_file(L), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else None)
+            before = (_company_file(L), _company_confirmed(L) if os.path.exists(L.DEFA_STATE) else None)
             verb = {label: _company_post(L, '_post_company_site', {'site': url})[0] for label, url, host in forms}
-            kept = (_company_file(L), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else None) == before
+            kept = (_company_file(L), _company_confirmed(L) if os.path.exists(L.DEFA_STATE) else None) == before
         finally:
             _company_restore(L, CS, w)
     c.eq({k: v for k, v in verb.items() if v not in (400, 403)}, {}, 'the verb that writes the site refuses the same 19 forms (400 or 403)', what='verb forms')
@@ -8232,5 +8293,13 @@ def k2679(c):
         finally:
             _company_restore(L, CS, w)
         c.eq((kept['host'], kept['confirmed']), ('xn--exmple-cua.org', True), '`company.host` is the name that the launcher kept (the ASCII form as it is, nothing decoded): the screen writes it by textContent', what='retained name')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        _company_set(L, 'https://a.example.org/', 'aa')
+        try:
+            views = [L.sites_view(k).get('company') for k in ('default', 'aa', 'zz', 'A_b', 'perso')]
+        finally:
+            _company_restore(L, CS, w)
+        c.eq([v and v['host'] for v in views], ['flotte.example.org', 'a.example.org', None, None, None], 'the list follows the code that the page sends (`?code=`): the root for `default`, airline/<code>/ otherwise; a company with no setting, an invalid code and `perso` have no line', what='by code')
     c.ok(len(CS.NAME) == 4 and all(isinstance(x, str) and x.strip() for x in CS.NAME) and CS.NAME[0] == 'Le site de votre compagnie', CS.NAME, 'the name is said in four languages, French first')
     c.eq({k: v for k, v in seen.items() if k != 'set'}, {k: None for k in seen if k != 'set'}, 'no site set, or one that is not public: the line is absent', what='absent')
