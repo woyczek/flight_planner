@@ -368,6 +368,19 @@ export const TX = {
   findSheet: ['Fiche du terrain', 'Aerodrome sheet', 'Flugplatzblatt', 'Ficha del aeródromo'],
   findAdd: ['Ajouter à la route', 'Add to the route', 'Zur Route hinzufügen', 'Añadir a la ruta'],
   findAdded: ['{c} ajouté à la route', '{c} added to the route', '{c} zur Route hinzugefügt', '{c} añadido a la ruta'],
+  // « Ajouter à la route » éteint, sa raison dessous (edit.js addRefusal) ; les trois phrases : les mots de l'ergonome (l'arrivée : relecture de Carte 01, 23 déc. 2026, cas I141 ; le départ et un point de la route : son OUI, relayé par Features)
+  findAddWhy: {
+    dep: ['{c} est déjà le départ du vol.', '{c} is already the departure of the flight.',
+      '{c} ist bereits der Startflugplatz des Flugs.',
+      '{c} ya es la salida del vuelo.'
+    ],
+    arr: ['{c} est déjà l’arrivée du vol.', '{c} is already the arrival of the flight.', '{c} ist bereits der Zielflugplatz des Flugs.',
+      '{c} ya es la llegada del vuelo.'
+    ],
+    in: ['{c} est déjà un point de la route.', '{c} is already a point of the route.', '{c} ist bereits ein Punkt der Route.',
+      '{c} ya es un punto de la ruta.'
+    ]
+  },
   findKinds: {
     aerodrome: ['aérodrome', 'aerodrome', 'Flugplatz', 'aeródromo'],
     navaid: ['balise', 'navaid', 'Funkfeuer', 'radioayuda'],

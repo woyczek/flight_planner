@@ -336,11 +336,19 @@ function insertPoint(a) {
   });
   commit(pts);
 }
-/** Un lieu ajouté à la route (la loupe, « Ajouter à la route » : SOG-0491) : posé là où il rallonge le moins la route, comme un point ajouté au doigt ; faux sans vol, quand le lieu y est déjà ou hors du mode. */
+/** Pourquoi le lieu a ne s'ajoute pas à la route : 'none' (sans vol, ou un lieu sans nom ni position), 'dep' (il est déjà son départ), 'arr' (son
+ *  arrivée), 'in' (un de ses points) ; null : il s'ajoute. La SEULE règle : addPlace la suit, la loupe éteint « Ajouter à la route » par elle (find.js). */
+export function addRefusal(a) {
+  const pts = rawPoints();
+  if (!a?.id || !Number.isFinite(+a.lat) || !Number.isFinite(+a.lon) || pts.length < 2) return 'none';
+  const i = pts.findIndex(p => p.id === a.id && Math.abs(+p.lat - a.lat) < 1e-3 && Math.abs(dLon(+p.lon, a.lon)) < 1e-3);
+  return i < 0 ? null : i === 0 ? 'dep' : i === pts.length - 1 ? 'arr' : 'in';
+}
+/** Un lieu ajouté à la route (la loupe, « Ajouter à la route » : SOG-0491) : posé là où il rallonge le moins la route, comme un point ajouté au doigt ; faux quand
+ *  addRefusal le refuse (sans vol, le lieu déjà sur la route). */
 export function addPlace(a) {
   install();
-  if (!a?.id || !Number.isFinite(+a.lat) || !Number.isFinite(+a.lon) || rawPoints().length < 2) return false;
-  if (rawPoints().some(p => p.id === a.id && Math.abs(+p.lat - a.lat) < 1e-3 && Math.abs(dLon(+p.lon, a.lon)) < 1e-3)) return false;
+  if (addRefusal(a)) return false;
   insertPoint({
     id: a.id,
     lat: +a.lat,

@@ -248,6 +248,22 @@ function open() {
     act.innerHTML = b.join('');
     act.hidden = !b.length;
     none.hidden = true;
+    if (b.length) need('edit').then(m => addWhy(m, p), () => {});
+  }
+  /** « Ajouter à la route » éteint, VISIBLE, sa raison dessous, quand le lieu est déjà sur la route (le départ, l'arrivée, un point) : la décision est celle
+   *  d'addPlace (edit.js addRefusal), aucune seconde règle (relecture de Carte 01, 23 déc. 2026, cas I141 et K2929). */
+  function addWhy(m, p) {
+    const btn = act.querySelector('[data-find="add"]');
+    if (!btn || S?.find.pick !== p) return;
+    const why = m.addRefusal({
+      id: p.code,
+      lat: p.lat,
+      lon: outLon(p.lon)
+    });
+    if (!TX.findAddWhy[why]) return;
+    btn.disabled = true;
+    act.querySelector('[data-find-why]')?.remove();
+    btn.insertAdjacentHTML('afterend', `<p class="f-muted mp-find-why" data-find-why>${esc(tt(TX.findAddWhy[why], { c: p.code }))}</p>`);
   }
   // le champ garde le dernier choix : le toucher ou le focus le SÉLECTIONNE, la frappe suivante le remplace (SOG-0491, refus de recette : « la seconde fois, rien ne se passe »)
   const reselect = () => {
@@ -307,7 +323,7 @@ function open() {
         S.ctx.notify?.(tt(TX.findAdded, {
           c: p.code
         }), 'info');
-        act.querySelector('[data-find="add"]')?.setAttribute('disabled', '');
+        addWhy(m, p); // il est maintenant sur la route : éteint, avec sa raison
       }
     }, () => S?.ctx.notify?.(tt(TX.saveFailed, {
       m: 'edit.js'
