@@ -3,7 +3,7 @@
 The series (`levelDirections`), the floors (`directionFloors`) and the bands (`directionBands`) that the readers keep in the data (SOG-0742) are now READ by the engine: F and B refer to the order of the points of the source, never to the magnetic track; a band is intersected with the original bounds (an exclusive bound is moved inward by one foot); records with different permissions are not merged; a malformed field closes the permission and the check of a written route says « unverifiable »; a record with no such field keeps the legacy behaviour. The cases are the user's offline witnesses, kept as they were written (the same invented published base and the same expected values), moved from `tests/test_airway_permissions.py` to the frame of the suite: every airport, point and airway is INVENTED (`ZZAA`, `ZZBB`, `ABCDE`, `FGHIJ`, `A1`, `B1`).
 
 Rules covered
-  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there. K2090 a data folder without a navigation base: a typed error with its code, never a path.
+  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there. K2090 a data folder without a navigation base: a typed error with its code, never a path. K2091 a segment marked « verify » (read from the HTML pages only) stays in the graph and each route that takes it says so (`verify_segments`). K2092–K2094 a malformed segment (an end null or of another type, an end without identifier, a segment without its airway name) is skipped and counted (`skipped_segments`), never raised.
 """
 import copy
 import gzip
@@ -687,3 +687,96 @@ def k2090(c):
         c.eq((type(got).__name__, getattr(got, 'code', None)), ('NoBase', 'no_base'), 'an empty data folder: the typed error, with its code for the screen', what='typed')
         leaks = [w for w in (td, str(data), Path(td).name, 'Users', ':\\', ':/', 'sia/base', 'sia\\base', 'K2090') if w in str(got)]
         c.eq(leaks, [], 'its sentence names no path: no drive, no folder of the account, no folder of the data', what='no path')
+
+
+def _calc(root, rad_file, fra_file, mode='calculate'):
+    _A, _E, _fra, _level_rule, plan = _tools()
+    return plan.compute(dict(request(), mode=mode, alternatives=False), str(root), str(rad_file), str(fra_file))
+
+
+def _verify_of(answer):
+    p = answer['primary']
+    return (p.get('ok'), [l['via'] for l in p.get('legs') or [] if l['via'] != 'DCT'], p.get('verify_segments'), [bool(l.get('verify')) for l in p.get('legs') or [] if l['via'] != 'DCT'])
+
+
+@case('K2091', 'Route engine, α7 (the French airways read from the HTML pages of the eAIP): a segment marked « verify » (not yet cross-checked) STAYS in the graph — a new base must compute a route by '
+      'the airways — and each route that takes at least one says it, `verify_segments` (the number of its segments marked verify; 0 without), its leg carrying `verify: true`; an official record of '
+      'the same segment wins over its HTML copy, in either order', 'K', static=True, tags=('fra-tools',),
+      rule='The ergonomist through the relay, 23 Dec 2026: « Le moteur GARDE les tronçons verify ; quand la route rendue en emprunte au moins un, la réponse le dit par un champ » ; '
+           'Features writes ONE line under the route. Red before: the field did not exist')
+def k2091(c):
+    plain = {'dir': 'FB'}
+    for mode in ('calculate', 'validate'):
+        with published(near=True, facts=plain) as (root, _nav, rad_file, fra_file):
+            c.eq(_verify_of(_calc(root, rad_file, fra_file, mode)), (True, ['A1'], 0, [False]), f'{mode}: no segment marked verify: the route by A1, and the field says 0', what=mode + ' witness')
+        with published(near=True, facts=plain, column={'verify': True}) as (root, nav, rad_file, fra_file):
+            kept = sum(1 for e in nav.edges if e.get('verify'))
+            answer = _calc(root, rad_file, fra_file, mode)
+            c.eq((kept, _verify_of(answer)), (1, (True, ['A1'], 1, [True])),
+                 f'{mode}: the only airway is marked verify: it stays in the graph, the route takes it and says so', what=mode + ' verify')
+            from route_engine import view
+            screen = view.to_view(answer, dict(request(), mode=mode))
+            c.eq([(a['verifySegments'], [s['via'] for s in a['segments'] if s.get('verify')]) for a in screen['alternatives']][:1], [(1, ['A1'])],
+                 f'{mode}: the form of the Fuel screen says it too: `verifySegments` on the route, `verify` on its segment', what=mode + ' screen')
+    for name, column, twin in (('official first', None, {'verify': True}), ('verify first', {'verify': True}, {'verify': False})):
+        with published(near=True, facts=plain, column=column, alternatives=[twin]) as (root, nav, rad_file, fra_file):
+            c.eq((len(nav.edges), _verify_of(_calc(root, rad_file, fra_file))), (1, (True, ['A1'], 0, [False])),
+                 f'{name}: the official record and its HTML copy are one segment, the official one: the route is not marked', what=name)
+
+
+_ENDS = ({'id': 'ABCDE', 'lat': 0, 'lon': 3}, {'id': 'FGHIJ', 'lat': 0, 'lon': 7})
+
+
+def _with_bad(c, bad, what):
+    """The bench with `bad` appended to its `airways.json` (data of the folder: an entry not to trust): the malformed segments skipped and counted, the good one makes the graph and the route."""
+    def spoiled(kind, text):
+        if kind != 'airways':
+            return text
+        doc = json.loads(text)
+        doc['data'].extend(bad)
+        return json.dumps(doc)
+
+    try:
+        with published(near=True, facts={'dir': 'FB'}, patch_text=spoiled) as (root, nav, rad_file, fra_file):
+            answer = _calc(root, rad_file, fra_file)
+            got = (len(nav.edges), answer.get('skipped_segments'), _verify_of(answer))
+    except Exception as e:      # noqa: BLE001 : the case says WHICH exception lost the graph
+        got = ('raised', type(e).__name__, str(e)[:80])
+    c.eq(got, (1, len(bad), (True, ['A1'], 0, [False])), f'{what}: skipped and counted ({len(bad)}); the good segment makes the graph and the route', what=what)
+
+
+@case('K2092', 'Route engine, α7, malformed `airways.json` (1/3), an END that is null or of another type (a text, a number), or an entry that is no object: the segment is skipped and COUNTED '
+      '(`skipped_segments` of the answer), the graph is built with the others and the route computed — never an exception that loses the whole graph; an end without coordinates (an unknown '
+      'radio aid), already skipped, is now counted too', 'K', static=True, tags=('fra-tools',),
+      rule='The relay and the ergonomist, 23 Dec 2026: « airways.json est un fichier de data/, une entrée non fiable : le moteur SAUTE et compte un tronçon mal formé, jamais une exception ; un cas '
+           'rouge par forme ». Red before: AttributeError')
+def k2092(c):
+    a, b = _ENDS
+    _with_bad(c, [{'route': 'B9', 'a': None, 'b': b}, {'route': 'B9', 'a': a, 'b': None}], 'a null end')
+    _with_bad(c, [{'route': 'B9', 'a': 'ABCDE', 'b': b}, {'route': 'B9', 'a': a, 'b': 7}, {'route': 'B9', 'a': [0, 5], 'b': b}], 'an end of another type')
+    _with_bad(c, ['a text', None, 7, ['A1']], 'an entry that is no object')
+    _with_bad(c, [{'route': 'B9', 'a': {'id': 'ZZUNK'}, 'b': b}], 'an end without coordinates')
+
+
+@case('K2093', 'Route engine, α7, malformed `airways.json` (2/3), an END WITHOUT an identifier (coordinates but no `id`, an empty one, or one that is no text): skipped and counted, never an '
+      'exception', 'K', static=True, tags=('fra-tools',),
+      rule='The relay and the ergonomist, 23 Dec 2026 (one red case per form). Red before: KeyError (no id), AttributeError (an id that is a number)')
+def k2093(c):
+    _a, b = _ENDS
+    _with_bad(c, [{'route': 'B9', 'a': {'lat': 0, 'lon': 5}, 'b': b}], 'an end without id')
+    _with_bad(c, [{'route': 'B9', 'a': {'id': 7, 'lat': 0, 'lon': 5}, 'b': b}, {'route': 'B9', 'a': {'id': '  ', 'lat': 0, 'lon': 5}, 'b': b}], 'an id empty or no text')
+
+
+@case('K2094', 'Route engine, α7, malformed `airways.json` (3/3), a SEGMENT WITHOUT its airway name (`route` absent, empty, or no text): skipped and counted, never an exception',
+      'K', static=True, tags=('fra-tools',),
+      rule='The relay and the ergonomist, 23 Dec 2026 (one red case per form). Red before: KeyError (no route)')
+def k2094(c):
+    a, b = _ENDS
+    _with_bad(c, [{'a': a, 'b': b}], 'a segment without route')
+    _with_bad(c, [{'route': 7, 'a': a, 'b': b}, {'route': '', 'a': a, 'b': b}], 'a route empty or no text')
+    try:      # every segment of the base malformed: no graph at all, a TYPED error with its code (the table of the faults of route/compute), its sentence the one of before
+        with published(near=True, facts={'dir': 'FB'}, patch_text=lambda kind, text: text.replace('"route": "A1"', '"route": ""') if kind == 'airways' else text) as (root, _nav, rad_file, fra_file):
+            got = ('built',)
+    except ValueError as e:
+        got = (type(e).__name__, getattr(e, 'code', None), getattr(e, 'skipped', None), str(e))
+    c.eq(got, ('NoAirways', 'no-airways', 1, 'Aucun segment airway dans les cycles disponibles à cette date.'), 'no usable segment at all: the typed error, its code, the count of the skipped', what='no airway left')
