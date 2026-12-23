@@ -3,8 +3,7 @@
 This folder wraps the V3 Pilot application (`frame/index.html`) in a native shell with
 [Capacitor](https://capacitorjs.com/). The web code is **not** duplicated: `../desktop/stage_web.py` builds the site as
 GitHub Pages serves it (`tools/build_pages.py`: tracked files, `?v=` stamps) and keeps only the scope of a shell (the
-frame, the modules, the icon, the documents the help reads, the licences), filtered by the delivery white list of
-`tools/publish_dist.py`, in `www/`. The app runs without a launcher; data is
+web side of the suite: no tool, no launcher), filtered by the delivery white list of `tools/publish_dist.py`, in `www/`. The app runs without a launcher; data is
 read and written from the private data repository by the frame's data layer, `github` transport (token entered on the
 device screen, ⚙). Outgoing calls of modules go directly to the sites that allow it (SimBrief, IVAO); there is no
 launcher to relay the others. How the farm builds the shells, and what is not covered (signing, stores, delivery):

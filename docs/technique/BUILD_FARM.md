@@ -17,9 +17,14 @@ Every artifact also holds `bundle_manifest.txt` (sha256, size and path of each f
 
 ## 1. What a shell is
 
-The five shells wrap **the same thing**: the Pilot application (`frame/index.html`), built exactly as GitHub Pages
-serves it (`tools/build_pages.py --start frame/index.html`: real `?v=` stamps, the CSP meta tag, `version.json`), then
-reduced to an **include list**. They embed no Python launcher and no data.
+The five shells wrap **the same thing**: the web side of the suite as the delivery archive carries it, opening on the
+V3 Pilot application (`frame/index.html`). It is built exactly as GitHub Pages serves it
+(`tools/build_pages.py --start frame/index.html`: real `?v=` stamps, the CSP meta tag, `version.json`), then reduced by
+two lists (section 2). The shells embed no Python launcher and no data.
+
+The V3 application is not only `frame/` and `modules/`: both load scripts of the V2 tree at run time (`shared/`,
+`apps/planner/flight_planner.js`, `apps/cpco/mission_guide.js`, `AircraftDB/`…) and link to the V2 pages ("Old pages").
+A shell therefore carries the whole web side, V2 pages included, and not the two V3 folders alone.
 
 - **Data** (`frame/SPEC.md`, sections 2.6 and 3.7): a shell has no launcher, so the frame's data layer works on the
   device's own cache (`local` transport) or exchanges with the private data repository through the `github` / `gitlab`
@@ -37,17 +42,21 @@ reduced to an **include list**. They embed no Python launcher and no data.
 One script, standard library only, used by the three workflows and by a local build.
 
 - `stage <out>` builds the site into a temporary folder and keeps **only** the files that are on two lists at once:
-  - the **scope of a shell**, `INCLUDE` in the script: `index.html`, `version.json`, `frame/`, `modules/`,
-    `assets/favicon-flight.svg`, `docs/tutorial/`, `docs/VERSION.md`, `LICENSE.md`, `LICENSES/`, and the three scripts of
-    `shared/` that the base builder page of the frame loads;
+  - the **scope of a shell**, `INCLUDE` in the script — the folders a browser reads: `index.html`, `version.json`,
+    `manifest.webmanifest`, `sw.js`, `frame/`, `modules/`, `shared/`, `apps/`, `assets/`, `config/`, `AircraftDB/`,
+    `FuelDashboard/`, `docs/`, `LICENSE.md`, `LICENSES/`; never `tools/`, the launcher or its installers, and no script
+    to run (`.py`, `.sh`, `.cmd`, `.command`, `.ps1`);
   - the **closed white list of the delivery archive**, `tools/publish_dist.py` (rule of 14 December 2026): no test
     bench, no maquette, no capture, no map, no key; the project screens (roadmap, acceptance list) are absent and the
-    page is told so, exactly as in the archive (`trimmed`).
+    page is told so, and the help bundle holds the carried documents only, exactly as in the archive (`trimmed`,
+    `docs_bundle`).
 
   The delivery control then reads the result (`check_package`): a file off the list, a Git LFS pointer, a probable
   secret, the path of a workstation, or a file that a page names and the shell lacks, and nothing is written. A new
   folder of the repository reaches no package until it is on both lists. The script writes the manifest beside the
-  staged folder (`desktop/web` or `mobile/www`, about 32 MB, 740 files).
+  staged folder (`desktop/web` or `mobile/www`, about 71 MB, 1 400 files). Two files written by the site builder for a
+  site without launcher are carried beside the white list: `config/repository_tree.js` and `config/build.js`.
+- `sparse` prints the tracked files a shell carries as sparse-checkout patterns (below).
 - **Second lock**: `check-dir`, `check-zip`, `check-list` fail on a forbidden path: `data/` at the root of the carried
   site (`modules/data/` is code and is allowed), a *folder* named `organisation`, `secrets`, `lab`, `proc_work`, `rad`,
   `data_avant_*`, `ead_*`, `.launcher`, `.claude`, `.github`, `_archives`, `test`, `tests`, `demo`, `maquette`,
@@ -59,9 +68,11 @@ Where the checks run: on the staged folder in every job; on the content of the A
 file by file with the manifest; on the listing of the `.deb`, of the macOS `.app` and of the Windows installers. In a
 desktop shell the site is embedded in the executable, so the staged folder is the thing that is checked there.
 
-The runners check out only the carried folders and the four scripts that build the site (sparse checkout), and fetch
-the Git LFS files of those folders only. The sparse list is written in each of the three workflows: when `INCLUDE`
-changes, it changes with it, and `stage` refuses a carried file that the checkout does not have.
+The runners never hold the whole repository. A job first checks out `desktop/`, `mobile/` and the four scripts that
+build the site; then `stage_web.py sparse | git sparse-checkout add --stdin` adds exactly the carried files, whose Git
+LFS objects come with them (and only those), with the same line endings on every system. `stage` refuses a carried
+file that the checkout does not have. The `?v=` stamps of a shell can differ from those of the Pages site (a stamp
+covers files the runner does not hold); they only matter to an HTTP cache, which a shell does not have.
 
 The farm reads four files it does not own and never changes: `tools/build_pages.py`, `tools/version_stamps.py`,
 `tools/csp_policy.py` and `tools/publish_dist.py` (`listed`, `forbidden`, `trimmed`, `named_tools`, `check_package`).
