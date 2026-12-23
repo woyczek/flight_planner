@@ -2645,7 +2645,8 @@ def k1555(c):
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
     steps = [s for s in job.steps if len(s) in (4, 5) and s[3] in ('charts', 'aerodromes')]
-    c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes'), ('lecture des cartes', 2, 10, 'charts', {'rank': 1, 'ranks': 3}), ('lecture des cartes VAC', 3, 4, 'charts', {'rank': 2, 'ranks': 3})],
+    c.eq(steps, [('copie du paquet eAIP', 1, 3, 'aerodromes', {'code': 'package'}), ('lecture des cartes', 2, 10, 'charts', {'rank': 1, 'ranks': 3, 'code': 'eaip'}),
+                  ('lecture des cartes VAC', 3, 4, 'charts', {'rank': 2, 'ranks': 3, 'code': 'vac'})],
          'each step names its phase; the count goes as done, total and unit; a reading says its rank among the kinds read and their number (SOG-0903 lot 4)', what='steps')
     c.eq([s[0] for s in steps if any(ch.isdigit() for ch in s[0])], [], 'no number in the name of a step', what='no number')
 
@@ -4870,14 +4871,14 @@ def tempfile_dir():
 def k1776(c):
     _mod()
     import regen.base_charts as B
-    c.eq(B.READ_KINDS, ('eaip', 'vac', 'approach'), 'the closed ordered list of the kinds read', what='kinds')
+    c.eq(B.READ_KINDS, ('eaip', 'vac', 'procedures'), 'the closed ordered list of the kinds read', what='kinds')
     job = _Job()
-    for kind, k, done, total in (('eaip', 0, 0, 4), ('eaip', 0, 3, 4), ('vac', 2, 0, 5), ('vac', 2, 5, 5), ('approach', 0, 1, 9)):
+    for kind, k, done, total in (('eaip', 0, 0, 4), ('eaip', 0, 3, 4), ('vac', 2, 0, 5), ('vac', 2, 5, 5), ('procedures', 0, 1, 9)):
         B._reading(job, kind, k)(done, total)
     steps = [(s[0], s[1], s[2], s[3], s[4]) for s in job.steps]
-    c.eq(steps, [('lecture des cartes', 0, 4, 'charts', {'rank': 1, 'ranks': 3}), ('lecture des cartes', 3, 4, 'charts', {'rank': 1, 'ranks': 3}),
-                 ('lecture des cartes VAC', 2, 7, 'charts', {'rank': 2, 'ranks': 3}), ('lecture des cartes VAC', 7, 7, 'charts', {'rank': 2, 'ranks': 3}),
-                 ('lecture des cartes', 1, 9, 'charts', {'rank': 3, 'ranks': 3})],
+    c.eq(steps, [('lecture des cartes', 0, 4, 'charts', {'rank': 1, 'ranks': 3, 'code': 'eaip'}), ('lecture des cartes', 3, 4, 'charts', {'rank': 1, 'ranks': 3, 'code': 'eaip'}),
+                 ('lecture des cartes VAC', 2, 7, 'charts', {'rank': 2, 'ranks': 3, 'code': 'vac'}), ('lecture des cartes VAC', 7, 7, 'charts', {'rank': 2, 'ranks': 3, 'code': 'vac'}),
+                 ('lecture des cartes', 1, 9, 'charts', {'rank': 3, 'ranks': 3, 'code': 'procedures'})],
          'the count includes the charts already read; rank and number of kinds come from the list; nothing else (no current item)', what='steps')
     src = (ROOT / 'tools' / 'regen' / 'base_charts.py').read_text(encoding='utf-8')
     c.eq([w for w in ('rank=1', 'rank=2', 'rank=3', 'ranks=3') if w in src], [], 'no rank written by hand anywhere else', what='no literal')
@@ -13321,3 +13322,114 @@ def k2512(c):
         K._LAST.clear()
         D.ROOT, D.position, L.TOOLS = saved, real_position, real_tools
         d.close()
+
+
+@case('K2900', 'ALPHA 7, the step of the reading of the charts is a CODE and no French text alone: every `job.step(` of the verb base/charts-build carries a code of the closed list `jobs_view.STEP` (package, pages, eaip, vac, procedures), '
+      'by `ast` and by the real verb (the full build and the { kept: true } form); the view of the job, its « busy » summary, the list of the jobs and a queued entry carry the code BESIDE the text; a code out of the list '
+      'is ignored and never kept beside the next text',
+      'K', tags=('launcher',), static=True,
+      rule="the ergonomist (23 Dec 2026, ALPHA 7: « le lanceur rend un CODE d'étape, l'écran a les mots »): « Cartes VAC — 120 sur 420 · étape 2 sur 3 » was read in French on a screen in English, German or Spanish; the code is a field beside the "
+           "text (an older screen still reads the text), the frame says it in four languages and a code it does not know is silent")
+def k2900(c):
+    import ast
+    RJ = _verbs()
+    import jobs_view
+    import regen.base_charts as B
+    import aero_charts
+    import aero_chart_local
+    import aero_chart_native
+    import chart_keep
+    import eaip_fr_package
+    STEP = getattr(jobs_view, 'STEP', None)
+    c.ok(isinstance(STEP, tuple) and len(STEP) == len(set(STEP)) and all(isinstance(s, str) and re.fullmatch(r'[a-z-]{1,24}', s) for s in STEP), STEP,
+         'the codes are a closed list of words in lower case and dashes (24 signs at most), never a sentence')
+    STEP = STEP or ()
+    c.eq([k for k in B.READ_KINDS if k not in STEP], [], 'every kind the build reads has its code (a kind added to READ_KINDS without its code is refused here)', what='kinds')
+    tree = ast.parse((ROOT / 'tools' / 'regen' / 'base_charts.py').read_text(encoding='utf-8'))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'step']
+    bad = []
+    for n in calls:
+        given = [k.value for k in n.keywords if k.arg == 'code']
+        ok = len(given) == 1 and ((isinstance(given[0], ast.Constant) and given[0].value in STEP) or (isinstance(given[0], ast.Name) and given[0].id == 'kind'))
+        if not ok:
+            bad.append((n.lineno, ast.unparse(n)[:60]))
+    c.ok(len(calls) >= 4, len(calls), 'the four `step` calls of the verb are found (the package, the two of the pages, the readings)')
+    c.eq(bad, [], 'by ast: no `step` of the verb without a code of the list, and no code written as a sentence', what='ast')
+
+    seen = []
+
+    class Seen(RJ.Job):
+        def step(self, *a, **kw):
+            super().step(*a, **kw)
+            seen.append((a[0], self.view().get('step_code')))
+    saved = [(aero_charts, 'build'), (aero_chart_native, 'read'), (aero_chart_local, 'auto_read'), (aero_chart_local, 'iac_read'), (eaip_fr_package, 'take_charts'), (chart_keep, 'add'), (RJ, 'merge_pending')]
+    old = [getattr(m, n) for m, n in saved]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        try:
+            def take(data, dirs, calendar, cancelled=None, progress=None):
+                progress(1, 3)
+                return None
+
+            def read(data, originals, cancelled=None, progress=None, **k):
+                progress(2, 10)
+                return {}
+
+            def auto(data, originals, cancelled=None, progress=None, **k):
+                progress(3, 4)
+                return {}, []
+
+            def iac(data, todo, cancelled=None, progress=None, **k):
+                progress(1, 9)
+                return {}, []
+
+            def build(data, cancelled=None, reader=None, auto=None, iac=None, **k):
+                reader({}, cancelled)
+                auto({}, cancelled)
+                iac([], cancelled)
+                return {'ok': True}
+
+            def add(data, reader, auto, cancelled=None, iac=None, **k):
+                reader({}, cancelled)
+                auto({}, cancelled)
+                iac([], cancelled)
+                return {'ok': True}
+            aero_charts.build, aero_chart_native.read, aero_chart_local.auto_read, aero_chart_local.iac_read, eaip_fr_package.take_charts, chart_keep.add = build, read, auto, iac, take, add
+            RJ.merge_pending = lambda ctx: False
+            ctx = {'data': td, 'downloads': lambda: ['nowhere']}
+            job = Seen('base', 'charts-build', {})
+            RJ.REGISTRY[('base', 'charts-build')][0](job, {}, ctx)
+            full = list(seen)
+            del seen[:]
+            RJ.REGISTRY[('base', 'charts-build')][0](Seen('base', 'charts-build', {}), {'kept': True}, ctx)
+            kept = list(seen)
+        finally:
+            for (m, n), v in zip(saved, old):
+                setattr(m, n, v)
+        want = {('copie du paquet eAIP', 'package'), ('lecture des cartes', 'eaip'), ('lecture des cartes VAC', 'vac'), ('lecture des cartes', 'procedures'), ('chart pages', 'pages')}
+        c.eq(sorted(set(full)), sorted(want), 'the full build: each step goes with its code (the package, the three readings, the pages), none without', what='full build')
+        c.eq(sorted(set(kept)), sorted({('lecture des cartes', 'eaip'), ('lecture des cartes VAC', 'vac'), ('lecture des cartes', 'procedures')}), 'the { kept: true } form: its three readings carry theirs', what='kept form')
+        c.eq([s for s in full + kept if s[1] not in STEP], [], 'no step of the verb ever left without a code of the list', what='no step without')
+
+        j = RJ.Job('base', 'charts-build', {})
+        c.eq(j.view().get('step_code'), '', 'a job that has said nothing has an empty code', what='initial')
+        j.step('lecture des cartes VAC', 120, 420, 'charts', rank=2, ranks=3, code='vac')
+        v = j.view()
+        c.eq((v['step'], v['step_code'], v['done'], v['total'], v['unit']), ('lecture des cartes VAC', 'vac', 120, 420, 'charts'), 'the view carries the code BESIDE the text (an older screen still reads the text)', what='view')
+        for forged in ('lecture des cartes VAC', 'nope', 'VAC', 'vac ', 'v' * 30, '', 5, True, ['vac'], {'vac': 1}, None):
+            j.step('lecture des cartes', 121, 420, 'charts', code=forged)
+            c.eq(j.view()['step_code'], '', f'{forged!r}: out of the list, ignored; and the code of the step before is never kept beside the next text', what=repr(forged)[:20])
+        j.step('lecture des cartes VAC', 122, 420, 'charts', code='vac')
+        j.step('autre étape', 1, 2)
+        c.eq(j.view()['step_code'], '', 'a step with no code clears the code: never a stale code beside a new text', what='cleared')
+        jobs = RJ.Jobs({}, ctx={'data': td, 'secrets': td}, auto_resume=False)
+        jobs.cur = RJ.Job('base', 'charts-build', {})
+        jobs.cur.step('lecture des cartes VAC', 120, 420, 'charts', rank=2, ranks=3, code='vac')
+        s = jobs._summary(jobs.cur)
+        c.eq((s.get('step'), s.get('step_code')), ('lecture des cartes VAC', 'vac'), 'the « busy » summary says both', what='summary')
+        listed = jobs_view.listing(jobs)['place']
+        c.eq((listed.get('step'), listed.get('step_code')), ('lecture des cartes VAC', 'vac'), 'the list of the jobs says both', what='listing')
+        for forged in ('une phrase libre', 'VAC', 7, None):
+            jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'q', 'why': '', 'screen': '', 'last': {'step': 'lecture des cartes VAC', 'step_code': forged}})
+        jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'ok', 'why': '', 'screen': '', 'last': {'step': 'lecture des cartes VAC', 'step_code': 'vac'}})
+        jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'none', 'why': '', 'screen': ''})
+        c.eq([e.get('step_code') for e in jobs_view.listing(jobs)['queue']], ['', '', '', '', 'vac', ''], 'a queued entry says its code, read again from the closed list: a forged one is empty', what='queue')

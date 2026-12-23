@@ -3,7 +3,7 @@
   · `base/charts-build` {} — a WORK verb (neither READ_ONLY nor PARALLEL: it writes `data/local/charts/` and replaces the last job that wrote). Refused with `reason: 'merge-pending'` while a merge waits in data/ (nothing
     writes there before it is settled). It stops between two sources at the request of the page (`job.cancelled`). Result: { ok, built, entries, stale, genres, georef, refused, failed, previous } (`failed`: the charts that a reader tried and could not read, an integer) or { ok: False, reason } or
     { ok: False, cancelled: True, kept, failed } (a stop between two PDFs keeps what was read in the file of local sources: the next pass reads only the others). Its steps name the phase only
-    (« copie du paquet eAIP », « lecture des cartes », « lecture des cartes VAC »): the count is on the progress line (done, total, unit `charts` or `aerodromes`). The native calage of the originals is read through `pdf_guard` (`tools/aero_chart_native.py`: a hashed, owned copy, one bounded child per PDF; without the PDF libraries the build goes on
+    (« copie du paquet eAIP », « lecture des cartes », « lecture des cartes VAC »): the count is on the progress line (done, total, unit `charts` or `aerodromes`); each step carries its CODE (`step_code`, closed list `jobs_view.STEP`: package, pages, eaip, vac, procedures) beside the text, the screen says it in its language. The native calage of the originals is read through `pdf_guard` (`tools/aero_chart_native.py`: a hashed, owned copy, one bounded child per PDF; without the PDF libraries the build goes on
     without it and counts `native-unavailable`). The charts the readers of the eAIP put in data/local/ are a source (`tools/aero_chart_local.py`, zero network), a VAC calibrated by the author's `vac_auto` in a
     bounded child (`tools/pdf_vac_child.py`; without the `vectors` libraries: `auto-unavailable`, the VAC listed without calage). Before that, the charts of the SIA eAIP package left in a folder the
     launcher knows (ctx['downloads'], never a path from the page) are copied into those folders (`eaip_fr_package.take_charts`: the AD 2 charts and the VAC of the atlas, zero network, nothing copied
@@ -58,14 +58,14 @@ def check_read(a):
 
 # The KINDS of chart the build reads, a closed list in the order they are read (SOG-0903 lot 4): the rank of a kind and the number of kinds are published with every step, read from this list and never
 # written anywhere else (the departures and arrivals will join it: « 2 of 3 » becomes « 2 of 5 » by itself). A kind with nothing to read is skipped and the following ones keep their rank.
-READ_KINDS = ('eaip', 'vac', 'approach')
-READ_LABELS = {'eaip': 'lecture des cartes', 'vac': 'lecture des cartes VAC', 'approach': 'lecture des cartes'}
+READ_KINDS = ('eaip', 'vac', 'procedures')
+READ_LABELS = {'eaip': 'lecture des cartes', 'vac': 'lecture des cartes VAC', 'procedures': 'lecture des cartes'}
 
 
 def _reading(job, kind, k):
     """The `progress` of a reading of `kind`, the `k` charts already read counted: the count only goes up, no current item is ever given (several charts are read at once)."""
     def progress(done, total):
-        job.step(READ_LABELS[kind], done + k, total + k, 'charts', rank=READ_KINDS.index(kind) + 1, ranks=len(READ_KINDS))
+        job.step(READ_LABELS[kind], done + k, total + k, 'charts', rank=READ_KINDS.index(kind) + 1, ranks=len(READ_KINDS), code=kind)
     return progress
 
 
@@ -127,7 +127,7 @@ def build(job, args, ctx):
 
     def iac(todo, cancelled, save=None):
         k = done_before['iacs']
-        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=_reading(job, 'approach', k), checkpoint=save)
+        return aero_chart_local.iac_read(ctx['data'], todo, cancelled, progress=_reading(job, 'procedures', k), checkpoint=save)
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:
@@ -145,12 +145,12 @@ def build(job, args, ctx):
     crowded = eaip_fr_package.crowded()      # SOG-0895: a folder of the launcher cut at the bound is said in the result (the screen writes the sentence)
     if job.cancelled():
         return {'ok': False, 'cancelled': True}
-    job.step('chart pages', 0, 1, 'steps')
+    job.step('chart pages', 0, 1, 'steps', code='pages')
     try:
         result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already, iac=iac, shield=_shield(job), checkpoint=True)
     except Exception as e:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
         return _read_failed(job, e)
-    job.step('chart pages', 1, 1, 'steps')
+    job.step('chart pages', 1, 1, 'steps', code='pages')
     if isinstance(result, dict) and result.get('ok'):
         result['traces'] = _traces(job, ctx)
     return {**result, 'crowded': crowded} if crowded and isinstance(result, dict) else result
@@ -185,7 +185,7 @@ def _take_package(job, ctx):
         return None
     try:
         r = eaip_fr_package.take_charts(ctx['data'], dirs, aero_chart_local.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')), cancelled=job.cancelled,
-                                        progress=lambda done, total: job.step('copie du paquet eAIP', done, total, 'aerodromes'))
+                                        progress=lambda done, total: job.step('copie du paquet eAIP', done, total, 'aerodromes', code='package'))
     except (OSError, ValueError) as e:
         job.log(f'paquet eAIP : cartes non reprises ({str(e)[:60] if isinstance(e, ValueError) else type(e).__name__})')
         return None

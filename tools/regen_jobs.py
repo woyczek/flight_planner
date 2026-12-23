@@ -233,7 +233,7 @@ class Job:
         self.clean = clean  # nettoyage des secrets (clean_error) : toute ligne et toute étape passent par lui
         self.author = author  # trigramme de la page qui a lancé le travail ('' sans lui) : l'auteur de commit_outputs
         self.id = uuid.uuid4().hex[:12]
-        self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '',
+        self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '', 'step_code': '',
                      'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None,
                      'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
         self._cancel, self.ran = threading.Event(), False      # ran : posé par le fil du travail à son premier pas (_run, _run_read) ; un fil créé mais pas encore parti n'est jamais « parti » (vitals)
@@ -305,10 +305,12 @@ class Job:
         self.seen = time.time()
         return proc
 
-    def step(self, text, done=None, total=None, unit=None, rank=None, ranks=None, failed=None):
-        """`rank` / `ranks` (SOG-0929, lot 4) : le rang de la sorte de travail en cours et le nombre de sortes (« 2 sur 3 »), deux ENTIERS (pas des booléens) avec 1 ≤ rank ≤ ranks ≤ RANKS_MAX, sinon ignorés ; gardés dans la vue du travail."""
+    def step(self, text, done=None, total=None, unit=None, rank=None, ranks=None, failed=None, code=None):
+        """`code` (ALPHA 7) : le CODE de l'étape, d'une liste fermée (jobs_view.STEP), gardé dans `step_code` à côté du texte ; sans code, ou hors liste, il est vide : jamais le code de l'étape d'avant à côté d'un texte neuf.
+        `rank` / `ranks` (SOG-0929, lot 4) : le rang de la sorte de travail en cours et le nombre de sortes (« 2 sur 3 »), deux ENTIERS (pas des booléens) avec 1 ≤ rank ≤ ranks ≤ RANKS_MAX, sinon ignorés ; gardés dans la vue du travail."""
         self.seen = time.time()
         self.data['step'] = self.clean(str(text))[:200]
+        self.data['step_code'] = jobs_view.code(code, jobs_view.STEP)
         if done is not None:
             self.data['done'] = done
         if total is not None:
@@ -885,7 +887,7 @@ class Jobs:
                 again = key == CHARTS_KEY and job.data.get('why') == 'readers-changed'      # sa cause dure : elle revient (_requeue_stale)
             else:
                 self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
-                                   'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}, **left})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
+                                   'last': {k: job.data[k] for k in ('done', 'total', 'step', 'step_code', 'unit', 'rank', 'ranks', 'failed') if k in job.data}, **left})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
                 self._settle(job.id, queued=True)
                 while len(self.queue) > RESUME_MAX:
                     self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
@@ -1136,7 +1138,7 @@ class Jobs:
         args = j.data.get('args') if isinstance(j.data.get('args'), dict) else {}
         keep = {k: (v[:12] if isinstance(v, list) else v) for k, v in args.items() if k in ('zones', 'icao', 'action') and isinstance(v, (list, str, bool))}
         d = j.data
-        return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
+        return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'step_code': d.get('step_code', ''), 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
                 **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **({'rank': d['rank'], 'ranks': d['ranks']} if 'rank' in d else {}), **({'background': True} if d.get('background') else {}), **({'failed': d['failed']} if 'failed' in d else {}), **self.vitals(j)}
 
     def running(self, give_way=False):

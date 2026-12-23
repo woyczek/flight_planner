@@ -1493,10 +1493,11 @@ def k1766(c):
             jobs.resume_tick()
             cj = jobs.cur
             _until(c, lambda: cj.data['total'] == 654, 'the reading says its count')
-            cj.step('lecture des cartes', 149, 654, 'charts', rank=2, ranks=3)
+            cj.step('lecture des cartes', 149, 654, 'charts', rank=2, ranks=3, code='eaip')
             want = ('done', 'total', 'step', 'unit')
             place = jobs_view.listing(jobs)['place']
             c.eq([place[k] for k in want] + [place.get('rank'), place.get('ranks'), place.get('background')], [149, 654, 'lecture des cartes', 'charts', 2, 3, True], 'the running entry: the count, the step, the unit, the rank, background', what='running')
+            c.eq(place.get('step_code'), 'eaip', 'the running entry says the code of its step beside the text (ALPHA 7, K2900)', what='running code')
             g = jobs.start('gesture', 'run', {}, author='TST')
             jobs.cur.thread.join(5)
             cj.thread.join(5)
@@ -1504,6 +1505,7 @@ def k1766(c):
             c.eq(len(q), 1, 'the ceded reading is queued', what='queued')
             e = q[0]
             c.eq([e[k] for k in want] + [e.get('rank'), e.get('ranks'), e.get('background')], [149, 654, 'lecture des cartes', 'charts', 2, 3, True], 'the queued entry says where the reading was (it is paused at 149 of 654, rank 2 of 3)', what='queued fields')
+            c.eq(e.get('step_code'), 'eaip', 'and the code of the step it was at (kept with `last`, read again from the closed list)', what='queued code')
             # a request that never ran, and a forged entry: neutral fields, bounded
             jobs.queue.append({'key': ('base', 'update'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'x1', 'why': '', 'screen': ''})
             jobs.queue.append({'key': ('base', 'update'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'x2', 'why': '', 'screen': '',

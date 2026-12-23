@@ -18,6 +18,9 @@ import lock_watch
 
 WHY = ('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'downloaded', 'vac-arrived', 'other')
 SCREEN = ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame')
+# ALPHA 7 : le CODE de l'étape d'un travail (`step_code`, à côté du texte `step`), une liste FERMÉE : le lanceur rend un code, l'écran a les mots dans les quatre langues. Une étape sans code, ou dont le code est hors liste, n'en porte pas (« »).
+# La lecture des cartes (base/charts-build) : package = copie du paquet eAIP, pages = le fichier des pages, eaip | vac | procedures (IAC, SID, STAR) = les sortes lues (regen/base_charts.py READ_KINDS : une sorte de plus, un code de plus ici).
+STEP = ('package', 'pages', 'eaip', 'vac', 'procedures')
 CUT_BY = ('pilot', 'yield', 'release', 'guard')      # pilot : { id } annulé ; yield : cédé à un geste ; release : place rendue par un geste (« Libérer ») ; guard : arrêté par le lanceur lui-même
 CUT_WHY = ('silent', 'cancel-ignored', 'orphan')      # seulement avec guard : sans signe de vie, arrêt demandé et pas obéi, la page ne suit plus
 TRIGRAM = re.compile(r'[A-Z0-9]{2,5}')
@@ -144,7 +147,7 @@ def _queued(jobs, e, now):
     last = e.get('last') if isinstance(e.get('last'), dict) else {}
     ranked = 1 <= _count(last.get('rank'), 20) <= _count(last.get('ranks'), 20)
     return {'id': e['origin'], 'set': e['key'][0], 'verb': e['key'][1], 'args': _args(e['args'], e['key']), 'author': e.get('author') or '', 'screen': e.get('screen') or '', 'why': e.get('why') or '',
-            **_counted(e.get('why'), e.get('n'), e.get('args')), 'tries': e['tries'], 'age': max(0, int(now - e['born'])), 'done': _count(last.get('done'), 10 ** 9), 'total': _count(last.get('total'), 10 ** 9), 'step': str(last.get('step') or '')[:200], 'unit': str(last.get('unit') or '')[:20],
+            **_counted(e.get('why'), e.get('n'), e.get('args')), 'tries': e['tries'], 'age': max(0, int(now - e['born'])), 'done': _count(last.get('done'), 10 ** 9), 'total': _count(last.get('total'), 10 ** 9), 'step': str(last.get('step') or '')[:200], 'step_code': code(last.get('step_code'), STEP), 'unit': str(last.get('unit') or '')[:20],
             **({'rank': last['rank'], 'ranks': last['ranks']} if ranked else {}), 'failed': _count(last.get('failed'), 100000), 'background': True, **NONE, 'stop': 'clean', 'effect': 'nothing-undone'}
 
 
