@@ -6,7 +6,9 @@
   python ocr_rust_trial.py config            what the installed rapidocr says of its own settings (for the log: parameters are read, not remembered)
   python ocr_rust_trial.py lock CARGO_LOCK   refuses a lock file that names a crate able to reach a network
   python ocr_rust_trial.py imports EXE OUT   what the compiled program imports from the system; refuses anything of the network; OUT/imports.json
-  python ocr_rust_trial.py read ENGINE OUT   ENGINE: old | new (the Python engine of this interpreter) or rust (--exe PATH); OUT/rows-ENGINE.json
+  python ocr_rust_trial.py read ENGINE OUT   ENGINE: old | new (the Python engine of this interpreter) or rust (--exe PATH [--no-network]); OUT/rows-ENGINE.json
+                                             --no-network (Linux): the program alone is started in a network namespace of its own, with no interface,
+                                             and as the user of the job, not as root
   python ocr_rust_trial.py judge OUT         the three readings against the known cells, WITH their spaces; OUT/summary.md
 
 The page is invented: an aerodrome, fixes and values that do not exist. The same rendered pixels go to the three engines.
@@ -192,7 +194,7 @@ def read_python(pixels, width, height):
     return name, lines, int((time.perf_counter() - started) * 1000)
 
 
-def read(engine, out, exe=None):
+def read(engine, out, exe=None, no_network=False):
     size = json.loads((out / 'page.json').read_text(encoding='utf-8'))
     row = {'engine': engine, 'python': sys.version.split()[0]}
     if engine == 'rust':
@@ -200,9 +202,12 @@ def read(engine, out, exe=None):
         cmd = [exe, '--size', f"{size['width']}x{size['height']}", '--rgb', str(out / 'page.rgb'), '--out', str(out / 'rust-out.json')]
         for kind in ('det', 'cls', 'rec'):
             cmd += [f'--{kind}', m[kind]['path'], f'--{kind}-sha256', m[kind]['sha256']]
+        if no_network:
+            import getpass
+            cmd = ['sudo', 'unshare', '-n', '--', 'sudo', '-u', getpass.getuser(), '--'] + cmd      # the program and nothing else, and not as root
         started = time.perf_counter()
         r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
-        row.update({'name': 'sog-ocr (tract)', 'exit': r.returncode, 'ms': int((time.perf_counter() - started) * 1000), 'stderr': r.stderr.strip()[-1500:],
+        row.update({'name': 'sog-ocr (tract)', 'no_network': no_network, 'exit': r.returncode, 'ms': int((time.perf_counter() - started) * 1000), 'stderr': r.stderr.strip()[-1500:],
                     'exe_bytes': os.path.getsize(exe), 'models_bytes': sum(v['bytes'] for v in m.values())})
         if r.returncode == 0:
             got = checked(json.loads((out / 'rust-out.json').read_text(encoding='utf-8')))
@@ -240,7 +245,8 @@ def judge(out):
         table.append(f"| {engine}: {row['name']} (Python {row['python']}) | {said}, {len(texts)} lines | **{len(exact)} / {len(known)}** | **{sum(k['spaces'] for k in exact)} / {len(spaced)}** | {len(lost)} | {len(inside)} | {row['ms']} ms |")
         detail += [f"**{engine}** — spaces lost: {', '.join(repr(k['text']) for k in lost) or 'none'}; inside a longer line: {', '.join(repr(k['text']) for k in inside) or 'none'}; not found: {', '.join(repr(t) for t in missing) or 'none'}", '']
         if engine == 'rust':
-            detail += [f"sog-ocr: program {row.get('exe_bytes', 0) / 1e6:.1f} MB, three models {row.get('models_bytes', 0) / 1e6:.1f} MB" + (f"; {row['stderr']}" if row['exit'] else ''), '']
+            detail += [f"sog-ocr: program {row.get('exe_bytes', 0) / 1e6:.1f} MB, three models {row.get('models_bytes', 0) / 1e6:.1f} MB; run with no network: {'yes' if row.get('no_network') else 'not proven here'}"
+                       + (f"; {row['stderr']}" if row['exit'] else ''), '']
         rows.append(row)
     text = '\n'.join([f"### Optical reading, three engines on the same pixels ({os.environ.get('RUNNER_OS', 'local')} {os.environ.get('RUNNER_ARCH', '')})", '',
                       f'An invented procedure table: {len(known)} known cells and lines, {len(spaced)} of them with spaces.', ''] + table + [''] + detail)
@@ -265,7 +271,7 @@ def main(argv):
     elif len(argv) >= 4 and argv[1] == 'imports':
         imports(Path(argv[2]), Path(argv[3]))
     elif len(argv) >= 4 and argv[1] == 'read' and argv[2] in ('old', 'new', 'rust'):
-        read(argv[2], Path(argv[3]), exe=argv[5] if len(argv) >= 6 and argv[4] == '--exe' else None)
+        read(argv[2], Path(argv[3]), exe=argv[5] if len(argv) >= 6 and argv[4] == '--exe' else None, no_network='--no-network' in argv[6:])
     elif len(argv) >= 3 and argv[1] == 'judge':
         judge(Path(argv[2]))
     else:

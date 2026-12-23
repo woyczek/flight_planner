@@ -97,6 +97,8 @@ jobs:
           cargo fetch --locked
           # the build scripts of the crates run code on this machine: they have no secret to find, and on Linux no network either
           if [ "$RUNNER_OS" = Linux ]; then
+            if sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://index.crates.io/ 2>/dev/null; then echo "the network is OPEN in such a namespace: the proof is void"; exit 1; fi
+            echo "no network in the namespace the build runs in"
             sudo unshare -n -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} "CARGO_TERM_COLOR=never" cargo build --release --locked --offline
           else
             cargo build --release --locked --offline
@@ -120,13 +122,10 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo unshare -n -- "$NEW" -c "import urllib.request,sys
-          try:
-              urllib.request.urlopen('https://pypi.org/', timeout=10); sys.exit('the network is OPEN in this namespace: the proof is void')
-          except OSError as e:
-              print('no network in this namespace:', type(e).__name__)"
-            sudo unshare -n -- "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
-            sudo chown -R "$(id -u):$(id -g)" out
+            # the same namespace the program gets: nothing answers in it
+            if sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://pypi.org/ 2>/dev/null; then echo "the network is OPEN in such a namespace: the proof is void"; exit 1; fi
+            echo "no network in such a namespace"
+            "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" --no-network
           else
             "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
           fi
