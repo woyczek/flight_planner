@@ -2017,7 +2017,7 @@ def l1466(c):
     cs[0] = card('vac', 'LFXA', 'VAC', 'uncalibrated', cause='scale-break')
     _open(c, cards=cs)
     c.tap('[data-planches] [data-chip=uncalibrated]')
-    c.ok(short in c.js(_LIST)['words'], str(c.js(_LIST)['words']), 'the line of the list says it in a few words')
+    c.ok(short + ' · ' in c.js(_LIST)['words'], str(c.js(_LIST)['words']), 'the line of the list says it in a few words, then the separator of the link « Caler à la main » that every page without calibration has (K2380)')
     c.tap('[data-planches] [data-key="' + SHA['vac'] + ':1:LFXA"]')
     c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact')
     c.eq(c.text('[data-planches] [data-side] .pl-fact strong'), long, 'the sentence of the cause, not the one of « points-disagree »')
