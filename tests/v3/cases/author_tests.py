@@ -70,8 +70,15 @@ from lib import ROOT, case
 
 AUTHOR_PAGES = ROOT / 'tests' / 'fixtures' / 'procedure_authors'
 
+# The files of the author that the bench does NOT play (the relay and the ergonomist, 23 Dec 2026): not corrected, not moved, only left out of this runner, with the reason said by the SKIP.
+EXCLUDED = {
+    'test_proc_star_extracted_grid.py': 'the file writes an invented PDF into data/local/upload of the data repository of the workstation (ROOT/data) and has pdf_guard read it there: a test never writes into the data of the workstation',
+}
+
 
 def run(c, name, at_least):
+    if name in EXCLUDED:
+        return c.skip('left out of the bench: ' + EXCLUDED[name])
     r = subprocess.run([sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', name], cwd=str(ROOT), capture_output=True, text=True,
                        encoding='utf-8', errors='replace', timeout=120)
     ran = re.search(r'^Ran (\d+) tests?', r.stderr, re.M)
@@ -81,6 +88,8 @@ def run(c, name, at_least):
 
 def run_on_pdf(c, name, at_least, pdf, libraries=()):
     """A file of the author that reads an invented PDF kept in Git LFS: red, and said, when only the pointer is there; skipped without the optional libraries it cannot start without."""
+    if name in EXCLUDED:
+        return c.skip('left out of the bench: ' + EXCLUDED[name])
     c.eq((ROOT / pdf).read_bytes()[:40].startswith(b'version https://git-lfs'), False, 'the invented PDF itself, not its pointer (objet LFS absent)', what=pdf)
     if libraries:
         tools = str(ROOT / 'tools')
