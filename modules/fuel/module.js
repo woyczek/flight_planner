@@ -1582,12 +1582,16 @@ function decisionSvg(C, box) {
     D,
     sheet,
     levelFt
-  } = C, [W, H] = svgSize(box), pl = 48, pr = 44, pt = 24, pb = 30,
+  } = C, named = CEIL.calcName(C, tt), [W, H] = svgSize(box), pl = 48, pr = 44, pb = 30,
+    pt = named ? 38 : 24, // K2859 : le nom du trait rouge a sa rangée, au-dessus de « Minimum : FL… »
     to = fuelUnitOf(sheet.unit),
     cf = v => sheet.unit && to !== sheet.unit ? window.FuelModel.convertFuel(v, sheet.unit, to) : v,
-    // K2859 (l'ergonome, 23 déc. 2026) : la courbe existe partout où le devis existe — jusqu'au plafond DÉCLARÉ, jamais au-dessus (quote_calc.js : pas de devis)
-    top = CEIL.ceilingsOf(C).declared || Infinity,
-    rows = D.rows.filter(r => r && Number.isFinite(r.fuel) && Number.isFinite(r.minutes) && r.h <= top),
+    // K2859 (l'ergonome, 23 déc. 2026, repris) : la courbe s'arrête au trait rouge ; au-dessus, jusqu'au plafond DÉCLARÉ, la bande teintée
+    // (comme « trajet trop court ») : le devis y est chiffré (losanges du plan, ligne « Plan : … »), le toucher y choisit un niveau
+    lim = CEIL.ceilingsOf(C),
+    ceil = CEIL.ceilOf(C), // le trait rouge : la limite de montée calculée, ou le plafond déclaré s'il est plus bas (ceiling.js)
+    drawn = r => r && !r.extrap && !(ceil > 0 && r.h > ceil),
+    rows = D.rows.filter(r => drawn(r) && Number.isFinite(r.fuel) && Number.isFinite(r.minutes)),
     fuels = [...rows.map(r => cf(r.fuel)), ...(D.plan ? [cf(D.plan.fuel)] : [])],
     mins = [...rows.map(r => r.minutes), ...(D.plan ? [D.plan.minutes] : [])],
     fMin = Math.min(...fuels) * .97,
@@ -1596,21 +1600,15 @@ function decisionSvg(C, box) {
     tMax = Math.max(...mins) * 1.02,
     x = h => pl + h / D.xmax * (W - pl - pr),
     yf = v => pt + (1 - (v - fMin) / ((fMax - fMin) || 1)) * (H - pt - pb),
-    yt = v => pt + (1 - (v - tMin) / ((tMax - tMin) || 1)) * (H - pt - pb),
-    ceil = CEIL.ceilOf(C); // le trait rouge : la limite de montée calculée, ou le plafond déclaré s'il est plus bas (ceiling.js)
-  /** Tracé d'une série (morceaux continus) : en trait jusqu'au trait rouge, en pointillé au-delà (ext : extrapolé ou au-dessus du trait rouge,
-   *  le devis y est chiffré), le pointillé partant du dernier point en trait ; rien au-dessus du plafond déclaré. */
-  const path = (y, k, ext) => {
+    yt = v => pt + (1 - (v - tMin) / ((tMax - tMin) || 1)) * (H - pt - pb);
+  /** Tracé d'une série (morceaux continus), jusqu'au trait rouge seulement. */
+  const path = (y, k) => {
     let d = '',
-      on = false,
-      last = null;
-    const at = r => `${x(r.h).toFixed(1)},${y(k === 'fuel' ? cf(r[k]) : r[k]).toFixed(1)}`;
+      on = false;
     for (const r of D.rows) {
-      const fin = r && Number.isFinite(r[k]) && r.h <= top,
-        ok = fin && (!!r.extrap || ceil > 0 && r.h > ceil) === ext;
-      if (ok) d += on ? `L${at(r)}` : ext && last ? `M${at(last)}L${at(r)}` : `M${at(r)}`;
+      const ok = drawn(r) && Number.isFinite(r[k]);
+      if (ok) d += `${on ? 'L' : 'M'}${x(r.h).toFixed(1)},${y(k === 'fuel' ? cf(r[k]) : r[k]).toFixed(1)}`;
       on = ok;
-      last = fin && !ok ? r : null;
     }
     return d;
   };
@@ -1618,19 +1616,21 @@ function decisionSvg(C, box) {
     ft = ticks(fMin, fMax, 4),
     tm = ticks(tMin, tMax, 4),
     gap = D.gap ? `<rect x="${x(D.gap.from)}" y="${pt}" width="${Math.max(0, x(Math.min(ceil, D.xmax)) - x(D.gap.from))}" height="${H - pt - pb}" class="fu-gap"/>` : '',
+    // K2859 : de la limite de montée calculée au plafond déclaré, la bande ; le trait rouge porte son nom (les mots de ceiling.js)
+    band = named && lim.calc === ceil && lim.declared > ceil ? `<rect x="${x(ceil)}" y="${pt}" width="${Math.max(0, x(Math.min(lim.declared, D.xmax)) - x(ceil))}" height="${H - pt - pb}" class="fu-gap" data-band="calc"/><text x="${x(ceil) - 3}" y="${pt - 20}" text-anchor="end" class="fu-floor" data-ceilname>${esc(named)}</text>` : '',
     mk = (r, cls, sq) => r ? sq ? `<rect x="${x(r.h) - 5}" y="${yt(r.minutes) - 5}" width="10" height="10" class="${cls}"/>` : `<circle cx="${x(r.h)}" cy="${yf(cf(r.fuel))}" r="5.5" class="${cls}"/>` : '',
     /** Losange du devis réel du plan, sur chacune des deux courbes ; plus petit sans paliers (il coïncide avec la courbe). */
     dia = (cx, cy, rad) => `<path d="M${cx},${cy - rad}L${cx + rad},${cy}L${cx},${cy + rad}L${cx - rad},${cy}Z" class="fu-planpt"/>`,
     prad = D.plan && D.plan.h <= D.xmax ? D.plan.stepped ? 6.5 : 4 : 0;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tt(TX.decision))}" class="fu-svg" data-chart="decision">
-    ${gap}
+    ${gap}${band}
     ${xt.map(v => `<line x1="${x(v)}" x2="${x(v)}" y1="${pt}" y2="${H - pb}" class="fu-grid"/><text x="${x(v)}" y="${H - pb + 16}" text-anchor="middle">${flTxt(v)}</text>`).join('')}
     ${ft.map(v => `<text x="${pl - 6}" y="${yf(v) + 4}" text-anchor="end" class="fu-fuel">${Math.round(v / (v >= 10000 ? 1000 : 1)).toLocaleString(S.ctx.lang())}${v >= 10000 ? 'k' : ''}</text>`).join('')}
     ${tm.map(v => `<text x="${W - pr + 6}" y="${yt(v) + 4}" class="fu-time">${hmm(v)}</text>`).join('')}
     <text x="${pl - 6}" y="12" text-anchor="end" class="fu-fuel fu-unit">${esc(to)}</text>
     ${ceil < D.xmax ? `<line x1="${x(ceil)}" x2="${x(ceil)}" y1="${pt}" y2="${H - pb}" class="fu-ceil"/>` : ''}${AL.floorSvg(D, x, pt, H - pb, tt)}
-    <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/><path d="${path(yt, 'minutes', true)}" class="fu-line-t fu-ext"/>
-    <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/><path d="${path(yf, 'fuel', true)}" class="fu-line-f fu-ext"/>
+    <path d="${path(yt, 'minutes')}" class="fu-line-t"/>
+    <path d="${path(yf, 'fuel')}" class="fu-line-f"/>
     ${levelFt > 0 && levelFt <= D.xmax ? `<line x1="${x(levelFt)}" x2="${x(levelFt)}" y1="${pt}" y2="${H - pb}" class="fu-plan"/>` : ''}
     ${mk(D.best, 'fu-best')}${mk(D.fast, 'fu-fast', true)}
     ${prad ? `${dia(x(D.plan.h), yf(cf(D.plan.fuel)), prad)}${dia(x(D.plan.h), yt(D.plan.minutes), prad)}` : ''}
@@ -1846,7 +1846,6 @@ const STYLE = `
 [data-module="fuel"] .fu-plan{stroke:var(--sog-fg);stroke-width:2;stroke-dasharray:6 4}
 [data-module="fuel"] .fu-line-f{fill:none;stroke:var(--sog-chart-1);stroke-width:2.2}
 [data-module="fuel"] .fu-line-t{fill:none;stroke:var(--sog-chart-2);stroke-width:1.6;stroke-dasharray:5 4}
-[data-module="fuel"] .fu-ext{stroke-dasharray:1 4;opacity:.7}
 [data-module="fuel"] .fu-da{fill:none;stroke:var(--sog-chart-6);stroke-width:1;opacity:.7}
 [data-module="fuel"] .fu-step[hidden]{display:none}
 [data-module="fuel"] .fu-startnote:empty{display:none}
@@ -2719,7 +2718,7 @@ function onPlanClick(e) {
       x1 = +pick.dataset.x1,
       D = S.C.D,
       h = Math.round((p.x - x0) / (x1 - x0) * D.xmax / D.step) * D.step;
-    setLevel(Math.max(D.lo, Math.min(D.hi, h)));
+    setLevel(Math.max(D.lo, Math.min(Math.max(D.hi, D.top || 0), h))); // K2859 : dans la bande, jusqu'au plafond déclaré
   }
 }
 // ---------------------------------------------------------------- météo des terrains (aviationweather.gov)
@@ -6646,7 +6645,6 @@ function lvlCeil(C) {
   if (!S?.body) return;
   // K2858 : au-dessus du plafond DÉCLARÉ (pas de devis), la cause est dite une fois, dans la barre ; le champ porte la marque, sans phrase
   CEIL.markLevel(S.body.querySelector('input[data-k="fl"]'), !!C?.overCeil);
-  setLine('lvlceil', said('reserve', C?.overCeil ? '' : CEIL.ceilLine(C, +C?.levelFt || 0, ceilType(C), tt)));
   setLine('lvlfloor', said('reserve', AL.floorLine(S.flight?.route?.constraints, TFL.floorFt(), +C?.levelFt || 0, tt))); // pris, dit
 }
 /** Les niveaux posés sur les points de la route (hors départ et arrivée) qui ne sont pas celui du plan : une ligne près du niveau, avec

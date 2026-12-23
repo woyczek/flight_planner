@@ -12769,7 +12769,7 @@ def f329(c):
 
 
 @case('F330', 'Level: the CEILING said is the one the sheet declares — at a level under it but above the limit the performance model '
-      'computes, the line says « Au-dessus de la limite de montée calculée du C30J (FLxxx) ; plafond déclaré : FL600. », never « plafond » for '
+      'computes, the red line of the level decision is named « Limite de montée calculée : FLxxx » (K2859), never « plafond » for '
       'the computed limit, and the card of a route at that level « au-dessus de la limite de montée calculée (FLxxx) »; above the declared '
       'ceiling, « Au-dessus du plafond du C30J (FL600). »; the four languages (SOG-0680)', 'F', tags=('fuel',), designs=('standard',),
       screens=False, langs4=True,
@@ -12781,13 +12781,13 @@ def f330(c):
     import re as _re
     # the words of the screen, written here (never read from the texts): the line under Level, the card, the declared ceiling, and the word
     # that never names the computed limit (red before in en, de, es: the French alone)
-    W = {'fr': (r'Au-dessus de la limite de montée calculée du C30J \(FL(\d{3})\) ; plafond déclaré : FL600\.',
+    W = {'fr': (r'Limite de montée calculée : FL(\d{3})',
                 r'au-dessus de la limite de montée calculée \(FL\d{3}\)', 'Au-dessus du plafond du C30J (FL600).', 'plafond'),
-         'en': (r'Above the calculated climb limit of the C30J \(FL(\d{3})\); declared ceiling: FL600\.',
+         'en': (r'Calculated climb limit: FL(\d{3})',
                 r'above the calculated climb limit \(FL\d{3}\)', 'Above the ceiling of the C30J (FL600).', 'ceiling'),
-         'de': (r'Über der berechneten Steiggrenze der C30J \(FL(\d{3})\); angegebene Dienstgipfelhöhe: FL600\.',
+         'de': (r'Berechnete Steiggrenze: FL(\d{3})',
                 r'über der berechneten Steiggrenze \(FL\d{3}\)', 'Über der Dienstgipfelhöhe der C30J (FL600).', 'Dienstgipfelhöhe'),
-         'es': (r'Por encima del límite de ascenso calculado del C30J \(FL(\d{3})\); techo declarado: FL600\.',
+         'es': (r'Límite de ascenso calculado: FL(\d{3})',
                 r'por encima del límite de ascenso calculado \(FL\d{3}\)', 'Por encima del techo del C30J (FL600).', 'techo')}[c.lang]
     st = _route_launcher(c, ['route/compute'])
     segs = [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')]
@@ -12808,13 +12808,16 @@ def f330(c):
     # FL590: under the declared ceiling, above what the model computes
     c.open('fuel', docs=docs_at(59000), airfields=True)
     wait_quote(c)  # under the declared ceiling: figured (only a level above the DECLARED ceiling is not, K2756)
-    to_step(c, 0)
-    c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
-    line = norm(c.text(f'{FUEL} [data-lvlceil]') or '')
+    # K2859 (the ergonomist, 23 Dec 2026): the red line of the level decision is NAMED, in place of the amber line under the Level field
+    to_step(c, 3)
+    c.until(f"!!document.querySelector('{FUEL} [data-dec] text[data-ceilname]')", timeout=15000, what='the name of the red line of the level decision')
+    line = norm(c.text(f'{FUEL} [data-dec] text[data-ceilname]') or '')
     m = _re.fullmatch(W[0], line)
-    c.ok(bool(m) and int(m.group(1)) < 590, line, 'the computed limit named for what it is, the declared ceiling said (red before: '
+    c.ok(bool(m) and int(m.group(1)) < 590, line, 'the computed limit named for what it is (red before: '
          '« Au-dessus du plafond du C30J (FLxxx). » with the computed value; in en, de, es: the French)')
-    c.ok(W[3] not in line.split(';')[0], line, f'never « {W[3]} » for the computed limit')
+    c.ok(W[3] not in line, line, f'never « {W[3]} » for the computed limit')
+    to_step(c, 0)
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-lvlceil]')"), None, 'no amber line under the Level field: the name replaces it', what='line')
     to_step(c, 1)
     _compute_now(c, st)
     A = f'{FUEL} [data-altlist]'
@@ -23751,15 +23754,16 @@ def k2858(c):
 
 _K2859_READ = """() => { const M = document.querySelector('[data-module=fuel]'), d = M.querySelector('[data-dec]'), pick = d?.querySelector('[data-pick]'), ceil = d?.querySelector('line.fu-ceil');
   if (!pick) return null;
+  const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
   const x0 = +pick.dataset.x0, x1 = +pick.dataset.x1, max = +pick.dataset.max, hOf = x => (x - x0) / (x1 - x0) * max;
   const xs = cls => [...d.querySelectorAll(cls)].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || []).map(s => +s.split(',')[0]);
-  const all = xs('path.fu-line-f, path.fu-line-t'), ext = xs('path.fu-ext');
+  const all = xs('path.fu-line-f, path.fu-line-t'), band = d.querySelector('rect.fu-gap[data-band=calc]'), name = d.querySelector('text[data-ceilname]');
   return { red: ceil ? Math.round(hOf(+ceil.getAttribute('x1'))) : null, top: all.length ? Math.round(hOf(Math.max(...all))) : null,
-    ext: ext.length, step: max > 22000 ? 1000 : 500, tiles: M.querySelectorAll('.fu-result .f-tiles b').length,
-    // the plan's diamonds (fuel, time) and the nearest dotted point at their level: the dotted curve is the quote's, never the model's alone
-    off: (() => { const pts = [...d.querySelectorAll('path.fu-ext')].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || []).map(s => s.split(',').map(Number));
-      const dia = [...d.querySelectorAll('path.fu-planpt')].map(p => (p.getAttribute('d') || '').match(/^M(-?[\\d.]+),-?[\\d.]+L-?[\\d.]+,(-?[\\d.]+)/)).filter(Boolean).map(m => [+m[1], +m[2]]);
-      return dia.length && pts.length ? Math.max(...dia.map(([x, y]) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))))) : null })() } }"""
+    step: max > 22000 ? 1000 : 500, tiles: M.querySelectorAll('.fu-result .f-tiles b').length, ext: d.querySelectorAll('path.fu-ext').length,
+    band: band ? [Math.round(hOf(+band.getAttribute('x'))), Math.round(hOf(+band.getAttribute('x') + +band.getAttribute('width')))] : null,
+    name: name ? n(name.textContent) : null, dia: d.querySelectorAll('path.fu-planpt').length,
+    legend: n([...M.querySelectorAll('[data-dec] .fu-legend > span')].map(e => e.textContent).join(' | ')),
+    x0, x1, max } }"""
 
 
 # a long invented route (about 720 NM): long enough to climb to the limit and come down again (62 NM is not: the curve stops at the last level held)
@@ -23768,11 +23772,14 @@ _K2859_SHEET = {'id': 'XT03', 'name': 'Invented piston', 'icao': 'C172', 'unit':
 _K2859_PTS = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XTM1', 'lat': 49.0, 'lon': -4.0}, {'id': 'XTM2', 'lat': 49.0, 'lon': 3.0}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
 
 
-@case('K2859', 'Fuel, the level decision of a flight taken between the calculated climb limit (the red line) and the DECLARED ceiling: the quote is figured, so the curve '
-      'goes on past the red line, dotted, and ends at the declared ceiling; the red line stays where it is', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+@case('K2859', 'Fuel, the level decision of a flight taken between the calculated climb limit (the red line) and the DECLARED ceiling: the quote is figured; the curve '
+      'stops at the red line, NAMED « Limite de montée calculée : FLxxx » (in place of the amber line under Level), a tinted band goes from it to the declared ceiling, '
+      'the plan\'s diamonds and the line « Plan : … » give the figures, a tap in the band takes its level', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
       rule='the ergonomist (23 Dec 2026), retouch c2 of the ceiling: the curve exists wherever the quote exists and stops where it is refused; an invented sheet whose '
            'declared ceiling is set 1 000 to 1 500 ft above the climb limit the model calculates for it (read on the red line of a first opening), LFXC → LFXD')
 def k2859(c):
+    fu_clock(c)
+
     def open_at(ceiling, level):
         sheet = dict(_K2859_SHEET, cruise=dict(_K2859_SHEET['cruise'], ceilingFt=ceiling))
         docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT03.json', sheet, 'document'] for d in k8_docs(level, points=_K2859_PTS)]
@@ -23794,11 +23801,31 @@ def k2859(c):
     g = open_at(declared, level)
     c.ok(g['tiles'] > 0, g, f'a flight at {level} ft, between the red line ({calc} ft) and the declared ceiling ({declared} ft): the quote is figured')
     c.ok(abs(g['red'] - calc) <= 200, g, 'the red line stays at the calculated climb limit')
-    c.ok(g['ext'] > 0 and g['top'] > g['red'] + 200, g, 'the curve goes on past the red line, dotted (red before: it stops at the red line)')
-    c.ok(declared - g['step'] - 50 <= g['top'] <= declared + 50, g, f'and ends at the declared ceiling, {declared} ft, never beyond')
-    c.ok(g['off'] is not None and g['off'] < 3, g, 'the plan\'s diamonds lie on the dotted curve: past the red line it is the quote\'s figures')
+    c.ok(g['ext'] == 0 and g['top'] is not None and g['top'] <= g['red'] + 50, g, 'no curve past the red line, neither line nor dots (red before: a dotted scribble up to the declared ceiling)')
+    c.ok(g['band'] is not None and abs(g['band'][0] - g['red']) <= 50 and abs(g['band'][1] - declared) <= 50, g,
+         f'a tinted band from the red line to the declared ceiling ({declared} ft), as « trajet trop court » (red before: none)')
+    fl = f'FL{level // 100:03d}'
+    c.ok(g['dia'] == 2 and f'Plan : {fl},' in g['legend'], g, f'the plan\'s diamonds stay, the line « Plan : {fl}, … » says the figures')
+    m = re.fullmatch(r'Limite de montée calculée : FL(\d{3})', g['name'] or '')
+    c.ok(bool(m) and abs(int(m.group(1)) * 100 - g['red']) <= 200, g, 'the red line is NAMED « Limite de montée calculée : FLxxx » (red before: no name)')
+    to_step(c, 0)
+    c.eq(c.js("() => { const l = document.querySelector('[data-module=fuel] [data-lvlceil]'); return l && window.__t.shown(l) ? l.textContent : null }"), None,
+         'the name replaces the amber sentence under the Level field', what='amber line')
+    # a tap in the band still chooses a level: the level between the red line and the declared ceiling is taken, never pulled down to the red line
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='the level decision drawn again')
+    want = (g['red'] // 500 + 1) * 500 if (g['red'] // 500 + 1) * 500 < declared else declared
+    want = want if want != level else (want - 500 if want - 500 > g['red'] else declared)
+    box = c.js("""(h) => { const p = document.querySelector('[data-module=fuel] [data-dec] [data-pick]'), r = p.getBoundingClientRect(), s = p.ownerSVGElement.getBoundingClientRect(), vb = p.ownerSVGElement.viewBox.baseVal;
+      const xv = +p.dataset.x0 + h / +p.dataset.max * (+p.dataset.x1 - +p.dataset.x0); return [s.left + xv * s.width / vb.width, r.top + r.height / 2] }""", want)
+    c.page.mouse.click(box[0], box[1])
+    cf_doc(c, lambda d: abs(((d.get('level') or {}).get('ft') or 0) - want) < 1, f'a tap in the band takes {want} ft (red before: pulled down to the red line)')
+    wait_quote(c)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='drawn at the new level')
     c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
-    c.shot(f'K2859_{c.design}_{c.width}_{c.lang}_courbe.png')
+    c.wait(300)
+    if c.width == 390:
+        c.shot(f'K2859_{c.design}_{c.width}_{c.lang}_bande.png')
     c.check_errors()
 
 

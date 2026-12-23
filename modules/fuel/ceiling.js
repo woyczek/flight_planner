@@ -9,6 +9,7 @@
 //   profCalc : les mots du bord haut du profil vertical de la Carte, qui les importe d'ici : une seule source). overLine(C, levelFt, type, tt) →
 //   « Pas de devis : au-dessus du plafond du {type} (FL…). » (la barre du résultat : un niveau au-dessus du plafond n'est jamais chiffré,
 //   quote_calc.js) ou « ». markLevel(el, over) : la marque du champ Niveau au-dessus du plafond déclaré (K2858).
+//   calcName(C, tt) → « Limite de montée calculée : FL… » (K2859 : le nom du trait rouge de la décision du niveau) ou « ».
 
 export const TX = {
   lvlCeil: ['Au-dessus du plafond du {type} (FL{c}).', 'Above the ceiling of the {type} (FL{c}).',
@@ -38,6 +39,10 @@ export const TX = {
   profCeil: ['Plafond : {n}', 'Ceiling: {n}', 'Dienstgipfelhöhe: {n}', 'Techo: {n}'],
   profCalc: ['Limite de montée calculée : {n}', 'Calculated climb limit: {n}', 'Berechnete Steiggrenze: {n}',
     'Límite de ascenso calculado: {n}'
+  ],
+  // K2859 (l'ergonome, 23 déc. 2026) : le nom du trait rouge de la décision du niveau, à la place de la phrase sous le champ Niveau
+  calcName: ['Limite de montée calculée\u202f: FL{c}', 'Calculated climb limit: FL{c}', 'Berechnete Steiggrenze: FL{c}',
+    'Límite de ascenso calculado: FL{c}'
   ]
 };
 
@@ -118,6 +123,15 @@ export function ceilMotif(C, fl, tt) {
   });
   return calc && fl * 100 > calc ? tt(TX.rAboveCalc, {
     c: fl3(calc)
+  }) : '';
+}
+
+/** K2859 : le nom du trait rouge quand il est la limite de montée calculée (sous le plafond déclaré) : « Limite de montée calculée : FL131 » ;
+ *  « » sans elle. */
+export function calcName(C, tt) {
+  const c = ceilingsOf(C).calc;
+  return c ? tt(TX.calcName, {
+    c: fl3(c)
   }) : '';
 }
 
