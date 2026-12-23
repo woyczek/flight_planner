@@ -108,6 +108,7 @@ import {
   xpStrip,
   xpRestore
 } from './xp_keep.js'; // SOG-0375 : une position lue dans X-Plane jamais écrite avec le vol (extrait de module.js, I65)
+import * as EXL from './example_line.js'; // K2794 : la ligne du vol d'exemple de « Voir la démo »
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
 import * as PL from './plan_lines.js'; // SOG-0924 (temps 1) : les lignes typées des groupes de l'écran Devis
 const {
@@ -2047,8 +2048,9 @@ function saveFlight() {
 async function writeFlight(s) {
   const path = `pilot/${s.ctx.identity.trigram || 'ANON'}/current_flight.json`,
     cur = (await s.ctx.data.get(path)) || {};
-  // K2798 : le vol d'exemple écrit depuis la dernière lecture n'est jamais recouvert par le vol d'avant (le suivi du vol courant le prend)
-  if (cur.example === true && s.flight.example !== true) return;
+  // K2798 : le vol d'exemple écrit depuis la dernière lecture n'est jamais recouvert par le vol d'avant (le suivi du vol courant le prend) ;
+  // K2794 : un vol que le pilote a fait sien (example false, son geste) s'écrit
+  if (cur.example === true && s.flight.example == null) return;
   normProcedures(s.flight); // route.procedures au schéma v2 (un ancien { sid, star } migré, un côté d'un autre terrain retiré)
   // route et niveau : seulement ce que Carburant a changé depuis sa dernière lecture (R-F4) ; un geste de la Carte écrit entre-temps
   // reste (SOG-0013) ; le reste des champs de Carburant comme avant
@@ -2097,6 +2099,11 @@ function pilotGesture(e) {
     if (!b || VIEW_DO.has(b.dataset.do)) return;
   }
   S.pilotEdit = true;
+  // K2794 : le premier geste du pilote qui change le vol en fait un vol à lui — false écrit (jamais un delete : merge garde un champ absent) ;
+  // un réglage d'affichage (les unités) ne touche pas au vol, « Nouveau vol » le fait après sa question (newFlight)
+  if (S.flight?.example !== true || e.target?.closest?.('[data-units], [data-do="newflight"]')) return;
+  S.flight.example = false;
+  EXL.paint(S.body?.querySelector('[data-exline]'), S.flight, tt, esc);
 }
 // ---------------------------------------------------------------- réglages d'affichage de l'appareil (SOG-0279 (3))
 /** Les réglages d'affichage : un réglage de l'APPAREIL (cache/fuel/display.json, jamais envoyé), plus dans pilot/<tri>/fuel.json (contrat
@@ -2736,6 +2743,7 @@ const STYLE = `
 [data-module="fuel"] .fu-eta{grid-template-columns:1fr auto}
 [data-module="fuel"] .fu-next-pt{border-color:var(--sog-accent);box-shadow:inset 3px 0 0 var(--sog-accent)}
 [data-module="fuel"] .fu-steps>button{flex:1 1 0;min-width:var(--sog-touch,44px);padding-inline:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-module="fuel"] .fu-exline{margin:4px 0 8px} /* K2794 : le vol d'exemple, en encre ordinaire */
 [data-module="fuel"] .fu-steps>button span{display:none} /* étroit : le numéro seul, le nom pour le pas en cours */
 [data-module="fuel"] .fu-steps>button[aria-current]{flex:3 1 0}
 [data-module="fuel"] .fu-steps>button[aria-current] span{display:inline}
@@ -2870,6 +2878,7 @@ function renderPlanBody() {
     sec = (i, body, last = false) => `<section class="fu-step" data-s="${i}"${step === i ? '' : ' hidden'}>${body}${last ? '' : `<div class="f-row fu-next"><button type="button" data-step="${i + 1}">${esc(tt(TX.next))} · ${esc(tt(TX.stepNames[i + 1]))}</button></div>`}</section>`;
   S.body.innerHTML = `
   <nav class="f-steps fu-steps" aria-label="${esc(tt(TX.stepsNav))}">${TX.stepNames.map((n, i) => `<button type="button" data-step="${i}"${step === i ? ' aria-current="step"' : ''} aria-label="${i + 1} ${esc(tt(n))}"><b>${i + 1}</b><span> ${esc(tt(n))}</span></button>`).join('')}</nav>
+  <p class="fu-exline" data-exline hidden></p>
   ${sec(0, `<div data-nobase></div><div class="f-card" data-block="flight"><h2>${esc(tt(TX.stepNames[0]))}</h2>
       <!-- SOG-0131 (a) : l'aéronef en premier (rien ne se calcule sans lui) -->
       <div class="f-grid fu-acfield" data-block="aircraft">
@@ -3338,7 +3347,8 @@ async function newFlight() {
     missionAs: null, // SOG-0442 : vidé avec `mission`
     missionCategory: '',
     theme: '',
-    series: ''
+    series: '',
+    example: false // K2794 : un vol à soi (jamais un delete : merge garde un champ absent)
   };
   S.ofp = null;
   S.procs = null;
@@ -8792,6 +8802,7 @@ async function applyMission(id) {
   };
   f.ofp = null;
   S.ofp = null;
+  f.example = false; // K2794 : le vol d'une mission est un vol à soi
   f.mission = mf.mission;
   // SOG-0442 : à quel titre le vol suit sa mission (CF.MISSION_AS, lu par CF.missionAsOf seulement), écrit dans le même geste que
   // `mission` ; tant que la ligne de mon affectation n'est pas lue (lineFor de Missions), le vol suit la mission elle-même
@@ -9133,6 +9144,7 @@ function refresh(now = false) {
   }
   if (!now && S.batch?.hold()) return; // SOG-0750 : pendant l'ouverture, regroupé (open_batch.js)
   S.body.querySelector('[data-block="result"]')?.removeAttribute('data-loading');
+  EXL.paint(S.body.querySelector('[data-exline]'), S.flight, tt, esc); // K2794 : aux cinq étapes, tant que le vol est l'exemple
   directDraw(); // SOG-0088 : la carte du direct suit le vol (démarré ou non, route changée)
   ensureProcs(); // les procédures choisies, lues par aerodb une fois par clé : le devis court ensuite sur leur chemin
   const C = S.C = compute(),

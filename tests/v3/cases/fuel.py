@@ -18922,3 +18922,61 @@ def k2799(c):
     step = c.js("() => [...document.querySelectorAll('[data-module=fuel] .fu-step')].filter(s => !s.hidden).map(s => s.dataset.s)")
     c.eq(step, ['2'], 'an unknown step: the step kept is shown', what='unknown step')
     c.check_errors()
+
+
+_K10_LINE = """() => { const M = document.querySelector('[data-module=fuel]'), b = M?.querySelector('[data-exline]');
+  const on = !!b && !b.hidden && window.__t.shown(b), a = b?.querySelector('[data-tutorial]'), steps = M?.querySelector('.fu-steps');
+  return { on, text: on ? b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null, link: on && a ? a.textContent.trim() : null,
+    under: on && steps && window.__t.shown(steps) ? Math.round(b.getBoundingClientRect().top - steps.getBoundingClientRect().bottom) : -1,
+    ink: on ? getComputedStyle(b).color === getComputedStyle(M.querySelector('[data-body]')).color : null } }"""
+_K10_STUB = """() => { window.__tut = 0; window.SogFrame = window.SogFrame || {}; window.SogFrame.tutorial = () => { window.__tut++; return Promise.reject(new Error('refused')) }; return true }"""
+
+
+def k10_open_example(c):
+    """Fuel opened on the example flight (as « Voir la démo » leaves it), the quote awaited; SogFrame.tutorial stubbed (counts its calls, rejects)."""
+    docs = [['aircraft/sheets/XT01.json', _K10_SHEET, 'document'],
+            ['pilot/ABC/current_flight.json', dict(k10_example(), by='demo', updated_at=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')), 'document']]
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS}, wait=False)
+    c.page.wait_for_function("!!window.SogFrame", timeout=20000)
+    c.js(_K10_STUB)
+    c.ready('fuel')
+    wait_quote(c)
+    c.wait(1500)
+
+
+@case('K2794', 'Fuel, the example flight of « Voir la démo »: a line under the step bar, in ordinary ink, at the FIVE steps, « Vol d’exemple : il reste sur cet appareil. » and the '
+      'link « Revoir le tutoriel » (one call of SogFrame.tutorial, its refusal silent); computing does not clear the mark; the pilot\'s first change (the level) writes '
+      'example: false and the line goes; « Nouveau vol » the same', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, the demo of the first start (23 Dec 2026): the pilot knows the flight is an example and stays here; Fuel writes example: false (never a delete: '
+           'merge keeps an absent field) at newFlight and at the pilot\'s first gesture that changes the flight; invented LFXC → LFXD, sheet XT01')
+def k2794(c):
+    k10_open_example(c)
+    c.eq(k8_flight(c).get('example'), True, 'the quote computed: the flight is still the example (computing alone never clears it)', what='example after the quote')
+    for n in range(5):
+        to_step(c, n)
+        g = c.js(_K10_LINE)
+        c.eq([g['on'], g['text'], g['link']], [True, 'Vol d’exemple : il reste sur cet appareil. Revoir le tutoriel', 'Revoir le tutoriel'],
+             f'step {n + 1}: the line and its link (red before: no line)', what=f'line, step {n + 1}')
+        c.ok((g['under'] == -1 or 0 <= g['under'] <= 24) and g['ink'], g, f'step {n + 1}: right under the step bar (wide: no bar, all steps shown), in the ink of the page')
+    bar = norm(c.text(f'{FUEL} .fu-result') or '').lower()
+    c.ok('exemple' not in bar, bar, 'no word « exemple » in the result bar')
+    to_step(c, 3)
+    c.shot(f'K2794_{c.design}_{c.width}_{c.lang}_exemple.png')
+    c.tap(f'{FUEL} [data-exline] [data-tutorial]')
+    c.wait(500)
+    c.eq(c.js('window.__tut'), 1, 'the link: one call of SogFrame.tutorial (its refusal silent)', what='tutorial calls')
+    c.eq(k8_flight(c).get('example'), True, 'the link changes nothing of the flight', what='example after the link')
+    # the pilot changes the level: a real flight now
+    to_step(c, 0)
+    c.page.fill(f'{FUEL} input[data-k="fl"]', '80')
+    c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').blur()")
+    cf_doc(c, lambda d: d.get('example') is False and (d.get('level') or {}).get('ft') == 8000, 'the level typed: example false written (red before: still true)')
+    c.until("() => { const b = document.querySelector('[data-module=fuel] [data-exline]'); return !b || b.hidden }", timeout=5000, what='the line is gone')
+    # « Nouveau vol » on the example flight
+    k10_open_example(c)
+    c.tap(f'{FUEL} [data-do="newflight"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the example has a route: the question first')
+    c.tap('.f-modal [data-ok]')
+    cf_doc(c, lambda d: d.get('example') is False and not (d.get('route') or {}).get('dep'), '« Nouveau vol »: example false written')
+    c.until("() => { const b = document.querySelector('[data-module=fuel] [data-exline]'); return !b || b.hidden }", timeout=5000, what='the line is gone')
+    c.check_errors()
