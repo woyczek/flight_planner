@@ -291,13 +291,22 @@ export const typeSign = types => {
 export function signHtml(name, turn = 0) {
   const g = signGlyph(name, SIGN_PX_SHEET); // the size said in the style too: the class of the icons (20 px) would win over the attributes
   return g ? iconSvg(name, {
-    size: SIGN_PX_SHEET
-  }).replace('<svg ', `<svg style="flex:none;vertical-align:middle;width:${g.w}px;height:${g.h}px${turn ? `;transform:rotate(${turn}deg)` : ''}" `) : '';
+    size: SIGN_PX_SHEET * (SIGN_SCALE[name] || 1)
+  }).replace('<svg ', `<svg style="flex:none;vertical-align:middle;width:${g.w}px;height:${g.h}px${g.edge ? `;stroke:currentColor;stroke-width:${+(g.edge / g.k).toFixed(3)};stroke-linejoin:round` : ''}${turn ? `;transform:rotate(${turn}deg)` : ''}" `) : '';
 }
 /** The sign of a type as the page draws it: the path of its icon (Path2D, even-odd) and the box of its grid, read once from frame/lib/icons.js svg() — the only drawing of the sign.
  *  `size` is the height in px of the grid of 32, as svg(): 22 gives 22 px, the tug (1 × 1.5) 33. { w, h } in px, null for an unknown sign. */
 const GLYPHS = new Map();
+/** The helicopter is given the weight of the plane (the ergonomist, 24 Dec 2026): its picture (the user's, from icons.js, never redrawn) is fine, a rotor of blades half a pixel wide in a grid
+ *  as tall as the others: it is drawn 41/32 larger (the longer side of its box as long as the plane's) and its path gets an edge of its own ink, so that no blade is thinner than 1.5 px. */
+export const SIGN_SCALE = {
+    'ac-helicopter': 41 / 32
+  },
+  SIGN_EDGE_PX = {
+    'ac-helicopter': 1.2
+  };
 export function signGlyph(name, size) {
+  size *= SIGN_SCALE[name] || 1;
   if (!GLYPHS.has(name)) {
     const s = iconSvg(name, {
         size: 32
@@ -315,7 +324,8 @@ export function signGlyph(name, size) {
     path: g.path,
     k: size / 32,
     w: g.vw * size / 32,
-    h: g.vh * size / 32
+    h: g.vh * size / 32,
+    edge: SIGN_EDGE_PX[name] || 0
   } : null;
 }
 export const SIGN_PX = 22,
@@ -1410,6 +1420,13 @@ function paintSigned(ctx, r, text, tr, theme, spec = null) {
   ctx.scale(sg.k, sg.k);
   ctx.fillStyle = ink;
   ctx.fill(sg.path, 'evenodd');
+  if (sg.edge) {
+    // the full weight of a fine picture: an edge of its own ink (never a pale one)
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = sg.edge / sg.k;
+    ctx.strokeStyle = ink;
+    ctx.stroke(sg.path);
+  }
   ctx.restore();
   if (text && !bare) {
     ctx.fillStyle = ink;
