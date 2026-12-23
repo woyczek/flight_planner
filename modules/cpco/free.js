@@ -1,7 +1,7 @@
 // V3 cpco — « libre » un jour donné (SOG-0826, lots L3 et L4) : la règle, UNE fois, pour la « Semaine » de Coordination (week.js) et pour
 // « Affecter cette mission » de Missions (modules/missions/assign_view.js, qui n'importe QUE ce fichier). Pur : ni page, ni ctx, ni
-// lecture de fichier, ni réseau ; l'appelant lit les fichiers et donne ici ce qu'il a lu. N'importe que dispos.js (aucun cycle : ni
-// week.js, ni rien de modules/missions/).
+// lecture de fichier, ni réseau ; l'appelant lit les fichiers et donne ici ce qu'il a lu. N'importe que dispos.js et OCCUPY_MS de
+// modules/missions/assigned.js (aucun cycle : assigned.js n'importe rien de Coordination ; ni week.js).
 //
 // ------------------------------------------------------------------------------------------------------------------------------ CONTRAT
 // Ce qui suit est un contrat avec Missions : une signature ou une forme changée fait rejouer les cas d'« Affecter » (et N320).
@@ -65,13 +65,22 @@
 //   sharesTheme(catA, catB, domains) → deux catégories (dispos.js catById) ouvrent-elles au moins UN thème commun ? D'après leur champ
 //       `open` : « all » recoupe tout ce qui ouvre quelque chose ; « domain:d » et « prefs:d » recoupent le domaine d et ses thèmes ; une
 //       liste de thèmes recoupe ses thèmes ; « none » (ou illisible) ne recoupe rien. domains : { d: [thèmes] }, DOMAINS de la V2 sinon.
-//   OCCUPY_MS : deux heures (2 × 3 600 000 ms), exporté ici — la durée d'une mission et la mesure de « libre ».
+//   OCCUPY_MS : deux heures (2 × 3 600 000 ms), celui de modules/missions/assigned.js (LE nombre de la suite), ré-exporté ici — la
+//       durée d'une mission et la mesure de « libre ».
 //
 //   Pas de `busy` : il est remplacé par `occupied` (L4 ; α, pas de compatibilité ascendante).
 // ------------------------------------------------------------------------------------------------------------------------------
 //
 // Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, hoursOf, sharesTheme.
 import * as D from './dispos.js'; // la relecture bornée d'une semaine, les catégories, « ouvre un thème » (opensMission), les semaines ISO
+import {
+  OCCUPY_MS
+} from '../missions/assigned.js'; // deux heures : ce qu'occupe une mission (Création), et la mesure de « libre »
+
+/** Ré-exporté pour le contrat : Missions et le banc le lisent ici comme avant. */
+export {
+  OCCUPY_MS
+};
 
 const DAY = 864e5;
 
@@ -80,10 +89,6 @@ export const MAX_PILOTS = 200;
 
 /** Les intervalles d'occupation lus au plus pour UN pilote : cinq mille (occupationsOf en rend quelques-uns par jour). */
 export const OCC_MAX = 5000;
-
-// OCCUPY_MS de missions/assigned.js : import à poser à la pose, accord de Création 23/12
-/** Deux heures : ce qu'occupe une mission, et la mesure de « libre » (un morceau découvert d'au moins cette durée). */
-export const OCCUPY_MS = 2 * 3600e3;
 
 /** Les domaines et leurs thèmes (familles de mission), ceux de la V2 (shared/dispos.js) : ce que « domain:d » et « prefs:d » ouvrent
  *  (sans les préférences d'un pilote, « prefs:d » ouvre tout le domaine, comme la V2 sans préférence). */

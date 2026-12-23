@@ -11,7 +11,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `module.js` | mount / unmount; the two tabs « Mes disponibilités » and « Semaine »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
-| `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`; imports only `dispos.js` |
+| `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips |
 | `week_view.js` | the view « Semaine » (read only) |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
@@ -27,9 +27,8 @@ How the other modules and the frame meet the Coordination module. The rules are 
   precedent: `modules/maps/pilot.js` imports `../missions/drawers.js`); `meta.files` lists it for I26. A change of the form of a line
   is Missions' business: the « Semaine » follows `lineOf`.
 - The occupations of the « Semaine » come from `occupationsOf(index, { from, to })` of `modules/missions/assigned.js` (Création,
-  874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). Its import is written at
-  the merge, in `week.js` (one line holds it empty until then: nobody is occupied); the maquette takes it from `occ_mock.js`, same
-  signature and shape. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
+  874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). WIRED: `week.js`
+  imports it with `lineOf` and calls it as it is, `occupationsOf(index, { from: Monday, to: Monday + 7 days })`, the week shown. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
   it is.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
@@ -48,7 +47,8 @@ The frame mounts only the modules of its table (`frame/app.js`, `APPS.company.mo
 ## 5. « Libre » for Missions (lot L3): `free.js`, a contract
 
 Missions (« Affecter cette mission », `modules/missions/assign_view.js`) imports `modules/cpco/free.js` and nothing else of Coordination;
-`free.js` imports only `dispos.js` (no cycle). The rule of « libre » exists once there; `week.js` uses it.
+`free.js` imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js`, re-exported (no cycle: `assigned.js` imports nothing of
+Coordination). The rule of « libre » exists once there; `week.js` uses it.
 
 - The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day and, for the reading at the hour, the week
   before. `weeksToRead(dayMs)` → `[week of the day, week before]` (« YYYY-Wnn », ISO across the year: Monday 4 January 2027 →
@@ -70,7 +70,7 @@ Missions (« Affecter cette mission », `modules/missions/assign_view.js`) impor
   The slots of a day: a slot across midnight is ONE slot of the day it starts, whole (« Pour tout 22–01Z » on Tuesday, nothing of
   it on Wednesday); two declared slots of the same category end to end at midnight make one; a slot longer than 24 hours stays cut
   by day. Free (the ergonomist, 23/12, with his measure): in the slots of the day that open a mission theme, an UNCOVERED piece of at
-  least `OCCUPY_MS` (two hours, exported by `free.js`); slots end to end add up only when they open at least ONE common theme
+  least `OCCUPY_MS` (two hours, Missions' `assigned.js` number, re-exported by `free.js`); slots end to end add up only when they open at least ONE common theme
   (`sharesTheme(catA, catB, domains)`, exported: « Pour tout » + « Vol exercice » yes, « Vol exercice » + « Ctrl exercice » no) —
   18–22Z free, 18–20Z free, 18–23Z with a standby 19–23Z NOT free. `covers`: [at, at + OCCUPY_MS[ lies whole in such an uncovered
   piece, in REAL time (a take-off on Wednesday 00:30Z is covered by Tuesday's 22–03Z: that pilot is returned, with that slot, even

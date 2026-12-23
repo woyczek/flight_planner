@@ -57,6 +57,10 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **23 Dec 2026 — L4: the code and the maquette apart**: the Semaine's code is posable without `occ_mock.js`; `occupationsOf` is
   wired at the merge (Création's, `../missions/assigned.js`). Until then the posable Semaine shows nobody occupied, so the L4 parts
   of N319 are green only with an `occupationsOf` wired (the maquette's or Création's).
+- **23 Dec 2026 — L4: WIRED** (the pose stack, on Création's head): `week.js` imports `occupationsOf` of `../missions/assigned.js`
+  and calls it to the letter, `occupationsOf(index, { from, to })` over the week shown; `free.js` imports `OCCUPY_MS` from the same
+  file (its local declaration is gone; re-exported for the contract). `OCCUPY_MS` is declared once in `modules/`, in `assigned.js`.
+  The maquette (`occ_mock.js`) is not posed; N319 passes without it.
 - **23 Dec 2026 — L4: the reading at the HOUR takes the week BEFORE too** (the coordinator): `freeOn` takes `prev`, the documents of
   the previous ISO week, read again like `weeks`; `weeksToRead(dayMs)` gives [week of the day, week before] for the caller to list
   and read. A slot that ends after Sunday midnight is written in two files (`spillOf`, as the V2: Sunday 22–24Z, Monday 0–3Z), so the

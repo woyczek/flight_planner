@@ -12,8 +12,8 @@
 //
 // L4 (décision de l'ergonome du 23/12) : un pilote est OCCUPÉ par des intervalles — une mission du décollage à deux heures après, une
 // astreinte de l'heure où elle est prête à sa fin, un convoyage de son décollage au décollage de la mission — calculés UNE fois par
-// occupationsOf de Missions (modules/missions/assigned.js, Création 874e70f802) : son import se pose à la pose ; la maquette le prend
-// de occ_mock.js (même signature, même forme).
+// occupationsOf de Missions (modules/missions/assigned.js, Création 874e70f802), importé et appelé à la lettre :
+// occupationsOf(index | lignes, { from, to }), la fenêtre étant la semaine affichée.
 //
 //   MAX_FILES                     → free.js MAX_PILOTS : les fichiers de disponibilités lus au plus pour une semaine (un par pilote), 200.
 //   weekFiles(paths, week)        → free.js weekFilesFor : [{ tri, path }], les fichiers de cette semaine parmi des chemins listés.
@@ -52,12 +52,11 @@ import {
   isFreeDay,
   hoursOf
 } from './free.js'; // « libre » un jour donné : la règle, une fois, pour la Semaine et pour « Affecter » de Missions
-// occupationsOf de ../missions/assigned.js (Création, 874e70f802) : son import se pose à la pose ; d'ici là, personne n'est occupé
-const occupationsOf = () => ({});
 import {
   lineOf,
-  LINES_MAX
-} from '../missions/assigned.js'; // le SEUL lecteur d'une ligne d'affectation (SOG-0442), réutilisé tel quel, et sa borne
+  LINES_MAX,
+  occupationsOf
+} from '../missions/assigned.js'; // le SEUL lecteur d'une ligne d'affectation (SOG-0442), sa borne, et les occupations (L4, Création)
 import {
   triOf
 } from '../../frame/lib/mission.js'; // le trigramme : la règle de la V3

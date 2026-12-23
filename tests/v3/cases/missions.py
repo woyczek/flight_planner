@@ -19213,7 +19213,7 @@ def _cw_docs():
          'aircraft': {'type': 'F406'}},
         {'mission': 'X-905A', 'pilot': 'JKL', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-21T19:00:00Z', 'status': 'annulée'},
         {'mission': 'X-905A', 'pilot': 'STU', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-21T19:00:00Z', 'departure': 'LFXC',
-         'aircraft': {'type': 'F406'}, 'ferry': {'from': 'LFXD', 'takeoff': '2026-12-21T15:00:00Z'}},
+         'aircraft': {'type': 'F406'}, 'ferry': {'from': 'LFXD', 'takeoff': '2026-12-21T15:00:00Z', 'pilot': 'STU'}},
         {'mission': 'X-909A', 'pilot': 'GHI', 'role': 'mission', 'title': 'Semaine suivante', 'takeoff': '2027-01-06T14:00:00Z'}]}
     return [[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in weeks.items()] + \
         [['missions/affectations.json', assignments, 'document']]
