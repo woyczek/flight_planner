@@ -13,6 +13,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Published site and tutorials: the download link was missing. The overview (fr, en) has a "Download" button at the top and in step 1 of "Start", and the installation, Mac and Linux and update tutorials (fr, en, de, es) link the download page instead of "the one you were given": the list of versions on GitHub, the most recent at the top. One address, `DOWNLOAD` in `docs/site/build.py`, whose check refuses any other download address; the file name examples no longer carry a version number.
 
+- Security: the outbound guard of the test launcher (`net_guard`) now raises a class of its own, `NetCut(OSError)`, for a refused host (same condition, same message), and `ground._no_contact` reads a refusal of the guard by that class instead of the words of its message (K2945 against the real guard).
+
 ## [6.0.0-alpha.8] — 2026-12-25
 
 Corrective alpha of the **Pilot** and **Company** applications (V3), after the alpha.7 of 24 December: the presentation

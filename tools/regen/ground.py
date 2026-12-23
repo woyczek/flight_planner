@@ -55,7 +55,6 @@ RETRY_MAX = 50          # terrains dont le compte d'échecs est gardé (data/loc
 RETRY_COUNT_MAX = 99    # le compte lui-même est borné
 RETRY_SKEW = 300        # une heure d'échec du futur au-delà de 5 minutes (horloge reculée ou fichier forgé) n'est pas crue
 NO_CONTACT = {getattr(errno, n) for n in ('ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EADDRNOTAVAIL') if hasattr(errno, n)} | {10050, 10051, 10065, 11001}      # errno / WinError d'une panne SANS aucun paquet parti vers Overpass : réseau coupé ou injoignable, hôte sans route, adresse indisponible, nom inconnu (11001) ; une connexion REFUSÉE (ECONNREFUSED, 10061) est la réponse de la pile distante ou de son pare-feu : elle compte
-GUARD_WORDS = 'réseau coupé'      # le début du message de la garde de sortie (net_guard.refused) : sa seule marque quand elle ne lève ni gaierror ni un errno
 CLOCK = time.time       # l'horloge du lanceur pour ces attentes ; remplacée par les essais
 STATE_FILE = ('local', 'ground_state.json')   # le dernier résultat par terrain (data/local/ : jamais commité) : la page le relit pour dire « Sol non lu : <raison> », même après un rechargement
 STATE_MAX = 300
@@ -78,19 +77,14 @@ def _pause(job, seconds):
 
 
 def _no_contact(e):
-    """Vrai si l'exception dit qu'AUCUN paquet n'est parti vers Overpass : nom inconnu (gaierror, la garde de sortie aussi), réseau, hôte ou adresse injoignable, refus de la garde de sortie (GUARD_WORDS). Tout le reste COMPTE, le serveur a pu être touché : une connexion refusée (la réponse de la pile distante), un délai de connexion (des SYN sont partis), un délai de lecture, une coupure, TLS, une réponse illisible, une erreur inconnue. Un travail sans paquet parti rend `reached: False` et ne compte pas."""
+    """Vrai si l'exception dit qu'AUCUN paquet n'est parti vers Overpass : nom inconnu (gaierror, la garde de sortie aussi), réseau, hôte ou adresse injoignable, refus de la garde de sortie (net_guard.NetCut, reconnue par sa CLASSE, jamais par le texte de son message). Tout le reste COMPTE, le serveur a pu être touché : une connexion refusée (la réponse de la pile distante), un délai de connexion (des SYN sont partis), un délai de lecture, une coupure, TLS, une réponse illisible, une erreur inconnue. Un travail sans paquet parti rend `reached: False` et ne compte pas."""
     if isinstance(e, urllib.error.URLError) and not isinstance(e, urllib.error.HTTPError):
-        r = e.reason
-        if isinstance(r, str):
-            return GUARD_WORDS in r
-        if not isinstance(r, BaseException):
-            return False
-        return _no_contact(r)
-    if type(e).__name__ == 'gaierror':      # socket.gaierror par son nom : ce module n'importe pas socket (la liste fermée de K2414)
+        return isinstance(e.reason, BaseException) and _no_contact(e.reason)
+    if type(e).__name__ in ('gaierror', 'NetCut'):      # socket.gaierror et net_guard.NetCut par leur nom de classe : ce module n'importe pas socket (la liste fermée de K2414), ni la garde
         return True
     if isinstance(e, TimeoutError) or not isinstance(e, OSError):
         return False
-    return e.errno in NO_CONTACT or getattr(e, 'winerror', None) in NO_CONTACT or (e.errno is None and GUARD_WORDS in str(e))
+    return e.errno in NO_CONTACT or getattr(e, 'winerror', None) in NO_CONTACT
 
 
 def _get(job, url, touched=None):

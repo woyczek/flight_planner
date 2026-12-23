@@ -37377,6 +37377,10 @@ def k2944(c):
     t0 = 1_800_000_000.0
     clock = [t0]
     G.CLOCK = lambda: clock[0]
+    import importlib
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    NetCut = importlib.import_module('net_guard').NetCut      # the class the outbound guard raises (importing the module cuts nothing)
     guard = 'réseau coupé (lanceur d’essai) : overpass-api.de'
     st = lambda td: json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
     none = (
@@ -37384,11 +37388,11 @@ def k2944(c):
         ('no route to the host', OSError(errno.EHOSTUNREACH, 'unreachable')), ('network down', OSError(errno.ENETDOWN, 'down')), ('Windows: network unreachable', OSError(10051, 'WSAENETUNREACH')),
         ('Windows: no DNS', OSError(11001, 'WSAHOST_NOT_FOUND')), ('Windows: network down', OSError(10050, 'WSAENETDOWN')), ('Windows: host unreachable', OSError(10065, 'WSAEHOSTUNREACH')), ('address not available', OSError(errno.EADDRNOTAVAIL, 'unavailable')),
         ('URLError(DNS)', urllib.error.URLError(socket.gaierror(socket.EAI_NONAME, 'no name'))), ('URLError(no route)', urllib.error.URLError(OSError(errno.ENETUNREACH, 'unreachable'))),
-        ('outbound guard, name', socket.gaierror(socket.EAI_NONAME, guard)), ('outbound guard, connection', OSError(guard)), ('outbound guard, tunnel', urllib.error.URLError(guard)))
+        ('outbound guard, name', socket.gaierror(socket.EAI_NONAME, guard)), ('outbound guard, connection', NetCut(guard)), ('outbound guard, in a URLError', urllib.error.URLError(NetCut(guard))))
     contact = (
         ('connection refused (the answer of the remote stack)', ConnectionRefusedError(errno.ECONNREFUSED, 'refused')), ('Windows: refused', OSError(10061, 'WSAECONNREFUSED')), ('URLError(refused)', urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, 'refused'))),
         ('connect timeout (urllib wraps it in a URLError; SYNs left)', urllib.error.URLError(socket.timeout('timed out'))), ('read timeout (bare, urllib does not wrap it)', TimeoutError('timed out')), ('connection reset', ConnectionResetError(errno.ECONNRESET, 'reset')), ('broken pipe', BrokenPipeError(errno.EPIPE, 'pipe')),
-        ('TLS failure', ssl.SSLError('handshake failure')), ('URLError, a bare word', urllib.error.URLError('down')), ('OSError of no known kind', OSError('reset')))
+        ('TLS failure', ssl.SSLError('handshake failure')), ('URLError, a bare word', urllib.error.URLError('down')), ('OSError of no known kind', OSError('reset')), ('the words of the guard, but not its class', OSError(guard)), ('the words of the guard in a bare URLError', urllib.error.URLError(guard)))
     try:
         for name, exc in none:
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -37471,7 +37475,7 @@ def k2944(c):
         RJ.commit_outputs = real_commit
 
 
-@case('K2945', 'Launcher ground/fetch: what the REAL outbound guard (net_guard.cut, in a child process with the network cut) raises for a refused host — a name, its resolution, a literal address — is read as « no contact » by ground._no_contact', 'K', static=True, tags=('launcher',),
+@case('K2945', 'Launcher ground/fetch: what the REAL outbound guard (net_guard.cut, in a child process with the network cut) raises for a refused host — a name, its resolution, a literal address (a NetCut) — is read as « no packet left » by ground._no_contact, by the CLASS NetCut and never by the words of its message', 'K', static=True, tags=('launcher',),
       rule='The ergonomist (23 Dec 2026): the refusal of the outbound guard is before any contact and does not count; the classification is checked against the exceptions the guard really raises, not against copies; names under .invalid and a documentation address are asked, nothing leaves the workstation')
 def k2945(c):
     import subprocess
@@ -37494,13 +37498,16 @@ def k2945(c):
         "probe('name, without proxy', lambda: urllib.request.build_opener(urllib.request.ProxyHandler({})).open('https://blocked.invalid/api', timeout=2))\n"
         "probe('resolution', lambda: socket.getaddrinfo('blocked.invalid', 443))\n"
         "probe('literal address', lambda: socket.create_connection(('192.0.2.1', 443), 2))\n"
+        "out['same words, another class'] = [G._no_contact(type('Other', (OSError,), {})('réseau coupé (lanceur d’essai) : x'))]\n"
         "print(json.dumps(out))\n")
     run = subprocess.run([sys.executable, '-I', '-c', script, str(ROOT / 'tools'), str(ROOT / 'tools' / 'regen' / 'ground.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
     c.eq(run.returncode, 0, run.stderr[-500:], what='child runs')
     if run.returncode != 0:
         return
     got = json.loads(run.stdout.strip().splitlines()[-1])
-    c.eq({k: v[1] if isinstance(v, list) else v for k, v in got.items()}, {'name, without proxy': True, 'resolution': True, 'literal address': True}, 'every refusal of the real guard is « no contact » (kinds: ' + str({k: v[0] for k, v in got.items() if isinstance(v, list)}) + ')', what='guard')
+    c.eq({k: v[1] if isinstance(v, list) else v for k, v in got.items() if k != 'same words, another class'}, {'name, without proxy': True, 'resolution': True, 'literal address': True}, 'every refusal of the real guard is « no packet left » (kinds: ' + str({k: v[0] for k, v in got.items() if k != 'same words, another class'}) + ')', what='guard')
+    c.eq(got['literal address'][0], 'NetCut', 'the connection refused by the real guard is a NetCut (an OSError of its own class)', what='class')
+    c.eq(got['same words, another class'], [False], 'the same words in an OSError of another class are NOT read as the guard (the class decides, not the message)', what='text')
 
 
 @case('K2644', 'The online version (no launcher, no access) says what WORKS and what needs the computer (the ergonomist, 23 Dec 2026, a first complete quote was made behind the wall: example sheet C172, LFBO to LFBD, the block, the level decision; the old sentence « pour regarder / pour préparer un vol, installez la suite » was false): `AeroDB.baseAbsent()` in the state `noaccess` writes, in the four languages, that the QUOTE is made here along a straight line and that calculating a route, with the airways, the departures and the arrivals, needs the suite installed on a computer; the words of the old sentence (« pour regarder », « to prepare a flight ») are gone; the gesture « Comment installer la suite » stays, unchanged',

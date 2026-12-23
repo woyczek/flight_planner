@@ -102,6 +102,10 @@ def _environment(allowed, env):
         _names.add('SOG_NO_WEATHER_AUTO')
 
 
+class NetCut(OSError):
+    """Ce que la garde lève pour un hôte refusé : sa classe, jamais les mots de son message, dit « refusé par la garde, aucun paquet parti » (tools/regen/ground.py)."""
+
+
 def _process(allowed):
     """Couche 2 : ce processus. Les fonctions déjà posées (le témoin d'un essai) sont appelées par-dessous."""
     resolve, connect, connect_ex = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex
@@ -119,7 +123,7 @@ def _process(allowed):
         with _attempts_lock:
             if name not in ATTEMPTS and len(ATTEMPTS) < MAX_ATTEMPTS:
                 ATTEMPTS.append(name)
-        return OSError(f'réseau coupé (lanceur d’essai) : {name_of(host)[:100]}')
+        return NetCut(f'réseau coupé (lanceur d’essai) : {name_of(host)[:100]}')
 
     def getaddrinfo(host, port, *a, **k):
         if host is None or _local(name_of(host)) or _literal(name_of(host)):
