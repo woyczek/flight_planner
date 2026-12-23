@@ -282,6 +282,44 @@ input[type=range]::-moz-range-thumb {
   white-space: nowrap
 }
 
+/* Colonne large (ordinateur : Carburant fait environ 510 px à côté de la Carte) : un curseur par LIGNE — nom, piste, valeur — et sa
+   phrase dessous ; le bloc tient en quatre lignes. */
+.step {
+  container-type: inline-size
+}
+
+@container (min-width: 440px) {
+  .sl {
+    display: grid;
+    grid-template-columns: 150px 1fr 138px;
+    align-items: center;
+    column-gap: 12px;
+    margin-bottom: 6px
+  }
+
+  .sl-top {
+    display: contents
+  }
+
+  .sl-top label {
+    order: 1
+  }
+
+  .sl-track {
+    order: 2
+  }
+
+  .sl-val-wrap {
+    order: 3;
+    justify-content: flex-end
+  }
+
+  .say {
+    order: 4;
+    grid-column: 2 / -1
+  }
+}
+
 .next {
   display: flex;
   justify-content: flex-end;
@@ -410,7 +448,7 @@ input[type=range]::-moz-range-thumb {
         <div class="sl-track">
           <input type="range" id="pax" min="0" max="92" step="1">
         </div>
-        <p class="say"><span id="pax-say"></span><span>92 sièges</span></p>
+        <p class="say"><span id="pax-say"></span><span>82 au plus</span></p>
       </div>
 
       <div class="sl" id="sl-fuel">
@@ -546,6 +584,9 @@ $('fuel-n').addEventListener('change', e => {
   draw();
 });
 addEventListener('hashchange', () => setState(STATES[location.hash.slice(1)] ? location.hash.slice(1) : 'normal'));
+// ?w=510 : la largeur de la colonne de Carburant sur ordinateur (la Carte à côté)
+const W = +new URLSearchParams(location.search).get('w');
+if (W) document.querySelector('.phone').style.maxWidth = W + 'px';
 setState(STATES[location.hash.slice(1)] ? location.hash.slice(1) : 'normal');
 </script>
 </body>

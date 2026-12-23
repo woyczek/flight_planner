@@ -78,3 +78,7 @@ Règles de l'utilisateur : deux curseurs sur la première étape ; l'emport plus
 fait dépasser une masse passe au rouge ; le devis passe au rouge quand il dépasse la capacité. Ajouts de la session, dits à
 l'utilisateur : la valeur se tape aussi ; chaque rouge porte sa phrase ; par défaut l'emport suit le devis (« Revenir au devis » le rend
 au calcul) ; le curseur d'emport s'arrête à la capacité ; un repère marque le devis sur la piste.
+
+Écran large (`?w=510`, la largeur de la colonne de Carburant à côté de la Carte) : dès 440 px de colonne, un curseur par ligne — nom, piste,
+valeur — et sa phrase dessous. Le maximum des passagers se dit « 82 au plus » (la charge que la masse sans carburant permet) : aucune
+fiche ne donne un nombre de sièges.
