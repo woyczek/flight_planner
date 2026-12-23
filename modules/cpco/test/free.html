@@ -150,7 +150,9 @@
     occupied: OCC
   }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON + DAY).length === 0);
 
-  // ---- L4 : la règle des intervalles (décision de l'ergonome du 23/12)
+  // ---- L4 : la mesure (décision de l'ergonome du 23/12, sur objection) — libre = un morceau découvert d'au moins CONFLICT_MS (2 h) ;
+  // disponible à l'heure at = [at, at + CONFLICT_MS[ entier dans une plage qui ouvre un thème, touché par aucune occupation
+  ck('CONFLICT_MS : deux heures, visible dans le contrat', F.CONFLICT_MS === 2 * 3600e3, F.CONFLICT_MS);
   const one = (ranges, occupied, at) => F.freeOn({
     ABC: doc('ABC', ranges)
   }, MON, {
@@ -159,44 +161,58 @@
     },
     at
   });
-  const sb = one([
+  const p1822 = [
     ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
-  ], [occ(H(19), H(23), 'standby')], H(19.5));
-  ck('plage 18–22Z, astreinte 19–23Z : 18–19Z reste, libre le jour ; mais PAS disponible à 19:30Z (covers faux)', sb.length === 1 && sb[0]
-    .covers === false, sb);
-  const sb18 = one([
-    ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
-  ], [occ(H(19), H(23), 'standby')], H(18.5));
-  ck('… et disponible à 18:30Z, avant l\'astreinte (covers vrai) ; 19:00Z, début de l\'astreinte, est couvert par elle ([de, à[)',
-    sb18[0]?.covers === true && one([
-      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
-    ], [occ(H(19), H(23), 'standby')], H(19))[0]?.covers === false, sb18);
+  ];
+  const ghi = one([
+    ['2026-12-21T18:00', '2026-12-21T23:00', 'tout']
+  ], [occ(H(19), H(23), 'standby')]);
+  ck('plage 18–23Z, astreinte 19–23Z : il ne reste qu\'une heure découverte (18–19Z) — pas libre', ghi.length === 0, ghi);
+  const abc = one(p1822, []);
+  ck('plage 18–22Z sans occupation : libre', abc.length === 1, abc);
+  const pile = one([
+      ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
+    ], []),
+    short = one([
+      ['2026-12-21T18:00', '2026-12-21T19:59', 'tout']
+    ], []);
+  ck('plage 18–20Z sans occupation : libre (deux heures pile) ; 18–19:59Z : pas libre', pile.length === 1 && short.length === 0, [pile,
+    short
+  ]);
+  const at = h => one(p1822, [], H(h))[0]?.covers;
+  ck('à l\'heure : ABC (18–22Z) disponible à 19:00Z et à 20:00Z (deux heures pile), PAS à 21:00Z (il ne reste qu\'une heure) ni à 17:00Z',
+    at(19) === true && at(20) === true && at(21) === false && at(17) === false, [at(17), at(19), at(20), at(21)]);
+  const sbAt = h => one(p1822, [occ(H(21), H(23), 'standby')], H(h))[0]?.covers;
+  ck('18–22Z avec une astreinte à 21:00Z : libre par 18–21Z ; disponible à 18:00Z et 19:00Z, pas à 19:30Z (l\'astreinte touche 21:00Z)',
+    sbAt(18) === true && sbAt(19) === true && sbAt(19.5) === false, [sbAt(18), sbAt(19), sbAt(19.5)]);
   const full = one([
     ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
   ], [occ(H(18), H(20))]);
   ck('plage 18–20Z couverte par une mission 18–20Z : pas libre', full.length === 0, full);
-  const wider = one([
-    ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
-  ], [occ(H(17), H(21))]);
-  ck('une occupation plus large que la plage (17–21Z sur 18–20Z) la couvre : pas libre', wider.length === 0, wider);
-  const fy = one([
-    ['2026-12-21T14:00', '2026-12-21T18:00', 'tout']
-  ], [occ(H(15), H(19), 'ferry')], H(16));
-  ck('convoyage 15:00Z → 19:00Z (décollage de la mission) sur une plage 14–18Z : 14–15Z reste, libre le jour ; pas disponible à 16:00Z',
-    fy.length === 1 && fy[0].covers === false, fy);
-  const fy14 = one([
-    ['2026-12-21T14:00', '2026-12-21T18:00', 'tout']
-  ], [occ(H(15), H(19), 'ferry')], H(14.5));
-  ck('… disponible à 14:30Z, avant le convoyage', fy14[0]?.covers === true, fy14);
+  const fy = h => one([
+    ['2026-12-21T12:00', '2026-12-21T18:00', 'tout']
+  ], [occ(H(15), H(19), 'ferry')], h === undefined ? undefined : H(h));
+  ck('plage 12–18Z, convoyage 15:00Z → 19:00Z : libre par 12–15Z ; disponible à 13:00Z, pas à 14:00Z (le convoyage commence à 15:00Z)',
+    fy().length === 1 && fy(13)[0]?.covers === true && fy(14)[0]?.covers === false, [fy(13), fy(14)]);
   const chain = one([
     ['2026-12-21T15:00', '2026-12-21T21:00', 'tout']
   ], [occ(H(19), H(21)), occ(H(15), H(19), 'ferry')]);
   ck('convoyage 15–19Z puis mission 19–21Z, donnés dans le désordre : leur union couvre la plage 15–21Z, pas libre', chain.length === 0,
     chain);
-  const gap = one([
+  const gap = h => one([
     ['2026-12-21T15:00', '2026-12-21T21:00', 'tout']
-  ], [occ(H(15), H(18), 'ferry'), occ(H(19), H(21))], H(18.5));
-  ck('un trou de 18 à 19Z entre deux occupations : libre, et disponible à 18:30Z', gap.length === 1 && gap[0].covers === true, gap);
+  ], [occ(H(15), H(17), 'ferry'), occ(H(19), H(21))], H(h));
+  const gap1 = one([
+    ['2026-12-21T15:00', '2026-12-21T21:00', 'tout']
+  ], [occ(H(15), H(18), 'ferry'), occ(H(19), H(21))]);
+  ck('un trou de deux heures (17–19Z) entre deux occupations : libre, disponible à 17:00Z, pas à 17:30Z ; un trou d\'une heure : pas libre',
+    gap(17).length === 1 && gap(17)[0].covers === true && gap(17.5)[0]?.covers === false && gap1.length === 0, [gap(17), gap(17.5), gap1]);
+  const glued = one([
+    ['2026-12-21T18:00', '2026-12-21T19:00', 'tout'],
+    ['2026-12-21T19:00', '2026-12-21T20:00', 'exercice_vol']
+  ], [], H(18));
+  ck('deux plages qui ouvrent un thème, bout à bout (18–19Z « Pour tout », 19–20Z « Vol exercice ») : deux heures, libre et disponible à 18:00Z',
+    glued.length === 1 && glued[0].covers === true, glued);
   const two = one([
     ['2026-12-21T08:00', '2026-12-21T10:00', 'tout'],
     ['2026-12-21T18:00', '2026-12-21T20:00', 'tout']
@@ -217,9 +233,24 @@
   ], [occ(H(-24 + 18), H(-24 + 20)), occ(H(24 + 18), H(24 + 20))]);
   ck('une astreinte qui passe minuit (lundi 22Z → mardi 02Z) couvre la plage 0–2Z du mardi ; une occupation d\'un AUTRE jour ne compte pas',
     night.length === 0 && prev.length === 1, [night, prev]);
-  const noOcc = one([
-    ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
-  ], [], H(19));
+  const mid = h => one([
+    ['2026-12-21T22:00', '2026-12-22T02:00', 'tout']
+  ], [], H(h))[0]?.covers;
+  ck('bornes : une plage 22:00Z → 02:00Z le lendemain — disponible à 23:00Z (jusqu\'à 01:00Z, au-delà de minuit) et à 24:00Z n\'est plus ce jour-là ; une plage 22–24Z seule : pas à 23:00Z',
+    mid(23) === true && mid(24) === false && one([
+      ['2026-12-21T22:00', '2026-12-22T00:00', 'tout']
+    ], [], H(23))[0]?.covers === false, [mid(23), mid(24)]);
+  const tueWed = d => F.freeOn({
+    ABC: doc('ABC', [
+      ['2026-12-22T22:00', '2026-12-23T01:30', 'tout']
+    ])
+  }, MON + d * DAY).length;
+  ck('bornes : la plage 22:00Z mardi → 01:30Z mercredi (3 h 30) rend libre le mardi (un décollage possible de 22:00Z à 23:30Z), pas le mercredi (aucun décollage de deux heures ne commence ce jour-là)',
+    tueWed(1) === 1 && tueWed(2) === 0, [tueWed(1), tueWed(2)]);
+  const edge = one(p1822, [occ(H(17), H(18)), occ(H(22), H(23))], H(18));
+  ck('bornes : des occupations qui finissent à 18:00Z et commencent à 22:00Z ne touchent pas 18–22Z ([de, à[) : libre, disponible à 18:00Z et 20:00Z',
+    edge.length === 1 && edge[0].covers === true && one(p1822, [occ(H(17), H(18)), occ(H(22), H(23))], H(20))[0]?.covers === true, edge);
+  const noOcc = one(p1822, [], H(19));
   ck('sans occupation : libre et disponible à 19:00Z', noOcc.length === 1 && noOcc[0].covers === true, noOcc);
 
   // ---- la forme EXACTE du retour : le contrat
@@ -266,26 +297,26 @@
   ck('at 09:00Z : MNO n\'y a qu\'une récupération (qui n\'ouvre pas de mission) : personne ne couvre, l\'ordre du jour reste', at9.every(
     x => !x
     .covers) && at9.map(x => x.pilot).join() === 'MNO,ABC,STU', at9.map(x => `${x.pilot}:${x.covers}`));
-  const at22 = F.freeOn(weeks, MON, {
+  const at2030 = F.freeOn(weeks, MON, {
     occupied: OCC,
-    at: MON + 22 * 3600e3
+    at: MON + 20.5 * 3600e3
   });
-  ck('la fin est exclue : à 22:00Z, ABC et STU (18–22Z) ne couvrent plus, MNO (jusqu\'à 22:30Z) couvre et passe en tête', at22.map(x =>
-    `${x.pilot}:${x.covers}`).join() === 'MNO:true,ABC:false,STU:false', at22.map(x => `${x.pilot}:${x.covers}`));
+  ck('à 20:30Z : ABC et STU (18–22Z) n\'ont plus deux heures, MNO (jusqu\'à 22:30Z) les a et passe en tête', at2030.map(x =>
+    `${x.pilot}:${x.covers}`).join() === 'MNO:true,ABC:false,STU:false', at2030.map(x => `${x.pilot}:${x.covers}`));
   const late = {
     ABC: doc('ABC', [
       ['2026-12-22T22:00', '2026-12-23T01:30', 'tout']
     ]),
     DEF: doc('DEF', [
-      ['2026-12-23T00:00', '2026-12-23T00:30', 'tout'],
+      ['2026-12-22T23:00', '2026-12-23T00:30', 'tout'],
       ['2026-12-23T08:00', '2026-12-23T09:00', 'tout']
     ])
   };
-  const at0045 = F.freeOn(late, MON + 2 * DAY, {
-    at: MON + 2 * DAY + 45 * 60e3
+  const at2315 = F.freeOn(late, MON + DAY, {
+    at: MON + DAY + 23.25 * 3600e3
   });
-  ck('à cheval sur minuit : la plage 22:00Z → 01:30Z couvre 00:45Z le lendemain (ABC) ; DEF (0–0:30Z) non', at0045.map(x =>
-    `${x.pilot}:${x.covers}`).join() === 'ABC:true,DEF:false', at0045.map(x => `${x.pilot}:${x.covers}`));
+  ck('à cheval sur minuit : la plage 22:00Z → 01:30Z couvre [23:15Z, 01:15Z[ (ABC disponible le mardi) ; DEF (1 h 30 au plus) n\'est pas libre',
+    at2315.map(x => `${x.pilot}:${x.covers}`).join() === 'ABC:true', at2315.map(x => `${x.pilot}:${x.covers}`));
   const noAt = [NaN, 'texte', '2026-12-21T19:00Z', null, {}, Infinity].map(at => F.freeOn(weeks, MON, {
     occupied: OCC,
     at
@@ -301,14 +332,14 @@
   // ---- minuit, « journée »
   const cross = {
     ABC: doc('ABC', [
-      ['2026-12-22T22:00', '2026-12-23T01:30', 'tout'],
+      ['2026-12-22T22:00', '2026-12-23T03:00', 'tout'],
       ['2026-12-24T00:00', '2026-12-25T00:00', 'tout']
     ])
   };
   const tue = F.freeOn(cross, MON + DAY),
     wed = F.freeOn(cross, MON + 2 * DAY);
-  ck('une plage à cheval sur minuit compte dans les deux jours, coupée : « 22–24Z » le mardi, « 0–1:30Z » le mercredi', tue[0]?.pieces[0]
-    .hours === '22–24Z' && wed[0]?.pieces[0].hours === '0–1:30Z', [tue, wed]);
+  ck('une plage à cheval sur minuit compte dans les deux jours, coupée : « 22–24Z » le mardi, « 0–3Z » le mercredi', tue[0]?.pieces[0]
+    .hours === '22–24Z' && wed[0]?.pieces[0].hours === '0–3Z', [tue, wed]);
   const whole = ['fr', 'en', 'de', 'es'].map(l => F.freeOn(cross, MON + 3 * DAY, {
     lang: l
   })[0]?.pieces[0]);

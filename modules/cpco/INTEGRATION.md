@@ -55,10 +55,11 @@ Missions (« Affecter cette mission », `modules/missions/assign_view.js`) impor
   mission), for ANY mission, not only the one shown; untrusted: own keys only, an unreadable interval is ignored, `OCC_MAX` (5 000)
   read per pilot; `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document `config/disponibilites.json` as read (optional);
   `at` the instant of the take-off in ms (optional; not a finite number: no hour).
-  Free (the ergonomist, 23/12): a slot of a category that opens a mission theme that no occupation covers WHOLE (occupations end to
-  end add up) — a slot 18–22Z with a standby 19–23Z is free that day. Free pilots only, every slot of their day cut at the UTC bounds.
-  `covers`: a slot that opens a mission covers `at` AND no occupation covers `at`, both [start, end[ (false for all without `at`) — the
-  same pilot is not available at 19:30Z. Those that cover first, then the others; inside each, by the hour of the first slot then
+  Free (the ergonomist, 23/12, with his measure): an UNCOVERED piece of at least `CONFLICT_MS` (two hours, exported by `free.js`) of
+  the slots of a category that opens a mission theme, where a two-hour take-off can start that day (slots end to end add up, a slot
+  across midnight counts whole) — 18–22Z free, 18–20Z free, 18–23Z with a standby 19–23Z NOT free. Free pilots only, every slot of
+  their day cut at the UTC bounds. `covers`: [at, at + CONFLICT_MS[ lies whole in such an uncovered piece (false for all without
+  `at`) — 18–22Z: available at 19:00Z and 20:00Z, not at 21:00Z. Those that cover first, then the others; inside each, by the hour of the first slot then
   trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
   (L4; alpha: no backward compatibility).
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).

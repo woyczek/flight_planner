@@ -19336,15 +19336,16 @@ def n319(c):
 
 @case('N320', 'Coordination bench: « libre » on a given day (modules/cpco/free.js), the CONTRACT with « Affecter » of Missions — weekFilesFor (the '
       'paths of a week, made again from the trigram, 200 at most), freeOn (free and not free: IVAO, holidays, exercise; the OCCUPATIONS as '
-      'intervals [from, to[ — mission, standby, ferry —: a slot covered WHOLE is not free, an hour covered is not available (18–22Z with a '
-      'standby 19–23Z: free that day, not at 19:30Z), the union of intervals given in disorder, across midnight; the order; the hour of the '
-      'take-off (covers: [start, end[, across midnight, absent or hostile); « journée » in four languages; the airline\'s categories; hostile '
+      'intervals [from, to[ — mission, standby, ferry —, and the MEASURE: free = an uncovered piece of two hours at least (18–23Z with a '
+      'standby 19–23Z: not free; 18–20Z: free), available at = [at, at + 2 h[ uncovered (18–22Z: at 19:00Z yes, at 21:00Z no); slots end to '
+      'end added up, the union of intervals given in disorder, across midnight; the order; the hour of the take-off (absent or hostile); « journée » in four languages; the airline\'s categories; hostile '
       'inputs and hostile intervals (from ≥ to, NaN, texts, inherited keys, __proto__, 10 000 intervals); the bounds; the EXACT form of the result)',
       'N', tags=('missions',), designs=('standard',), screens=False,
       rule='SOG-0826 lots L3 and L4 (briefs of 23/12; the ergonomist\'s rule of the occupations, 23/12): one definition of « libre » for the Week '
       'and for « Affecter cette mission »; freeOn(weeks, dayMs, { occupied, lang, config, at }) → [{ pilot, covers, pieces: [{ cat, short, label, '
-      'hours, whole, color }] }]; free = a slot of a category that opens a mission theme that no occupation covers WHOLE; covers = a slot covers '
-      'at and no occupation covers at; those covering at first, then by the hour of the first slot then trigram, MAX_PILOTS = 200, OCC_MAX = '
+      'hours, whole, color }] }]; free = a piece of a slot of a category that opens a mission theme left uncovered for at least CONFLICT_MS (2 h, the measure '
+      'of the ergonomist, 23/12), a take-off possible that day; covers = [at, at + 2 h[ inside such a slot and '
+      'touched by no occupation; those covering at first, then by the hour of the first slot then trigram, MAX_PILOTS = 200, OCC_MAX = '
       '5000; no `busy` kept (alpha: no backward compatibility); a change of this form replays the cases of « Affecter »')
 def n320(c):
     c.page.goto(f'{c.base}/modules/cpco/test/free.html', wait_until='load')
@@ -19353,5 +19354,5 @@ def n320(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/free.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 35, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (35 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 41, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (41 at least)')
