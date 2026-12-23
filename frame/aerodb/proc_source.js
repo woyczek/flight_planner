@@ -46,8 +46,27 @@
       icao: k
     }
   });
+
+  /** `site-refused` (the site of the publisher said no, a 4xx: the launcher keeps it for the aerodrome and the cycle, 23 Dec 2026) and `failed` (a 404, a 5xx or a network failure, with its cause): the CLOSED fields the page may say,
+   *  `status` (400 to 499 for a refusal, 400 to 599 for a failure), `host` (a plain name), `cause` (`network`, a failure only) and `held` (the answer was kept by the launcher: no request was made), and nothing else: the text
+   *  of the site never reaches the screen (the ergonomist, the user's rule). Any other reason: nothing. An untrusted answer: a field that is not of its form is left out. */
+  const refusal = (why, res) => why !== 'site-refused' && why !== 'failed' ? {} : {
+    ...(Number.isInteger(res?.status) && res.status >= 400 && res.status <= (why === 'failed' ? 599 : 499) ? {
+      status: res.status
+    } : {}),
+    ...(typeof res?.host === 'string' && /^[a-z0-9.-]{1,80}$/i.test(res.host) ? {
+      host: res.host
+    } : {}),
+    ...(why === 'failed' && res?.cause === 'network' ? {
+      cause: 'network'
+    } : {}),
+    ...(res?.held === true ? {
+      held: true
+    } : {})
+  };
   window.AeroDBProcSource = {
     pick,
-    request
+    request,
+    refusal
   };
 })();

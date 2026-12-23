@@ -36752,3 +36752,58 @@ def k2480(c):
     c.ok(r['three'] <= r['one'] * 1.5 + 3, (r['one'], r['three']), 'three paints on one box read `regen/job` as often as one (no second loop, no second listener)')
     c.eq(r['text'], 'Base aéronautique en construction… Arrêter', 'the box still says « en construction… » and « Arrêter »', what='text')
     c.eq(r['gone'], 0, 'a box taken out of the document: no more reads of `regen/job`', what='removed')
+
+
+@case('K2481', "The site of the publisher REFUSED the reading (a 4xx; the user's rule through the ergonomist, 23 Dec 2026: « un refus (4xx) n'offre pas « Réessayer », et le texte du site ne va jamais à l'écran »; the launcher keeps the refusal for the aerodrome and the cycle, BUGS): `fetchProcedures` answers the closed reason `site-refused` with the bounded `status` (400 to 499) and `host` (a plain name) and NO text of the site (`message` empty, no `warnings`); the shared block of Fuel and the Map says « Procédures de {icao} : le site du SIA a refusé la demande (code 403). » (four languages) and puts that sentence IN PLACE of the button « Relire » for that aerodrome (no « Réessayer »), another aerodrome keeps its button",
+      'K', tags=('aerodb',), phone=False,
+      rule='the ergonomist, 23 Dec 2026 (the user\'s rule): « un refus (4xx) n\'offre pas « Réessayer », et le texte du site ne va jamais à l\'écran. L\'écran montre un code et la phrase « Procédures de {AD} : le site du SIA a refusé la demande. » »; BUGS gives `reason: \'site-refused\'`, `status`, `host`')
+def k2481(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const mk = answer => AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false, launcher: { info: () => ({ data: true, lan: false }), request: async () => null, job: async () => ({ status: 200, result: answer }) }, now: () => Date.parse('2026-12-23T12:00:00Z') });
+      const site = { ok: false, reason: 'site-refused', status: 403, host: 'www.sia.example', message: 'SITE TEXT: the request is not valid', warnings: ['SITE TEXT warning'] };
+      const ask = async answer => await mk(Object.assign({}, site, answer)).fetchProcedures('EGXX', { ground: false });
+      const good = await ask({}), bad = [await ask({ status: 200 }), await ask({ status: '403' }), await ask({ status: 99999 }), await ask({ host: '<script>' }), await ask({ reason: 'failed' }), await ask({ reason: 'failed', status: 503, cause: 'network', held: true }), await ask({ reason: 'failed', status: 700, cause: 'x', held: 'yes' })].map(v => [v.reason, v.status ?? null, v.host ?? null, v.message, v.cause ?? null, v.held ?? null]);
+      const PRD = await import('/modules/fuel/proc_read.js'), TXm = await import('/modules/fuel/procedures_texts.js'), msgs = [];
+      const ctx = { aerodb: mk(site), notify: (m, l) => msgs.push(String(m)), t: (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v?.[k] ?? ''), lang: () => 'fr', launcher: { info: () => ({ data: true, lan: false }), job: async () => null } };
+      const before = PRD.readButtonHtml('EGXX', 'Relire', true), other = PRD.readButtonHtml('EGXY', 'Relire', true);
+      await PRD.readProcedures(ctx, 'EGXX');
+      const after = PRD.readButtonHtml('EGXX', 'Relire', true), still = PRD.readButtonHtml('EGXY', 'Relire', true);
+      const kept = await ask({ held: true }); return { good: [good.ok, good.reason, good.status, good.host, good.message, 'warnings' in good, good.held ?? null], kept: kept.held ?? null, bad, before, other, msgs, after, still, rows: (TXm.TX.procReasons['site-refused'] || []).length };
+    }""")
+    c.eq(r['good'], [False, 'site-refused', 403, 'www.sia.example', '', False, None], 'the answer: the closed reason, the status and the host, an empty message, no warnings (the site text is never carried; red before: « failed » with the site text)', what='answer')
+    c.eq(r['kept'], True, 'the answer kept by the launcher (a second gesture, no request made) says `held`', what='held')
+    c.eq(r['bad'], [['site-refused', None, 'www.sia.example', '', None, None], ['site-refused', None, 'www.sia.example', '', None, None], ['site-refused', None, 'www.sia.example', '', None, None], ['site-refused', 403, None, '', None, None], ['failed', 403, 'www.sia.example', 'SITE TEXT: the request is not valid', None, None], ['failed', 503, 'www.sia.example', 'SITE TEXT: the request is not valid', 'network', True], ['failed', None, 'www.sia.example', 'SITE TEXT: the request is not valid', None, None]], 'a status outside its range or not an integer, a host that is not a plain name, a cause outside the closed list, a `held` that is not a boolean: left out; a failure carries its status, host, cause and held', what='bounds')
+    c.ok('data-do="procfetch"' in r['before'] and 'data-do="procfetch"' in r['other'], (r['before'], r['other']), 'before any refusal: the button of each aerodrome')
+    c.eq((r['msgs'][-1], any('SITE TEXT' in m for m in r['msgs'])), ('Procédures de EGXX\u202f: le site du SIA a refusé la demande (code 403). Pas de nouvelle demande avant le prochain cycle.', False), 'the floating notification that ends the reading: the sentence with its code, never a word of the site', what='notification')
+    c.ok('data-do="procfetch"' not in r['after'] and 'data-proc-refused="EGXX"' in r['after'] and '\u202f: le site du SIA a refusé la demande (code 403). Pas de nouvelle demande avant le prochain cycle.' in r['after'], r['after'], 'the refused aerodrome: the sentence takes the place of the button, no « Réessayer »')
+    c.ok('data-do="procfetch"' in r['still'], r['still'], 'another aerodrome keeps its button')
+    c.eq(r['rows'], 4, 'the row exists in four languages', what='row')
+
+
+@case('K2485', "A refusal of the site survives a reload as a SENTENCE, never as a new request (the ergonomist, 23 Dec 2026, Features' accord on the sentence: « le « Relire » qui revient au chargement suivant est accepté. Un cas doit le prouver : rechargement, « Relire », zéro requête au serveur d'essai, même phrase »): the page is reloaded after a refusal (403) of an aerodrome, the button « Relire » is back (the page keeps nothing), its click asks the launcher again, the launcher (a test double that counts the requests made to the site and, like the real one, keeps a refusal for the aerodrome and the cycle: `held: true`) makes NO second request to the site, and the page says the SAME sentence (the code, « Pas de nouvelle demande avant le prochain cycle. ») in place of the button; invented aerodrome EGXX",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist (relay), 23 Dec 2026: Features accepts that the button « Relire » comes back at the next load; « un cas doit le prouver : rechargement, « Relire », zéro requête au serveur d'essai, même phrase »")
+def k2485(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    c.js("() => { localStorage.removeItem('k2485-site'); }")
+    body = """async () => {
+      const kv = 'k2485-site';
+      const launcher = { info: () => ({ data: true, lan: false }), request: async () => null,
+        job: async () => { const held = localStorage.getItem(kv) === '1'; if (!held) { localStorage.setItem(kv, '1'); localStorage.setItem(kv + '-n', String(+(localStorage.getItem(kv + '-n') || 0) + 1)); }
+          return { status: 200, result: { ok: false, reason: 'site-refused', status: 403, host: 'www.sia.example', held, message: '' } }; } };
+      const db = AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false, launcher, now: () => Date.parse('2026-12-23T12:00:00Z') });
+      const PRD = await import('/modules/fuel/proc_read.js'), msgs = [];
+      const ctx = { aerodb: db, notify: m => msgs.push(String(m)), t: (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v?.[k] ?? ''), lang: () => 'fr', launcher };
+      const before = PRD.readButtonHtml('EGXX', 'Relire', true);
+      await PRD.readProcedures(ctx, 'EGXX');
+      return { before, after: PRD.readButtonHtml('EGXX', 'Relire', true), msgs, site: +localStorage.getItem(kv + '-n') };
+    }"""
+    first = c.js(body)
+    c.page.reload(wait_until='load')
+    second = c.js(body)
+    sentence = 'Procédures de EGXX\u202f: le site du SIA a refusé la demande (code 403). Pas de nouvelle demande avant le prochain cycle.'
+    c.ok('data-do="procfetch"' in first['before'] and sentence in first['after'], first['after'], 'before the reload: the refusal replaces the button by the sentence')
+    c.ok('data-do="procfetch"' in second['before'] and 'data-proc-refused' not in second['before'], second['before'], 'after the reload: the button « Relire » is back (the page keeps nothing)')
+    c.eq((second['site'], sentence in second['after'], second['msgs'][-1] == sentence, 'data-do="procfetch"' in second['after']), (1, True, True, False), 'its click: the launcher makes no second request to the site (one request in all, before the reload), and the page says the same sentence in place of the button', what='held')
+    c.js("() => { ['k2485-site', 'k2485-site-n'].forEach(k => localStorage.removeItem(k)); }")

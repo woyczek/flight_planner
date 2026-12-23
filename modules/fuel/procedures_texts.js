@@ -415,6 +415,14 @@ export const TX = {
     other: ['Lecture de {icao} refusée ({r}).{c}', 'Reading {icao} refused ({r}).{c}', 'Lesen von {icao} abgelehnt ({r}).{c}',
       'Lectura de {icao} rechazada ({r}).{c}'
     ],
+    // 23 Dec 2026 (l'ergonome, la règle de l'utilisateur) : un REFUS (4xx) du site de l'éditeur ; le texte du site ne va jamais à l'écran, seulement le code ; pas de « Réessayer » : le lanceur garde le refus pour ce terrain et ce cycle
+    // la phrase dit ce que NOUS faisons (l'ergonome) ; en français une espace fine insécable avant les deux-points (Features, accord écrit du 23 déc.)
+    'site-refused': [
+      'Procédures de {icao}\u202f: le site du SIA a refusé la demande (code {r}). Pas de nouvelle demande avant le prochain cycle.',
+      'Procedures of {icao}: the SIA site refused the request (code {r}). No new request before the next cycle.',
+      'Verfahren von {icao}: Die SIA-Website hat die Anfrage abgelehnt (Code {r}). Keine neue Anfrage vor dem nächsten Zyklus.',
+      'Procedimientos de {icao}: el sitio del SIA rechazó la solicitud (código {r}). No habrá nueva solicitud antes del próximo ciclo.'
+    ],
     // SOG-0825 (l'ergonome, 4 Dec 2026) : quand la phrase datée de la suspension s'écrit ({c}), c'est elle le motif : la forme de
     // `other` sans sa parenthèse
     refusedUntil: ['Lecture de {icao} refusée.{c}', 'Reading {icao} refused.{c}', 'Lesen von {icao} abgelehnt.{c}',

@@ -13,6 +13,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 /** Lecture de procédures à la demande en cours, hors de l'instance : elle survit au démontage (le travail du poste continue, sa
  *  fin est dite quand même) ; { icao, text (texte du bouton, avancement compris) }. */
 let reading = null;
+/** Les terrains dont le site de l'éditeur a refusé la lecture (4xx) depuis le chargement de la page : { t (le traducteur du moment, la langue se lit au dessin), r (le code) }. */
+const refused = new Map();
 /** La lecture en cours, ou null. */
 export const procReading = () => reading;
 
@@ -30,6 +32,12 @@ export function launcherState(ctx) {
 
 /** Le bouton de lecture d'un terrain (data-do procfetch : un seul chemin, readProcedures) ; occupé tant que la lecture de ce terrain est en cours. */
 export function readButtonHtml(icao, text, again = false, cls = 'fu-linkbtn') {
+  const ref = refused.get(icao);
+  // le site a refusé (4xx) : jamais de « Réessayer » ; la phrase, avec son code, prend la place du bouton jusqu'à la page suivante (le lanceur garde le refus pour le terrain et le cycle)
+  if (ref) return `<span class="f-muted" data-proc-refused="${esc(icao)}">${esc(ref.t(TX.procReasons['site-refused'], {
+    icao,
+    r: ref.r
+  }))}</span>`;
   const busy = reading?.icao === icao;
   return `<button type="button" class="${esc(cls)}" data-do="procfetch"${again ? ' data-again="1"' : ''} data-icao="${esc(icao)}"${busy ? ' disabled aria-busy="true"' : ''}>${esc(busy ? reading.text : text)}</button>`;
 }
@@ -120,6 +128,11 @@ export async function readProcedures(ctx, icao, o = {}) {
     };
   }
   reading = null;
+  if (res?.reason === 'site-refused') refused.set(icao, {
+    t: ctx.t,
+    r: Number.isInteger(res.status) ? res.status : '4xx'
+  });
+  else if (res?.ok) refused.delete(icao);
   // libellés des motifs de lecture (codes d'aerodb) ; un code inconnu tel quel
   const why = await readWhy(ctx),
     none = noneReadParams(res, why);
@@ -157,13 +170,14 @@ export async function readProcedures(ctx, icao, o = {}) {
     const ua = res?.reason === 'unknown-aerodrome' ? adState?.(icao) : null,
       ead = EAD.reasonText(res?.reason, ctx.t),
       until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '',
-      row = ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ? TX.procAdPending : noneReadOld(res) ? TX.procReasons[
+      row = res?.reason === 'site-refused' ? TX.procReasons['site-refused'] : ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ?
+      TX.procAdPending : noneReadOld(res) ? TX.procReasons[
         'none-read'] : until ? TX.procReasons.refusedUntil : ead ? TX.procReasons.other :
       TX.procReasons[res?.reason] || TX.procReasons.other,
       st = res?.stats;
     say(row, {
       icao,
-      r: ead || res?.reason || '?',
+      r: res?.reason === 'site-refused' ? refused.get(icao).r : ead || res?.reason || '?',
       m: res?.message && !(st && +st.pages > 0) ? ` (${res.message})` : '', // la cause du poste, seulement sans comptes traduits
       c: (st && +st.pages > 0 ? ctx.t(+st.read > 1 ? TX.procCountRead : TX
         .procCountRead1, { // les comptes de la lecture, après la raison

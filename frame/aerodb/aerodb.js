@@ -599,19 +599,21 @@
         if (r.status === 403) return no('paired');
         if (r.state === 'cancelled') return no('cancelled');
         const why = res?.ok === false && typeof res.reason === 'string' ? res.reason : 'failed';
-        return no(['no-credentials', 'no-tables', 'no-package', 'not-personal', 'cancelled', 'failed', 'host-refused',
-            'connection-refused-recently', 'credentials-refused' // SOG-0825 : les refus de la porte EAD (aip/ead_take.py)
+        return no(['no-credentials', 'no-tables', 'no-package', 'not-personal', 'cancelled', 'failed', 'host-refused', 'site-refused',
+            'connection-refused-recently',
+            'credentials-refused' // SOG-0825 : les refus de la porte EAD (aip/ead_take.py) ; site-refused : un 4xx du site de l'éditeur, gardé par le lanceur pour le terrain et le cycle
           ].includes(why) ? why :
           'failed', {
-            message: String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
+            message: why === 'site-refused' ? '' : String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
             // SOG-0825 : la fin de la suspension de l'EAD (secondes depuis 1970, UTC), avec ce seul motif ; une entrée non fiable : un entier borné, sinon rien
             ...(why === 'connection-refused-recently' && Number.isInteger(res.until) && res.until > 0 && res.until < 1e11 ? {
               until: res.until
             } : {}),
-            ...(Array.isArray(res?.warnings) ? {
+            ...(Array.isArray(res?.warnings) && why !== 'site-refused' ? {
               warnings: res.warnings
             } : {}),
             notices: noticesOf(res),
+            ...window.AeroDBProcSource?.refusal?.(why, res),
             ...(res?.stats && typeof res.stats === 'object' ? {
               stats: res.stats
             } : {}),
