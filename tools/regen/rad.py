@@ -70,8 +70,16 @@ def zone_prefixes():
     return {p for v in rad_flight.ZONE_PREFIXES.values() for p in v}
 
 
+def _size(entry):
+    """La taille d'un fichier du dossier (rien n'est ouvert) ; 0 si elle ne se lit pas."""
+    try:
+        return entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return 0
+
+
 def held_cycles(data):
-    """Les cycles dont un classeur est TENU, lus aux NOMS des fichiers de data/local/rad/ (balayage borné à MAX_BOOK_FILES entrées) : un fichier ordinaire (ni lien ni dossier) nommé `rad_<AAAA-MM-JJ>.json.gz` dont la date est bien le début d'un cycle AIRAC ;
+    """Les cycles dont un classeur est TENU, lus aux NOMS des fichiers de data/local/rad/ (balayage borné à MAX_BOOK_FILES entrées) : un fichier ordinaire (ni lien ni dossier) nommé `rad_<AAAA-MM-JJ>.json.gz` dont la date est bien le début d'un cycle AIRAC et dont la taille n'est pas nulle (une taille, rien d'ouvert : un fichier vide est une écriture interrompue) ;
     un nom qui ment (une date qui n'est pas un début de cycle, des chiffres d'une autre écriture), un autre sorte (`fra_…`), un autre suffixe : ignorés. Aucun index n'est lu, aucun fichier ouvert (l'ancien data/route/rad.json.gz non plus : il faudrait l'ouvrir pour savoir ce qu'il couvre, c'est la lecture du lot route)."""
     import aero_cycles
     out = set()
@@ -81,7 +89,7 @@ def held_cycles(data):
                 if n >= MAX_BOOK_FILES:
                     break
                 m = BOOK_FILE.fullmatch(e.name)
-                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink():
+                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink() and _size(e) > 0:      # une taille nulle : une écriture interrompue, pas un classeur
                     out.add(m.group(1))
     except OSError:
         pass

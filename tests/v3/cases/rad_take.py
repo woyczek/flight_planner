@@ -384,7 +384,7 @@ def _closed(res, mod):
             and (res.get('status') is None or (res.get('reason') == 'http' and type(res['status']) is int and 100 <= res['status'] <= 599)))
 
 
-@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the books by the NAMES of the files of data/local/rad (rad_<cycle>.json.gz, a cycle start: ZERO request; no index is read; a liar name, another kind or another suffix, a folder, a link, a book of another cycle: ignored; the scan is bounded); '
+@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the books by the NAMES of the files of data/local/rad (rad_<cycle>.json.gz, a cycle start, not empty: ZERO request; no index is read; a liar name, another kind or another suffix, a folder, a link, a file of 0 byte, a book of another cycle: ignored; the scan is bounded); '
       'a table of facts gives the expected code and the stand-in opener records zero request for held, VFR, FL190, out of the area and out of the cycles; the arguments are closed (types and bounds)',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and D2 of the ergonomist: « jugé par le lanceur avant tout réseau » ; « le calendrier d\'abord : un classeur tenu, vérifié et en vigueur = zéro requête » ; le lanceur ne rend que des codes')
@@ -430,18 +430,19 @@ def k2624(c):
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps({'rad': [cur], 'fra': [cur], 'at': '2026-12-01T00:00:00Z'}), encoding='utf-8')
 
-    def put(*names, folder=False, legacy=False):
+    def put(*names, folder=False, legacy=False, body=b''):
         def build(td):
             base = Path(td) / 'local' / 'rad'
             base.mkdir(parents=True, exist_ok=True)
             for n in names:
-                (base / n).mkdir() if folder else (base / n).write_bytes(b'')
+                (base / n).mkdir() if folder else (base / n).write_bytes(body)
             if legacy:
                 (Path(td) / 'route').mkdir(parents=True, exist_ok=True)
                 (Path(td) / 'route' / 'rad.json.gz').write_bytes(b'')
         return build
     names = [      # (what, how the files are laid, expected state, requests)
-        ('name only, an empty file', put(f'rad_{cur}.json.gz'), 'held', 0),
+        ('name only, a few bytes', put(f'rad_{cur}.json.gz', body=b'x'), 'held', 0),
+        ('a file of 0 byte (an interrupted write)', put(f'rad_{cur}.json.gz'), 'read', 1),
         ('a trapped index only', trap, 'read', 1),
         ('the book of the FRA only', put(f'fra_{cur}.json.gz'), 'read', 1),
         ('another suffix', put(f'rad_{cur}.json', f'rad_{cur}.json.gz.bak', f'rad_{cur}.gz'), 'read', 1),
@@ -466,6 +467,9 @@ def k2624(c):
 
             def is_file(self, follow_symlinks=True):
                 return not self.link
+
+            def stat(self, follow_symlinks=True):
+                return type('St', (), {'st_size': 1})()
 
             def is_symlink(self):
                 return self.link
