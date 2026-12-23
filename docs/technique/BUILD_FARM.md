@@ -274,3 +274,63 @@ caches and artifacts (the warm Git LFS cache included: a cost, not a risk for wh
 again at each run). `pages.yml` publishes only from the branches it names. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
 on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
 branch. *Repository access* of the token should stay limited to this repository, and its expiry short.
+
+## 10. The compiled module of the route engine: `route_core.yml`
+
+Status: **second step, started on 23 December 2026 on its own branch, for after the tag.** The route engine has a
+compiled module (`tools/route_core/py`, PyO3: `route_core_native`), loaded by `tools/route_engine/rust_core.py` when
+it is there and matches the sources, Python doing the work otherwise. The module of a **published package** is built
+here, from the commit, never on a workstation; the delivery (`tools/publish_dist.py`) takes the artifact of the
+commit it packages and checks the commit and the SHA-256. This workflow builds and attests; it delivers nothing.
+
+| System | Runner | Target | Artifact (kept 7 days) | Module |
+| --- | --- | --- | --- | --- |
+| Windows | `windows-2025` | `x86_64-pc-windows-msvc` | `route-core-native-windows-x86_64` | `route_core_native.dll` |
+| Linux | `ubuntu-22.04` (glibc 2.35) | `x86_64-unknown-linux-gnu` | `route-core-native-linux-x86_64` | `libroute_core_native.so` |
+| macOS | `macos-15` | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined by `lipo` | `route-core-native-macos-universal2` | `libroute_core_native.dylib` |
+
+Each artifact holds the module, `route_core_native.provenance.json`, `THIRD_PARTY_LICENSES.txt` and `SHA256SUMS.txt`.
+One module per system serves every Python from 3.10 on (`abi3`); the job loads it with the Python that built it and
+with Python 3.10.
+
+What a job does, in order (`.github/farm/route_core_artifact.py`, standard library, reads `tools/route_core/` and
+changes nothing there):
+
+1. checks out the farm's script, then the module's folder **with no line-ending conversion**, and refuses to go on
+   unless every file cargo builds from is the blob of the commit, byte for byte (`sources`);
+2. downloads the crates of `py/Cargo.lock` from crates.io (`cargo fetch --locked`) — the only step that uses the
+   network; the runner is fresh and no cache is restored, so cargo unpacks each crate from an archive it has just
+   checked against the lock file (`--locked` alone does not check again a source already unpacked in a cache);
+3. builds without network: `cargo build --release --locked --offline`, the paths of the runner compiled as `/home`,
+   `/cargo` and `/src` (`--remap-path-prefix`), the symbols stripped (`CARGO_PROFILE_RELEASE_STRIP`, the crate's own
+   profile is not changed);
+4. refuses the module if its bytes hold a folder or the name of the runner, in UTF-8 or UTF-16 (`clean`), or if
+   Python does not load it or it does not name the sources of the commit (`load`);
+5. writes the provenance and the notice.
+
+The **provenance** file: the module (file, size, SHA-256, crate version, Python ABI), the target, `rustc --version
+--verbose` and `cargo --version`, the SHA-256 of `Cargo.lock`, the commit and its date, the sources (SHA-256 of each of
+the three files and of the three together, and the FNV-1a fingerprint the module itself carries), the date of the
+build, how it was built, the crates and their versions, the number of the run. No host name, no account, no path of
+the runner. **These SHA-256 detect a corrupted file or a mix of versions; they authenticate nothing.** The module is
+not signed: a published package that carries it is an unsigned beta package, and an antivirus may hold a native module
+it does not know.
+
+The **notice** lists the fifteen crates of the lock file with the licence their authors declare and the licence files
+their packages ship (MIT or Apache-2.0 for all but two: `target-lexicon`, Apache-2.0 with the LLVM exception, and
+`unicode-ident`, which adds Unicode-3.0), and names the Rust standard library.
+
+Open, decided with the delivery and not here:
+
+- **which pushes start the workflow** beside this lot's branch: the artifact must exist for the commit a package is
+  cut from, and the workstation's token cannot start a run by hand (section 9), so the branch or the tags of the
+  delivery have to be among the triggers;
+- **how long the artifact is kept** (7 days today) against the time between a tag and its package;
+- **line endings**: the module's own fingerprint (FNV-1a over the bytes of the three sources) is the one of the
+  commit, with LF. A checkout that converts line endings (Windows, `core.autocrlf`) has other bytes, and
+  `rust_core.py`, which hashes the files it finds, would refuse the farm's module there. The package must carry the
+  sources as the commit has them, or the comparison must not depend on line endings: a point for the owners of
+  `rust_core.py` and `publish_dist.py`;
+- **Linux**: built against the glibc of `ubuntu-22.04`; an older system would need an older base or a `manylinux`
+  container;
+- a signature, a pinned public key and a revocation list, before any signed delivery.
