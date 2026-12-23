@@ -39306,3 +39306,35 @@ def k2649(c):
     c.eq(o.get('code'), ['LFXC:ferme'], 'its full code finds it, with its nature', what='code')
     c.ok('LFXC:ferme' not in o.get('codePart', []) and 'LFXC:ferme' not in o.get('country', []), (o.get('codePart'), o.get('country')), 'a part of the code and the name of the country do not propose it either', what='not proposed')
     c.eq(o.get('piste'), ['LFXD:piste'], 'the other natures are proposed as before', what='piste')
+
+
+@case('K2824', "`AeroDB.surfaceWord(surface, form)` — the words of a runway surface in four languages, ONE source for the report and the Map (Features, the ergonomist, 23 Dec 2026): `hard`, `soft`, `water` (the classes the reader writes on a runway), `grass` and `gravel` (the words the report already writes); the short form (« Revêtue ») by default, the full one (« piste revêtue ») for a legend where the word stands alone; null for `unknown` and for anything else",
+      'K', tags=('aerodb',), static=True,
+      rule="Features through the relay, 23 Dec 2026: « AeroDB.surfaceWord(surface, form) rend [fr, en, de, es] … « Revêtue » et « Herbe » … la forme complète : « piste revêtue », « piste en herbe » »")
+def k2824(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "vm.runInContext(fs.readFileSync('frame/aerodb/aerodb.js', 'utf8'), w);\n"
+              "const db = w.AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });\n"
+              "const out = {}; for (const k of ['hard', 'soft', 'water', 'grass', 'gravel']) out[k] = [db.surfaceWord(k), db.surfaceWord(k, 'full')];\n"
+              "out.none = ['unknown', 'HARD', '', null, 4, '__proto__', 'constructor'].map(k => [db.surfaceWord(k), db.surfaceWord(k, 'full')]);\n"
+              "out.badForm = db.surfaceWord('hard', 'x'); out.copy = (() => { const a = db.surfaceWord('hard'); a[0] = 'X'; return db.surfaceWord('hard')[0]; })();\n"
+              "process.stdout.write(JSON.stringify(out));")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(o.get('hard'), [['Revêtue', 'Paved', 'Befestigt', 'Pavimentada'], ['piste revêtue', 'paved runway', 'befestigte Piste', 'pista pavimentada']], str(o)[:300], 'hard: the short and the full form in four languages', what='hard')
+    c.eq(o.get('grass'), [['Herbe', 'Grass', 'Gras', 'Hierba'], ['piste en herbe', 'grass runway', 'Graspiste', 'pista de hierba']], 'grass: « Herbe » and « piste en herbe »', what='grass')
+    c.eq(o.get('soft')[0][0] + '|' + o['gravel'][1][0] + '|' + o['water'][0][0], 'Non revêtue|piste en gravier|Plan d’eau', 'soft, gravel and water have their words', what='others')
+    c.eq(o.get('none'), [[None, None]] * 7, 'unknown, another case, empty, a number, names of the prototype: no word, never a guess', what='none')
+    c.eq((o.get('badForm'), o.get('copy')), (['Revêtue', 'Paved', 'Befestigt', 'Pavimentada'], 'Revêtue'), 'an unknown form is the short one; the table is not handed over (a copy)', what='form')
+    c.ok(all(len(set(o[k][i])) == 4 and all(isinstance(s, str) and s for s in o[k][i]) for k in ('hard', 'soft', 'water', 'grass', 'gravel') for i in (0, 1)), o, 'four different non-empty words everywhere', what='four')

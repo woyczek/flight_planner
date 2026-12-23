@@ -523,6 +523,30 @@
     piste: ['bande d\u2019atterrissage', 'landing strip', 'Landestreifen', 'pista de aterrizaje'],
     hydro: ['hydrobase', 'water aerodrome', 'Wasserflugplatz', 'base de hidroaviones']
   };
+  /** La surface d'une piste, les mots dans l'ordre fr, en, de, es : [forme courte, forme complète de légende (« piste revêtue »)]. `hard`, `soft`, `water` sont les classes que le lecteur pose sur une piste (`surface`, shared/aero_sources.js :
+   *  revêtue, non revêtue, plan d'eau ; `unknown` n'a pas de mot : rien de faux) ; `grass` et `gravel` sont les mots précis que Compte rendu écrit déjà, le lecteur ne distingue pas ces revêtements. */
+  const SURFACE = {
+    hard: [
+      ['Revêtue', 'Paved', 'Befestigt', 'Pavimentada'],
+      ['piste revêtue', 'paved runway', 'befestigte Piste', 'pista pavimentada']
+    ],
+    soft: [
+      ['Non revêtue', 'Unpaved', 'Unbefestigt', 'Sin pavimentar'],
+      ['piste non revêtue', 'unpaved runway', 'unbefestigte Piste', 'pista sin pavimentar']
+    ],
+    water: [
+      ['Plan d’eau', 'Water', 'Wasserfläche', 'Superficie de agua'],
+      ['plan d’eau', 'water landing area', 'Wasserlandefläche', 'área de amerizaje']
+    ],
+    grass: [
+      ['Herbe', 'Grass', 'Gras', 'Hierba'],
+      ['piste en herbe', 'grass runway', 'Graspiste', 'pista de hierba']
+    ],
+    gravel: [
+      ['Gravier', 'Gravel', 'Schotter', 'Grava'],
+      ['piste en gravier', 'gravel runway', 'Schotterpiste', 'pista de grava']
+    ]
+  };
   const natureKey = n => typeof n === 'string' && Object.hasOwn(NATURE, n) ? n : null;
 
   function create({
@@ -2811,6 +2835,10 @@
       natureOf: a => natureKey(a?.nature),
       /** Les mots de cette nature : [fr, en, de, es], ou null pour une nature inconnue. */
       natureWord: n => natureKey(n) ? [...NATURE[n]] : null,
+      /** Les mots d'une surface de piste : [fr, en, de, es], ou null pour une surface sans mot (`unknown`, ou inconnue). `form` : 'short' (« Revêtue », par défaut : un champ, une liste) ou 'full' (« piste revêtue » : une légende où le mot est seul). Clés : hard, soft, water (les classes du lecteur), grass, gravel (les mots de Compte rendu). */
+      surfaceWord: (s, form = 'short') => typeof s === 'string' && Object.hasOwn(SURFACE, s) ? [...SURFACE[s][form === 'full' ? 1 :
+        0
+      ]] : null,
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
        *  proc/<cycle>/index.json, sia/vfr/index.json et la liste d'AircraftDB/ seulement. { base: { zone: { cycles: { date: {
