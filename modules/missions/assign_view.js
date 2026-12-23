@@ -16,8 +16,9 @@
 //     Semaine de Coordination (modules/cpco/free.js freeOn, un contrat : N320 et les cas d'« Affecter »), au jour ET à l'heure lus aux
 //     champs Décollage (UTC), redessinés quand ils changent. « Disponibles à {heure} » d'abord, puis, plus discret, « Libres à d'autres
 //     heures ce jour » ; une liste à choisir du design (.f-list de .f-item, 44 px) : toucher un pilote remplit le champ Pilote (marqué
-//     aria-pressed), le retoucher le désélectionne et vide le champ. Pris = une affectation non annulée ce jour-là, de n'importe quelle
-//     mission (assign.js busyOn). Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
+//     aria-pressed), le retoucher le désélectionne et vide le champ. Pris = une occupation de ce pilote (occupationsOf de assigned.js),
+//     de n'importe quelle mission, qui ne laisse pas deux heures découvertes (la règle de freeOn).
+//     Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
 //   · « Retirer » écrit tout de suite ; sa notification offre « Annuler », qui remet la ligne telle qu'elle était (assign.js restored),
 //     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ;
 //   · sous le champ Pilote, une ligne d'état par mission qui occupe ce pilote CE jour-là (occupationsOf de assigned.js, UNE pastille par
@@ -562,14 +563,12 @@ function freeHtml(w, v) {
   if (w.free?.week !== isoWeek(day) || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
 
   const list = F.freeOn(w.free.weeks, day, {
-      // `occupied` : la règle de « libre » en intervalles (Affectation, 32f3d62575) ; `busy` reste tant que ce commit n'est pas posé
-      // (chaque version de freeOn ignore la clé de l'autre), puis part avec busyOn
+      // `occupied` : les occupations du jour en intervalles (occupationsOf) ; freeOn compte libre ce qu'elles laissent découvert
       occupied: occupationsOf(w.idx, {
         from: day,
         to: day + DAY
       }),
-      busy: A.busyOn(w.idx, day),
-      prev: w.free.prev, // la semaine d'avant, lue seulement à l'heure (989b510d8b) ; un freeOn plus ancien l'ignore
+      prev: w.free.prev, // la semaine d'avant, lue seulement à l'heure (une plage de nuit commencée la veille)
       lang: w.ctx.lang?.() || 'fr',
       config: w.free.cfg,
       at

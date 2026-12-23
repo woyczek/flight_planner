@@ -453,10 +453,8 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       ['mission', 'X-901A', '19:40', '21:40'],
       ['mission', 'X-902A', '21:30', '23:30']
     ]), occ.ABC);
-  ck('occupationsOf : une ligne de convoyage occupe son pilote ; un pilote sans ligne n\'y est pas ; busyOn = les pilotes occupés ce jour',
-    (occ.XYZ || []).length === 1 && occ.XYZ[0].kind === 'ferry' && !occ.DEF && J([...A.busyOn(dayIdx, DAY18)].sort()) === J(['ABC',
-      'XYZ'
-    ]) && A.busyOn(dayIdx, NaN).size === 0, occ);
+  ck('occupationsOf : une ligne de convoyage occupe son pilote ; un pilote sans ligne n\'y est pas ; les occupés du jour = ses clés',
+    (occ.XYZ || []).length === 1 && occ.XYZ[0].kind === 'ferry' && !occ.DEF && J(Object.keys(occ).sort()) === J(['ABC', 'XYZ']), occ);
   const fresh1 = A.withLine({
       assignments: [other]
     }, L, NOW),
@@ -857,8 +855,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           by: 'QRS',
           now: NOW
         }));
-      return w.error && !w.doc && r.error && !r.doc && J(safe(() => occupationsOf(d, {}))) === '{}' && safe(() => A.busyOn(d, Date.UTC(
-        2026, 10, 18))).size === 0 && J(safe(
+      return w.error && !w.doc && r.error && !r.doc && J(safe(() => occupationsOf(d, {}))) === '{}' && J(safe(
         () => A
         .listOf(d, ID))) === '[]';
     }));
@@ -876,7 +873,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       by: 'QRS',
       now: NOW
     }).error === 'size' && J(A
-      .listOf(big, ID)) === '[]' && A.busyOn(big, Date.UTC(2026, 10, 18)).size === 0);
+      .listOf(big, ID)) === '[]' && J(occupationsOf(big, {})) === '{}');
   const giant = {
     updatedAt: '2026-11-18T08:00:00.000Z',
     assignments: [other, {
@@ -1021,7 +1018,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   ck('la clé de la règle du cadre est celle de keyOf et de tools/data_sync.py (« mission|pilot|role »)', A.keyOf(L) ===
     `${L.mission}|${L.pilot}|${L.role}`);
 
-  // ---- SOG-0826 L3 : « Annuler » après « Retirer » (restored) et les pilotes déjà pris un jour (busyOn)
+  // ---- SOG-0826 L3 : « Annuler » après « Retirer » (restored) et les pilotes déjà pris un jour (occupationsOf, la fenêtre d'un jour)
   const XYZ = {
       mission: ID,
       pilot: 'XYZ',
@@ -1098,11 +1095,18 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         takeoff: '2026-12-21T10:00:00.000Z'
       }]
     };
-  ck('busyOn : les pilotes d\'une ligne non annulée de CE jour UTC, quelle que soit la mission ou son rôle (le trigramme lu comme le lecteur) ; ni une annulée, ni le lendemain à minuit, ni un pilote illisible',
-    J([...A.busyOn(busyDoc, DAY0 + 15 * 3600e3)].sort()) === J(['ABC', 'DEF', 'MNO']), [...A.busyOn(busyDoc, DAY0)]);
-  ck('busyOn : un fichier absent, illisible, un jour qui n\'est pas un nombre : personne (un Set vide), jamais une exception', [null, 'x', {
-    assignments: 'x'
-  }].every(d => A.busyOn(d, DAY0).size === 0) && A.busyOn(busyDoc, NaN).size === 0 && A.busyOn(busyDoc, '2026-12-21').size === 0);
+  // busyOn est parti (L4 posé : freeOn lit les intervalles d'occupied) ; ce qu'il disait se lit aux clés d'occupationsOf
+  // sur la fenêtre d'un jour
+  const dayKeys = (d, day) => Object.keys(occupationsOf(d, {
+    from: day,
+    to: day + 864e5
+  })).sort();
+  ck('les occupés d\'un jour UTC : une ligne non annulée de CE jour, quelle que soit la mission ou son rôle (le trigramme lu comme le lecteur) ; ni une annulée, ni le lendemain à minuit, ni un pilote illisible',
+    J(dayKeys(busyDoc, DAY0)) === J(['ABC', 'DEF', 'MNO']), dayKeys(busyDoc, DAY0));
+  ck('les occupés d\'un jour : un fichier absent ou illisible : personne, jamais une exception ; busyOn n\'est plus exporté par assign.js',
+    [null, 'x', {
+      assignments: 'x'
+    }].every(d => dayKeys(d, DAY0).length === 0) && !('busyOn' in A));
 
   window.__bench = {
     done: true,

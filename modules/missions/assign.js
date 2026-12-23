@@ -50,8 +50,6 @@
 //     qu'avant le geste) remise à sa place, SEULEMENT si la ligne de sa clé est encore `wrote` (celle que le geste a écrite) ;
 //     `updated_at` neuf (sinon la fusion d'un autre appareil qui a déjà le geste le garderait). before null (« Affecter » avait ajouté la
 //     ligne) : la ligne écrite est ôtée, line null. Ou { error: 'shape' | 'size' | 'gone' } (gone : la ligne a changé, ou n'est plus là).
-//   busyOn(doc, dayMs) → Set des trigrammes qu'une occupation (occupationsOf de assigned.js) touche le jour UTC de dayMs : le `busy` de
-//     freeOn (modules/cpco/free.js), jusqu'à ce que freeOn lise les intervalles eux-mêmes (L4 (ii), Affectation).
 //   listOf(doc, missionId) → [{ mission, pilot, role, callsign, takeoff, type, registration, team, forPilot }] : les lignes NON annulées de CETTE
 //     mission, bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
 //   trigramsOf(paths) → ['ABC', …] : les trigrammes qui ont un dossier de pilote (pilot/<TRI>/…), triés, bornés.
@@ -549,16 +547,6 @@ export function restored(doc, wrote, before, {
     doc: out.doc,
     line
   };
-}
-
-/** Les pilotes qu'une occupation touche le jour UTC de dayMs (voir l'en-tête) : le `busy` de freeOn. */
-export function busyOn(doc, dayMs) {
-  if (!Number.isFinite(dayMs) || !readIndex(doc).ok) return new Set();
-  const day = Math.floor(dayMs / 864e5) * 864e5;
-  return new Set(Object.keys(occupationsOf(doc, {
-    from: day,
-    to: day + 864e5
-  })));
 }
 
 /** Les lignes de convoyage de cette mission écrites pour ce pilote (for_pilot), non annulées : leurs clés. Ne lève pas : [] sinon. */
