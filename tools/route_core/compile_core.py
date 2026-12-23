@@ -1,4 +1,5 @@
-"""Compile le cœur Rust du moteur de route (le module route_core_native) sur CE poste, pour les développeurs.
+"""Compile le cœur Rust du moteur de route (le module route_core_native) sur CE poste, pour les développeurs : une commodité de développement, le
+module ne sert que ce poste (un paquet publié porte celui de la ferme de compilation, jamais celui-ci).
 
 À lancer à la main (tools/route_core/compiler_coeur.sh ou .cmd), jamais par le lanceur ni par une page. Le module se pose à sa place
 fixe (tools/route_core/py/target/release/) ; au prochain démarrage du lanceur, le moteur s'en sert pour les routes de rechange
@@ -10,15 +11,24 @@ Bornes, toutes avant de compiler :
     script » ; aucun lanceur n'est jamais arrêté ici ;
   · les bibliothèques que cargo va télécharger (py/Cargo.lock) sont listées, et la compilation attend le « oui » de l'utilisateur ; ce oui est
     gardé pour CE fichier de verrou (target/deps-accepted : son empreinte), une liste changée est redemandée. `--oui` le donne d'avance ;
-  · cargo compile les versions du verrou exactement (--locked).
+  · cargo compile les versions du verrou exactement (--locked), les chemins du poste réécrits dans le module (--remap-path-prefix : la suite,
+    le dossier de cargo, le dossier de l'utilisateur) et ses symboles retirés (-C strip=symbols).
+Après une compilation réussie ET un premier chargement accepté (rust_core.trial : la copie hachée, chargée dans un sous-processus borné qui
+compare un calcul à celui de Python), le relevé local `<dossier des données>/local/route_core/expected.json` est écrit (un fichier temporaire, puis
+os.replace) : l'empreinte SHA-256 du module et celle de ses sources, les versions de rustc et de cargo, la date. Le lanceur ne charge le module que
+s'il a ces empreintes (une vérification d'intégrité : une confiance au premier usage, pas une preuve ; elle détecte un module remplacé par
+accident, tronqué ou d'une autre compilation, pas quelqu'un qui peut écrire à la fois le module et le relevé).
 Bibliothèque standard seulement.
 """
+import datetime
+import json
 import hashlib
 import os
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -98,9 +108,61 @@ def accepted(digest, auto):
     return True
 
 
+def build_env(exe):
+    """L'environnement de cargo : le Python du lanceur pour PyO3, les chemins du poste réécrits dans le module et ses symboles retirés (en plus des
+    options que l'utilisateur a déjà posées). Les options passent par CARGO_ENCODED_RUSTFLAGS (séparées par 0x1F) : un chemin avec une espace reste
+    une seule option."""
+    env = dict(os.environ, PYO3_PYTHON=sys.executable)      # le Python qui lance ce script : celui du lanceur (même recherche)
+    old = env.pop('CARGO_ENCODED_RUSTFLAGS', None)
+    flags = old.split('\x1f') if old else env.get('RUSTFLAGS', '').split()
+    env.pop('RUSTFLAGS', None)
+    home = Path.home()
+    cargo_home = Path(env.get('CARGO_HOME') or home / '.cargo')
+    # la dernière réécriture qui convient l'emporte : du plus large (le dossier de l'utilisateur) au plus précis (la suite)
+    for folder, alias in ((home, 'home'), (cargo_home, 'cargo'), (HERE.parent.parent, 'suite')):
+        flags.append(f'--remap-path-prefix={folder}={alias}')
+    flags.append('-Cstrip=symbols')      # (sous Windows, le module ne nomme son fichier de symboles que par son nom, sans dossier : rien à ajouter)
+    env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(f for f in flags if f)
+    return env
+
+
+def version_of(exe):
+    """La première ligne de `exe -V` (rustc ou cargo), bornée ; « inconnue » si elle ne vient pas."""
+    try:
+        r = subprocess.run([exe, '-V'], capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+        line = r.stdout.decode('utf-8', 'replace').strip().splitlines()[0][:120]
+        return line if r.returncode == 0 and line else 'inconnue'
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return 'inconnue'
+
+
+def write_record(rust_core, exe):
+    """Le relevé local du module compilé (rust_core.local_record), écrit par un fichier temporaire puis os.replace : jamais à moitié écrit."""
+    data = rust_core.module_bytes(rust_core.CHEMIN)
+    rustc = str(Path(exe).with_name('rustc' + Path(exe).suffix))
+    record = dict(source='local', provenance='poste', sha256=hashlib.sha256(data).hexdigest(), sources_sha256=rust_core.sources_digest(),
+                  rustc=version_of(rustc), cargo=version_of(exe), date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    path = rust_core.local_record()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix='.expected-', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(record, f, indent=1)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return record
+
+
 def main(argv):
     exe = cargo()
     if exe is None:
+        say('Rust n’est pas installé sur ce poste : les calculs de route se feront en Python.')
         say('Rust est introuvable : ce script ne l’installe pas.')
         say('Installez-le avec rustup (https://rustup.rs, la chaîne « stable »), puis relancez ce script.')
         if os.name == 'nt':
@@ -113,7 +175,7 @@ def main(argv):
     digest = hashlib.sha256(LOCK.read_bytes()).hexdigest()
     if not accepted(digest, '--oui' in argv):
         return 1
-    env = dict(os.environ, PYO3_PYTHON=sys.executable)      # le Python qui lance ce script : celui du lanceur (même recherche)
+    env = build_env(exe)
     say(f'Compilation du cœur Rust (cargo build --release --locked, Python {sys.version.split()[0]})…')
     code = subprocess.call([exe, 'build', '--release', '--locked'], cwd=str(CRATE), env=env)
     if code != 0:
@@ -125,6 +187,16 @@ def main(argv):
         rust_core.CHOICE.unlink()
     except OSError:      # absent, ou autre chose qu'un fichier : le module compilé sert quand même tant que ce n'est pas le mot « python »
         pass
+    data = rust_core.module_bytes(rust_core.CHEMIN)
+    if data is None:
+        say('Le module compilé est introuvable ou trop gros : le moteur continue en Python.')
+        return 1
+    copy, refused = rust_core.trial(rust_core.CHEMIN, hashlib.sha256(data).hexdigest())      # le premier chargement, dans un sous-processus borné
+    if refused:
+        say('Le module est compilé mais son premier chargement est refusé (' + refused[0] + ') : le moteur continue en Python.')
+        return 1
+    write_record(rust_core, exe)      # SEULEMENT après la compilation réussie et le premier chargement accepté
+    rust_core._state.update(module=False, cause=None, source=None, provenance=None)
     if rust_core.active() is None:
         say('Le module est compilé mais ne sert pas : ' + str(rust_core.status()['cause']))
         return 1

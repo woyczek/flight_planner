@@ -105,11 +105,11 @@ def k1951(c):
         rust_core._journal = real
     c.eq((broken[:3], broken[3]['engine'], broken[3]['cause'], len(lines), 'panne simulée' in ''.join(lines)), (python[:3], 'python', 'error', 1, True),
          'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served with the closed code « error », the detail goes to the journal only', what='fallback')
-    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen'), 'the causes are five closed codes, four of a fallback and « chosen » (Python chosen on this workstation, K2020; the ergonomist\'s words are the screen\'s)', what='codes')
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash'), 'the causes are six closed codes: four of a fallback, « chosen » (Python chosen on this workstation, K2020) and « hash » (the integrity check, K2650); the ergonomist\'s words are the screen\'s', what='codes')
 
     module = rust_core.active()
     if module is None:
-        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error'), True, 'no module compiled here (or another build): the cause is a closed code, the answers are Python\'s', what='absent')
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash'), True, 'no module compiled here (or another build): the cause is a closed code, the answers are Python\'s', what='absent')
         return
     rust = _run(engine, rust_core, module)
     c.eq(rust[3]['engine'], 'rust', 'the compiled module served the trial loop', what='rust used')
@@ -172,7 +172,7 @@ def k1992(c):
     st, body = _get(L, '/__setup/workstation')
     r = (body or {}).get('routeEngine') or {}
     c.eq((st, sorted(r), r.get('engine') in ('rust', 'python'), r.get('cause') in rust_core.CAUSES + (None,), isinstance(r.get('ready'), bool)),
-         (200, ['built', 'cause', 'engine', 'module', 'ready', 'when'], True, True, True), 'the workstation gets status(): the engine, whether the module serves, a closed cause', what='shape')
+         (200, ['built', 'cause', 'engine', 'module', 'provenance', 'ready', 'source', 'when'], True, True, True), 'the workstation gets status(): the engine, whether the module serves, a closed cause, the source of the module tried and its provenance (K2652)', what='shape')
     st, body = _get(L, '/__setup/workstation', lan=True)
     c.eq(st, 403, 'a device of the local network is refused (the answer carries paths of the workstation)', what='lan')
     st, body = _get(L, '/__setup/status')
@@ -393,7 +393,7 @@ def k1995(c):
 
     module = rust_core.active()
     if module is None:
-        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error'), True, 'no module compiled here (or another build): the graph is Python\'s', what='absent')
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash'), True, 'no module compiled here (or another build): the graph is Python\'s', what='absent')
         return
     rust, state = _fra_run(fra, rust_core, module)
     c.eq((state['cause'], state['module'] is module), (None, True), 'the compiled module served, without a fallback', what='rust used')
@@ -599,17 +599,18 @@ def k2020(c):
     engine, rust_core = _engine()
     sys.path.insert(0, str(ROOT / 'tools' / 'route_core'))
     import choose_engine
-    saved = (dict(rust_core._state), rust_core.CHEMIN, rust_core.CHOICE)
+    saved = (dict(rust_core._state), rust_core.CHEMIN, rust_core.CHOICE, rust_core.DATA)
     def fresh():
         rust_core._state.update(module=False, engine='python', cause=None, when=None)
         return rust_core.active(), rust_core._state['cause']
     try:
         with tempfile.TemporaryDirectory() as td:
             rust_core.CHEMIN, rust_core.CHOICE = Path(td) / 'release' / 'not_a_module.bin', Path(td) / 'engine-choice'
+            rust_core.DATA = str(Path(td) / 'data')      # no local record: a module tried is refused by the integrity check (« hash », K2650)
             rust_core.CHOICE.write_text('python\n', encoding='utf-8')
             no_module = fresh()
             rust_core.CHEMIN.parent.mkdir()
-            rust_core.CHEMIN.write_bytes(b'not a library')      # a « module » that cannot load: trying it gives « error »
+            rust_core.CHEMIN.write_bytes(b'not a library')      # a « module » never loaded: trying it gives « hash » (no record of this workstation)
             chosen = fresh()
             reads = {}
             for name, body in (('none', None), ('rust', b'rust\n'), ('upper', b'PYTHON\n'), ('long', b'python' + b' ' * 100), ('python', b' python \r\n')):
@@ -628,10 +629,10 @@ def k2020(c):
                         choose_engine.main(['rust']), rust_core.CHOICE.exists(), choose_engine.main(['autre'])]
     finally:
         rust_core._state.clear(); rust_core._state.update(saved[0])
-        rust_core.CHEMIN, rust_core.CHOICE = saved[1], saved[2]
+        rust_core.CHEMIN, rust_core.CHOICE, rust_core.DATA = saved[1], saved[2], saved[3]
     c.eq((no_module, chosen), ((None, 'absent'), (None, 'chosen')), 'python chosen: « absent » without a compiled module, « chosen » with one (the module is not tried)', what='chosen')
-    c.eq(reads, {'none': (False, 'error'), 'rust': (False, 'error'), 'upper': (False, 'error'), 'long': (False, 'error'), 'python': (True, 'chosen'),
-                 'folder': (False, 'error')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
+    c.eq(reads, {'none': (False, 'hash'), 'rust': (False, 'hash'), 'upper': (False, 'hash'), 'long': (False, 'hash'), 'python': (True, 'chosen'),
+                 'folder': (False, 'hash')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
     c.eq(said, [0, 'python\n', 0, 1, False, 2], 'the script writes the choice, says the state, removes it for « rust » (no module here: it sends to '
          'compiler_coeur, exit 1), refuses another word', what='script')
 
@@ -1874,3 +1875,326 @@ def k2688(c):
                'group failed': (2, True), 'listed once': False, 'engine reads ahead': True},
          'the read-ahead changes nothing the Nav holds; it reads every file the build uses, off the thread of the build; a failed or over-budget read is '
          'read in its turn; no bytes are held after a zone', what='read ahead')
+
+
+# ---- the integrity check of the first load (K2650-K2653, Sécurisation 23 Dec 2026): a copy hashed then loaded, a bounded child first, a local record
+def _integrity(rust_core, td, **patch):
+    """rust_core pointed at a throw-away folder: the module CHEMIN, the data folder (the local record), the choice; restored by the caller with _restore."""
+    from pathlib import Path
+    saved = dict(state=dict(rust_core._state), **{k: getattr(rust_core, k) for k in ('CHEMIN', 'CHOICE', 'DATA', 'CHILD', 'package_expected', '_journal', *patch)})
+    rust_core.CHEMIN = Path(td) / 'release' / rust_core.FILE
+    rust_core.CHEMIN.parent.mkdir(exist_ok=True)
+    rust_core.CHOICE, rust_core.DATA = Path(td) / 'engine-choice', str(Path(td) / 'data')
+    for k, v in patch.items():
+        setattr(rust_core, k, v)
+    return saved
+
+
+def _restore(rust_core, saved):
+    state = saved.pop('state')
+    for k, v in saved.items():
+        setattr(rust_core, k, v)
+    rust_core._state.clear()
+    rust_core._state.update(state)
+
+
+def _record(rust_core, data, **over):
+    """The local record of a module whose bytes are `data`, written where rust_core reads it (fields replaced by `over`)."""
+    import hashlib
+    import json
+    rec = dict(source='local', provenance='poste', sha256=hashlib.sha256(data).hexdigest(), sources_sha256=rust_core.sources_digest(), rustc='rustc essai',
+               cargo='cargo essai', date='2026-12-23T00:00:00Z')
+    rec.update(over)
+    path = rust_core.local_record()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({k: v for k, v in rec.items() if v is not None}), encoding='utf-8')
+    return path
+
+
+def _first(rust_core, lines):
+    """active() from scratch: (module or None, cause, source), the journal lines kept in `lines`."""
+    rust_core._state.update(module=False, engine='python', cause=None, when=None, source=None, provenance=None)
+    rust_core._journal = lines.append
+    module = rust_core.active()
+    return module, rust_core._state['cause'], rust_core._state['source']
+
+
+def _fixture_child(td):
+    """A child that loads the throw-away « module » as Python source (a stand-in for a compiled module: it can raise, or end the process), then does
+    what the real child does (route_engine/rust_core_child.main)."""
+    from pathlib import Path
+    path = Path(td) / 'fixture_child.py'
+    path.write_text('\n'.join([
+        'import importlib.machinery, importlib.util, sys',
+        'sys.dont_write_bytecode = True',
+        f'sys.path.insert(0, {str(ROOT / "tools")!r})',
+        'from route_engine import rust_core_child',
+        'def load(path):',
+        '    loader = importlib.machinery.SourceFileLoader("route_core_native", path)',
+        '    spec = importlib.util.spec_from_file_location("route_core_native", path, loader=loader)',
+        '    module = importlib.util.module_from_spec(spec)',
+        '    loader.exec_module(module)',
+        '    return module',
+        'sys.exit(rust_core_child.main(sys.argv[1:], load))', '']), encoding='utf-8')
+    return path
+
+
+@case('K2650', 'Route engine, the integrity check of the compiled module (rust_core.active, 23 Dec 2026): the module is loaded only when its bytes have the '
+      'SHA-256 of the local record of this workstation (data/local/route_core/expected.json, found through data_root) and its sources the SHA-256 of the '
+      'record — no module: « absent »; no record and no package manifest: « hash » (a module not compiled here is a shipped one, and no manifest reader '
+      'exists yet); a malformed record (a key missing or added, a wrong type, a digest that is not 64 hex digits, another provenance, too big): « hash »; '
+      'one byte changed: « hash »; a link instead of a file: « hash »; other sources: « sources »; each time Python serves and the journal says why',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), conditions A (2) and (3), and the settled point of the local record: data/local/route_core/expected.json through '
+           'data_root, bounded, refused when a key is missing or a type is wrong; « hash » the one more closed code, shown in the diagnostic, never silent')
+def k2650(c):
+    import tempfile
+    engine, rust_core = _engine()
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash'), 'six closed codes: « hash » added for the integrity check', what='codes')
+    body = b'not a library, never loaded: the check refuses it first'
+    results, lines = {}, []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td)
+        try:
+            results['absent'] = _first(rust_core, lines)
+            rust_core.CHEMIN.write_bytes(body)
+            results['no record'] = _first(rust_core, lines)
+            for name, over in (('key missing', dict(cargo=None)), ('key added', dict(extra='x')), ('wrong type', dict(rustc=3)),
+                               ('short digest', dict(sha256='ab' * 16)), ('upper digest', dict(sha256='AB' * 32)), ('provenance', dict(provenance='ferme')),
+                               ('source', dict(source='package')), ('too big', dict(date='x' * 5000))):
+                _record(rust_core, body, **over)
+                results[name] = _first(rust_core, lines)
+            rust_core.local_record().write_bytes(b'{"source": "local", NaN')
+            results['not json'] = _first(rust_core, lines)
+            _record(rust_core, body[:-1] + b'?')      # the record of the module before one byte changed
+            results['one byte'] = _first(rust_core, lines)
+            state = rust_core.status()
+            line = rust_core.console_line()
+            _record(rust_core, body, sources_sha256='0' * 64)
+            results['sources'] = _first(rust_core, lines)
+            _record(rust_core, body)
+            real = rust_core.CHEMIN.with_name('real.bin')
+            real.write_bytes(body)
+            rust_core.CHEMIN.unlink()
+            try:
+                os.symlink(real, rust_core.CHEMIN)
+                results['link'] = _first(rust_core, lines)
+            except (OSError, NotImplementedError):      # no right to make a link on this workstation: the rule is read on the code instead
+                lines.append('module compilé écarté (no link here)')
+                results['link'] = (None, 'hash', 'local') if 'stat.S_ISREG(st.st_mode)' in (ROOT / 'tools' / 'route_engine' / 'rust_core.py').read_text(encoding='utf-8') else 'no lstat'
+        finally:
+            _restore(rust_core, saved)
+    want = {'absent': (None, 'absent', None), 'no record': (None, 'hash', 'package'), 'not json': (None, 'hash', 'local'), 'one byte': (None, 'hash', 'local'),
+            'sources': (None, 'sources', 'local'), 'link': (None, 'hash', 'local')}
+    want.update({k: (None, 'hash', 'local') for k in ('key missing', 'key added', 'wrong type', 'short digest', 'upper digest', 'provenance', 'source', 'too big')})
+    c.eq(results, want, 'only a regular file with the digests of a well-formed record of this workstation goes on; the module is never loaded otherwise', what='refusals')
+    c.eq((state['source'], state['provenance'], state['ready'], state['cause']), ('local', 'poste', False, 'hash'), 'status() says the source tried, the provenance of its record, the closed code', what='status')
+    c.eq(line, rust_core.LINES['error'], 'the console line of a refused module of this workstation', what='line')
+    c.eq(len(lines), len(results) - 1, 'every refusal writes ONE line to the journal (« absent » is the ordinary case, no line)', what='journal')
+    c.ok(all(line.startswith('module compilé écarté') for line in lines), lines[:2], 'the journal says « module compilé écarté »', what='journal words')
+
+
+@case('K2651', 'Route engine, the first load in a bounded child (rust_core.trial, rust_core_child.py through pdf_guard): a module that raises when loaded, '
+      'that ends the process, that carries other sources or that answers differently from Python is refused — the child stops, the launcher stays alive, '
+      'the closed code is « error » (or « sources »), and the alternate routes are Python\'s; the copy is made in a folder of its own, the module itself '
+      'is never opened twice', 'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), condition A (5): the first load in a bounded subprocess like tools/pdf_guard.py, a fixed vector compared with '
+           'Python; an abort or a segfault kills the subprocess, not the launcher; once per process, inside active()')
+def k2651(c):
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    python = _run(engine, rust_core, None)
+    fakes = {
+        'raises': 'raise RuntimeError("panne au chargement")\n',
+        'exits': 'import os\nos._exit(3)\n',
+        'other sources': 'SOURCES = "0000000000000000"\n',
+        'differs': ('from route_engine import rust_core\nSOURCES = rust_core.fingerprint()\n'
+                    'class RGraph:\n    @staticmethod\n    def from_graph(*a, **k):\n        raise RuntimeError("panne simulée")\n'),
+    }
+    results, served, lines = {}, {}, []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td, CHILD=_fixture_child(td))
+        try:
+            for name, text in fakes.items():
+                data = text.encode('utf-8')
+                rust_core.CHEMIN.write_bytes(data)
+                _record(rust_core, data)
+                results[name] = _first(rust_core, lines)
+                nav = _nav(engine)      # what the pilot gets after the refusal: the module stays aside, Python answers
+                paths = nav.alternate_routes('P00', 'P45', 350, 30, count=3)
+                served[name] = ([[(a, b, e['route'], e['nm'], e.get('_cost')) for a, b, e in p] for p in paths], rust_core._state['engine'])
+            left = sorted(p.name for p in Path(tempfile.gettempdir()).glob('sog-route-core-*') if (p / rust_core.FILE).exists() and (p / rust_core.FILE).read_bytes() in [t.encode() for t in fakes.values()])
+        finally:
+            _restore(rust_core, saved)
+    c.eq(results, {'raises': (None, 'error', 'local'), 'exits': (None, 'error', 'local'), 'other sources': (None, 'sources', 'local'), 'differs': (None, 'error', 'local')},
+         'each fake module is refused by the child, with its closed code', what='refused')
+    c.eq(served, {k: (python[0], 'python') for k in fakes}, 'the launcher (this process) stays alive and the alternate routes are Python\'s', what='python serves')
+    c.eq(left, [], 'the folder of a refused copy is removed', what='copies')
+    text = (ROOT / 'tools' / 'route_engine' / 'rust_core.py').read_text(encoding='utf-8')
+    static = {'one read of the module, hashed then written': "hashlib.sha256(data).hexdigest() != expected" in text and "with open(copy, 'xb') as f:\n        f.write(data)" in text,
+              'a folder of its own': "tempfile.mkdtemp(prefix='sog-route-core-')" in text,
+              'the bounded child of pdf_guard': 'pdf_guard._run_child(' in text,
+              'the copy is loaded, by its path': 'module = load(copy)' in text and 'load(CHEMIN)' not in text}
+    c.eq([k for k, v in static.items() if not v], [], 'the module is read once, its copy checked then loaded, the first load in the bounded child', what='static')
+
+
+@case('K2652', 'Route engine, the two paths of the expected digest never cross (rust_core._first_load, 23 Dec 2026): a shipped module (the package manifest, '
+      'package_expected) is never judged on the local record — even a local record that would accept its bytes — and a module of this workstation is '
+      'judged on the local record only; status() says the source (« package » or « local ») and the provenance of the record that served (« poste »)',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026): « two paths that never cross: a SHIPPED module never loads on the local record, and a local module never loads on '
+           'the manifest »; the manifest reader comes with the build farm, until then package_expected() returns None and a shipped module is not loaded')
+def k2652(c):
+    import hashlib
+    import tempfile
+    engine, rust_core = _engine()
+    body = b'a shipped module that the local record would accept'
+    lines, results = [], {}
+    c.eq(rust_core.package_expected(), None, 'no manifest reader yet: a shipped module has no expected digest', what='manifest reader')
+    with tempfile.TemporaryDirectory() as td:
+        manifest = dict(source='package', provenance='ferme', sha256='0' * 64, sources_sha256='0' * 64, rustc='r', cargo='c', date='d')
+        saved = _integrity(rust_core, td, package_expected=lambda: dict(manifest))
+        try:
+            rust_core.CHEMIN.write_bytes(body)
+            _record(rust_core, body)      # the local record accepts these bytes; the manifest does not
+            results['package, local record right'] = _first(rust_core, lines)
+            manifest['sources_sha256'] = rust_core.sources_digest()
+            results['package, manifest digest wrong'] = _first(rust_core, lines)
+            rust_core.package_expected = lambda: None
+            _record(rust_core, b'the bytes of a module compiled here before')
+            results['local record of another module'] = _first(rust_core, lines)
+            rust_core.local_record().unlink()
+            results['package source, no manifest'] = _first(rust_core, lines)
+            state = rust_core.status()
+            line = rust_core.console_line()
+        finally:
+            _restore(rust_core, saved)
+    c.eq(results, {'package, local record right': (None, 'sources', 'package'), 'package, manifest digest wrong': (None, 'hash', 'package'),
+                   'local record of another module': (None, 'hash', 'local'), 'package source, no manifest': (None, 'hash', 'package')},
+         'a shipped module is judged on its manifest alone (here its sources, then its digest, refuse it), a module of this workstation on its record alone', what='paths')
+    c.eq((state['source'], state['provenance'], line), ('package', None, rust_core.LINES['shipped']), 'a shipped module refused: source « package », the console says « livré non reconnu »', what='shipped')
+    c.eq(hashlib.sha256(body).hexdigest() != manifest['sha256'], True, 'the fixture: the manifest digest is not the one of the bytes', what='fixture')
+
+
+@case('K2653', 'Route engine, the developers\' build of the Rust core (tools/route_core/compile_core.py, 23 Dec 2026): no Rust says the engine stays in Python '
+      'first; cargo builds with --locked, the paths of the workstation rewritten (--remap-path-prefix: home, cargo, the suite) and the symbols stripped; the '
+      'local record is written ONLY after a successful build AND an accepted first load in the child, through a temporary file and os.replace; with a module '
+      'compiled on this workstation the whole check accepts it and the Rust core serves (source « local », provenance « poste »)',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), condition B (paths remapped, strip) and the settled local record: written atomically after a successful build and a '
+           'passed first-load check; the ergonomist: « Rust n’est pas installé sur ce poste : les calculs de route se feront en Python. »; compiler_coeur '
+           'serves this workstation only')
+def k2653(c):
+    import contextlib
+    import io
+    import tempfile
+    engine, rust_core = _engine()
+    sys.path.insert(0, str(ROOT / 'tools' / 'route_core'))
+    import compile_core as cc
+
+    def run(**patch):
+        saved = {k: getattr(cc, k) for k in patch if hasattr(cc, k)}
+        for k, v in patch.items():
+            setattr(cc, k, v)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = cc.main(['--oui'])
+        finally:
+            for k, v in saved.items():
+                setattr(cc, k, v)
+        return code, out.getvalue()
+    code, text = run(cargo=lambda: None)
+    c.eq((code, text.splitlines()[0]), (1, 'Rust n’est pas installé sur ce poste : les calculs de route se feront en Python.'), 'no Rust: the first sentence says the engine stays in Python', what='no rust')
+    env = cc.build_env('cargo')
+    flags = env['CARGO_ENCODED_RUSTFLAGS'].split('\x1f')
+    c.eq(([f.rsplit('=', 1)[1] for f in flags if f.startswith('--remap-path-prefix=')], '-Cstrip=symbols' in flags, env['PYO3_PYTHON'] == sys.executable),
+         (['home', 'cargo', 'suite'], True, True), 'the paths of the workstation rewritten, from the widest to the narrowest, and the symbols stripped', what='flags')
+    c.ok("[exe, 'build', '--release', '--locked']" in (ROOT / 'tools' / 'route_core' / 'compile_core.py').read_text(encoding='utf-8'), 'build command', 'cargo still builds the locked versions', what='locked')
+    lines = []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td)
+        real = saved['CHEMIN']
+        try:
+            rust_core.CHEMIN.write_bytes(b'built, but its first load is refused')
+            fake = dict(cargo=lambda: 'cargo', launcher_running=lambda: False, accepted=lambda digest, auto: True)
+            with contextlib.ExitStack() as stack:
+                stack.callback(setattr, cc.subprocess, 'call', cc.subprocess.call)
+                cc.subprocess.call = lambda *a, **k: 0      # a build that succeeds, without cargo
+                stack.callback(setattr, rust_core, 'trial', rust_core.trial)
+                rust_core.trial = lambda path, digest: (None, ('error', 'refusé'))
+                refused = run(**fake)
+            c.eq((refused[0], rust_core.local_record().exists()), (1, False), 'a first load refused: no record is written, the engine stays in Python', what='no record')
+            cc_version = cc.version_of
+            cc.version_of = lambda exe: 'essai'
+            try:
+                rec = cc.write_record(rust_core, 'cargo')
+            finally:
+                cc.version_of = cc_version
+            folder = rust_core.local_record().parent
+            c.eq((sorted(p.name for p in folder.iterdir()), rust_core.read_record(rust_core.local_record()) == rec, rec['provenance'], rec['source']),
+                 (['expected.json'], True, 'poste', 'local'), 'the record: written whole (no temporary file left), read back as written', what='record')
+            if not real.is_file():
+                return c.skip('no module compiled on this workstation: the accepted path is proved where one is (tools/route_core/compiler_coeur)')
+            data = real.read_bytes()
+            rust_core.CHEMIN.write_bytes(data)
+            _record(rust_core, data)
+            module, cause, source = _first(rust_core, lines)
+            state = rust_core.status()
+            served = _run(engine, rust_core, module) if module else None
+            rust_core.CHEMIN.write_bytes(data[:4096] + bytes([data[4096] ^ 1]) + data[4097:])
+            changed = _first(rust_core, lines)
+        finally:
+            _restore(rust_core, saved)
+    c.eq((module is not None, cause, source, state['provenance']), (True, None, 'local', 'poste'), 'the module compiled here, with its record: loaded (its copy)', what='accepted')
+    c.eq((served[:3], served[3]['engine']), (_run(engine, rust_core, None)[:3], 'rust'), 'the Rust core serves, with Python\'s answers', what='rust serves')
+    c.eq(changed, (None, 'hash', 'local'), 'the same module with one byte changed: refused, « hash »', what='one byte')
+
+
+@case('K2654', 'Route engine, the fingerprints of the sources read the TEXT (23 Dec 2026): git keeps core.rs, fra.rs and lib.rs in LF (text=auto) and a Windows '
+      'checkout (core.autocrlf) writes CRLF; the FNV-1a fingerprint (py/build.rs, rust_core.fingerprint) and the SHA-256 of the sources (the local record) '
+      'count each CR LF pair as LF, a lone CR staying — the same source in LF and in CRLF gives the same two fingerprints, the transcription of build.rs '
+      'gives Python\'s, and a module built on a CRLF checkout carries the fingerprint rust_core computes', 'K', static=True, tags=('route-core',),
+      rule='The build farm (23 Dec 2026, through the coordinator): a module built from the commit\'s bytes (LF) would be refused on a CRLF workstation '
+           '(« sources ») although nothing changed; hash the text with line endings normalised, on both sides, build.rs kept dependency-free')
+def k2654(c):
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+
+    def build_rs(blobs):      # the loop of tools/route_core/py/build.rs, transcribed: a CR followed by LF is skipped
+        h = 0xcbf29ce484222325
+        for data in blobs:
+            for i, b in enumerate(data):
+                if b == 13 and data[i + 1:i + 2] == b'\n':
+                    continue
+                h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+        return f'{h:016x}'
+    lf = [b'fn a() {\n    x\n}\n', b'// fra\n\n', b'lone\rCR\n, end']
+    crlf = [t.replace(b'\n', b'\r\n') for t in lf]
+    seen = {}
+    with tempfile.TemporaryDirectory() as td:
+        saved = rust_core.SOURCES
+        try:
+            for name, blobs in (('lf', lf), ('crlf', crlf), ('lone cr', [t.replace(b'\r', b'\n') for t in lf])):
+                paths = tuple(Path(td) / f'{name}{i}.rs' for i in range(3))
+                for p, data in zip(paths, blobs):
+                    p.write_bytes(data)
+                rust_core.SOURCES = paths
+                seen[name] = (rust_core.fingerprint(), rust_core.sources_digest(), build_rs(blobs))
+        finally:
+            rust_core.SOURCES = saved
+    c.eq(seen['lf'], seen['crlf'], 'the same source in LF and in CRLF: the same FNV-1a, the same SHA-256, the same build.rs', what='lf = crlf')
+    c.eq((seen['lf'][0] == seen['lf'][2], seen['lone cr'][0] != seen['lf'][0]), (True, True), 'build.rs and rust_core give the same FNV-1a; a lone CR is not a line end', what='build.rs')
+    c.eq(seen['lf'][1], hashlib.sha256(b''.join(t.replace(b'\r\n', b'\n') for t in lf)).hexdigest(), 'the SHA-256 is the one of the three texts end to end, in the order of build.rs (the farm\'s sources.sha256)', what='sha256')
+    rs = (ROOT / 'tools' / 'route_core' / 'py' / 'build.rs').read_text(encoding='utf-8')
+    c.ok("if b == b'\\r' && bytes.get(i + 1) == Some(&b'\\n') { continue; }" in rs and '[dependencies]' not in rs, 'build.rs', 'build.rs skips the CR of each CR LF pair, with no dependency', what='build.rs text')
+    real = rust_core.CHEMIN
+    if not real.is_file():
+        return c.skip('no module compiled on this workstation: the module side is proved where one is')
+    data = real.read_bytes()
+    raw = [p.read_bytes() for p in rust_core.SOURCES]
+    copy, refused = rust_core.trial(real, hashlib.sha256(data).hexdigest())      # the bounded child compares the module's SOURCES with rust_core.fingerprint()
+    c.eq((refused, b'\r\n' in b''.join(raw) or 'lf checkout'), (None, True), 'the module built on this CRLF checkout: its SOURCES is the fingerprint of the text (the child accepts it)', what='module')

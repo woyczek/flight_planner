@@ -22,6 +22,28 @@ prochain démarrage du lanceur**.
 
 Le choix est le fichier `py/target/engine-choice` (le mot `python`), ignoré par git ; seul `tools/route_engine/rust_core.py` le lit.
 
+`compiler_coeur` est une commodité de développement : le module qu'il compile ne sert que ce poste (un paquet publié portera celui de la ferme
+de compilation). Il compile avec `--locked`, les chemins du poste réécrits dans le module (`--remap-path-prefix` : la suite, le dossier de cargo,
+le dossier de l'utilisateur) et ses symboles retirés (`-C strip=symbols`).
+
+### La vérification d'intégrité du module
+
+Le lanceur ne charge le module qu'après une vérification d'intégrité, une fois par démarrage :
+
+- l'empreinte attendue vient du relevé local `<dossier des données>/local/route_core/expected.json` (ignoré par git, jamais réécrit par une mise
+  à jour de `tools/`), écrit par `compiler_coeur` seulement après une compilation réussie et un premier chargement accepté : l'empreinte SHA-256
+  du module et celle de ses sources, les versions de rustc et de cargo, la date, la provenance `poste`. Un module livré dans un paquet est jugé
+  sur le manifeste du paquet seul (son lecteur viendra avec la ferme de compilation : d'ici là, un module sans relevé local n'est pas chargé),
+  jamais sur ce relevé ;
+- le module est COPIÉ dans un dossier temporaire créé pour lui : les octets lus une fois sont hachés et écrits, comparés avant tout chargement ;
+  seule la copie est chargée ;
+- son premier chargement se fait dans un sous-processus borné qui compare un petit calcul de routes de rechange à celui de Python : une
+  panique ou un abandon du module arrêtent ce sous-processus, jamais le lanceur.
+
+Un refus laisse le moteur en Python, avec sa cause au diagnostic (« hash » pour l'intégrité). C'est une détection de corruption ou d'un mélange de
+versions, pas une authentification : pour un module de ce poste, une confiance au premier usage, pas une preuve. Elle détecte un module remplacé par
+accident, tronqué ou d'une autre compilation ; elle n'arrête pas quelqu'un qui peut écrire à la fois le module et le relevé.
+
 Parties portées (`src/core.rs`) :
 
 - la recherche A* à étiquettes d'altitude (`Nav._search`) ;

@@ -20,8 +20,8 @@ def say(text=''):
 
 
 def module_state():
-    """('absent' | 'sources' | 'error' | None) : le module compilé de ce poste, essayé dans CE processus sans tenir compte du choix (None : il sert)."""
-    rust_core._state.update(module=False, cause=None)
+    """('absent' | 'sources' | 'error' | 'hash' | None) : le module compilé de ce poste, essayé dans CE processus sans tenir compte du choix (None : il sert)."""
+    rust_core._state.update(module=False, cause=None, source=None, provenance=None)
     saved, rust_core.python_chosen = rust_core.python_chosen, lambda: False
     try:
         return None if rust_core.active() is not None else rust_core._state['cause']
@@ -34,7 +34,8 @@ def tell():
     state = module_state()
     say(f'Moteur choisi sur ce poste : {"Python" if chosen == "python" else "cœur Rust (s’il est compilé)"}.')
     say({None: 'Module Rust : compilé pour ces sources.', 'absent': 'Module Rust : pas compilé sur ce poste.',
-         'sources': 'Module Rust : compilé pour d’autres sources (à recompiler).', 'error': 'Module Rust : illisible (à recompiler).'}.get(state, f'Module Rust : {state}.'))
+         'sources': 'Module Rust : compilé pour d’autres sources (à recompiler).', 'error': 'Module Rust : illisible (à recompiler).',
+         'hash': 'Module Rust : refusé par la vérification d’intégrité (à recompiler).'}.get(state, f'Module Rust : {state}.'))
     nxt = 'cœur Rust' if chosen == 'rust' and state is None else 'Python'
     say(f'Au prochain démarrage du lanceur : moteur {nxt}.')
     return 0
