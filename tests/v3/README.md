@@ -349,6 +349,10 @@ The table is empty today (`F4` and `F5`, fixed on 24 Oct, were removed). A case 
 says `PASS (known failure fixed: remove it from cases/known_failures.py)`; delete the line then. Any other failure is a regression
 (or a bug found), not a known one.
 
+## The network wall of the browser (`bench_browser.py`)
+
+Every Chromium of the bench, of a script of captures and of a probe is launched by `bench_browser.launch(pw, executable_path=..., args=[...])` (or `launch_persistent(pw, user_data_dir, ...)`): a dead proxy (`127.0.0.1:9`, bypass of the loopback names only), the resolver rule (`MAP * ~NOTFOUND`, `EXCLUDE 127.0.0.1`, `EXCLUDE localhost`), the route of Playwright decided on `urlsplit` (http/https/ws/wss, host localhost / 127.0.0.1 / ::1, no user name), and `service_workers='block'`. A script outside the bench does `sys.path.insert(0, '<repo>/tests/v3'); import bench_browser as BB`. Case **I121** proves it against a counting server on an address of this machine that is not the loopback (nothing leaves the computer): a browser without the wall reaches it, the walled one never does, and the case is red for a launch outside the module. A Chromium launched in another way is not covered (only a firewall of the workstation would be).
+
 ## Files
 
 | File | |

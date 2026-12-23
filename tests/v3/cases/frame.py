@@ -728,7 +728,7 @@ def a19(c):
     A persistent Chromium context stands for the browser that is closed and opened again."""
     import shutil
     import tempfile
-    from lib import CHROME, _W
+    from lib import CHROME, _W, BB
     home = tempfile.mkdtemp(prefix='a19-')
     errors = []
 
@@ -736,8 +736,7 @@ def a19(c):
         kw = dict(viewport={'width': 390, 'height': 844}, locale='fr-FR', args=['--no-sandbox', '--force_low_power_gpu'])
         if CHROME:
             kw['executable_path'] = CHROME
-        ctx = _W['pw'].chromium.launch_persistent_context(home, **kw)
-        ctx.route(re.compile(r'^https?://(?!127\.0\.0\.1|localhost)'), lambda route: route.abort('blockedbyclient'))
+        ctx = BB.launch_persistent(_W['pw'], home, **kw)       # the network wall of the browser (bench_browser.py): the three locks and the route
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.set_default_timeout(15000)
         page.on('pageerror', lambda e: errors.append(str(e)[:200]))

@@ -2530,7 +2530,7 @@ def zz1(c):
         c.context.close = lambda: page.wait_for_event('download', timeout=0)   # a call that waits on the browser and never ends by itself
         c.close_cap = 3
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=lib.CHROME, args=['--no-sandbox'])
+    b = lib.BB.launch(p, executable_path=lib.CHROME, args=['--no-sandbox'])
     t = time.time()
     r = lib.run_one(b, 'http://127.0.0.1:1', 'ZZ1', 1280, 'standard', 'fr', 'day')
     print('RESULT ' + json.dumps({'status': r.get('status'), 'lost': bool(r.get('browser_lost')), 'said': str(r.get('close_hung') or ''), 'secs': round(time.time() - t, 1)}))
@@ -2837,6 +2837,77 @@ def i119(c):
         c.skip_step(f'{MESSAGE_LIMIT_FROM} is not in the history of this head: the messages cannot be judged here')
     else:
         c.ok(not bad, '; '.join(f'{s}: {n} signs ({t})' for s, n, t in bad[:6]), f'every commit after {MESSAGE_LIMIT_FROM} has a message of at most {MESSAGE_LIMIT} signs', what='long messages')
+
+
+@case('I121', 'The network wall of the browser (tests/v3/bench_browser.py): every Chromium of the bench is launched by it, with a dead proxy, the resolver rule and the anchored route; a page cannot reach a server that is not on the loopback by a name, by digits, by a web socket or by a service worker',
+      'I', static=True,
+      rule='Securisation and the ergonomist, 23 Dec 2026: no test on the real network, also for the page (the tiles and Open-Meteo were read by a page of a capture script); the proof is a counting server on an address of THIS machine that is not the loopback: nothing leaves the computer')
+def i121(c):
+    import json
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    import bench_browser as BB
+    # the forms of the address, judged on urlsplit and never on a text pattern
+    yes = ['http://localhost:8000/x', 'https://127.0.0.1/x', 'http://[::1]:80/', 'ws://127.0.0.1:9/s', 'wss://localhost/s', 'data:text/html,x', 'blob:http://127.0.0.1:1/a', 'about:blank', 'HTTP://LOCALHOST/']
+    no = ['https://api.open-meteo.com/v1/forecast', 'https://s3.amazonaws.com/x', 'http://93.184.216.34/', 'ws://1.2.3.4/', 'wss://example.com/s', 'http://localhost@evil.example/', 'http://127.0.0.1@evil.example/',
+          'http://localhost:80@x/', 'https://localhost.example.com/x', 'https://127.0.0.1.example.com/x', 'http://127.0.0.1.nip.io/', 'http://user:pw@localhost/', 'http://localhost:pw@localhost/', 'ftp://localhost/', 'file:///etc/x',
+          'http://localhost:99999999/', 'http://localhost./x', 'http://[::2]/', 'http://0.0.0.0/', 'http://2130706433/']
+    c.eq([u for u in yes if not BB.allowed(u)], [], 'the local addresses pass', what='allowed')
+    c.eq([u for u in no if BB.allowed(u)], [], 'the others are refused: a real host, an address in digits, a user name that makes a local name the user, a name that only begins like a local one, a web socket to the outside', what='refused')
+    # the three locks and no way around them
+    flags = ' '.join(BB.WALL_ARGS)
+    c.ok('--proxy-server=http://127.0.0.1:9' in flags and '--proxy-bypass-list=localhost;127.0.0.1;[::1]' in flags and '<-loopback>' not in flags and '--host-resolver-rules=MAP * ~NOTFOUND' in flags,
+         flags, 'the dead proxy (bypass: the loopback names only, never <-loopback>) and the resolver rule are in every launch')
+    src = (c.root / 'tests' / 'v3' / 'bench_browser.py').read_text(encoding='utf-8')
+    c.ok("service_workers', 'block'" in src and 'def launch_persistent' in src and 'def wall' in src, 'missing', 'service workers blocked, the persistent context, the route')
+    # the way the wall is put on: a stand-in for Playwright records what it is given (nothing is launched here)
+    class _Rec:
+        def __init__(self): self.calls = []
+        def __getattr__(self, name): return lambda *a, **k: self.calls.append((name, a, k)) or self
+    rec = _Rec()
+    pw = type('PW', (), {'chromium': rec})()
+    BB.launch(pw, executable_path='X.exe', args=['--no-sandbox'])
+    BB.launch_persistent(pw, 'home', args=['--a'], viewport={'width': 1})
+    names = [n for n, a, k in rec.calls]
+    c.eq(names, ['launch', 'launch_persistent_context'], 'both ways of launching go to Chromium', what='launches')
+    c.ok(all(set(BB.WALL_ARGS) <= set(k['args']) for n, a, k in rec.calls) and rec.calls[0][2]['executable_path'] == 'X.exe' and rec.calls[1][2]['service_workers'] == 'block' and rec.calls[0][2]['args'][0] == '--no-sandbox',
+         str(rec.calls), 'the three locks are in the arguments of every launch (the ones of the caller stay), the persistent context blocks the service workers')
+    seen = []
+    class _Ctx:
+        def route(self, pattern, fn): seen.append(fn)
+    ctx = _Ctx()
+    BB.wall(ctx)
+    BB.wall(ctx)
+    c.eq(len(seen), 1, 'the wall puts its route ONCE on a context, whoever asks', what='routes')
+    class _Route:
+        def __init__(self, url): self.request = type('R', (), {'url': url})(); self.did = []
+        def continue_(self): self.did.append('continue')
+        def abort(self, why): self.did.append('abort:' + why)
+    verdicts = {}
+    for u in ('http://127.0.0.1:8000/a', 'http://localhost@evil.example/', 'https://api.open-meteo.com/x'):
+        r = _Route(u)
+        seen[0](r)
+        verdicts[u] = r.did
+    c.eq(verdicts, {'http://127.0.0.1:8000/a': ['continue'], 'http://localhost@evil.example/': ['abort:blockedbyclient'], 'https://api.open-meteo.com/x': ['abort:blockedbyclient']},
+         'the route lets the local address through (to the routes registered before it) and aborts the others', what='route')
+    # no launch outside the function
+    c.eq(BB.unwalled_launches(c.root), [], 'no browser of tests/ or tools/ is launched outside bench_browser (a Chromium launched elsewhere is not walled)', what='unwalled launches')
+    # the proof: the counting server on an address of this machine that is not the loopback; the control reaches it, the walled browser never
+    here = c.root / 'tests' / 'v3'
+    sys.path.insert(0, str(here))
+    import lib
+    p = subprocess.run([sys.executable, '-W', 'ignore', str(here / 'net_wall_probe.py'), lib.CHROME or ''], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=240)
+    lines = [ln for ln in p.stdout.splitlines() if ln.startswith('RESULT ')]
+    c.ok(bool(lines), (p.stderr or p.stdout)[-400:], 'the probe of the wall ran')
+    r = json.loads(lines[-1][7:])
+    if r.get('skip'):
+        c.skip_step('the proof against a server of this machine is not measured: ' + r['skip'])
+        return
+    ctl, walled = r['control'], r['walled']
+    reached = {k for k, v in ctl.items() if v in ('reached', 'open', 'registered')}
+    c.ok({'digits', 'name', 'loop', 'sw'} <= reached and len(r['control_seen']) >= 2, f'{ctl} seen {r["control_seen"]}', 'the CONTROL (a browser without the wall) reaches the counting server by digits and by name, and registers a service worker: the proof can fail')
+    c.eq((walled['digits'], walled['name'], walled['ws'], walled['wsname'], walled['sw'] != 'registered', walled['loop']), ('failed', 'failed', 'failed', 'failed', True, 'reached'),
+         'the walled browser fails by digits, by name, by web socket (digits and name), registers no service worker, and still loads its own loopback page', what='walled')
+    c.eq(r['walled_seen'], [], 'the counting server received NOTHING from the walled browser', what='connections received')
 
 
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,

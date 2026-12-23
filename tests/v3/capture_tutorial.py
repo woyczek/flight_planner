@@ -74,7 +74,7 @@ def shot_card(page, path):
 
 try:
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path=lib.CHROME, args=['--no-sandbox']) if lib.CHROME else pw.chromium.launch()
+        b = lib.BB.launch(pw, executable_path=lib.CHROME, args=['--no-sandbox'])
         for lang in LANGS:
             ctx = b.new_context(viewport={'width': 1280, 'height': 800}, locale=LOCALE[lang])
             ctx.route(re.compile(r'^https?://(?!127\.0\.0\.1|localhost)'), lambda r: r.abort('blockedbyclient'))

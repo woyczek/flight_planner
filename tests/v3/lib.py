@@ -91,6 +91,7 @@ PHONE = (390, int(os.environ.get('SOG_PHONE_H', '844')))   # SOG_PHONE_H=667: th
 SCREEN = (1280, 800)
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import bench_browser as BB  # noqa: E402  (the network wall of every Chromium of the bench)
 from reader_case_files import READER_CASE_FILES  # noqa: E402  (GENERATED: tools/build_reader_tables.py)
 CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'base_sources', 'aip_bhansa', 'aip_check_reader', 'aip_site_fetch', 'aip_source_flow', 'data', 'aircraft', 'missions', 'journeys', 'refusals', 'fra_routes', 'rad_diagnostics', 'route_core', 'rad_logic', 'airway_permissions', 'rad_geometry', 'ead_pdf', 'ead_update', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds', 'proc_pure_readers', 'regen_reads', 'vfr_drawn_readers', 'airnav_directions', 'proc_narrative_star', 'space_readers', 'proc_serial_inline', 'author_tests', 'proc_bounds', 'proc_done', 'gain_proofs', 'studio_profile', 'data_hatch', 'chart_pages', 'planches') + READER_CASE_FILES      # the case files of the readers are named in the DECLARATION of each reader (tools/build_reader_tables.py)
 
@@ -1278,11 +1279,12 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     opts = dict(viewport={'width': w, 'height': h}, locale={'fr': 'fr-FR', 'en': 'en-US', 'de': 'de-DE', 'es': 'es-ES'}[lang])
     if width <= 760:
         opts.update(device_scale_factor=2, has_touch=True, is_mobile=False)
+    opts.setdefault('service_workers', 'block')
     ctx = browser.new_context(**opts)
     page = ctx.new_page()
     page.set_default_timeout(timeout)
-    # no network: tiles, CDN and the rest never answer in the cloud, and a test must not depend on them
-    ctx.route(re.compile(r'^https?://(?!127\.0\.0\.1|localhost)'), lambda route: route.abort('blockedbyclient'))
+    # no network: tiles, CDN and the rest never answer in the cloud, and a test must not depend on them: the wall of the browser (bench_browser.py), idempotent, first in the chain (the stubs below are asked before it)
+    BB.wall(ctx)
     # the base map style is answered with an empty one (a background only): MapLibre runs, as with tiles, with nothing to fetch
     ctx.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'),
               lambda route: route.fulfill(status=200, content_type='application/json', body=STUB_STYLE))
@@ -1364,7 +1366,7 @@ def worker_init(base, parent=None):
     data_guard()                                  # and the data of the workstation is watched (the hook of Python is per process; the mode comes from the pass through the environment)
     load_cases()
     pw = sync_playwright().start()
-    _W.update(pw=pw, base=base, browser=pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']) if CHROME else pw.chromium.launch(args=['--no-sandbox', '--force_low_power_gpu']))
+    _W.update(pw=pw, base=base, browser=BB.launch(pw, executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']))
     if parent:
         import parent_watch
         parent_watch.watch(parent, worker_close)
@@ -1386,7 +1388,7 @@ def _relaunch():
         _W['browser'].close()
     except Exception:
         pass
-    _W['browser'] = _W['pw'].chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']) if CHROME else _W['pw'].chromium.launch(args=['--no-sandbox', '--force_low_power_gpu'])
+    _W['browser'] = BB.launch(_W['pw'], executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu'])
 
 
 def _run_or_crash(job):
