@@ -112,6 +112,12 @@ jobs:
           CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
           REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
           export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          # macOS: a Python extension leaves the symbols of Python to the interpreter that loads it (what maturin
+          # and setuptools-rust pass for the crate; its own build script does not, and it is not changed here)
+          if [ "$RUNNER_OS" = macOS ]; then
+            RUSTFLAGS="$RUSTFLAGS -C link-arg=-undefined -C link-arg=dynamic_lookup"
+            echo "LINK_ARGS=-undefined dynamic_lookup" >> "$GITHUB_ENV"
+          fi
           for t in $TARGETS; do cargo build --release --locked --offline --target "$t"; done
           mkdir -p "$GITHUB_WORKSPACE/out"
           set -- $TARGETS
