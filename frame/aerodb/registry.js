@@ -49,6 +49,17 @@
    *  pilot/<trigramme>/airline/perso/) ; airline/fleet.json pour tout autre dossier ou sans dossier (une entrée non fiable n'invente jamais un chemin). */
   const FLEET_ROOT = /^(airline\/([a-z0-9]{2,8}\/)?|pilot\/[A-Za-z0-9_-]{1,32}\/airline\/perso\/)$/;
   const fleetPathOf = root => FLEET_ROOT.test(String(root || '')) ? `${root}fleet.json` : PATHS.fleet;
+  /** Un fichier produit de `references/` pour la compagnie courante (`fleetPath` : celui de fleetPathOf) : le lanceur range les fichiers de CHAQUE compagnie dans son dossier (tools/company_site.py `produced`, BUGS, 23 déc. 2026) :
+   *  `references/<code>/<nom>` pour `airline/<code>/`, `references/<nom>` pour `default` (l'adresse que les pages chargent) ; null pour le dossier personnel (pas une compagnie : le lanceur n'y produit rien, et le fichier
+   *  d'une compagnie ne se lit « jamais » pour une autre). */
+  const producedPathOf = (fleetPath, name) => {
+    const m = /^airline\/([a-z0-9]{2,8})\/fleet\.json$/.exec(String(fleetPath || ''));
+    return m && m[1] !== 'default' ? `references/${m[1]}/${name}` : /^pilot\//.test(String(fleetPath || '')) ? null : `references/${name}`;
+  };
+  const NAME = {
+    fleetV2: 'aircraft_fleet.js',
+    reference: 'defa_reference.js'
+  };
   /** La flotte lue, comme une entrée non fiable (un fichier de data/ : tout pilote du groupe peut y écrire, § 10.36) : au plus 200 appareils, immatriculation de 2 à 10 signes [A-Z0-9-] (sinon l'appareil est laissé), type de
    *  2 à 4 signes [A-Z0-9] (sinon vide), indicatifs de 12 signes [A-Z0-9 -], les autres textes bornés à 40 signes, sans signe de commande ; un champ inconnu n'est pas copié. */
   function cleanFleet(doc) {
@@ -333,8 +344,8 @@
         Promise.all((paths || []).filter(x => /\.json$/i.test(x)).map(p => one(p).then(r => [p, valueOf(r)]))),
         one(PATHS.fpdb),
         noFleet ? null : one(fleetPath),
-        one(PATHS.reference),
-        noFleet ? one(PATHS.fleetV2) : null
+        producedPathOf(fleetPath, NAME.reference) ? one(producedPathOf(fleetPath, NAME.reference)) : null,
+        noFleet && producedPathOf(fleetPath, NAME.fleetV2) ? one(producedPathOf(fleetPath, NAME.fleetV2)) : null
       ]);
     return {
       own,
@@ -419,8 +430,9 @@
         }
         // appareils : flotte (airline/fleet.json, sinon la V2), puis référence pour les immatriculations absentes
         const fleetDoc = cleanFleet(valueOf(R.fleet)),
-          v2 = fleetDoc?.aircraft?.length ? null : v2File(textOf(R.fleetV2 || await readOne(reader, PATHS.fleetV2, readWait,
-            onLate))),
+          v2 = fleetDoc?.aircraft?.length ? null : v2File(textOf(R.fleetV2 || (producedPathOf(fleetPath, NAME.fleetV2) ?
+            await readOne(reader, producedPathOf(fleetPath, NAME.fleetV2), readWait,
+              onLate) : null))),
           rows = fleetDoc?.aircraft?.length ? fleetDoc.aircraft : v2?.data?.rows || [],
           fleetAt = fleetDoc?.updated_at || v2?.meta?.updatedAt || '',
           fleetSrc = fleetDoc?.aircraft?.length ? 'fleet' : 'fleet-v2',
@@ -831,6 +843,7 @@
     variantOf,
     readAll,
     fleetPathOf,
+    producedPathOf,
     cleanFleet,
     mergeSheets,
     stamp,

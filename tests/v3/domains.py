@@ -553,6 +553,7 @@ RULES = [
     ('frame/aerodb/registry.js', ['K2296'], 'the example sheets shipped with the suite (demo_sheets.json): read only, the pilot\'s sheet of the same type wins, put refused, copyExample'),
     ('tools/proc_local_corpus.py', ['K2973'], 'the Swedish archive of the user is opened by zip_guard.open_zip: the directory is checked before it is built.'),
     ('tools/proc_replay.py', ['K2974'], 'the Swedish archive of the snapshot is opened by zip_guard.open_zip: the directory is checked before it is built.'),
+    ('frame/aerodb/registry.js', ['K2829'], 'the registry reads the V2 fleet and the reference of the current company in its own folder (references/<code>/…), default unchanged, the personal folder none.'),
     ('frame/aerodb/aircraft.js', ['K2294', 'K2265'], 'the codes shipped with the suite (AircraftDB/aircraft_types.txt) are proposed at the « type » rank when the base of types has no record of them'),
     ('frame/aerodb/aerodb.js', ['K2219'], 'natEnsure without force posts why screen-open with auto: the automatic NAT update says its cause'),
     ('frame/aerodb/chart_pages.js', ['K1777', 'K1779'], 'SOG-0903 lot 4: the fourth cause of a chart not served yet, reading, from the state of the charts of the workstation and whether the reading runs'),

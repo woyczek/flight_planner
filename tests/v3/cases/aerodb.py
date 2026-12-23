@@ -42760,3 +42760,42 @@ def k2834(c):
         manifest = PR.prepare(config, tmp / 'out', tmp / 'snap2')
         members = [r['archive_member'] for r in manifest['files'].values() if 'archive_member' in r]
         c.eq(len(members), 5, 'the same archive within the bound is snapshotted as before: five PDF members', what='read')
+
+@case('K2829', "The company folder layout, AeroDB side (BUGS' « un dossier par compagnie », 23 Dec 2026): the registry reads the V2 fleet and the reference of the CURRENT company where the launcher now puts them: `references/<code>/aircraft_fleet.js` and `references/<code>/defa_reference.js` for a company folder `airline/<code>/`, the unchanged `references/…` for `default` (the address the pages load); the personal folder (not a company) reads no company's file, and a hostile folder is the default one",
+      'K', tags=('aerodb',), static=True,
+      rule="the Relais, 23 Dec 2026: « frame/aerodb/registry.js lit references/<code>/aircraft_fleet.js et defa_reference.js pour un code de compagnie autre que default. Coordonne-toi avec BUGS sur les chemins »")
+def k2829(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'registry.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {}; globalThis.document = { currentScript: { src: 'http://localhost/frame/aerodb/registry.js' } }; globalThis.location = { href: 'http://localhost/' };\n" + src + """
+(async () => {
+  const R = window.AeroDBRegistry, out = {};
+  const asked = [];
+  const mk = () => ({ read: async p => { asked.push(p); return null; }, list: async p => [], watch: () => () => {} });
+  const roots = ['airline/', 'airline/dc/', 'airline/co3/', 'pilot/ABC/airline/perso/', 'airline/../x/', '', null, 'airline/default/', 'airline/ab/../cd/'];
+  out.rows = [];
+  for (const root of roots) {
+    asked.length = 0;
+    await R.readAll(mk(), { fleetPath: R.fleetPathOf(root) });
+    out.rows.push([root, R.fleetPathOf(root), asked.filter(p => p.startsWith('references/'))]);
+  }
+  out.pure = [R.producedPathOf('airline/dc/fleet.json', 'x.js'), R.producedPathOf('airline/fleet.json', 'x.js'), R.producedPathOf('pilot/ABC/airline/perso/fleet.json', 'x.js'), R.producedPathOf(undefined, 'x.js'), R.producedPathOf('airline/DC/fleet.json', 'x.js')];
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    d = ['references/defa_reference.js', 'references/aircraft_fleet.js']
+    want = {
+        'airline/': d, 'airline/dc/': ['references/dc/defa_reference.js', 'references/dc/aircraft_fleet.js'], 'airline/co3/': ['references/co3/defa_reference.js', 'references/co3/aircraft_fleet.js'],
+        'pilot/ABC/airline/perso/': [], 'airline/../x/': d, '': d, None: d, 'airline/default/': d, 'airline/ab/../cd/': d}
+    got = {r[0]: r[2] for r in o['rows']}
+    c.eq(got, want, 'a company reads ITS files (references/<code>/…), default the unchanged addresses, the personal folder none, a hostile folder the default ones', what='paths')
+    c.eq(o['pure'], ['references/dc/x.js', 'references/x.js', None, 'references/x.js', 'references/x.js'], 'the pure function: a company folder, default, personal (none), no folder, a capital letter is not a company folder', what='pure')
