@@ -5,7 +5,7 @@ local build. Standard library only.
 
     python desktop/stage_web.py lfs-key                    # key=... and files=...: the cache key of the carried Git LFS objects
     python desktop/stage_web.py sparse | git sparse-checkout add --stdin   # the runner checks out what a shell carries
-    python desktop/stage_web.py check-pointers             # fails if a carried file is still a Git LFS pointer
+    python desktop/stage_web.py check-pointers             # fails if a carried Git LFS file is not the file of its pointer
     python desktop/stage_web.py stage desktop/web          # or mobile/www
     python desktop/stage_web.py check-dir desktop/web
     python desktop/stage_web.py check-zip app-debug.apk --web-root assets/public --manifest mobile/www.manifest.txt
@@ -23,8 +23,11 @@ told so; `docs_bundle`: the help bundle of the carried documents only). The deli
 (`check_package`: a file off the list, a Git LFS pointer, a probable secret, the path of a workstation, a file a page
 names and the shell lacks). Nothing else of the repository can reach a package: a new folder is left out until it is
 on both lists. The output folder must be `web` under desktop/ or `www` under mobile/ (it is emptied first). A manifest
-`<out>.manifest.txt` (sha256, size, path, tab-separated) is written beside it: it is what the package checks compare
-against, and it is published with each artifact.
+`<out>.manifest.txt` (sha256, size, path, tab-separated) is written beside it and published with each artifact. The
+package checks compare against it: `check-dir` and `check-zip` hash every file of the carried site (a file changed
+between `stage` and the packaging is refused, as is a file added or a file missing); `check-list` reads a list of
+names and can only compare names. None of them covers the dependency chain: a trapped crate changes the executable,
+not the folder.
 
 The V3 application is not only frame/ and modules/: both load scripts of the V2 tree (shared/, apps/, AircraftDB/) and
 link to the V2 pages, which is why the scope is the whole web side.
@@ -35,7 +38,9 @@ scripts that build the site, and nothing else of the repository (Git LFS files i
 Git LFS: `lfs-key` gives the key under which a runner caches the LFS objects of the carried files, and only those (a
 hash of their pointers: it changes when a carried image changes, not otherwise). A carried file left as a pointer (cold
 cache, exhausted quota) is refused by `check-pointers`, by `stage` and by every package check: a shell is never built
-with pointers in place of its images.
+with pointers in place of its images. `check-pointers` also hashes every carried Git LFS file against the `oid sha256:`
+of its pointer, read from git: Git LFS does not hash an object it finds in its local store, so an object swapped in the
+cache would otherwise pass.
 
 The checks fail (exit code 1) on a FORBIDDEN path. They are a second lock, not the rule: the rule is the two lists.
 """
@@ -43,10 +48,12 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +63,10 @@ START = 'frame/index.html'  # the Pilot application (frame/SPEC.md, section 3.7)
 # The scope of a shell: the web side of the suite. A path ending with « / » is a folder taken recursively; the others
 # are single files. index.html (the redirect to START) and version.json are written by tools/build_pages.py.
 # Inside this scope, a file is carried only if the delivery white list (tools/publish_dist.py) names it.
+# No aeronautical data of a publisher is in this scope (no AIP base, chart, procedure, cycle or airspace: they live in
+# the private data repository, and data/ is refused below whatever this list becomes). What the scope does hold is the
+# public reference material shipped with the suite's code: frame/aerodb/airports_extract.json (OurAirports, public
+# domain), shared/carto/aero_zones_geo.js (Natural Earth outlines), shared/carto/villes_geonames.csv (GeoNames).
 INCLUDE = (
     'index.html',
     'version.json',
@@ -89,6 +100,7 @@ FORBIDDEN_DIRS = ('organisation', 'secrets', 'lab', 'proc_work', 'rad', 'data_av
                   '.github', '_archives', 'tests', 'test', 'demo', 'maquette', 'captures')
 FORBIDDEN_NAMES = ('pass', '.git', '.defa_instance')
 LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
+LFS_POINTER = re.compile(rb'version https://git-lfs\.github\.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize ([0-9]{1,10})\n')
 
 
 def fail(message):
@@ -124,24 +136,57 @@ def is_pointer(head):
     return head.startswith(LFS_HEAD)
 
 
-def lfs_key():
-    """Prints key=<cache key> and files=<count> for the Git LFS objects of the carried files. The key is a hash of the
-    pointers (git blob ids, read from the index: no file content is needed), the same on every system."""
+def lfs_blobs():
+    """(git blob id of the pointer, path) of every carried Git LFS file, sorted; read from the index, no file content."""
     paths = carried(tracked_files(), delivery())
     attrs = subprocess.run(['git', 'check-attr', '-z', '--stdin', 'filter'], cwd=ROOT, check=True, capture_output=True,
                            input='\0'.join(paths).encode('utf-8')).stdout.decode('utf-8').split('\0')
     lfs = {attrs[i] for i in range(0, len(attrs) - 2, 3) if attrs[i + 2] == 'lfs'}
     if not lfs:
-        fail('lfs-key: no carried file is a Git LFS file (is .gitattributes checked out?)')
+        fail('no carried file is a Git LFS file (is .gitattributes checked out?)')
     index = subprocess.run(['git', 'ls-files', '-s', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.decode('utf-8')
-    blobs = sorted(f'{entry.split()[1]}\t{path}' for entry, _tab, path in (e.partition('\t') for e in index.split('\0') if e)
-                   if path in lfs)
+    return sorted((entry.split()[1], path) for entry, _tab, path in (e.partition('\t') for e in index.split('\0') if e)
+                  if path in lfs)
+
+
+def lfs_pointers(blobs):
+    """{path: (oid, size)} of the carried Git LFS files: what their pointers say, read from git's own store."""
+    out = subprocess.run(['git', 'cat-file', '--batch'], cwd=ROOT, check=True, capture_output=True,
+                         input=''.join(f'{blob}\n' for blob, _path in blobs).encode('ascii')).stdout
+    pointers, at = {}, 0
+    for blob, path in blobs:
+        end = out.index(b'\n', at)
+        header = out[at:end].split()
+        if len(header) != 3 or header[0].decode('ascii') != blob or header[1] != b'blob':
+            fail(f'the pointer of {path} cannot be read from git ({out[at:end].decode("ascii", "replace")})')
+        body = out[end + 1:end + 1 + int(header[2])]
+        at = end + 1 + int(header[2]) + 1
+        found = LFS_POINTER.fullmatch(body)
+        if not found:
+            fail(f'{path} is a Git LFS file by .gitattributes, and its git blob is not a pointer')
+        pointers[path] = (found.group(1).decode('ascii'), int(found.group(2)))
+    return pointers
+
+
+def sha256_of(stream):
+    digest, size = hashlib.sha256(), 0
+    for chunk in iter(lambda: stream.read(1 << 20), b''):
+        digest.update(chunk)
+        size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def lfs_key():
+    """Prints key=<cache key> and files=<count> for the Git LFS objects of the carried files. The key is a hash of the
+    pointers (git blob ids, read from the index: no file content is needed), the same on every system."""
+    blobs = [f'{blob}\t{path}' for blob, path in lfs_blobs()]
     digest = hashlib.sha256('\n'.join(blobs).encode('utf-8')).hexdigest()
     sys.stdout.buffer.write(f'key=sog-shell-lfs-v1-{digest}\nfiles={len(blobs)}\n'.encode('ascii'))
 
 
 def check_pointers():
-    """Fails when a carried file of this checkout is still a Git LFS pointer, or is absent."""
+    """Fails when a carried file of this checkout is absent or still a Git LFS pointer, or when a carried Git LFS file
+    is not the file its pointer names (sha256 and size)."""
     left, absent, paths = [], [], carried(tracked_files(), delivery())
     for rel in paths:
         try:
@@ -155,7 +200,16 @@ def check_pointers():
     if left:
         fail(f'{len(left)} carried file(s) are Git LFS pointers, not the files themselves (cold cache, or the Git LFS quota '
              f'is exhausted), e.g. {left[0]}: nothing is built with a pointer in place of an image')
-    print(f'stage_web: {len(paths)} carried files in this checkout, no Git LFS pointer')
+    pointers, other = lfs_pointers(lfs_blobs()), []
+    for rel, (oid, size) in pointers.items():
+        with open(os.path.join(ROOT, *rel.split('/')), 'rb') as f:
+            if sha256_of(f) != (oid, size):
+                other.append(rel)
+    if other:
+        fail(f'{len(other)} carried Git LFS file(s) are not the file their pointer names (sha256), e.g. {other[0]}: '
+             'the cache of Git LFS objects is not to be trusted, nothing is built from it')
+    print(f'stage_web: {len(paths)} carried files in this checkout, no Git LFS pointer; '
+          f'{len(pointers)} Git LFS files, each the file of its pointer (sha256)')
 
 
 def sparse():
@@ -168,6 +222,8 @@ def forbidden(rel, is_dir=False):
     parts = [p for p in rel.replace('\\', '/').split('/') if p not in ('', '.')]
     if not parts:
         return ''
+    if '..' in parts:
+        return 'a path that climbs (..)'
     if parts[0] in FORBIDDEN_ROOT and (len(parts) > 1 or is_dir):
         return f'{parts[0]}/ at the root'
     dirs = parts if is_dir else parts[:-1]
@@ -242,20 +298,28 @@ def stage(out):
         f.write(''.join(f'{hashlib.sha256(files[rel]).hexdigest()}\t{len(files[rel])}\t{rel}\n' for rel in sorted(files)))
     total = sum(len(body) for body in files.values())
     print(f'stage_web: {len(files)} files, {total / 1e6:.1f} MB -> {os.path.relpath(out, ROOT)}')
-    check_paths(walk(out), 'the staged folder', manifest=set(files))
+    check_paths(walk(out), 'the staged folder', manifest={rel: hashlib.sha256(body).hexdigest() for rel, body in files.items()},
+                digest=lambda rel: file_digest(os.path.join(out, *rel.split('/'))))
 
 
-def manifest_paths(path):
+def manifest_read(path):
+    """{path: sha256} of a manifest written by `stage`."""
     with open(path, encoding='utf-8') as f:
-        return {line.rstrip('\n').split('\t', 2)[2] for line in f if line.strip()}
+        return {fields[2]: fields[0] for fields in (line.rstrip('\n').split('\t', 2) for line in f if line.strip())}
 
 
-def check_paths(paths, what, web_root='', manifest=None, allow=()):
+def file_digest(path):
+    with open(path, 'rb') as f:
+        return sha256_of(f)[0]
+
+
+def check_paths(paths, what, web_root='', manifest=None, allow=(), digest=None):
     """Fails when a path is forbidden. With web_root (the folder of the package that holds the carried site), the root rule
-    applies under it, and with a manifest every file under it must be a staged file (or one of `allow`, the files the
-    packaging tool adds itself)."""
+    applies under it. With a manifest, every file under it must be a staged file (or one of `allow`, the files the
+    packaging tool adds itself) and every staged file must be there; with `digest` (a function giving the sha256 of a
+    path of `paths`), each must also be the staged file, byte for byte. Without `digest` only names are compared."""
     web_root = web_root.strip('/')
-    bad, extra, under = [], [], 0
+    bad, extra, changed, seen, under = [], [], [], set(), 0
     for raw in paths:
         rel = raw.replace('\\', '/').strip('/')
         while rel.startswith('./'):
@@ -269,8 +333,13 @@ def check_paths(paths, what, web_root='', manifest=None, allow=()):
             bad.append(f'{rel} ({why})')
         if inner is not None:
             under += 1
-            if manifest is not None and inner not in manifest and inner not in allow and \
-                    not any(a.endswith('/') and inner.startswith(a) for a in allow):
+            if manifest is None:
+                continue
+            if inner in manifest:
+                seen.add(inner)
+                if digest is not None and digest(raw) != manifest[inner]:
+                    changed.append(rel)
+            elif inner not in allow and not any(a.endswith('/') and inner.startswith(a) for a in allow):
                 extra.append(rel)
     if web_root and not under:
         fail(f'{what}: nothing found under {web_root}/ (wrong --web-root?)')
@@ -278,36 +347,85 @@ def check_paths(paths, what, web_root='', manifest=None, allow=()):
         fail(f'{what}: {len(bad)} forbidden path(s), e.g. ' + '; '.join(bad[:5]))
     if extra:
         fail(f'{what}: {len(extra)} file(s) that the staged folder does not have, e.g. ' + '; '.join(extra[:5]))
-    print(f'stage_web: {what}: {len(paths)} paths checked' + (f', {under} under {web_root}/' if web_root else '') + ', none forbidden')
+    if changed:
+        fail(f'{what}: {len(changed)} file(s) are not the staged file (sha256), e.g. ' + '; '.join(changed[:5]))
+    missing = sorted(set(manifest) - seen) if manifest is not None else []
+    if missing:
+        fail(f'{what}: {len(missing)} staged file(s) are missing, e.g. ' + '; '.join(missing[:5]))
+    compared = '' if manifest is None else ', each the staged file (sha256)' if digest is not None else \
+        ', the same names as the staged folder (names only, no hash)'
+    print(f'stage_web: {what}: {len(paths)} paths checked' + (f', {under} under {web_root}/' if web_root else '') +
+          ', none forbidden' + compared)
 
 
 def check_conf():
-    """The shells' configuration carries the staged folder and nothing beside it."""
+    """The shells' configuration carries the staged folder and nothing beside it, and gives the page no native access:
+    no capability, no permission, no plugin, no command, no remote page."""
+    conf = 'desktop/src-tauri/tauri.conf.json'
     with open(os.path.join(HERE, 'src-tauri', 'tauri.conf.json'), encoding='utf-8') as f:
         tauri = json.load(f)
     if tauri.get('build', {}).get('frontendDist') != '../web':
-        fail('desktop/src-tauri/tauri.conf.json: build.frontendDist must be ../web')
+        fail(f'{conf}: build.frontendDist must be ../web')
     for key in ('resources', 'externalBin'):
         if tauri.get('bundle', {}).get(key):
-            fail(f'desktop/src-tauri/tauri.conf.json: bundle.{key} would add files beside the staged folder')
+            fail(f'{conf}: bundle.{key} would add files beside the staged folder')
     for key in ('beforeBuildCommand', 'beforeBundleCommand', 'devUrl'):
         if tauri.get('build', {}).get(key):
-            fail(f'desktop/src-tauri/tauri.conf.json: build.{key} is not used by the farm')
-    # no native access for the page: no capability named in the configuration, and no capability file (Tauri takes
-    # every file of src-tauri/capabilities/ when the list is empty)
-    if tauri.get('app', {}).get('security', {}).get('capabilities'):
-        fail('desktop/src-tauri/tauri.conf.json: app.security.capabilities gives the page native access; none is expected')
+            fail(f'{conf}: build.{key} is not used by the farm')
+    # no capability named in the configuration and no capability or permission file (Tauri takes every file of
+    # src-tauri/capabilities/ when the list is empty); of app.security only « csp » is written (null: the page keeps
+    # its own CSP meta tag), so no isolation pattern, asset protocol, remote IPC access or CSP switch is set
+    other = sorted(set(tauri.get('app', {}).get('security', {})) - {'csp'})
+    if other:
+        fail(f'{conf}: app.security.{other[0]} is not expected (only csp is written)')
     if tauri.get('app', {}).get('withGlobalTauri'):
-        fail('desktop/src-tauri/tauri.conf.json: app.withGlobalTauri must stay false')
-    if os.path.isdir(os.path.join(HERE, 'src-tauri', 'capabilities')):
-        fail('desktop/src-tauri/capabilities/: a capability file gives the page native access; none is expected')
+        fail(f'{conf}: app.withGlobalTauri must stay false')
+    if tauri.get('plugins'):
+        fail(f'{conf}: plugins: the shell has no plugin')
+    for window in tauri.get('app', {}).get('windows', []):
+        if '://' in str(window.get('url', '')):
+            fail(f'{conf}: a window opens a remote page instead of the staged folder')
+    for folder in ('capabilities', 'permissions'):
+        if os.path.isdir(os.path.join(HERE, 'src-tauri', folder)):
+            fail(f'desktop/src-tauri/{folder}/: such a file gives the page native access; none is expected')
+    # the crate: tauri alone, without feature, and a main() that registers nothing
+    with open(os.path.join(HERE, 'src-tauri', 'Cargo.toml'), 'rb') as f:
+        cargo = tomllib.load(f)
+    for table, name in (('dependencies', 'tauri'), ('build-dependencies', 'tauri-build')):
+        deps = cargo.get(table, {})
+        if set(deps) != {name} or not isinstance(deps[name], dict) or deps[name].get('features') or \
+                set(deps[name]) - {'version', 'features'}:
+            fail(f'desktop/src-tauri/Cargo.toml: [{table}] must be {name} alone, from the registry, without feature')
+    other = sorted(set(cargo) - {'package', 'dependencies', 'build-dependencies', 'profile'})
+    if other:
+        fail(f'desktop/src-tauri/Cargo.toml: [{other[0]}] is not expected')
+    sources = [os.path.join(HERE, 'src-tauri', 'build.rs')]
+    for base, _dirs, names in os.walk(os.path.join(HERE, 'src-tauri', 'src')):
+        sources += [os.path.join(base, name) for name in names]
+    for source in sources:
+        with open(source, encoding='utf-8') as f:
+            text = f.read()
+        for word in ('.plugin(', 'invoke_handler', 'generate_handler', 'register_uri_scheme_protocol', 'Command::'):
+            if word in text:
+                fail(f'desktop/src-tauri/{os.path.relpath(source, os.path.join(HERE, "src-tauri")).replace(os.sep, "/")}: '
+                     f'« {word} » gives the page a native function, or runs a program; none is expected')
+    conf = 'mobile/capacitor.config.json'
     with open(os.path.join(ROOT, 'mobile', 'capacitor.config.json'), encoding='utf-8') as f:
         cap = json.load(f)
     if cap.get('webDir') != 'www':
-        fail('mobile/capacitor.config.json: webDir must be www')
-    if cap.get('server', {}).get('url'):
-        fail('mobile/capacitor.config.json: server.url would load a remote site instead of the staged folder')
-    print('stage_web: configuration of the shells: staged folder only')
+        fail(f'{conf}: webDir must be www')
+    # the page is served from the staged folder, over https on Android, and goes nowhere else inside the shell
+    server = cap.get('server', {})
+    for key in ('url', 'allowNavigation', 'cleartext'):
+        if server.get(key):
+            fail(f'{conf}: server.{key} would load or allow a remote site inside the shell')
+    if server.get('androidScheme', 'https') != 'https':
+        fail(f'{conf}: server.androidScheme must stay https')
+    for holder in (cap, cap.get('android', {}), cap.get('ios', {})):
+        for plugin in ('CapacitorHttp', 'CapacitorCookies'):
+            if plugin in holder.get('plugins', {}):
+                fail(f'{conf}: plugins.{plugin} routes the page\'s requests or cookies through native code; not expected')
+    print('stage_web: configuration of the shells: staged folder only, no native access for the page')
 
 
 def no_pointer(left, what):
@@ -330,7 +448,7 @@ def options(args):
         else:
             rest.append(args[i])
             i += 1
-    manifest = manifest_paths(opts['manifest']) if opts['manifest'] else None
+    manifest = manifest_read(opts['manifest']) if opts['manifest'] else None
     allow = tuple(a for a in opts['allow'].split(',') if a)
     return rest, opts['web-root'], manifest, allow, opts['strip'].replace('\\', '/').strip('/')
 
@@ -357,18 +475,29 @@ def main(argv):
                 if is_pointer(f.read(len(LFS_HEAD))):
                     left.append(rel)
         no_pointer(left, rest[0])
-        check_paths(names, os.path.basename(os.path.normpath(rest[0])), web_root, manifest, allow)
+        check_paths(names, os.path.basename(os.path.normpath(rest[0])), web_root, manifest, allow,
+                    digest=lambda rel: file_digest(os.path.join(rest[0], *rel.split('/'))))
     elif cmd == 'check-zip' and len(rest) == 1:
         with zipfile.ZipFile(rest[0]) as z:
-            names = [n for n in z.namelist() if not n.endswith('/')]
-            left = []
+            members = {}
             for info in z.infolist():
-                if not info.is_dir() and info.file_size < 1024:
+                if info.is_dir():
+                    continue
+                if info.filename in members or info.filename.startswith(('/', '\\')) or ':' in info.filename.split('/')[0]:
+                    fail(f'{os.path.basename(rest[0])}: a member named twice, or with an absolute name: {info.filename}')
+                members[info.filename] = info
+            left = []
+            for name, info in members.items():
+                if info.file_size < 1024:
                     with z.open(info) as f:
                         if is_pointer(f.read(len(LFS_HEAD))):
-                            left.append(info.filename)
-        no_pointer(left, rest[0])
-        check_paths(names, os.path.basename(rest[0]), web_root, manifest, allow)
+                            left.append(name)
+            no_pointer(left, rest[0])
+
+            def member_digest(name):
+                with z.open(members[name]) as f:
+                    return sha256_of(f)[0]
+            check_paths(list(members), os.path.basename(rest[0]), web_root, manifest, allow, digest=member_digest)
     elif cmd == 'check-list' and not rest:
         names = []
         for line in sys.stdin.read().splitlines():
