@@ -137,6 +137,15 @@ export const TX = {
     'RPM {r}: Verbrauchsbereich passt nicht zum Nennverbrauch, Zeile nicht gespeichert',
     'RPM {r}: rango de consumo incoherente con el nominal, fila no guardada'
   ],
+  // une ligne dont la saisie est restée hors de la fiche (sa plage incohérente) : la table la marque, « Enregistrer » le demande (K2852, K2853)
+  rpmToFix: ['à corriger', 'to fix', 'zu korrigieren', 'por corregir'],
+  rpmPendingAsk: ['Une ligne de la table n’est pas enregistrée : sa saisie est incohérente.',
+    'A row of the table is not saved: its entry is inconsistent.',
+    'Eine Zeile der Tabelle ist nicht gespeichert: ihre Eingabe ist widersprüchlich.',
+    'Una fila de la tabla no está guardada: su entrada es incoherente.'
+  ],
+  rpmFixRow: ['Corriger la ligne', 'Fix the row', 'Zeile korrigieren', 'Corregir la fila'],
+  rpmSaveWithout: ['Enregistrer sans elle', 'Save without it', 'Ohne sie speichern', 'Guardar sin ella'],
   rpmAboveNom: ['au-dessus du débit nominal', 'above the nominal fuel flow', 'über dem Nennverbrauch', 'por encima del consumo nominal'],
   rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],

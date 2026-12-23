@@ -2149,7 +2149,7 @@ def k2795(c):
     c.shot('K2795_incoherent_390_fr.png')
     c.tap(f'{_DLG} [data-rpmdlg=close]')
     c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
-    c.eq(c.js(_ROWS_4000), [['2200', '34', '135'], ['2400', '40 (38–42)', '142'], ['2600', '47', '150']], 'the row did not enter the sheet: the read table keeps 2400 / 40 (38–42)',
+    c.eq(c.js(_ROWS_4000), [['2200', '34', '135'], ['2400', 'à corriger', '142'], ['2600', '47', '150']], 'the row did not enter the sheet: the read table keeps 2400, its flow « à corriger » (K2852)',
          what='4000 ft rows after Fermer')
     # the box reopens on what was typed, the fault said again
     c.tap(row)
@@ -2162,7 +2162,7 @@ def k2795(c):
     c.eq(c.js(_FAULTS), [['fuelFlowMin', 'true', 'au-dessus du débit nominal']], 'min 45 over nominal 44: « Débit min » marked, max no longer', what='faults 45 / 44 / 46')
     c.page.keyboard.press('Escape')
     c.until(f"!document.querySelector('{_DLG}')", what='Escape closes the box')
-    c.eq(c.js(_ROWS_4000)[1], ['2400', '40 (38–42)', '142'], 'Escape: the row still out of the sheet', what='row after Escape')
+    c.eq(c.js(_ROWS_4000)[1], ['2400', 'à corriger', '142'], 'Escape: the row still out of the sheet', what='row after Escape')
     # corrected, the row enters
     c.tap(row)
     c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row, a third time')
@@ -2237,6 +2237,8 @@ def k2819(c):
          what='faults 38 / 44 / 42')
     c.page.fill(f'{M} {SHEETS} input[data-rpm="{b}"][data-rk="fuelFlowPerHour"]', '32')   # a valid change in the same save
     c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question of a row not saved (K2853)')
+    c.tap(f'{_ASK} [data-no]')   # « Enregistrer sans elle »
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
     clear_notes(c)
     c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
@@ -2256,3 +2258,98 @@ def k2819(c):
     c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{a}\"][data-rk=fuelFlowMax]').scrollIntoView({{block: 'center'}})")
     c.settle(quiet=300)
     c.shot('K2819_incoherent_1280_fr.png')
+
+
+_ASK = '.f-modal:not(.ac-rpmdlg) [role=dialog]'
+_ASK_STATE = ("(() => { const d = document.querySelector('.f-modal:not(.ac-rpmdlg) [role=dialog]'); if (!d) return null; "
+              "return { text: [...d.querySelectorAll('p')].map(p => p.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).join(' | ') || "
+              "d.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), ok: d.querySelector('[data-ok]')?.textContent.trim(), "
+              "okPrimary: !!d.querySelector('[data-ok]')?.classList.contains('primary'), no: d.querySelector('[data-no]')?.textContent.trim() } })()")
+_PENDING_Q = {'text': 'Une ligne de la table n’est pas enregistrée : sa saisie est incohérente.', 'ok': 'Corriger la ligne', 'okPrimary': True,
+              'no': 'Enregistrer sans elle'}
+
+
+@case('K2852', 'Sheets on a phone: a row closed with an inconsistent range is never lost in silence: the read table says « à corriger » in its flow cell '
+      '(ordinary ink, the row does not move) as long as its entry is out; « Enregistrer » asks « Corriger la ligne » (it reopens the box on what was typed) '
+      'or « Enregistrer sans elle » (the sheet saved without it, the entry kept, still « à corriger »)',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026, on K2795): never a silent loss; the table marks a row whose entry is not in the sheet, and saving the sheet '
+      'with such a row asks the frame\'s question')
+def k2852(c):
+    _open_xrpm(c, 390)
+    _read_heads(c)
+    row = f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(2)"
+    tops = f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => Math.round(r.getBoundingClientRect().height))"
+    c.until(f"document.querySelector('{row}')?.dataset.do === 'rpmrow'", timeout=3000, what='a row of the read table opens its box')
+    before = c.js(tops)
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2400 / 4000')
+    c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2450')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '44')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    c.eq(c.js(_ROWS_4000), [['2200', '34', '135'], ['2400', 'à corriger', '142'], ['2600', '47', '150']], 'the row whose entry is out says « à corriger » in its flow cell',
+         what='4000 ft rows')
+    c.eq(c.js(tops), before, 'the rows keep their height: nothing moves', what='row heights')
+    c.eq(c.js(f"(() => {{ const t = document.querySelector('{row}').cells[1], s = getComputedStyle(t.querySelector('[data-rpmpend]') || t), "
+              f"b = getComputedStyle(document.querySelector('{row}').cells[0]); return s.color === b.color }})()"), True, '« à corriger » in ordinary ink', what='ink')
+    c.js(f"document.querySelector('{row}').scrollIntoView({{block: 'center'}})")
+    c.settle(quiet=300)
+    c.shot('K2852_a_corriger_390_fr.png')
+    # « Enregistrer »: the question of the frame
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question is asked')
+    c.eq(c.js(_ASK_STATE), _PENDING_Q, 'the question: its sentence, « Corriger la ligne » (full) and « Enregistrer sans elle »', what='question')
+    c.shot('K2852_question_390_fr.png')
+    c.tap(f'{_ASK} [data-ok]')
+    c.until(f"!!document.querySelector('{_DLG}')", what='« Corriger la ligne » opens the box of the row')
+    c.eq(c.js(_DLG_STATE)['fields'][:3], [['RPM', '2450'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '44']], 'the box on what was typed', what='box to fix')
+    c.eq(c.count(f'{M} {SHEETS} [data-review]'), 0, 'no review behind it', what='review')
+    c.page.keyboard.press('Escape')
+    c.until(f"!document.querySelector('{_DLG}')", what='Escape closes the box')
+    # « Enregistrer sans elle »: the sheet saved without the row, the entry kept
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question again')
+    c.tap(f'{_ASK} [data-no]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XRPM.json', lambda d: d and len(d['rpmFuelCurve']) == 6, 'the sheet is written')
+    c.eq([[r.get('fuelFlowMin'), r.get('fuelFlowPerHour'), r.get('fuelFlowMax')] for r in d['rpmFuelCurve'] if r['rpm'] == 2400 and r.get('altFt') == 4000],
+         [[38, 40, 42]], 'the row did not enter: 38 / 40 / 42 stored', what='stored 2400 @ 4000')
+    _read_heads(c)
+    c.until(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].some(r => r.cells[1]?.textContent.trim() === 'à corriger')",
+            timeout=5000, what='after « Appliquer », the row still says « à corriger »')
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row after the save')
+    c.eq(c.js(_DLG_STATE)['fields'][:3], [['RPM', '2450'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '44']], 'the entry kept through the save', what='box after save')
+
+
+@case('K2853', 'Sheets on a computer: « Enregistrer » with a row of the RPM table whose range is inconsistent asks the frame\'s question: « Corriger la ligne » '
+      'puts the cursor in the marked field, nothing saved; « Enregistrer sans elle » saves the other rows, the row stays as typed, marked',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): never a silent loss, the same rule for the computer table as for the box of a phone')
+def k2853(c):
+    _open_xrpm(c)
+    rows = c.js(_RPM_ROWS)
+    a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{a}"][data-rk="fuelFlowPerHour"]', '44')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question is asked')
+    c.eq(c.js(_ASK_STATE), _PENDING_Q, 'the question: its sentence, « Corriger la ligne » (full) and « Enregistrer sans elle »', what='question')
+    c.shot('K2853_question_1280_fr.png')
+    c.tap(f'{_ASK} [data-ok]')
+    c.until(f"!document.querySelector('{_ASK}')", what='the question closed')
+    c.eq([c.js("[document.activeElement?.dataset?.rpm, document.activeElement?.dataset?.rk]"), c.count(f'{M} {SHEETS} [data-review]')], [[str(a), 'fuelFlowMax'], 0],
+         '« Corriger la ligne »: the cursor in the marked field, no review', what='after Corriger')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question again')
+    c.tap(f'{_ASK} [data-no]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    c.until(f"[...document.querySelectorAll('{M} {SHEETS} input[data-rk=fuelFlowPerHour]')].some(i => i.value === '44')", timeout=5000,
+            what='the editor drawn again, the row as typed')
+    rows = c.js(_RPM_ROWS)
+    a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
+    c.eq(_row_faults(c, a), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'the row still marked', what='row after the save')

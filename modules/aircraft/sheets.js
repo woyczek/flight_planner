@@ -622,15 +622,28 @@ export function createSheetsView(host) {
           min: bad[5].min,
           max: bad[5].max
         }), 'err');
-        // une ligne à la plage incohérente reste hors de la fiche, les autres entrent ; l'aperçu le dit (K2819)
-        const held = rpmHoldOut(out);
+        // une ligne à la plage incohérente reste hors de la fiche, les autres entrent ; l'aperçu le dit (K2819). Jamais de perte muette
+        // (l'ergonome, 23 déc. 2026, K2852, K2853) : une ligne en attente — la table de l'ordinateur, ou une boîte fermée au téléphone —
+        // pose la question du cadre ; « Corriger la ligne » y mène, « Enregistrer sans elle » enregistre le reste, la saisie gardée
+        const held = rpmHoldOut(out),
+          pend = st.rpmHeld?.id === p.id ? [...st.rpmHeld.m] : [];
+        if ((held.length || pend.length) && await ctx.ask(tt(TX.rpmPendingAsk), {
+            ok: tt(TX.rpmFixRow),
+            cancel: tt(TX.rpmSaveWithout)
+          })) {
+          if (gone() || st.edit?.id !== p.id) return;
+          if (pend.length) return rpmOpen(st.edit, st.edit.rpmFuelCurve.findIndex(r => r._rowId === pend[0][0]), null);
+          return void body()?.querySelector('input[data-rpm][aria-invalid="true"]')?.focus();
+        }
+        if (gone() || st.edit?.id !== p.id) return;
         st.rpmHeldRows = held.length ? {
           id: p.id,
           rows: held
         } : null;
+        const where = r => `${r.rpm ?? '—'}${num(r.altFt) === null ? '' : ` @ ${num(r.altFt)} ft`}`;
         return review(st.sheets.find(x => x.id === p.id), out, {
-          notes: held.map(h => tt(TX.rpmHeldOut, {
-            r: `${h.row.rpm ?? '—'}${num(h.row.altFt) === null ? '' : ` @ ${h.row.altFt} ft`}`
+          notes: [...held.map(h => h.row), ...pend.map(([, e]) => e.vals)].map(r => tt(TX.rpmHeldOut, {
+            r: where(r)
           }))
         });
       }
@@ -744,6 +757,7 @@ export function createSheetsView(host) {
       case 'cancel': // la file d'un import est abandonnée avec l'aperçu (elle ne reprend jamais au prochain « Appliquer »)
         st.pending = null;
         st.rpmHeldRows = null;
+        st.rpmHeld = null; // « Annuler » laisse tout le brouillon, les saisies en attente avec
         st.queue = null;
         st.batch = null;
         return st.edit ? editor(st.edit.id) : drawList();
@@ -1271,7 +1285,7 @@ export function createSheetsView(host) {
             i
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
-          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(flowText(p, r))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
+          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${rpmPend(p, r) ? `<span data-rpmpend>${esc(tt(TX.rpmToFix))}</span>` : esc(flowText(p, r))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
           add = h => `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>`,
           // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »
@@ -1411,7 +1425,7 @@ export function createSheetsView(host) {
       h = num(r.altFt),
       n = num(r.rpm),
       // la ligne gardée hors de la fiche (sa plage incohérente, K2795) : la boîte se rouvre sur ce qui avait été tapé
-      held = st.rpmHeld?.id === p.id && st.rpmHeld.row === r._rowId ? st.rpmHeld.vals : null,
+      held = rpmPend(p, r)?.vals ?? null,
       field = (k, label) => {
         const shown = FLOW_KEYS.has(k) ? fuelShown(p, r[k]) : String(r[k] ?? '');
         return `<label class="f-field"><span>${esc(label)}</span><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(held?.[k] ?? shown)}"></label>`;
@@ -1471,8 +1485,9 @@ export function createSheetsView(host) {
   }
   /** Après « Appliquer » : les lignes retenues reviennent dans le brouillon telles que tapées (à la place de leur ligne enregistrée, ou
    *  ajoutées), marquées ; elles n'entreront qu'une fois leur plage cohérente. */
-  function rpmBack(p, held) {
-    const d = structuredClone(p);
+  function rpmBack(p, held, pend = []) {
+    const d = structuredClone(p),
+      m = new Map();
     for (const {
         row,
         was
@@ -1485,7 +1500,26 @@ export function createSheetsView(host) {
       };
       else d.rpmFuelCurve.push(row);
     }
+    // les saisies en attente de la boîte (téléphone) : rattachées à leur ligne relue, une ligne neuve remise vide pour se rouvrir
+    for (const e of pend) {
+      let j = e.was ? d.rpmFuelCurve.findIndex(r => rpmKey(r) === rpmKey(e.was)) : -1;
+      if (j < 0) j = d.rpmFuelCurve.push({
+        rpm: null,
+        altFt: num(e.vals.altFt),
+        fuelFlowPerHour: null,
+        _rowId: globalThis.crypto?.randomUUID?.() || String(Math.random()).slice(2)
+      }) - 1;
+      m.set(d.rpmFuelCurve[j]._rowId, e);
+    }
+    st.rpmHeld = m.size ? {
+      id: p.id,
+      m
+    } : null;
     return SH().normalize(d);
+  }
+  /** La saisie en attente de la ligne r de la fiche p (sa plage incohérente, gardée hors de la fiche) : { vals, was }, sinon undefined. */
+  function rpmPend(p, r) {
+    return st.rpmHeld?.id === p.id ? st.rpmHeld.m.get(r._rowId) : undefined;
   }
   async function rpmDone(p, i, el, remove, opener) {
     st.rpmDlg = null;
@@ -1497,11 +1531,17 @@ export function createSheetsView(host) {
       // une plage incohérente (min > nominal, max < nominal) n'entre pas dans la fiche : la ligne garde son ancienne valeur, ce qui a été
       // tapé reste à la boîte, qui se rouvre dessus (l'ergonome, 23 déc. 2026 : la plage fait la fourchette du devis de Fuel, K2795)
       held = !remove && rpmFaults(el).length > 0;
-    st.rpmHeld = held ? {
+    // les saisies en attente de la fiche, par ligne (_rowId) : ce qui est tapé, et la ligne telle qu'enregistrée (pour la retrouver après
+    // « Appliquer », où les lignes sont relues)
+    if (st.rpmHeld?.id !== q.id) st.rpmHeld = {
       id: q.id,
-      row: rowId,
-      vals: Object.fromEntries([...el.querySelectorAll('input[data-rk]')].map(x => [x.dataset.rk, x.value]))
-    } : st.rpmHeld?.row === rowId ? null : st.rpmHeld;
+      m: new Map()
+    };
+    if (held) st.rpmHeld.m.set(rowId, {
+      vals: Object.fromEntries([...el.querySelectorAll('input[data-rk]')].map(x => [x.dataset.rk, x.value])),
+      was: st.rpmBase?.get(rowId) || null
+    });
+    else st.rpmHeld.m.delete(rowId);
     if (!remove && !held) readRpm(q, d, el);
     const row = remove ? null : d.rpmFuelCurve[i];
     // une ligne neuve gardée hors de la fiche reste dans le brouillon, vide, pour se rouvrir (l'enregistrement la retire)
@@ -1628,11 +1668,12 @@ export function createSheetsView(host) {
     if (!before && st.focus && st.sheets.some(x => x.id === out.id)) return editor(out.id);
     if (!st.edit || !st.sheets.some(x => x.id === st.edit.id)) return drawList();
     const id = st.edit.id,
-      held = st.rpmHeldRows?.id === id ? st.rpmHeldRows.rows : null;
+      held = st.rpmHeldRows?.id === id ? st.rpmHeldRows.rows : [],
+      pend = st.rpmHeld?.id === id ? [...st.rpmHeld.m.values()] : [];
     st.rpmHeldRows = null;
     await editor(id);
-    // les lignes retenues hors de la fiche reviennent telles que tapées, marquées (K2819)
-    if (held && st.edit?.id === id && !gone()) await editor(id, rpmBack(st.edit, held));
+    // les lignes retenues hors de la fiche reviennent telles que tapées, marquées (K2819) ; au téléphone, encore « à corriger » (K2852)
+    if ((held.length || pend.length) && st.edit?.id === id && !gone()) await editor(id, rpmBack(st.edit, held, pend));
   }
 
   // ---------------------------------------------------------------- interface
