@@ -1261,8 +1261,11 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     t0 = time.time()
     if case.static:
         c = None
+        sc = StaticCtx()
         try:
-            case.fn(StaticCtx())
+            case.fn(sc)
+            if sc.skipped_steps:
+                res['skipped_steps'] = list(sc.skipped_steps)
         except Skip as s:
             res.update(status='SKIP', reason=s.reason)
         except Fail as f:
@@ -1331,6 +1334,13 @@ class StaticCtx(Asserts):
     """What a static case (no browser) receives: the repository root, a git helper and `touched`, the changed paths when
     the run was chosen by --changed / --for (None otherwise: check the whole tree)."""
     root = ROOT
+
+    def __init__(self):
+        self.skipped_steps = []
+
+    def skip_step(self, reason):
+        """A part of this case cannot be judged here (and why): recorded under the case in the report, the case goes on; never a silent pass."""
+        self.skipped_steps.append(reason)
 
     @property
     def touched(self):

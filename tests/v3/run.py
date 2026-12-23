@@ -504,6 +504,7 @@ def main():
     ap.add_argument('--journey', help='the guard cases and the end-to-end case of these journeys (P1..P6, commas), added to --changed / --for if given')
     ap.add_argument('--keep-server', action='store_true', help='leave the static server running and print its address')
     ap.add_argument('--data-guard', choices=('note', 'refuse'), default='note', help='the data of the workstation (data/ of the checkout and of the main checkout): `note` (default) lists the cases that read or write there (report.json, last line of the pass) and refuses nothing; `refuse` makes such a run an ERROR « lecture hors fixture » (once the cases read a throw-away folder)')
+    ap.add_argument('--bundle-check', action='store_true', help='I4 compares apps/aide/docs_bundle.js with a fresh build (only the relay regenerates it, once per train: it is judged in a wide pass, which is the train, and here on demand)')
     ap.add_argument('--wait', action='store_true', help='(kept: waiting is now the rule) a pass waits for the heavy job already running on this computer')
     ap.add_argument('--lock-timeout', type=int, default=HL.DEFAULT_TIMEOUT, metavar='SECONDS', help=f'how long a pass waits for the heavy lock before giving up (exit 3, it does not run anyway); default {HL.DEFAULT_TIMEOUT}, 0: no end')
     ap.add_argument('--no-wait', action='store_true', help='refuse to start (exit 3) instead of waiting when both heavy places of this computer are held')
@@ -596,7 +597,9 @@ def main():
         jobs = [j for j in jobs if tuple(j) not in played]
         print(f'--resume {resume_path.name}: {len(kept_runs)} runs kept, {len(jobs)} to play')
     # SOG-0922: a WIDE pass needs a departure in course (the first one of a window registers it); exit 3 with the sentence otherwise
-    if is_wide(args, cases, registry):
+    wide = is_wide(args, cases, registry)
+    os.environ['SOG_BUNDLE_CHECK'] = '1' if (wide or args.bundle_check) else '0'      # I4: the help bundle is judged in a train (wide pass) or on demand; the workers inherit it
+    if wide:
         allowed, why = TG.admit()
         if not allowed:
             print(why)

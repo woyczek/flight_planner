@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from lib import Fail, Skip, case
@@ -109,7 +110,10 @@ def i4(c):
         # line endings normalised: a Windows checkout (core.autocrlf, text=auto) writes CRLF where the builder writes LF
         built = (tmp / 'apps/aide/docs_bundle.js').read_bytes().replace(b'\r\n', b'\n')
         have = (c.root / 'apps/aide/docs_bundle.js').read_bytes().replace(b'\r\n', b'\n')
-        c.ok(built == have, f'apps/aide/docs_bundle.js differs from a fresh build ({len(have)} bytes against {len(built)})', 'a byte-identical bundle')
+        if os.environ.get('SOG_BUNDLE_CHECK') == '1':
+            c.ok(built == have, f'apps/aide/docs_bundle.js differs from a fresh build ({len(have)} bytes against {len(built)})', 'a byte-identical bundle')
+        else:       # only the relay regenerates the bundle, once on the assembled head before each train (CLAUDE.md, 23 Dec 2026): a targeted replay of a session does not judge it
+            c.skip_step('the help bundle is compared with a fresh build in a train (wide pass) or with --bundle-check: the relay regenerates it before each train')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     p = subprocess.run([sys.executable, 'frame/help/build_help.py', '--check'], capture_output=True, text=True, cwd=str(c.root))
@@ -2772,6 +2776,67 @@ def i118(c):
     src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8', errors='replace')
     c.ok("'--data-guard'" in src and "default='note'" in src.split("'--data-guard'")[1][:200] and 'lib.data_guard(args.data_guard)' in src and "'data_guard': {'mode'" in src and 'AT LEAST' in src and "'roots_found'" in src and "'import'" in src and 'went into the data of the workstation' in src,
          'not wired', 'run.py: --data-guard (note by default), the guard armed with it, the mode and the cases in report.json, a last line of the pass')
+
+
+MESSAGE_LIMIT_FROM = 'e5769e6adf'            # the commit of CLAUDE.md that sets the limit: only the commits AFTER it are judged (the history before is not reddened)
+MESSAGE_LIMIT = 600                          # signs, subject and body, the Co-Authored-By lines left out
+
+
+def overlong_messages(git, marker=MESSAGE_LIMIT_FROM, head='HEAD', limit=MESSAGE_LIMIT):
+    """[(sha, signs, subject)] of the commits of marker..head whose message (subject and body, without the Co-Authored-By lines) is longer than `limit`;
+    None when `marker` is not an ancestor of `head` in this history (nothing to judge: say so).  `git(*args)` -> (returncode, stdout, stderr)."""
+    rc, _, _ = git('merge-base', '--is-ancestor', marker, head)
+    if rc != 0:
+        return None
+    rc, out, err = git('log', '--no-merges', '--format=%x1e%H%x1f%B', f'{marker}..{head}')
+    if rc != 0:
+        raise Fail(f'git log {marker}..{head} failed: {err.strip()[-200:]}', 'the commits of the range are read')
+    bad = []
+    for rec in out.split('\x1e'):
+        if not rec.strip():
+            continue
+        sha, _, msg = rec.partition('\x1f')
+        lines = [ln for ln in msg.replace('\r\n', '\n').split('\n') if not re.match(r'\s*co-authored-by:', ln, re.I)]
+        text = '\n'.join(lines).strip()
+        if len(text) > limit:
+            bad.append((sha.strip()[:10], len(text), text.split('\n', 1)[0][:80]))
+    return bad
+
+
+@case('I119', 'One story per lot: a commit message is at most 600 signs, subject and body, the Co-Authored-By lines left out (the commits after e5769e6adf, base..head; tests/v3/cases/repo.py `overlong_messages`)', 'I', static=True,
+      rule='CLAUDE.md, 23 Dec 2026 (commit e5769e6adf): one story per lot, the message is bounded at 600 signs; held by this case, not by a hook')
+def i119(c):
+    # the judge itself, on a throw-away history: the marker, a message of exactly 600 signs, 601 signs, a long Co-Authored-By trailer alone, a long message BEFORE the marker
+    with tempfile.TemporaryDirectory() as td:
+        def g(*a):
+            r = subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', *a], cwd=td, capture_output=True, text=True, encoding='utf-8')
+            return r.returncode, r.stdout, r.stderr
+
+        def commit(msg):
+            Path(td, 'f.txt').write_text(msg[:20] + str(time.time()), encoding='utf-8')
+            g('add', 'f.txt')
+            rc, _, err = g('commit', '-q', '-m', msg)
+            c.ok(rc == 0, err[-200:], 'the throw-away commit is made')
+            return g('rev-parse', 'HEAD')[1].strip()
+        g('init', '-q')
+        commit('x' * 900)                                           # before the marker: not judged
+        marker = commit('marker')
+        ok600 = commit('S' * 20 + '\n\n' + 'b' * 578)                # 20 + 2 + 578 = 600 signs
+        long_trailer = commit('ok\n\nbody\n\nCo-Authored-By: ' + 'N' * 700 + ' <n@example.org>')
+        over = commit('S' * 20 + '\n\n' + 'b' * 579)                # 601
+        got = overlong_messages(g, marker, 'HEAD')
+        c.eq([sha for sha, _, _ in got], [over[:10]], 'only the 601-sign commit is reported: 600 passes, a long Co-Authored-By line is not counted, the history before the marker is not judged', what='reported')
+        c.eq(got[0][1], 601, 'its length is the signs of subject and body', what='signs')
+        c.eq(overlong_messages(g, ok600, long_trailer), [], 'a range without the long commit is clean', what='clean range')
+        c.eq(overlong_messages(g, 'HEAD', marker), None, 'a marker that is not an ancestor of the head: nothing to judge (said, not green)', what='no ancestor')
+        del ok600
+    # the real history
+    rc, _, _ = c.git('cat-file', '-e', MESSAGE_LIMIT_FROM + '^{commit}')
+    bad = overlong_messages(c.git) if rc == 0 else None
+    if bad is None:
+        c.skip_step(f'{MESSAGE_LIMIT_FROM} is not in the history of this head: the messages cannot be judged here')
+    else:
+        c.ok(not bad, '; '.join(f'{s}: {n} signs ({t})' for s, n, t in bad[:6]), f'every commit after {MESSAGE_LIMIT_FROM} has a message of at most {MESSAGE_LIMIT} signs', what='long messages')
 
 
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
