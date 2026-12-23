@@ -393,6 +393,12 @@ export async function status() {
       both = !!(r && String(r.dep || '').trim() && String(r.arr || '').trim());
     if (!both) empty.push(
       `<p>${esc(tt(ends ? TX.noEnds : TX.noFlight))}${toFuelBtn()}</p>`);
+    // la base a répondu et ne connaît pas ce code : dit, jamais de silence (« Aucun vol prévu » n'est pas dit : le vol a ses deux bouts)
+    else
+      for (const k of [String(r.dep).trim().toUpperCase(), String(r.arr).trim().toUpperCase()])
+        if (S.directPos?.get(k) === false) empty.push(`<p>${esc(tt(TX.posUnknown, {
+        c: k
+      }))}</p>`);
   }
   if (!S.missionError && S.route.points.length && S.ctx.aerodb) {
     const a = S.ctx.aerodb,

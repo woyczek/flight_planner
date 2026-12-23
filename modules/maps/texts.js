@@ -11,6 +11,10 @@ export const TX = {
   directGo: ['Calculer la route dans Carburant', 'Calculate the route in Fuel', 'Route in Kraftstoff berechnen',
     'Calcular la ruta en Combustible'
   ],
+  posUnknown: ['Position de {c} inconnue\u202f: la route ne peut pas être dessinée.',
+    'Position of {c} unknown: the route cannot be drawn.', 'Position von {c} unbekannt: Die Route kann nicht gezeichnet werden.',
+    'Posición de {c} desconocida: no se puede dibujar la ruta.'
+  ],
   noEnds: ['Départ ou arrivée manquant\u202f: indiquez-les dans Carburant.', 'Departure or arrival missing: enter them in Fuel.',
     'Abflug oder Ankunft fehlt: in Kraftstoff angeben.', 'Falta la salida o la llegada: indíquelas en Combustible.'
   ],

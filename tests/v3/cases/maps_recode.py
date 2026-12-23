@@ -13273,6 +13273,58 @@ def k2797(c):
     c.check_errors()
 
 
+def _nf_open(c):
+    c.open('maps', docs=fdocs(_nf_flight(dep='', arr='', dist=None)), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
+
+
+def _nf_put(c, dep='LFXC', arr='LFXD'):
+    c.js("""async ([dep, arr]) => { const S = window.__mp.S, f = JSON.parse(JSON.stringify(S.route.raw)); f.route.dep = dep; f.route.arr = arr; f.route.distanceNm = 120; f.updated_at = new Date(Date.now() + 1000).toISOString(); await S.ctx.data.put('pilot/ABC/current_flight.json', f); return true }""", [dep, arr])
+
+
+@case('K2869', 'A flight with departure and arrival but without points, the positions not readable YET: the Map never says « Aucun vol prévu », waits without a false sentence, and draws the line when the positions (or the base) arrive', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist and the relay, 23 Dec 2026: as long as the flight has a departure and an arrival, the Map NEVER says « Aucun vol prévu ». Positions not read yet: it waits, no false sentence, and draws as soon as they arrive, whoever answers first. Parcours: 5 times in 19 without a usual aerodrome. A miss of coords was kept for ever: now a miss is forgotten when the base says its state (window aerodb:basestate)')
+def k2869(c):
+    _nf_open(c)
+    # 1. the base has not answered yet: nothing is said, and the card is not drawn
+    c.js("""() => { const A = window.__mp.S.ctx.aerodb; window.__realCoords = A.coords; A.coords = id => new Promise(r => { (window.__late ||= []).push([id, r]) }); return true }""")
+    _nf_put(c)
+    c.wait(2500)
+    r = c.js(_NF_JS)
+    c.ok(r['pts'] == 0 and r['empty'] is None and not c.js("() => /inconnue/.test(document.body.innerText)"), str(r), 'positions pending: no card « Aucun vol prévu », no sentence')
+    # the answers arrive: the line
+    c.js("""async () => { const A = window.__mp.S.ctx.aerodb; for (const [id, r] of window.__late) r(await window.__realCoords.call(A, id)); return true }""")
+    c.until("() => window.__mp.S.route.points.length === 2 && window.__mp.S.route.direct", timeout=15000, what='the straight line once the positions arrive')
+    # 2. the base answers « unknown » first, then becomes ready
+    _nf_open(c)
+    c.js("""() => { const A = window.__mp.S.ctx.aerodb; window.__realCoords = A.coords; A.coords = async () => null; return true }""")
+    _nf_put(c)
+    c.until("() => /LFXC inconnue/.test(document.body.innerText.replace(/\\u202f/g, ' ')) || /inconnue/.test(window.__mp.S.notesEl?.innerText || '')", timeout=10000, what='the sentence for a position unknown')
+    c.js("""() => { const A = window.__mp.S.ctx.aerodb; A.coords = window.__realCoords; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }""")
+    c.until("() => window.__mp.S.route.points.length === 2 && window.__mp.S.route.direct", timeout=15000, what='the straight line once the base is ready')
+    c.wait(800)
+    c.ok(c.js(_NF_JS)['empty'] is None, 'card still there', 'the pane is filled')
+    c.check_errors()
+
+
+@case('K2892', 'A code the base does not know (QQQQ): the Map says « Position de QQQQ inconnue : la route ne peut pas être dessinée. », never « Aucun vol prévu »', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist, 23 Dec 2026: position really not found for a code: that sentence, validated, four languages')
+def k2880(c):
+    _nf_open(c)
+    _nf_put(c, arr='QQQQ')
+    c.until("() => /QQQQ/.test(window.__mp.S.notesEl?.innerText || '') || [...document.querySelectorAll('[data-module=maps] .mp-empty')].some(e => /QQQQ/.test(e.innerText))", timeout=12000, what='the sentence naming QQQQ')
+    r = c.js(_NF_JS)
+    c.ok(r['pts'] == 0 and r['empty'] is not None and 'Aucun vol' not in r['empty'] and 'QQQQ inconnue' in r['empty'].replace('\u202f', ' '), str(r), 'the sentence, not « Aucun vol prévu »')
+    box = c.js("() => { const e = document.querySelector('[data-module=maps] .mp-empty'), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), getComputedStyle(e).opacity, e.contains(t)] }")
+    c.ok(box[3] > 20 and box[5], str(box), 'the card with the sentence is on screen, nothing covers it')
+    c.shot(f'K2892_position_unknown_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

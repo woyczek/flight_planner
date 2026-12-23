@@ -149,9 +149,14 @@ function directLine(f) {
   const known = S.directPos ||= new Map();
   for (const id of [dep, arr])
     if (!known.has(id)) {
-      known.set(id, null);
+      known.set(id, null); // null : demandée, pas de réponse encore ; false : la base a répondu et ne la connaît pas (dit par status)
       S.ctx.aerodb.coords(id).catch(() => null).then(c => {
-        if (S !== me || !Number.isFinite(+c?.lat) || !Number.isFinite(+c?.lon)) return;
+        if (S !== me) return;
+        if (!Number.isFinite(+c?.lat) || !Number.isFinite(+c?.lon)) {
+          known.set(id, false);
+          status();
+          return;
+        }
         known.set(id, c);
         applyFlight(true);
       });
@@ -672,10 +677,19 @@ export function watchFlight() {
     }, ms);
   };
   const stop = S.ctx.data.watch(flightPath(), () => check());
+  // une base qui devient prête APRÈS le montage (aerodb:basestate) : les positions du départ et de l'arrivée restées sans réponse sont redemandées, le vol relu
+  const again = () => {
+    const known = S?.directPos;
+    if (!known || ![...known.values()].some(v => v === false)) return;
+    for (const [k, v] of [...known])
+      if (v === false) known.delete(k);
+    applyFlight(true);
+  };
+  window.addEventListener('aerodb:basestate', again);
   // une écriture arrivée entre la lecture du montage et cet abonnement (Carburant écrit started.at puis ouvre la Carte) n'a pas
   // d'événement : relue une fois, tout de suite (J2, étape 3 : « Carte says something at mount », une fois sur deux)
   check(0);
-  return [stop, () => clearTimeout(live)];
+  return [stop, () => clearTimeout(live), () => window.removeEventListener('aerodb:basestate', again)];
 }
 
 // ---------------------------------------------------------------- réglages
