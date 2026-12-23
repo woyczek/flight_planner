@@ -90,6 +90,7 @@ import * as PP from './proc_partial.js'; // SOG-0613 : des départs lus en parti
 import * as SBF from './simbrief_fetch.js'; // SOG-0677 : le dernier OFP SimBrief, sa demande et sa réponse (extrait)
 import * as AWX from './altn_wx.js'; // SOG-0660 : la météo d'un dégagement, ses lignes (extrait)
 import * as RB from './route_bounds.js'; // SOG-0721 : la valeur de la demande de route hors bornes, dite avant l'envoi
+import * as RN from './route_none.js'; // lot (d) de l'alpha 7 : « Pas de route trouvée : {cause} », « Route à vérifier »
 import {
   fold,
   wireFolds
@@ -675,17 +676,7 @@ const TX = {
   ],
   // SOG-0529 (2) : une route qui n'est qu'un direct — la route vide porte déjà départ → arrivée : le devis, la Carte et le plan de vol (« DCT »)
   // la comptent en ligne droite ; la phrase le dit, puis sa longueur (l'ergonome, 22 déc. 2026 : pas de bouton « Route directe », ni « case 15 » ni « DCT »)
-  fplDirect: ['Pas de route calculée\u202f: le vol est compté en ligne droite de {dep} à {arr}.',
-    'No route computed: the flight is counted on the straight line from {dep} to {arr}.',
-    'Keine Route berechnet: der Flug wird auf der Geraden von {dep} nach {arr} gerechnet.',
-    'Ninguna ruta calculada: el vuelo se cuenta en línea recta de {dep} a {arr}.'
-  ],
   // sa longueur seulement, sans prédiction (le relais : rien d'inventé) ; le jugement, s'il existe, est celui du contrôle de route
-  fplDirectLong: ['Un direct de {d} NM ; les directs sont limités par Eurocontrol selon la région.',
-    'A direct of {d} NM; directs are limited by Eurocontrol according to the region.',
-    'Ein Direktflug von {d} NM; Direktflüge sind von Eurocontrol je nach Region begrenzt.',
-    'Un directo de {d} NM; Eurocontrol limita los directos según la región.'
-  ],
   fplFold: ['Plan de vol OACI (relecture)', 'ICAO flight plan (review)', 'ICAO-Flugplan (Durchsicht)', 'Plan de vuelo OACI (revisión)'],
   fplId: ['Identifiant', 'Identification', 'Kennung', 'Identificación'],
   fplNeutral: [
@@ -4590,6 +4581,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
   }
   if (gone(s) || !S.body) return;
   altsClear(); // une nouvelle demande : la Carte n'a plus d'itinéraires à dessiner
+  if (act === 'compute') S.rnone = null; // lot (d) : un nouvel essai, « Pas de route trouvée » attend sa réponse
   const args = routeArgs(act, r, o);
   s.rtime.t1 = performance.now();
   const res = await RE.run(S.ctx.launcher, args);
@@ -4606,6 +4598,8 @@ async function routeAskRun(s, act, r, o, box, retry) {
     ...args,
     now: !Number.isFinite(Date.parse(S.flight.planned_at || ''))
   });
+  // lot (d) de l'alpha 7 (l'ergonome, 23 déc. 2026) : un calcul qui ne rend rien, sa cause dite par un CODE du moteur, change la ligne de l'étape
+  if (act === 'compute' && (!n.ok ? n.cause : !n.plans.length && !autoList(n))) return routeNone(n.cause, args, r, box);
   if (!n.ok) {
     // la ligne d'un calcul refusé (SOG-0206 ; SOG-0954 : jamais faute de RAD, calculé sans lui) : modules/fuel/route_refused.js
     if (box) box.innerHTML = RF.refusedHtml(n, act, RLH, n.reason === 'busy' ? RF.waitFree(S.ctx.launcher, n, tt(act === 'compute' ?
@@ -4690,6 +4684,17 @@ async function routeAskRun(s, act, r, o, box, retry) {
   if (S.ralts.more === 'busy') altsMore(s, args); // SOG-0296 : la seconde demande, sans attendre
   return routeDrawn(s);
 }
+/** Lot (d) de l'alpha 7 (l'ergonome, 23 déc. 2026 : UNE place) : un calcul qui ne rend rien — ni phrase sous « Calculer », ni bloc ; la ligne de
+ *  l'étape Route devient « Pas de route trouvée : {cause}. Le vol est compté en ligne droite de {dep} à {arr}. » (route_none.js, noneNow). */
+function routeNone(cause, args, r, box) {
+  S.rnone = RN.noneOf(cause, args.fl, r);
+  S.ralts = null;
+  if (box) box.innerHTML = '';
+  refresh();
+  return noCheck(RN.noneLine(noneNow(), S.flight.route, tt) || tt(TX.rFail));
+}
+/** L'état d'un calcul qui n'a rien rendu, tant que le niveau est celui de ce calcul (le départ et l'arrivée : noneLine) ; null sinon. */
+const noneNow = () => S.rnone && S.rnone.fl === (routeFl() ?? null) ? S.rnone : null;
 /** La demande du travail route/compute pour le vol courant (RE.request) : la première (sans variantes) ; `r`, `o` : la route et les
  *  procédures du vol. */
 function routeArgs(act, r = S.flight.route || {}, o = CF.proceduresOf(S.flight)) {
@@ -5407,8 +5412,7 @@ function netDraw(C, F) {
  *  de route d'AeroDB a jugé CE texte (« Contrôler », S.rcheck) et y a trouvé des écarts, SES phrases (RE.faultLines, trois au plus) ;
  *  sinon sa longueur seulement (« un direct de … NM ; les directs sont limités par Eurocontrol selon la région »), jamais une prédiction.
  *  [] pour une vraie route. */
-const distOk = r => ((r.points || []).length >= 2 || !!r.manual) && r.distanceNm >
-  0; // la distance se résout : deux points lus, ou saisie à la main
+const distOk = RN.distOk; // la distance se résout : deux points lus, ou saisie à la main (route_none.js)
 function fplDirectNotes(m) {
   if (!m?.notes?.direct || S.noBase) return []; // sans base : la ligne de l'étape Route (no_base.js) la dit seule
   const r = S.flight.route || {},
@@ -5418,13 +5422,7 @@ function fplDirectNotes(m) {
       segments: rc.segments,
       errors: rc.errors
     }).slice(0, 3).map(l => [l.seg, l.text].filter(Boolean).join(' : ')).filter(Boolean) : [];
-  // l'ergonome, 23 déc. 2026 : « compté en ligne droite » ne se dit que si la distance se résout
-  return [distOk(r) ? tt(TX.fplDirect, {
-    dep: String(r.dep || '').toUpperCase(),
-    arr: String(r.arr || '').toUpperCase()
-  }) : '', ...(judged.length ? judged : [Number.isFinite(nm) && nm > 0 ? tt(TX.fplDirectLong, {
-    d: Math.round(nm)
-  }) : ''])].filter(Boolean);
+  return RN.stepNotes(r, nm, judged, noneNow(), tt); // la ligne de l'étape, puis ce qu'on sait du direct (route_none.js)
 }
 /** SOG-0402 : les règles de forme qui échouent, dites ; SOG-0422 : l'élément de route hors forme cité (un tiret, une ponctuation). */
 function fplErrs(m) {
@@ -6203,14 +6201,16 @@ function routeAltsDraw() {
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
     // SOG-0954 (l'ergonome, 19/12) : sans classeur RAD (noRad), « Seul Eurocontrol valide un plan. » seul — la seconde phrase laisserait croire les AUTRES règles examinées
     conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)}${A.n?.noRad ? '' : ` ${tt(RR.ROWS.spacesOnly)}`}`)}</p>` : '';
-  box.innerHTML = head + RF.noRadHtml(A.n, tt, S.ctx.level) + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ?
-    `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
-    `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
-    `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :
-    '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
-    limitation: '',
-    gaps: []
-  }, A.list);
+  // lot (d) : « Route à vérifier », où se dit déjà le RAD
+  box.innerHTML = head + RF.noRadHtml(A.n, tt, S.ctx.level) + RN.verifyHtml(A.list, tt, esc) + conformLine + freeLineHtml(A) + noLevel +
+    dropped + (routes.length ?
+      `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
+      `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
+      `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :
+      '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
+      limitation: '',
+      gaps: []
+    }, A.list);
   setLine('rtime', S.lines?.rtime ?? null, S), RW.held(box); // § 3.14 : la durée dans la rangée B, les places tenues (route_wait.js)
 }
 // ---------------------------------------------------------------- les itinéraires pour la Carte (SOG-0134 a, INTEGRATION § 3 bis)
@@ -6652,6 +6652,7 @@ function routeTake(i) {
     violations: a.faulty ? a.violations : 0, // SOG-0532 (4) : dit avant « Copier pour Eurocontrol »
     checkN: faultsOf(a).length, // SOG-0736 (3) : redits par la copie, comptés comme « Contrôler » les compte
     incomplete: a.incomplete === true,
+    verify: a.verify === true, // lot (d) : des voies lues dans les pages du SIA, pas encore recoupées ; dit sous la route (staleDraw)
     ...CS.takeStamp(R0) // SOG-0771 : le jour, l'édition des règles et leur lecture ; SOG-0954 : noRad, la marque d'un calcul sans RAD
   });
   S.rtaken = R0?.n && R0.n === S.radNow?.n ? a.route : ''; // SOG-0771 : pris d'une réponse de la séance = contrôle de la séance
@@ -6971,6 +6972,9 @@ function staleDraw(C) {
   const x = routeStale(C);
   setLine('rkept', CS.keptItem(x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow), TX.rCheck, S.ctx
     .level)); // SOG-0771 ; le niveau : le lien du RAD éteint sous Complet
+  // lot (d) de l'alpha 7 : la route prise emprunte des voies à vérifier — dit sous elle, où se dit le RAD, jusqu'au prochain calcul pris
+  const rr = S.flight?.route;
+  setLine('rverify', !x && rr?.from === 'engine' && rr.verify === true ? said('reserve', RN.verifyText(tt)) : null);
   // SOG-0572 (l'ergonome) : l'état de la ROUTE, dit sous la liste avec le seul « Recalculer » de l'étape, ou le niveau seul
   // « Recalculer » only where the route engine answers (a paired device: the sentence, no button — the ergonomist, 21 Dec 2026)
   setLine('rstale', saidHtml('reserve', x && `<span data-rstaletext>${esc(tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x))}</span>`, S.routeEngine === true ? {

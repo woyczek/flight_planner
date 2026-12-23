@@ -16,7 +16,7 @@ import * as TL from '../../frame/lib/typed_lines.js';
 
 export const GROUPS = {
   vol: ['src', 'lvlmix', 'lvlceil', 'lvlwhy', 'lvlwarn', 'pastdate'],
-  route: ['natline', 'rvia', 'rkept', 'rstale', 'rrules', 'rsteps', 'rspeeds', 'rstays', 'rhead', 'rnotund',
+  route: ['natline', 'rvia', 'rkept', 'rverify', 'rstale', 'rrules', 'rsteps', 'rspeeds', 'rstays', 'rhead', 'rnotund',
     'runplaced', 'unres', 'rwarn', 'natwarn', 'awywarn', 'rhumb', 'rdist'
   ],
   meteo: ['windsrc'],

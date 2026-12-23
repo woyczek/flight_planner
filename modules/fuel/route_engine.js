@@ -26,6 +26,10 @@ import {
   own as ownOf,
   plain
 } from '../../frame/lib/untrusted.js'; // SOG-0468 (c) : la clé PROPRE d'un objet simple, définie une fois par le cadre
+import {
+  causeOf,
+  verifyOf
+} from './route_none.js'; // lot (d) de l'alpha 7 : les causes d'un calcul qui ne rend rien, la marque des voies à vérifier
 
 export const VERB = 'route/compute';
 /** SOG-0390 : un mot du texte de route rendu par le lanceur — identifiant, point NAT (« 54/50 »), ou nom de voie COMPOSÉ, lettres et
@@ -809,6 +813,8 @@ function altOf(a, role, errors, reviews = []) {
     control: controlOf(a?.control),
     nat: natOf(a?.nat),
     points: pointsOf(a?.points), // SOG-0372 (c, point 3) : les positions du moteur, connues du champ Route quand l'itinéraire est pris
+    // lot (d) de l'alpha 7 (Optimisation, 23 déc. 2026) : la route emprunte des voies lues dans les pages du SIA, pas encore recoupées
+    verify: verifyOf(a),
     segments
   };
 }
@@ -937,6 +943,7 @@ export function normalize(res, action = 'compute', asked = null) {
   if (!res || res.ok !== true) return {
     ok: false,
     reason: ['invalid', 'failed', 'busy', 'offline', 'stopped'].includes(res?.reason) ? res.reason : 'failed',
+    cause: causeOf(res), // lot (d) : le calcul n'a rien rendu, sa cause dite par le CODE du moteur (route_none.js), jamais par son texte
     ...(res?.reason === 'busy' && res?.running && typeof res.running === 'object' ? {
       running: res.running // SOG-0658 : lu par ctx.launcher.busy.text du cadre, jamais écrit tel quel
     } : {}),
@@ -968,6 +975,7 @@ export function normalize(res, action = 'compute', asked = null) {
   return {
     ok: true,
     reason: '',
+    cause: plans.length ? null : causeOf(res), // lot (d) : sans itinéraire, la cause dite par le code du moteur
     message: !plans.length && errors[0] ? errors[0] : text(res.message, 300),
     errors,
     // SOG-0788 (G, l'ergonome) : le code et les valeurs d'une erreur ou d'une revue, le jour où AeroDB leur en donne (reasonsOf :

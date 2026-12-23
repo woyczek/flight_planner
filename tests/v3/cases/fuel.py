@@ -3188,7 +3188,9 @@ def _route_launcher(c, verbs):
         elif u.path.endswith('/__setup/regen/job'):
             last = (st['posts'][-1].get('args') or {}) if st['posts'] else {}
             a = (polled().get('args') or {}) if 'levels' in last else last  # SOG-0529: a route/levels job posted after it never answers for it
-            res = {'ok': False, 'reason': 'failed', 'message': 'search stopped'} if a.get('action') == 'compute' and a.get('alternatives') and st.get('fail_alt') else \
+            # lot (d) of alpha 7: st['answer'], the whole answer of a compute given by the case (a refusal with its code, an answer without a route)
+            res = dict(st['answer']) if a.get('action') == 'compute' and st.get('answer') is not None else \
+                {'ok': False, 'reason': 'failed', 'message': 'search stopped'} if a.get('action') == 'compute' and a.get('alternatives') and st.get('fail_alt') else \
                 dict(dict(common, ok=True, alternatives=phase(st.get('alts') or alts, a), segments=alts[0]['segments'], issues=[], message='2 alternative(s).',
                      **({'cache': st['cache']} if st.get('cache') else {})), **(st.get('extra') or {})) if a.get('action') == 'compute' else \
                 dict(dict(common, ok=True, alternatives=[st.get('check') or checked], segments=(st.get('check') or checked)['segments'],
@@ -18343,3 +18345,114 @@ def k2468(c):
     c.eq(r['nb'], '', 'with a base: no line « Sans base, … »', what='no base line')
     c.eq(len(r['direct']), 1, 'the orange sentence is there, once', what='orange once')
     c.ok(r['direct'] and r['direct'][0].startswith('Pas de route calculée : le vol est compté en ligne droite de LFRN à LFRS.'), str(r['direct']), 'its words', what='words')
+
+# Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026): a computation that gives no route says it in ONE place, the line of the step (the orange one): « Pas de route trouvée : {cause}. Le vol
+# est compté en ligne droite de {dep} à {arr}. » — no sentence under « Calculer », no block « Pas de route calculée / Aucun itinéraire proposé », never the engine's text. The cause comes
+# from the CODE of the answer (BUGS's contract of 23 Dec 2026 on tools/regen/route.py, K2491): `code: 'no-airways'`; `code: 'no_route_at_level'` with `level_free` false (below the
+# airways, at the level of the flight) or true (nothing along the airways). A fake launcher: the answers are the case's.
+_K2476_AD = [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 60}, {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 120}]
+_K2476_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('{FUEL}');
+  // the orange line: the sentence of the step, then the notes of a direct that follow it (« Un direct de 66 NM ; … »), as K2468 reads it
+  return {{ direct: [...M.querySelectorAll('[data-fpldirect]')].filter(e => e.offsetParent).map(e => n(e.textContent)), refused: M.querySelectorAll('[data-rrefused]').length,
+    block: M.querySelectorAll('[data-rnoroute], [data-rnone]').length, engine: /request is not valid|No route|Aucun segment/i.test(M.textContent),
+    straight: (n(M.textContent).match(/ligne droite/g) || []).length }} }}"""
+
+
+def _k2476_open(c, answer, ft=5000):
+    """The Route step of LFXC → LFXD (both in the published base of the case, the distance resolves), no typed route, the level `ft`; « Calculer LFXC → LFXD » touched, the
+    fake launcher answering `answer`. Returns the launcher's state."""
+    st = _route_launcher(c, ['route/compute'])
+    st['answer'] = answer
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': ft}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']],
+           aero_extra={'aerodromes': _K2476_AD})
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]:not([aria-disabled=true])')", timeout=10000, what='« Calculer LFXC → LFXD » offered')
+    return st
+
+
+def _k2476_compute(c, st):
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.wait(300)
+    c.until(f"!document.querySelector('{FUEL} [data-rbusy]')", timeout=10000, what='the computation answered')
+    c.wait(600)
+    return c.js(_K2476_READ)
+
+
+@case('K2476', 'Fuel, the step Route, LFXC → LFXD on a base without airways: « Calculer » answered with the code no-airways — the line of the step says « Pas de route trouvée : la base de ce poste '
+      'ne contient pas de voies aériennes. Le vol est compté en ligne droite de LFXC à LFXD. » in ONE place; no refusal under « Calculer », no block, never « The request is not valid. »', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026; BUGS's contract: `code` at the root of a failure, never `message`): red before — the English constant of the launcher under "
+           "« Calculer » and the orange « Pas de route calculée … » beside it")
+def k2476(c):
+    st = _k2476_open(c, {'ok': False, 'reason': 'invalid', 'code': 'no-airways', 'message': 'The request is not valid.'})
+    r = _k2476_compute(c, st)
+    c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2476_sans_voies_{c.width}.png')
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : la base de ce poste ne contient pas de voies aériennes. Le vol est compté en ligne droite de LFXC à LFXD.'), r['direct'],
+         'the line of the step, its cause by the code', what='line')
+    c.eq([r['refused'], r['block'], r['engine'], r['straight']], [0, 0, False, 1], 'no refusal under « Calculer », no block, no text of the engine, « ligne droite » said once', what='one place')
+    c.check_errors()
+
+
+@case('K2477', 'Fuel, the step Route, LFXC → LFXD at 3 000 ft: « Calculer » answered no_route_at_level — level_free false (a flight below the airways) AND true both say '
+      '« Pas de route trouvée : aucun itinéraire par les voies de la base. … »', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026: TWO causes in alpha 7; « sous les voies » waits for a floor given by the engine, after the tag; BUGS: NoRouteAtLevel)")
+def k2477(c):
+    below = {'ok': False, 'reason': 'failed', 'code': 'no_route_at_level', 'level_free': False, 'message': 'No route at this level.'}
+    st = _k2476_open(c, below, ft=3000)
+    r = _k2476_compute(c, st)
+    c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2477_sous_les_voies_niveau_{c.width}.png')
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base. Le vol est compté en ligne droite de LFXC à LFXD.'), r['direct'], 'below the airways: the general cause',
+         what='below')
+    c.eq([r['refused'], r['block'], r['engine']], [0, 0, False], 'in one place, never the engine\'s text', what='one place')
+    st['answer'] = dict(below, level_free=True)
+    r = _k2476_compute(c, st)
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base. Le vol est compté en ligne droite de LFXC à LFXD.'), r['direct'], 'no level changes anything: nothing along the airways',
+         what='level free')
+
+
+@case('K2478', 'Fuel, the step Route, LFXC → LFXD: « Calculer » answered ok with NO itinerary — the line « Pas de route trouvée : aucun itinéraire par les voies de la base. … » alone; the block '
+      '« Pas de route calculée / Aucun itinéraire proposé. » is gone, the engine\'s message never drawn', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026: « retire la phrase orange et le bloc »): red before — the block under « Calculer » and the orange line beside it")
+def k2478(c):
+    st = _k2476_open(c, {'ok': True, 'alternatives': [], 'segments': [], 'issues': [], 'message': 'No route.', 'fra': None, 'rad': None, 'gaps': []})
+    r = _k2476_compute(c, st)
+    c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2478_aucun_itineraire_{c.width}.png')
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base. Le vol est compté en ligne droite de LFXC à LFXD.'), r['direct'], 'the line of the step', what='line')
+    c.eq([r['block'], r['engine'], r['straight']], [0, False, 1], 'no block, no text of the engine, « ligne droite » once', what='no block')
+
+
+@case('K2479', 'Fuel, the step Route: a computed route that uses airways read in the SIA pages, not yet cross-checked (verifySegments > 0) says « Route à vérifier : voies lues dans les pages du SIA, '
+      'pas encore recoupées. » where the RAD is said, and under the route once taken; verifySegments 0 says nothing', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026; Optimisation's mark in the form of the screen, `verifySegments`, an integer on each alternative (00211b6156)): the line goes where the RAD is said")
+def k2479(c):
+    seg = [_seg('LFXC', 'LUGEN'), _seg('LUGEN', 'LFXD')]
+    marked = dict(_alt(1, 'Via UN10', 'LFXC LUGEN UN10 LFXD', 80, 50, seg, sid=False), verifySegments=2)
+    base = {'ok': True, 'segments': seg, 'issues': [], 'message': '', 'fra': None, 'rad': {'title': 'RAD test', 'start': '2026-10-29'}, 'gaps': []}
+    st = _k2476_open(c, dict(base, alternatives=[marked]))
+    _k2476_compute(c, st)
+    c.until(f"document.querySelectorAll('{FUEL} [data-alt]').length >= 1", timeout=8000, what='the route listed')
+    V = f'{FUEL} [data-rverifyalts]'
+    c.eq([c.count(V), (c.text(V) or '').replace('\u202f', ' ').strip()], [1, 'Route à vérifier : voies lues dans les pages du SIA, pas encore recoupées.'], 'said once above the route', what='above')
+    c.js(f"document.querySelector('{FUEL} [data-rverifyalts]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2479_a_verifier_{c.width}.png')
+    c.tap(f'{FUEL} [data-alt="0"] [data-do=rtake]')
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-lines-box] [data-rverify]')].some(e => e.offsetParent)", timeout=8000, what='the line under the taken route')
+    c.js(f"document.querySelector('{FUEL} [data-lines-box] [data-rverify]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2479_prise_{c.width}.png')
+    # the same route, not marked: nothing said
+    st['answer'] = dict(base, alternatives=[dict(marked, verifySegments=0)])
+    _k2476_compute(c, st)
+    c.until(f"document.querySelectorAll('{FUEL} [data-alt]').length >= 1", timeout=8000, what='the route listed again')
+    c.eq(c.count(V), 0, 'verifySegments 0: no line', what='silent')
+

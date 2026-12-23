@@ -1,0 +1,112 @@
+// V3 fuel — « Pas de route trouvée » et « Route à vérifier » (l'ergonome, 23 déc. 2026, lot (d) de l'alpha 7 ; sa capture : Carburant › Route,
+// « LFPO LFBD », A319 FL260, « The request is not valid. » sous « Calculer A → B », puis « Pas de route calculée : … ligne droite »).
+// UNE place pour le calcul qui ne rend rien : la ligne de l'étape Route (TX.straight, stepNotes) change de mot — « calculée » veut dire pas
+// encore essayé, « trouvée » essayé sans résultat — et dit la cause ; le bloc « Pas de route calculée » + « Aucun itinéraire proposé. » et
+// la phrase sous « Calculer » s'en vont (ils diraient la même chose deux fois). La sortie (le champ Route se saisit à la main) n'est pas écrite.
+// Les causes sont une liste FERMÉE venue du CODE de la réponse (tools/regen/route.py, contrat de BUGS du 23 déc. 2026, K2491 : `code` à la racine
+// d'un échec, jamais `message`, constante anglaise de repli, ni `reason`). Dans l'alpha 7, DEUX causes (l'ergonome, 23 déc. 2026) : `no-airways`
+// (la base n'a aucun segment de voie) ; le reste — `no_route_at_level` du moteur, quel que soit `level_free`, ou une réponse sans itinéraire —
+// vaut « aucun itinéraire par les voies de la base » (un vol sous les voies y tombe : « sous les voies » attend un plancher rendu par le moteur,
+// après le tag). Tout autre code (`no_base`, `failed`) est une faute du lanceur, pas une cause de route.
+// La marque d'Optimisation (00211b6156), sous la forme de l'écran (view.py) : `verifySegments` (un entier ≥ 0 sur CHAQUE entrée de `alternatives` : le nombre de ses tronçons venus de voies lues dans les pages
+// HTML du SIA, pas encore recoupées) ; la ligne « Route à vérifier » se dit où se dit déjà le RAD (au-dessus des itinéraires, sous la route
+// prise), aucun autre marquage dans l'alpha 7.
+// Ce fichier ne lit ni n'écrit rien.
+//
+// API :
+//   TX : les phrases, quatre langues (les mots français de l'ergonome font foi).
+//   CAUSES : les causes de l'écran. causeOf(res) → la cause d'une réponse du lanceur lue par son seul `code` (voir plus haut), null sinon.
+//   verifyOf(a) → vrai d'une route du moteur dont `verifySegments` est un entier > 0 (une entrée non fiable, bornée).
+//   noneOf(cause, fl, r) → l'état gardé d'un calcul qui ne rend rien : { cause, fl, dep, arr } (le départ et l'arrivée de CE calcul).
+//   noneLine(st, r, tt) → la ligne « Pas de route trouvée : … », '' quand l'état n'est pas celui du vol (départ ou arrivée changés).
+//   distOk(r), stepNotes(r, nm, judged, st, tt) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
+//   verifyText(tt) → la ligne « Route à vérifier : … » ; verifyHtml(list, tt) → son paragraphe au-dessus des itinéraires, '' sans route marquée.
+
+export const TX = {
+  none: ['Pas de route trouvée\u202f: {cause}. Le vol est compté en ligne droite de {dep} à {arr}.',
+    'No route found: {cause}. The flight is counted on the straight line from {dep} to {arr}.',
+    'Keine Route gefunden: {cause}. Der Flug wird auf der Geraden von {dep} nach {arr} gerechnet.',
+    'Ninguna ruta encontrada: {cause}. El vuelo se cuenta en línea recta de {dep} a {arr}.'
+  ],
+  cause: {
+    'no-airways': ['la base de ce poste ne contient pas de voies aériennes', 'the base of this computer holds no airways',
+      'die Basis dieses Rechners enthält keine Luftstraßen', 'la base de este equipo no contiene aerovías'
+    ],
+    'no-route': ['aucun itinéraire par les voies de la base', 'no itinerary along the airways of the base',
+      'keine Strecke über die Luftstraßen der Basis', 'ningún itinerario por las aerovías de la base'
+    ]
+  },
+  // la ligne de l'étape avant tout calcul (sortie de module.js, I65), et la note d'un direct
+  straight: ['Pas de route calculée\u202f: le vol est compté en ligne droite de {dep} à {arr}.',
+    'No route computed: the flight is counted on the straight line from {dep} to {arr}.',
+    'Keine Route berechnet: der Flug wird auf der Geraden von {dep} nach {arr} gerechnet.',
+    'Ninguna ruta calculada: el vuelo se cuenta en línea recta de {dep} a {arr}.'
+  ],
+  directLong: ['Un direct de {d} NM ; les directs sont limités par Eurocontrol selon la région.',
+    'A direct of {d} NM; directs are limited by Eurocontrol according to the region.',
+    'Ein Direktflug von {d} NM; Direktflüge sind von Eurocontrol je nach Region begrenzt.',
+    'Un directo de {d} NM; Eurocontrol limita los directos según la región.'
+  ],
+  verify: ['Route à vérifier\u202f: voies lues dans les pages du SIA, pas encore recoupées.',
+    'Route to be checked: airways read in the SIA pages, not yet cross-checked.',
+    'Route zu prüfen: Luftstraßen aus den SIA-Seiten gelesen, noch nicht abgeglichen.',
+    'Ruta por verificar: aerovías leídas en las páginas del SIA, aún no cotejadas.'
+  ]
+};
+
+export const CAUSES = Object.freeze(Object.keys(TX.cause));
+
+/** La cause d'une réponse du lanceur, par son seul code (voir l'en-tête). */
+export function causeOf(res) {
+  const c = res?.code;
+  if (c === 'no-airways') return 'no-airways';
+  if (c === 'no_route_at_level') return 'no-route';
+  return null;
+}
+
+/** Une route du moteur marquée par Optimisation (voir l'en-tête) : un entier, borné ; toute autre valeur se tait. */
+export const verifyOf = a => Number.isInteger(a?.verifySegments) && a.verifySegments > 0 && a.verifySegments <= 9999;
+
+const up = v => String(v || '').trim().toUpperCase();
+
+/** L'état d'un calcul qui ne rend rien (voir l'en-tête). */
+export const noneOf = (cause, fl, r) => ({
+  cause: CAUSES.includes(cause) ? cause : 'no-route',
+  fl: Number.isInteger(fl) && fl >= 1 && fl <= 660 ? fl : null,
+  dep: up(r?.dep),
+  arr: up(r?.arr)
+});
+
+/** La ligne de l'étape Route après un calcul qui ne rend rien (voir l'en-tête). */
+export function noneLine(st, r, tt) {
+  const dep = up(r?.dep),
+    arr = up(r?.arr);
+  if (!st || !dep || !arr || st.dep !== dep || st.arr !== arr) return '';
+  return tt(TX.none, {
+    cause: tt(TX.cause[st.cause]),
+    dep,
+    arr
+  });
+}
+
+/** La distance se résout : deux points lus, ou saisie à la main. */
+export const distOk = r => ((r?.points || []).length >= 2 || !!r?.manual) && r.distanceNm > 0;
+
+/** Les notes d'une route qui n'est qu'un direct (la ligne orange du plan de vol) : la ligne de l'étape — « compté en ligne droite » seulement
+ *  quand la distance se résout (l'ergonome, 23 déc. 2026), « trouvée » et sa cause après un calcul qui n'a rien rendu (st), « calculée »
+ *  sinon — puis les écarts jugés du contrôle (judged), ou à défaut la longueur du direct (nm). */
+export function stepNotes(r, nm, judged, st, tt) {
+  const one = distOk(r) ? noneLine(st, r, tt) || tt(TX.straight, {
+    dep: up(r.dep),
+    arr: up(r.arr)
+  }) : '';
+  return [one, ...(judged.length ? judged : [Number.isFinite(nm) && nm > 0 ? tt(TX.directLong, {
+    d: Math.round(nm)
+  }) : ''])].filter(Boolean);
+}
+
+/** La ligne « Route à vérifier » (voir l'en-tête). */
+export const verifyText = tt => tt(TX.verify);
+/** Son paragraphe au-dessus des itinéraires, à côté de celui du RAD (voir l'en-tête). */
+export const verifyHtml = (list, tt, esc) => (Array.isArray(list) ? list : []).some(a => a?.verify === true) ?
+  `<p class="f-warn" data-rverifyalts>${esc(verifyText(tt))}</p>` : '';
