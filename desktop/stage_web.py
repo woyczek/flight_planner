@@ -3,23 +3,32 @@
 Used by the build farm (.github/workflows/android.yml, ios.yml, desktop.yml; docs/technique/BUILD_FARM.md) and by a
 local build. Standard library only.
 
+    python desktop/stage_web.py sparse | git sparse-checkout add --stdin   # the runner checks out what a shell carries
     python desktop/stage_web.py stage desktop/web          # or mobile/www
     python desktop/stage_web.py check-dir desktop/web
     python desktop/stage_web.py check-zip app-debug.apk --web-root assets/public --manifest mobile/www.manifest.txt
     find App.app -type f | python desktop/stage_web.py check-list --strip App.app --web-root public --manifest ...
     python desktop/stage_web.py check-conf
 
-`stage` builds the static site exactly as GitHub Pages serves it (tools/build_pages.py --start frame/index.html: real
-?v= stamps, the CSP meta tag, version.json) into a temporary folder, then keeps ONLY the files that are both
-  - in the scope of a shell, INCLUDE below (the Pilot application: no V2 page, no tool, no launcher), and
+A shell carries what the delivery archive carries of the WEB side of the suite, and nothing of the launcher. `stage`
+builds the static site exactly as GitHub Pages serves it (tools/build_pages.py --start frame/index.html: real ?v= stamps,
+the CSP meta tag, version.json) into a temporary folder, then keeps ONLY the files that are both
+  - in the scope of a shell, INCLUDE below (the folders a browser reads: no tool, no launcher, no script to run), and
   - on the closed white list of the delivery archive, tools/publish_dist.py (`listed`, not `forbidden`: the rule of
     14 December 2026 - no test bench, no maquette, no capture, no map, no key),
 as that archive carries them (`trimmed`: the project screens, roadmap and acceptance list, are absent and the page is
-told so). The delivery control then reads the result (`check_package`: a file off the list, a Git LFS pointer, a probable
-secret, the path of a workstation, a file a page names and the shell lacks). Nothing else of the repository can reach a
-package: a new folder is left out until it is on both lists. The output folder must be `web` under desktop/ or `www`
-under mobile/ (it is emptied first). A manifest `<out>.manifest.txt` (sha256, size, path, tab-separated) is written
-beside it: it is what the package checks compare against, and it is published with each artifact.
+told so; `docs_bundle`: the help bundle of the carried documents only). The delivery control then reads the result
+(`check_package`: a file off the list, a Git LFS pointer, a probable secret, the path of a workstation, a file a page
+names and the shell lacks). Nothing else of the repository can reach a package: a new folder is left out until it is
+on both lists. The output folder must be `web` under desktop/ or `www` under mobile/ (it is emptied first). A manifest
+`<out>.manifest.txt` (sha256, size, path, tab-separated) is written beside it: it is what the package checks compare
+against, and it is published with each artifact.
+
+The V3 application is not only frame/ and modules/: both load scripts of the V2 tree (shared/, apps/, AircraftDB/) and
+link to the V2 pages, which is why the scope is the whole web side.
+
+`sparse` prints, as sparse-checkout patterns, the tracked files a shell carries: a runner checks out those and the
+scripts that build the site, and nothing else of the repository (Git LFS files included: only the carried ones).
 
 The checks fail (exit code 1) on a FORBIDDEN path. They are a second lock, not the rule: the rule is the two lists.
 """
@@ -37,26 +46,30 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 START = 'frame/index.html'  # the Pilot application (frame/SPEC.md, section 3.7)
 
-# The scope of a shell. A path ending with « / » is a folder taken recursively; the others are single files.
-# frame/, modules/ and the icon are the application as its service worker lists it (frame/SPEC.md, section 3.6);
-# docs/tutorial, the version notes and the licences are the documents the in-app help reads in place
-# (frame/help/help.js); index.html and version.json are written by tools/build_pages.py.
+# The scope of a shell: the web side of the suite. A path ending with « / » is a folder taken recursively; the others
+# are single files. index.html (the redirect to START) and version.json are written by tools/build_pages.py.
 # Inside this scope, a file is carried only if the delivery white list (tools/publish_dist.py) names it.
 INCLUDE = (
     'index.html',
     'version.json',
+    'manifest.webmanifest',
+    'sw.js',
     'frame/',
     'modules/',
-    'assets/favicon-flight.svg',
-    # what the base builder page of the frame (frame/aerodb/build/headless.html) loads from the V2 tree
-    'shared/airac.js',
-    'shared/carto/aero_symbols.js',
-    'shared/sia_base.js',
-    'docs/tutorial/',
-    'docs/VERSION.md',
+    'shared/',
+    'apps/',
+    'assets/',
+    'config/',
+    'AircraftDB/',
+    'FuelDashboard/',
+    'docs/',
     'LICENSE.md',
     'LICENSES/',
 )
+# A shell runs no script of the workstation: these types are left out even where the delivery list names them.
+NOT_RUN = ('.py', '.sh', '.cmd', '.command', '.ps1')
+# Written by tools/build_pages.py for a site without launcher, and loaded by its pages: carried beside the white list.
+BUILT = ('config/repository_tree.js', 'config/build.js')
 # Refusals of the delivery control that are about the launcher's tools, which a shell does not carry.
 NOT_OURS = ('verbe du lanceur absent', 'nommé dans la liste, absent du ref')
 
@@ -75,8 +88,9 @@ def fail(message):
 
 
 def in_scope(rel):
-    """True when a site-relative path (« / » separators) is in the scope of a shell (INCLUDE)."""
-    return any(rel == entry or (entry.endswith('/') and rel.startswith(entry)) for entry in INCLUDE)
+    """True when a site-relative path (« / » separators) is in the scope of a shell (INCLUDE) and is not a script to run."""
+    return not rel.lower().endswith(NOT_RUN) and \
+        any(rel == entry or (entry.endswith('/') and rel.startswith(entry)) for entry in INCLUDE)
 
 
 def delivery():
@@ -84,6 +98,22 @@ def delivery():
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import publish_dist
     return publish_dist
+
+
+def tracked_files():
+    out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.decode('utf-8')
+    return {p for p in out.split('\0') if p}
+
+
+def carried(tracked, pd):
+    """The tracked files a shell carries, sorted: in the scope, on the delivery list, not forbidden by it."""
+    named = pd.named_tools()
+    return sorted(p for p in tracked if in_scope(p) and pd.listed(p, named) and not pd.forbidden(p))
+
+
+def sparse():
+    """Sparse-checkout patterns (one « /path » per line, LF) of the carried files."""
+    sys.stdout.buffer.write(''.join(f'/{p}\n' for p in carried(tracked_files(), delivery())).encode('utf-8'))
 
 
 def forbidden(rel, is_dir=False):
@@ -127,9 +157,8 @@ def safe_out(out):
 def stage(out):
     out = safe_out(out)
     pd = delivery()
-    named = pd.named_tools()
-    tracked = set(subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True)
-                  .stdout.decode('utf-8').split('\0')) - {''}
+    tracked = tracked_files()
+    wanted = set(carried(tracked, pd)) | {'version.json'}
     files = {}
     with tempfile.TemporaryDirectory() as tmp:
         site = os.path.join(tmp, 'site')
@@ -137,15 +166,17 @@ def stage(out):
         subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'build_pages.py'), site, '--start', START],
                        cwd=ROOT, check=True, env={**os.environ, 'PYTHONUTF8': '1'})
         for rel in walk(site):
-            if not in_scope(rel) or not pd.listed(rel, named) or pd.forbidden(rel):
-                continue
-            with open(os.path.join(site, *rel.split('/')), 'rb') as f:
-                files[rel] = pd.trimmed(rel, f.read())
-    refused = [r for r in pd.check_package(files, tracked) if not r.startswith(NOT_OURS)]
+            if rel in wanted or rel in BUILT:
+                with open(os.path.join(site, *rel.split('/')), 'rb') as f:
+                    files[rel] = pd.trimmed(rel, f.read())
+    if pd.BUNDLE in files:  # the help bundle of the carried documents only, as in the delivery archive
+        files[pd.BUNDLE] = pd.docs_bundle({p: d for p, d in files.items() if p.startswith('docs/')})
+    refused = [r for r in pd.check_package({p: d for p, d in files.items() if p not in BUILT}, tracked)
+               if not r.startswith(NOT_OURS)]
     refused += [f'{rel} ({why})' for rel in files for why in [forbidden(rel)] if why]
     # a sparse checkout that forgot a carried file would drop it without a word
-    refused += [f'in scope and tracked, but absent from this checkout: {rel}' for rel in sorted(tracked)
-                if rel not in files and in_scope(rel) and pd.listed(rel, named) and not pd.forbidden(rel)]
+    refused += [f'carried, but absent from this checkout or from the built site: {rel}'
+                for rel in sorted(wanted | set(BUILT)) if rel not in files]
     for entry in INCLUDE:
         if not any(rel == entry or (entry.endswith('/') and rel.startswith(entry)) for rel in files):
             refused.append(f'an entry of INCLUDE gives nothing: {entry}')
@@ -254,9 +285,11 @@ def options(args):
 
 def main(argv):
     if not argv:
-        fail('usage: stage <out> | check-dir <dir> | check-zip <file> | check-list | check-conf')
+        fail('usage: sparse | stage <out> | check-dir <dir> | check-zip <file> | check-list | check-conf')
     cmd, (rest, web_root, manifest, allow, strip) = argv[0], options(argv[1:])
-    if cmd == 'stage' and len(rest) == 1:
+    if cmd == 'sparse' and not rest:
+        sparse()
+    elif cmd == 'stage' and len(rest) == 1:
         stage(rest[0])
     elif cmd == 'check-dir' and len(rest) == 1:
         if not os.path.isdir(rest[0]):
