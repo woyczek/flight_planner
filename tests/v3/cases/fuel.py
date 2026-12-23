@@ -6485,7 +6485,7 @@ def f228(c):
     from fixtures.procedures import rec as _prec, file as _pfile, pt as _ppt, PROC_CYCLE as _PCY
     star = _prec('KJFK', 'STAR', 'PARCH4', [], [_ppt(1, 'XPA01', 41.2, -72.0), _ppt(2, 'XPA02', 40.9, -73.2)])
     docs.append([f'proc/{_PCY}/KJFK.json', _pfile('KJFK', [star]), 'reference'])
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one the unknown points are not said, the block of the base is the one cause (97fa62c2bc, K2464)
     to_step(c, 1)
     U = f'{FUEL} [data-unres]'
     # the text as « Prendre cette proposition » writes it (routeTake: input then change on the field)
