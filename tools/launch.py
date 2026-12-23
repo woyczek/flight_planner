@@ -1543,7 +1543,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # état de la mise à jour de la flotte et du journal DEFA depuis le site (Paramètres › Maintenance)
         if not self._allowed():
             return self._json({'error': 'refusé'}, 403)
-        return self._json(defa_state())
+        return self._json(defa_state(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('code', ['default'])[0]))      # le code de la compagnie est envoyé par la page
 
     @route('GET', '/__setup/ivao/last-flight', '/__setup/vatsim/last-flight', public='poste')
     def _get_ivao_last_flight(self, path):
@@ -3337,7 +3337,7 @@ def sites_view(code='default'):
     except OSError:
         mods = {}
     return {'fixed': CSP_CONNECT, 'config': config_sites(), 'user': user_sites(), 'modules': mods, 'pages': {k: list(v) for k, v in cspmod.PAGES.items()}, 'pageNames': dict(cspmod.PAGE_NAMES), 'relay': sorted(NET_HOSTS),
-            **company_site.view(airline_host(code), defa_state(), code)}
+            **company_site.view(airline_host(code), defa_state(code), code)}
 
 
 # ---- V3 frame : transport « lanceur » de la couche de données (frame/store/transport_launcher.js). Le dossier data/ du
@@ -3867,19 +3867,14 @@ DEFA_STATE = os.path.join(ROOT, 'tools', '.defa_site.json')
 DEFA_LOCK = threading.Lock()
 
 
-def defa_state():
-    """{ auto, last (dernière tentative, heure locale ISO), pages: { flotte|log: { at, ok, message } }, confirmed_host ({ code : l'hôte que le geste de ce poste a confirmé pour cette compagnie } : company_site.gate) }."""
-    s = _read_json(DEFA_STATE)
-    return {'auto': s.get('auto', True), 'last': str(s.get('last') or ''), 'pages': s.get('pages') or {}, 'confirmed_host': company_site.confirmed(s)}
+def defa_state(code='default'):
+    """{ auto, last (dernière tentative de CETTE compagnie, heure locale ISO), pages: { flotte|log: { at, ok, message } }, confirmed_host ({ code : l'hôte que le geste de ce poste a confirmé pour cette compagnie } : company_site.gate), company, host } : un enregistrement PAR compagnie, qui dit sa compagnie et son hôte ; celui d'une autre compagnie ou d'un hôte passé, ou un ancien sans compagnie, se lit comme absent (company_site.state)."""
+    return company_site.state(_read_json(DEFA_STATE), code, airline_host(code), DATA)
 
 
 def _defa_save(s):
     """Écrit l'état de la récupération du site DEFA ; erreur d'écriture ignorée."""
-    try:
-        with open(DEFA_STATE, 'w', encoding='utf-8') as f:
-            json.dump(s, f, ensure_ascii=False, indent=1)
-    except OSError:
-        pass
+    company_site.save(DEFA_STATE, s)      # le fichier tel qu'il est (anciens enregistrements, autres compagnies) avec la vue de cette compagnie : company_site.merged
 
 
 def defa_set_auto(on):
@@ -3895,8 +3890,8 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
     et qu'aucune tentative n'a eu lieu aujourd'hui (échec compris) ; une passe à la fois. pages : adresses réglées par la
     page ({ flotte, log } : site de la compagnie, RepositoryNav.vaUrl) ; adresse vide : page non importée (compagnie sans
     site réglé : jamais la flotte d'une autre) ; sans pages (page ancienne) : adresses par défaut de DEFA_SITE. Dans tous les cas l'hôte lu doit être CELUI du réglage du lanceur
-    (airline_host : data/airline/settings.json, site) : sinon, ou sans réglage, refus fermé (denied, invalid) et aucun appel ; une lecture d'office (auto) ne lit que l'hôte confirmé par un geste de ce poste (force), sinon denied + why (company_site.gate)."""
-    s = defa_state()
+    (airline_host : data/airline/settings.json, site) : sinon, ou sans réglage, refus fermé (denied, invalid) et aucun appel ; `note: 'reread'` (une fois, dans la réponse de la lecture qui l'a faite) : un fichier ancien ou d'une autre compagnie a été refait, l'ancien gardé à côté ; une lecture d'office (auto) ne lit que l'hôte confirmé par un geste de ce poste (force), sinon denied + why (company_site.gate)."""
+    s = defa_state(code)
     if auto and not force and (not s['auto'] or s['last'][:10] == datetime.date.today().isoformat()):
         return {**s, 'skipped': True}
     if not has_data():
@@ -3925,7 +3920,8 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
                 with tempfile.NamedTemporaryFile(delete=False, suffix='.html') as f:
                     f.write(raw)
                     tmp = f.name
-                p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out)],
+                s['note'] = company_site.keep(os.path.join(DATA, 'references', out), code, airline_host(code), s['alone']) or s.get('note', '')      # l'ancien fichier de la seule compagnie est adopté (marque posée) ; tout autre est mis de côté avant d'être refait, et la page le dit une fois (note : 'reread')
+                p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out), '--company=' + code, '--host=' + airline_host(code)],
                                    cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
                 r.update(ok=p.returncode == 0, message=_out((p.stdout + p.stderr).strip(), 'defa_refresh')[-600:])
@@ -3939,24 +3935,25 @@ def defa_refresh(force=False, auto=False, pages=None, code='default'):
                         pass
             s['pages'][page] = r
         # types d'aéronefs inconnus de la base (flotte, journal, appareils individuels) : une passe sur ces seuls codes
-        s['types'] = defa_types_pass()
+        s['types'] = defa_types_pass(code)
         _defa_save(s)
         return {**s, 'ran': True}
     finally:
         DEFA_LOCK.release()
 
 
-def _data_rows(name, key):
-    """Lignes d'un fichier de données de data/references/ (format AircraftDB/datafile.py : « let data = {…}; »)."""
+def _data_rows(name, key, code=None):
+    """Lignes d'un fichier de données de data/references/ (format AircraftDB/datafile.py : « let data = {…}; ») ; `code` : celui de la compagnie, le fichier doit dire qu'il vient d'elle et de son hôte, sinon aucune ligne."""
     try:
         with open(os.path.join(DATA, 'references', name), encoding='utf-8') as f:
-            m = re.search(r'let data = (\{.*?\n\});', f.read(), re.S)
-        return (json.loads(m.group(1)) if m else {}).get(key) or []
+            text = f.read()
+        m = re.search(r'let data = (\{.*?\n\});', text, re.S)
+        return (json.loads(m.group(1)) if m and company_site.owned(text, code, airline_host(code or '')) else {}).get(key) or []
     except (OSError, ValueError, AttributeError):
         return []
 
 
-def unknown_types():
+def unknown_types(code='default'):
     """Types OACI de la flotte, du journal (référence) et des appareils individuels absents de la base des types
     (AircraftDB/aircraft_db.js, alias compris) ; tous si la base manque."""
     try:
@@ -3967,18 +3964,18 @@ def unknown_types():
         db = {}
     aliases = db.get('__aliases') or {}
     codes = set()
-    for name, key in (('aircraft_fleet.js', 'rows'), ('defa_reference.js', 'aircraft'), ('aircraft_personal.js', 'rows')):
-        for r in _data_rows(name, key):
+    for name, key, who in (('aircraft_fleet.js', 'rows', code), ('defa_reference.js', 'aircraft', code), ('aircraft_personal.js', 'rows', None)):
+        for r in _data_rows(name, key, who):
             c = str((r or {}).get('type') or '').upper().strip()
             if re.fullmatch('[A-Z0-9]{2,4}', c):
                 codes.add(c)
     return sorted(c for c in codes if c not in db and aliases.get(c, c) not in db)
 
 
-def defa_types_pass():
+def defa_types_pass(code='default'):
     """Après la mise à jour depuis le site : passe de la base des types sur les codes inconnus (au plus 200), si aucune
     passe ne tourne ; { codes, started }."""
-    codes = unknown_types()[:200]
+    codes = unknown_types(code)[:200]
     return {'codes': codes, 'started': bool(codes) and aircraft_start(codes)}
 
 

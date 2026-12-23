@@ -64,8 +64,12 @@ def read_log(path):
     return out
 
 
+COMPANY, HOST = datafile.stamp_args(sys.argv)      # --company= --host= : le lanceur dit pour quelle compagnie et quel hôte il lit (à la main : aucun, pas de garde)
+
+
 def current():
-    if not TARGET.exists():
+    """Le fichier tel qu'il est, quand on peut bâtir dessus : celui d'une autre compagnie, ou un ancien qui n'en dit aucune, se lit comme absent (le lanceur l'a mis de côté, `.kept`)."""
+    if not TARGET.exists() or not datafile.mine(TARGET.read_text(encoding='utf-8'), COMPANY, HOST):
         return {'pilots': [], 'aircraft': []}
     body = re.search(r'let data = (\{.*?\n\});', TARGET.read_text(encoding='utf-8'), flags=re.S).group(1)
     return json.loads(body)
@@ -110,7 +114,8 @@ def main():
     print(f"{len(flights)} vols lus ; {len(data['pilots'])} pilotes ; {len(data['aircraft'])} appareils")
     if '--dry-run' in sys.argv:
         return 0
-    text = datafile.render(COMMENT, data, OVERRIDE, 'window.DEFA_REFERENCE = { META, pilots: data.pilots, aircraft: data.aircraft, file: fileData };')
+    text = datafile.render(COMMENT, data, OVERRIDE, 'window.DEFA_REFERENCE = { META, pilots: data.pilots, aircraft: data.aircraft, file: fileData };',
+                           stamp=datafile.stamp(COMPANY, HOST, TARGET.read_text(encoding='utf-8') if TARGET.exists() else ''))
     TARGET.write_text(text, encoding='utf-8', newline='\n')
     print('écrit', TARGET.relative_to(ROOT) if TARGET.is_relative_to(ROOT) else TARGET)
     return 0

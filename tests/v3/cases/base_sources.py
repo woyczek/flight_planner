@@ -7930,7 +7930,7 @@ def _company_world(td, site, routes):
     CS.OPENER = lambda host: with_transport(CS._opener(host))
     L.outbound.urlopen = lambda req, timeout=None, absent_ok=False: with_transport(L.outbound.opener()).open(req, timeout=timeout)
     L.DATA, L.DEFA_STATE = data, os.path.join(td, 'defa_state.json')
-    L.defa_types_pass = lambda: {'codes': [], 'started': False}
+    L.defa_types_pass = lambda *a: {'codes': [], 'started': False}
     L.say = lambda msg='': world['console'].append(str(msg))
     tempfile.tempdir = world['tmp']
 
@@ -7957,6 +7957,8 @@ def _company_new_day(L):
     """Forget the attempt of today (the reading of its own accord is once a day: the case asks twice)."""
     s = _company_state(L)
     s['last'] = ''
+    for rec in (s.get('companies') or {}).values():      # the attempt of the day is one PER COMPANY (the record of each says its company and its host)
+        rec['last'] = ''
     Path(L.DEFA_STATE).write_text(json.dumps(s), encoding='utf-8')
 
 
@@ -8104,7 +8106,7 @@ def k2674(c):
             _company_new_day(L)
             w['opens'].clear()
             a_, opens_a = read(auto=True, code='aa', pages=pg('a')), len(w['opens'])
-            _company_new_day(L)      # the attempt of the day is one for the whole launcher (not per company): asked again here
+            _company_new_day(L)      # the attempt of the day is one per company: the other is asked again here too
             b_ = read(auto=True, code='bb', pages=pg('c'))
             seen['own accord'] = (a_.get('ok'), opens_a, b_.get('code'), b_.get('why'), b_.get('host'), len(w['opens']))
             _company_new_day(L)
@@ -8436,7 +8438,7 @@ def k2849(c):
             seen['after'] = (_company_file(L, 'aa'), _company_confirmed(L, 'aa'), (_company_state(L).get('confirmed_host') or {}).get('aa', 'absent'), g('log', '-1', '--format=%an|%ae'), g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), L.airline_host('aa'))
             seen['others'] = (_company_file(L) == def0, _company_confirmed(L, 'default'), _company_file(L, 'bb') == bb0, _company_confirmed(L, 'bb'), L.airline_host('bb'), L.airline_host())
             st = _company_state(L)
-            seen['kept'] = ((st['last'], st['pages'], st['auto']) == (state0['last'], state0['pages'], state0['auto']), files() == files0)
+            seen['kept'] = ((st.get('companies'), st.get('auto')) == (state0.get('companies'), state0.get('auto')), files() == files0)      # the attempt and the pages are ONE RECORD PER COMPANY (`companies`): the removal leaves them as they are
             # no read is made for the old host any more: by a gesture, of its own accord, by the page of the old host, by the page of another host
             _company_new_day(L)
             gest = read(force=True, code='aa', pages=pa)
@@ -8496,3 +8498,412 @@ def k2849(c):
              '`null`, an absent field, a number, `false`, a list, http, a bare word, https with no host: refused as before; and the removal is held to the SAME controls (author, `auto`, code, no folder): refused, nothing written, nothing committed, nothing erased', what='refused')
         c.eq(seen['batch'], ((409, True, False), (400, 'invalid'), (200, {'name': 'Invented A', 'colour': '#654321'})), 'the guards of the batch are unchanged: a batch sent with the head from before the removal is a conflict (409, nothing written); a batch that puts the field back is refused (400); another field passes', what='batch guards')
         c.eq(seen['merge'], ((200, {'ok': True, 'host': '', 'warning': 'merge-pending'}), True, 'M airline/bb/settings.json', False, '', ''), 'a merge waiting in data/: the setting is written without the field, NO commit, the host erased, and the answer carries the closed code `warning`', what='merge pending')
+
+
+# ---- the site of the company: the state and the files of the reader say WHOSE they are (the guard; the folder per company comes after) ----
+
+def _company_get(L, name, query):
+    """The REAL GET route of the launcher called with a fake request: the answer."""
+    class Fake:
+        path = '/__setup/x?' + query
+
+        def _allowed(self):
+            return True
+
+        def _json(self, out, code=200):
+            self.out = (code, out)
+    f = Fake()
+    getattr(L.Setup, name)(f, '/__setup/x')
+    return f.out[1]
+
+
+def _guard_ask(fn, *a):
+    """The answer of a function that should take the code of the company; a launcher that takes none (the state and the files are one for the whole launcher) answers the same for every company."""
+    try:
+        return fn(*a)
+    except TypeError:
+        return fn()
+
+
+def _guard_page(kind, reg):
+    """An invented page of the site (the fleet or the flight log), one aircraft."""
+    if kind == 'log':
+        return f'<table><tr><td>2026-01-02</td><td>1:00</td><td>ABC</td><td>CALL1</td><td>{reg}</td><td>ZZQ1</td><td>LFPG</td><td>LFPO</td><td>x</td></tr></table>'.encode()
+    return f'<h2>ALAT</h2><table><tr><td>ZZQ1</td><td>{reg}</td><td>-</td><td>-</td><td>CALL1</td><td>LFPG</td><td>LFPG</td><td>10</td><td>Oui</td></tr></table>'.encode()
+
+
+def _guard_meta(path):
+    """The META of a produced file ({} when there is none), the registrations it holds."""
+    text = Path(path).read_text(encoding='utf-8') if Path(path).exists() else ''
+    m = re.search(r'const META = (\{[^\n]*\});', text)
+    return (json.loads(m.group(1)) if m else {}), re.findall(r'"registration":"([^"]+)"', text)
+
+
+def _guard_world(td, sites):
+    """The world of `_company_world` with two companies (aa on a.example.org, bb on b.example.org), a site that answers one invented aircraft per company, and the REAL scripts that produce the files (a local
+    child, no network: the page they read is the invented one). Returns (L, CS, world, reads) with `reads` the command lines of the children."""
+    def routes(url, answer):
+        who = 'FAAAA' if '//a.example.org' in url else 'FBBBB'
+        return answer(body=_guard_page('log' if 'log_vols' in url else 'fleet', who))
+    L, CS, w = _company_world(td, None, routes)
+    for code, host in sites.items():
+        _company_set(L, f'https://{host}/', code)
+    cmds = []
+
+    def run(cmd, **kw):
+        cmds.append(cmd)
+        return subprocess.run(cmd, **kw)
+    L.subprocess = types.SimpleNamespace(run=run, SubprocessError=subprocess.SubprocessError, PIPE=subprocess.PIPE)
+    return L, CS, w, cmds
+
+
+GUARD_SITES = {'aa': 'a.example.org', 'bb': 'b.example.org'}
+GUARD_PAGES = lambda h: {'flotte': f'https://{h}/flotte.php', 'log': f'https://{h}/log_vols.php'}
+
+
+@case('K2807', 'The site of the company: the state of the reader and the files it produces SAY whose they are (the company code and the confirmed host) — the files that are read for the company `aa` are read as ABSENT for `bb` (« jamais ») and the daily attempt of `aa` does not stop the reading of `bb`; an old state or file with no company is read as absent and never erased',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026: the guard first (the state and the produced files say which company and which host they come from; another company reads as the same state as no record); nothing is erased, the next reading REMAKES the files (28 Oct rule: compiled files are never purged); the folder per company comes after')
+def k2807(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds = _guard_world(td, GUARD_SITES)
+        ref = Path(L.DATA, 'references')
+        fleet, log = ref / 'aircraft_fleet.js', ref / 'defa_reference.js'
+        read = lambda **k: L.defa_refresh(pages=GUARD_PAGES(GUARD_SITES[k['code']]), **k)
+        try:
+            read(force=True, code='aa')
+            seen['aa files'] = [[_guard_meta(p)[0].get('company'), _guard_meta(p)[0].get('host')] for p in (fleet, log)]
+            seen['aa rows'] = _guard_meta(fleet)[1]
+            seen['aa record'] = (_company_state(L).get('companies') or {}).get('aa', {}).get('company')
+            seen['children'] = [[a for a in cmd if a.startswith('--company=') or a.startswith('--host=')] for cmd in cmds]
+            seen['bb state'] = [(lambda s: (s.get('last'), s.get('pages')))(_guard_ask(L.defa_state, 'bb'))]
+            seen['bb types'] = [t for t in _guard_ask(L.unknown_types, 'bb') if t == 'ZZQ1']
+            seen['aa types'] = [t for t in _guard_ask(L.unknown_types, 'aa') if t == 'ZZQ1']
+            read(force=True, code='bb')
+            seen['bb rows'] = _guard_meta(fleet)[1]
+            seen['bb files'] = [[_guard_meta(p)[0].get('company'), _guard_meta(p)[0].get('host')] for p in (fleet, log)]
+            seen['kept'] = (_guard_meta(str(fleet) + '.aa.kept')[1], _guard_meta(str(fleet) + '.aa.kept')[0].get('company'))
+            _company_new_day(L)
+            w['opens'].clear()
+            a_ = read(auto=True, code='aa')
+            seen['aa again'] = (a_.get('ran'), len(w['opens']))
+            b_ = read(auto=True, code='bb')      # `aa` was attempted today, `bb` was not: the attempt of the day is one per company
+            seen['bb after aa'] = (b_.get('ran'), b_.get('skipped'), len(w['opens']), [o for o in w['opens'] if '//a.example.org' not in o and '//b.example.org' not in o])
+            seen['bb rows after'] = _guard_meta(fleet)[1]
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['aa files'], [['aa', 'a.example.org']] * 2, 'the files produced for `aa` carry the company and the host they were read from (the META of the fleet and of the reference)', what='aa files')
+    c.eq((seen['aa rows'], seen['aa record']), (['F-AAAA'], 'aa'), 'the state records the attempt under the company `aa`, and the fleet holds what the page of `aa` said', what='aa record')
+    c.eq(seen['children'], [['--company=aa', '--host=a.example.org']] * 2, 'the launcher tells each child which company and which host it reads for', what='child')
+    c.eq(seen['bb state'], [('', {})], 'asked for `bb`, the state of the reading of `aa` (the attempt, the pages) is the state of NO record: « jamais »', what='bb state')
+    c.eq((seen['aa types'], seen['bb types']), (['ZZQ1'], []), 'the types of the files that were read for `aa` are not looked up for `bb`', what='types')
+    c.eq((seen['bb rows'], seen['bb files']), (['F-BBBB'], [['bb', 'b.example.org']] * 2), 'the reading for `bb` remakes the files for `bb`: the aircraft of `aa` are not merged into the fleet of `bb`', what='bb files')
+    c.eq(seen['kept'], (['F-AAAA'], 'aa'), 'the file of `aa` that the reading for `bb` replaced is set aside, untouched, never erased', what='kept')
+    c.eq((seen['aa again'], seen['bb after aa']), ((True, 2), (True, None, 4, [])), 'the attempt of the day of `aa` does not stop the reading of `bb` (two opens each, the hosts of their own company only)', what='per company')
+    c.eq(seen['bb rows after'], ['F-BBBB'], 'and its fleet is the fleet of `bb` again', what='bb again')
+    # an OLD state and OLD files with no company: read as absent (the reading is not skipped, the types are not looked up), never erased by the guard, remade by the next reading with the old ones set aside
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds = _guard_world(td, GUARD_SITES)
+        sys.path.insert(0, str(ROOT / 'AircraftDB'))
+        try:
+            DF = importlib.import_module('datafile')
+        finally:
+            sys.path.remove(str(ROOT / 'AircraftDB'))
+        old_row = {'operator': 'ALAT', 'type': 'ZZQ9', 'variant': '', 'registration': 'F-OLD1', 'tacticalNumber': '', 'number': '', 'callsigns': [], 'base': '', 'operational': True, 'location': '', 'locationAt': ''}
+        ref = Path(L.DATA, 'references')
+        fleet = ref / 'aircraft_fleet.js'
+        fleet.write_text(DF.render(['an old file'], {'rows': [old_row]}, 'dataOverride:fleet:v1', 'window.DEFA_FLEET = data.rows;'), encoding='utf-8', newline='\n')
+        today = datetime.datetime.now().isoformat(timespec='seconds')
+        old_state = {'auto': True, 'last': today, 'pages': {'flotte': {'at': today, 'ok': True, 'message': 'old record'}}, 'confirmed_host': {'aa': 'a.example.org'}}
+        Path(L.DEFA_STATE).write_text(json.dumps(old_state, indent=1), encoding='utf-8')
+        before = (Path(L.DEFA_STATE).read_bytes(), fleet.read_bytes())
+        try:
+            asked = _guard_ask(L.defa_state, 'aa')
+            via_get = _company_get(L, '_get_defa_site', 'code=aa')
+            L.sites_view('aa')
+            types = [t for t in _guard_ask(L.unknown_types, 'aa') if t == 'ZZQ9']
+            seen['old read'] = ((asked.get('last'), asked.get('pages')), (via_get.get('last'), via_get.get('pages')), types, (Path(L.DEFA_STATE).read_bytes(), fleet.read_bytes()) == before)
+            r = L.defa_refresh(auto=True, code='aa', pages=GUARD_PAGES('a.example.org'))      # « already read today » is the word of an old record that is not the company's: it reads
+            seen['old refresh'] = (r.get('ran'), r.get('skipped'), len(w['opens']), r.get('note'))
+            seen['old remade'] = _guard_meta(fleet)
+            seen['old kept'] = (Path(str(fleet) + '.legacy.kept').read_bytes() == before[1]) if Path(str(fleet) + '.legacy.kept').exists() else None
+            after = _company_state(L)
+            seen['old state kept'] = (after.get('last'), after.get('pages'))
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['old read'], (('', {}), ('', {}), [], True), 'an old state and an old file with no company read as absent for `aa` (the state, the answer of the route, the types) — and reading them writes nothing, the bytes are the same', what='old read')
+    c.eq(seen['old refresh'], (True, None, 2, 'reread'), 'the old record « read today » does not stop the next reading (it reads, two opens)', what='old refresh')
+    c.eq((seen['old remade'][1], seen['old remade'][0].get('company')), (['F-AAAA'], 'aa'), 'the next reading remakes the file for `aa` (the old aircraft are not attributed to it)', what='old remade')
+    c.eq(seen['old kept'], True, 'the old file is set aside byte for byte, never erased', what='old kept')
+    c.eq(seen['old state kept'], (old_state['last'], old_state['pages']), 'the old attempt and the old pages stay in the file of the state (no company: never read, never erased)', what='old state kept')
+
+
+@case('K2808', 'The site of the company: the routes that tell the state (GET /__setup/defa-site?code=) and the sites (GET /__setup/sites?code=) show for `bb` nothing of the reading of `aa` — no attempt, no page, no message, no host that `aa` confirmed',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026: the state of a company is shown to that company only; another company reads as « jamais » (the state of no record)')
+def k2808(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds = _guard_world(td, GUARD_SITES)
+        try:
+            L.defa_refresh(force=True, code='aa', pages=GUARD_PAGES('a.example.org'))
+            aa = _company_get(L, '_get_defa_site', 'code=aa')
+            bb = _company_get(L, '_get_defa_site', 'code=bb')
+            sites = _company_get(L, '_get_sites', 'code=bb')
+            seen['aa'] = (bool(aa.get('last')), sorted(aa.get('pages') or {}))
+            seen['bb'] = (bb.get('last'), bb.get('pages'))
+            seen['bb leaks'] = [k for k in ('a.example.org', 'F-AAAA', 'invented record') if k in json.dumps([bb, sites])]
+            seen['sites'] = (sites['company']['host'], sites['company']['confirmed'])
+            seen['code echo'] = [_company_get(L, '_get_defa_site', 'code=' + q).get('company') for q in ('x' * 3000 + '<b>', 'perso', 'AA_b', 'bb')]
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['aa'], (True, ['flotte', 'log']), 'the state asked for `aa` shows its attempt and its two pages (the control)', what='aa')
+    c.eq(seen['bb'], ('', {}), 'the state asked for `bb` shows no attempt and no page: the reading of `aa` is no record of `bb`', what='bb')
+    c.eq(seen['bb leaks'], [], 'nothing of `aa` (its host, its aircraft, the message of its reading) is in the answers for `bb`', what='leaks')
+    c.eq(seen['code echo'], ['', '', '', 'bb'], 'the answer says the company only when it is a code that the launcher accepts (never the string of the page, of any length, back)', what='code echo')
+    c.eq(seen['sites'], ('b.example.org', False), 'the list of the sites names the site of `bb`, not confirmed by a gesture of `bb` (the gesture of `aa` confirms nothing for it)', what='sites')
+
+
+def _kept_text(company, n, host=None):
+    """A produced file of `company` (its stamp in the META), `n` makes its content differ."""
+    return ('(() => {\n  \'use strict\';\n  const META = ' + json.dumps({'updatedAt': f'2026-01-01T00:00:{n:02d}.000Z', 'company': company, 'host': host or company + '.example.org'}, separators=(',', ':')) + ';\n  let data = {"rows": [' + str(n) + ']};\n})();\n').encode('utf-8')
+
+
+@case('K2809', 'The site of the company: a file that a reading would set aside (`.kept`) is never followed through a link — a link or a thing that is not a plain file at the source, or a link at the destination, refuses the reading of the page (the file in place keeps its bytes, no child, no copy), and the plain case still copies, without a temporary file left',
+      'K', static=True, tags=('launcher',),
+      rule='Security, 23 Dec 2026 (C1 of the review of 15b821be96): data/references/ is a folder of the data repository that any pilot can fill; the copy follows no link, in or out, and leaves no temporary file')
+def k2809(c):
+    seen = {}
+    legacy = b'(() => {\n  \'use strict\';\n  const META = {"updatedAt":"2026-01-01T00:00:00.000Z"};\n  let data = {"rows": []};\n})();\n'
+    real = os.path.islink
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds = _guard_world(td, GUARD_SITES)
+        fleet = Path(L.DATA, 'references', 'aircraft_fleet.js')
+        read = lambda: L.defa_refresh(force=True, code='aa', pages={'flotte': 'https://a.example.org/flotte.php', 'log': ''})['pages']['flotte']
+        children = lambda: [cmd for cmd in cmds if any('update_fleet.py' in str(a) for a in cmd)]
+
+        def plant(*names):
+            """Stand in for a link by name where the system cannot make one (Windows without the right: WinError 1314 would make the case pass without testing)."""
+            os.path.islink = lambda p: os.path.basename(str(p)) in names or real(p)
+        try:
+            for label, names in (('dest link', ('aircraft_fleet.js.legacy.kept',)), ('source link', ('aircraft_fleet.js',))):
+                fleet.write_bytes(legacy)
+                plant(*names)
+                r = read()
+                os.path.islink = real
+                seen[label] = (r.get('ok'), r.get('code') in L.FAULTS and r.get('message') == L.FAULTS[r.get('code')], fleet.read_bytes() == legacy, len(children()), sorted(os.listdir(fleet.parent)))
+            fleet.unlink()
+            fleet.mkdir()
+            r = read()
+            seen['not a file'] = (r.get('ok'), fleet.is_dir(), len(children()))
+            fleet.rmdir()
+            fleet.write_bytes(legacy)
+            r = read()
+            seen['plain'] = (r.get('ok'), Path(str(fleet) + '.legacy.kept').read_bytes() == legacy, len(children()), [n for n in os.listdir(fleet.parent) if '.part' in n or n.endswith('.tmp')])
+        finally:
+            os.path.islink = real
+            _company_restore(L, CS, w)
+    for k in ('dest link', 'source link'):
+        c.eq(seen[k][:4], (False, True, True, 0), f'{k}: the reading of the page is refused closed with a code and its constant sentence, the file in place keeps its bytes, no child ran', what=k)
+    c.eq(seen['dest link'][4], ['aircraft_fleet.js'], 'a link at the destination: nothing is copied, no temporary file is left', what='dest left')
+    c.eq(seen['not a file'], (False, True, 0), 'a directory where the file should be: refused, left as it is, no child', what='not a file')
+    c.eq(seen['plain'], (True, True, 1, []), 'the control: an old plain file is copied byte for byte, the page is read, no temporary file is left', what='plain')
+
+
+@case('K2842', 'The site of the company: the copies set aside (`references/*.kept`) are not carried by the synchronisation — a pass of data_sync.run on a throwaway repository, with or without the gesture, commits and sends the pool and neither commits nor pushes anything under references/ (it only lists it among the changes outside the pool)',
+      'K', static=True, tags=('launcher',),
+      rule='Security, 23 Dec 2026 (C3 of the review of 15b821be96): data_sync commits only the paths of its POOL (`git add -A` of those paths); references/ is not in it, so a `.kept` stays on the workstation')
+def k2842(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-kept-'))
+    names = ('aircraft_fleet.js.aa.kept', 'aircraft_fleet.js.legacy.2.kept', 'defa_reference.js.bb.kept')
+    try:
+        remote, a = str(tmp / 'remote.git'), str(tmp / 'A')
+        sh = lambda *args, cwd=str(tmp): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+        sh('init', '--bare', '-b', 'main', remote)
+        sh('clone', '-q', remote, a)
+        sh('config', 'user.name', 'essai', cwd=a)
+        sh('config', 'user.email', 'essai@example.invalid', cwd=a)
+        pool = Path(a, 'disponibilites', 'AAA', '2026-W44.json')
+        pool.parent.mkdir(parents=True)
+        pool.write_text(json.dumps({'updated_at': '2026-10-29T10:00:00Z', 'dispos': {'lun': 'x'}}), encoding='utf-8')
+        refs = Path(a, 'references')
+        refs.mkdir()
+        for name in names:
+            (refs / name).write_bytes(_kept_text('aa', 1))
+        before = sorted(DS.outside_changes(a))
+        r1 = DS.run(a, 'AAA')
+        pool.write_text(json.dumps({'updated_at': '2026-10-30T10:00:00Z', 'dispos': {'lun': 'y'}}), encoding='utf-8')
+        r2 = DS.run(a, 'AAA', '', True, None, False)
+        tracked = sh('ls-files', cwd=a).split()
+        sent = sh('ls-tree', '-r', '--name-only', 'main', cwd=remote).split()
+        after = sorted(DS.outside_changes(a))
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq((r1.get('ok'), r2.get('ok')), (True, True), 'the passes (without and with the gesture) are made', what='passes')
+    c.eq((sent, [t for t in tracked if t.startswith('references')]), (['disponibilites/AAA/2026-W44.json'], []), 'the pool is sent, nothing under references/ is committed or pushed', what='carried')
+    c.eq((before, after), ([f'references/{n}' for n in sorted(names)],) * 2, 'the copies stay on the workstation, listed among the changes outside the pool (which the synchronisation ignores)', what='outside')
+
+
+@case('K2843', 'The site of the company: the copies set aside are never overwritten — a different content goes to the next name (`<file>.<company>.<n>.kept`), an identical one creates nothing, the tenth different copy is refused (OSError: the reading replaces nothing); the state of the reading, saved by several at once, keeps every record and leaves no temporary file',
+      'K', static=True, tags=('launcher',),
+      rule='Security, 23 Dec 2026 (C2 and r2 of the review of 15b821be96): « rien n\'est effacé » holds for a second switch of company (aa, bb, aa, bb); .defa_site.json is read and written again by several requests')
+def k2843(c):
+    import threading
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    CS = importlib.import_module('company_site')
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        f = Path(td, 'aircraft_fleet.js')
+        names = lambda: sorted(n for n in os.listdir(td) if n != 'aircraft_fleet.js')
+        f.write_bytes(_kept_text('bb', 1))
+        CS.keep(str(f), 'aa', 'a.example.org')
+        f.write_bytes(_kept_text('bb', 2))
+        CS.keep(str(f), 'aa', 'a.example.org')
+        seen['two'] = (names(), Path(td, 'aircraft_fleet.js.bb.kept').read_bytes() == _kept_text('bb', 1) and Path(td, 'aircraft_fleet.js.bb.2.kept').read_bytes() == _kept_text('bb', 2))
+        CS.keep(str(f), 'aa', 'a.example.org')      # the same content again
+        seen['same'] = names()
+        f.write_bytes(_kept_text('aa', 3, 'a.example.org'))
+        CS.keep(str(f), 'aa', 'a.example.org')      # the company's own file: left alone
+        seen['own'] = names()
+        for n in range(3, 10):
+            f.write_bytes(_kept_text('bb', n))
+            CS.keep(str(f), 'aa', 'a.example.org')
+        seen['nine'] = len(names())
+        f.write_bytes(_kept_text('bb', 10))
+        try:
+            CS.keep(str(f), 'aa', 'a.example.org')
+            seen['tenth'] = 'copied'
+        except OSError:
+            seen['tenth'] = 'refused'
+        seen['after tenth'] = (len(names()), f.read_bytes() == _kept_text('bb', 10), [n for n in names() if '.part' in n])
+    c.eq(seen['two'], (['aircraft_fleet.js.bb.2.kept', 'aircraft_fleet.js.bb.kept'], True), 'a different content is set aside under the next name; both copies are kept, the first untouched (aa, bb, aa, bb loses nothing)', what='two copies')
+    c.eq((seen['same'], seen['own']), (['aircraft_fleet.js.bb.2.kept', 'aircraft_fleet.js.bb.kept'],) * 2, 'an identical content creates nothing, the file of the company itself is left alone', what='same and own')
+    c.eq((seen['nine'], seen['tenth'], seen['after tenth']), (9, 'refused', (9, True, [])), 'nine copies at most: the tenth is refused (OSError, the reading replaces nothing), nothing is erased, no temporary file is left', what='bound')
+    # the state of the reading is read and written again by the verbs and the passes at once: no record is lost, no half file is read
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        codes = [f'c{n:02d}' for n in range(40)]
+        errors = []
+
+        def save(code):
+            try:
+                L._defa_save({'auto': True, 'last': '2026-12-23T10:00:00', 'pages': {'flotte': {'ok': True}}, 'confirmed_host': {code: f'{code}.example.org'}, 'company': code, 'host': f'{code}.example.org'})
+            except Exception as e:
+                errors.append(repr(e))
+        try:
+            ts = [threading.Thread(target=save, args=(k,)) for k in codes]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+            doc = _company_state(L)
+            seen['threads'] = (errors, sorted(doc.get('companies') or {}) == codes, sorted(doc.get('confirmed_host') or {}) == codes, [n for n in os.listdir(td) if n.endswith(('.tmp', '.part'))])
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['threads'], ([], True, True, []), 'forty saves at once keep the forty records and the forty confirmations, leave no temporary file', what='saves at once')
+
+
+def _legacy_world(td, sites, rows=None, stamp=None, state=None, kept=None):
+    """A guard world (see `_guard_world`) with an OLD fleet file (no stamp unless `stamp`) and an OLD state (no company), what a workstation holds before the companies: the aircraft of the page (F-AAAA, its place and the date since which it is there) and one added by hand (F-HAND)."""
+    L, CS, w, cmds = _guard_world(td, sites)
+    sys.path.insert(0, str(ROOT / 'AircraftDB'))
+    try:
+        DF = importlib.import_module('datafile')
+    finally:
+        sys.path.remove(str(ROOT / 'AircraftDB'))
+    row = lambda reg, at: {'operator': 'ALAT', 'type': 'ZZQ1', 'variant': '', 'registration': reg, 'tacticalNumber': '', 'number': '', 'callsigns': ['CALL1'], 'base': 'LFPG', 'operational': True, 'location': 'LFPG', 'locationAt': at}
+    fleet = Path(L.DATA, 'references', 'aircraft_fleet.js')
+    fleet.write_text(DF.render(['an old file'], {'rows': rows or [row('F-AAAA', '2020-01-01T00:00:00Z'), row('F-HAND', '2021-02-02T00:00:00Z')]}, 'dataOverride:fleet:v1', 'window.DEFA_FLEET = data.rows; window.DEFA_FLEET_META = META;',
+                                '2026-01-01T00:00:00.000Z', stamp), encoding='utf-8', newline='\n')
+    today = datetime.datetime.now().isoformat(timespec='seconds')
+    old_state = state or {'auto': True, 'last': today, 'pages': {'flotte': {'at': today, 'url': 'https://a.example.org/flotte.php', 'ok': True, 'message': 'old record'}}, 'confirmed_host': {'aa': 'a.example.org'}}
+    Path(L.DEFA_STATE).write_text(json.dumps(old_state, indent=1), encoding='utf-8')
+    for name in kept or ():
+        Path(L.DATA, 'references', name).write_bytes(b'x')
+    return L, CS, w, cmds, fleet, fleet.read_bytes(), old_state
+
+
+ONE_SITE = {'aa': 'a.example.org'}
+ADOPT_PAGES = {'flotte': 'https://a.example.org/flotte.php', 'log': ''}
+
+
+@case('K2844', 'The site of the company, the FIRST reading with an old file and an old state (no company), ONE company set on the workstation and nothing that says another: the old file and the old state are ADOPTED — the mark is put and nothing else changes (the lines, the dates « emplacement depuis », the attempt of the day, the pages), no copy set aside, no note',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026 (via the relay): adopt on a FACT READ, not on a guess; the adoption puts the mark and changes nothing else')
+def k2844(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds, fleet, legacy, old_state = _legacy_world(td, ONE_SITE)
+        before = Path(L.DEFA_STATE).read_bytes()
+        try:
+            st = L.defa_state('aa')
+            seen['state view'] = (st.get('last') == old_state['last'], sorted(st.get('pages')), st.get('alone'), Path(L.DEFA_STATE).read_bytes() == before)
+            auto = L.defa_refresh(auto=True, code='aa', pages=ADOPT_PAGES)      # « read today » is the word of the old state, adopted: nothing is read
+            seen['auto'] = (auto.get('skipped'), len(w['opens']))
+            seen['unit'] = (CS.keep(str(fleet), 'aa', 'a.example.org', True), fleet.read_text(encoding='utf-8'))
+            expected = re.sub(r'const META = \{"updatedAt":"2026-01-01T00:00:00.000Z"\};', 'const META = {"updatedAt":"2026-01-01T00:00:00.000Z","company":"aa","host":"a.example.org"};', legacy.decode('utf-8'))
+            seen['unit ok'] = seen['unit'][1] == expected and expected != legacy.decode('utf-8')
+            r = L.defa_refresh(force=True, code='aa', pages=ADOPT_PAGES)
+            meta, regs = _guard_meta(fleet)
+            seen['read'] = (r.get('ran'), r.get('note', ''), regs, meta.get('company'), 'locationAt":"2020-01-01T00:00:00Z"' in fleet.read_text(encoding='utf-8'), 'locationAt":"2021-02-02T00:00:00Z"' in fleet.read_text(encoding='utf-8'), [n for n in os.listdir(fleet.parent) if n.endswith('.kept')])
+            seen['record'] = (_company_state(L).get('companies') or {}).get('aa', {}).get('company')
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['state view'], (True, ['flotte'], True, True), 'the old attempt and the old pages are the company\'s (adopted on the fact that it is alone), and reading them writes nothing', what='state view')
+    c.eq(seen['auto'], (True, 0), 'a reading of its own accord the same day is skipped (the old attempt counts), nothing is opened', what='auto')
+    c.ok(seen['unit'][0] == '' and seen['unit ok'], seen['unit'][1][:200], 'the adoption puts the mark in the META of the old file and changes nothing else (byte for byte)')
+    c.eq(seen['read'], (True, '', ['F-AAAA', 'F-HAND'], 'aa', True, True, []), 'the reading that follows keeps the lines (the one added by hand too) and the dates since which an aircraft is where it is, sets nothing aside, says no note', what='read')
+    c.eq(seen['record'], 'aa', 'the state now holds the record of the company with its mark', what='record')
+
+
+@case('K2845', 'The site of the company, the FIRST reading with an old file and an old state when SEVERAL companies are set: they are read again — the old file is set aside (`.legacy.kept`, byte for byte), the old state stays in the file, and the reading says it ONCE (`note: reread`, a closed code, never a path), not at the next reading',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026 (via the relay): in every case but one company, the old is kept aside and the reading says so once')
+def k2845(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w, cmds, fleet, legacy, old_state = _legacy_world(td, GUARD_SITES)
+        try:
+            st = L.defa_state('aa')
+            seen['state'] = (st.get('last'), st.get('pages'), st.get('alone'))
+            first = L.defa_refresh(force=True, code='aa', pages=ADOPT_PAGES)
+            kept = Path(str(fleet) + '.legacy.kept')
+            seen['first'] = (first.get('note'), kept.exists() and kept.read_bytes() == legacy, _guard_meta(fleet)[1], _guard_meta(fleet)[0].get('company'), 'locationAt":"2020-01-01T00:00:00Z"' in fleet.read_text(encoding='utf-8'))
+            seen['text'] = json.dumps(first)
+            second = L.defa_refresh(force=True, code='aa', pages=ADOPT_PAGES)
+            seen['second'] = (second.get('note', ''), sorted(n for n in os.listdir(fleet.parent) if n.endswith('.kept')))
+            after = _company_state(L)
+            seen['old state'] = (after.get('last'), after.get('pages'))
+        finally:
+            _company_restore(L, CS, w)
+    c.eq(seen['state'], ('', {}, False), 'with two companies the old state is no company\'s: « jamais »', what='state')
+    c.eq(seen['first'], ('reread', True, ['F-AAAA'], 'aa', False), 'the old file is read again for the company (the lines of the page only, the dates start again) and the old one is set aside byte for byte', what='first')
+    c.ok(os.path.basename(str(fleet)) not in seen['text'] and 'kept' not in seen['text'] and 'references' not in seen['text'], seen['text'][:200], 'the answer says the closed code, never the path of a file')
+    c.eq(seen['second'], ('', ['aircraft_fleet.js.legacy.kept']), 'the next reading says nothing and sets nothing more aside (the file is the company\'s now)', what='second')
+    c.eq(seen['old state'], (old_state['last'], old_state['pages']), 'the old attempt and the old pages stay in the file of the state, never erased', what='old state')
+
+
+@case('K2846', 'The site of the company, ONE company set but a fact that says it is not the same: the host that the old file keeps is not today\'s, the host that the old state keeps (its confirmed host, the address of its pages) is not today\'s, or a copy set aside by an earlier reading is there — nothing is adopted: the old file is set aside and read again, the note is said once',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026 (via the relay): adopt only when nothing on the workstation says that there was another company or another host')
+def k2846(c):
+    seen = {}
+    old_pages = {'flotte': {'at': '2026-01-01T00:00:00', 'url': 'https://old.example.org/flotte.php', 'ok': True, 'message': 'old record'}}
+    for label, kw in (('file host', {'stamp': {'host': 'old.example.org'}}),
+                      ('confirmed host', {'state': {'auto': True, 'last': '2026-01-01T00:00:00', 'pages': {}, 'confirmed_host': {'aa': 'old.example.org'}}}),
+                      ('page host', {'state': {'auto': True, 'last': '2026-01-01T00:00:00', 'pages': old_pages, 'confirmed_host': {'aa': 'a.example.org'}}}),
+                      ('a copy aside', {'kept': ['defa_reference.js.bb.kept']})):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L, CS, w, cmds, fleet, legacy, old_state = _legacy_world(td, ONE_SITE, **kw)
+            try:
+                st = L.defa_state('aa')
+                r = L.defa_refresh(force=True, code='aa', pages=ADOPT_PAGES)
+                kept = Path(str(fleet) + '.legacy.kept')
+                seen[label] = (st.get('last'), st.get('alone'), r.get('note'), kept.exists() and kept.read_bytes() == legacy, _guard_meta(fleet)[1], 'locationAt":"2020-01-01T00:00:00Z"' in fleet.read_text(encoding='utf-8'))
+            finally:
+                _company_restore(L, CS, w)
+    c.eq(seen, {k: ('', False, 'reread', True, ['F-AAAA'], False) for k in seen}, 'each fact refuses the adoption: the old state is no one\'s, the old file is set aside byte for byte and read again (the dates start again), the note is said', what='no adoption')

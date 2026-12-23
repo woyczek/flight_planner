@@ -60,8 +60,10 @@ for i in range(1, len(parts), 2):
 
 known = {a['registration']: a for a in fleet}
 added = 0
-if os.path.exists(OUT):
-    for old in previous_rows(io.open(OUT, encoding='utf-8').read()):
+COMPANY, HOST = datafile.stamp_args(sys.argv)      # le lanceur dit pour quelle compagnie et quel hôte il lit : le fichier d'une autre compagnie, ou un ancien qui n'en dit aucune, n'est pas un socle
+OLD = io.open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
+if OLD and datafile.mine(OLD, COMPANY, HOST):
+    for old in previous_rows(OLD):
         r = old.get('registration', '')
         if r in known:
             for c in old.get('callsigns', []):
@@ -87,6 +89,7 @@ text = datafile.render(
      "de son dernier changement."],
     {'rows': [{k: a.get(k, '') for k in COLS} for a in fleet]},
     'dataOverride:fleet:v1',
-    "window.DEFA_FLEET = data.rows.map(row => ({ ...row, callsign: (row.callsigns || [])[0] || '' })); window.DEFA_FLEET_META = META; window.DEFA_FLEET_FILE = fileData.rows;")
+    "window.DEFA_FLEET = data.rows.map(row => ({ ...row, callsign: (row.callsigns || [])[0] || '' })); window.DEFA_FLEET_META = META; window.DEFA_FLEET_FILE = fileData.rows;",
+    stamp=datafile.stamp(COMPANY, HOST, OLD))
 io.open(OUT, 'w', encoding='utf-8', newline='\n').write(text)
 print(len(fleet), 'appareils,', added, 'appareils du fichier conservés (absents de la page)')

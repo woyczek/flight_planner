@@ -65,6 +65,13 @@
     ], {
       l: bad.map(([p, r]) => `${t(PAGES[p].name)} — ${last(r)}`).join(' ; ')
     }), 'warn');
+    // `note` (code fermé du lanceur, présent une seule fois, dans la réponse de la lecture qui a refait un fichier) : l'ancien fichier est gardé à côté, sur ce poste ; jamais son chemin
+    if (s.note === 'reread') notify(t([
+      'Flotte et journal relus sur le site de la compagnie. Vos lignes ajoutées à la main sont gardées sur ce poste, à part.',
+      'Fleet and flight log read again from the company’s website. Your hand-added lines are kept on this computer, set apart.',
+      'Flotte und Flugbuch wurden von der Website der Fluggesellschaft neu gelesen. Ihre von Hand hinzugefügten Zeilen bleiben getrennt auf diesem Rechner erhalten.',
+      'Flota y diario releídos desde el sitio de la aerolínea. Sus líneas añadidas a mano se conservan en este equipo, aparte.'
+    ]), 'info');
     if (s.types?.started) notify(tf(['Types d’aéronefs inconnus ({l}) : passe lancée en tâche de fond (OACI, EUROCONTROL).',
       'Unknown aircraft types ({l}): pass started in the background (ICAO, EUROCONTROL).',
       'Unbekannte Luftfahrzeugtypen ({l}): Durchlauf im Hintergrund gestartet (ICAO, EUROCONTROL).',

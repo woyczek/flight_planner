@@ -11,6 +11,9 @@ l'ergonome, 23 déc. 2026) :
   · une lecture d'office (`auto`) ne lit que l'hôte CONFIRMÉ, POUR CE CODE, par un GESTE de ce poste (`force` : « Relire maintenant ») : `confirmed_host` { code : hôte }, gardé
     dans tools/.defa_site.json, hors des données (rien n'est hérité d'une autre compagnie). Le réglage est synchronisé (data/airline/settings.json est dans le dépôt des données) : un réglage empoisonné n'est jamais contacté d'office, puis retenu.
     Le refus n'est pas muet : le code `denied` et un motif fermé `why` (`unset`, `unconfirmed`, `changed`) avec l'hôte du réglage s'il est public ;
+  · l'ÉTAT de la lecture (la tentative du jour, les pages lues : `companies[code]` de tools/.defa_site.json) et les FICHIERS produits (`aircraft_fleet.js`, `defa_reference.js` : `company` et `host` dans leur META) DISENT de quelle
+    compagnie et de quel hôte ils viennent ; ceux d'une autre compagnie, d'un autre hôte, ou d'avant les compagnies se lisent comme absents (« jamais »), sans rien effacer : le fichier qu'une lecture remplace est mis de côté (`.kept`) ; sauf l'ADOPTION : l'ancien fichier et l'ancien état sans marque sont ceux de la compagnie quand elle est seule
+    sur le poste et que rien ne dit le contraire (`alone`), la marque est alors posée et rien d'autre ne change ;
   · https seul, l'hôte exact (net_hosts.host_of : ni identifiant, ni fragment, ni port autre que 443, ni nom internationalisé) ;
   · une adresse locale ou privée est refusée, d'après sa FORME : la boucle locale, le réseau privé, le lien local, l'adresse unique locale, un nom sans point,
     un nom de réseau local (.local, .lan, .internal…), une adresse écrite en chiffres autrement qu'en notation pointée (2130706433, 0x7f.0.0.1) ;
@@ -27,6 +30,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import urllib.parse
 
@@ -81,6 +85,161 @@ def confirmed(state):
     """`confirmed_host` de l'état : { code : hôte } ; vide si l'état n'en a pas (ou en a une forme ancienne)."""
     c = state.get('confirmed_host')
     return {k: v for k, v in c.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(c, dict) else {}
+
+
+def alone(data, raw, code, host):
+    """Vrai quand UNE SEULE compagnie est réglée sur ce poste et que rien ne dit qu'il y en ait eu une autre : un FAIT LU, jamais une supposition. Les compagnies connues : `code`, celles dont un réglage existe
+    (`airline/settings.json` = `default`, `airline/<code>/settings.json`), les `companies` et les `confirmed_host` de l'état ; il n'y en a qu'une, qui est celle-ci ; aucune copie `.kept` n'est dans `references/` (le signe
+    qu'un fichier d'une autre compagnie a été remplacé) ; et l'hôte confirmé pour ce code, s'il y en a un, est celui du réglage d'aujourd'hui. C'est la condition de l'ADOPTION de l'ancien fichier et de l'ancien état
+    (sans marque) par la compagnie : dans tous les autres cas ils se lisent comme absents. Les hôtes que gardent l'ancien état (l'adresse de ses pages) et les fichiers produits (leur META : une compagnie ou un hôte autre que ceux d'aujourd'hui) sont ceux d'aujourd'hui."""
+    if code_fault(code) or not host or not data:
+        return False
+    known = {code, *(raw['companies'] if isinstance(raw.get('companies'), dict) else {}), *confirmed(raw)}
+    try:
+        root = os.path.join(data, 'airline')
+        known |= {d for d in os.listdir(root) if not code_fault(d) and os.path.isfile(os.path.join(root, d, 'settings.json'))}
+        if os.path.isfile(os.path.join(root, 'settings.json')):
+            known.add('default')
+    except OSError:
+        pass
+    try:
+        refs = os.path.join(data, 'references')
+        kept = any(n.endswith('.kept') for n in os.listdir(refs))
+        for name in ('aircraft_fleet.js', 'defa_reference.js'):      # ce que disent les fichiers produits : l'entête seule (le META y est), jamais un lien suivi
+            if os.path.isfile(os.path.join(refs, name)) and not os.path.islink(os.path.join(refs, name)):
+                with open(os.path.join(refs, name), encoding='utf-8', errors='replace') as f:
+                    who, at = owner(f.read(16384))
+                kept = kept or who not in ('', code) or at not in ('', host)
+    except OSError:
+        kept = True      # ce qui ne se lit pas ne prouve rien : pas d'adoption
+    seen = [urllib.parse.urlsplit(str(p.get('url') or '')).hostname for p in (raw['pages'] if isinstance(raw.get('pages'), dict) else {}).values() if isinstance(p, dict)]      # l'hôte d'où l'ancien état a lu
+    return known == {code} and not kept and confirmed(raw).get(code, host) == host and all(h in (None, host) for h in seen)
+
+
+def state(raw, code, host, data=''):
+    """L'état de la lecture TEL QUE LE VOIT la compagnie `code` (la vue du fichier tools/.defa_site.json) : la tentative du jour (`last`) et les `pages` sont UN ENREGISTREMENT PAR COMPAGNIE, `companies[code]`, qui dit sa
+    `company` (le code) et son `host` (l'hôte confirmé d'où il a été lu, celui du réglage maintenant). Un enregistrement qui n'a pas de compagnie, en dit une autre, ou dit un autre hôte que le réglage d'aujourd'hui (un ancien
+    enregistrement, celui d'une autre compagnie, un site qui a changé) se lit comme AUCUN enregistrement : « jamais », le même état que l'absence, et la lecture n'est pas sautée. Rien n'est effacé : le fichier garde ce qu'il
+    porte, la prochaine lecture de cette compagnie refait son enregistrement. EXCEPTION, l'adoption : l'ancien `last` et les anciens `pages` (sans marque, au niveau du fichier) sont ceux de la compagnie quand elle est
+    SEULE sur ce poste (`alone` : `data` est le dossier des données ; les adresses des pages qu'ils gardent sont de l'hôte d'aujourd'hui) ; ils s'écrivent alors dans son enregistrement, avec sa marque, au prochain
+    enregistrement de la vue. `confirmed_host` n'est montré que pour ce code ; `company` (le code, ou '' s'il n'est pas de la liste fermée : jamais la chaîne de la page), `host` et `alone` disent à `merged` et à `keep` où écrire."""
+    recs = raw.get('companies') if isinstance(raw.get('companies'), dict) else {}
+    rec = recs.get(code) if isinstance(code, str) else None
+    one = alone(data, raw, code, host)
+    mine = isinstance(rec, dict) and bool(host) and rec.get('company') == code and rec.get('host') == host
+    old = raw.get('pages') if isinstance(raw.get('pages'), dict) else {}
+    if not mine and rec is None and one and (raw.get('last') or old):
+        rec, mine = {'last': raw.get('last'), 'pages': old}, True      # l'adoption de l'ancien état : un fait lu, la marque est posée à l'enregistrement suivant
+    return {'auto': raw.get('auto', True), 'last': str(rec.get('last') or '') if mine else '', 'pages': dict(rec['pages']) if mine and isinstance(rec.get('pages'), dict) else {},
+            'confirmed_host': {k: v for k, v in confirmed(raw).items() if k == code}, 'company': code if isinstance(code, str) and not code_fault(code) else '', 'host': host, 'alone': one}
+
+
+def merged(raw, s):
+    """Le texte de l'état à écrire : le fichier tel qu'il est (les anciens `last` et `pages`, les autres compagnies, restent comme ils sont), avec la vue `s` (de `state`) : `auto`, les confirmations (par code) et
+    l'enregistrement de la compagnie de la vue, `companies[code]`, écrit avec sa compagnie et son hôte quand la vue porte une tentative ou des pages (une vue vide n'écrit aucun enregistrement : elle remplacerait par rien celui d'un autre hôte)."""
+    code, host = s.get('company'), s.get('host')
+    out = {**raw, 'auto': s.get('auto', True), 'confirmed_host': {**{k: v for k, v in confirmed(raw).items() if k != code}, **confirmed(s)}}      # the view is the WHOLE truth for its own code: a confirmation it no longer carries (the removal of the site) is gone, not restored from the file
+    if (s.get('last') or s.get('pages')) and host and isinstance(code, str) and not code_fault(code):
+        out['companies'] = {**(raw['companies'] if isinstance(raw.get('companies'), dict) else {}), code: {'company': code, 'host': host, 'last': s.get('last', ''), 'pages': s.get('pages', {})}}
+    return out
+
+
+def _put(path, data):
+    """`data` (des octets) écrit à `path` : un nom temporaire ouvert en mode exclusif (un reste ancien, ou un lien, est retiré et jamais suivi), puis `os.replace` (réessayé un peu quand Windows tient la cible ouverte) ;
+    False quand c'est impossible : le fichier en place garde alors ses octets et aucun temporaire ne reste. Même forme que `_put` de tools/rad_archive.py."""
+    tmp = f'{path}.{os.getpid()}.part'
+    try:
+        if os.path.lexists(tmp):
+            os.remove(tmp)
+        with open(tmp, 'xb') as f:
+            f.write(data)
+        for attempt in range(4):
+            try:
+                os.replace(tmp, path)
+                return True
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.15)
+    except OSError:
+        pass
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+    return False
+
+
+SAVE_LOCK = threading.Lock()      # l'état est lu puis réécrit par les verbes et les passes : un à la fois
+
+
+def save(path, s):
+    """Écrit l'état de la lecture (`merged` : le fichier tel qu'il est, avec la vue `s`) : relu et réécrit sous SAVE_LOCK (aucun enregistrement perdu quand deux requêtes écrivent ensemble), par un fichier temporaire puis
+    `os.replace` (un lecteur ne voit jamais un demi-fichier) ; une erreur d'écriture est ignorée, comme avant."""
+    with SAVE_LOCK:
+        raw = safe_json.load(path, MAX_SETTINGS, {})
+        _put(path, json.dumps(merged(raw if isinstance(raw, dict) else {}, s), ensure_ascii=False, indent=1).encode('utf-8'))
+
+
+def owner(text):
+    """(compagnie, hôte) que dit le META d'un fichier produit ('', '' s'il n'en dit aucun : un ancien fichier) : la même marque qu'écrit AircraftDB/datafile.py (`render(..., stamp)`) et que garde shared/data_admin.js."""
+    m = re.search(r'const META = (\{[^\n]*\});', text or '')
+    meta = safe_json.loads(m.group(1))[0] if m else None
+    return (str(meta.get('company') or ''), str(meta.get('host') or '')) if isinstance(meta, dict) else ('', '')
+
+
+def owned(text, code, host):
+    """Vrai quand le fichier produit dit qu'il a été lu pour `code` à `host` ; `code` None : un fichier qui n'est pas celui d'une compagnie (les appareils personnels), pas de garde."""
+    return code is None or (bool(host) and owner(text) == (code, host))
+
+
+KEPT_MAX = 9      # les copies mises de côté, par fichier et par compagnie : la dixième est refusée
+KEPT_BYTES = 32 * 1024 * 1024
+
+
+def _plain(path):
+    """Les octets d'un fichier ORDINAIRE (jamais un lien, jamais plus de KEPT_BYTES), None s'il n'y en a pas ; OSError pour un lien, ce qui n'est pas un fichier ordinaire, ou trop gros : data/references/ est un
+    dossier du dépôt des données que n'importe quel pilote peut remplir, rien n'y est suivi."""
+    if os.path.islink(path):
+        raise OSError('link')
+    if not os.path.lexists(path):
+        return None
+    if not os.path.isfile(path) or os.path.getsize(path) > KEPT_BYTES:
+        raise OSError('not a plain file')
+    with open(path, 'rb') as f:
+        return f.read(KEPT_BYTES + 1)
+
+
+def keep(path, code, host, alone=False):
+    """Avant qu'une lecture ne remplace un fichier produit, ce qu'il faut en faire. Un fichier absent, ou celui de `code` à `host`, est laissé. Un fichier SANS marque (ancien) que la compagnie ADOPTE (`alone` : elle est
+    seule sur ce poste et rien ne dit le contraire, `company_site.alone` ; son hôte, s'il le garde, est celui d'aujourd'hui) reçoit sa marque, dans son META, et RIEN d'autre : ni les lignes ni les dates ne changent, aucune
+    copie. Tout autre fichier (celui d'une autre compagnie, d'un autre hôte, un ancien dans un autre cas) est mis de côté, à côté, avant d'être refait : `<fichier>.<compagnie ou legacy>.kept`, puis `.2.kept` … `.9.kept` quand
+    le contenu diffère de ce qui y est déjà (une copie n'écrase jamais l'autre ; un contenu identique ne crée rien) ; rend alors 'reread' (le code fermé de la note de l'écran), sinon ''. Jamais un lien suivi : OSError
+    (la page n'est alors pas lue, le fichier n'est pas remplacé) pour un lien, ce qui n'est pas un fichier ordinaire, ou la dixième copie ; la copie passe par `_put`."""
+    raw = _plain(path)
+    if raw is None:
+        return ''
+    text = raw.decode('utf-8')
+    if owned(text, code, host):
+        return ''
+    who, at = owner(text)
+    m = re.search(r'const META = (\{[^\n]*\});', text)
+    meta = safe_json.loads(m.group(1))[0] if m else None
+    if alone and not who and at in ('', host) and isinstance(meta, dict):
+        if not _put(path, (text[:m.start(1)] + json.dumps({**meta, 'company': code, 'host': host}, ensure_ascii=False, separators=(',', ':')) + text[m.end(1):]).encode('utf-8')):
+            raise OSError('stamp')
+        return ''
+    base = path + '.' + (who if re.fullmatch(r'[a-z0-9]{2,8}', who) else 'legacy')
+    for n in range(1, KEPT_MAX + 1):
+        dest = base + ('.kept' if n == 1 else f'.{n}.kept')
+        have = _plain(dest)
+        if have is None:
+            if not _put(dest, raw):
+                raise OSError('copy')
+            return 'reread'
+        if have == raw:
+            return 'reread'
+    raise OSError('too many copies')
 
 
 def gate(state, setting, force, code='default'):
@@ -246,7 +405,7 @@ def write(body, L):
                     text = json.dumps({**doc, 'site': url} if url else {k: v for k, v in doc.items() if k != 'site'}, ensure_ascii=False, indent=2) + '\n'
                     r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True) if url or 'site' in doc else ({'ok': True, 'head': head}, 200)      # a removal with no `site` to remove writes nothing, commits nothing
                     if r.get('ok'):
-                        s = L.defa_state()
+                        s = L.defa_state(company)
                         s['confirmed_host'] = {**confirmed(s), company: host} if url else {k: v for k, v in confirmed(s).items() if k != company}      # the removal erases the host confirmed for THIS code with the field
                         L._defa_save(s)
                         return {'ok': True, 'host': host, 'head': r['head'], **({'warning': 'merge-pending'} if r.get('warning') else {})}, 200

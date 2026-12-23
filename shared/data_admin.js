@@ -52,8 +52,13 @@
     'databases (fleet, types, callsigns, ledgers…) and maintenance (updates, sources and folders, SIA data, backup)');
 
   // ---- format commun des fichiers de données (identique à AircraftDB/datafile.py)
+  /** La marque que porte le META d'un fichier lu par le lanceur sur le site d'une compagnie ({ company, host }) : l'enregistrement d'ici la GARDE (une modification à la main ne fait pas du fichier celui de personne) ; {} sans marque. */
+  const ownerOf = meta => meta?.company ? {
+    company: meta.company,
+    host: meta.host || ''
+  } : {};
   /** Texte d'un fichier de données du dépôt, au format commun (identique à AircraftDB/datafile.py) : commentaire d'en-tête, méta (updatedAt), une ligne JSON par élément, clé de surcharge locale, variable exportée. */
-  function render(commentLines, data, overrideKey, exportJs, updatedAt) {
+  function render(commentLines, data, overrideKey, exportJs, updatedAt, owner) {
     const parts = Object.entries(data).map(([key, value]) => Array.isArray(value) ?
       (value.length ? `  ${dumps(key)}: [\n${value.map(item => '    ' + dumps(item)).join(',\n')}\n  ]` : `  ${dumps(key)}: []`) :
       `  ${dumps(key)}: ${dumps(value)}`);
@@ -61,7 +66,7 @@
   'use strict';
 ${commentLines.map(line => `  // ${line}`).join('\n')}
   // Édition : menu ☰ › Paramétrage › Bases de données (ou à la main : JSON, une ligne par élément).
-  const META = ${dumps({ updatedAt })};
+  const META = ${dumps({ updatedAt, ...owner })};
   let data = {\n${parts.join(',\n')}\n};
   const fileData = data; // contenu du fichier (page Paramétrage : retour au fichier)
   // Modifications locales plus récentes que ce fichier (page Paramétrage, pas encore
@@ -686,7 +691,7 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
         ...(window.FleetReporting ? [await window.FleetReporting.personalFile(render, work.fleet.data.rows)] : []),
         ['data/references/aircraft_fleet.js', render(FLEET_COMMENT, fleetData(), 'dataOverride:fleet:v1',
           "window.DEFA_FLEET = data.rows.map(row => ({ ...row, callsign: (row.callsigns || [])[0] || '' })); window.DEFA_FLEET_META = META; window.DEFA_FLEET_FILE = fileData.rows;",
-          stamp)]
+          stamp, ownerOf(window.DEFA_FLEET_META))]
       ],
       /** Données appliquées dans ce navigateur (dataOverride:fleet:v1). */
       overlay: () => fleetData(),
@@ -1110,7 +1115,8 @@ ${commentLines.map(line => `  // ${line}`).join('\n')}
             pilots: work.defaReference.data.pilots.filter(p => p.trigram),
             aircraft: work.defaReference.data.aircraft.filter(a => a.registration)
           }, 'dataOverride:defaReference:v1',
-          'window.DEFA_REFERENCE = { META, pilots: data.pilots, aircraft: data.aircraft, file: fileData };', stamp)]
+          'window.DEFA_REFERENCE = { META, pilots: data.pilots, aircraft: data.aircraft, file: fileData };', stamp, ownerOf(window
+            .DEFA_REFERENCE?.META))]
       ],
       /** Données appliquées dans ce navigateur (dataOverride:defaReference:v1). */
       overlay: () => ({
