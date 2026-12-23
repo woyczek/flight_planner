@@ -69,7 +69,7 @@ def claim_early(jobs, key, a, page_auto, resume):
 
 
 def queue_busy(jobs, key, a, author, why, screen, page_auto, resume):
-    """Sous le verrou de Jobs.start, quand la place est prise : une demande `auto` de route/rad-take n'est pas refusée 409, elle entre dans la file de reprise existante (une entrée par verbe et arguments, RESUME_MAX au plus) et part seule quand la place se libère ;
+    """Sous le verrou de Jobs.start, quand la place est prise : une demande `auto` de route/rad-take n'est pas refusée 409, elle entre dans la file de reprise existante (UNE entrée de ce verbe au plus, quels que soient les arguments ; la file pleine refuse « occupé », elle ne pousse jamais l'entrée d'un autre verbe dehors) et part seule quand la place se libère ;
     la même demande déjà en cours : { state: running, job }. Une reprise (la file qui rejoue) garde son refus « occupé » : l'entrée reste en tête. None : ce n'est pas pour ce verbe (le refus « occupé » habituel)."""
     if key != RAD_KEY or resume or page_auto is not True:
         return None
@@ -77,10 +77,10 @@ def queue_busy(jobs, key, a, author, why, screen, page_auto, resume):
     cur = jobs.cur
     if cur is not None and cur.data['state'] == 'running' and (cur.data['set'], cur.data['verb']) == key and cur.data['args'] == a:
         return {'ok': True, 'state': 'running', 'reason': None, 'status': None, 'job': cur.id}
-    if not any(e['key'] == key and e['args'] == a for e in jobs.queue):
+    if not any(e['key'] == key for e in jobs.queue):        # UNE seule entrée, quels que soient les arguments : la reprise prend une archive, les autres vols du même cycle trouveront « tenu » ensuite
+        if len(jobs.queue) >= regen_policy.RESUME_MAX:      # file pleine : le refus « occupé » habituel, jamais une entrée d'un autre verbe poussée dehors
+            return None
         jobs.queue.append({'key': key, 'args': a, 'author': author, 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': why, 'screen': screen})
-        while len(jobs.queue) > regen_policy.RESUME_MAX:
-            jobs._settle(jobs.queue.pop(0)['origin'], queued=False, gaveUp=True)
         jobs._save()
     return {'ok': True, 'state': 'queued', 'reason': None, 'status': None}
 

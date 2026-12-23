@@ -594,11 +594,12 @@ def k2627(c):
     c.eq(seen, want, 'nothing to take: a closed word, no job, nothing queued, no request, the place busy or not; a held book started by a gesture says held; a queue entry that became useless is dropped', what='nothing to take')
 
 
-@case('K2628', 'RAD, beside and behind: a route calculation started DURING the take runs beside it, to its end, and the take is not cut (not asked to cede); a take posted while `route/levels` holds the place is not refused 409: it joins the resume queue (once per demand, a repeat adds nothing) '
+@case('K2628', 'RAD, beside and behind: a route calculation started DURING the take runs beside it, to its end, and the take is not cut (not asked to cede); a take posted while `route/levels` holds the place is not refused 409: it joins the resume queue (ONE entry of this verb whatever the arguments) '
       'and starts alone when the place is free; the same demand posted while it runs answers `running`',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (3): « un calcul lancé pendant la prise va à son terme et la prise n\'est pas coupée » ; « une prise postée quand route/levels tient la place démarre quand elle se libère » ; une demande `auto` qui rencontre « occupé » entre dans la file existante, au lieu d\'un 409')
 def k2628(c):
+    import regen_policy
     AF = _tools()
     cy = _cycles()
     key = ('route', 'rad-take')
@@ -640,14 +641,28 @@ def k2628(c):
             seen['quiet'] = (early, jobs.resume_tick() is not None)      # nothing while the place is held; after the quiet window of the resume, the first entry starts alone
             started = jobs.cur
             started.thread.join(10)
-            seen['resumed'] = (started.data['verb'], started.data['args']['date'] == cy['cur'], started.data['result'].get('state'), net.count(), [e['args']['date'] == cy['next'] for e in jobs.queue])
+            seen['resumed'] = (started.data['verb'], started.data['args']['date'] == cy['cur'], started.data['result'].get('state'), net.count(), jobs.queue)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the queue is the resume queue of the OTHER verbs too (capped): many demands never push a legitimate entry out
+            jobs, clk, gates = _world(td, mod)
+            net.script = {AF.RAD_URLS[0]: [('ok', ZIP, 'application/zip')]}
+            jobs.start('route', 'levels', {}, author='TST')
+            mine = [{'key': ('base', 'update'), 'args': {'n': 1}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': '', 'why': '', 'screen': ''},
+                    {'key': ('charts', 'build'), 'args': {'n': 2}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': '', 'why': '', 'screen': ''}]
+            jobs.queue.extend(dict(e) for e in mine)
+            many = [jobs.start(*key, _flight(dep=('LFPG', 'LFPO')[i % 2], arr=('EDDM', 'EDDF', 'EGLL')[i % 3], fl=195 + i, date=cy['cur'] if i % 4 else cy['next']), author='TST', page_auto=True) for i in range(20)]
+            seen['many'] = (sorted({(x.get('ok'), x.get('state')) for x in many}), [e['key'] for e in jobs.queue], [e for e in jobs.queue if e['key'] != key] == mine, net.count())
+            jobs.queue[:] = [dict(mine[0], args={'n': i}) for i in range(regen_policy.RESUME_MAX)]       # a full queue: the take is refused as busy, nothing of the others is evicted
+            full = [dict(e) for e in jobs.queue]
+            refused = jobs.start(*key, _flight(), author='TST', page_auto=True)
+            seen['full'] = (refused.get('ok'), refused.get('status'), jobs.queue == full)
     gate_closed = (True, True, True, 'compute', True, 'running', False, False)
     want = {
         'beside': gate_closed, 'compute ends': ('done', {'ok': True, 'name': 'compute'}, 'running', False, False, []), 'take ends': ('done', 'read', ZIP, 1),
-        'queued': ([{'ok': True, 'state': 'queued', 'status': None, 'job': None}] * 3, [(('route', 'rad-take'), True, 'TST', 'flight-plan', '')], 2, 0, 'running'),
-        'quiet': (None, True), 'resumed': ('rad-take', True, 'read', 1, [True]),
+        'queued': ([{'ok': True, 'state': 'queued', 'status': None, 'job': None}] * 3, [(('route', 'rad-take'), True, 'TST', 'flight-plan', '')], 1, 0, 'running'),
+        'quiet': (None, True), 'resumed': ('rad-take', True, 'read', 1, []),
+        'many': ([(True, 'queued')], [('base', 'update'), ('charts', 'build'), key], True, 0), 'full': (False, 409, True),
     }
-    c.eq(seen, want, 'the calculation beside the take runs to its end and the take is not cut; a take posted behind route/levels is queued (once per demand, not refused), starts when the place is free, and asks ONE request', what='beside and behind')
+    c.eq(seen, want, 'the calculation beside the take runs to its end and the take is not cut; a take posted behind route/levels is queued (ONE entry whatever the arguments, not refused), starts when the place is free, and asks ONE request; twenty different demands never evict an entry of another verb, a full queue refuses the take as busy', what='beside and behind')
 
 
 @case('K2629', 'RAD, a cession during the transfer: a gesture of the pilot that comes while the archive is in flight waits for the end of the transfer (the shield), the archive is left WHOLE on the disk and ONE request was made; the take then goes back to the queue (cut before the reading, never a failure) '
