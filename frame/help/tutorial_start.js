@@ -11,6 +11,7 @@
 
   const STEP = 'sogFrame:tutorialStep', // le rang de la carte, gardé le temps d'un rechargement de la page (le changement de langue)
     HAND = 'sogFrame:tutorialHand'; // « Régler la suite à ma main » ouvert
+  const SETTLE_MS = 300; // la carte qui vient d'arriver ne répond à aucun appui avant ce délai (un double appui n'est qu'un appui)
 
   const T = {
     step: ['Carte {i} sur {n}', 'Card {i} of {n}', 'Karte {i} von {n}', 'Tarjeta {i} de {n}'],
@@ -107,8 +108,25 @@
     let finish;
     const done = new Promise(res => finish = res);
 
+    let ended = false, // la carte ne part qu'une fois : un second appui sur « Préparer un vol » ou « Passer » ne marque pas deux fois
+      shut =
+      0; // un appui = une étape : tant que Date.now() < shut (ou qu'un geste est en cours : Infinity), un autre appui, sur la carte qui part comme sur la nouvelle, ne fait rien
+    /** Le geste d'un bouton de navigation (« Suivant », « Retour », « Passer », « Préparer un vol ») : UN seul à la fois, et la carte qui vient d'arriver ne répond pas avant SETTLE_MS (un double appui
+     *  tombait sur « Suivant » de la carte 2 et sautait « Votre trigramme »). Le moteur le fait pour tous les boutons, jamais bouton par bouton. */
+    const once = fn => async ev => {
+      if (Date.now() < shut) return;
+      shut = Infinity;
+      try {
+        await fn(ev);
+      } finally {
+        shut = Date.now() + SETTLE_MS;
+      }
+    };
+
     /** La fin : la carte part, le tutoriel est marqué fait (sauf relu), le rang gardé s'efface ; `go` : une adresse où aller. */
     const end = async (go, keep) => {
+      if (ended) return;
+      ended = true;
       if (homeMount) homeMount.stop();
       document.removeEventListener('keydown', onKey);
       host.remove();
@@ -242,17 +260,17 @@
 
     /** Les gestes d'une carte : la langue et le niveau écrivent aussitôt (le niveau sans recharger la page, la langue la recharge) ; l'espacement est appliqué par le cadre. */
     function wire(key) {
-      host.querySelector('[data-skip]').onclick = () => end();
-      host.querySelector('[data-back]')?.addEventListener('click', () => {
+      host.querySelector('[data-skip]').onclick = once(() => end());
+      host.querySelector('[data-back]')?.addEventListener('click', once(() => {
         i--;
         paint();
-      });
-      host.querySelector('[data-next]').onclick = async () => {
+      }));
+      host.querySelector('[data-next]').onclick = once(async () => {
         if (key === 'who' && !await saveTrigram()) return;
         if (i === deck().length - 1) return end('#fuel');
         i++;
         paint();
-      };
+      });
       if (key === 'first') host.querySelector('[data-demo-go]').onclick = demo;
       if (key !== 'first') return;
       host.querySelector('[data-hand]').addEventListener('toggle', ev => sessionStorage.setItem(HAND, ev.target.open ? '1' : '0'));

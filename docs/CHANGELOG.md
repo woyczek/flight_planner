@@ -33,6 +33,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Tutorial pages: the builder of `docs/tutorial/*.html` wrote the control character 0x01 in place of the narrow no-break space before « : ; ! ? » » in the French pages, and now writes the space; the pages are rebuilt, and two guards (K2341, K2342) keep every built page free of control characters and every link on its target.
 - Installation tutorial, step 10 (fr, en, de, es): a first paragraph says that nothing has to be built before a flight is prepared, and that the aeronautical base fills in as the suite is used.
 
+- First-start tutorial (the ergonomist, 23 Dec 2026; case K2344): one press is one step — a double press on « Next » no longer skips « Your trigram », the engine of the cards lets one gesture act at a time for every button (Next, Back, Skip, Prepare a flight) and the card that has just come answers no press for 300 ms.
+
 ## [6.0.0-alpha.8] — 2026-12-25
 
 Corrective alpha of the **Pilot** and **Company** applications (V3), after the alpha.7 of 24 December: the presentation

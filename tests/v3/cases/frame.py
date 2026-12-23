@@ -22958,16 +22958,22 @@ def k2303(c):
     c.eq(c.count('[data-home] [data-adsug]:not([hidden])'), 0, 'and no list', what='no list')
 
 
+def _tnav(c, sel):
+    """A press of a navigation button of the first-start tutorial, at the pace of a person: the card that has just come answers no press before 300 ms (one press = one step, K2344)."""
+    c.wait(350)
+    c.page.locator(sel).click()
+
+
 def _deck(c, three=True):
     """The tutorial draws its deck at every render: with AeroDB's `reference` there are three cards, without it two. Sets (or removes) the reading of the airfield list on the
     page as it is now, then draws the card again (back and forth, never past the last card), so a case does not depend on the head it runs on."""
     c.js("SogFrame.aerodb.reference = " + ("{ ready: async () => ({}), preview: () => null, unreadable: () => false }" if three else "undefined"))
     if c.count('[data-back]:not([disabled])'):
-        c.page.locator('[data-back]').click()
-        c.page.locator('[data-next]').click()
+        _tnav(c, '[data-back]')
+        _tnav(c, '[data-next]')
     else:
-        c.page.locator('[data-next]').click()
-        c.page.locator('[data-back]').click()
+        _tnav(c, '[data-next]')
+        _tnav(c, '[data-back]')
 
 
 @case('K2304', 'First-start tutorial: a NEW device sees three cards, once; Skip is always there (Escape too); the language, the level, the trigram and the home airfield are set on its cards; the rank survives a reload; a used device never sees it', 'K',
@@ -23002,11 +23008,11 @@ def k2304(c):
     c.eq(c.count('.f-tuto'), 1, 'and the tutorial is still there', what='stays')
     c.shot('k2304_card1')
     # card 2: the trigram
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
     c.eq(norm(c.text('.f-tuto-step span')), step.format(i=2), 'card 2 of 3', what='step 2')
     c.page.locator('[data-tuto-tri]').fill('x')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.eq(c.attr('[data-tuto-tri]', 'aria-invalid'), 'true', 'a trigram of the wrong shape stays on the card', what='bad trigram')
     c.page.locator('[data-tuto-tri]').fill('tst')
     c.shot('k2304_card2')
@@ -23016,13 +23022,13 @@ def k2304(c):
     _deck(c)
     c.eq(norm(c.text('.f-tuto-step span')), step.format(i=2), 'the rank survives a reload', what='rank kept')
     c.page.locator('[data-tuto-tri]').fill('tst')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3: the home airfield block')
     c.eq(c.doc('device/identity.json')['trigram'], 'TST', 'the trigram is written', what='trigram')
     c.eq(norm(c.text('[data-next]')), prep, 'the last card ends on « Préparer un vol »', what='last button')
     c.eq(c.count('[data-home]'), 1, 'the Home airfield block, the same as in Settings', what='home block')
     c.shot('k2304_card3')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("document.querySelectorAll('.f-tuto').length === 0", what='the tutorial closes')
     c.eq(c.js('location.hash'), '#fuel', 'and opens the first step of Fuel', what='hash')
     c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'it is marked done', what='done')
@@ -23047,7 +23053,7 @@ def k2305(c):
     # (the harness forces sogFrame:lang at every load: the choice is read in the key the V2 pages read, which it leaves alone)
     c.eq(c.js("localStorage.getItem('repositoryLanguageMode')"), other, 'the language chosen on card 1 is kept on the device', what='language kept')
     c.eq(norm(c.text('.f-tuto-step span')), {'fr': 'Carte 1 sur 3', 'en': 'Card 1 of 3', 'de': 'Karte 1 von 3', 'es': 'Tarjeta 1 de 3'}[c.lang], 'still card 1', what='rank')
-    c.page.locator('[data-skip]').click()
+    _tnav(c, '[data-skip]')
     c.until("document.querySelectorAll('.f-tuto').length === 0", what='Skip closes it')
     c.wait(500)
     c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'Skip marks it done', what='done')
@@ -23083,10 +23089,10 @@ def k2307(c):
     c.page.locator('[data-review-tutorial]').click()
     c.until("!!document.querySelector('.f-tuto[data-tutorial=review] .f-tuto-card h2')", what='the tutorial reopens')
     c.eq(c.text('[data-skip]') != '', True, 'closing is there', what='close')
-    c.page.locator('[data-next]').click()
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-home]')", timeout=15000, what='the third card')
-    c.page.locator('[data-skip]').click()
+    _tnav(c, '[data-skip]')
     c.until("document.querySelectorAll('.f-tuto').length === 0", what='closed')
     c.wait(500)
     c.eq([c.doc(p) for p in ('device/tutorial.json', 'device/level.json', 'device/identity.json')], before, 'nothing is written, deleted or changed', what='untouched')
@@ -23099,14 +23105,14 @@ def k2307(c):
 def k2324(c):
     c.open('fuel', trigram='', level=None, tutorial=False, airfields=True, wait=False)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
     c.page.locator('[data-tuto-tri]').fill('tst')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3: the home airfield block')
     c.page.locator('[data-home] input[data-k="home"]').fill('LFRS')
     c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the airfield is known')
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.wait(3000)
     c.eq(c.count('.f-tuto'), 0, 'the tutorial is closed and does not come back (the page read its documents again after the write of the airfield)', what='no second tutorial')
     c.eq([bool(c.doc('device/tutorial.json').get('done')), c.doc('device/identity.json').get('home')], [True, 'LFRS'], 'done is written and the airfield kept', what='written')
@@ -23173,11 +23179,11 @@ def k2308(c):
     _deck(c)
     c.eq(c.js("document.querySelectorAll('.f-tuto-step i').length"), 3, 'three cards as soon as it can', what='three cards')
     _deck(c, three=False)
-    c.page.locator('[data-next]').click()
+    _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
     c.eq(norm(c.text('[data-next]')), 'Préparer un vol', 'the last card ends on « Préparer un vol »', what='last button')
     c.eq(c.count('[data-home]'), 0, 'and there is no Home airfield card', what='no card 3')
-    c.page.locator('[data-skip]').click()
+    _tnav(c, '[data-skip]')
     c.until("document.querySelectorAll('.f-tuto').length === 0", what='closed')
     c.open('settings?card=identity&field=home', wait=False, level=2)
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Identity card with the Home airfield field')
@@ -23294,7 +23300,7 @@ def k2311(c):
         for _ in range(3):
             if c.count('[data-home-slot]'):   # card 3 (its block is mounted a moment later)
                 break
-            c.page.locator('[data-next]').click()
+            _tnav(c, '[data-next]')
             c.wait(300)
         c.until("!!document.querySelector('[data-home] [data-k=\"home\"]')", timeout=10000, what='card 3')
         _home_stub(c, sites)
@@ -25259,3 +25265,28 @@ def k2342(c):
             if not h.startswith(('http://', 'https://', 'mailto:')) and not (tut / h).exists():
                 gone.append(f'{f.name} -> {h}')
     c.eq(gone, [], 'no link of a tutorial page leads to a page or an image that does not exist', what='links')
+
+@case('K2344', 'First-start tutorial: one press = one step — a double press on « Suivant » (two activations a few milliseconds apart) goes to card 2 and shows « Votre trigramme », the same on card 2 reaches card 3 once, and a double press on « Préparer un vol » ends the tutorial once; in the engine of the cards, for every button', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026 (the eye reading of Essais: a double press on « Suivant » skipped card 2 and landed on « Carte 3 sur 3 » without « Votre trigramme »): a press = one step; the button of a card that leaves does not act any more, in the ENGINE of the cards (frame/help/tutorial_start.js), not button by button.")
+def k2344(c):
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    _deck(c)
+    c.wait(500)
+    two = "async () => { const q = () => document.querySelector('[data-next]'), b = q(); b.click(); b.click(); await new Promise(r => setTimeout(r, 60)); q()?.click() }"   # a press, the same button again (the card that leaves), then 60 ms later the button of the card that has just come
+    c.js(two)
+    c.wait(900)
+    c.eq([c.count('[data-tuto-tri]'), c.count('[data-home]')], [1, 0], 'a double press on card 1: card 2 « Votre trigramme » is shown, card 3 is not reached (red before: card 3)', what='card 2')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.wait(500)
+    c.js(two)
+    c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3')
+    c.wait(900)
+    c.eq([c.count('.f-tuto'), c.count('[data-home]')], [1, 1], 'a double press on card 2: card 3 once, the tutorial is still there', what='card 3 once')
+    c.js(two)
+    c.until("!document.querySelector('.f-tuto')", timeout=15000, what='the end of the tutorial')
+    c.wait(600)
+    c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'a double press on « Préparer un vol »: the tutorial ends and is marked done', what='done')
+    c.eq(c.js("location.hash"), '#fuel', 'and the flight preparation opens, once', what='hash')
+    c.check_errors()
