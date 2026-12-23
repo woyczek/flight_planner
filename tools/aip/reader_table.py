@@ -17,7 +17,7 @@ TABLE = {
     'fra_points': ('aip.readers.fra_points', 'v1-package'),      # a State whose route sections are published NIL and whose ENR 4.4 gives designated points (Lithuania, SOG-0745 lot D)
     'guarded_rnav_sections': ('aip.readers.guarded_rnav_sections', 'v1'),      # ordinary and restricted routes collated (a delivery of the user): no profile names it
     'indexed_point_sections': ('aip.readers.indexed_point_sections', 'v1'),      # indexed RNAV routes and compact points read together (a delivery of the user): no profile names it
-    'indsub_package': ('aip.readers.indsub_package', 'v1-package'),      # the eAIP packages with one table per route (the Netherlands, SOG-0743 lot B)
+    'indsub_package': ('aip.readers.indsub_package', 'v1-package'),      # the eAIP packages with one inline-point table per route
     'interleaved_rnav': ('aip.readers.interleaved_rnav', 'v1'),      # Czech and Slovak ENR 3.2: interleaved RNAV endpoints and own leg rows, published series columns (SOG-0745 / the user's branch v3-central-enr, K860-K879)
     'lfv_eaip': ('lfv_eaip', 'legacy'),      # LFV, Sweden, the offline eAIP
     'marked_rnav': ('aip.readers.marked_rnav', 'v1'),
