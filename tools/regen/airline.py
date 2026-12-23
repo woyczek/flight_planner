@@ -40,7 +40,7 @@ def check_migrate(a):
 
 
 def propose(name):
-    """Le code proposé d'après le nom (« DEFA Virtual » → « defa ») : le premier mot sans accents, minuscules, lettres et chiffres, deux à huit caractères ; '' sans mot utilisable."""
+    """Le code proposé d'après le nom (« SO Group Virtual » → « so ») : le premier mot sans accents, minuscules, lettres et chiffres, deux à huit caractères ; '' sans mot utilisable."""
     word = (re.split(r'[\s_-]+', unicodedata.normalize('NFKD', str(name or '')).encode('ascii', 'ignore').decode().strip().lower()) or [''])[0]
     word = re.sub(r'[^a-z0-9]', '', word)[:8]
     return word if CODE.fullmatch(word) else ''
