@@ -13390,6 +13390,41 @@ def k2920(c):
     c.check_errors()
 
 
+def _json_flight():
+    """The invented flight as a JS literal (a base for the writes of K2922)."""
+    import json as _j
+    f = _nf_flight()
+    return _j.dumps(f)
+
+
+@case('K2922', 'The Map mounted BEFORE the trigram is set (the welcome cards of a first start): once the trigram is set and Fuel writes the flight in three steps under it (creation, departure, then the points), the pane fills', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Parcours (23 Dec 2026, 1280, no usual aerodrome): the Map pane is mounted at 0.4-1 s, before the trigram (card 2), and listened to pilot/ANON/current_flight.json for ever (the path was computed once at the subscription) while Fuel wrote pilot/<TRI>/current_flight.json: no event, « Aucun vol prévu » 4 times in 6. Now the Map follows the change of owner (the window event frame-owner): it subscribes again under the new path and reads the flight')
+def k2922(c):
+    put_id = """async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] }).put('device/identity.json', { trigram: 'ABC' }); return true }"""
+    write = """async ([step]) => { const S = window.__mp.S, p = 'pilot/ABC/current_flight.json', f = JSON.parse(JSON.stringify(S.ctx.__k2922 ||= %s));
+      if (step === 0) f.route = { text: '', dep: '', arr: '', altn: '', points: [], distanceNm: null, trackDeg: null };
+      if (step === 1) f.route = { text: 'LFXC LFXD', dep: 'LFXC', arr: 'LFXD', altn: '', points: [], distanceNm: 66, trackDeg: 140 };
+      if (step === 2) f.route = { text: 'LFXC LFXD', dep: 'LFXC', arr: 'LFXD', altn: '', points: [{ id: 'LFXC', lat: 46.40, lon: -0.70 }, { id: 'LFXD', lat: 45.60, lon: 0.40 }], distanceNm: 66, trackDeg: 140 };
+      f.updated_at = new Date(Date.now() + step * 50).toISOString(); await S.ctx.data.put(p, f); return true }""" % _json_flight()
+    c.open('maps', trigram='', flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card, no trigram yet')
+    c.js(put_id)
+    c.until("() => window.__mp.S.ctx.identity?.trigram === 'ABC'", timeout=10000, what='the trigram is set')
+    c.wait(500)
+    for step in (0, 1, 2):
+        c.js(write, [step])
+        c.wait(400 if step < 2 else 100)
+    c.until("() => window.__mp.S.route.points.length === 2", timeout=12000, what='the route of the flight written under the new trigram')
+    c.wait(800)
+    r = c.js(_NF_JS)
+    c.ok(r['pts'] == 2 and r['empty'] is None and r['prof'], str(r), 'the pane filled: the route and its profile, no « Aucun vol prévu »')
+    c.shot(f'K2922_filled_after_trigram_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

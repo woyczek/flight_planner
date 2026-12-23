@@ -676,7 +676,18 @@ export function watchFlight() {
       await applyFlight(true);
     }, ms);
   };
-  const stop = S.ctx.data.watch(flightPath(), () => check());
+  // le chemin du vol est celui du trigramme DE CE MOMENT : la Carte montée avant lui (les cartes de bienvenue d'un premier démarrage) écoutait pilot/ANON/ pour toujours
+  // pendant que Carburant écrivait sous pilot/<TRI>/ ; le cadre dit le changement (frame-owner) : l'abonnement repart sur le nouveau chemin et le vol est relu
+  let at = flightPath(),
+    off = S.ctx.data.watch(at, () => check());
+  const owner = () => {
+    if (!S || flightPath() === at) return;
+    off();
+    at = flightPath();
+    off = S.ctx.data.watch(at, () => check());
+    check(0);
+  };
+  window.addEventListener('frame-owner', owner);
   // une base qui devient prête APRÈS le montage (aerodb:basestate) : les positions du départ et de l'arrivée restées sans réponse sont redemandées, le vol relu
   const again = () => {
     const known = S?.directPos;
@@ -689,7 +700,9 @@ export function watchFlight() {
   // une écriture arrivée entre la lecture du montage et cet abonnement (Carburant écrit started.at puis ouvre la Carte) n'a pas
   // d'événement : relue une fois, tout de suite (J2, étape 3 : « Carte says something at mount », une fois sur deux)
   check(0);
-  return [stop, () => clearTimeout(live), () => window.removeEventListener('aerodb:basestate', again)];
+  return [() => off(), () => clearTimeout(live), () => window.removeEventListener('aerodb:basestate', again), () => window
+    .removeEventListener('frame-owner', owner)
+  ];
 }
 
 // ---------------------------------------------------------------- réglages
