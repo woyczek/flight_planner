@@ -676,6 +676,8 @@ ${SV.STYLE}
 [data-module="missions"] .ms-adrow>.f-field{scroll-margin-top:calc(var(--f-head-h,57px) + var(--ms-tabs-h) + 8px)} /* monté en haut de la vue au focus (edAdRoom), sous l'en-tête */
 [data-module="missions"] .ms-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* hauteur réservée, même vide : rien ne bouge */
 [data-module="missions"] .ms-adname[data-state="unknown"]{font-style:italic}
+[data-module="missions"] .ms-adname[data-nature="ferme"]{height:auto;min-height:1.4em;max-height:2.8em;white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2} /* « Nom · fermé » (le cadre, règle K2894) : deux lignes au plus, le mot jamais coupé ; un terrain ouvert garde sa ligne réservée */
+[data-module="missions"] .ms-plclosed:not([data-nature]){display:none}[data-module="missions"] .ms-plclosed{display:block;white-space:normal} /* la ligne de l'itinéraire dit « Nom · fermé » d'un Départ ou d'une Arrivée fermés, rien pour un terrain ouvert */
 [data-module="missions"] .ms-atbody .ms-edteams{position:relative} /* SOG-0488 : la liste des indicatifs proposés s'y pose */
 [data-module="missions"] .ms-adsug{position:absolute;left:0;right:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;background:var(--sog-surface,#fff);border:1px solid var(--sog-border,#ccc);box-shadow:var(--sog-shadow)} /* par-dessus la fiche, jamais dans la mise en page */
 [data-module="missions"] .ms-adsug[hidden]{display:none}
@@ -1753,7 +1755,7 @@ function edItinHtml(s, doc, run = null) {
       needs = !od && said.needs(r);
     firstOf.add(l.i);
     const drag = edHandleHtml(s, run, l, reader);
-    html.push(`<div class="ms-plrow${l.in ? ' ms-itin-in' : ''}" data-place="${l.i}" data-kind="${esc(r.kind)}" data-at="${esc(l.at)}"${drag ? ' data-reorder-row' : ''}${od?.bad ? ' data-outbad' : ''}${needs ? ' data-needs' : ''}>${drag}<button type="button" class="ms-plpick" data-do="edplace" data-i="${l.i}" data-at="${esc(l.at)}"${first ? ' data-first="1"' : ''}${k === openAt || k === mapAt ? ' aria-current="true"' : ''}><span class="ms-plbadge">${esc(s.tt(badge[r.kind]))}</span><span class="ms-plbody"><b>${esc(said.title(r))}</b><span class="f-muted">${esc(od ? od.text : l.where === 'drawer' ? edSuiteText(s, doc, l.at) : said.detail(r, l.i))}</span></span></button></div>`);
+    html.push(`<div class="ms-plrow${l.in ? ' ms-itin-in' : ''}" data-place="${l.i}" data-kind="${esc(r.kind)}" data-at="${esc(l.at)}"${drag ? ' data-reorder-row' : ''}${od?.bad ? ' data-outbad' : ''}${needs ? ' data-needs' : ''}>${drag}<button type="button" class="ms-plpick" data-do="edplace" data-i="${l.i}" data-at="${esc(l.at)}"${first ? ' data-first="1"' : ''}${k === openAt || k === mapAt ? ' aria-current="true"' : ''}><span class="ms-plbadge">${esc(s.tt(badge[r.kind]))}</span><span class="ms-plbody"><b>${esc(said.title(r))}</b><span class="f-muted">${esc(od ? od.text : l.where === 'drawer' ? edSuiteText(s, doc, l.at) : said.detail(r, l.i))}</span>${EE.edShutHtml(r)}</span></button></div>`);
     if (k === openAt && !run) {
       const st = IM.edItinMoveHtml(s, l, lines, reader, edPlusHtml(s, l.at, rows, lines, reader, said.title));
       if (st) strip = true;

@@ -19209,6 +19209,78 @@ def n315(c):
     c.js(_DW_CLEAR)
 
 
+# K2894 (the ergonomist: « fermé » follows an aerodrome wherever the flight names it): AeroDB does not yet say the nature of an aerodrome
+# (natureOf / natureWord), so the base the frame creates is given them HERE, for invented aerodromes whose name says FERMEE; the word is
+# the base's own table in the real app, never a text of the module
+_SH_STUB = """(() => { let A; const wrap = v => { if (!v || v.__sh) return v; const cr = v.create; v.create = function (...a) { const inst = cr.apply(this, a);
+  const w = Object.create(inst); w.natureOf = r => /FERMEE/i.test(String(r?.name || '')) ? 'ferme' : 'ouvert';
+  w.natureWord = k => k === 'ferme' ? ['fermé', 'closed', 'geschlossen', 'cerrado'] : null; return w }; v.__sh = 1; return v };
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return A }, set(v) { A = wrap(v) } }) })()"""
+_SH_TEXTS = [['missions/mission_registry.yaml', 'schema: mission-registry\nversion: 1\nmissions:\n'
+              '  - { id: X-001A, family: REG, series: 1, title: Liaison fermée, folder: X_REG/X-001A, files: [missionX-001A.yaml] }\n'
+              '  - { id: X-002A, family: REG, series: 2, title: Liaison ouverte, folder: X_REG/X-002A, files: [missionX-002A.yaml] }\n'],
+             ['missions/X_REG/X-001A/missionX-001A.yaml', _LC_BASE % ('X-001A', 'Liaison fermée', 'LFXC', 'LFXD')],
+             ['missions/X_REG/X-002A/missionX-002A.yaml', _LC_BASE % ('X-002A', 'Liaison ouverte', 'XTST', 'XTSU')]]
+_SH_BASE = {'aerodromes': _LC_BASE_AD['aerodromes'] + [
+    {'icao': 'LFXC', 'name': 'BASE TEST FERMEE DE SAINT-JEAN-EN-ROYANS', 'lat': 44.8, 'lon': 1.2, 'elev': 100},
+    {'icao': 'LFXD', 'name': 'BASE TEST FERMEE', 'lat': 44.2, 'lon': 1.8, 'elev': 100}]}
+# for Départ and Arrivée: [the line under the field: text, nature, whole (nothing cut), lines], [the line of the itinerary: shown, text, nature]
+_SH_LINE = """([E, k]) => { const tail = e => { const t = e?.firstChild, at = t ? t.data.lastIndexOf('·') : -1; if (at < 0) return 0;
+    const r = document.createRange(); r.setStart(t, at); r.setEnd(t, t.data.length); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size };
+  const l = document.querySelector(E + ' [data-adline=ed' + k + ']'), lh = parseFloat(getComputedStyle(l).lineHeight) || 1;
+  const p = document.querySelector(E + ' [data-atflow] [data-at="' + k + '"] .ms-plclosed');
+  return [l.textContent.replace(/\\s+/g, ' ').trim(), l.dataset.nature || null, l.scrollWidth <= l.clientWidth + 1 && l.scrollHeight <= l.clientHeight + 1,
+    Math.round(l.getBoundingClientRect().height / lh),
+    p ? [!!p.offsetParent, p.offsetParent ? p.textContent.replace(/\\s+/g, ' ').trim() : '', p.dataset.nature || null] : null,
+    document.documentElement.scrollWidth <= innerWidth, [l, p].map(tail)] }"""
+
+
+@case('N389', 'Missions › the workshop, a CLOSED aerodrome (K2894): under Départ and Arrivée the line « LFXX — Nom · fermé » takes two lines at '
+      'most and « fermé » is never cut (a long name at 390), an open aerodrome keeps its one reserved line; the line of the itinerary of '
+      'that Départ or Arrivée says « Nom · fermé » too, and nothing for an open aerodrome — at 390 and at 1280, no horizontal scroll',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23 Dec 2026, through the relay: « fermé » follows an aerodrome wherever the flight names it; the frame writes '
+           'the word (ad_field.js, 5a90d89dcd and 9b78732f36), the workshop gives it its place')
+def n389(c):
+    c.page.add_init_script(_SH_STUB)
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_REG_CLEAR)
+        c.js(_TEXTS_JS, _SH_TEXTS)
+        c.open('missions', wait=False, app='company', aero_extra=_SH_BASE)
+        c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='the Registry button')
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(_REG_READ, timeout=20000, what='the registry read, every file read')
+        for mid, codes, closed in (('X-001A', ('LFXC', 'LFXD'), True), ('X-002A', ('XTST', 'XTSU'), False)):
+            c.tap(f'{R} [data-rowid="{mid}"]')
+            c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+            c.until(f"!!document.querySelector('{E} [data-unveil]')", timeout=15000, what=f'the workshop of {mid}')
+            ed_reveal(c)
+            for k, code in zip(('dep', 'arr'), codes):
+                _end_open(c, k)
+                c.until(f"document.querySelector('{E} [data-adline=ed{k}]')?.dataset.state === 'found'", timeout=8000, what=f'the name under {k}')
+                c.wait(200)
+                got = c.js(_SH_LINE, [E, k])
+                if closed:
+                    c.ok(got[0].startswith(f'{code} — ') and got[0].endswith(' · fermé') and got[1] == 'ferme' and got[2] and got[3] <= 2 and got[5],
+                         got, f'{w}, {code} closed: « {code} — Nom · fermé » under the field, whole, two lines at most, no horizontal scroll')
+                    c.ok(got[4] is not None and got[4][0] and got[4][1].endswith(' · fermé') and got[4][2] == 'ferme', got,
+                         f'{w}, {code} closed: the line of the itinerary says « Nom · fermé »')
+                    c.eq(got[6], [1, 1], f'{w}, {code} closed: « · fermé » stays on one line, under the field and on the itinerary (a dot never left alone)', what='« · fermé »')
+                    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+                    c.js(f"document.querySelector('{E} [data-adline=ed{k}]').scrollIntoView({{block: 'center'}})")
+                    c.wait(150)
+                    c.shot(f'N389_{w}_{k}.png')
+                else:
+                    c.ok(got[0].startswith(f'{code} — ') and 'fermé' not in got[0] and got[1] is None and got[2] and got[3] == 1
+                         and got[4] is not None and not got[4][0] and got[4][2] is None and got[5], got,
+                         f'{w}, {code} open: one line under the field, no « fermé », nothing more on the line of the itinerary')
+            ed_leave(c)
+            c.until(f"!!document.querySelector('{R} [data-rowid=\"X-002A\"]')", timeout=10000, what='back to the registry')
+        c.js(_REG_CLEAR)
+
+
 # ---- Couloir E (23/12) : une écriture refusée de la passation vers Compte rendu ne montre jamais le texte de l'exception (audit de Sécurisation).
 _HANDOFF_REFUSE = """() => { const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (v, ...k) {
