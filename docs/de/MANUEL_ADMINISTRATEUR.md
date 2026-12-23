@@ -181,7 +181,7 @@ Diese Rubrik legt fest, was die Piloten als Verfügbarkeiten angeben können (`d
 | Spalte | Verwendung |
 |---|---|
 | id | Kennung, nach dem Speichern der Kategorie fest; bei einer neuen Kategorie einzugeben |
-| Gruppe | in der ODV angezeigte Gruppe (Verfügbar, SOG-Übung, Belegt, Nicht verfügbar…) |
+| Gruppe | in der ODV angezeigte Gruppe (Verfügbar, Übung, Belegt, Nicht verfügbar…) |
 | Bezeichnung, Farbe | Bezeichnung **nur auf Französisch**, Farbe des Felds |
 | Offene Themen | „alle Themen“, „keins“, „Bereich …“, „… nach Präferenzen, aus …“, oder „Themenliste“ (freies Feld, Themen durch Leerzeichen getrennt) |
 | Typ | verfügbar, Fluglotse, belegt, nicht verfügbar |

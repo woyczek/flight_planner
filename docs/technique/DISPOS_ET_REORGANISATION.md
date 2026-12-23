@@ -32,10 +32,10 @@ single availability per hour: one cannot be available for both “rescue” and 
 | | **custom civil security** | according to the pilot's preferences | — |
 | | **custom defence** | according to the pilot's preferences | C, T, N |
 | Exercise | exercise flight | exercise | S |
-| | company control | exercise controller | AM |
-| Busy | flight outside the company (IVAO / VATSIM) | none | G |
+| | exercise control | exercise controller | AM |
+| Busy | flight outside the airline (IVAO / VATSIM) | none | G |
 | | DCS | none | DC |
-| | control outside the company (IVAO / VATSIM) | none | AT |
+| | control outside the airline (IVAO / VATSIM) | none | AT |
 | Unavailable | unavailable | none | IN |
 | | holidays | none | V |
 | | time off | none | Q |

@@ -525,7 +525,7 @@ La página tiene seis bloques, sin elección de vista. Lo que muestra cada uno d
 | «Misiones probables» | familias de misiones compatibles por franja, enlace a la página ODV | 4 (Experto) |
 | «Estadísticas» | vuelos de la semana y carga de los miembros | 2 |
 
-- **Ocultar los pilotos no disponibles** (casilla de la paleta y del bloque «Tripulación de la semana», tomada de la página ODV): solo quedan los miembros que una franja declarada ese día hace asignables a un vuelo (misma regla que los conflictos: suelo, recuperación, control fuera de SOG o solo control no cuentan) (la semana: al menos un día); guardada en este navegador.
+- **Ocultar los pilotos no disponibles** (casilla de la paleta y del bloque «Tripulación de la semana», tomada de la página ODV): solo quedan los miembros que una franja declarada ese día hace asignables a un vuelo (misma regla que los conflictos: suelo, recuperación, control fuera de la aerolínea o solo control no cuentan) (la semana: al menos un día); guardada en este navegador.
 Todo se guarda en el pool de datos compartido: la orden de la semana en `data/odv/<año>-W<semana>.json`, los ajustes en `data/config/odv.json`. Las disponibilidades siguen siendo las de los pilotos, y la tripulación de un vuelo de misión la de las asignaciones.
 Las horas están en z (UTC). Modelo de datos: [Tablero](../technique/ODV_ORDRES.md).
 
@@ -589,7 +589,7 @@ En una ficha: «⚠ n» cuenta sus conflictos, «P» indica que ningún tripulan
 | dos veces en el elemento | el mismo miembro ocupa dos puestos |
 | zona no activada, solicitada, prohibida | zona requerida sin activación «activa» de su red durante todo el vuelo, o zona P |
 
-Un vuelo requiere una categoría disponible; un control, una categoría disponible o «Control SOG»; un elemento varios acepta también «Disponible solo en tierra». Control y vuelo fuera de SOG, DCS, no disponible y descanso nunca son asignables.
+Un vuelo requiere una categoría disponible; un control, una categoría disponible o «Control en ejercicio»; un elemento varios acepta también «Disponible solo en tierra». Control y vuelo fuera de la aerolínea, DCS, no disponible y descanso nunca son asignables.
 
 ### Tripulación de la semana
 

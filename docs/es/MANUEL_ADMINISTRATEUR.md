@@ -179,7 +179,7 @@ Este apartado define lo que los pilotos pueden declarar como disponibilidades (`
 | Columna | Uso |
 |---|---|
 | id | identificador, fijo una vez guardada la categoría; se introduce para una categoría nueva |
-| Grupo | grupo mostrado en la ODV (Disponible, Ejercicio SOG, Ocupado, No disponible…) |
+| Grupo | grupo mostrado en la ODV (Disponible, Ejercicio, Ocupado, No disponible…) |
 | Etiqueta, Color | etiqueta **solo en francés**, color de la casilla |
 | Temas abiertos | «todos los temas», «ninguno», «dominio …», «… según preferencias, entre …» o «lista de temas» (campo libre, temas separados por espacios) |
 | Tipo | disponible, control, ocupado, no disponible |

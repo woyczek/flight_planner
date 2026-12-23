@@ -242,15 +242,15 @@ Ihre Verfügbarkeit in der angezeigten Woche, in UTC, auf die Minute. Das Zentru
 
 Es ist dieselbe Eingabe wie auf der Seite Meine Verfügbarkeit (nächstes Kapitel). Das alte Stundenraster und der Link „Verfügbarkeitseingabe einzeln öffnen“ erscheinen nur auf der Stufe Experte.
 
-**Palette**: Die Kategorien sind nach Gruppen geordnet, eine Zeile pro Gruppe („Verfügbar“, „SOG-Übung“, „Beschäftigt“, „Nicht verfügbar“). Jeder Farbpunkt trägt den ODV-Codebuchstaben und eine kurze Beschriftung; der Tooltip zeigt die vollständige Beschriftung. Die gewählte Kategorie wird gespeichert. Unter der Palette zeigt eine Zeile die Missionsthemen, die die gewählte Kategorie öffnet; bei einer Kategorie nach Wahl führt der Link „Meine Missionsarten…“ zu den Einstellungen in Mein Profil.
+**Palette**: Die Kategorien sind nach Gruppen geordnet, eine Zeile pro Gruppe („Verfügbar“, „Übung“, „Beschäftigt“, „Nicht verfügbar“). Jeder Farbpunkt trägt den ODV-Codebuchstaben und eine kurze Beschriftung; der Tooltip zeigt die vollständige Beschriftung. Die gewählte Kategorie wird gespeichert. Unter der Palette zeigt eine Zeile die Missionsthemen, die die gewählte Kategorie öffnet; bei einer Kategorie nach Wahl führt der Link „Meine Missionsarten…“ zu den Einstellungen in Mein Profil.
 
 Standardkategorien (das Zentrum kann diese Liste ändern):
 
 | Gruppe | Kategorien (ODV-Code) |
 |---|---|
 | Verfügbar | Für alles verfügbar (O), Verfügbar Zivilschutz (SC), Verfügbar Verteidigung (D+), Zivilschutz nach Wahl (SC-), Verteidigung nach Wahl (D-) |
-| SOG-Übung | Flug in SOG-Übung (S), SOG-Lotsendienst (AM) |
-| Beschäftigt | Flug außerhalb SOG (IVAO / VATSIM) (G), DCS (DC), Lotsendienst außerhalb SOG (IVAO / VATSIM) (AT) |
+| Übung | Flug in Übung (S), Lotsendienst in Übung (AM) |
+| Beschäftigt | Flug außerhalb der Fluggesellschaft (IVAO / VATSIM) (G), DCS (DC), Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM) (AT) |
 | Nicht verfügbar | Nicht verfügbar (IN), Urlaub (V), Ausgleich (Q), Termin im echten Leben (IR) |
 
 **Das Raster**: eine Zeile pro Tag, eine durchgehende Zeitachse von 0 bis 24 Uhr UTC, ein Strich pro Stunde und ein feinerer Strich zur halben Stunde. Der Rahmen „So geht’s“, zugeklappt unter dem Raster, wiederholt die folgenden Regeln.

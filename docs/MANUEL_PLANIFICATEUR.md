@@ -624,7 +624,7 @@ La page compte six blocs, sans choix de vue. Ce que chacun montre dépend du niv
 | « Missions probables » | familles de missions compatibles par créneau, lien vers la page ODV | 4 (Expert) |
 | « Statistiques » | vols de la semaine et charge des membres | 2 |
 
-- **Masquer les pilotes indisponibles** (case de la palette et du bloc « Équipage de la semaine », reprise de la page ODV) : seuls restent les membres qu'une plage déclarée ce jour-là rend affectables à un vol (même règle que les conflits : sol, récupération, contrôle hors SOG ou contrôle seul ne comptent pas) (la semaine : au moins un jour) ; gardée dans ce navigateur.
+- **Masquer les pilotes indisponibles** (case de la palette et du bloc « Équipage de la semaine », reprise de la page ODV) : seuls restent les membres qu'une plage déclarée ce jour-là rend affectables à un vol (même règle que les conflits : sol, récupération, contrôle hors compagnie ou contrôle seul ne comptent pas) (la semaine : au moins un jour) ; gardée dans ce navigateur.
 Tout est enregistré dans le pool de données partagé : l'ordre de la semaine dans `data/odv/<année>-W<semaine>.json`, les réglages dans `data/config/odv.json`. Les dispos restent celles des pilotes, l'équipage d'un vol de mission celui des affectations.
 Les heures sont en z (UTC). Modèle de données : [Tableau](technique/ODV_ORDRES.md).
 
@@ -698,7 +698,7 @@ Sur une plaquette : « ⚠ n » compte ses conflits, « P » signale qu'aucun é
 | deux fois sur l'élément | le même membre occupe deux places |
 | zone non activée, demandée, interdite | zone requise sans activation « active » de son réseau sur toute la durée du vol, ou zone P |
 
-Un vol demande une catégorie disponible ; un contrôle, une catégorie disponible ou « Contrôle SOG » ; un divers accepte aussi « Disponible au sol seulement ». Contrôle et vol hors SOG, DCS, indisponible et récupération ne sont jamais affectables.
+Un vol demande une catégorie disponible ; un contrôle, une catégorie disponible ou « Contrôle en exercice » ; un divers accepte aussi « Disponible au sol seulement ». Contrôle et vol hors compagnie, DCS, indisponible et récupération ne sont jamais affectables.
 
 <!-- capture-manuels: planif-tableau-conflits -->
 ![Repérer les problèmes d’affectation : disponibilité insuffisante d’un pilote ou zones non activées.](images/captures-manuels/planif-tableau-conflits.png)

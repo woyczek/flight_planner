@@ -187,7 +187,7 @@ Cette rubrique définit ce que les pilotes peuvent déclarer comme disponibilit�
 | Colonne | Usage |
 |---|---|
 | id | identifiant, figé une fois la catégorie enregistrée ; saisi pour une nouvelle catégorie |
-| Groupe | groupe affiché dans l'ODV (Disponible, Exercice SOG, Occupé, Indisponible…) |
+| Groupe | groupe affiché dans l'ODV (Disponible, Exercice, Occupé, Indisponible…) |
 | Libellé, Couleur | libellé **en français seulement**, couleur de la case |
 | Thèmes ouverts | « tous les thèmes », « aucun », « domaine … », « … selon les préférences, parmi … », ou « liste de thèmes » (champ libre, thèmes séparés par des espaces) |
 | Type | disponible, contrôle, occupé, indisponible |

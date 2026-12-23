@@ -176,7 +176,7 @@ This section defines what the pilots can declare as availability (`data/config/d
 | Column | Use |
 |---|---|
 | id | identifier, fixed once the category is saved; entered for a new category |
-| Group | group shown in the ODV (Available, SOG exercise, Busy, Unavailable…) |
+| Group | group shown in the ODV (Available, Exercise, Busy, Unavailable…) |
 | Label, Colour | label **in French only**, cell colour |
 | Open themes | “every theme”, “none”, “domain …”, “… per preferences, among …”, or “theme list” (free field, themes separated by spaces) |
 | Type | available, control, busy, unavailable |

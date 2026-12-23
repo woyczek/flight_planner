@@ -525,7 +525,7 @@ Die Seite hat sechs Blöcke, ohne Wahl der Ansicht. Was jeder zeigt, hängt von 
 | „Wahrscheinliche Missionen“ | passende Missionsfamilien je Zeitfenster, Link zur ODV-Seite | 4 (Experte) |
 | „Statistik“ | Flüge der Woche und Auslastung der Mitglieder | 2 |
 
-- **Nicht verfügbare Piloten ausblenden** (Kästchen der Palette und des Blocks „Besatzung der Woche“, von der ODV-Seite übernommen): nur Mitglieder, die ein an diesem Tag angegebener Zeitraum für einen Flug zuweisbar macht, bleiben (gleiche Regel wie die Konflikte: Boden, Ausgleich, Lotsendienst außerhalb SOG oder nur Lotsendienst zählen nicht) (Woche: mindestens ein Tag); in diesem Browser gespeichert.
+- **Nicht verfügbare Piloten ausblenden** (Kästchen der Palette und des Blocks „Besatzung der Woche“, von der ODV-Seite übernommen): nur Mitglieder, die ein an diesem Tag angegebener Zeitraum für einen Flug zuweisbar macht, bleiben (gleiche Regel wie die Konflikte: Boden, Ausgleich, Lotsendienst außerhalb der Fluggesellschaft oder nur Lotsendienst zählen nicht) (Woche: mindestens ein Tag); in diesem Browser gespeichert.
 Alles wird im gemeinsamen Datenpool gespeichert: der Befehl der Woche in `data/odv/<Jahr>-W<Woche>.json`, die Einstellungen in `data/config/odv.json`. Die Verfügbarkeiten bleiben die der Piloten, die Besatzung eines Missionsflugs die der Zuweisungen.
 Die Zeiten sind in z (UTC). Datenmodell: [Einsatztafel](../technique/ODV_ORDRES.md).
 
@@ -589,7 +589,7 @@ Auf einem Streifen: „⚠ n“ zählt seine Konflikte, „P“ zeigt an, dass i
 | zweimal im Element | dasselbe Mitglied belegt zwei Plätze |
 | Gebiet nicht aktiviert, beantragt, verboten | benötigtes Gebiet ohne „aktive“ Aktivierung seines Netzwerks über den ganzen Flug, oder P-Gebiet |
 
-Ein Flug verlangt eine verfügbare Kategorie; ein Lotsendienst eine verfügbare Kategorie oder „SOG-Lotsendienst“; Sonstiges akzeptiert auch „Nur am Boden verfügbar“. Lotsendienst und Flug außerhalb SOG, DCS, nicht verfügbar und Ausgleich sind nie einsetzbar.
+Ein Flug verlangt eine verfügbare Kategorie; ein Lotsendienst eine verfügbare Kategorie oder „Lotsendienst in Übung“; Sonstiges akzeptiert auch „Nur am Boden verfügbar“. Lotsendienst und Flug außerhalb der Fluggesellschaft, DCS, nicht verfügbar und Ausgleich sind nie einsetzbar.
 
 ### Besatzung der Woche
 

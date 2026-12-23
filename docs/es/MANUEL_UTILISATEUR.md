@@ -242,15 +242,15 @@ Su disponibilidad de la semana mostrada, en horas UTC, al minuto. El Centro la u
 
 Es la misma introducción que en la página Mi disponibilidad (capítulo siguiente). La antigua cuadrícula horaria y el enlace «Abrir solo la introducción de disponibilidad» solo aparecen en el nivel Experto.
 
-**Paleta**: las categorías se ordenan por grupo, una línea por grupo («Disponible», «Ejercicio SOG», «Ocupado», «No disponible»). Cada pastilla lleva la letra de código ODV y un texto corto; el texto emergente da el nombre completo. La categoría elegida se memoriza. Bajo la paleta, una línea recuerda los temas de misión que abre la categoría elegida; para una categoría personalizada, el enlace «Mis tipos de misión…» lleva a las preferencias de Mi perfil.
+**Paleta**: las categorías se ordenan por grupo, una línea por grupo («Disponible», «Ejercicio», «Ocupado», «No disponible»). Cada pastilla lleva la letra de código ODV y un texto corto; el texto emergente da el nombre completo. La categoría elegida se memoriza. Bajo la paleta, una línea recuerda los temas de misión que abre la categoría elegida; para una categoría personalizada, el enlace «Mis tipos de misión…» lleva a las preferencias de Mi perfil.
 
 Categorías por defecto (el Centro puede modificar esta lista):
 
 | Grupo | Categorías (código ODV) |
 |---|---|
 | Disponible | Disponible para todo (O), Disponible seguridad civil (SC), Disponible defensa (D+), Seguridad civil personalizada (SC-), Defensa personalizada (D-) |
-| Ejercicio SOG | Vuelo en ejercicio SOG (S), Control SOG (AM) |
-| Ocupado | Vuelo fuera de SOG (IVAO / VATSIM) (G), DCS (DC), Control fuera de SOG (IVAO / VATSIM) (AT) |
+| Ejercicio | Vuelo en ejercicio (S), Control en ejercicio (AM) |
+| Ocupado | Vuelo fuera de la aerolínea (IVAO / VATSIM) (G), DCS (DC), Control fuera de la aerolínea (IVAO / VATSIM) (AT) |
 | No disponible | No disponible (IN), Vacaciones (V), Descanso (Q), Actividad real (IR) |
 
 **La cuadrícula**: una fila por día, un eje de tiempo continuo de 0 a 24 h UTC, una línea por hora y una línea más fina a la media hora. El recuadro «Cómo usarlo», plegado bajo la cuadrícula, recoge las reglas siguientes.

@@ -249,15 +249,15 @@ Vos disponibilités de la semaine affichée, en heures UTC, à la minute. Le Cen
 
 C'est la même saisie que sur la page Mes disponibilités (chapitre suivant). L'ancienne grille horaire et le lien « Ouvrir la saisie des disponibilités seule » n'apparaissent qu'au niveau Expert.
 
-**Palette** : les catégories sont rangées par groupe, une ligne par groupe (« Disponible », « Exercice SOG », « Occupé », « Indisponible »). Chaque pastille porte la lettre de code ODV et un libellé court ; l'infobulle donne le libellé complet. La catégorie choisie est mémorisée. Sous la palette, une ligne rappelle les thèmes de mission ouverts par la catégorie choisie ; pour une catégorie personnalisée, le lien « Mes types de missions… » mène aux préférences de Mon profil.
+**Palette** : les catégories sont rangées par groupe, une ligne par groupe (« Disponible », « Exercice », « Occupé », « Indisponible »). Chaque pastille porte la lettre de code ODV et un libellé court ; l'infobulle donne le libellé complet. La catégorie choisie est mémorisée. Sous la palette, une ligne rappelle les thèmes de mission ouverts par la catégorie choisie ; pour une catégorie personnalisée, le lien « Mes types de missions… » mène aux préférences de Mon profil.
 
 Catégories par défaut (le Centre peut modifier cette liste) :
 
 | Groupe | Catégories (code ODV) |
 |---|---|
 | Disponible | Disponible pour tout (O), Disponible sécurité civile (SC), Disponible défense (D+), Sécurité civile personnalisée (SC-), Défense personnalisée (D-) |
-| Exercice SOG | Vol en exercice SOG (S), Contrôle SOG (AM) |
-| Occupé | Vol hors SOG (IVAO / VATSIM) (G), DCS (DC), Contrôle hors SOG (IVAO / VATSIM) (AT) |
+| Exercice | Vol en exercice (S), Contrôle en exercice (AM) |
+| Occupé | Vol hors compagnie (IVAO / VATSIM) (G), DCS (DC), Contrôle hors compagnie (IVAO / VATSIM) (AT) |
 | Indisponible | Indisponible (IN), Congés (V), Récupération (Q), Activité réelle (IR) |
 
 **La grille** : une rangée par jour, un axe de temps continu de 0 à 24 h UTC, un trait par heure et un trait fin à la demi-heure. Le cadre « Comment s'en servir », replié sous la grille, reprend les règles suivantes.

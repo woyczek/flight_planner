@@ -242,15 +242,15 @@ Your availability for the week shown, in UTC, to the minute. The Centre uses it 
 
 It is the same entry as on the My availability page (next chapter). The old hourly grid and the “Open the availability entry on its own” link only appear at the Expert level.
 
-**Palette**: the categories are arranged by group, one line per group (“Available”, “SOG exercise”, “Busy”, “Unavailable”). Each badge carries the ODV code letter and a short label; the tooltip gives the full label. The chosen category is remembered. Under the palette, a line recalls the mission themes opened by the chosen category; for a custom category, the “My mission types…” link leads to the preferences in My profile.
+**Palette**: the categories are arranged by group, one line per group (“Available”, “Exercise”, “Busy”, “Unavailable”). Each badge carries the ODV code letter and a short label; the tooltip gives the full label. The chosen category is remembered. Under the palette, a line recalls the mission themes opened by the chosen category; for a custom category, the “My mission types…” link leads to the preferences in My profile.
 
 Default categories (the Centre can change this list):
 
 | Group | Categories (ODV code) |
 |---|---|
 | Available | Available for everything (O), Available civil security (SC), Available defence (D+), Custom civil security (SC-), Custom defence (D-) |
-| SOG exercise | SOG exercise flight (S), SOG control (AM) |
-| Busy | Flight outside SOG (IVAO / VATSIM) (G), DCS (DC), Control outside SOG (IVAO / VATSIM) (AT) |
+| Exercise | Exercise flight (S), Exercise control (AM) |
+| Busy | Flight outside the airline (IVAO / VATSIM) (G), DCS (DC), Control outside the airline (IVAO / VATSIM) (AT) |
 | Unavailable | Unavailable (IN), Holidays (V), Time off (Q), Real-life activity (IR) |
 
 **The grid**: one row per day, a continuous time axis from 0 to 24 h UTC, a line per hour and a fainter line at the half hour. The “How to use” panel, folded under the grid, repeats the following rules.

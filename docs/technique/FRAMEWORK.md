@@ -323,7 +323,7 @@ is produced, with the configured airline (“Settings › Installation › Virtu
   The home page (`index.html`, without the toolkit) sets the name itself.
 - **Availability categories**: since 23 December 2026 the default labels (`shared/dispos.js`) and those of the test
   dataset (`tools/jeu_essai/config/disponibilites.json`) carry no company token: generic words (“Exercise”, “Flight
-  outside the company”). A categories file already written with a token or with a name in plain text keeps it
+  outside the airline”). A categories file already written with a token or with a name in plain text keeps it
   (data): a token there is still resolved at display time (`SuiteDispos.label` → `K.t`), and the editor in
   “Settings › Centre” shows it as is.
 - **Where not to write them**: data (missions, files in `data/`, YAML headers), identifiers and fallback values

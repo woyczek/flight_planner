@@ -523,7 +523,7 @@ The page has six blocks, with no choice of view. What each one shows depends on 
 | “Likely missions” | compatible mission families per slot, link to the ODV page | 4 (Expert) |
 | “Statistics” | the week’s flights and members’ load | 2 |
 
-- **Hide unavailable pilots** (box of the palette and of the “Crew of the week” block, taken from the ODV page): only members that a range declared that day makes assignable to a flight remain (same rule as conflicts: ground, time off, control outside SOG or control only do not count) (the week: at least one day); kept in this browser.
+- **Hide unavailable pilots** (box of the palette and of the “Crew of the week” block, taken from the ODV page): only members that a range declared that day makes assignable to a flight remain (same rule as conflicts: ground, time off, control outside the airline or control only do not count) (the week: at least one day); kept in this browser.
 Everything is saved in the shared data pool: the week's order in `data/odv/<year>-W<week>.json`, the settings in `data/config/odv.json`. Availability stays the pilots' own, and the crew of a mission flight comes from the assignments.
 Times are in z (UTC). Data model: [Board](../technique/ODV_ORDRES.md).
 
@@ -587,7 +587,7 @@ On a strip: “⚠ n” counts its conflicts, “P” flags that no crew member 
 | twice on the item | the same member holds two places |
 | area not activated, requested, prohibited | required area without an “active” activation of its network over the whole flight, or P area |
 
-A flight needs an available category; a control item, an available category or “SOG control”; a miscellaneous item also accepts “Available on the ground only”. Control and flight outside SOG, DCS, unavailable and time off can never be assigned.
+A flight needs an available category; a control item, an available category or “Exercise control”; a miscellaneous item also accepts “Available on the ground only”. Control and flight outside the airline, DCS, unavailable and time off can never be assigned.
 
 ### Crew of the week
 
