@@ -38977,3 +38977,37 @@ def k2645(c):
     c.eq(r['old'], ['no-data', ['state', 'fetch']], 'a launcher that does not answer `held`: the job goes out (the launcher judges it itself)', what='old launcher')
     c.eq(r['paused'], ['failed', True, 'none', []], 'the host paused after a 429: the answer is given back, but nothing is kept (status none) and nothing is announced', what='paused')
 
+
+
+@case('K2825', "Every zone of the closed tables has a short name in the four languages (the ergonomist, 23 Dec 2026: a zone with no name is an oversight of ours, not a state of the pilot): each zone of AERODB_ZONES gives `zoneName` in fr, en, de, es (a text, no brackets), and every zone that the catalogue names (the zones of each source) or the sigles table (AKA) knows is in AERODB_ZONES",
+      'K', tags=('aerodb', 'zones'), static=True,
+      rule="the ergonomist through the relay, 23 Dec 2026: « toute zone de tes tables fermées a un nom (zoneName) dans les 4 langues » : the three fallbacks of Données on the code no longer fire")
+def k2825(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    aka = re.search(r"    AKA = \{(.*?)\n    \},?\n", (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), re.S)
+    c.ok(bool(aka), 'AKA', 'the table of the sigles is found in aerodb.js', what='AKA found')
+    akas = sorted(set(re.findall(r"^      ([a-z0-9-]+): \[", aka.group(1) if aka else '', re.M)))
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "for (const f of ['zones', 'airac', 'catalogue', 'aerodb']) vm.runInContext(fs.readFileSync('frame/aerodb/' + f + '.js', 'utf8'), w);\n"
+              "const db = w.AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });\n"
+              "const Z = w.AERODB_ZONES, ids = Object.keys(Z), unnamed = [], bracket = [], unknown = new Set();\n"
+              "for (const id of ids) for (const l of ['fr', 'en', 'de', 'es']) { const n = db.zoneName(id, l); if (typeof n !== 'string' || !n.trim()) unnamed.push(id + ':' + l); else if (/[()]/.test(n)) bracket.push(id + ':' + l); }\n"
+              "for (const s of w.AeroCatalogue.SOURCES) if (Array.isArray(s.zones)) for (const z of s.zones) if (!Z[z]) unknown.add(z);\n"
+              "process.stdout.write(JSON.stringify({ count: ids.length, unnamed, bracket, unknown: [...unknown], aka: " + json.dumps(akas) + ".filter(z => !Z[z]) }));")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.ok(o.get('count', 0) >= 200, str(o)[:300], 'the table of the zones is loaded', what='count')
+    c.eq(o.get('unnamed'), [], 'every zone has a short name in fr, en, de and es (a zone listed here has no name: write it in AERODB_ZONES)', what='unnamed')
+    c.eq(o.get('bracket'), [], 'no short name keeps a precision between brackets', what='brackets')
+    c.eq((o.get('unknown'), o.get('aka')), ([], []), 'a zone named by a source of the catalogue or by the sigles table is a zone of AERODB_ZONES', what='unknown zones')
