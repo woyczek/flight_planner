@@ -5629,8 +5629,9 @@ _AS_SLOT = f"""[...(document.querySelector('{M} .ms-sheet [data-actslot]')?.chil
 
 @case('N89', 'Missions: « Affecter… » in the sheet of a mission — at the Current level, the button at the end of the place of the actions '
       'row (Compagnie opened from Discovery is at its floor, the Current level: also there); « Affecter cette mission » takes the place of the sheet, no help line under a field; the pilot '
-      '(trigrams of the pilots\' folders), the callsign, the UTC take-off, a type of the mission and a registration; a conflict under two '
-      'hours is said, « Affecter » again writes; the line written, the list, the notification; « Retirer » marks it « annulée »; the pilot '
+      '(trigrams of the pilots\' folders), the callsign, the UTC take-off, a type of the mission and a registration; a pilot who already has '
+      'a mission that day is said by a state line under the field (SOG-0826 B1), ONE « Affecter » writes; the line written, the list, the '
+      'notification; « Retirer » marks it « annulée »; the pilot '
       'finds the mission in « Mes missions affectées » only while the line is not cancelled', 'N', tags=('missions', 'security'),
       designs=('standard',), langs4=True,
       rule='SOG-0443 (Q-0093 of 18 Nov 2026: a minimal gesture to assign from V3, no rights and no availability check; the accepted mockup '
@@ -5673,7 +5674,7 @@ def n89(c):
             c.page.select_option(sel, x) if k == 'type' else c.page.fill(sel, x)
 
     def assign():
-        """« Affecter » and its answer: a notification more (the conflict too is a notification)."""
+        """« Affecter » and its answer: a notification more."""
         n0 = len(c.note_log())
         c.tap(f'{_AS_BOX} [data-as-go]')
         c.until(f"window.__notes.length > {n0}", timeout=6000, what='the answer of « Affecter » (a notification)')
@@ -5714,14 +5715,17 @@ def n89(c):
     c.eq([w for w in WORDS if w in t], [], 'nothing of a closed drawer in the form', what='words of the drawer')
     fill(pilot='ABC', callsign='TEST31', date=today, time='20:00', type='EC25', registration='F-TEST')
     c.shot(f'N89_{c.design}_{c.width}_{c.lang}_form.png')
-    # the conflict, said, never blocking
-    assign()
-    c.eq(norm(c.note_log()[-1]), fmt('conflict', p='ABC', m='X-901A', t='19:40Z'),
-         'first « Affecter »: the conflict is said by a floating notification, word for word', what='the conflict')
-    c.ok(norm(fmt('conflict', p='ABC', m='X-901A', t='19:40Z'))[:20] not in norm(c.text(_AS_BOX)) and c.count(f'{_AS_BOX} [role="status"]') == 0,
-         c.text(_AS_BOX)[-200:], 'no box and no mark of the conflict in the form (warnings go by the floating notification only)')
+    # SOG-0826 B1 (the ergonomist, 23/12): ABC already has X-901A today — a state line under the field Pilote, in ordinary ink, and ONE
+    # « Affecter » writes (the floating « warn » and the second « Affecter » are gone)
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line under the field Pilote')
+    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), fmt('taken', p='ABC', m='X-901A', t='19:40Z'),
+         'under the field Pilote: « ABC est déjà affecté à X-901A à 19:40Z. », word for word', what='the state line')
+    c.ok(c.count(f'{_AS_BOX} [role="status"]') == 0 and c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as-taken]')).color")
+         == c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as=pilot]').closest('.f-field')).color"),
+         c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as-taken]')).color"),
+         'the state line in the ordinary ink of the text (neither dimmed nor an alert colour), no status box')
     c.eq(len(c.doc(P)['assignments']), 1, 'nothing written yet', what='lines')
-    c.shot(f'N89_{c.design}_{c.width}_{c.lang}_conflict.png')
+    c.shot(f'N89_{c.design}_{c.width}_{c.lang}_taken.png')
     assign()
     doc = c.until_doc(P, lambda d: any(x.get('mission') == 'X-905A' and x.get('pilot') == 'ABC' for x in d['assignments']),
                       what='the line of ABC on X-905A')
@@ -5729,7 +5733,7 @@ def n89(c):
     c.eq({k: v for k, v in line.items() if k != 'updated_at'},
          {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'ABC', 'callsign': 'TEST31', 'takeoff': f'{today}T20:00:00.000Z',
           'departure': 'XTST', 'aircraft': {'type': 'EC25', 'registration': 'F-TEST'}, 'status': 'affectée', 'role': 'mission', 'by': 'QRS'},
-         'second « Affecter »: the line written, the shape that « Mes missions affectées » reads', what='the line')
+         'ONE « Affecter »: the line written, the shape that « Mes missions affectées » reads', what='the line')
     c.ok(re.match(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$', line.get('updated_at', '')) is not None and doc['assignments'][0] == idx['assignments'][0],
          doc, 'updated_at in ISO UTC; the line of X-901A kept as it is')
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=4000, what='the list')
@@ -5762,7 +5766,6 @@ def n89(c):
     c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='the form')
     fill(pilot='ABC', callsign='TEST31', date=today, time='20:00', type='EC25')
     assign()
-    assign()
     c.until_doc(P, lambda d: any(x.get('pilot') == 'ABC' and x.get('mission') == 'X-905A' and x.get('status') == 'affectée' for x in d['assignments']),
                 what='ABC assigned again')
     device('ABC', 2)
@@ -5771,6 +5774,123 @@ def n89(c):
          'assigned again: ABC finds X-905A, take-off 20:00Z')
     c.js(_DW_CLEAR)
 
+
+
+@case('N321', 'Missions › « Affecter cette mission », SOG-0826 L3: above the field « Pilote », the pilots free that day by the rule of the '
+      '« Semaine » of Coordination — « Disponibles à {heure} » first, then, quieter, « Libres à d\'autres heures ce jour »; a pilot already '
+      'on a mission that day, or on leave, is not listed; a touched row fills the field and is marked, touched again it empties it; the '
+      'empty states; « Retirer » writes at once and its note offers « Annuler », which puts the line back as it was', 'N',
+      tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-0826 L3, the reading of the ergonomist of 23 Dec 2026: one path (the screen of SOG-0443), no second one; the list above the '
+      'field Pilote, by modules/cpco/free.js freeOn (a contract with Coordination, N320), at the day AND the hour of the fields Décollage '
+      '(UTC), drawn again when they change; rows of the design\'s list (44 px), the chosen one marked AND said (aria-pressed); « Seuls '
+      'paraissent les pilotes qui ont déclaré une plage ce jour-là. » once under the list; « Retirer » undone by the frame\'s note '
+      '(at: gesture, its action « Annuler »)')
+def n321(c):
+    import datetime
+    import json
+    now = datetime.datetime.now(datetime.timezone.utc)
+    today = now.strftime('%Y-%m-%d')
+    year, num, _ = now.isocalendar()
+    week = f'{year}-W{num:02d}'
+    P = 'missions/affectations.json'
+    # invented pilots: GHI already flies X-901A today (not free), JKL on leave, ABC free 18–22Z, STU free 06–10Z
+    idx = {'updatedAt': f'{today}T05:00:00.000Z', 'assignments': [
+        {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'GHI', 'callsign': 'TEST21', 'takeoff': f'{today}T09:00:00.000Z',
+         'status': 'affectée', 'role': 'mission'}]}
+
+    def slot(tri, a, b, cat='tout'):
+        """The availability file of an invented pilot this week: one slot today."""
+        return [f'disponibilites/{tri}/{week}.json', {'schema': 3, 'pilot': tri, 'week': week, 'tz': 'UTC',
+                                                      'ranges': [{'start': f'{today}T{a}', 'end': f'{today}T{b}', 'cat': cat}]}, 'document']
+
+    docs = [['device/level.json', {'level': 2}, 'cache'], slot('ABC', '18:00', '22:00'), slot('STU', '06:00', '10:00'),
+            slot('GHI', '17:00', '23:00'), slot('JKL', '00:00', '23:30', 'conges'),
+            ['pilot/ABC/missions/X-001A.json', {'schema': 1, 'mission': 'X-001A'}, 'document']]
+    row = lambda k: tx(AV, k, c.lang)
+    fmt = lambda k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), row(k)))
+    heads = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-free-list] h3')].map(e => e.textContent)")]
+    group = lambda quiet: c.js(f"[...document.querySelectorAll('{_AS_BOX} .ms-asfgroup{'[data-quiet]' if quiet else ':not([data-quiet])'} [data-as-free]')]"
+                               ".map(b => b.dataset.asFree)")
+    ready = f"!!document.querySelector('{_AS_BOX} [data-as-free-list]:not([data-wait]) .ms-asfnote')"
+    pressed = lambda tri: c.attr(f'{_AS_BOX} [data-as-free="{tri}"]', 'aria-pressed')
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION],
+                     [P, json.dumps(idx)]])
+    c.open('missions', wait=False, app='company', trigram='QRS', docs=docs)
+    c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
+    c.tap(f'{M} [data-list] [data-id="X-905A"]')
+    c.until(f"!!document.querySelector('{_AS_OPEN}')", timeout=10000, what='« Affecter… » in the sheet of X-905A')
+    c.tap(_AS_OPEN)
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as=date]')", timeout=6000, what='the form')
+    c.page.fill(f'{_AS_BOX} [data-as="date"]', today)
+    c.page.fill(f'{_AS_BOX} [data-as="time"]', '19:00')
+    c.until(ready, timeout=8000, what='the free pilots of the day')
+    c.settle()
+    c.eq(heads(), [fmt('freeAt', t='19:00Z'), fmt('freeOther')], 'the two groups: « Disponibles à 19:00Z », then « Libres à d\'autres heures ce jour »',
+         what='groups')
+    c.ok(group(False) == ['ABC'] and group(True) == ['STU'], [group(False), group(True)],
+         'ABC covers 19:00Z, STU is free earlier; GHI (already on X-901A today) and JKL (on leave) are not listed')
+    c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as-free-list]').nextElementSibling?.matches('.ms-asfields')")
+         and c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-free]')].every(b => b.tagName === 'BUTTON' && b.getBoundingClientRect().height >= 44)"),
+         c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-free]')].map(b => b.getBoundingClientRect().height)"),
+         'the list stands right above the fields; every row is a button of 44 px at least')
+    c.eq(norm(c.text(f'{_AS_BOX} .ms-asfnote')), fmt('freeNote'), 'the cut said once under the list', what='the note')
+    c.ok(c.js(f"document.querySelector('{_AS_BOX}').scrollWidth <= document.querySelector('{_AS_BOX}').clientWidth + 1"),
+         c.js(f"[document.querySelector('{_AS_BOX}').scrollWidth, document.querySelector('{_AS_BOX}').clientWidth]"), 'the form never widens the page')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_free.png')
+    c.tap(f'{_AS_BOX} [data-as-free="ABC"]')
+    c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as=pilot]').value") == 'ABC' and pressed('ABC') == 'true' and pressed('STU') == 'false',
+         [c.js(f"document.querySelector('{_AS_BOX} [data-as=pilot]').value"), pressed('ABC')], 'a touched row fills the field Pilote and is marked (aria-pressed), alone')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_picked.png')
+    c.tap(f'{_AS_BOX} [data-as-free="ABC"]')
+    c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as=pilot]').value") == '' and pressed('ABC') == 'false', pressed('ABC'),
+         'touched again: unmarked, the field emptied')
+    # SOG-0826 B1: a pilot who already flies that day — the state line under the field Pilote; a pilot without a mission: none
+    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'GHI')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line of GHI')
+    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), fmt('taken', p='GHI', m='X-901A', t='09:00Z'),
+         'GHI already on X-901A today: « GHI est déjà affecté à X-901A à 09:00Z. » under the field', what='the state line')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_taken.png')
+    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'STU')
+    c.until(f"!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='STU, no mission today: no state line')
+    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', '')
+    c.page.fill(f'{_AS_BOX} [data-as="time"]', '13:00')
+    c.until(f"!!document.querySelector('{_AS_BOX} .ms-asfnone')", timeout=4000, what='the list drawn again at 13:00Z')
+    c.ok(norm(c.text(f'{_AS_BOX} .ms-asfnone')) == fmt('freeNoneAt', t='13:00Z') and heads() == [fmt('freeOther')]
+         and group(True) == ['STU', 'ABC'], [c.text(f'{_AS_BOX} [data-as-free-list]')],
+         'nobody at 13:00Z: « Aucun pilote disponible à 13:00Z. » above « Libres à d\'autres heures ce jour » (STU 06Z, then ABC 18Z)')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_none_at.png')
+    later = (now + datetime.timedelta(days=8)).strftime('%Y-%m-%d')
+    c.page.fill(f'{_AS_BOX} [data-as="date"]', later)
+    c.until(ready + f" && !document.querySelector('{_AS_BOX} [data-as-free]')", timeout=8000, what='another week, read in its turn')
+    said = norm(c.text(f'{_AS_BOX} .ms-asfnone'))
+    c.ok(said.startswith(fmt('freeNone', d='').rstrip('.').strip()) and said.endswith('.') and c.count(f'{_AS_BOX} .ms-asfnote') == 1, said,
+         'a day without a free pilot: « Aucun pilote libre le {jour}. », the cut still said')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_none_day.png')
+    # ABC assigned at 19:00Z, then « Retirer » and « Annuler » from its note
+    for k, v in (('pilot', 'ABC'), ('callsign', 'TEST31'), ('date', today), ('time', '19:00')):
+        c.page.fill(f'{_AS_BOX} [data-as="{k}"]', v)
+    c.tap(f'{_AS_BOX} [data-as-go]')
+    c.until_doc(P, lambda d: any(x.get('pilot') == 'ABC' and x.get('mission') == 'X-905A' for x in d['assignments']), what='ABC on X-905A')
+    first = next(x for x in c.doc(P)['assignments'] if x.get('mission') == 'X-905A')
+    c.until("[...document.querySelectorAll('#fNotes .f-note [data-act]')].length > 0", timeout=4000, what='the note of « Affecter » offers « Annuler »')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=4000, what='the list of the mission')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")  # the notes cover the line's button (SOG-0886, as N89)
+    c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]')
+    c.until_doc(P, lambda d: any(x.get('mission') == 'X-905A' and x.get('status') == 'annulée' for x in d['assignments']), what='« annulée » at once')
+    c.until("[...document.querySelectorAll('#fNotes .f-note [data-act]')].length > 0", timeout=4000, what='the note of « Retirer » with its action')
+    c.eq(norm(c.text('#fNotes .f-note [data-act]')), norm(row('undo')), '« Retirer » wrote at once; its note offers « Annuler »', what='the action')
+    c.shot(f'N321_{c.design}_{c.width}_{c.lang}_undo.png')
+    c.tap('#fNotes .f-note [data-act]')
+    doc = c.until_doc(P, lambda d: any(x.get('mission') == 'X-905A' and x.get('status') == 'affectée' for x in d['assignments']),
+                      what='the line put back')
+    back = next(x for x in doc['assignments'] if x.get('mission') == 'X-905A')
+    c.eq({k: v for k, v in back.items() if k != 'updated_at'}, {k: v for k, v in first.items() if k != 'updated_at'},
+         '« Annuler »: the line put back as it was (only updated_at is new)', what='the line')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=4000, what='the line listed again')
+    c.js(_DW_CLEAR)
 
 # SOG-0441 (lot T3): the envelope and the reader of MY mission (modules/missions/reader.js, reader_view.js).
 RDV = 'modules/missions/reader_view.js'

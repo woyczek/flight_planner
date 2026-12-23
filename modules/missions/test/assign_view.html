@@ -90,7 +90,11 @@
         puts: [],
         store,
         t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''),
-        notify: (text, kind) => c.notes.push([kind, text]),
+        // la troisième valeur (key, at, action : « Annuler » de « Retirer ») gardée à part : `notes` garde sa forme [kind, text]
+        notify: (text, kind, o) => {
+          c.notes.push([kind, text]);
+          c.opts = o;
+        },
         data: {
           get: async p => store.has(p) ? structuredClone(store.get(p)) : null,
           put: async (p, v) => {
@@ -171,11 +175,15 @@
         ...more
       });
     },
-    /** Remplit le formulaire. */
+    /** Remplit le formulaire, comme la frappe : un événement « input » par champ. */
     fill = (v = {}) => {
       for (const [k, x] of Object.entries(v)) {
         const e = q(`[data-as="${k}"]`);
-        if (e) e.value = x;
+        if (!e) continue;
+        e.value = x;
+        e.dispatchEvent(new Event('input', {
+          bubbles: true
+        }));
       }
     },
     /** « Affecter » et l'attente de sa réponse (une notification ou une écriture de plus). */
@@ -327,7 +335,7 @@
   q('[data-as-cancel]').click();
   ck('« Annuler » : le même — refermé, rien d\'écrit', !box() && c.puts.length === 0);
 
-  // ---- 3. « Affecter » : refus d'une saisie, conflit dit, puis écrit
+  // ---- 3. « Affecter » : refus d'une saisie ; la ligne d'état sous le champ Pilote (SOG-0826 B1) ; un seul geste écrit
   btn().click();
   await until(() => !!box());
   fill({
@@ -347,18 +355,14 @@
     type: 'EC25',
     registration: 'f-test'
   });
-  await go(c);
-  const CONFLICT = 'ABC a déjà une mission à cette heure : X-901A, décollage 19:40Z. Vous pouvez affecter quand même.';
-  ck('premier « Affecter » : le conflit est DIT par une notification « warn » (ABC sur X-901A, 19:40Z), mot pour mot ; rien n\'est écrit',
-    J(c.notes.at(-1)) === J(['warn', CONFLICT]) && c.puts.length === 0, c.notes.at(-1));
-  ck('… aucun encadré ni aucune marque du conflit dans la page (ni son texte, ni un élément de plus)', !stage.textContent.includes(
-    'a déjà une mission') && !q('[data-as-conflict],.ms-asconf,[role="status"]'), box().innerHTML.slice(-300));
-  ck('… les valeurs tapées restent dans les champs', q('[data-as="pilot"]').value === 'abc' && q('[data-as="registration"]').value ===
-    'f-test');
+  const TAKEN = 'ABC est déjà affecté à X-901A à 19:40Z.';
+  ck('B1 : ABC a déjà X-901A ce jour-là : sous le champ Pilote, la ligne d\'état « ABC est déjà affecté à X-901A à 19:40Z. », en encre ordinaire',
+    text('[data-as-taken]') === TAKEN && q('[data-as-taken]').previousElementSibling === q('[data-as="pilot"]').closest('.f-field') &&
+    !q('[data-as-taken].f-muted,[data-as-taken] .f-muted,[role="status"]') && c.puts.length === 0, text('[data-as-taken]'));
   await go(c);
   const doc = c.store.get(P),
     line = doc.assignments.find(l => l.mission === ID);
-  ck('second « Affecter » : la ligne est écrite, de la forme du § 2.4, la ligne de X-901A gardée telle quelle, updatedAt neuf', c.puts
+  ck('B1 : UN SEUL « Affecter » écrit : la ligne, de la forme du § 2.4, la ligne de X-901A gardée telle quelle, updatedAt neuf', c.puts
     .length === 1 && J(Object.keys(line)) === J(['mission', 'title', 'pilot', 'callsign', 'takeoff', 'departure', 'aircraft', 'status',
       'role', 'updated_at', 'by'
     ]) && line.pilot === 'ABC' && line.callsign === 'TEST31' && line.takeoff === `${TODAY}T20:00:00.000Z` && line.departure === 'XTST' && J(
@@ -371,14 +375,15 @@
     'Recherche <img src=x onerror="window.__xss=1">');
   ck('la ligne écrite passe mine() : ABC lit X-905A dans « Mes missions affectées »', mine(doc, 'ABC')[1]?.mission === ID || mine(doc,
     'ABC').some(a => a.mission === ID));
-  ck('la notification « ok » : « ABC est affecté à X-905A, décollage 20:00Z. »', J(c.notes.at(-1)) === J(['ok',
+  ck('la notification « ok » : « ABC est affecté à X-905A, décollage 20:00Z. » ; elle offre « Annuler » (B1)', J(c.notes.at(-1)) === J([
+    'ok',
     'ABC est affecté à X-905A, décollage 20:00Z.'
-  ]), c.notes.at(-1));
+  ]) && c.opts?.action?.label === 'Annuler' && c.opts?.at === 'gesture', [c.notes.at(-1), c.opts]);
   ck('la liste : « Affectations de cette mission », une ligne « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST » et « Retirer »', text(
       '[data-as-list] h3') === 'Affectations de cette mission' && qa('[data-as-line]').length === 1 && text('[data-as-line] span') ===
     'ABC · TEST31 · décollage 20:00Z · EC25 F-TEST' && text('[data-as-remove]') === 'Retirer', text('[data-as-list]'));
-  ck('les champs se vident, le type reste ; le conflit n\'est plus dit', ['pilot', 'callsign', 'date', 'time', 'registration'].every(k => q(
-    `[data-as="${k}"]`).value === '') && q('[data-as="type"]').value === 'EC25' && !stage.textContent.includes('a déjà une mission'));
+  ck('les champs se vident, le type reste ; plus de ligne d\'état', ['pilot', 'callsign', 'date', 'time', 'registration'].every(k => q(
+    `[data-as="${k}"]`).value === '') && q('[data-as="type"]').value === 'EC25' && !q('[data-as-taken]'));
   // la même clé : mise à jour
   fill({
     pilot: 'ABC',
@@ -387,15 +392,13 @@
     time: '20:00',
     type: 'H135'
   });
-  await go(c); // ABC a toujours X-901A à 19:40Z : le conflit est dit de nouveau, puis « Affecter » quand même
-  const said = J(c.notes.at(-1)) === J(['warn', CONFLICT]) && c.puts.length === 1;
-  await go(c);
+  await go(c); // ABC a toujours X-901A à 19:40Z : dit par la ligne d'état, « Affecter » écrit au premier geste
   const doc2 = c.store.get(P),
     abc = doc2.assignments.filter(l => l.mission === ID && l.pilot === 'ABC');
-  ck('ABC de nouveau sur CETTE mission : sa ligne mise à jour (même clé, une seule ligne), la notification le dit (le conflit avec X-901A dit d\'abord, jamais avec elle-même)',
+  ck('ABC de nouveau sur CETTE mission : sa ligne mise à jour au premier geste (même clé, une seule ligne), la notification le dit',
     abc.length === 1 && abc[0].callsign === 'TEST35' && abc[0].aircraft.type === 'H135' && J(c.notes.at(-1)) === J(['ok',
       'ABC : affectation mise à jour'
-    ]) && doc2.assignments.length === 2 && said, [abc, c.notes.at(-1), said]);
+    ]) && doc2.assignments.length === 2 && c.puts.length === 2, [abc, c.notes.at(-1)]);
   fill({
     pilot: 'XYZ',
     callsign: 'TEST32',
@@ -566,6 +569,199 @@
   ck('une écriture refusée par le cadre : dite (« err »), la liste et les champs inchangés', J(hr.notes.at(-1)) === J(['err',
     'L\'affectation n\'a pas pu être enregistrée : refusé par le cadre'
   ]) && q('[data-as="pilot"]').value === 'ABC' && !q('[data-as-list]'), hr.notes);
+  DV.stop();
+
+  // ---- 6. SOG-0826 L3 : les pilotes libres au-dessus du champ Pilote (la règle de free.js), puis « Retirer » défait par « Annuler »
+  // lundi 21 décembre 2026 (semaine 2026-W52) : ABC libre 18–22Z, STU libre 08–12Z, GHI libre mais déjà sur X-901A ce jour-là, JKL en
+  // congés, VWX déclaré pour la semaine d'avant seulement
+  const DW = (tri, ranges, week = '2026-W52') => ({
+      schema: 3,
+      pilot: tri,
+      week,
+      tz: 'UTC',
+      ranges: ranges.map(([start, end, cat]) => ({
+        start,
+        end,
+        cat
+      }))
+    }),
+    cf = fakeCtx({
+      level: 2,
+      docs: {
+        [P]: {
+          assignments: [{
+            mission: 'X-901A',
+            pilot: 'GHI',
+            callsign: 'TEST21',
+            takeoff: '2026-12-21T09:00:00.000Z',
+            status: 'affectée',
+            role: 'mission'
+          }]
+        },
+        'disponibilites/ABC/2026-W52.json': DW('ABC', [
+          ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+        ]),
+        'disponibilites/STU/2026-W52.json': DW('STU', [
+          ['2026-12-21T08:00', '2026-12-21T12:00', 'tout']
+        ]),
+        'disponibilites/GHI/2026-W52.json': DW('GHI', [
+          ['2026-12-21T17:00', '2026-12-21T23:00', 'tout']
+        ]),
+        'disponibilites/JKL/2026-W52.json': DW('JKL', [
+          ['2026-12-21T00:00', '2026-12-22T00:00', 'conges']
+        ]),
+        'disponibilites/VWX/2026-W51.json': DW('VWX', [
+          ['2026-12-14T18:00', '2026-12-14T22:00', 'tout']
+        ], '2026-W51')
+      }
+    }),
+    /** Pose une date et une heure aux champs Décollage, comme la frappe (un événement « input » chacun). */
+    setWhen = (date, time) => {
+      for (const [k, x] of [
+          ['date', date],
+          ['time', time]
+        ]) {
+        const e = q(`[data-as="${k}"]`);
+        e.value = x;
+        e.dispatchEvent(new Event('input', {
+          bubbles: true
+        }));
+      }
+    },
+    heads = () => qa('[data-as-free-list] h3').map(e => e.textContent),
+    freeOf = sel => qa(`${sel} [data-as-free]`).map(b => b.dataset.asFree),
+    readyFree = () => until(() => !!q('[data-as-free-list]:not([data-wait]) .ms-asfnote'));
+  mount(cf);
+  btn().click();
+  await until(() => !!box());
+  setWhen('2026-12-21', '19:00');
+  await readyFree();
+  ck('L3 : la liste est au-dessus du champ Pilote (après le titre, avant les champs) ; « Disponibles à 19:00Z » puis « Libres à d\'autres heures ce jour »',
+    q('[data-as-free-list]').nextElementSibling === q('.ms-asfields') && J(heads()) === J(['Disponibles à 19:00Z',
+      'Libres à d\'autres heures ce jour'
+    ]), heads());
+  ck('L3 : ABC couvre 19:00Z (premier groupe), STU est libre plus tôt (second groupe, discret) ; GHI déjà en mission ce jour-là, JKL en congés, VWX d\'une autre semaine : absents',
+    J(freeOf('.ms-asfgroup:not([data-quiet])')) === J(['ABC']) && J(freeOf('.ms-asfgroup[data-quiet]')) === J(['STU']), [freeOf(
+      '.ms-asfgroup:not([data-quiet])'), freeOf('.ms-asfgroup[data-quiet]')]);
+  ck('L3 : une ligne = un bouton de liste du design (.f-item), son trigramme, son mot court et ses heures, son libellé entier dit aux lecteurs d\'écran',
+    qa('[data-as-free]').every(b => b.tagName === 'BUTTON' && b.type === 'button' && b.classList.contains('f-item') && b.getAttribute(
+      'aria-pressed') === 'false') && text('[data-as-free="ABC"]') === 'ABC Pour tout 18–22Z' && q('[data-as-free="ABC"]').getAttribute(
+      'aria-label') === 'ABC, Disponible pour tout 18–22Z', [text('[data-as-free="ABC"]'), q('[data-as-free="ABC"]')?.getAttribute(
+      'aria-label')]);
+  ck('L3 : la coupe dite une fois sous la liste ; aucune ligne d\'aide ni petit texte ajouté sous un champ', qa('.ms-asfnote').length ===
+    1 && text('.ms-asfnote') === 'Seuls paraissent les pilotes qui ont déclaré une plage ce jour-là.' && !q(
+      '[data-assign] small,[data-assign] .f-muted:not(summary)'));
+  q('[data-as-free="ABC"]').click();
+  ck('L3 : toucher ABC remplit le champ Pilote, la ligne est marquée (aria-pressed), elle seule', q('[data-as="pilot"]').value === 'ABC' &&
+    q('[data-as-free="ABC"]').getAttribute('aria-pressed') === 'true' && q('[data-as-free="STU"]').getAttribute('aria-pressed') ===
+    'false');
+  q('[data-as-free="ABC"]').click();
+  ck('L3 : la retoucher la désélectionne et vide le champ', q('[data-as="pilot"]').value === '' && q('[data-as-free="ABC"]')
+    .getAttribute('aria-pressed') === 'false');
+  const pf = q('[data-as="pilot"]');
+  pf.value = 'stu';
+  pf.dispatchEvent(new Event('input', {
+    bubbles: true
+  }));
+  ck('L3 : un trigramme tapé au champ marque sa ligne', q('[data-as-free="STU"]').getAttribute('aria-pressed') === 'true');
+  pf.focus();
+  setWhen('2026-12-21', '13:00');
+  ck('L3 : l\'heure change, la liste se redessine sur place : « Aucun pilote disponible à 13:00Z. » au-dessus de « Libres à d\'autres heures ce jour » (STU 08Z, puis ABC 18Z) ; le champ Pilote garde sa frappe',
+    text('.ms-asfnone') === 'Aucun pilote disponible à 13:00Z.' && J(heads()) === J(['Libres à d\'autres heures ce jour']) && J(freeOf(
+      '[data-as-free-list]')) === J(['STU', 'ABC']) && q('[data-as="pilot"]').value === 'stu' && q('[data-as-free="STU"]')
+    .getAttribute('aria-pressed') === 'true', [text('[data-as-free-list]'), q('[data-as="pilot"]').value]);
+  setWhen('2026-12-21', '');
+  ck('L3 : sans heure, un seul groupe « Libres le lundi 21 décembre »', J(heads()) === J(['Libres le lundi 21 décembre']) && J(freeOf(
+    '[data-as-free-list]')) === J(['STU', 'ABC']), heads());
+  setWhen('2026-12-22', '10:00');
+  ck('L3 : un jour sans pilote libre : « Aucun pilote libre le mardi 22 décembre. », la coupe toujours dite', text('.ms-asfnone') ===
+    'Aucun pilote libre le mardi 22 décembre.' && !q('[data-as-free]') && !!q('.ms-asfnote'), text('[data-as-free-list]'));
+  setWhen('2026-12-14', '19:00');
+  await readyFree();
+  ck('L3 : une autre semaine est lue à son tour (VWX, 2026-W51)', J(freeOf('[data-as-free-list]')) === J(['VWX']), text(
+    '[data-as-free-list]'));
+  setWhen('', '');
+  ck('L3 : sans date lisible, pas de liste', !q('[data-as-free-list]'));
+
+  // ABC affecté le 21 à 19:00Z : il n'est plus libre ce jour-là
+  setWhen('2026-12-21', '19:00');
+  await readyFree();
+  fill({
+    pilot: 'ABC',
+    callsign: 'TEST31',
+    type: 'EC25'
+  });
+  await go(cf);
+  ck('L3 : après « Affecter », les champs se vident (le type reste) : sans date, plus de liste', !q('[data-as-free-list]'));
+  setWhen('2026-12-21', '19:00');
+  await readyFree();
+  const abcNote = cf.opts;
+  ck('L3 : ABC affecté, la liste redessinée ne le compte plus (pris ce jour-là) ; STU reste', !freeOf('[data-as-free-list]').includes(
+    'ABC') && freeOf('[data-as-free-list]').includes('STU') && cf.store.get(P).assignments.length === 2, text('[data-as-free-list]'));
+
+  fill({
+    pilot: 'STU'
+  });
+  ck('B1 : un pilote sans mission ce jour-là (STU) : pas de ligne d\'état', !q('[data-as-taken]'));
+  fill({
+    pilot: 'GHI'
+  });
+  ck('B1 : GHI, déjà sur X-901A ce jour-là : « GHI est déjà affecté à X-901A à 09:00Z. »', text('[data-as-taken]') ===
+    'GHI est déjà affecté à X-901A à 09:00Z.', text('[data-as-taken]'));
+  fill({
+    pilot: ''
+  });
+  ck('B1 : le champ vidé, la ligne d\'état part', !q('[data-as-taken]'));
+  const putsA = cf.puts.length;
+  abcNote.action.run();
+  await until(() => cf.puts.length > putsA && !cf.store.get(P).assignments.some(l => l.mission === ID));
+  await sleep(30);
+  ck('B1 : « Annuler » d\'« Affecter » ôte la ligne ajoutée (le fichier tel qu\'avant le geste) ; ABC redevient libre', J(cf.store.get(P)
+      .assignments.map(l => l.mission)) === J(['X-901A']) && !q('[data-as-line]') && freeOf('[data-as-free-list]').includes('ABC'), cf
+    .store.get(P).assignments);
+  fill({
+    pilot: 'ABC',
+    callsign: 'TEST31',
+    date: '2026-12-21',
+    time: '19:00',
+    type: 'EC25'
+  });
+  await go(cf);
+  await until(() => !!q('[data-as-line]'));
+
+  // « Retirer » écrit tout de suite, sa note offre « Annuler »
+  const abcLine = () => cf.store.get(P).assignments.find(l => l.mission === ID && l.pilot === 'ABC');
+  const before = J(abcLine());
+  q('[data-as-line="0"] [data-as-remove]').click();
+  await until(() => abcLine()?.status === 'annulée');
+  await sleep(30);
+  ck('« Retirer » écrit tout de suite ; sa note « ok » offre « Annuler » (un geste, la clé de la note de Missions)', J(cf.notes.at(-1)) ===
+    J(['ok', 'ABC n\'est plus affecté à X-905A.']) && cf.opts?.at === 'gesture' && cf.opts?.action?.label === 'Annuler' &&
+    typeof cf.opts?.action?.run === 'function' && !!cf.opts?.key && !q('[data-as-line]'), [cf.notes.at(-1), cf.opts]);
+  const puts0 = cf.puts.length;
+  cf.opts.action.run();
+  await until(() => cf.puts.length > puts0 && !!q('[data-as-line]'));
+  const backLine = abcLine();
+  ck('« Annuler » : la ligne remise telle qu\'elle était (sauf updated_at), relistée, ABC de nouveau pris ce jour-là', J({
+    ...backLine,
+    updated_at: 0
+  }) === J({
+    ...JSON.parse(before),
+    updated_at: 0
+  }) && text('[data-as-line] span').startsWith('ABC') && !freeOf('[data-as-free-list]').includes('ABC'), backLine);
+  q('[data-as-line="0"] [data-as-remove]').click();
+  await until(() => abcLine()?.status === 'annulée');
+  await sleep(30);
+  const late = cf.opts.action.run,
+    changed = structuredClone(cf.store.get(P));
+  changed.assignments.find(l => l.mission === ID && l.pilot === 'ABC').callsign = 'TEST77'; // un autre appareil, entre-temps
+  cf.store.set(P, changed);
+  const puts1 = cf.puts.length;
+  late();
+  await until(() => cf.notes.at(-1)?.[0] === 'warn');
+  ck('« Annuler » après un changement d\'ailleurs : rien n\'est écrit, une note « warn » le dit', cf.puts.length === puts1 && J(cf.notes
+      .at(-1)) === J(['warn', 'Cette affectation a changé depuis : rien n\'a été écrit.']) && abcLine().callsign === 'TEST77', cf.notes
+    .at(-1));
   DV.stop();
   stage.innerHTML = '';
 

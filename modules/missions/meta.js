@@ -17,6 +17,8 @@ export const meta = {
     'skeleton.js',
     'editor_skel_view.js', // SOG-0664 : le squelette de « Créer une mission » (Création) — le calcul pur et son groupe dans l'atelier
     'assign.js', 'assign_view.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
+    // SOG-0826 L3 : les pilotes libres de « Affecter cette mission », la règle de Coordination (free.js importe dispos.js ; I26)
+    '../cpco/free.js', '../cpco/dispos.js',
     'reader.js',
     'reader_view.js', // l'enveloppe et la liseuse de MA mission (SOG-0441, lot T3), à la session « Affectation des missions »
     'drawers.js', 'drawers_view.js',
@@ -58,7 +60,9 @@ export const meta = {
   net: ['tiles.openfreemap.org', 's3.amazonaws.com/elevation-tiles-prod'],
   reads: ['missions/', 'cr/',
     'airline/', 'pilot/',
-    'cache/missions/' // SOG-0441 : les carnets des pilotes de la mission, le vol courant ; ce que l'appareil a vu ouvert
+    'cache/missions/', // SOG-0441 : les carnets des pilotes de la mission, le vol courant ; ce que l'appareil a vu ouvert
+    // SOG-0826 L3 : les pilotes libres de « Affecter cette mission » — leurs plages par semaine, les catégories ; jamais écrits
+    'disponibilites/', 'config/disponibilites.json'
   ], // les missions et leur registre ; les comptes rendus (« volée le … ») ; les catégories de la compagnie
   // titre lisible d'un fichier de mission en attente de synchronisation (la carte Synchronisation des Réglages, Simplification 1er nov.
   // 2026) : « A-001A Titre » (le titre lu dans le texte YAML, sans le lire en entier) ; [fr, en, de, es], ou null ; pur, sans lecture

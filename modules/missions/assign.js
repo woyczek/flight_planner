@@ -21,12 +21,20 @@
 //     (ISO UTC), type, registration, team } ; `team` : une lettre A à Y que la mission a (`teams` : le nombre d'équipes de sa partie visible), '' sinon.
 //   lineOf(mission, value, { by, now }) → la ligne à écrire, ou null (mission : { id, title, departure } — sa partie VISIBLE).
 //   keyOf(line) → « mission|pilot|role » : la clé de la règle de fusion.
-//   withLine(doc, line, now) → { doc, updated } (updated : la clé existait déjà, non annulée) ou { error: 'shape' | 'size' | 'line' }.
-//   withdrawn(doc, ref, { by, now }) → { doc, line } (la ligne passée « annulée », `by` = celui qui retire, l'ancien `by` gardé dans
+//   withLine(doc, line, now) → { doc, updated, before } (updated : la clé existait déjà, non annulée ; before : la ligne de la clé
+//     telle qu'avant, null si elle est ajoutée — pour « Annuler ») ou { error: 'shape' | 'size' | 'line' }.
+//   withdrawn(doc, ref, { by, now }) → { doc, line, before } (before : la ligne telle qu'avant, pour « Annuler » ; line : la ligne
+//     passée « annulée », `by` = celui qui retire, l'ancien `by` gardé dans
 //     `assigned_by` s'il se valide) ou { error: 'shape' | 'size' | 'gone' | 'by' } (by : pas de trigramme valide) ; ref : { mission,
 //     pilot, role } tels que listOf les a rendus.
-//   conflictOf(doc, { mission, pilot, takeoff }) → { mission, takeoff } : une affectation NON annulée du même pilote, d'une AUTRE
-//     mission, dont le décollage est à MOINS de deux heures (CONFLICT_MS) de celui-ci ; null sinon.
+//   restored(doc, wrote, before, { now }) → { doc, line } : l'« Annuler » de « Retirer » et d'« Affecter » — la ligne `before` (telle
+//     qu'avant le geste) remise à sa place, SEULEMENT si la ligne de sa clé est encore `wrote` (celle que le geste a écrite) ;
+//     `updated_at` neuf (sinon la fusion d'un autre appareil qui a déjà le geste le garderait). before null (« Affecter » avait ajouté la
+//     ligne) : la ligne écrite est ôtée, line null. Ou { error: 'shape' | 'size' | 'gone' } (gone : la ligne a changé, ou n'est plus là).
+//   dayLinesOf(doc, dayMs) → [{ tri, mission, takeoff }] : les affectations NON annulées (toute mission, tout rôle) dont le décollage
+//     tombe le jour UTC de dayMs, par heure ; un fichier illisible : [].
+//   busyOn(doc, dayMs) → Set des trigrammes de dayLinesOf : le `busy` de freeOn (modules/cpco/free.js).
+//   takenOn(doc, pilot, dayMs) → les lignes de dayLinesOf de CE pilote : « {TRI} est déjà affecté à {mission} à {heure}. » (SOG-0826 B1).
 //   listOf(doc, missionId) → [{ mission, pilot, role, callsign, takeoff, type, registration, team }] : les lignes NON annulées de CETTE
 //     mission, bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
 //   trigramsOf(paths) → ['ABC', …] : les trigrammes qui ont un dossier de pilote (pilot/<TRI>/…), triés, bornés.
@@ -64,8 +72,6 @@ export const MAX_LINES = 2000;
  *  borne le nombre de lignes, pas leur taille — une ligne géante d'un autre pilote serait recopiée à chaque affectation (Sécurisation,
  *  18/11). Au-delà : la raison 'size', rien n'est écrit. */
 export const MAX_SIZE = 1000000;
-/** Un conflit : une autre mission du même pilote dont le décollage est à MOINS de deux heures (deux heures pile : pas de conflit). */
-export const CONFLICT_MS = 2 * 3600e3;
 const TRIGRAMS_MAX = 400, // trigrammes proposés dans la liste du champ « Pilote »
   PATHS_MAX = 20000; // chemins de pilot/ parcourus au plus
 
@@ -265,13 +271,15 @@ export function withLine(doc, line, now = Date.now()) {
   if (at < 0 && lines.length >= MAX_LINES) return {
     error: 'size'
   };
-  const updated = at >= 0 && own(lines[at], 'status') !== 'annulée';
+  const updated = at >= 0 && own(lines[at], 'status') !== 'annulée',
+    before = at >= 0 ? lines[at] : null;
   if (at >= 0) lines[at] = line;
   else lines.push(line);
   const out = written(doc, lines, now);
   return out.error ? out : {
     doc: out.doc,
-    updated
+    updated,
+    before
   };
 }
 
@@ -290,10 +298,10 @@ export function withdrawn(doc, ref, {
   if (!r.ok) return {
     error: r.why
   };
-  let line, at;
+  let line, at, old;
   try {
     at = rankOf(r.lines, keyOf(ref));
-    const old = at >= 0 ? r.lines[at] : null;
+    old = at >= 0 ? r.lines[at] : null;
     if (at === -2) return {
       error: 'shape'
     };
@@ -318,40 +326,92 @@ export function withdrawn(doc, ref, {
   const out = written(doc, r.lines, now);
   return out.error ? out : {
     doc: out.doc,
+    line,
+    before: old
+  };
+}
+
+/** « Annuler » après « Retirer » ou « Affecter » (voir l'en-tête) : `before` remise à la place de sa clé (ôtée si elle est null)
+ *  tant que la ligne y est encore `wrote`. Une autre écriture entre les deux (un autre appareil, une ré-affectation) n'est jamais
+ *  écrasée : 'gone'. */
+export function restored(doc, wrote, before, {
+  now = Date.now()
+} = {}) {
+  const r = readIndex(doc);
+  if (!r.ok) return {
+    error: r.why
+  };
+  const bad = v => !v || typeof v !== 'object' || Array.isArray(v);
+  if (bad(wrote) || (before !== null && (bad(before) || keyOf(before) !== keyOf(wrote)))) return {
+    error: 'gone'
+  };
+
+  const at = rankOf(r.lines, keyOf(wrote));
+  if (at === -2) return {
+    error: 'shape'
+  };
+
+  let line;
+  try {
+    if (at < 0 || JSON.stringify(r.lines[at]) !== JSON.stringify(wrote)) return {
+      error: 'gone'
+    };
+    line = before === null ? null : {
+      ...before,
+      updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString()
+    };
+  } catch {
+    return {
+      error: 'shape'
+    };
+  }
+
+  if (line) r.lines[at] = line;
+  else r.lines.splice(at, 1); // la ligne qu'« Affecter » venait d'ajouter : le fichier redevient tel qu'avant le geste
+  const out = written(doc, r.lines, now);
+  return out.error ? out : {
+    doc: out.doc,
     line
   };
 }
 
-/** Une affectation NON annulée du même pilote, d'une AUTRE mission, à moins de deux heures (voir l'en-tête) ; la plus proche. */
-export function conflictOf(doc, {
-  mission,
-  pilot,
-  takeoff
-} = {}) {
+/** Les affectations d'un jour UTC (voir l'en-tête) : toute ligne non annulée, quelle que soit la mission ou son rôle (un convoyage
+ *  occupe aussi le pilote), le pilote et la mission lus comme le lecteur ; par heure. */
+export function dayLinesOf(doc, dayMs) {
   const r = readIndex(doc),
-    id = midOf(mission),
-    me = triOf(pilot),
-    t = msOf(takeoff);
-  if (!r.ok || !id || !me || t === null) return null;
-  let best = null;
+    out = [];
+  if (!r.ok || !Number.isFinite(dayMs)) return out;
+
+  const day = Math.floor(dayMs / 864e5) * 864e5;
   try {
     for (const l of r.lines) {
-      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée' || triOf(own(l, 'pilot')) !== me) continue;
-      const other = midOf(own(l, 'mission')),
+      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée') continue;
+      const tri = triOf(own(l, 'pilot')),
+        mission = midOf(own(l, 'mission')),
         at = msOf(own(l, 'takeoff'));
-      if (!other || other === id || at === null || Math.abs(at - t) >= CONFLICT_MS) continue;
-      if (!best || Math.abs(at - t) < Math.abs(best.at - t)) best = {
-        mission: other,
+      if (tri && mission && at !== null && at >= day && at < day + 864e5) out.push({
+        tri,
+        mission,
         at
-      };
+      });
     }
   } catch {
-    return null; // une ligne qui ne se lit pas : pas de conflit dit (l'écriture, elle, refusera le fichier)
+    return []; // une ligne qui ne se lit pas : rien n'est dit (le fichier, lui, ne sera pas réécrit)
   }
-  return best ? {
-    mission: best.mission,
-    takeoff: new Date(best.at).toISOString()
-  } : null;
+  return out.sort((a, b) => a.at - b.at || a.mission.localeCompare(b.mission)).map(x => ({
+    tri: x.tri,
+    mission: x.mission,
+    takeoff: new Date(x.at).toISOString()
+  }));
+}
+
+/** Les pilotes déjà pris le jour UTC de dayMs : le `busy` de freeOn. */
+export const busyOn = (doc, dayMs) => new Set(dayLinesOf(doc, dayMs).map(x => x.tri));
+
+/** Les missions de CE pilote ce jour-là, par heure ; [] pour un trigramme illisible. */
+export function takenOn(doc, pilot, dayMs) {
+  const me = triOf(pilot);
+  return me ? dayLinesOf(doc, dayMs).filter(x => x.tri === me) : [];
 }
 
 /** Les lignes NON annulées de cette mission, bornées pour l'affichage (voir l'en-tête), par décollage. */

@@ -10,11 +10,19 @@
 //     hors d'une fiche (pas de .ms-sheet ni de place) : rien ;
 //   · « Affecter cette mission » prend la place de la fiche (l'attribut data-assigning sur .ms-sheet : la première page cachée au
 //     téléphone, le détail à côté d'elle sur un module large) : en tête les affectations NON annulées de cette mission (« Retirer »),
-//     puis Pilote, Indicatif, Décollage (UTC), Aéronef, « Affecter » et « Annuler » — sept éléments au plus ;
-//     « ← Fiche » (au téléphone) et « Annuler » le referment ;
-//   · un conflit (le même pilote sur une autre mission à moins de deux heures) est DIT au premier « Affecter » par une notification
-//     flottante « warn » (aucun encadré dans la page : la règle des avertissements), jamais bloquant : un
-//     second « Affecter » écrit.
+//     puis les pilotes libres ce jour-là, puis Pilote, Indicatif, Décollage (UTC), Aéronef, « Affecter » et « Annuler » — sept éléments
+//     au plus ; « ← Fiche » (au téléphone) et « Annuler » le referment ;
+//   · les pilotes libres (SOG-0826 L3, la lecture de l'ergonome du 23/12) : au-dessus du champ Pilote, la règle de « libre » de la
+//     Semaine de Coordination (modules/cpco/free.js freeOn, un contrat : N320 et les cas d'« Affecter »), au jour ET à l'heure lus aux
+//     champs Décollage (UTC), redessinés quand ils changent. « Disponibles à {heure} » d'abord, puis, plus discret, « Libres à d'autres
+//     heures ce jour » ; une liste à choisir du design (.f-list de .f-item, 44 px) : toucher un pilote remplit le champ Pilote (marqué
+//     aria-pressed), le retoucher le désélectionne et vide le champ. Pris = une affectation non annulée ce jour-là, de n'importe quelle
+//     mission (assign.js busyOn). Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
+//   · « Retirer » écrit tout de suite ; sa notification offre « Annuler », qui remet la ligne telle qu'elle était (assign.js restored),
+//     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ;
+//   · sous le champ Pilote, une ligne d'état par mission que ce pilote a déjà CE jour-là (toute mission, par heure) : « {TRI} est déjà
+//     affecté à {mission} à {heure}. », en encre ordinaire (le choix B1 de l'ergonome, 23/12 : elle remplace l'avertissement « à moins
+//     de deux heures », dans « À trancher » de l'utilisateur) ; « Affecter » écrit au premier geste, sa note offre « Annuler » ;
 // Celui qui affecte ne voit de la mission que sa partie VISIBLE (pilotView, mine: false) : rien d'un tiroir n'entre dans le formulaire
 // ni dans la ligne écrite (titre, terrain de départ, types de la mission).
 //
@@ -29,6 +37,10 @@ import {
   pilotView
 } from '../../frame/lib/mission.js'; // la partie visible de la mission (SOG-0448) : la règle du lecteur, écrite une fois
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
+import {
+  isoWeek
+} from '../cpco/dispos.js'; // la semaine ISO d'un jour : le nom du fichier de disponibilités à lire
 
 export const TX = {
   // SOG-0620 lot 3 (français seulement, SOG-0680) : l'équipe du pilote dans la mission, quand elle en a deux ou plus
@@ -51,11 +63,9 @@ export const TX = {
   back: ['← Fiche', '← Sheet', '← Blatt', '← Ficha'],
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
   lineOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
-  // un conflit dit par une notification « warn », jamais bloquant
-  conflict: ['{p} a déjà une mission à cette heure : {m}, décollage {t}. Vous pouvez affecter quand même.',
-    '{p} already has a mission at this time: {m}, take-off {t}. You can assign anyway.',
-    '{p} hat zu dieser Zeit bereits eine Mission: {m}, Start {t}. Sie können trotzdem zuweisen.',
-    '{p} ya tiene una misión a esta hora: {m}, despegue {t}. Puede asignar de todos modos.'
+  // SOG-0826 B1 : la ligne d'état sous le champ Pilote, une par mission du pilote ce jour-là ({t} : « 19:40Z »)
+  taken: ['{p} est déjà affecté à {m} à {t}.', '{p} is already assigned to {m} at {t}.', '{p} ist bereits {m} um {t} zugewiesen.',
+    '{p} ya está asignado a {m} a las {t}.'
   ],
   // les notifications flottantes
   done: ['{p} est affecté à {m}, décollage {t}.', '{p} is assigned to {m}, take-off {t}.', '{p} ist {m} zugewiesen, Start {t}.',
@@ -95,6 +105,29 @@ export const TX = {
   gone: ['Cette affectation n\'est plus dans le fichier.', 'This assignment is no longer in the file.',
     'Diese Zuweisung ist nicht mehr in der Datei.', 'Esta asignación ya no está en el archivo.'
   ],
+
+  // « Annuler » dans la note de « Retirer » et d'« Affecter », et ce qu'il dit si la ligne a changé entre-temps (un autre appareil)
+  undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
+  changed: ['Cette affectation a changé depuis : rien n\'a été écrit.', 'This assignment has changed since: nothing was written.',
+    'Diese Zuweisung hat sich inzwischen geändert: nichts wurde geschrieben.',
+    'Esta asignación ha cambiado desde entonces: no se ha escrito nada.'
+  ],
+
+  // SOG-0826 L3 : les pilotes libres au-dessus du champ Pilote ({t} : « 20:00Z » ; {d} : « mardi 23 décembre »)
+  freeAt: ['Disponibles à {t}', 'Available at {t}', 'Verfügbar um {t}', 'Disponibles a las {t}'],
+  freeOther: ['Libres à d\'autres heures ce jour', 'Free at other times that day', 'An diesem Tag zu anderen Zeiten frei',
+    'Libres a otras horas ese día'
+  ],
+  freeDay: ['Libres le {d}', 'Free on {d}', 'Frei am {d}', 'Libres el {d}'], // sans heure lisible au champ : un seul groupe
+  freeNone: ['Aucun pilote libre le {d}.', 'No pilot free on {d}.', 'Kein Pilot frei am {d}.', 'Ningún piloto libre el {d}.'],
+  freeNoneAt: ['Aucun pilote disponible à {t}.', 'No pilot available at {t}.', 'Kein Pilot verfügbar um {t}.',
+    'Ningún piloto disponible a las {t}.'
+  ],
+  // tant qu'il n'y a pas de registre des pilotes : la coupe de la liste, dite une fois sous elle
+  freeNote: ['Seuls paraissent les pilotes qui ont déclaré une plage ce jour-là.', 'Only pilots who declared a slot that day are shown.',
+    'Nur Piloten, die für diesen Tag einen Zeitraum angegeben haben, werden angezeigt.',
+    'Solo aparecen los pilotos que declararon una franja ese día.'
+  ],
   noWrite: ['L\'affectation n\'a pas pu être enregistrée : {e}', 'The assignment could not be saved: {e}',
     'Die Zuweisung konnte nicht gespeichert werden: {e}', 'No se pudo guardar la asignación: {e}'
   ],
@@ -124,6 +157,18 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-asrow>select{flex:0 0 7em} /* le type (« EC25 ») étroit : l'immatriculation et son texte indicatif ont la place */
 [data-module="missions"] [data-as="registration"]::placeholder{font-size:var(--sog-size-s,.875rem)}
 [data-module="missions"] .ms-asacts{margin:4px 0 0}
+[data-module="missions"] .ms-asfree{margin:0 0 8px;min-width:0}
+[data-module="missions"] .ms-asfree h3{font-size:var(--sog-size-s,.875rem);margin:6px 0 4px}
+[data-module="missions"] .ms-asfree [data-quiet] h3{font-weight:normal;color:var(--sog-muted)}
+[data-module="missions"] .ms-asfree .f-list{gap:4px;margin:0}
+[data-module="missions"] .ms-asfp{grid-template-columns:3.2em minmax(0,1fr);font:inherit;cursor:pointer}
+[data-module="missions"] .ms-asfp[aria-pressed="true"]{border-color:var(--sog-accent);box-shadow:inset 0 0 0 1px var(--sog-accent);font-weight:600}
+[data-module="missions"] .ms-asfrgs{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0;font-size:var(--sog-size-s,.875rem)}
+[data-module="missions"] .ms-asfrg{border-left:4px solid var(--as-c,var(--sog-muted));padding-left:6px;white-space:nowrap}
+[data-module="missions"] .ms-asfnone,[data-module="missions"] .ms-asfnote{margin:4px 0;font-size:var(--sog-size-s,.875rem)}
+[data-module="missions"] .ms-asfnote{color:var(--sog-muted)}
+[data-module="missions"] .ms-astaken{grid-column:1/-1;margin:-4px 0 8px}
+[data-module="missions"] .ms-astaken>p{margin:0}
 @container (min-width: 850px){
   [data-module="missions"] [data-pane="mission"].ms-sheet[data-assigning] .ms-first{display:block}
   [data-module="missions"] .ms-asbar{display:none}
@@ -132,7 +177,11 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 }`;
 const esc = globalThis.FrameEsc,
   PATH = 'missions/affectations.json', // le seul document écrit
-  SEVEN = 7; // lignes d'affectation montrées avant « {n} autres »
+  SEVEN = 7, // lignes d'affectation (et pilotes libres d'un groupe) montrées avant « {n} autres »
+  FREE_DIR = 'disponibilites/', // les disponibilités des pilotes, lues seulement (SOG-0826 L3)
+  FREE_CFG = 'config/disponibilites.json', // les catégories de la compagnie, facultatif
+  TOKEN = /^var\(--sog-[a-z0-9-]{1,30}\)$/, // la couleur d'une plage : un jeton du design, rien d'autre n'entre dans l'attribut style
+  DAY = 864e5;
 const TYPE = /^[A-Z0-9]{2,8}$/; // un type d'aéronef de la mission (la règle de assigned.js)
 const BAD = {
   pilot: TX.badPilot,
@@ -197,8 +246,9 @@ export function show(host, {
       vals: null, // les valeurs des champs, gardées d'un dessin à l'autre
       lines: [], // les affectations listées (listOf)
       pilots: [], // les trigrammes proposés
-      warned: '', // « pilote|décollage » du conflit déjà dit : un second « Affecter » écrit
-      busy: false
+      busy: false,
+      idx: null, // le fichier des affectations tel que lu en dernier : qui est déjà pris ce jour-là
+      free: null // { week, weeks: { TRI: document } | null tant qu'elle se lit, cfg } : les disponibilités de la semaine du décollage
     };
   }
   W.mission = vis;
@@ -260,7 +310,7 @@ function onOpen(e) {
   Object.assign(w, {
     open: true,
     vals: fresh(w),
-    warned: ''
+    free: null // relue à chaque ouverture : un pilote a pu déclarer une plage depuis
   });
   w.btn?.setAttribute('aria-expanded', 'true');
   paint(false);
@@ -287,9 +337,188 @@ async function refresh(w) {
       Promise.resolve().then(() => data.list?.('pilot/')).catch(() => null)
     ]);
   if (W !== w || !w.open) return;
+  w.idx = doc;
   w.lines = A.listOf(doc, w.id);
   w.pilots = A.trigramsOf(paths);
   paint(true);
+}
+
+/** Le jour (minuit UTC) et l'instant du décollage lus aux champs date et heure ; day NaN : pas de date lisible, at NaN : pas d'heure. */
+function whenOf(v) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(v?.date || '') ? Date.parse(`${v.date}T00:00:00Z`) : NaN,
+    at = Number.isFinite(day) && /^\d{2}:\d{2}$/.test(v?.time || '') ? Date.parse(`${v.date}T${v.time}:00Z`) : NaN;
+  return {
+    day,
+    at
+  };
+}
+
+/** Lit les disponibilités d'une semaine (un fichier par pilote, weekFilesFor) et les catégories ; faux si le formulaire a changé
+ *  d'ici là. Une lecture refusée ou absente : personne (la liste dit alors « Aucun pilote libre »). */
+async function loadWeek(w, week) {
+  const data = w.ctx.data,
+    get = p => Promise.resolve().then(() => data.get(p)).catch(() => null),
+    [paths, cfg] = await Promise.all([Promise.resolve().then(() => data.list?.(FREE_DIR)).catch(() => null), get(FREE_CFG)]),
+    files = F.weekFilesFor(paths, week),
+    docs = await Promise.all(files.map(f => get(f.path)));
+  if (W !== w || w.free?.week !== week) return false;
+
+  w.free = {
+    week,
+    weeks: Object.fromEntries(files.map((f, i) => [f.tri, docs[i]])),
+    cfg
+  };
+  return true;
+}
+
+/** La semaine du décollage lue une fois ; lue, la liste se redessine sur place. */
+function ensureWeek(w, v) {
+  const {
+    day
+  } = whenOf(v);
+  if (!Number.isFinite(day)) return;
+
+  const week = isoWeek(day);
+  if (w.free?.week === week) return; // lue, ou en cours de lecture
+
+  w.free = {
+    week,
+    weeks: null,
+    cfg: null
+  };
+  loadWeek(w, week).then(ok => {
+    if (ok && W === w && w.open && w.box) updateFree(w);
+  }).catch(() => {});
+}
+
+/** « mardi 23 décembre » dans la langue de la page, en UTC (le jour des champs Décollage). */
+function dayWord(w, day) {
+  try {
+    return new Intl.DateTimeFormat(w.ctx.lang?.() || 'fr', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC'
+    }).format(day);
+  } catch {
+    return new Date(day).toISOString().slice(0, 10);
+  }
+}
+
+/** Un pilote libre : son trigramme, puis chaque plage du jour par son mot court, ses heures et le filet de son groupe ; le libellé
+ *  entier dit aux lecteurs d'écran. `picked` : le trigramme du champ Pilote. */
+function pilotRow(p, picked) {
+  const rg = p.pieces.slice(0, 6).map(x => `<span class="ms-asfrg" style="--as-c:${TOKEN.test(x.color) ? x.color : 'var(--sog-muted)'}">${esc(x.short)} ${esc(x.hours)}</span>`).join(''),
+    said = [p.pilot, ...p.pieces.map(x => `${x.label} ${x.hours}`)].join(', ');
+  return `<button type="button" class="f-item ms-asfp" data-as-free="${esc(p.pilot)}" aria-pressed="${p.pilot === picked}" aria-label="${esc(said)}"><b>${esc(p.pilot)}</b> <span class="ms-asfrgs">${rg}</span></button>`;
+}
+
+/** Un groupe de pilotes : son titre, sept lignes, le reste sous « {n} autres » ; `quiet` : le second groupe, plus discret. */
+function groupHtml(w, head, list, picked, quiet = false) {
+  const rows = list.map(p => pilotRow(p, picked)),
+    more = rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(w.tt(TX.more, { n: rows.length - SEVEN }))}</summary><div class="f-list">${rows.slice(SEVEN).join('')}</div></details>` : '';
+  return `<div class="ms-asfgroup"${quiet ? ' data-quiet' : ''}><h3>${esc(head)}</h3><div class="f-list">${rows.slice(0, SEVEN).join('')}</div>${more}</div>`;
+}
+
+/** Les pilotes libres le jour des champs Décollage (voir l'en-tête) ; '' sans date lisible ; vide tant que la semaine se lit. */
+function freeHtml(w, v) {
+  const {
+    day,
+    at
+  } = whenOf(v);
+  if (!Number.isFinite(day)) return '';
+  if (w.free?.week !== isoWeek(day) || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
+
+  const list = F.freeOn(w.free.weeks, day, {
+      busy: A.busyOn(w.idx, day),
+      lang: w.ctx.lang?.() || 'fr',
+      config: w.free.cfg,
+      at
+    }),
+    picked = String(v.pilot || '').trim().toUpperCase(),
+    d = dayWord(w, day),
+    t = Number.isFinite(at) ? fmtZ(new Date(at).toISOString()) : '',
+    none = text => `<p class="ms-asfnone">${esc(text)}</p>`,
+    on = list.filter(p => p.covers),
+    off = list.filter(p => !p.covers);
+
+  let body;
+  if (!list.length) body = none(w.tt(TX.freeNone, {
+    d
+  }));
+  else if (!t) body = groupHtml(w, w.tt(TX.freeDay, {
+    d
+  }), list, picked);
+  else body = (on.length ? groupHtml(w, w.tt(TX.freeAt, {
+    t
+  }), on, picked) : none(w.tt(TX.freeNoneAt, {
+    t
+  }))) + (off.length ? groupHtml(w, w.tt(TX.freeOther), off, picked, true) : '');
+
+  return `<section class="ms-asfree" data-as-free-list>${body}<p class="ms-asfnote">${esc(w.tt(TX.freeNote))}</p></section>`;
+}
+
+/** La liste des pilotes libres redessinée sur place (la date ou l'heure a changé, la semaine est lue) : les champs ne sont pas touchés,
+ *  la frappe et le focus restent. */
+function updateFree(w) {
+  if (!w.box) return;
+  const v = readForm(w.box),
+    html = freeHtml(w, v),
+    old = w.box.querySelector('[data-as-free-list]');
+  if (old) {
+    if (html) old.outerHTML = html;
+    else old.remove();
+  } else if (html) w.box.querySelector('.ms-asfields')?.insertAdjacentHTML('beforebegin', html);
+  ensureWeek(w, v);
+}
+
+/** La ligne d'état sous le champ Pilote (voir l'en-tête) : '' sans pilote lisible, sans date lisible ou sans mission ce jour-là. */
+function takenHtml(w, v) {
+  const {
+    day
+  } = whenOf(v),
+    list = Number.isFinite(day) ? A.takenOn(w.idx, v.pilot, day) : [];
+  return list.length ? `<div class="ms-astaken" data-as-taken>${list.map(x => `<p>${esc(w.tt(TX.taken, {
+    p: x.tri,
+    m: x.mission,
+    t: fmtZ(x.takeoff)
+  }))}</p>`).join('')}</div>` : '';
+}
+
+/** La ligne d'état redessinée sur place (le pilote ou la date a changé) : les champs ne sont pas touchés. */
+function updateTaken(w) {
+  if (!w.box) return;
+  const html = takenHtml(w, readForm(w.box)),
+    old = w.box.querySelector('[data-as-taken]');
+  if (old) {
+    if (html) old.outerHTML = html;
+    else old.remove();
+  } else if (html) w.box.querySelector('[data-as="pilot"]')?.closest('.f-field')?.insertAdjacentHTML('afterend', html);
+}
+
+/** Le choix marqué : la ligne du pilote du champ, et elle seule, aria-pressed. */
+function syncPicked(w) {
+  const now = String(w.box?.querySelector('[data-as="pilot"]')?.value || '').trim().toUpperCase();
+  for (const b of w.box?.querySelectorAll('[data-as-free]') || []) b.setAttribute('aria-pressed', String(b.dataset.asFree === now));
+}
+
+/** Un pilote libre touché : il remplit le champ Pilote ; retouché, il le vide. */
+function pick(w, tri) {
+  const f = w.box?.querySelector('[data-as="pilot"]');
+  if (!f) return;
+  f.value = f.value.trim().toUpperCase() === tri ? '' : tri;
+  syncPicked(w);
+  updateTaken(w);
+}
+
+/** La frappe dans le formulaire : la date ou l'heure redessinent les pilotes libres, le pilote déplace le choix marqué. */
+function onInput(e) {
+  const w = W,
+    k = e.target?.dataset?.as;
+  if (!w || !w.box?.contains(e.target)) return;
+  if (k === 'date' || k === 'time') updateFree(w);
+  if (k === 'pilot' || k === 'date') updateTaken(w);
+  if (k === 'pilot') syncPicked(w);
 }
 
 /** Le texte d'une affectation listée : « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST ». */
@@ -308,9 +537,9 @@ function formHtml(w) {
     list = rows.length ? `<div class="ms-aslist" data-as-list><h3>${esc(tt(TX.listHead))}</h3>${rows.slice(0, SEVEN).join('')}${rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(tt(TX.more, { n: rows.length - SEVEN }))}</summary>${rows.slice(SEVEN).join('')}</details>` : ''}</div>` : '',
     types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>';
   return `<div class="ms-asbar"><button type="button" class="f-linkbtn" data-as-back>${esc(tt(TX.back))}</button><b>${esc([w.id, w.mission.title].filter(Boolean).join(' '))}</b></div>
-    <h2>${esc(tt(TX.head))}</h2>${list}
+    <h2>${esc(tt(TX.head))}</h2>${list}${freeHtml(w, v)}
     <div class="ms-asfields">
-    <label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>
+    <label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>${takenHtml(w, v)}
     <label class="f-field"><span>${esc(tt(TX.callsign))}</span><input data-as="callsign" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.callsign)}"></label>
     <div class="f-field" role="group" aria-label="${esc(tt(TX.takeoff))}"><span>${esc(tt(TX.takeoff))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
     ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
@@ -329,18 +558,21 @@ function paint(keep) {
   box.setAttribute('data-assign', '');
   box.innerHTML = formHtml(w);
   box.addEventListener('click', onClick);
+  box.addEventListener('input', onInput);
   w.box?.remove();
   w.box = box;
   w.sheet.append(box);
   w.sheet.setAttribute('data-assigning', '');
+  ensureWeek(w, w.vals);
 }
 
-/** Les gestes du formulaire : « ← Fiche », « Annuler », « Affecter », « Retirer ». */
+/** Les gestes du formulaire : « ← Fiche », « Annuler », « Affecter », « Retirer », un pilote libre. */
 function onClick(e) {
   const w = W,
-    b = e.target.closest?.('[data-as-back],[data-as-cancel],[data-as-go],[data-as-remove]');
+    b = e.target.closest?.('[data-as-back],[data-as-cancel],[data-as-go],[data-as-remove],[data-as-free]');
   if (!w || !b || !w.box?.contains(b)) return;
   e.stopPropagation();
+  if (b.hasAttribute('data-as-free')) return void pick(w, b.dataset.asFree);
   if (b.hasAttribute('data-as-go')) return void submit(w);
   if (b.hasAttribute('data-as-remove')) return void withdraw(w, +b.dataset.asRemove);
   close(w);
@@ -398,21 +630,7 @@ async function submit(w) {
     const got = await reread(w);
     if (!got || W !== w) return;
     const v = c.value,
-      sig = `${v.pilot}|${v.takeoff}`,
-      conf = A.conflictOf(got.doc, {
-        mission: w.id,
-        pilot: v.pilot,
-        takeoff: v.takeoff
-      });
-    if (conf && w.warned !== sig) { // dit par une notification « warn », jamais bloquant : le second « Affecter » écrit
-      w.warned = sig;
-      return void w.ctx.notify?.(w.tt(TX.conflict, {
-        p: v.pilot,
-        m: conf.mission,
-        t: fmtZ(conf.takeoff)
-      }), 'warn');
-    }
-    const now = Date.now(),
+      now = Date.now(),
       line = A.lineOf(w.mission, v, {
         by,
         now
@@ -425,18 +643,20 @@ async function submit(w) {
     }), 'err');
     if (!await put(w, out.doc) || W !== w) return;
     Object.assign(w, {
-      warned: '',
+      idx: out.doc, // le pilote affecté n'est plus libre ce jour-là
       lines: A.listOf(out.doc, w.id),
       vals: fresh(w, v.type)
     });
     paint(false);
+
+    // écrit au premier geste, défait par la note (B1) : la ligne d'avant remise, ou la ligne ajoutée ôtée
     w.ctx.notify?.(out.updated ? w.tt(TX.updated, {
       p: v.pilot
     }) : w.tt(TX.done, {
       p: v.pilot,
       m: w.id,
       t: fmtZ(v.takeoff)
-    }), 'ok');
+    }), 'ok', undoNote(w, line, out.before));
   } finally {
     w.busy = false;
   }
@@ -467,12 +687,52 @@ async function withdraw(w, i) {
       return;
     }
     if (!await put(w, out.doc) || W !== w) return;
+    w.idx = out.doc;
     w.lines = A.listOf(out.doc, w.id);
     paint(true);
+
+    // écrit tout de suite, défait par la note (l'ergonome, SOG-0826 L3) : la note d'un second « Retirer » remplace la première
     w.ctx.notify?.(w.tt(TX.removed, {
       p: ref.tri,
       m: w.id
-    }), 'ok');
+    }), 'ok', undoNote(w, out.line, out.before));
+  } finally {
+    w.busy = false;
+  }
+}
+
+/** Les options de la note d'un geste écrit : « Annuler » (le mécanisme des notes du cadre, at 'gesture') ; la note d'un second geste
+ *  remplace la première. */
+function undoNote(w, wrote, before) {
+  return {
+    key: 'missions-assign-undo',
+    at: 'gesture',
+    action: {
+      label: w.tt(TX.undo),
+      run: () => undo(w, wrote, before)
+    }
+  };
+}
+
+/** « Annuler » de la note de « Retirer » ou d'« Affecter » : le fichier tel qu'avant le geste, si personne n'a changé la ligne depuis
+ *  (le fichier relu). */
+async function undo(w, wrote, before) {
+  if (W !== w || w.busy) return;
+  w.busy = true;
+  try {
+    const got = await reread(w);
+    if (!got || W !== w) return;
+
+    const out = A.restored(got.doc, wrote, before, {
+      now: Date.now()
+    });
+    if (out.error) return void w.ctx.notify?.(w.tt(out.error === 'gone' ? TX.changed : out.error === 'size' ? TX.bigFile : TX.badFile),
+      out.error === 'gone' ? 'warn' : 'err');
+
+    if (!await put(w, out.doc) || W !== w) return;
+    w.idx = out.doc;
+    w.lines = A.listOf(out.doc, w.id);
+    if (w.open) paint(true);
   } finally {
     w.busy = false;
   }
