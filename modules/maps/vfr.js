@@ -63,7 +63,8 @@ import {
   circuitSlotLine,
   tracesOf,
   foundOf,
-  circuitWaiting
+  circuitWaiting,
+  signHtml
 } from './circuits.js';
 import {
   paint,
@@ -889,12 +890,15 @@ export function vfrTags(ctx, toC, pl) {
 /** La légende des tracés VFR sous la case « Tours de piste VFR » (l'ergonome, 18 déc. 2026 : le pilote apprend un trait là où il l'allume ; la forme de la légende de
  *  Maintenance › Cartes, un échantillon peint par le peintre commun puis le nom). Sa règle (l'ergonome, 19 déc. 2026, B) : due dès qu'un tracé est dessiné, au plus sept
  *  lignes, chacune seulement quand sa marque est à l'écran à ce tour (S.lgVfrNow, rempli par drawCircuits et drawVfr), dans cet ordre — [épais] « Tour de piste » ;
- *  [fin] « Itinéraire VFR » ; [droite] l'itinéraire non lu ; [les encres présentes] « Noir : avions ; vert : hélicoptères ; violet : départ » ; « Planeur : écrit sur le
+ *  [fin] « Itinéraire VFR » ; [droite] l'itinéraire non lu ; [les encres présentes] « Noir : avions ; vert : hélicoptères ; violet : départ » ; les signes des types ; « Planeur : écrit sur le
  *  trait » ; « À vérifier : lu sur la carte VAC, pas encore relu » ; « Relu sur la carte VAC ». Les deux dernières n'ont pas d'échantillon : l'état n'est plus dessiné,
  *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change.
  *  Each line sits under the box that draws its mark: the itineraries under « Points de report VFR », the circuits and the
  *  departure under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
-const LG_INKS = ['fixed', 'rotary', 'departure'];
+const LG_INKS = ['fixed', 'rotary', 'departure'],
+  LG_SIGNS = ['ac-helicopter', 'ac-plane', 'ac-glider', 'ac-tug',
+    'ac-microlight'
+  ]; // the signs of the aircraft types, in the order of the ergonomist
 export function circLegendSync() {
   const circ = S?.layersEl?.querySelector('[data-circ-lg]');
   if (!circ) return;
@@ -913,6 +917,7 @@ export function circLegendSync() {
 function legendRows(g) {
   const has = k => !!S.lgVfrNow?.has(`${g}:${k}`),
     inks = LG_INKS.filter(k => has(`ink:${k}`)),
+    signs = LG_SIGNS.filter(k => has(`sign:${k}`)),
     sw = (k, o) => `<canvas data-swatch="${k}" data-sw='${esc(JSON.stringify(o))}'></canvas>`,
     cap = s => s.charAt(0).toUpperCase() + s.slice(1),
     rows = [
@@ -936,9 +941,8 @@ function legendRows(g) {
         other: true,
         otherInk: S.theme?.muted || null
       }), tt(TX.lgVfr.other)],
-      has('type:glider') && ['types', '', tt(TX.lgVfr.types, {
-        t: cap(tt(TX.traceGlider))
-      })],
+      // the types on the tracks are SIGNS (28 px, l'ergonome et l'utilisateur, 23 déc. 2026), no longer words: the signs present, side by side, no word of ours
+      signs.length && ['types', signs.map(signHtml).join(''), ''],
       has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
       has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
     ].filter(Boolean);
@@ -947,11 +951,11 @@ function legendRows(g) {
 
 /** Writes the lines into one list of the legend, only when they change, and paints their samples. */
 function legendFill(ul, rows) {
-  const key = `${rows.map(r => r[2]).join('|')}|${S.theme?.dark ? 1 : 0}`;
+  const key = `${rows.map(r => r[2] + (r[0] === 'types' ? r[1] : '')).join('|')}|${S.theme?.dark ? 1 : 0}`;
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
-  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i aria-hidden="true">${s}</i><span>${esc(t)}</span></li>`).join('');
+  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i aria-hidden="true"${k === 'types' ? ' style="width:auto;height:auto;gap:8px;align-items:center;color:var(--sog-fg)"' : ''}>${s}</i><span>${esc(t)}</span></li>`).join('');
   const dpr = window.devicePixelRatio || 1,
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {

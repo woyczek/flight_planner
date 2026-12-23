@@ -35,6 +35,7 @@ import {
 import {
   paint,
   paintLabel,
+  LABEL_FONT,
   labelPlaces,
   arrowHeads,
   headBox,
@@ -54,6 +55,9 @@ import {
 import {
   keptState
 } from '../../frame/lib/kept_charts.js';
+import {
+  svg as iconSvg
+} from '../../frame/lib/icons.js'; // the five signs of the aircraft types (ac-helicopter, ac-plane, ac-glider, ac-tug, ac-microlight)
 import {
   reasonWords
 } from '../../frame/lib/pdf_cause.js'; // LFRN, état (3) : l'état d'une VAC gardée non lue, sa cause et son geste — la fonction de Cartes, la même sur les trois écrans // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
@@ -255,12 +259,60 @@ const RWY_RE = /^(0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
 /** La cote d'un tracé trouvé sur la carte, en un mot (l'ergonome, 19 déc. 2026) : « 1100 ft (1000) », l'altitude seule « 1100 ft », la hauteur seule « (1000 ft) » ; rien de lu : null. */
 export const foundCote = t => t.altitudeFt && t.heightFt ? `${t.altitudeFt} ft (${t.heightFt})` : t.altitudeFt ? `${t.altitudeFt} ft` : t.heightFt ?
   `(${t.heightFt} ft)` : null;
-/** L'étiquette d'un tracé sur la Carte (l'ergonome, 19 déc. 2026, A4) : UNE, dans l'ordre rôle · type · cote, un élément absent se tait — le rôle toujours écrit quand le
- *  lecteur le donne (« départ », « arrivée ») ; le type : « voilure tournante » pour un départ d'hélicoptère (le violet du départ ne dit plus la voilure), « planeur » ;
- *  puis la cote. null sans rien. t : { phase, family | aircraft, glider } ; cote : un texte ou ''. */
-export const traceLabel = (t, cote) => [t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '',
-  t.phase === 'departure' && (t.family || t.aircraft) === 'rotary' ? tt(TX.circuitRotary) : '', t.glider ? tt(TX.traceGlider) : '', cote
-].filter(Boolean).join(' · ') || null;
+/** L'étiquette d'un tracé sur la Carte (l'ergonome, 19 déc. 2026, A4) : UNE, dans l'ordre rôle · cote, un élément absent se tait — le rôle toujours écrit quand le
+ *  lecteur le donne (« départ », « arrivée ») ; puis la cote. Le TYPE n'est plus un mot : c'est un signe (typeSign, peint avant le texte ; l'ergonome et l'utilisateur,
+ *  23 déc. 2026). null sans rien. t : { phase } ; cote : un texte ou ''. */
+export const traceLabel = (t, cote) => [t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '', cote].filter(
+  Boolean).join(' · ') || null;
+
+/** Le signe du type d'aéronef d'un tracé (frame/lib/icons.js), selon les types que le lecteur a lus (AeroDB `aircraftTypes`) : UN seul signe, quand tous les types lus en
+ *  disent un seul ; « tous », plusieurs signes ou un type inconnu : aucun (le tracé pour tous reste nu). */
+const TYPE_SIGN = {
+  helicopter: 'ac-helicopter',
+  'powered-aircraft': 'ac-plane',
+  jet: 'ac-plane',
+  turboprop: 'ac-plane',
+  glider: 'ac-glider',
+  towing: 'ac-tug',
+  ultralight: 'ac-microlight'
+};
+export const typeSign = types => {
+  const signs = new Set((Array.isArray(types) ? types : []).map(x => TYPE_SIGN[x] ?? null));
+  return signs.size === 1 ? [...signs][0] : null;
+};
+/** The HTML of a sign for the legend and the sheet (frame/lib/icons.js svg(), 28 px: the tug, 1 × 1.5, 42), inked by the text it stands in. */
+export function signHtml(name) {
+  const g = signGlyph(name, SIGN_PX_SHEET); // the size said in the style too: the class of the icons (20 px) would win over the attributes
+  return g ? iconSvg(name, {
+    size: SIGN_PX_SHEET
+  }).replace('<svg ', `<svg style="flex:none;vertical-align:middle;width:${g.w}px;height:${g.h}px" `) : '';
+}
+/** The sign of a type as the page draws it: the path of its icon (Path2D, even-odd) and the box of its grid, read once from frame/lib/icons.js svg() — the only drawing of the sign.
+ *  `size` is the height in px of the grid of 32, as svg(): 22 gives 22 px, the tug (1 × 1.5) 33. { w, h } in px, null for an unknown sign. */
+const GLYPHS = new Map();
+export function signGlyph(name, size) {
+  if (!GLYPHS.has(name)) {
+    const s = iconSvg(name, {
+        size: 32
+      }),
+      vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s),
+      d = /<path[^>]* d="([^"]+)"/.exec(s);
+    GLYPHS.set(name, vb && d ? {
+      path: new Path2D(d[1]),
+      vw: +vb[1],
+      vh: +vb[2]
+    } : null);
+  }
+  const g = GLYPHS.get(name);
+  return g ? {
+    path: g.path,
+    k: size / 32,
+    w: g.vw * size / 32,
+    h: g.vh * size / 32
+  } : null;
+}
+export const SIGN_PX = 22,
+  SIGN_PX_SHEET = 28; // on the track; in the legend and the sheet
 
 /** Is the cote read on a found track impossible? With both values, altitude minus height is the aerodrome's elevation,
  *  within COTE_TOL because VAC cotes are rounded to the hundred. An altitude alone may not lie under the ground. Without the
@@ -346,9 +398,8 @@ export function foundSanitize(r, elevFt = null) {
         phase: ['departure', 'arrival'].includes(t.phase) ? t.phase : null, // « mixed », « unknown » : aucun mot de rôle
         family: Array.isArray(t.aircraftTypes) && t.aircraftTypes.length === 1 && t.aircraftTypes[0] === 'helicopter' ? 'rotary' :
           'fixed',
-        // le type ÉCRIT sur le trait (l'ergonome, 19 déc. 2026, A4) : le planeur, le seul que le lecteur lise aujourd'hui (AeroDB, chart_candidates.js : all, glider,
-        // helicopter, powered-aircraft) ; ni ULM ni remorqueur ne sont lus
-        glider: Array.isArray(t.aircraftTypes) && t.aircraftTypes.includes('glider'),
+        // le type DIT par un signe (l'ergonome et l'utilisateur, 23 déc. 2026 ; AeroDB, chart_candidates.js : all, glider, helicopter, powered-aircraft, towing, ultralight…)
+        sign: typeSign(t.aircraftTypes),
         // SOG-0960 (l'ergonome, 18 déc. 2026) : le verdict du pilote est PAR PAGE — une page jugée bonne sert ses tracés `judged: 'good'` (AeroDB, chart_candidates.js), une
         // page jugée fausse n'en sert aucun ; une autre valeur : non jugé
         good: t.judged === 'good',
@@ -1165,7 +1216,8 @@ function byZoom(icao, list) {
     tr: {
       ...x.tr,
       arrows: [],
-      label: null
+      label: null,
+      sign: null
     }
   }));
 }
@@ -1201,7 +1253,7 @@ function boxTraces(icao, V) {
       aircraft: t.family,
       kind: t.nature, // la nature servie par AeroDB ; inconnue (null) : jamais le trait épais d'un tour
       phase: t.phase,
-      glider: t.glider,
+      sign: t.nature === 'circuit' ? t.sign : null, // the aircraft-type sign: a traffic pattern only, never an itinerary
       runways: t.runways,
       segments: t.segments,
       arrows: t.end ? 'end' : [],
@@ -1228,7 +1280,7 @@ export function drawCircuits(ctx, toC, icao, under = false, part = 'all') {
       const g = t.kind === 'circuit' || t.phase === 'departure' ? 'circ' : 'vrp';
       L.add(`${g}:${t.kind === 'circuit' && t.phase !== 'departure' ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary'}`);
       L.add(`${g}:ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
-      if (t.glider) L.add(`${g}:type:glider`);
+      if (t.sign) L.add(`${g}:sign:${t.sign}`);
       L.add(`${g}:state:${state}`);
       if (t.other) L.add(`${g}:other`);
       L.delete(`${g}:`);
@@ -1292,8 +1344,10 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
       tr
     }
     of mapTraces(icao)) {
-    const at = tr.label && labelPlaces(ctx, toC, tr, tr.label, traceAxis(toC, icao, tr, ad));
+    const sg = tr.sign ? signGlyph(tr.sign, SIGN_PX) : null,
+      at = (tr.label || sg) && labelPlaces(ctx, toC, tr, tr.label || ' ', traceAxis(toC, icao, tr, ad));
     if (!at) continue;
+    if (sg) withSign(ctx, toC, tr, at, sg);
     MapsRender.kit.ask(pl, {
       layer: 'points',
       rank: 'runway',
@@ -1303,11 +1357,72 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
       boxes: at.boxes,
       paint: r => (S.trkLab ||= []).push({
         r,
-        text: tr.label,
+        text: tr.label || '',
         tr
       })
     });
   }
+}
+/** The boxes of a label that carries a sign (the aircraft type, on the left of the text): wider by the sign and a gap, as high as the sign, and each moved away from the
+ *  stroke it stands beside by what it grew, so that the air between the stroke and the label stays what labelPlaces gave it. */
+const SIGN_PAD = 3,
+  SIGN_GAP = 4;
+
+function withSign(ctx, toC, tr, at, sg) {
+  const pts = (tr.segments || []).flatMap(sg2 => (Array.isArray(sg2) ? sg2 : []).map(p => toC(p.lat, p.lon))).filter(p => p && Number
+    .isFinite(p.x) && Number.isFinite(p.y));
+  ctx.save();
+  ctx.font = LABEL_FONT;
+  const tw = tr.label ? Math.ceil(ctx.measureText(tr.label).width) : 0;
+  ctx.restore();
+  const w = 2 * SIGN_PAD + sg.w + (tw ? SIGN_GAP + tw : 0),
+    h = Math.max(15, sg.h + 2 * SIGN_PAD);
+  at.boxes = at.boxes.map(b => {
+    const ow = b.x1 - b.x0,
+      oh = b.y1 - b.y0;
+    let near = null;
+    for (const p of pts)
+      if (!near || Math.hypot(p.x - b.cx, p.y - b.cy) < Math.hypot(near.x - b.cx, near.y - b.cy)) near = p;
+    const d = near ? Math.hypot(b.cx - near.x, b.cy - near.y) : 0,
+      nx = d > 0 ? (b.cx - near.x) / d : 0,
+      ny = d > 0 ? (b.cy - near.y) / d : 0,
+      grow = (Math.abs(nx) * w + Math.abs(ny) * h - Math.abs(nx) * ow - Math.abs(ny) * oh) / 2,
+      cx = b.cx + nx * grow,
+      cy = b.cy + ny * grow;
+    return {
+      x0: cx - w / 2,
+      x1: cx + w / 2,
+      y0: cy - h / 2,
+      y1: cy + h / 2,
+      cx,
+      cy
+    };
+  });
+}
+/** Peint une étiquette à signe dans sa place : le fond de la carte, le signe à gauche (22 px de haut, droit : jamais tourné avec le tracé), puis le texte, à l'encre du tracé. */
+function paintSigned(ctx, r, text, tr, theme) {
+  const sg = signGlyph(tr.sign, SIGN_PX),
+    ink = traceInk(tr, !!theme.dark),
+    cy = (r.y0 + r.y1) / 2;
+  if (!sg) return paintLabel(ctx, r, text, tr, theme);
+  ctx.save();
+  ctx.globalAlpha = .88;
+  ctx.fillStyle = theme.bg || '#ffffff';
+  ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ink;
+  ctx.save();
+  ctx.translate(r.x0 + SIGN_PAD, cy - sg.h / 2);
+  ctx.scale(sg.k, sg.k);
+  ctx.fill(sg.path, 'evenodd');
+  ctx.restore();
+  if (text) {
+    ctx.font = LABEL_FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, r.x0 + SIGN_PAD + sg.w + SIGN_GAP, cy + .5);
+  }
+  ctx.restore();
 }
 /** Les traits des tracés VFR dessinés d'un terrain, en segments de la vue [{ a, b }] : un numéro de piste ne se pose jamais dessus (paint_aids.js numPlaces, w.avoid ;
  *  l'ergonome, 20 déc. 2026, K2116). Les mêmes tracés que le dessin (mapTraces). */
@@ -1409,7 +1524,7 @@ export function paintTraceLabels(ctx) {
     bg: S.theme?.bg,
     dark: !!S.theme?.dark
   };
-  for (const L of S.trkLab || []) paintLabel(ctx, L.r, L.text, L.tr, theme);
+  for (const L of S.trkLab || []) L.tr.sign ? paintSigned(ctx, L.r, L.text, L.tr, theme) : paintLabel(ctx, L.r, L.text, L.tr, theme);
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {
@@ -1425,7 +1540,7 @@ function readLines(items) {
   return [...lines].join('');
 }
 /** Les lignes de la fiche pour les tracés TROUVÉS (l'ergonome, 19 déc. 2026) : le modèle exact de la ligne d'un tracé relu (mêmes champs, même ordre), « lu » au lieu de
- *  « relu » ; la main et la piste seulement si le lecteur les donne ; l'altitude et la hauteur lues, en pieds, sans référence ; « voilure tournante » pour un tracé vert ;
+ *  « relu » ; la main et la piste seulement si le lecteur les donne ; l'altitude et la hauteur lues, en pieds, sans référence ; le type : un signe de 28 px (signHtml), jamais un mot ;
  *  « à vérifier » n'est pas répété (l'étiquette du terrain le dit). Une ligne par tracé, les lignes identiques une seule fois.
  *  A track whose cote was impossible says none; the first such line ends with « Consultez la VAC. », once per aerodrome,
  *  a link to the VAC when it has an address (as vacOpenLine), so the pilot reads the cote on the chart itself. */
@@ -1455,16 +1570,17 @@ function foundLines(icao, items) {
         }) : '',
         // the role only as the reader READ it, never a default one (the ergonomist, 20 Dec 2026, F)
         t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '',
-        t.glider ? tt(TX.traceGlider) : '',
-        !route && t.family === 'rotary' ? tt(TX.circuitRotary) : ''
       ].filter(Boolean).map(esc),
+      sign = !route && t.nature === 'circuit' ? t.sign :
+      null, // the type of the track is a sign, 28 px, after the words of the line (no word of a type)
       bad = t.coteBad && toSay;
     if (t.coteBad) toSay = false;
-    const key = `${kind}|${parts.join('|')}${bad ? '|vac' : ''}`,
+    const key = `${kind}|${parts.join('|')}${sign ? `|${sign}` : ''}${bad ? '|vac' : ''}`,
       g = groups.get(key) || groups.set(key, {
         kind,
         hand: t.hand,
         parts: bad ? [...parts, vac] : parts,
+        sign,
         n: 0
       }).get(key);
     g.n++;
@@ -1478,7 +1594,7 @@ function foundLines(icao, items) {
   // the bare pieces of a circuit's line (nothing read: no hand, runway, cote, role or type) are no circuits (the ergonomist, 20 Dec 2026, F amended: « ce ne sont
   // pas des tours »): ONE line in the singular whatever their number, and none when another line of a circuit of the aerodrome says something read; the number
   // stays for tracks that say the same thing READ
-  const bare = g => g.kind === 'circuit' && !g.parts.length,
+  const bare = g => g.kind === 'circuit' && !g.parts.length && !g.sign,
     said = [...groups.values()].some(g => g.kind.startsWith('hand:') || g.kind === 'circuit' && g.parts.length);
   return [...groups.values()].filter(g => !bare(g) || !said).map(g => {
     const n = bare(g) ? 1 : g.n,
@@ -1487,7 +1603,7 @@ function foundLines(icao, items) {
       }) : tt(n > 1 ? plural(lang, n, HEAD[g.kind]) : HEAD[g.kind][0], {
         n
       });
-    return `<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${g.parts.map(p => ` · ${p}`).join('')}</p>`;
+    return `<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${g.parts.map(p => ` · ${p}`).join('')}${g.sign ? ` ${signHtml(g.sign)}` : ''}</p>`;
   }).join('');
 }
 

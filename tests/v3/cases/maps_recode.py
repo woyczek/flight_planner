@@ -21444,7 +21444,7 @@ def k2007(c):
     c.eq(got.get('LFXA:p1:C3'), ['right', False, 'departure', 'fixed', [-0.70, 46.39]], 'C3, a straight line: no direction to say, no arrow', what='C3')
     c.eq(p['inks'], ['#111111', '#2e7d32', '#7b1fa2'], 'the aircraft ink (« all »), the helicopter one, and VIOLET for the departure C3 whatever its wing (the ergonomist, '
          '19 Dec 2026, A2; red before: black)', what='inks')
-    c.eq(sorted(p['words']), ['arrivée', 'départ'], 'the role words given by the reader only; none for the phase unknown', what='words')
+    c.eq(sorted(p['words']), ['', 'arrivée', 'départ'], 'the role words given by the reader only; none for the phase unknown (C2, a helicopter track: its label is the sign alone, no word, 23 Dec 2026)', what='words')
     c.eq(p['heads'], 2, 'two arrow heads: C1 and C2 (C3 has none)', what='heads')
     c.eq(_arrows(c)['list'], [], 'one hand, one place: the hand MD of 23 is on C1, drawn: no arrow at the end of 23 (red before: both); 05 has none either since '
          'R4 (K2119): C2, a circuit of 05 drawn with its head MG, is already the sign of that threshold', what='one place')
@@ -21568,7 +21568,7 @@ def k2113(c):
          'ONE tag per track, role · cote, an absent element silent: both values, the height alone, the role alone (red before: « arrivée », nothing, « départ »)', what='tags')
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
     c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · altitude 1100 ft · hauteur 1000 ft · arrivée'],
-                 ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante'],
+                 ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft'],
                  ['found', 'Tour de piste tracé (lu sur la VAC) · départ']],
          'one line per found track, the model of a reviewed track with « lu »; each track of runway 23 keeps ITS cote; a cote is known: no « non lue » line', what='card')
     # no cote read on any track, the hands of the VAC shown: the line « non lue » once for the aerodrome (two tracks, two runways: still once)
@@ -21607,7 +21607,7 @@ def k2118(c):
          'no impossible cote on the Map: the role alone (red before: « arrivée · 79 ft (7700) », « départ · 2000 ft (1000) »)', what='tags')
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
     c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · arrivée · Consultez la VAC.'],
-                 ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante'],
+                 ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft'],
                  ['found', 'Tour de piste tracé (lu sur la VAC) · départ']],
          'no impossible cote in the card; the first line with one ends with « Consultez la VAC. », once for the aerodrome (red before: « altitude 79 ft · hauteur '
          '7700 ft », « altitude 2000 ft · hauteur 1000 ft »)', what='card')
@@ -22409,8 +22409,8 @@ def k2197(c):
     c.eq(lines, ['Tour de piste : main droite (tracé lu sur la VAC) · piste 23R · altitude 1100 ft · hauteur 1000 ft',
                  'Tour de piste : main droite (tracé lu sur la VAC) · piste 05R · altitude 1100 ft · hauteur 1000 ft',
                  'Tour de piste : main droite (tracé lu sur la VAC) · piste 32 · altitude 800 ft · hauteur 700 ft',
-                 'Tour de piste tracé (lu sur la VAC) · planeur',
-                 '2 tours de piste tracés (lus sur la VAC) · altitude 700 ft · hauteur 600 ft · voilure tournante',
+                 'Tour de piste tracé (lu sur la VAC)',
+                 '2 tours de piste tracés (lus sur la VAC) · altitude 700 ft · hauteur 600 ft',
                  'Itinéraire VFR tracé (lu sur la VAC) · arrivée',
                  'Itinéraire VFR tracé (lu sur la VAC)',
                  '2 itinéraires hélicoptère tracés (lus sur la VAC)',
@@ -23097,7 +23097,7 @@ _K2115_ORDER = """async () => { const P = CanvasRenderingContext2D.prototype, in
   window.__k2115e = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
   const e = window.__k2115e, S = window.__mp.S; window.__k2115e = null;
   const lab = (S.trkLab || []).map(l => ({ t: l.text, r: [l.r.x0, l.r.y0, l.r.x1, l.r.y1].map(v => Math.round(v)) }));
-  return { lastStroke: e.map(x => x[0]).lastIndexOf('s'), firstLabel: Math.min(...lab.map(l => e.findIndex(x => x[0] === 't' && x[1] === l.t))), lab,
+  return { lastStroke: e.map(x => x[0]).lastIndexOf('s'), firstLabel: Math.min(...lab.filter(l => l.t).map(l => e.findIndex(x => x[0] === 't' && x[1] === l.t))), lab,
     rw: (S.rwClear || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))),
     arrows: (S.trkArrows || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))) } }"""
 _K2115_GEO = {'origin': 'manual', 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 600, 400],
@@ -23153,8 +23153,8 @@ def k2115(c):
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
     # the labels: one each, rôle · type · cote, placed by THE collision pass, painted over every stroke, never on another label nor on a runway number
     o = c.js(_K2115_ORDER)
-    c.eq(sorted(l['t'] for l in o['lab']), ['arrivée', 'arrivée · 1100 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the '
-         'violet of the departure no longer says the wing: « voilure tournante » is written; the glider written on its track', what='labels')
+    c.eq(sorted(l['t'] for l in o['lab']), ['', 'arrivée', 'arrivée · 1100 ft (1000)', 'départ'], 'one label each, rôle · cote, the type a SIGN (23 Dec 2026): the glider has the sign alone, '
+         'the departure says « départ » (no more « voilure tournante »)', what='labels')
     c.ok(o['firstLabel'] > o['lastStroke'] >= 0, str([o['firstLabel'], o['lastStroke']]), 'the labels painted AFTER the last stroke of the tracks: no stroke crosses '
          'a cote (the ergonomist, 20 Dec 2026; red before: painted with each track, under the sequences)', what='over the strokes')
     hit = lambda a, b: a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
@@ -23178,7 +23178,7 @@ def k2115(c):
     # under « Points de report VFR »
     c.eq([[k, t] for k, t, _ in q['lines']], [
         ['circuit', 'Tour de piste'], ['inks', 'Noir : avions ; vert : hélicoptères ; violet : départ'],
-        ['types', 'Planeur : écrit sur le trait'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
+        ['types', ''], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
          'four lines under the circuits, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
     c.eq(c.js(_K2190_LEGEND)['vrp'], ['itinerary', 'route', 'inks', 'toCheck'], 'the itinerary read and the straight line under the box of the points (R2)', what='legend of the points')
     dots = c.js("""() => [...window.__mp.S.layersEl.querySelectorAll('[data-circ-lg] [data-lg=inks] canvas')].map(cv => { const g = cv.getContext('2d'), w = cv.width, h = cv.height,
@@ -23752,7 +23752,7 @@ def k2375(c):
     # the same cote for both types: one value, said as today, no sentence
     _k1924(c, {'found': {'state': 'ok', 'traces': [_K2375_T2]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
-    c.eq(lines, [['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante']],
+    c.eq(lines, [['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft']],
          'one cote for two types: said, no « plusieurs valeurs »', what='same cote')
     c.check_errors()
 
@@ -23993,4 +23993,154 @@ def k2475(c):
         c.shot(f'K2475_{c.design}_{c.width}_{c.lang}_{kind.lower()}.png')
         c.tap('.mp-lay-chip [data-lay-off]')
         c.until(f"() => !({_D384_LAID})().on && !document.querySelector('.mp-lay-chip')", timeout=5000, what=f'« × » takes the {kind} away')
+    c.check_errors()
+
+
+# K2604-K2606 (the ergonomist, 23 Dec 2026): the five aircraft-type signs of frame/lib/icons.js on the traffic-pattern tracks of the Map (the sign REPLACES the word of the type),
+# in the legend (28 px) and in the sheet (28 px). Invented aerodrome LFXC, one track per type, one « for all », one departure.
+_K2604_TRK = lambda i, seg, types, phase='unknown', **k: dict({'id': f'LFXC:p1:{i}', 'page': 1, 'sha256': 'c' * 64, 'segments': [seg], 'hand': None, 'nature': 'circuit', 'runways': [],
+                                                              'phase': phase, 'aircraftTypes': types, 'aircraftScope': 'explicit', 'closed': True, 'altitudeFt': None,
+                                                              'heightFt': None, 'judged': 'good'}, **k)
+_K2604_BOX = lambda x, y: [[x, y], [x + 0.02, y], [x + 0.02, y + 0.0055], [x, y + 0.0055], [x, y]]
+_K2604_FOUND = {'state': 'ok', 'traces': [
+    _K2604_TRK('H1', _K2604_BOX(-0.726, 46.4155), ['helicopter']),
+    _K2604_TRK('P1', _K2604_BOX(-0.694, 46.4155), ['powered-aircraft'], altitudeFt=1100, heightFt=1000),
+    _K2604_TRK('G1', _K2604_BOX(-0.726, 46.4045), ['glider']),
+    _K2604_TRK('T1', _K2604_BOX(-0.694, 46.4045), ['towing']),
+    _K2604_TRK('M1', _K2604_BOX(-0.726, 46.3935), ['ultralight']),
+    _K2604_TRK('A1', _K2604_BOX(-0.694, 46.3935), ['all']),
+    _K2604_TRK('D1', [[-0.726, 46.3825], [-0.706, 46.3880]], ['all'], phase='departure', closed=False)]}
+_K2604_GEO = {'10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872]}
+_K2604_SIGNS = {'H1': ('ac-helicopter', 22), 'P1': ('ac-plane', 22), 'G1': ('ac-glider', 22), 'T1': ('ac-tug', 33), 'M1': ('ac-microlight', 22)}
+
+
+def _k2604_open(c, tone=None):
+    """The Map in its VFR view, LFXC (invented, 46.40 -0.70) pinned, the seven invented tracks of _K2604_FOUND found on its VAC, the zoom where the circuits are drawn."""
+    f = flight()   # the Map draws with a flight: LFXC, invented, its departure
+    pts = [{'id': 'LFXC', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
+    f['route'] = dict(f['route'], dep='LFXC', text='LFXC ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {}, 'arr': {}})
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False, tone=tone,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1200, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js("""async (o) => { const S = window.__mp.S, A = S.ctx.aerodb;
+      S.ctx = { ...S.ctx, launcherState: () => 'up', launcher: { job: async () => ({ ok: false }) } };
+      A.vfrRoutes = async () => ({ routes: [], points: [], analysis: {} }); A.vacTraces = async () => ({ state: 'none' });
+      A.vacFound = async icao => icao === 'LFXC' ? o.found : { state: 'none' }; A.vacCircuits = async () => ({ state: 'not-read' });
+      A.chartState = async () => ({ verdict: 'unknown', why: [] });
+      A.runways = async icao => icao === 'LFXC' ? Object.keys(o.geo).map(id => ({ id, lat: o.geo[id][0], lon: o.geo[id][1], approx: false })) : [];
+      S.runways = new Map(S.runways || []).set('LFXC', await A.runways('LFXC'));
+      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null;
+      return true }""", {'found': _K2604_FOUND, 'geo': _K2604_GEO})
+    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXC', name: 'Terrain Inventé C', lat: 46.4, lon: -0.7 });
+      document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.70, 46.397], zoom: 12 }); return true }""")
+    c.wait(2500)
+
+
+# the labels of the tracks placed by the pass (S.trkLab), and the pixels the Map painted in each box, compared with the sign as frame/lib/icons.js draws it at its size, in the ink
+# of the track: [id, text, sign asked, the rows of ink, how much of the sign the pixels cover, how much of the ink is the sign]
+_K2604_READ = """async (want) => {
+  const S = window.__mp.S, I = await import('/frame/lib/icons.js'), TP = await import('/modules/maps/lib/trace_paint.js'), cv = S.canvas, g = cv.getContext('2d'), k = cv.width / cv.clientWidth, out = [];
+  const rgb = s => { const d = document.createElement('canvas').getContext('2d'); d.fillStyle = s; d.fillRect(0, 0, 1, 1); return [...d.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+  for (const l of S.trkLab || []) {
+    const id = l.tr.id.split(':').pop(), w = want[id], x0 = Math.floor((l.r.x0 - cv.offsetLeft) * k), y0 = Math.floor((l.r.y0 - cv.offsetTop) * k),
+      bw = Math.ceil((l.r.x1 - l.r.x0) * k), bh = Math.ceil((l.r.y1 - l.r.y0) * k);
+    if (!w) { out.push([id, l.text, null, null, null, null]); continue }
+    const ink = rgb(TP.traceInk(l.tr, !!S.theme.dark));
+    const d = g.getImageData(x0, y0, bw, bh).data, bgp = [d[0], d[1], d[2]], dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const A = new Uint8Array(bw * bh); let nA = 0, top = bh, bot = -1;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = (y * bw + x) * 4, p = [d[i], d[i + 1], d[i + 2]];
+      if (d[i + 3] > 200 && dist(p, ink) < dist(ink, bgp) / 2) { A[y * bw + x] = 1; nA++; top = Math.min(top, y); bot = Math.max(bot, y) } }
+    // the reference: the sign drawn by icons.js at w[1] px, inked with the ink of the track, rasterised at the scale of the canvas
+    const svg = I.svg(w[0], { size: 22 * k }).replace('currentColor', '#000').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const rw = Math.round(img.width), rh = Math.round(img.height), rc = document.createElement('canvas'); rc.width = rw; rc.height = rh;
+    const rg = rc.getContext('2d'); rg.drawImage(img, 0, 0, rw, rh); const R = rg.getImageData(0, 0, rw, rh).data; let nB = 0;
+    for (let i = 3; i < R.length; i += 4) if (R[i] > 128) nB++;
+    let best = [0, 0];
+    for (let dy = 0; dy + rh <= bh; dy++) for (let dx = 0; dx + rw <= bw; dx++) { let n = 0;
+      for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) if (R[(y * rw + x) * 4 + 3] > 128 && A[(y + dy) * bw + x + dx]) n++;
+      if (n > best[0]) best = [n, dx] }
+    out.push([id, l.text, w[0], (bot - top + 1) / k, +(best[0] / nB).toFixed(2), +(best[0] / Math.max(1, nA)).toFixed(2), rh / k]) }
+  return out }"""
+
+
+@case('K2604', 'The five aircraft-type signs on the traffic-pattern tracks of the Map: each typed track shows its sign (helicopter, plane, glider, tug, microlight) in the ink of the track, '
+      '22 px high (33 px for the tug), upright, in the place of the word of its type; the track for all types stays bare; the departure keeps its word', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist and the user, 23 Dec 2026: « sur le tracé d\'un tour de piste, le signe REMPLACE le mot du type, à l\'encre du tracé, 22 px de haut (33 px le remorqueur), '
+           'sans tourner avec le tracé ; le tracé pour tous reste nu ; départ garde son mot ; aucun mot nouveau ». Invented aerodrome LFXC and tracks')
+def k2604(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c)
+    lab = c.js(_K2604_READ, {k: v for k, v in _K2604_SIGNS.items()})
+    by = {x[0]: x for x in lab}
+    c.eq(sorted(by), ['D1', 'G1', 'H1', 'M1', 'P1', 'T1'], 'one label for each track that has something to say: the five typed tracks and the departure; none for the track for all types '
+         '(A1: bare) (red before: no label for the helicopter, the plane, the tug and the microlight; « planeur » written)', what=str(lab))
+    c.eq({k: by[k][1] for k in by}, {'D1': 'départ', 'G1': '', 'H1': '', 'M1': '', 'P1': '1100 ft (1000)', 'T1': ''},
+         'the word of the type is gone: the departure says « départ », the plane keeps its cote, the others have the sign alone (red before: « planeur »)', what='texts')
+    for k, (name, h) in _K2604_SIGNS.items():
+        x = by.get(k)
+        c.ok(x is not None and x[2] == name and abs(x[3] - h) <= 4.5 and x[4] >= .8 and (k == 'P1' or x[5] >= .65) and abs(x[6] - h) <= .6, str(x),
+             f'{k}: the pixels painted in its box are the sign {name}, {h} px high (rows of ink {h} ± 4: a stroke may touch the box, a thin part may fade), upright, in the ink of the track (they cover the sign at 80 % or more, '
+             'and at least 65 % of the ink is the sign)', what=k)
+    for tone in ('jour', 'nuit'):   # the captures for the ergonomist, by day and by night (the bench's own browser only)
+        if tone == 'nuit':
+            _k2604_open(c, 'night')
+        c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.shot(f'K2604_signes_carte_{c.width}_{tone}.png')
+    c.check_errors()
+
+
+@case('K2605', 'The legend under « Tours de piste VFR » shows the signs of the types drawn on the Map, 28 px (the tug 42, its grid being 1 × 1.5), in place of « Planeur : écrit sur le '
+      'trait »', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist and the user, 23 Dec 2026: « dans la légende et dans la fiche : 28 px ; aucun mot nouveau ». Invented aerodrome LFXC and tracks')
+def k2605(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c)
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
+    c.wait(400)
+    q = c.js("""() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]');
+      return { lines: [...u.querySelectorAll('li')].map(l => l.dataset.lg), signs: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.dataset.i, Math.round(s.getBoundingClientRect().height * 10) / 10]),
+        words: u.textContent.replace(/\\s+/g, ' ') } }""")
+    c.eq(q['signs'], [['ac-helicopter', 28], ['ac-plane', 28], ['ac-glider', 28], ['ac-tug', 42], ['ac-microlight', 28]],
+         'the legend shows the five signs, 28 px high, the tug 42 (red before: no sign, « Planeur : écrit sur le trait »)', what=str(q))
+    c.ok('écrit sur le trait' not in q['words'] and 'Planeur' not in q['words'], q['words'], 'the type is no longer « written on the track »: no such line', what='words')
+    for tone in ('jour', 'nuit'):
+        if tone == 'nuit':
+            _k2604_open(c, 'night')
+            c.tap('[data-mp="layers"]')
+            c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend, by night')
+        c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
+        c.wait(400)
+        c.shot(f'K2605_legende_{c.width}_{tone}.png')
+    c.check_errors()
+
+
+@case('K2606', 'The sheet of the aerodrome says the types of its tracks by the signs, 28 px (the tug 42), in place of « planeur » and « voilure tournante »', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist and the user, 23 Dec 2026: « dans la légende et dans la fiche : 28 px ; aucun mot nouveau ». Invented aerodrome LFXC and tracks')
+def k2606(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c)
+    q = c.js("""() => { const p = [...document.querySelectorAll('.mp-vfr-circ[data-circuit=found]')];
+      return { signs: p.flatMap(e => [...e.querySelectorAll('svg')].map(s => [s.dataset.i, Math.round(s.getBoundingClientRect().height * 10) / 10])).sort((a, b) => a[0].localeCompare(b[0])),
+        text: p.map(e => e.textContent.replace(/[  ]/g, ' ').replace(/\\s+/g, ' ').trim()) } }""")
+    c.eq(q['signs'], [['ac-glider', 28], ['ac-helicopter', 28], ['ac-microlight', 28], ['ac-plane', 28], ['ac-tug', 42]],
+         'one sign of each type in the lines of the sheet, 28 px high, the tug 42 (red before: the words « planeur », « voilure tournante », and no sign)', what=str(q))
+    c.ok(not any(w in t for t in q['text'] for w in ('planeur', 'voilure tournante')), str(q['text']), 'no word of a type any more in the lines', what='words')
+    for tone in ('jour', 'nuit'):
+        if tone == 'nuit':
+            _k2604_open(c, 'night')
+        c.js("""() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }""")
+        c.wait(600)
+        c.js("""() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); (document.querySelector('.mp-vfr-circ') || document.querySelector('.mp-vfr-h'))?.scrollIntoView({ block: 'start' }); return true }""")
+        c.wait(500)
+        c.shot(f'K2606_fiche_{c.width}_{tone}.png')
     c.check_errors()
