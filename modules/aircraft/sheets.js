@@ -1114,6 +1114,15 @@ export function createSheetsView(host) {
     const x = FU.fromKg(FU.toKg(v, su, densityOf(p)), vu, densityOf(p));
     return x === null ? '' : convShown(x);
   }
+  /** Le débit d'une ligne de la table (fiche p) : le nominal d'abord, la plage entre parenthèses — « 40 (38–42) », « 49 (max 52) »,
+   *  « 49 (min 45) », « 47 » seul (l'ergonome, 23 déc. 2026 : « 49 / 52 » ne disait pas si c'était min / nominal ou nominal / max).
+   *  La seule écriture d'un débit de ligne : la table lue au téléphone et l'aperçu avant « Appliquer » (K2712, K2796). */
+  function flowText(p, r) {
+    const v = k => r?.[k] === null || r?.[k] === undefined || r?.[k] === '' ? '' : fuelShown(p, r[k]),
+      [lo, nom, hi] = [v('fuelFlowMin'), v('fuelFlowPerHour'), v('fuelFlowMax')],
+      range = lo && hi ? `${lo}\u2013${hi}` : hi ? `${tt(TX.rpmMaxWord)} ${hi}` : lo ? `${tt(TX.rpmMinWord)} ${lo}` : '';
+    return range ? `${nom ? `${nom} ` : ''}(${range})` : nom;
+  }
   /** Un nombre saisi dans l'unité de lecture, ramené à l'unité de la fiche (au millième) ; null si illisible. */
   function fuelStored(p, n) {
     const su = storeUnit(p),
@@ -1224,14 +1233,6 @@ export function createSheetsView(host) {
         const shown = FLOW_KEYS.has(k) ? fuelShown(p, v) : String(v ?? '');
         return `<td class="f-num"><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}" style="width:7em" aria-label="${esc(k)}"></td>`;
       },
-      // le débit d'une ligne lue : le nominal d'abord, la plage entre parenthèses — « 40 (38–42) », « 49 (max 52) », « 49 (min 45) »,
-      // « 47 » seul (l'ergonome, 23 déc. 2026 : « 49 / 52 » ne disait pas si c'était min / nominal ou nominal / max)
-      flowText = r => {
-        const v = k => r[k] === null || r[k] === undefined || r[k] === '' ? '' : fuelShown(p, r[k]),
-          [lo, nom, hi] = [v('fuelFlowMin'), v('fuelFlowPerHour'), v('fuelFlowMax')],
-          range = lo && hi ? `${lo}\u2013${hi}` : hi ? `${tt(TX.rpmMaxWord)} ${hi}` : lo ? `${tt(TX.rpmMinWord)} ${lo}` : '';
-        return range ? `${nom ? `${nom} ` : ''}(${range})` : nom;
-      },
       // SOG-0028 (3) et (4) : la table groupée par altitude (une courbe par altitude, repliable ; une seule courbe : la table à plat,
       // comme avant) et une colonne TAS facultative par ligne ; l'état ouvert / fermé de chaque groupe est gardé d'un dessin à l'autre
       rpmTablesHtml = () => {
@@ -1252,7 +1253,7 @@ export function createSheetsView(host) {
             i
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
-          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(flowText(r))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
+          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(flowText(p, r))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
           add = h => `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>`,
           // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »
@@ -1503,7 +1504,10 @@ export function createSheetsView(host) {
       // nom) revient à la ligne dans sa colonne, sans pousser le tableau en défilement de côté
       cell = v => `<td class="${typeof v === 'number' || /^[-+\d\s.,/–%°]{0,24}$/.test(String(v ?? '')) ? 'f-num' : 'ac-txt'}">${show(v)}</td>`,
       box = (attr, on) => before ? `<td><input type="checkbox" ${attr}${on ? ' checked' : ''}></td>` : '<td></td>',
-      ff = r => [r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x !== null && x !== undefined && x !== '').join(' / '),
+      // le débit d'une ligne écrit comme dans la table lue (flowText) ; une ligne remplacée ou ajoutée est relue dans sa fiche par sa clé,
+      // pour que sa plage se voie aussi (un max changé seul ne se voyait pas : le nominal des deux côtés)
+      ff = r => flowText(after, r) || '—',
+      rowOf = (p, k) => (p?.rpmFuelCurve || []).find(r => rpmKey(r) === k),
       dropped = (before?.rpmFuelCurve || []).filter(r => r.rpm !== null && r.rpm !== '' && !(after.rpmFuelCurve || []).some(a => rpmKey(
           a) ===
         rpmKey(r)));
@@ -1520,7 +1524,7 @@ export function createSheetsView(host) {
     b.innerHTML = `<div class="f-card" data-review><h2>${esc(before ? many ? tt(TX.reviewOf, { n: before.name || before.id }) : tt(TX.review) : tt(TX.reviewNew, { n: after.name || after.id }))}${o.src ? ` <span class="f-muted">· ${esc(o.src)}</span>` : ''}${many ? ` <span class="f-muted" data-rank>· ${o.batch.i} / ${o.batch.n}</span>` : ''}</h2>
     ${notes}${rows.length || diff.curve.length || dropped.length ? `<div class="f-scroll"><table class="f-table"><thead><tr><th></th><th>${esc(tt(TX.field))}</th><th class="f-num">${esc(tt(TX.before))}</th><th class="f-num">${esc(tt(TX.after))}</th></tr></thead><tbody>
       ${rows.map(r => `<tr>${box(`data-path="${esc(r.path)}"`, !o.checked || o.checked(r.path))}<td>${esc(fieldLabel(r.path, true))}</td>${cell(r.old)}${cell(r.now)}</tr>`).join('')}
-      ${diff.curve.map(c => `<tr>${box(`data-curve="${esc(c.key)}"`, true)}<td>RPM ${esc(c.label)} <span class="f-muted">(${esc(tt(c.kind === 'added' ? TX.added : TX.replaced))})</span></td><td class="f-num">${esc(c.old)}</td><td class="f-num">${esc(c.now)}</td></tr>`).join('')}
+      ${diff.curve.map(c => `<tr>${box(`data-curve="${esc(c.key)}"`, true)}<td>RPM ${esc(c.label)} <span class="f-muted">(${esc(tt(c.kind === 'added' ? TX.added : TX.replaced))})</span></td><td class="f-num">${esc(c.kind === 'added' ? '—' : ff(rowOf(before, c.key)))}</td><td class="f-num">${esc(ff(rowOf(after, c.key)))}</td></tr>`).join('')}
       ${dropped.map((r, i) => `<tr>${box(`data-gone="${i}"`, true)}<td>RPM ${esc(r.rpm)}${r.altFt !== null && r.altFt !== undefined && r.altFt !== '' ? ` @ ${esc(r.altFt)} ft` : ''} <span class="f-muted">(${esc(tt(TX.rpmGone))})</span></td><td class="f-num">${esc(ff(r))}</td><td class="f-num">—</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="f-muted">${esc(tt(TX.reviewNone))}</p>`}
     <div class="f-row"><button type="button" class="primary" data-do="apply">${esc(tt(TX.apply))}</button>${many ? `<button type="button" data-do="skipsheet">${esc(tt(TX.skipSheet))}</button>` : ''}<button type="button" data-do="cancel">${esc(tt(TX.cancel))}</button></div></div>`;

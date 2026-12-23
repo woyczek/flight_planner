@@ -2168,3 +2168,45 @@ def k2795(c):
     c.tap(f'{_DLG} [data-rpmdlg=close]')
     c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
     c.eq(c.js(_ROWS_4000)[1], ['2450', '44 (39–46)', '142'], 'the row corrected enters the sheet', what='row corrected')
+
+
+_REVIEW_FLOWS = (f"[...document.querySelectorAll('{M} {SHEETS} [data-review] tr')].filter(r => r.querySelector('[data-curve], [data-gone]'))"
+                 ".map(r => [...r.cells].slice(1).map(t => t.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()))")
+
+
+@case('K2796', 'Sheets: the review before « Appliquer » writes the flow of an RPM row as the read table does, the nominal first and its range in brackets '
+      '(« 40 (38–42) », « 31 (max 33) », « 47 (min 45) »), for a row removed and for a row changed',
+      'M', tags=('aircraft',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026): the read table says « 40 (38–42) » (K2712) but the review still wrote « 38 / 40 / 42 » for a removed row and '
+      'only the nominal for a changed one (a changed max did not show); one function for both')
+def k2796(c):
+    _open_xrpm(c, 390)
+    _read_heads(c)   # the card of the table opened
+
+    def box(group, n):
+        row = f"{M} {SHEETS} details[data-rpmgroup=\"{group}\"] tbody tr:nth-child({n})"
+        c.until(f"document.querySelector('{row}')?.dataset.do === 'rpmrow'", timeout=3000, what=f'the row {n} of {group} ft is a gesture')
+        c.tap(row)
+        c.until(f"!!document.querySelector('{_DLG}')", what=f'the box of the row {n} of {group} ft')
+
+    box('8000', 1)   # 2200 / 8000: a max is given
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMax"]', '33')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
+    box('4000', 3)   # 2600 / 4000: a min is given
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMin"]', '45')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
+    box('4000', 2)   # 2400 / 4000 (38 / 40 / 42): removed
+    c.tap(f'{_DLG} [data-rpmdlg=remove]')
+    c.until(f"!document.querySelector('{_DLG}')", what='the row removed')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    got = sorted(c.js(_REVIEW_FLOWS))
+    c.eq(got, sorted([['RPM 2600 @ 4000 ft (remplacée)', '47', '47 (min 45)'], ['RPM 2200 @ 8000 ft (remplacée)', '31', '31 (max 33)'],
+                      ['RPM 2400 @ 4000 ft (retirée)', '40 (38–42)', '—']]),
+         'the review writes each flow as the read table: the nominal, then its range in brackets', what='review flows')
+    c.js(f"document.querySelector('{M} {SHEETS} [data-review]').scrollIntoView({{block: 'start'}})")
+    c.settle(quiet=300)
+    c.shot('K2796_review_390_fr.png')
