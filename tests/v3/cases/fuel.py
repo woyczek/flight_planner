@@ -10883,7 +10883,7 @@ def _auto_ne(c, st, rule, min_ft):
             r = d[1]['route']
             r.update(arr='XQNE', text='LFRS XQNE', points=[r['points'][0], _XQNE], distanceNm=330, trackDeg=53,
                      constraints={'XQNE': min_ft})
-    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', _C30J_HI, 'document']], airfields=True,
+    c.open('fuel', docs=_lvl(docs, 25000) + [['aircraft/sheets/C30J.json', _C30J_HI, 'document']], airfields=True,
            aero_extra={'aerodromes': [{'icao': 'XQNE', 'name': 'XQNE TEST', 'lat': _XQNE['lat'], 'lon': _XQNE['lon'], 'elev': 100}]})
     wait_quote(c)
     to_step(c, 0)
@@ -12807,7 +12807,7 @@ def f330(c):
     c.page.set_viewport_size({'width': 390, 'height': c.height})
     # FL590: under the declared ceiling, above what the model computes
     c.open('fuel', docs=docs_at(59000), airfields=True)
-    c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='above the ceiling: no quote, the result bar says why (K2756)')
+    wait_quote(c)  # under the declared ceiling: figured (only a level above the DECLARED ceiling is not, K2756)
     to_step(c, 0)
     c.until(f"!!document.querySelector('{FUEL} [data-lvlceil]:not([hidden])')", timeout=8000, what='the line under the Level field')
     line = norm(c.text(f'{FUEL} [data-lvlceil]') or '')
@@ -16435,7 +16435,7 @@ def _auto_low(c, st, rule):
             d[1]['aircraft']['sheetId'] = 'XT15'
             r = d[1]['route']
             r.update(arr='XQNE', text='LFRS XQNE', points=[r['points'][0], _XQNE], distanceNm=330, trackDeg=53, constraints={'XQNE': 9000})
-    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+    c.open('fuel', docs=_lvl(docs, 15000) + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
            aero_extra={'aerodromes': [{'icao': 'XQNE', 'name': 'XQNE TEST', 'lat': _XQNE['lat'], 'lon': _XQNE['lon'], 'elev': 100}]})
     wait_quote(c)
     to_step(c, 0)
@@ -16521,6 +16521,14 @@ def f425(c):
 
 
 _XQNN = {'id': 'XQNN', 'lat': 52.0, 'lon': -1.0}  # an invented arrival to the north of LFRS: 005° true, about 295 NM
+def _lvl(docs, ft):
+    """The planned flight of `docs` at `ft` — at the ceiling of its sheet, never above: a level above the ceiling is not figured (K2756)."""
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['level'] = {'ft': ft}
+    return docs
+
+
 _T15 = {'id': 'XT15', 'name': 'Turbopropulseur d’essai', 'icao': 'XT15', 'unit': 'kg', 'usableFuel': 3000,
         'cruise': {'tasKt': 250, 'fuelFlowPerHour': 600, 'ceilingFt': 15000}}  # an invented sheet: every level under FL195
 
@@ -16548,7 +16556,7 @@ def f426(c):
             d[1]['aircraft']['sheetId'] = 'XT15'
             r = d[1]['route']
             r.update(arr='XQNN', text='LFRS XQNN', points=[r['points'][0], _XQNN], distanceNm=295, trackDeg=5, constraints={'XQNN': 9000})
-    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+    c.open('fuel', docs=_lvl(docs, 15000) + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
            aero_extra={'aerodromes': [{'icao': 'XQNN', 'name': 'XQNN TEST', 'lat': _XQNN['lat'], 'lon': _XQNN['lon'], 'elev': 100}]})
     wait_quote(c)
     to_step(c, 0)
@@ -16600,7 +16608,7 @@ def f442(c):
             d[1]['aircraft']['sheetId'] = 'XT15'
             r = d[1]['route']
             r.update(arr='XQNN', text='LFRS XQNN', points=[r['points'][0], _XQNN], distanceNm=295, trackDeg=5, constraints={'XQNN': 9000})
-    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+    c.open('fuel', docs=_lvl(docs, 15000) + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
            aero_extra={'aerodromes': [{'icao': 'XQNN', 'name': 'XQNN TEST', 'lat': _XQNN['lat'], 'lon': _XQNN['lon'], 'elev': 100}]})
     wait_quote(c)
     to_step(c, 0)
@@ -16639,7 +16647,7 @@ def _a908b(c, st):
             d[1]['aircraft']['sheetId'] = 'XT15'
             r = d[1]['route']
             r.update(arr='XQNE', text='LFRS XQNE', points=[r['points'][0], _XQNE], distanceNm=330, trackDeg=53, constraints={'XQNE': 9000})
-    c.open('fuel', docs=docs + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
+    c.open('fuel', docs=_lvl(docs, 15000) + [['aircraft/sheets/XT15.json', _T15, 'document']], airfields=True,
            aero_extra={'aerodromes': [{'icao': 'XQNE', 'name': 'XQNE TEST', 'lat': _XQNE['lat'], 'lon': _XQNE['lon'], 'elev': 100}]})
     wait_quote(c)
     to_step(c, 0)

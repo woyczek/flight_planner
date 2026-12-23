@@ -7,10 +7,10 @@
 //     sig (la signature des entrées, null si elles ne se sérialisent pas : le calcul est alors refait), altn(q) (le dégagement ajouté au
 //     devis, fonction de l'appelant : altnAdd), windAt(h) (le vent prévu au niveau h, ou null) } ; memo : la mémoire précédente
 //     ({ sig, out }) ou null. out = { sheet, source, perf, q, D, G, goal, levelFt, nm, qIn, overCeil } ; memo : la mémoire à garder.
-//   L'ergonome (23 déc. 2026, point c) : un niveau au-dessus du plafond de l'aéronef (ceiling.js ceilOf, le trait rouge de la décision) n'est
-//   JAMAIS chiffré : q et G sont null, overCeil vaut le plafond (pieds) ; la décision reste tracée (vent du devis au plafond), sans le plan.
+//   L'ergonome (23 déc. 2026, point c) : un niveau au-dessus du plafond DÉCLARÉ de l'aéronef (ceiling.js ceilingsOf : la fiche, sinon le plafond
+//   EUROCONTROL du type ; jamais la seule limite de montée calculée, SOG-0674) n'est JAMAIS chiffré : q et G sont null, overCeil vaut le plafond (pieds) ; la décision reste tracée (vent du devis au plafond), sans le plan.
 import {
-  ceilOf
+  ceilingsOf
 } from './ceiling.js';
 
 /** Le devis, la décision du niveau et le guide de montée (voir l'en-tête). */
@@ -34,10 +34,10 @@ export function quoteCalc(a, memo) {
     out: memo.out,
     memo
   };
-  const cap = ceilOf({
+  const cap = ceilingsOf({
       sheet,
       perf
-    }),
+    }).declared,
     overCeil = cap > 0 && levelFt > cap ? cap : 0,
     q = distanceNm > 0 && !overCeil ? altn(M.quote(qIn)) : null,
     // au-dessus du plafond, la composante de vent de la décision vient d'un devis au plafond, jamais montré
