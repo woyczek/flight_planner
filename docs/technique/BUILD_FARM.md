@@ -56,19 +56,54 @@ One script, standard library only, used by the three workflows and by a local bu
   folder of the repository reaches no package until it is on both lists. The script writes the manifest beside the
   staged folder (`desktop/web` or `mobile/www`, about 71 MB, 1 400 files). Two files written by the site builder for a
   site without launcher are carried beside the white list: `config/repository_tree.js` and `config/build.js`.
+
+  What that gives today (1 399 files, 71 MB):
+
+  | Carried | Files | MB | Of which Git LFS | What it is |
+  | --- | ---: | ---: | ---: | --- |
+  | `shared/` | 533 | 31.5 | 386 files, 19.5 MB | the V2 framework the V3 still loads, and the decor of the designs (`shared/deco/`: 343 images, 18.6 MB), textures, icons, fonts |
+  | `docs/` | 107 | 13.6 | 68 files, 11.7 MB | the manuals and tutorials the in-app help shows, in four languages, with their screenshots (`docs/tutorial/img/`) |
+  | `apps/` | 86 | 10.2 | none | the V2 pages ("Old pages"), of which the help bundle is 6.5 MB |
+  | `modules/` | 342 | 9.9 | none | the V3 modules |
+  | `frame/` | 297 | 9.6 | 49 files, 1.4 MB | the V3 frame, its designs and the images of its help |
+  | the rest | 34 | 1.2 | none | `FuelDashboard/`, `assets/`, `AircraftDB/` (icons and type list), `config/`, licences, the start page |
+
+  `docs/tutorial/` is there because the delivery list names it and the help screen (`frame/help/help.js`, the first-start
+  page) shows the tutorials with their pictures; the installation tutorial of the launcher is of little use in a shell
+  and could be left out of the scope (its screenshots are a third of the LFS weight) — a decision, not taken here.
+
+  **No aeronautical data of a publisher is carried**: no SIA or other AIP base, no chart, no procedure, no cycle, no
+  airspace; they live in the private data repository and reach a device through the frame's data layer. `data/` is
+  not in `INCLUDE`, and the second lock below refuses it whatever the lists become. What a shell does carry, because
+  it is part of the suite's public code and of the delivery archive, is **reference material in the public domain or
+  under an open licence**: the airport list `frame/aerodb/airports_extract.json` (OurAirports, public domain: code,
+  name, city, country, position of 22 000 aerodromes), the country outlines `shared/carto/aero_zones_geo.js` (Natural
+  Earth), the cities `shared/carto/villes_geonames.csv` (GeoNames), the example performance sheets
+  `frame/aerodb/demo_sheets.json`, and the profiles of the publishers' sites (`frame/aerodb/sources/*.json`:
+  addresses, no data). If one of these must not be in an application, it leaves by the delivery list or by `INCLUDE`.
 - `sparse` prints the tracked files a shell carries as sparse-checkout patterns (below).
 - **Second lock**: `check-dir`, `check-zip`, `check-list` fail on a forbidden path: `data/` at the root of the carried
   site (`modules/data/` is code and is allowed), a *folder* named `organisation`, `secrets`, `lab`, `proc_work`, `rad`,
   `data_avant_*`, `ead_*`, `.launcher`, `.claude`, `.github`, `_archives`, `test`, `tests`, `demo`, `maquette`,
-  `captures`, and anything named `pass`, `.git` or `.defa_instance`. With `--manifest`, a file of the package that the staged folder does not have fails too.
+  `captures`, anything named `pass`, `.git` or `.defa_instance`, and a path that climbs (`..`). With `--manifest`,
+  `check-dir` and `check-zip` hash every file of the carried site against the manifest: a file that is not the staged
+  file byte for byte, a file added, a file missing, each fails. `check-list` reads a list of names and compares names
+  only.
 - `check-conf` fails if the configuration of a shell would carry something beside the staged folder (`bundle.resources`,
-  `externalBin`, a remote `server.url`) or give the page native access (a Tauri capability, `withGlobalTauri`).
+  `externalBin`, a remote `server.url` or window) or give the page native access: a Tauri capability or permission
+  file, a `plugins` key, any key of `app.security` other than `csp`, `withGlobalTauri`, a dependency other than `tauri`
+  and `tauri-build` (without feature) in `Cargo.toml`, a plugin, a command handler or a program started in the Rust
+  source; for Capacitor `server.allowNavigation`, `server.cleartext`, an `androidScheme` other than https, the
+  `CapacitorHttp` and `CapacitorCookies` plugins.
 
-Where the checks run: on the staged folder in every job; on the content of the APK and of the iOS `App.app`, compared
-file by file with the manifest; on the listing of the `.deb`, of the macOS `.app` and of the Windows installers. In a
-desktop shell the site is embedded in the executable, so the folder that was embedded is compared with the manifest
-after the build. (The desktop shell is built from a copy of `desktop/` outside the repository: cargo lists the files of
-a package through git and cannot in a sparse checkout.)
+Where the checks run: on the staged folder in every job; on the content of the APK and of the iOS `App.app`, hashed
+file by file against the manifest. In a desktop shell the site is **embedded in the executable**: it is not a set of
+files of the package, so the real check is `check-dir` on the folder that was embedded, hashed against the manifest
+after the build. The listings of the `.deb`, of the macOS `.app` and of the Windows installers are read too, but they
+see little (an executable, icons, a desktop entry); the `.rpm` and the `.AppImage` are not listed. None of these
+checks covers the dependency chain: a trapped crate or npm package would change the executable, not the folder.
+(The desktop shell is built from a copy of `desktop/` outside the repository: cargo lists the files of a package
+through git and cannot in a sparse checkout.)
 
 The runners never hold the whole repository. A job first checks out `desktop/`, `mobile/` and the four scripts that
 build the site; then `stage_web.py sparse | git sparse-checkout add --stdin` adds exactly the carried files, whose Git
@@ -93,9 +128,14 @@ The images of the suite are Git LFS files, and LFS downloads are metered (the mo
   **fails** and says so, unless it was started by hand with the box `lfs_download` ticked. Then it downloads the objects
   of the carried files only (33 MB today), checks them, and saves the cache for every later run of the three workflows
   on that branch. A push never downloads. Start **one** job that way (Android is the cheapest), then the others.
-- **Never a package with pointers.** `stage_web.py check-pointers` runs after the checkout and fails if a carried file
-  is still a pointer (cold cache, exhausted quota); the site builder, the delivery control, and the checks of the
-  staged folder, of the APK and of the iOS app refuse a pointer too.
+- **Never a package with pointers, never an object taken on trust.** `stage_web.py check-pointers` runs after the
+  checkout and fails if a carried file is still a pointer (cold cache, exhausted quota), or if a carried Git LFS file
+  is not the file its pointer names: each is hashed against the `oid sha256:` read from git, because Git LFS does not
+  hash an object it finds in its local store. The site builder, the delivery control, and the checks of the staged
+  folder, of the APK and of the iOS app refuse a pointer too.
+- **A cache belongs to a branch.** GitHub gives a run the caches of its own branch and of the default branch
+  (`develop`), no other: the cache warmed on the farm's branch is cold on `v3`. A branch that takes the workflows needs
+  its own first run with `lfs_download`, once.
 
 ```sh
 gh workflow run android.yml --ref <branch> -f lfs_download=true    # once, when the cache is cold and the quota allows
@@ -124,7 +164,8 @@ Windows minutes twice).
 ## 5. Rules the workflows keep
 
 - Triggers: `workflow_dispatch`, and `push` on the farm's branch with a path filter. No `pull_request_target`.
-- `permissions: contents: read`; the checkout does not keep its credentials (`persist-credentials: false`).
+- `permissions: contents: read`; the checkout does not keep its credentials (`persist-credentials: false`). No value
+  a third party controls is expanded inside a `run` script.
 - No repository secret is referenced. No token, key, certificate or keystore is created, read or stored.
 - Only actions published by GitHub (`actions/checkout`, `setup-python`, `setup-node`, `cache`, `upload-artifact`), each
   pinned by commit SHA. Rust comes from the runner's `rustup`, Java and the Android SDK from the runner image.
@@ -136,11 +177,15 @@ Windows minutes twice).
 ## 6. What the artifacts are, and are not
 
 - **Android**: a *debug* APK, signed with the throw-away debug key Gradle makes on the runner. It installs on a device
-  in developer mode; a later build cannot update it (another key each run: uninstall first). Not a release build.
+  in developer mode; a later build cannot update it (another key each run: uninstall first). Not a release build: it is
+  debuggable (its web view can be inspected from a computer). The backup of its storage is switched off
+  (`android:allowBackup="false"`).
 - **iOS**: a simulator build, unsigned. It runs in the iOS Simulator of a Mac (`xcrun simctl install booted App.app`),
   not on a phone.
 - **Windows, Linux, macOS**: unsigned bundles. Windows SmartScreen warns; macOS Gatekeeper refuses an unsigned,
   un-notarised application until its user allows it in System Settings. This is expected and nothing works around it.
+  "Unsigned" on macOS means no identity: the linker itself puts an ad-hoc signature on the Apple Silicon half of the
+  executable (the job prints what `codesign -dv` says), which identifies nobody.
 - The desktop job ends with an informative smoke step (the executable starts and is still up after 20 s); it never
   fails the job and proves nothing about the screens.
 
@@ -150,6 +195,19 @@ Windows minutes twice).
   "Developer ID" and notarisation for macOS), an Android release keystore, a Windows code-signing certificate. Only the
   owner of the repository can obtain them and set them as repository secrets; a signing workflow is a separate, later
   step, reviewed on its own.
+- **To close before any signing, certificate or publication** (accepted today for unsigned artifacts of 7 days, with
+  no secret on the runner; security review of 23 December 2026):
+  - no `cache/restore` in a job that signs (build unsigned in one job, sign in another without cache), or a cache key
+    reserved to a protected branch: the archive of a cache decides where it writes, so a planted cache could write a
+    git hook; planting one needs write access to the repository;
+  - the build chain is locked for npm and cargo only: `npm ci` runs install scripts (`sharp` fetches its binary from
+    its GitHub releases, outside the lock file), `rustup update stable` floats, Gradle and CocoaPods resolve without
+    dependency verification (`gradle/verification-metadata.xml`, a pinned Rust version, `npm ci --ignore-scripts`
+    and a committed `Podfile.lock` would close it).
+- **Navigation out of the application** in the desktop shell: the page has no native access, but nothing yet stops
+  the window from following a link to a remote site under the application's frame, and nothing opens an external link
+  in the system browser. Restricting navigation to the application's origin and opening the rest outside is the first
+  native function the shell would get: to decide with the frame.
 - **Stores and delivery**: Google Play, App Store / TestFlight, Microsoft Store, releases, update channels.
 - **Behaviour on a device.** The farm proves that the shells build, not that the application behaves in them. To check
   by hand, at least: the service worker (the frame registers it when the page is served over http(s), which is the case
