@@ -28,7 +28,7 @@ Le premier chargement (une fois par processus, dans active()) passe par une vér
   · une COPIE du module dans un dossier temporaire créé pour lui seul (mkdtemp, puis 'xb') : les octets lus UNE fois sont hachés (SHA-256) et
     écrits tels quels, comparés AVANT tout chargement ; seule la copie est chargée, par son chemin absolu. Les dossiers de copie laissés par les
     démarrages d'avant (Windows garde une copie chargée jusqu'à la fin du processus : atexit ne peut pas l'effacer) sont balayés au premier
-    chargement ; celui d'un lanceur encore en marche résiste (son module est chargé), ce qui ne gêne rien ;
+    chargement, s'ils ont plus de dix minutes (l'essai en cours d'un autre lanceur n'est jamais balayé) ; celui d'un lanceur encore en marche résiste (son module est chargé), ce qui ne gêne rien ;
   · un premier chargement dans un sous-processus borné (rust_core_child.py, par pdf_guard : python -I, environnement nettoyé, délai et mémoire
     bornés, tout l'arbre arrêté) : il charge la copie et compare UN calcul fixe de routes de rechange à celui de Python ; une panique, un abandon
     ou une erreur de segmentation arrêtent ce sous-processus, jamais le lanceur. Le module n'est chargé ici que si l'enfant est sorti avec 0 et
@@ -78,6 +78,7 @@ CHILD = Path(__file__).resolve().with_name('rust_core_child.py')      # le premi
 CHILD_TIMEOUT = 60      # secondes : l'enfant démarre Python, charge la copie, fait un petit calcul en Python et en Rust
 CHILD_MEMORY = 1024 ** 3
 PREFIX = 'sog-route-core-'      # le préfixe des dossiers temporaires des copies (trial), balayés au premier chargement (_sweep)
+SWEEP_AGE = 600      # secondes : seul un dossier de copie plus vieux est balayé (l'essai d'un autre lanceur dure CHILD_TIMEOUT au plus, jamais balayé)
 SCRIPTS = {'win32': 'tools\\route_core\\compiler_coeur.cmd'}      # le script de compilation que la console nomme, par système, relatif au dossier de la suite
 SCRIPT_OTHER = 'tools/route_core/compiler_coeur.sh'      # Linux, macOS et les autres : jamais un .cmd à barres inverses
 
@@ -225,15 +226,22 @@ def _forget(folder):
 def _sweep():
     """Les dossiers de copie de CE préfixe (PREFIX) laissés dans le dossier temporaire par les démarrages d'avant, effacés sans erreur : sous Windows,
     la copie chargée tient son dossier jusqu'à la fin du processus, atexit n'y peut rien. Celui d'un lanceur encore en marche résiste (sa copie
-    est chargée) : sans danger. Un lien n'est jamais suivi."""
+    est chargée) : sans danger. Seul un dossier modifié il y a plus de SWEEP_AGE secondes : l'essai en cours d'un autre lanceur (CHILD_TIMEOUT au
+    plus) n'est jamais balayé. Un lien n'est jamais suivi."""
     try:
         names = os.listdir(tempfile.gettempdir())
     except OSError:
         return
+    old = time.time() - SWEEP_AGE
     for name in names:
         path = os.path.join(tempfile.gettempdir(), name)
-        if name.startswith(PREFIX) and os.path.isdir(path) and not os.path.islink(path) and not getattr(os.path, 'isjunction', lambda p: False)(path):
-            _forget(path)
+        if not name.startswith(PREFIX) or not os.path.isdir(path) or os.path.islink(path) or getattr(os.path, 'isjunction', lambda p: False)(path):
+            continue
+        try:
+            if os.lstat(path).st_mtime < old:
+                _forget(path)
+        except OSError:
+            pass
 
 
 def trial(path, expected):
@@ -378,8 +386,8 @@ def active():
 def status():
     """Le diagnostic (GET /__setup/workstation, champ routeEngine) : { engine : 'rust' ou 'python', le moteur du dernier calcul de routes de rechange ('python' avant le
     premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
-    pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place ; module : cette place, un chemin du
-    poste, jamais affiché ; source : 'local' (compilé sur ce poste), 'package' (livré) ou None (pas essayé) ; provenance : celle du relevé lu
+    pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place (jamais son chemin : il porte
+    le nom du compte et la place de la suite, et la réponse peut atteindre un appareil appairé) ; source : 'local' (compilé sur ce poste), 'package' (livré) ou None (pas essayé) ; provenance : celle du relevé lu
     ('poste'), ou None }. Pendant le premier chargement d'un autre fil, il n'attend pas : l'état tel qu'il est (ready faux)."""
     try:      # la ligne du diagnostic ne casse jamais le reste de la réponse de /__setup/workstation (Sécurisation)
         ready = active() is not None
@@ -389,10 +397,10 @@ def status():
         finally:
             if held:
                 _lock.release()
-        return dict(engine=s['engine'], ready=ready, cause=s['cause'], when=s['when'], built=CHEMIN.is_file(), module=str(CHEMIN),
+        return dict(engine=s['engine'], ready=ready, cause=s['cause'], when=s['when'], built=CHEMIN.is_file(),
                     source=s['source'], provenance=s['provenance'])
     except Exception:
-        return dict(engine=_state.get('engine', 'python'), ready=False, cause='error', when=None, built=False, module=str(CHEMIN), source=None, provenance=None)
+        return dict(engine=_state.get('engine', 'python'), ready=False, cause='error', when=None, built=False, source=None, provenance=None)
 
 
 # La ligne du moteur de route à la console du lanceur, une fois au démarrage (tools/launch.py) : les mots de l'ergonome (23/12), ICI seulement. Chacune

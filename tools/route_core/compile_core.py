@@ -14,11 +14,12 @@ Bornes, toutes avant de compiler :
   · cargo compile les versions du verrou exactement (--locked), les chemins du poste réécrits dans le module (--remap-path-prefix : la suite,
     le dossier de cargo, le dossier de l'utilisateur) et ses symboles retirés (-C strip=symbols).
 Avant le relevé, une garde : les octets du module ne doivent contenir ni le dossier de l'utilisateur, ni le nom du compte, ni le chemin de la
-suite (leaks : sans casse, en UTF-8 et en UTF-16LE, avec \\ et / ; les valeurs calculées à ce moment, jamais écrites ni dites). Sinon, pas de
+suite (leaks : sans casse, en UTF-8 et en UTF-16LE, avec \\ et / ; un nom de compte de moins de 5 signes, entre deux séparateurs seulement ;
+les valeurs calculées à ce moment, jamais écrites ni dites). Sinon, pas de
 relevé, une phrase qui ne cite aucun chemin, et le moteur reste en Python.
 Après une compilation réussie ET un premier chargement accepté (rust_core.trial : la copie hachée, chargée dans un sous-processus borné qui
 compare un calcul à celui de Python), le relevé local `<dossier des données>/local/route_core/expected.json` est écrit (un fichier temporaire, puis
-os.replace) : l'empreinte SHA-256 du module et celle de ses sources, les versions de rustc et de cargo, la date. Le lanceur ne charge le module que
+os.replace), avec dans son dossier un .gitignore « * » (le dossier s'ignore lui-même) : l'empreinte SHA-256 du module et celle de ses sources, les versions de rustc et de cargo, la date. Le lanceur ne charge le module que
 s'il a ces empreintes (une vérification d'intégrité : une confiance au premier usage, pas une preuve ; elle détecte un module remplacé par
 accident, tronqué ou d'une autre compilation, pas quelqu'un qui peut écrire à la fois le module et le relevé).
 Bibliothèque standard seulement.
@@ -157,16 +158,22 @@ def workstation_values():
     return out
 
 
+ACCOUNT_BARE = 5      # un nom de compte d'au moins 5 signes est cherché seul ; plus court, seulement entre deux séparateurs (ses lettres sont partout)
+
+
 def leaks(data, values=None):
     """Les sortes de valeurs de ce poste (clés de workstation_values, ou de `values` donné par un cas) trouvées dans les octets `data` du module, triées :
-    chaque valeur cherchée sans casse, en UTF-8 et en UTF-16LE, avec ses séparateurs \\ et / (les deux formes) ; [] si aucune. Les valeurs ne sont
-    jamais rendues ni écrites."""
+    chaque valeur cherchée sans casse, en UTF-8 et en UTF-16LE, avec ses séparateurs \\ et / (les deux formes) ; un nom de compte de moins de
+    ACCOUNT_BARE signes, seulement entre deux séparateurs de la même sorte (\\nom\\ ou /nom/). [] si aucune. Les valeurs ne sont jamais rendues ni
+    écrites."""
     values = workstation_values() if values is None else values
     hay = data.lower()
     found = []
     for kind, value in values.items():
         if not isinstance(value, str) or not value.strip('\\/'):
             continue
+        if kind == 'account' and len(value) < ACCOUNT_BARE:
+            value = '/' + value.strip('\\/') + '/'      # ses deux formes, /nom/ et \\nom\\, juste en dessous
         forms = {f for v in (value, value.lower(), value.upper()) for f in (v.replace('\\', '/'), v.replace('/', '\\'))}
         if any(f.encode(enc, 'surrogatepass').lower() in hay for f in forms for enc in ('utf-8', 'utf-16-le')):
             found.append(kind)
@@ -181,11 +188,18 @@ def write_record(rust_core, exe, digest):
                   rustc=version_of(rustc), cargo=version_of(exe), date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
     path = rust_core.local_record()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix='.expected-', suffix='.tmp')
+    # le dossier s'ignore lui-même, quoi que dise le .gitignore du dépôt des données (un dépôt d'avant tools/data_template, ou qui ne l'ignore pas)
+    _write_whole(path.parent / '.gitignore', '*\n')
+    _write_whole(path, json.dumps(record, indent=1) + '\n')
+    return record
+
+
+def _write_whole(path, text):
+    """`text` écrit dans `path` par un fichier temporaire voisin puis os.replace : jamais à moitié écrit ; le temporaire retiré sur une erreur."""
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix='.' + path.stem.lstrip('.') + '-', suffix='.tmp')
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump(record, f, indent=1)
-            f.write('\n')
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -193,7 +207,6 @@ def write_record(rust_core, exe, digest):
         except OSError:
             pass
         raise
-    return record
 
 
 def main(argv):

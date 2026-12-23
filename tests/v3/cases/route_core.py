@@ -173,7 +173,7 @@ def k1992(c):
     st, body = _get(L, '/__setup/workstation')
     r = (body or {}).get('routeEngine') or {}
     c.eq((st, sorted(r), r.get('engine') in ('rust', 'python'), r.get('cause') in rust_core.CAUSES + (None,), isinstance(r.get('ready'), bool)),
-         (200, ['built', 'cause', 'engine', 'module', 'provenance', 'ready', 'source', 'when'], True, True, True), 'the workstation gets status(): the engine, whether the module serves, a closed cause, the source of the module tried and its provenance (K2652)', what='shape')
+         (200, ['built', 'cause', 'engine', 'provenance', 'ready', 'source', 'when'], True, True, True), 'the workstation gets status(): the engine, whether the module serves, a closed cause, the source of the module tried and its provenance (K2652); never the path of the module (it carries the account and the place of the suite, and the reply can reach a paired device: Sécurisation, 23 Dec 2026)', what='shape')
     st, body = _get(L, '/__setup/workstation', lan=True)
     c.eq(st, 403, 'a device of the local network is refused (the answer carries paths of the workstation)', what='lan')
     st, body = _get(L, '/__setup/status')
@@ -2135,7 +2135,7 @@ def k2653(c):
                 cc.version_of = cc_version
             folder = rust_core.local_record().parent
             c.eq((sorted(p.name for p in folder.iterdir()), rust_core.read_record(rust_core.local_record()) == rec, rec['provenance'], rec['source']),
-                 (['expected.json'], True, 'poste', 'local'), 'the record: written whole (no temporary file left), read back as written', what='record')
+                 (['.gitignore', 'expected.json'], True, 'poste', 'local'), 'the record: written whole (no temporary file left), read back as written; the folder ignores itself (K2685)', what='record')
             if not real.is_file():
                 return c.skip('no module compiled on this workstation: the accepted path is proved where one is (tools/route_core/compiler_coeur)')
             data = real.read_bytes()
@@ -2217,7 +2217,7 @@ def k2655(c):
     W = {k: rust_core.line(k) for k in rust_core.LINES}      # the sentences of this system ({script}: K2683)
 
     def state(**k):
-        return dict(dict(engine='python', ready=False, cause=None, when=None, built=True, module='x', source=None, provenance=None), **k)
+        return dict(dict(engine='python', ready=False, cause=None, when=None, built=True, source=None, provenance=None), **k)
 
     def boom():
         raise RuntimeError('status en panne')
@@ -2361,19 +2361,31 @@ def k2682(c):
     c.eq(found, {'clean': [], 'home, utf-8, backslashes': ['account', 'home'], 'home, utf-8, slashes, upper case': ['account', 'home'],
                  'home, utf-16le, slashes, lower case': ['account', 'home'], 'account alone': ['account'], 'suite, utf-16le, backslashes': ['suite'],
                  'suite, utf-8, slashes': ['suite']}, 'each value found in either encoding, either separator, any case; a clean module: nothing', what='search')
+    # a short account (under 5 characters) is searched only between separators (\\xy\\ or /xy/, either form, both encodings): loose, its letters
+    # are everywhere in a binary; the home folder is always searched whole
+    short = {'home': 'D:\\Profils\\Essai-Long', 'account': 'xy', 'suite': 'Q:\\Bancs\\Suite-Essai'}
+    shorts = {'short account loose': body + b'proxy, xylophone, XY, onyx',
+              'short account, \\Users\\xy\\': body + b'C:\\Users\\xy\\.cargo\\registry',
+              'short account, /home/XY/, utf-16le': body + '/home/XY/src'.encode('utf-16-le'),
+              'short account, /xy\\ mixed': body + b'/xy\\'}
+    c.eq({k: cc.leaks(v, short) for k, v in shorts.items()}, {'short account loose': [], 'short account, \\Users\\xy\\': ['account'],
+         'short account, /home/XY/, utf-16le': ['account'], 'short account, /xy\\ mixed': []},
+         'an account under 5 characters: found between two separators of the same kind only, never loose', what='short account')
+    forms.update(shorts)
     said, tried, results = {}, [], {}
     real_trial = rust_core.trial
     with tempfile.TemporaryDirectory() as td:
         loaded = __import__('types').SimpleNamespace(SOURCES=rust_core.fingerprint())      # the child accepts any copy, load() stands in for the module
         saved = _integrity(rust_core, td, CHILD=_ok_child(td), load=lambda copy: loaded)
         try:
-            for name in ('home, utf-16le, slashes, lower case', 'account alone', 'clean'):
+            for name, values in (('home, utf-16le, slashes, lower case', fake), ('account alone', fake), ('clean', fake),
+                                 ('short account loose', short), ('short account, \\Users\\xy\\', short)):
                 data = forms[name]
                 rust_core.CHEMIN.write_bytes(data)
                 with __import__('contextlib').suppress(FileNotFoundError):
                     rust_core.local_record().unlink()
                 code, text = _cc_main(cc, rust_core, cargo=lambda: 'cargo', launcher_running=lambda: False, accepted=lambda digest, auto: True,
-                                      version_of=lambda exe: 'essai', workstation_values=lambda: dict(fake),
+                                      version_of=lambda exe: 'essai', workstation_values=lambda values=values: dict(values),
                                       rc_trial=lambda path, digest: (tried.append(name), real_trial(path, digest))[1])
                 rec = rust_core.read_record(rust_core.local_record())
                 said[name] = text.strip().splitlines()[-1]
@@ -2381,9 +2393,11 @@ def k2682(c):
         finally:
             _restore(rust_core, saved)
     refusal = 'Le module compilé contient un chemin ou le nom du compte de ce poste : aucun relevé n’est écrit, le moteur continue en Python.'
-    c.eq(results, {'home, utf-16le, slashes, lower case': (1, False, False, True), 'account alone': (1, False, False, True), 'clean': (0, True, True, False)},
-         'a module that carries the workstation: no record, no first load, Python serves; a clean one: recorded after its first load, and it serves', what='refused')
-    c.eq({k: v for k, v in said.items() if k != 'clean'}, {k: refusal for k in said if k != 'clean'}, 'one French sentence', what='sentence')
+    c.eq(results, {'home, utf-16le, slashes, lower case': (1, False, False, True), 'account alone': (1, False, False, True), 'clean': (0, True, True, False),
+                   'short account loose': (0, True, True, False), 'short account, \\Users\\xy\\': (1, False, False, True)},
+         'a module that carries the workstation: no record, no first load, Python serves; a clean one (or a short account loose in it): recorded after its first load, and it serves', what='refused')
+    kept = ('clean', 'short account loose')
+    c.eq({k: v for k, v in said.items() if k not in kept}, {k: refusal for k in said if k not in kept}, 'one French sentence', what='sentence')
     c.eq([v for v in fake.values() if v.lower() in refusal.lower()] + re.findall(r'[A-Za-z]:[\\/]|/[a-z]+/', refusal), [], 'the sentence quotes no path, no account', what='no path')
     src = (ROOT / 'tools' / 'route_core' / 'compile_core.py').read_text(encoding='utf-8')
     real = cc.workstation_values()      # computed here, compared, never printed: only the names of the kinds may appear in a result
@@ -2474,13 +2488,13 @@ def k2683(c):
     c.eq([k for k in ('absent', 'sources', 'hash', 'unrecorded') if '{script}' not in rust_core.LINES[k]], [], 'the sentences that name the script take it from the table', what='one table')
 
 
-@case('K2684', 'Route engine, the retouches of the first load (23 Dec 2026): the copy folders left by earlier starts (this prefix only) are swept at the first '
-      'load; a copy that cannot be written leaves no folder; the copy is hashed again just before it is loaded (changed after the child\'s trial: « hash »); '
+@case('K2684', 'Route engine, the retouches of the first load (23 Dec 2026): the copy folders left by earlier starts (this prefix only, older than 10 minutes: '
+      'a trial in progress, 60 s at most, is never swept) are swept at the first load; a copy that cannot be written leaves no folder; the copy is hashed again just before it is loaded (changed after the child\'s trial: « hash »); '
       'the record carries the digest of the bytes the child tried, never a later read; while one thread does the first load (up to 60 s of child), another '
       'does not wait — active() gives None at once (Python serves, no cause, no fallback noted), status() does not wait either — and the first loader\'s '
       'module serves the calls after it; on POSIX the record and the module are opened without following a link and without blocking (O_NOFOLLOW, O_NONBLOCK)',
       'K', static=True, tags=('route-core',),
-      rule='Sécurisation (23 Dec 2026), retouches R1, R2, R3, R5 and R6 of the commits e382beaf06 and c91bc3db94')
+      rule='Sécurisation (23 Dec 2026), retouches R1, R2, R3, R5 and R6 of the commits e382beaf06 and c91bc3db94, and R7 of 4c0e66f727')
 def k2684(c):
     import hashlib
     import tempfile
@@ -2503,14 +2517,20 @@ def k2684(c):
             body = b'a module that the child accepts and that load() stands in for'
             rust_core.CHEMIN.write_bytes(body)
             _record(rust_core, body)
-            # R1: the folders of this prefix are swept at the first load, another prefix is left
+            # R1, R7: the folders of this prefix older than 10 minutes are swept at the first load; a fresh one (another launcher's trial in
+            # progress, 60 s at most) and another prefix are left
             left = [Path(tempfile.mkdtemp(prefix=prefix + 'k2684-')) for _ in range(2)]
+            fresh = Path(tempfile.mkdtemp(prefix=prefix + 'k2684-fresh-'))
             other = Path(tempfile.mkdtemp(prefix='k2684-other-'))
-            for p in left + [other]:
+            for p in left + [fresh, other]:
                 (p / rust_core.FILE).write_bytes(b'left by an earlier start')
+            for p in left + [other]:
+                os.utime(p, (time.time() - 3600, time.time() - 3600))      # an hour old
+            os.utime(left[1], (time.time() - 11 * 60, time.time() - 11 * 60))      # just over 10 minutes
             out['accepted'] = _first(rust_core, lines)[0] is loaded
-            out['swept'] = ([p.exists() for p in left], other.exists())
-            __import__('shutil').rmtree(other, ignore_errors=True)
+            out['swept'] = ([p.exists() for p in left], fresh.exists(), other.exists())
+            for p in (fresh, other):
+                __import__('shutil').rmtree(p, ignore_errors=True)
             # R1: the copy cannot be written: no folder stays
             before = copies()
             rust_core.FILE = os.path.join('no-such-folder', saved['FILE'])
@@ -2569,7 +2589,7 @@ def k2684(c):
         finally:
             _restore(rust_core, saved)
     c.eq(out['accepted'], True, 'the fixture: the child accepts, load() stands in for the module, the module serves', what='fixture')
-    c.eq(out['swept'], ([False, False], True), 'the copy folders of this prefix left by earlier starts are swept at the first load; another prefix is left', what='sweep')
+    c.eq(out['swept'], ([False, False], True, True), 'the copy folders of this prefix older than 10 minutes are swept at the first load; a fresh one (a trial in progress) and another prefix are left', what='sweep')
     c.eq(out['unwritable'], [], 'a copy that cannot be written: the error passes and the folder is removed', what='unwritable copy')
     c.eq(out['changed'], (None, 'hash', 'local'), 'the copy changed after the child\'s trial: hashed again before loading, refused « hash »', what='re-hash')
     c.eq(out['record'], True, 'the record carries the digest of the bytes the child tried, not of a later read', what='record digest')
@@ -2591,3 +2611,50 @@ def k2684(c):
             begun = time.perf_counter()
             c.eq((rust_core.module_bytes(pipe), rust_core.module_bytes(link), rust_core.module_bytes(real), time.perf_counter() - begun < 2), (None, None, b'x', True),
                  'a named pipe and a link: refused at once; a regular file read', what='posix')
+
+
+@case('K2685', 'Route engine, the folder of the local record ignores itself (compile_core.write_record, 23 Dec 2026): with the record, compile_core writes '
+      '<data>/local/route_core/.gitignore holding « * », through a temporary file and os.replace like the record — a data repository whose own .gitignore '
+      'does not ignore local/ (or un-ignores it) still never sees the record nor the folder\'s .gitignore; no temporary file is left; written again the same',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), retouch R8: the record is of this workstation only; the data repository\'s .gitignore (tools/data_template) is not '
+           'enough for a repository made before the template')
+def k2685(c):
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    cc = _compile_core()
+    with tempfile.TemporaryDirectory() as td:
+        saved = dict(SUITE=rust_core.SUITE, DATA=rust_core.DATA, version_of=cc.version_of)
+        try:
+            rust_core.SUITE, rust_core.DATA, cc.version_of = Path(td), None, lambda exe: 'essai'      # a throw-away suite: the real data folder is never touched
+            folder = rust_core.local_record().parent
+            cc.write_record(rust_core, 'cargo', '1' * 64)
+            first = (folder / '.gitignore').read_bytes() if (folder / '.gitignore').is_file() else None
+            cc.write_record(rust_core, 'cargo', '2' * 64)      # written again: the same, still whole
+            names = sorted(p.name for p in folder.iterdir())
+            again = (folder / '.gitignore').read_bytes() if (folder / '.gitignore').is_file() else None
+            ignored = None
+            git = shutil.which('git')
+            if git:      # a data repository that un-ignores local/: the folder's own « * » still wins (a deeper .gitignore decides)
+                data = Path(td) / 'data'
+                (data / '.gitignore').write_text('!local/\n!local/**\n', encoding='utf-8')
+                run = lambda *a: subprocess.run([git, '-C', str(data), *a], capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+                run('init', '-q')
+                ignored = [run('check-ignore', '-q', '--', p).returncode == 0 for p in ('local/route_core/expected.json', 'local/route_core/.gitignore')]
+                status = run('status', '--porcelain', '--untracked-files=all').stdout.decode('utf-8', 'replace')
+                ignored.append('route_core' not in status)
+        finally:
+            for k in ('SUITE', 'DATA'):
+                setattr(rust_core, k, saved[k])
+            cc.version_of = saved['version_of']
+    c.eq((first, again, names), (b'*\n', b'*\n', ['.gitignore', 'expected.json']), 'the folder holds « * » in its .gitignore, written whole each time, no temporary file left', what='gitignore')
+    if ignored is None:
+        return c.skip('no git on this workstation: the effect on a repository is proved where git is')
+    c.eq(ignored, [True, True, True], 'a data repository that un-ignores local/ never sees the record nor the folder\'s .gitignore', what='ignored')
+    src = (ROOT / 'tools' / 'route_core' / 'compile_core.py').read_text(encoding='utf-8')
+    body = src[src.index('def write_record('):src.index('\ndef ', src.index('def write_record(') + 1)]
+    c.eq(("'.gitignore'" in body, body.count('_write_whole('), 'os.replace(' in src[src.index('def _write_whole('):]), (True, 2, True),
+         'the .gitignore goes through the same whole write as the record (a temporary file, then os.replace)', what='same write')
