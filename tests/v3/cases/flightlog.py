@@ -1878,16 +1878,21 @@ def k2816(c):
     c.check_errors()
 
 
-# the causes said BEFORE the gesture, under the site field (the words of ctx.needLauncher and of the Synchronisation card, written here by hand)
-_K2880_NONE = 'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.'
-_K2880_TRIGRAM = 'Indiquez votre trigramme : Réglages › Identité'
+# the causes said BEFORE the gesture, under the site field (the words of ctx.needLauncherText and ctx.needTrigram, written here by hand, in the four languages)
+_K2880_NONE = {'fr': 'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.',
+               'en': 'This function goes through the workstation’s launcher, and no launcher serves this page: open the suite through your computer’s launcher.',
+               'de': 'Diese Funktion läuft über den Starter des Arbeitsplatzes, und diese Seite wird von keinem Starter ausgeliefert: Öffnen Sie die Suite über den Starter Ihres Rechners.',
+               'es': 'Esta función pasa por el lanzador del puesto y ningún lanzador sirve esta página: abra la suite desde el lanzador de su ordenador.'}
+_K2880_TRIGRAM = {'fr': 'Indiquez votre trigramme : Réglages › Identité', 'en': 'Enter your trigram: Settings › Identity',
+                  'de': 'Geben Sie Ihr Kürzel an: Einstellungen › Identität', 'es': 'Indique su trigrama: Ajustes › Identidad'}
 
 
 @case('K2880', 'Site, why the site cannot be saved here is said BEFORE any gesture, under its field, which is off: no launcher (the words of ctx.needLauncher), '
       'then, a launcher being there, no trigram (the words of the Synchronisation card, a link to the Identity card); the trigram set, the field comes back', 'G',
-      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      tags=('website',), designs=('standard',), screens=True, langs4=True,
       rule='The ergonomist (24 Dec 2026) on BUGS n° 8: the missing trigram is not a refusal of the launcher; the pilot must not find out after typing an address '
-      'and touching « Enregistrer »; ONE function, two causes, the launcher first; existing words only; a fake launcher, invented company; French only; '
+      'and touching « Enregistrer »; ONE function, two causes, the launcher first; the frame\'s words, read through ctx.needLauncherText and ctx.needTrigram, never '
+      'copied (Frame baa3e92d58); a fake launcher, invented company; the four languages; '
       'the form of the Airline card exists from 980 px: the captures are of the card at 1280, taken in the 390 run')
 def k2880(c):
     from lib import SHOTS
@@ -1912,9 +1917,9 @@ def k2880(c):
     c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://ancien.example.test'", timeout=20000, what='the Airline card')
     c.wait(800)
     got = form()
-    c.eq([got['off'], got['why'], norm(got['text']), got['href'], got['max']], [True, 'none', norm(_K2880_NONE), '', '2048'],
+    c.eq([got['off'], got['why'], norm(got['text']), got['href'], got['max']], [True, 'none', norm(_K2880_NONE[c.lang]), '', '2048'],
          'no launcher: the site field is off, the cause of ctx.needLauncher under it, before any gesture (red before: on, nothing said)', what='no launcher')
-    shot('K2880_sans_lanceur_fr.png')
+    shot(f'K2880_sans_lanceur_{c.lang}.png')
     # scene 2: the launcher is there, no trigram
     mode['up'] = True
     c.js("""async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
@@ -1922,15 +1927,17 @@ def k2880(c):
     calls = _k281_open_fn(c, [], trigram='')
     c.wait(800)
     got = form()
-    c.eq([got['off'], got['why'], norm(got['text']), got['href']], [True, 'trigram', norm(_K2880_TRIGRAM), '#settings?card=identity'],
+    c.eq([got['off'], got['why'], norm(got['text']), got['href']], [True, 'trigram', norm(_K2880_TRIGRAM[c.lang]), '#settings?card=identity'],
          'no trigram: the field is off, the words of the Synchronisation card under it, a link to the Identity card', what='no trigram')
-    shot('K2880_sans_trigramme_fr.png')
+    shot(f'K2880_sans_trigramme_{c.lang}.png')
     # the trigram set: the field comes back, nothing said under it
     c.js("""async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
       .put('device/identity.json', { trigram: 'XXX' }) }""")
     c.until("document.querySelector('[data-a=\"site\"]')?.disabled === false", timeout=10000, what='the field comes back with the trigram')
     c.eq(form()['why'], '', 'nothing under the field', what='trigram set')
     c.eq(calls, [], 'no call of the verb at any moment', what='calls')
+    src = (ROOT / 'modules/website/module.js').read_text(encoding='utf-8')
+    c.eq([w for w in (*_K2880_NONE.values(), *_K2880_TRIGRAM.values()) if w in src], [], 'the module holds no copy of these words: it reads the frame\'s (red before: its copies)', what='copies')
     c.check_errors()
 
 

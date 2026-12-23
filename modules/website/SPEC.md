@@ -63,9 +63,8 @@ left out); the launcher takes the field out of the setting and forgets the confi
 of the site are no longer read or linked, and « Site de la compagnie retiré. » is said once instead of the save. An empty field with no
 site shown sends nothing. Same conditions as a new site (a launcher, a trigram).
 **Why the site cannot be saved here is said BEFORE any gesture** (the ergonomist, 24 Dec 2026; K2880): one function, two causes, the
-launcher first — no launcher serving the page (`ctx.launcherState()` `none`, `lan` or `down`: the words of `ctx.needLauncher`), then no
-trigram (empty or ANON: the words of the Synchronisation card, « Indiquez votre trigramme : Réglages › Identité », a link to
-`#settings?card=identity`). The site field is then off, the cause under it in ordinary ink; it follows `frame-launcher` and the trigram.
+launcher first — no launcher serving the page (the words of `ctx.needLauncherText()`), then no trigram (`ctx.needTrigram()`: « Indiquez
+votre trigramme : Réglages › Identité », a link to `#settings?card=identity`); the frame's words, read, never copied (Frame baa3e92d58). The site field is then off, the cause under it in ordinary ink; it follows `frame-launcher` and the trigram.
 The other fields are saved as before, no call is made, no refusal is said. The field takes 2,048 characters at most (`maxlength`: no
 absurd body; the module never cuts the text, the launcher validates). A refusal (an HTTP error, `ok: false`) is said by `faultWords` with the action
 « L’enregistrement du site de la compagnie » (never the launcher's message); no answer is the launcher gone, said by the frame's own

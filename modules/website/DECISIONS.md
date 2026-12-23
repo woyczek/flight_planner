@@ -93,6 +93,9 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
+- **24 Dec 2026 — the causes read the frame's words** (the coordinator; Frame baa3e92d58): `siteCause` reads `ctx.needLauncherText()` and
+  `ctx.needTrigram()`; the module's two copies (of `T.need` and of `syncNeedTrigram`) are gone — one source. K2880 runs in the four languages
+  and checks that the module holds none of these words.
 - **24 Dec 2026 — the head of the verb is adopted** (the coordinator, condition of train n° 8; Frame e1a5821432 / K2879; case K2891): the
   spot left for it now hands `head` to `ctx.data.adoptHead`, after a setting as after a removal. Before, the copy of the store still held the
   file before the verb's commit: the next « Save » of the name said wrongly « the settings have changed ».
