@@ -8,6 +8,13 @@
 // mission mène à sa fiche (#missions?open=<id>). « Libres seulement » porte sur ce qui est affiché : le jour au téléphone, la semaine
 // sur le tableau (libre au moins un jour).
 //
+// L4 (ergonome, OUI de pose du 23/12 avec quatre retouches) : les OCCUPATIONS du jour — UNE pastille par (pilote, mission) :
+// « X-901A · 19:00Z », « X-901A · astreinte 19–23Z », « X-905A · convoyage 15:00Z, décollage 19:00Z » (il convoie lui-même),
+// « Convoyage · 15:00Z » (pour un autre pilote), chacune menant à la fiche de SA mission ; la ligne ouverte et le volet les disent en
+// mots. Le rang « occupé » remplace « avec une mission » ; « libre » suit la mesure de free.js (deux heures, un thème commun). Une plage
+// qui passe minuit est UNE ligne du jour où elle commence (« Pour tout 22–01Z »). « Rien de déclaré » : sous le nom, seulement quand la
+// semaine entière est vide ; jamais sous une mission (un état, une place).
+//
 // Lit : la liste de disponibilites/ (data.list), puis les fichiers de la semaine montrée — un par pilote, week.js MAX_FILES au plus —,
 // config/disponibilites.json (les catégories de la compagnie), missions/affectations.json (l'index des affectations, relu par
 // modules/missions/assigned.js lineOf). N'écrit rien. Le calcul est dans week.js ; tout texte d'un fichier passe par esc.
@@ -68,6 +75,21 @@ export const TX = {
   ],
   noMissionDay: ['Aucune mission ce jour.', 'No mission on this day.', 'Keine Mission an diesem Tag.', 'Ninguna misión este día.'],
   takeoff: ['décollage {h}', 'take-off {h}', 'Start {h}', 'despegue {h}'],
+  // L4 : le mot d'une pastille d'occupation, puis l'occupation en mots dans la ligne ouverte et le volet
+  kindStandby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
+  kindFerry: ['Convoyage', 'Ferry', 'Überführung', 'Traslado'],
+  // la suite d'une pastille, après l'identifiant de la mission : « astreinte 19–23Z », « convoyage 15:00Z » (puis « décollage 19:00Z »)
+  chipStandby: ['astreinte {h}', 'standby {h}', 'Bereitschaft {h}', 'guardia {h}'],
+  chipFerry: ['convoyage {h}', 'ferry {h}', 'Überführung {h}', 'traslado {h}'],
+  standbyFor: ['Astreinte pour {m}, de {a} à {b}', 'Standby for {m}, from {a} to {b}', 'Bereitschaft für {m}, von {a} bis {b}',
+    'Guardia para {m}, de {a} a {b}'
+  ],
+  ferryFor: ['Convoyage pour {m}, {r}, décollage {h}', 'Ferry for {m}, {r}, take-off {h}', 'Überführung für {m}, {r}, Start {h}',
+    'Traslado para {m}, {r}, despegue {h}'
+  ],
+  ferryForNoRoute: ['Convoyage pour {m}, décollage {h}', 'Ferry for {m}, take-off {h}', 'Überführung für {m}, Start {h}',
+    'Traslado para {m}, despegue {h}'
+  ],
   standby: ['astreinte prête {h}', 'standby ready {h}', 'Bereitschaft ab {h}', 'guardia lista {h}'],
   openMission: ['Ouvrir la fiche de la mission {m}', 'Open the sheet of mission {m}', 'Das Blatt der Mission {m} öffnen',
     'Abrir la ficha de la misión {m}'
@@ -132,6 +154,15 @@ const STYLE = `
 .cw-row[data-k=none] .cw-pb,.cw-none{color:var(--sog-muted)}
 .cw-none{font-size:.85em}
 a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 8px;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.cw-chips{flex:0 1 auto;min-width:0;max-width:65%;display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:6px 0}
+.cw-chips a.cw-m{max-width:100%}
+.cw-cl{display:block;overflow:hidden;min-width:0}
+.cw-ci{display:block;margin-left:-1em;white-space:normal}
+.cw-ci .cw-mi{display:inline-block;vertical-align:top;white-space:nowrap}
+.cw-ci .cw-mi::before{content:'';display:inline-block;width:1em}
+.cw-ci .cw-dot{display:inline-block;width:1em;text-align:center;text-indent:0}
+.cw-ci .cw-tl{display:inline-block;vertical-align:top;max-width:100%;box-sizing:border-box;padding-left:1em;text-indent:-1em}
+.cw-g,.cw-nb{white-space:nowrap}
 .cw-det{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
 .cw-det .cw-rg{font-size:.95em}
 .cw-full{display:block;flex-basis:100%;color:var(--sog-muted);font-size:.85em}
@@ -167,6 +198,11 @@ a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 
 .cw-c a.cw-m>span{display:block}
 .cw-c a.cw-m .cw-dot{display:none}
 .cw-c a.cw-m .cw-mt{font-weight:400}
+.cw-c a.cw-m .cw-ci{display:block;margin-left:0}
+.cw-c a.cw-m .cw-ci>span{display:block}
+.cw-c .cw-ci .cw-mi::before{content:none}
+.cw-c .cw-g{white-space:normal}
+.cw-c .cw-ci .cw-tl{padding-left:0;text-indent:0}
 .cw-c>.cw-none{font-size:1em;padding:0 4px}
 .cw-side{background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius)}
 .cw-sh{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--sog-border)}
@@ -191,6 +227,7 @@ export function createWeekView(el, ctx, {
       cats: D.DEFAULT_CATEGORIES,
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
+      occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
       loaded: false,
       seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
       stops: []
@@ -224,10 +261,12 @@ export function createWeekView(el, ctx, {
     })]));
     s.cats = cats;
     s.missions = K.missionsOfWeek(assignments, week);
+    s.occupied = K.occupationsOfWeek(assignments, week);
     s.rows = K.weekRows({
       week,
       models,
       missions: s.missions,
+      occupied: s.occupied,
       cats
     });
     s.loaded = true;
@@ -286,6 +325,41 @@ export function createWeekView(el, ctx, {
     return `<a class="cw-m" href="${esc(c.href)}" title="${esc(t(TX.openMission, { m: c.id }))}"><span class="cw-mi">${esc(c.id)}</span>${time ? `<span class="cw-dot"> · </span><span class="cw-mt">${esc(c.time)}</span>` : ''}</a>`;
   }
 
+  /** Les mots d'une pastille d'occupation : [le mot, [les morceaux de l'heure]] — « X-901A », [« 19:00Z »] ; « X-901A »,
+   *  [« astreinte 19–23Z »] ; « X-905A », [« convoyage 15:00Z », « décollage 19:00Z »] (il convoie lui-même) ; « Convoyage », [« 15:00Z »]
+   *  (le convoyeur d'un autre pilote). */
+  function chipWords(c) {
+    if (c.kind === 'ferry') return [t(TX.kindFerry), [c.ferry]];
+    const bits = c.ferry ? [t(TX.chipFerry, {
+      h: c.ferry
+    })] : [];
+    if (c.kind === 'standby') bits.push(t(TX.chipStandby, {
+      h: c.span
+    }));
+    else bits.push(bits.length ? t(TX.takeoff, {
+      h: c.takeoff
+    }) : c.takeoff);
+    return [c.id, bits];
+  }
+  /** Une pastille en texte (l'étiquette d'une case) : « X-905A convoyage 15:00Z, décollage 19:00Z ». */
+  const chipText = c => {
+    const [w, bits] = chipWords(c);
+    return `${w} ${bits.join(', ')}`;
+  };
+  /** La pastille d'une occupation, un lien vers la fiche de sa mission : « X-901A · astreinte 19–23Z » sur UNE ligne au téléphone si
+   *  elle tient ; sinon le mot sur la première ligne et l'heure dessous, sans point médian (l'heure, un bloc en ligne d'un tenant,
+   *  .cw-tl, passe entière à la ligne et son point la commence : .cw-ci recule d'1 em dans .cw-cl qui coupe ce qui dépasse ; ses lignes suivantes
+   *  rentrent d'1 em) ; jamais coupée en milieu de mot (« convoyage 15:00Z » d'un tenant, .cw-g ; dans une case, l'heure « 19–23Z »
+   *  d'un tenant, .cw-nb). Pas de flex-wrap : Chromium mesure mal la largeur d'un flex à
+   *  plusieurs lignes (la plus large de ses pièces, pas leur somme). Dans une case du tableau, le mot puis l'heure dessous. */
+  function occLink(o) {
+    const c = K.occChipOf(o),
+      [w, bits] = chipWords(c),
+      nb = b => esc(b).replace(/\d{1,2}(?::\d\d)?(?:–\d{1,2}(?::\d\d)?)?Z/g, '<span class="cw-nb">$&</span>'), // l'heure ne se coupe jamais
+      time = bits.map((b, k) => `<span class="cw-g">${nb(b)}${k < bits.length - 1 ? ',' : ''}</span>`).join(' ');
+    return `<a class="cw-m" data-kind="${esc(c.kind)}" href="${esc(c.href)}" title="${esc(t(TX.openMission, { m: c.id }))}"><span class="cw-cl"><span class="cw-ci"><span class="cw-mi">${esc(w)}</span><span class="cw-tl"><span class="cw-dot">\u00a0·\u00a0</span><span class="cw-mt">${time}</span></span></span></span></a>`;
+  }
+
   // ---------------------------------------------------------------- le dessin
 
   /** Le bandeau de la semaine, celui de « Mes disponibilités » : « ‹ », « Semaine 52 / du lun. 21 au dim. 27 déc. (UTC) », « › ». */
@@ -308,12 +382,36 @@ export function createWeekView(el, ctx, {
     return `<p class="cw-mis"><b>${esc(m.mission)}</b>${m.title ? ` ${esc(m.title)}` : ''} · ${esc(when)}${m.type ? ` · ${esc(m.type)}` : ''}</p>`;
   }
 
+  /** Une occupation en mots dans le détail — ce que dit sa pastille : la mission du pilote par sa ligne (objet, décollage, aéronef),
+   *  puis le convoyage qu'il vole lui-même avant, puis son astreinte ; le convoyage pour un autre pilote par sa phrase. */
+  function occLine(o, info) {
+    const ferry = (at, route) => `<p class="cw-mis" data-occ="ferry">${esc(t(route ? TX.ferryFor : TX.ferryForNoRoute, {
+      m: o.mission,
+      r: route.replace(/ → /g, '\u00a0→\u00a0'), // la route ne se coupe jamais (« LFXD → LFXC » sur une ligne)
+      h: fmtZ(at)
+    }))}</p>`;
+    if (o.kind === 'ferry') return ferry(o.ferryAt ?? o.from, o.route);
+    const line = missionLine(info.missions.find(m => m.mission === o.mission) || {
+        mission: o.mission,
+        at: o.takeoff ?? o.from,
+        takeoff: true
+      }),
+      self = o.ferryAt !== null ? ferry(o.ferryAt, o.route) : '',
+      standby = o.kind === 'standby' ? `<p class="cw-mis" data-occ="standby">${esc(t(TX.standbyFor, {
+        m: o.mission,
+        a: fmtZ(o.readyAt ?? o.from),
+        b: fmtZ(o.endAt ?? o.to)
+      }))}</p>` : '';
+    return line + self + standby;
+  }
+
   /** Le détail d'un pilote un jour — UN composant pour la ligne ouverte du téléphone et le volet du tableau : toutes ses plages du jour
-   *  (le libellé entier dessous), puis ses missions. */
+   *  (le libellé entier dessous), puis ses occupations en mots, par heure. */
   function detailHtml(info, d) {
-    const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
-      missions = info.missions.length ? info.missions.map(missionLine).join('') : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
-    return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${missions}</div>`;
+    // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le détail le dit
+    const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
+      occ = info.occ.length ? info.occ.map(o => occLine(o, info)).join('') : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
+    return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}</div>`;
   }
 
   /** Le téléphone : la rangée des sept jours, le jour choisi, ses pilotes dans l'ordre des rangs, une ligne ouverte en place. */
@@ -327,9 +425,10 @@ export function createWeekView(el, ctx, {
     const dowHtml = `<div class="f-tabs cw-dow" role="group" aria-label="${esc(t(DTX.days))}">${days.map((ms, k) => `<button type="button" data-do="day" data-d="${k}" aria-pressed="${k === s.day}" title="${esc(dayLong(ms))}" aria-label="${esc(dayLong(ms))}">${esc(`${initial(ms)} ${new Date(ms).getUTCDate()}`)}</button>`).join('')}</div>`;
     const rows = list.map(i => {
       const open = s.open?.p === i.p && s.open.d === s.day,
-        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : `<span class="cw-none">${esc(t(TX.nothing))}</span>`;
-      return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'mission', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
-        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open ? '' : words}</button>${i.missions.map(m => missionLink(m)).join('')}</div>${open ? detailHtml(i, d) : ''}</li>`;
+        // « rien de déclaré » sous le nom seulement quand la SEMAINE entière est vide (un état, une place) ; il reste à la ligne ouverte
+        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : i.weekNone ? `<span class="cw-none">${esc(t(TX.nothing))}</span>` : '';
+      return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
+        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && !i.weekNone ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d) : ''}</li>`;
     }).join('');
     return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
       ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
@@ -341,9 +440,10 @@ export function createWeekView(el, ctx, {
     const shown = i.pieces.slice(0, LINES),
       rest = i.pieces.slice(LINES),
       more = rest.length ? `<span class="cw-more" title="${esc(rest.map(x => `${catOf(x.cat).label} ${hours(x, d)}`).join(', '))}">${esc(t(TX.more, { n: rest.length }))}</span>` : '',
-      words = [...i.pieces.map(x => `${catOf(x.cat).label} ${hours(x, d)}`), ...i.missions.map(m => `${m.mission} ${fmtZ(m.at)}`)].join(', ') || t(TX.nothing),
+      words = [...i.pieces.map(x => `${catOf(x.cat).label} ${hours(x, d)}`), ...i.occ.map(o => chipText(K.occChipOf(o)))].join(', ') || t(
+        TX.nothing),
       on = s.open?.p === i.p && s.open.d === k;
-    return `<td><div class="cw-c"><button type="button" class="cw-cell" data-do="cell" data-p="${esc(i.p)}" data-d="${k}" aria-pressed="${on}" aria-label="${esc(`${i.p}, ${dayText(d)} : ${words}`)}">${shown.map(x => rangeHtml(x, d)).join('')}${more}${i.free ? `<span class="cw-lib">${esc(t(TX.free))}</span>` : ''}</button>${i.missions.map(m => missionLink(m)).join('')}${i.missions.length && !i.pieces.length ? `<span class="cw-none">${esc(t(TX.nothing))}</span>` : ''}</div></td>`;
+    return `<td><div class="cw-c"><button type="button" class="cw-cell" data-do="cell" data-p="${esc(i.p)}" data-d="${k}" aria-pressed="${on}" aria-label="${esc(`${i.p}, ${dayText(d)} : ${words}`)}">${shown.map(x => rangeHtml(x, d)).join('')}${more}${i.free ? `<span class="cw-lib">${esc(t(TX.free))}</span>` : ''}</button>${i.occ.map(occLink).join('')}</div></td>`;
   }
 
   /** L'écran large : la semaine en tableau (une ligne par pilote), la journée touchée dans un volet à droite. */
@@ -369,7 +469,7 @@ export function createWeekView(el, ctx, {
 
   /** Une semaine où personne n'a rien déclaré : la phrase, puis les pilotes qui ont une mission (« GHI · X-907A · mercredi 14:00Z »). */
   function emptyHtml() {
-    const list = s.missions;
+    const list = s.missions.filter(m => m.role !== 'convoyage'); // les missions ; un convoyage se lit dans la Semaine
     return `<p class="cw-msg" data-empty-msg>${esc(t(TX.noneWeek))}</p>${list.length ? `<h3 class="cw-h3">${esc(t(TX.withMission))}</h3><ul class="cw-ml">${list.map(m => `<li><b>${esc(m.pilot)}</b> · ${missionLink(m, false)} · ${esc(TX.dayLongInline[dow(m.at)][li()])} ${esc(fmtZ(m.at))}</li>`).join('')}</ul>` : `<p class="cw-msg">${esc(t(TX.noMissionWeek))}</p>`}${list.length ? partialHtml() : ''}`;
   }
 
@@ -400,6 +500,7 @@ export function createWeekView(el, ctx, {
     s.loaded = false;
     s.rows = [];
     s.missions = [];
+    s.occupied = {};
     draw();
     return reload();
   }

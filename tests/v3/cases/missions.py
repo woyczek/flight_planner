@@ -19185,7 +19185,10 @@ def _cw_week(tri, ranges):
 
 def _cw_docs():
     """The invented week 2026-W52 of the case and of the captures: seven pilots (MNO has declared nothing but has a mission), three missions of
-    the week and one of the next; every category of the list appears at least once (the longest short words of the four languages)."""
+    the week and one of the next; every category of the list appears at least once (the longest short words of the four languages). L4: GHI's
+    X-901A on Monday 21 at 19:00Z has a standby from 19:00Z to 23:00Z, and DEF ferries its aircraft LFXD → LFXC, take-off 15:00Z; STU ferries
+    the aircraft of X-905A HIMSELF, LFXD → LFXC at 15:00Z, take-off 19:00Z (the mission taken from JKL, whose line is cancelled) — airfields
+    LFXC and LFXD only."""
     d = '2026-12-'
     weeks = {
         'ABC': [(d + '21T18:00', d + '21T22:00', 'tout'), (d + '25T18:00', d + '25T22:00', 'vol_hors'), (d + '26T00:00', d + '27T00:00', 'dcs')],
@@ -19201,10 +19204,16 @@ def _cw_docs():
     }
     assignments = {'schema': 1, 'assignments': [
         {'mission': 'X-901A', 'pilot': 'GHI', 'role': 'mission', 'title': 'Recherche en mer', 'takeoff': '2026-12-21T19:00:00Z',
-         'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'}},
+         'departure': 'LFXC', 'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'},
+         'alert': {'ready_at_utc': '2026-12-21T19:00:00Z', 'window_end_utc': '2026-12-21T23:00:00Z', 'notice_min': 15},
+         'ferry': {'from': 'LFXD', 'takeoff': '2026-12-21T15:00:00Z', 'pilot': 'DEF'}},
+        {'mission': 'X-901A', 'pilot': 'DEF', 'role': 'convoyage', 'for_pilot': 'GHI', 'title': 'Recherche en mer', 'departure': 'LFXD',
+         'destination': 'LFXC', 'takeoff': '2026-12-21T15:00:00Z', 'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'}},
         {'mission': 'X-907A', 'pilot': 'MNO', 'role': 'mission', 'title': 'Patrouille côtière', 'takeoff': '2026-12-24T15:00:00Z',
          'aircraft': {'type': 'F406'}},
-        {'mission': 'X-905A', 'pilot': 'JKL', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-22T09:00:00Z', 'status': 'annulée'},
+        {'mission': 'X-905A', 'pilot': 'JKL', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-21T19:00:00Z', 'status': 'annulée'},
+        {'mission': 'X-905A', 'pilot': 'STU', 'role': 'mission', 'title': 'Recherche cachée', 'takeoff': '2026-12-21T19:00:00Z', 'departure': 'LFXC',
+         'aircraft': {'type': 'F406'}, 'ferry': {'from': 'LFXD', 'takeoff': '2026-12-21T15:00:00Z'}},
         {'mission': 'X-909A', 'pilot': 'GHI', 'role': 'mission', 'title': 'Semaine suivante', 'takeoff': '2027-01-06T14:00:00Z'}]}
     return [[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in weeks.items()] + \
         [['missions/affectations.json', assignments, 'document']]
@@ -19212,11 +19221,13 @@ def _cw_docs():
 
 @case('N318', 'Coordination bench: the « Semaine » (modules/cpco/week.js) — the files of a week (the path made again from the trigram, 200 at most), '
       'the assignments of the week read by Missions (assigned.js lineOf), « libre » (a slot of a category that opens a mission theme, no mission that '
-      'day: IVAO, holidays no; exercise yes), the order of a day, « Libres seulement » for the day and for the week, a slot across midnight cut in '
-      'two days, the whole day, hostile inputs (not an object, « ../x », 10 000 slots, crazy dates, __proto__)', 'N', tags=('missions',),
+      'day: IVAO, holidays no; exercise yes), the order of a day, « Libres seulement » for the day and for the week, a slot across midnight ONE slot '
+      'of the day it starts (two of one category joined at midnight: one), « rien de déclaré » a state of the week, the occupations in the shape '
+      'of occupationsOf grouped in one chip per (pilot, mission), the whole day, hostile inputs (not an object, « ../x », 10 000 slots, crazy dates, __proto__)', 'N', tags=('missions',),
       designs=('standard',), screens=False,
       rule='SOG-0826 lot L2 (brief of 23/12): free = at least one slot of a category whose opensMission is true and no mission that UTC day; order of a '
-      'day: free, with a mission, something else declared, nothing declared; every input untrusted (own(), triOf, bounded numbers, MAX_FILES = 200)')
+      'day: free, occupied, something else declared, nothing declared; L4 (23/12): the measure of free.js, a slot across midnight belongs to the '
+      'day it starts; every input untrusted (own(), triOf, bounded numbers, MAX_FILES = 200)')
 def n318(c):
     c.page.goto(f'{c.base}/modules/cpco/test/week.html', wait_until='load')
     try:
@@ -19224,8 +19235,8 @@ def n318(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/week.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 17, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (17 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 23, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (23 at least)')
 
 
 # what the table of the week measures in one language: every short word and every mission id on ONE line (the distinct tops of the line boxes
@@ -19234,7 +19245,7 @@ _CW_MEASURE = """() => {
   const root = document.querySelector('[data-module="cpco"] .cw-desk');
   if (!root) return null;
   const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size };
-  const two = [...root.querySelectorAll('.cw-cell .cw-w, .cw-c a.cw-m .cw-mi')].filter(e => lines(e) > 1).map(e => e.textContent);
+  const two = [...root.querySelectorAll('.cw-cell .cw-w, .cw-c a.cw-m .cw-mi, .cw-c a.cw-m .cw-nb')].filter(e => lines(e) > 1).map(e => e.textContent);
   const ths = [...root.querySelectorAll('.cw-grid thead th')].slice(1).map(th => Math.round(th.getBoundingClientRect().width));
   const t = root.querySelector('.cw-grid');
   const side = root.querySelector('[data-side]'), tds = [...root.querySelectorAll('.cw-grid td')];
@@ -19246,10 +19257,30 @@ _CW_MEASURE = """() => {
 }"""
 
 
+# the chips of occupation at 390 in a list, each: its text, its address, its layout (« one »: the hour beside the word, « two »: below) and ok —
+# one line with its middle dot shown, or two with the dot cut at the start of the line AND one line would not fit; every piece (.cw-mi, .cw-g)
+# on one line box, its text inside the chip (never cut by the clip on the left nor sticking out on the right)
+_CW_CHIPS390 = """(sel) => [...document.querySelector(sel).querySelectorAll('a.cw-m[data-kind]')].map(a => {
+  const R = e => e.getBoundingClientRect(), boxes = e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size };
+  const txt = e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].filter(x => x.width > 0) };
+  const cl = R(a.querySelector('.cw-cl')), mi = R(a.querySelector('.cw-mi')), tl = R(a.querySelector('.cw-tl')), dot = R(a.querySelector('.cw-dot'));
+  const gs = [...a.querySelectorAll('.cw-g')], layout = Math.round(tl.top) === Math.round(mi.top) ? 'one' : 'two';
+  const need = mi.width + dot.width + gs.reduce((n, g) => n + R(g).width + 4, -4);
+  const whole = [a.querySelector('.cw-mi'), ...gs].every(e => boxes(e) === 1 && txt(e).every(x => x.right <= cl.right + 1 && x.left >= cl.left - 1));
+  const ok = whole && (layout === 'one' ? dot.left >= cl.left - 1 : dot.right <= cl.left + 1 && need > R(a.querySelector('.cw-ci')).width - 1);
+  return { text: a.textContent.replace(/\\s+/g, ' ').trim(), href: a.getAttribute('href'), layout, ok, need: Math.round(need), cl: Math.round(cl.width) };
+})"""
+
+
 @case('N319', 'Coordination › Semaine: at 390 the row of the seven days, the pilots of the day (free, with a mission, something else, nothing), '
       '« Libres seulement », a pilot opened in place, MNO « rien de déclaré » under his name and his mission, the mission chip « X-901A · 19:00Z » '
       'leads to #missions?open=X-901A; at 1280 the week in a table, a day opened in the side panel, and in the FOUR languages no short word on two '
-      'lines and seven equal columns with the panel open', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      'lines and seven equal columns with the panel open; L4 (mock-up): ONE chip per (pilot, mission) — « X-901A · astreinte 19–23Z », « X-905A · '
+      'convoyage 15:00Z, décollage 19:00Z », « Convoyage · 15:00Z » —, on one line at 390 when it fits, else the word then the hour below, never cut '
+      'in a word, each leading to the sheet of its mission; the occupations in words in the opened line; « libre » by the measure (two hours); '
+      'a slot across midnight ONE line of the day it starts (STU « Pour tout 22–01Z » on Tuesday, nothing on Wednesday); « rien de déclaré » '
+      'under the name only when the whole week is empty, never under a mission',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='SOG-0826 lot L2, mock-up L2b validated by the ergonomist (23/12) with four retouches: a short word never wraps (14 signs at most, '
       'dispos.js SHORT_MAX), the chip of a mission on two lines in a cell (id, then the hour, no middle dot), « journée » for a whole day, the chip '
       'leads to the sheet of the mission; read only: nothing written')
@@ -19267,8 +19298,21 @@ def n319(c):
         c.eq(c.count(f'{CP} .cw-dow button'), 7, 'the row of the seven days', what='.cw-dow')
         c.eq(c.js(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d"), '0', 'today (Monday) is the day shown', what='day pressed')
         order = c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p + ':' + r.dataset.k)")
-        c.eq(order, ['ABC:free', 'PQR:free', 'STU:free', 'GHI:mission', 'DEF:other', 'JKL:other', 'MNO:none'], 'the order of the day', what='Monday')
-        c.eq(norm(c.text(f'{CP} .cw-row[data-p=GHI] a.cw-m')), 'X-901A · 19:00Z', 'the chip of the mission on one line at 390', what='chip')
+        # L4, the measure (two hours): GHI (18–23Z, standby 19–23Z) has one hour left, he is occupied, not free; STU (20–23:30Z, ferry from
+        # 15:00Z and take-off 19:00Z, occupied until 21:00Z) keeps 21–23:30Z, free; DEF, ferry pilot, is occupied
+        c.eq(order, ['ABC:free', 'PQR:free', 'STU:free', 'DEF:occupied', 'GHI:occupied', 'JKL:other', 'MNO:none'], 'the order of the day',
+             what='Monday')
+        chips = c.js(_CW_CHIPS390, f'{CP} .cw-list')
+        c.eq([[x['text'], x['href']] for x in chips], [['X-905A · convoyage 15:00Z, décollage 19:00Z', '#missions?open=X-905A'],
+                                                       ['Convoyage · 15:00Z', '#missions?open=X-901A'],
+                                                       ['X-901A · astreinte 19–23Z', '#missions?open=X-901A']],
+             'ONE chip per (pilot, mission) of the day, each leading to the sheet of ITS mission (STU, DEF, GHI)', what='L4 chips')
+        bad = [x for x in chips if not x['ok']]
+        c.eq(bad, [], 'each chip on ONE line when it fits (its middle dot shown), else the word on the first line and the hour below (the dot '
+             'cut), never a word cut nor a piece wider than the chip', what='L4 chips 390')
+        c.eq([x['layout'] for x in chips[1:]], ['one', 'one'], 'the short chips (DEF, GHI) on one line at 390', what='L4 one line')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.tagName + '.' + e.className).slice(0, 5)"),
+             [], 'nothing of the Week sticks out of the screen at 390 (the chip pulls back inside its own clip only)', what='390 bounds')
         c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=JKL] .cw-h')?.textContent"), 'journée', 'a whole day says « journée »', what='JKL')
         # no register of the pilots in V3: the screen says that only declarants and pilots with a mission are shown (ergonomist, 23/12)
         c.eq(norm(c.text(f'{CP} .cw-list + [data-partial]')), 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
@@ -19276,20 +19320,54 @@ def n319(c):
         c.shot(f'N319_{c.design}_{c.width}_fr_jour.png')
         c.page.locator(f'{CP} .cw-chk input').check()
         c.until(f"document.querySelectorAll('{CP} .cw-list > .cw-row').length === 3", what='« Libres seulement »: the free pilots of Monday')
-        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p)"), ['ABC', 'PQR', 'STU'], 'free only', what='free')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p)"), ['ABC', 'PQR', 'STU'], 'free only',
+             what='free')
         c.page.locator(f'{CP} .cw-chk input').uncheck()
+        # (b) a slot across midnight is ONE slot of the day it starts: STU's 22T22:00 → 23T01:00 is « Pour tout 22–01Z » on Tuesday, one
+        # line, and nothing of it on Wednesday
+        rg = f"[...document.querySelectorAll('{CP} .cw-row[data-p=STU] .cw-rg')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())"
+        c.tap(f'{CP} .cw-dow [data-d="1"]')
+        c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '1'", what='Tuesday 22')
+        c.eq(c.js(rg), ['Pour tout 22–01Z'], 'STU on Tuesday: his slot across midnight on ONE line, the day it starts', what='STU Tuesday')
+        c.ok(c.js(f"(() => {{ const e = document.querySelector('{CP} .cw-row[data-p=STU] .cw-rg'); const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size }})()") == 1,
+             'more than one line', '« Pour tout 22–01Z » on one line at 390')
+        c.shot(f'N319_{c.design}_{c.width}_fr_mardi.png')
+        c.tap(f'{CP} .cw-dow [data-d="2"]')
+        c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '2'", what='Wednesday 23')
+        c.eq(c.js(rg), ['Récupération 9–12Z'], 'STU on Wednesday: nothing of the slot of Tuesday night', what='STU Wednesday')
         c.tap(f'{CP} .cw-dow [data-d="3"]')
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] a.cw-m')", what='Thursday 24: MNO and his mission')
         c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
-             'MNO: « rien de déclaré » under his name', what='MNO')
-        c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=MNO]').dataset.k"), 'mission', 'MNO: with a mission that day', what='MNO rank')
+             'MNO: « rien de déclaré » under his name (nothing in his whole week)', what='MNO')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row:not([data-p=MNO]) .cw-none')].map(e => e.closest('.cw-row').dataset.p)"), [],
+             'nobody else says « rien de déclaré »: they declared something this week', what='others')
+        c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=MNO]').dataset.k"), 'occupied', 'MNO: occupied that day', what='MNO rank')
         c.tap(f'{CP} .cw-row[data-p=MNO] .cw-pb')
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] [data-det=MNO]')", what='MNO opened in place')
         c.ok('X-907A Patrouille côtière' in norm(c.text(f'{CP} [data-det=MNO]')), norm(c.text(f'{CP} [data-det=MNO]')),
              'the opened line gives the mission, its title and its take-off')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
+             'MNO opened: « rien de déclaré » stays under his name, ONCE (the opened line does not say it again)', what='MNO opened')
         c.shot(f'N319_{c.design}_{c.width}_fr_pilote.png')
         c.tap(f'{CP} .cw-dow [data-d="0"]')
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=GHI] a.cw-m')", what='Monday again')
+        # L4: the opened line says every occupation in words, with its mission and its hours
+        c.tap(f'{CP} .cw-row[data-p=GHI] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} [data-det=GHI] [data-occ=standby]')", what='GHI opened: his standby in words')
+        c.eq([norm(c.text(f'{CP} [data-det=GHI] .cw-mis:not([data-occ])')), norm(c.text(f'{CP} [data-det=GHI] [data-occ=standby]'))],
+             ['X-901A Recherche en mer · décollage 19:00Z · EC25', 'Astreinte pour X-901A, de 19:00Z à 23:00Z'], 'GHI: his mission, his standby',
+             what='GHI words')
+        c.tap(f'{CP} .cw-row[data-p=DEF] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} [data-det=DEF] [data-occ=ferry]')", what='DEF opened: his ferry in words')
+        c.eq(norm(c.text(f'{CP} [data-det=DEF] [data-occ=ferry]')), 'Convoyage pour X-901A, LFXD → LFXC, décollage 15:00Z', 'DEF: his ferry',
+             what='DEF words')
+        c.tap(f'{CP} .cw-row[data-p=DEF] .cw-pb')
+        c.tap(f'{CP} .cw-row[data-p=STU] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} [data-det=STU] [data-occ=ferry]')", what='STU opened: his mission and the ferry he flies himself')
+        c.eq([norm(c.text(f'{CP} [data-det=STU] .cw-mis:not([data-occ])')), norm(c.text(f'{CP} [data-det=STU] [data-occ=ferry]'))],
+             ['X-905A Recherche cachée · décollage 19:00Z · F406', 'Convoyage pour X-905A, LFXD → LFXC, décollage 15:00Z'],
+             'STU: his mission, then the ferry he flies himself, the same as his chip', what='STU words')
+        c.tap(f'{CP} .cw-row[data-p=STU] .cw-pb')
         c.check_errors()
         c.tap(f'{CP} .cw-row[data-p=GHI] a.cw-m')
         c.until("location.hash.startsWith('#missions?open=X-901A')", what='the chip leads to #missions?open=X-901A')
@@ -19299,18 +19377,25 @@ def n319(c):
          'one line per pilot of the week: those who declared, then those with a mission only', what='rows')
     c.page.locator(f'{CP} .cw-chk input').check()
     c.until(f"document.querySelectorAll('{CP} .cw-grid tbody tr').length === 4", what='« Libres seulement » on the week')
-    c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-grid tbody tr')].map(r => r.dataset.p)"), ['ABC', 'DEF', 'PQR', 'STU'], 'free at least one day',
-         what='free week')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-grid tbody tr')].map(r => r.dataset.p)"), ['ABC', 'DEF', 'PQR', 'STU'],
+         'free at least one day (GHI: Monday 18–19Z is one hour, not two — not free)', what='free week')
     c.page.locator(f'{CP} .cw-chk input').uncheck()
     c.until(f"document.querySelectorAll('{CP} .cw-grid tbody tr').length === 7", what='every pilot again')
-    c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré', 'rien de déclaré'],
-         'MNO: « rien de déclaré » under his name and under his mission', what='MNO')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
+         'MNO: « rien de déclaré » under his name only; the cell of his mission on Thursday does not say it again', what='MNO')
+    rg = "[...document.querySelectorAll('%s tr[data-p=STU] td:nth-child(%d) .cw-rg')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())"
+    c.eq([c.js(rg % (CP, 3)), c.js(rg % (CP, 4))], [['Pour tout 22–01Z'], ['Récupération 9–12Z']],
+         'STU: « Pour tout 22–01Z » in the cell of Tuesday, nothing of it on Wednesday', what='STU midnight 1280')
     words = {'fr': 'journée', 'en': 'all day', 'de': 'ganztägig', 'es': 'todo el día'}
     partial = {'fr': 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
                'en': 'Only pilots who declared a slot or have a mission this week are shown.',
                'de': 'Es erscheinen nur Piloten, die eine Zeitspanne angegeben haben oder diese Woche eine Mission haben.',
                'es': 'Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana.'}
     tabs = {'fr': 'Semaine', 'en': 'Week', 'de': 'Woche', 'es': 'Semana'}
+    standby = {'fr': 'astreinte', 'en': 'standby', 'de': 'Bereitschaft', 'es': 'guardia'}
+    ferry = {'fr': 'Convoyage', 'en': 'Ferry', 'de': 'Überführung', 'es': 'Traslado'}
+    sferry = {'fr': 'convoyage', 'en': 'ferry', 'de': 'Überführung', 'es': 'traslado'}
+    takeoff = {'fr': 'décollage', 'en': 'take-off', 'de': 'Start', 'es': 'despegue'}
     for lang in ('fr', 'en', 'de', 'es'):
         if lang != 'fr':
             c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
@@ -19330,6 +19415,11 @@ def n319(c):
              what=f'{lang} partial')
         c.eq(m['chip'], {'dot': 'none', 'two': True, 'href': '#missions?open=X-901A'}, f'the chip in a cell: id, then the hour below, no dot ({lang})',
              what=f'{lang} chip')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=GHI] td:nth-child(2) a.cw-m, {CP} tr[data-p=DEF] td:nth-child(2) a.cw-m, {CP} tr[data-p=STU] td:nth-child(2) a.cw-m')].map(a => a.dataset.kind + ':' + a.querySelector('.cw-mi').textContent + ':' + a.querySelector('.cw-mt').textContent)"),
+             ['ferry:' + ferry[lang] + ':15:00Z', 'standby:X-901A:' + standby[lang] + ' 19–23Z',
+              f'mission:X-905A:{sferry[lang]} 15:00Z, {takeoff[lang]} 19:00Z'],
+             f'Monday 21: ONE chip per (pilot, mission) — DEF (ferry), GHI (standby), STU (ferry flown himself) —, the word then the hour ({lang})',
+             what=f'{lang} L4 chips')
         c.shot(f'N319_{c.design}_{c.width}_{lang}_semaine.png')
     c.check_errors()
 

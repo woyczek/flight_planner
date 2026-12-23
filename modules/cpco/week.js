@@ -10,29 +10,50 @@
 // « Libre » un jour donné, la coupe d'une plage aux bornes du jour et les heures courtes sont dans free.js (L3 : la même règle pour
 // « Affecter cette mission » de Missions) ; ce fichier les ré-exporte sous leurs noms de L2.
 //
+// L4 (décision de l'ergonome du 23/12) : un pilote est OCCUPÉ par des intervalles — une mission du décollage à deux heures après, une
+// astreinte de l'heure où elle est prête à sa fin, un convoyage de son décollage au décollage de la mission — calculés UNE fois par
+// occupationsOf de Missions (modules/missions/assigned.js, Création 874e70f802) : son import se pose à la pose ; la maquette le prend
+// de occ_mock.js (même signature, même forme).
+//
 //   MAX_FILES                     → free.js MAX_PILOTS : les fichiers de disponibilités lus au plus pour une semaine (un par pilote), 200.
 //   weekFiles(paths, week)        → free.js weekFilesFor : [{ tri, path }], les fichiers de cette semaine parmi des chemins listés.
 //   missionsOfWeek(doc, week)     → [{ pilot, mission, title, type, role, at, takeoff }] : les affectations dont l'heure (le décollage,
 //                                   sinon l'heure où l'astreinte est prête) tombe dans la semaine, par heure ; [] sans index lisible.
-//   piecesOfDay(model, day)       → free.js : [{ a, b, cat, whole }], les plages coupées aux bornes UTC de la journée.
-//   dayOf(p, model, missions, day, cats) → { p, pieces, missions, free, rank } : un pilote un jour. free : la règle de free.js
-//                                   (isFreeDay) ; rank : 0 libre, 1 avec une mission, 2 a déclaré autre chose, 3 rien de déclaré.
-//   weekRows({ week, models, missions, cats }) → [{ p, days, none, free }] : les pilotes de la semaine (ceux qui ont déclaré une plage,
-//                                   plus ceux qui ont une mission), chacun ses sept jours ; none : rien déclaré de la semaine ; free :
-//                                   libre au moins un jour. Ceux qui ont déclaré d'abord, puis par trigramme.
+//   piecesOfDay(model, day)       → free.js : [{ a, b, cat, day, whole }], les plages du jour (une plage qui passe minuit : UNE plage
+//                                   du jour où elle commence, entière).
+//   occupationsOfWeek(doc, week)  → { TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] } : les
+//                                   entrées qui touchent la semaine (occupationsOf de Missions : une mission dont le pilote convoie
+//                                   lui-même l'appareil en a deux, sauf si elles se touchent) ; {} sans index lisible.
+//   dayOf(p, model, missions, day, cats, occupied) → { p, pieces, missions, occ, free, rank } : un pilote un jour (weekRows y ajoute
+//                                   weekNone : rien déclaré de la semaine — « rien de déclaré » sous son nom, une fois). occ : UNE par
+//                                   mission dont une entrée touche le jour (ses entrées regroupées : from le plus tôt, to le plus tard,
+//                                   les champs absents à null), par heure ; free.js lit, lui, chaque entrée telle quelle ; free : la règle de free.js (isFreeDay : un morceau
+//                                   découvert d'au moins deux heures des plages qui ouvrent un thème) ; rank : 0 libre, 1 occupé (une
+//                                   occupation ce jour-là), 2 a déclaré autre chose, 3 rien de déclaré.
+//   weekRows({ week, models, missions, occupied, cats }) → [{ p, days, none, free }] : les pilotes de la semaine (ceux qui ont déclaré
+//                                   une plage, plus ceux qui ont une mission ou une occupation), chacun ses sept jours ; none : rien
+//                                   déclaré de la semaine ; free : libre au moins un jour. Ceux qui ont déclaré d'abord, puis par
+//                                   trigramme.
 //   dayList(rows, k, freeOnly)    → les pilotes du jour k (0 lundi … 6 dimanche) dans l'ordre des rangs, puis par trigramme ; freeOnly :
 //                                   les libres seulement.
 //   weekList(rows, freeOnly)      → les lignes de la semaine ; freeOnly : celles des pilotes libres au moins un jour.
 //   hoursOf(piece, day)           → free.js : « 18–22Z », « 18:30–22Z » ; '' pour une journée entière (l'écran dit « journée »).
 //   chipOf(m)                     → { id, time, href } : la pastille d'une mission, l'adresse de sa fiche (#missions?open=<id>).
+//   occChipOf(o)                  → { kind, id, href, takeoff, ferry, span } : la pastille d'une occupation — takeoff : l'heure du
+//                                   décollage de la mission (« 19:00Z ») ; ferry : celle du convoyage (« 15:00Z », '' sans) ; span :
+//                                   les heures d'une astreinte (« 19–23Z », '' sans) ; l'adresse de la fiche de SA mission. Les mots
+//                                   (« astreinte », « convoyage », « décollage ») sont ceux de l'écran (week_view.js).
 import * as D from './dispos.js'; // les semaines ISO
 import {
   MAX_PILOTS,
   weekFilesFor,
   piecesOfDay,
+  spansOf,
   isFreeDay,
   hoursOf
 } from './free.js'; // « libre » un jour donné : la règle, une fois, pour la Semaine et pour « Affecter » de Missions
+// occupationsOf de ../missions/assigned.js (Création, 874e70f802) : son import se pose à la pose ; d'ici là, personne n'est occupé
+const occupationsOf = () => ({});
 import {
   lineOf,
   LINES_MAX
@@ -90,21 +111,79 @@ export function missionsOfWeek(doc, week) {
   return out.sort((x, y) => x.at - y.at || x.mission.localeCompare(y.mission));
 }
 
+/** Les occupations de la semaine (voir l'en-tête) : celles qui touchent [lundi, lundi + 7 jours[. */
+export function occupationsOfWeek(doc, week) {
+  const mon = D.weekStart(week);
+  if (!Number.isFinite(mon)) return {};
+  try {
+    const r = occupationsOf(doc, {
+      from: mon,
+      to: mon + WEEK
+    });
+    return r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+  } catch {
+    return {}; // un index qui ne se lit pas : personne n'est occupé, la semaine reste lisible
+  }
+}
+
+const KINDS = ['mission', 'standby', 'ferry'];
+
+/** Une heure en ms lue d'une occupation, ou null. */
+const msOrNull = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/** Les occupations d'un pilote qui touchent le jour day, UNE par mission, par heure : [{ from, to, kind, mission, takeoff, ferryAt,
+ *  readyAt, endAt, route, label }] — les entrées d'une même mission regroupées (le convoyage qu'il vole lui-même et la mission : une
+ *  pastille), from le plus tôt, to le plus tard ; lues comme free.js les lit (from < to) ; un genre hors liste n'est pas montré ; un
+ *  champ absent vaut null (une heure) ou '' (un texte). */
+function occOfDay(occupied, p, day) {
+  const list = occupied && typeof occupied === 'object' && Object.prototype.hasOwnProperty.call(occupied, p) ? occupied[p] : null;
+  if (!Array.isArray(list)) return [];
+  const byMission = new Map();
+  for (const o of list.slice(0, 5000)) {
+    if (!(o && typeof o === 'object' && KINDS.includes(o.kind) && typeof o.mission === 'string' && Number.isFinite(o.from) && Number
+        .isFinite(
+          o.to) && o.from < o.to)) continue;
+    const g = byMission.get(o.mission);
+    if (g) {
+      g.from = Math.min(g.from, o.from);
+      g.to = Math.max(g.to, o.to);
+      g.today ||= o.from < day + DAY && o.to > day;
+      continue;
+    }
+    byMission.set(o.mission, {
+      from: o.from,
+      to: o.to,
+      kind: o.kind,
+      mission: o.mission,
+      takeoff: msOrNull(o.takeoff),
+      ferryAt: msOrNull(o.ferryAt),
+      readyAt: msOrNull(o.readyAt),
+      endAt: msOrNull(o.endAt),
+      route: typeof o.route === 'string' ? o.route : '',
+      label: typeof o.label === 'string' ? o.label : '',
+      today: o.from < day + DAY && o.to > day
+    });
+  }
+  return [...byMission.values()].filter(g => g.today).map(g => {
+      delete g.today; // la marque du jour, pas un champ
+      return g;
+    })
+    .sort((x, y) => x.from - y.from || KINDS.indexOf(x.kind) - KINDS.indexOf(y.kind));
+}
+
 /** Un pilote un jour (voir l'en-tête). */
-export function dayOf(p, model, missions, day, cats) {
+export function dayOf(p, model, missions, day, cats, occupied) {
   const pieces = piecesOfDay(model, day),
-    mine = (missions || []).filter(m => m.pilot === p && m.at >= day && m.at < day + DAY),
-    // la règle de L2 gardée tant que la Semaine ne lit pas les occupations (L4) : un jour avec une mission est occupé en entier
-    free = isFreeDay(pieces, mine.length ? [{
-      from: day,
-      to: day + DAY
-    }] : [], cats);
+    mine = (missions || []).filter(m => m.pilot === p && m.role !== 'convoyage' && m.at >= day && m.at < day + DAY),
+    occ = occOfDay(occupied, p, day),
+    free = isFreeDay(pieces, spansOf(occupied, p), cats); // L4 : deux heures découvertes dans les plages du jour (free.js)
   return {
     p,
     pieces,
     missions: mine,
+    occ,
     free,
-    rank: free ? 0 : mine.length ? 1 : pieces.length ? 2 : 3
+    rank: free ? 0 : occ.length || mine.length ? 1 : pieces.length ? 2 : 3
   };
 }
 
@@ -113,6 +192,7 @@ export function weekRows({
   week,
   models,
   missions,
+  occupied,
   cats
 } = {}) {
   const mon = D.weekStart(week);
@@ -123,17 +203,31 @@ export function weekRows({
     for (const [p, m] of models)
       if (triOf(p) === p && Array.isArray(m?.ranges) && m.ranges.length) pilots.add(p);
   for (const m of missions || []) pilots.add(m.pilot);
+  // un pilote seulement occupé (un convoyeur sans déclaration) paraît aussi ; des clés PROPRES, des trigrammes seulement
+  if (occupied && typeof occupied === 'object' && !Array.isArray(occupied))
+    for (const p of Object.keys(occupied).slice(0, MAX_PILOTS))
+      if (triOf(p) === p && occOfDayRange(occupied, p, mon)) pilots.add(p);
   return [...pilots].map(p => {
     const days = Array.from({
       length: 7
-    }, (_, k) => dayOf(p, get(p), missions, mon + k * DAY, cats));
+    }, (_, k) => dayOf(p, get(p), missions, mon + k * DAY, cats, occupied));
+    const none = !days.some(i => i.pieces.length);
+    for (const i of days) i.weekNone =
+      none; // « rien de déclaré » est un état de la SEMAINE : chaque jour le porte (une place à l'écran)
     return {
       p,
       days,
-      none: !days.some(i => i.pieces.length),
+      none,
       free: days.some(i => i.free)
     };
   }).sort((x, y) => x.none - y.none || x.p.localeCompare(y.p));
+}
+
+/** Le pilote a-t-il une occupation dans la semaine qui commence à mon ? */
+function occOfDayRange(occupied, p, mon) {
+  for (let k = 0; k < 7; k++)
+    if (occOfDay(occupied, p, mon + k * DAY).length) return true;
+  return false;
 }
 
 /** Les pilotes du jour k dans l'ordre des rangs (voir l'en-tête). */
@@ -152,5 +246,25 @@ export function chipOf(m) {
     id: m.mission,
     time: fmtZ(m.at),
     href: `#missions?open=${encodeURIComponent(m.mission)}`
+  };
+}
+
+/** Une heure courte : « 19 », « 19:30 » (l'heure de la journée UTC, même le lendemain). */
+function hShort(ms) {
+  const d = new Date(ms),
+    m = d.getUTCMinutes();
+  return m ? `${d.getUTCHours()}:${String(m).padStart(2, '0')}` : String(d.getUTCHours());
+}
+
+/** La pastille d'une occupation (voir l'en-tête). */
+export function occChipOf(o) {
+  const z = v => Number.isFinite(v) ? fmtZ(v) : '';
+  return {
+    kind: o.kind,
+    id: o.mission,
+    href: `#missions?open=${encodeURIComponent(o.mission)}`,
+    takeoff: z(o.takeoff),
+    ferry: z(o.ferryAt),
+    span: o.kind === 'standby' && Number.isFinite(o.readyAt) && Number.isFinite(o.endAt) ? `${hShort(o.readyAt)}–${hShort(o.endAt)}Z` : ''
   };
 }

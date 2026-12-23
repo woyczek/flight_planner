@@ -142,23 +142,44 @@
   const models = new Map([
     ['ABC', wk('ABC', [r('2026-12-21T18:00', '2026-12-21T22:00', 'tout')])], // libre lundi
     ['DEF', wk('DEF', [r('2026-12-21T19:00', '2026-12-21T23:00', 'vol_hors')])], // IVAO : pas libre
-    ['GHI', wk('GHI', [r('2026-12-21T18:00', '2026-12-21T23:00', 'tout')])], // une mission lundi : pas libre
+    ['GHI', wk('GHI', [r('2026-12-21T19:00', '2026-12-21T21:00',
+      'tout')])], // une mission lundi 19–21Z couvre toute sa plage : pas libre
     ['JKL', wk('JKL', [r('2026-12-21T00:00', '2026-12-22T00:00', 'conges')])], // congés : pas libre
     ['MNO', wk('MNO', [r('2026-12-21T19:00', '2026-12-21T22:00', 'exercice_vol')])], // exercice : libre
     ['PQR', wk('PQR', [r('2026-12-23T19:00', '2026-12-23T22:00', 'tout')])], // rien lundi
     ['../x', wk('ABC', [r('2026-12-21T18:00', '2026-12-21T22:00', 'tout')])], // une clé qui n'est pas un trigramme
     ['STU', null] // un fichier illisible
   ]);
-  const missions = K.missionsOfWeek({
+  const wdoc = {
     assignments: [as('X-901A', 'GHI', '2026-12-21T19:00:00Z'), as('X-907A', 'VWX', '2026-12-24T15:00:00Z')]
-  }, W);
+  };
+  const missions = K.missionsOfWeek(wdoc, W);
   const wrows = K.weekRows({
     week: W,
     models,
-    missions
+    missions,
+    // les occupations données à la main, à la forme d'occupationsOf de Création : GHI en mission lundi 19–21Z, VWX jeudi 15–17Z
+    occupied: {
+      GHI: [{
+        from: Date.UTC(2026, 11, 21, 19),
+        to: Date.UTC(2026, 11, 21, 21),
+        kind: 'mission',
+        mission: 'X-901A',
+        takeoff: Date.UTC(2026, 11, 21, 19),
+        label: ''
+      }],
+      VWX: [{
+        from: Date.UTC(2026, 11, 24, 15),
+        to: Date.UTC(2026, 11, 24, 17),
+        kind: 'mission',
+        mission: 'X-907A',
+        takeoff: Date.UTC(2026, 11, 24, 15),
+        label: ''
+      }]
+    }
   });
   const mon = Object.fromEntries(wrows.map(x => [x.p, x.days[0]]));
-  ck('libre : « Disponible pour tout » et « Vol en exercice » sans mission ; pas libre : IVAO, congés, une mission le même jour',
+  ck('libre : « Disponible pour tout » et « Vol en exercice » sans occupation ; pas libre : IVAO, congés, une mission qui couvre toute la plage',
     mon.ABC.free && mon.MNO.free && !mon.DEF.free && !mon.JKL.free && !mon.GHI.free, Object.fromEntries(Object.entries(mon).map(([k,
       v
     ]) => [k,
@@ -166,15 +187,166 @@
     ])));
   ck('les pilotes de la semaine : ceux qui ont déclaré une plage, plus ceux qui ont une mission ; une clé « ../x », un fichier illisible : rien',
     wrows.map(x => x.p).join() === 'ABC,DEF,GHI,JKL,MNO,PQR,VWX' && wrows.find(x => x.p === 'VWX').none === true, wrows.map(x => x.p));
-  ck('l\'ordre du jour : libres, puis avec une mission, puis a déclaré autre chose, puis rien de déclaré (par trigramme dans un rang)', K
+  ck('l\'ordre du jour : libres, puis occupés, puis a déclaré autre chose, puis rien de déclaré (par trigramme dans un rang)', K
     .dayList(wrows, 0).map(i => `${i.p}${i.rank}`).join() === 'ABC0,MNO0,GHI1,DEF2,JKL2,PQR3,VWX3', K.dayList(wrows, 0).map(i =>
       `${i.p}${i.rank}`));
   ck('« Libres seulement » : le jour (libres ce jour-là), la semaine (libres au moins un jour)', K.dayList(wrows, 0, true).map(i => i.p)
     .join() === 'ABC,MNO' && K.weekList(wrows, true).map(x => x.p).join() === 'ABC,MNO,PQR', [K.dayList(wrows, 0, true).map(i => i.p), K
       .weekList(wrows, true).map(x => x.p)
     ]);
-  ck('un pilote qui a une mission un jour où il n\'a rien déclaré : rang « avec une mission », sans plage', wrows.find(x => x.p === 'VWX')
+  ck('un pilote qui a une mission un jour où il n\'a rien déclaré : rang « occupé », sans plage', wrows.find(x => x.p === 'VWX')
     .days[3].rank === 1 && wrows.find(x => x.p === 'VWX').days[3].pieces.length === 0);
+  ck('(d) « rien de déclaré » : un état de la SEMAINE (weekNone, porté par chaque jour) — vrai pour VWX (rien de la semaine, une mission jeudi), faux pour PQR (rien lundi, une plage mercredi)',
+    wrows.find(x => x.p === 'VWX').days.every(i => i.weekNone === true) && wrows.find(x => x.p === 'PQR').days.every(i => i.weekNone ===
+      false), wrows.map(x => [x.p, x.days[0].weekNone]));
+
+  // ---- L4 : les occupations — à la forme d'occupationsOf de Création ; la Semaine en fait UNE pastille par (pilote, mission)
+  const l4 = {
+    assignments: [as('X-901A', 'GHI', '2026-12-21T19:00:00Z', {
+      departure: 'LFXC',
+      alert: {
+        ready_at_utc: '2026-12-21T19:00:00Z',
+        window_end_utc: '2026-12-21T23:00:00Z',
+        notice_min: 15
+      },
+      ferry: {
+        from: 'LFXD',
+        takeoff: '2026-12-21T15:00:00Z',
+        pilot: 'YZA'
+      }
+    }), {
+      mission: 'X-901A',
+      pilot: 'YZA',
+      role: 'convoyage',
+      for_pilot: 'GHI',
+      departure: 'LFXD',
+      destination: 'LFXC',
+      takeoff: '2026-12-21T15:00:00Z'
+    }, as('X-902A', 'ABC', '2026-12-21T20:00:00Z', {
+      alert: {
+        ready_at_utc: '2026-12-21T20:00:00Z',
+        window_end_utc: '2026-12-21T23:00:00Z'
+      }
+    }), as('X-905A', 'STU', '2026-12-21T19:00:00Z', {
+      departure: 'LFXC',
+      ferry: {
+        from: 'LFXD',
+        takeoff: '2026-12-21T15:00:00Z'
+      }
+    })]
+  };
+  const T = h => Date.UTC(2026, 11, 21, h),
+    // ce que rend occupationsOf (Création, 874e70f802) pour l4, écrit à la main : la Semaine en part, sans lire les lignes elle-même
+    occ = {
+      GHI: [{
+        from: T(19),
+        to: T(23),
+        kind: 'standby',
+        mission: 'X-901A',
+        takeoff: T(19),
+        readyAt: T(19),
+        endAt: T(23),
+        label: ''
+      }],
+      YZA: [{
+        from: T(15),
+        to: T(17),
+        kind: 'ferry',
+        mission: 'X-901A',
+        takeoff: T(19),
+        ferryAt: T(15),
+        route: 'LFXD → LFXC',
+        label: ''
+      }],
+      ABC: [{
+        from: T(20),
+        to: T(23),
+        kind: 'standby',
+        mission: 'X-902A',
+        takeoff: T(20),
+        readyAt: T(20),
+        endAt: T(23),
+        label: ''
+      }],
+      STU: [{
+        from: T(15),
+        to: T(17),
+        kind: 'mission',
+        mission: 'X-905A',
+        takeoff: T(19),
+        ferryAt: T(15),
+        route: 'LFXD → LFXC',
+        label: ''
+      }, {
+        from: T(19),
+        to: T(21),
+        kind: 'mission',
+        mission: 'X-905A',
+        takeoff: T(19),
+        ferryAt: T(15),
+        route: 'LFXD → LFXC',
+        label: ''
+      }]
+    };
+  const l4rows = K.weekRows({
+    week: W,
+    models: new Map([
+      ['ABC', wk('ABC', [r('2026-12-21T18:00', '2026-12-21T22:00', 'tout')])],
+      ['GHI', wk('GHI', [r('2026-12-21T18:00', '2026-12-21T23:00', 'tout')])],
+      ['STU', wk('STU', [r('2026-12-21T20:00', '2026-12-21T23:30', 'exercice_vol')])]
+    ]),
+    missions: K.missionsOfWeek(l4, W),
+    occupied: occ
+  });
+  const l4mon = Object.fromEntries(l4rows.map(x => [x.p, x.days[0]]));
+  ck('L4, la mesure : ABC (18–22Z, astreinte 20–23Z) libre par 18–20Z (deux heures) ; GHI (18–23Z, astreinte 19–23Z) PAS libre (une heure) ; STU (20–23:30Z, occupé 19–21Z) libre par 21–23:30Z ; YZA, convoyeur sans déclaration, paraît, occupé',
+    l4mon.ABC?.free && !l4mon.GHI?.free && l4mon.GHI?.rank === 1 && l4mon.STU?.free && l4mon.YZA?.rank === 1 && !l4mon.YZA.free && l4rows
+    .map(
+      x => x.p).join() === 'ABC,GHI,STU,YZA', l4rows.map(x => `${x.p}:${x.days[0].rank}`));
+  ck('L4 : UNE occupation par (pilote, mission) dans la Semaine — les deux entrées de STU regroupées (15–21Z) ; un convoyage ne compte pas comme une mission',
+    l4mon.GHI.occ.map(o => o.kind).join() === 'standby' && l4mon.YZA.occ.map(o => o.kind).join() === 'ferry' && l4mon.YZA.missions
+    .length === 0 && JSON.stringify(l4mon.STU.occ.map(o => [o.mission, o.from, o.to])) === JSON.stringify([
+      ['X-905A', T(15), T(21)]
+    ]), [l4mon.GHI.occ, l4mon.YZA, l4mon.STU.occ]);
+  const chips = [l4mon.ABC, l4mon.GHI, l4mon.STU, l4mon.YZA].flatMap(x => x.occ).map(K.occChipOf);
+  ck('L4 : les pastilles — l\'heure du décollage, celle du convoyage, les heures de l\'astreinte ; chacune mène à la fiche de SA mission',
+    JSON.stringify(chips) === JSON.stringify([{
+      kind: 'standby',
+      id: 'X-902A',
+      href: '#missions?open=X-902A',
+      takeoff: '20:00Z',
+      ferry: '',
+      span: '20–23Z'
+    }, {
+      kind: 'standby',
+      id: 'X-901A',
+      href: '#missions?open=X-901A',
+      takeoff: '19:00Z',
+      ferry: '',
+      span: '19–23Z'
+    }, {
+      kind: 'mission',
+      id: 'X-905A',
+      href: '#missions?open=X-905A',
+      takeoff: '19:00Z',
+      ferry: '15:00Z',
+      span: ''
+    }, {
+      kind: 'ferry',
+      id: 'X-901A',
+      href: '#missions?open=X-901A',
+      takeoff: '19:00Z',
+      ferry: '15:00Z',
+      span: ''
+    }]), chips);
+  const occBad = safe(() => [K.occupationsOfWeek('x', W), K.occupationsOfWeek(null, W), K.occupationsOfWeek(l4, 'x'), K.weekRows({
+    week: W,
+    models: new Map(),
+    missions: [],
+    occupied: JSON.parse('{"__proto__":[{"from":0,"to":1e15,"kind":"mission","mission":"X-901A"}],"abc":[],"GHI":"x"}')
+  }).length]);
+  ck('L4 : un index illisible, une semaine invalide : aucune occupation ; occupied hostile (« __proto__ », minuscules, un texte) : personne, jamais une exception',
+    occBad.ok && occBad.v.slice(0, 3).every(v => JSON.stringify(v) === '{}') && occBad.v[3] === 0, occBad);
 
   // ---- les plages d'un jour : minuit, journée, heures courtes
   const cross = wk('ABC', [r('2026-12-22T22:00', '2026-12-23T01:30', 'tout'), r('2026-12-24T00:00', '2026-12-25T00:00', 'conges'), r(
@@ -183,9 +355,17 @@
     wed = K.piecesOfDay(cross, MON + 2 * DAY),
     thu = K.piecesOfDay(cross, MON + 3 * DAY),
     fri = K.piecesOfDay(cross, MON + 4 * DAY);
-  ck('une plage à cheval sur minuit compte dans les deux jours, coupée à minuit : « 22–24Z » le mardi, « 0–1:30Z » le mercredi', K.hoursOf(
-    tue[
-      0], MON + DAY) === '22–24Z' && K.hoursOf(wed[0], MON + 2 * DAY) === '0–1:30Z', [tue, wed]);
+  ck('(b) une plage à cheval sur minuit est UNE plage du jour où elle commence : « 22–01:30Z » le mardi, rien d\'elle le mercredi (remplace la coupe en deux jours de L2)',
+    tue.length === 1 && K.hoursOf(tue[0], MON + DAY) === '22–01:30Z' && wed.length === 0, [tue, wed]);
+  const joined = wk('ABC', [r('2026-12-22T22:00', '2026-12-23T00:00', 'tout'), r('2026-12-23T00:00', '2026-12-23T01:00', 'tout'), r(
+      '2026-12-23T22:00', '2026-12-24T00:00', 'tout'), r('2026-12-24T00:00', '2026-12-24T01:00', 'exercice_vol')]),
+    jt = [1, 2, 3].map(d => K.piecesOfDay(joined, MON + d * DAY).map(x => K.hoursOf(x, MON + d * DAY)));
+  ck('(b) deux plages déclarées de même catégorie bout à bout à minuit : UNE ligne le mardi, « 22–01Z » ; de catégories différentes : chacune à son jour (« 22–24Z » mercredi, « 0–1Z » jeudi)',
+    JSON.stringify(jt) === JSON.stringify([
+      ['22–01Z'],
+      ['22–24Z'],
+      ['0–1Z']
+    ]), jt);
   ck('une journée entière : whole, sans heure (l\'écran dit « journée ») ; une demi-heure : « 18:30–22Z »', thu[0].whole === true && K
     .hoursOf(
       thu[0], MON + 3 * DAY) === '' && !fri[0].whole && K.hoursOf(fri[0], MON + 4 * DAY) === '18:30–22Z', [thu, fri]);
@@ -228,7 +408,8 @@
         week: W
       })]
     ]),
-    missions: []
+    missions: [],
+    occupied: {}
   }));
   ck('un fichier qui n\'est pas un objet, des plages qui ne sont pas une liste : le pilote n\'apparaît pas, jamais une exception', odd.ok &&
     odd
