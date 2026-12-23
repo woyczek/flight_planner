@@ -7,7 +7,7 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 | Target | Workflow | Runner | Stack | Artifact (kept 7 days) |
 | --- | --- | --- | --- | --- |
 | Android | `android.yml`, "Android (appli)" | `ubuntu-24.04` | Capacitor 6 (`mobile/`), Gradle, JDK 17 | `sog-pilote-android-debug-apk`: `sog-pilote-debug.apk` |
-| iOS | `ios.yml`, "iOS (appli)" | `macos-14` | Capacitor 6 (`mobile/`), Xcode, CocoaPods | `sog-pilote-ios-simulator`: `SOG-Pilote-simulator.zip` (the `App.app` of the simulator) |
+| iOS | `ios.yml`, "iOS (appli)" | `macos-15` | Capacitor 6 (`mobile/`), Xcode, CocoaPods | `sog-pilote-ios-simulator`: `SOG-Pilote-simulator.zip` (the `App.app` of the simulator) |
 | Windows | `desktop.yml`, "Bureau (appli)" | `windows-2025` | Tauri 2 (`desktop/`), WebView2 | `sog-pilote-desktop-windows`: NSIS installer (`.exe`) and `.msi` |
 | Linux | `desktop.yml` | `ubuntu-22.04` | Tauri 2, WebKitGTK 4.1 | `sog-pilote-desktop-linux`: `.deb`, `.rpm`, `.AppImage` |
 | macOS | `desktop.yml` | `macos-15` | Tauri 2, WKWebView | `sog-pilote-desktop-macos`: `.dmg` and the zipped `.app`, universal (Intel and Apple Silicon) |
