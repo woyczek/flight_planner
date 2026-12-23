@@ -120,13 +120,7 @@ const pendingOf = async c => {
 /** Ouvre la fenêtre. `c` : le contexte des Réglages (t, FD, identity, launcher, launcherRequest, reloadApp, esc). Rend une promesse (fin de la fenêtre). */
 export async function openReset(c) {
   const t = (row, v) => c.t(row, v),
-    esc = window.FrameEsc || (x => String(x).replace(/[&<>"']/g, m => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      '\'': '&#39;'
-    })[m])),
+    esc = x => window.FrameEsc(x), // l'échappement du cadre : un seul pour toute la page (A598)
     cls = originClass(location),
     paired = !!c.launcher?.()?.lan,
     inv = await inventory(c);
