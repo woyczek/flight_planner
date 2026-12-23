@@ -2984,14 +2984,13 @@ def i121(c):
 # this closed list of exemptions, one line per host with its CLASS: ns (a namespace of a format), doc (a page of documentation), link (an address given to the page, in a header or a source name, nothing is
 # requested by tools/), csp (the policy of a page), build (an offline tool of construction that the launcher never calls), test (a host of an essay).  Sécurisation's sweep of 23 Dec 2026 (tools/**/*.py at 5b771fa370).
 HOSTS_EXEMPT = {
-    'www.w3.org': 'ns', 'www.opengis.net': 'ns', 'www.aixm.aero': 'ns', 'schemas.openxmlformats.org': 'ns',
-    'creativecommons.org': 'doc', 'git-lfs.com': 'doc', 'git-lfs.github.com': 'doc', 'git-scm.com': 'doc', 'www.python.org': 'doc', 'rustup.rs': 'doc',
-    'aro.lfv.se': 'link', 'nats-uk.ead-it.com': 'link', 'www.dircam.dsae.defense.gouv.fr': 'link', 'www.openaip.net': 'link', 'basulm.ffplum.fr': 'link', 'tracker.ivao.aero': 'link',
+    'www.aixm.aero': 'ns', 'www.opengis.net': 'ns',
+    'creativecommons.org': 'doc', 'www.python.org': 'doc',
+    'aro.lfv.se': 'link', 'nats-uk.ead-it.com': 'link', 'www.dircam.dsae.defense.gouv.fr': 'link', 'basulm.ffplum.fr': 'link', 'tracker.ivao.aero': 'link',
     'unpkg.com': 'link', 'ais.nav.pt': 'link', 'flotte.defa-virtual.fr': 'link',
     'framagit.org': 'link',                      # tools/outbound.py PROJECT: the address in the User-Agent of the launcher, nothing is requested from it
     'server.arcgisonline.com': 'csp',            # tools/satview_page.py SCOPE: the policy of the page of the satellite view (connect-src, img-src), not a request of tools/
-    'davidmegginson.github.io': 'build', 'download.geonames.org': 'build', 'cdn.jsdelivr.net': 'build', 'github.com': 'build', 'raw.githubusercontent.com': 'build',
-    'example.org': 'test', 'evil.example': 'test',
+    'davidmegginson.github.io': 'build', 'download.geonames.org': 'build', 'cdn.jsdelivr.net': 'build', 'github.com': 'build',
 }
 
 
@@ -3059,10 +3058,10 @@ def i123(c):
     for mod, attr in (('net_hosts', 'BASE_SOURCES'), ('net_hosts', 'AIRCRAFT_DB'), ('net_hosts', 'USAGE'), ('aip.sources', 'HOSTS'), ('launch', 'NET_HOSTS'), ('chart_cache', 'HOSTS'),
                       ('proc_sia', 'SIA_HOSTS'), ('vatspy', 'HOSTS')):
         names[f'{mod}.{attr}'] = getattr(importlib.import_module(mod), attr)
-    # the tables that BUGS adds beside them (a host of the world weather, of the bookings, of the EAD account, of the pip index): by name, when they exist
+    # the tables that BUGS adds beside them (a host of the world weather, of the bookings, of the EAD account, of the pip index, of the base fetch, of the RAD): by name, when they exist
     for mod in ('net_hosts',):
         m = importlib.import_module(mod)
-        for attr in ('WORLD_WEATHER', 'VATSIM_BOOKINGS', 'EAD_ACCOUNT', 'PYTHON_LIBS'):
+        for attr in ('WORLD_WEATHER', 'VATSIM_BOOKINGS', 'EAD_ACCOUNT', 'PYTHON_LIBS', 'BASE_FETCH', 'RAD_HOST'):
             if hasattr(m, attr):
                 names[f'{mod}.{attr}'] = getattr(m, attr)
     known = _hosts_of_tables(names.values())
@@ -3073,8 +3072,8 @@ def i123(c):
     c.ok(set(HOSTS_EXEMPT.values()) <= exempt_classes, str(set(HOSTS_EXEMPT.values()) - exempt_classes), 'every exemption has a class of the closed set')
     unknown = {h: v[:2] for h, v in sorted(written.items()) if h not in known and h not in HOSTS_EXEMPT}
     c.eq(unknown, {}, 'every host written in tools/ is in a table of the launcher or exempt with its class (a new host needs a line of usage and its table, or an exemption with its reason)', what='hosts in no table')
-    stale = sorted(h for h in HOSTS_EXEMPT if h not in written or h in known)
-    c.eq(stale, [], 'an exemption that no longer matches a written host, or that has entered a table, LEAVES the list', what='stale exemptions')
+    stale = sorted(h for h in HOSTS_EXEMPT if h not in written)       # an exemption that has ENTERED a table stays tolerated: the order in which the lots reach a head is not ours
+    c.eq(stale, [], 'an exemption that matches no written host any more LEAVES the list', what='stale exemptions')
 
 
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
