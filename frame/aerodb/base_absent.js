@@ -739,15 +739,16 @@
     return Number.isInteger(v) && v < 3;
   }
   /** Le pays est ajouté à la couverture du poste (cache/data/coverage.json) : AJOUT seulement (l'accord de BUGS, 21 déc. 2026) : la liste du fichier telle qu'elle est (rien retiré, même une zone que cette
-   *  suite ne connaît pas), sinon les zones publiées ; une écriture qui échoue n'arrête rien. */
+   *  suite ne connaît pas) ; SANS fichier, ce pays SEUL (23 déc. 2026, la règle du besoin de l'utilisateur par l'ergonome : la couverture ne s'ÉLARGIT jamais seule, avant : toutes les zones publiées plus celle-ci) ;
+   *  une écriture qui échoue n'arrête rien. */
   async function cover(api, reader, zone) {
     const cov = await api.stationCoverage().catch(() => null);
     const file = cov?.stored ? await Promise.resolve(reader?.read?.('cache/data/coverage.json', {
         policy: 'cache',
         kept: true
       })).catch(() => null) : null,
-      had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.ids;
-    if (cov && !cov.ids.includes(zone) && typeof reader?.put === 'function') await Promise.resolve().then(() => reader.put(
+      had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.stored ? cov.ids : [];
+    if (cov && !had.includes(zone) && typeof reader?.put === 'function') await Promise.resolve().then(() => reader.put(
       'cache/data/coverage.json', {
         zones: [...had, zone],
         updated_at: new Date().toISOString()
