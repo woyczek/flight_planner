@@ -27,6 +27,7 @@ as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (A
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
+import * as FM from './fig_marks.js'; // extrait de module.js (I65) : les mentions des routes proposées
 import *
 as EC from './entry_check.js'; // l'ergonome 23/12 : UNE fonction juge les saisies de l'étape Vol (niveau, vent, terrain), une saisie invalide n'entre jamais dans le calcul
 import * as PG from './progress.js';
@@ -6097,14 +6098,14 @@ function routeAltsDraw() {
   // SOG-0532 (l'ergonome, 20/11) : la ligne « Contrôle de simulation : … » est retirée — ses comptes, ceux de tout le calcul, doublaient
   // et contredisaient les groupes des verdicts ; « Seul Eurocontrol valide un plan. » se dit une fois au-dessus de la liste (SOG-0552)
   fig = new Map(routes.map(([a, i]) => [i, altFigures(a, i)]));
-  marks = figMarks(routes.filter(([a]) => !a.faulty && a.verdict !== 'violates').map(([, i]) => [i, fig.get(i)]));
+  marks = FM.figMarks(routes.filter(([a]) => !a.faulty && a.verdict !== 'violates').map(([, i]) => [i, fig.get(i)]));
   const tier = a => a.faulty || a.verdict === 'violates' ? 2 : a.verdict === 'conform' ? 0 : 1,
     // la route calculée par le moteur (la tête) reste en tête quand son verdict est le meilleur de la liste (SOG-0296 : les variantes
     // s'ajoutent sous elle, la liste ne saute pas) ; sinon l'ordre de l'ergonome : la choisie, puis par verdict, puis par carburant
     // SOG-0545 : en « Auto », la ligne qu'« Auto » garde
     lead = A.mode === 'levels' ? A.kept : routes.length && routes.every(([b]) => tier(routes[0][0]) <= tier(b)) ? routes[0][1] : -1,
     shown = [...routes].sort(([a, i], [b, j]) => (j === A.chosen) - (i === A.chosen) || (j === lead) - (i === lead) || tier(a) - tier(b) ||
-      figCmp(fig0(fig.get(i)), fig0(fig.get(j))) || i - j),
+      FM.figCmp(fig0(fig.get(i)), fig0(fig.get(j))) || i - j),
     cols = routes.some(([, i]) => fig.get(i)) ? `<div class="fu-rfigs fu-rcols f-muted" data-figcols aria-hidden="true"><span>${esc(tt(TX.unitDist))}</span><span>${esc(tt(TX.time))}</span><span>${esc(tt(TX.trip))}</span></div>` : '',
     // SOG-0552 (l'ergonome, 23/11) : une fois, au-dessus de la liste, dès qu'elle montre des routes, quel que soit le verdict : « Seul
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
@@ -6680,7 +6681,7 @@ function autoList(n) {
   const tier = a => a.faulty || a.verdict === 'violates' ? 2 : a.verdict === 'conform' ? 0 : 1,
     fuel = a => fig0(routeFigures(a.points, a.distanceNm, a.fl)),
     kept = L.pickFl,
-    list = rows.map(a => [a, fuel(a)]).sort(([a, x], [b, y]) => (b.fl === kept) - (a.fl === kept) || tier(a) - tier(b) || figCmp(x, y) ||
+    list = rows.map(a => [a, fuel(a)]).sort(([a, x], [b, y]) => (b.fl === kept) - (a.fl === kept) || tier(a) - tier(b) || FM.figCmp(x, y) ||
       a.fl - b.fl).slice(0, 5).map(([a]) => a);
   return {
     list,
@@ -7844,34 +7845,6 @@ function tripTile(q, unit) {
 }
 /** Un nombre, ou une fourchette [bas, haut] écrite « bas–haut » ; f écrit chaque nombre. */
 const spanTxt = (v, f) => Array.isArray(v) ? `${f(v[0])}–${f(v[1])}` : f(v);
-/** Comparer deux nombres ou fourchettes : par le haut, puis par le bas ; un absent passe après. */
-function figCmp(x, y) {
-  const hi = v => Array.isArray(v) ? v[1] : v,
-    lo = v => Array.isArray(v) ? v[0] : v;
-  if (x == null || y == null) return (x == null) - (y == null);
-  return hi(x) - hi(y) || lo(x) - lo(y);
-}
-/** Les mentions (l'ergonome) : au meilleur temps et au moindre carburant d'étape parmi les routes chiffrées données (jamais une route qui
- *  enfreint : l'appelant les écarte), s'il y en a deux au moins ; une route peut avoir les deux. SOG-0545 (l'ergonome, 23/11) : la valeur
- *  SANS VENT est comparée (min0, trip0 : la même hypothèse pour toutes les lignes), arrondie comme l'écran l'écrit ; la meilleure à égalité
- *  avec une autre : pas de mention. list : [[clé, { min0, trip0 }]] → Map clé → { fast, eco }. */
-function figMarks(list) {
-  const ok = list.filter(([, g]) => g && Number.isFinite(g.min0) && Number.isFinite(g.trip0)),
-    out = new Map();
-  if (ok.length < 2) return out;
-  for (const [k, w] of [
-      ['min0', 'fast'],
-      ['trip0', 'eco']
-    ]) {
-    const v = g => Math.round(g[k]),
-      sorted = [...ok].sort(([, a], [, b]) => v(a) - v(b));
-    if (v(sorted[0][1]) < v(sorted[1][1])) out.set(sorted[0][0], {
-      ...out.get(sorted[0][0]),
-      [w]: true
-    });
-  }
-  return out;
-}
 /** SOG-0545 : la valeur sans vent d'un chiffrage (le carburant d'étape trip0, ou le temps min0) ; null sans chiffrage. */
 const fig0 = (g, k = 'trip0') => Number.isFinite(g?.[k]) ? g[k] : null;
 /** Les tronçons d'une route donnée par ses points, ramenés à la distance D (comme quoteLegs) ; le vent par tronçon laissé au devis. */
