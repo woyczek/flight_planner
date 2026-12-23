@@ -65,6 +65,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Map: the other pages of a VAC with calibrated sheets are said in one grouped line** (the ergonomist, 23 Dec 2026, K2716): « {n} autres pages de cette VAC ne sont pas calées. », a link to this VAC in Maintenance › Cartes, pages judged « pas un plan » not counted, silent at zero.
 - **Map: a sheet of a VAC is named by its page number in the PDF, never by its rank** (the ergonomist, 23 Dec 2026, K2715): « Approche à vue (VAC) · page 3 » on its row, on the chip of the chart laid and when laid again at the mount; before, « feuille n » counted the calibrated sheets and changed when another page got calibrated.
 - **The second sheet of a VAC published on two pages is proved laid on the Map** (Features, 23 Dec 2026, K2714): an invented two-page PDF of LFXC, page 2 drawn by the real pdf.js, cropped on its frame and placed on its own corners, never page 1.
+- `frame/lib/current_flight.js`: the field `fpl` (the ICAO flight plan of the flight, `{ sts }`, the special-handling reason STS/) is one of the fields Fuel writes, so `merge()` no longer loses it at the first write (Features, case K2694).
 - Fuel, the ICAO flight plan: an arrival or an alternate without a four-letter ICAO indicator gets ZZZZ and DEST/ or ALTN/ with its position, like the departure (SOG-0483 (b), K2505).
 
 ## [6.0.0-alpha.8] — 2026-12-25
