@@ -2413,6 +2413,49 @@ def i114(c):
     c.eq('stacks' in R.aggregate(case, [ok_run, {**bad_run, 'stacks': []}], {}), False, 'and a result without any carries none', what='no stacks')
 
 
+@case('I115', 'A changed `level:` of an application in frame/app.js plays the cases that open that application (tests/v3/domains.py `app_level_cases`; `--touched` and `--changed`): the diff of frame/app.js is read, the application is the last `APPS.<name> =` above '
+      'each hunk that adds, removes or changes a `level:` line, and every case whose source opens it (`app=\'company\'` in a call, `?app=company` in an address) is chosen, whatever its area; no change of level, or frame/app.js not changed: nothing more than the path rules', 'I', static=True,
+      rule="the relay, 23 Dec 2026 (N89 turned red with APPS.company.level = 2, f4176b7e51: the train --touched did not play it, no file of Missions had changed)")
+def i115(c):
+    import importlib
+    import os
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    D = importlib.import_module('domains')
+    new = '\n' * 9 + '  APPS.pilot = {\n    level: 1,\n  };\n  APPS.company = {\n    id: 1,\n    level: 2,\n    modules: [{\n      level: 3,\n    }]\n  };\n  APPS.maintenance = {\n    level: 3,\n  };\n'
+    hunk = lambda n, body: f'@@ -{n},1 +{n},1 @@\n{body}\n'
+    c.eq(D.apps_with_level_change(hunk(15, '-    level: 1,\n+    level: 2,'), new), {'company'}, 'a changed `level:` names the application whose block it is in', what='company')
+    c.eq(D.apps_with_level_change(hunk(12, '-    level: 0,\n+    level: 1,') + hunk(20, '+    level: 4,'), new), {'pilot', 'maintenance'}, 'two hunks, two applications', what='two')
+    c.eq(D.apps_with_level_change(hunk(17, '-      level: 2,\n+      level: 3,'), new), {'company'}, 'a module level inside the block counts for the application', what='module')
+    c.eq(D.apps_with_level_change(hunk(15, '-    id: 0,\n+    id: 1,'), new), set(), 'another line changed: nothing', what='other line')
+    c.eq(D.apps_with_level_change('', new), set(), 'no diff: nothing', what='empty')
+    text = "@case('X1', 'a')\ndef x1(c):\n    c.open('missions', app='company')\n\n@case('X2', 'b')\ndef x2(c):\n    c.open('fuel')\n\n@case('Y3', 'c')\ndef y3(c):\n    c.page.goto(base + '/frame/?app=company#x')\n\n@case('Z4', 'd')\ndef z4(c):\n    c.open('data', app='maintenance')\n"
+    c.eq((D.cases_opening_app(text, 'company'), D.cases_opening_app(text, 'maintenance'), D.cases_opening_app(text, 'pilot')), ({'X1', 'Y3'}, {'Z4'}, set()), 'the cases that open an application, by call or by address, and no other', what='cases_opening_app')
+    c.ok({'N89'} <= D.cases_opening_app('\n'.join((c.root / 'tests' / 'v3' / 'cases' / n).read_text(encoding='utf-8', errors='replace') for n in sorted(os.listdir(c.root / 'tests' / 'v3' / 'cases')) if n.endswith('.py')), 'company'),
+         'N89 is not found', 'the real cases: N89 opens the company application')
+    run_text = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8', errors='replace')
+    c.ok('domains.app_level_cases(' in run_text and 'or c.id in applevel' in run_text, 'run.py does not choose them', 'run.py adds the cases of `app_level_cases` to the selection of --changed and --touched')
+    # the whole thing on a throw-away repository: two commits, the second changes APPS.company.level
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        git = lambda *a: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', *a], cwd=root, capture_output=True, text=True, encoding='utf-8')
+        if git('init', '-q').returncode != 0:
+            return
+        (root / 'frame').mkdir()
+        (root / 'tests' / 'v3' / 'cases').mkdir(parents=True)
+        (root / 'tests' / 'v3' / 'cases' / 'm.py').write_text("@case('N1', 'x')\ndef n1(c):\n    c.open('missions', app='company')\n\n@case('F1', 'y')\ndef f1(c):\n    c.open('fuel')\n", encoding='utf-8')
+        app = "const x = 1;\n  APPS.company = {\n    level: 1,\n  };\n"
+        (root / 'frame' / 'app.js').write_text(app, encoding='utf-8')
+        git('add', '-A'); git('commit', '-q', '-m', 'one')
+        (root / 'frame' / 'app.js').write_text(app.replace('level: 1', 'level: 2'), encoding='utf-8')
+        git('add', '-A'); git('commit', '-q', '-m', 'two')
+        c.eq(D.app_level_cases(str(root), ['frame/app.js'], 'HEAD~1'), {'N1': ['company']}, 'a repository whose second commit changes the level: the case that opens the application is chosen', what='repository')
+        c.eq(D.app_level_cases(str(root), ['frame/other.js'], 'HEAD~1'), {}, 'frame/app.js not among the changed paths: nothing', what='not changed')
+        (root / 'frame' / 'app.js').write_text(app.replace('level: 1', 'level: 2') + "const y = 2;\n", encoding='utf-8')
+        git('add', '-A'); git('commit', '-q', '-m', 'three')
+        c.eq(D.app_level_cases(str(root), ['frame/app.js'], 'HEAD~1'), {}, 'frame/app.js changed elsewhere than a level: nothing', what='other change')
+        c.eq(D.app_level_cases(str(root / 'nowhere'), ['frame/app.js'], 'HEAD~1'), {}, 'a root that cannot be read: nothing, never an exception', what='unreadable')
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):

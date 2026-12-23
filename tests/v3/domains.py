@@ -682,6 +682,76 @@ def matches(case, selectors):
     return case.area in selectors or case.id in selectors
 
 
+# The level of an application (APPS.<app>.level in frame/app.js: the usage level a device needs to open it, 23 Dec 2026, N89) is read by every case that opens that
+# application, in any area, and no file of that application changes with it: the path rule above cannot know them.  `app_level_cases` reads the DIFF of frame/app.js.
+APP_FILE = 'frame/app.js'
+_LEVEL_LINE = re.compile(r'^[+-]\s*level:\s*\d')
+_APP_HEAD = re.compile(r'^\s*APPS\.(\w+)\s*=')
+_HUNK = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)')
+_CASE_HEAD = re.compile(r"^@case\(\s*'([A-Za-z]+\d+)'", re.M)
+
+
+def apps_with_level_change(diff_text, new_text):
+    """The names of the applications (APPS.<name>) in whose block a `level:` line is added, removed or changed, from a unified diff (-U0) of frame/app.js and the new
+    text of the file: the block of a hunk is the last `APPS.<name> =` at or above its first new line (a module's `level:` inside the block counts: it moves the cases that open it)."""
+    heads = [(i + 1, m.group(1)) for i, ln in enumerate(new_text.split('\n')) if (m := _APP_HEAD.match(ln))]
+    apps, start, hit = set(), None, False
+
+    def close():
+        if hit and start is not None:
+            above = [n for ln, n in heads if ln <= max(start, 1)]
+            if above:
+                apps.add(above[-1])
+    for ln in diff_text.split('\n'):
+        h = _HUNK.match(ln)
+        if h:
+            close()
+            start, hit = int(h.group(1)), False
+        elif _LEVEL_LINE.match(ln):
+            hit = True
+    close()
+    return apps
+
+
+def cases_opening_app(cases_text, app):
+    """The ids of the cases whose source opens `app` (`app='company'` in a call, or `?app=company` in an address): `cases_text` is the text of the files of cases."""
+    ids, rx = set(), re.compile(r"app\s*=\s*['\"]" + re.escape(app) + r"['\"]|\?app=" + re.escape(app) + r"\b")
+    parts = _CASE_HEAD.split('\n' + cases_text)         # [text before, id, text, id, text, ...]
+    for i in range(1, len(parts) - 1, 2):
+        if rx.search(parts[i + 1]):
+            ids.add(parts[i])
+    return ids
+
+
+def app_level_cases(root, paths, base=None):
+    """{case id: [applications]} : the cases that open an application whose `level:` the changes since `base` (default origin/v3: commits, then the working tree) touch in
+    frame/app.js; {} when frame/app.js is not among `paths` or its diff cannot be read.  Never raises."""
+    import os
+    try:
+        if APP_FILE not in [p.replace('\\', '/') for p in paths]:
+            return {}
+        base = base or BASE_DEFAULT
+
+        def git(*a):
+            p = subprocess.run(['git', *a], cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace')
+            return p.stdout if p.returncode == 0 else ''
+        diff = git('diff', '-U0', f'{base}...HEAD', '--', APP_FILE) or git('diff', '-U0', f'{base}..HEAD', '--', APP_FILE)
+        diff += '\n' + git('diff', '-U0', 'HEAD', '--', APP_FILE)
+        with open(os.path.join(root, APP_FILE), encoding='utf-8', errors='replace') as f:
+            apps = apps_with_level_change(diff, f.read())
+        if not apps:
+            return {}
+        folder = os.path.join(root, 'tests', 'v3', 'cases')
+        text = '\n'.join(open(os.path.join(folder, n), encoding='utf-8', errors='replace').read() for n in sorted(os.listdir(folder)) if n.endswith('.py'))
+        out = {}
+        for a in sorted(apps):
+            for i in cases_opening_app(text, a):
+                out.setdefault(i, []).append(a)
+        return out
+    except Exception:  # noqa: BLE001 - a selection that cannot read its diff runs what the path rules chose, as before
+        return {}
+
+
 def changed_paths(root, base=None):
     """Paths changed since `base` (default origin/v3): commits `base...HEAD`, plus the working tree and untracked files."""
     base = base or BASE_DEFAULT

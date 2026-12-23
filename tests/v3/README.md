@@ -140,6 +140,11 @@ use it**, from every file of cases (`tests/v3/case_readers.py`: the helpers whos
 cases that mention one; `--for <file>` takes every helper of the file). The first line of `report.md` says how many cases that adds and through which helpers.
 A comment or a reformatting selects nothing.
 
+A changed `level:` of an application in `frame/app.js` (`APPS.<app>.level`, or a module level inside its block) also runs **every case that opens that application**,
+whatever its area (`domains.app_level_cases`, case I115, 23 Dec 2026: N89 turned red with `APPS.company.level = 2` and no file of Missions had changed): the diff of the file
+since the base is read, the application is the last `APPS.<name> =` above each hunk, and the cases are those whose source says `app='<name>'` or `?app=<name>`. The first
+line of `report.md` says how many cases that adds and for which applications.
+
 ## Journeys
 
 A **journey** is a path the pilot walks through the application, in order, across modules: what the user calls a "feature".

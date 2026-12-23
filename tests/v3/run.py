@@ -198,7 +198,10 @@ def select_cases(args, registry):
             ids |= set(domains.SMOKE)
             header = header.replace('--changed', '--touched', 1) + ' | + smoke base'
         read = case_readers.readers(ROOT, paths, (args.changed or domains.BASE_DEFAULT) if args.changed is not None else None)   # the cases that USE a helper changed in a module of cases (PLAN.md section M)
-        cases = [c for c in cases if domains.matches(c, sel) or c.id in ids or c.id in read]
+        applevel = domains.app_level_cases(ROOT, paths, (args.changed or None) if args.changed is not None else None)   # the cases that open an application whose `level:` changed in frame/app.js (N89, 23 Dec 2026)
+        cases = [c for c in cases if domains.matches(c, sel) or c.id in ids or c.id in read or c.id in applevel]
+        if applevel:
+            header += f' | + {len([c for c in registry.values() if c.id in applevel])} case(s) that open an application whose level changed: ' + ', '.join(sorted({a for v in applevel.values() for a in v}))
         if read:
             names = sorted({n for v in read.values() for n in v})
             header += f' | + {len([c for c in registry.values() if c.id in read])} case(s) that read the changed helper(s) of the cases: ' + ', '.join(names[:6]) + (f' (+{len(names) - 6})' if len(names) > 6 else '')
