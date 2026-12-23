@@ -8,23 +8,26 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | File | Role |
 | --- | --- |
 | `meta.js` | id `cpco`, application `company`, level 2, title, files, reads, writes, `titleOf` |
-| `module.js` | mount / unmount; the two tabs « Mes disponibilités » and « Semaine »; the views (`?view=`), `dispos` by default |
+| `module.js` | mount / unmount; the three tabs « Mes disponibilités », « Semaine » and « Journal »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
+| `journal.js` | the pure part of the « Journal »: `journalOf(doc)`, the last action of each line of `missions/affectations.json`, the most recent first; `PAGE` |
+| `journal_view.js` | the view « Journal » (read only) |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
+| `test/journal.html` | the bench of `journal.js` (case N360); the screen is cases N361 (390 and 1280) and N362 (four languages, a hostile file, the pages) |
 
 ## 2. Data
 
 - Reads `disponibilites/` (this pilot's weeks; every pilot's file of the week shown for the « Semaine », listed by `data.list`) and
   `config/disponibilites.json` (the airline's categories, never written).
 - Reads `missions/affectations.json` (the index of the assignments, written by Missions; merge `keyed:assignments:mission+pilot+role`)
-  for the « Semaine », never written. Each line goes through `lineOf` of `modules/missions/assigned.js`, imported as it is (the
+  for the « Semaine » and the « Journal », never written. Each line goes through `lineOf` of `modules/missions/assigned.js`, imported as it is (the
   precedent: `modules/maps/pilot.js` imports `../missions/drawers.js`); `meta.files` lists it for I26. A change of the form of a line
   is Missions' business: the « Semaine » follows `lineOf`.
 - The occupations of the « Semaine » come from `occupationsOf(index, { from, to })` of `modules/missions/assigned.js` (Création,
@@ -123,3 +126,14 @@ list of the missions of the register (eight at most, a search field, the others 
   one button per piece, the first taken (`aria-pressed`), another moves the `at` of the mission links. Example: ABC « Pour tout
   18–22Z » → `at=2026-12-21T18%3A00%3A00Z`; STU « Vol exercice 20–23:30Z » occupied by X-905A until 21:00Z →
   `at=2026-12-21T21%3A00%3A00Z`; PQR 8–12Z and 18–22Z → 08:00Z, or 18:00Z when « 18–22Z » is touched.
+
+## 7. The « Journal » (lot L5)
+
+`journal.js` `journalOf(doc)` → `[{ key, pilot, mission, title, role, action ('assigned' | 'withdrawn'), at, by, assignedBy, forPilot,
+callsign, type, registration, departure, destination, takeoff, readyAt }]`: one entry per readable line of `missions/affectations.json`
+(`LINES_MAX` read), its LAST action — the file keeps the current state of a line, not its history. `at`, `takeoff`, `readyAt` in ms or
+null; `by` the trigram of the device that made the action ('' when it is not a trigram); `assignedBy` on a withdrawn line only. Every line
+goes through `lineOf` of `modules/missions/assigned.js` (a copy with a neutral status and « now » at -Infinity, so that a cancelled or
+old line is read with the same bounds); `status`, `by`, `assigned_by` are read by `own()` and `triOf`. The most recent first; the same
+instant: by mission, the mission line before the ferry, then trigram; an unreadable date last. A change of the form of a line in
+`assigned.js` replays N360 to N362.

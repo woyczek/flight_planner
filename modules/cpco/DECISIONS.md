@@ -89,3 +89,9 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   already shows the pilot's day. The call to `pilotStateOn` is gone, with no filter kept « for later »; its place is the sheet of
   Missions (Création). What stays: the button for every pilot of the day, « Pour JKL, lun. 21 déc. » as the title of the list, the
   day only without a free piece, the buttons of the pieces.
+- **24 Dec 2026 — L5: the « Journal » says the LAST action of each line** (brief L5: no new file, no write): `missions/affectations.json`
+  keeps the current state of a line, not its history; an earlier action and a « modifie » of the V2 log are not seen, and one neutral
+  line of the screen says so.
+- **24 Dec 2026 — L5: a cancelled or old line read through `lineOf` too**: a copy with a neutral status and « now » at -Infinity, so the
+  bounds stay Missions'; `status`, `by`, `assigned_by` read here by `own()` and `triOf`; a `by` that is not a trigram is « ? » (as the V2).
+- **24 Dec 2026 — L5: past tense** (« GHI a affecté STU à X-905A »), the V2 wrote the present; 50 lines at a time.
