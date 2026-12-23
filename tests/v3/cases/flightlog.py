@@ -1727,7 +1727,7 @@ _K281_FAILED = 'L’enregistrement du site de la compagnie n’a pas abouti : er
 _K281_GONE = 'Le lanceur du poste ne répond pas : relancez-le, puis réessayez.Réessayer'
 
 
-def _k281_open(c, answers, trigram='XXX', settings=_K281_SETTINGS, shown='https://ancien.example.test'):
+def _k281_open(c, answers, trigram='XXX', settings=_K281_SETTINGS, shown='https://ancien.example.test', viewport=1280):
     """Opens the Site at 1280 (the Airline card is a form there) behind the fake launcher; `answers`: the fixtures of the verb, one per call, in order
     ((status, body) or 'abort': no answer); `settings`: the stored airline, `shown`: its site as the card shows it. Returns the list of the calls of the verb (method, body)."""
     from urllib.parse import urlparse
@@ -1746,7 +1746,8 @@ def _k281_open(c, answers, trigram='XXX', settings=_K281_SETTINGS, shown='https:
             return route.fulfill(status=a[0], content_type='application/json', body=json.dumps(a[1]))
         return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
     c.context.route(re.compile(r'/__setup/'), launcher)
-    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    if viewport:                                                 # None: the width of the run
+        c.page.set_viewport_size({'width': viewport, 'height': 900})
     c.open('website', trigram=trigram, docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', settings, 'document']])
     c.until("s => document.querySelector('[data-a=\"site\"]')?.value === s", shown, timeout=20000, what='the Airline card, its site shown')
     return calls
@@ -2137,4 +2138,25 @@ def k2884(c):
     # every write of the module went to the folder the frame gives (ctx.airline.root): the only new files are the two of « Personnel », created by the frame
     c.eq(sorted(set(paths()) - set(before)), ['pilot/XXX/airline/perso/fleet.json', 'pilot/XXX/airline/perso/settings.json'],
          'no file outside the folders of the frame (a module computing its own folder writes elsewhere for Personnel)', what='perso paths')
+    c.check_errors()
+
+
+
+@case('K2990', 'Site, the Airline card is a form at every width (one path): at 390 its fields are there, in one column, inside the screen, no « read only » sentence; '
+      '« Enregistrer la compagnie » saves as on a computer', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='The ergonomist (OUI, 24 Dec 2026): the Airline form at every width, one column at 390, the sentence « Se modifie sur un écran d’ordinateur » removed; '
+      'a fake launcher, invented company; French only')
+def k2923(c):
+    calls = _k281_open(c, [], viewport=None)
+    c.until("!!document.querySelector('[data-a=\"site\"]')", timeout=15000, what='the form at this width')
+    lay = c.js("""(() => { const f = [...document.querySelectorAll('[data-module=website] [data-a]')].map(i => i.getBoundingClientRect());
+      return { n: f.length, lefts: [...new Set(f.map(r => Math.round(r.left)))].length, inside: f.every(r => r.right <= innerWidth + 0.5),
+        over: document.documentElement.scrollWidth > innerWidth + 1, ro: (document.body.innerText || '').includes('Se modifie sur un écran') } })()""")
+    c.eq([lay['n'] >= 6, lay['lefts'] == 1 if c.width <= 480 else True, lay['inside'], lay['over'], lay['ro']], [True, True, True, False, False],
+         'the six fields, one column on a phone, inside the screen, no « read only » (red before: a list at 390)', what='form')
+    if c.width == 390:
+        c.page.locator('[data-module=website] .f-card:has([data-a="site"])').screenshot(path=str(__import__('lib').SHOTS / 'K2990_390_fr.png'))
+    said = _k281_save(c, name='Compagnie renommée')
+    c.eq([said, calls], [[norm(_K281_SAVED)], []], 'saved as on a computer, the site untouched: no call', what='save')
     c.check_errors()

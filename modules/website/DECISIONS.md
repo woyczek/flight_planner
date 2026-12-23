@@ -93,6 +93,8 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
+- **24 Dec 2026 — the Airline card is a form at every width** (the ergonomist's OUI; case K2990): one path, the frame's grid gives one column
+  at 390; the list and the sentence « Se modifie sur un écran d’ordinateur » are gone (the 980 px switch of 23 Oct 2026 with them).
 - **24 Dec 2026 — one folder per airline** (the coordinator; BUGS cc7376220d and 15c08f0b74, Frame 5c9a908fd9; case K2884): the files under
   `ctx.airline.root`, the verb's `code` from `ctx.airline.code` (taken at the click, with the path: an airline switched during the write never
   receives it). The stamp of what is not written yet carries the folder: a switch drops it, with the module's own words (none in the

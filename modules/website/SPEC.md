@@ -58,7 +58,7 @@ takes prefixes only: `airline/` is the narrowest that covers `airline/<code>/`).
 
 `{ schema: 1, updated_at, by, name, site, pages: { recordFlight, log, fleet, aircraft } }`: the site address without
 a final "/", each page a path under the site (a leading "/" added) or a full address; `aircraft` may hold `{id}`.
-Edited on a computer screen (980 px and wider) in the Airline card; read only on a phone. The frame reads it and
+Edited in the Airline card at every width (one path; one column on a phone: the frame's grid; K2990). The frame reads it and
 gives it to every module as `ctx.airline` (re-read when it changes). The log and fleet cards link to their pages.
 
 **The site is written by the launcher's verb only** (BUGS n° 8, decision J of the ergonomist, 23 Dec 2026): « Save the airline »

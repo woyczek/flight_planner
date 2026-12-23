@@ -5,8 +5,8 @@
 //   · Flotte de la compagnie : la page « Flotte » collée → fleet.json du dossier de la compagnie courante (ctx.airline.root), après aperçu ;
 //   · « Lire depuis le lanceur » sur ces deux cartes : la page du site par ctx.net (GET, relais du lanceur), mêmes
 //     analyseurs, même aperçu ; site injoignable d'ici : « collage seulement » ;
-//   · Compagnie : settings.json du même dossier (nom, adresse du site, pages), modifiable sur écran d'ordinateur, en lecture sur
-//     téléphone ; le cadre l'expose aux modules en ctx.airline.
+//   · Compagnie : settings.json du même dossier (nom, adresse du site, pages), un formulaire à toutes les largeurs (une colonne sur un
+//     téléphone) ; le cadre l'expose aux modules en ctx.airline.
 // Jamais de POST vers le site, jamais la connexion du pilote, aucune adresse dans le code. « Inscrire le vol » (report)
 // est servi par frame/lib/website.js. Calcul pur dans model.js.
 import {
@@ -231,10 +231,6 @@ const TX = {
     'Fluggesellschaft gespeichert: sie geht bei der nächsten Synchronisation hinaus.',
     'Aerolínea guardada: saldrá en la próxima sincronización.'
   ],
-  readOnly: ['Se modifie sur un écran d’ordinateur.', 'Edited on a computer screen.', 'Wird an einem Computerbildschirm bearbeitet.',
-    'Se modifica en una pantalla de ordenador.'
-  ],
-  unset: ['non réglé', 'not set', 'nicht eingestellt', 'sin ajustar'],
   clipboardDenied: ['Presse-papiers refusé : collez dans la zone (Ctrl+V).', 'Clipboard refused: paste into the box (Ctrl+V).',
     'Zwischenablage verweigert: in das Feld einfügen (Strg+V).', 'Portapapeles denegado: pegue en el recuadro (Ctrl+V).'
   ]
@@ -288,8 +284,6 @@ function typed(s) {
   }
   return fields.length ? W.airlineSettings(v) : null;
 }
-/** Écran d'ordinateur (la carte Compagnie s'y modifie). */
-const wide = () => matchMedia('(min-width: 980px)').matches;
 /** Date et heure UTC lisibles (« 23/10/2026 16:57Z »). */
 const when = iso => iso ? fmtDateZ(iso, S.ctx.lang()) || '—' : '—';
 
@@ -323,14 +317,10 @@ function pasteCard(kind) {
       <div class="f-row" style="margin-top:8px"><button type="button" class="primary" data-do="apply">${esc(tt(TX.apply))}</button><button type="button" data-do="cancel">${esc(tt(TX.cancel))}</button></div></div>` : ''}
   </div>`;
 }
-/** Carte Compagnie : formulaire sur écran d'ordinateur, lecture seule sur téléphone. */
+/** Carte Compagnie : un formulaire à toutes les largeurs, une voie unique (l'ergonome, 24 déc. 2026) ; la grille du cadre passe en une colonne sur un téléphone. */
 function airlineCard() {
   const a = S.airline,
     keys = ['recordFlight', 'log', 'fleet', 'aircraft'];
-  if (!wide()) return `<div class="f-card"><h2>${esc(tt(TX.airline))}</h2><dl class="f-dl">
-      <dt>${esc(tt(TX.name))}</dt><dd>${esc(a.name || tt(TX.unset))}</dd><dt>${esc(tt(TX.site))}</dt><dd>${esc(a.site || tt(TX.unset))}</dd>
-      ${keys.map(k => `<dt>${esc(tt(TX.pages[k], { id: '{id}' }))}</dt><dd>${esc(a.pages[k] || tt(TX.unset))}</dd>`).join('')}</dl>
-      <p class="f-muted">${esc(tt(TX.readOnly))}</p></div>`;
   const fld = (k, label, v, hint = '', more = '') => `<label class="f-field"><span>${esc(label)}</span><input data-a="${k}" value="${esc(v)}"${hint ? ` placeholder="${esc(hint)}"` : ''}${more}></label>`,
     // le site : une borne de longueur contre un corps absurde (le module ne coupe jamais le texte, le lanceur valide) ; s'il ne peut pas s'enregistrer ici, le champ est
     // éteint et sa cause dite dessous, avant tout geste (le trigramme : un lien vers la carte Identité)
@@ -785,17 +775,12 @@ export async function mount(el, ctx) {
   // le lanceur arrive, part ou revient : la cause sous le champ du site suit (siteCause), sans attendre un geste ; pas pendant une saisie dans le module
   S.onLauncher = () => S?.body && !S.body.contains(document.activeElement) && render();
   window.addEventListener('frame-launcher', S.onLauncher);
-  if (!await load(s)) return;
-  // passage écran ↔ téléphone : carte Compagnie redessinée
-  S.mq = matchMedia('(min-width: 980px)');
-  S.onMq = () => render();
-  S.mq.addEventListener('change', S.onMq);
+  await load(s);
 }
 
 export function unmount() {
   if (!S) return;
   window.removeEventListener('frame-titled', S.srTitle);
-  S.mq?.removeEventListener('change', S.onMq);
   window.removeEventListener('frame-airline', S.onAirline);
   window.removeEventListener('frame-launcher', S.onLauncher);
   S.body = null;
