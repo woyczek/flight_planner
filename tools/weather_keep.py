@@ -3,6 +3,9 @@
 Le gardien (Keeper) est un fil du lanceur, qui regarde une fois par minute (tick) s'il faut lancer le travail weather/world (tools/regen/weather.py) :
   · à compter du démarrage du lanceur, et à chaque nouveau run de GFS : le run attendu est celui dont l'heure (00, 06, 12, 18 Z) est passée depuis 4 h 30 (la NOAA publie les échéances en plusieurs heures) ; si la publication du poste est plus ancienne, ou absente : une lecture ;
   · après un échec (ou une lecture qui ne ramène pas le run attendu) : UNE seule tentative, au bout d'une attente qui double (1 h, 2 h, 3 h au plus) ; jamais de rafale ;
+  · au plus UNE édition (un run de GFS) prise par période de 6 h (l'utilisateur, 23 déc. 2026 : « d'office, dans la limite de une fois toutes les 6h ») :
+    le départ vers une édition NOUVELLE attend 6 h après celui de l'édition d'avant (TAKE ; data/local/weather_auto.json, take_at et take_run, écrits avant le
+    départ) ; une reprise de la MÊME édition (après un échec ou un redémarrage) n'est pas une prise : elle ne relit que les échéances qui manquent (SOG-0429) ;
   · un plancher de 30 min entre deux départs automatiques, quoi qu'il se soit passé : la limite est la sienne (data/local/weather_auto.json, l'heure du départ est écrite AVANT de lancer), elle ne dépend pas de MIN_GAP du lanceur (qui ne protège plus après un échec sans lecture) et un redémarrage ne la remet pas à zéro ;
   · un lanceur occupé par un autre travail (refus 409) n'est pas une tentative : redemandé une minute plus tard ;
   · un téléchargement coupé par un redémarrage est un échec qui le dit (`interrupted`) et qui n'allonge pas l'attente ; les échéances déjà lues sont gardées par le travail (SOG-0429) et reprises ;
@@ -17,6 +20,7 @@ FLOOR = 1800                 # secondes entre deux départs automatiques, au moi
 BACKOFF_MAX = 3 * 3600       # l'attente après des échecs répétés ne dépasse pas cela
 AVAILABLE = 4 * 3600 + 1800  # un run de GFS (heure nominale) est publié en entier à peu près 4 h 30 plus tard
 RUN = 21600                  # un run toutes les six heures
+TAKE = 6 * 3600              # au plus une édition prise par période de 6 h (le mot de l'utilisateur) : un départ vers une édition nouvelle attend autant après la précédente
 STATE = ('local', 'weather_auto.json')    # data/local/ : jamais servi, jamais synchronisé
 PUBLISHED = ('weather', 'world', 'index.json')
 TICK = 60
@@ -45,6 +49,9 @@ def load(data):
     out = {}
     if _int(r.get('last_start')):
         out['last_start'] = r['last_start']
+    for key in ('take_at', 'take_run'):
+        if _int(r.get(key)):
+            out[key] = r[key]
     if _int(r.get('fails'), 0, 1000) is not None:
         out['fails'] = r['fails']
     if isinstance(r.get('reason'), str) and len(r['reason']) <= 30 and r['reason'].replace('-', '').replace('_', '').isalnum():
@@ -93,6 +100,9 @@ def decide(now, pub_run, st):
     last = _int(st.get('last_start'), 0) or 0
     last = min(last, now)      # une horloge qui a reculé ne repousse pas la tentative hors d'atteinte
     ready = last + wait_after(_int(st.get('fails'), 0, 1000) or 0) if last else now
+    take_at = min(_int(st.get('take_at'), 0) or 0, now)
+    if take_at and _int(st.get('take_run'), 0) != expected_run(now):      # une édition NOUVELLE : pas avant 6 h après la prise d'avant (une reprise de la même n'attend pas cela)
+        ready = max(ready, take_at + TAKE)
     due = pub_run is None or pub_run < expected_run(now)
     nxt = expected_run(now) + RUN + AVAILABLE
     at = max(ready, now) if due else max(nxt, ready)
@@ -167,6 +177,8 @@ class Keeper:
             return
         prev = dict(st)
         st.update(last_start=now, inflight=True)      # l'heure est écrite AVANT le départ : un arrêt brutal ne la perd pas
+        if st.get('take_run') != expected_run(now):      # une prise : l'édition visée change ; une reprise de la même garde l'heure de sa prise
+            st.update(take_at=now, take_run=expected_run(now))
         save(self.data, st)
         try:
             r = self.start('weather', 'world', {'action': 'build'}, auto=True)      # auto : cède la place à tout geste de la page (Jobs._yield_auto)

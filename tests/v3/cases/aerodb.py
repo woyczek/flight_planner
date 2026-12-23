@@ -38570,3 +38570,78 @@ def k2823(c):
     c.eq(r['other'], 'ZZQ2-EXEMPLE', 'an example that is shown is served the same way', what='shown')
     c.eq(r['mine'], {'plain': 55, 'asked': None, 'unknown': None, 'falsy': None}, 'the sheet of the pilot is still served by its own id; with the option an id that is not a shipped example gives null (the pilot sheet never mixes in)', what='mine')
     c.eq(r['noWrite'], ['aircraft/sheets/ZZQ1.json'], 'nothing is written', what='no write')
+
+
+@case('K2680', 'The world forecast is read BY ITSELF, at most ONE edition of GFS per period of 6 h (the user: « d’office, dans la limite de une fois toutes les 6h »): the keeper '
+      'of the launcher (tools/weather_keep.Keeper, its real tick, its state on the disk) runs 24 h with no flight and no page — at most four editions; over 6 h with three '
+      'restarts of the launcher, one edition; a restart during a build resumes THE SAME edition (never a second one); an edition held = no start at all',
+      'K', static=True, tags=('launcher',),
+      rule='The user, through the ergonomist, 23 Dec 2026: « d’office, dans la limite de une fois toutes les 6h » ; a take is an EDITION of the forecast; a resume after a failure asks only what is missing of the same edition (C13)')
+def k2680(c):
+    import importlib
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    W = importlib.import_module('weather_keep')
+    H = 3600
+    T0 = 1798761600 + 5 * H      # a 00 Z run, 5 h later: its edition is published (AVAILABLE = 4 h 30)
+
+    def bench(data, clock, pub, log, build_s=600):
+        """A fake launcher on the disk state of `data`: start() opens a job that publishes, after build_s, the edition the NOAA has at that moment."""
+        jobs = {}
+
+        def start(s, v, a, auto=False):
+            jid = f'j{len(log)}'
+            log.append((clock[0], W.expected_run(clock[0])))      # (when, the edition this start goes for)
+            jobs[jid] = {'state': 'running', 't': clock[0]}
+            return {'ok': True, 'job': jid}
+
+        def view(j):
+            v = jobs.get(j)
+            if v and v['state'] == 'running' and clock[0] - v['t'] >= build_s:
+                v.update(state='done', result={'ok': True})
+                pub[0] = W.expected_run(clock[0])
+            return v
+        return W.Keeper(data, start, view, now=lambda: clock[0], published=lambda: pub[0])
+
+    def walk(k, clock, seconds):
+        for _ in range(seconds // 60):
+            clock[0] += 60
+            k.tick()
+
+    def editions_per_6h(log):
+        """The largest number of DISTINCT editions started in any window of 6 h."""
+        return max((len({e for t, e in log if a <= t < a + 6 * H}) for a, _ in log), default=0)
+    out = {}
+    with tempfile.TemporaryDirectory() as data:      # 24 h, no flight, no page: the keeper alone
+        clock, pub, log = [T0], [None], []
+        k = bench(data, clock, pub, log)
+        k.tick()
+        walk(k, clock, 24 * H)
+        out['24h'] = (len({e for _, e in log}) <= 4 + 1, editions_per_6h(log) <= 1, len(log) <= 5)
+    with tempfile.TemporaryDirectory() as data:      # 6 h, three restarts of the launcher between builds
+        clock, pub, log = [T0], [None], []
+        k = bench(data, clock, pub, log)
+        k.tick()
+        for _ in range(3):
+            walk(k, clock, int(1.5 * H))
+            k = bench(data, clock, pub, log)      # a new launcher: its keeper reads the state from the disk
+            k.tick()
+        walk(k, clock, int(1.5 * H) - 60)
+        out['restarts'] = (len(log), len({e for _, e in log}))
+    with tempfile.TemporaryDirectory() as data:      # a restart DURING the build: the same edition is resumed, never a second one
+        clock, pub, log = [T0], [None], []
+        k = bench(data, clock, pub, log, build_s=1200)
+        k.tick()
+        walk(k, clock, 300)
+        k = bench(data, clock, pub, log, build_s=1200)      # the build was cut: the new keeper sees `inflight`
+        k.tick()
+        walk(k, clock, int(5.5 * H))
+        out['cut'] = (len({e for _, e in log}), pub[0] == W.expected_run(T0), editions_per_6h(log))
+    with tempfile.TemporaryDirectory() as data:      # an edition already held: no start
+        clock, pub, log = [T0], [W.expected_run(T0)], []
+        k = bench(data, clock, pub, log)
+        k.tick()
+        walk(k, clock, 3 * H)
+        out['held'] = len(log)
+    c.eq(out, {'24h': (True, True, True), 'restarts': (1, 1), 'cut': (1, True, 1), 'held': 0},
+         '24 h: at most one edition by 6 h; 6 h and three restarts: one start; a cut build resumes the same edition; an edition held: no start', what='editions')
