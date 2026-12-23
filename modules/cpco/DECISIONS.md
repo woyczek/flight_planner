@@ -49,3 +49,10 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   days) stays cut by day. `covers` keeps REAL time: Wednesday 00:30Z is covered by Tuesday's 22–03Z when that week's document is in
   `weeks`. Limit: only the document of THE week of the day is read, so on a Monday the slot of the Sunday before (previous week's
   file) is not seen — neither shown nor counted for a take-off on Monday just after midnight.
+- **23 Dec 2026 — L4: « rien de déclaré » is a state of the WEEK, one place** (the ergonomist, OUI de pose): under the name only
+  when the pilot declared nothing in the whole week (`weekNone` on every day), at 1280 as at 390, and it stays under the name when
+  his line is opened; the cell of a mission never says it again. A pilot who declared something in the week but nothing that day
+  shows nothing under his name; his opened line says « Rien de déclaré ce jour. ».
+- **23 Dec 2026 — L4: the code and the maquette apart**: the Semaine's code is posable without `occ_mock.js`; `occupationsOf` is
+  wired at the merge (Création's, `../missions/assigned.js`). Until then the posable Semaine shows nobody occupied, so the L4 parts
+  of N319 are green only with an `occupationsOf` wired (the maquette's or Création's).

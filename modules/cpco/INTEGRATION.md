@@ -26,6 +26,11 @@ How the other modules and the frame meet the Coordination module. The rules are 
   for the « Semaine », never written. Each line goes through `lineOf` of `modules/missions/assigned.js`, imported as it is (the
   precedent: `modules/maps/pilot.js` imports `../missions/drawers.js`); `meta.files` lists it for I26. A change of the form of a line
   is Missions' business: the « Semaine » follows `lineOf`.
+- The occupations of the « Semaine » come from `occupationsOf(index, { from, to })` of `modules/missions/assigned.js` (Création,
+  874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). Its import is written at
+  the merge, in `week.js` (one line holds it empty until then: nobody is occupied); the maquette takes it from `occ_mock.js`, same
+  signature and shape. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
+  it is.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
 
