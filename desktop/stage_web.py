@@ -43,6 +43,10 @@ of its pointer, read from git: Git LFS does not hash an object it finds in its l
 cache would otherwise pass.
 
 The checks fail (exit code 1) on a FORBIDDEN path. They are a second lock, not the rule: the rule is the two lists.
+
+`check-conf` reads the configuration of the two shells before anything is built: the staged folder and nothing beside
+it, no native access for the page (capability, permission, plugin, command), no remote page, and no file that would
+redirect the build chain.
 """
 import fnmatch
 import hashlib
