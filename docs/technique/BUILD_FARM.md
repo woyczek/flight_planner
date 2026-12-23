@@ -166,6 +166,11 @@ A run needs a warm Git LFS cache (section 3). The workflows also run on a push t
 touches a shell; a commit message holding `[skip ci]` starts none. They never run on `v3`,
 `essai`, `develop` or a tag: an integration train does not start a macOS runner.
 
+A macOS job (iOS, desktop macOS) can wait for a runner: GitHub's macOS runners are short at times, and a job that none
+takes within 15 minutes is cancelled ("The job was not acquired by Runner of type hosted"), which marks the run failed
+though nothing was built. Start it again — "Re-run failed jobs" in the Actions tab runs the macOS job alone; a push
+runs the whole workflow.
+
 Cost: the repository is public, so GitHub-hosted runners are free. A full pass (five targets) is about 40 to 55
 runner-minutes. On a private repository the same pass would be billed about 180 minutes (macOS minutes count ten times,
 Windows minutes twice).
@@ -265,6 +270,7 @@ again on the token's own page):
 
 What "Actions: Read and write" adds to every tool that uses the token: starting any workflow of the repository that
 has a manual trigger — `pages.yml` included, which publishes the site —, cancelling and re-running runs, deleting
-caches and artifacts. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
+caches and artifacts (the warm Git LFS cache included: a cost, not a risk for what is built, every object being checked
+again at each run). `pages.yml` publishes only from the branches it names. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
 on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
-branch. *Repository access* of the token should stay limited to this repository.
+branch. *Repository access* of the token should stay limited to this repository, and its expiry short.
