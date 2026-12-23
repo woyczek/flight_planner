@@ -9,6 +9,19 @@
     return s.length > n ? `${s.slice(0, n - 1)}…` : s;
   };
   window.FrameAskBody = {
+    /** La rangée des deux boutons (libellés déjà échappés) : « ok » est plein, sauf pour une question qui détruit (`o.danger`) où le bouton plein est « non », celui qui ne perd rien. */
+    buttons: (o, ok, no) => `<div class="f-row"><button type="button"${o.danger ? '' : ' class="primary"'} data-ok>${ok}</button><button type="button"${o.danger ? ' class="primary"' : ''} data-no>${no}</button></div>`,
+    /** Le câblage de la boîte `m` (close : la fonction de fermeture du cadre) : « ok » rend vrai, « non » faux ; le départ est sur « non » pour une question qui détruit (`o.danger`) ou `o.focus: 'no'` (l'anneau se voit, même
+     *  après un toucher) ; pour `o.danger`, un toucher sur le voile, hors de la boîte, vaut « non » comme Échap : la perte ne vient jamais d'un geste hors de la boîte. */
+    wire: (m, close, o) => {
+      const toNo = o.danger || o.focus === 'no';
+      m.querySelector('[data-ok]').onclick = () => close(true);
+      m.querySelector('[data-no]').onclick = () => close(false);
+      if (o.danger) m.addEventListener('click', e => e.target === m && close(false));
+      m.querySelector(toNo ? '[data-no]' : '[data-ok]').focus({
+        focusVisible: !!toNo
+      });
+    },
     /** Un paragraphe par texte (`text` : un texte, ou une liste de textes). */
     paragraphs: (text, esc) => [].concat(text).map(x => `<p>${esc(x)}</p>`).join(''),
     /** Les groupes titrés et la note grise de `o`. */

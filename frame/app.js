@@ -1349,15 +1349,8 @@
   }
   /** Le corps d'une question (frame/lib/ask_body.js) : ses paragraphes, ses groupes titrés (`o.sections`) et sa note grise (`o.note`) ; que des textes, échappés, jamais du HTML. */
   const askSections = o => window.FrameAskBody?.sections(o, esc) ?? '';
-  /** Question oui / non (`text` : un texte, ou une liste de paragraphes) : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.focus: 'no'` : le départ sur « Annuler » (un geste qui écrase) ; `o.sections`, `o.note` : askSections. */
-  const ask = (text, o = {}) => modal(`${window.FrameAskBody?.paragraphs(text, esc) ?? esc(text)}${askSections(o)}<div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
-    (m, close) => {
-      m.querySelector('[data-ok]').onclick = () => close(true);
-      m.querySelector('[data-no]').onclick = () => close(false);
-      m.querySelector(o.focus === 'no' ? '[data-no]' : '[data-ok]').focus({
-        focusVisible: o.focus === 'no'
-      }); // le départ sur « Annuler » d'un geste qui écrase se voit (l'anneau), même après un toucher
-    }).then(v => !!v);
+  /** Question oui / non (`text` : un texte, ou une liste de paragraphes) : promesse de vrai (OK) ou faux ; `o.ok`, `o.cancel` : les libellés des boutons ; `o.danger: true` : la question détruit ou écrase (le geste « ok » perd quelque chose) : le bouton PLEIN est celui qui ne perd rien (« non »), « ok » est en contour, le départ est sur « non » et un toucher hors de la boîte vaut « non » comme Échap (l'ergonome, 23 déc. 2026) ; `o.focus: 'no'` seul : le départ sur « non » sans changer le poids ; `o.sections`, `o.note` : askSections. Les boutons et leur câblage : frame/lib/ask_body.js. */
+  const ask = (text, o = {}) => modal(`${window.FrameAskBody?.paragraphs(text, esc) ?? esc(text)}${askSections(o)}${window.FrameAskBody.buttons(o, esc(o.ok || t(T.ok)), esc(o.cancel || t(T.cancel)))}`, (m, close) => window.FrameAskBody.wire(m, close, o)).then(v => !!v);
   /** Saisie d'un texte : promesse du texte, null si annulé. */
   const askText = (text, o = {}) => modal(`<label class="f-field">${esc(text)}<input data-in value="${esc(o.value || '')}" placeholder="${esc(o.placeholder || '')}"></label><div class="f-row"><button type="button" class="primary" data-ok>${esc(o.ok || t(T.ok))}</button><button type="button" data-no>${esc(o.cancel || t(T.cancel))}</button></div>`,
     (m, close) => {

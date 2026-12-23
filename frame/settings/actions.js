@@ -125,7 +125,7 @@
           b: mineId
         })] : [])], mode === 'replace' ? {
         ok: c.t(T.replaceGo),
-        focus: 'no'
+        danger: true
       } : {})) return;
     let r;
     try {

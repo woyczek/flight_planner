@@ -440,7 +440,7 @@
     if (l.cancel === 'clean' && !await deps.ask([deps.t(v.T.askOne), l.name, l.effect].filter(Boolean), {
         ok: deps.t(v.T.okOne),
         cancel: deps.t(v.T.keep),
-        focus: 'no'
+        danger: true
       })) return;
     const r = await deps.request('regen/job/cancel', {
       json: {

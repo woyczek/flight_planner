@@ -24915,3 +24915,52 @@ def k2343(c):
     }""")
     c.eq({k: v for k, v in got.items() if v}, {}, 'no pixel row of the fuselage (from the nose to the wing) without a solid pixel, at 22 and 28 px', what='fuselage')
     c.eq(len(got), 24, 'two signs x two sizes x six sub-pixel positions were measured', what='count')
+
+@case('K2746', 'ctx.ask with `danger: true` (a question that destroys or overwrites): the FILLED button is « no » (it loses nothing), « ok » is an outline, the start is on « no », Escape AND a tap on the veil outside the box answer « no »; the click on « ok » answers « yes »; without `danger` nothing changes (« ok » filled, start on « ok », the veil does nothing)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'ask'),
+      rule="The ergonomist, 23 Dec 2026 (Features, the report: « Ce compte rendu n'est pas enregistré »): in a question that destroys, the filled button is the one that loses nothing; Escape and a tap outside the box are « Continuer ».")
+def k2746(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!window.SogFrame && !!window.SogFrame.ask", timeout=20000, what='the frame')
+    shape = "() => { const m = document.querySelector('.f-modal'); const ok = m.querySelector('[data-ok]'), no = m.querySelector('[data-no]'); return { okFilled: ok.classList.contains('primary'), noFilled: no.classList.contains('primary'), start: document.activeElement === no ? 'no' : document.activeElement === ok ? 'ok' : '?' } }"
+    ask = "(o) => { window.__a = 'pending'; void window.SogFrame.ask('Une question ?', o).then(v => { window.__a = v }) }"
+    done = lambda what, v: c.until(f"!document.querySelector('.f-modal') && window.__a === {v}", what=what)
+    c.js(f"() => ({ask})({{ danger: true, ok: 'Abandonner', cancel: 'Continuer' }})")
+    c.until("!!document.querySelector('.f-modal')", what='the question')
+    c.eq(c.js(shape), {'okFilled': False, 'noFilled': True, 'start': 'no'}, 'danger: « no » filled, « ok » an outline, the start on « no »', what='danger shape')
+    c.js("() => { const m = document.querySelector('.f-modal'); m.dispatchEvent(new MouseEvent('click', { bubbles: true })) }")
+    done('a tap on the veil answers no', 'false')
+    c.js(f"() => ({ask})({{ danger: true }})")
+    c.until("!!document.querySelector('.f-modal')", what='the question again')
+    c.js("() => document.querySelector('.f-modal > div').click()")
+    c.wait(300)
+    c.eq(c.js("() => [!!document.querySelector('.f-modal'), window.__a]"), [True, 'pending'], 'a click INSIDE the box does not close it', what='inside the box')
+    c.page.keyboard.press('Escape')
+    done('Escape answers no', 'false')
+    c.js(f"() => ({ask})({{ danger: true }})")
+    c.until("!!document.querySelector('.f-modal')", what='the question a third time')
+    c.js("() => document.querySelector('.f-modal [data-ok]').click()")
+    done('the click on ok answers yes', 'true')
+    c.js(f"() => ({ask})({{}})")
+    c.until("!!document.querySelector('.f-modal')", what='a plain question')
+    c.eq(c.js(shape), {'okFilled': True, 'noFilled': False, 'start': 'ok'}, 'without danger: « ok » filled, the start on « ok » (unchanged)', what='plain shape')
+    c.js("() => document.querySelector('.f-modal').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+    c.wait(300)
+    c.eq(c.js("() => [!!document.querySelector('.f-modal'), window.__a]"), [True, 'pending'], 'without danger a tap on the veil does nothing (as before)', what='plain veil')
+    c.page.keyboard.press('Escape')
+    done('Escape answers no', 'false')
+    c.check_errors()
+
+
+@case('K2747', 'The questions of the frame that destroy or overwrite pass `danger: true` (job cancellation ×3, replace import), none passes the old `focus: \'no\'` alone, and the buttons of ctx.ask are written once, in frame/lib/ask_body.js', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'ask'),
+      rule="The ergonomist, 23 Dec 2026: the same rule for every ctx.ask that destroys.")
+def k2747(c):
+    risk = {'frame/lib/jobs_pill.js': 1, 'frame/settings/actions.js': 1, 'frame/settings/jobs.js': 2}
+    got = {f: len(re.findall(r'danger: true', (ROOT / f).read_text(encoding='utf-8'))) for f in risk}
+    c.eq(got, risk, 'the four questions that destroy pass danger: true', what='callers')
+    nocomment = lambda f: re.sub(r'/\*.*?\*/|//[^\n]*', '', f.read_text(encoding='utf-8', errors='replace'), flags=re.S)      # noqa: E731
+    left = [str(f.relative_to(ROOT)) for f in (ROOT / 'frame').rglob('*.js') if re.search(r"focus: 'no'", nocomment(f))]
+    c.eq(left, [], 'no frame call passes the old focus: \'no\' alone', what='old option')
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok('FrameAskBody.buttons(' in app and 'FrameAskBody.wire(' in app and 'data-ok>' not in app.split('const ask = ')[1].split('const askText')[0], 'app.js', 'ask takes its buttons and their wiring from ask_body.js')

@@ -134,7 +134,7 @@
         })] : [])], {
           ok: t(V.T.all),
           cancel: t(V.T.keep),
-          focus: 'no'
+          danger: true
         });
         if (ok) await cancel({
           all: true
@@ -147,7 +147,7 @@
       if (l.cancel === 'clean' && !await c.ask([t(V.T.askOne), l.name, l.effect].filter(Boolean), {
           ok: t(V.T.okOne),
           cancel: t(V.T.keep),
-          focus: 'no'
+          danger: true
         })) return;
       await cancel({
         id
