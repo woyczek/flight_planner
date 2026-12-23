@@ -1096,11 +1096,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     @route('GET', '/__setup/status', public='lan', relay=True)
     def _get_status(self, path):
         # détection du lanceur (frame/store/transport_launcher.js) : la même forme partout, rien de propre au poste ;
-        # un appareil appairé du réseau local la lit aussi (lnm : [] pour lui, les bases de Little Navmap sont du poste)
+        # un appareil appairé du réseau local ou du relais la lit aussi (lnm : [] pour lui, les bases de Little Navmap sont du poste ; le relais ne reçoit pas le nom du poste)
         if not self._allowed():
             return self._json({'error': 'refusé'}, 403)
         return self._json({'server': True, 'data': has_data(served=True), 'dataGit': os.path.isdir(os.path.join(DATA, '.git')),
-                           'host': socket.gethostname(), 'lan': self._lan(), 'lnm': [] if self._lan() else lnm_db_kinds(),
+                           'host': '' if self._relay() else socket.gethostname(), 'lan': self._lan(), 'lnm': [] if self._lan() or self._relay() else lnm_db_kinds(),
                            'version': suite_version(), 'app': app_stamp(), 'suite': frame_fingerprint()})
 
     @route('GET', '/__setup/frame-stamp')

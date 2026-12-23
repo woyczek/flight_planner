@@ -6076,3 +6076,33 @@ def k2556(c):
             c.eq(_caps_request(L, 'PUT', '/__setup/lnmperf-folder', json.dumps({'folder': str(folder)}).encode(), lan=True)[0], 403, 'a device still cannot set the folder', what='PUT refused')
     finally:
         L.DATA, L.LNMPERF_STATE, L.nosim_dirs.home = saved
+
+
+@case('K2557', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, items 8 and 13): every GET of /__setup/ goes through the gates of the local network and of the relay (they do not call `_allowed()` themselves: personal, xplane, ivao/oauth) — a paired device of either channel reads neither the saved folder of X-Plane (it holds the account name) nor the personal-use tick; and GET status says no host name and no Little Navmap base to the relay',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, items 13 (« xplane rend le chemin du poste à un appareil appairé ») and 8 (« GET /__setup/status donne lnm et le nom d\'hôte au relais »), rechecked by the real do_GET: the first is refused by the gates (the route is `poste`), the second is real for the relay (its server is not the local network\'s: `lan` is false there)')
+def k2557(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    secret = r'C:\Users\bob\X-Plane 12'
+    saved = (L.xplane_net.status, L.xplane_net.config_read, L.personal_use.certified, L.lnm_db_kinds)
+    try:
+        L.xplane_net.status = lambda data, tick: {'configured': True, 'state': 'ok', 'cycle': None, 'zones': None, 'built': None}
+        L.xplane_net.config_read = lambda data: secret
+        L.personal_use.certified = lambda data: True
+        L.lnm_db_kinds = lambda: ['navigraph', 'userdata']
+        own = _caps_request(L, 'GET', '/__setup/xplane')
+        c.eq((own[0], own[1].get('path')), (200, secret), 'the workstation itself reads the saved folder of X-Plane (the field of Données shows it)', what='workstation')
+        for who in ('lan', 'relay'):
+            for route in ('xplane', 'personal'):
+                st, out = _caps_request(L, 'GET', f'/__setup/{route}', **{who: True})
+                c.ok(st == 403 and 'bob' not in json.dumps(out), (who, route, st, out), f'a paired device of the {who} is refused on GET {route}, and the answer holds no path')
+            st, out = _caps_request(L, 'GET', '/__setup/ivao/oauth', **{who: True})
+            c.eq((st, sorted(out)), (200, ['app', 'relay']), f'GET ivao/oauth answers the {who} device with its two booleans and nothing else', what='ivao oauth')
+        # item 8: the status a paired device reads
+        poste, lan, relay = (_caps_request(L, 'GET', '/__setup/status', **kw)[1] for kw in ({}, {'lan': True}, {'relay': True}))
+        c.eq((poste['lnm'], lan['lnm'], relay['lnm']), (['navigraph', 'userdata'], [], []), 'the Little Navmap bases are the workstation\'s: neither the local network nor the relay reads them', what='lnm')
+        c.eq((relay['host'], poste['host'] != '', lan['host'] == poste['host']), ('', True, True),
+             'the name of the workstation does not go to the relay (the page falls back to the host it reached); the workstation and the local network (whose pairing page says it) keep it', what='host name')
+    finally:
+        L.xplane_net.status, L.xplane_net.config_read, L.personal_use.certified, L.lnm_db_kinds = saved
