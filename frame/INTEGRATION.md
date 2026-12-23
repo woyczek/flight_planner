@@ -95,6 +95,7 @@ A module is mounted only after `MOUNT_SETTLE_MS` (one frame, 16 ms) without anot
   - `keyed:assignments:mission+pilot`: a list merged record by record;
   - or a function.
   The rule is known from the start of the page for EVERY module, mounted or not (SOG-0443: the frame reads each module's `meta.writes` at start and registers the rules — not the reads — before the first synchronisation), so a pending write sent after a reload without the module is still merged by its rule; the longest prefix wins and an exact path is a prefix (`missions/affectations.json` beside `missions/`).
+- **A pattern for one file** (24 Dec 2026, asked by the security session: least privilege, a file and not a whole folder): a declared prefix, in `reads`, `writes` or a rule, may carry a star, which stands for ONE path segment (never empty, never `.` or `..`, never a slash). A pattern that ends with a slash covers what is below; any other pattern names one whole path: `{ prefix: 'airline/*/settings.json', merge: 'record' }` is `airline/<code>/settings.json` and nothing else (not `airline/<code>/other.json`, not `airline/<code>/sub/settings.json`, not `airline/settings.json`). Only the star is special.
 - A write outside these prefixes throws an error. That is on purpose: it is the module's contract.
 - **Shared prefix**: several modules may declare the same prefix and all write there (`pilot/<trigram>/…`, shared by
   fuel and maps). Agree on the merge rule in both integration guides: the first declaration's rule applies.

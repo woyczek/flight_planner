@@ -871,6 +871,45 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       }
       check('refused with a clear message', /may not write utilisateurs\/TST\.json/.test(err), err);
     },
+    // 24 déc. 2026 (demande de Sécurisation) : un motif par fichier dans les écritures déclarées — « airline/*/settings.json » : un segment, un seul chemin
+    async 'writes: a pattern with a star names one file per segment (airline/*/settings.json), never a folder'() {
+      await fresh();
+      const d = FD.adapter({
+        id: 'site',
+        reads: ['airline/'],
+        writes: [{
+          prefix: 'airline/*/settings.json',
+          merge: 'record'
+        }, 'airline/*/fleet.json', 'pilot/']
+      });
+      const tried = async p => {
+        try {
+          await d.put(p, {});
+          return 'ok';
+        } catch (e) {
+          return /may not write/.test(e.message) ? 'refused' : e.message;
+        }
+      };
+      const got = {};
+      for (const p of ['airline/DEF/settings.json', 'airline/DEF/fleet.json', 'pilot/TST/x.json', 'airline/DEF/other.json',
+          'airline/DEF/sub/settings.json', 'airline/settings.json',
+          'airline//settings.json', 'airline/../settings.json', 'airline/./settings.json', 'airline/DEF/settings.json.bak',
+          'airline/DEF/settings.jsonx', 'xairline/DEF/settings.json',
+          'airline/D*F/settings.json', 'airline/*/settings.json'
+        ]) got[p] = await tried(p);
+      check('a file named by the pattern is written (one segment for the star)', got['airline/DEF/settings.json'] === 'ok' && got[
+        'airline/DEF/fleet.json'] === 'ok' && got[
+        'airline/*/settings.json'] === 'ok' && got['airline/D*F/settings.json'] === 'ok', got);
+      check('a prefix still works beside the patterns', got['pilot/TST/x.json'] === 'ok', got);
+      check('any other file of the folder is refused: another name, a deeper path, the root file', ['airline/DEF/other.json',
+          'airline/DEF/sub/settings.json', 'airline/settings.json'
+        ]
+        .every(p => got[p] === 'refused'), got);
+      check('an empty, « . » or « .. » segment is refused, and so is a longer name or a longer start', ['airline//settings.json',
+        'airline/../settings.json', 'airline/./settings.json',
+        'airline/DEF/settings.json.bak', 'airline/DEF/settings.jsonx', 'xairline/DEF/settings.json'
+      ].every(p => got[p] === 'refused'), got);
+    },
     async 'local transport (single user): the queue becomes the cache, nothing sent'() {
       await FD.reset();
       FD.configure({

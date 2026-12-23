@@ -273,7 +273,20 @@
       return null;
     }
   };
-  const under = (path, prefix) => !prefix || path === prefix || path.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`) || path
+  // Un préfixe déclaré peut être un MOTIF (24 déc. 2026, demande de Sécurisation : le moindre privilège, un fichier et non tout un dossier) : l'étoile vaut UN segment de
+  // chemin (jamais vide, jamais « . » ni « .. », jamais une barre) ; un motif qui finit par une barre couvre ce qu'il y a dessous, sinon il désigne un seul chemin entier :
+  // « airline/<étoile>/settings.json » est « airline/<code>/settings.json » et rien d'autre. Seule l'étoile est spéciale ; le motif est compilé une fois.
+  const globs = new Map();
+  const globOf = prefix => {
+    let re = globs.get(prefix);
+    if (!re) {
+      const body = prefix.split('*').map(x => x.replace(/[\\^$.+?()[\]{}|/]/g, '\\$&')).join('(?!\\.{1,2}(?:/|$))[^/]+');
+      globs.set(prefix, re = new RegExp(`^${body}${prefix.endsWith('/') ? '' : '$'}`));
+    }
+    return re;
+  };
+  const under = (path, prefix) => prefix && prefix.includes('*') ? globOf(prefix).test(path) : !prefix || path === prefix || path
+    .startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`) || path
     .startsWith(prefix);
 
   // ---------------------------------------------------------------- fusion à trois voies
