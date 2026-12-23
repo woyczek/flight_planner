@@ -82,7 +82,9 @@ async function readFlight() {
   const f = (await S.ctx.data.get(flightPath()).catch(() => null)) || null;
   if (!S) return null; // la Carte a été quittée pendant la lecture
   const xp = xpResolve(f), // les points { id, local: 'xplane' } sans position : retrouvés sur ce poste, ou inconnus (SOG-0420)
-    pts = pointsOf(xp.geo);
+    line = pointsOf(xp.geo).length ? null : directLine(
+      f), // un vol sans points de route : la ligne droite départ → arrivée (la Carte lit, Carburant calcule)
+    pts = line || pointsOf(xp.geo);
   xpLook(f);
   let altn = null;
   if (f?.route?.altn && pts.length && S.ctx.aerodb) {
@@ -105,7 +107,14 @@ async function readFlight() {
     };
   }
   return {
-    flight: xp.geo, // la route avec les positions retrouvées sur ce poste : pour le dessin ; jamais écrite
+    direct: !!line, // la route n'est que le départ et l'arrivée du vol, tirés en ligne droite : la Carte le dit (status)
+    flight: line ? {
+      ...xp.geo,
+      route: {
+        ...xp.geo.route,
+        points: line
+      }
+    } : xp.geo, // la route avec les positions retrouvées sur ce poste : pour le dessin ; jamais écrite
     raw: f, // l'enregistrement tel que lu : ce que l'édition écrit (edit.js), sans position pour les points d'X-Plane (SOG-0375)
     unknown: xp.unknown, // les noms des points d'X-Plane dont la position est inconnue sur cet appareil
     points: pts,
@@ -128,6 +137,36 @@ function ceilOfProfile(p) {
     ceilFt: calc ? l : d,
     ceilCalc: calc
   };
+}
+/** Le départ et l'arrivée d'un vol que Carburant n'a pas tracé point par point (route.points vide, route.dep et route.arr écrits : en ligne la route ne se
+ *  calcule jamais) : [{ id, lat, lon } × 2] aux positions que la base de cet appareil connaît, sinon null — les positions sont demandées une fois, le vol relu à
+ *  leur arrivée (comme le dégagement). Rien n'est écrit au vol ; aucune distance recalculée ici. */
+function directLine(f) {
+  const dep = String(f?.route?.dep || '').trim().toUpperCase(),
+    arr = String(f?.route?.arr || '').trim().toUpperCase(),
+    me = S;
+  if (!dep || !arr || dep === arr || !S.ctx.aerodb?.coords) return null;
+  const known = S.directPos ||= new Map();
+  for (const id of [dep, arr])
+    if (!known.has(id)) {
+      known.set(id, null);
+      S.ctx.aerodb.coords(id).catch(() => null).then(c => {
+        if (S !== me || !Number.isFinite(+c?.lat) || !Number.isFinite(+c?.lon)) return;
+        known.set(id, c);
+        applyFlight(true);
+      });
+    }
+  const a = known.get(dep),
+    b = known.get(arr);
+  return a && b ? [{
+    id: dep,
+    lat: +a.lat,
+    lon: +a.lon
+  }, {
+    id: arr,
+    lat: +b.lat,
+    lon: nearLon(+b.lon, +a.lon)
+  }] : null;
 }
 // ---------------------------------------------------------------- SOG-0420 : un point lu dans X-Plane n'a pas de position dans le vol déposé
 /** Un point de la route lu dans X-Plane : { id, local: 'xplane' }, sans latitude ni longitude (sa position ne part jamais au dépôt, SOG-0375). */

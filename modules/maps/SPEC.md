@@ -376,7 +376,7 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   true. Never a line over the map.
 - **Empty states**, written only when they change:
   - no flight (or a mission without maps, or an unreadable mission): the sheet is hidden, so are Recentre, the mode,
-    the route and the Edit buttons; a card in the middle of the map area says it ("No planned flight", "Open Fuel");
+    the route and the Edit buttons; a card in the middle of the map area says it ("No planned flight", "Open Fuel"); **three states** (K2818): no flight — that card; a flight of Fuel written WITHOUT route points (online the route is never computed: `route.dep`, `route.arr`, a distance) with both aerodromes known to the base — the Map draws the **straight line** departure → arrival (`directLine` of `data.js`: the positions of `aerodb.coords`, nothing recomputed, nothing written to the flight; `S.route.direct`), the profile follows (estimated path, § 8.2) and the notes say « Route en ligne droite. », with the link « Calculer la route dans Carburant » (`#fuel?focus=route`) only where the route can be computed (`aerodb.baseAbsent`, state other than `online`); a flight without departure or without arrival (a quote on a distance alone) — no map of the flight, the card says « Départ ou arrivée manquant : indiquez-les dans Carburant. » with the button to Fuel;
     the Layers button stays (its content holds the selector);
   - the aeronautical base's state, from `aerodb.state()` (and `on('state')`): `loading` "Aeronautical base loading…",
     `noaccess` "Data access not set on this device" with a button to Settings, `unpublished` (only when the access works):

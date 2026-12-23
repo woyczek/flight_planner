@@ -5,6 +5,15 @@ export const TX = {
   title: ['Carte', 'Map', 'Karte', 'Mapa'],
   edit: ['Modifier la route', 'Edit the route', 'Route bearbeiten', 'Editar la ruta'],
   fit: ['Recentrer', 'Recentre', 'Zentrieren', 'Recentrar'],
+  // un vol de Carburant sans points de route (en ligne la route ne se calcule jamais) : la Carte trace la ligne droite départ → arrivée et le dit ;
+  // sans départ ou sans arrivée (devis sur une distance seule) : pas de carte du vol, et elle le dit
+  direct: ['Route en ligne droite.', 'Straight-line route.', 'Route in gerader Linie.', 'Ruta en línea recta.'],
+  directGo: ['Calculer la route dans Carburant', 'Calculate the route in Fuel', 'Route in Kraftstoff berechnen',
+    'Calcular la ruta en Combustible'
+  ],
+  noEnds: ['Départ ou arrivée manquant\u202f: indiquez-les dans Carburant.', 'Departure or arrival missing: enter them in Fuel.',
+    'Abflug oder Ankunft fehlt: in Kraftstoff angeben.', 'Falta la salida o la llegada: indíquelas en Combustible.'
+  ],
   noFlight: ['Aucun vol prévu : préparez-le dans Carburant.', 'No planned flight: prepare it in Fuel.',
     'Kein geplanter Flug: im Kraftstoff vorbereiten.', 'Ningún vuelo previsto: prepárelo en Combustible.'
   ],

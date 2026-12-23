@@ -13114,6 +13114,92 @@ def k2718(c):
     c.shot(f'K2718_map_alone_{c.width}.png')
 
 
+_NF_AERO = {'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100}, {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 100}],
+            'cells': {'46': [[-1, 0]], '45': [[0, 1]]}}
+
+
+def _nf_flight(dep='LFXC', arr='LFXD', dist=120):
+    """A flight of Fuel written without route points: departure, arrival and a distance (what Fuel writes when the route is never computed)."""
+    f = flight()
+    f['route'] = {'text': '', 'dep': dep, 'arr': arr, 'altn': '', 'points': [], 'distanceNm': dist, 'trackDeg': None}
+    f['level'] = {'ft': 8000}
+    f.pop('profile', None)
+    return f
+
+
+def _nf_pts_flight():
+    """The same flight WITH its two route points, positions written (what Fuel writes once the route is computed): LFXC → LFXD, invented aerodromes."""
+    f = _nf_flight()
+    f['route']['points'] = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    return f
+
+
+_NF_JS = """() => { const S = window.__mp.S, e = document.querySelector('[data-module=maps] .mp-empty');
+  return { pts: S.route.points.length, direct: !!S.route.direct, empty: e && e.getBoundingClientRect().width > 0 && e.textContent.trim() ? e.textContent.replace(/[ \\t\\n]+/g, ' ').trim() : null, emptyGo: e ? [...e.querySelectorAll('[data-go]')].map(b => b.dataset.go) : [],
+    soft: (S.softHtml || '').replace(/<button[^>]*data-go="([^"]*)"[^>]*>[^<]*<\\/button>/g, '[go:$1]').replace(/<[^>]+>/g, '').replace(/&#(\\d+);/g, (m, d) => String.fromCharCode(+d)).replace(/[ \\t\\n]+/g, ' ').trim(),
+    goLinks: [...(S.softHtml || '').matchAll(/data-go="([^"]*)"/g)].map(m => m[1]), prof: !!S.prof, plan: S.prof?.planSource || null } }"""
+
+
+@case('K2817', 'Fuel with the Map in the pane (double view): a complete flight, its points written by Fuel — the Map shows the route, never « No planned flight »', 'D',
+      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False, langs4=False,
+      rule='Features SOG (the ergonomist, capture of the site): Fuel shows a quote and the Map pane said « Aucun vol prévu ». Scene (a): a flight with its points (dep, arr, points written by Fuel) in the double view: the pane draws the route, no empty card')
+def k2817(c):
+    c.open('fuel?with=maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.until("() => !!document.querySelector('.f-pane [data-module=maps]')", timeout=25000, what='the Map in the pane')
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.route", timeout=25000, what='the Map\'s route')
+    c.wait(1500)
+    r = c.js("() => ({ pts: window.__mp.S.route.points.length, empty: (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('.f-pane [data-module=maps] .mp-empty')), drawn: !!window.__mp.S.drawn })")
+    c.ok(r['pts'] >= 2 and not r['empty'], str(r), 'the pane\'s Map shows the route of the flight, no « no planned flight » card')
+    c.page.set_viewport_size({'width': 1440, 'height': 900})
+    c.wait(1200)
+    c.shot('K2817_double_view_1440.png')
+
+
+@case('K2818', 'The Map for a flight Fuel wrote without route points: the straight line departure → arrival and its line of state; departure or arrival missing: the card says so; no flight: the card as before', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Features SOG (the ergonomist, the user): online the route is never computed, so a new pilot has dep, arr and a distance but no route points. (1) dep and arr known: the Map DRAWS the straight line between the aerodromes (read from the base, nothing recomputed), the profile follows, one line « Route en ligne droite. »; the link « Calculer la route dans Carburant » (#fuel?focus=route) only where the route can be computed (AeroDB baseAbsent: not « online »); (2) dep or arr missing (a quote on a distance alone): « Départ ou arrivée manquant : indiquez-les dans Carburant. » and the button to Fuel; (3) no flight: « Aucun vol prévu : préparez-le dans Carburant. » unchanged')
+def k2818(c):
+    def norm_(t):
+        return re.sub(r'[\s\u202f\u00a0]+', ' ', t or '').strip()
+    # (3) no flight at all
+    c.open('maps', flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
+    r = c.js(_NF_JS)
+    c.eq(norm_(r['empty']), 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant', 'no flight: the card as before', what=str(r))
+    # (2) a distance alone: no arrival
+    c.open('maps', docs=fdocs(_nf_flight(arr='')), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
+    c.wait(600)
+    r = c.js(_NF_JS)
+    c.eq([norm_(r['empty']), r['emptyGo'], r['pts']], ['Départ ou arrivée manquant : indiquez-les dans Carburant. Ouvrir Carburant', ['fuel'], 0], 'no arrival: the card says what is missing, with the button to Fuel', what=str(r))
+    c.shot(f'K2818_no_arrival_{c.width}.png')
+    # (1) departure and arrival, no points, a launcher (the route can be computed)
+    c.open('maps', docs=fdocs(_nf_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.route && window.__mp.S.route.points.length === 2 && window.__mp.S.prof)", timeout=20000, what='the straight line and its profile')
+    c.wait(1500)
+    r = c.js(_NF_JS)
+    c.ok(r['pts'] == 2 and r['direct'] and r['empty'] is None and r['prof'] and r['plan'] == 'default', str(r), 'the straight line between the two aerodromes is drawn, with its profile (estimated path)')
+    c.ok('Route en ligne droite.' in r['soft'], str(r), 'one line says the route is a straight line')
+    ba = c.js("async () => (await window.__mp.S.ctx.aerodb.baseAbsent({ home: '' }))?.state ?? null")
+    c.ok(('fuel?focus=route' in r['goLinks']) == (ba != 'online'), f'{r} baseAbsent={ba}', 'the link to the Route step only where the route can be computed (not « online »)')
+    c.shot(f'K2818_straight_line_{c.width}.png')
+    # online (no launcher, no access set): AeroDB's baseAbsent says state « online » — the answer of the bench is stood in for, the Map must follow it: no link
+    c.js("() => { window.__mp.S.ctx.aerodb.baseAbsent = async () => ({ state: 'online' }); return true }")
+    c.js("async () => { const m = await import('/modules/maps/screen.js'); await m.status(); return true }")
+    c.until("() => { const h = window.__mp.S.softHtml || ''; return !h.includes('focus=route') && h.includes('Route en ligne droite') }", timeout=15000, what='the line without the link')
+    r = c.js(_NF_JS)
+    c.ok('fuel?focus=route' not in r['goLinks'] and 'Route en ligne droite.' in r['soft'], str(r), 'online: the line is there, no link to compute the route')
+    c.shot(f'K2818_straight_line_online_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

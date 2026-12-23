@@ -385,8 +385,15 @@ export async function status() {
       a: cyc,
       b: now
     }))}</p>`);
-  } else if (!onMission() && !S.route.points.length) empty.push(
-    `<p>${esc(tt(TX.noFlight))}${toFuelBtn()}</p>`);
+  } else if (!onMission() && !S.route.points.length) {
+    // trois états : aucun vol ; un vol sans départ ou sans arrivée (un devis sur une distance seule) ; départ et arrivée écrits dont les positions
+    // ne sont pas encore connues ici (rien à dire : la ligne droite arrive avec elles)
+    const r = S.route.raw?.route,
+      ends = !!(r && (String(r.dep || '').trim() || String(r.arr || '').trim() || +r.distanceNm > 0 || String(r.text || '').trim())),
+      both = !!(r && String(r.dep || '').trim() && String(r.arr || '').trim());
+    if (!both) empty.push(
+      `<p>${esc(tt(ends ? TX.noEnds : TX.noFlight))}${toFuelBtn()}</p>`);
+  }
   if (!S.missionError && S.route.points.length && S.ctx.aerodb) {
     const a = S.ctx.aerodb,
       read = a.status().catch(() => null), // lance la lecture de la liste publiée (attendue plus bas)
@@ -452,6 +459,15 @@ export async function status() {
   if (S.prof && !onMission()) {
     if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))}${toFuelBtn()}</p>`);
     else if (S.prof.planSource === 'default') soft.push(`<p>${esc(tt(TX.planEstimated))}</p>`);
+  }
+  // la route n'est que la ligne droite départ → arrivée : dit ; le lien vers l'étape Route de Carburant SEULEMENT là où la route peut se calculer (pas en
+  // ligne : la décision d'AeroDB, baseAbsent, état « online », la même que le bloc « Version en ligne » de Carburant)
+  if (S.route.direct && !onMission()) {
+    const ba = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.({
+      home: ''
+    })).catch(() => null);
+    if (!S) return;
+    soft.push(`<p>${esc(tt(TX.direct))}${ba?.state === 'online' ? '' : ` <button type="button" class="f-btn" data-go="fuel?focus=route">${esc(tt(TX.directGo))}</button>`}</p>`);
   }
   const html = empty.join('');
   S.warnHtml = warn.join('');
