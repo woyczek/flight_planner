@@ -21676,7 +21676,7 @@ def k1753(c):
         says(f"{gen[0]} · {gen[1]} — {cnt(120, 420)}", f'{what}: the name of the job and the count, no word of the step')
     words = {'package': ['Paquet de l’eAIP', 'eAIP package', 'eAIP-Paket', 'Paquete del eAIP'], 'pages': ['Pages des cartes', 'Chart pages', 'Kartenseiten', 'Páginas de las cartas'],
              'eaip': ['Cartes de l’eAIP', 'eAIP charts', 'eAIP-Karten', 'Cartas del eAIP'], 'vac': ['Cartes VAC', 'VAC charts', 'VAC-Karten', 'Cartas VAC'],
-             'approach': ['Cartes d’approche', 'Approach charts', 'Anflugkarten', 'Cartas de aproximación']}
+             'procedures': ['Cartes des procédures', 'Procedure charts', 'Verfahrenskarten', 'Cartas de procedimientos']}
     k = ['fr', 'en', 'de', 'es'].index(lang)
     for code, row in words.items():
         st['list']['place'] = job(**{**ch, 'id': 'c4', 'step_code': code})

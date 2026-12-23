@@ -181,7 +181,7 @@
     pages: row('Pages des cartes', 'Chart pages', 'Kartenseiten', 'Páginas de las cartas'),
     eaip: row('Cartes de l’eAIP', 'eAIP charts', 'eAIP-Karten', 'Cartas del eAIP'),
     vac: row('Cartes VAC', 'VAC charts', 'VAC-Karten', 'Cartas VAC'),
-    approach: row('Cartes d’approche', 'Approach charts', 'Anflugkarten', 'Cartas de aproximación')
+    procedures: row('Cartes des procédures', 'Procedure charts', 'Verfahrenskarten', 'Cartas de procedimientos') // IAC, SID et STAR
   };
   // pourquoi (`why`, liste fermée de BUGS) : [pour vous, pour un autre trigramme] ; '' et 'other' : rien n'est écrit
   const WHY = {
