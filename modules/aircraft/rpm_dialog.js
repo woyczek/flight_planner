@@ -34,6 +34,7 @@ export function flowFaults({
 /**
  * markFaults(inputs, faults, idOf) : les champs en faute (faults : [{ k, text }], k le data-rk du champ) marqués aria-invalid, leur
  * phrase posée juste sous eux (<small data-rpmfault>, d'identifiant idOf(k), reliée par aria-describedby) ; les autres rendus nets.
+ * La phrase est en encre ordinaire : seul le champ porte la marque, son contour (l'ergonome, 23 déc. 2026 : pas de texte rouge dans la page).
  * Le même marquage pour la boîte du téléphone et pour la table en champs de l'ordinateur (K2795, K2819).
  */
 export function markFaults(inputs, faults, idOf) {
@@ -50,7 +51,7 @@ export function markFaults(inputs, faults, idOf) {
     }
     i.setAttribute('aria-invalid', 'true');
     i.setAttribute('aria-describedby', id);
-    i.insertAdjacentHTML('afterend', `<small class="f-err" id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
+    i.insertAdjacentHTML('afterend', `<small id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
   }
 }
 

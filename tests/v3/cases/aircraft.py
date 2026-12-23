@@ -2141,6 +2141,9 @@ def k2795(c):
     c.eq(c.js(_FAULTS), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'nominal 44 over max 42: « Débit max » marked, its sentence under it', what='faults 38 / 44 / 42')
     c.eq(c.js(f"document.querySelector('{_DLG} input[data-rk=fuelFlowMax]').nextElementSibling?.id"), 'ac-rpmdlg-e-fuelFlowMax', 'the sentence right under the field',
          what='sentence place')
+    # the ergonomist (23 Dec 2026): only the field carries the mark; the sentence is in ordinary ink, the ink of its label (no red text in the page)
+    c.eq(c.js(f"(() => {{ const e = document.getElementById('ac-rpmdlg-e-fuelFlowMax'), l = e.closest('label').querySelector('span'); "
+              "return getComputedStyle(e).color === getComputedStyle(l).color })()"), True, 'the sentence in ordinary ink, as its label', what='sentence ink')
     c.js(f"document.querySelector('{_DLG} input[data-rk=fuelFlowMax]').scrollIntoView({{block: 'center'}})")
     c.settle(quiet=300)
     c.shot('K2795_incoherent_390_fr.png')
