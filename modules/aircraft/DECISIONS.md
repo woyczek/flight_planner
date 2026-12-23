@@ -248,5 +248,8 @@
   editor's reader (`readRpm`, `data-rpm` / `data-rk`), so the computer table and the box write the same way. **The typing of a row on a
   phone waits for `.f-modal.f-form` (Frame, after the tag)**: measured at 390 × 420 (a keyboard on a phone of 844 px), the dialog is
   centred and inside the window (63 → 357 px) but capped at 70vh (294 px) for a content of 347 px, so « Fermer » (350 → 394) is under
-  its own edge; not worked around (moving « Fermer » to the top would be a second block of the frame). This branch is not delivered
-  until then. « + Ligne » of a group, « + Altitude », the fixed columns and « ft » out of the reading are delivered apart (K2710-K2712).
+  its own edge; not worked around (moving « Fermer » to the top would be a second block of the frame). The ergonomist then lowered the
+  condition on that measure (a table without its typing is not delivered: the reading and the box go together): the box is delivered
+  before f-form when, at 390 × 420, the field with the cursor is in view, the rest (« Fermer » included) is reached by scrolling inside
+  the box, and the veil or Escape closes without loss. The veil did not close (the frame's `modal()` has that gesture only with
+  `danger`): it closes in `rpm_dialog.js`, like « Fermer ». K2713 checks the three.

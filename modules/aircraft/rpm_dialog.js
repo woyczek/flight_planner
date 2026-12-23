@@ -2,7 +2,7 @@
 // cadre (.f-modal, frame/frame.css), posée dans document.body comme celle des briques de Missions (modules/missions/editor_view.js),
 // un voile puis un dialogue `role="dialog" aria-modal="true"` à la hauteur de son contenu, qui défile en lui-même. Elle ne sait rien de
 // la fiche : les champs (des <input data-rpm data-rk>, ceux du lecteur de l'éditeur) et les mots viennent de l'appelant ; « Fermer »,
-// Échap et « Supprimer cette ligne » rendent la boîte à l'appelant (onClose, onRemove) AVANT de la retirer, pour qu'il lise ses champs.
+// Échap, le voile et « Supprimer cette ligne » rendent la boîte à l'appelant (onClose, onRemove) AVANT de la retirer, pour qu'il lise ses champs.
 // Le focus va au premier champ à l'ouverture ; à la fermeture, l'appelant le rend au geste qui l'a ouverte (il redessine l'éditeur).
 import '../../frame/lib/esc.js'; // FrameEsc, l'échappement HTML du cadre
 
@@ -42,7 +42,10 @@ export function openRpmDialog({
         off();
       }
     },
+    // un toucher sur le voile (hors du dialogue) ferme comme « Fermer », sans perte : la ligne est écrite dans le brouillon, rien n'est
+    // enregistré (l'ergonome, 23 déc. 2026 : la condition de la boîte avant f-form, avec Échap et le défilement dans la boîte)
     click = e => {
+      if (e.target === el) return end('close');
       const b = e.target.closest?.('[data-rpmdlg]');
       if (b && el.contains(b)) end(b.dataset.rpmdlg);
     },

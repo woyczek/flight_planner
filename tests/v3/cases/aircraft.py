@@ -2037,19 +2037,39 @@ def k2713(c):
     c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2800')
     c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '49')
     c.shot('K2713_390_fr.png')
-    # the keyboard of a phone of 844 px leaves about 420 px: the focused last field and « Fermer » must both be in the window
+    # the keyboard of a phone of 844 px leaves about 420 px (the ergonomist's condition before f-form, 23 Dec 2026): (1) the field with the
+    # cursor is seen, (2) the rest, « Fermer » included, is reached by scrolling INSIDE the box, (3) a tap on the veil or Escape closes
+    # without loss (the value is kept as typed; « Fermer » is no « Enregistrer »)
     c.page.set_viewport_size({'width': 390, 'height': 420})
-    c.js(f"document.querySelector('{_DLG} input[data-rk=\"fuelFlowMax\"]').focus()")
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMax"]', '52')
     c.settle(quiet=400)
+    inside = ("(sel) => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), d = e.closest('[role=dialog]').getBoundingClientRect(); "
+              "return r.top >= Math.max(0, d.top) - 1 && r.bottom <= Math.min(innerHeight, d.bottom) + 1 }")
+    c.eq([c.js("document.activeElement?.dataset?.rk"), c.page.evaluate(inside, f'{_DLG} input[data-rk="fuelFlowMax"]')], ['fuelFlowMax', True],
+         '(1) with the keyboard (390 × 420), the field with the cursor, « Débit max », is in view', what='keyboard: focused field')
     c.shot('K2713_keyboard_390_fr.png')
-    seen = c.js(f"[document.querySelector('{_DLG} input[data-rk=\"fuelFlowMax\"]'), document.querySelector('{_DLG} [data-rpmdlg=close]')]"
-                ".map(e => { const r = e.getBoundingClientRect(), d = e.closest('[role=dialog]').getBoundingClientRect(); "
-                "return r.top >= Math.max(0, d.top) - 1 && r.bottom <= Math.min(innerHeight, d.bottom) + 1 })")
+    c.js(f"(() => {{ const d = document.querySelector('{_DLG}'); d.scrollTop = d.scrollHeight }})()")
+    c.settle(quiet=300)
+    c.eq(c.page.evaluate(inside, f'{_DLG} [data-rpmdlg=close]'), True, '(2) « Fermer » is reached by scrolling inside the box', what='keyboard: Fermer')
+    c.shot('K2713_keyboard_fermer_390_fr.png')
+    c.page.mouse.click(195, 12)   # the veil, above the box
+    c.until(f"!document.querySelector('{_DLG}')", timeout=2000, what='(3) a tap on the veil closes the box')
     c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"8000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
+         [['2200', '31', ''], ['2400', '37', ''], ['2600', '43', ''], ['2800', '49 / 52', '']], '(3) closed by the veil, nothing lost: the new row in the 8000 ft group, with its max', what='8000 ft rows')
+    # Escape closes without loss too
+    c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(1)")
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2200 / 4000')
+    c.page.fill(f'{_DLG} input[data-rk="tasKt"]', '136')
     c.page.keyboard.press('Escape')
     c.until(f"!document.querySelector('{_DLG}')", what='Escape closes the box')
-    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"8000\"] tbody tr')].map(r => r.cells[0].textContent.trim())"),
-         ['2200', '2400', '2600', '2800'], 'the new row in the 8000 ft group', what='8000 ft rows')
+    c.eq(c.js(f"document.querySelector('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr').cells[2].textContent.trim()"), '136', 'Escape keeps the value typed', what='TAS after Escape')
+    # « Proposer depuis les mesures » stays at 390, on the line of « + Altitude »
+    c.eq(c.js(f"(() => {{ const b = document.querySelector('{M} {SHEETS} [data-do=rpmaddalt]'); return b ? [b.textContent.trim(), !!b.parentElement.querySelector('[data-do=measure]')] : null }})()"),
+         ['+ Altitude', True], '« + Altitude » and « Proposer depuis les mesures » on one line at 390', what='foot line')
+    c.js(f"document.querySelector('{M} {SHEETS} details[data-rpmgroup]').scrollIntoView({{block: 'start'}}); scrollBy(0, -120)")
+    c.settle(quiet=300)
+    c.shot('K2713_table_390_fr.png')
     c.tap(f'{M} {SHEETS} [data-do="save"]')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
     clear_notes(c)
@@ -2058,6 +2078,8 @@ def k2713(c):
     got = sorted([r['rpm'], r.get('altFt'), r.get('fuelFlowPerHour')] for r in d['rpmFuelCurve'])
     c.eq(got, [[2200, 4000, 34], [2200, 8000, 31], [2400, 8000, 37], [2450, 4000, 44], [2600, 4000, 47], [2600, 8000, 43], [2800, 8000, 49]],
          'the sheet carries the typed rows', what='stored table')
+    c.eq([[r['rpm'], r.get('altFt'), r.get('fuelFlowMax'), r.get('tasKt')] for r in d['rpmFuelCurve'] if (r['rpm'], r.get('altFt')) in ((2200, 4000), (2800, 8000))],
+         [[2200, 4000, None, 136], [2800, 8000, 52, None]], 'the values kept by Escape and by the veil are written', what='stored max and TAS')
     # Fuel's quote reads the table typed on the phone: 2400 rpm (the cruise) between 2200 and 2450 rpm on the 4000 ft curve
     docs = flight_docs()
     for x in docs:
@@ -2069,4 +2091,3 @@ def k2713(c):
     c.settle()
     src = norm(c.js("document.querySelector('[data-module=fuel] [data-src]')?.textContent || ''"))
     c.ok('2400 rpm entre 2200 et 2450 rpm' in src, src, 'the quote reads the row typed on the phone (2450 rpm)')
-    c.eq(seen, [True, True], 'with the keyboard (390 × 420), the focused « Débit max » and « Fermer » are both in the window', what='keyboard')
