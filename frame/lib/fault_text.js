@@ -41,3 +41,18 @@ export function faultWords(code, action, opts) {
     `${a(2)} ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen ${where[2]}.`, `${a(3)} no se completó: error del lanzador. El detalle está ${where[3]}.`
   ];
 }
+
+/** Les codes d'AVERTISSEMENT d'une réponse réussie du lanceur (`{ ok: true, …, warning: '<code>' }`) : un code court, jamais une phrase. */
+export const WARNING_CODES = ['merge-pending'];
+
+/** La phrase d'un code d'avertissement, en rang [fr, en, de, es] ; `null` pour tout autre (absent, inconnu : l'écran ne dit rien, il ne recopie jamais un texte du lanceur).
+ *  - `merge-pending` (verbe company-site, 23 déc. 2026) : le site est écrit et son hôte confirmé, le commit suivra. L'écran dit UNE NOTE d'information, donnée une fois, en encre ordinaire (jamais une alerte : le pilote n'a rien à faire) ; ni la fusion ni data/ ne sont nommés (la phrase de l'ergonome, 23 déc. 2026). */
+export function warningWords(code) {
+  const c = code && typeof code === 'object' ? code.warning : code;
+  if (c !== 'merge-pending') return null;
+  return ['Site enregistré sur ce poste. Il partira avec le reste à la prochaine synchronisation.',
+    'Site saved on this computer. It will go out with the rest at the next synchronisation.',
+    'Website auf diesem Rechner gespeichert. Sie wird mit dem Rest bei der nächsten Synchronisierung gesendet.',
+    'Sitio guardado en este equipo. Saldrá con el resto en la próxima sincronización.'
+  ];
+}

@@ -387,7 +387,7 @@ RULES = [
     ('frame/settings/kit.js', ['K2329', 'K2878'], 'alpha 7: faultLine, the sentence of a launcher code on the Settings screens'),
     ('frame/settings/devices.js', ['K2329'], 'alpha 7: the refusals of the devices screen are said by their code'),
     ('frame/lib/icons.js', ['K2330', 'A286', 'A455', 'I', 'K2333', 'K2343'], 'alpha 7: the five silhouettes of the traffic-pattern types (helicopter, plane, glider, tug, microlight), solid signs on the grid of 32'),
-    ('frame/lib/fault_text.js', ['K2328', 'K2329', 'I'], 'alpha 7: the sentence of a launcher fault code, said by the screen with its action, four languages; the launcher\'s English sentences on no screen'),
+    ('frame/lib/fault_text.js', ['K2328', 'K2329', 'K2783', 'I'], 'alpha 7: the sentence of a launcher fault code, said by the screen with its action, four languages; the launcher\'s English sentences on no screen'),
     ('frame/lib/net_feeds.js', ['K2345', 'K2346', 'K2347', 'A391', 'A434', 'A507', 'A508', 'A509', 'A510', 'I'], 'the ONE reader of the IVAO and VATSIM feeds: the copy for the publisher\'s period, zero request on a hidden page, a growing gap after a failure (position, controller watch, ATIS)'),
     ('frame/lib/atc_watch.js', ['K2346', 'A507', 'A508', 'A509', 'A510', 'I'], 'the controller watch reads the feeds through the shared reader'),
     ('frame/help/tutorial/capture.py', ['K2348', 'I121', 'I'], 'the captures of the help tutorials: their Chrome behind the network wall (bench_browser WALL_ARGS)'),

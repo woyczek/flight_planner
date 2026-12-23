@@ -27897,3 +27897,25 @@ def k2760(c):
     join('sge', 'ABC')
     c.eq([len(posts), 'LANCEUR-AVERTISSEMENT-INCONNU' in c.text('body'), norm(warn) in norm(c.text('#fNotes'))], [4, False, False], 'an unknown warning says nothing: the screen never copies a text of the launcher', what='unknown warning')
     c.check_errors()
+
+
+@case('K2783', 'The warning of a successful answer of the launcher (`warning: \'merge-pending\'`, verb company-site) is said by the SCREEN in four languages by ONE function (frame/lib/fault_text.js, warningWords); any other value says nothing, and the launcher\'s own text is never shown', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'launcher'),
+      rule='BUGS, 23 Dec 2026: the answer carries a short CODE, the screen has the words; the free sentence of data_sync.merge_pending is not relayed.')
+def k2783(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'lib' / 'fault_text.js').as_uri()
+    prog = "import(process.argv[1]).then(m => { const o = { same: m.WARNING_CODES, w: m.warningWords('merge-pending'), viaAnswer: m.warningWords({ ok: true, warning: 'merge-pending', message: 'x' }), none: [m.warningWords(undefined), m.warningWords('other'), m.warningWords({ ok: true })] }; process.stdout.write(JSON.stringify(o)) })"
+    r = subprocess.run([node, '--input-type=commonjs', '-e', prog, src], capture_output=True, timeout=30)
+    c.eq(r.returncode, 0, 'node runs the module', what=r.stderr[:200].decode('utf-8', 'replace'))
+    got = json.loads(r.stdout.decode('utf-8'))
+    c.eq(got['same'], ['merge-pending'], 'the closed list of the warning codes', what='codes')
+    c.eq([len(got['w']), all(isinstance(x, str) and len(x) > 20 for x in got['w'])], [4, True], 'four sentences, one per language', what='four')
+    c.eq(got['viaAnswer'], got['w'], 'the answer of the launcher is read by its code only', what='answer')
+    c.eq(got['none'], [None, None, None], 'no code, an unknown code, no warning: nothing is said', what='none')
+    c.eq(got['w'][0], 'Site enregistré sur ce poste. Il partira avec le reste à la prochaine synchronisation.', 'the French sentence is the ergonomist\'s', what='french')
+    c.ok(not any(re.search(r'data/|fusion|merge|Zusammenf|fusi', x, re.I) for x in got['w']), str(got['w']), 'no word on the merge nor on data/, in any language')
