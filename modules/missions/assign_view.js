@@ -58,9 +58,6 @@ import {
   occupationsOf
 } from './assigned.js'; // L4 : ce qui occupe un pilote, une seule fonction (la Semaine de Coordination la lit aussi)
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
-import {
-  isoWeek
-} from '../cpco/dispos.js'; // la semaine ISO d'un jour : le nom du fichier de disponibilités à lire
 
 export const TX = {
   // SOG-0620 lot 3 (français seulement, SOG-0680) : l'équipe du pilote dans la mission, quand elle en a deux ou plus
@@ -525,16 +522,16 @@ function ensureWeek(w, v) {
   } = whenOf(v);
   if (!Number.isFinite(day)) return;
 
-  const week = isoWeek(day);
-  if (w.free?.week === week) return; // lue, ou en cours de lecture
+  // la semaine du jour et celle d'avant, par la règle de Coordination (free.js weeksToRead : la seconde va à freeOn en `prev`)
+  const [week, before] = F.weeksToRead(day);
+  if (!week || w.free?.week === week) return; // un jour illisible ; lue, ou en cours de lecture
 
   w.free = {
     week,
     weeks: null,
     cfg: null
   };
-  // la semaine ISO d'avant : celle du même jour sept jours plus tôt (isoWeek de Coordination, la même règle que son weeksToRead)
-  loadWeek(w, week, isoWeek(day - 7 * DAY)).then(ok => {
+  loadWeek(w, week, before).then(ok => {
     if (ok && W === w && w.open && w.box) updateFree(w);
   }).catch(() => {});
 }
@@ -575,7 +572,7 @@ function freeHtml(w, v) {
     at
   } = whenOf(v);
   if (!Number.isFinite(day)) return '';
-  if (w.free?.week !== isoWeek(day) || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
+  if (w.free?.week !== F.weeksToRead(day)[0] || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
 
   const list = F.freeOn(w.free.weeks, day, {
       // `occupied` : les occupations du jour en intervalles (occupationsOf) ; freeOn compte libre ce qu'elles laissent découvert
