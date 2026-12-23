@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Security (audit of the launcher, n° 1, visibility): the gesture « Reprendre le nouvel historique » no longer drops in silence a file whose path the synchronisation refuses (`~digit`, `.git`): it stops, names the path and puts `data/` back as it was.
 - Security (audit of the launcher, n° 1, twin rule): the path of a file in conflict that the data synchronisation writes (`data_path` in `tools/data_sync.py`) now refuses a short 8.3 name (`GIT~1`) and a `.git` component in any case, as the batch of the launcher does.
 - Case K2541 reads the write prefixes that the modules and the frame declare and fails when one is refused by the closed list of folders of `POST /__setup/batch` (`BATCH_ROOTS`), so a new document folder cannot be forgotten there.
 - Security (audit of the launcher, n° 1): `POST /__setup/batch` no longer lets a paired device write or delete in the excluded folders of `data/` (`Local/…`, `Weather/…`, `_CONFLITS/…`) by changing the case of the path or using a short 8.3 name (`GIT~1`), and writes only in the document folders of the frame.

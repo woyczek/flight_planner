@@ -5422,3 +5422,99 @@ def k2542(c):
                 'utilisateurs/ABC.json', 'pilot/ABC/a~b.json', 'registry/fr_immat.json', '.gitignore', 'proc/local/x.json']
         c.eq({p: DS.data_path(data, p) for p in bad if DS.data_path(data, p)}, {}, 'a short 8.3 name, a `.git` component in any case and the paths refused before are refused', what='refused')
         c.eq([p for p in good if DS.data_path(data, p) != os.path.join(data, *p.split('/'))], [], 'the paths of the data repository are accepted as before', what='accepted')
+
+
+@case('K2543', 'Security audit of tools/launch.py, n° 1, the twin rule of tools/data_sync.py, case (a): a file in conflict whose path `data_path` refuses (`~digit`, `.git`) is NEVER skipped in silence — the pass ends in failure, its message names the path, the merge is cancelled and the file of the workstation is untouched (a fake remote repository, no network)',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, condition on 1ab9fa1d65: « le refus d\'un chemin doit rester VISIBLE : un fichier refusé figure dans la note ou le rapport de synchro, jamais ignoré en silence »; resolve() raises, run() turns it into the message of the pass')
+def k2543(c):
+    import importlib
+    import shutil
+    sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-refused-'))
+
+    def g(cwd, *a):
+        r = subprocess.run(['git', '-C', str(cwd), *a], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return r.returncode, (r.stdout + r.stderr).strip()
+
+    def put(root, rel, obj):
+        p = Path(root, *rel.split('/'))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj), encoding='utf-8')
+    try:
+        bare, a, b = (tmp / x for x in ('remote.git', 'A', 'B'))
+        g(tmp, 'init', '-q', '--bare', '-b', 'main', str(bare))
+        g(tmp, 'clone', '-q', str(bare), str(a))
+        rel = 'cr/ABC/x~1.json'
+        put(a, rel, {'updated_at': '2026-10-29T10:00:00Z', 'v': 0})
+        for d in (a,):
+            g(d, 'config', 'user.name', 'essai')
+            g(d, 'config', 'user.email', 'essai@example.invalid')
+        c.ok(DS.run(str(a), 'AAA')['ok'], '', 'the first pass of A sends the file')
+        g(tmp, 'clone', '-q', str(bare), str(b))
+        g(b, 'config', 'user.name', 'essai')
+        g(b, 'config', 'user.email', 'essai@example.invalid')
+        put(a, rel, {'updated_at': '2026-10-29T11:00:00Z', 'v': 'A'})
+        put(b, rel, {'updated_at': '2026-10-29T12:00:00Z', 'v': 'B'})
+        c.ok(DS.run(str(a), 'AAA')['ok'], '', 'A sends its version')
+        mine = Path(b, *rel.split('/')).read_text(encoding='utf-8')
+        r = DS.run(str(b), 'BBB')
+        c.ok(not r['ok'] and 'x~1.json' in r['message'] and 'refusé' in r['message'], json.dumps(r, ensure_ascii=False)[:300], 'the pass fails and its message names the refused path')
+        c.ok(not Path(b, '.git', 'MERGE_HEAD').exists() and not DS.unmerged(str(b)), '', 'the merge is cancelled: nothing pending')
+        c.eq(Path(b, *rel.split('/')).read_text(encoding='utf-8') != '' and json.loads(Path(b, *rel.split('/')).read_text(encoding='utf-8'))['v'], 'B', 'the file of the workstation is as it was', what='file')
+        try:
+            DS.resolve(str(b), 'GIT~1/x.json')
+            said = ''
+        except RuntimeError as e:
+            said = str(e)
+        c.ok('refusé' in said and 'GIT~1/x.json' in said, said, 'resolve() on `GIT~1/x.json` raises, naming the path, and writes nothing')
+        c.ok('GIT~1' not in os.listdir(b), '', 'nothing written under GIT~1 (the name itself: Windows reads GIT~1 as .git)')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2544', 'Security audit of tools/launch.py, n° 1, case (b): the gesture « Reprendre le nouvel historique » no longer drops in silence a file outside the pool whose path `data_path` refuses (`outils/PROGRA~1/y.txt`): the gesture stops, says « Reprise interrompue » with the path, and data/ is put back as it was',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, condition on 1ab9fa1d65: the copy back of the kept files (rewritten_resume) skipped a refused path without a word; it ends the gesture as resolve() ends the pass')
+def k2544(c):
+    import importlib
+    import shutil
+    sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-refused-resume-'))
+
+    def g(cwd, *a):
+        r = subprocess.run(['git', '-C', str(cwd), *a], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return r.returncode, (r.stdout + r.stderr).strip()
+
+    def put(repo, rel, text):
+        f = repo / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding='utf-8')
+    try:
+        bare, a, b = tmp / 'remote.git', tmp / 'a', tmp / 'b'
+        g(tmp, 'init', '-q', '--bare', '-b', 'main', str(bare))
+        g(tmp, 'clone', '-q', str(bare), str(a))
+        for k, val in (('user.name', 'essai'), ('user.email', 'essai@example.invalid')):
+            g(a, 'config', k, val)
+        put(a, 'cr/ABC/a.json', '{"v": 1}\n')
+        g(a, 'add', '-A')
+        g(a, 'commit', '-qm', 'one')
+        g(a, 'push', '-q', '-u', 'origin', 'main')
+        g(tmp, 'clone', '-q', str(bare), str(b))
+        for k, val in (('user.name', 'pilote'), ('user.email', 'pilote@example.invalid')):
+            g(b, 'config', k, val)
+        put(b, 'outils/PROGRA~1/y.txt', 'mon fichier\n')
+        put(b, 'outils/ok.txt', 'un autre\n')
+        g(b, 'add', '-A')
+        g(b, 'commit', '-qm', 'local change outside the pool')
+        g(a, 'checkout', '-q', '--orphan', 'new')
+        g(a, 'commit', '-qm', 'rewritten')
+        g(a, 'push', '-q', '-f', 'origin', 'new:main')
+        before = g(b, 'rev-parse', 'HEAD')[1]
+        r = DS.rewritten_resume(str(b), 'ABC')
+        c.ok(not r.get('ok') and 'PROGRA~1' in r.get('message', '') and 'refusé' in r['message'], json.dumps(r, ensure_ascii=False)[:300], 'the gesture stops and says which path is refused')
+        c.eq(g(b, 'rev-parse', 'HEAD')[1], before, 'data/ is put back as it was (the same commit)', what='head')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

@@ -1187,7 +1187,9 @@ def rewritten_resume(data, author, name=''):
         # fichiers hors du pool commités par ce poste depuis l'état commun : recopiés tels quels (octets), jamais commités
         for p in res['kept']:
             full = data_path(data, p)
-            raw = _at(data, ref, p, env) if full else None
+            if not full:  # jamais écarté en silence : la reprise s'arrête (data/ remis comme avant) et dit le chemin, comme resolve()
+                raise RuntimeError(f'chemin refusé : {p[:200]}')
+            raw = _at(data, ref, p, env)
             if raw is not None:
                 os.makedirs(os.path.dirname(full), exist_ok=True)
                 with open(full, 'wb') as f:
