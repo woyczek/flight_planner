@@ -335,11 +335,12 @@ def hidden(parts):
 # là où elle est écrite (@route), jamais dans une liste à part.
 ROUTES = {}
 ROUTE_PATHS, ROUTE_BODY = set(), {}      # ROUTE_BODY : { chemin : taille maximale du corps } des routes qui en déclarent une
+ROUTE_OBJ = set()      # les chemins POST déclarés `obj` : leur corps JSON doit être un objet, refusé (400) par do_POST sinon, avant le gestionnaire
 ROUTE_UNPAIRED = set()      # les (méthode, chemin) EXACTS déclarés `unpaired` par @route : les deux portes les lisent ici, nulle part ailleurs
 STREAM_POSTS = {'/__setup/base/upload'}      # routes POST dont le gestionnaire lit le corps lui-même (en flux) : do_POST ne le lit pas d'avance
 
 
-def route(method, *paths, public='poste', relay=False, body=None, unpaired=False):
+def route(method, *paths, public='poste', relay=False, body=None, unpaired=False, obj=False):
     """Inscrit une méthode du serveur pour ces chemins ; public : 'lan' ou 'poste' ; relay : ouverte au relais ; unpaired : le POST exact
     répond même à un appareil non appairé (ROUTE_UNPAIRED, lue par les deux portes : « cet appareil s'oublie », tools/device_forget.py)."""
     assert public in ('lan', 'poste'), public
@@ -351,9 +352,18 @@ def route(method, *paths, public='poste', relay=False, body=None, unpaired=False
             assert (method, p) not in ROUTES, (method, p)
             ROUTES[(method, p)] = (fn.__name__, public, bool(relay))
             if unpaired: ROUTE_UNPAIRED.add((method, p))
+            if obj: ROUTE_OBJ.add(p)
             ROUTE_PATHS.add(p); ROUTE_BODY.update({p: body} if body else {})
         return fn
     return deco
+
+
+def _is_obj(body):
+    """Le corps est-il un objet JSON (ou vide, ou illisible : le gestionnaire le dit lui-même) ? Faux pour `[]`, `null`, `1`, `"x"` et un JSON trop imbriqué."""
+    try:
+        return isinstance(json.loads(body or b'{}'), dict)
+    except (ValueError, RecursionError) as e:
+        return not isinstance(e, RecursionError)
 
 
 class Setup(http.server.SimpleHTTPRequestHandler):
@@ -1041,6 +1051,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'fichier trop gros'}, 413)
         body = self.rfile.read(size) if size else b''
         if path in LNMPERF_ROUTES: return self._lnmperf(body)
+        if path in ROUTE_OBJ and not _is_obj(body):      # `[]`, `null`, `1` : refusé, rien ne s'exécute (audit n° 12)
+            return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)
         if self.command != 'POST':
             return self._json({'error': 'méthode refusée'}, 405)
         r = ROUTES.get(('POST', path))  # routes /__setup/ (table ROUTES : gestionnaire, public)
@@ -1632,7 +1644,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             f.write(body)
         return self._json({'ok': True, 'file': f'docs/technique/perf/runs/{name}.json'})
 
-    @route('POST', '/__setup/sync-remote', public='poste')
+    @route('POST', '/__setup/sync-remote', public='poste', obj=True)
     def _post_sync_remote(self, path, body):
         # dépôt git de synchronisation de data/ (premier lancement) : vérifié (git ls-remote), enregistré si demandé
         # et si c'est le dépôt actuel ou celui de la configuration (autre dépôt : dans un terminal) ; jamais
@@ -1726,7 +1738,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 index_users()
         return self._json(r)
 
-    @route('POST', '/__setup/aircraft-db', public='poste')
+    @route('POST', '/__setup/aircraft-db', public='poste', obj=True)
     def _post_aircraft_db(self, path, body):
         try:
             a = json.loads(body or b'{}')
@@ -1734,7 +1746,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = {}
         return self._json({'started': aircraft_start(a.get('codes') or [], bool(a.get('quick'))), **AIRCRAFT, **aircraft_files()})
 
-    @route('POST', '/__setup/lan', public='poste')
+    @route('POST', '/__setup/lan', public='poste', obj=True)
     def _post_lan(self, path, body):
         # ouvrir ou fermer l'accès du réseau local, oublier les appareils appairés — ce poste seulement
         if self._lan():
@@ -1754,7 +1766,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             say(f'  Réseau local : nouveau code d’appairage : {device_access.console_code()} (10 minutes)')
         return self._json(lan_state())
 
-    @route('POST', '/__setup/vfr-import', public='poste')
+    @route('POST', '/__setup/vfr-import', public='poste', obj=True)
     def _post_vfr_import(self, path, body):
         # compilation VFR (vfr-compiled.json choisi sur la page) : { apply, author, compiled } ; contrôle strict,
         # plan rendu sans rien écrire (apply faux), puis écriture de sia/vfr/, commit et synchronisation
@@ -1768,7 +1780,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             fault = _fault(e, 'vfr_publish')
             return self._json({'ok': False, 'errors': [fault['message']], 'code': fault['code'], 'summary': {}})
 
-    @route('POST', '/__setup/aircraft-publish', public='poste')
+    @route('POST', '/__setup/aircraft-publish', public='poste', obj=True)
     def _post_aircraft_publish(self, path, body):
         try:
             a = json.loads(body or b'{}')
@@ -1779,7 +1791,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         except (OSError, RuntimeError) as e:
             return self._json({'ok': False, 'remove': [], 'copy': [], **_fault(e, 'aircraft_publish')})
 
-    @route('POST', '/__setup/defa-site', public='poste')
+    @route('POST', '/__setup/defa-site', public='poste', obj=True)
     def _post_defa_site(self, path, body):
         # flotte et journal DEFA depuis le site : { refresh, auto, force } (une fois par jour en auto) ou
         # { auto_enabled } (réglage de Paramètres › Maintenance)
@@ -1792,7 +1804,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         pages = a.get('pages') if isinstance(a.get('pages'), dict) else None
         return self._json(defa_refresh(force=bool(a.get('force')), auto=bool(a.get('auto')), pages=pages))
 
-    @route('POST', '/__setup/secrets', public='poste')
+    @route('POST', '/__setup/secrets', public='poste', obj=True)
     def _post_secrets(self, path, body):
         try:
             a = json.loads(body or b'{}')
@@ -1800,7 +1812,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
         return self._json(secrets_save(a))
 
-    @route('POST', '/__setup/relax', public='poste')
+    @route('POST', '/__setup/relax', public='poste', obj=True)
     def _post_relax(self, path, body):
         # débrayage de l'ouverture depuis un autre site ou une extension : activé après confirmation dans la fenêtre du
         # lanceur, jusqu'à sa fermeture ; rétabli sans confirmation
@@ -1810,7 +1822,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = {}
         return self._json(relax_set(bool(a.get('on'))))
 
-    @route('POST', '/__setup/site-allow', '/__setup/site-remove', public='poste')
+    @route('POST', '/__setup/site-allow', '/__setup/site-remove', public='poste', obj=True)
     def _post_site_allow(self, path, body):
         # site ajouté à la CSP (connect-src) : confirmé dans la fenêtre du lanceur, qu'aucune page ne peut voir ni
         # valider ; retiré : sans confirmation (la liste ne fait que rétrécir)
@@ -1964,7 +1976,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         v = regen().put(a.get('job'), a.get('token'), a.get('zone'), a.get('files'))
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
-    @route('POST', '/__setup/aero-fetch', public='poste')
+    @route('POST', '/__setup/aero-fetch', public='poste', obj=True)
     def _post_aero_fetch(self, path, body):
         # données aéronautiques d'autres pays (tools/aero_fetch.py) : téléchargées dans data/sia/<source>/
         try:
@@ -1985,7 +1997,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 index_users()
         return self._json({'ok': ok, 'message': log})
 
-    @route('POST', '/__setup/clone', public='poste')
+    @route('POST', '/__setup/clone', public='poste', obj=True)
     def _post_clone(self, path, body):
         try:
             a = json.loads(body or b'{}')
@@ -1996,7 +2008,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             mark_instance()
         return self._json({'ok': ok, 'message': log})
 
-    @route('POST', '/__setup/adopt', public='poste')
+    @route('POST', '/__setup/adopt', public='poste', obj=True)
     def _post_adopt(self, path, body):
         # data/ déjà là sans être un dépôt (exemples, archive, données saisies) devenu un clone du dépôt des données,
         # fiches du poste reprises par les règles de la synchronisation, rien d'envoyé (tools/data_sync.adopt) ;

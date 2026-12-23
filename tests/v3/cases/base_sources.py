@@ -6163,3 +6163,46 @@ def k2559(c):
         c.eq((ok[0], ok[2]), ('ok', 'ABC'), 'the right code of eight ASCII digits is still accepted', what='right code')
     finally:
         D.state, D.devices, D._save = saved
+
+
+OBJECT_POSTS = ('adopt', 'aero-fetch', 'aircraft-db', 'aircraft-publish', 'clone', 'defa-site', 'lan', 'relax', 'secrets', 'site-allow', 'site-remove', 'sync-remote', 'vfr-import')
+
+
+@case('K2580', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 12): a JSON body that is not an object (`[]`, `null`, `1`, `"x"`) on the 13 routes of the workstation that read an object is refused 400 `{ ok: false, code: \'invalid\', message }` by do_POST — no exception out of the handler, nothing executed, the tree of files unchanged',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, item 12, rechecked: `[]` gave an AttributeError on 13 paths of the workstation (adopt, aero-fetch, aircraft-db, aircraft-publish, clone, defa-site, lan, relax, secrets, site-allow, site-remove, sync-remote, vfr-import); the ergonomist put it before the tag: a body that is not an object is refused (400, code `invalid`), never turned into `{}` in silence')
+def k2578(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    saved = L.DATA
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
+            got = {}
+            for name in OBJECT_POSTS:
+                for body in (b'[]', b'null', b'1', b'"x"', b'[' * 60000):      # the last: nested so deep that json.loads raises RecursionError
+                    try:
+                        st, out = _caps_request(L, 'POST', f'/__setup/{name}', body)
+                    except Exception as e:      # an exception out of the handler: the defect of the audit
+                        st, out = e.__class__.__name__, None
+                    if (st, out) != (400, {'ok': False, 'code': 'invalid', 'message': L.FAULTS['invalid']}):
+                        got[f'{name} {body.decode()[:6]}'] = (st, out)
+            c.eq(got, {}, 'every body that is not an object is refused 400 with the code `invalid` and the constant sentence, on the 13 routes', what='refused')
+            c.eq(sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), before, 'nothing was written: the tree of files is the same', what='tree')
+        # the rest is as it was: an object, an empty body and a text that is not JSON still reach the handler (the refusal is for a JSON body that is not an object only)
+        reached = []
+        kept = (L.relax_set, L.site_remove, L.secrets_save)
+        try:
+            L.relax_set = lambda on: (reached.append(('relax', on)) or {'ok': True})
+            L.site_remove = lambda url: (reached.append(('site-remove', url)) or {'ok': True})
+            L.secrets_save = lambda a: (reached.append(('secrets', sorted(a))) or {'ok': True})
+            got = [_caps_request(L, 'POST', '/__setup/relax', b'{"on": true}')[0], _caps_request(L, 'POST', '/__setup/relax', b'')[0],
+                   _caps_request(L, 'POST', '/__setup/site-remove', b'{"url": "https://example.org/"}')[0], _caps_request(L, 'POST', '/__setup/site-remove', b'not json')[0],
+                   _caps_request(L, 'POST', '/__setup/secrets', b'{"scope": "app"}')[0]]
+        finally:
+            L.relax_set, L.site_remove, L.secrets_save = kept
+        c.eq((got, reached), ([200, 200, 200, 200, 200], [('relax', True), ('relax', False), ('site-remove', 'https://example.org/'), ('site-remove', ''), ('secrets', ['scope'])]),
+             'an object, an empty body and a text that is not JSON reach their handlers exactly as before', what='unchanged')
+    finally:
+        L.DATA = saved
