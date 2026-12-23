@@ -107,6 +107,13 @@ GAINS = (
                'magnetic heading on the Map (declination; not there today)',
                'magnetischer Kurs auf der Karte (Missweisung; heute nicht vorhanden)',
                'rumbo magnético en el Mapa (declinación; hoy ausente)']},
+    # 23 déc. 2026 (l'ergonome) : la nature d'un terrain d'openAIP (fermé, ULM, planeur, hydro, piste, altiport), lue de la couche des terrains ; le SIA n'en donne aucune et fait autorité pour les terrains qu'il publie. Une RELECTURE : le lecteur relit les fichiers déjà sur le poste, aucune demande aux sites d'origine (K2802)
+    {'id': 'v38-openaip-nature', 'since': 38, 'kind': 'absent', 'sources': ('openaip',),
+     'files': {'openaip': (r'^openaip/[a-z]{2}_apt',)},      # la couche des terrains (ni celle des espaces ni le SIA : K2803)
+     'label': ['les terrains fermés ne sont plus proposés ; les plates-formes ULM, les terrains de planeurs et les altiports sont reconnus',
+               'closed aerodromes are no longer offered; microlight sites, glider fields and altiports are recognised',
+               'geschlossene Flugplätze werden nicht mehr angeboten; Ultraleichtplätze, Segelfluggelände und Bergflugplätze (Altiports) werden erkannt',
+               'los aeródromos cerrados ya no se proponen; las plataformas ULM, los campos de planeadores y los altipuertos se reconocen']},
     # hors version : une pièce que le code attend, dont la présence est un fichier de la SOURCE qui porte une clé (`piece: {key}`) : la portée (le pays) se lit du PROFIL de la source, jamais d'une liste recopiée ici (SOG-0777)
     {'id': 'ie-airway-direction', 'piece': {'key': 'directionAudit'}, 'source': 'airnav', 'kind': 'absent',
      'label': ['sens des voies (absent aujourd’hui)',

@@ -4119,7 +4119,7 @@ def k522(c):
         c.eq([x['code'] for x in z['dk']['reasons']], ['parser-old'], '`parser-old` stays for the format the page no longer reads', what='parser-old')
         c.eq((ids('fr', 'redo'), ids('fr', 'update')), (['v29-fr-usual-names', 'v33-fr-volume-limits', 'v37-magnetic-declination'], ['fr-levels-table']), 'France read by 28: the usual names, the limits and hours of its FIR, UIR and free-route areas and the magnetic declination (a relecture), and the levels table never read (an update)', what='fr')
         c.eq((ids('gb', 'redo'), ids('gb', 'update'), ids('gb', 'waitsTick')), ([], [], ['v31-gb-uir-fra']), 'the United Kingdom read by 30, its only file being NATS (the personal licence) and the box not ticked: the London UIR is not a relecture, it waits for the tick', what='gb')
-        c.eq((ids('it', 'redo'), ids('it', 'update')), (['v37-magnetic-declination'], []), 'Italy, built on the airport layer of openAIP by 30: only the magnetic declination of that layer (version 37), nothing else', what='it')
+        c.eq((ids('it', 'redo'), ids('it', 'update')), (['v37-magnetic-declination', 'v38-openaip-nature'], []), 'Italy, built on the airport layer of openAIP by 30: only what that layer brings, the magnetic declination (version 37) and the nature of the aerodromes (version 38), nothing else', what='it')
         # 4 Dec 2026, reader 36: the same airspace file now also brings the class A to E areas published without a type; a relecture, no download (the line is scoped like that of 29)
         c.eq((ids('se', 'redo'), ids('se', 'update')), (['v29-openaip-hours', 'v36-openaip-untyped'], []), 'by source: the openAIP airspaces on the workstation, read by 28: the hours of the areas, and the areas of class A to E published without a type', what='se')
         c.eq((ids('no', 'redo'), ids('no', 'update')), ([], []), 'no gain for a country the scope does not reach', what='no')
@@ -10015,3 +10015,142 @@ def k2668(c):
             line = text[:m.start()].count('\n') + 1
             callers.append((f.name, text.splitlines()[line - 1].strip()[:60]))
     c.eq(sorted(callers), [('launch.py', 'def vatsim_bookings():'), ('launch.py', 'return self._json(vatsim_bookings())')], 'the only call of vatsim_bookings in tools/ is the route (nothing calls it by itself: no read without a gesture)', what='callers')
+
+
+@case('K2801', 'The SIA is the authority on the nature of an aerodrome (the ergonomist, 23 Dec 2026, « sources officielles d\'abord »): through the real `AeroSources.merge`, an openAIP aerodrome of nature `ferme` whose ICAO code the SIA already publishes is dropped whole and lends its nature to no SIA aerodrome — the SIA record is kept as it is, without `nature` — while an openAIP aerodrome the SIA does not publish keeps its nature (a closed one, a microlight one, one without a code)',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 23 Dec 2026 (arbitration of BUGS): « le SIA fait autorité : un terrain que le SIA publie n\'hérite d\'aucune nature d\'openAIP, fermé compris » (rule « sources officielles d\'abord »); written in the head comment of `AeroSources.merge`, locked here so that nobody « corrects » the merge. In Node on the real files (invented aerodromes LFXA, XXTB, XXTC, no network): skipped when Node is not here.')
+def k2801(c):
+    from cases.aerodb import _magvar_run
+    out = _magvar_run(c, r"""
+const W = load(['shared/carto/aero_zones_geo.js', 'shared/aero_zones.js', 'shared/carto/aero_symbols.js', 'shared/aero_sources.js']);
+const feat = (icao, name, type, at) => ({ type: 'Feature', properties: { _id: (icao || name).toLowerCase(), ...(icao ? { icaoCode: icao } : {}), name, type, trafficType: 0, private: false, elevation: { value: 100, unit: 0 } }, geometry: { type: 'Point', coordinates: at } });
+const fc = { type: 'FeatureCollection', features: [feat('LFXA', 'OPENAIP NAME OF A', 8, [7.5, 46.5]), feat('XXTB', 'INVENTED B', 8, [8.5, 46.5]), feat('XXTC', 'INVENTED C', 6, [9.5, 46.5]), feat('', 'NO CODE D', 1, [10.5, 46.5])] };
+const sia = { airspaces: [], aero: { aerodromes: [{ id: 'LFXA', icao: 'LFXA', name: 'SIA NAME OF A', type: 'AD', lat: 46.5, lon: 7.5, elev: 100 }], navaids: [], points: [], vrp: [], airways: [], obstacles: [] } };
+const before = JSON.stringify(sia.aero.aerodromes[0]);
+const part = W.AeroSources.geojson(fc, 'xx_apt.geojson');
+const read = part.aero.aerodromes.map(a => [a.icao || a.name, a.nature || null]);
+const base = W.AeroSources.merge(sia, part, { src: 'openaip' });
+const out = Object.fromEntries(base.aero.aerodromes.map(a => [a.icao || a.name, { name: a.name, nature: 'nature' in a ? a.nature : '(absent)' }]));
+console.log(JSON.stringify({ read, out, kept: JSON.stringify(base.aero.aerodromes[0]) === before, count: base.aero.aerodromes.length }));
+""")
+    if out is None:
+        return
+    c.eq(sorted(map(tuple, out.get('read', []))), [('LFXA', 'ferme'), ('NO CODE D', 'planeur'), ('XXTB', 'ferme'), ('XXTC', 'ulm')], 'the reader gives LFXA its nature (closed) before the merge: the merge is what keeps it from the SIA record', what='openAIP side')
+    c.eq(out.get('out', {}).get('LFXA'), {'name': 'SIA NAME OF A', 'nature': '(absent)'}, 'the SIA aerodrome whose code openAIP also publishes as closed: the SIA record, its name, NO nature (the SIA is the authority)', what='SIA kept')
+    c.eq((out.get('kept'), out.get('count')), (True, 4), 'the SIA record is byte for byte what it was, and the three other aerodromes of openAIP are added', what='untouched')
+    c.eq({k: out.get('out', {}).get(k, {}).get('nature') for k in ('XXTB', 'XXTC', 'NO CODE D')}, {'XXTB': 'ferme', 'XXTC': 'ulm', 'NO CODE D': 'planeur'},
+         'an openAIP aerodrome the SIA does not publish keeps its nature: closed, microlight, and one without an ICAO code', what='openAIP kept')
+
+
+class _Upstream:
+    """Every way this process has to reach a site, counted and refused: the opener of `regen_jobs`, `urllib.request.OpenerDirector.open`, `http.client.HTTPConnection.connect`, `socket.create_connection`, `socket.getaddrinfo`, `socket.socket.connect`
+    (an address that is not the loopback); and the processes it starts, listed. `calls`: what was tried; `argv`: the command lines."""
+    LOOP = ('127.0.0.1', 'localhost', '::1', '')
+
+    def __init__(self):
+        self.calls, self.argv, self.undo = [], [], []
+
+    def _swap(self, owner, name, new):
+        self.undo.append((owner, name, getattr(owner, name)))
+        setattr(owner, name, new)
+
+    def __enter__(self):
+        import http.client
+        import socket
+        import urllib.parse
+        import urllib.request
+        RJ = importlib.import_module('regen_jobs')
+        seen = self
+
+        def watch(kind, orig, pick):
+            def wrapper(*a, **k):
+                host = str(pick(*a, **k))
+                if host not in seen.LOOP:
+                    seen.calls.append((kind, host))
+                    raise OSError('refused by the case: no request to a site')
+                return orig(*a, **k)
+            return wrapper
+        self._swap(socket, 'create_connection', watch('create_connection', socket.create_connection, lambda address, *a, **k: address[0]))
+        self._swap(socket, 'getaddrinfo', watch('getaddrinfo', socket.getaddrinfo, lambda host, *a, **k: host or ''))
+        self._swap(socket.socket, 'connect', watch('connect', socket.socket.connect, lambda s, address: address[0] if isinstance(address, tuple) else address))
+        self._swap(http.client.HTTPConnection, 'connect', watch('http.connect', http.client.HTTPConnection.connect, lambda s: s.host))
+        self._swap(urllib.request.OpenerDirector, 'open', watch('opener', urllib.request.OpenerDirector.open, lambda s, url, *a, **k: urllib.parse.urlsplit(getattr(url, 'full_url', url)).hostname or ''))
+
+        class Closed:
+            def open(self, *a, **k):
+                seen.calls.append(('regen_jobs._OPENER', ''))
+                raise OSError('refused by the case: no request to a site')
+        self._swap(RJ, '_OPENER', Closed())
+        orig_init = subprocess.Popen.__init__
+
+        def init(p, args, *a, **k):
+            seen.argv.append([str(x) for x in (args if isinstance(args, (list, tuple)) else [args])])
+            return orig_init(p, args, *a, **k)
+        self._swap(subprocess.Popen, '__init__', init)
+        return self
+
+    def __exit__(self, *exc):
+        for owner, name, old in reversed(self.undo):
+            setattr(owner, name, old)
+        return False
+
+
+@case('K2802', 'Rebuilding a zone from the reader 37 to the reader 38 asks NO site (the user: « Cette donnée est très chère. on limite au maximum les impacts sur les serveurs upstream. Bloquant. »): `base/status` offers the relecture of the zone built by 37 (the line of 38); the REAL `base/build` job it leads to runs with every opener of the process replaced and counted (and the sockets, the name lookups, the processes listed): zero request, the only files read are those already under data/sia, git is asked nothing but local verbs; the page builds from those files with a counted `fetch` — the only address it asks is the application\'s own (the cities of the application) — and writes the nature and the version of the reader',
+      'K', static=True, tags=('aerodb', 'launcher'),
+      rule='the user, 23 Dec 2026, through the ergonomist: the bump to 38 is conditioned by a rebuild that reads what the station already holds and asks the sites of origin NOTHING (blocking). Python side: the verb `base/build` (tools/regen/base.py) with the fake browser of the D5 cases (the browser itself has a dead proxy and no name resolution, K42); page side: `SiaBase.buildZones` in Node on an invented openAIP layer with a `fetch` that counts and serves only the cities file of the application. A control first: the same trap sees a call that goes out.')
+def k2802(c):
+    from cases.aerodb import _D5Run, _d5_lines, _d5_modules, _d5_scene, _magvar_run
+    RJ, B, fn, check = _d5_modules()
+    AC = importlib.import_module('aero_cycles')
+    SB = importlib.import_module('regen.base_state')
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check_s = RJ.REGISTRY[('base', 'status')]
+    cur = AC.airac_start()
+    with _Upstream() as net:      # the control: a request to a site is seen, and refused
+        try:
+            RJ.download('https://upstream.example/file.zip')
+        except OSError:
+            pass
+        c.eq([k for k, _h in net.calls], ['regen_jobs._OPENER'], 'control: the trap sees a call of the opener of the jobs (it would see the others too)', what='control')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, fake = _d5_scene(td, ticked=True)
+        _built_with_record(data, ST, BA, SB, cur, 'ch', 37, [])      # Switzerland, built by the reader 37 on the airport layer of openAIP that the scene holds
+        with _Upstream() as net:
+            z = status(RJ.Job('base', 'status', {}), check_s({'zones': ['ch'], 'personal': []}), {'data': str(data), 'downloads': lambda: []})['zones']['ch']
+            offered = [g['id'] for g in z['gains']['redo']]
+            run = _D5Run(RJ, data, fake, {'zones': ['ch'], 'personal': []})
+            view = run.wait(180)
+        c.eq((z['state'], z['parserVersion'], offered), ('up-to-date', 37, ['v38-openaip-nature']), 'the zone built by 37 is up to date and is offered the relecture of the version 38 (the page runs `base/build` and nothing else for it: zones.js `reread`)', what='offered')
+        c.eq((view['result']['ok'], view['result']['built'], view['result']['instances']), (True, ['ch'], 1), 'the real job builds the zone with one instance', what='built')
+        c.eq(net.calls, [], 'zero request: not one opener of the process, not one socket to an address that is not the loopback, not one name looked up, during the status and the whole job', what='no request')
+        goes = {x for a in net.argv for x in a if x in ('fetch', 'pull', 'push', 'clone', 'ls-remote', 'submodule')} | {a[i + 1] for a in net.argv for i, x in enumerate(a[:-1]) if x == 'remote' and a[i + 1] in ('update', 'prune', 'show')}
+        c.eq(goes, set(), 'git is asked no verb that goes to a remote (fetch, pull, push, clone, ls-remote, submodule, remote update / prune / show): `remote get-url` only reads the local configuration', what='git')
+        sites = [x for a in net.argv for x in a if '://' in x and not x.startswith('http://127.0.0.1:')]
+        c.eq((sites, any('#job=' in x for a in net.argv for x in a)), ([], True), 'the processes the job starts carry no address but the launcher\'s own: the browser is given the page of the launcher and the job', what='processes')
+        offer = json.loads(_d5_lines(fake, 'claim.json')[0])
+        local = sorted(B.list_inputs(str(data)))
+        c.eq((sorted(offer['inputs']), any('://' in x for x in offer['inputs']), 'openaip/ch_apt.geojson' in offer['inputs']), (local, False, True),
+             'the files the page may read are exactly those under data/sia (data/local/sources/sia for the raw files of the SIA): names of files the station holds, never an address', what='inputs')
+    # the page side: the build of the zone from its files, with a `fetch` that counts
+    out = _magvar_run(c, r"""
+const urls = [];
+const asset = async (u) => { urls.push(String(u)); const m = /\/shared\/carto\/([^?]+)/.exec(String(u)); return m && fs.existsSync('shared/carto/' + m[1]) ? new Response(fs.readFileSync('shared/carto/' + m[1])) : new Response('', { status: 404 }); };
+const MC = class { constructor() { const me = this; this.port1 = {}; this.port2 = { postMessage() { setTimeout(() => me.port1.onmessage && me.port1.onmessage(), 0); } }; } };
+const W = load(['shared/carto/aero_zones_geo.js', 'shared/aero_zones.js', 'shared/carto/aero_symbols.js', 'shared/aero_sources.js', 'shared/sia_base.js'], { fetch: asset, MessageChannel: MC, File, Blob, Response, AbortSignal, DOMException, TextEncoder, ReadableStream });
+const feat = (icao, name, type, at) => ({ type: 'Feature', properties: { _id: icao.toLowerCase(), icaoCode: icao, name, type, trafficType: 0, private: false, elevation: { value: 100, unit: 0 } }, geometry: { type: 'Point', coordinates: at } });
+const fc = { type: 'FeatureCollection', features: [feat('LSXA', 'INVENTED A', 8, [7.5, 46.5]), feat('LSXB', 'INVENTED B', 6, [8.5, 46.5]), feat('LSXC', 'INVENTED C', 0, [9.5, 46.5])] };
+const file = Object.assign(new File([JSON.stringify(fc)], 'ch_apt.geojson'), { __rel: 'openaip/ch_apt.geojson' });
+(async () => {
+  const got = {};
+  await W.SiaBase.buildZones([], { zones: ['ch'], cycle: '2026-10-29', extra: { openaip: [file] }, personal: [], onZone: async (zone, texts) => { got.nature = Object.fromEntries(JSON.parse(texts['aerodromes.json']).data.map(a => [a.icao, 'nature' in a ? a.nature : '(absent)'])); got.version = JSON.parse(texts['meta.json']).parserVersion; got.files = Object.keys(texts).length; } });
+  console.log(JSON.stringify({ urls, ...got }));
+})().catch(e => console.log(JSON.stringify({ error: String(e && e.stack || e).slice(0, 300) })));
+""")
+    if out is None:
+        return
+    c.eq(out.get('error'), None, 'the page builds the zone from the files it was given', what='page ran')
+    c.eq(out.get('urls'), ['http://127.0.0.1/shared/carto/villes_geonames.csv'], 'the page asked ONE address, the cities file that the application carries (same origin as the page): no other `fetch`, none to a site', what='page fetch')
+    c.eq(out.get('nature'), {'LSXA': 'ferme', 'LSXB': 'ulm', 'LSXC': '(absent)'}, 'the zone rebuilt carries the nature (closed, microlight; none for an ordinary one)', what='page nature')
+    c.ok((out.get('version') or 0) >= 38 and out.get('files', 0) >= 13, str(out.get('version')), 'the zone is written by the reader 38 or later: the version is in its meta, with its thirteen files')

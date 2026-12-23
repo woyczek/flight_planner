@@ -1698,7 +1698,8 @@
    *  `opts` : { src (id de la source de `part`, « sia » par défaut), zoneOf (la zone d'un segment), log (reçoit `airways` : { added, same, conflicts, dropped }) } ;
    *  les MTR sont toujours ajoutées, les voies s'unissent (mergeAirways), obstacles ajoutés sans contrôle. Points de report VFR d'une autre source
    *  (openAIP : id = nom = code) : écartés quand la liste a déjà le même point sous son identifiant préfixé du SIA (même code
-   *  nu à moins de 0,5 NM) — le SIA, lu en premier, garde son identifiant, sa description et sa position à 6 décimales. */
+   *  nu à moins de 0,5 NM) — le SIA, lu en premier, garde son identifiant, sa description et sa position à 6 décimales.
+   *  Authority of the SIA (23 Dec 2026): an openAIP aerodrome whose ICAO code the SIA already publishes is dropped whole, so a SIA aerodrome never inherits a `nature` from openAIP, `ferme` included (case K2801). */
   function merge(base, part, opts = {}) {
     base.airspaces ||= [];
     const seenZ = new Set(base.airspaces.map(nameKey)),

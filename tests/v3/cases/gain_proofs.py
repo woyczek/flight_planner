@@ -9,6 +9,7 @@ Rules covered
   * K1305 to K1309 the scope (SOG-0791): each of the five lines once scoped by country is offered with a file of its source and not on openAIP alone;
   * K1283 to K1292 the proofs, one by line (the two lines of version 34 in K1290, the two first pieces of Ireland in K1291), K1320 for version 36, and K1391 for the third piece of Ireland (the ENR 4.1);
   * K1693 the line of version 37 (the magnetic declination): the SIA and the airport layer of openAIP bring the grid `magvar`, and the line is offered with the AIXM file or the airport layer, built before 37;
+  * K2803 the line of version 38 (the nature of the aerodromes of openAIP): its words in four languages, offered with the airport layer of openAIP built before 38, only offered (the status runs nothing);
   * K1321 the merge of the openAIP areas published without a kind (version 36): never a double of a named controlled airspace, never a tier lost;
   * K1325 the line of version 36 names the layer of the class E areas and the Map as the Map writes them, in the four languages, and holds only while the Map
     files an area without a type of class A to D with the TMA / CTR and one of class E in « Autres espaces ».
@@ -743,6 +744,55 @@ console.log(JSON.stringify({ sia: written(W.SiaAero.parseAixm(xml).aerodromes), 
          'offered with the AIXM file of the SIA or the airport layer of openAIP, built before 37: not with the usual-names file of the SIA alone, not with the airspace layer, not once rebuilt', what='scope')
 
 
+# ---------------------------------------------------------------- version 38 (the nature of the aerodromes of openAIP, 23 Dec 2026)
+_NATURE_WORDS = ['les terrains fermés ne sont plus proposés ; les plates-formes ULM, les terrains de planeurs et les altiports sont reconnus',
+                 'closed aerodromes are no longer offered; microlight sites, glider fields and altiports are recognised',
+                 'geschlossene Flugplätze werden nicht mehr angeboten; Ultraleichtplätze, Segelfluggelände und Bergflugplätze (Altiports) werden erkannt',
+                 'los aeródromos cerrados ya no se proponen; las plataformas ULM, los campos de planeadores y los altipuertos se reconocen']
+
+
+@case('K2803', 'Gain proved and offered (v38, openAIP): the nature of the aerodromes (closed, microlight, glider, altiport…) is written by the reader 38 from the airport layer of openAIP; the line says it in the four languages (the words of the decision), is offered to a country built before 38 that holds that layer — '
+      'not to one built since, nor to one that holds the SIA or the airspace layer alone —, and is only OFFERED: `base/status` starts no job and no browser and writes nothing; the gesture of the pilot (« Relire ce pays ») is what runs the rebuild', 'K', static=True, tags=('aerodb', 'gains'),
+      rule=RULE + '; the ergonomist, 23 Dec 2026: « Reconstruire la base : les terrains fermés ne seront plus proposés, et les plates-formes ULM, terrains de planeurs et altiports seront reconnus » — OFFERED, never done on its own; the screen of a country says it after « Une relecture apporte : » (modules/data), the table of the launcher is the only place of these sentences')
+def k2803(c):
+    _tools()
+    import importlib
+    import types
+    import base_gains as G
+    from cases.base_sources import _built_with_record, _mods
+    line = next((g for g in G.GAINS if g['id'] == 'v38-openaip-nature'), None)
+    c.eq(line and line['label'], _NATURE_WORDS, 'the line of the version 38 has its sentence in fr, en, de, es (the words of the decision, as the screen says them after « Une relecture apporte : »)', what='words')
+    # the screen composes « Une relecture apporte : {list}. » (modules/data/texts.js redoLine, countries.js gainsBlockHtml: the labels of the gains joined by « , ») : the full stop is the screen's, a label that carries one gives « .. »
+    said = [tx_row('modules/data/texts.js', 'redoLine')[i].replace('{list}', ', '.join(x['label'][i] for x in G.GAINS if x['id'] in ('v37-magnetic-declination', 'v38-openaip-nature'))) for i in range(4)]
+    c.eq(([s for s in said if '..' in s or not s.endswith('.') or s.endswith('..')], [w for w in _NATURE_WORDS if w.endswith('.')]), ([], []), 'composed by the screen after « Une relecture apporte : », the line never gives a double full stop in the four languages (one full stop, the screen\'s), and no label carries its own', what='full stop')
+    c.eq(line and (line['since'], line['kind'], line['sources'], line['files']), (38, 'absent', ('openaip',), {'openaip': (r'^openaip/[a-z]{2}_apt',)}), 'since 38, a piece that was not there, carried by openAIP and by its airport layer', what='line')
+    got = _offered('v38-openaip-nature', {'airports 37': ('ch', 37, ['openaip/ch_apt.geojson']), 'airports 36': ('ch', 36, ['openaip/ch_apt.geojson']), 'airports 38': ('ch', 38, ['openaip/ch_apt.geojson']),
+                                         'airspaces alone': ('ch', 37, ['openaip/ch_asp.geojson']), 'sia alone': ('fr', 37, ['XML_SIA_{cycle}.xml', 'AIXM4.5_all_FR_OM_{cycle}.xml']), 'nothing held': ('no', 37, [])})
+    c.eq(got, {'airports 37': _SEEN, 'airports 36': _SEEN, 'airports 38': _NOT, 'airspaces alone': _NOT, 'sia alone': _NOT, 'nothing held': _NOT},
+         'offered with the airport layer of openAIP, built before 38; not once built by 38, not with the airspace layer alone, not with the SIA alone, not without a file (the SIA, authority on the aerodromes it publishes, is not a reason: K2801)', what='scope')
+    # only offered: the status of the zone does not run anything
+    RJ, _BS, _AF, _DS = _mods()
+    SB = importlib.import_module('regen.base_state')
+    cur = importlib.import_module('aero_cycles').airac_start()
+    BA = types.SimpleNamespace(**RJ.REGISTRY[('base', 'build')][0].__globals__)
+    ST = types.SimpleNamespace(**RJ.REGISTRY[('base', 'status')][0].__globals__)
+    status, check = RJ.REGISTRY[('base', 'status')]
+    build_globals = RJ.REGISTRY[('base', 'build')][0].__globals__
+    started, kept = [], build_globals['launch_browser']
+    build_globals['launch_browser'] = lambda *a, **k: started.append(a) or None
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            data.mkdir()
+            _built_with_record(data, ST, BA, SB, cur, 'ch', 37, ['openaip/ch_apt.geojson'])
+            tree = lambda: sorted((str(p.relative_to(data)), p.stat().st_size) for p in data.rglob('*') if p.is_file())
+            before = tree()
+            seen = [[g['id'] for g in status(RJ.Job('base', 'status', {}), check({'zones': ['ch'], 'personal': []}), {'data': str(data), 'downloads': lambda: []})['zones']['ch']['gains']['redo']] for _ in range(2)]
+            c.eq((seen, started, tree() == before), ([['v38-openaip-nature']] * 2, [], True), 'asked twice, the status says the line twice, launches no browser and changes no file: the rebuild is the pilot\'s gesture', what='offered only')
+    finally:
+        build_globals['launch_browser'] = kept
+
+
 # ---------------------------------------------------------------- the guard
 def _gaps(gains, proofs):
     """What is missing between the table of gains and the proofs: one sentence by gap."""
@@ -780,6 +830,7 @@ def _proofs():
         'v34-ukmil-remarks': ('remarques des espaces militaires (absentes aujourd’hui)', ('ukmil',), k1290),
         'v36-openaip-untyped': ('espaces de classe A à E publiés sans type (absents aujourd’hui ; classe E : couche « Autres espaces » de la Carte)', ('openaip',), k1320),
         'v37-magnetic-declination': ('cap magnétique sur la Carte (déclinaison ; absente aujourd’hui)', ('openaip', 'sia'), k1693),
+        'v38-openaip-nature': (_NATURE_WORDS[0], ('openaip',), k2803),
         'ie-airway-direction': ('sens des voies (absent aujourd’hui)', ('airnav',), k1291),
         'ie-airway-ceilings': ('plafonds et altitudes minimales des voies publiés par tronçon (absents aujourd’hui)', ('airnav',), k1291),
         'ie-airway-navaids': ('voies mieux lues (tronçons faux retirés, points de balise positionnés)', ('airnav',), k1391),
