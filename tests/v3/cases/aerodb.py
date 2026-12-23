@@ -39707,3 +39707,79 @@ def k2826(c):
     c.eq((o['ensure'], o['state']), ({'state': 'not-needed'}, {'state': 'not-needed'}), 'off is not-needed for the take and for the state: nothing new on the screen', what='off')
     c.eq(o['withCause'], {'state': 'not-needed'}, 'a cause or a status written with `off` never gets out', what='no cause')
     c.eq((o['upper'], o['listed']), ({'state': 'failed'}, False), 'only the exact word `off` is understood; it is not a state of the closed list (the screen never sees it)', what='exact')
+
+
+@case('K2827', "Every call of the verb `route/rad-take` outside a click of the pilot carries `auto: true` (Sécurisation, 23 Dec 2026: the launcher cannot see a finger, an auto call without the field passes for a gesture and makes a real request): the CLOSED table of callers in frame/, modules/ and shared/ (the automatic one, `frame/aerodb/rad_take.js`, the two labels, the manual gesture of Données inside a click) only shrinks; the name split in pieces, a template, an `auto` removed, a new caller and a generic call whose verb is not a literal all turn it red",
+      'K', tags=('aerodb', 'security'), static=True,
+      rule="Sécurisation through the relay, 23 Dec 2026: « TOUT appel de route/rad-take porte auto: true … une TABLE FERMÉE d'appelants qui ne fait que rétrécir … attrape aussi les formes dynamiques … rouge prouvé »")
+def k2827(c):
+    import os
+    import re
+    from pathlib import Path
+    # the closed tables: they only SHRINK (a new line here needs the word of Sécurisation)
+    AUTO_CALLERS = {'frame/aerodb/rad_take.js': 2}                       # file -> the sites that name the verb (the call and the « is the running job the take » test)
+    LABELS = {'frame/lib/busy.js', 'frame/lib/jobs_view.js'}             # the verb only as the KEY of a label row
+    MANUAL_DIR = 'modules/data/'                                        # the manual gesture of Données: the only caller without `auto`, and inside a click
+    DYNAMIC = {'frame/aerodb/proc_source.js': 1, 'frame/lib/jobs_pill.js': 1, 'frame/lib/jobs_view.js': 1, 'frame/lib/launcher.js': 4, 'modules/data/busy.js': 1, 'modules/data/follow.js': 3,
+               'modules/data/hydro.js': 1, 'modules/data/inventory.js': 1, 'modules/data/model_busy.js': 1, 'modules/data/model_kit.js': 1, 'modules/data/model_results.js': 1,
+               'modules/data/model_sets.js': 4, 'modules/data/route.js': 1, 'modules/data/world.js': 1}   # file -> the `verb:` whose value is not a literal (a read of a job, a table of Données)
+    SPLIT = [re.compile(p) for p in (r"""['"]rad['"]\s*\+""", r"""['"`]rad-['"`]\s*\+""", r"""\$\{[^}]*\}\s*-take""", r"""['"`]-take['"`]""", r"""['"]rad['"]\s*,\s*['"]take['"]\s*\]\s*\.join""", r"""['"`]rad\$\{""")]
+    LITERAL = re.compile(r"""rad-take""")
+    DYN = re.compile(r"""\bverb\s*:\s*(?!['"`])([^\s,}][^,}\n]*)""")
+
+    def scan(texts):
+        bad = []
+        dyn = {}
+        for path, t in sorted(texts.items()):
+            for p in SPLIT:
+                if p.search(t):
+                    bad.append(f'{path}: the name of the verb is split or built ({p.pattern})')
+            for m in LITERAL.finditer(t):
+                if path in AUTO_CALLERS:
+                    if re.match(r"""rad-take'\s*,""", t[m.start():m.start() + 12]) or re.search(r"""verb\s*:\s*$""", t[max(0, m.start() - 12):m.start()].replace("'", '')):
+                        window = t[max(0, m.start() - 320):m.start() + 260]
+                        if not re.search(r"""\bauto\s*:\s*true\b""", window):
+                            bad.append(f'{path}: a call of rad-take without `auto: true`')
+                elif path in LABELS:
+                    if not re.match(r"""rad-take'\s*:""", t[m.start():m.start() + 12]):
+                        bad.append(f'{path}: rad-take is not a label key')
+                elif path.startswith(MANUAL_DIR):
+                    if not re.search(r"""click""", t):
+                        bad.append(f'{path}: a caller of rad-take outside a click')
+                else:
+                    bad.append(f'{path}: a caller of rad-take that is not in the closed table')
+            n = len(DYN.findall(t))
+            if n:
+                dyn[path] = n
+        for path, n in dyn.items():
+            if n > DYNAMIC.get(path, 0):
+                bad.append(f'{path}: a generic call with a verb that is not a literal ({n}, the table says {DYNAMIC.get(path, 0)})')
+        for path, n in AUTO_CALLERS.items():
+            got = len(LITERAL.findall(texts.get(path, '')))
+            if got != n:
+                bad.append(f'{path}: {got} sites name rad-take, the table says {n}')
+        return bad
+    texts = {}
+    for top in ('frame', 'modules', 'shared'):
+        for root, dirs, files in os.walk(ROOT / top):
+            dirs[:] = [d for d in dirs if d not in ('test', 'node_modules')]
+            for f in files:
+                if f.endswith('.js'):
+                    p = Path(root) / f
+                    texts[p.relative_to(ROOT).as_posix()] = p.read_text(encoding='utf-8', errors='replace')
+    c.eq(scan(texts), [], 'every caller of rad-take is in the closed table and the automatic ones carry `auto: true`', what='tree')
+    base = dict(texts)
+    src = base['frame/aerodb/rad_take.js']
+    mutants = {
+        'a new caller': {**base, 'frame/lib/sneaky.js': "job('regen/job', { set: 'route', verb: 'rad-take', auto: true })"},
+        'auto removed': {**base, 'frame/aerodb/rad_take.js': re.sub(r"""auto: true,\s*""", '', src, count=1)},
+        'name split': {**base, 'frame/lib/sneaky.js': "const v = 'rad' + '-take';"},
+        'name template': {**base, 'frame/lib/sneaky.js': "const v = `rad-${'take'}`; const w = `${a}-take`;"},
+        'dynamic verb': {**base, 'frame/lib/sneaky.js': "job('regen/job', { set: 'route', verb: someVariable })"},
+        'more dynamic': {**base, 'frame/lib/launcher.js': base['frame/lib/launcher.js'] + "\nrun({ verb: other.verb });"},
+        'in Données without a click': {**base, 'modules/data/sneaky.js': "const J = { set: 'route', verb: 'rad-take' };"},
+        'label as a call': {**base, 'frame/lib/busy.js': base['frame/lib/busy.js'] + "\njob({ verb: 'rad-take' });"},
+    }
+    for name, m in mutants.items():
+        c.ok(len(scan(m)) >= 1, name, f'red when: {name}', what=name)
+    c.ok(scan({**base, 'modules/data/gesture.js': "btn.addEventListener('click', () => job({ set: 'route', verb: 'rad-take' }));"}) == [], 'manual', 'the manual gesture of Données inside a click is allowed (and only there)', what='manual')
