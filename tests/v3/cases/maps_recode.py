@@ -21435,6 +21435,86 @@ def k2112(c):
     c.check_errors()
 
 
+def _k2714_pdf():
+    """An invented VAC of TWO pages (LFXC, never a real file): MediaBox 600 x 400 each; the calage box [100 100 500 300] of page 1 filled red, that of
+    page 2 filled blue with a yellow band along its top — what each sheet IS can be told from its pixels once pdf.js has drawn it."""
+    one = b'1 0 0 rg 100 100 400 200 re f\n'
+    two = b'0 0 1 rg 100 100 400 200 re f\n1 1 0 rg 100 260 400 40 re f\n'
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>',
+            b'<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents 5 0 R /Resources << >> >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents 6 0 R /Resources << >> >>',
+            b'<< /Length %d >>\nstream\n' % len(one) + one + b'endstream',
+            b'<< /Length %d >>\nstream\n' % len(two) + two + b'endstream']
+    out, offs = bytearray(b'%PDF-1.7\n'), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+    return bytes(out)
+
+
+# the corners [lon, lat] of each sheet, (x0,y0), (x1,y0), (x1,y1), (x0,y1) of its box: two invented calages, side by side west and east of LFXC
+_K2714_P1 = [[-1.4, 46.2], [-1.0, 46.2], [-1.0, 46.6], [-1.4, 46.6]]
+_K2714_P2 = [[-0.9, 46.2], [-0.5, 46.2], [-0.5, 46.6], [-0.9, 46.6]]
+_K2714_SET = r"""([sha, b64, size, c1, c2]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/VAC.pdf';
+  window.__k2714 = [];
+  const geo = corners => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300], corners });
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
+    pages: [[1, c1], [2, c2]].map(([page, corners]) => ({ sha256: sha, page, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
+      state: 'current', cycle: '2026-11-26', bytes: size, georef: geo(corners) })) };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async (s, page) => { window.__k2714.push([s.slice(0, 8), page]); const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { ok: true, bytes: u.buffer } };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+_K2714_PIN = "async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXC', name: 'TERRAIN INVENTÉ C', lat: 46.40, lon: -0.70 }); return true }"
+# the sheet laid as the Map paints it: its page, the colour at the middle and near the top of the drawing pdf.js made, its four corners, the chip
+_K2714_LAID = r"""() => { const S = window.__mp.S, L = S.laid, cl = S.chartCv, pic = L?.pic && cl && !cl.hidden && cl.width ? L.pic : null;
+  if (!pic) return { on: false, state: L?.state || null };
+  const cv = pic.canvas, g = cv.getContext('2d'), px = (x, y) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)];
+  return { on: true, page: L.page, mid: px(cv.width / 2, cv.height * 0.6), top: px(cv.width / 2, cv.height * 0.08), co: pic.coordinates.map(c => c.map(v => +v.toFixed(3))),
+    chip: document.querySelector('.mp-lay-chip .mp-lay-t')?.textContent.replace(/\s+/g, ' ').trim() || null } }"""
+
+
+@case('K2714', 'A VAC published on TWO sheets (two pages of one PDF, each calibrated): « Superposer » of the second sheet lays the SECOND page, drawn by the real pdf.js from the '
+      'bytes of the original, cropped on ITS frame and placed on ITS corners — never the first page, never the first page\'s calage', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The user, 14 Dec 2026 (LFRN, LFPO: a VAC of several sheets must be overlayable sheet by sheet); D417 and K2112 only prove the rows and the key asked (their original never '
+           'arrives): this case proves the drawing of page 2. Invented aerodrome LFXC, an invented two-page PDF built in the test, no network')
+def k2714(c):
+    import base64, hashlib
+    pdf = _k2714_pdf()
+    s = hashlib.sha256(pdf).hexdigest()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')
+    c.js(_K2714_SET, [s, base64.b64encode(pdf).decode(), len(pdf), _K2714_P1, _K2714_P2])
+    c.js(_K2714_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+    c.wait(300)
+    c.eq([[r[1], r[3]] for r in c.js(_D417_CARD)['direct']], [['Approche à vue (VAC) · feuille 1', 'Superposer'], ['Approche à vue (VAC) · feuille 2', 'Superposer']],
+         'two sheets of the VAC: one row each, each with its « Superposer »', what='rows')
+    c.tap(f'[data-ad-charts] [data-lay="{s}:2"]')
+    c.until(f"() => ({_K2714_LAID})().on", timeout=20000, what='the second sheet drawn and laid')
+    got = c.js(_K2714_LAID)
+    c.eq([c.js("() => window.__k2714"), got['page'], got['mid'], got['top'], got['co']],
+         [[[s[:8], 2]], 2, [0, 0, 255], [255, 255, 0], [_K2714_P2[3], _K2714_P2[2], _K2714_P2[1], _K2714_P2[0]]],
+         'the original asked for page 2; what is laid is page 2 as pdf.js draws it (blue, its yellow band on top: never the red page 1), on the corners of the calage '
+         'of page 2 (top-left, top-right, bottom-right, bottom-left)', what=str(got))
+    c.eq(c.js(_D417_LAYS), [[f'{s}:1', 'Superposer', 'false'], [f'{s}:2', 'Retirer', 'true']], 'only the second sheet says « Retirer »', what='pressed')
+    c.tap('.mp-lay-chip [data-lay-go]')       # « Voir »: the pilot's gesture frames the sheet laid, for the screen
+    c.wait(1200)
+    c.shot(f'K2714_second_sheet_{c.width}.png')
+    c.check_errors()
+
+
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)
 # and `onTrace` on the verdict of each runway (vacCircuits). Three found tracks of LFXA, their points given COUNTER-clockwise (east, north, west: left turns):
 # C1 page 1 not judged, hand MD (right: its points must be turned over), arrival, all families; C2 page 2 judged good, hand MG (left: kept as given), phase unknown,

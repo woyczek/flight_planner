@@ -56,6 +56,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Fuel: « Démarrer le vol » is off, with its reason, while the departure, the arrival or a route of two points is missing** (the Map's words « la route a moins de deux points »); `startFlight` refuses the same cases (K2599).
 - **Fuel, step Flight: an invalid entry never enters the calculation** (a level « abc », empty, 0 or FL999, a wind direction over 360 or a wind « abc », an aerodrome code the base does not know): the field is marked (aria-invalid), the sentence is said — « Terrain inconnu : choisissez-le dans la liste. » for an aerodrome —, and the flight and the quote keep the last valid value; one function judges them (`modules/fuel/entry_check.js`, K2598).
 - **Fuel: a wind typed by the pilot now wins over the forecast of the route points while its fields are filled** (the quote said « vent saisi » but counted the forecast; emptying the fields gives the forecast back; K2597).
+- **The second sheet of a VAC published on two pages is proved laid on the Map** (Features, 23 Dec 2026, K2714): an invented two-page PDF of LFXC, page 2 drawn by the real pdf.js, cropped on its frame and placed on its own corners, never page 1.
 
 ## [6.0.0-alpha.8] — 2026-12-25
 
