@@ -23,6 +23,8 @@ export const meta = {
     'reader.js',
     'reader_view.js', // l'enveloppe et la liseuse de MA mission (SOG-0441, lot T3), à la session « Affectation des missions »
     'drawers.js', 'drawers_view.js',
+    'export.js',
+    'export_view.js', // couloir C : « Exporter » (YAML, Markdown) — le calcul pur et l'écran, importés par drawers_view.js (I26)
     'drawers_run.js', // SOG-0617 : le juge des tiroirs (Création), importé par drawers_view.js
     'planned.js', // SOG-0620 lot 3 : le bloc « Prévu » du pilote (Création), importé par drawers_view.js
     'watch.js', // SOG-0617 : le veilleur de la mission en vol (meta.watch)
@@ -55,7 +57,8 @@ export const meta = {
     '../../frame/lib/mission_themes.js', '../../frame/lib/airline.js', '../report/vocab.js'
   ],
   // la carte de l'atelier : MapLibre, chargé à la demande par le socle de carte (comme Données et Météo) ; ses tuiles, appelées par lui
-  lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
+  lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'
+  ],
   // SOG-0464 : le relief du profil, l'entrée EXACTE de la Carte (modules/maps/module.js) — la CSP effective ne change pas (N145) ; lu par
   // ctx.net.fetch, que l'atelier passe à drawProfile
   net: ['tiles.openfreemap.org', 's3.amazonaws.com/elevation-tiles-prod'],

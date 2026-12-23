@@ -20168,3 +20168,88 @@ def n347(c):
     c.ok('X-964C' in a['missing'] and 'X-964B' not in a['missing'] and 'X-964A' not in a['missing'], a['missing'], 'the screen says X-964C is still to come, and only it')
     c.js(_CLEAR_ADD)
     c.check_errors()
+
+
+# ---- Couloir C (23/12) : « Exporter » une mission — export.js (pur), export_view.js (les boutons), le banc modules/missions/test/export.html
+EX = 'modules/missions/export.js'
+_EX_SLOT = f'{M} .ms-actions [data-actslot] [data-ex]'
+
+
+def _ex_sheet(c):
+    """Opens the sheet of X-905A (Compagnie, Everyday level) and waits for the two export buttons."""
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+    c.open('missions', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
+    c.tap(f'{M} [data-list] [data-id="X-905A"]')
+    c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_EX_SLOT} [data-ex-md]')", timeout=15000,
+            what='the sheet of X-905A with its export buttons')
+
+
+def _ex_download(c, kind):
+    """Presses the button of `kind` ('yaml' or 'md'): the file offered (name, text) and the requests made meanwhile."""
+    from pathlib import Path
+    seen = []
+    handler = lambda r: seen.append(r.url)
+    c.page.on('request', handler)
+    try:
+        with c.page.expect_download(timeout=15000) as dl:
+            c.tap(f'{_EX_SLOT} [data-ex-{kind}]')
+        name, text = dl.value.suggested_filename, Path(dl.value.path()).read_text(encoding='utf-8')
+    finally:
+        c.page.remove_listener('request', handler)
+    return name, text, seen
+
+
+@case('N348', 'Missions › Exporter: the sheet of a mission offers « ↓ YAML » — a downloaded file named from the id, the type and the title without accents, '
+      'holding the mission as read; nothing asked from the network', 'N', tags=('missions',), designs=('standard',), langs4=True,
+      rule='couloir C of 23 Dec 2026 (V2 mission_editor.html 3861-3875, 2311-2327): export.js builds the file name and the YAML, export_view.js (posed '
+      'by drawers_view.js show, level >= 2) downloads it through a Blob and an object URL — no request; the two buttons are in the place [data-actslot] of the row')
+def n348(c):
+    _ex_sheet(c)
+    c.eq(c.count(_EX_SLOT), 1, 'one group « Exporter » in the place of the actions row', what='the group')
+    c.eq(c.count(f'{_EX_SLOT} button'), 2, 'two buttons', what='the buttons')
+    c.eq(c.attr(_EX_SLOT, 'aria-label'), tx(EX, 'head', c.lang), 'the group is named « Exporter » in the language of the screen', what='group label')
+    c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-yaml]')), norm('↓ ' + tx(EX, 'yaml', c.lang)), 'the YAML button says so', what='button text')
+    n0 = len(c.note_log())
+    name, text, seen = _ex_download(c, 'yaml')
+    c.eq(name, 'X-905A_SAR_Recherche_cachee.yaml', 'the file is named from the id, the type and the title, without accents', what='file name')
+    c.ok('id: X-905A' in text and 'title: Recherche cachée' in text and 'Briefing secret.' in text, text[:200], 'the file holds the mission as read')
+    c.eq([u for u in seen if not u.startswith(c.base) and not u.startswith('blob:') and not u.startswith('data:') and 'tiles.openfreemap.org' not in u], [],
+         'the download asks nothing outside the page (a Blob)', what='requests')
+    c.until(f"window.__notes.length > {n0}", timeout=6000, what='the notification of the export')
+    c.eq(norm(c.note_log()[-1]), norm(tx(EX, 'yamlDone', c.lang)), 'the notification says « YAML exporté. » in the language of the screen', what='note')
+    c.check_errors()
+
+
+@case('N349', 'Missions › Exporter: « ↓ Markdown » downloads the texts of the mission then its YAML in a « ```yaml » block — « Ajouter des missions » reads '
+      'the file back (paste.js, add.read) and finds the mission as it was', 'N', tags=('missions',), designs=('standard',), langs4=True,
+      rule='couloir C of 23 Dec 2026 (V2 3876-3881): the Markdown is the human reading, the fenced block is the source; round trip checked by the '
+      'bench modules/missions/test/export.html and here on the downloaded file itself')
+def n349(c):
+    _ex_sheet(c)
+    name, text, seen = _ex_download(c, 'md')
+    c.eq(name, 'X-905A_SAR_Recherche_cachee.md', 'the Markdown has the same base name', what='file name')
+    c.ok(text.startswith('# X-905A') and f'## {tx(EX, "secSummary", c.lang)}' in text and 'Un bateau inventé' in text, text[:200],
+         'the texts come first, the headings in the language of the screen')
+    r = c.js("""async (t) => {
+      const P = await import('/modules/missions/paste.js?v=0'), A = await import('/modules/missions/add.js?v=0');
+      if (!globalThis.jsyaml) await import('/frame/lib/js-yaml.min.js');
+      const b = P.blocksOf(t), r = A.read(b.blocks.map((x, i) => ({ name: 'm' + i + '.md', text: x.text })), { yaml: globalThis.jsyaml });
+      return { fenced: b.fenced, n: b.blocks.length, items: r.items.map(i => i.id), refused: r.refused, title: globalThis.jsyaml.load(b.blocks[0].text)?.title };
+    }""", text)
+    c.eq(r, {'fenced': True, 'n': 1, 'items': ['X-905A'], 'refused': [], 'title': 'Recherche cachée'}, 'read back as the import reads it: the mission as it was', what='round trip')
+    c.check_errors()
+
+
+@case('N350', 'Missions › Exporter: the words of the two buttons and of the group in the four languages, one row high on a phone (the buttons stay in the '
+      'row of the sheet, no overflow to the side)', 'N', tags=('missions',), designs=('standard',), langs4=True,
+      rule='couloir C of 23 Dec 2026: every screen word of export.js TX in four languages (fr, en, de, es); the group is short enough for the row at 390 px')
+def n350(c):
+    _ex_sheet(c)
+    c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-md]')), norm('↓ ' + tx(EX, 'md', c.lang)), 'the Markdown button', what='button text')
+    c.eq(c.attr(f'{_EX_SLOT} [data-ex-md]', 'title'), f"{tx(EX, 'head', c.lang)} — {tx(EX, 'md', c.lang)}", 'its title names the action in the language', what='title')
+    over = c.js(f"() => {{ const g = document.querySelector('{_EX_SLOT}'), s = document.querySelector('{M} .ms-sheet'); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.right > b.right + 1 || a.left < b.left - 1; }}")
+    c.eq(over, False, 'the group stays inside the sheet', what='no overflow')
+    c.check_errors()

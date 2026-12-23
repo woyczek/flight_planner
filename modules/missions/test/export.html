@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- Banc de « Exporter » (modules/missions/export.js, couloir C du 23/12) : le nom de base sûr (sans accents ni signes), le YAML, le Markdown
+     (textes dans la langue de l'écran, puis le YAML en bloc), et l'ALLER-RETOUR : le Markdown relu comme « Ajouter des missions » le lit
+     (paste.js blocksOf puis add.read) rend la mission telle qu'elle était, même avec un texte qui porte des accents graves. Missions
+     inventées (X-901A, LFXC, LFXD). Page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>export — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">export.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as X from '../export.js?v=0';
+  import * as P from '../paste.js?v=0';
+  import * as A from '../add.js?v=0';
+  await import('../../../frame/lib/js-yaml.min.js');
+  const Y = globalThis.jsyaml,
+    out = document.getElementById('out'),
+    rows = [];
+  const ck = (name, ok, got = '') => {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  };
+  const tt = lang => row => Array.isArray(row) ? row[lang] : String(row);
+  const doc = {
+    mission: {
+      id: 'X-901A',
+      type: 'X_TIR',
+      subtype: 'Vol de nuit'
+    },
+    title: 'Pêche à l\'œuf : départ d\'été',
+    aircraft: [{
+      type: 'H160',
+      callsign: 'ABC01'
+    }],
+    origin: {
+      name: 'LFXC',
+      lat: 45.1,
+      lon: 2.2
+    },
+    destination: {
+      name: 'LFXD',
+      lat: 45.5,
+      lon: 2.6
+    },
+    summary: 'Un résumé avec un bloc ```js\nfaux();\n``` dedans.\n\nDeux paragraphes.',
+    detailed_description: 'Ligne 1\nLigne 2',
+    teams: [{
+      name: 'Alpha | Bravo',
+      service: 'SAMU',
+      role: 'Sauvetage'
+    }],
+    objectives: {
+      primary: 'Rejoindre LFXD',
+      secondary: ['Un', 'Deux']
+    },
+    turning_points: [{
+      id: 'P1',
+      name: 'Pont',
+      lat: 45.2,
+      lon: 2.3,
+      role: 'Virage'
+    }],
+    rendezvous: [{
+      id: 'R1',
+      name: 'Gué',
+      lat: 45.3,
+      lon: 2.4
+    }],
+    risks: [{
+      hazard: 'Câbles',
+      level: 'élevé',
+      mitigation: 'Voler haut'
+    }],
+    notes: ['Une note']
+  };
+
+  // 1 le nom de base
+  ck('le nom : identifiant gardé, type et titre sans accents ni signes', X.stemOf(doc) === 'X-901A_X_TIR_Peche_a_l_oeuf_depart_d_ete', X
+    .stemOf(doc));
+  ck('le nom : ni accent ni signe ni espace', /^[A-Za-z0-9_-]+$/.test(X.stemOf(doc)), X.stemOf(doc));
+  ck('le nom : « Mission 12 » donne le nom de la cible', X.stemOf({
+    mission: {
+      id: 'X-902',
+      type: 'Test'
+    },
+    title: 'Mission 12',
+    target: {
+      name: 'Pont Noir'
+    }
+  }) === 'X-902_Test_Pont_Noir', X.stemOf({
+    mission: {
+      id: 'X-902',
+      type: 'Test'
+    },
+    title: 'Mission 12',
+    target: {
+      name: 'Pont Noir'
+    }
+  }));
+  ck('le nom : un ancien numéro seul devient « M07 »', X.stemOf({
+    mission: {
+      id: '7'
+    },
+    title: 'Pont'
+  }) === 'M07_Pont');
+  ck('le nom : rien du tout donne « mission »', X.stemOf({}) === 'mission' && X.stemOf(null) === 'mission');
+  ck('le nom : 90 signes au plus', X.stemOf({
+    mission: {
+      id: 'X-901A'
+    },
+    title: 'a'.repeat(300)
+  }).length <= 90);
+
+  // 1 bis le nom sûr (Sécurisation) : un fichier de mission est une entrée non fiable
+  const hostile = (id, type, title) => X.stemOf({
+    mission: {
+      id,
+      type
+    },
+    title
+  });
+  const SAFE = /^[A-Za-z0-9_-]+$/;
+  ck('nom sûr : ni chemin ni séparateur « / » « \\ » ni « .. »', ['../../etc/passwd', '..\\..\\win', 'a/b\\c', '/abs/path', 'C:\\x'].every(
+    t => SAFE.test(hostile(t, t, t)) && !/[\\/.]/.test(hostile(t, t, t))), hostile('../../etc/passwd', '..', '..\\x'));
+  ck('nom sûr : aucun caractère réservé de Windows « < > : " | ? * »', SAFE.test(hostile('<a>', 'b:c', 'd"e|f?g*h')) && !/[<>:"|?*]/.test(
+    hostile('<a>', 'b:c', 'd"e|f?g*h')), hostile('<a>', 'b:c', 'd"e|f?g*h'));
+  ck('nom sûr : aucun caractère de contrôle (NUL, retour, tabulation, ESC, DEL)', SAFE.test(hostile('x\u0000y', 'a\nb\t\u001b',
+    'c\u007fd\r')), hostile('x\u0000y', 'a\nb\t\u001b', 'c\u007fd\r'));
+  ck('nom sûr : un nom réservé (CON, PRN, AUX, NUL, COM1-9, LPT1-9) est précédé de « _ »', ['CON', 'prn', 'Aux', 'NUL', 'COM1', 'com9',
+    'LPT1', 'lpt9'
+  ].every(n => X.stemOf({
+    title: n
+  }) === '_' + n && !/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i.test(X.stemOf({
+    title: n
+  }))), X.stemOf({
+    title: 'CON'
+  }));
+  ck('nom sûr : « CON.yaml » jamais produit, « CONSOLE » et « COM10 » gardés tels quels', X.stemOf({
+    title: 'CONSOLE'
+  }) === 'CONSOLE' && X.stemOf({
+    title: 'COM10'
+  }) === 'COM10');
+  ck('nom sûr : un titre entièrement fait de signes donne « mission », jamais vide', X.stemOf({
+    title: '///***'
+  }) === 'mission');
+
+  // 2 le YAML
+  const y = X.yamlOf(doc, Y);
+  ck('le YAML se relit à l\'identique', JSON.stringify(Y.load(y)) === JSON.stringify(doc));
+
+  // 3 le Markdown : les textes, dans la langue de l'écran
+  const md = X.markdownOf(doc, Y, tt(0)),
+    en = X.markdownOf(doc, Y, tt(1)),
+    de = X.markdownOf(doc, Y, tt(2)),
+    es = X.markdownOf(doc, Y, tt(3));
+  ck('le Markdown : le titre et les sections en français', md.startsWith('# X-901A — ABC01 — « Pêche') && md.includes('## Résumé') && md
+    .includes('## Risques à prendre en compte') && md.includes('## Source YAML'), md.slice(0, 200));
+  ck('le Markdown : les sections dans les trois autres langues', en.includes('## Summary') && de.includes('## Zusammenfassung') && es
+    .includes('## Resumen') && en.includes('## YAML source') && de.includes('## YAML-Quelle') && es.includes('## Fuente YAML'));
+  ck('le Markdown : le tableau des équipes n\'est pas coupé par un « | » du texte', md.includes('| Alpha / Bravo | SAMU | Sauvetage |'));
+  ck('le Markdown : les coordonnées à six décimales', md.includes('Départ : LFXC — 45.100000, 2.200000') && md.includes(
+    '| P1 | Pont | 45.200000 | 2.300000 | Virage |'));
+  ck('le Markdown : une mission vide ne lève pas', X.markdownOf({}, Y, tt(0)).includes('## Source YAML') && X.markdownOf(null, Y, tt(0))
+    .startsWith('# Mission'));
+
+  // 4 l'ALLER-RETOUR : le Markdown relu comme l'import le lit
+  for (const [lang, text] of [
+      ['fr', md],
+      ['en', en],
+      ['de', de],
+      ['es', es]
+    ]) {
+    const b = P.blocksOf(text),
+      r = A.read(b.blocks.map((x, i) => ({
+        name: `m${i}.md`,
+        text: x.text
+      })), {
+        yaml: Y
+      });
+    ck(`l'aller-retour (${lang}) : un seul bloc pris, la clôture du YAML`, b.fenced && b.blocks.length === 1, b);
+    ck(`l'aller-retour (${lang}) : add.read accepte la mission`, r.items.length === 1 && r.refused.length === 0 && r.items[0].id === 'X-901A', {
+      items: r.items.length,
+      refused: r.refused
+    });
+    ck(`l'aller-retour (${lang}) : le YAML relu est la mission d'origine, texte à accents graves compris`, JSON.stringify(Y.load(b.blocks[0].text)) === JSON.stringify(doc));
+  }
+  const f = X.filesOf(doc, Y, tt(0));
+  ck('les deux fichiers : même nom de base, extensions .yaml et .md', f.yaml.name.replace(/\.yaml$/, '') === f.md.name.replace(/\.md$/,
+    '') && /\.yaml$/.test(f.yaml.name) && /\.md$/.test(f.md.name));
+  ck('les deux fichiers : types texte, UTF-8', /^text\/yaml;charset=utf-8$/.test(f.yaml.type) && /^text\/markdown;charset=utf-8$/.test(f.md
+    .type));
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

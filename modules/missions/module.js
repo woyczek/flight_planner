@@ -1289,6 +1289,7 @@ function draw(s) {
     ctx: s.ctx,
     id: s.open.row.id,
     mission: s.open.mission,
+    doc: s.open.doc, // couloir C : « Exporter » (export_view.js) donne le document tel que lu
     changed: () => S === s && draw(s), // SOG-0448 : un tiroir s'ouvre — la fiche et le Détail montrent ses lieux (drawers_view.js sees)
     passage: p => MS.passageMin?.(s.open?.mission, p),
     notJudged: k => !!MS.notJudgedYet?.(k) // la règle du lecteur (frame/lib/mission.js) : une clé que le vol ne sait pas encore juger

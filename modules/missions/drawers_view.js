@@ -45,6 +45,7 @@ import * as RUN from './drawers_run.js'; // le juge : MÊME texte d'import que l
 import {
   TIER_TEXT
 } from '../../frame/lib/precision.js';
+import * as EXV from './export_view.js'; // couloir C : « ↓ YAML », « ↓ Markdown » dans la même place (export.js, pur)
 import * as AV from './assign_view.js'; // SOG-0443 : « Affecter… » dans la rangée de la fiche, appelé à chaque dessin (show) et par stop()
 import {
   fmtZ
@@ -435,6 +436,7 @@ export function debriefLine(tt, l) {
 /** La fiche se ferme ou le module se démonte : la vue se décroche (minuteur du repos, bouton retiré, liseuse) ; le juge s'arrête avec elle
  *  sauf si le veilleur de la page suit la mission. */
 export function stop() {
+  EXV.stop();
   AV.stop(); // SOG-0443 : « Affecter… » et son formulaire retirés avec la section
   if (!W) return;
   const w = W;
@@ -453,6 +455,7 @@ export function stop() {
 export function show(host, o = {}) {
   showDrawers(host, o);
   AV.show(host, o); // SOG-0443 : après la section (qui peut s'arrêter, et arrêter avec elle le formulaire d'une autre mission)
+  EXV.show(host, o); // couloir C : « Exporter », après « Affecter… » (même place)
 }
 
 /** La section « Suite de la mission » — pour TOUTE mission, avec ou sans tiroir (SOG-0459 : l'écran ne doit pas dire qu'une mission a
