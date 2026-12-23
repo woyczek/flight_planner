@@ -1,60 +1,64 @@
-# SOG Pilote - bundled iOS app (Capacitor)
+# SOG Pilote - mobile shells (Capacitor): Android and iOS
 
-This folder wraps the static suite in a native iOS shell with [Capacitor](https://capacitorjs.com/). The web
-code is **not** duplicated: the app bundles the site built by `tools/build_pages.py` (tracked files, `?v=` stamps,
-no `data/`), exactly what GitHub Pages serves, opening on the V3 Pilot application (`frame/index.html`: the local
-build passes `--start frame/index.html`). It runs without a launcher and without a service worker (the frame registers
-its own only over http(s)); data is read and written from the private GitHub data repository by the frame's data
-layer, `github` transport (token entered on the device screen, ⚙). Outgoing calls of modules go directly to the sites
-that allow it (SimBrief, IVAO); there is no launcher to relay the others.
+This folder wraps the V3 Pilot application (`frame/index.html`) in a native shell with
+[Capacitor](https://capacitorjs.com/). The web code is **not** duplicated: `../desktop/stage_web.py` builds the site as
+GitHub Pages serves it (`tools/build_pages.py`: tracked files, `?v=` stamps) and keeps only the scope of a shell (the
+frame, the modules, the icon, the documents the help reads, the licences), filtered by the delivery white list of
+`tools/publish_dist.py`, in `www/`. The app runs without a launcher; data is
+read and written from the private data repository by the frame's data layer, `github` transport (token entered on the
+device screen, ⚙). Outgoing calls of modules go directly to the sites that allow it (SimBrief, IVAO); there is no
+launcher to relay the others. How the farm builds the shells, and what is not covered (signing, stores, delivery):
+`docs/technique/BUILD_FARM.md`.
 
-The iOS workflow (`.github/workflows/ios.yml`) is paused and still builds the V2 site: when iOS resumes, it needs the
-same `--start frame/index.html` and the `v3` branch. To check on a device: CORS of the IVAO API from the
-`capacitor://localhost` origin, and that WKWebView keeps the IndexedDB data (`frame/DECISIONS.md`).
+To check on a device: the service worker (the frame registers it over http(s), which is the case on Android,
+`https://localhost`, and not on iOS, `capacitor://localhost`), CORS of the IVAO API from each origin, and that the web
+view keeps the IndexedDB data (`frame/DECISIONS.md`).
 
-Nothing generated is versioned: `node_modules/`, `ios/` (the Xcode project) and `assets/` (icon sources) are
-ignored and rebuilt on demand, locally or by the workflow.
+Nothing generated is versioned: `node_modules/`, `www/`, `android/` and `ios/` (the native projects) and `assets/`
+(icon sources) are ignored and rebuilt on demand, locally or by the workflows.
 
 | File | Role |
 | --- | --- |
-| `package.json` | Capacitor CLI, core, iOS platform and asset generator, pinned to exact versions (no lockfile) |
-| `capacitor.config.json` | App id `org.sogvirtual.flightplanner`, name, web folder `../_site`, origin `capacitor://localhost` |
-
-## Building locally (Mac with Xcode, Node 20, Python 3.12, CocoaPods)
-
-From the `mobile/` folder:
-
-```sh
-npm install
-npm run build                                       # builds the site into ../_site, start page frame/index.html
-npx cap add ios                                     # generates ios/ (first time only)
-
-# icons and splash screens: a 1024x1024 PNG named assets/logo.png (and a copy as assets/icon-only.png)
-brew install librsvg
-mkdir -p assets
-rsvg-convert -w 1024 -h 1024 ../assets/favicon-flight.svg -o assets/logo.png
-cp assets/logo.png assets/icon-only.png
-npx @capacitor/assets generate --ios --iconBackgroundColor '#101317' --iconBackgroundColorDark '#101317' \
-  --splashBackgroundColor '#f5f6f8' --splashBackgroundColorDark '#101317'
-
-npx cap sync ios                                    # copies ../_site into the app
-plutil -replace CFBundleDisplayName -string "SOG Pilote" ios/App/App/Info.plist
-npx cap open ios                                    # opens Xcode: choose a simulator or a device, Run
-```
-
-After a change in the web code, run `npm run build` then `npm run ios:sync` and run again from Xcode. To run on a
-physical device, select your team under Signing & Capabilities in Xcode.
+| `package.json`, `package-lock.json` | Capacitor CLI, core, Android and iOS platforms and asset generator, pinned to exact versions and locked |
+| `capacitor.config.json` | App id `org.sogvirtual.flightplanner`, name "SOG Pilote", web folder `www` |
+| `make_icon.js` | The 1024 x 1024 icon source, drawn from `../assets/favicon-flight.svg` |
 
 ## Building on GitHub Actions
 
-`.github/workflows/ios.yml` ("iOS (appli)") runs on a `macos-14` runner (free: the repository is public) on every push
-to `feature/mobile` that touches the app or the web code, and on demand (Actions > iOS (appli) > Run workflow).
+- `.github/workflows/android.yml` ("Android (appli)"): a debug APK, artifact `sog-pilote-android-debug-apk`.
+- `.github/workflows/ios.yml` ("iOS (appli)"): an unsigned simulator build, artifact `sog-pilote-ios-simulator`. The
+  workflow reads no secret and sends nothing to TestFlight; a signed build is a later step of its own.
 
-- **Job `build`** (always): builds the site, generates the project, icons and splash screens as above, then makes an
-  **unsigned simulator build** to check that the project compiles. The result is the artifact
-  `FlightPlanner-simulator` (zip of `App.app`), which can be dropped onto an iOS simulator.
-- **Job `testflight`** (only if the secret `ASC_KEY_ID` is set): same preparation, then a signed Release archive
-  (automatic signing through an App Store Connect API key), export and upload to TestFlight.
+## Building locally
 
-The secrets and the one-time Apple prerequisites are described at the top of the workflow file and in
-`docs/technique/APPLI_AUTONOME.md`, section 6.
+Common part (Node 22, Python 3), from the `mobile/` folder:
+
+```sh
+npm ci
+npm run build                                       # stages the application into www/ and checks it
+npm run icon                                        # assets/logo.png and assets/icon-only.png
+```
+
+Android (JDK 17, Android SDK):
+
+```sh
+npx cap add android                                 # generates android/ (first time only)
+npx capacitor-assets generate --android --iconBackgroundColor '#101317' --iconBackgroundColorDark '#101317' \
+  --splashBackgroundColor '#f5f6f8' --splashBackgroundColorDark '#101317'
+npx cap sync android                                # copies www/ into the app
+cd android && ./gradlew assembleDebug               # app/build/outputs/apk/debug/app-debug.apk
+```
+
+iOS (a Mac with Xcode and CocoaPods):
+
+```sh
+npx cap add ios                                     # generates ios/ (first time only)
+npx capacitor-assets generate --ios --iconBackgroundColor '#101317' --iconBackgroundColorDark '#101317' \
+  --splashBackgroundColor '#f5f6f8' --splashBackgroundColorDark '#101317'
+npx cap sync ios
+npx cap open ios                                    # opens Xcode: choose a simulator or a device, Run
+```
+
+The workflows also lock the orientation to portrait (Android; iPhone, the iPad keeps every orientation), as
+`frame/SPEC.md` section 3.6 asks. After a change in the web code, run `npm run build` then `npx cap sync <platform>`.
+To run on a physical iPhone, select your team under Signing & Capabilities in Xcode.

@@ -1,0 +1,14 @@
+{
+  "name": "sog-pilote-desktop",
+  "private": true,
+  "description": "Desktop shell (Tauri 2) of the V3 Pilot application (frame/index.html): Windows, Linux, macOS",
+  "scripts": {
+    "stage": "python stage_web.py stage web",
+    "check": "python stage_web.py check-conf && python stage_web.py check-dir web",
+    "icons": "tauri icon ../assets/favicon-flight.svg --output src-tauri/icons",
+    "build": "tauri build -- --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}
