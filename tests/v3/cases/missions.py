@@ -5739,7 +5739,9 @@ def n89(c):
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=4000, what='the list')
     c.eq(norm(c.text(f'{_AS_BOX} [data-as-line] span')), norm(f"ABC · TEST31 · {row('lineOff').replace('{t}', '20:00Z')} · EC25 F-TEST"),
          'the list « Affectations de cette mission »: one line', what='the list')
-    c.ok(fmt('done', p='ABC', m='X-905A', t='20:00Z') in [norm(n) for n in c.note_log()], c.note_log()[-2:], 'the notification « ABC est affecté à X-905A, décollage 20:00Z. »')
+    # the note's text then its action (the log keeps the whole textContent of the note): B1, « Annuler » undoes the « Affecter »
+    c.ok(fmt('done', p='ABC', m='X-905A', t='20:00Z') + fmt('undo') in [norm(n) for n in c.note_log()], c.note_log()[-2:],
+         'the notification « ABC est affecté à X-905A, décollage 20:00Z. », with its action « Annuler »')
     c.ok(c.js(f"['pilot', 'callsign', 'date', 'time', 'registration'].every(k => document.querySelector('{_AS_BOX} [data-as=' + k + ']').value === '')")
          and c.js(f"document.querySelector('{_AS_BOX} [data-as=type]').value") == 'EC25', '', 'the fields are emptied, the type stays')
     c.shot(f'N89_{c.design}_{c.width}_{c.lang}_list.png')
@@ -5752,7 +5754,7 @@ def n89(c):
     c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]')
     doc = c.until_doc(P, lambda d: any(x.get('pilot') == 'ABC' and x.get('mission') == 'X-905A' and x.get('status') == 'annulée' for x in d['assignments']),
                       what='the line of ABC « annulée »')
-    c.ok(len(doc['assignments']) == 3 and c.count(f'{_AS_BOX} [data-as-line]') == 1 and fmt('removed', p='ABC', m='X-905A') in [norm(n) for n in c.note_log()],
+    c.ok(len(doc['assignments']) == 3 and c.count(f'{_AS_BOX} [data-as-line]') == 1 and fmt('removed', p='ABC', m='X-905A') + fmt('undo') in [norm(n) for n in c.note_log()],
          [doc['assignments'], c.note_log()[-1:]], '« Retirer »: the line marked « annulée » (never deleted), it leaves the list, the notification says so')
     # the device of ABC: X-905A is not in « Mes missions affectées » while the line is cancelled
     device('ABC', 2)
