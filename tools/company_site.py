@@ -524,7 +524,7 @@ def write(body, L):
     Le fichier est écrit ET commité par `launch.frame_batch` (`site_ok=True` : il passe SEUL son propre garde du champ `site`), le même chemin que les autres réglages : un fichier écrit sans commit
     resterait « modifié » dans l'arbre de data/ ; si data/ n'est pas un dépôt git, il est écrit sans commit, comme frame_batch. Réponse : { ok, host, head } (l'hôte retenu, sa forme ASCII telle quelle ;
     head : la tête de l'arbre après le commit, celle de frame_batch ; `warning: 'merge-pending'` seulement quand une fusion attend dans data/ : frame_batch écrit alors SANS commit, l'hôte est confirmé, la page traduit le code) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est
-    pas créé, 500 `failed`). Une écriture refusée ne commite rien ni ne confirme rien. L : le module du lanceur
+    pas créé, 500 `failed`). Le MÊME site que celui du fichier (la valeur lue égale à la valeur reçue normalisée) ne réécrit aucun octet et n'appelle pas frame_batch : { ok, host, head } avec la tête lue (inchangée), l'hôte confirmé quand même. Une écriture refusée ne commite rien ni ne confirme rien. L : le module du lanceur
     (DATA, data_file, FRAME_LOCK, _tree_forget, DEFA_LOCK, defa_state, _defa_save, say, FAULTS)."""
     a = safe_json.loads(body.decode('utf-8', 'replace'))[0] if isinstance(body, bytes) and len(body) <= MAX_BODY else None
     url, host, company, code, why = accept(a)
@@ -542,7 +542,7 @@ def write(body, L):
                 doc = {} if reason == 'missing' else doc
                 if (not reason or reason == 'missing') and isinstance(doc, dict):
                     text = json.dumps({**doc, 'site': url} if url else {k: v for k, v in doc.items() if k != 'site'}, ensure_ascii=False, indent=2) + '\n'
-                    r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True) if url or 'site' in doc else ({'ok': True, 'head': head}, 200)      # a removal with no `site` to remove writes nothing, commits nothing
+                    r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True) if (doc.get('site') != url if url else 'site' in doc) else ({'ok': True, 'head': head}, 200)      # a removal with no `site` to remove, and a site EQUAL to the one in the file (the file in whatever form it has), write nothing and commit nothing: the head is the one read, the host is confirmed all the same
                     if r.get('ok'):
                         s = L.defa_state(company)
                         s['confirmed_host'] = {**confirmed(s), company: host} if url else {k: v for k, v in confirmed(s).items() if k != company}      # the removal erases the host confirmed for THIS code with the field

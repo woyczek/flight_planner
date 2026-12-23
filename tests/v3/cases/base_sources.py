@@ -9650,3 +9650,103 @@ def k2953(c):
     for label, (variant, expect) in sims.items():
         c.ok(label.startswith('a new caller') or variant['tools/launch.py'] != launch, label, f'the simulation is a real change: {label}')
         c.ok(any(p.startswith(expect) for p in _relay_sweep(variant)), _relay_sweep(variant), f'red when it happens, in memory: {label}')
+
+
+@case('K2954', 'The verb `POST /__setup/company-site` is THE gesture that makes a site relayable: it confirms for the code it writes, and for that code only, the host that it wrote (not the one read back), only on a real success — a company other than `default` is then relayed, a setting rewritten without a gesture (the synchronisation) is `unconfirmed` again, the removal erases it, a refused or failed write confirms nothing, a merge waiting in data/ keeps the confirmation; the SAME site again changes no byte of the file (even one that is not in the canonical form), calls no batch, makes no commit and gives the same head; no other path (a batch, a read of its own accord; the migration is K2907-K2908) confirms',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS / Security, 23 Dec 2026: « sans lui, une compagnie ≠ default (migrée sans geste) serait refusée `unconfirmed` à vie par le relais »; Security: the identical site is confirmed without a rewrite of the file (no commit without a change of meaning)')
+def k2954(c):
+    DS = importlib.import_module('data_sync')
+    A, B = 'https://a.example.org/', 'https://b.example.org/'
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _relay_world(td, None)
+        g = lambda *a: _git(DS, L.DATA, *a).stdout.strip()
+        verb = lambda body, **k: _company_post(L, '_post_company_site', body, **k)
+        state = lambda: Path(L.DEFA_STATE).read_bytes() if Path(L.DEFA_STATE).exists() else b''
+        files = lambda: sorted(str(p.relative_to(L.DATA)) for p in Path(L.DATA).rglob('*') if p.is_file() and '.git' not in p.parts)
+        digest = lambda code: __import__('hashlib').sha1(_company_path(L, code).read_bytes()).hexdigest() if _company_path(L, code).exists() else None
+        relay = lambda host, code: _relay_row(L, w, f'https://{host}/x', code)
+        passes = lambda host, code: (lambda n: (_relay_call(L, f'https://{host}/x', code)[0], len(w['net']) - n))(len(w['net']))
+        try:
+            for code in ('aa', 'bb', 'default'):
+                _company_set(L, 'https://old.example.org/', code)
+            g('init', '-q')
+            g('add', '-A')
+            g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+            # the gesture: a company other than default, written by the verb, is confirmed for that code only, and relayed
+            seen['write'] = (verb({'site': A, 'code': 'aa'}), _company_confirmed(L, 'aa'), _company_confirmed(L, 'bb'), _company_confirmed(L, 'default'), passes('a.example.org', 'aa'), relay('a.example.org', 'bb'), relay('old.example.org', 'default'))
+            seen['host written'] = (verb({'site': 'https://Flotte.Example.org/x?y=1', 'code': 'bb'}), _company_confirmed(L, 'bb'), passes('flotte.example.org', 'bb'))
+            # the synchronisation rewrites the setting of aa without a gesture: the new host is unconfirmed, the old one is not the setting
+            _company_set(L, B, 'aa')
+            seen['synchronised'] = (relay('b.example.org', 'aa'), relay('a.example.org', 'aa'), _company_confirmed(L, 'aa'))
+            # the removal erases it
+            seen['removal'] = (verb({'site': '', 'code': 'bb'}), _company_confirmed(L, 'bb'), relay('flotte.example.org', 'bb'))
+            # the identical site, in a form that is NOT the canonical one (compact, an escaped accent, CRLF): confirmed, not a byte moved, no batch, no commit, the same head
+            _company_path(L, 'aa').write_bytes('{"name":"Invent\\u00e9","site":"https://a.example.org/","colour":"#123456"}\r\n'.encode())
+            g('add', '-A')
+            g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'form')
+            _relay_confirm(L)
+            h0, n0, d0, f0 = L.frame_tree()[0], g('rev-list', '--count', 'HEAD'), digest('aa'), files()
+            calls, kept = [], L.frame_batch
+            L.frame_batch = lambda *a, **k: (calls.append(1), kept(*a, **k))[1]
+            try:
+                same = verb({'site': A, 'code': 'aa'}, keep_head=True)
+                again = verb({'site': A, 'code': 'aa'}, keep_head=True)
+            finally:
+                L.frame_batch = kept
+            seen['same'] = (same[0], sorted(same[1]), same[1].get('ok'), same[1].get('host'), same[1].get('head') == h0, again[1].get('head') == h0, len(calls), digest('aa') == d0, g('rev-list', '--count', 'HEAD') == n0, files() == f0,
+                            g('status', '--porcelain'), _company_confirmed(L, 'aa'), passes('a.example.org', 'aa'))
+            # a different site: written and committed as before
+            diff = verb({'site': B, 'code': 'aa'}, keep_head=True)
+            seen['different'] = (diff[0], diff[1].get('head') != h0, diff[1].get('head') == L.frame_tree()[0], g('rev-list', '--count', 'HEAD') == str(int(n0) + 1), json.loads(_company_path(L, 'aa').read_text(encoding='utf-8')).get('site'), _company_confirmed(L, 'aa'))
+            # refused or failed: nothing confirmed, not one byte of the state moved
+            _relay_confirm(L)
+            snap = (state(), files(), g('rev-list', '--count', 'HEAD'))
+            bad = {'http': {'site': 'http://a.example.org/', 'code': 'aa'}, 'private': {'site': 'https://192.168.1.1/', 'code': 'aa'}, 'local': {'site': 'https://localhost/', 'code': 'aa'}, 'port': {'site': 'https://a.example.org:8443/', 'code': 'aa'},
+                   'word': {'site': 'x', 'code': 'aa'}, 'perso': {'site': A, 'code': 'perso'}, 'bad code': {'site': A, 'code': 'A_b'}, 'no folder': {'site': A, 'code': 'zz'}, 'auto': {'site': A, 'code': 'aa', 'auto': True}, 'no author': json.dumps({'site': A, 'code': 'aa'}).encode(),
+                   'extra': {'site': A, 'code': 'aa', 'confirm': True}, 'null': {'site': None, 'code': 'aa'}}
+            got = {k: (verb(b)[0] if not isinstance(b, bytes) else _company_post(L, '_post_company_site', b)[0]) for k, b in bad.items()}
+            L.frame_batch = lambda *a, **k: ({'ok': False, 'message': 'invented'}, 500)
+            try:
+                got['batch fails'] = verb({'site': A, 'code': 'aa'})[0]
+            finally:
+                L.frame_batch = kept
+            seen['refused'] = (got, (state(), files(), g('rev-list', '--count', 'HEAD')) == snap, _company_confirmed(L, 'aa'))
+            # a merge that waits in data/: the file is written without a commit, and the host that the pilot typed is confirmed
+            merge = Path(L.DATA, '.git', 'MERGE_HEAD')
+            merge.write_text('0' * 40 + '\n', encoding='utf-8')
+            n1 = g('rev-list', '--count', 'HEAD')
+            try:
+                got = verb({'site': A, 'code': 'aa'})
+            finally:
+                merge.unlink()
+            seen['merge'] = (got, g('rev-list', '--count', 'HEAD') == n1, json.loads(_company_path(L, 'aa').read_text(encoding='utf-8')).get('site'), _company_confirmed(L, 'aa'))
+            # no other path confirms: a batch that changes another field, a read of its own accord, the migration of `default` to a new code
+            _relay_confirm(L)
+            snap = state()
+            head = L.frame_tree()[0]
+            L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/settings.json', 'text': json.dumps({**json.loads(_company_path(L, 'aa').read_text(encoding='utf-8')), 'colour': '#654321'})}]})
+            batch = state() == snap
+            L.defa_refresh(auto=True, code='aa', pages={'flotte': 'https://a.example.org/flotte.php', 'log': ''})
+            auto = _company_confirmed(L, 'aa')
+            seen['others'] = (batch, auto, relay('a.example.org', 'aa'))
+
+            def delta(action):
+                s0 = _company_state(L).get('confirmed_host')
+                action()
+                return _company_state(L).get('confirmed_host') != s0
+            seen['detector'] = (delta(lambda: _relay_confirm(L, aa='a.example.org')), delta(lambda: None))      # the red, simulated: a confirmation put by another path than the verb is seen by the check
+        finally:
+            L.frame_batch = kept
+            _relay_restore(L, CS, w)
+    c.eq(seen['write'], ((200, {'ok': True, 'host': 'a.example.org'}), 'a.example.org', '', '', (200, 1), RELAY_PLAIN, RELAY_UNCONF), 'the verb writes the site of a company other than `default` and confirms that host for THAT code only: the relay passes (one opening), another code and `default` are not confirmed by it (the host of `bb` is not that of `aa`: refused; the one of `default` stays `unconfirmed`)', what='write')
+    c.eq(seen['host written'], ((200, {'ok': True, 'host': 'flotte.example.org'}), 'flotte.example.org', (200, 1)), 'the host confirmed is the one that the verb WROTE (normalised, lower case), not one read back: relayed', what='host written')
+    c.eq(seen['synchronised'], (RELAY_UNCONF, RELAY_PLAIN, 'a.example.org'), 'the setting rewritten without a gesture (the synchronisation) after the confirmation: the new host is `unconfirmed`, the old one is refused as a foreign host, nothing opened', what='synchronised')
+    c.eq(seen['removal'], ((200, {'ok': True, 'host': ''}), '', RELAY_PLAIN), 'the removal erases the confirmation with the site: the relay refuses (no setting)', what='removal')
+    c.eq(seen['same'], (200, ['head', 'host', 'ok'], True, 'a.example.org', True, True, 0, True, True, True, '', 'a.example.org', (200, 1)), 'the SAME site again (the file in a form that is not the canonical one): `ok`, the host confirmed, NO call of the batch, not a byte of the file moved, no commit, the head the same (twice), the tree clean, relayed', what='same')
+    c.eq(seen['different'], (200, True, True, True, 'https://b.example.org/', 'b.example.org'), 'another site: written and committed as before (one commit more, the head moved), confirmed', what='different')
+    c.eq(seen['refused'], ({'http': 400, 'private': 403, 'local': 403, 'port': 400, 'word': 400, 'perso': 403, 'bad code': 400, 'no folder': 404, 'auto': 403, 'no author': 400, 'extra': 400, 'null': 400, 'batch fails': 500}, True, ''), 'refused (http, a private or local address, a port, a bare word, `perso`, a bad code, no folder, `auto`, no author, an extra key, null) or failed (the batch refuses): nothing confirmed, the state, the files and the commits as they were', what='refused')
+    c.eq(seen['merge'], ((200, {'ok': True, 'host': 'a.example.org', 'warning': 'merge-pending'}), True, 'https://a.example.org/', 'a.example.org'), 'a merge waiting in data/: the file is written WITHOUT a commit, the answer says so, and the host that the pilot typed (the one written) is confirmed', what='merge')
+    c.eq(seen['others'], (True, '', RELAY_UNCONF), 'no other path confirms: a batch that changes another field leaves the state as it is, a read of its own accord does not confirm, the relay says `unconfirmed`', what='others')
+    c.eq(seen['detector'], (True, False), 'the check of the confirmation sees a confirmation put by another path than the verb (red, simulated in memory), and sees none when nothing happens', what='detector')
