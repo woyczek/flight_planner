@@ -49,6 +49,7 @@
     priorities: row('Écrire les priorités', 'Write the priorities', 'Prioritäten schreiben', 'Escribir las prioridades'),
     publish: row('Publier', 'Publish', 'Veröffentlichen', 'Publicar'),
     purge: row('Purger', 'Purge', 'Bereinigen', 'Purgar'),
+    'rad-take': row('Télécharger le RAD', 'Download the RAD', 'RAD herunterladen', 'Descargar el RAD'),
     regions: row('Lire les régions', 'Read the regions', 'Regionen lesen', 'Leer las regiones'),
     registry: row('Lire le registre', 'Read the registry', 'Register lesen', 'Leer el registro'),
     scan: row('Parcourir', 'Scan', 'Durchsuchen', 'Examinar'),

@@ -24345,3 +24345,23 @@ def k2745(c):
     c.ok("'lib/presentation_link.js'" in (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8'), 'sw.js', 'the SHELL keeps it offline')
     c.ok('FramePresentation' in (ROOT / 'frame' / 'help' / 'help.js').read_text(encoding='utf-8'), 'help.js', 'the help menu reads the constant')
     c.eq(len(re.findall(r'\.\./site/\?presentation', ''.join(f.read_text(encoding='utf-8', errors='replace') for f in (ROOT / 'frame').rglob('*.js') if f.name != 'presentation_link.js'))), 0, 'the path is written nowhere else in the frame', what='one place')
+
+@case('K2340', 'The job route/rad-take (the RAD taken by itself at the first flight of FL195 and above) has its name in four languages in the panel of the jobs, with the reason « for your flight plan »: « Route · Télécharger le RAD — 12 s », '
+               'and the words of busy.js and of the panel stay one set', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule="The ergonomist, 23 Dec 2026 (RAD taken automatically, framing D6 and the corridor n° 11 of the Frame): the launcher's new verb route/rad-take must read as a sentence in the panel of the jobs and in the pill, not as its raw name.")
+def k2340(c):
+    c.open('hello', wait=False)
+    c.until('!!window.FrameJobsView && !!window.SogFrame', timeout=15000, what='the words of the jobs, loaded with the frame')
+    got = c.js("""async () => { const V = window.FrameJobsView, busy = await import('/frame/lib/busy.js'), o = { t: window.SogFrame.t, me: 'ABC' },
+      l = V.view(V.accept({ ok: true, held: '', place: { id: 'k1', set: 'route', verb: 'rad-take', args: {}, age: 12, alive: 'alive', cancelling: false, author: 'ABC', screen: 'fuel', why: 'flight-plan',
+        stop: 'forbidden', cause: 'rad-write', effect: '', also: '' }, side: null, reads: [], queue: [], locks: [] }), o).lines[0];
+      return { name: l?.name || '', dur: l?.dur || '', by: l?.by || '', op: busy.opName({ set: 'route', verb: 'rad-take', args: {} }, window.SogFrame.t), opFr: busy.opName({ set: 'route', verb: 'rad-take', args: {} }), opZ: busy.opName({ set: 'base', verb: 'update', args: { zones: ['fr'] } }, window.SogFrame.t), fr: busy.VERBS['rad-take'], one: V.VERBS['rad-take']?.[0] === busy.VERBS['rad-take'] } }""")
+    want = {'fr': ['Route · Télécharger le RAD', 'Vous (ABC), Carburant · pour votre plan de vol'], 'en': ['Route · Download the RAD', 'You (ABC), Fuel · for your flight plan'],
+            'de': ['Route · RAD herunterladen', 'Sie (ABC), Kraftstoff · für Ihren Flugplan'], 'es': ['Ruta · Descargar el RAD', 'Usted (ABC), Combustible · para su plan de vuelo']}[c.lang]
+    c.eq([norm(got['name']), norm(got['by'])], [norm(x) for x in want], 'the name and the reason of the job in the language of the page (red before: the raw verb « rad-take »)', what='the line')
+    c.eq((got['fr'], got['one']), ('Télécharger le RAD', True), 'the French word is the one of busy.js and of the panel', what='one set')
+    # opName(running, t): the name of the table of busy.js in the language of the page (the screens that name a job by their own table read it): same words as the panel; without `t`, the French table
+    base = {'fr': 'Base · Mettre à jour (fr)', 'en': 'Base · Update (fr)', 'de': 'Basis · Aktualisieren (fr)', 'es': 'Base · Actualizar (fr)'}[c.lang]
+    c.eq([norm(got['op']), got['opFr']], [norm(want[0]), 'Route (RAD, FRA) · Télécharger le RAD'], 'opName(running, t) says the verb in the language of the page (red before: the French verb of the table whatever the language); without `t` the French table, unchanged', what='opName')
+    c.eq(norm(got['opZ']), norm(base), 'a job with zones keeps its zones after the words in the language of the page', what='opName zones')

@@ -3,7 +3,7 @@
 // minuteries, la lecture du lanceur et la notification sont donnés par l'appelant ; launcher.js (ctx.launcher.busy) les branche.
 //
 // API :
-//   opName(running) → « Base · Télécharger (fr, gb) » : le jeu et le verbe de l'opération en mots (la table OPS : les mots que la suite a déjà, ceux de Données pour la base), ses zones ; '' sans opération lisible.
+//   opName(running, t) → « Base · Télécharger (fr, gb) » : le jeu et le verbe de l'opération en mots (la table OPS : les mots que la suite a déjà, ceux de Données pour la base), ses zones ; '' sans opération lisible.
 //   busyText(running, t, fmtZ) → « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » ; sans heure : sans « depuis » ; sans opération lisible : « Le poste
 //     est occupé par une autre opération. … ». `t` : la traduction du cadre ([fr, …], {jetons}) ; `fmtZ(iso)` : l'heure UTC (frame/lib/time.js).
 //   waiter({ free, show, hide, every, timer, life }) → { later(label, run, { key }), cancel(), pending() } : LA demande en attente de ce propriétaire (un seul par écran : une nouvelle
@@ -53,6 +53,7 @@ export const VERBS = {
   priorities: 'Écrire les priorités',
   publish: 'Publier',
   purge: 'Purger',
+  'rad-take': 'Télécharger le RAD',
   regions: 'Lire les régions',
   registry: 'Lire le registre',
   scan: 'Parcourir',
@@ -118,12 +119,15 @@ export const WORDS = Object.freeze({
 });
 
 const word = (table, k) => typeof k === 'string' && Object.hasOwn(table, k) ? table[k] : '';
-export function opName(running) {
+export function opName(running, t) {
   const r = running && typeof running === 'object' ? running : null;
   if (!r || !r.verb) return '';
-  const zones = Array.isArray(r.args?.zones) && r.args.zones.length ? ` (${r.args.zones.slice(0, 12).join(', ')})` : '',
-    set = word(SETS, r.set) || (typeof r.set === 'string' ? r.set : ''),
-    verb = word(VERBS, r.verb) || r.verb;
+  // `t` (la traduction du cadre) : les mots sont ceux du panneau des travaux (FrameJobsView.SETS / VERBS, quatre langues) ; sans `t` ou sans le panneau, la table d'ici (français)
+  const V = typeof t === 'function' ? globalThis.FrameJobsView : null,
+    said = (rows, k) => Array.isArray(V?.[rows]?.[k]) ? t(V[rows][k]).replace(/\s*\([^)]*\)\s*$/, '') : '',
+    zones = Array.isArray(r.args?.zones) && r.args.zones.length ? ` (${r.args.zones.slice(0, 12).join(', ')})` : '',
+    set = said('SETS', r.set) || word(SETS, r.set) || (typeof r.set === 'string' ? r.set : ''),
+    verb = said('VERBS', r.verb) || word(VERBS, r.verb) || r.verb;
   return `${[set, verb].filter(Boolean).join(' · ')}${zones}`;
 }
 /** La ligne du panneau des travaux pour UN travail (`running`, ou une entrée de regen/list) : { name, dur, … } ; null sans le panneau (o.view) ou sans identifiant lisible. */
@@ -154,7 +158,7 @@ export function busyText(running, t, o = {}) {
       age,
       line
     } = lineOf(r, t, o),
-    op = line?.name || opName(r),
+    op = line?.name || opName(r, t),
     since = line && age !== null && line.dur ? t(op ? TX.since : TX.since2, {
       d: line.dur
     }) : '',
@@ -224,7 +228,7 @@ export function stateName(st, t, o = {}) {
   const {
     line
   } = lineOf(st.running, t, o);
-  return line?.name || opName(st.running);
+  return line?.name || opName(st.running, t);
 }
 
 /** La phrase d'un état (rien pour 'ok' et 'norepo') ; `t` : la traduction du cadre, `o` comme busyText (view, now). */
