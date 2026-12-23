@@ -12,11 +12,12 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
-| `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips |
+| `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
+| `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
 
 ## 2. Data
 
@@ -30,6 +31,9 @@ How the other modules and the frame meet the Coordination module. The rules are 
   874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). WIRED: `week.js`
   imports it with `lineOf` and calls it as it is, `occupationsOf(index, { from: Monday, to: Monday + 7 days })`, the week shown. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
   it is.
+- Reads `missions/mission_registry.yaml` (L4b, at the first « Affecter à une mission… » only) as Missions reads it: `data.read`, the
+  frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
+  `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
 
@@ -80,3 +84,23 @@ Coordination). The rule of « libre » exists once there; `week.js` uses it.
   trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
   (L4; alpha: no backward compatibility).
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).
+
+## 6. « Affecter depuis la Semaine » (lot L4b): the address for Missions
+
+A pilot FREE on a day has « Affecter à une mission… » in his opened line (phone) and in the side panel (table). The button opens a short
+list of the missions of the register (eight at most, a search field, the others counted); a touched mission is a link to:
+
+    #missions?open=<id>&assign=<TRI>&at=<YYYY-MM-DD>            the day only
+    #missions?open=<id>&assign=<TRI>&at=<YYYY-MM-DDTHH:MM:SSZ>  the hour a slot fixes (full ISO UTC)
+
+- `<id>` follows `MISSION_ID` of `frame/lib/mission.js` (`^[A-Z]-\d{3}[A-Z]?$`), `<TRI>` three capitals; each value goes through
+  `encodeURIComponent` (so the hour reads `at=2026-12-21T18%3A00%3A00Z`; the frame's `URLSearchParams` gives back
+  `2026-12-21T18:00:00Z`). `week.js assignHref(id, tri, day, at)` builds it and gives '' for anything else; `at` is never written in
+  another form. Checked to the letter by N370 and N371.
+- The reading, Missions' (Création, case N356): `assign` matches `/^[A-Z]{3}$/` after trim and upper case; `at` a full ISO UTC hour
+  fills the date AND the hour of the take-off, a day alone (YYYY-MM-DD) the date only, anything else is dropped without a word; an
+  unknown mission: the sheet says « introuvable » and the form does not open.
+- The hour: the start of the first uncovered piece of at least `OCCUPY_MS` in the slots of the day that open a theme (`free.js
+  firstFreeAt`, `dayOf(...).at`); none for a whole day (« journée » fixes no hour) — then the day only. Example: ABC « Pour tout
+  18–22Z » → `at=2026-12-21T18%3A00%3A00Z`; STU « Vol exercice 20–23:30Z » occupied by X-905A until 21:00Z →
+  `at=2026-12-21T21%3A00%3A00Z`.

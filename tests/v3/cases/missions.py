@@ -19436,6 +19436,148 @@ def n319(c):
     c.check_errors()
 
 
+# ---------------------------------------------------------------------------------------------------- L4b « Affecter depuis la Semaine »
+# SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning (apps/cpco/odv_assign.js) in the V3 « Semaine »: a pilot FREE that day
+# has « Affecter à une mission… » in his opened line (390) and in the side panel (1280); the button opens below a short list of the missions
+# of the register (read as Missions reads it), a touched mission leads to « Affecter cette mission » of Missions with the pilot and the day
+# (or the hour a slot fixes) in the address. Invented missions X-9xxA, airfields LFXC and LFXD only.
+_AW_REGISTRY = """missions:
+  - { id: X-901A, family: TESTSEM, title: Recherche en mer, folder: X_SEM/X-901A, files: [missionX-901A.yaml], origin: LFXD }
+  - { id: X-902A, family: TESTSEM, title: Convoyage LFXD, folder: X_SEM/X-902A, files: [missionX-902A.yaml] }
+  - { id: X-903A, family: TESTSEM, title: Évacuation sanitaire, folder: X_SEM/X-903A, files: [missionX-903A.yaml] }
+  - { id: X-904A, family: TESTSEM, title: "<b>Titre</b> piégé", folder: X_SEM/X-904A, files: [missionX-904A.yaml] }
+  - { id: X-905A, family: TESTSEM, title: Recherche cachée, folder: X_SEM/X-905A, files: [missionX-905A.yaml] }
+  - { id: X-906A, family: TESTSEM, title: Largage, folder: X_SEM/X-906A, files: [missionX-906A.yaml] }
+  - { id: X-907A, family: TESTSEM, title: Patrouille côtière, folder: X_SEM/X-907A, files: [missionX-907A.yaml], destination: LFXC }
+  - { id: X-908A, family: TESTSEM, title: Feux de forêt, folder: X_SEM/X-908A, files: [missionX-908A.yaml] }
+  - { id: X-909A, family: TESTSEM, title: Ravitaillement, folder: X_SEM/X-909A, files: [missionX-909A.yaml] }
+  - { id: X-910A, family: TESTSEM, title: Reconnaissance, folder: X_SEM/X-910A, files: [missionX-910A.yaml] }
+  - { id: X-911A, family: TESTSEM, title: Organisation, folder: X_SEM/X-911A, files: [missionX-911A.yaml], organisation: true }
+  - { id: "71", family: TESTSEM, title: Ancien numéro, folder: X_SEM/71, files: [mission71.yaml] }
+"""
+_AW_IDS8 = ['X-910A', 'X-909A', 'X-908A', 'X-907A', 'X-906A', 'X-905A', 'X-904A', 'X-903A']
+
+
+def _aw_open(c, registry=_AW_REGISTRY):
+    """The Semaine of N319 (Monday 21 December 2026, clock frozen), with the register as a TEXT of the repository (None: no register)."""
+    c.page.clock.set_fixed_time('2026-12-21T10:00:00Z')
+    _cpco_entry(c)
+    if registry is not None:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry]])
+    c.open('cpco?view=week', wait=False, app='company', docs=_cw_docs())
+    c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine 2026-W52')
+    c.settle()
+
+
+def _aw_det(c, p):
+    """Opens the detail of pilot p on Monday: his line at 390, his cell in the side panel at 1280; returns the selector of the detail."""
+    if c.width < 760:
+        c.tap(f'{CP} .cw-row[data-p={p}] .cw-pb')
+    else:
+        c.tap(f'{CP} .cw-desk [data-do=cell][data-p={p}][data-d="0"]')
+    # the phone and the table are both in the page (one hidden by the width): the detail of the one shown
+    det = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'} [data-det={p}]"
+    c.until(f"!!document.querySelector('{det}')", what=f'{p} opened')
+    return det
+
+
+@case('N370', 'Coordination bench: « Affecter depuis la Semaine » (SOG-0826 L4b) — the address of « Affecter cette mission » (week.js assignHref: '
+      'the rule MISSION_ID of Missions, the trigram, the day or the hour, encodeURIComponent; « ../x », lower case, « X-901A&assign=ZZZ », '
+      'crazy days: nothing), the missions offered (missionChoices: the register read by readRegistry, no organisation, recent series first, '
+      'eight at most and the others counted, the search, a hostile register, 3 000 missions), the hour a slot fixes (free.js firstFreeAt, '
+      'dayOf at: a whole day fixes none), the words in four languages', 'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning (apps/cpco/odv_assign.js); the mission id in the address only after '
+      'the rule of Missions (MISSION_ID), by encodeURIComponent; untrusted register (readRegistry, bounded)')
+def n370(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/week_assign.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/week_assign.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 16, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (16 at least)')
+
+
+@case('N371', 'Coordination › Semaine › « Affecter à une mission… » (SOG-0826 L4b): a FREE pilot has the button in his opened line at 390 and '
+      'in the side panel at 1280, an occupied or unavailable one has none; the button opens below the missions of the register (eight, '
+      'recent first, « Et 2 autres : précisez la recherche. »), the line « Pour ABC, lun. 21 déc. à 18:00Z », a title escaped; the search '
+      'narrows it (« patrouille » → X-907A; « zzz » → « Aucune mission ne correspond. »); a mission leads to '
+      '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z; STU, occupied until 21:00Z, at 21:00Z', 'N', tags=('missions',),
+      designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning; the hour = the start of the first uncovered piece of two hours '
+      'at least (free.js firstFreeAt); the register read as Missions reads it; no inline warning')
+def n371(c):
+    _aw_open(c)
+    det = _aw_det(c, 'ABC')
+    c.eq(norm(c.text(f'{det} [data-do=assign]')), 'Affecter à une mission…', 'ABC, free on Monday: « Affecter à une mission… »', what='button')
+    c.eq(c.count(f'{det} [data-missions]'), 0, 'the list is closed until the button is touched', what='closed')
+    c.tap(f'{det} [data-do=assign]')
+    c.until(f"!!document.querySelector('{det} [data-missions]')", timeout=15000, what='the missions of the register')
+    c.eq(c.js(f"[...document.querySelectorAll('{det} [data-missions] a')].map(a => a.dataset.mission)"), _AW_IDS8,
+         'eight missions, recent series first; no organisation, no id outside MISSION_ID', what='list')
+    c.eq(norm(c.text(f'{det} [data-reg-more]')), 'Et 2 autres : précisez la recherche.', 'the two others are said', what='more')
+    c.eq(norm(c.text(f'{det} [data-assign-when]')), 'Pour ABC, lun. 21 déc. à 18:00Z', 'the pilot, the day and the hour his slot fixes',
+         what='when')
+    c.eq([c.js(f"document.querySelector('{det} [data-mission=\"X-904A\"]').textContent"), c.count(f'{det} [data-mission="X-904A"] b')],
+         ['X-904A<b>Titre</b> piégé', 1], 'a title from the register is text, never markup', what='escaped')
+    c.eq(c.js(f"document.querySelector('{det} [data-mission=\"X-910A\"]').getAttribute('href')"),
+         '#missions?open=X-910A&assign=ABC&at=2026-12-21T18%3A00%3A00Z', 'the exact address, the contract read by Missions (N356)', what='href')
+    c.page.locator(f'{det} .cw-asq').fill('patrouille')
+    c.until(f"[...document.querySelectorAll('{det} [data-missions] a')].map(a => a.dataset.mission).join() === 'X-907A'", what='search')
+    c.eq(c.count(f'{det} [data-reg-more]'), 0, 'nothing else to say', what='no more')
+    c.eq(c.js(f"document.activeElement?.matches?.('{det} .cw-asq') && document.activeElement.value"), 'patrouille',
+         'the field keeps the focus and the text through the redraw', what='focus')
+    c.shot(f'N371_{c.design}_{c.width}_fr_liste.png')
+    c.page.locator(f'{det} .cw-asq').fill('zzz')
+    c.until(f"!!document.querySelector('{det} [data-reg-nomatch]')", what='no match')
+    c.eq(norm(c.text(f'{det} [data-reg-nomatch]')), 'Aucune mission ne correspond.', 'the empty search says it', what='no match')
+    c.page.locator(f'{det} .cw-asq').fill('patrouille')
+    c.until(f"!!document.querySelector('{det} [data-mission=\"X-907A\"]')", what='X-907A again')
+    c.tap(f'{det} [data-mission="X-907A"]')
+    c.until("location.hash.startsWith('#missions')", timeout=15000, what='Missions opened')
+    c.eq(c.js('location.hash'), '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z', 'the mission leads to « Affecter cette mission »',
+         what='hash')
+    # the others of Monday: STU free from 21:00Z (his mission X-905A occupies him until then); DEF, GHI, JKL, MNO have no button
+    _aw_open(c)
+    det = _aw_det(c, 'STU')
+    c.tap(f'{det} [data-do=assign]')
+    c.until(f"!!document.querySelector('{det} [data-missions]')", timeout=15000, what='STU: the list')
+    c.eq([norm(c.text(f'{det} [data-assign-when]')), c.js(f"document.querySelector('{det} [data-mission=\"X-905A\"]').getAttribute('href')")],
+         ['Pour STU, lun. 21 déc. à 21:00Z', '#missions?open=X-905A&assign=STU&at=2026-12-21T21%3A00%3A00Z'],
+         'STU: the first uncovered piece of two hours starts at 21:00Z', what='STU')
+    for p in ('DEF', 'GHI', 'JKL'):
+        d = _aw_det(c, p)
+        c.eq(c.count(f'{d} [data-do=assign]'), 0, f'{p}, not free on Monday: no « Affecter à une mission… »', what=f'{p} none')
+    if c.width >= 760:
+        d = _aw_det(c, 'ABC')
+        c.tap(f'{d} [data-do=assign]')
+        c.until(f"!!document.querySelector('{CP} .cw-desk [data-side] [data-missions]')", timeout=15000, what='the list in the side panel')
+        c.shot(f'N371_{c.design}_{c.width}_fr_volet.png')
+
+
+@case('N372', 'Coordination › Semaine › « Affecter à une mission… »: the register absent says « Aucune mission dans le registre. » under '
+      'the button; a register that cannot be read (YAML aliases) closes the list and says it in a FLOATING notification, never in the line', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True,
+      langs4=False,
+      rule='SOG-0826 L4b (coordinator, 24/12): no inline warning; the register read as Missions reads it (shapeOf: aliases unreadable)')
+def n372(c):
+    _aw_open(c, registry=None)
+    det = _aw_det(c, 'ABC')
+    c.tap(f'{det} [data-do=assign]')
+    c.until(f"!!document.querySelector('{det} [data-reg-none]')", timeout=15000, what='no register')
+    c.eq(norm(c.text(f'{det} [data-reg-none]')), 'Aucune mission dans le registre.', 'no register: said under the button', what='none')
+    _aw_open(c, registry='missions:\n  - &a { id: X-901A, title: Ancre, folder: X_SEM/X-901A, files: [missionX-901A.yaml] }\n  - *a\n')
+    det = _aw_det(c, 'ABC')
+    c.tap(f'{det} [data-do=assign]')
+    c.until("(window.__notes || []).some(n => n.includes('registre des missions'))", timeout=15000, what='the floating notification')
+    c.eq(c.count(f'{det} .cw-asw [data-missions], {det} .cw-asw .cw-msg'), 0, 'nothing written in the line: the list is closed',
+         what='closed')
+    c.eq(c.js(f"document.querySelector('{det} [data-do=assign]').getAttribute('aria-expanded')"), 'false', 'the button says closed', what='aria')
+    c.ok(any('Le registre des missions ne se lit pas : ouvrez Missions pour le voir.' in norm(n) for n in c.note_log()), c.note_log(),
+         'the notification says why and where to look')
+
+
 @case('N320', 'Coordination bench: « libre » on a given day (modules/cpco/free.js), the CONTRACT with « Affecter » of Missions — weekFilesFor (the '
       'paths of a week, made again from the trigram, 200 at most), freeOn (free and not free: IVAO, holidays, exercise; the OCCUPATIONS as '
       'intervals [from, to[ — mission, standby, ferry —, and the MEASURE: free = an uncovered piece of two hours at least (18–23Z with a '

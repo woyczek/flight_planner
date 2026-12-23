@@ -15,9 +15,16 @@
 // qui passe minuit est UNE ligne du jour où elle commence (« Pour tout 22–01Z »). « Rien de déclaré » : sous le nom, seulement quand la
 // semaine entière est vide ; jamais sous une mission (un état, une place).
 //
+// L4b (« Affecter depuis la Semaine », le geste du planning de la V2) : un pilote LIBRE un jour a « Affecter à une mission… » dans sa
+// ligne ouverte (téléphone) et dans le volet (tableau) ; le bouton ouvre dessous une courte liste des missions du registre (un champ
+// pour chercher, huit au plus, les autres dites) ; toucher une mission mène à « Affecter cette mission » de Missions, le pilote et le
+// jour pré-remplis — l'heure aussi quand une de ses plages la fixe (week.js assignHref, free.js firstFreeAt).
+//
 // Lit : la liste de disponibilites/ (data.list), puis les fichiers de la semaine montrée — un par pilote, week.js MAX_FILES au plus —,
 // config/disponibilites.json (les catégories de la compagnie), missions/affectations.json (l'index des affectations, relu par
-// modules/missions/assigned.js lineOf). N'écrit rien. Le calcul est dans week.js ; tout texte d'un fichier passe par esc.
+// modules/missions/assigned.js lineOf) ; missions/mission_registry.yaml (L4b, au premier « Affecter à une mission… » seulement) comme
+// Missions le lit : data.read, js-yaml du cadre au schéma CORE, shapeOf, readRegistry. N'écrit rien. Le calcul est dans week.js ; tout
+// texte d'un fichier passe par esc.
 import * as D from './dispos.js'; // les catégories, leurs groupes, leurs couleurs, leurs mots courts ; les semaines ISO
 import * as K from './week.js'; // le calcul de la semaine : fichiers, affectations, jours, rangs, « libre », heures, pastilles
 import {
@@ -30,6 +37,10 @@ import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni le champ en cours (frame/INTEGRATION.md § 6)
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
+import {
+  shapeOf,
+  REGISTRY_NODES_MAX
+} from '../../frame/lib/mission.js'; // un registre à ancres ou trop gros se dit illisible, comme dans Missions
 
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
@@ -38,6 +49,7 @@ const DAY = 864e5,
   LINES = 3, // les plages écrites dans une case du tableau, au plus ; les autres : « +n »
   CONFIG = 'config/disponibilites.json',
   ASSIGNMENTS = 'missions/affectations.json',
+  REGISTRY = 'missions/mission_registry.yaml', // le registre des missions, celui que lit Missions (L4b)
   PREFIX = 'disponibilites/';
 
 /** Les textes de l'écran, [fr, en, de, es] (le « : » français prend son espace fine par ctx.t). */
@@ -74,6 +86,25 @@ export const TX = {
     'Nada declarado este día.'
   ],
   noMissionDay: ['Aucune mission ce jour.', 'No mission on this day.', 'Keine Mission an diesem Tag.', 'Ninguna misión este día.'],
+  // L4b : « Affecter depuis la Semaine »
+  assign: ['Affecter à une mission…', 'Assign to a mission…', 'Einer Mission zuweisen…', 'Asignar a una misión…'],
+  assignAt: ['Pour {p}, {d} à {h}', 'For {p}, {d} at {h}', 'Für {p}, {d} um {h}', 'Para {p}, {d} a las {h}'],
+  assignDay: ['Pour {p}, {d}', 'For {p}, {d}', 'Für {p}, {d}', 'Para {p}, {d}'],
+  findMission: ['Chercher une mission', 'Find a mission', 'Mission suchen', 'Buscar una misión'],
+  regWait: ['Lecture du registre…', 'Reading the register…', 'Register wird gelesen…', 'Leyendo el registro…'],
+  regNone: ['Aucune mission dans le registre.', 'No mission in the register.', 'Keine Mission im Register.',
+    'Ninguna misión en el registro.'
+  ],
+  regNoMatch: ['Aucune mission ne correspond.', 'No mission matches.', 'Keine Mission passt.', 'Ninguna misión coincide.'],
+  regMore: ['Et {n} autres : précisez la recherche.', 'And {n} more: narrow the search.', 'Und {n} weitere: Suche eingrenzen.',
+    'Y {n} más: precise la búsqueda.'
+  ],
+  regUnreadable: ['Le registre des missions ne se lit pas : ouvrez Missions pour le voir.',
+    'The mission register cannot be read: open Missions to see it.',
+    'Das Missionsregister ist nicht lesbar: Missionen öffnen, um es zu sehen.',
+    'El registro de misiones no se puede leer: abra Misiones para verlo.'
+  ],
+  assignTo: ['Affecter {p} à {m}', 'Assign {p} to {m}', '{p} {m} zuweisen', 'Asignar {p} a {m}'],
   takeoff: ['décollage {h}', 'take-off {h}', 'Start {h}', 'despegue {h}'],
   // L4 : le mot d'une pastille d'occupation, puis l'occupation en mots dans la ligne ouverte et le volet
   kindStandby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
@@ -209,6 +240,14 @@ a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 
 .cw-sh b{flex:1}
 .cw-sh button{min-width:44px;min-height:44px}
 .cw-side .cw-det{padding:12px}
+.cw-asw{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.cw-as{align-self:flex-start;min-height:44px}
+.cw-asq{min-height:44px;width:100%;box-sizing:border-box}
+.cw-asl{list-style:none;margin:0;padding:0;border:1px solid var(--sog-border);background:var(--sog-surface)}
+.cw-asl li+li{border-top:1px solid var(--sog-border)}
+.cw-asl a{display:block;min-height:44px;box-sizing:border-box;padding:8px 10px;color:inherit;text-decoration:none}
+.cw-asl a b{margin-right:6px}
+.cw-ash{margin:0;font-size:.85em;color:var(--sog-muted)}
 `;
 
 /** La vue « Semaine » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête les observateurs et les écouteurs.
@@ -228,6 +267,11 @@ export function createWeekView(el, ctx, {
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
       occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
+      pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d } (d : le jour, minuit UTC en ms)
+      q: '', // L4b : ce qui est cherché dans cette liste
+      reg: {
+        state: 'idle' // L4b : le registre — 'idle' pas encore lu, 'wait', 'ok' (doc), 'missing'
+      },
       loaded: false,
       seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
       stops: []
@@ -276,6 +320,53 @@ export function createWeekView(el, ctx, {
   /** Relit puis redessine. */
   async function reload() {
     if (await load()) draw();
+  }
+
+  /** Le document d'un registre lu (voir l'en-tête) : { state: 'ok', doc }, { state: 'missing' } sans texte, null s'il ne se lit pas. */
+  async function registryOf(v) {
+    if (v && typeof v === 'object') return {
+      state: 'ok',
+      doc: v
+    };
+    if (typeof v !== 'string' || !v.trim()) return {
+      state: 'missing'
+    };
+    if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
+    const doc = globalThis.jsyaml.load(v, {
+      schema: globalThis.jsyaml.CORE_SCHEMA // une date non quotée reste un texte ; aucune étiquette ni fusion construite
+    });
+    return shapeOf(doc, REGISTRY_NODES_MAX) ? null : {
+      state: 'ok',
+      doc
+    }; // des ancres YAML, un document démesuré : illisible
+  }
+
+  /** L4b : lit le registre des missions (une fois ; de nouveau après une écriture), puis redessine ; illisible : une notification, la
+   *  liste se referme. */
+  async function readRegistry() {
+    if (s.reg.state === 'ok' || s.reg.state === 'wait' || s.reg.state === 'missing') return;
+    s.reg = {
+      state: 'wait'
+    };
+    draw();
+    let got = null;
+    try {
+      const r = await ctx.data.read(REGISTRY, {
+        wait: true
+      });
+      got = await registryOf(r ? r.value ?? r.text ?? null : null);
+    } catch {
+      got = null;
+    }
+    if (!s.alive) return;
+    s.reg = got || {
+      state: 'idle'
+    };
+    if (!got) {
+      s.pick = null;
+      ctx.notify(t(TX.regUnreadable), 'err');
+    }
+    draw();
   }
 
   // ---------------------------------------------------------------- les mots
@@ -405,13 +496,42 @@ export function createWeekView(el, ctx, {
     return line + self + standby;
   }
 
+  /** L4b : « Affecter à une mission… » d'un pilote libre un jour, et sous lui, ouverte, la liste des missions du registre — chacune un
+   *  lien vers « Affecter cette mission » de Missions, le pilote et le jour (ou l'heure) pré-remplis. '' pour un pilote qui n'est pas
+   *  libre ce jour-là. */
+  function assignHtml(info, d, where) {
+    if (!info.free) return '';
+    const open = s.pick?.p === info.p && s.pick.d === d,
+      btn = `<button type="button" class="cw-as" data-do="assign" data-p="${esc(info.p)}" data-day="${d}" aria-expanded="${open}">${esc(t(TX.assign))}</button>`;
+    if (!open) return `<div class="cw-asw" data-assign="${esc(info.p)}">${btn}</div>`;
+    let body;
+    if (s.reg.state !== 'ok' && s.reg.state !== 'missing') body = `<p class="cw-msg" data-reg-wait>${esc(t(TX.regWait))}</p>`;
+    else {
+      const all = K.missionChoices(s.reg.doc, s.q),
+        when = info.at !== null ? t(TX.assignAt, {
+          p: info.p,
+          d: dayText(d, true),
+          h: fmtZ(info.at)
+        }) : t(TX.assignDay, {
+          p: info.p,
+          d: dayText(d, true)
+        });
+      body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `<p class="cw-ash" data-assign-when>${esc(when)}</p>
+        <input type="search" class="cw-asq" data-do="q" data-k="aw-q" data-i="${where}" value="${esc(s.q)}" placeholder="${esc(t(TX.findMission))}" aria-label="${esc(t(TX.findMission))}" maxlength="40">
+        ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, info.at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
+        ${all.more ? `<p class="cw-msg" data-reg-more>${esc(t(TX.regMore, { n: all.more }))}</p>` : ''}`;
+    }
+    return `<div class="cw-asw" data-assign="${esc(info.p)}">${btn}${body}</div>`;
+  }
+
   /** Le détail d'un pilote un jour — UN composant pour la ligne ouverte du téléphone et le volet du tableau : toutes ses plages du jour
-   *  (le libellé entier dessous), puis ses occupations en mots, par heure. `said` : la ligne du téléphone dit déjà l'état vide. */
-  function detailHtml(info, d, said = false) {
+   *  (le libellé entier dessous), puis ses occupations en mots, par heure, puis « Affecter à une mission… » s'il est libre (L4b).
+   *  `said` : la ligne du téléphone dit déjà l'état vide ; where : 'phone' ou 'side' (le champ de recherche retrouvé après un rendu). */
+  function detailHtml(info, d, said = false, where = 'side') {
     // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le volet le dit, la ligne du téléphone aussi
     const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone || said ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
       occ = info.occ.length ? info.occ.map(o => occLine(o, info)).join('') : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
-    return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}</div>`;
+    return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}${assignHtml(info, d, where)}</div>`;
   }
 
   /** Le téléphone : la rangée des sept jours, le jour choisi, ses pilotes dans l'ordre des rangs, une ligne ouverte en place. */
@@ -429,7 +549,7 @@ export function createWeekView(el, ctx, {
         // sinon « Rien de déclaré ce jour. » ; il reste sur la ligne ouverte, que le détail ne répète pas (jamais de ligne nue)
         words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : `<span class="cw-none">${esc(t(i.weekNone ? TX.nothing : TX.nothingDay))}</span>`;
       return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
-        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && i.pieces.length ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true) : ''}</li>`;
+        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && i.pieces.length ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true, 'phone') : ''}</li>`;
     }).join('');
     return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
       ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
@@ -523,6 +643,24 @@ export function createWeekView(el, ctx, {
       s.open = null;
       return draw();
     }
+    if (what === 'assign') { // L4b : la liste des missions sous le bouton ; le toucher de nouveau la referme
+      const p = b.dataset.p,
+        d = +b.dataset.day;
+      s.pick = s.pick?.p === p && s.pick.d === d ? null : {
+        p,
+        d
+      };
+      s.q = '';
+      draw();
+      if (s.pick) {
+        void readRegistry();
+        // le champ de la liste montrée (le téléphone et le tableau sont tous deux dans la page, l'un caché par la largeur)
+        [...el.querySelectorAll('.cw-asq')].find(x => x.offsetParent !== null)?.focus?.({
+          preventScroll: true
+        });
+      }
+      return;
+    }
     if (what === 'pilot' || what === 'cell') {
       const p = b.dataset.p,
         d = +b.dataset.d;
@@ -532,6 +670,13 @@ export function createWeekView(el, ctx, {
       }; // toucher la ligne ouverte la referme
       draw();
     }
+  }
+
+  /** L4b : la recherche dans la liste des missions, à chaque frappe (le champ en cours est gardé par keepScroll). */
+  function onInput(e) {
+    if (e.target.dataset?.do !== 'q') return;
+    s.q = String(e.target.value || '').slice(0, 40);
+    draw();
   }
 
   /** « Libres seulement ». */
@@ -558,6 +703,7 @@ export function createWeekView(el, ctx, {
     async start() {
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
+      el.addEventListener('input', onInput);
       el.addEventListener('keydown', onKey);
       window.addEventListener('frame-titled', onTitled);
       await load();
@@ -567,6 +713,14 @@ export function createWeekView(el, ctx, {
         const stop = ctx.data.watch(p, () => void reload());
         if (typeof stop === 'function') s.stops.push(stop);
       }
+      // L4b : le registre réécrit se relit au prochain « Affecter à une mission… » (tout de suite si la liste est ouverte)
+      const stopReg = ctx.data.watch(REGISTRY, () => {
+        s.reg = {
+          state: 'idle'
+        };
+        if (s.pick) void readRegistry();
+      });
+      if (typeof stopReg === 'function') s.stops.push(stopReg);
     },
     /** Arrête tout ; une lecture encore en cours ne dessine plus rien. */
     stop() {
@@ -575,6 +729,7 @@ export function createWeekView(el, ctx, {
       s.stops = [];
       el.removeEventListener('click', onClick);
       el.removeEventListener('change', onChange);
+      el.removeEventListener('input', onInput);
       el.removeEventListener('keydown', onKey);
       window.removeEventListener('frame-titled', onTitled);
     }

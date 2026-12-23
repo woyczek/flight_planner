@@ -71,7 +71,8 @@
 //   Pas de `busy` : il est remplacé par `occupied` (L4 ; α, pas de compatibilité ascendante).
 // ------------------------------------------------------------------------------------------------------------------------------
 //
-// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, hoursOf, sharesTheme.
+// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, firstFreeAt, hoursOf,
+// sharesTheme. firstFreeAt(pieces, spans, cats) → l'heure que « Affecter à une mission… » de la Semaine pré-remplit (L4b).
 import * as D from './dispos.js'; // la relecture bornée d'une semaine, les catégories, « ouvre un thème » (opensMission), les semaines ISO
 import {
   OCCUPY_MS
@@ -269,6 +270,16 @@ export function gapsOf(ranges, spans, cats, domains = DOMAINS) {
  *  OCCUPY_MS. spans : les occupations du pilote, triées par from (spansOf) ; domains : voir sharesTheme. */
 export function isFreeDay(pieces, spans, cats, domains = DOMAINS) {
   return gapsOf(pieces, Array.isArray(spans) ? spans : [], cats, domains).some(g => g.b - g.a >= OCCUPY_MS);
+}
+
+/** L'heure qu'une plage FIXE pour affecter (L4b, « Affecter à une mission… » de la Semaine) : le début du premier morceau découvert
+ *  d'au moins OCCUPY_MS dans les plages du jour (pieces : piecesOfDay ; spans : spansOf) ; null quand le pilote n'est pas libre ce
+ *  jour-là, ou quand ce morceau commence au début d'une journée entière (« journée » ne fixe pas d'heure : le jour seul). Pur. */
+export function firstFreeAt(pieces, spans, cats, domains = DOMAINS) {
+  const list = Array.isArray(pieces) ? pieces : [],
+    g = gapsOf(list, Array.isArray(spans) ? spans : [], cats, domains).filter(x => x.b - x.a >= OCCUPY_MS).sort((x, y) => x.a - y.a)[0];
+  if (!g) return null;
+  return list.some(x => x.whole && x.a === g.a) ? null : g.a;
 }
 
 /** Disponible à l'heure at (dans le jour day), en temps réel : [at, at + OCCUPY_MS[ entier dans un morceau découvert. */

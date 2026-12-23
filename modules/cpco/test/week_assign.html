@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- Banc de « Affecter depuis la Semaine » (SOG-0826, lot L4b) : l'adresse de « Affecter cette mission » de Missions (week.js
+     assignHref : la règle MISSION_ID de Missions, le trigramme, le jour ou l'heure, encodeURIComponent), les missions proposées
+     (week.js missionChoices : le registre lu par readRegistry, sans organisation, les séries récentes d'abord, huit au plus, les autres
+     comptées, la recherche), l'heure qu'une plage fixe (free.js firstFreeAt, dayOf at), les mots dans les quatre langues, les entrées
+     hostiles. Missions et pilotes inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>week assign — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">week.js — « Affecter depuis la Semaine » — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as K from '../week.js?v=0';
+  import * as F from '../free.js?v=0';
+  import * as D from '../dispos.js?v=0';
+  import {
+    TX
+  } from '../week_view.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  const MON = Date.UTC(2026, 11, 21), // lundi 21 décembre 2026
+    H = 3600e3,
+    DAY = 864e5,
+    W = '2026-W52',
+    cats = D.categoriesOf(null);
+
+  // ---- assignHref : l'adresse, pour Création
+  ck('assignHref : « #missions?open=X-901A&assign=ABC&at=2026-12-21T18%3A00%3A00Z » (l\'heure d\'une plage, encodée)',
+    K.assignHref('X-901A', 'ABC', MON, MON + 18 * H) === '#missions?open=X-901A&assign=ABC&at=2026-12-21T18%3A00%3A00Z',
+    K.assignHref('X-901A', 'ABC', MON, MON + 18 * H));
+  ck('assignHref : sans heure, le jour seul « at=2026-12-21 » ; un instant du jour vaut son jour ; des minutes gardées (18:30:00Z)', JSON
+    .stringify([K
+      .assignHref('X-901A', 'ABC', MON, null), K.assignHref('X-901A', 'ABC', MON + 15 * H), K.assignHref('X-901A', 'ABC', MON, MON +
+        18.5 * H)
+    ]) === JSON.stringify(['#missions?open=X-901A&assign=ABC&at=2026-12-21', '#missions?open=X-901A&assign=ABC&at=2026-12-21',
+      '#missions?open=X-901A&assign=ABC&at=2026-12-21T18%3A30%3A00Z'
+    ]));
+  ck('assignHref : une heure hors du jour (la veille, le lendemain, NaN, un texte) : le jour seul', [MON - H, MON + DAY, NaN, '18:00',
+      Infinity
+    ]
+    .every(at => K.assignHref('X-901A', 'ABC', MON, at) === '#missions?open=X-901A&assign=ABC&at=2026-12-21'));
+  const badHref = safe(() => [K.assignHref('../x', 'ABC', MON), K.assignHref('x-901a', 'ABC', MON), K.assignHref('X-901A&assign=ZZZ',
+      'ABC', MON), K.assignHref('X-901A', 'abc', MON), K.assignHref('X-901A', 'ABCD', MON), K.assignHref('X-901A', 'A&B', MON), K
+    .assignHref('X-901A', 'ABC', NaN), K.assignHref('X-901A', 'ABC', '2026-12-21'), K.assignHref('X-901A', 'ABC', 1e20), K.assignHref(
+      null, null, null), K.assignHref({}, [], {})
+  ]);
+  ck('assignHref : un identifiant hors MISSION_ID (« ../x », minuscules, « X-901A&assign=ZZZ »), un trigramme qui n\'en est pas un, un jour illisible : \'\', jamais une exception',
+    badHref.ok && badHref.v.every(x => x === ''), badHref);
+  const zone = K.assignHref('X-123', 'ZZZ', Date.UTC(2027, 0, 1), Date.UTC(2027, 0, 1, 0, 0));
+  ck('assignHref : MISSION_ID sans lettre finale (« X-123 ») ; minuit pile est une heure (« T00:00:00Z »)', zone ===
+    '#missions?open=X-123&assign=ZZZ&at=2027-01-01T00%3A00%3A00Z', zone);
+
+  // ---- missionChoices : les missions du registre, lues comme Missions
+  const m = (id, title, more = {}) => ({
+    id,
+    family: 'TESTSEM',
+    title,
+    folder: `X_SEM/${id}`,
+    files: [`mission${id}.yaml`],
+    ...more
+  });
+  const reg = {
+    missions: [m('X-901A', 'Recherche en mer'), m('X-903A', 'Évacuation sanitaire'), m('X-902A', 'Convoyage LFXD'), m('X-907A',
+      'Patrouille côtière'), m('X-904A', '<b>Titre</b> piégé'), m('X-905A', 'Recherche cachée'), m('X-906A', 'Largage'), m('X-908A',
+      'Feux de forêt'), m('X-909A', 'Ravitaillement'), m('X-910A', 'Reconnaissance'), m('X-911A', 'Organisation', {
+      organisation: true
+    }), m('X-001Z', 'Compagnie (Z)'), {
+      id: '71',
+      title: 'Ancien numéro',
+      folder: 'X_SEM/71',
+      files: ['mission71.yaml']
+    }, m('X-901A', 'Doublon'), null, 7, 'texte']
+  };
+  const all = K.missionChoices(reg);
+  ck('missionChoices : les séries récentes d\'abord, huit au plus, les autres comptées ; sans organisation (organisation: true, un identifiant en Z), sans identifiant hors MISSION_ID (« 71 »), un doublon une fois',
+    JSON.stringify(all.list.map(x => x.id)) === JSON.stringify(['X-910A', 'X-909A', 'X-908A', 'X-907A', 'X-906A', 'X-905A', 'X-904A',
+      'X-903A'
+    ]) && all.more === 2 && all.total === 10, all);
+  ck('missionChoices : la forme exacte { list: [{ id, title }], more, total }, le titre tel que lu (l\'écran l\'échappe)', JSON.stringify(
+      Object.keys(all)) === '["list","more","total"]' && all.list.every(x => JSON.stringify(Object.keys(x)) === '["id","title"]') && all
+    .list.find(x => x.id === 'X-904A').title === '<b>Titre</b> piégé', all.list);
+  const q1 = K.missionChoices(reg, '  PATROUILLE '),
+    q2 = K.missionChoices(reg, 'x-90'),
+    q3 = K.missionChoices(reg, 'zzz'),
+    q4 = K.missionChoices(reg, 'recherche', 1);
+  ck('missionChoices : la recherche dans l\'identifiant ou le titre, casse et blancs ignorés ; « x-90 » : huit et une comptée (X-910A n\'en est pas) ; rien : liste vide ; max 1 : une, l\'autre comptée',
+    q1.list.map(x => x.id).join() === 'X-907A' && q1.more === 0 && q2.list.length === 8 && q2.more === 1 && q3.list.length === 0 && q3
+    .more === 0 && q3.total === 10 && q4.list.map(x => x.id).join() === 'X-905A' && q4.more === 1, [q1, q3, q4]);
+  const hostile = safe(() => [null, 'texte', [], 42, {
+    missions: 'x'
+  }, {
+    missions: [null, 1, {
+      id: {}
+    }]
+  }, JSON.parse('{"__proto__":{"missions":[{"id":"X-901A"}]}}')].map(d => K.missionChoices(d)));
+  ck('missionChoices : un registre hostile (null, un texte, une liste, un nombre, missions non liste, lignes illisibles, « __proto__ ») : rien, jamais une exception',
+    hostile.ok && hostile.v.every(r => r.total === 0 && r.list.length === 0 && r.more === 0), hostile);
+  const oddQ = safe(() => [K.missionChoices(reg, {}), K.missionChoices(reg, 'x'.repeat(1000)), K.missionChoices(reg, '', 0), K
+    .missionChoices(reg, '', 1e9)
+  ]);
+  ck('missionChoices : une recherche qui n\'est pas un texte vaut rien ; 1000 signes bornés à 40 ; un max illisible vaut huit, cinquante au plus',
+    oddQ.ok && oddQ.v[0].list.length === 8 && oddQ.v[1].list.length === 0 && oddQ.v[2].list.length === 8 && oddQ.v[3].list.length === 10,
+    oddQ);
+  const many = {
+    missions: Array.from({
+      length: 3000
+    }, (_, k) => m(`X-${String(k % 1000).padStart(3, '0')}${'ABC'[Math.floor(k / 1000)]}`, `M ${k}`))
+  };
+  const big = safe(() => K.missionChoices(many));
+  ck('missionChoices : 3 000 missions — huit dites, les 2 992 autres comptées', big.ok && big.v.list.length === 8 && big.v.more === 2992 &&
+    big.v.list[0].id === 'X-999C', big.ok ? [big.v.list[0], big.v.more] : big);
+
+  // ---- l'heure qu'une plage fixe : free.js firstFreeAt, week.js dayOf at
+  const piece = (a, b, cat = 'tout', whole = false) => ({
+    a: MON + a * H,
+    b: MON + b * H,
+    cat,
+    day: MON,
+    whole
+  });
+  const sp = (a, b) => ({
+    from: MON + a * H,
+    to: MON + b * H
+  });
+  ck('firstFreeAt : 18–22Z → 18:00Z ; une astreinte 18–19Z → 19:00Z ; 18–19:59Z → null (pas libre) ; deux morceaux, le plus tôt (8–12Z et 18–22Z → 08:00Z)',
+    F.firstFreeAt([piece(18, 22)], [], cats) === MON + 18 * H && F.firstFreeAt([piece(18, 22)], [sp(18, 19)], cats) === MON + 19 * H &&
+    F.firstFreeAt([piece(18, 19.99)], [], cats) === null && F.firstFreeAt([piece(18, 22), piece(8, 12, 'defense_perso')], [], cats) ===
+    MON + 8 * H);
+  ck('firstFreeAt : une journée entière ne fixe pas d\'heure (null : le jour seul) ; occupée de 0 à 2Z, elle la fixe à 02:00Z ; une plage qui n\'ouvre aucun thème (IVAO) : null',
+    F.firstFreeAt([piece(0, 24, 'tout', true)], [], cats) === null && F.firstFreeAt([piece(0, 24, 'tout', true)], [sp(0, 2)], cats) ===
+    MON + 2 * H && F.firstFreeAt([piece(18, 23, 'vol_hors')], [], cats) === null);
+  const hostileF = safe(() => [F.firstFreeAt(null, null, cats), F.firstFreeAt('x', 'y', cats), F.firstFreeAt([], [], cats)]);
+  ck('firstFreeAt : des entrées qui ne se lisent pas : null, jamais une exception', hostileF.ok && hostileF.v.every(v => v === null),
+    hostileF);
+  const doc = (tri, ranges) => ({
+    schema: 3,
+    pilot: tri,
+    week: W,
+    tz: 'UTC',
+    ranges: ranges.map(([start, end, cat]) => ({
+      start,
+      end,
+      cat
+    }))
+  });
+  const model = tri => D.readWeek(doc(tri, [
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout'],
+      ['2026-12-22T19:00', '2026-12-22T23:00', 'vol_hors'],
+      ['2026-12-23T00:00', '2026-12-24T00:00', 'tout']
+    ]), {
+      tri,
+      week: W,
+      cats
+    }),
+    mon = K.dayOf('ABC', model('ABC'), [], MON, cats, {}),
+    tue = K.dayOf('ABC', model('ABC'), [], MON + DAY, cats, {}),
+    wed = K.dayOf('ABC', model('ABC'), [], MON + 2 * DAY, cats, {}),
+    busy = K.dayOf('ABC', model('ABC'), [], MON, cats, {
+      ABC: [sp(18, 20.5)]
+    });
+  ck('dayOf at : lundi libre 18–22Z → 18:00Z ; mardi pas libre (IVAO) → null ; mercredi « journée » → null (le jour seul) ; une mission 18–20:30Z → pas libre, null',
+    mon.free && mon.at === MON + 18 * H && !tue.free && tue.at === null && wed.free && wed.at === null && !busy.free && busy.at === null,
+    [
+      mon.at, tue.at, wed.at, busy.at
+    ]);
+
+  // ---- les mots, dans les quatre langues
+  const words = ['assign', 'assignAt', 'assignDay', 'findMission', 'regWait', 'regNone', 'regNoMatch', 'regMore', 'regUnreadable',
+    'assignTo'
+  ];
+  ck('les mots de L4b dans les quatre langues, aucun vide', words.every(k => Array.isArray(TX[k]) && TX[k].length === 4 && TX[k].every(
+    x => typeof x === 'string' && x.trim())), words.filter(k => !(Array.isArray(TX[k]) && TX[k].length === 4)));
+  ck('« Affecter à une mission… » : le mot de l\'écran, ses points de suspension (un choix suit)', TX.assign[0] ===
+    'Affecter à une mission…' &&
+    TX.assign.every(x => x.endsWith('…')), TX.assign);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

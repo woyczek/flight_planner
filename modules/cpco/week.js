@@ -24,12 +24,13 @@
 //   occupationsOfWeek(doc, week)  → { TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] } : les
 //                                   entrées qui touchent la semaine (occupationsOf de Missions : une mission dont le pilote convoie
 //                                   lui-même l'appareil en a deux, sauf si elles se touchent) ; {} sans index lisible.
-//   dayOf(p, model, missions, day, cats, occupied) → { p, pieces, missions, occ, free, rank } : un pilote un jour (weekRows y ajoute
+//   dayOf(p, model, missions, day, cats, occupied) → { p, pieces, missions, occ, free, at, rank } : un pilote un jour (weekRows y ajoute
 //                                   weekNone : rien déclaré de la semaine — « rien de déclaré » sous son nom, une fois). occ : UNE par
 //                                   mission dont une entrée touche le jour (ses entrées regroupées : from le plus tôt, to le plus tard,
 //                                   les champs absents à null), par heure ; free.js lit, lui, chaque entrée telle quelle ; free : la règle de free.js (isFreeDay : un morceau
 //                                   découvert d'au moins deux heures des plages qui ouvrent un thème) ; rank : 0 libre, 1 occupé (une
-//                                   occupation ce jour-là), 2 a déclaré autre chose, 3 rien de déclaré.
+//                                   occupation ce jour-là), 2 a déclaré autre chose, 3 rien de déclaré ; at : l'heure
+//                                   qu'« Affecter à une mission… » pré-remplit (free.js firstFreeAt), null : le jour seul (L4b).
 //   weekRows({ week, models, missions, occupied, cats }) → [{ p, days, none, free }] : les pilotes de la semaine (ceux qui ont déclaré
 //                                   une plage, plus ceux qui ont une mission ou une occupation), chacun ses sept jours ; none : rien
 //                                   déclaré de la semaine ; free : libre au moins un jour. Ceux qui ont déclaré d'abord, puis par
@@ -43,6 +44,17 @@
 //                                   décollage de la mission (« 19:00Z ») ; ferry : celle du convoyage (« 15:00Z », '' sans) ; span :
 //                                   les heures d'une astreinte (« 19–23Z », '' sans) ; l'adresse de la fiche de SA mission. Les mots
 //                                   (« astreinte », « convoyage », « décollage ») sont ceux de l'écran (week_view.js).
+//
+// L4b (« Affecter depuis la Semaine », le geste du planning de la V2, apps/cpco/odv_assign.js) : un pilote libre un jour s'affecte à une
+// mission du registre ; Missions ouvre « Affecter cette mission » avec le pilote et le jour (ou l'heure) pré-remplis.
+//   missionChoices(doc, query, max) → { list: [{ id, title }], more, total } : les missions du registre lues comme Missions les lit
+//                                   (frame/lib/mission.js readRegistry, sans les missions d'organisation, les séries récentes d'abord),
+//                                   seulement celles dont l'identifiant suit MISSION_ID ; query : un bout d'identifiant ou de titre
+//                                   (casse ignorée, 40 signes au plus) ; max (CHOICES_MAX, 8) au plus ; more : celles qui ne sont pas
+//                                   dites (jamais une coupe muette) ; total : toutes celles qu'on peut choisir.
+//   assignHref(id, tri, day, at)  → « #missions?open=<id>&assign=<TRI>&at=<AAAA-MM-JJ> », ou « …&at=<AAAA-MM-JJTHH:MM:SSZ> » (l'ISO UTC complet) quand at est
+//                                   un instant du jour day ; chaque valeur par encodeURIComponent ; '' pour un identifiant hors
+//                                   MISSION_ID, un trigramme qui n'en est pas un, un jour illisible.
 import * as D from './dispos.js'; // les semaines ISO
 import {
   MAX_PILOTS,
@@ -50,6 +62,7 @@ import {
   piecesOfDay,
   spansOf,
   isFreeDay,
+  firstFreeAt,
   hoursOf
 } from './free.js'; // « libre » un jour donné : la règle, une fois, pour la Semaine et pour « Affecter » de Missions
 import {
@@ -58,8 +71,10 @@ import {
   occupationsOf
 } from '../missions/assigned.js'; // le SEUL lecteur d'une ligne d'affectation (SOG-0442), sa borne, et les occupations (L4, Création)
 import {
-  triOf
-} from '../../frame/lib/mission.js'; // le trigramme : la règle de la V3
+  triOf,
+  readRegistry,
+  MISSION_ID
+} from '../../frame/lib/mission.js'; // le trigramme, le lecteur du registre et la forme d'un identifiant de mission : les règles de la V3
 import {
   own
 } from '../../frame/lib/untrusted.js'; // la valeur d'une clé PROPRE d'un objet
@@ -175,13 +190,15 @@ export function dayOf(p, model, missions, day, cats, occupied) {
   const pieces = piecesOfDay(model, day),
     mine = (missions || []).filter(m => m.pilot === p && m.role !== 'convoyage' && m.at >= day && m.at < day + DAY),
     occ = occOfDay(occupied, p, day),
-    free = isFreeDay(pieces, spansOf(occupied, p), cats); // L4 : deux heures découvertes dans les plages du jour (free.js)
+    spans = spansOf(occupied, p),
+    free = isFreeDay(pieces, spans, cats); // L4 : deux heures découvertes dans les plages du jour (free.js)
   return {
     p,
     pieces,
     missions: mine,
     occ,
     free,
+    at: free ? firstFreeAt(pieces, spans, cats) : null, // L4b : l'heure pré-remplie pour affecter, null : le jour seul
     rank: free ? 0 : occ.length || mine.length ? 1 : pieces.length ? 2 : 3
   };
 }
@@ -237,6 +254,48 @@ export function dayList(rows, k, freeOnly = false) {
 /** Les lignes de la semaine, les libres au moins un jour seulement avec freeOnly. */
 export function weekList(rows, freeOnly = false) {
   return (rows || []).filter(r => !freeOnly || r.free);
+}
+
+/** Les missions proposées au plus sous « Affecter à une mission… » (L4b) : huit, les autres dites (« n autres : précisez »). */
+export const CHOICES_MAX = 8;
+
+/** Les missions du registre qu'on peut choisir (voir l'en-tête). doc : le document du registre déjà lu (non fiable). */
+export function missionChoices(doc, query = '', max = CHOICES_MAX) {
+  let rows = [];
+  try {
+    rows = doc && typeof doc === 'object' && !Array.isArray(doc) ? readRegistry(doc) : [];
+  } catch {
+    rows = [];
+  }
+  const seen = new Set(),
+    ok = rows.filter(r => !r.organisation && MISSION_ID.test(r.id) && !seen.has(r.id) && seen.add(r.id)).sort((a, b) => b.id
+      .localeCompare(a.id)),
+    q = typeof query === 'string' ? query.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40) : '',
+    hit = q ? ok.filter(r => r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : ok,
+    n = Number.isInteger(max) && max > 0 ? Math.min(max, 50) : CHOICES_MAX,
+    list = hit.slice(0, n).map(r => ({
+      id: r.id,
+      title: r.title
+    }));
+  return {
+    list,
+    more: hit.length - list.length,
+    total: ok.length
+  };
+}
+
+/** « AAAA-MM-JJ » ou « AAAA-MM-JJTHH:MM:SSZ » d'un instant UTC : les deux seules formes que Missions lit (N356). */
+const isoDay = ms => new Date(ms).toISOString().slice(0, 10),
+  isoFull = ms => `${new Date(ms).toISOString().slice(0, 19)}Z`;
+
+/** L'adresse de « Affecter cette mission » de Missions, pilote et jour (ou heure) pré-remplis (voir l'en-tête). */
+export function assignHref(id, tri, day, at) {
+  const m = typeof id === 'string' && MISSION_ID.test(id) ? id : '',
+    p = typeof tri === 'string' && triOf(tri) === tri ? tri : '';
+  if (!m || !p || typeof day !== 'number' || !Number.isFinite(day) || Math.abs(day) > 8.64e15) return '';
+  const d = Math.floor(day / DAY) * DAY,
+    when = typeof at === 'number' && Number.isFinite(at) && at >= d && at < d + DAY ? isoFull(at) : isoDay(d);
+  return `#missions?open=${encodeURIComponent(m)}&assign=${encodeURIComponent(p)}&at=${encodeURIComponent(when)}`;
 }
 
 /** La pastille d'une mission : son identifiant, son heure (« 19:00Z »), l'adresse de sa fiche. */

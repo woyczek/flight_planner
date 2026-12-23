@@ -68,3 +68,10 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   `prev` serves only `covers` and the slot that covers `at`, shown whole in place of its piece of the day; it never makes a pilot
   free on the day and adds nothing else to the slots of the day. A single range from Sunday to Monday in ONE file is not a written
   form: `readWeek` refuses it. The Semaine at the day does not read `prev` (limit above).
+- **24 Dec 2026 — L4b: « Affecter depuis la Semaine »** (the coordinator; the gesture of the V2 planning, `apps/cpco/odv_assign.js`):
+  a FREE pilot of a day has « Affecter à une mission… » in his opened line and in the side panel, never an occupied or unavailable one.
+  The mission is chosen in a short list under the button (variant coded): the missions of the register read as Missions reads them,
+  recent series first, eight at most with a search field, the others counted (« Et 2 autres : précisez la recherche. »). A touched
+  mission leads to `#missions?open=<id>&assign=<TRI>&at=<day | hour>` (INTEGRATION § 6); the hour is the start of the first free piece
+  of two hours, none for a whole day. An unreadable register is said in a floating notification and the list closes; no register:
+  « Aucune mission dans le registre. » under the button (an empty state, not a warning). Reading `assign` and `at` is Missions'.
