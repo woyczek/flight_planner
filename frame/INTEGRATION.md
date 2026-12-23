@@ -303,8 +303,11 @@ The conflicts seen more than 30 days ago are dropped at the first pass of a load
     (any other method gets a 503); without a launcher, a direct read works only if the site allows it (CORS);
     with a launcher, the frame puts the airline's `code` (`ctx.airline.code`; absent = `default`) in the body of the relay, for this host only — never for another —
     and the relay passes the site only for a host confirmed on this workstation by a gesture (« Save the airline », module Website). Not confirmed: **403,
-    `X-SOG-Reason: unconfirmed`**, body `{"error": …, "reason": "unconfirmed"}`; the frame then says, once, in the language of the page, that the website is not confirmed yet
-    and where to confirm it (note `site-unconfirmed`, `frame/lib/need_words.js`; never the text of the launcher) and still returns the response as it is, so that your screen may say its own;
+    `X-SOG-Reason: unconfirmed`**, body `{"error": …, "reason": "unconfirmed"}`; the frame then says, once, in the language of the page, that the website is to be confirmed
+    (note `site-unconfirmed` with a button « Open Airline website »; never the text of the launcher) and still returns the response as it is, so that your screen may say its own. The sentence is
+    written once (`frame/lib/need_words.js`) and offered by `ctx.needSiteConfirm()` → `{ text, here }`: « The airline's website is to be confirmed on this workstation: check its address,
+    then “Save and confirm the website” (Website › Airline website). », or, when `here` is false (a paired device or a device of the local network, where the gesture is refused), « …to be
+    confirmed: do it on the computer (Website › Airline website). ». The Settings and the module of the website read it there, never copy it; the button it quotes is the one of the module of the website;
   - one path of a shared host is called directly, https and GET only: the Terrarium elevation tiles
     (`s3.amazonaws.com/elevation-tiles-prod/`, the Map's relief and contours); the rest of that host gets the 503;
   - any other outside site gets a 503 carrying `x-sog-unreachable`;

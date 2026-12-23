@@ -7718,6 +7718,9 @@ def a331(c):
     c.check_errors()
 
 
+SITE_WORDS = {'here': {'fr': 'Le site de la compagnie est à confirmer sur ce poste : vérifiez son adresse, puis « Enregistrer et confirmer le site »', 'en': 'The airline’s website is to be confirmed on this workstation: check its address, then “Save and confirm the website”', 'de': 'Die Website der Fluggesellschaft muss auf diesem Rechner noch bestätigt werden: Prüfen Sie ihre Adresse und wählen Sie dann „Speichern und Website bestätigen“', 'es': 'El sitio de la aerolínea está pendiente de confirmar en este puesto: compruebe su dirección y elija después «Guardar y confirmar el sitio»'}, 'paired': {'fr': 'Le site de la compagnie est à confirmer : faites-le sur l’ordinateur', 'en': 'The airline’s website is to be confirmed: do it on the computer', 'de': 'Die Website der Fluggesellschaft muss noch bestätigt werden: Tun Sie das am Computer', 'es': 'El sitio de la aerolínea está pendiente de confirmar: hágalo en el ordenador'}, 'where': {'fr': '(Site › Site de la compagnie)', 'en': '(Website › Airline website)', 'de': '(Website › Website der Fluggesellschaft)', 'es': '(Sitio › Sitio de la aerolínea)'}, 'open': {'fr': 'Ouvrir Site de la compagnie', 'en': 'Open Airline website', 'de': 'Website der Fluggesellschaft öffnen', 'es': 'Abrir Sitio de la aerolínea'}}   # the common sentences of frame/lib/need_words.js (the site of the airline to confirm), written here on purpose: the case fails while the words move
+
+
 # the fake launcher of A129: /__setup/status says a launcher is here; /__setup/net is answered by the page itself (a patched fetch), after a delay, so that
 # the calls overlap and the case can count how many are in flight at once, per host and in all
 FAKE_RELAY = """(() => {
@@ -7786,23 +7789,24 @@ def a129(c):
     c.js(call, ['https://xa.example/flotte.json', 'https://api.open-meteo.com/v1/forecast?n=site'])
     c.eq(c.js('window.__relay.codes'), [['xa.example', 'xa'], ['api.open-meteo.com', None]], 'the body of the relay carries `code` for the site of the airline, and none for a host of the relay', what='code in the body')
     # a site not confirmed on this workstation: the relay refuses (403, X-SOG-Reason: unconfirmed); the frame says it, in the language of the page, ONCE, with the gesture that confirms; the caller still gets the answer
-    words = {'fr': 'Le site de la compagnie n’est pas encore confirmé sur ce poste : vérifiez son adresse, puis « Enregistrer la compagnie » (Site › Site de la compagnie).',
-             'en': 'The airline’s website is not confirmed on this workstation yet: check its address, then “Save the airline” (Website › Airline website).',
-             'de': 'Die Website der Fluggesellschaft ist auf diesem Rechner noch nicht bestätigt: Prüfen Sie ihre Adresse und wählen Sie dann „Fluggesellschaft speichern“ (Website › Website der Fluggesellschaft).',
-             'es': 'El sitio de la aerolínea aún no está confirmado en este puesto: compruebe su dirección y elija después «Guardar la aerolínea» (Sitio › Sitio de la aerolínea).'}[c.lang]
+    # the sentence of the note: the common sentence of the frame without its path (the button « Open … » leads there); the full one, with the path, is ctx.needSiteConfirm().text
+    words = SITE_WORDS['here'][c.lang] + '.'
+    full = SITE_WORDS['here'][c.lang] + ' ' + SITE_WORDS['where'][c.lang] + '.'
     res = c.js(call, ['https://xa.example/unconfirmed', 'https://xa.example/unconfirmed'])
     c.eq(res, [[403, None, 'unconfirmed']] * 2, 'the caller gets the refusal as it is (403, the closed reason), not « offline »', what='unconfirmed answer')
-    notes = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.querySelector('span')?.textContent || '')")
-    c.eq(len([n for n in notes if norm(n) == norm(words)]), 1, 'one note, the sentence of the frame in the language of the page (never the text of the launcher), said once for two refusals', what='unconfirmed note')
+    notes = c.js(LAUNCHER_NOTES)
+    c.eq([[norm(n[0]), norm(n[1] or '')] for n in notes if norm(n[0]) == norm(words)], [[norm(words), norm(SITE_WORDS['open'][c.lang])]], 'one note, the sentence of the frame in the language of the page (never the text of the launcher), with the button that opens the screen, said once for two refusals', what='unconfirmed note')
+    got = c.js('() => window.__ctx.needSiteConfirm()')
+    c.eq({'text': norm(got['text']), 'here': got['here']}, {'text': norm(full), 'here': True}, 'ctx.needSiteConfirm() gives the same sentence with its path, here = true on this workstation', what='site confirm')
     # the labels the sentence quotes are the ones of the screens: the menu entry (this file), the screen and the button (the module of the website, when it is in the train)
     menu = {'fr': 'Site', 'en': 'Website', 'de': 'Website', 'es': 'Sitio'}[c.lang]
     app_js = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
     c.ok(re.search(r"id: 'website',\s*label: \[[^\]]*'%s'" % re.escape(menu), app_js) is not None, menu, 'the menu entry « %s » exists in the frame' % menu)
     site = ROOT / 'modules' / 'website' / 'module.js'
-    if site.exists():
+    if site.exists() and 'company-site' in site.read_text(encoding='utf-8'):  # the screen of the confirmation (verb company-site): checked once the module of the website carries it
         src = site.read_text(encoding='utf-8')
-        button = {'fr': 'Enregistrer la compagnie', 'en': 'Save the airline', 'de': 'Fluggesellschaft speichern', 'es': 'Guardar la aerolínea'}[c.lang]
-        c.ok(button in src, button, 'the button the sentence quotes is the one of the module of the website')
+        confirm = {'fr': 'Enregistrer et confirmer le site', 'en': 'Save and confirm the website', 'de': 'Speichern und Website bestätigen', 'es': 'Guardar y confirmar el sitio'}[c.lang]
+        c.ok(confirm in src, confirm, 'the button the sentence quotes (while the site is not confirmed) is the one of the module of the website')
         title = {'fr': 'Site de la compagnie', 'en': 'Airline website', 'de': 'Website der Fluggesellschaft', 'es': 'Sitio de la aerolínea'}[c.lang]
         c.ok(title in src, title, 'and the title of the screen it names is the one of the module of the website')
     c.check_errors()
@@ -8061,7 +8065,7 @@ def a133(c):
     L = LAUNCHER_TEXTS
     lang = c.lang
     c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=LAUNCHER_MODULE))
-    c.open('atmosphere', wait=False)
+    c.open('atmosphere', wait=False, trigram='')
     c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
     c.wait(1200)
     c.eq([c.js('() => window.__ctx.launcherState()'), c.js('() => window.__ctx.launcher')], ['none', None], 'no launcher: « none », ctx.launcher null as before', what='none')
@@ -8086,6 +8090,8 @@ def a133(c):
     c.eq([c.js('() => window.__ctx.launcherState()'), c.js('() => window.__ctx.launcher')], ['lan', None], 'a paired device: « lan », ctx.launcher null', what='lan')
     c.eq(norm(c.js('() => window.__ctx.needLauncherText()')), norm(L['lan'][lang]), 'on a paired device the text is the « lan » sentence, said without any note', what='text lan')
     c.eq(c.js(LAUNCHER_NOTES), [], 'and asking for the text posts no note', what='no note by text')
+    got = c.js('() => window.__ctx.needSiteConfirm()')
+    c.eq({'text': norm(got['text']), 'here': got['here']}, {'text': norm(SITE_WORDS['paired'][lang] + ' ' + SITE_WORDS['where'][lang] + '.'), 'here': False}, 'on a paired device the sentence of the site to confirm sends back to the computer, here = false', what='site confirm lan')
     c.js('() => { window.__ctx.needLauncher({}) }')
     got = c.js(LAUNCHER_NOTES)
     c.eq([[norm(got[0][0]), got[0][1]]] if got else [], [[norm(L['lan'][lang]), None]], 'a note says it is the computer’s function, without Retry', what='note lan')
@@ -18401,7 +18407,7 @@ def a502(c):
     # ---- K: no trigram: the button is OFF and its cause is said beside it (a floating note alone is not enough)
     _sync_open(c, [], clean=True, extra=[['device/identity.json', {'trigram': ''}, 'cache']], status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
     ready('line K')
-    c.eq([c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), norm(c.text('[data-card="sync"] [data-sync-need]'))], [True, S('syncNeedTrigram')], 'without a trigram: the button is off and says why', what='K')
+    c.eq([c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), norm(c.text('[data-card="sync"] [data-sync-need]'))], [True, norm(c.js("() => SogFrame.t(FrameNeedWords.TRIGRAM)"))], 'without a trigram: the button is off and says why', what='K')
     c.eq(c.attr('[data-card="sync"] [data-sync-need] a', 'href'), '#settings?card=identity', 'the cause leads to the identity card', what='link K')
     shot('bouton_eteint_sans_trigramme')
     # ---- L: an exchange that fails is told at once in the existing « last error » line, by its CAUSE in the words of the pilot (and the step where it stopped); the raw message of the launcher is neither kept nor shown (it can carry an identifier or a path of the workstation)

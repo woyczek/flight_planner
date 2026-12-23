@@ -48,18 +48,40 @@
       'El lanzador sigue sin responder.'
     ]
   };
-  // le site de la compagnie n'est pas confirmé sur ce poste (le relais l'a refusé : 403, X-SOG-Reason: unconfirmed) : le geste qui le confirme est « Enregistrer la compagnie » du module Site
-  // (menu « Site », écran « Site de la compagnie »), qui confirme l'hôte en l'écrivant ; les libellés sont ceux du module (modules/website/module.js), la forme celle de l'ergonome (23 déc. 2026)
-  const UNCONFIRMED = [
-    'Le site de la compagnie n’est pas encore confirmé sur ce poste : vérifiez son adresse, puis « Enregistrer la compagnie » (Site › Site de la compagnie).',
-    'The airline’s website is not confirmed on this workstation yet: check its address, then “Save the airline” (Website › Airline website).',
-    'Die Website der Fluggesellschaft ist auf diesem Rechner noch nicht bestätigt: Prüfen Sie ihre Adresse und wählen Sie dann „Fluggesellschaft speichern“ (Website › Website der Fluggesellschaft).',
-    'El sitio de la aerolínea aún no está confirmado en este puesto: compruebe su dirección y elija después «Guardar la aerolínea» (Sitio › Sitio de la aerolínea).'
+  // le site de la compagnie est à confirmer (le relais a refusé son hôte : 403, X-SOG-Reason: unconfirmed) : UNE phrase, ici, que lisent la note du cadre, les modules (ctx.needSiteConfirm)
+  // et les Réglages ; elle cite le geste qui confirme, le bouton « Enregistrer et confirmer le site » du module Site (modules/website/module.js, clé saveConfirm), et son chemin
+  // (menu « Site », écran « Site de la compagnie ») ; la forme est celle de l'ergonome (23 déc. 2026). Sur un appareil relié ou du réseau local, le geste est refusé : la phrase renvoie à l'ordinateur
+  const SITE_HERE = [
+    'Le site de la compagnie est à confirmer sur ce poste : vérifiez son adresse, puis « Enregistrer et confirmer le site »',
+    'The airline’s website is to be confirmed on this workstation: check its address, then “Save and confirm the website”',
+    'Die Website der Fluggesellschaft muss auf diesem Rechner noch bestätigt werden: Prüfen Sie ihre Adresse und wählen Sie dann „Speichern und Website bestätigen“',
+    'El sitio de la aerolínea está pendiente de confirmar en este puesto: compruebe su dirección y elija después «Guardar y confirmar el sitio»'
+  ];
+  const SITE_PAIRED = ['Le site de la compagnie est à confirmer : faites-le sur l’ordinateur',
+    'The airline’s website is to be confirmed: do it on the computer',
+    'Die Website der Fluggesellschaft muss noch bestätigt werden: Tun Sie das am Computer',
+    'El sitio de la aerolínea está pendiente de confirmar: hágalo en el ordenador'
+  ];
+  const SITE_WHERE = ['(Site › Site de la compagnie)', '(Website › Airline website)', '(Website › Website der Fluggesellschaft)',
+    '(Sitio › Sitio de la aerolínea)'
+  ];
+  const SITE_OPEN = ['Ouvrir Site de la compagnie', 'Open Airline website', 'Website der Fluggesellschaft öffnen',
+    'Abrir Sitio de la aerolínea'
   ];
   window.FrameNeedWords = {
     TRIGRAM,
     need: NEED,
-    unconfirmed: UNCONFIRMED,
+    // { text, here, note, open } : `text` la phrase complète avec le chemin ; `here` faux sur un appareil relié (`lan`) : la phrase renvoie à l'ordinateur ; `note` la phrase de la note du
+    // cadre (sans le chemin : le bouton `open`, « Ouvrir Site de la compagnie », y mène) ; `open` vide quand `here` est faux
+    siteConfirmFor: (t, lan) => {
+      const text = `${t(lan ? SITE_PAIRED : SITE_HERE)} ${t(SITE_WHERE)}.`;
+      return {
+        text,
+        here: !lan,
+        note: lan ? text : `${t(SITE_HERE)}.`,
+        open: lan ? '' : t(SITE_OPEN)
+      };
+    },
     launcherKey: (state, declared) => state !== 'up' ? state : declared ? '' : 'undeclared',
     trigramFor: t => ({
       text: t(TRIGRAM),

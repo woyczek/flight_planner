@@ -1643,10 +1643,19 @@
               await new Promise(res => setTimeout(res, busyDelay(r)));
               continue;
             }
-            // le refus fermé du relais (site non confirmé) : dit ici, une fois, avec le geste qui confirme ; la réponse reste rendue telle quelle
-            if (r.status === 403 && r.headers.get('x-sog-reason') === 'unconfirmed') notify(t(FrameNeedWords.unconfirmed), 'warn', {
-              key: 'site-unconfirmed'
-            });
+            // le refus fermé du relais (site non confirmé) : dit ici, une fois, avec le geste qui confirme (un bouton mène à l'écran) ; la réponse reste rendue telle quelle
+            if (r.status === 403 && r.headers.get('x-sog-reason') === 'unconfirmed') {
+              const s = FrameNeedWords.siteConfirmFor(t, !!launcherHere?.lan);
+              notify(s.note, 'warn', {
+                key: 'site-unconfirmed',
+                ...(s.here ? {
+                  action: {
+                    label: s.open,
+                    run: () => location.hash = '#website'
+                  }
+                } : {})
+              });
+            }
             return r.headers.get('x-sog-offline') ? offline(r.headers.get('x-sog-reason') || 'unreachable') : r;
           }
         }
@@ -4007,6 +4016,14 @@
         return null;
       },
       // la même raison en texte, sans notification ni geste ('' quand le lanceur peut servir) ; needTrigram() : { text, href } de « Indiquez votre trigramme », null une fois réglé
+      // la phrase « le site de la compagnie est à confirmer » et son geste : { text, here } (`here` faux sur un appareil relié : la phrase renvoie à l'ordinateur) ; une seule source, need_words.js
+      needSiteConfirm: () => (({
+        text,
+        here
+      }) => ({
+        text,
+        here
+      }))(FrameNeedWords.siteConfirmFor(t, !!launcherHere?.lan)),
       needLauncherText: () => (k => k ? needText(k) : '')(FrameNeedWords.launcherKey(launcherState(), !!meta.launcher)),
       needTrigram: () => identity.trigram ? null : FrameNeedWords.trigramFor(t),
       // publication de fichiers générés par l'accès GitHub de l'appareil (INTEGRATION § 15.2) : chemins de meta.publish
