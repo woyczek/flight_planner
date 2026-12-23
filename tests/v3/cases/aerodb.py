@@ -37038,6 +37038,15 @@ def k2594(c):
                 kit2[2]['calls'].clear()
                 r = kit2[3](td, 'LF' + chr(65 + n) * 2, True)      # one aerodrome per try: a file written by the one before would hold the next
                 c.eq((name, r.get('why') == 'host-429', len(kit2[2]['calls'])), (name, blocked, 0 if blocked else 1), f'{name}: ' + ('held for the host, zero request' if blocked else 'not held (the hour is over, or it is not a time we trust): ONE request'), what=name)
+            # the state kept is rewritten to its own shape only (schema, aerodromes, host.refused429 as an integer): foreign keys, bulky or not, are not carried from a read to the next
+            at = time.time() - 10
+            put(td, 'local/ground_state.json', {'schema': 1, 'junk': 'x' * 3000000, 'aerodromes': {'LFPO': {'at': '2026-12-01T10:00:00Z', 'ok': True, 'junk': 'z' * 100000}, 'bad code': {'ok': True}, 'LFPG': 'not an entry'}, 'host': {'refused429': at, 'junk': 'y' * 1000}})
+            kit2[2]['replies'] = [(200, answer)]
+            kit2[2]['calls'].clear()
+            c.eq(kit2[3](td, 'LFRA', False)['ok'], True, 'a read with a state full of foreign keys: done', what='bulky state')
+            kept = json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
+            c.eq((sorted(kept), kept['host'], sorted(kept['aerodromes']), sorted(kept['aerodromes']['LFPO']), os.path.getsize(os.path.join(td, 'local', 'ground_state.json')) < 5000), (['aerodromes', 'host', 'schema'], {'refused429': int(at)}, ['LFPO', 'LFRA'], ['at', 'ok'], True),
+                 'rewritten without the foreign keys (top level, host, entries), `host.refused429` kept as an integer, the entry of the aerodrome read added', what='reshaped')
             put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}})
             kit2[2]['replies'] = [(429, b'')]
             kit2[2]['calls'].clear()

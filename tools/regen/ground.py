@@ -104,12 +104,23 @@ def _held(data, icao):
 
 
 def _load_state(path):
-    """Le document de data/local/ground_state.json (lecteur borné) ; un fichier absent, illisible ou d'une autre forme : un document neuf. Ses champs de tête (`host`) sont gardés tels quels."""
+    """Le document de data/local/ground_state.json (lecteur borné), RAMENÉ À SA FORME : { schema: 1, aerodromes: { <OACI>: { at, ok, reason?, message? } }, host?: { refused429: entier } } et rien d'autre (une clé étrangère, grosse ou non, n'est pas reportée d'une écriture à la suivante) ; un fichier absent, illisible ou d'une autre forme : un document neuf."""
     v, why = safe_json.read(path, HELD_MAX)
-    return v if not why and isinstance(v, dict) and isinstance(v.get('aerodromes'), dict) else {'schema': 1, 'aerodromes': {}}
+    out = {'schema': 1, 'aerodromes': {}}
+    if why or not isinstance(v, dict) or not isinstance(v.get('aerodromes'), dict):
+        return out
+    for k, e in v['aerodromes'].items():
+        if isinstance(k, str) and ICAO.fullmatch(k) and isinstance(e, dict) and isinstance(e.get('at'), str):
+            out['aerodromes'][k] = {'at': e['at'][:20], 'ok': e.get('ok') is True, **({} if e.get('ok') is True else {'reason': str(e.get('reason') or 'failed')[:20], 'message': str(e.get('message') or '')[:300]})}
+    host = v.get('host')
+    at = host.get('refused429') if isinstance(host, dict) else None
+    if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 <= at < 1e12:
+        out['host'] = {'refused429': int(at)}
+    return out
 
 
 def _store_state(path, state):
+    """Lire-modifier-écrire SANS verrou, sur un `.tmp` de nom fixe : sûr parce qu'UN SEUL travail ground tourne à la fois (Jobs.start refuse un second travail tant que `cur` tourne : 409 `busy` ; ground/fetch n'est ni PARALLEL ni SIDE ; ground/state ne fait que lire un fichier remplacé d'un bloc par os.replace). Une réserve, générale à tous les verbes et non corrigée ici : un travail LIBÉRÉ par Jobs (silence, orphelin) dont le fil tourne encore pourrait écrire à côté du suivant."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.tmp', 'w', encoding='utf-8') as f:
         json.dump(state, f, ensure_ascii=False)
