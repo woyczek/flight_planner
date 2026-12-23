@@ -4,8 +4,9 @@
 // L'écran, le même au téléphone et en large : sous le titre de chaque jour (« Mercredi 23 déc. », les mots de la Semaine), une ligne
 // par affectation — son heure en UTC (« 15:42Z »), la phrase (« GHI a affecté STU à X-905A », « GHI a retiré JKL de X-905A (affecté par
 // ABC) », « ABC a confié le convoyage de X-901A à DEF »), puis le détail (objet, indicatif, « pour GHI » et la route d'un convoyage,
-// décollage avec son jour ou l'heure où l'astreinte est prête, aéronef). La mission est la pastille de la Semaine, un lien vers sa
-// fiche (#missions?open=<id>). Une date illisible : en dernier, sous « Sans date ». PAGE lignes d'un coup, puis « Voir les {n}
+// décollage avec son jour ou l'heure où l'astreinte est prête, aéronef). La phrase est un texte continu, la mission en gras comme les
+// trigrammes ; la pastille de la Semaine, le lien vers sa fiche (#missions?open=<id>), est HORS de la phrase : à droite de la ligne, ou
+// sous le détail quand la place manque (moins de 520 px de large, requête de conteneur ; retouche de l'ergonome, 24/12). Une date illisible : en dernier, sous « Sans date ». PAGE lignes d'un coup, puis « Voir les {n}
 // suivants ». Une ligne d'état neutre dit la coupe : le fichier ne garde que l'état courant de chaque ligne, le journal en dit la
 // dernière action.
 //
@@ -71,15 +72,18 @@ const STYLE = `
 .cw-h3{margin:0;font-size:1em}
 .cw-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius)}
 .cj-row+.cj-row{border-top:1px solid var(--sog-border)}
-.cj-row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-ok)}
+.cj{container-type:inline-size}
+.cj-row{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:start;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-ok)}
 .cj-row[data-act=withdrawn]{border-left-color:var(--sog-muted)}
-.cj-t{flex:none;width:3.6em;font-variant-numeric:tabular-nums;font-weight:700;padding-top:5px}
-.cj-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cj-t{font-variant-numeric:tabular-nums;font-weight:700}
+.cj-b{min-width:0;display:flex;flex-direction:column;gap:2px}
+.cj-row>a.cw-m{justify-self:end}
+@container (max-width:519px){.cj-row>a.cw-m{grid-column:2;grid-row:2;justify-self:start}}
 .cj-s{margin:0;line-height:1.5;overflow-wrap:anywhere}
 .cj-s .cj-by{color:var(--sog-muted)}
 .cj-ab{white-space:nowrap}
 .cj-d{margin:0;font-size:.85em;color:var(--sog-muted);overflow-wrap:anywhere}
-a.cw-m{white-space:nowrap;font-size:.85em;font-weight:700;padding:0 8px;margin:2px 0;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box;vertical-align:middle}
+a.cw-m{white-space:nowrap;font-size:.85em;font-weight:700;padding:0 8px;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box;vertical-align:middle}
 .cj-msg{margin:0;color:var(--sog-muted)}
 .cj-cut{font-size:.85em}
 .cj-more{align-self:flex-start;min-height:44px}
@@ -152,7 +156,7 @@ export function createJournalView(el, ctx, {
   }
 
   /** La phrase d'une ligne : le modèle de la langue, chaque {x} remplacé par son morceau DÉJÀ échappé (le poste, le pilote, la
-   *  pastille de la mission), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée qui le dit. Un poste illisible :
+   *  mission en gras — jamais sa pastille), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée qui le dit. Un poste illisible :
    *  « ? », comme la V2. */
   function sentence(e) {
     const ferry = e.role === 'convoyage',
@@ -160,7 +164,7 @@ export function createJournalView(el, ctx, {
       parts = {
         b: `<span class="cj-by">${esc(e.by || '?')}</span>`,
         p: `<b>${esc(e.pilot)}</b>`,
-        m: missionLink(e)
+        m: `<b>${esc(e.mission)}</b>`
       },
       html = t(row).split(/(\{[bpm]\})/).map(x => /^\{[bpm]\}$/.test(x) ? parts[x[1]] : esc(x)).join('');
     return e.assignedBy ? `${html} <span class="cj-ab">${esc(t(TX.assignedBy, { a: e.assignedBy }))}</span>` : html; // « (affecté par ABC) » d'un tenant
@@ -189,10 +193,10 @@ export function createJournalView(el, ctx, {
 
   // ---------------------------------------------------------------- le dessin
 
-  /** Une ligne du journal : l'heure, la phrase, le détail. */
+  /** Une ligne du journal : l'heure, la phrase et le détail, la pastille de la mission (à droite, ou sous le détail). */
   function rowHtml(e) {
     const d = detail(e);
-    return `<li class="cj-row" data-key="${esc(e.key)}" data-act="${e.action}"><span class="cj-t">${e.at === null ? '' : esc(fmtZ(e.at))}</span><div class="cj-b"><p class="cj-s">${sentence(e)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}</div></li>`;
+    return `<li class="cj-row" data-key="${esc(e.key)}" data-act="${e.action}"><span class="cj-t">${e.at === null ? '' : esc(fmtZ(e.at))}</span><div class="cj-b"><p class="cj-s">${sentence(e)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}</div>${missionLink(e)}</li>`;
   }
 
   /** Les lignes montrées, par jour (la plus récente d'abord), puis « Voir les {n} suivants » s'il en reste. */

@@ -21168,6 +21168,22 @@ def n361(c):
                                        'Patrouille côtière · astreinte prête mar. 22 déc. 18:00Z'],
          'the detail: title, callsign, « pour GHI » and the route of a ferry, take-off with its day (or the standby), aircraft', what='detail')
     c.eq(rows[0]['href'], '#missions?open=X-905A', 'the mission is a link to its sheet', what='link')
+    # retouche L5 (24/12): the chip of the mission is OUT of the sentence — the sentence is continuous text, the mission in bold like the
+    # trigrams; the chip (the link) at the right of the line, or under the detail when the room lacks; never inside the sentence
+    lay = c.js(f"""() => [...document.querySelectorAll('{CP} [data-view=journal] .cj-row')].map(r => {{
+      const R = e => e.getBoundingClientRect(), a = r.querySelector('a.cw-m'), s = r.querySelector('.cj-s'), d = r.querySelector('.cj-d') || s;
+      const ra = a && R(a), rs = R(s), rd = R(d), rr = R(r);
+      return {{ inSentence: s.querySelectorAll('a, .cw-m').length, chips: r.querySelectorAll('a.cw-m').length, bold: [...s.querySelectorAll('b')].map(b => b.textContent).pop() || '',
+        place: !ra ? 'none' : ra.left >= rs.right - 1 && ra.left >= rd.right - 1 ? 'right' : ra.top >= rd.bottom - 1 ? 'below' : 'overlap',
+        inside: !!ra && ra.left >= rr.left - 1 && ra.right <= rr.right + 1 && ra.bottom <= rr.bottom + 1 }};
+    }})""")
+    c.eq([x['inSentence'] for x in lay], [0] * len(rows), 'no chip nor link inside the sentence', what='chip out of the sentence')
+    c.eq([x['chips'] for x in lay], [1] * len(rows), 'one chip per line, the link to the sheet', what='one chip')
+    c.eq(lay[0]['bold'], 'X-905A', 'the mission written in bold in the sentence, like the trigrams', what='bold mission')
+    c.eq([x['place'] for x in lay if x['place'] not in ('right', 'below')], [], 'the chip at the right of the line or under the detail, never over the text', what='chip place')
+    c.eq([x['inside'] for x in lay if not x['inside']], [], 'the chip inside its line', what='chip inside')
+    c.eq(c.js(f"Math.max(...[...document.querySelectorAll('{CP} [data-view=journal] .cj-s')].map(s => {{ const r = document.createRange(); r.selectNodeContents(s); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size }}))") <= (2 if c.width < 760 else 1), True,
+         'a sentence on one line at 1280, two at most at 390', what='sentence lines')
     c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] [data-day] > h3')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())"),
          ['Mercredi 23 déc.', 'Mardi 22 déc.', 'Sans date'], 'the title of each day, then « Sans date »', what='days')
     c.eq(norm(c.text(f'{CP} [data-view=journal] [data-cut]')),
