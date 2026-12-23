@@ -19,9 +19,9 @@ PROJECT = 'https://framagit.org/asr/flight_planner'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _version():
-    """La version de la suite (config/repository_tree, release.version) ; « 0 » si elle est illisible."""
-    for p in (os.path.join(ROOT, 'config', 'repository_tree'), os.path.join(ROOT, 'repository_tree')):
+def release_version(root=ROOT):
+    """La version de la suite (config/repository_tree, release.version) du dossier root ; '' si elle est illisible."""
+    for p in (os.path.join(root, 'config', 'repository_tree'), os.path.join(root, 'repository_tree')):
         try:
             with open(p, encoding='utf-8') as f:
                 m = re.search(r'release\s*:\s*\{[^}]*?version\s*:\s*"([0-9A-Za-z.+-]{1,40})"', f.read())
@@ -29,7 +29,12 @@ def _version():
                 return m.group(1)
         except OSError:
             pass
-    return '0'
+    return ''
+
+
+def _version():
+    """La version de la suite (release_version) ; « 0 » si elle est illisible."""
+    return release_version() or '0'
 
 
 VERSION = _version()

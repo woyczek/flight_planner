@@ -2075,7 +2075,7 @@ def i25(c):
         c.ok(r['reason'] == 'changed' and not r['done'] and r['sha'] == p['sha'] and U.current(root)['head'] == head, str(r)[:200],
              'a target that is not the one shown: refused (« changed », with the sha found), nothing written')
         r = U.apply(root, 'stable', want=p['sha'])
-        c.ok(r['done'] and r['current']['version'] == 'v1.1.0' and not r['current']['branch'], str(r)[:200], 'stable applied: the tag checked out, detached')
+        c.ok(r['done'] and r['current']['version'] == g(suite, 'rev-parse', '--short=7', 'HEAD')[1] and not r['current']['branch'], str(r)[:200], 'stable applied: the tag checked out, detached (this fixture has no config/repository_tree: the version is the short SHA, never the tag name)')
         c.eq(U.plan(root, 'stable', fetch=False)['reason'], 'up-to-date', 'then up to date', what='after')
         # a step back is never taken: a stable tag on an older commit
         g(dev, 'tag', 'v1.3.0', 'v1.0.0')
@@ -2923,7 +2923,7 @@ def i35(c):
 
 
 @case('I34', 'The suite’s version written once: the launcher’s status and the site’s version.json', 'I', static=True,
-      rule='Simplification 1 Nov: the version (git describe --tags, the commit date) is written by the launcher (GET /__setup/status → version) or by tools/build_pages.py (version.json at the site’s root), never by hand')
+      rule='Simplification 1 Nov; 23 Dec 2026: the version (release.version + the short SHA, the commit date) is written by the launcher (GET /__setup/status → version) or by tools/build_pages.py (version.json at the site’s root), never by hand')
 def i34(c):
     import importlib
     sys.path.insert(0, str(c.root / 'tools'))
@@ -2932,8 +2932,9 @@ def i34(c):
     if not D.git_exe() or not (c.root / '.git').exists():
         raise Skip('no git checkout here')
     v = L.suite_version()
-    desc = subprocess.run(D.git_cmd('-C', str(c.root), 'describe', '--tags', '--always'), capture_output=True, text=True, env=D.git_env()).stdout.strip()
-    c.ok(v and v['version'] == desc[:80] and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v['date']), str(v), 'the launcher’s version: git describe and the commit date')
+    sha = subprocess.run(D.git_cmd('-C', str(c.root), 'rev-parse', '--short=7', 'HEAD'), capture_output=True, text=True, env=D.git_env()).stdout.strip()
+    rel = importlib.import_module('outbound').release_version(str(c.root))
+    c.ok(v and rel and v['version'] == f'{rel}+{sha}' and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v['date']), str(v), 'the launcher’s version: release.version of config/repository_tree + the short SHA (never git describe), and the commit date')
     c.ok(v['web'] and v['web'].startswith('https://'), str(v), 'and the public address of the code repository (config: release.repository.web)')
     c.eq([L.suite_web('repository:{web:"javascript:alert(1)"}'), L.suite_web('nothing')], [None, None], 'only an https address', what='web')
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')

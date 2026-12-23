@@ -26,7 +26,7 @@ import types
 import urllib.error
 from pathlib import Path
 
-from lib import ROOT, Fail, case
+from lib import ROOT, Fail, Skip, case
 
 
 def _mods():
@@ -6471,3 +6471,119 @@ def k2569(c):
             c.eq(N.allowed(UNC_FORMS[0]), True, 'outside --no-sim nothing changes: allowed answers true without any test', what='not under --no-sim')
         finally:
             N._on, N._profile = old
+
+
+# ---- K2585-K2589 : la version montrée est celle de la suite (config/repository_tree › release.version) + le SHA court, jamais un nom d'étiquette
+_VER_TAG = 'backup/v3-avant-refactoring-2026-12-22'
+_VER_CFG = 'window.REPOSITORY_TREE = {\n  release:{date:"2026-01-01",version:"9.9.9-test",id:"XPS-9.9.9-test"},\n};\n'
+
+
+def _ver_fixture(tmp, config=_VER_CFG):
+    """Un dépôt git jetable (un commit, une étiquette de sauvegarde posée dessus, config/repository_tree si config) ; rend (dossier, sha court)."""
+    D = importlib.import_module('data_sync')
+    root = os.path.join(tmp, 'suite')
+    os.makedirs(os.path.join(root, 'config'))
+    if config is not None:
+        Path(root, 'config', 'repository_tree').write_text(config, encoding='utf-8', newline='')
+    Path(root, 'f.txt').write_text('un', encoding='utf-8')
+
+    def g(*a):
+        r = subprocess.run(D.git_cmd('-C', root, '-c', 'user.name=essai', '-c', 'user.email=essai@example.invalid', *a), capture_output=True, text=True,
+                           encoding='utf-8', errors='replace', env=D.git_env())
+        return r.returncode, r.stdout.strip()
+    g('init', '-q')
+    g('add', '-A')
+    g('commit', '-qm', 'un')
+    g('tag', _VER_TAG)
+    return root, g('rev-parse', '--short=7', 'HEAD')[1]
+
+
+def _ver_tools(c):
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    return importlib.import_module('suite_update'), importlib.import_module('launch'), importlib.import_module('data_sync')
+
+
+@case('K2585', 'BUGS (23 Dec 2026, a screen said « SOG backup/v3-avant-refactoring-…-g8e5d2fdbc6 »): suite_update.current(root)[\'version\'] is the release version of config/repository_tree followed by « + » and the short SHA of HEAD — never `git describe`, never the name of a tag or of a branch',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS 23 Dec 2026: the version shown is the suite\'s (config/repository_tree › release.version) + the 7-sign SHA; a backup tag laid on the commit is not a version')
+def k2585(c):
+    SU, L, D = _ver_tools(c)
+    if not D.git_exe():
+        raise Skip('no git here')
+    with tempfile.TemporaryDirectory(prefix='sog-ver-') as tmp:
+        root, sha = _ver_fixture(tmp)
+        v = SU.current(root)['version']
+        c.ok(_VER_TAG not in v and 'backup' not in v and '-g' not in v, v, 'no tag name, no git describe in the version')
+        c.eq(v, f'9.9.9-test+{sha}', 'the release version of the configuration, « + », the short SHA', what='version')
+
+
+@case('K2586', 'BUGS (23 Dec 2026): the launcher\'s status (launch.suite_version(), served in /__setup/status) carries the same value — « 9.9.9-test+<sha7> » on a checkout with a backup tag, with the commit date beside it',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS 23 Dec 2026: one value, written once (suite_update.current), read by the status')
+def k2586(c):
+    SU, L, D = _ver_tools(c)
+    if not D.git_exe():
+        raise Skip('no git here')
+    saved = (L.ROOT, dict(L._suite_version))
+    with tempfile.TemporaryDirectory(prefix='sog-ver-') as tmp:
+        root, sha = _ver_fixture(tmp)
+        try:
+            L.ROOT = root
+            L._suite_version.update(at=0.0, v=None)
+            v = L.suite_version()
+        finally:
+            L.ROOT = saved[0]
+            L._suite_version.update(saved[1])
+    c.eq(v and v['version'], f'9.9.9-test+{sha}', 'the status version: the suite\'s, + the short SHA, not the name of the tag', what='status version')
+    c.ok(v and _VER_TAG not in json.dumps(v) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v['date']), str(v), 'no tag name anywhere in the answer; the date of the commit stays')
+
+
+@case('K2587', 'BUGS (23 Dec 2026): a checkout whose configuration cannot be read (no config/repository_tree, or no release version in it) shows the short SHA alone — never a tag',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS 23 Dec 2026: no release.version → the short SHA only, never the name of a tag')
+def k2587(c):
+    SU, L, D = _ver_tools(c)
+    if not D.git_exe():
+        raise Skip('no git here')
+    got = {}
+    for name, cfg in (('no file', None), ('no release', 'window.REPOSITORY_TREE = {\n  repository:{web:"https://example.invalid/x"},\n};\n')):
+        with tempfile.TemporaryDirectory(prefix='sog-ver-') as tmp:
+            root, sha = _ver_fixture(tmp, cfg)
+            got[name] = (SU.current(root)['version'], sha)
+    c.eq({k: v[0] == v[1] for k, v in got.items()}, {'no file': True, 'no release': True}, 'the short SHA alone', what='sha only')
+    c.ok(not any(_VER_TAG in v[0] or '+' in v[0] for v in got.values()), str(got), 'no tag name, no « + » without a release version')
+
+
+@case('K2588', 'BUGS (23 Dec 2026): without git (the suite installed by an archive) the status has no version, as before (None)',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS 23 Dec 2026: launch.suite_version() is None on a folder that is not a git checkout')
+def k2588(c):
+    SU, L, D = _ver_tools(c)
+    saved = (L.ROOT, dict(L._suite_version))
+    with tempfile.TemporaryDirectory(prefix='sog-ver-') as tmp:
+        os.makedirs(os.path.join(tmp, 'config'))
+        Path(tmp, 'config', 'repository_tree').write_text(_VER_CFG, encoding='utf-8', newline='')
+        try:
+            L.ROOT = tmp
+            L._suite_version.update(at=0.0, v=None)
+            v = L.suite_version()
+        finally:
+            L.ROOT = saved[0]
+            L._suite_version.update(saved[1])
+    c.eq(v, None, 'no .git: no version', what='no git')
+
+
+@case('K2589', 'BUGS (23 Dec 2026): the screen of the suite updates reads the same value — plan()[\'current\'][\'version\'] (apply() builds its sentence from the same current()) carries « 9.9.9-test+<sha7> », never a tag name',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS 23 Dec 2026: the consumers of current()[\'version\'] (plan, apply: frame/settings/launcher.js « Version en place », « Suite passée à ») show the suite\'s version')
+def k2589(c):
+    SU, L, D = _ver_tools(c)
+    if not D.git_exe():
+        raise Skip('no git here')
+    with tempfile.TemporaryDirectory(prefix='sog-ver-') as tmp:
+        root, sha = _ver_fixture(tmp)
+        p = SU.plan(root, 'stable', fetch=False)
+        c.eq(p['current']['version'], f'9.9.9-test+{sha}', 'plan(): the current version, the suite\'s + the short SHA', what='plan version')
+        c.ok(_VER_TAG not in json.dumps(p), json.dumps(p)[:200], 'no tag name in the plan')

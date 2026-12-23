@@ -2791,10 +2791,10 @@ _suite_version = {'at': 0.0, 'v': None}
 
 
 def suite_version():
-    """La version de la suite extraite, écrite une fois ici (la page la lit dans le statut) : { version (git describe --tags :
-    « 6.0.0-alpha.2-25-g1a2b3c4 »), date (du commit, AAAA-MM-JJ) } ; None sans git (suite installée par une archive). Relue au
-    plus une fois par minute (une mise à jour de la suite la change). Le site sans lanceur la lit dans version.json, écrit
-    par tools/build_pages.py (1er nov. 2026)."""
+    """La version de la suite extraite, écrite une fois ici (la page la lit dans le statut) : { version (celle de
+    config/repository_tree + le SHA court : « 6.0.0-alpha.6+8e5d2fd », jamais un nom d'étiquette), date (du commit,
+    AAAA-MM-JJ) } ; None sans git (suite installée par une archive). Relue au plus une fois par minute (une mise à jour de
+    la suite la change). Le site sans lanceur la lit dans version.json (tools/build_pages.py, 1er nov. 2026)."""
     if time.monotonic() - _suite_version['at'] < 60 and _suite_version['at']:
         return _suite_version['v']
     v = None

@@ -18,6 +18,7 @@ import os
 import re
 
 import data_sync
+import outbound
 
 CHANNELS = ('stable', 'early', 'suivi')
 DEV_BRANCH = 'v3'  # la branche de développement suivie par le canal « suivi » (une seule mention)
@@ -63,12 +64,14 @@ def target_of(root, channel):
 
 
 def current(root):
-    """{ head, branch ('' : détachée), version (git describe --tags), dirty } de la suite extraite."""
+    """{ head, branch ('' : détachée), version (release.version de config/repository_tree + « + » + SHA court de HEAD ; le SHA seul si
+    la version est illisible ; jamais un nom d'étiquette ni de branche), dirty } de la suite extraite."""
     code, head = _git(root, 'rev-parse', 'HEAD')
     _, branch = _git(root, 'symbolic-ref', '--quiet', '--short', 'HEAD')
-    _, desc = _git(root, 'describe', '--tags', '--always')
+    scode, sha = _git(root, 'rev-parse', '--short=7', 'HEAD')
+    sha, rel = sha.strip() if scode == 0 else '', outbound.release_version(root)
     _, st = _git(root, 'status', '--porcelain', '--untracked-files=no')
-    return {'head': head.strip() if code == 0 else '', 'branch': branch.strip(), 'version': desc.strip(), 'dirty': bool(st.strip())}
+    return {'head': head.strip() if code == 0 else '', 'branch': branch.strip(), 'version': f'{rel}+{sha}' if rel and sha else sha, 'dirty': bool(st.strip())}
 
 
 def plan(root, channel, fetch=True):
