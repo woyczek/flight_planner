@@ -240,11 +240,12 @@ class Nav:
                         if kind=='points' and point.get('lim')=='fir':self.fir_keys.add(key)
                         if kind=='vrp':self.vrp_keys.add(key)
                         if kind=='navaids':self.navaid_keys.add(key)
+            safe=lambda x:x if airway_permissions.number(x) else None      # Sécurisation (23 déc. 2026) : la forme sûre des bornes, celle de `bound` dans record : une liste ou un objet (non hachable) ne fait plus lever la signature ; le tronçon est gardé et fermé comme toute borne qui n'est pas un nombre (SOG-0779)
             ways=datasets.dataset('airways');seen_edges={};count=0
             for w in ways:
                 if not self.segment_ok(w):self.skipped_segments+=1;continue      # α7 (le relais et l'ergonome, 23 déc. 2026) : airways.json est une donnée de data/, une entrée non fiable : un tronçon mal formé ou sans coordonnées est SAUTÉ et COMPTÉ, jamais une exception qui perd tout le graphe
                 a,b=self.add(w['a']),self.add(w['b'])
-                signature=(a,b,w['route'],w.get('lower'),w.get('upper'),airway_permissions.signature(w))
+                signature=(a,b,w['route'],safe(w.get('lower')),safe(w.get('upper')),airway_permissions.signature(w))
                 if signature in seen_edges:
                     if not w.get('verify'):seen_edges[signature].pop('verify',None)      # α7 : le même tronçon publié et lu des seules pages HTML : l'enregistrement officiel l'emporte, la route n'est pas marquée
                     continue

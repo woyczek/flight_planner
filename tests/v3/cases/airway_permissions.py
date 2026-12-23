@@ -3,7 +3,7 @@
 The series (`levelDirections`), the floors (`directionFloors`) and the bands (`directionBands`) that the readers keep in the data (SOG-0742) are now READ by the engine: F and B refer to the order of the points of the source, never to the magnetic track; a band is intersected with the original bounds (an exclusive bound is moved inward by one foot); records with different permissions are not merged; a malformed field closes the permission and the check of a written route says « unverifiable »; a record with no such field keeps the legacy behaviour. The cases are the user's offline witnesses, kept as they were written (the same invented published base and the same expected values), moved from `tests/test_airway_permissions.py` to the frame of the suite: every airport, point and airway is INVENTED (`ZZAA`, `ZZBB`, `ABCDE`, `FGHIJ`, `A1`, `B1`).
 
 Rules covered
-  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there. K2090 a data folder without a navigation base: a typed error with its code, never a path. K2091 a segment marked « verify » (read from the HTML pages only) stays in the graph and each route that takes it says so (`verify_segments`). K2092–K2094 a malformed segment (an end null or of another type, an end without identifier, a segment without its airway name) is skipped and counted (`skipped_segments`), never raised.
+  * K1026 a published base survives the loading and each source direction is oriented by the order of its points, with its floor and its band; K1027 the search avoids the airway whose published series does not admit the cruising level; K1028 the check of a written route enforces the series; K1029 the reverse direction and the exclusive boundary; K1030 two source records are not lost and the one whose band admits the filed level is selected; K1031 an invalid field and a giant number never open a permission; K1032 a published series overrides the compass fallback and caps without a French table; K1033 a plateau inside a long leg is checked, a climb alone is not; K1303 from end to end: the real engine job behind the Fuel screen, and the sentence read there. K2090 a data folder without a navigation base: a typed error with its code, never a path. K2091 a segment marked « verify » (read from the HTML pages only) stays in the graph and each route that takes it says so (`verify_segments`). K2092–K2094 a malformed segment (an end null or of another type, an end without identifier, a segment without its airway name) is skipped and counted (`skipped_segments`), never raised. K2095 a bound that is a list or an object never breaks the de-duplication of the segments.
 """
 import copy
 import gzip
@@ -780,3 +780,21 @@ def k2094(c):
     except ValueError as e:
         got = (type(e).__name__, getattr(e, 'code', None), getattr(e, 'skipped', None), str(e))
     c.eq(got, ('NoAirways', 'no-airways', 1, 'Aucun segment airway dans les cycles disponibles à cette date.'), 'no usable segment at all: the typed error, its code, the count of the skipped', what='no airway left')
+
+
+@case('K2095', 'Route engine, α7, malformed `airways.json`: a BOUND that is a list or an object (`lower: []`, `upper: {}`) on a segment otherwise well formed never breaks the graph — the signature '
+      'that de-duplicates the segments takes the safe form of the bounds (a finite number, or nothing); the segment is kept and closed like any bound that is no number (SOG-0779), the route '
+      'is computed by the good one', 'K', static=True, tags=('fra-tools',),
+      rule='Sécurisation, 23 Dec 2026 (review of b0489fd4b0): « si lower ou upper est une liste ou un objet, TypeError (non hachable) échappe à Nav.__init__ et le graphe est perdu ». '
+           'Red before: TypeError unhashable type')
+def k2095(c):
+    for name, twin in (('lower []', {'route': 'B8', 'lower': []}), ('upper {}', {'route': 'B8', 'upper': {}}), ('both', {'route': 'B8', 'lower': [1], 'upper': {'a': 1}})):
+        try:
+            with published(near=True, facts={'dir': 'FB'}, alternatives=[twin]) as (root, nav, rad_file, fra_file):
+                b8 = [e for e in nav.edges if e['route'] == 'B8']
+                answer = _calc(root, rad_file, fra_file)
+                got = (len(nav.edges), [(e['lower'] is None or isinstance(e['lower'], (int, float)), e['upper'] is None or isinstance(e['upper'], (int, float))) for e in b8],
+                       answer.get('skipped_segments'), answer['primary'].get('ok'))
+        except Exception as e:      # noqa: BLE001 : the case says WHICH exception lost the graph
+            got = ('raised', type(e).__name__, str(e)[:80])
+        c.eq(got, (2, [(True, True)], 0, True), f'{name}: the segment is kept, its bounds a number or nothing, nothing raised; the route is computed', what=name)
