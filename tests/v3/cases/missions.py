@@ -21109,7 +21109,7 @@ def _cj_docs(extra=()):
 _CJ_ROWS = """() => [...document.querySelectorAll('[data-module="cpco"] [data-view=journal] .cj-row')].map(r => {
   const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
   return { day: r.closest('[data-day]')?.dataset.day || '', t: n(r.querySelector('.cj-t')?.textContent), s: n(r.querySelector('.cj-s')?.textContent),
-    d: n(r.querySelector('.cj-d')?.textContent), act: r.dataset.act, href: r.querySelector('a.cw-m')?.getAttribute('href') || '' };
+    d: n(r.querySelector('.cj-d')?.textContent), act: r.dataset.act, href: r.querySelector('.cj-s a')?.getAttribute('href') || '' };
 })"""
 
 
@@ -21168,26 +21168,24 @@ def n361(c):
                                        'Patrouille côtière · astreinte prête mar. 22 déc. 18:00Z'],
          'the detail: title, callsign, « pour GHI » and the route of a ferry, take-off with its day (or the standby), aircraft', what='detail')
     c.eq(rows[0]['href'], '#missions?open=X-905A', 'the mission is a link to its sheet', what='link')
-    # retouche L5 (24/12): the chip of the mission is OUT of the sentence — the sentence is continuous text, the mission in bold like the
-    # trigrams; the chip (the link) at the right of the line, or under the detail when the room lacks; never inside the sentence
-    lay = c.js(f"""() => [...document.querySelectorAll('{CP} [data-view=journal] .cj-row')].map(r => {{
-      const R = e => e.getBoundingClientRect(), a = r.querySelector('a.cw-m'), s = r.querySelector('.cj-s'), d = r.querySelector('.cj-d') || s;
-      const ra = a && R(a), rs = R(s), rd = R(d), rr = R(r);
-      return {{ inSentence: s.querySelectorAll('a, .cw-m').length, chips: r.querySelectorAll('a.cw-m').length, bold: [...s.querySelectorAll('b')].map(b => b.textContent).pop() || '',
-        place: !ra ? 'none' : ra.left >= rs.right - 1 && ra.left >= rd.right - 1 ? 'right' : ra.top >= rd.bottom - 1 ? 'below' : 'overlap',
-        inside: !!ra && ra.left >= rr.left - 1 && ra.right <= rr.right + 1 && ra.bottom <= rr.bottom + 1 }};
+    # retouches L5 (24/12, OUI de pose): the mission id appears ONCE per line, in the sentence, and that id IS the link to its sheet, in the
+    # frame's form of a link in a text (a bare <a>, the frame's colour): no chip any more, at 390 as at 1280
+    once = c.js(f"""() => [...document.querySelectorAll('{CP} [data-view=journal] .cj-row')].map(r => {{
+      const s = r.querySelector('.cj-s'), as = [...r.querySelectorAll('a')], id = s.querySelector('a')?.textContent || '';
+      return {{ times: id ? r.textContent.split(id).length - 1 : 0, links: as.length, inSentence: as.every(a => s.contains(a)), cls: as.map(a => a.className).join(''),
+        chips: r.querySelectorAll('.cw-m').length, href: as[0]?.getAttribute('href') || '' }};
     }})""")
-    c.eq([x['inSentence'] for x in lay], [0] * len(rows), 'no chip nor link inside the sentence', what='chip out of the sentence')
-    c.eq([x['chips'] for x in lay], [1] * len(rows), 'one chip per line, the link to the sheet', what='one chip')
-    c.eq(lay[0]['bold'], 'X-905A', 'the mission written in bold in the sentence, like the trigrams', what='bold mission')
-    c.eq([x['place'] for x in lay if x['place'] not in ('right', 'below')], [], 'the chip at the right of the line or under the detail, never over the text', what='chip place')
-    c.eq([x['inside'] for x in lay if not x['inside']], [], 'the chip inside its line', what='chip inside')
-    c.eq(c.js(f"Math.max(...[...document.querySelectorAll('{CP} [data-view=journal] .cj-s')].map(s => {{ const r = document.createRange(); r.selectNodeContents(s); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size }}))") <= (2 if c.width < 760 else 1), True,
-         'a sentence on one line at 1280, two at most at 390', what='sentence lines')
+    c.eq(once[0], {'times': 1, 'links': 1, 'inSentence': True, 'cls': '', 'chips': 0, 'href': '#missions?open=X-905A'},
+         'ONE X-905A on the line, in the sentence, a link of the frame (no class) to #missions?open=X-905A, no chip', what='one id')
+    c.eq([x for x in once if (x['times'], x['links'], x['inSentence'], x['cls'], x['chips']) != (1, 1, True, '', 0)], [],
+         'every line: its mission id once, the link in the sentence, no chip', what='one id per line')
+    c.ok(c.js(f"(() => {{ const a = document.querySelector('{CP} [data-view=journal] .cj-s a'); return !!a && getComputedStyle(a).color === getComputedStyle(document.querySelector('{CP}').appendChild(Object.assign(document.createElement('a'), {{ href: '#x', className: 'cj-probe' }}))).color }})()"),
+         'the link has the colour the frame gives a link', 'frame link colour')
+    c.js(f"document.querySelector('{CP} .cj-probe')?.remove()")
     c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] [data-day] > h3')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())"),
          ['Mercredi 23 déc.', 'Mardi 22 déc.', 'Sans date'], 'the title of each day, then « Sans date »', what='days')
     c.eq(norm(c.text(f'{CP} [data-view=journal] [data-cut]')),
-         'Seule la dernière action de chaque affectation paraît : le fichier des affectations ne garde pas les précédentes.',
+         'Seule la dernière action de chaque affectation paraît.',
          'one neutral line says the cut (the file keeps the current state of each line)', what='cut')
     c.eq(c.count(f'{CP} [data-view=journal] [data-more]'), 0, 'seven lines: no « Voir les {n} suivants »', what='more')
     if c.width < 760:
@@ -21199,7 +21197,7 @@ def n361(c):
 
 @case('N362', 'Coordination › Journal at 1280 in the FOUR languages (the tab, the sentences, the detail, the line of the cut) and a hostile file: '
       'a title with markup shown as text, a line that is not an object, a cancelled line without mission, a by that is not a trigram (« ? »), '
-      '__proto__, sixty lines more: the first 50, then « Voir les {n} suivants » shows the rest',
+      '__proto__, sixty lines more: the first 50, then « Voir les {n} suivantes » shows the rest',
       'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
       rule='SOG-0826 lot L5 (brief of 24/12): the file is an untrusted input — numbers bounded, keys by own(), texts by esc, LINES_MAX lines, '
       'never a path taken as it is; four languages (fr, en, de, es)')
@@ -21217,10 +21215,10 @@ def n362(c):
               'en': 'Recherche en mer · SAR31 · take-off Thu 24 Dec 19:00Z · EC25 F-ZXCA',
               'de': 'Recherche en mer · SAR31 · Start Do. 24. Dez. 19:00Z · EC25 F-ZXCA',
               'es': 'Recherche en mer · SAR31 · despegue jue. 24 dic. 19:00Z · EC25 F-ZXCA'}
-    cut = {'fr': 'Seule la dernière action de chaque affectation paraît : le fichier des affectations ne garde pas les précédentes.',
-           'en': 'Only the latest action of each assignment is shown: the assignments file does not keep the earlier ones.',
-           'de': 'Nur die letzte Aktion jeder Zuweisung erscheint: Die Datei der Zuweisungen behält die früheren nicht.',
-           'es': 'Solo aparece la última acción de cada asignación: el archivo de asignaciones no guarda las anteriores.'}
+    cut = {'fr': 'Seule la dernière action de chaque affectation paraît.',
+           'en': 'Only the latest action of each assignment is shown.',
+           'de': 'Nur die letzte Aktion jeder Zuweisung erscheint.',
+           'es': 'Solo aparece la última acción de cada asignación.'}
     for lang in ('fr', 'en', 'de', 'es'):
         if lang == 'fr':
             _cj_open(c, _cj_docs(), what='Journal read (fr)')
@@ -21250,7 +21248,7 @@ def n362(c):
     c.ok(rows[0]['d'].startswith('<img src=x onerror='), rows[0]['d'], 'the title shown as text, never as markup')
     c.eq(c.js('window.__cjx || 0'), 0, 'no markup of the file ran', what='hostile markup')
     c.eq(len(rows), 50, 'the first 50 lines of the 68 readable ones', what='page')
-    c.eq(norm(c.text(f'{CP} [data-view=journal] [data-more]')), 'Voir les 18 suivants', 'the button says how many follow', what='more')
+    c.eq(norm(c.text(f'{CP} [data-view=journal] [data-more]')), 'Voir les 18 suivantes', 'the button says how many actions follow (feminine: actions)', what='more')
     c.tap(f'{CP} [data-view=journal] [data-more]')
     c.until(f"document.querySelectorAll('{CP} [data-view=journal] .cj-row').length === 68", what='the rest shown')
     c.eq(c.count(f'{CP} [data-view=journal] [data-more]'), 0, 'everything shown: no button', what='more gone')

@@ -4,10 +4,10 @@
 // L'écran, le même au téléphone et en large : sous le titre de chaque jour (« Mercredi 23 déc. », les mots de la Semaine), une ligne
 // par affectation — son heure en UTC (« 15:42Z »), la phrase (« GHI a affecté STU à X-905A », « GHI a retiré JKL de X-905A (affecté par
 // ABC) », « ABC a confié le convoyage de X-901A à DEF »), puis le détail (objet, indicatif, « pour GHI » et la route d'un convoyage,
-// décollage avec son jour ou l'heure où l'astreinte est prête, aéronef). La phrase est un texte continu, la mission en gras comme les
-// trigrammes ; la pastille de la Semaine, le lien vers sa fiche (#missions?open=<id>), est HORS de la phrase : à droite de la ligne, ou
-// sous le détail quand la place manque (moins de 520 px de large, requête de conteneur ; retouche de l'ergonome, 24/12). Une date illisible : en dernier, sous « Sans date ». PAGE lignes d'un coup, puis « Voir les {n}
-// suivants ». Une ligne d'état neutre dit la coupe : le fichier ne garde que l'état courant de chaque ligne, le journal en dit la
+// décollage avec son jour ou l'heure où l'astreinte est prête, aéronef). La phrase est un texte continu ; le numéro de la mission n'y
+// paraît qu'UNE fois et EST le lien vers sa fiche (#missions?open=<id>), dans la forme de lien du cadre (un <a> nu : la couleur
+// --sog-link de frame/design/primitives.css), sans pastille (retouches de l'ergonome, 24/12). Une date illisible : en dernier, sous
+// « Sans date ». PAGE lignes d'un coup, puis « Voir les {n} suivantes ». Une ligne d'état neutre dit la coupe : le journal dit la
 // dernière action.
 //
 // Lit : missions/affectations.json (l'index de Missions, relu ligne à ligne par journal.js, lui-même par lineOf de Missions). N'écrit
@@ -15,7 +15,7 @@
 import * as J from './journal.js'; // le calcul du journal
 import {
   chipOf
-} from './week.js'; // la pastille d'une mission : l'adresse de sa fiche, celle de la Semaine
+} from './week.js'; // l'adresse de la fiche d'une mission, celle de la Semaine
 import {
   TX as DTX
 } from './dispos_view.js'; // les mots déjà écrits pour « Mes disponibilités » : les jours, les mois
@@ -36,7 +36,7 @@ const esc = globalThis.FrameEsc;
 const ASSIGNMENTS = 'missions/affectations.json';
 
 /** Les textes de l'écran, [fr, en, de, es] (le « : » français prend son espace fine par ctx.t). {b} : le poste qui a fait l'action ; {p} :
- *  le pilote ; {m} : la mission (sa pastille). */
+ *  le pilote ; {m} : la mission (le lien vers sa fiche). */
 export const TX = {
   tab: ['Journal', 'Journal', 'Protokoll', 'Diario'], // le mot de « Journal » de Données (modules/data/texts.js)
   assigned: ['{b} a affecté {p} à {m}', '{b} assigned {p} to {m}', '{b} hat {p} {m} zugewiesen', '{b} asignó a {p} a {m}'],
@@ -53,18 +53,15 @@ export const TX = {
   noDate: ['Sans date', 'No date', 'Ohne Datum', 'Sin fecha'],
   empty: ['Aucune affectation enregistrée.', 'No assignment recorded.', 'Keine Zuweisung erfasst.', 'Ninguna asignación registrada.'],
   // la coupe, dite en une ligne d'état : missions/affectations.json garde l'état courant de chaque ligne, pas son historique
-  cut: ['Seule la dernière action de chaque affectation paraît : le fichier des affectations ne garde pas les précédentes.',
-    'Only the latest action of each assignment is shown: the assignments file does not keep the earlier ones.',
-    'Nur die letzte Aktion jeder Zuweisung erscheint: Die Datei der Zuweisungen behält die früheren nicht.',
-    'Solo aparece la última acción de cada asignación: el archivo de asignaciones no guarda las anteriores.'
+  cut: ['Seule la dernière action de chaque affectation paraît.', 'Only the latest action of each assignment is shown.',
+    'Nur die letzte Aktion jeder Zuweisung erscheint.', 'Solo aparece la última acción de cada asignación.'
   ],
-  more: ['Voir les {n} suivants', 'Show the next {n}', 'Die nächsten {n} zeigen',
-    'Ver los {n} siguientes'
-  ] // le mot de Signaler (frame/help/signaler.js)
+  // des ACTIONS qui suivent : le féminin en français et en espagnol (retouche de l'ergonome, 24/12)
+  more: ['Voir les {n} suivantes', 'Show the next {n}', 'Die nächsten {n} zeigen', 'Ver las {n} siguientes']
 };
 
 /** Le style de l'écran, porté par le module : les jetons du design, des cibles de 44 px. La liste d'un jour et sa légende sont celles de
- *  la Semaine (cw-list, cw-h3 : mêmes règles) ; la pastille de la mission aussi (a.cw-m). L'action se lit dans la phrase ; le filet de
+ *  la Semaine (cw-list, cw-h3 : mêmes règles) ; le lien de la mission est celui du cadre (aucune règle ici). L'action se lit dans la phrase ; le filet de
  *  gauche la redit (une couleur jamais seule). */
 const STYLE = `
 .cj{display:flex;flex-direction:column;gap:var(--sog-gap,12px);max-width:760px}
@@ -72,18 +69,14 @@ const STYLE = `
 .cw-h3{margin:0;font-size:1em}
 .cw-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius)}
 .cj-row+.cj-row{border-top:1px solid var(--sog-border)}
-.cj{container-type:inline-size}
-.cj-row{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;column-gap:10px;row-gap:6px;align-items:start;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-ok)}
+.cj-row{display:grid;grid-template-columns:3.6em minmax(0,1fr);column-gap:10px;align-items:start;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-ok)}
 .cj-row[data-act=withdrawn]{border-left-color:var(--sog-muted)}
 .cj-t{font-variant-numeric:tabular-nums;font-weight:700}
 .cj-b{min-width:0;display:flex;flex-direction:column;gap:2px}
-.cj-row>a.cw-m{justify-self:end}
-@container (max-width:519px){.cj-row>a.cw-m{grid-column:2;grid-row:2;justify-self:start}}
 .cj-s{margin:0;line-height:1.5;overflow-wrap:anywhere}
 .cj-s .cj-by{color:var(--sog-muted)}
 .cj-ab{white-space:nowrap}
 .cj-d{margin:0;font-size:.85em;color:var(--sog-muted);overflow-wrap:anywhere}
-a.cw-m{white-space:nowrap;font-size:.85em;font-weight:700;padding:0 8px;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box;vertical-align:middle}
 .cj-msg{margin:0;color:var(--sog-muted)}
 .cj-cut{font-size:.85em}
 .cj-more{align-self:flex-start;min-height:44px}
@@ -146,17 +139,17 @@ export function createJournalView(el, ctx, {
   /** Le jour UTC d'un instant, « 2026-12-23 » (la clé d'un groupe) ; '' pour une date illisible. */
   const dayKey = ms => ms === null ? '' : new Date(ms).toISOString().slice(0, 10);
 
-  /** La pastille de la mission, un lien vers sa fiche (celle de la Semaine). */
+  /** Le numéro de la mission, le lien vers sa fiche, dans la forme de lien du cadre (un <a> nu, sans classe). */
   function missionLink(e) {
     const c = chipOf({
       mission: e.mission,
       at: null
     });
-    return `<a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: c.id }))}">${esc(c.id)}</a>`;
+    return `<a href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: c.id }))}">${esc(c.id)}</a>`;
   }
 
   /** La phrase d'une ligne : le modèle de la langue, chaque {x} remplacé par son morceau DÉJÀ échappé (le poste, le pilote, la
-   *  mission en gras — jamais sa pastille), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée qui le dit. Un poste illisible :
+   *  mission, son lien), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée qui le dit. Un poste illisible :
    *  « ? », comme la V2. */
   function sentence(e) {
     const ferry = e.role === 'convoyage',
@@ -164,7 +157,7 @@ export function createJournalView(el, ctx, {
       parts = {
         b: `<span class="cj-by">${esc(e.by || '?')}</span>`,
         p: `<b>${esc(e.pilot)}</b>`,
-        m: `<b>${esc(e.mission)}</b>`
+        m: missionLink(e)
       },
       html = t(row).split(/(\{[bpm]\})/).map(x => /^\{[bpm]\}$/.test(x) ? parts[x[1]] : esc(x)).join('');
     return e.assignedBy ? `${html} <span class="cj-ab">${esc(t(TX.assignedBy, { a: e.assignedBy }))}</span>` : html; // « (affecté par ABC) » d'un tenant
@@ -193,10 +186,10 @@ export function createJournalView(el, ctx, {
 
   // ---------------------------------------------------------------- le dessin
 
-  /** Une ligne du journal : l'heure, la phrase et le détail, la pastille de la mission (à droite, ou sous le détail). */
+  /** Une ligne du journal : l'heure, la phrase, le détail. */
   function rowHtml(e) {
     const d = detail(e);
-    return `<li class="cj-row" data-key="${esc(e.key)}" data-act="${e.action}"><span class="cj-t">${e.at === null ? '' : esc(fmtZ(e.at))}</span><div class="cj-b"><p class="cj-s">${sentence(e)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}</div>${missionLink(e)}</li>`;
+    return `<li class="cj-row" data-key="${esc(e.key)}" data-act="${e.action}"><span class="cj-t">${e.at === null ? '' : esc(fmtZ(e.at))}</span><div class="cj-b"><p class="cj-s">${sentence(e)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}</div></li>`;
   }
 
   /** Les lignes montrées, par jour (la plus récente d'abord), puis « Voir les {n} suivants » s'il en reste. */

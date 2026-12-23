@@ -95,3 +95,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **24 Dec 2026 — L5: a cancelled or old line read through `lineOf` too**: a copy with a neutral status and « now » at -Infinity, so the
   bounds stay Missions'; `status`, `by`, `assigned_by` read here by `own()` and `triOf`; a `by` that is not a trigram is « ? » (as the V2).
 - **24 Dec 2026 — L5: past tense** (« GHI a affecté STU à X-905A »), the V2 wrote the present; 50 lines at a time.
+- **24 Dec 2026 — L5: the ergonomist's three retouches (OUI de pose)**: the state line stops at the fact (« Seule la dernière action de
+  chaque affectation paraît. »); the mission id appears once per line, in the sentence, and is the link to its sheet in the frame's
+  form of a link (a bare `<a>`), no chip; « Voir les {n} suivantes » (actions: feminine; « Ver las {n} siguientes »; en and de
+  unchanged) is the Journal's own word, no longer Signaler's.
