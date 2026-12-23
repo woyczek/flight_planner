@@ -28871,3 +28871,121 @@ def k2530(c):
             c.eq([k for k in reset_keys if k not in keys], [], 'every key of « Tout réinitialiser » has a class in the registry', what='reset keys')
             c.eq([d for d in reset_dbs if d not in src], [], 'every database of « Tout réinitialiser » is named in the registry', what='reset databases')
     c.check_errors()
+
+
+def _backup_node(c, body):
+    """Plays frame/settings/backup.js (pure: a storage, the registry, a text) in node, with the registry and the builder read from the sources; `body` is JS that ends by `return` of a JSON value."""
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const fs=require('fs'),vm=require('vm');const win={};const ctx={window:win,TextEncoder,TextDecoder,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,Uint8Array,crypto:globalThis.crypto,console};"
+              "vm.createContext(ctx);for(const f of process.argv.slice(2,4))vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});"
+              "const R=win.SogBackupRegistry,B=win.SogBackup;const store=o=>{const m=new Map(Object.entries(o));return {get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m}};"
+              "(async()=>{" + body + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'settings' / 'backup_registry.js'), str(ROOT / 'frame' / 'settings' / 'backup.js')], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the builder runs in node', what='node')
+    return json.loads(out.stdout)
+
+
+@case('K2532', 'Settings › Backup: no fabricated secret, path or computer name reaches the FULL backup file — only the work and the preferences of the registry are taken, a value that looks like a token or names a place is dropped and counted, a field the registry strips (returnUrl, trigram) is gone',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup', 'security'),
+      rule='SPEC § 9 of frame/settings (Q-0450) and Sécurisation, 23 Dec 2026: the default is never saved; the doubt is a secret or a place; no token, key, path or host name in the file')
+def k2532(c):
+    got = _backup_node(c, r"""
+      const host = 'PC-JEANNE';
+      const ls = store({
+        'missionRegistry:v1': JSON.stringify([{ id: 1, title: 'LFRN LFRS' }]),
+        'missionEditDraft:v1': JSON.stringify({ title: 'draft', returnUrl: 'http://PC-JEANNE:8000/apps/x.html?z=1' }),
+        'missionReportingConfig:v1': JSON.stringify({ trigram: 'ABC', ivaoId: '123456', ledgerName: 'ledger' }),
+        'suiteLevel:v1': '2', 'sogFrame:lang': 'fr', 'sogFrame:design': 'standard',
+        'missionSendKey:v1': 'k-0123456789abcdef', 'githubData:v1': JSON.stringify({ token: 'ghp_' + 'a'.repeat(36) }), 'sogFrame:appUrl': 'http://PC-JEANNE:8000/',
+        'suiteSetup:v1': 'C:\\Users\\Jeanne\\data', 'cpcoAccess:v1': 'on', 'defaLocalStore:pending': '7', 'siaOutput': '{"dir":"D:\\\\sorties"}',
+        'mapPlannerForm:v1': JSON.stringify({ note: 'token ghp_' + 'b'.repeat(36) }), 'flightPlanShared:v1': JSON.stringify({ path: '/home/jeanne/plan.json' }),
+        'fpClimbX': 'see PC-JEANNE', 'inconnue': 'x'
+      });
+      const r = await B.build({ reg: R, storage: ls, hostName: host, release: '6.0.0-alpha.6+8e5d2fd', originClass: 'exclusive', frame: { schema: 'sog-frame-export/1', docs: {}, trigram: 'ABC' } });
+      return { text: r.text, keys: Object.keys(r.file.local), dropped: r.dropped, draft: r.file.local['missionEditDraft:v1'], cfg: r.file.local['missionReportingConfig:v1'] };
+    """)
+    txt = got['text']
+    c.eq([x for x in ('ghp_', 'PC-JEANNE', 'C:\\\\Users', '/home/jeanne', 'k-0123456789abcdef', 'cpcoAccess', 'githubData', 'missionSendKey', 'appUrl', 'suiteSetup', 'sorties', 'inconnue') if x in txt], [],
+         'no token, no computer name, no path, no secret key, no session key, no unknown key in the file', what='leaks')
+    c.eq(sorted(got['keys']), ['missionEditDraft:v1', 'missionRegistry:v1', 'missionReportingConfig:v1', 'sogFrame:design', 'sogFrame:lang', 'suiteLevel:v1'],
+         'only the work and the preferences of the registry are taken', what='keys')
+    c.ok('returnUrl' not in got['draft'] and 'trigram' not in got['cfg'] and 'ivaoId' in got['cfg'], got['draft'] + got['cfg'], 'the fields the registry strips are gone, the public identifiers stay')
+    d = got['dropped']
+    c.ok(d['secret'] >= 1 and d['place'] >= 2 and d['class'] >= 7, d, 'what is dropped is COUNTED (secrets, places, keys of another class)')
+
+
+@case('K2533', 'Settings › Backup: trapped backup files are refused or dropped and nothing is written — an unknown key, a `sogFrame:` key, a wrong hash, a newer schema, a size bomb, a token inside a work value, a path, a foreign trigram, a file that is not JSON',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup', 'security'),
+      rule='SPEC § 9 of frame/settings, Sécurisation points 2–7 (23 Dec 2026): the file is untrusted; the hash detects, it does not authenticate; a file plants no token, no `sogFrame:` key, no path, no trigram')
+def k2533(c):
+    got = _backup_node(c, r"""
+      const mk = async (local, extra = {}) => {
+        const f = { schema: B.SCHEMA, createdAt: '2026-12-23T10:00:00.000Z', release: 'x', originClass: 'exclusive', frame: { schema: 'sog-frame-export/1', docs: {}, trigram: 'ZZZ' }, local, databases: {}, ...extra };
+        const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+        f.manifest = { counts: { local: Object.keys(local).length, databases: 0 }, sha256: { frame: await sha(JSON.stringify(f.frame)), local: await sha(JSON.stringify(f.local)), databases: await sha(JSON.stringify(f.databases)) } };
+        return f;
+      };
+      const out = {};
+      const good = await mk({ 'suiteLevel:v1': '2', 'missionRegistry:v1': '[]' });
+      out.good = await B.parse(JSON.stringify(good), { reg: R });
+      // the same file with a right hash but planted keys: a token key, a sogFrame key, a path, a token in a work value, the prototype
+      const bad = await mk({ 'suiteLevel:v1': '2', 'missionSendKey:v1': 'k-0123456789abcdef', 'sogFrame:appUrl': 'http://x', 'githubData:v1': '{}', 'suiteSetup:v1': 'C:\\Users\\x', '__proto__': 'x', 'constructor': 'x',
+        'missionRegistry:v1': '[{"note":"ghp_' + 'c'.repeat(36) + '"}]', 'flightPlanShared:v1': '{"p":"/Users/jean/x"}', 'unknown': '1' });
+      out.planted = await B.parse(JSON.stringify(bad), { reg: R });
+      const wrong = JSON.parse(JSON.stringify(good)); wrong.local['suiteLevel:v1'] = '3';
+      out.hash = await B.parse(JSON.stringify(wrong), { reg: R });
+      out.newer = await B.parse(JSON.stringify({ ...good, schema: 'sog-device-backup/3' }), { reg: R });
+      out.other = await B.parse(JSON.stringify({ schema: 'nope' }), { reg: R });
+      out.notjson = await B.parse('{"schema": ', { reg: R });
+      out.array = await B.parse('[]', { reg: R });
+      out.extra = await B.parse(JSON.stringify({ ...good, evil: 1 }), { reg: R });
+      out.bomb = await B.parse('x', { reg: R, size: B.BOUNDS.file + 1 });
+      out.bombText = await B.parse(' '.repeat(B.BOUNDS.file + 1), { reg: R });
+      const big = 'x'.repeat(Math.floor(3.9 * 2 ** 20));
+      out.many = await B.parse(JSON.stringify(await mk({ 'missionRegistry:v1': big, 'missionCoreLedger:v2': big, 'flightPlanShared:v1': big, 'mapPlannerForm:v1': big })), { reg: R });
+      out.manyKept = Object.keys(out.many.local || {}).length;
+      out.legacy = await B.parse(JSON.stringify({ schema: 'sog-frame-export/1', docs: {}, trigram: 'ZZZ' }), { reg: R });
+      return out;
+    """)
+    c.ok(got['good']['ok'] and sorted(got['good']['local']) == ['missionRegistry:v1', 'suiteLevel:v1'], got['good'], 'a good file is read: its work and preference keys come out')
+    c.ok('trigram' not in (got['good']['frame'] or {}), got['good']['frame'], 'the trigram of a file is never taken (it is this device\'s)')
+    p = got['planted']
+    c.ok(p['ok'] and sorted(p['local']) == ['suiteLevel:v1'], p['local'], 'a file that plants a send key, a sogFrame key, a token store, a path, the prototype, an unknown key or a token in a work value takes NONE of them')
+    c.ok(p['dropped']['class'] >= 6 and p['dropped']['secret'] >= 1 and p['dropped']['place'] >= 1, p['dropped'], 'each refusal is COUNTED, by cause')
+    c.eq([got[k].get('reason') for k in ('hash', 'newer', 'other', 'notjson', 'array', 'extra', 'bomb', 'bombText')],
+         ['hash', 'newer', 'schema', 'json', 'shape', 'shape', 'size', 'size'], 'a wrong hash, a newer schema, another schema, no JSON, an array, an extra top key and a size bomb (declared or real) are REFUSED with their own code', what='reasons')
+    c.ok(got['many']['ok'] and got['manyKept'] == 3 and got['many']['dropped']['bound'] == 1, [got['manyKept'], got['many']['dropped']], 'four values of 3.9 MiB: the total bound (12 MiB) keeps three, the fourth is counted, and a 4 MB run of letters is read at once (no regular expression that backtracks)')
+    c.ok(got['legacy']['ok'] and got['legacy']['legacy'] and 'trigram' not in got['legacy']['frame'], got['legacy'], 'an old frame file is still read as its frame section, without the trigram')
+
+
+@case('K2534', 'Settings › Backup: a round trip gives the same state — a device with a draft, a pending mission and its preferences is saved, read, and taken back on a fresh device: the work and the preferences are there, the secrets and the places are not, and a second take-back changes nothing',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup',),
+      rule='SPEC § 9 of frame/settings: a take-back ADDS what is missing and keeps what the device already has; nothing is overwritten; the same file twice changes nothing')
+def k2534(c):
+    got = _backup_node(c, r"""
+      const draft = JSON.stringify({ title: 'draft', fields: { a: 1 }, returnUrl: 'http://h/x' });
+      const src = store({ 'missionEditDraft:v1': draft, 'missionRegistry:v1': JSON.stringify([{ id: 1 }, { id: 2 }]), 'suiteLevel:v1': '3', 'sogFrame:lang': 'de', 'missionSendKey:v1': 'k-0123456789abcdef', 'defaLocalStore:pending': '7' });
+      const built = await B.build({ reg: R, storage: src, frame: null });
+      const read = await B.parse(built.text, { reg: R });
+      const dst = store({ 'suiteLevel:v1': '1' }); // a fresh device: its level was already set to 1 before
+      const plan = B.plan(read.local, dst);
+      for (const [k, v] of Object.entries(plan.add)) dst.setItem(k, v);
+      const first = JSON.stringify([...dst.m.entries()].sort());
+      const plan2 = B.plan(read.local, dst);
+      for (const [k, v] of Object.entries(plan2.add)) dst.setItem(k, v);
+      return { ok: read.ok, keys: Object.keys(read.local).sort(), add: Object.keys(plan.add).sort(), kept: plan.kept, again: Object.keys(plan2.add), same: first === JSON.stringify([...dst.m.entries()].sort()),
+        level: dst.getItem('suiteLevel:v1'), draft: JSON.parse(dst.getItem('missionEditDraft:v1')), pending: dst.getItem('defaLocalStore:pending'), send: dst.getItem('missionSendKey:v1'), regs: JSON.parse(dst.getItem('missionRegistry:v1')).length };
+    """)
+    c.ok(got['ok'] and got['keys'] == ['missionEditDraft:v1', 'missionRegistry:v1', 'sogFrame:lang', 'suiteLevel:v1'], got['keys'], 'the file holds the draft, the registry of missions and the preferences, and nothing else')
+    c.eq([got['add'], got['kept']], [['missionEditDraft:v1', 'missionRegistry:v1', 'sogFrame:lang'], ['suiteLevel:v1']], 'a take-back ADDS what the device lacks and KEEPS what it has (its level stays)', what='plan')
+    c.eq([got['level'], got['regs'], got['draft'].get('title'), 'returnUrl' in got['draft']], ['1', 2, 'draft', False], 'the device keeps its own level, has the 2 missions and the draft, and the draft has no return address', what='state')
+    c.ok(got['pending'] is None and got['send'] is None, [got['pending'], got['send']], 'the counter and the send key do not travel')
+    c.ok(got['again'] == [] and got['same'], got['again'], 'the same file taken back twice changes nothing')
