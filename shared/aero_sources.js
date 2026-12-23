@@ -835,9 +835,15 @@
     } : {};
   };
   // Nature d'un terrain openAIP (`type` du terrain) : LISTE FERMÉE, une seule table, écrite par ce lecteur seul. Un code absent de la table n'a pas de nature
-  // (champ absent) : les terrains ordinaires (0, 2, 3, 9), les hélistations (HP) et le militaire (MIL) gardent leur `type` commun et rien de plus ; jamais une nature devinée.
+  // (champ absent) : les terrains ordinaires (0, 2, 3, 9), les hélistations (HP) et le militaire (MIL) gardent leur `type` commun et rien de plus ; jamais une nature devinée. Les noms sont des CODES (les libellés des quatre langues sont ceux des écrans).
   const AERO_NATURE = Object.freeze({
-    8: 'ferme'
+    1: 'planeur',
+    6: 'ulm',
+    8: 'ferme',
+    10: 'hydro',
+    11: 'piste',
+    12: 'piste',
+    13: 'altiport'
   });
   /** Nature d'un terrain openAIP d'après son type : un entier de la table, sinon '' (type inconnu, texte, nombre à virgule, absent). */
   const natureOfType = t => Number.isInteger(t) && Object.hasOwn(AERO_NATURE, t) ? AERO_NATURE[t] : '';

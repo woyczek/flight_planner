@@ -7509,3 +7509,24 @@ def k2737(c):
     c.eq(pick(out.get('index', {})), {k: (v if v != absent else None) for k, v in want.items()}, 'aeroindex.json: the code of the table for the closed aerodrome, null for every other', what='index')
     c.eq(out.get('hostile'), {'XXZA': 'ferme', 'XXZB': None, 'XXZC': None, 'XXZD': None, 'XXZE': None, 'XXZF': None, 'XXZG': None, 'XXZN': None},
          'a record that carries a nature outside the table (« bogus », « constructor », an object, a number, « FERME », empty) is written null in the index; the code of the table is kept; a record with none gets null', what='hostile')
+
+
+@case('K2738', 'The nature of an aerodrome, the rest of the closed list (the ergonomist, 23 Dec 2026): `AeroSources.AERO_NATURE` is EXACTLY the closed list — 1 → planeur, 6 → ulm, 8 → ferme, 10 → hydro, 11 and 12 → piste, 13 → altiport, a code more or less turns it red — and the reader writes `nature` from it for every one of them, the ordinary types (0, 2, 3, 9) and the heliports and military (4, 7, 5) staying without a nature; the nature of each reaches `aerodromes.json` and the last column of `aeroindex.json`',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 23 Dec 2026: a closed list written by the reader alone (ulm 6, planeur 1, piste 11 and 12, altiport 13, hydro 10, ferme 8; the ordinary aerodromes 0, 2, 3, 9 have none; an unknown type has none, never a guessed one); the names are CODES, the labels in four languages are the business of the screens that read AeroDB `natureOf`. In Node on the real files like K2737 (invented airports XXT*, no network): skipped when Node is not here.')
+def k2738(c):
+    out = _nature_run(c)
+    if out is None:
+        return
+    L = 'ABCDEFGHIJKLMN'
+    closed = {'1': 'planeur', '6': 'ulm', '8': 'ferme', '10': 'hydro', '11': 'piste', '12': 'piste', '13': 'altiport'}
+    c.eq(out.get('table'), closed, 'the table is exactly the closed list of the decision: seven codes of openAIP, six natures (`piste` for 11 and 12)', what='table')
+    ids = {t: 'XXT' + L[t] for t in range(14)}
+    want = {ids[t]: closed.get(str(t), '(absent)') for t in range(14)}
+    c.eq({k: out.get('nature', {}).get(k) for k in want}, want, 'the reader writes the nature of the table for 1, 6, 8, 10, 11, 12 and 13, and nothing (field absent) for 0, 2, 3, 4, 5, 7 and 9', what='reader')
+    c.eq({k: out.get('stored', {}).get(k) for k in want}, want, 'aerodromes.json keeps the nature as the reader wrote it', what='stored')
+    c.eq({k: out.get('index', {}).get(k) for k in want}, {k: (v if v != '(absent)' else None) for k, v in want.items()}, 'the last column of aeroindex.json carries the code of the table, null for the aerodromes without nature', what='index')
+    heli = {ids[4]: 'HP', ids[7]: 'HP', ids[5]: 'MIL', ids[6]: 'AD', ids[1]: 'AD', ids[13]: 'AD'}
+    c.eq({k: out.get('type', {}).get(k) for k in heli}, heli, 'the common `type` does not change with the nature: AD for the ulm, the glider and the altiport, HP for the heliports, MIL for the military', what='type')
+    odd = {k: out.get('nature', {}).get(k) for k in ('XXQS', 'XXQN', 'XXQU', 'XXQF', 'XXQM')}
+    c.eq(odd, {k: '(absent)' for k in odd}, 'an unknown or non-integer type (« 8 », null, 99, 8.5, -1) has no nature', what='odd')
