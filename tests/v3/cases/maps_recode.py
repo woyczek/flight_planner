@@ -24672,6 +24672,41 @@ def k2860(c):
     c.check_errors()
 
 
+@case('K2861', 'The sheet of a CLOSED aerodrome says so: opened by the search of the Map (« Fiche du terrain »), its line says « fermé » — the word of AeroDB\'s '
+      'natureWord in the language of the screen (« closed », « geschlossen », « cerrado ») — in the line that names the aerodrome, no block of its own; the open '
+      'aerodrome beside it says no nature', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026 (relayed by Features): the sheet of a terrain that openAIP says closed says « fermé », the word of natureWord only, on the line where "
+           "the sheet states the field; the same for an altiport")
+def k2861(c):
+    closed = {'fr': 'fermé', 'en': 'closed', 'de': 'geschlossen', 'es': 'cerrado'}[c.lang]   # by hand, from the table of frame/aerodb/aerodb.js (NATURE.ferme)
+    _k2860_open(c, 'vfr')
+    head = r"""() => { const S = window.__mp.S, T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      return { pin: S.vfrPin || null, panel: S.dpanel || null, head: T(S.dtitleEl), full: S.dtitleEl?.dataset.full || null } }"""
+    for k in ('XXFE', 'XXFO'):
+        c.tap('[data-mp="find"]')
+        c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+        c.page.keyboard.type(k)
+        c.until(f"() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.textContent.includes('{k}') || o.dataset.code === '{k}')",
+                timeout=8000, what=f'{k} proposed by its full code')
+        c.page.keyboard.press('ArrowDown')
+        c.page.keyboard.press('Enter')
+        c.until("() => !!document.querySelector('.mp-find [data-find=\"sheet\"]')", timeout=6000, what=f'{k} chosen: « Fiche du terrain »')
+        c.tap('.mp-find [data-find="sheet"]')
+        c.until(f"() => window.__mp.S.vfrPin === '{k}' && window.__mp.S.dpanel === 'ad'", timeout=8000, what=f'the sheet of {k} opens')
+        c.wait(1500)
+        h = c.js(head)
+        if k == 'XXFE':
+            c.ok((h['head'] or '').startswith(f'XXFE · {closed}'), str(h),
+                 f'the line of the closed aerodrome says « {closed} » right after its code, shown whole even at 390 (red before: not said)', what='closed said')
+            c.shot(f'K2861_closed_sheet_{c.width}_{c.lang}.png')
+        else:
+            c.ok((h['head'] or '').startswith('XXFO') and closed not in (h['full'] or ''), str(h), 'the open aerodrome: no nature said', what='open silent')
+        c.js("() => { document.querySelector('.mp-find-q')?.focus(); return true }")
+        c.page.keyboard.press('Escape')
+        c.until("() => { const e = document.querySelector('.mp-find'); return !e || e.hidden }", timeout=4000, what='the loupe closes')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}

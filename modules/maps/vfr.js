@@ -459,7 +459,9 @@ export function pinAd(a, focus = null, touch = false) {
     name: a.name || '',
     lat: +a.lat,
     lon: +a.lon,
-    focus // identifiant du point de report touché : en tête de la liste, en gras
+    focus, // identifiant du point de report touché : en tête de la liste, en gras
+    // la nature d'AeroDB portée par ce qui l'ouvre (le terrain dessiné, la proposition de la recherche)
+    nature: S.ctx.aerodb?.natureOf?.(a) || null
   };
   vfrOf(a.icao);
   baseVrpOf(a.icao);
@@ -530,6 +532,19 @@ export function unpinAd() {
   endData('ad');
   releaseAd();
 }
+/** Les natures que la ligne de la fiche d'un terrain dit (l'ergonome, 23 déc. 2026). */
+const NATURE_SAID = new Set(['ferme', 'altiport']);
+/** La nature d'un terrain que sa fiche dit sur sa ligne : le mot de natureWord d'AeroDB dans la langue de l'écran (« fermé », « altiport »), '' sinon — jamais un mot
+ *  à nous. Lue sur ce qui a ouvert la fiche, sinon sur le terrain lu pour le vol (S.adRecs), dessiné ou lu pour la vue. */
+function natureSaid(icao) {
+  const A = S.ctx?.aerodb,
+    k = String(icao || '').toUpperCase(),
+    rec = S.adRecs?.get(k) || [...(S.adHits || []).map(h => h.a), ...(S.data?.data?.aerodromes || [])].find(a => MapsRender.adCode(a) ===
+      k),
+    n = S.vfrCard?.nature || A?.natureOf?.(rec),
+    w = NATURE_SAID.has(n) ? A?.natureWord?.(n) : null;
+  return w ? tt(w) : '';
+}
 /** Contenu d'un terrain épinglé, dans le bloc de données (à la place du profil vertical) : ses points de report (base
  *  publiée, couleur avion ou hélicoptère, nom long), puis, si la compilation VAC est importée, l'analyse, les séquences,
  *  les points restreints, les sommets manuels et les consignes repliées par page ; sinon « séquences VAC : non
@@ -545,10 +560,16 @@ function showAdCard(icao) {
       icao,
       name: c.name
     }),
-    title = name ? tt(TX.adCardTitle, {
+    // « XXFE · fermé · Nom » : la nature juste après le code, avant le nom (la ligne trop longue se coupe par la fin, fitTitle)
+    nat = natureSaid(icao),
+    head = nat ? tt(TX.adCardTitle, {
       ad: icao,
-      n: name
+      n: nat
     }) : icao,
+    title = name ? tt(TX.adCardTitle, {
+      ad: head,
+      n: name
+    }) : head,
     label = title,
     page = p => p ? ` <span class="f-muted">(${esc(tt(TX.vfrPage, { p }))})</span>` : '',
     pts = (l => c.focus ? [...l.filter(p => p.id === c.focus), ...l.filter(p => p.id !== c.focus)] : l)(reportPoints(icao)),

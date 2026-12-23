@@ -123,7 +123,7 @@ die nützlichste (VOR, TACAN oder DME, dann NDB, dann ILS) und die Blase nennt d
 Abläufe aus seinen VAC-Karten leuchten auf (benannte Kreise, Linien zwischen den Punkten). Auf der Karte trägt ein
 Meldepunkt nur sein Kurzzeichen („NA“, „E“, „SE“ …), damit die Karte lesbar bleibt; der lange Name steht in der Blase
 und in der Liste. Tippen Sie den Flugplatz an: Die Karte zoomt auf seine Punkte, wenn sie gedrängt sind, und der
-Datenblock unter der Karte gibt anstelle des Profils die Liste der Punkte (Kurzzeichen, langer Name, Einschränkungen),
+Datenblock (seine Zeile nennt den Code, dann „geschlossen“ oder „Gebirgsflugplatz (Altiport)“, wenn die Basis es weiß, dann den Namen) unter der Karte gibt anstelle des Profils die Liste der Punkte (Kurzzeichen, langer Name, Einschränkungen),
 die Abläufe (mit der VAC-Seite), dann die Anweisungen der VAC, seitenweise eingeklappt; er scrollt, wenn der Inhalt lang
 ist. Er bleibt offen, während Sie die Karte bewegen: das ✕ oder Escape schließen ihn und das Profil kommt zurück, ein
 anderer Flugplatz ersetzt ihn. Das Antippen eines Meldepunkts öffnet ebenso den Inhalt seines Flugplatzes, dieser Punkt

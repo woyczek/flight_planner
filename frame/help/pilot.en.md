@@ -427,7 +427,7 @@ share a place, the map keeps the most useful one (VOR, TACAN or DME, then NDB, t
 <a id="maps-vfr"></a>**The VFR reporting points of an airfield.** Move the mouse over an airfield: its reporting points and the sequences
 taken from its VAC charts light up (named circles, lines between the points). On the map, a reporting point carries
 only its short code (“NA”, “E”, “SE”…), so that the map stays legible; the long name is in the bubble and in the list.
-Tap the airfield: the map zooms in on its points when they are crowded, and the data block under the map, in place of
+Tap the airfield: the map zooms in on its points when they are crowded, and the data block (its line says the code, then “closed” or “altiport” when the base knows it, then the name) under the map, in place of
 the profile, gives the list of points (code, long name, restrictions), the sequences (with the VAC page), then the
 instructions of the VAC, folded page by page; it scrolls when the content is long. It stays open while you move the map:
 the ✕ or Escape closes it and the profile comes back, another airfield replaces it. Tapping a reporting point opens its

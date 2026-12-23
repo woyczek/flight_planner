@@ -50,7 +50,8 @@ const MIN = 2,
 
 // les noms viennent de la base (entrée externe) : le garde de texte du socle (lib/safe_text.js)
 const clean = text;
-/** Le lieu d'une réponse d'aerodb, nettoyé : { value, name, kind, code, lat, lon } ou null (sans position ou sans nom ni code). */
+/** Le lieu d'une réponse d'aerodb, nettoyé : { value, name, kind, code, lat, lon, nature? } ou null (sans position ou sans nom ni code) ; `nature` : celle qu'AeroDB
+ *  donne au terrain (natureOf : la fiche ouverte la dit). */
 function place(h, kind) {
   const lat = typeof h?.lat === 'number' ? h.lat : NaN,
     lon = typeof h?.lon === 'number' ? h.lon : NaN,
@@ -63,7 +64,10 @@ function place(h, kind) {
     kind,
     code,
     lat,
-    lon
+    lon,
+    ...(h?.nature ? {
+      nature: h.nature
+    } : {})
   };
 }
 /** À rang égal : les terrains, puis les balises, les points, les points VFR, les villes. */
@@ -103,7 +107,12 @@ export async function searchPlaces(q, A) {
     add = p => {
       if (!p) return;
       const k = `${p.kind}|${p.value}`;
-      if (seen.has(k) || [...seen].some(s => s.endsWith(`|${p.value}`) && p.kind === 'aerodrome')) return;
+      if (seen.has(k) || [...seen].some(s => s.endsWith(`|${p.value}`) && p.kind === 'aerodrome')) {
+        // le même terrain donné par une autre source : sa nature (la suggestion d'AeroDB la porte) rejoint le lieu déjà pris
+        const o = p.nature && out.find(x => x.value === p.value && !x.nature);
+        if (o) o.nature = p.nature;
+        return;
+      }
       seen.add(k);
       out.push(p);
     };
@@ -312,7 +321,8 @@ function open() {
       icao: p.code,
       name: p.name,
       lat: p.lat,
-      lon: p.lon
+      lon: p.lon,
+      nature: p.nature
     }, null, true);
     else need('edit').then(m => {
       if (S?.find.pick === p && m.addPlace({

@@ -118,7 +118,7 @@ le profil, le doigt ou la souris donnent de même les espaces traversés.
 <a id="maps-vfr"></a>**Les points de report VFR d’un terrain.** Passez la souris sur un terrain : ses points de report et les séquences
 tirées de ses cartes VAC s’allument (cercles nommés, traits entre les points). Sur la carte, un point de report n’affiche
 que son code court (« NA », « E », « SE »…), pour que la carte reste lisible ; le nom long est dans la bulle et dans la
-liste. Touchez le terrain : la carte se rapproche de ses points s’ils sont serrés, et le bloc de données sous la carte,
+liste. Touchez le terrain : la carte se rapproche de ses points s’ils sont serrés, et le bloc de données (sa ligne dit le code, puis « fermé » ou « altiport » quand la base le sait, puis le nom) sous la carte,
 à la place du profil, donne la liste des points (code, nom long, restrictions), les séquences (avec la page de la VAC)
 puis les consignes de la VAC, repliées page par page ; il défile si le contenu est long. Il reste ouvert pendant que
 vous déplacez la carte : la croix ✕ ou Échap le ferment et le profil revient, un autre terrain le remplace. Toucher un
