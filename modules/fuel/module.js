@@ -10659,7 +10659,12 @@ const dropWaiting = s => {
   s.body?.querySelectorAll('[data-rwait], [data-natfail=busy]').forEach(e => e.remove());
 };
 export const suspend = () => void(S && (dropWaiting(S), [KEPT, S] = [KP.suspend(S, KA), null])),
-  resume = (ctx, o) => KEPT ? ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA)) : undefined;
+  resume = (ctx, o) => KEPT ? ([S, KEPT] = [KEPT, null], KP.resume(S, ctx, o, KA), baseAgain()) : undefined;
+/** Sans base, le bloc d'AeroDB redessiné au retour sur la page gardée : une construction lancée pendant l'absence (le terrain habituel, depuis la
+ *  Carte) est suivie (« en construction… », « Arrêter ») ; détaché pendant l'absence, il n'avait pas pu l'entendre (K2472). */
+function baseAgain() {
+  if (S?.noBase && S.NB) S.NB.card(S.ctx, S.body, tt, esc);
+}
 
 // ---------------------------------------------------------------- thème et sous-thème du vol (SOG-0202 T2, § 10.48)
 // L'utilisateur, 10 nov. : « À quel moment je décide de faire une mission fret, passagers, essais en vol… ? » — à l'étape Vol, facultatif,

@@ -381,7 +381,9 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   - the aeronautical base's state, from `aerodb.state()` (and `on('state')`): `loading` "Aeronautical base loading…",
     `noaccess` "Data access not set on this device" with a button to Settings, `unpublished` (only when the access works):
     the common block of the absent base, AeroDB's sentence and gesture (`aerodb.baseAbsent({ home })`, the full block of Fuel,
-    drawn by AeroDB's `paint` when it builds a known country; its node is kept across rewrites of the notes;
+    drawn by AeroDB's `paint` when it builds a known country — the answer carries its zones (`ids`), with or without a button: the usual
+    aerodrome given, its country builds on its own and the block follows THAT job, « Base aéronautique en construction… » and « Arrêter »
+    (the tutorial's step 16, the ergonomist and the relay, 23 Dec 2026, K2472); its node is kept across rewrites of the notes;
     nothing when AeroDB affirms nothing) — the Map's own line "Aeronautical base not published" went (the ergonomist, 21 Dec
     2026: a twin sentence; K2248); under the block, the Map's own consequence "The map shows the route only.", with no
     button, `offline` "Offline, without this zone's data" with "Offline data"

@@ -340,7 +340,9 @@ function baseBox() {
   slot.replaceWith(box);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
-  if ((ab.state === 'stale' || ab.canUpdate) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(box, ab, {
+  // un pays connu à construire (la réponse porte ses zones, `ids`) passe AUSSI par le dessin d'AeroDB, même sans bouton : le terrain habituel
+  // donné, son pays se construit seul et le bloc doit suivre CE travail (« en construction… », « Arrêter » ; tutoriel, étape 16, K2472)
+  if ((ab.state === 'stale' || ab.canUpdate || ab.ids?.length) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(box, ab, {
     tt,
     esc,
     api: S.ctx.aerodb.api || S.ctx.aerodb,

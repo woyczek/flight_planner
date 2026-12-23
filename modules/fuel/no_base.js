@@ -30,7 +30,8 @@ export function card(ctx, body, tt, esc) {
       const f = box.querySelector('.f-card') || box.appendChild(Object.assign(document.createElement('div'), {
         className: 'f-card'
       }));
-      if (a.state === 'stale' || a.canUpdate) window.AeroDBBaseAbsent.paint(f, a, {
+      // un pays connu à construire (`ids`) aussi, même sans bouton : le bloc suit la construction lancée par le terrain habituel (K2472)
+      if (a.state === 'stale' || a.canUpdate || a.ids?.length) window.AeroDBBaseAbsent.paint(f, a, {
         tt,
         esc,
         api: ctx.aerodb.api || ctx.aerodb,

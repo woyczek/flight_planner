@@ -22800,6 +22800,78 @@ _K2374_STUB = """async () => { const A = window.__mp.S.ctx.aerodb; await A.baseA
   return true }"""
 
 
+def _k2472_launcher(c):
+    """The bare launcher of a first start (the stub of AeroDB's K2437): the access set, nothing published, base/update known; the job of the base the
+    usual aerodrome starts (why: update-data) RUNS (GET regen/job, with or without its id, answers it) once posted; the frame's own update at the
+    opening of a screen ends at once.  Returns the bodies posted for the base."""
+    posts = []
+
+    def bare(route):
+        u = urllib.parse.urlparse(route.request.url)
+        j = lambda b: route.fulfill(status=200, content_type='application/json', body=json.dumps(b))
+        if u.path.endswith('/__setup/status'):
+            return j({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []})
+        if u.path.endswith('/regen/verbs'):
+            return j({'verbs': ['base/update']})
+        if u.path.endswith('/regen/job'):
+            if route.request.method == 'POST':
+                body = route.request.post_data or ''
+                if 'update-data' not in body:
+                    return j({'job': 'n1'})
+                posts.append(body)
+                return j({'job': 'j1'})
+            if 'id=n1' in (u.query or ''):
+                return j({'id': 'n1', 'state': 'done', 'done': 1, 'total': 1, 'unit': 'zones', 'result': {'ok': True}})
+            if 'id=j1' in (u.query or '') or posts:
+                return j({'id': 'j1', 'state': 'running', 'set': 'base', 'verb': 'update', 'args': {'zones': ['fr']}, 'step': 'x', 'done': 0, 'total': 1, 'unit': 'zones', 'started': 1})
+            return j({'job': None})
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), bare)
+    return posts
+
+
+@case('K2472', 'The first start (tutorial step 16): the usual aerodrome LFRN given, its country builds WITHOUT a button — on the Map the block says « Base aéronautique en '
+      'construction… » with « Arrêter »; in Fuel the same block follows the same job', 'K', tags=('maps', 'fuel', 'aerodb'),
+      designs=('standard',), night=False, screens=False,
+      rule="The ergonomist and the relay, 23 Dec 2026 (step 16 of the tutorial): the block of the absent base follows the build the usual aerodrome started; the Map and Fuel "
+           "drew AeroDB's block (paint) only for a past cycle or a button, so a known country to build without a button was a bare sentence that never followed the job")
+def k2472(c):
+    posts = _k2472_launcher(c)
+    c.open('fuel', flight=False, wait=False, identity={'home': 'LFRN'})
+    c.ready('fuel')
+    for k, v in (('dep', 'LFRN'), ('arr', 'LFRS')):
+        c.page.click(f'[data-module=fuel] input[data-k="{k}"]', click_count=3)
+        c.page.keyboard.type(v, delay=60)
+        c.page.keyboard.press('Tab')
+        c.wait(1500)
+    c.page.click('[data-module=fuel] input[data-k="fl"]', click_count=3)
+    c.page.keyboard.type('40', delay=60)
+    c.page.keyboard.press('Tab')
+    c.wait(2000)
+    c.page.goto(c.page.url.split('#')[0] + '#maps')
+    c.ready('maps')
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=15000, what='the block of the base')
+    c.js(_STATE_JS)
+    c.settle(quiet=1000)
+    # the cards of the first start saved the usual aerodrome: its country builds without a button (aerodb.reference.add)
+    c.eq(c.js("async () => (await window.__mp.S.ctx.aerodb.reference.add('LFRN'))?.state"), 'started', 'the build of the country of LFRN is started', what='started')
+    c.eq(len(posts), 1, 'one job of the base posted', what='posts')
+    read = """() => { const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=%s]'), b = M?.querySelector('[data-nobase]');
+      return { text: n(b?.querySelector('[data-state=building]')?.textContent), stop: n(b?.querySelector('[data-stop]')?.textContent),
+        line: n(M?.querySelector('[data-routeonly]')?.textContent), prof: !!M?.querySelector('.mp-prof:not([hidden])') } }"""
+    c.until(f"() => !!document.querySelector('[data-module=maps] [data-nobase] [data-state=building]')", timeout=10000, what='« en construction » on the Map')
+    m = c.js(read % 'maps')
+    c.eq([m['text'], m['stop']], ['Base aéronautique en construction…', 'Arrêter'],
+         'the Map: the block follows the build (red before: « Base aéronautique pas encore construite sur ce poste. » alone)', what='map')
+    c.page.goto(c.page.url.split('#')[0] + '#fuel')
+    c.ready('fuel')
+    c.until(f"() => !!document.querySelector('[data-module=fuel] [data-nobase] [data-state=building]')", timeout=10000, what='« en construction » in Fuel')
+    f = c.js(read % 'fuel')
+    c.eq([f['text'], f['stop']], ['Base aéronautique en construction…', 'Arrêter'], 'Fuel: the same block follows the same job', what='fuel')
+    c.check_errors()
+
+
 @case('K2374', 'The Map below the Complet level: « Mettez la base à jour dans Données » is done IN PLACE (the full block of AeroDB, baseAbsent({ home })) under '
       'the line, never Data closed to the device; at Complet the link stays', 'K', tags=('maps',), designs=('standard',), night=False,
       rule="The ergonomist, 21 Dec 2026: DATA_HOME (the Map) in place, with the full block baseAbsent({ home }) (the same as Fuel's « no base »); the answer of "
