@@ -80,7 +80,8 @@ const sigOf = f => [f.route?.points, f.level?.ft, f.started?.at, f.route?.dep, f
   ?.rules ?? null, f.profile
   ?.path, f.profile
   ?.tocNm,
-  f.profile?.todNm, f.profile?.climbFpm, f.profile?.climbKt, f.profile?.descentFpm, f.profile?.descentKt, f.profile?.ceilingFt
+  f.profile?.todNm, f.profile?.climbFpm, f.profile?.climbKt, f.profile?.descentFpm, f.profile?.descentKt, f.profile?.declaredCeilingFt,
+  f.profile?.climbLimitFt
 ];
 /** Position valide { lat, lon, … } d'un objet, sinon null. */
 const posOf = p => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon) ? {

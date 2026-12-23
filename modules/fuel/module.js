@@ -9103,7 +9103,7 @@ function verticalProfile(q) {
 function profileOf(C) {
   const p = verticalProfile(C.q);
   if (!p) return p;
-  if (CEIL.ceilHundred(C)) p.ceilingFt = CEIL.ceilHundred(C);
+  Object.assign(p, CEIL.profileCeilings(C)); // SOG-0674 : le plafond déclaré et la limite calculée, chacun sous son nom (jamais ceilingFt)
   const vp = verticalPlan(fpNow() || S.flight.route?.points, C.q, {
     distanceNm: C.nm
   });

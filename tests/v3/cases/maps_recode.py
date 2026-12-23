@@ -14323,7 +14323,7 @@ def d338(c):
         f = flight()
         f['level'] = {'ft': 10000}
         if ceil_ft:
-            f['profile'] = {**(f.get('profile') or {}), 'ceilingFt': ceil_ft}
+            f['profile'] = {**(f.get('profile') or {}), 'declaredCeilingFt': ceil_ft}   # SOG-0674: the declared ceiling, under its name (Fuel, 24 Dec)
         c.open('maps', docs=fdocs(f), flight=False)
         c.ready('maps', sheet=True)
         c.js(_STATE_JS)
@@ -14351,6 +14351,142 @@ def d338(c):
     c.ok(m['crossed'] == 0, m, 'no line crosses « TOC » nor « TOD »: every label met by the ceiling line has an opaque paper rectangle drawn after the line and before its text (the colour the drawing gives, not the pixel with its anti-aliasing)')
     c.ok(out['inside_m']['tried'] >= 3 and out['inside_m']['miss'] == 0, out['inside_m'], 'the line of the flight is continuous on its level, away from its own labels')
     c.ok(out['pulled'][0] >= 43000 and out['pulled'][1] == '41000,line', out, 'a level pulled up widens the scale: the line of the ceiling appears as soon as it is in')
+    c.check_errors()
+
+
+# ---------------------------------------------------------------------------------------------------------------- K2886 - K2888 (SOG-0674 on the profile)
+# SOG-0674 applied to the vertical profile (the ergonomist, 24 Dec 2026): only the ceiling the sheet DECLARES is called « plafond »; the
+# limit the performance model computes is « limite de montée calculée ». Fuel writes both in the flight (profile.declaredCeilingFt,
+# profile.climbLimitFt), the Map draws the lower one and names it in the language of the screen. Invented data: LFXC -> LFXD, F-GXXX, a
+# C172 sheet of the bench, the clock running from 12 June 2027.
+_K2886_DAY = datetime.datetime(2027, 6, 12, 9, 0, 0, tzinfo=datetime.timezone.utc)
+_K2886_SHEET = {'id': 'C172-ESSAI', 'name': 'Cessna 172 d’essai', 'icao': 'C172', 'unit': 'kg', 'airframe': 'aeroplane', 'propulsion': 'piston',
+                'usableFuel': 144.2, 'taxiFuel': 3.8, 'reserveFuel': 19.4,
+                'climb': {'iasKt': 73, 'tasKt': 76, 'rateFpm': 600, 'fuelFlowPerHour': 35.9},
+                'cruise': {'iasKt': 108, 'tasKt': 115, 'fuelFlowPerHour': 25.9, 'ceilingFt': 14000, 'refAltFt': 4000, 'rpmNominal': 2500},
+                'descent': {'iasKt': 105, 'tasKt': 110, 'rateFpm': 500, 'rpmNominal': 2100}}
+_K2886_AD = {'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100},
+                            {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 100}],
+             'cells': {'45': [[-2, 6]], '46': [[-2, 6]]}}
+# the words of the top edge, written here (never read from the texts): the computed limit, the declared ceiling, and the words that must
+# never name the computed limit
+_K2886_W = {'fr': (r'Limite de montée calculée : FL(\d{3})( ↑)?', r'Plafond : FL(\d{3})( ↑)?', ('Plafond', 'plafond')),
+            'en': (r'Calculated climb limit: FL(\d{3})( ↑)?', r'Ceiling: FL(\d{3})( ↑)?', ('Ceiling', 'ceiling')),
+            'de': (r'Berechnete Steiggrenze: FL(\d{3})( ↑)?', r'Dienstgipfelhöhe: FL(\d{3})( ↑)?', ('Dienstgipfelhöhe',)),
+            'es': (r'Límite de ascenso calculado: FL(\d{3})( ↑)?', r'Techo: FL(\d{3})( ↑)?', ('Techo', 'techo'))}
+# every text the profile draws (the LAST drawing of each one: the placer draws a muted pass first), with its box, and the frame of the cut
+_K2886_PROBE = """async () => { const P = CanvasRenderingContext2D.prototype, ft = P.fillText, dpr = window.devicePixelRatio || 1, texts = [];
+  const tr = (c, x, y) => { const m = c.getTransform(); return [(m.a * x + m.c * y + m.e) / dpr, (m.b * x + m.d * y + m.f) / dpr] };
+  P.fillText = function (t, x, y, w) { const m = this.measureText(String(t)), fs = parseFloat(/([0-9.]+)px/.exec(this.font)?.[1] || '12'), a = this.textAlign, b = this.textBaseline;
+    const x0 = a === 'center' ? x - m.width / 2 : a === 'right' || a === 'end' ? x - m.width : x, y0 = b === 'middle' ? y - fs / 2 : b === 'top' ? y : y - fs * .8, p0 = tr(this, x0, y0), p1 = tr(this, x0 + m.width, y0 + fs);
+    texts.push([String(t).replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), p0[0], p0[1], p1[0], p1[1]]); return ft.call(this, t, x, y, w) };
+  try { (await import('/modules/maps/profile_view.js')).drawProfile() } finally { P.fillText = ft }
+  const S = window.__mp.S, g = S.geo, last = new Map(); for (const t of texts) last.set(t[0], t);
+  return { texts: [...last.values()], padT: g.padT, padL: g.padL, padR: g.padR, W: g.W, ceil: document.querySelector('.mp-pc').dataset.ceil || '', top: g.top } }"""
+
+
+def _k2886_flight(profile, level=8000):
+    """The invented flight LFXC -> LFXD of a C172 F-GXXX at `level` ft, its profile `profile` (what Fuel writes), dated on the running clock."""
+    return {'schema': 1, 'by': 'fuel', 'updated_at': '2027-06-12T08:30:00Z',
+            'aircraft': {'type': 'C172', 'registration': 'F-GXXX', 'sheetId': 'C172-ESSAI'},
+            'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD',
+                      'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}],
+                      'distanceNm': 62, 'trackDeg': 136},
+            'level': {'ft': level},
+            'profile': {'climbFpm': 600, 'climbKt': 76, 'descentFpm': 500, 'descentKt': 110, 'tocNm': 10, 'todNm': 12, **profile}}
+
+
+def _k2886_clock(c):
+    """The clock of the page runs from the invented day (12 June 2027), as a real one."""
+    c.page.clock.install(time=_K2886_DAY)
+    c.page.clock.resume()
+
+
+def _k2886_map(c, f, docs=()):
+    """Opens the Map on the flight `f` and returns what its profile draws (_K2886_PROBE)."""
+    c.open('maps', docs=fdocs(f) + list(docs), flight=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-pc') && (document.querySelector('.mp-pc').dataset.scale || '') !== ''", timeout=15000, what='the profile is drawn')
+    c.settle()
+    return c.js(_K2886_PROBE)
+
+
+def _k2886_top(m):
+    """The texts of the band of the top edge (above the frame of the cut)."""
+    return [t for t in m['texts'] if t[4] <= m['padT'] + 1]
+
+
+@case('K2886', 'SOG-0674 on the vertical profile (the ergonomist, 24 Dec 2026): Fuel writes the DECLARED ceiling and the CALCULATED climb limit '
+      'of the aircraft in the flight, each under its own name (profile.declaredCeilingFt, profile.climbLimitFt, never profile.ceilingFt); '
+      'for a C172 whose calculated limit is under its declared ceiling, the profile of the Map names the lower line « Limite de montée '
+      'calculée : FL… » (en, de, es: the words of Fuel), never « Plafond », on ONE line in the top edge', 'D', tags=('maps', 'fuel'),
+      designs=('standard',), screens=False, langs4=True,
+      rule='SOG-0674 (the ergonomist): only the ceiling the sheet declares is « plafond » (« ceiling », « Dienstgipfelhöhe », « techo »); the '
+      'limit the performance model computes is « limite de montée calculée ». Red before: Fuel wrote the lower of the two without its name '
+      '(profile.ceilingFt) and the Map said « Plafond : FL121 ↑ », in French on every screen')
+def k2886(c):
+    from cases.fuel import FUEL
+    W = _K2886_W[c.lang]
+    _k2886_clock(c)
+    f = _k2886_flight({})
+    c.open('fuel', docs=[[PATH, f, 'document'], ['aircraft/sheets/C172-ESSAI.json', _K2886_SHEET, 'document']], aero_extra=_K2886_AD)
+    c.until(f"!!document.querySelector('{FUEL} .fu-result .f-tiles b')", timeout=15000, what='the quote of the C172 is computed')
+    d = c.until_doc(PATH, lambda d: (d.get('profile') or {}).get('climbFpm') is not None and 'declaredCeilingFt' in d['profile'],
+                    'the profile written with the declared ceiling', timeout=15000)
+    p = d['profile']
+    c.eq(p.get('declaredCeilingFt'), 14000, 'the declared ceiling of the sheet, to the hundred feet (red before: absent)', what='declaredCeilingFt')
+    c.ok(isinstance(p.get('climbLimitFt'), int) and 0 < p['climbLimitFt'] < 14000 and p['climbLimitFt'] % 100 == 0, p,
+         'the calculated climb limit, to the hundred feet, written because it is under the declared ceiling', what='climbLimitFt')
+    c.ok('ceilingFt' not in p, p, 'the unnamed lower value is written no more', what='no ceilingFt')
+    climb = p['climbLimitFt']
+    m = _k2886_map(c, {**f, 'profile': p})
+    top = _k2886_top(m)
+    hit = [t for t in top if re.fullmatch(W[0], t[0])]
+    c.ok(len(hit) == 1 and int(re.fullmatch(W[0], hit[0][0]).group(1)) == climb // 100, top,
+         f'the lower line is named for what it is, at its level: « {W[0]} » (red before: « Plafond : FL… ↑ »)', what='the words of the line')
+    c.ok(not any(w in t[0] for t in m['texts'] for w in W[2]), m['texts'], f'never « {W[2][0]} » on the profile: the declared ceiling is not drawn', what='no ceiling word')
+    edge = m['ceil'].endswith(',edge')
+    c.ok(m['ceil'].startswith(f'{climb},') and bool(re.fullmatch(W[0], hit[0][0]).group(2)) == edge, [m['ceil'], hit[0][0]],
+         'ONE line, the calculated limit: drawn in the scale, or said at the top edge with « ↑ » above it', what='the line')
+    h = hit[0]
+    c.ok(h[1] >= m['padL'] and h[3] <= m['W'] - m['padR'] + 1 and h[4] - h[2] < 16, [h, m['padL'], m['W']],
+         f'on ONE line in the top edge, inside the width of the cut ({round(h[3] - h[1])} px of {round(m["W"] - m["padR"] - m["padL"])} px)', what='fit')
+    c.shot(f'K2886_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K2887', 'SOG-0674 on the vertical profile, the English screen: the calculated climb limit is « Calculated climb limit: FL… », the declared '
+      'ceiling « Ceiling: FL… », and not one French word on the profile', 'D', tags=('maps',), designs=('standard',), screens=False,
+      rule='SOG-0680 / SOG-0674: the words of the ceiling were French only (« Plafond : FL… ») on every screen; they are the words of Fuel, in '
+      'the language of the screen')
+def k2887(c):
+    c.page.add_init_script("try { localStorage.setItem('sogFrame:lang', 'en') } catch (e) {}")   # the English screen, whatever the run
+    _k2886_clock(c)
+    french = re.compile(r'[éèêàçùûôî]|\b(Plafond|plafond|Limite|limite|montée|calculée|Niveau|Relief|Départ|Arrivée|Marge)\b')
+    out = {}
+    for name, prof, words in (('calc', {'declaredCeilingFt': 14000, 'climbLimitFt': 12100}, r'Calculated climb limit: FL121( ↑)?'),
+                              ('declared', {'declaredCeilingFt': 14000}, r'Ceiling: FL140( ↑)?')):
+        m = _k2886_map(c, _k2886_flight(prof))
+        out[name] = m
+        top = _k2886_top(m)
+        c.ok(sum(1 for t in top if re.fullmatch(words, t[0])) == 1, top, f'{name}: « {words} » at the top edge (red before: « Plafond : FL… »)', what=name)
+        bad = [t[0] for t in m['texts'] if french.search(t[0])]
+        c.ok(not bad, bad, f'{name}: not one French word on the profile', what=f'{name}: French words')
+        if name == 'calc':
+            c.shot(f'K2887_{c.width}_en.png')
+    c.check_errors()
+
+
+@case('K2888', 'SOG-0674 on the vertical profile: a flight written before the lot, carrying only the OLD profile.ceilingFt (the lower value '
+      'without its name), shows NO ceiling line and no word until the next quote', 'D', tags=('maps',), designs=('standard',), screens=False,
+      rule='the ergonomist, 24 Dec 2026 (alpha, no backward compatibility): better unnamed than wrongly named; the old field is not read')
+def k2888(c):
+    _k2886_clock(c)
+    m = _k2886_map(c, _k2886_flight({'ceilingFt': 12100}))
+    words = re.compile(r'Plafond|Limite|Ceiling|climb limit|Dienstgipfelhöhe|Steiggrenze|Techo|ascenso|↑')
+    c.eq(m['ceil'], '', 'no ceiling line, drawn or said (red before: « 12100,edge »)', what='dataset.ceil')
+    c.ok(not any(words.search(t[0]) for t in m['texts']), m['texts'], 'no word of a ceiling or of a limit on the profile (red before: « Plafond : FL121 ↑ »)', what='words')
     c.check_errors()
 
 

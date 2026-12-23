@@ -111,10 +111,22 @@ async function readFlight() {
     points: pts,
     altn,
     levelFt: +f?.level?.ft || 0,
-    ceilFt: +f?.profile?.ceilingFt ||
-      0, // SOG-0694 : le plafond de l'aéronef, écrit par Carburant (l'échelle du profil monte jusqu'à lui)
+    ...ceilOfProfile(f?.profile), // SOG-0694, SOG-0674 : ceilFt (la plus basse des deux limites écrites par Carburant) et ceilCalc
     updated: f?.updated_at || '',
     base: routeBase(f) // la route et le niveau tels que la Carte les a lus : ce qu'elle écrit, c'est ce qu'elle en a changé (SOG-0013)
+  };
+}
+/** SOG-0694, SOG-0674 (l'ergonome, 24/12) : la ligne du profil vertical est la PLUS BASSE des deux limites que Carburant écrit, chacune
+ *  sous son nom — profile.declaredCeilingFt (le plafond déclaré de la fiche) et profile.climbLimitFt (la limite de montée calculée) ;
+ *  { ceilFt, ceilCalc } (ceilCalc : c'est la limite calculée, jamais dite « plafond ») ; ceilFt 0 sans l'une ni l'autre. L'ancien
+ *  profile.ceilingFt (la plus basse, sans nom) n'est pas lu : un vol écrit avant n'a pas de ligne jusqu'au devis suivant. */
+function ceilOfProfile(p) {
+  const d = +p?.declaredCeilingFt > 0 ? +p.declaredCeilingFt : 0,
+    l = +p?.climbLimitFt > 0 ? +p.climbLimitFt : 0,
+    calc = l > 0 && (!d || l < d);
+  return {
+    ceilFt: calc ? l : d,
+    ceilCalc: calc
   };
 }
 // ---------------------------------------------------------------- SOG-0420 : un point lu dans X-Plane n'a pas de position dans le vol déposé

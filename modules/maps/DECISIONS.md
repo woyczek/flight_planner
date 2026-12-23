@@ -4413,3 +4413,7 @@ aerodrome of the Identity: the same sentence and gesture as Fuel; only Données 
 is drawn by AeroDB's `paint` (its buttons and its progress): the block is ONE node kept outside the HTML of the notes (`baseBox`, put back
 in its slot at each rewrite, redrawn only when the answer changes), so that a job started from it survives the notes being rewritten.
 Cases K2247 and K2248 (red before: « Construire une base »).
+
+## The limit of the aircraft on the profile is named for what it is (24 Dec 2026, SOG-0674 applied to the profile)
+
+The ergonomist: only the declared ceiling is « Plafond »; the profile draws the lower of `profile.declaredCeilingFt` and `profile.climbLimitFt` (written by Fuel), named by Fuel's rows `profCeil` / `profCalc` (`modules/fuel/ceiling.js`, imported: no cycle, one source); the old `ceilingFt` is not read. K2886–K2888.

@@ -43,7 +43,7 @@ position are derived by the frame's `frame/lib/flight_time.js` (§ 13; re-export
   `route.points` [{ id, lat, lon, alt_ft?, via?, awy?, wind? }], `route.dep`, `route.arr`, `route.altn`,
   `route.procedures` (v2: `{ dep: { rwy, sid, trans }, arr: { rwy, star, trans, app, appTrans }, by, at }`, read through
   `proceduresOf`), `route.text`, `level.ft`, `aircraft.type`, `profile` { climbFpm, climbKt, descentFpm, descentKt, tocNm,
-  todNm, `ceilingFt` (the aircraft's ceiling: drawn on the vertical profile where it falls in the scale, else said at the top edge), `path` [{ nm, ft }] (the planned vertical path of the quote, ALWAYS written with a quote: SOG-0927), `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?,
+  todNm, `declaredCeilingFt` (the ceiling the sheet declares) and `climbLimitFt` (the climb limit the performance model calculates, written only when lower) — SOG-0674, 24 Dec 2026: the vertical profile draws ONE line, the lower of the two, where it falls in the scale, else said at the top edge with « ↑ », named by Fuel's words in the language of the screen (`modules/fuel/ceiling.js` `profCalc` « Limite de montée calculée : FL… », `profCeil` « Plafond : FL… »); the old unnamed `ceilingFt` is not read (a flight written before has no line until the next quote), `path` [{ nm, ft }] (the planned vertical path of the quote, ALWAYS written with a quote: SOG-0927), `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?,
   endNm? }] (TOC, each change of level, TOD, as the quote counts them) }, `quote` (`minutes`, `legs`
   [{ id, min, origin }], `taxiMin`), `planned_at`, `started`
   (`at`, `diverted`), `progress` (`actual`, `phase`, `fuelRemainingKg`, `remainingNm`), `by`, `updated_at`.

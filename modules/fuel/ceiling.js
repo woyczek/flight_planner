@@ -4,8 +4,9 @@
 //
 // API : ceilOf(C) → le plafond en pieds, ou null ; ceilLine(C, levelFt, type, tt) → « Au-dessus du plafond du {type} (FL…). » ou « » ;
 //   ceilMotif(C, fl, tt) → « au-dessus du plafond (FL…) » ou « » ; C : le devis de module.js (sheet, perf) ; tt(rangée, valeurs) : la
-//   traduction du module. ceilingsOf(C) → { declared, calc } (SOG-0674 : le plafond déclaré et la limite que le modèle calcule). TX : les
-//   textes.
+//   traduction du module. ceilingsOf(C) → { declared, calc } (SOG-0674 : le plafond déclaré et la limite que le modèle calcule).
+//   profileCeilings(C) → { declaredCeilingFt?, climbLimitFt? } (ce que Carburant écrit dans profile du vol). TX : les textes (profCeil et
+//   profCalc : les mots du bord haut du profil vertical de la Carte, qui les importe d'ici : une seule source).
 
 export const TX = {
   lvlCeil: ['Au-dessus du plafond du {type} (FL{c}).', 'Above the ceiling of the {type} (FL{c}).',
@@ -27,6 +28,12 @@ export const TX = {
   ],
   rAboveCalc: ['au-dessus de la limite de montée calculée (FL{c})', 'above the calculated climb limit (FL{c})',
     'über der berechneten Steiggrenze (FL{c})', 'por encima del límite de ascenso calculado (FL{c})'
+  ],
+  // SOG-0674 appliqué au profil vertical de la Carte (l'ergonome, 24/12) : la ligne du bord haut nomme la plus basse des deux limites par
+  // les mots ci-dessus, entiers, dans la langue de l'écran ; {n} : le niveau (« FL121 »)
+  profCeil: ['Plafond : {n}', 'Ceiling: {n}', 'Dienstgipfelhöhe: {n}', 'Techo: {n}'],
+  profCalc: ['Limite de montée calculée : {n}', 'Calculated climb limit: {n}', 'Berechnete Steiggrenze: {n}',
+    'Límite de ascenso calculado: {n}'
   ]
 };
 
@@ -40,12 +47,6 @@ export function ceilOf(C) {
   return v.length ? Math.min(...v) : null;
 }
 
-/** SOG-0694 : le plafond de l'aéronef au cent pied (ce que Carburant écrit dans le vol, profile.ceilingFt : la Carte monte l'échelle de son profil vertical jusqu'à lui) ; null sans plafond. */
-export const ceilHundred = C => {
-  const v = ceilOf(C);
-  return v ? Math.round(v / 100) * 100 : null;
-};
-
 /** SOG-0674 (l'ergonome) : les deux limites d'un niveau, en pieds — declared, le plafond que la fiche DÉCLARE (cruise.ceilingFt), sinon
  *  le plafond EUROCONTROL du type (perf.ceilingGiven) ; calc, la limite de montée que le modèle de performance calcule (perf.modelCeiling),
  *  seulement quand elle est plus basse que le plafond déclaré ; null pour une limite absente. */
@@ -58,6 +59,23 @@ export function ceilingsOf(C) {
     declared,
     calc: model > 0 && (!declared || model < declared) ? model : null
   };
+}
+
+/** SOG-0694, SOG-0674 (l'ergonome, 24/12) : les deux limites que Carburant écrit dans profile du vol, chacune sous SON nom et au cent
+ *  pieds — declaredCeilingFt, le plafond déclaré ; climbLimitFt, la limite de montée calculée, seulement quand elle reste plus basse que
+ *  lui une fois arrondie. Une clé absente : pas de limite. La Carte trace la plus basse et la nomme (profCeil ou profCalc). */
+export function profileCeilings(C) {
+  const {
+    declared,
+    calc
+  } = ceilingsOf(C),
+    h = v => v > 0 ? Math.round(v / 100) * 100 : null,
+    d = h(declared),
+    l = h(calc),
+    out = {};
+  if (d) out.declaredCeilingFt = d;
+  if (l && (!d || l < d)) out.climbLimitFt = l;
+  return out;
 }
 
 /** SOG-0562 (l'ergonome) : sous le champ Niveau, toujours visible quand le niveau du vol (tapé, d'un OFP, de la fiche) dépasse une

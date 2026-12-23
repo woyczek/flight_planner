@@ -44,6 +44,9 @@ import {
   TX
 } from './texts.js';
 import {
+  TX as CEIL_TX
+} from '../fuel/ceiling.js'; // SOG-0674 : les mots des deux limites de l'aéronef, une seule source avec Carburant
+import {
   schedule
 } from './draw.js';
 import {
@@ -324,8 +327,10 @@ function paintProfile(ctx, pl, W, H) {
     select: S.selSpace,
     reach: S.edit?.reach || 0, // SOG-0694 : le glisser d'un palier élargit l'échelle
     levelFt: S.route?.levelFt || 0,
-    ceilFt: S.route?.ceilFt || 0, // SOG-0694 : le plafond de l'aéronef (tracé s'il tombe dans l'échelle, sinon dit au bord haut)
-    ceilText: S.route?.ceilFt > 0 ? tt(TX.profCeil, {
+    ceilFt: S.route?.ceilFt ||
+      0, // SOG-0694 : la plus basse des deux limites de l'aéronef (tracée si elle tombe dans l'échelle, sinon dite au bord haut)
+    // SOG-0674 : nommée par les mots de Carburant (ceiling.js), dans la langue de l'écran : la limite calculée n'est jamais « plafond »
+    ceilText: S.route?.ceilFt > 0 ? tt(S.route.ceilCalc ? CEIL_TX.profCalc : CEIL_TX.profCeil, {
       n: level(S.route.ceilFt)
     }) : '',
     placer: pl

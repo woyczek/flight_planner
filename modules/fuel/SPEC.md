@@ -131,6 +131,12 @@ alone writes it, in the gesture that writes `mission` (« Préparer ce vol »), 
 line of my assignment is read (Missions' `lineFor`, modules/missions SPEC § 6 bis), the door writes `'mission'`. **It never leaves the
 suite**, any more than `mission`: no flight plan copied or filed (Eurocontrol, IVAO, VATSIM), no export (.fms, .pln), no link: F406.
 
+**The two limits of the aircraft in `profile`** (SOG-0694, SOG-0674, the ergonomist, 24 Dec 2026): each under its own name, to the hundred
+feet (`ceiling.js` `profileCeilings`, from `ceilingsOf`) — `declaredCeilingFt`, the ceiling the sheet declares (else the type's
+EUROCONTROL ceiling); `climbLimitFt`, the climb limit the performance model calculates, ONLY when it stays lower than the declared one
+once rounded. A key absent: no such limit. The unnamed lower value `ceilingFt` is no longer written. The Map draws the lower of the two
+and names it with the rows `profCalc` / `profCeil` of `ceiling.js` (one source): F348, K2886.
+
 ## 5. Performance sheets
 
 Fuel reads the sheets through aerodb, `aircraft().sheets` (`list`, `get`), and never writes them: the editor is the Maintenance

@@ -586,8 +586,9 @@
     reach = 0, // SOG-0694 : l'altitude que le glisser d'un palier atteint : l'échelle monte au moins jusque-là
     levelFt = 0, // SOG-0694 : le niveau de croisière du vol : l'échelle monte au moins jusqu'à lui, plus une marge
     ceilFt =
-    0, // SOG-0694 : le plafond de l'aéronef (la fiche) : tracé à sa hauteur s'il tombe dans l'échelle (qui suit le vol, jamais lui), sinon dit au bord haut
-    ceilText = '', // SOG-0694 : les mots du plafond (« Plafond : FL410 »), écrits par l'appelant ; sans eux, rien n'est dit ni tracé
+    0, // SOG-0694 : la limite de l'aéronef (SOG-0674 : le plafond déclaré ou la limite de montée calculée, la plus basse) : tracée à sa hauteur si elle tombe dans l'échelle (qui suit le vol, jamais elle), sinon dite au bord haut
+    ceilText =
+    '', // SOG-0694 : ses mots (« Plafond : FL410 », « Limite de montée calculée : FL121 »), écrits par l'appelant ; sans eux, rien n'est dit ni tracé
     scale = 1,
     limitFt,
     title = '',
