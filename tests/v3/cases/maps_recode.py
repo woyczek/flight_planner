@@ -21700,6 +21700,66 @@ def k2753(c):
          'the plan of a sheet with a long title: the title kept and cut if it must, its end « plan du terrain » whole and readable', what=str(got))
     c.check_errors()
 
+
+
+# an approach of LFXC whose record AeroDB links to the pages of the VAC file (its PDF named by the record: every page of that PDF, the plan of page 2 included,
+# AeroDB link(): `procedures[id].pages` carries (sha256, page) only, the plan twice the key of its page); o.overlay: the key AeroDB chose, o.order: the plan listed first
+_K2752_SET = r"""([v, o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/';
+  window.__k2752 = [];
+  const geo = (n, box) => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: box || [100, 100, 500, 300],
+    corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
+  const rec = { id: 'LFXC.APP.RNP05.05', kind: 'APP', name: 'RNP RWY 05', runways: ['RW05'] };
+  const entry = (n, cal, extra = {}) => ({ sha256: v, page: n, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
+    state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo(n) : null, ...extra });
+  const plan = entry(2, true, { drawing: 'plan', drawingBox: [120, 120, 300, 260], georef: geo(4, [120, 120, 300, 260]) }),
+    pages = [entry(1, o.p1), ...(o.order ? [plan, entry(2, true)] : [entry(2, true), plan])];
+  A.chartUrl = async (p, q) => { const u = p.id === rec.id ? U + 'RNP05.pdf' : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', pages,
+    procedures: { [rec.id]: { pages: [1, 2, 2].map(page => ({ sha256: v, page, by: ['pdf'] })), overlay: o.overlay ? { sha256: v, page: 2 } : null } } };
+  A.procedures = async icao => icao === 'LFXC' ? [{ ...rec }] : [];
+  A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async (s, n) => { window.__k2752.push(n); return new Promise(() => {}) };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+_K2752_KEYS = r"""() => [...document.querySelectorAll('[data-ad-charts] details [data-lay]')].map(b => b.dataset.lay.split(':').slice(1).join(':'))"""
+_K2752_PIN = "async () => { const V = await import('/modules/maps/vfr.js'); V.unpinAd(); V.pinAd({ icao: 'LFXC', name: 'TERRAIN INVENTÉ C', lat: 46.40, lon: -0.70 }); return true }"
+
+
+@case('K2752', 'The sheets of a procedure chart are ALL offered, the plan of a page included, and its key lays the whole page it names, never the plan in its place: an '
+      'approach whose record is linked to the pages of a VAC file (pages 1, 2 and the plan of page 2) offers three sheets; with the key AeroDB chose (page 2) and the plan '
+      'listed before its page, « Superposer » lays page 2 itself', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='Lane C7 (23 Dec 2026, the coordinator, after the ergonomist): overlaysOf looked the linked pages and the key of a record up by (sha256, page) alone — the plan, '
+           'a sheet of the same page (AeroDB SPEC § 5 octies, key (sha256, page, drawing)), was never offered, and a plan listed first took the place of its page. AeroDB '
+           'never makes the plan the key of a record (chart_pages.js overlay). Invented LFXC, invented pages')
+def k2752(c):
+    import hashlib
+    v = hashlib.sha256(b'k2752').hexdigest()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')
+
+    def card(o):
+        c.js(_K2752_SET, [v, o])
+        c.js(_K2752_PIN)
+        c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+        c.wait(300)
+        return c.js(_K2752_KEYS)
+    # 1. no key chosen (two whole pages calibrated): every linked sheet has its row, the plan of page 2 just under its page
+    c.eq(card({'p1': True, 'overlay': False, 'order': False}), ['1', '2', '2:plan'], 'the three sheets of the approach, the plan included (red before: « 1 », « 2 »: '
+         'the plan of page 2 never offered)', what='linked')
+    # 2. the key of AeroDB on page 2 (page 1 not calibrated), the plan listed before its page: the row lays page 2 itself
+    c.eq(card({'p1': False, 'overlay': True, 'order': True}), ['2'], 'the key names page 2: its row is the whole page (red before: « 2:plan », the plan in its place)', what='key')
+    c.js("() => { document.querySelector('[data-ad-charts] details:has([data-lay]) > summary')?.click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[open] [data-lay]')", timeout=5000, what='the fold of the approaches open')
+    c.tap('[data-ad-charts] details[open] [data-lay]')
+    c.until("() => window.__k2752.length === 1", timeout=8000, what='laid')
+    c.eq(c.js("() => { const L = window.__mp.S.laid; return [L.page, L.drawing, L.box] }"), [2, '', [100, 100, 500, 300]], 'page 2 laid in ITS frame, not the plan', what='laid')
+    c.check_errors()
+
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)
 # and `onTrace` on the verdict of each runway (vacCircuits). Three found tracks of LFXA, their points given COUNTER-clockwise (east, north, west: left turns):
 # C1 page 1 not judged, hand MD (right: its points must be turned over), arrival, all families; C2 page 2 judged good, hand MG (left: kept as given), phase unknown,
