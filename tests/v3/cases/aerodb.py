@@ -37641,3 +37641,203 @@ console.log(JSON.stringify({ points: base.aero.points, airways: base.aero.airway
         res = fn(RJ.Job('route', 'compute', {}, author='TST'), {'dep': 'LFXC', 'arr': 'LFXD', 'route': 'LFXC ZAAAB ZAAAD LFXD', 'fl': 80, 'date': '2032-01-26T12:00', 'enable_fra': False}, {'data': str(data), 'secrets': td})
         primary = (res.get('plan') or {}).get('primary') or {}
         c.eq((res.get('ok'), primary.get('ok'), 'Z901' in (primary.get('route') or '')), (True, True, True), 'the route engine joins LFXC to LFXD through the airway Z901 between the two points that the pilot imposes, on this base (no deposited package, no XML source): the route is CALCULATED', what='route')
+
+
+@case('K2489', "The summary of the routes of France read from the five public pages (the ergonomist, 23 Dec 2026, the rule of BUGS' accord: the launcher gives INTEGERS, the screen composes the phrase): the reader `aero_eaip_html.take` says how many legs it READ and how many it could not JOIN (a leg whose end has no printed position is never written: `read` counts the legs kept and the legs not joined), the answer of `base/fetch` carries them per zone (`routes: { fr: { read, unjoined } }`), the console says the two integers and nothing else; a take that is not read again (the same five pages) says the same numbers; nothing of a page, a name or a path goes into the answer",
+      'K', static=True, tags=('aerodb', 'launcher'),
+      rule="the ergonomist (relay), 23 Dec 2026: « Voies de France : {n} tronçons lus dans les pages du SIA, dont {m} non joints (à vérifier). » composed on screen by K.tf, the launcher giving integers `read` and `unjoined` and a console line with the two integers only; BUGS' written accord on tools/regen/base_sources.py and tools/aero_fetch.py (red case first, no number measured at the user's, K494 K521 K524 K2415 and the base_sources family stay green)")
+def k2489(c):
+    import datetime
+    import importlib
+    import json
+    import tempfile
+    import types
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
+    sys.path.insert(0, str(ROOT / 'tests'))
+    import aero_cycles
+    import aero_eaip_html as E
+    from test_published_html_countries import declared
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fetch = RJ.REGISTRY[('base', 'fetch')][0]
+    BS = types.SimpleNamespace(**fetch.__globals__)
+    AF = importlib.import_module('aero_fetch')
+    day = datetime.date(2032, 1, 25)
+    cycle = aero_cycles.airac_start(day)
+    members, profile = declared('FRANCE')
+    leg = '<tr class="Table-row-type-3"><td colspan="2">RNAV 5</td><td colspan="1">123° 303°</td><td colspan="1">1.0</td><td colspan="1"></td><td colspan="1">FL 380 FL 070</td><td colspan="1">6000 FT</td><td colspan="1"></td><td colspan="1">Even(1)</td><td colspan="1">Odd(1)</td><td colspan="1">Fixture control</td></tr>'
+    nopos = '<tr class="Table-row-type-2"><td colspan="1">∆</td><td colspan="1">ZAAAE</td><td colspan="3"></td><td colspan="5"></td><td colspan="1"></td></tr>'
+
+    def pages(td, extra=''):
+        folder = Path(td) / 'local' / 'sia-pages' / cycle
+        folder.mkdir(parents=True, exist_ok=True)
+        for role, value in profile['members'].items():
+            texts = [members[role]] if isinstance(members[role], str) else members[role]
+            for name, text in zip([value] if isinstance(value, str) else value, texts):
+                if extra and name.endswith('3.2-fr-FR.html'):
+                    text = text.replace('</table>', extra + '</table>')
+                (folder / name.rsplit('/', 1)[-1]).write_text(text, encoding='utf-8')
+
+    class Job:
+        data = {}
+        resumable = False
+
+        def __init__(self):
+            self.lines = []
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            self.lines.append(' '.join(str(x) for x in a))
+
+        def detail(self, *a):
+            pass
+
+        def step(self, *a, **k):
+            pass
+
+        def set(self, *a, **k):
+            pass
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        pages(td)
+        files, errors = E.take(td, day)
+        c.eq((errors, files and (files[0].get('read'), files[0].get('unjoined'))), ([], (2, 0)), 'five invented pages with two joined legs: the reader says it read 2 legs and none is not joined', what='clean')
+        again, errors = E.take(td, day)
+        c.eq((errors, again and (again[0]['unchanged'], again[0].get('read'), again[0].get('unjoined'))), ([], (True, 2, 0)), 'the same pages read ONCE: the take that is not read again says the same two numbers', what='again')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        pages(td, leg + nopos)
+        files, errors = E.take(td, day)
+        c.eq((errors, files and (files[0].get('read'), files[0].get('unjoined'), files[0]['features'])), ([], (3, 1, 5)), 'a third leg towards a point with no printed position: 3 legs read, 1 not joined (never written: the file holds the same 5 features)', what='unjoined')
+        text = json.dumps(files)
+        c.ok('ZAAAE' not in text and 'td' not in text.lower().replace('"', ''), text[:200], 'nothing of a page, a point name or a path in the answer of the take')
+        # the verb of the launcher: the source enr51 of France with the take of the pages (the network is not asked: the two other pages are not here)
+        saved = (AF.enr51, AF.enr17, AF.sia_pages, BS.sources_of)
+        AF.enr51, AF.enr17 = (lambda data, today=None: ([], [])), (lambda data, today=None: ([], []))
+        AF.sia_pages = lambda data, today=None: ([{'name': f'p{i}.html', 'bytes': 10} for i in range(5)], [])
+        real = AF.enr51_pages
+        AF.enr51_pages = lambda data, today=None: real(data, day)
+        BS.sources_of = lambda z: ['enr51']
+        try:
+            entry = BS._fetch_source(Job(), td, 'fr', 'enr51')[0]
+            c.eq((entry.get('state'), entry.get('read'), entry.get('unjoined')), ('downloaded', 3, 1), 'the entry of the source enr51 carries the two integers', what='entry')
+            job = Job()
+            res = fetch(job, {'zones': ['fr'], 'personal': []}, {'data': td, 'secrets': td})
+        finally:
+            AF.enr51, AF.enr17, AF.sia_pages, BS.sources_of = saved
+            AF.enr51_pages = real
+        c.eq(res.get('routes'), {'fr': {'read': 3, 'unjoined': 1}}, 'the answer of base/fetch: the integers per zone, nothing else', what='routes')
+        said = [x for x in job.lines if 'voies' in x.lower()]
+        c.ok(len(said) == 1 and '3' in said[0] and '1' in said[0] and 'ZAAAE' not in said[0], job.lines, 'the console says the two integers in ONE line, nothing of a page')
+
+
+@case('K2510', "The block of the base says, once France is built, how many legs of the airways were read from the public pages of the SIA and how many could not be joined (the ergonomist, 23 Dec 2026: « Voies de France : {n} tronçons lus dans les pages du SIA, dont {m} non joints (à vérifier). »; the integers `routes: { fr: { read, unjoined } }` of the answer of `base/update` (K2489), the sentence composed HERE in four languages): one muted line `[data-routes]` under « La base est faite », the second half only when some leg is not joined, the plural right, nothing when the launcher gives no integers or gives anything but integers in the bound (a text, a negative number, a huge one, a boolean), and the sentence carries no name of file nor of page",
+      'K', tags=('aerodb',), phone=True,
+      rule="the ergonomist (relay), 23 Dec 2026: the launcher gives INTEGERS `read` and `unjoined`; the phrase is composed on screen by the token function in four languages; the second half is hidden when unjoined is 0")
+def k2510(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      await AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false }).stationCoverage();
+      const W = window.AeroDBBaseAbsent.W, out = { words: {} };
+      for (const [n, m] of [[3, 1], [2, 0], [1, 1], [1, 0], [5, 2]]) out.words[n + '/' + m] = W.routes(n, m);
+      const built = async routes => { let s2; const s = scene({ fr: old, items: [auto()], onJob: async b => { if (b.verb === 'update') Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return { state: 'done', result: { ok: true, ...(routes === undefined ? {} : { fetched: { routes } }) } }; } });
+        s2 = s; await s.db.baseAbsent(); const a = await s.db.baseAbsent({ home: '' }), box = document.createElement('div'); document.body.append(box);
+        window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); box.querySelector('[data-update]').click(); await wait(150);
+        const x = { done: !!box.querySelector('[data-state="done"]'), line: (box.querySelector('[data-routes]') || {}).textContent || null, count: box.querySelectorAll('[data-routes]').length }; box.remove(); return x; };
+      out.some = await built({ fr: { read: 3, unjoined: 1 } });
+      out.clean = await built({ fr: { read: 2, unjoined: 0 } });
+      out.none = await built(undefined);
+      out.bad = [];
+      for (const v of [{ fr: { read: '3', unjoined: 1 } }, { fr: { read: -1, unjoined: 0 } }, { fr: { read: 3, unjoined: 4000000 } }, { fr: { read: true, unjoined: 0 } }, { fr: { read: 3 } }, { fr: 'x' }, { be: { read: 3, unjoined: 1 } }, []]) out.bad.push(await built(v));
+      return out;
+    }""")
+    w = r['words']
+    c.eq(w['3/1'][0], 'Voies de France\u202f: 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier).', 'French: plural of the legs, singular of « non joint », a narrow no-break space before the colon', what='fr')
+    c.eq(w['2/0'][0], 'Voies de France\u202f: 2 tronçons lus dans les pages du SIA.', 'French: nothing about the legs not joined when there is none', what='fr clean')
+    c.eq((w['1/1'][0], w['1/0'][0]), ('Voies de France\u202f: 1 tronçon lu dans les pages du SIA, dont 1 non joint (à vérifier).', 'Voies de France\u202f: 1 tronçon lu dans les pages du SIA.'), 'French: the singular', what='fr one')
+    c.eq(w['5/2'][0], 'Voies de France\u202f: 5 tronçons lus dans les pages du SIA, dont 2 non joints (à vérifier).', 'French: « non joints » for several', what='fr plural')
+    c.ok(all(len(set(v)) == 4 and all(isinstance(x, str) and x for x in v) for v in w.values()), w, 'every sentence in four languages, all different')
+    c.ok(all('3' in w['3/1'][i] and '1' in w['3/1'][i] and '2' not in w['3/1'][i] for i in range(4)) and all('1' not in w['2/0'][i].replace('2', '') for i in range(4)), w, 'the numbers are in every language; the second half is absent when there is none')
+    c.eq((r['some']['done'], r['some']['count'], r['some']['line']), (True, 1, 'Voies de France\u202f: 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier).'), 'the block is built: ONE line, under the sentence of the end', what='some')
+    c.eq(r['clean']['line'], 'Voies de France\u202f: 2 tronçons lus dans les pages du SIA.', 'no leg left out: the first half alone', what='clean')
+    c.eq((r['none']['done'], r['none']['line'], r['none']['count']), (True, None, 0), 'the launcher gives no integer: no line at all', what='none')
+    c.eq([x['line'] for x in r['bad']], [None] * 8, 'a text, a negative number, a huge one, a boolean, a missing number, a text for the zone, another zone, a list: no line', what='bad')
+
+
+@case('K2511', "The REAL answer of `base/update` reaches the screen with the legs read (Sécurisation's remark on 116bce4de0, 23 Dec 2026: the launcher put `routes` at the root of `base/fetch`, the screen read `result.fetched.routes` of `base/update`, and the two cases described two shapes): the answer of `base/update` on five invented pages with one leg towards a point without printed position is computed by the launcher, carried unchanged into the launcher double of the block of the base, and the block draws « Voies de France : 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier). »",
+      'K', tags=('aerodb', 'launcher'), phone=False,
+      rule="Sécurisation, 23 Dec 2026: one case that links the real output of the verb to the screen (K2489 says what the launcher gives, K2510 what the screen draws from a made-up answer)")
+def k2511(c):
+    import datetime
+    import importlib
+    import tempfile
+    import types
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
+    sys.path.insert(0, str(ROOT / 'tests'))
+    import aero_cycles
+    from test_published_html_countries import declared
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'update') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    update, check = RJ.REGISTRY[('base', 'update')]
+    BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
+    AF = importlib.import_module('aero_fetch')
+    day = datetime.date(2032, 1, 25)
+    cycle = aero_cycles.airac_start(day)
+    members, profile = declared('FRANCE')
+    leg = '<tr class="Table-row-type-3"><td colspan="2">RNAV 5</td><td colspan="1">123° 303°</td><td colspan="1">1.0</td><td colspan="1"></td><td colspan="1">FL 380 FL 070</td><td colspan="1">6000 FT</td><td colspan="1"></td><td colspan="1">Even(1)</td><td colspan="1">Odd(1)</td><td colspan="1">Fixture control</td></tr>'
+    nopos = '<tr class="Table-row-type-2"><td colspan="1">∆</td><td colspan="1">ZAAAE</td><td colspan="3"></td><td colspan="5"></td><td colspan="1"></td></tr>'
+
+    class Job:
+        data = {}
+        resumable = False
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            pass
+
+        def detail(self, *a):
+            pass
+
+        def step(self, *a, **k):
+            pass
+
+        def set(self, *a, **k):
+            pass
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td) / 'local' / 'sia-pages' / cycle
+        folder.mkdir(parents=True)
+        for role, value in profile['members'].items():
+            texts = [members[role]] if isinstance(members[role], str) else members[role]
+            for name, text in zip([value] if isinstance(value, str) else value, texts):
+                if name.endswith('3.2-fr-FR.html'):
+                    text = text.replace('</table>', leg + nopos + '</table>')
+                (folder / name.rsplit('/', 1)[-1]).write_text(text, encoding='utf-8')
+        saved = (AF.enr51, AF.enr17, AF.sia_pages, AF.enr51_pages, BS.sources_of)
+        real = AF.enr51_pages
+        AF.enr51, AF.enr17 = (lambda data, today=None: ([], [])), (lambda data, today=None: ([], []))
+        AF.sia_pages = lambda data, today=None: ([{'name': f'p{i}.html', 'bytes': 10} for i in range(5)], [])
+        AF.enr51_pages = lambda data, today=None: real(data, day)
+        BS.sources_of = lambda z: ['enr51']
+        try:
+            res = update(Job(), check({'zones': ['fr'], 'fetch': True, 'ead': False, 'personal': []}), {'data': td, 'secrets': td})
+        finally:
+            AF.enr51, AF.enr17, AF.sia_pages, AF.enr51_pages, BS.sources_of = saved
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async (end) => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      let s2;
+      const s = scene({ fr: old, items: [auto()], onJob: async b => { if (b.verb === 'update') Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return end; } });
+      s2 = s; await s.db.baseAbsent(); const a = await s.db.baseAbsent({ home: '' }), box = document.createElement('div'); document.body.append(box);
+      window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); box.querySelector('[data-update]').click(); await wait(150);
+      return { done: !!box.querySelector('[data-state="done"]'), line: (box.querySelector('[data-routes]') || {}).textContent || null };
+    }""", {'state': 'done', 'result': {'ok': True, 'fetched': res['fetched']}})      # the `fetched` part of the REAL answer of the verb; `ok` is set here because the build of a zone from five pages alone is not what is under test (it fails on invented data)
+    c.eq(r['line'], 'Voies de France\u202f: 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier).', 'the answer that the launcher gave, carried as it is, is told by the block (the shape of K2489 and the shape of K2510 are ONE shape)')

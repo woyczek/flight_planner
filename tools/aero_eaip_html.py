@@ -76,8 +76,14 @@ def _shape(got):
             and _date(got['effective']) is not None and _date(got['deposited']) is not None)
 
 
+def _counts(read, unjoined):
+    """`{ 'read': n, 'unjoined': m }` when both are integers in the bound, else nothing: the two numbers the screen composes its sentence from (`read` = the legs the pages print, `unjoined` = those that were not written because an end has no printed position)."""
+    ok = all(type(x) is int and 0 <= x <= 1_000_000 for x in (read, unjoined))
+    return {'read': read, 'unjoined': unjoined} if ok else {}
+
+
 def take(data, today=None):
-    """Reads the five pages of the cycle and writes the file of the zone `fr` of the profile; (files, errors), never an exception."""
+    """Reads the five pages of the cycle and writes the file of the zone `fr` of the profile; (files, errors), never an exception. A file read carries `read` and `unjoined` (integers, see `_counts`), also when the pages are not read again."""
     from aip import sets, sources
     profile = sources.load().get(SOURCE)
     if profile is None:
@@ -108,7 +114,7 @@ def take(data, today=None):
     if isinstance(held, dict) and held.get('signature') == signature and isinstance(held.get('name'), str):
         out = os.path.join(base, 'sia', 'zones', profile['zone'], held['name'])
         if rule.dates_of(held['name']) is not None and os.path.isfile(out) and not os.path.islink(out):
-            return [{'name': held['name'], 'bytes': os.path.getsize(out), 'unchanged': True}], []
+            return [{'name': held['name'], 'bytes': os.path.getsize(out), 'unchanged': True, **_counts(held.get('read'), held.get('unjoined'))}], []
     try:
         got = pdf_guard._run_child(lambda out: [out, folder, day.isoformat()], CHILD_TIMEOUT, CHILD_MEMORY, child=CHILD, max_out=CHILD_OUT)
     except pdf_guard.PdfError as e:
@@ -128,16 +134,19 @@ def take(data, today=None):
     except (OSError, AttributeError, TypeError, ValueError):      # an answer of a shape that the writer does not know (a `directionAudit` that is not an object…): one sentence, the other files of the same take are kept
         return [], [f'{LABEL} : le fichier n’a pas pu être écrit']
     out = os.path.join(base, 'sia', 'zones', profile['zone'], name)
+    skipped = got['geojson'].get('skipped')
+    unjoined = skipped.get('unjoined') if isinstance(skipped, dict) else None
+    counts = _counts(got['segments'] + unjoined, unjoined) if type(unjoined) is int else {}      # the reader counts the legs it dropped (`unjoined`): the legs printed are those kept plus those
     part = os.path.join(folder, f'.read-{os.getpid()}.part')      # a temporary file then a replace: never through a link put there
     try:
         if os.path.islink(mark) or os.path.lexists(part):
             os.remove(mark if os.path.islink(mark) else part)
         with open(part, 'x', encoding='utf-8') as f:
-            json.dump({'signature': signature, 'name': name}, f)
+            json.dump({'signature': signature, 'name': name, **counts}, f)
         os.replace(part, mark)
     except OSError:
         try:
             os.remove(part)
         except OSError:
             pass      # without the marker the next call reads again: slower, never wrong
-    return [{'name': name, 'bytes': os.path.getsize(out) if os.path.isfile(out) else 0, 'features': got['points'] + got['segments'], 'edition': got['effective'], 'unchanged': False}], []
+    return [{'name': name, 'bytes': os.path.getsize(out) if os.path.isfile(out) else 0, 'features': got['points'] + got['segments'], 'edition': got['effective'], 'unchanged': False, **counts}], []

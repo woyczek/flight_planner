@@ -572,6 +572,9 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         v = next((f[k] for f in files if f.get(k) not in (None, False, [], {})), None)
         if v is not None:
             entry[k] = v
+    counts = next(({k: f[k] for k in ('read', 'unjoined')} for f in files if all(type(f.get(k)) is int and 0 <= f[k] <= 1_000_000 for k in ('read', 'unjoined'))), None)      # les voies lues dans les cinq pages du SIA : deux ENTIERS, jamais un texte (l'écran compose sa phrase)
+    if counts and not errors:
+        entry.update(counts)
     dep = max((f['deposited'] for f in files if f.get('deposited')), default=None)
     if dep:
         entry['deposited'] = dep      # lu dans un fichier choisi à la main faute de réseau, DATÉ : « déposé le … » (jamais pris pour une lecture du jour)
@@ -637,6 +640,7 @@ def fetch(job, args, ctx):
     job.data['sources'] = aero_cycles.report(sia_rels(data), root=os.path.join(data, 'sia'))
     _step(job, 0, len(zones))
     fetched, unchanged, failed, modified = [], [], [], []
+    routes = {}      # par zone : les deux entiers des voies lues dans les pages (`read`, `unjoined`), pour la phrase de l'écran
     unavailable = []
     attempted = good = 0
     cancelled = False
@@ -692,6 +696,9 @@ def fetch(job, args, ctx):
                 good += 1  # rien à télécharger (export absent) : dit une fois à la fin, la zone reste faite
             else:
                 good += 1
+                if 'read' in entry:
+                    routes.setdefault(z, {'read': entry['read'], 'unjoined': entry['unjoined']})
+                    job.log(f"{z}: voies lues dans les pages du SIA : {entry['read']} tronçon(s), {entry['unjoined']} non joint(s)")
                 job.log(f"{z}: {s} " + (f"{len(mods)} fichier(s) écrit(s) sur {entry['files']}, {entry['bytes'] // 1024} Ko" if entry['state'] == 'downloaded'
                                          else f"inchangée ({entry['files']} fichier(s))") + (f" — fichier déposé à la main le {entry['deposited']} (le réseau n’a pas répondu)" if entry.get('deposited') else ''))
             if cancelled:
@@ -726,6 +733,8 @@ def fetch(job, args, ctx):
     res = {'ok': reason is None, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'unavailable': unavailable} if unavailable else {}), 'manual': manual_list, 'outside_sync': outside,
            'absent': sorted(set(absent)), 'sources': aero_cycles.report(sia_rels(data), root=os.path.join(data, 'sia')),
            'warnings': [{'code': 'outside-sync', 'count': outside}] if outside else []}
+    if routes:
+        res['routes'] = routes
     if procedures:
         res['procedures'] = procedures      # lu dans base/last (le journal du dernier travail) : { de: { ok, aerodromes, procedures, kept, effective, counts } | { ok: false, reason } }
     if reason:

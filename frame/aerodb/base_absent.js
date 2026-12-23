@@ -145,6 +145,12 @@
     restMore: n => [`… et ${n} autre${n > 1 ? 's' : ''} source${n > 1 ? 's' : ''} à la main.`, `… and ${n} more source${n > 1 ? 's' : ''} by hand.`, `… und ${n} weitere Quelle${n > 1 ? 'n' : ''} von Hand.`,
       `… y ${n} fuente${n > 1 ? 's' : ''} más a mano.`
     ],
+    // les voies de France lues dans les cinq pages publiques du SIA (le lanceur donne deux ENTIERS, la phrase se compose ici ; la seconde moitié seulement s'il y a des tronçons non joints, ceux dont une extrémité n'a pas de position imprimée)
+    routes: (n, m) => [`Voies de France${NB}: ${n} tronçon${n > 1 ? 's' : ''} lu${n > 1 ? 's' : ''} dans les pages du SIA` + (m > 0 ? `, dont ${m} non joint${m > 1 ? 's' : ''} (à vérifier).` : '.'),
+      `France airways: ${n} leg${n > 1 ? 's' : ''} read from the SIA pages` + (m > 0 ? `, ${m} not joined (to be checked).` : '.'),
+      `Strecken Frankreichs: ${n} Abschnitt${n > 1 ? 'e' : ''} aus den SIA-Seiten gelesen` + (m > 0 ? `, davon ${m} nicht verbunden (zu prüfen).` : '.'),
+      `Aerovías de Francia: ${n} tramo${n > 1 ? 's' : ''} leído${n > 1 ? 's' : ''} de las páginas del SIA` + (m > 0 ? `, ${m} sin unir (a revisar).` : '.')
+    ],
     radNone: ['Le RAD d\'EUROCONTROL n\'est pas chargé.', 'The EUROCONTROL RAD is not loaded.',
       'Das RAD von EUROCONTROL ist nicht geladen.', 'El RAD de EUROCONTROL no está cargado.'
     ]
@@ -494,16 +500,17 @@
       draw = html => {
         box.innerHTML = html;
       },
-      idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') + (
-        a.extras || []).map(
-        extra).join(''))),
+      idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') +
+        (
+          a.extras || []).map(
+          extra).join(''))),
       // la dernière vue dessinée (l'état du bloc, ou la fin d'une construction) : « Prendre » sans fichier la redessine avec sa ligne
       done = async () => {
         const r = await remaining(api, launcher, a).catch(() => ({
           extras: [],
           rad: null
         }));
-        view = () => draw(`<p data-state="done">${esc(tt(W.done(doneCycle)))}</p>` + restHtml(r));
+        view = () => draw(`<p data-state="done">${esc(tt(W.done(doneCycle)))}</p>` + (routes ? `<p class="f-muted" data-routes>${esc(tt(W.routes(routes.read, routes.unjoined)))}</p>` : '') + restHtml(r));
         known = r.extras;
         view();
       };
@@ -513,6 +520,8 @@
       lost = false,
       note = null,
       doneCycle = '',
+      routes =
+      null, // les deux entiers des voies de France lues dans les pages du SIA (`result.fetched.routes.fr`), seulement s'ils sont des entiers bornés
       known = [],
       view = null;
     // The state of the base, true after a job: `aerodb:basestate` on window, detail.state = 'ok' (a base of the cycle in force) | 'stale' | 'absent' (the card that asked reads again).
@@ -568,6 +577,10 @@
         return view(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
       lastFail = null;
+      routes = ((x, int) => int(x?.read) && int(x?.unjoined) ? {
+        read: x.read,
+        unjoined: x.unjoined
+      } : null)(end.result?.fetched?.routes?.fr, v => Number.isInteger(v) && v >= 0 && v <= 1e6);
       api.refresh?.();
       // « Prendre » : aucun fichier au nom attendu dans Téléchargements (`missing`, rien de pris, rien d'échoué) n'est PAS un échec : la ligne, et les deux boutons restent
       const r = end.result;

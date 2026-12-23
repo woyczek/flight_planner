@@ -488,6 +488,8 @@ def update(job, args, ctx):
             res['fetched'] = {'ok': f.get('ok'), 'fetched': f.get('fetched', []), 'unchanged': f.get('unchanged', []), 'failed': f.get('failed', []), 'manual': f.get('manual', [])}
             if 'procedures' in f:      # DFS lot 3 : le travail des procédures de la zone de (base/fetch) : dit aussi dans le résultat de la mise à jour
                 res['fetched']['procedures'] = f['procedures']
+            if 'routes' in f:      # les voies de France lues dans les pages du SIA : deux ENTIERS par zone (`read`, `unjoined`), dits à l'écran
+                res['fetched']['routes'] = f['routes']
     if args['fetch'] and args.get('ead', True) and not job.cancelled():      # SOG-0772 : l'EAD dans « Mettre à jour » (le plan, les gardes et le résultat par pays : tools/aip/ead_run.py ; la sous-phase vit dans tools/regen/base_ead.py)
         E = _ns(('base', 'ead'))
         if E is not None and hasattr(E, 'phase'):

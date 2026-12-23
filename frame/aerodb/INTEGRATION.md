@@ -424,7 +424,7 @@ const p = await ctx.launcher.job('regen/job', { set: 'base', verb: 'purge', args
 // j.zones = { gb: { state: 'waiting'|'purging'|'done'|'failed', files, bytes, error? } };  p.result = { ok, removed: { gb: { files, bytes } }, warnings: [{ code, count? }], reason? }
 ```
 
-- **`base/fetch`**: for each zone, the sources of the catalogue whose `kind` is `download` are fetched by `tools/aero_fetch.py` (nothing copied) where it writes
+- **`base/fetch`** (23 Dec 2026): the answer carries `routes: { <zone>: { read, unjoined } }` (two integers: the legs of the airways read from the five public pages of the SIA and those not joined; only when the source `enr51` was taken) and the console says them in ONE line; the block of the base composes the sentence. For each zone, the sources of the catalogue whose `kind` is `download` are fetched by `tools/aero_fetch.py` (nothing copied) where it writes
   today: `openaip` (the zone's country, layer by layer), `faa` and `faaclass` (`us`), `enaire` (`es`, **only if `'enaire'` is in `personal`**: else the
   source is `skipped` with `error: 'personal'`), `ukmil` (`gb`), `navcan` (`ca`), `nat` (`nat`). A `manual` or `pdf` source (`sia`, `nats`, `dircam`) is never
   downloaded: `state: 'manual'`, and the result lists it in `manual` with its `https` address (when the catalogue has one) and its four names, for the
