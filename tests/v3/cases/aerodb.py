@@ -41768,3 +41768,56 @@ def k2638(c):
             c.eq((r3.get('noRad'), r3['cache']['hit'], r3['radState'], r3['radCycle']), (True, True, 'absent', None), 'the RAD gone: the kept unchecked answer says `absent` and no cycle at this reading', what='gone')
     finally:
         back()
+
+
+@case('K2639', 'RAD automatique, `fraState` and `fraCycle` (the ergonomist, 23 Dec 2026): the same closed list and the same cycle for the FRA points, in the SAME answer as `radState` / `radCycle` (route/compute and route/levels, ok only), read when the answer is given; a missing FRA is information for the Data screen only — it changes neither `noRad`, nor `radState`, nor anything taken',
+      'K', static=True, tags=('route', 'rad'),
+      rule='one function for both books (book_now), attached AFTER the cache like radState; `fra: { start } | null` stays as it was; the FRA stays manual and `enable_fra` optional; the cycle is a date, never a path or a file name')
+def k2639(c):
+    import importlib
+    import os
+    import tempfile
+    import route_fixture as RF
+    from route_engine import import_books as I
+    back = _rad_day()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            R = importlib.import_module('regen.route')
+            fn = RJ.REGISTRY[('route', 'compute')][0]
+            lv = RJ.REGISTRY[('route', 'levels')][0]
+            run = lambda a: fn(RJ.Job('route', 'compute', {}, author='TST'), a, ctx)
+            fra_xlsx = os.path.join(td, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx')
+            RF.write_xlsx(fra_xlsx, RF.fra_sheets())
+            fra_book = I.read_book(fra_xlsx)[1]
+            local = os.path.join(data, 'local', 'rad', 'fra_2026-10-29.json.gz')
+            legacy = os.path.join(data, 'route', 'fra.json.gz')
+            seen = lambda r: (r['fraState'], r['fraCycle'])
+            r = run(_rad_req())
+            c.eq((seen(r), (r['radState'], r['radCycle']), r.get('noRad')), (('absent', None), ('absent', None), True), 'no file at all: both `absent`, no cycle', what='absent')
+            _rad_put(data, td, 'local')
+            r = run(_rad_req())
+            c.eq((seen(r), (r['radState'], r['radCycle']), 'noRad' in r, r['fra']), (('absent', None), ('held', '2026-10-29'), False, None),
+                 'a RAD held and NO FRA: `radState` held AND `fraState` absent, no mix; the FRA missing changes neither noRad nor the RAD state, and `fra` stays null', what='rad without fra')
+            I.write(local, [fra_book])
+            r = run(_rad_req())
+            c.eq((seen(r), (r['radState'], r['radCycle'])), (('held', '2026-10-29'), ('held', '2026-10-29')), 'the FRA file of the cycle under data/local/rad/: `held` and its cycle', what='local')
+            os.remove(local)
+            I.write(legacy, [fra_book])
+            r = run(_rad_req())
+            c.eq((seen(r), r['radState']), (('held', '2026-10-29'), 'held'), 'the old data/route/fra.json.gz that holds the cycle: `held` and its cycle', what='legacy')
+            c.eq((R.book_now(data, '2026-11-26', 'fra'), R.book_now(data, '2026-10-28', 'fra'), R.book_now(data, '2026-11-26', 'rad')), (('stale', None), ('stale', None), ('absent', None)),
+                 'a date no FRA book covers, the old file being there: `stale`, no cycle (and the RAD, which has no old file, says its own state)', what='stale')
+            r2 = run(_rad_req())
+            c.eq((r2['cache']['hit'], seen(r2)), (True, ('held', '2026-10-29')), 'a kept answer carries the state of THIS reading', what='kept')
+            os.remove(legacy)
+            r3 = run(_rad_req())
+            c.eq((r3['cache']['hit'], seen(r3), r3['radState']), (False, ('absent', None), 'held'), 'the FRA gone: `absent` at this reading, the RAD state untouched', what='gone')
+            kept = [open(os.path.join(data, 'local', 'route-cache', n), encoding='utf-8').read() for n in os.listdir(os.path.join(data, 'local', 'route-cache')) if n.endswith('.json')]
+            c.ok(kept and all('fraState' not in t and 'fraCycle' not in t for t in kept), str(len(kept)), 'the kept entries hold none of the four fields')
+            c.eq([k in R._rad_attach({'ok': False, 'reason': 'invalid'}, data, '2026-11-09') for k in ('fraState', 'fraCycle')], [False, False], 'an answer that did not succeed carries none', what='refused')
+            args = {'adep': 'LFPO', 'adest': 'EIDW', 'date': '2026-11-09T12:00', 'enable_fra': False, 'levels': [90]}
+            rl = lv(RJ.Job('route', 'levels', {}, author='TST'), args, ctx)
+            c.eq((rl['ok'], rl['radState'], rl['radCycle'], rl['fraState'], rl['fraCycle']), (True, 'held', '2026-10-29', 'absent', None), 'route/levels carries the four fields too', what='levels')
+    finally:
+        back()

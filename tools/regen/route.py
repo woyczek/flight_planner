@@ -5,8 +5,8 @@ Le moteur est RouteSim 2 (tools/route_engine : engine, fra, procedures, flight_p
   · `route/compute` { dep, arr, route?, via?, fl, date?, mode?, radius?, dep_runway?, arr_runway?, speed_kt?, terminal_speed_kt?, climb_fpm?, descent_fpm?, allow_levels?, alternatives?, alternative_levels?, enable_fra?,
     level_strategy? } (demande FERMÉE : tout autre champ est refusé, voir route_engine/plan.py check_request ; le contrat de sortie est dans frame/aerodb/INTEGRATION.md « Route computation ») : le plan (route calculée ou
     contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc), le RAD et les points FRA du cycle du vol (data/local/rad/rad_<cycle>.json.gz et fra_<cycle>.json.gz D'ABORD, puis les anciens data/route/rad.json.gz et fra.json.gz tant qu'ils existent : on n'y touche pas).
-    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true, radState, radCycle } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée) ; `radState` : l'état du RAD du poste pour la date du vol, LU À LA RÉPONSE (jamais gardé avec le
-    résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer ; `radCycle` : le début (AAAA-MM-JJ) du cycle du livre tenu, `null` sans livre (ni chemin ni nom de fichier).
+    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true, radState, radCycle, fraState, fraCycle } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée) ; `radState` : l'état du RAD du poste pour la date du vol, LU À LA RÉPONSE (jamais gardé avec le
+    résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer ; `radCycle` : le début (AAAA-MM-JJ) du cycle du livre tenu, `null` sans livre (ni chemin ni nom de fichier) ; `fraState` et `fraCycle` : les mêmes, pour les points FRA (une information pour la page Données : le FRA absent ne change ni `noRad` ni `radState`, le FRA reste manuel).
   · `route/import-rad` { dry?: vrai (par défaut), books?: [{ name, size }] } : lit les classeurs RAD (RAD_<cycle>_v….xlsx) et les points FRA (eurocontrol-airac-<cycle>-fra-points-….xlsx) de Téléchargements (comme base/pickup : le plan
     montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE dans data/local/rad/ : un fichier par cycle et par sorte, `rad_<cycle>.json.gz` et `fra_<cycle>.json.gz` (un cycle du classeur remplace le même cycle ; les autres restent : une donnée compilée n'est jamais purgée),
     local au poste, SANS commit : jamais dans le dépôt des données (data/route/ n'est plus écrit : ni les fichiers, ni l'index). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
@@ -139,7 +139,7 @@ def _decide(data, date):
     return book, no_rad, fra_file if os.path.isfile(fra_file) else None
 
 
-_COVERS = {}      # ancien fichier → (empreinte, [débuts de cycle]) : le fichier n'est relu que s'il change
+_COVERS = {}      # ancien fichier → (empreinte, [débuts de cycle]) : le fichier n'est relu que s'il change (deux entrées au plus : le RAD et le FRA)
 
 
 def _legacy_cycle(path, date):
@@ -149,7 +149,8 @@ def _legacy_cycle(path, date):
         sig = (st.st_mtime_ns, st.st_size)
         if _COVERS.get(path, (None,))[0] != sig:
             from route_engine import import_books as I
-            _COVERS.clear()
+            if len(_COVERS) >= 2 and path not in _COVERS:
+                _COVERS.clear()
             _COVERS[path] = (sig, [b['start'] for b in I.load(path) if isinstance(b, dict) and isinstance(b.get('start'), str)])
         day = datetime.date.fromisoformat(date)
         for start in sorted(_COVERS[path][1], reverse=True):
@@ -160,30 +161,36 @@ def _legacy_cycle(path, date):
     return None
 
 
-def rad_now(data, date):
-    """(état, début du cycle tenu ou None) du RAD du poste pour la date d'un vol, LUS MAINTENANT. État (liste fermée) : `held` un livre couvre la date (le fichier du cycle, ou l'ancien fichier qui en porte un), `absent` aucun fichier RAD, `stale` un fichier
-    est là mais aucun livre ne couvre la date (le moteur dit « contrôle RAD indisponible »)."""
-    here = _cycle_of(data, date, 'rad')
+def book_now(data, date, kind):
+    """(état, début du cycle tenu ou None) du livre `kind` ('rad' | 'fra') du poste pour la date d'un vol, LUS MAINTENANT : la même fonction pour les deux livres. État (liste fermée) : `held` un livre couvre la date (le fichier du cycle, ou l'ancien
+    fichier qui en porte un), `absent` aucun fichier, `stale` un fichier est là mais aucun livre ne couvre la date (pour le RAD, le moteur dit « contrôle RAD indisponible »). Le début du cycle est une date, jamais un chemin ni un nom de fichier."""
+    here = _cycle_of(data, date, kind)
     if here:
         return 'held', here[0]
-    legacy = _legacy_paths(data)[0]
+    legacy = _legacy_paths(data)[0 if kind == 'rad' else 1]
     if not os.path.isfile(legacy):
         return 'absent', None
     start = _legacy_cycle(legacy, date)
     return ('held', start) if start else ('stale', None)
 
 
+def rad_now(data, date):
+    """book_now du RAD."""
+    return book_now(data, date, 'rad')
+
+
 def rad_state(data, date):
-    """L'état seul de rad_now."""
+    """L'état seul du RAD."""
     return rad_now(data, date)[0]
 
 
 def _rad_attach(res, data, date):
-    """`radState` et `radCycle` sur une copie d'une réponse qui a abouti, APRÈS le cache (comme _nat_attach) : l'état à la LECTURE de la réponse, jamais celui du moment du calcul ; rien n'est gardé avec le résultat. `radCycle` : le début du cycle tenu, sans chemin ni nom de fichier."""
+    """`radState` et `radCycle` (le RAD), `fraState` et `fraCycle` (les points FRA : une information pour Données, elle ne change ni `noRad`, ni `radState`, ni aucune prise) sur une copie d'une réponse qui a abouti, APRÈS le cache (comme _nat_attach) :
+    l'état à la LECTURE de la réponse, jamais celui du moment du calcul ; rien n'est gardé avec le résultat. Les cycles : le début du cycle tenu, sans chemin ni nom de fichier."""
     if not isinstance(res, dict) or res.get('ok') is not True:
         return res
-    state, cycle = rad_now(data, date)
-    return {**res, 'radState': state, 'radCycle': cycle}
+    rad, fra = book_now(data, date, 'rad'), book_now(data, date, 'fra')
+    return {**res, 'radState': rad[0], 'radCycle': rad[1], 'fraState': fra[0], 'fraCycle': fra[1]}
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/compute
