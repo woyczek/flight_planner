@@ -95,7 +95,8 @@ One script, standard library only, used by the three workflows and by a local bu
   file, a `plugins` key, any key of `app.security` other than `csp`, `withGlobalTauri`, a dependency other than `tauri`
   and `tauri-build` (without feature) in `Cargo.toml`, a plugin, a command handler or a program started in the Rust
   source; for Capacitor `server.allowNavigation`, `server.cleartext`, an `androidScheme` other than https, the
-  `CapacitorHttp` and `CapacitorCookies` plugins.
+  `CapacitorHttp` and `CapacitorCookies` plugins; and a file that would redirect the build chain (`.cargo/`, `.npmrc`,
+  `rust-toolchain`) in `desktop/` or `mobile/`. The words searched in the Rust source are a guard, not a proof.
 
 Where the checks run: on the staged folder in every job; on the content of the APK and of the iOS `App.app`, hashed
 file by file against the manifest. In a desktop shell the site is **embedded in the executable**: it is not a set of
@@ -136,7 +137,8 @@ The images of the suite are Git LFS files, and LFS downloads are metered (the mo
   folder, of the APK and of the iOS app refuse a pointer too.
 - **A cache belongs to a branch.** GitHub gives a run the caches of its own branch and of the default branch
   (`develop`), no other: the cache warmed on the farm's branch is cold on `v3`. A branch that takes the workflows needs
-  its own first run with `lfs_download`, once.
+  its own first run with `lfs_download`, once — started **from that branch**: a cache is saved under the branch the
+  run was started from, and the three workflows read no other.
 
 ```sh
 gh workflow run android.yml --ref <branch> -f lfs_download=true    # once, when the cache is cold and the quota allows
