@@ -13425,6 +13425,41 @@ def k2922(c):
     c.check_errors()
 
 
+@case('K2921', 'The Map without a base says nothing about spaces hidden at this zoom (there is none to hide); with a base the line is back', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): « Espaces R, D, P et autres hors du couloir… masqués à ce zoom » was said while the base was not built: false, no space exists. Base absent: « La carte ne montre que la route. » is enough')
+def k2921(c):
+    import json as _json, re as _re, urllib.parse as _up
+
+    def launcher(route):
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=_json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(_re.compile(r'/__setup/'))
+    c.context.route(_re.compile(r'/__setup/'), launcher)
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=15000, what='the block of the base')
+    # the sheet dragged up: the notes are shown (a real drag)
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+    c.wait(600)
+    read = "() => (document.querySelector('[data-module=maps] .mp-notes')?.innerText || '').replace(/[ \\t\\n]+/g, ' ')"
+    c.js("() => { window.__mp.S.corrNote = 3; return true }")
+    c.js("async () => { await (await import('/modules/maps/screen.js')).status(); return true }")
+    t = c.js(read)
+    c.ok('masqués' not in t and 'La carte ne montre que la route.' in t, t, 'no base: no line about hidden spaces, « La carte ne montre que la route. » stays', what='no base')
+    # a base is there (stubbed answer of the status): the line is back
+    c.js("() => { const A = window.__mp.S.ctx.aerodb; A.status = async () => ({ published: { lf: { cycles: {} } } }); return true }")
+    c.js("() => { window.__mp.S.corrNote = 3; return true }")
+    c.js("async () => { await (await import('/modules/maps/screen.js')).status(); return true }")
+    t = c.js(read)
+    c.ok('masqués' in t, t, 'with a base: the line is back', what='with base')
+    c.shot(f'K2921_no_base_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

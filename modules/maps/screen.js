@@ -479,7 +479,9 @@ export async function status() {
   // pour information : fond uni, relief absent (l'état normal hors ligne)
   const soft = [];
   if ((S.plain || S.blank) && S.route.points.length) soft.push(`<p>${esc(tt(TX.plain))}</p>`);
-  if (S.corrNote > 0 && !onMission()) soft.push(`<p>${esc(tt(TX.corrNote, {
+  // sans base, il n'y a aucun espace à masquer : la ligne ne se dit pas
+  if (S.corrNote > 0 && !onMission() && !S.baseAb) soft.push(
+    `<p>${esc(tt(TX.corrNote, {
     n: S.corrNote
   }))}</p>`); // des espaces hors du couloir du vol sont masqués à ce zoom (SOG-0169)
   if (S.corrEmpty && !onMission()) soft.push(
