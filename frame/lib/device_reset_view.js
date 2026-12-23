@@ -166,8 +166,12 @@ export async function openReset(c) {
       <p class="f-muted">${esc(t(TX.after))}</p>
       <div class="f-row"><button type="button" data-no>${esc(t(TX.cancel))}</button>${canSave ? `<button type="button" data-save>${esc(t(TX.saveFirst))}</button>` : ''}<button type="button" class="f-danger" data-go>${esc(t(un ? TX.goAnyway : TX.go))}</button></div>`);
     m.querySelector('[data-no]').onclick = done;
-    m.querySelector('[data-save]')?.addEventListener('click', e => e.isTrusted && location.assign(new URL(
-      'apps/settings/maintenance.html?m=backup', window.SogSettingsKit?.ROOT || document.baseURI).href));
+    m.querySelector('[data-save]')?.addEventListener('click', e => {
+      const to = new URL('apps/settings/maintenance.html?m=backup', window.SogSettingsKit?.ROOT || document.baseURI);
+
+      // chemin et requête constants ; jamais ailleurs que sur cette origine (une racine posée par un autre script ne mène pas la page ailleurs)
+      if (e.isTrusted && to.origin === location.origin) location.assign(to.href);
+    });
     // le départ sur « Annuler » : le geste qui efface n'a jamais le focus à l'ouverture ; et il n'agit que sur un geste réel de la personne
     m.querySelector('[data-go]').onclick = e => e.isTrusted && run();
     m.querySelector('[data-no]').focus();

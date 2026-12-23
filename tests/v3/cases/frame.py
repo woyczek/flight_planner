@@ -23900,6 +23900,32 @@ def k2331(c):
     c.tap('[data-card="reset"] [data-act="resetAll"]')
     c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window, nothing unsaved')
     c.eq([c.count('[data-device-reset] [data-unsaved]'), c.count('[data-device-reset] [data-save]')], [0, 0], 'nothing unsaved: no sentence, no way out offered', what='nothing unsaved')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='closed once more')
+    # « Save first » leaves for the page of the full backup, on THIS origin only: a root put by another script that points elsewhere leads nowhere
+    c.js("localStorage.setItem('defaLocalStore:pending', '3')")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-save]')", timeout=10000, what='the window with its way out')
+    here = c.js('location.href')
+    c.js("window.SogSettingsKit.ROOT = 'https://elsewhere.invalid/suite/'")
+    c.page.locator('[data-device-reset] [data-save]').click()
+    c.wait(700)
+    c.eq(c.js('location.href'), here, 'a root on another origin: the page does not leave', what='other origin')
+    c.js("window.SogSettingsKit.ROOT = new URL('../../', document.baseURI).href")
+    # the page of the backup opens at the DISCOVERY level too (where it is not in the menu): the V2 page keeps its own level
+    c.page.add_init_script("try { localStorage.setItem('suiteLevel:v1', '1'); } catch (e) {}")
+    # the files of a post that the V2 page asks for and git does not hold: answered with an empty script, as K1360 does (the case depends on no file of a station)
+    c.page.route(re.compile(r'^https?://[^/]+/(data/data_tree\.js|AircraftDB/aircraft_(db|perf)\.js)(\?|$)'),
+                 lambda r: r.fulfill(status=200, content_type='application/javascript', body='/* invented by K2331: nothing of a post */\n'))
+    c.page.locator('[data-device-reset] [data-save]').click()
+    c.until("location.pathname.endsWith('/apps/settings/maintenance.html') && !!document.querySelector('#mtBackup') && document.querySelector('#mtBackup').getClientRects().length > 0", timeout=30000, what='the page of the full backup, with its button shown')
+    c.eq(c.js("(() => { const b = document.querySelector('#mtBackup'); return !!b && b.getClientRects().length > 0 })()"), True, 'the button « Créer la sauvegarde totale » is shown at the Discovery level', what='backup button shown')
+    c.eq(c.js("localStorage.getItem('zzSentinel')"), '1', 'nothing was cleared on the way', what='nothing cleared')
+    # back to the Settings (an address visit: the browser's own « back » between two pages that both ask for a cross-document transition raises a « Transition was skipped » of the browser itself): the box does not reopen by itself, the pilot makes the gesture again
+    c.page.goto(here, wait_until='load')
+    c.until("!!document.querySelector('[data-card=\"reset\"] [data-act=\"resetAll\"]')", timeout=20000, what='the Device card again')
+    c.wait(800)
+    c.eq(c.count('[data-device-reset]'), 0, 'back from the backup page: the box is not open', what='no reopening')
 
 
 @case('K2332', 'A job of the launcher that runs on a phone is only its line of progress: 4 px stuck under the header, over the view, no text, no touch (pointer-events none); it pushes nothing (the first block keeps its ordinate when the job starts, runs and ends) '
