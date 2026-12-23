@@ -8304,9 +8304,10 @@ def l98(c):
     c.eq(c.count('[data-state-head] [data-busy-card]'), 1, 'the sheet closed, the card of the refusal is not lost: it moves to the state bar', what='card moves')
     c.tap('[data-lc-fold=change] > summary')
     c.until("document.querySelector('[data-lc-fold=change]').open", timeout=8000, what='the fold opens')
-    c.wait(500)
-    c.eq([c.count('[data-later-blocks] [data-busy-card]'), (c.js('window.__stub.calls') or {}).get('natEnsure', 0), c.count('[data-state-head] [data-busy-card]')], [0, 0, 1],
-         'NAT routes: nothing is taken from this screen, the fold adds no card of its own (the one card stays in the state bar)', what='nat not taken')
+    c.wait(500)   # a NEGATIVE check (nothing is added) needs the time the fold would take to add it; what it asserts must not depend on that time (see below)
+    # the card of the state bar is NOT asserted as present here: the follow of the refused operation may end it (S.busy = null, busy.js / follow.js) at any moment, which is right; it is the load of the bench that decided if it was still there after the 500 ms (L98 intermittent, 23 Dec 2026). What the fold must never do: add a card of its own, take the NAT, or leave TWO cards (the one of the state bar is never copied into it)
+    c.eq([c.count('[data-later-blocks] [data-busy-card]'), (c.js('window.__stub.calls') or {}).get('natEnsure', 0), c.count('[data-state-head] [data-busy-card]') <= 1], [0, 0, True],
+         'NAT routes: nothing is taken from this screen, the fold adds no card of its own (at most the one card of the state bar, never two)', what='nat not taken')
     # (b) the top button of the state bar
     _l98_fresh(c, st)
     st['start'] = (409, busy)
