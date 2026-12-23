@@ -5628,7 +5628,7 @@ _AS_SLOT = f"""[...(document.querySelector('{M} .ms-sheet [data-actslot]')?.chil
 
 
 @case('N89', 'Missions: « Affecter… » in the sheet of a mission — at the Current level, the button at the end of the place of the actions '
-      'row (none at the Discovery level); « Affecter cette mission » takes the place of the sheet, no help line under a field; the pilot '
+      'row (Compagnie opened from Discovery is at its floor, the Current level: also there); « Affecter cette mission » takes the place of the sheet, no help line under a field; the pilot '
       '(trigrams of the pilots\' folders), the callsign, the UTC take-off, a type of the mission and a registration; a conflict under two '
       'hours is said, « Affecter » again writes; the line written, the list, the notification; « Retirer » marks it « annulée »; the pilot '
       'finds the mission in « Mes missions affectées » only while the line is not cancelled', 'N', tags=('missions', 'security'),
@@ -5679,12 +5679,13 @@ def n89(c):
         c.until(f"window.__notes.length > {n0}", timeout=6000, what='the answer of « Affecter » (a notification)')
         c.settle()
 
-    # the Discovery level: no « Affecter… »
+    # the Discovery level: Compagnie is an application of the Everyday level (APPS.company.level 2, f4176b7e51, the ergonomist 21 Dec 2026; K2136: greyed in
+    # the switcher, its level said); a device at Discovery that opens it by its address gets the floor of the application, the Everyday level, so « Affecter… » is
+    # there once and leads to a screen that is open at that level (the form is judged below at level 2). This case judged a Discovery level the application no longer has.
     device('QRS', 1)
     sheet()
-    c.settle()
-    c.wait(600)
-    c.eq(c.count(_AS_OPEN), 0, 'at the Discovery level (1) the sheet has no « Affecter… »', what='the button')
+    c.until(f"!!document.querySelector('{_AS_OPEN}')", timeout=10000, what='« Affecter… » at the floor of the application')
+    c.eq(c.count(_AS_OPEN), 1, 'opened from Discovery, Compagnie is at its floor (the Everyday level): the sheet has « Affecter… » once (red before f4176b7e51 would have been 0)', what='the button')
     # the Current level: the button at the end of the place, then the form
     device('QRS', 2)
     sheet()
