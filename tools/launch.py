@@ -1810,7 +1810,13 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if 'auto_enabled' in a:
             return self._json(defa_set_auto(bool(a['auto_enabled'])))
         pages = a.get('pages') if isinstance(a.get('pages'), dict) else None
-        return self._json(defa_refresh(force=bool(a.get('force')), auto=bool(a.get('auto')), pages=pages))
+        return self._json(defa_refresh(force=bool(a.get('force')) and not a.get('auto'), auto=bool(a.get('auto')), pages=pages))      # une requête qui se dit d'office n'est jamais un geste
+
+    @route('POST', '/__setup/company-site', public='poste')
+    def _post_company_site(self, path, body):
+        # le site de la compagnie : { site } seul, écrit par le lanceur là où il le lit (airline/settings.json) et confirmé dans le même appel ; réponse { ok, host } : tools/company_site.py
+        out, code = company_site.write(body, sys.modules[__name__])
+        return self._json(out, code)
 
     @route('POST', '/__setup/secrets', public='poste', obj=True)
     def _post_secrets(self, path, body):

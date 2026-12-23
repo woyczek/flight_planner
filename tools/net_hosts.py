@@ -92,8 +92,9 @@ USAGE = {
 }
 
 
-def host_of(url):
-    """The host of an address that may be asked, or None: https, an exact lowercase ASCII name, no port (443 written is accepted), no credentials, no fragment, no backslash."""
+def host_of(url, idn=False):
+    """The host of an address that may be asked, or None: https, an exact lowercase ASCII name, no port (443 written is accepted), no credentials, no fragment, no backslash. `idn`: an
+    internationalised name is accepted in its ASCII form (`xn--…`, a valid one), never in Unicode (the tables never ask for it; the site of the company, set by the pilot, may)."""
     s = str(url)
     if '\\' in s or any(ord(ch) <= 32 or ord(ch) >= 127 for ch in s):
         return None
@@ -103,7 +104,7 @@ def host_of(url):
         host = u.hostname
     except ValueError:
         return None
-    if u.scheme != 'https' or not host or host != host.lower() or host.endswith('.') or 'xn--' in host or u.username is not None or u.password is not None or u.fragment:
+    if u.scheme != 'https' or not host or host != host.lower() or host.endswith('.') or ('xn--' in host and not (idn and _idna(host))) or u.username is not None or u.password is not None or u.fragment:
         return None
     if port not in (None, 443) or u.netloc != host + (':443' if port == 443 else ''):
         return None
@@ -116,6 +117,15 @@ def ivao_endpoint(url):
     return host is not None and (host == 'ivao.aero' or host.endswith('.ivao.aero'))
 
 
+def _idna(host):
+    """True for an ASCII name whose `xn--` labels decode (IDNA): a punycode that does not decode is not a name."""
+    try:
+        host.encode('ascii').decode('idna')
+        return True
+    except UnicodeError:
+        return False
+
+
 def _hosts(tables):
     """The set of the hosts of the tables (dicts, tuples or sets of exact hosts)."""
     out = set()
@@ -124,9 +134,9 @@ def _hosts(tables):
     return out
 
 
-def allowed(tables, url):
+def allowed(tables, url, idn=False):
     """True only for an address that `host_of` accepts and whose host is in one of the tables. A single table is also accepted."""
-    host = host_of(url)
+    host = host_of(url, idn)
     return host is not None and host in _hosts((tables,) if isinstance(tables, dict) else tables)
 
 
@@ -152,23 +162,24 @@ class Redirects(urllib.request.HTTPRedirectHandler):
     """A redirection is followed only to a host of the tables, in https, three hops at most; any other is an HTTPError (the request stops, nothing is followed)."""
     max_redirections = MAX_HOPS
     tables = ()
+    idn = False
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         target = urllib.parse.urljoin(req.full_url, newurl)
-        if not allowed(self.tables, target):
+        if not allowed(self.tables, target, self.idn):
             raise urllib.error.HTTPError(newurl, code, 'redirect refused: not a host of the table, or not https', headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
-def redirects(tables):
+def redirects(tables, idn=False):
     """The handler class of `Redirects` for these tables."""
-    return type('Redirects', (Redirects,), {'tables': tuple(tables)})
+    return type('Redirects', (Redirects,), {'tables': tuple(tables), 'idn': idn})
 
 
-def opener(tables, what='', quiet=()):
+def opener(tables, what='', quiet=(), idn=False):
     """An opener of the launcher that cannot leave the tables: the honest User-Agent and the failure journal of `outbound`, the redirections of `redirects`; `quiet`: the HTTP codes
     of an expected absence, not written in the journal (`outbound.opener`)."""
     if TOOLS not in sys.path:
         sys.path.insert(0, TOOLS)
     import outbound
-    return outbound.opener(redirects(tables), what=what, quiet=quiet)
+    return outbound.opener(redirects(tables, idn), what=what, quiet=quiet)

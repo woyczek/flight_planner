@@ -7960,6 +7960,27 @@ def _company_new_day(L):
     Path(L.DEFA_STATE).write_text(json.dumps(s), encoding='utf-8')
 
 
+def _company_post(L, name, body):
+    """The REAL route function of the launcher called with a fake request: (status, answer)."""
+    class Fake:
+        def __init__(self):
+            self.out = []
+
+        def _lan(self):
+            return False
+
+        def _json(self, out, code=200):
+            self.out.append((code, out))
+    f = Fake()
+    getattr(L.Setup, name)(f, '/__setup/x', body if isinstance(body, bytes) else json.dumps(body).encode())
+    return f.out[-1]
+
+
+def _company_file(L):
+    p = Path(L.DATA, 'airline', 'settings.json')
+    return json.loads(p.read_text(encoding='utf-8')) if p.exists() else None
+
+
 def _company_set(L, site):
     Path(L.DATA, 'airline', 'settings.json').write_text(json.dumps({'name': 'Invented Virtual', 'site': site}), encoding='utf-8')
 
@@ -8013,6 +8034,45 @@ def k2674(c):
             _company_restore(L, CS, w)
         c.eq(seen, [(1, False, 'a.example.org'), (1, True), (0, False, 'denied', 'changed', 'b.example.org', 'a.example.org'), (1, True, 'b.example.org')],
              'the gesture to A confirms A even when its read fails; a read of its own accord reads A; the setting moved to B: no call, `denied` + `changed` + the host B, A still the confirmed one; the gesture to B reads B and confirms it', what='confirmation')
+    # a request that says it is of its own accord is NEVER a gesture, whatever else it says; the gesture is what the page declares (the launcher cannot tell a click from a `force` that a page sets)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer())
+        pa = {'flotte': 'https://a.example.org/flotte.php', 'log': ''}
+        try:
+            code, r = _company_post(L, '_post_defa_site', {'auto': True, 'force': True, 'pages': pa})
+            lured = (code, len(w['opens']), r['pages']['flotte'].get('code'), r['pages']['flotte'].get('why'), _company_state(L).get('confirmed_host'))
+            code, r = _company_post(L, '_post_defa_site', {'force': True, 'pages': pa})
+            gesture = (code, len(w['opens']), r['pages']['flotte'].get('ok'), _company_state(L).get('confirmed_host'))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq((lured, gesture), ((200, 0, 'denied', 'unconfirmed', ''), (200, 1, True, 'a.example.org')), 'POST { auto, force } is of its own accord: no call, `denied` + `unconfirmed`, nothing confirmed; POST { force } alone is the gesture', what='auto and force')
+    # ONE writer, ONE reader: the site is written where the launcher reads it (airline/settings.json, field `site`) by the launcher, which confirms in the same call the host it has just written
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer())
+        seen = {}
+        try:
+            seen['write'] = (_company_post(L, '_post_company_site', {'site': 'https://b.example.org'}), _company_file(L), _company_state(L).get('confirmed_host'))
+            before = (_company_file(L), _company_state(L).get('confirmed_host'))
+            seen['auto'] = _company_post(L, '_post_company_site', {'site': 'https://c.example.org', 'auto': True})[0]
+            seen['no site'] = [_company_post(L, '_post_company_site', b)[0] for b in ({}, {'name': 'x'}, {'site': 'https://c.example.org', 'extra': 1}, {'site': 7}, b'not json', [])]
+            seen['kept'] = (_company_file(L), _company_state(L).get('confirmed_host')) == before
+            seen['idn'] = (_company_post(L, '_post_company_site', {'site': 'https://exämple.org/'}), _company_file(L)['site'], _company_state(L).get('confirmed_host'))
+            w['opens'].clear()
+            r = L.defa_refresh(auto=True, pages={'flotte': 'https://xn--exmple-cua.org/flotte.php', 'log': ''})      # the confirmed host written in ASCII is read, as it is
+            seen['read'] = (len(w['opens']), r['pages']['flotte'].get('ok'))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(seen['write'], ((200, {'ok': True, 'host': 'b.example.org'}), {'name': 'Invented Virtual', 'site': 'https://b.example.org'}, 'b.example.org'), 'the verb writes the field `site` of airline/settings.json (the other fields kept) and confirms the host it wrote, the answer is { ok, host }', what='write')
+        c.eq((seen['auto'], seen['no site'], seen['kept']), (403, [400] * 6, True), 'a body with `auto` is refused (403), a body without `site`, with another field, a `site` that is not a text or not a JSON object is refused (400): the file and `confirmed_host` are unchanged', what='refused')
+        c.eq(seen['idn'], ((200, {'ok': True, 'host': 'xn--exmple-cua.org'}), 'https://xn--exmple-cua.org/', 'xn--exmple-cua.org'), 'a name with special characters is converted ONCE to its ASCII form (`xn--…`), kept in the file, confirmed and answered as it is (nothing decoded)', what='idn')
+        c.eq(seen['read'], (1, True), 'and a read of its own accord reads that confirmed host', what='idn read')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, None, lambda url, answer: answer())
+        try:
+            got = (_company_post(L, '_post_company_site', {'site': 'https://flotte.example.org'}), _company_file(L), _company_state(L).get('confirmed_host'))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(got, ((200, {'ok': True, 'host': 'flotte.example.org'}), {'site': 'https://flotte.example.org'}, 'flotte.example.org'), 'with no airline file yet the verb creates it with the field `site` alone, and confirms', what='no file')
 
 
 @case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`) and says why (`unset`, no host); a company set but never confirmed by a gesture of this workstation is read by no read of its own accord (`unconfirmed`, with the host)',
@@ -8036,6 +8096,8 @@ def k2675(c):
     c.eq({k: v[2] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'the answer is closed: `denied` for each page', what='codes')
     c.eq({k: v[3] for k, v in seen.items()}, {k: ['denied', 'denied'] for k in seen}, 'an older page that sends no addresses does not make the launcher fall back on the address of the code', what='older page')
     c.eq({k: v[4] for k, v in seen.items()}, {k: [False, False] for k in seen}, 'a page with no address is not imported (as before)', what='blank')
+    readers = [str(f.relative_to(c.root)) for f in sorted((c.root / 'tools').rglob('*.py')) if '__pycache__' not in f.parts and re.search(r'suiteVA|suiteSources', f.read_text(encoding='utf-8', errors='replace'))]
+    c.eq(readers, [], 'what the browser keeps (suiteVA:v1, suiteSources:v1) confirms nothing: no path of the launcher reads those keys', what='browser keys')
     c.eq(own, {k: ([], [('denied', 'unset', 'no host')] * 2) for k in seen}, 'a read of its own accord with no setting read by the launcher (the V2 setting of the browser alone, a local, private, http or dotless site): no call, `denied` and `unset`, and no host said', what='unset')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
@@ -8073,6 +8135,16 @@ def k2676(c):
         finally:
             _company_restore(L, CS, w)
     c.eq({k: v for k, v in got.items() if v not in ('denied', 'invalid')}, {}, 'every form is refused with a code of the closed list (`denied` or `invalid`), none is read', what='refused')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            before = (_company_file(L), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else None)
+            verb = {label: _company_post(L, '_post_company_site', {'site': url})[0] for label, url, host in forms}
+            kept = (_company_file(L), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else None) == before
+        finally:
+            _company_restore(L, CS, w)
+    c.eq({k: v for k, v in verb.items() if v not in (400, 403)}, {}, 'the verb that writes the site refuses the same 19 forms (400 or 403)', what='verb forms')
+    c.ok(kept, kept, 'and writes nothing and confirms nothing for them')
     c.eq({label: CS.check(url, host)[1] for label, url, host in forms if CS.check(url, host)[1] not in ('denied', 'invalid')}, {}, 'and the rule of the ADDRESS refuses each of them by itself, the setting naming that very host (the gesture is not the only barrier)', what='address rule')
     c.eq(ref, (['https://FLOTTE.Example.org/flotte.php'], 1), 'before the call nothing was opened for them; the capitals of the same host are read (the control: the only open of the whole case)', what='no call')
     c.eq(upper['pages']['flotte'].get('ok'), True, 'the control is read and kept', what='control')
@@ -8152,5 +8224,13 @@ def k2679(c):
         finally:
             _company_restore(L, CS, w)
         c.eq((after, moved['host'], moved['confirmed']), (True, 'autre.example.org', False), '`confirmed` is true after the gesture and false once the synchronised setting names another host', what='confirmed')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
+        try:
+            _company_post(L, '_post_company_site', {'site': 'https://exämple.org/'})
+            kept = L.sites_view()['company']
+        finally:
+            _company_restore(L, CS, w)
+        c.eq((kept['host'], kept['confirmed']), ('xn--exmple-cua.org', True), '`company.host` is the name that the launcher kept (the ASCII form as it is, nothing decoded): the screen writes it by textContent', what='retained name')
     c.ok(len(CS.NAME) == 4 and all(isinstance(x, str) and x.strip() for x in CS.NAME) and CS.NAME[0] == 'Le site de votre compagnie', CS.NAME, 'the name is said in four languages, French first')
     c.eq({k: v for k, v in seen.items() if k != 'set'}, {k: None for k in seen if k != 'set'}, 'no site set, or one that is not public: the line is absent', what='absent')

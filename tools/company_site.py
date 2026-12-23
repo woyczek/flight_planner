@@ -20,14 +20,20 @@ pas vu par la forme du nom : https + certificat valide pour ce nom comme barriè
 (launch._RelayHTTPS).
 Bibliothèque standard seulement ; rien ici ne touche le réseau sauf `fetch`, par l'ouvreur de `OPENER`."""
 import ipaddress
+import json
+import os
+import tempfile
 import time
 import urllib.parse
 
 import net_hosts
+import safe_json
 
 MAX_BYTES = 4 * 1024 * 1024      # la page Flotte et le journal des vols sont des pages HTML de quelques centaines de Kio : quatre Mio laissent de la marge
 MAX_SECONDS = 60                 # l'ensemble de la lecture (la socket a son propre délai de 30 s par lecture)
 CHUNK = 65536
+MAX_BODY = 4096                  # le corps du verbe qui écrit le site : { site } seul
+MAX_SETTINGS = 1024 * 1024       # le réglage de la compagnie (data/airline/settings.json) relu avant d'y écrire le champ `site`
 MAX_URL = 2048
 TYPES = ('text/html', 'application/xhtml+xml', 'text/plain')
 LOCAL_SUFFIXES = ('.localhost', '.local', '.localdomain', '.lan', '.internal', '.intranet', '.home', '.corp', '.private', '.home.arpa')
@@ -39,6 +45,8 @@ def public(host):
     dernière est faite de lettres et qui n'est pas un nom de réseau local. Aucun DNS : un nom public qui résout vers une adresse privée n'est pas vu ; https + certificat
     valide pour ce nom comme barrière."""
     h = str(host or '').strip().lower()
+    if not h.isascii():
+        return False      # une adresse écrite en Unicode n'est pas un nom retenu : sa forme ASCII (`xn--…`) est ce que le lanceur garde
     try:
         a = ipaddress.ip_address(h)
     except ValueError:
@@ -46,14 +54,15 @@ def public(host):
     if a is not None:
         return (getattr(a, 'ipv4_mapped', None) or a).is_global
     labels = h.split('.')
-    return len(labels) >= 2 and all(labels) and labels[-1].isalpha() and h != 'localhost' and not h.endswith(LOCAL_SUFFIXES)
+    return len(labels) >= 2 and all(labels) and (labels[-1].isalpha() or labels[-1].startswith('xn--')) and h != 'localhost' and not h.endswith(LOCAL_SUFFIXES)
 
 
 def gate(state, setting, force):
     """Le geste de CE poste confirme l'hôte du réglage ; une lecture d'office ne lit que l'hôte confirmé. `state` : l'état de tools/.defa_site.json (modifié : `confirmed_host`) ;
     `setting` : l'hôte du réglage lu par le lanceur ; `force` : le geste. Rend None (la lecture peut avoir lieu) ou { why, host? } : `unset` (aucun réglage public lu par le lanceur,
     par exemple le réglage de la V2 gardé par le navigateur seul), `unconfirmed` (jamais confirmé par un geste), `changed` (le réglage a changé depuis) ; `host` : le réglage, seulement
-    s'il est public. Le geste confirme PUIS lit : une lecture qui échoue laisse l'hôte confirmé."""
+    s'il est public. Le geste confirme PUIS lit : une lecture qui échoue laisse l'hôte confirmé. Le geste est ce que la page déclare : le lanceur ne distingue pas un clic d'un `force`
+    posé par une page (limite acceptée, les pages sont celles de l'appli) ; une requête qui se dit d'office (`auto`) n'est jamais un geste (launch._post_defa_site)."""
     if not public(setting):
         return {'why': 'unset'}
     host = str(setting).lower()
@@ -78,7 +87,7 @@ def check(url, setting):
         return '', 'invalid', 'too long'
     u = urllib.parse.urlsplit(s)
     # un hôte écrit en capitales est le même hôte : comparé en minuscules (le nom de l'hôte, jamais le chemin)
-    host = net_hosts.host_of(urllib.parse.urlunsplit(u._replace(netloc=u.netloc.lower()))) if u.scheme == 'https' else None
+    host = net_hosts.host_of(urllib.parse.urlunsplit(u._replace(netloc=u.netloc.lower())), idn=True) if u.scheme == 'https' else None
     if host is None:
         return '', 'invalid', 'not an https address of an exact host'
     if not setting:
@@ -92,7 +101,7 @@ def check(url, setting):
 
 def _opener(host):
     """L'ouvreur de la lecture : celui du lanceur, sans quitter cet hôte (net_hosts.opener) ; remplacé par un faux dans les cas."""
-    return net_hosts.opener(({host},), what='site de la compagnie')
+    return net_hosts.opener(({host},), what='site de la compagnie', idn=True)
 
 
 OPENER = _opener
@@ -130,3 +139,68 @@ def fetch(url, setting, refusal=None):
                 parts.append(part)
     except Exception as e:      # tout échec de la lecture est refusé fermé (une lecture coupée, http.client.IncompleteRead, n'est pas une OSError et ce module n'importe pas http.client : K2414) ; le détail est dit à la console par l'ouvreur (outbound.log), ici un mot constant
         return None, 'network', 'no answer' if isinstance(e, OSError) else 'unreadable answer'
+
+
+def accept(a):
+    """(url, hôte, code, raison) du corps { site } du verbe qui écrit le site : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
+    `xn--…`, jamais décodée ensuite) et son hôte, ou un code : `denied` (un corps qui dit `auto`, ou une adresse locale ou privée), `invalid` (tout autre corps, une adresse qui n'est pas en
+    https d'un hôte exact). Rien n'est lu au réseau."""
+    if isinstance(a, dict) and 'auto' in a:
+        return '', '', 'denied', 'of its own accord'
+    if not isinstance(a, dict) or set(a) != {'site'} or not isinstance(a['site'], str):
+        return '', '', 'invalid', 'body'
+    s = a['site'].strip()
+    try:
+        u = urllib.parse.urlsplit(s)
+        host, port = u.hostname, u.port
+    except ValueError:
+        return '', '', 'invalid', 'not an address'
+    if not s or len(s) > MAX_URL or u.scheme != 'https' or not host or len(host) > 253 or u.username is not None or u.password is not None or port not in (None, 443):
+        return '', '', 'invalid', 'not an https address of an exact host'
+    if not host.isascii():
+        try:
+            u = u._replace(netloc=host.encode('idna').decode('ascii'))
+        except UnicodeError:
+            return '', '', 'invalid', 'name'
+    url = urllib.parse.urlunsplit(u._replace(netloc=u.netloc.lower()))
+    host = net_hosts.host_of(url, idn=True)
+    if host is None:
+        return '', '', 'invalid', 'not an https address of an exact host'
+    return (url, host, '', '') if public(host) else ('', host, 'denied', 'local or private address')
+
+
+def write(body, L):
+    """(réponse, statut) de POST /__setup/company-site : le LANCEUR écrit le champ `site` de data/airline/settings.json (l'endroit où il le lit : `launch.airline_host`) et confirme dans le
+    MÊME appel l'hôte qu'il vient d'écrire (`confirmed_host` : celui de la valeur reçue normalisée, jamais celui relu du fichier). Corps : { site } seul. Réponse : { ok, host } (l'hôte retenu,
+    sa forme ASCII telle quelle) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 500 `failed`). Une écriture sans `site` ne confirme rien. L : le module du lanceur
+    (DATA, data_file, FRAME_LOCK, _tree_forget, DEFA_LOCK, defa_state, _defa_save, say, FAULTS)."""
+    a = safe_json.loads(body.decode('utf-8', 'replace'))[0] if isinstance(body, bytes) and len(body) <= MAX_BODY else None
+    url, host, code, why = accept(a)
+    if not code:
+        code, why = 'failed', 'not written'
+        full = L.data_file('airline/settings.json')
+        if full and L.DEFA_LOCK.acquire(timeout=5):
+            try:
+                with L.FRAME_LOCK:
+                    doc, reason = safe_json.read(full, MAX_SETTINGS)
+                    doc = {} if reason == 'missing' else doc
+                    if (not reason or reason == 'missing') and isinstance(doc, dict):
+                        os.makedirs(os.path.dirname(full), exist_ok=True)
+                        with tempfile.NamedTemporaryFile('w', dir=os.path.dirname(full), suffix='.tmp', delete=False, encoding='utf-8', newline='') as f:
+                            f.write(json.dumps({**doc, 'site': url}, ensure_ascii=False, indent=2) + '\n')
+                        try:
+                            os.replace(f.name, full)
+                        except OSError:
+                            os.remove(f.name)      # rien n'est laissé à côté du réglage
+                            raise
+                        L._tree_forget()
+                        s = L.defa_state()
+                        s['confirmed_host'] = host
+                        L._defa_save(s)
+                        return {'ok': True, 'host': host}, 200
+            except OSError:
+                pass
+            finally:
+                L.DEFA_LOCK.release()
+    L.say(f'site de la compagnie : refusé ({why})')
+    return {'ok': False, 'code': code, 'message': L.FAULTS[code]}, {'denied': 403, 'invalid': 400}.get(code, 500)
