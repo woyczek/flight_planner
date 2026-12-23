@@ -352,6 +352,7 @@ RULES = [
     ('frame/lib/fault_text.js', ['K2328', 'K2329', 'I'], 'alpha 7: the sentence of a launcher fault code, said by the screen with its action, four languages; the launcher\'s English sentences on no screen'),
     ('frame/lib/net_feeds.js', ['K2345', 'K2346', 'K2347', 'A391', 'A434', 'A507', 'A508', 'A509', 'A510', 'I'], 'the ONE reader of the IVAO and VATSIM feeds: the copy for the publisher\'s period, zero request on a hidden page, a growing gap after a failure (position, controller watch, ATIS)'),
     ('frame/lib/atc_watch.js', ['K2346', 'A507', 'A508', 'A509', 'A510', 'I'], 'the controller watch reads the feeds through the shared reader'),
+    ('frame/help/tutorial/capture.py', ['K2348', 'I121', 'I'], 'the captures of the help tutorials: their Chrome behind the network wall (bench_browser WALL_ARGS)'),
     ('frame/lib/routing.js', ['F', 'I'], "airway path finding: fuel's Auto button"),
     ('frame/lib/test/routing.html', ['F'], 'routing bench'),
     ('frame/lib/test/current_flight.html', ['D', 'I'], 'the flight in time: bench (D38)'),

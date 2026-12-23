@@ -11,7 +11,7 @@ Données d'essai seulement, jamais le dépôt réel : lancer d'abord le lanceur 
   · airline/settings.json d'une compagnie fictive (site https://example.invalid) ;
 et rien d'autre (ni comptes rendus, ni journal, ni flotte) :
   python tools/launch.py --port 8799 --no-browser --data <dossier de test>
-Identité d'essai : trigramme TST, aucun identifiant réseau. La météo est lue en direct (données publiques).
+Identité d'essai : trigramme TST, aucun identifiant réseau. Aucune lecture hors de la machine (le mur réseau : la météo et les fonds de carte ne viennent pas).
 
 « Rejoindre la compagnie » (--only join) se joue sans lanceur, contre un faux hôte en mémoire, vidé avant chaque langue (le jeton d'essai n'est jamais un vrai jeton) :
   · --kind gitlab (le chemin d'un projet GitLab : trois étapes, celui de la compagnie) : le faux GitLab de frame/store/test/fake_gitlab.py, en HTTPS (certificat jetable) ;
@@ -44,6 +44,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 LANGS = ('fr', 'en', 'de', 'es')
 W, H = 390, 844  # une seule largeur dans l'aide (390), tutoriels et manuels
+# LE MUR RÉSEAU du navigateur (Sécurisation et l'ergonome, 23 déc. 2026) : un Chrome lancé par ce script ne sort JAMAIS de la machine — proxy mort sauf pour la boucle locale, résolveur qui ne résout que 127.0.0.1 et localhost
+# (et l'argument WebRTC) : les arguments de tests/v3/bench_browser.py, la SEULE définition du mur. Un Popen CDP n'a pas la route de Playwright : le proxy et le résolveur SONT le mur.
+sys.path.insert(0, os.path.join(ROOT, 'tests', 'v3'))
+try:
+    import bench_browser as BB
+except ImportError:
+    raise SystemExit('Le mur réseau du navigateur (tests/v3/bench_browser.py) est absent : une capture ne se lance pas sans lui.')
 CHROME = [r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
           '/usr/bin/google-chrome', '/usr/bin/chromium']
 
@@ -108,13 +115,23 @@ def free_port():
         return s.getsockname()[1]
 
 
+def wall_args(local=None):
+    """Les arguments du mur ; `local` = (nom, port) : un nom fictif que CE script envoie à 127.0.0.1:<port> (le faux GitLab en HTTPS) : le résolveur le mappe d'abord, le proxy le laisse passer, tout le reste reste muré."""
+    args = list(BB.WALL_ARGS)
+    if local:
+        host, port = local
+        args = [a for a in args if not a.startswith(('--proxy-bypass-list=', '--host-resolver-rules='))] + [
+            f'--proxy-bypass-list=localhost;127.0.0.1;[::1];{host}', f'--host-resolver-rules=MAP {host} 127.0.0.1:{port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']
+    return args
+
+
 class Browser:
     """Chrome sans fenêtre, profil jetable, une page à 390 × 844 (téléphone, tactile)."""
 
-    def __init__(self, chrome, extra=()):
+    def __init__(self, chrome, extra=(), local=None):
         self.port, self.prof = free_port(), tempfile.mkdtemp(prefix='sog-tut-')
         self.proc = subprocess.Popen([chrome, '--headless=new', f'--remote-debugging-port={self.port}', f'--user-data-dir={self.prof}',
-                                      f'--window-size={W},{H}', '--hide-scrollbars', '--no-first-run', '--force_low_power_gpu', *extra, 'about:blank'],
+                                      f'--window-size={W},{H}', '--hide-scrollbars', '--no-first-run', '--force_low_power_gpu', *wall_args(local), *extra, 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
@@ -288,7 +305,7 @@ def join_airline_gitlab(b, lang, out):
 # ---- les images des manuels (frame/help/manual/shots.json) : le banc inventé, le lanceur sans réseau, une image par langue ----
 MANUAL = os.path.join(os.path.dirname(HERE), 'manual')
 # Chrome : aucun nom résolu hors de la machine, aucune mise à jour ni synchronisation, mouvement réduit (le rendu ne dépend pas d'une animation)
-OFFLINE = ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', '--disable-background-networking',
+OFFLINE = ['--disable-background-networking',  # (le résolveur et le proxy : le mur, wall_args)
            '--disable-component-update', '--disable-sync', '--force-prefers-reduced-motion']
 
 
@@ -395,7 +412,7 @@ def main(args):
         for lang in langs:
             print(lang)
             urllib.request.urlopen(urllib.request.Request(f'https://127.0.0.1:{port}/__test/reset', data=b'{}', method='POST'), context=ctx)  # projet vide
-            b = Browser(chrome, ['--ignore-certificate-errors', f'--host-resolver-rules=MAP {GITLAB_HOST} 127.0.0.1:{port}'])
+            b = Browser(chrome, ['--ignore-certificate-errors'], local=(GITLAB_HOST, port))
             try:
                 join_airline_gitlab(b, lang, lambda tut, n: os.path.join(HERE, 'img', f'{tut}-{n}.{lang}.png'))
             finally:

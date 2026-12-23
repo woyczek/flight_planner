@@ -24364,3 +24364,25 @@ def k2340(c):
     base = {'fr': 'Base · Mettre à jour (fr)', 'en': 'Base · Update (fr)', 'de': 'Basis · Aktualisieren (fr)', 'es': 'Base · Actualizar (fr)'}[c.lang]
     c.eq([norm(got['op']), got['opFr']], [norm(want[0]), 'Route (RAD, FRA) · Télécharger le RAD'], 'opName(running, t) says the verb in the language of the page (red before: the French verb of the table whatever the language); without `t` the French table, unchanged', what='opName')
     c.eq(norm(got['opZ']), norm(base), 'a job with zones keeps its zones after the words in the language of the page', what='opName zones')
+
+@case('K2348', 'The captures of the help tutorials (frame/help/tutorial/capture.py) launch their Chrome behind the network wall: the arguments of tests/v3/bench_browser.py (dead proxy, resolver that resolves only 127.0.0.1 and localhost), the fictitious GitLab host mapped to the loopback only for the « join » capture', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule="Sécurisation (31d29fc349) and the ergonomist, 23 Dec 2026: capture.py launched Chrome with `subprocess.Popen([chrome, '--headless=new', '--remote-debugging-port=…', …])`, without any wall; a CDP launch has no Playwright route, the proxy and the resolver ARE the wall; red before: no `wall_args` in capture.py")
+def k2348(c):
+    src = (ROOT / 'frame' / 'help' / 'tutorial' / 'capture.py').read_text(encoding='utf-8')
+    c.ok('wall_args' in src and '*wall_args(local)' in src, 'wall_args' in src, 'the Popen of Chrome takes the arguments of the wall', what='the wall in the launch')
+    c.eq(len(re.findall(r'subprocess\.Popen\(\[chrome', src)), 1, 'ONE launch of Chrome in the file, the one that takes the wall', what='one launch')
+    spec = importlib.util.spec_from_file_location('tut_capture_wall', ROOT / 'frame' / 'help' / 'tutorial' / 'capture.py')
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    BB = m.BB
+    plain = m.wall_args()
+    c.eq(plain, list(BB.WALL_ARGS), 'a normal capture: exactly the arguments of the wall (those WebRTC adds included, the day Essais adds it)', what='plain')
+    local = m.wall_args(('gitlab.example.test', 8782))
+    res = [a for a in local if a.startswith('--host-resolver-rules=')]
+    byp = [a for a in local if a.startswith('--proxy-bypass-list=')]
+    c.eq((len(res), len(byp)), (1, 1), 'one resolver rule and one bypass list, never two', what='one each')
+    c.ok(res[0] == '--host-resolver-rules=MAP gitlab.example.test 127.0.0.1:8782, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', res[0], 'the fictitious host goes to the loopback, everything else resolves nowhere', what='resolver')
+    c.ok(byp[0] == '--proxy-bypass-list=localhost;127.0.0.1;[::1];gitlab.example.test' and '--proxy-server=' + BB.PROXY in local, byp[0], 'the proxy stays the dead one; only the fictitious name is let through it', what='bypass')
+    c.ok([a for a in local if a not in res + byp] == [a for a in plain if not a.startswith(('--host-resolver-rules=', '--proxy-bypass-list='))], local, 'every other argument of the wall is kept', what='rest')
+    c.ok('--host-resolver-rules' not in ''.join(m.OFFLINE), m.OFFLINE, 'the OFFLINE list carries no resolver of its own: the wall is the only one', what='offline')
