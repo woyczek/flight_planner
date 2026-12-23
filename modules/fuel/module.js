@@ -2942,7 +2942,7 @@ function renderPlanBody() {
     </div>
   <div class="f-card"><h2>${esc(tt(TX.wxTitle))}</h2><div data-wx></div></div>
   <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>`)}
-  ${sec(3, `${fold({ cls: 'f-card', key: 'settings', open: !!S.ui.open?.settings, sumAttrs: { 'data-settingssum': true }, title: `${tt(TX.settings)} · ${S.settings.displayUnit || 'kg'}/h`, body: `
+  ${sec(3, `${fold({ cls: 'f-card', key: 'settings', open: !!S.ui.open?.settings, sumAttrs: { 'data-settingssum': true }, title: settingsTitle(), body: `
     <div class="f-grid fu-g3 fu-pairs">${fld('taxiMin', TX.taxiMin, S.settings.taxiMin, 'inputmode="numeric"')}${fld('reserveMin', TX.reserveMin, S.settings.reserveMin, 'inputmode="numeric"')}${fld('contPct', TX.contPct, S.settings.contingencyPct, 'inputmode="decimal"')}${fld('wxRadius', TX.wxRadius, S.settings.wxRadiusNm ?? 10, 'inputmode="numeric"')}
     </div>
     <p class="f-muted" style="margin:8px 0 4px">${esc(tt(TX.units))}</p>
@@ -3012,6 +3012,8 @@ function renderPlanBody() {
   // gauche » — le corps redessiné, après un choix ou un vol relu, laissait leur boîte vide)
   if (S.ralts) routeAltsDraw();
 }
+/** Le titre du pli « Réglages du devis » : l'unité de la bannière (fuelUnitOf, la même qu'elle écrit), « Réglages du devis · lb/h ». */
+const settingsTitle = () => `${tt(TX.settings)} · ${fuelUnitOf(S.C?.sheet?.unit)}/h`;
 /** Champ changé dans Devis : vol courant ou réglages mis à jour, route relue si elle change, résultats redessinés. */
 function onPlanInput(e) {
   const k = e.target.dataset?.k,
@@ -9219,6 +9221,7 @@ function refresh(now = false) {
       <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
+  $('[data-settingssum]')?.replaceChildren(settingsTitle()); // le titre des réglages suit l'unité de la barre
   instDraw();
   // détail du devis (replié)
   const det = $('[data-details]');

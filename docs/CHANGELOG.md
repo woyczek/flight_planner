@@ -50,6 +50,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - First-start tutorial (the ergonomist, 23 Dec 2026; case K2344): one press is one step — a double press on « Next » no longer skips « Your trigram », the engine of the cards lets one gesture act at a time for every button (Next, Back, Skip, Prepare a flight) and the card that has just come answers no press for 300 ms.
 - The launcher transport forgets the head it kept when a batch is refused 409 (data/ moved: another writer such as the company-site verb), so the sync pass reads the new head and sends once more with it instead of sending three times with the same stale parent (case K2784).
+- **Fuel: the title « Réglages du devis · … » follows the chosen unit** (lb/h beside a banner in lb/h; it said kg/h), written by the same function as the banner and redrawn with it (K2599).
 - **Fuel: the marks of the proposed routes (`figCmp`, `figMarks`) move out of `module.js` into `fig_marks.js`** (ceiling I65, no change of behaviour).
 - **Fuel, list of points: the first and the last point are the departure and the arrival** — no ↑ on the 2nd point or the arrival, no ↓ on the departure or the second-to-last, so an arrow no longer leaves the Departure field and the route in disagreement (K2599).
 - **Fuel: « Démarrer le vol » is off, with its reason, while the departure, the arrival or a route of two points is missing** (the Map's words « la route a moins de deux points »); `startFlight` refuses the same cases (K2599).
