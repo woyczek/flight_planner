@@ -118,8 +118,10 @@ en-têtes et les rôles ; le Relais tranche.
 
 ## 5. Décisions qui te reviennent
 
-- **D1 — le nom.** Je propose : l’appli s’appelle **Pilote** partout où un débutant lit ; « suite SO Group Virtual »
-  en signature ; « X-Plane Web Suite » disparaît des textes (il reste dans le nom de l’archive jusqu’à l’installeur).
+- **D1 — le nom.** Tranché en partie le 23/12 : l’éditeur est **ASR**, devise « Aviate, Source, Release » (posé sur le
+  site). Reste à trancher : l’appli s’appelle-t-elle **Pilote** partout où un débutant lit, et « X-Plane Web Suite »
+  et « SO Group Virtual » quittent-ils les textes du produit (README, LICENSE, nom de l’archive) ? Je le recommande :
+  SO Group Virtual est une compagnie qui utilise la suite, pas son nom.
 - **D2 — le téléphone seul.** Soit il ne montre que ce qui est livré (aérodromes, fiches d’exemple, devis en ligne
   droite, compte rendu, carnet) et dit clairement « reliez votre ordinateur pour le reste » ; soit on lui donne les
   données d’un pays. Je recommande le premier : le second demande de redistribuer des données de tiers, ce que nous
@@ -129,7 +131,23 @@ en-têtes et les rôles ; le Relais tranche.
   site.
 - **D4 — l’ordre.** Je recommande A, puis B, puis C1 à C4, puis D1 et D2 ; D3 à D5 seulement après une mesure de D1.
 
-## 6. Ce que cette note ne couvre pas
+## 6. Le site de présentation
+
+- **Où.** `docs/site/` : la page d’accueil (`index.fr.html`), son texte (`plaquette.fr.md`), le constructeur
+  (`build.py`). Les tutoriels restent dans `docs/tutorial/`, leur seule source ; le site les refait.
+- **Publié comment.** Sous `/site/` du site GitHub Pages de la suite, par une étape ajoutée à `pages.yml`. Pas par une
+  action de déploiement à part : un dépôt n’a qu’un site Pages et chaque déploiement le remplace en entier, l’appli
+  publiée disparaîtrait. `site.yml` (neuve) construit et contrôle sur toute branche, sans déployer.
+- **Quand.** Quand `docs/site/` arrive sur `v3` : `pages.yml` ne construit que `develop` et `v3`. Sur cette branche,
+  rien n’est publié. `pages.yml` est dit « identique sur develop et sur v3 » : l’étape est écrite pour ne rien faire
+  tant que `v3` n’a pas le dossier, la même copie va donc sur les deux.
+- **À trancher (D5).** La racine du site renvoie aujourd’hui à l’appli (SOG-0278, ta décision du 13/11, tenue par un cas statique). Pour un visiteur qui découvre, la
+  racine devrait être la présentation, avec « Essayer dans le navigateur » vers l’appli. Non fait : cela déplace ce
+  que voient ceux qui ont l’adresse de la racine en favori ; les adresses `/v3/frame/` ne bougent pas.
+- **Deux défauts des pages livrées**, contournés par le constructeur et laissés à leur propriétaire : B0, et les pages
+  allemande et espagnole de « Mettre à jour » qui citent `installation.de.html` et `installation.es.html`, absentes.
+
+## 7. Ce que cette note ne couvre pas
 
 - Aucune mesure de durée : personne n’a chronométré l’installation.
 - Captures prises sur un lanceur au réseau coupé : la lecture de l’état du travail est retenue par le script de capture
@@ -138,3 +156,6 @@ en-têtes et les rôles ; le Relais tranche.
   le fond de carte et la météo (Open-Meteo), comme elle le fait chez tout utilisateur.
 - Les comptes par pays (EAD, openAIP, BASULM) n’ont pas été recomptés ici ; ils sont hors du premier résultat.
 - Rien n’a été essayé sur un vrai téléphone ni sur macOS ou Linux.
+- Les deux actions GitHub n’ont jamais tourné : écrites et relues, le constructeur joué sur ce poste seulement. Le
+  lien « Essayer dans le navigateur » vise `/v3/frame/` du site publié, que je n’ai pas ouvert (aucune requête sans
+  ton mot).

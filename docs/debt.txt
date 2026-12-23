@@ -374,5 +374,5 @@ documentation | docs/technique/EAIP_POLAND_HTML_REUSE.md | new | Readers: docume
 documentation | frame/aerodb/base_absent.js | changed | Aide de Carburant, de Données, de Maintenance et du pilote (16 fichiers, 4 langues) : la phrase de la version en ligne n'est plus « pour regarder » ; elle dit « le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur »
 tutorial | docs/tutorial/installation.fr.md | changed | Étapes 9, 10 et 16 : rien à construire ni à lancer, le terrain habituel prépare son pays seul (fr et en écrits ; de, es à reprendre) | 
 tutorial | docs/tutorial/premiers_pas.fr.md | new | Tutoriel « Premiers pas » : du premier démarrage au premier devis (français seul ; en, de, es à écrire) | 
-documentation | docs/plaquette/plaquette.fr.md | new | Plaquette de présentation pour un site web, Markdown et page HTML autonome (français seul) | 
+documentation | docs/site/plaquette.fr.md | new | Site de présentation (docs/site/) : plaquette en Markdown et page d’accueil, en français seul | 
 documentation | docs/technique/PARCOURS_NOUVEL_UTILISATEUR.md | new | Note de cadrage du parcours du nouvel utilisateur, écrite en français (à traduire en anglais si elle reste) | 

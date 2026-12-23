@@ -1,0 +1,38 @@
+# Site de présentation de Pilote (éditeur : ASR) : construction et contrôle, SANS déploiement.
+# Un dépôt n'a qu'un site Pages et chaque déploiement le remplace en entier : le site de présentation est publié sous
+# /site/ par .github/workflows/pages.yml (push de develop ou de v3), jamais d'ici. Cette action construit le site avec
+# docs/site/build.py à chaque poussée qui touche ses sources, sur toute branche, l'arrête sur un défaut (lien ou image
+# sans fichier, pointeur Git LFS, caractère de contrôle dans une page) et le dépose en artefact « site-presentation »
+# (un zip à ouvrir sur son poste : index.html), pour le relire avant qu'il n'arrive sur v3.
+name: Site de présentation (contrôle)
+on:
+  push:
+    paths:
+      - 'docs/site/**'
+      - 'docs/tutorial/**'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'docs/site/**'
+      - 'docs/tutorial/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Construire et contrôler le site
+        run: python docs/site/build.py _site/site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-presentation
+          path: _site/site
+          if-no-files-found: error

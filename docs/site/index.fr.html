@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pilote — préparez, volez, racontez</title>
+<meta name="author" content="ASR">
 <meta name="description" content="Pilote : carburant, carte, météo, compte rendu et carnet de vol pour la simulation, sur téléphone et sur ordinateur, sans compte.">
-<!-- Plaquette de présentation. Le texte suit plaquette.fr.md (même dossier) : une phrase changée ici se change là-bas.
+<!-- Page d’accueil du site de présentation (docs/site/build.py la publie sous /site/). Le texte suit plaquette.fr.md (même dossier) : une phrase changée ici se change là-bas.
      Page autonome : aucun script, aucune police ni feuille de style lue ailleurs ; les images sont celles du tutoriel « Premiers pas ». -->
 <style>
   :root {
@@ -68,6 +69,8 @@
   td:first-child { font-weight: 600; white-space: nowrap; }
 
   footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--soft); font-size: 14px; }
+  footer p { margin: 0 0 6px; }
+  footer .asr { color: var(--text); font-size: 16px; letter-spacing: .04em; }
 
   @media (max-width: 860px) {
     .hero, .two { grid-template-columns: 1fr; }
@@ -81,7 +84,7 @@
 <div class="wrap">
 
 <header class="top">
-  <div class="brand">Pilote<small>suite SO Group Virtual</small></div>
+  <div class="brand">Pilote<small>par ASR · <span lang="en">Aviate, Source, Release</span></small></div>
   <nav class="top">
     <a href="#premier">Premier devis</a>
     <a href="#outils">Les outils</a>
@@ -100,6 +103,7 @@
     <div class="cta">
       <a class="btn main" href="../tutorial/installation.fr.html">Installer</a>
       <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
+      <a class="btn" href="../../frame/">Essayer dans le navigateur</a>
     </div>
     <ul class="facts">
       <li>Aucun compte à ouvrir</li>
@@ -184,8 +188,9 @@
 </section>
 
 <footer>
-  Pilote, suite SO Group Virtual. Code sous licence MPL 2.0 ; documentation et images sous CC BY-SA 4.0.
-  Projet : <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. Français, anglais, allemand, espagnol.
+  <p class="asr"><b>ASR</b> — <span lang="en">Aviate, Source, Release</span></p>
+  <p>Pilote est édité par ASR. Code sous licence MPL 2.0 ; documentation et images sous CC BY-SA 4.0.
+  Projet : <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. Français, anglais, allemand, espagnol.</p>
 </footer>
 
 </div>

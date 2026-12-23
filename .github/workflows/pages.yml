@@ -9,6 +9,8 @@
 # quota) ; la publication d'avant est reprise tant qu'elle vient du dernier run ; aucun appareil ne demande rien hors de
 # la grille de son vol ; ne fait jamais échouer le déploiement. Toutes les 6 h en plus des poussées (runs de GFS 00, 06, 12, 18 Z, disponibles 4 h après environ ;
 # GitHub ne lance les tâches planifiées que depuis la branche par défaut).
+# Site de présentation de Pilote (éditeur : ASR) : /site/ , écrit par docs/site/build.py de v3 dans ce même déploiement — jamais
+# par une autre action de déploiement, qui remplacerait le site entier (contrôle seul : .github/workflows/site.yml).
 # Réglage à faire une fois : Settings › Pages › Source : « GitHub Actions » ; Settings › Environments › github-pages :
 # branches autorisées : develop et v3.
 name: Pages (appli)
@@ -50,6 +52,11 @@ jobs:
           python v3/tools/build_pages.py _site/v3
       - name: Racine du site → l'appli V3 (SOG-0278)
         run: python v3/tools/build_pages.py --root-only _site --start v3/frame/
+      - name: Site de présentation (/site/)
+        # docs/site/build.py de v3 : la plaquette et les tutoriels, refaits depuis leurs sources, puis contrôlés (liens,
+        # images, caractères) ; absent tant que v3 n'a pas le dossier docs/site/ : l'étape ne fait alors rien.
+        run: |
+          if [ -f v3/docs/site/build.py ]; then python v3/docs/site/build.py _site/site; fi
       - name: Synoptique monde (Atmosphère, V3)
         continue-on-error: true
         run: |
