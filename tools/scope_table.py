@@ -449,7 +449,7 @@ def markdown(table):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Le périmètre des cartes par État (SOG-0754) : table générée, lecture seule.')
-    ap.add_argument('--data', default=os.environ.get('SOG_DATA', os.path.join(os.path.dirname(HERE), 'data')), help='dossier des données (lecture seule)')
+    ap.add_argument('--data', default=data_root.default(os.path.dirname(HERE)), help='dossier des données (lecture seule)')
     ap.add_argument('--format', choices=('md', 'json'), default='md')
     ap.add_argument('--out', default=None, help='le fichier à écrire (par défaut : la sortie standard)')
     a = ap.parse_args(argv)

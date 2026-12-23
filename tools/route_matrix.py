@@ -25,6 +25,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import data_root      # O4 : l'UNE fonction qui dit où est le dossier des données (B7)
 from route_engine import geo      # SOG-0468 (3) : la formule du grand cercle, une fois
 
 EUROPE = ['EIDW', 'EGLL', 'LFPG', 'EHAM', 'EDDF', 'LEMD']
@@ -410,7 +411,7 @@ def summary(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--data', default=os.environ.get('SOG_DATA', os.path.join(os.path.dirname(HERE), 'data')), help='dossier des données (lecture seule)')
+    ap.add_argument('--data', default=data_root.default(os.path.dirname(HERE)), help='dossier des données (lecture seule)')
     ap.add_argument('--out', default=None, help='dossier de sortie (défaut : <data>/local/route_matrix)')
     ap.add_argument('--limit', type=int, default=0, help='seulement les N premières demandes (essai)')
     ap.add_argument('--live', action='store_true', help='lit les fichiers NAT VIVANTS du dossier (défaut : une copie prise au début de la passe)')

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse, collections, datetime as dt, fnmatch, functools, heapq, json, math, re
 from pathlib import Path
+import data_root     # O4 : tools/data_root.py (B7), l'UNE fonction qui dit où est le dossier des données
 from . import flight_profile                                  # SOG-0081 : imports relatifs (le moteur est le paquet tools/route_engine), seul changement avec les chemins ci-dessous
 from . import fra as fra_module
 from . import import_books      # troisième audit de Sécurisation (23/12/2026, n° 7) : l'UNE lecture bornée du livre RAD compilé (read_books)
@@ -22,7 +23,7 @@ from . import space_dct;from . import official as official_net      # SOG-0513 l
 from .designation import single_names      # SOG-0735 (d) : UNE désignation par mot de la route écrite (fonctions pures)
 
 HERE = Path(__file__).resolve().parent
-DATA_DIR = None   # SOG-0081 : dossier des données (sia/base, proc) posé par le travail du lanceur ; None : <root>/data, comme RouteSim 2
+DATA_DIR = None   # SOG-0081 : dossier des données (sia/base, proc) posé par le travail du lanceur ; None : data_root.default(root), comme RouteSim 2
 SEARCH_CAP_S = 120.0   # SOG-0524 : le GARDE-FOU d'UNE recherche (A*), en secondes : large, il ne décide plus de rien — un calcul qui le dépasse est « interrompu » (le poste est trop lent), jamais « impossible » ; les budgets se comptent en ÉTATS (STATE_CEIL, `max_states`)
 RECOVERY_WORK = 60_000_000      # SOG-0571 : le budget de TRAVAIL de chaque recherche des propositions de repli (arêtes parcourues + étiquettes comparées, voir `_search`) : environ 10 s sur le poste mesuré (5,6 millions d'unités par seconde) ; EGGW → KJFK au FL530 y passait 111 s pour 16 000 états, le plafond d'ÉTATS ne coupait rien (617 millions d'unités)
 STATE_CEIL = None   # SOG-0524 : le plafond ABSOLU du compteur d'états du Nav (`states_total`) de la phase en cours (route de tête, alternatives, propositions), posé par plan.plan() ; None : seule la borne propre de chaque recherche (100 000 états). Déterministe : la même demande rend la même réponse quelle que soit la charge du poste
@@ -218,7 +219,7 @@ class RoutingGraph(dict):
 class Nav:
     def __init__(self,root,date):
         self.root=Path(root); self.date=date; self.nodes={}; self.ids=collections.defaultdict(list)
-        self.data_dir=Path(DATA_DIR) if DATA_DIR else self.root/'data'   # SOG-0081 : DATA_DIR
+        self.data_dir=Path(DATA_DIR) if DATA_DIR else Path(data_root.default(self.root))   # SOG-0081 : DATA_DIR ; O4 : le défaut vient de la fonction unique
         self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.skipped_segments=0; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
         base=self.data_dir/'sia/base'   # SOG-0081 : data_dir
         if not base.is_dir(): raise NoBase()

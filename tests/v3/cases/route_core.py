@@ -4728,3 +4728,52 @@ console.log(JSON.stringify(out));
          'every text is [fr, en, de, es]; the reasons are the closed codes of the verb that have a sentence; the states are those of the plan', what='four languages')
     src = (ROOT / 'modules' / 'data' / 'engine.js').read_text(encoding='utf-8')
     c.eq([re.findall(r'\binnerHTML\b', src), 'isTrusted' in src or 'trusted' in src], [[], True], 'engine.js writes no innerHTML', what='no innerHTML')
+
+
+@case('K2527', 'O4, one resolver of the data folder in the route side (tools/data_root.py, B7): no file of tools/route_engine, no route_matrix.py and no scope_table.py composes `<root>/data` itself '
+      'or reads an environment variable that names the folder of the data (SOG_DATA): the default folder of the engine and of the matrix is asked to data_root.default', 'K',
+      static=True, tags=('route-core',), rule='The ergonomist, O4: one function says where the folder of the data is; a second default (an environment variable) is a second way to read the data of the user')
+def k2527(c):
+    import re
+    tools = ROOT / 'tools'
+    left = []
+    for p in sorted((tools / 'route_engine').glob('*.py')) + [tools / 'route_matrix.py', tools / 'scope_table.py']:
+        for n, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+            code = line.split('#')[0]
+            if re.search(r"(root|ROOT)\s*/\s*['\"]data['\"]|join\([^)]*['\"]data['\"]\)|SOG_DATA", code):
+                left.append(f'{p.relative_to(ROOT).as_posix()}:{n}')
+    c.eq(left, [], 'no second default of the data folder in the route side (the lines that still compose it are listed)', what='composers')
+    c.ok('data_root.default(' in (tools / 'route_engine' / 'engine.py').read_text(encoding='utf-8'), 'engine', 'the engine asks data_root.default')
+
+
+@case('K2528', 'O4, the route engine reads the folder it is given: with engine.DATA_DIR set (what the launcher gives from its --data) Nav reads THAT folder and never `<root>/data` '
+      'of the same root; with none given its default is data_root.default(root)', 'K', static=True, tags=('route-core',),
+      rule='The ergonomist, O4: a launcher started with --data never makes the route engine read <suite>/data')
+def k2528(c):
+    import datetime
+    import tempfile
+    engine, _ = _engine()
+    import data_root
+    saved = engine.DATA_DIR
+
+    def looked_at(root):
+        """Which folder Nav looked at: NoBase = the folder has no sia/base; NoAirways = it has one (empty), the read went on."""
+        try:
+            engine.Nav(root, datetime.date(2026, 6, 10))
+        except engine.NoBase:
+            return 'no base'
+        except engine.NoAirways:
+            return 'a base'
+        return 'a Nav'
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            root, other = os.path.join(td, 'suite'), os.path.join(td, 'copy')
+            os.makedirs(os.path.join(root, 'data', 'sia', 'base'))      # the data of the suite HAS a base; the folder given has none
+            os.makedirs(other)
+            engine.DATA_DIR = other
+            c.eq(looked_at(root), 'no base', 'a folder given is the folder read: the base of <root>/data is not looked at', what='given')
+            engine.DATA_DIR = None
+            c.eq(looked_at(root), 'a base', 'none given: the default of the one function, <root>/data', what='default')
+            c.eq(data_root.default(root), os.path.join(root, 'data'), 'and that is data_root.default', what='one function')
+    finally:
+        engine.DATA_DIR = saved
