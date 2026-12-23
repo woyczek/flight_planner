@@ -108,6 +108,7 @@ import {
   xpStrip,
   xpRestore
 } from './xp_keep.js'; // SOG-0375 : une position lue dans X-Plane jamais écrite avec le vol (extrait de module.js, I65)
+import * as FSH from './flight_sheet.js'; // K2862 : la fiche du vol prise au registre (celle d'exemple pour un vol d'exemple)
 import * as EXL from './example_line.js'; // K2794 : la ligne du vol d'exemple de « Voir la démo »
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
 import * as PL from './plan_lines.js'; // SOG-0924 (temps 1) : les lignes typées des groupes de l'écran Devis
@@ -2031,6 +2032,19 @@ async function readSheets() {
   S.sheets = list;
   S.coTypes = co;
   S.coFleet = fleet; // § 10.38 : la flotte de la compagnie courante (choix de l'appareil, vue Fiches)
+  flightSheet();
+}
+/** K2862 : la fiche du vol prise au registre d'AeroDB (flight_sheet.js) à l'adoption du vol ; lue, le devis est refait et le vol réécrit. */
+async function flightSheet() {
+  const s = S,
+    got = await FSH.read(S.A, S.flight, S.fsheet);
+  if (!got || gone(s)) return;
+  S.fsheet = got;
+  if (S.flightPending || S.refsPending) return; // le montage pas fini : son dessin prend la fiche
+  S.C = compute();
+  S.flight.profile = profileOf(S.C);
+  refresh();
+  saveFlight();
 }
 /** Écrit le vol courant (après un temps calme) : relu juste avant, seuls les champs de fuel remplacés (et dans progress
  *  ses seules clés : progress.actual appartient au cadre), le reste gardé tel qu'il est (frame/lib/current_flight.js). */
@@ -2337,7 +2351,7 @@ function normProcedures(f) {
 function currentSheet() {
   // SOG-0873 : la fiche du type quand le vol n'en nomme pas (choisi avant qu'elle existe) ; la longueur de piste mini et son origine d'aerodb
   const a = S.flight.aircraft || {},
-    raw = S.sheets.find(p => p.id === a.sheetId) || NL.sheetOfType(S.sheets, a.type, S.A);
+    raw = FSH.keptFor(S.fsheet, S.flight) || S.sheets.find(p => p.id === a.sheetId) || NL.sheetOfType(S.sheets, a.type, S.A);
   return NL.withRunway(S.A, a.type, raw ? window.FuelModel.normalizeSheet(structuredClone(raw)) : a.type ? window.FuelModel.normalizeSheet({
     id: `TYPE_${a.type}`,
     icao: a.type,
@@ -8063,6 +8077,7 @@ function renderSummary(C) {
  *  Que l'écran soit Devis ou Fiches. */
 function adoptForeignFlight() {
   const r = S.flight.route ||= emptyFlight().route;
+  flightSheet(); // K2862
   markEnds();
   mChipDraw(); // SOG-0251 : la mission quittée ailleurs (la croix de la Carte) : la puce part aussitôt, sans changer d'écran
   routeDerived(r);
@@ -9966,6 +9981,7 @@ function flightReady() {
 }
 /** Vol modifié ailleurs pendant l'absence de fuel : repris (devis refait) ; sinon la route relue. */
 function resumeFlight() {
+  flightSheet(); // K2862
   if (S.flight.by && S.flight.by !== 'fuel') adoptForeignFlight();
   else if (S.flight.route?.text || S.flight.route?.dep) S.flight.route.manual || resolveRoute(true,
     0); // SOG-0874 : au montage, sans attendre

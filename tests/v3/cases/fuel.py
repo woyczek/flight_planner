@@ -18980,3 +18980,43 @@ def k2794(c):
     cf_doc(c, lambda d: d.get('example') is False and not (d.get('route') or {}).get('dep'), '« Nouveau vol »: example false written')
     c.until("() => { const b = document.querySelector('[data-module=fuel] [data-exline]'); return !b || b.hidden }", timeout=5000, what='the line is gone')
     c.check_errors()
+
+
+# the pilot's own C172 sheet, invented, with figures far from the shipped example's (25.9 kg/h at 115 kt): 60 kg/h at 115 kt
+_K2862_OWN = {'id': 'XT72', 'name': 'Mon C172 inventé', 'icao': 'C172', 'unit': 'kg', 'usableFuel': 150,
+              'cruise': {'tasKt': 115, 'fuelFlowPerHour': 60, 'refAltFt': 4000, 'ceilingFt': 14000}}
+
+
+def k2862_trip(c):
+    t = k8_tiles(c)
+    return k8_num(t[0]) if t else None
+
+
+@case('K2862', 'Fuel, the example flight of « Voir la démo » takes the shipped example sheet (C172-EXEMPLE) even when the pilot has his own C172 sheet with other figures: the quote is '
+      'the example\'s and « exemple » is said under the aircraft; the aircraft chosen again by the pilot (his sheet): the quote takes his sheet', 'K', tags=('fuel',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist (23 Dec 2026): the demo ALWAYS takes the example sheet, the pilot\'s never mixes in; one place decides, the registry of AeroDB '
+           '(sheets.get(id, { example })); expected by hand: 62 NM at 115 kt is about 0:33, so a trip of about 14 kg at 25.9 kg/h and about 32 kg at 60 kg/h')
+def k2862(c):
+    docs = [['aircraft/sheets/XT72.json', _K2862_OWN, 'document'],
+            ['pilot/ABC/current_flight.json', dict(k10_example(), aircraft={'type': 'C172', 'sheetId': 'C172-EXEMPLE'}, by='demo',
+                                                   updated_at=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')), 'document']]
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    c.wait(1500)
+    trip = k2862_trip(c)
+    c.ok(trip is not None and 8 <= trip <= 22, k8_tiles(c), 'the trip is the example sheet\'s, about 14 kg at 25.9 kg/h (red before: about 32 kg, the pilot\'s 60 kg/h)')
+    line = norm(c.text(f'{FUEL} [data-acline]') or '')
+    c.ok('exemple' in line, line, '« exemple » is said under the aircraft')
+    # the pilot chooses his aircraft again: his sheet, the ordinary rule
+    c.page.locator(f'{FUEL} input[data-k="ac"]').click()
+    c.page.fill(f'{FUEL} input[data-k="ac"]', '')     # the field shows the aircraft retained: emptied, then typed
+    c.page.keyboard.type('C172')
+    c.until("!!document.querySelector('[data-module=fuel] [data-acsug] [data-ac=\"sheet:XT72\"]')", what='the aircraft field offers his sheet XT72')
+    c.tap(f'{FUEL} [data-acsug] [data-ac="sheet:XT72"]')
+    c.until("() => { const b = document.querySelector('[data-module=fuel] .fu-result .f-tiles b'); const m = /\\d+/.exec(b?.textContent || ''); return !!m && +m[0] > 24 }",
+            timeout=15000, what='the quote takes his sheet: a trip of about 32 kg')
+    trip2 = k2862_trip(c)
+    c.ok(trip2 is not None and 25 <= trip2 <= 45, k8_tiles(c), 'his sheet: about 32 kg at 60 kg/h')
+    cf_doc(c, lambda d: d.get('example') is False and (d.get('aircraft') or {}).get('sheetId') == 'XT72', 'and the flight is his now: his sheet, example false written')
+    c.check_errors()
