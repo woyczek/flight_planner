@@ -26,7 +26,8 @@ Nothing generated is versioned: `node_modules/`, `www/`, `android/` and `ios/` (
 
 - `.github/workflows/android.yml` ("Android (appli)"): a debug APK, artifact `sog-pilote-android-debug-apk`.
 - `.github/workflows/ios.yml` ("iOS (appli)"): an unsigned simulator build, artifact `sog-pilote-ios-simulator`. The
-  workflow reads no secret and sends nothing to TestFlight; a signed build is a later step of its own.
+  workflow reads no secret and sends nothing to TestFlight; a signed build is a later step of its own. A macOS job
+  that no runner takes within 15 minutes is cancelled by GitHub (capacity): start it again (`BUILD_FARM.md`, section 4).
 
 ## Building locally
 
