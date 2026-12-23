@@ -6235,7 +6235,7 @@ def k93(c):
     rep = C.report(names)
     c.eq((rep['nats']['cycle'], C.cycled(names[1]), C.cycled(names[2]), C.cycled('zones/gb/EG_AIP_DS_FULL_20261126.xml')), ('2026-10-01', None, None, ('nats', '2026-11-26')),
          'only the AIP file dates NATS: the UAS file of 2026-11-26 and the obstacles file do not (the AIP of 2026-11-26 would)', what='nats dates')
-    c.eq((sorted(C.used_sources(rep, [])), sorted(C.used_sources(rep, ['nats'])), sorted(C.used_sources(rep, ['enaire']))), (['sia'], ['nats', 'sia'], ['enaire', 'sia']),
+    c.eq((sorted(C.used_sources(rep, [])), sorted(C.used_sources(rep, ['nats'])), sorted(C.used_sources(rep, ['enaire']))), (['sia', 'sia_eaip_html'], ['nats', 'sia', 'sia_eaip_html'], ['enaire', 'sia', 'sia_eaip_html']),
          'used_sources: the SIA always, NATS, ENAIRE and AirNav only when declared', what='used')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data, fake = _d5_scene(td)
@@ -27070,7 +27070,7 @@ def k732(c):
         path_in_table = td in text or '.json' in text or '\\\\' in text or 'secret' in text
         trapped = (by['xx']['airways']['cycle'], [s['prefixes'] for s in table['states'] if s['zone'] == 'xx'], [s['cycle'] for s in table['states'] if s['zone'] == 'xx'])
     c.eq((table == again, written == table, before == after), (True, True, True), 'replayable (the same files give the same table, and the table written by `--out` is it) and read-only (no file created or changed under the data)', what='replay')
-    c.eq(by['fr']['airways'], {'state': 'read', 'held': 25, 'sense': 0, 'cycle': '2026-11-26', 'sources': ['sia'], 'fallback': '', 'gesture': 'none'}, 'France: 25 airways at the cycle in force, the official source named, nothing to do', what='fr airways')
+    c.eq(by['fr']['airways'], {'state': 'read', 'held': 25, 'sense': 0, 'cycle': '2026-11-26', 'sources': ['sia', 'sia_eaip_html'], 'fallback': '', 'gesture': 'none'}, 'France: 25 airways at the cycle in force, the official source named, nothing to do', what='fr airways')
     c.eq(by['es']['airways']['gesture'], 'rebuild', 'Spain: 25 airways but read at a cycle older than the one in force (2026-10-29): rebuild the zone', what='es rebuild')
     c.eq((by['ie']['airways']['state'], by['ie']['airways']['held'], by['ie']['airways']['fallback'], by['ie']['airways']['gesture']), ('partial', 5, 'xplane', 'tick-personal'), 'Ireland: 5 segments (fewer than 20) are read in part, the X-Plane fallback of the workstation is said, the official source asks the box of personal use', what='ie airways')
     c.eq((by['be']['airways']['state'], by['be']['airways']['gesture'], by['it']['airways']['state'], by['it']['airways']['gesture']), ('reader-idle', 'tick-personal', 'reader-idle', 'tick-personal'),
@@ -28128,7 +28128,7 @@ def k744(c):
     finally:
         O.FACTS = kept
     c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('hu', 108), O.is_official('nl', 19), O.is_official('nl', 20), O.declared('it'), O.declared('nl'), O.declared('fr')),
-         (False, True, False, True, True, False, False, False, True, ['enav'], ['lvnl'], ['sia']),
+         (False, True, False, True, True, False, False, False, True, ['enav'], ['lvnl'], ['sia', 'sia_eaip_html']),
          'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and Hungary have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from 20 legs read by kinds, like the others', what='real tables')
     c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
          (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
@@ -28568,7 +28568,7 @@ def k762(c):
     p = sources.load()['sia']
     c.eq((p['folder'], p['caseless'], p['files'], p['dating'], p['intake'], p['reader'], p['licence'], A.CYCLED['sia'], BS.SOURCE_FACTS['sia'], BS.HANDS['sia'], BS.EXTRA['fr']),
          ('root', True, {'aixm': 'AIXM4.5_all_FR_OM_{effective:iso}.xml', 'xml_sia': 'XML_SIA_{effective:iso}.xml', 'derive': 'sia-airspaces-{effective:iso}.xml'}, ['aixm', 'xml_sia', 'derive'], ['deposit-package'], 'sia', '', 'fr',
-          ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')), 'only', ('sia', 'dircam', 'enr51')),
+          ('primary', 'airac', ('airspace', 'aerodromes', 'navaids', 'points', 'vfr_points', 'airways', 'obstacles')), 'only', ('sia', 'sia_eaip_html', 'dircam', 'enr51')),
          'the profile of the SIA and the tables that it derives (the zone, the three facts, the hand, the order of the sources of France)', what='profile')
     base = json.loads((ROOT / 'frame' / 'aerodb' / 'sources' / 'sia.json').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory() as td:

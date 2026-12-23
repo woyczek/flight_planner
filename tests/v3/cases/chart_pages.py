@@ -4173,7 +4173,8 @@ def k1733(c):
     c.eq(r['force'], [[url('26_NOV_2026', 'VACH/AD/AD-3.LF001'), '2026-11-26'], [url('26_NOV_2026', 'VAC/AD/AD-2.LFZK'), '2026-11-26'], None, None],
          'an older cycle gives the link of the one in force, in its own folder; a chart already in force, or a code outside the SIA: nothing to replace', what='in force')
     adb = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    c.ok("(/^VACH?$/.test(proc?.kind) && (await vacOnDisk(proc.icao, proc.kind)))" in adb and "proc?.kind === 'VACH' || !window.AeroCatalogue" in adb
+    find = (ROOT / 'frame' / 'aerodb' / 'chart_find.js').read_text(encoding='utf-8')  # the search of an address moved out of aerodb.js (I65): the VACH is set aside there, then read from this workstation in chartUrl
+    c.ok("(/^VACH?$/.test(proc?.kind) && (await vacOnDisk(proc.icao, proc.kind)))" in adb and "proc?.kind === 'VACH' || !window.AeroCatalogue" in find
          and "vacOf(r, icao, kind)" in adb, adb[adb.find('async chartUrl'):][:300], 'AeroDB.chartUrl reads the VACH of this workstation, never a file of the base', what='wiring')
 
 

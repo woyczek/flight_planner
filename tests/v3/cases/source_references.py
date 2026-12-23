@@ -171,7 +171,7 @@ def _section(name):
 
 
 # the documents that the profiles read and that the atlas of the user has NOT retained (the State has no document of that section in the table): named here, so that a new one is RED until the atlas has it
-UNRETAINED = []
+UNRETAINED = [('sia_eaip_html', 'ENR 3.2')]  # the HTML routes of France (the eAIP, 22-23 Dec 2026): its ENR 3.2 member is a page of the eAIP, not a document of the atlas
 
 
 @case('K789', 'Source references, SOG-0746 lot F (3): the atlas is the reference — the name of a document of a card (`steps.files`) and of a member of a profile that is a document of the ENR 3.1, 3.2, 3.3 or 4.4 of a State of the table must be a document of that State in the table, otherwise RED; the documents that the atlas has not retained (a State with no document of that section) are named in the case, so that a new one is red until the atlas has it; the address of a card of Finland, Latvia or Norway is on a host of the atlas',
