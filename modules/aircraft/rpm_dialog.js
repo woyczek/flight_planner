@@ -10,9 +10,10 @@ const esc = globalThis.FrameEsc;
 
 /**
  * La règle d'une plage de débit (l'ergonome, 23 déc. 2026 : les bornes font la fourchette du devis de Fuel, une plage incohérente le
- * fausse) : min ≤ nominal ≤ max, chaque borne comparée au nominal quand les deux sont données (null : non donnée).
- * flowFaults({ min, nom, max }) → [{ k, why }] : le champ en faute (fuelFlowMin, fuelFlowMax) et 'above' (un min au-dessus du nominal)
- * ou 'below' (un max au-dessous) ; [] : la plage tient.
+ * fausse) : min ≤ nominal ≤ max, chaque borne comparée au nominal quand les deux sont données (null : non donnée) ; et au moins un des
+ * trois débits (l'ergonome, 23 déc. 2026, K2856 : une borne seule, « min » seul comme dans la fiche S210, est un débit ; le nominal
+ * n'est pas exigé). flowFaults({ min, nom, max }) → [{ k, why }] : le champ en faute (fuelFlowMin, fuelFlowMax, fuelFlowPerHour) et
+ * 'above' (un min au-dessus du nominal), 'below' (un max au-dessous) ou 'empty' (aucun débit, « Débit » à remplir) ; [] : la ligne tient.
  */
 export function flowFaults({
   min,
@@ -20,6 +21,10 @@ export function flowFaults({
   max
 }) {
   const out = [];
+  if (nom === null && min === null && max === null) out.push({
+    k: 'fuelFlowPerHour',
+    why: 'empty'
+  });
   if (nom !== null && min !== null && min > nom) out.push({
     k: 'fuelFlowMin',
     why: 'above'

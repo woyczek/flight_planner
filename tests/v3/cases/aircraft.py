@@ -1893,23 +1893,27 @@ XRPM = dict(EC25, id='XRPM', name='XRPM', icao='XRPM', unit='kg', cruise={'tasKt
 XRPM.pop('_fields', None)
 # one curve only, at 6000 ft
 XONE = dict(XRPM, id='XONE', name='XONE', icao='XONE', rpmFuelCurve=[{'rpm': 2200, 'altFt': 6000, 'fuelFlowPerHour': 33}, {'rpm': 2500, 'altFt': 6000, 'fuelFlowPerHour': 41}])
+# rows without nominal, as the user types them (the S210 sheet: « min » alone): min alone, min and max, max alone, and a nominal
+XNOM = dict(XRPM, id='XNOM', name='XNOM', icao='XNOM', rpmFuelCurve=[{'rpm': 2200, 'altFt': 4000, 'fuelFlowMin': 30, 'tasKt': 135},
+            {'rpm': 2400, 'altFt': 4000, 'fuelFlowMin': 38, 'fuelFlowMax': 42, 'tasKt': 142}, {'rpm': 2600, 'altFt': 4000, 'fuelFlowMax': 52, 'tasKt': 150},
+            {'rpm': 2800, 'altFt': 4000, 'fuelFlowPerHour': 55}])
 
 
 def _rpm_card(c):
     return (f"[...document.querySelectorAll('{M} {SHEETS} details.f-card')].find(d => d.querySelector('details.ac-rpmgroup, .f-table'))")
 
 
-def _open_xrpm(c, width=None):
+def _open_xrpm(c, width=None, sheet='XRPM'):
     """The Maintenance application, the editor of the invented sheet XRPM (two curves: 4000 ft and 8000 ft, three rows each)."""
     if width:
         c.page.set_viewport_size({'width': width, 'height': 844})
     no_examples(c)
-    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, XRPM, XONE)]
+    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, XRPM, XONE, XNOM)]
     c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + docs + [TYPES, ['cache/aircraft/ui.json', {'view': 'sheets'}, 'cache']],
            wait=False, app='maintenance')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list')
     help_placed(c)
-    edit_sheet(c, 'XRPM')
+    edit_sheet(c, sheet)
     clear_notes(c)
 
 
@@ -2373,3 +2377,86 @@ def k2882(c):
                perf: FlightPerfModel.mapAt(two, 4000).map(r => r.fuelFlowPerHour) } })()""")
     c.eq(got, {'model': [40, 50], 'levels': [40, 50], 'perf': [40, 50]},
          '38–42 without nominal: 40 by the three paths; « max 50 » alone: 50', what='flow of a row without nominal')
+
+
+_ROWS_NOM = f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"
+
+
+@case('K2890', 'Sheets on a phone: a row without nominal flow says what it is, by the existing forms — « (min 30) », « (38–42) », « (max 52) », never a bare '
+      'number read as a nominal — in the read table and in the review; a row typed without any flow is refused (« Débit » marked « à remplir »)',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026), after reading the source of the S210 sheet (rows « min » alone, typed by the user): at least one of the three '
+      'flows (min, nominal, max) at edition; a bound alone written « (min 2080) » or « (max 52) », a range without nominal « (38–42) »')
+def k2890(c):
+    _open_xrpm(c, 390, 'XNOM')
+    _read_heads(c)
+    c.eq(c.js(_ROWS_NOM), [['2200', '(min 30)', '135'], ['2400', '(38–42)', '142'], ['2600', '(max 52)', '150'], ['2800', '55', '']],
+         'the rows without nominal in their forms, never a bare number', what='read rows')
+    # a new row without any flow: refused
+    c.tap(f'{M} {SHEETS} details[data-rpmgroup="4000"] [data-do=rpmadd]')
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of a new row')
+    c.page.fill(f'{_DLG} input[data-rk="rpm"]', '3000')
+    c.eq(c.js(_FAULTS), [['fuelFlowPerHour', 'true', 'à remplir']], 'an rpm without any flow: « Débit » marked « à remplir »', what='faults of a row without flow')
+    c.shot('K2890_a_remplir_390_fr.png')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    # the review writes the same forms: two rows removed
+    for n in (3, 1):   # 2600 then 2200
+        c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child({n})")
+        c.until(f"!!document.querySelector('{_DLG}')", what=f'the box of the row {n}')
+        c.tap(f'{_DLG} [data-rpmdlg=remove]')
+        c.until(f"!document.querySelector('{_DLG}')", what='the row removed')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question of the row left without flow')
+    c.tap(f'{_ASK} [data-no]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.eq(sorted(c.js(_REVIEW_FLOWS)), [['RPM 2200 @ 4000 ft (retirée)', '(min 30)', '—'], ['RPM 2600 @ 4000 ft (retirée)', '(max 52)', '—']],
+         'the review writes the same forms', what='review rows')
+    c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
+         ['RPM 3000 @ 4000 ft : débit à remplir, ligne non enregistrée'], 'the review says the row without flow stays out', what='review note')
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XNOM.json', lambda d: d and len(d['rpmFuelCurve']) == 2, 'the sheet is written')
+    c.eq(sorted([r['rpm'], r.get('fuelFlowMin'), r.get('fuelFlowPerHour'), r.get('fuelFlowMax')] for r in d['rpmFuelCurve']),
+         [[2400, 38, None, 42], [2800, None, 55, None]], 'the row without any flow did not enter; the range without nominal stays as it is', what='stored rows')
+
+
+@case('K2856', 'Sheets: a row whose three flows are emptied does not enter the sheet — « Débit » marked « à remplir » (the box on a phone, the field on a '
+      'computer); a row of the sheet with one flow, nominal or not, is read and saved as it is, never marked',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026): at least one of the three flows at edition; the rows « min » alone of the user stay valid')
+def k2856(c):
+    _open_xrpm(c, None, 'XNOM')
+    wide = c.page.viewport_size['width'] > 760
+    if not wide:
+        _read_heads(c)
+        c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(1)")   # 2200, min 30 alone
+        c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row « (min 30) »')
+        c.eq(c.js(_FAULTS), [], 'a min alone is a flow: nothing marked', what='faults of « (min 30) »')
+        c.tap(f'{_DLG} [data-rpmdlg=close]')
+        c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
+        c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(4)")   # 2800, 55
+        c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2800')
+        c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '')
+        c.eq(c.js(_FAULTS), [['fuelFlowPerHour', 'true', 'à remplir']], 'no flow left: « Débit » marked « à remplir »', what='faults emptied')
+        c.shot('K2856_a_remplir_390_fr.png')
+        c.tap(f'{_DLG} [data-rpmdlg=close]')
+        c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
+        c.eq(c.js(_ROWS_NOM), [['2200', '(min 30)', '135'], ['2400', '(38–42)', '142'], ['2600', '(max 52)', '150'], ['2800', 'à corriger', '']],
+             'the emptied row stays out, « à corriger »; the others as they are', what='read rows')
+        return
+    rows = c.js(_RPM_ROWS)
+    idx = {r[3]: r[0] for r in rows}
+    c.eq([_row_faults(c, idx[k]) for k in ('2200', '2400', '2600')], [[], [], []], 'the rows of the sheet without nominal are not marked', what='faults on drawing')
+    c.page.fill(f'{M} {SHEETS} input[data-rpm="{idx["2800"]}"][data-rk="fuelFlowPerHour"]', '')
+    c.eq(_row_faults(c, idx['2800']), [['fuelFlowPerHour', 'true', 'à remplir']], 'no flow left: « kg/h » marked « à remplir »', what='faults emptied')
+    c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{idx['2800']}\"]').scrollIntoView({{block: 'center'}})")
+    c.settle(quiet=300)
+    c.shot('K2856_a_remplir_1280_fr.png')
+    c.tap(f'{M} {SHEETS} [data-do="save"]')
+    c.until(f"!!document.querySelector('{_ASK}')", what='the question of a row not saved')
+    c.tap(f'{_ASK} [data-no]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
+    clear_notes(c)
+    c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
+         ['RPM 2800 @ 4000 ft : débit à remplir, ligne non enregistrée'], 'the review says the row stays out', what='review note')

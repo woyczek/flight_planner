@@ -146,6 +146,11 @@ export const TX = {
   ],
   rpmFixRow: ['Corriger la ligne', 'Fix the row', 'Zeile korrigieren', 'Corregir la fila'],
   rpmSaveWithout: ['Enregistrer sans elle', 'Save without it', 'Ohne sie speichern', 'Guardar sin ella'],
+  // une ligne sans aucun débit (ni min, ni nominal, ni max) : « Débit » à remplir (K2856, K2890)
+  rpmEmpty: ['à remplir', 'to fill in', 'auszufüllen', 'por rellenar'],
+  rpmHeldEmpty: ['RPM {r} : débit à remplir, ligne non enregistrée', 'RPM {r}: fuel flow to fill in, row not saved',
+    'RPM {r}: Verbrauch auszufüllen, Zeile nicht gespeichert', 'RPM {r}: consumo por rellenar, fila no guardada'
+  ],
   rpmAboveNom: ['au-dessus du débit nominal', 'above the nominal fuel flow', 'über dem Nennverbrauch', 'por encima del consumo nominal'],
   rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],

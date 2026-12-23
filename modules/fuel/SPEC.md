@@ -29,7 +29,8 @@ with a sticky result (§ 9; F1, F2, F4).
   of every fuel quantity of the sheet), `cruise` { `tasKt`, `fuelFlowPerHour`, `rpmNominal`, `refAltFt`, `ceilingFt` }, `climb` and
   `descent` { `iasKt`, `tasKt`, `rateFpm`, `fuelFlowPerHour`, `rpmNominal` }, `taxi` { `fuelFlowPerHour` }, `reserveFuelFlowPerHour`,
   `tod` { `gradientFtPerNm` (300), `bufferNm` (5) } (kept on the sheet, drives nothing since SOG-0927, Q-0383), `rpmFuelCurve` [{ `rpm`, `altFt`, `fuelFlowMin`, `fuelFlowPerHour`,
-  `fuelFlowMax` }], `airframe` (aeroplane, helicopter, gyroplane, glider, balloon, airship), `propulsion` (piston, turboprop,
+  `fuelFlowMax` }] (a row without nominal flow reads as the middle of its range, (min + max) / 2, and a bound alone stands for the
+  nominal: one function, `FlightPerfModel.flowRange` in performance_model.js, called by mapAt, `interpRange` and `rpmRows`; K2882), `airframe` (aeroplane, helicopter, gyroplane, glider, balloon, airship), `propulsion` (piston, turboprop,
   turboshaft, jet, electric, none, other), `typicalWindKt`, `maxCrosswindKt`. An empty `airframe` or `propulsion` means « as the ICAO
   base says » (`catalogFacts`); the model reads `propulsion` first (turboshaft counts as turboprop, electric as piston), then an old
   sheet's `engineType`, then the base and the cruise TAS (F80 quote bench, F10 sheets bench).

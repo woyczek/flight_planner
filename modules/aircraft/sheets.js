@@ -56,6 +56,12 @@ from './sheets_style.js'; // le style de la vue des fiches, à part (I65 : sheet
 
 /** Échappe un texte pour le HTML. */
 const esc = globalThis.FrameEsc;
+/** La phrase sous un débit en faute, par sa raison (flowFaults, rpm_dialog.js). */
+const RPM_WHY = {
+  below: TX.rpmBelowNom,
+  above: TX.rpmAboveNom,
+  empty: TX.rpmEmpty
+};
 /** Nombre lu dans un champ (virgule décimale admise) ; null si vide ou illisible. */
 const num = v => {
   const x = Number(String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'));
@@ -605,9 +611,10 @@ export function createSheetsView(host) {
         } : null;
         const where = r => `${r.rpm ?? '—'}${num(r.altFt) === null ? '' : ` @ ${num(r.altFt)} ft`}`;
         return review(st.sheets.find(x => x.id === p.id), out, {
-          notes: [...held.map(h => h.row), ...pend.map(([, e]) => e.vals)].map(r => tt(TX.rpmHeldOut, {
-            r: where(r)
-          }))
+          notes: [...held.map(h => [h.row, h.why]), ...pend.map(([, e]) => [e.vals, e.why])].map(([r, why]) => tt(why === 'empty' ? TX
+            .rpmHeldEmpty : TX.rpmHeldOut, {
+              r: where(r)
+            }))
         });
       }
       case 'apd': {
@@ -1411,13 +1418,14 @@ export function createSheetsView(host) {
    *  l'ordinateur (el : l'éditeur), lues telles que tapées (une seule unité) → [{ k, why, text }], la phrase dite sous le champ. */
   function rpmFaults(el, i = null) {
     const v = k => num(el.querySelector(`input${i === null ? '' : `[data-rpm="${i}"]`}[data-rk="${k}"]`)?.value);
+    // « à remplir » attend le régime : une ligne sans régime n'est pas une ligne (retirée à la fermeture et à l'enregistrement)
     return flowFaults({
       min: v('fuelFlowMin'),
       nom: v('fuelFlowPerHour'),
       max: v('fuelFlowMax')
-    }).map(f => ({
+    }).filter(f => f.why !== 'empty' || v('rpm') !== null).map(f => ({
       ...f,
-      text: tt(f.why === 'below' ? TX.rpmBelowNom : TX.rpmAboveNom)
+      text: tt(RPM_WHY[f.why])
     }));
   }
   /** Table de l'ordinateur (K2819) : les champs de débit de la ligne i (toutes sans i) marqués comme dans la boîte. */
@@ -1432,15 +1440,19 @@ export function createSheetsView(host) {
     const held = [],
       bare = r => JSON.stringify(plain(r));
     out.rpmFuelCurve = out.rpmFuelCurve.flatMap(r => {
-      const was = st.rpmBase?.get(r._rowId) || null;
-      if (!flowFaults({
+      // une ligne sans régime n'est pas écrite (au téléphone, la ligne neuve gardée vide pour se rouvrir : sa saisie est en attente)
+      if (num(r.rpm) === null) return [];
+      const was = st.rpmBase?.get(r._rowId) || null,
+        f = flowFaults({
           min: num(r.fuelFlowMin),
           nom: num(r.fuelFlowPerHour),
           max: num(r.fuelFlowMax)
-        }).length || (was && bare(was) === bare(r))) return [r];
+        });
+      if (!f.length || (was && bare(was) === bare(r))) return [r];
       held.push({
         row: structuredClone(r),
-        was
+        was,
+        why: f[0].why
       });
       return was ? [structuredClone(was)] : [];
     });
@@ -1493,7 +1505,14 @@ export function createSheetsView(host) {
       rowId = q.rpmFuelCurve[i]?._rowId,
       // une plage incohérente (min > nominal, max < nominal) n'entre pas dans la fiche : la ligne garde son ancienne valeur, ce qui a été
       // tapé reste à la boîte, qui se rouvre dessus (l'ergonome, 23 déc. 2026 : la plage fait la fourchette du devis de Fuel, K2795)
-      held = !remove && rpmFaults(el).length > 0;
+      // une ligne de la fiche rouverte et refermée sans rien changer reste telle quelle (une ligne ancienne est lue comme elle est)
+      typed = (() => {
+        const x = structuredClone(q);
+        readRpm(q, x, el);
+        return JSON.stringify(plain(x.rpmFuelCurve[i] || {})) !== JSON.stringify(plain(q.rpmFuelCurve[i] || {}));
+      })(),
+      faults = remove || !typed ? [] : rpmFaults(el),
+      held = faults.length > 0;
     // les saisies en attente de la fiche, par ligne (_rowId) : ce qui est tapé, et la ligne telle qu'enregistrée (pour la retrouver après
     // « Appliquer », où les lignes sont relues)
     if (st.rpmHeld?.id !== q.id) st.rpmHeld = {
@@ -1502,7 +1521,8 @@ export function createSheetsView(host) {
     };
     if (held) st.rpmHeld.m.set(rowId, {
       vals: Object.fromEntries([...el.querySelectorAll('input[data-rk]')].map(x => [x.dataset.rk, x.value])),
-      was: st.rpmBase?.get(rowId) || null
+      was: st.rpmBase?.get(rowId) || null,
+      why: faults[0].why
     });
     else st.rpmHeld.m.delete(rowId);
     if (!remove && !held) readRpm(q, d, el);
