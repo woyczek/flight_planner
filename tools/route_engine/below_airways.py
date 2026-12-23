@@ -4,6 +4,7 @@ rend le code FERMÉ `below-airways` (avec un tiret, comme `no-airways`), jamais 
 Quand le dit-on : seulement si un niveau qui franchit les planchers relie bel et bien les deux terrains (ou, pour l'échec « aucun point du réseau près du terrain », seulement
 si des voies à moins du rayon du terrain commencent au-dessus du niveau demandé). Un niveau au-dessus du plafond des voies, ou un réseau coupé à tout niveau, garde son code
 d'avant. Le code porte ses valeurs (`fl` : le niveau demandé, `floor_fl` : le plus bas niveau essayé qui franchit les planchers). Python : bibliothèque standard."""
+import math
 MAX_TRIED = 3      # les planchers essayés, du plus bas au plus haut : chacun coûte la construction d'un graphe
 
 
@@ -19,12 +20,12 @@ class NoRouteBelowAirways(ValueError):
 
 def floors(nav, fl, near=None, radius=None, dist=None):
     """Les niveaux (FL, entiers) des planchers des voies AU-DESSUS du niveau `fl`, du plus bas au plus haut, au plus MAX_TRIED ; `near` (un nœud) et `radius` (NM) ne gardent que les voies dont
-    un bout est à ce rayon (`dist(nœud, nœud)` en NM). Une voie dont une borne n'est pas un nombre, ou fermée par ses permissions, n'ouvre rien."""
+    un bout est à ce rayon (`dist(nœud, nœud)` en NM). Une voie dont une borne n'est pas un nombre FINI, ou fermée par ses permissions, n'ouvre rien."""
     top = fl * 100
     found = set()
     for e in nav.edges:
         lo, hi = e.get('lower'), e.get('upper')
-        if e.get('permission_error') or not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)) or lo <= top or hi < lo:
+        if e.get('permission_error') or not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)) or not (math.isfinite(lo) and math.isfinite(hi)) or lo <= top or hi < lo:
             continue
         if near is None or any(dist(nav.nodes[near], nav.nodes[k]) <= radius for k in (e['a'], e['b'])):
             found.add(-(-int(lo) // 100))

@@ -3759,3 +3759,10 @@ def k2526(c):
         levels = P.levels(template, [30, 150, 500], data, rad, None)
     rows = {r['fl']: r.get('reason_code') for r in levels['levels']}
     c.eq(rows, {30: 'below-airways', 150: None, 500: 'no_route_at_level'}, 'below the floor: below-airways; a route: no code; above the ceiling: no_route_at_level', what='levels')
+    from route_engine import below_airways as BA
+
+    class Bad:
+        nodes = {'a': {'lat': 0, 'lon': 0}, 'b': {'lat': 0, 'lon': 1}}
+        edges = [{'a': 'a', 'b': 'b', 'lower': float('inf'), 'upper': float('inf')}, {'a': 'a', 'b': 'b', 'lower': 9000, 'upper': float('nan')}]
+    c.eq(BA.floors(Bad, 50), [], 'a bound that is not a finite number opens nothing (never an OverflowError out of generate)', what='finite')
+
