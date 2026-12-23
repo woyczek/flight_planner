@@ -78,13 +78,13 @@
     .steps, .grid { grid-template-columns: 1fr; }
     nav.top a { display: none; }
     nav.top a[hreflang] { display: inline; margin-left: 0; }   /* le lien de langue reste, seul */
-    /* le tableau des appareils : un bloc par appareil (le nom, puis « Aujourd’hui : », puis « Se prépare : ») */
+    /* le tableau des appareils : un bloc par appareil (le nom, puis l’étiquette « Aujourd’hui » sur sa ligne et la phrase dessous, puis « Se prépare ») */
     table, tbody, tr, td { display: block; }
     tr.head { display: none; }
     tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
     td { border: 0; padding: 2px 0; }
     td:first-child { white-space: normal; }
-    td[data-label]::before { content: attr(data-label); color: var(--soft); }
+    td[data-label]::before { content: attr(data-label); display: block; margin-top: 8px; color: var(--soft); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
   }
 </style>
 </head>
@@ -181,9 +181,9 @@
   <p class="sub">La suite est en préversion (alpha 7). Voici ce qui existe, et ce qui se prépare.</p>
   <table>
     <tr class="head"><th>Appareil</th><th>Aujourd’hui</th><th>Ce qui se prépare</th></tr>
-    <tr><td>Ordinateur Windows</td><td data-label="Aujourd’hui : ">Une archive à dézipper, un double-clic sur « lancer ».</td><td data-label="Se prépare : ">Un installeur en un geste, sans fenêtre noire.</td></tr>
-    <tr><td>Ordinateur macOS, Linux</td><td data-label="Aujourd’hui : ">La même archive ; parcours pas encore confirmé par un testeur.</td><td data-label="Se prépare : ">Le même installeur.</td></tr>
-    <tr><td>Téléphone, tablette</td><td data-label="Aujourd’hui : ">Dans le navigateur, relié à votre ordinateur par un code.</td><td data-label="Se prépare : ">Une application iPhone et Android.</td></tr>
+    <tr><td>Ordinateur Windows</td><td data-label="Aujourd’hui">Une archive à dézipper, un double-clic sur « lancer ».</td><td data-label="Se prépare">Un installeur en un geste, sans fenêtre noire.</td></tr>
+    <tr><td>Ordinateur macOS, Linux</td><td data-label="Aujourd’hui">La même archive ; parcours pas encore confirmé par un testeur.</td><td data-label="Se prépare">Le même installeur.</td></tr>
+    <tr><td>Téléphone, tablette</td><td data-label="Aujourd’hui">Dans le navigateur, relié à votre ordinateur par un code.</td><td data-label="Se prépare">Une application iPhone et Android.</td></tr>
   </table>
 </section>
 

@@ -78,13 +78,13 @@
     .steps, .grid { grid-template-columns: 1fr; }
     nav.top a { display: none; }
     nav.top a[hreflang] { display: inline; margin-left: 0; }   /* le lien de langue reste, seul */
-    /* le tableau des appareils : un bloc par appareil (le nom, puis « Aujourd’hui : », puis « Se prépare : ») */
+    /* le tableau des appareils : un bloc par appareil (le nom, puis l’étiquette « Aujourd’hui » sur sa ligne et la phrase dessous, puis « Se prépare ») */
     table, tbody, tr, td { display: block; }
     tr.head { display: none; }
     tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
     td { border: 0; padding: 2px 0; }
     td:first-child { white-space: normal; }
-    td[data-label]::before { content: attr(data-label); color: var(--soft); }
+    td[data-label]::before { content: attr(data-label); display: block; margin-top: 8px; color: var(--soft); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
   }
 </style>
 </head>
@@ -181,9 +181,9 @@
   <p class="sub">The suite is a pre-release (alpha 7). Here is what exists, and what is being prepared.</p>
   <table>
     <tr class="head"><th>Device</th><th>Today</th><th>Being prepared</th></tr>
-    <tr><td>Windows computer</td><td data-label="Today: ">An archive to unzip, a double-click on “lancer”.</td><td data-label="Coming: ">A one-step installer, no black window.</td></tr>
-    <tr><td>macOS or Linux computer</td><td data-label="Today: ">The same archive; path not yet confirmed by a tester.</td><td data-label="Coming: ">The same installer.</td></tr>
-    <tr><td>Phone, tablet</td><td data-label="Today: ">In the browser, linked to your computer by a code.</td><td data-label="Coming: ">An iPhone and Android application.</td></tr>
+    <tr><td>Windows computer</td><td data-label="Today">An archive to unzip, a double-click on “lancer”.</td><td data-label="Coming">A one-step installer, no black window.</td></tr>
+    <tr><td>macOS or Linux computer</td><td data-label="Today">The same archive; path not yet confirmed by a tester.</td><td data-label="Coming">The same installer.</td></tr>
+    <tr><td>Phone, tablet</td><td data-label="Today">In the browser, linked to your computer by a code.</td><td data-label="Coming">An iPhone and Android application.</td></tr>
   </table>
 </section>
 
