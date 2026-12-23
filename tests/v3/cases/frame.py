@@ -23852,3 +23852,51 @@ def k2317(c):
     # the page restarts: the case ends on the restarted page, loaded (a reload still in flight at the end kept the browser context from closing, I116)
     c.page.wait_for_function("!window.zzBefore && document.readyState === 'complete'", timeout=20000)
     c.wait(800)
+
+
+@case('K2331', 'Reset device: mission changes not yet saved (defaLocalStore:pending, the browser may hold the ONLY copy, SOG-0880) are NAMED in the confirmation, with the drafts, in four languages, with the way out « Save first »; '
+               'it is not a refusal: « Reset anyway » is there, never focused, and acts only on a real gesture; zero or absent says nothing; a key that cannot be read says the generic sentence, never silence', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="Security review and the ergonomist, 23 Dec 2026: the registry also clears missionCore and defaLocalStore:pending; a refusal with no way out is a dead end, the button exists to erase everything: name the loss, give the way out.")
+def k2331(c):
+    lang = c.lang
+    some = {'fr': 'Des missions modifiées et vos brouillons', 'en': 'Changed missions and your drafts', 'de': 'Geänderte Missionen und Ihre Entwürfe', 'es': 'Misiones modificadas y sus borradores'}[lang]
+    named = {'fr': '3 missions modifiées et vos brouillons', 'en': '3 changed missions and your drafts', 'de': '3 geänderte Missionen und Ihre Entwürfe', 'es': '3 misiones modificadas y sus borradores'}[lang]  # the plural form of the screen (frame/lib/plural.js) for 3
+    save = {'fr': 'Enregistrer d’abord', 'en': 'Save first', 'de': 'Zuerst speichern', 'es': 'Guardar primero'}[lang]
+    anyway = {'fr': 'Réinitialiser quand même', 'en': 'Reset anyway', 'de': 'Trotzdem zurücksetzen', 'es': 'Restablecer de todos modos'}[lang]
+    keeps = {'fr': 'missions et brouillons', 'en': 'missions and drafts', 'de': 'Missionen und Entwürfe', 'es': 'misiones y borradores'}[lang]
+    c.open('settings?card=reset', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"reset\"] [data-act=\"resetAll\"]')", timeout=15000, what='the button in the Device card')
+    got = c.js("""async () => {
+      const R = await import(new URL('frame/lib/device_reset.js', window.SogSettingsKit.ROOT).href);
+      const of = v => R.unsavedMissions({ getItem: () => v });
+      return { three: of('3'), zero: of('0'), none: of(null), junk: of('abc'), neg: of('-1'), frac: of('1.5'), space: of(' 3'), empty: of(''), max: of('1000000'), over: of('1000001'),
+        throws: R.unsavedMissions({ getItem: () => { throw new Error('x') } }) };
+    }""")
+    c.eq(got, {'three': {'n': 3}, 'zero': None, 'none': None, 'junk': {'n': None}, 'neg': {'n': None}, 'frac': {'n': None}, 'space': {'n': None}, 'empty': {'n': None},
+               'max': {'n': 1000000}, 'over': {'n': None}, 'throws': None}, 'the count is read strictly: an integer from 1 to 1 000 000, else the generic sentence; 0 or absent: nothing', what='strict reading')
+    c.js("localStorage.setItem('zzSentinel', '1'); localStorage.setItem('defaLocalStore:pending', '3')")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window and its red button')
+    c.ok(norm(named) in norm(c.text('[data-device-reset] [data-unsaved]')), norm(c.text('[data-device-reset] [data-unsaved]')), 'the sentence names the 3 changed missions and the drafts')
+    c.eq(norm(c.text('[data-device-reset] [data-save]')), norm(save), 'the way out', what='save word')
+    c.eq(norm(c.text('[data-device-reset] [data-go]')), norm(anyway), 'the red button says what it does', what='go word')
+    c.eq(c.js("document.activeElement?.hasAttribute('data-no')"), True, 'the start stays on « Annuler »', what='focus')
+    c.ok(norm(keeps) in norm(c.text('[data-device-reset] ul')), norm(c.text('[data-device-reset] ul'))[:200], 'the list of what leaves names the missions and drafts kept in the browser')
+    c.js("document.querySelector('[data-device-reset] [data-go]').click()")
+    c.wait(600)
+    c.eq(c.js("localStorage.getItem('zzSentinel')"), '1', 'a script click clears nothing', what='script click')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='closed')
+    # the key is there but cannot be read: the generic sentence, never silence
+    c.js("localStorage.setItem('defaLocalStore:pending', 'abc')")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window, unreadable count')
+    c.ok(norm(some) in norm(c.text('[data-device-reset] [data-unsaved]')), norm(c.text('[data-device-reset] [data-unsaved]')), 'the generic sentence')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='closed again')
+    # nothing unsaved: no sentence, no « Save first », the red button keeps its own word
+    c.js("localStorage.setItem('defaLocalStore:pending', '0')")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window, nothing unsaved')
+    c.eq([c.count('[data-device-reset] [data-unsaved]'), c.count('[data-device-reset] [data-save]')], [0, 0], 'nothing unsaved: no sentence, no way out offered', what='nothing unsaved')

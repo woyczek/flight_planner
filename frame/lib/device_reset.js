@@ -11,6 +11,25 @@
 /** Boucle locale, réseau privé : les noms que le navigateur ne partage avec personne d'autre. */
 const PRIVATE = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
 
+/** Les modifications de missions pas encore sauvegardées : `defaLocalStore:pending` (shared/browser_store.js ; SOG-0880 : le navigateur peut tenir la SEULE copie des missions et des brouillons,
+ *  et le registre ci-dessous les efface). Lue strictement. Rend null (clé absente, ou 0 : rien à dire), { n } (un entier de 1 à 1 000 000) ou { n: null } (la clé est là mais illisible :
+ *  la phrase générique, jamais le silence). */
+export const unsavedMissions = (store = globalThis.localStorage) => {
+  let v;
+
+  try {
+    v = store?.getItem?.('defaLocalStore:pending');
+  } catch {
+    return null;
+  }
+  if (v === null || v === undefined || v === '0') return null;
+  return /^[1-9]\d{0,6}$/.test(String(v)) && Number(v) <= 1000000 ? {
+    n: Number(v)
+  } : {
+    n: null
+  };
+};
+
 /** 'exclusive' ou 'shared' pour un `location` (ou un objet de même forme : protocol, hostname) ; tout ce que le test ne reconnaît pas est PARTAGÉ. */
 export const originClass = (loc = globalThis.location) => {
   const p = String(loc?.protocol || ''),

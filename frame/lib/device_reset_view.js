@@ -6,7 +6,8 @@
 // poste », jamais de « secrets ».
 import {
   originClass,
-  resetDevice
+  resetDevice,
+  unsavedMissions
 } from './device_reset.js';
 
 const TX = {
@@ -24,6 +25,9 @@ const TX = {
     'su perfil: claves que volver a introducir (token, meteorología, IVAO);'
   ],
   settings: ['vos réglages ;', 'your settings;', 'Ihre Einstellungen;', 'sus ajustes;'],
+  missions: ['vos missions et brouillons gardés dans le navigateur ;', 'your missions and drafts kept in the browser;',
+    'Ihre im Browser gehaltenen Missionen und Entwürfe;', 'sus misiones y borradores guardados en el navegador;'
+  ],
   docs: ['{n} documents gardés sur cet appareil ;', '{n} documents kept on this device;', '{n} auf diesem Gerät gehaltene Dokumente;',
     '{n} documentos guardados en este dispositivo;'
   ],
@@ -48,6 +52,20 @@ const TX = {
     'Danach startet die Seite mit der Einführung neu.',
     'Después la página se reinicia con el tutorial.'
   ],
+  // des missions modifiées que le navigateur tient seul (defaLocalStore:pending) : la confirmation les NOMME, avec les brouillons, et donne la sortie (« Enregistrer d'abord ») ;
+  // ce n'est pas un refus : le geste sert à tout effacer
+  unsaved: ['{n} mission(s) modifiée(s) et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
+    '{n} changed mission(s) and your drafts are saved only in this browser: they will be lost.',
+    '{n} geänderte Mission(en) und Ihre Entwürfe sind nur in diesem Browser gespeichert: Sie gehen verloren.',
+    '{n} misión(es) modificada(s) y sus borradores solo están guardados en este navegador: se perderán.'
+  ],
+  unsavedSome: ['Des missions modifiées et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
+    'Changed missions and your drafts are saved only in this browser: they will be lost.',
+    'Geänderte Missionen und Ihre Entwürfe sind nur in diesem Browser gespeichert: Sie gehen verloren.',
+    'Misiones modificadas y sus borradores solo están guardados en este navegador: se perderán.'
+  ],
+  saveFirst: ['Enregistrer d’abord', 'Save first', 'Zuerst speichern', 'Guardar primero'],
+  goAnyway: ['Réinitialiser quand même', 'Reset anyway', 'Trotzdem zurücksetzen', 'Restablecer de todos modos'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
   go: ['Tout réinitialiser', 'Reset everything', 'Alles zurücksetzen', 'Restablecer todo'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
@@ -63,10 +81,12 @@ const TX = {
     '{n} wartende Sendung(en): es wurde nichts gelöscht. Zuerst synchronisieren, dann erneut versuchen.',
     '{n} envío(s) en espera: no se borró nada. Sincronice primero y vuelva a intentarlo.'
   ],
-  blocked: ['Tout n’a pas pu être effacé : une autre fenêtre de la suite garde une base ouverte. Fermez-la, puis recommencez.',
-    'Not everything could be erased: another window of the suite holds a database open. Close it, then try again.',
-    'Nicht alles ließ sich löschen: ein anderes Fenster der Suite hält eine Datenbank offen. Schließen Sie es und versuchen Sie es erneut.',
-    'No se pudo borrar todo: otra ventana de la suite tiene una base abierta. Ciérrela y vuelva a intentarlo.'
+  // la vue ne ferme pas les bases des autres fenêtres : le profil et les réglages sont déjà effacés quand une base se révèle tenue ouverte, la phrase le dit
+  blocked: [
+    'Tout n’a pas pu être effacé : une autre fenêtre de la suite garde une base ouverte. Une partie l’est déjà (profil, réglages). Fermez cette fenêtre, puis recommencez.',
+    'Not everything could be erased: another window of the suite holds a database open. Part of it is already gone (profile, settings). Close that window, then try again.',
+    'Nicht alles ließ sich löschen: ein anderes Fenster der Suite hält eine Datenbank offen. Ein Teil ist schon gelöscht (Profil, Einstellungen). Schließen Sie dieses Fenster und versuchen Sie es erneut.',
+    'No se pudo borrar todo: otra ventana de la suite tiene una base abierta. Una parte ya se borró (perfil, ajustes). Cierre esa ventana y vuelva a intentarlo.'
   ],
   forgetFailed: [
     'Cet appareil est vidé, mais le poste n’a pas pu être joint pour l’oublier. Sur le poste : Maintenance › Appareils connectés, retirez-le.',
@@ -126,19 +146,28 @@ export async function openReset(c) {
   };
   const note = (text, buttons) => body(`<p class="f-msg" data-state="err" data-reset-note>${esc(text)}</p><div class="f-row">${buttons}</div>`);
   const confirm = () => {
-    body(`<p><b>${esc(t(TX.leaves))}</b></p><ul>
+    const un = unsavedMissions(),
+      // la sauvegarde existante est la « Sauvegarde totale » de Paramètres › Maintenance (page V2, ?m=backup) : « Enregistrer d'abord » y mène (même onglet), il ne réinitialise rien
+      canSave = !!un;
+
+    body(`${un ? `<p class="f-msg" data-kind="warn" data-unsaved>${esc(un.n ? t(TX.unsaved, {
+      n: un.n
+    }) : t(TX.unsavedSome))}</p>` : ''}<p><b>${esc(t(TX.leaves))}</b></p><ul>
       <li>${esc(inv.tri ? t(TX.profile, {
         tri: inv.tri
       }) : t(TX.profileNone))}</li>
       <li>${esc(t(TX.settings))}</li>
+      <li>${esc(t(TX.missions))}</li>
       ${inv.docs ? `<li>${esc(t(TX.docs, {
         n: inv.docs
       }))}</li>` : ''}
       <li>${esc(t(TX.caches))}</li></ul>
       <p>${esc(t(TX.stays))}</p>${cls === 'shared' ? `<p>${esc(t(TX.shared))}</p>` : ''}${paired ? `<p>${esc(t(TX.paired))}</p>` : ''}
       <p class="f-muted">${esc(t(TX.after))}</p>
-      <div class="f-row"><button type="button" data-no>${esc(t(TX.cancel))}</button><button type="button" class="f-danger" data-go>${esc(t(TX.go))}</button></div>`);
+      <div class="f-row"><button type="button" data-no>${esc(t(TX.cancel))}</button>${canSave ? `<button type="button" data-save>${esc(t(TX.saveFirst))}</button>` : ''}<button type="button" class="f-danger" data-go>${esc(t(un ? TX.goAnyway : TX.go))}</button></div>`);
     m.querySelector('[data-no]').onclick = done;
+    m.querySelector('[data-save]')?.addEventListener('click', e => e.isTrusted && location.assign(new URL(
+      'apps/settings/maintenance.html?m=backup', window.SogSettingsKit?.ROOT || document.baseURI).href));
     // le départ sur « Annuler » : le geste qui efface n'a jamais le focus à l'ouverture ; et il n'agit que sur un geste réel de la personne
     m.querySelector('[data-go]').onclick = e => e.isTrusted && run();
     m.querySelector('[data-no]').focus();

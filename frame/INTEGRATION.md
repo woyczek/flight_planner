@@ -1359,6 +1359,14 @@ The launcher gives the **code**, the screen has the **words**. `tools/launch.py`
 
 **Every screen that shows a fault of the launcher passes through it**; in Settings `SogSettingsKit.faultLine(c, t, reply, action)` does it (the action is a key of its `ACTS`; `null` when the reply carries no code of the list, the screen keeps its own text), and `frame/lib/launcher.js` `call()` passes the `code` of a refused reply on (case K2329); a launcher answer that carries a message but no `code` is a fault of the launcher's side (it must say its code, next to the message kept for its console). A module that imports it declares `'../../frame/lib/fault_text.js'` in `meta.files` (I26). The sources of the screens carry none of the launcher's English sentences (K2328 reads them from `tools/launch.py` and `tools/regen/route.py`).
 
+## 12n. Reset this device (`frame/lib/device_reset.js`, `device_reset_view.js`, alpha 7, cases K2314 to K2317, K2331)
+
+The registry of what the suite writes (keys, databases, caches, service worker) and the order of the gesture are in `device_reset.js`; the window is in `device_reset_view.js`.
+
+- **« exclusive » origin** (`originClass`): the gesture then clears the WHOLE origin (every key, every database, every cache, every service worker of it). That supposes that the address and the port are the suite and nothing else. Behind a proxy or a NAS that serves other applications on the same origin, it would clear their storage too: a network the person does not control is « shared » (only what the suite wrote, from the registry), and the private-network test of `originClass` is the one place that decides it. Whoever puts the suite behind such a proxy on a private address must know it.
+- **Unsaved missions** (`unsavedMissions`, case K2331): `defaLocalStore:pending` (`shared/browser_store.js`) counts the changes of missions since the last backup, and the browser may hold the ONLY copy (SOG-0880). The confirmation NAMES the loss (the count and the drafts) and gives the way out (« Enregistrer d'abord » opens Settings › Maintenance › Full backup, the existing gesture; it resets nothing); it is not a refusal, because the button exists to erase everything. The count is read strictly (an integer from 1 to 1 000 000; a key that is present but unreadable says the generic sentence; 0 or absent says nothing). « Réinitialiser quand même » never has the focus at the opening and acts only on a real gesture.
+- **Databases held open by another window** (`blocked`): the view does not close the connections of the other windows (`missionCore`, `sia-map-parser`, `FlightPerfCache` do not close on `versionchange`); the profile and the settings are already cleared when a database proves held, and the sentence says so.
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the
