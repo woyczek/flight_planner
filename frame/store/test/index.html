@@ -573,7 +573,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     async 'airline: without index.json, the airline of today (code default), and « personnel » offered'() {
       await fresh({
         'airline/settings.json': JSON.stringify({
-          name: 'DEFA Virtual',
+          name: 'SO Group Virtual',
           site: 'https://example.org'
         }),
         'airline/fleet.json': JSON.stringify({
@@ -586,7 +586,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       await FD.sync();
       const a = await FD.airline();
       check('the airline of today: code default, its folder, its name, its settings and fleet', a.code === 'default' && a.root ===
-        'airline/' && a.name === 'DEFA Virtual' &&
+        'airline/' && a.name === 'SO Group Virtual' &&
         a
         .settings.site === 'https://example.org' && a.fleet.aircraft[0].reg === 'F-AAAA', a);
       check('known airlines: default, then « personnel » last', JSON.stringify((await FD.airlines()).map(x => x.code)) ===
@@ -605,7 +605,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
             name: 'Air Inter Va'
           }, {
             code: 'dfa',
-            name: 'DEFA Virtual'
+            name: 'SO Group Virtual'
           }]
         }),
         'airline/aiv/settings.json': JSON.stringify(aiv),
@@ -618,7 +618,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           }]
         }),
         'airline/dfa/settings.json': JSON.stringify({
-          name: 'DEFA Virtual (settings)'
+          name: 'SO Group Virtual (settings)'
         })
       });
       await FD.sync();
@@ -636,7 +636,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         events[0].code === 'dfa', events);
       a = await FD.airline();
       check('the airline is now dfa: its settings name, no fleet file → null', a.code === 'dfa' && a.name ===
-        'DEFA Virtual (settings)' && a.fleet === null, a);
+        'SO Group Virtual (settings)' && a.fleet === null, a);
       await FD.setAirline('dfa');
       check('the same choice again: no new event', events.length === 1, events);
       check('an unknown code: refused, nothing changes, no event', await FD.setAirline('nope') === false && await FD.setAirline(
