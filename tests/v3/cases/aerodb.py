@@ -39381,3 +39381,40 @@ def k2830(c):
     c.eq(o.get('plain'), [[{'shown': True, 'word': None}, {'shown': True, 'word': None}]] * 6, 'an ordinary terrain, an unknown nature, a name of the prototype, nothing: shown, no word', what='plain')
     c.eq(o.get('copy'), 'fermé', 'the table of words is not handed over', what='copy')
     c.eq(o.get('through'), {'part': [], 'full': ['LFXC:ferme'], 'code': ['LFXC:ferme'], 'ulm': ['LFXE:ulm']}, 'the suggestion applies the SAME function: the closed terrain by its code and its whole name only, the ULM one by its name', what='through the suggestion')
+
+
+@case('K2971', "`AeroDB.coords(code)` carries the NATURE of the terrain in the place it returns when the record has one (Frame, 23 Dec 2026: the field of a terrain says « fermé » under it once a closed terrain is chosen, and reads `AeroDB.natureOf(place)`): the key (`ferme`, `ulm`…) for a terrain with a known nature, no `nature` key at all for an ordinary terrain or a word outside the closed list, and nothing else of the place changes",
+      'K', tags=('aerodb',), static=True,
+      rule="Frame through the relay, 23 Dec 2026: « aerodb.coords(code) (donc lookup) doit rendre nature dans place quand la fiche en porte une … champ absent pour un terrain ordinaire »")
+def k2831(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, performance, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "vm.runInContext(fs.readFileSync('frame/aerodb/aerodb.js', 'utf8'), w);\n"
+              "const inForce = w.AeroDB.airacCycles(1)[0];\n"
+              "const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'];\n"
+              "const ads = [{ icao: 'LFXC', id: 'LFXC', name: 'Rennemont Test', lat: 45, lon: 2, nature: 'ferme', type: 'AD' }, { icao: 'LFXE', id: 'LFXE', name: 'Hautval Test', lat: 45.2, lon: 2.2, nature: 'ulm', type: 'AD' },\n"
+              "  { icao: 'LFXF', id: 'LFXF', name: 'Plainville Test', lat: 45.3, lon: 2.3, type: 'AD' }, { icao: 'LFXG', id: 'LFXG', name: 'Valmort Test', lat: 45.4, lon: 2.4, nature: 'ordinaire', type: 'AD' }];\n"
+              "const doc = (k, data) => ({ schema: 2, zone: 'fr', cycle: inForce, kind: k, data });\n"
+              "const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/${inForce}/${k}.json`, k === 'meta' ? { ...doc(k, {}), parserVersion: 38 } : k === 'aerodromes' ? doc(k, ads)\n"
+              "  : k === 'aeroindex' ? doc(k, { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type', 'nature'], rows: ads.map(a => [a.icao, a.name, a.lat, a.lon, 0, null, 0, 0, 'AD', a.nature || null]) }) : doc(k, [])]));\n"
+              "files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: inForce, prefixes: ['LF'], kb: {}, cells: {}, kinds: { [inForce]: kinds } } } };\n"
+              "const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };\n"
+              "const db = w.AeroDB.create({ reader, launcher: null, lnmperf: false, now: () => Date.parse(inForce + 'T12:00:00Z'), readWait: 200 });\n"
+              "(async () => { const out = {}; for (const k of ['LFXC', 'LFXE', 'LFXF', 'LFXG']) out[k] = await db.coords(k); out.natureOf = db.natureOf(out.LFXC); process.stdout.write(JSON.stringify(out)); })();")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(o.get('LFXC'), {'lat': 45, 'lon': 2, 'name': 'Rennemont Test', 'kind': 'aerodrome', 'nature': 'ferme'}, str(o)[:300], 'a closed terrain: its place carries `nature: ferme`, the rest of the place as before', what='closed')
+    c.eq(o.get('LFXE'), {'lat': 45.2, 'lon': 2.2, 'name': 'Hautval Test', 'kind': 'aerodrome', 'nature': 'ulm'}, 'an ULM site: `nature: ulm`', what='ulm')
+    c.eq((o.get('LFXF'), o.get('LFXG')), ({'lat': 45.3, 'lon': 2.3, 'name': 'Plainville Test', 'kind': 'aerodrome'}, {'lat': 45.4, 'lon': 2.4, 'name': 'Valmort Test', 'kind': 'aerodrome'}),
+         'an ordinary terrain and a word outside the closed list: no `nature` key at all', what='ordinary')
+    c.eq(o.get('natureOf'), 'ferme', 'the field reads it with AeroDB.natureOf(place)', what='natureOf')

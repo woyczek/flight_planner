@@ -3483,6 +3483,10 @@
             lon: +x.item.lon,
             name: x.item.name || x.item.id || x.item.icao || '',
             kind: x.kind,
+            ...(natureKey(x.item.nature) ? {
+              nature: x.item.nature
+            } :
+            {}), // la nature d'un terrain (la clé : 'ulm', 'ferme'…) : le champ de terrain dit « fermé » sous lui ; absente pour un terrain ordinaire
             ...(x.local ? {
               local: true,
               source: x.source,
