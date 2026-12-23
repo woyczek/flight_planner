@@ -1,16 +1,21 @@
 # Build farm, a MEASUREMENT (not a build, nothing is packaged, published or released): does the suite's own OCR
-# reader, tools/proc_ocr.py, read a drawn page under Python 3.14 with the maintained `rapidocr` package and
-# `onnxruntime`, on the three desktop systems, with the network closed? The answer decides which Python a later
-# dependency package may carry; the reader and the bounds file are not changed by this workflow.
+# reader, tools/proc_ocr.py, read a drawn page with the network closed
+#  - under Python 3.14 and 3.12, with the maintained `rapidocr` package and `onnxruntime` (« new »);
+#  - under Python 3.12 with the library of the bounds file as it is, `rapidocr-onnxruntime` (« old »);
+#  - under the EMBEDDABLE Python 3.12 of python.org (Windows), the libraries put in its own folder: the form a
+#    dependency package would carry?
+# The answer decides which Python a later dependency package may carry; the reader and the bounds file are not
+# changed by this workflow.
 #  - the libraries come from PyPI only (the step fails on any other host), wheels only first, as the suite's
 #    installer asks; the list, the SHA-256 of each file and the installed size are left as an artifact;
+#  - the embeddable Python comes from www.python.org only, and must be the file of its release page;
 #  - the reader runs with every socket of the interpreter refused and logged: a model fetched at first use would
 #    show as a network attempt and fail the job;
 #  - the page read is drawn by the trial itself: no chart, no aeronautical data, no Git LFS object;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
 # Runs on demand and on a push to the trial's own branch that touches this file or its script. Never on v3, essai,
 # develop or a tag.
-name: Essai (lecteur OCR sous Python 3.14)
+name: Essai (lecteur OCR, Python 3.12 et 3.14)
 on:
   workflow_dispatch:
   push:
@@ -34,7 +39,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04, macos-15]
+        include:
+          - { os: windows-2025, python: '3.14', ocr: new }
+          - { os: ubuntu-24.04, python: '3.14', ocr: new }
+          - { os: macos-15, python: '3.14', ocr: new }
+          - { os: windows-2025, python: '3.12', ocr: new }
+          - { os: ubuntu-24.04, python: '3.12', ocr: new }
+          - { os: windows-2025, python: '3.12', ocr: old }
+          - { os: ubuntu-24.04, python: '3.12', ocr: old }
+          - { os: macos-15, python: '3.12', ocr: old }
+          - { os: windows-2025, python: '3.12', ocr: old, embed: embed }
+          - { os: windows-2025, python: '3.12', ocr: new, embed: embed }
+    name: ${{ matrix.os }}, ${{ matrix.embed && 'embeddable ' || '' }}${{ matrix.python }}, ${{ matrix.ocr }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -47,29 +63,44 @@ jobs:
             tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python }}
+      # PY is the Python that READS: the runner's own, or the embeddable one (which has no pip: the runner's Python,
+      # same version and system, puts the libraries in its folder)
+      - name: The Python that reads
+        run: |
+          if [ -n "${{ matrix.embed }}" ]; then
+            python .github/farm/ocr_trial.py embed "$RUNNER_TEMP/embed"
+            echo "PY=$(cygpath -m "$RUNNER_TEMP")/embed/python.exe" >> "$GITHUB_ENV"
+            echo "TARGET=$(cygpath -m "$RUNNER_TEMP")/embed/Lib/site-packages" >> "$GITHUB_ENV"
+          else
+            echo "PY=python" >> "$GITHUB_ENV"
+          fi
       - name: The libraries, from PyPI (wheels only first), and what was installed
-        run: python .github/farm/ocr_trial.py install out
+        run: python .github/farm/ocr_trial.py install out --ocr ${{ matrix.ocr }} ${TARGET:+--target "$TARGET"}
       - name: Close the network of this Python, and prove it is closed
-        run: python .github/farm/ocr_trial.py block
+        run: |
+          "$PY" -c "import sys; print(sys.version); print(sys.executable); print(sys.path)"
+          "$PY" .github/farm/ocr_trial.py block
       - name: A drawn page with known lines
-        run: python .github/farm/ocr_trial.py page "$RUNNER_TEMP/page.pdf"
+        run: |
+          "$PY" .github/farm/ocr_trial.py page "$RUNNER_TEMP/page.pdf"
       - name: The suite's reader reads the page, network closed
         env:
           OCR_TRIAL_NETLOG: ${{ runner.temp }}/netlog.txt
         run: |
-          python tools/proc_ocr.py --deps
-          python tools/proc_ocr.py "$RUNNER_TEMP/page.pdf" --page 0 --engine rapidocr > out/rows.txt || { cat out/rows.txt; exit 1; }
+          "$PY" tools/proc_ocr.py --deps
+          "$PY" tools/proc_ocr.py "$RUNNER_TEMP/page.pdf" --page 0 --engine rapidocr > out/rows.txt || { cat out/rows.txt; exit 1; }
           cat out/rows.txt
       - name: The lines read against the known lines, and the network attempts
         if: always()
         env:
           OCR_TRIAL_NETLOG: ${{ runner.temp }}/netlog.txt
-        run: python .github/farm/ocr_trial.py judge out/rows.txt out
+        run: |
+          "${PY:-python}" .github/farm/ocr_trial.py judge out/rows.txt out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ocr-trial-${{ matrix.os }}
+          name: ocr-trial-${{ matrix.os }}-${{ matrix.embed }}${{ matrix.python }}-${{ matrix.ocr }}
           path: out/
           retention-days: 7
           if-no-files-found: warn
