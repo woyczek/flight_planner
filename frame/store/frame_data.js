@@ -504,7 +504,9 @@
    *  récent gagne : une ligne disparaît). Un préfixe déjà déclaré garde sa règle (préfixe partagé : celle du premier qui le déclare). */
   function declareRules(writes) {
     for (const w of [].concat(writes || [])) {
-      if (typeof(w?.prefix ?? w) === 'string') writable.add(w?.prefix ?? w); // la liste fermée de load, connue sans monter le module
+      const pre = w?.prefix ?? w;
+      if (typeof pre === 'string' && pre !== '' && !pre.startsWith('/') && !pre.includes('..')) writable.add(
+        pre); // la liste fermée de load, connue sans monter le module : jamais un préfixe vide, absolu ou remontant
       if (w && typeof w === 'object' && w.merge && typeof w.prefix === 'string' && !rules.some(r => r.prefix === w.prefix)) rules.push({
         prefix: w.prefix,
         rule: ruleFrom(w.merge)
@@ -2442,15 +2444,90 @@
   const FIELDWISE = ['device/identity.json', 'device/usages.json'];
   // SOG (audit du 23 déc. 2026) : ce qu'une sauvegarde peut reprendre. Un chemin du fichier n'est repris que s'il est de forme fermée (lettres, chiffres, « _ . - / » et espace ; ni « .. »,
   // ni « / » initial, ni segment vide, ni segment « .git* » ; moins de 1024 signes) ET sous un préfixe d'écriture DÉCLARÉ ici (writable) : jamais data_tree.js, references/, AircraftDB/, .github/ (ce que le
-  // dépôt partagé sert à la V2). Les plafonds (le fichier, un document, le nombre d'éléments) sont mes bornes, non mesurées : au-delà, le fichier entier est refusé ou le document écarté, et DIT (r.skipped).
+  // dépôt partagé sert à la V2). Les plafonds (le fichier, un document, le nombre d'éléments) sont ESTIMÉS, non mesurés, et posés BAS (Sécurisation, 23 déc. 2026 : un JSON de 64 Mo prend plusieurs fois sa taille en mémoire,
+  // l'onglet d'un téléphone peut être tué avant que le plafond serve) : à monter quand un export réel s'en approche (counts.bytes du plus gros export réel × 4) ; au-delà, le fichier entier est refusé ou le document écarté, et DIT (r.skipped).
   const IMPORT_MAX = {
-    file: 64 * 1048576,
-    doc: 16 * 1048576,
+    file: 16 * 1048576,
+    doc: 4 * 1048576,
     items: 20000
   };
+  // un segment fini par « . » ou une espace, ou nommé comme un périphérique de Windows (CON, NUL, AUX, COM1…) : le lanceur le refuse (data_file) ; l'écriture échouerait pour toujours et resterait en attente
   const pathShape = p => p.length > 0 && p.length < 1024 && /^[\p{L}\p{N}_./ -]+$/u.test(p) && !p.startsWith('/') && p.split('/').every(
-    s => s !== '' && s !== '.' && s !== '..' && !/^\.git/i.test(s));
-  const takable = p => pathShape(p) && [...writable].some(w => under(p, w));
+    s => s !== '' && s !== '.' && s !== '..' && !/^\.git/i.test(s) && !/[. ]$/.test(s) && !
+    /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(s));
+  // un préfixe déclaré est un DOSSIER (fini par « / ») ou un fichier : jamais un dossier sans barre, qui prendrait ses voisins
+  const takable = p => pathShape(p) && [...writable].some(w => p === w || w.endsWith('/') && p.startsWith(w));
+  const SIDES = ['remote', 'local', 'mixed', 'refused', 'external'],
+    ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+  const iso = v => typeof v === 'string' && ISO.test(v) ? v : new Date().toISOString(),
+    cut = (v, max) => typeof v === 'string' ? v.slice(0, max) : '',
+    flag = v => v === true,
+    shaped = (v, re) => typeof v === 'string' && re.test(v) ? v : '';
+  /** Les documents de l'appareil dont la forme est FERMÉE (C5) : l'identité et les usages ; un autre ssort tel quel. Rend le texte nettoyé, ou null (illisible : l'élément n'est pas repris). */
+  function closedText(path, text) {
+    if (path !== 'device/identity.json' && path !== 'device/usages.json') return text;
+    let o;
+    try {
+      o = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    return JSON.stringify(path === 'device/usages.json' ? {
+      devices: flag(o.devices),
+      users: flag(o.users),
+      backend: flag(o.backend),
+      single: !(flag(o.devices) || flag(o.users) || flag(o.backend)),
+      updated_at: iso(o.updated_at)
+    } : {
+      trigram: shaped(o.trigram, /^[\w.-]{1,16}$/),
+      ivao: shaped(o.ivao, /^\d{1,12}$/),
+      vatsim: shaped(o.vatsim, /^\d{1,12}$/),
+      simbrief: shaped(o.simbrief, /^[\w.-]{1,40}$/),
+      home: shaped(o.home, /^[A-Z0-9]{2,8}$/),
+      updated_at: iso(o.updated_at)
+    });
+  }
+  const big = s => typeof s === 'string' && s.length > IMPORT_MAX.doc;
+  /** Les éléments d'une sauvegarde, reconstruits avec leurs SEULES clés et des types vérifiés (C1) : rien du fichier n'entre dans la base tel quel. La politique d'un document est celle de CE poste (jamais celle du fichier :
+   *  un « cache » forgé sous pilot/ ne serait jamais synchronisé). null : l'élément n'est pas repris. */
+  const cleanDoc = d => {
+    if (!d || typeof d.path !== 'string' || typeof d.text !== 'string' || !takable(d.path) || big(d.text)) return null;
+    const text = closedText(d.path, d.text);
+    if (text === null) return null;
+    return {
+      path: d.path,
+      text,
+      base: typeof d.base === 'string' && !big(d.base) && text === d.text ? d.base : text,
+      rev: shaped(d.rev, /^[0-9a-f]{1,64}$/),
+      at: Number.isFinite(d.at) && d.at > 0 ? d.at : Date.now(),
+      policy: isCache(d.path) ? 'cache' : d.policy === 'reference' && policyOf(d.path) === 'reference' ? 'reference' : 'document'
+    };
+  };
+  const cleanPending = p => !p || typeof p.path !== 'string' || !takable(p.path) || !(typeof p.text === 'string' || p.text === null) ||
+    big(p.text) ? null : {
+      path: p.path,
+      text: p.text,
+      at: iso(p.at),
+      author: cut(p.author, 40)
+    };
+  const cleanConflict = c => {
+    if (!c || typeof c.path !== 'string' || !takable(c.path) || ![c.kept, c.lost].every(v => v === null || v === undefined ||
+        typeof v === 'string' && !big(v))) return null;
+    return {
+      path: c.path,
+      kept: c.kept ?? null,
+      lost: c.lost ?? null,
+      side: SIDES.includes(c.side) ? c.side : 'external',
+      ...(typeof c.why === 'string' ? {
+        why: cut(c.why, 300)
+      } : {}),
+      ...(typeof c.by === 'string' ? {
+        by: cut(c.by, 40)
+      } : {}),
+      at: iso(c.at)
+    };
+  };
   const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
@@ -2559,11 +2636,9 @@
       conflicts: 0,
       device: 0
     };
-    const big = x => typeof x.text === 'string' && x.text.length > IMPORT_MAX.doc,
-      ok = x => !!x && typeof x.path === 'string' && takable(x.path) && !big(x);
-    let docs = src.docs.filter(d => ok(d) && typeof d.text === 'string' && saved(d.path)),
-      pend = raw[1].filter(p => ok(p) && (typeof p.text === 'string' || p.text === null) && saved(p.path)),
-      confl = raw[2].filter(ok);
+    let docs = src.docs.map(cleanDoc).filter(d => d && saved(d.path)),
+      pend = raw[1].map(cleanPending).filter(p => p && saved(p.path)),
+      confl = raw[2].map(cleanConflict).filter(Boolean);
     const paths = [];
     // ce que le fichier porte et qui n'est pas repris (à part device/ en fusion, mis de côté exprès : r.device) : compté, dit par l'écran
     const total = raw.reduce((n, l) => n + l.length, 0);

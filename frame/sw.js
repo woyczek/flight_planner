@@ -146,7 +146,8 @@ self.addEventListener('message', e => {
   if (e.data?.type === 'precache') e.waitUntil((async () => {
     const c = await store();
     if (!c) return;
-    for (const url of e.data.urls || []) {
+    for (const url of Array.isArray(e.data?.urls) ? e.data.urls.slice(0, 200) :
+    []) { // un tableau, 200 adresses au plus (Sécurisation, 23 déc. 2026)
       // une adresse d'un autre site (un message mal formé ou forgé) n'est ni lue ni gardée : seulement ce que le cadre sert lui-même (ours)
       let u = null;
 

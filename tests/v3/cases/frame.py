@@ -24021,12 +24021,22 @@ def k2336(c):
       l.message({ data: { type: 'precache', urls: ['https://evil.example/frame/lib/a.js', 'http://example.test/frame/lib/b.js', '//evil.example/frame/lib/c.js', 'javascript:alert(1)', 'https://[bad',
         '/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js', 'https://example.test/other/not-ours.js'] }, ports: [], waitUntil: p => ws.push(p) });
       await Promise.all(ws);
-      const kept = (await (await caches.open('sog-frame-test-v9')).keys()).map(r => r.url).sort();
+      const first = fetched.sort().slice();
+      fetched.length = 0;
+      l.message({ data: { type: 'precache', urls: '/frame/lib/string.js' }, ports: [], waitUntil: p => ws.push(p) });
+      l.message({ data: { type: 'precache', urls: { length: 3, 0: '/frame/lib/o0.js' } }, ports: [], waitUntil: p => ws.push(p) });
+      await Promise.all(ws);
+      const notArray = fetched.length;
+      l.message({ data: { type: 'precache', urls: Array.from({ length: 300 }, (_, i) => `/frame/lib/n${i}.js`) }, ports: [], waitUntil: p => ws.push(p) });
+      await Promise.all(ws);
+      const many = fetched.length;
+      const kept = (await (await caches.open('sog-frame-test-v9')).keys()).map(r => r.url).filter(u => !/\/n\d+\.js$|string|o0/.test(u)).sort();
       await caches.delete('sog-frame-test-v9');
-      return { fetched: fetched.sort(), kept } }""")
+      return { fetched: first, kept, notArray, many } }""")
     want = ['/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js']  # as the message gave them: the worker resolves them against its own address
     c.eq(r['fetched'], want, 'only the addresses of the origin and the scope of the application are fetched (red before: every address of the message was)', what='fetched')
     c.eq(r['kept'], ['https://example.test/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js'], 'and only those are kept', what='kept')
+    c.eq((r['notArray'], r['many']), (0, 200), 'a « urls » that is not an array brings nothing, and an array is read to its first 200 addresses only (red before: 300 fetched)', what='bounded')
 
 
 @case('K2337', 'A refusal of the launcher that carries a CODE of the closed list never carries its text to the screens (« HTTP 500 »; the words are the screen\'s, frame/lib/fault_text.js); a refusal without a code keeps its text, '
@@ -24103,7 +24113,7 @@ def k2338(c):
 _STORE_KEYS = "(st) => new Promise(res => { const r = indexedDB.open(FrameData.database); r.onsuccess = () => { const q = r.result.transaction(st).objectStore(st).getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result.sort()) } } })"
 
 
-@case('K2339', 'Import (Settings › Backup): a file carrying paths nobody here writes (data_tree.js, references/, AircraftDB/, .github/, « a/../b »), a document of 17 MiB or a file over the ceiling brings nothing in, '
+@case('K2339', 'Import (Settings › Backup): a file carrying paths nobody here writes (data_tree.js, references/, AircraftDB/, .github/, « a/../b »), a document of 5 MiB or a file over the ceiling brings nothing in, '
                'is not taken by halves without saying so (« {n} élément(s) du fichier non repris. »), and what the file carries that this poste writes is taken', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'backup'),
       rule="Security audit of the browser, 23 Dec 2026 (important, before the tag): FrameData.load in merge mode queued every document of the file as a write to the shared repository under the pilot's token, with no list of paths, no shape and no ceiling: a trapped backup could write data_tree.js or references/*.js, which the V2 executes.")
@@ -24114,7 +24124,7 @@ def k2339(c):
     doc = lambda path, text='{"a":1}': {'path': path, 'policy': 'document', 'at': 9, 'text': text}
     trapped = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'docs': [
         doc('data_tree.js', 'window.x=1'), doc('.github/x'), doc('a/../b'), doc('pilot/../data_tree.js'), doc('references/airports.js', 'x'), doc('AircraftDB/aircraft_db.js', 'x'),
-        doc('pilot/ABC/big.json', '"' + 'x' * (17 * 1048576) + '"'), doc('pilot/ABC/ok.json')],
+        doc('pilot/ABC/big.json', '"' + 'x' * (5 * 1048576) + '"'), doc('pilot/ABC/ok.json')],
         'pending': [{'path': 'references/x.js', 'text': 'x', 'at': '2026-12-02T10:00:00Z'}, {'path': 'pilot/ABC/p.json', 'text': '{"p":1}', 'at': '2026-12-02T10:00:00Z'}],
         'conflicts': [{'path': 'AircraftDB/aircraft_db.js', 'id': 1, 'base': None, 'ours': 'x', 'theirs': 'y'}]}
     keys = lambda st: c.js(_STORE_KEYS, st)
@@ -24153,3 +24163,36 @@ def k2339(c):
       await FrameData.load({ format: 'sog-frame-export/1', docs: [{ path: p, policy: 'document', at: 9, text: '{}' }], pending: [], conflicts: [] }).catch(() => {}) }""")
     got = [k for k in queued() if k not in before[0]]
     c.eq(got, ['pilot/ABC/a b.json', 'pilot/ABC/ok2.json'], 'of the odd paths, only the plain ones (a space is allowed) are queued: no empty or dot segment, no leading slash, no .git*, no control character, under 1024 signs', what='shapes')
+
+    # (Sécurité, C1–C6, 23 Dec 2026, « sauvegarde, lot 2 ») the items are REBUILT with their closed keys and checked types, the names the lanceur refuses are not taken, a declared prefix cannot be empty
+    rows = lambda st: c.js("(st) => new Promise(res => { const r = indexedDB.open(FrameData.database); r.onsuccess = () => { const q = r.result.transaction(st).objectStore(st).getAll(); q.onsuccess = () => { r.result.close(); res(q.result) } } })", st)
+    mark = len(queued())
+    c.js("() => FrameData.declareRules(['', '/x', 'a/../b', { prefix: '' }, { prefix: '../c' }])")  # nothing that opens every path may enter the list of the paths this poste writes
+    odd = ['pilot/ABC/x.', 'pilot/ABC/x ', 'pilot/ABC/con', 'pilot/ABC/NUL.json', 'pilot/ABC/com1.txt', 'pilot/ABC/aux.d/x', 'pilot/ABC/console.json', 'data_tree.js', 'x/y', 'b']
+    c.js("""async (paths) => { for (const p of paths) await FrameData.load({ format: 'sog-frame-export/1', docs: [{ path: p, policy: 'document', at: 9, text: '{}' }], pending: [], conflicts: [] }).catch(() => {}) }""", odd)
+    c.eq([k for k in queued() if k not in before[0] and k not in ('pilot/ABC/a b.json', 'pilot/ABC/ok2.json')], ['pilot/ABC/console.json'],
+         'a name that ends with « . » or a space, a device name of Windows (con, nul, com1, aux) and a path under an empty or odd declared prefix are not taken; « console.json » is (red before: all taken)', what='windows names')
+    forged = {'format': 'sog-frame-export/1', 'docs': [{'path': 'pilot/ABC/forged.json', 'policy': 'cache', 'at': 9, 'text': '{"f":1}', 'x': 'y' * 5000, 'rev': '<script>'}],
+              'pending': [],
+              'conflicts': [{'path': 'pilot/ABC/c1.json', 'kept': 'k', 'lost': 'L' * (5 * 1048576), 'side': 'refused', 'at': '2026-12-02T10:00:00Z'},
+                            {'path': 'pilot/ABC/c2.json', 'kept': 'k', 'lost': 'l', 'side': 'evil', 'at': '2026-12-02T10:00:00Z', 'ours': 'o', 'id': 7}]}
+    c.js("(b) => FrameData.load(b).catch(() => {})", forged)
+    c.ok('pilot/ABC/forged.json' in queued(), queued(), 'a document that claims « cache » under pilot/ is queued as a document of the repository, never kept apart (red before: taken as a copy, never synchronised)')
+    cf = {r['path']: r for r in rows('conflicts')}
+    c.ok('pilot/ABC/c1.json' not in cf, list(cf), 'a conflict whose « lost » is over the ceiling is not taken')
+    c.eq(sorted(k for k in cf.get('pilot/ABC/c2.json', {}) if k != 'id'), ['at', 'kept', 'lost', 'path', 'side'], 'a conflict has its closed keys only (no « ours »; « id » is the key of the store)', what='conflict keys')
+    c.eq(cf.get('pilot/ABC/c2.json', {}).get('side'), 'external', 'a side that is not in the list becomes « external »', what='side')
+    # the identity and the usages, in replace mode: closed shape, no foreign key, nothing that is not text of the right shape
+    idoc = {'trigram': 'ZZZ', 'ivao': '123456', 'vatsim': 'not digits', 'evil': '<img onerror=x>', 'token': 'ghp_x', 'home': 'LFPG'}
+    udoc = {'devices': True, 'users': 'yes', 'backend': False, 'single': False, 'proxy': 'http://evil'}
+    c.js("""() => { window.__rows = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'pending' && v && v.path) window.__rows.push(v); return put.call(this, v, k) } }""")
+    c.js("(b) => FrameData.load(b, { mode: 'replace' }).catch(() => {})", {'format': 'sog-frame-export/1', 'pending': [{'path': 'pilot/ABC/author.json', 'text': '{"a":1}', 'at': 'not a date', 'author': 'A' * 1048576, 'extra': 1}], 'docs': [
+        {'path': 'device/identity.json', 'policy': 'document', 'at': 9, 'text': json.dumps(idoc)}, {'path': 'device/usages.json', 'policy': 'document', 'at': 9, 'text': json.dumps(udoc)}], 'conflicts': []})
+    mine = [r for r in c.js('() => window.__rows') if r['path'] == 'pilot/ABC/author.json']
+    c.eq([sorted(r) for r in mine], [['at', 'author', 'path', 'text']], 'a write waiting of a backup has exactly its four keys (red before: « extra » entered)', what='pending keys')
+    c.ok(all(len(r['author']) <= 40 and re.match(r'^\d{4}-', r['at']) for r in mine), mine and [len(r['author']) for r in mine], 'its author is cut to 40 signs and its date is a date (red before: an author of 1 MB)')
+    c.eq(sorted(c.doc('device/identity.json') or {}), ['home', 'ivao', 'simbrief', 'trigram', 'updated_at', 'vatsim'], 'the identity of a backup keeps its six keys only (red before: « evil » and « token » entered)', what='identity keys')
+    c.eq([(c.doc('device/identity.json') or {}).get(k) for k in ('trigram', 'ivao', 'vatsim', 'home')], ['ZZZ', '123456', '', 'LFPG'], 'a value of the wrong shape (a CID that is not digits) is emptied, the others stay', what='identity values')
+    c.eq({k: (c.doc('device/usages.json') or {}).get(k) for k in ('devices', 'users', 'backend', 'single')}, {'devices': True, 'users': False, 'backend': False, 'single': False}, 'the usages are booleans, « single » is derived, no foreign key', what='usages')
+    c.ok('proxy' not in (c.doc('device/usages.json') or {}), c.doc('device/usages.json'), 'no key of the file that the usages do not know')
+    c.check_errors()

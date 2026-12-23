@@ -97,7 +97,7 @@
   async function importDevice(c, file, mode = 'merge') {
     let d = null;
     try {
-      d = file.size > 64 * 1048576 ? null : JSON.parse(await file
+      d = file.size > 16 * 1048576 ? null : JSON.parse(await file
         .text()); // le plafond du fichier est vérifié avant de le lire (FrameData.load a le même)
     } catch {
       /* illisible */
