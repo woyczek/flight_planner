@@ -24027,3 +24027,33 @@ def k2336(c):
     c.eq(r['kept'], ['https://example.test/frame/lib/ok.js', 'https://example.test/frame/lib/ok2.js'], 'and only those are kept', what='kept')
 
 
+@case('K2337', 'A refusal of the launcher that carries a CODE of the closed list never carries its text to the screens (« HTTP 500 »; the words are the screen\'s, frame/lib/fault_text.js); a refusal without a code keeps its text, '
+               'bounded to 120 signs without control characters; a zone of the offline kit that cannot be kept or freed says a sentence of the screen, never the text of an exception', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="Security audit of the browser, 23 Dec 2026 (alpha 7, exception of the freeze of the phrases): frame/lib/launcher.js:263 and frame/settings/settings.js:872 drew a text of the launcher or of an exception.")
+def k2337(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    got = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const say = async (status, body) => {
+        const lc = L.launcherClient({ root: location.origin + '/', fetch: async () => json(body, status) }).forModule({ routes: ['x/y'] });
+        const r = await lc.call('x/y', {});
+        return { status: r.status, message: r.message, code: r.code || '' };
+      };
+      return {
+        coded: await say(500, { code: 'denied', message: 'PermissionError: C:\\\\Users\\\\pilot\\\\secret.txt' }),
+        unknownCode: await say(500, { code: 'rewritten', message: 'Historique réécrit' }),
+        plain: await say(500, { message: 'x'.repeat(400) }),
+        control: await say(500, { message: 'a\\u0000b\\u001bc\\nd' }),
+        none: await say(502, {}) };
+    }""")
+    c.eq(got['coded'], {'status': 500, 'message': 'HTTP 500', 'code': 'denied'}, 'a coded refusal: the code, the status, never the text of the launcher (red before: the path of the exception)', what='coded')
+    c.eq(got['unknownCode']['message'], 'Historique réécrit', 'a code outside the closed list keeps its own text (its screen reads it)', what='unknown code')
+    c.eq(len(got['plain']['message']), 120, 'a refusal without a code: its text, bounded to 120 signs', what='bounded')
+    c.eq(got['control']['message'], 'a b c d', 'and without control characters', what='control')
+    c.eq(got['none']['message'], 'HTTP 502', 'no text at all: the status', what='none')
+    src = c.js("async () => await (await fetch('/frame/settings/settings.js', { cache: 'no-store' })).text()")
+    c.ok('c.notify(err?.message || String(err)' not in src and src.count('zoneFail:') == 1 and 'T.zoneFail' in src, 'zoneFail' in src, 'a zone that fails says the sentence of the screen, not the text of the exception')
+
+

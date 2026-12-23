@@ -422,6 +422,10 @@
     keptFailed: ['Zone {z} : {n} fichier(s) non lu(s) (hors ligne ?).', 'Zone {z}: {n} file(s) not read (offline?).',
       'Zone {z}: {n} Datei(en) nicht gelesen (offline?).', 'Zona {z}: {n} fichero(s) no leído(s) (¿sin conexión?).'
     ],
+    zoneFail: ['Zone {z} : l’opération n’a pas abouti. Réessayez.', 'Zone {z}: the operation did not complete. Try again.',
+      'Zone {z}: Der Vorgang ist nicht gelungen. Versuchen Sie es erneut.',
+      'Zona {z}: la operación no se completó. Inténtelo de nuevo.'
+    ],
     released: ['Zone {z} libérée sur cet appareil.', 'Zone {z} freed on this device.', 'Zone {z} auf diesem Gerät freigegeben.',
       'Zona {z} liberada en este dispositivo.'
     ],
@@ -879,7 +883,10 @@
           }), 'ok');
         }
       } catch (err) {
-        c.notify(err?.message || String(err), 'err');
+        console.warn('zone', name, err); // le détail à la console, jamais le texte d'une exception à l'écran
+        c.notify(t(T.zoneFail, {
+          z: name
+        }), 'err');
       }
       paintZones(env);
     };

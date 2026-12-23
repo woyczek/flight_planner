@@ -19,6 +19,9 @@
 // Ni page ni stockage ; fetch et racine donnés (le banc frame/lib/test/launcher.html les simule).
 
 import {
+  FAULT_CODES
+} from './fault_text.js';
+import {
   busyText,
   stateName,
   stateOf,
@@ -59,6 +62,10 @@ const takesOf = b => Array.isArray(b?.takes) && b.takes.length <= 3 && b.takes.e
 const codeOf = b => typeof b?.code === 'string' && /^[a-z0-9_-]{1,30}$/.test(b.code) ? {
   code: b.code
 } : {};
+/** La phrase d'un refus (status >= 400) : quand le lanceur donne un CODE de la liste fermée, jamais son texte (l'écran a ses mots : lib/fault_text.js ; le texte reste à la console du lanceur) ; sans code
+ *  (un lanceur plus ancien, un refus motivé), son texte borné à 120 signes et sans caractère de commande. */
+const phraseOf = (b, status) => FAULT_CODES.includes(b?.code) ? `HTTP ${status}` : String(b?.message || b?.error || `HTTP ${status}`).replace(
+  /[\u0000-\u001f\u007f]/g, ' ').slice(0, 120);
 /** La réponse d'une demande ramenée à { status, body } (ou null : pas de réponse) : celle de `request()` telle quelle, ou celle de `call()` — le corps tel quel, { ok: false, status, … } d'un refus, { ok: false, offline: true } sans réponse. */
 const answerOf = a => !a || typeof a !== 'object' || a.offline === true || a.aborted === true ? null : typeof a.status === 'number' &&
   'body' in a ? a : a.ok === false && typeof a.status === 'number' ? {
@@ -260,7 +267,7 @@ export function launcherClient({
         status: res.status,
         route: r,
         // 404 : un lanceur plus ancien que le module (« relancez-le à jour ») ; sinon son message
-        message: res.status === 404 ? 'unknown route' : String(res.body?.message || res.body?.error || `HTTP ${res.status}`),
+        message: res.status === 404 ? 'unknown route' : phraseOf(res.body, res.status),
         // refus motivé d'un travail (429 'too-soon' : `wait` secondes) : le code et le délai, rien d'autre du corps
         ...(typeof res.body?.reason === 'string' ? {
           reason: res.body.reason.slice(0, 40)

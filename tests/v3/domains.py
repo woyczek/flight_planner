@@ -393,6 +393,7 @@ RULES = [
     ('frame/store/transport_gitlab.js', ['K2335'], 'the api of a GitLab instance: a plain host, never an « @ »'),
     ('frame/store/transport_github.js', ['K2335'], 'the settings cleaner keeps the same closed host form for a GitLab api'),
     ('frame/sw.js', ['K2336'], 'the precache keeps only addresses of its own origin and scope'),
+    ('frame/lib/launcher.js', ['K2337'], 'a coded refusal never carries the launcher text to the screens; an uncoded one is bounded'),
     ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL, 'the frame reaches every screen'),
     ('frame/lib/jobs_pill.js', ['K1753', 'K2077', 'K2079', 'K2131'], 'the pill of the jobs of the launcher and the notes of their end (the aside note, the failure with its number)'),
