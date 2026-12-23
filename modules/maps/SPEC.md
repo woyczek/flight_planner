@@ -1816,7 +1816,7 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   `given` is not concerned); off, the tag of the Map (vacTone) no longer speaks of circuits nor hands. Under it, the FIRST swatches of the panel, limited to these lines
   (`ul[data-circ-lg]`, `vfr.js circLegendSync`), due as soon as a track is drawn, at most seven lines, each only when its mark is on screen at this frame (`S.lgVfrNow`,
   filled by the painters; the ergonomist, 19 Dec 2026, B; case K2115): [thick] « Tour de piste »; [thin] « Itinéraire VFR »; [straight] « Itinéraire VFR, tracé non lu :
-  droite entre les points de report »; [the inks drawn] one sentence of their parts, « Noir : voilure fixe ; vert : hélicoptères ; violet : départ »; « Planeur : écrit sur le
+  droite entre les points de report »; [the inks drawn] one dot followed by its word per ink, no colour named (the ergonomist, 24 Dec 2026: by night the fixed wing is white): « ● voilure fixe ● hélicoptères ● départ »; « Planeur : écrit sur le
   trait » (the types present); « À vérifier : lu sur la carte VAC, pas encore relu »; « Relu sur la carte VAC » — the swatches painted by the common painter
   (`traceSwatch` with the trace's kind, aircraft and phase); the two lines of state have none (the state is no longer drawn: the tag of the aerodrome says it).
   Nothing drawn, no list. No schematic tour any more (no more extractor, 19 Dec 2026, case K2010).

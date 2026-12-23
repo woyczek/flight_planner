@@ -930,7 +930,6 @@ function legendRows(g) {
     inks = LG_INKS.filter(k => has(`ink:${k}`)),
     signs = LG_SIGNS.filter(k => has(`sign:${k}`)),
     sw = (k, o) => `<canvas data-swatch="${k}" data-sw='${esc(JSON.stringify(o))}'></canvas>`,
-    cap = s => s.charAt(0).toUpperCase() + s.slice(1),
     rows = [
       has('circuit') && ['circuit', sw('circuit', {}), tt(TX.lgVfr.circuit)],
       has('itinerary') && ['itinerary', sw('itinerary', {
@@ -940,12 +939,13 @@ function legendRows(g) {
         kind: 'route',
         state: 'schema'
       }), tt(TX.lgVfr.route)],
-      // les encres : trois pastilles pleines, pas trois bouts de trait (l'ergonome, 20 déc. 2026 : côte à côte, ils se lisaient comme un tireté)
-      inks.length && ['inks', inks.map(k => sw(`ink-${k}`, {
+      // les encres : des pastilles pleines, pas des bouts de trait (l'ergonome, 20 déc. 2026 : côte à côte, ils se lisaient comme un tireté) ; chaque
+      // pastille suivie de son mot, sans nom de couleur (l'ergonome, 24 déc. 2026 : de nuit la voilure fixe est blanche, la pastille dit l'encre)
+      inks.length && ['inks', inks.map(k => `<span data-ink="${k}" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${sw(`ink-${k}`, {
         dot: true,
         aircraft: k === 'rotary' ? 'rotary' : 'fixed',
         phase: k === 'departure' ? 'departure' : null
-      })).join(''), cap(inks.map(k => tt(TX.lgVfr.inks[k])).join(tt(TX.lgVfr.inkSep)))],
+      })}<span>${esc(tt(TX.lgVfr.inks[k]))}</span></span>`).join(''), ''],
       // E: the grey of a circuit of another runway, one dot of that ink (the ink the Map gives the threshold vectors not chosen)
       has('other') && ['other', sw('ink-other', {
         dot: true,
@@ -963,11 +963,16 @@ function legendRows(g) {
 
 /** Writes the lines into one list of the legend, only when they change, and paints their samples. */
 function legendFill(ul, rows) {
-  const key = `${rows.map(r => r[2] + (r[0] === 'types' ? r[1] : '')).join('|')}|${S.theme?.dark ? 1 : 0}`;
+  // the rows whose words are inside the samples (types: a word under each sign; inks: a word after each dot) wrap in the sample's place
+  const inner = {
+      types: 'gap:6px 8px;align-items:flex-end',
+      inks: 'gap:4px 14px;align-items:center'
+    },
+    key = `${rows.map(r => r[2] + (inner[r[0]] ? r[1] : '')).join('|')}|${S.theme?.dark ? 1 : 0}`;
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
-  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i${k === 'types' ? ' style="width:auto;height:auto;flex-wrap:wrap;gap:6px 8px;align-items:flex-end;font-style:normal;color:var(--sog-fg);flex:1 1 0;min-width:0"' : ' aria-hidden="true"'}>${s}</i><span>${esc(t)}</span></li>`).join('');
+  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i${inner[k] ? ` style="width:auto;height:auto;flex-wrap:wrap;${inner[k]};font-style:normal;color:var(--sog-fg);flex:1 1 0;min-width:0"` : ' aria-hidden="true"'}>${s}</i><span>${esc(t)}</span></li>`).join('');
   const dpr = window.devicePixelRatio || 1,
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {

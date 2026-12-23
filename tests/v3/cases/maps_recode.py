@@ -21158,7 +21158,7 @@ def k2005(c):
     c.eq(got.get('reviewed'), ['Relu sur la carte VAC', []], 'the track of the page judged good: « relu », no swatch (the state is not drawn)', what=str(p['lines']))
     c.eq(got.get('toCheck'), ['À vérifier : lu sur la carte VAC, pas encore relu', []], 'the track of the page not judged: « à vérifier », no swatch',
          what=str(p['lines']))
-    c.eq((got.get('inks') or [''])[0].split(' ; ')[0], 'Noir : voilure fixe', 'the ink drawn named, black first', what=str(p['lines']))
+    c.eq((got.get('inks') or [''])[0][:12], 'voilure fixe', 'the ink drawn: its dot then its word, no colour named, the fixed wing first (K2996)', what=str(p['lines']))
     c.eq([k for k, _, _ in p['lines']], [k for k in ('circuit', 'itinerary', 'route', 'inks', 'types', 'toCheck', 'reviewed') if k in got],
          'in the order of the ergonomist (19 Dec 2026, B)', what='order')
     # the ergonomist, 18 Dec 2026: the box takes the whole row (both columns), under « Points de report VFR », its swatches indented under it (red before: right column)
@@ -21184,6 +21184,23 @@ def k2005(c):
          what='legend off')
     drawn = c.js("""() => { const o = window.__mp.S.lgVfrNow; return o ? [...o] : null }""")
     c.ok(drawn is not None and 'circ:state:reviewed' not in drawn and 'circ:circuit' not in drawn, str(drawn), 'no circuit drawn any more', what='drawn')
+    c.check_errors()
+
+
+@case('K2996', 'The legend of the VFR inks names no colour, in the four languages: one dot then its word (« ● voilure fixe ● hélicoptères ● départ »), since by night '
+      'the fixed wing is white', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, phone=False, langs4=False,
+      rule='The ergonomist, 24 Dec 2026 (the night capture of K2605: « Noir : voilure fixe » under a WHITE dot): a legend does not name a colour the theme changes; '
+           'three pairs dot + word, no colour name (x4). Red before: « noir : voilure fixe », « vert : hélicoptères », « violet : départ ».')
+def k2996(c):
+    c.open('maps', flight=False, wait=False)
+    c.until("() => !!document.querySelector('[data-module=maps]')", timeout=20000, what='the Map')
+    inks = c.js("async () => (await import('/modules/maps/texts.js')).TX.lgVfr.inks")
+    colours = ('noir', 'blanc', 'vert', 'violet', 'gris', 'black', 'white', 'green', 'purple', 'grey', 'gray', 'schwarz', 'weiß', 'weiss', 'grün', 'violett',
+               'grau', 'negro', 'blanco', 'verde', 'violeta', 'morado')
+    named = {k: [w for w in v if any(re.search(rf'(?<![a-zà-ÿß]){x}(?![a-zà-ÿß])', w.lower()) for x in colours)] for k, v in inks.items()}
+    c.eq(sorted(inks), ['departure', 'fixed', 'rotary'], 'the three inks of the legend', what='keys')
+    c.eq([len(v) for v in inks.values()], [4, 4, 4], 'four languages each', what='languages')
+    c.eq({k: v for k, v in named.items() if v}, {}, 'no word of the inks names a colour, in any language', what=str(inks))
     c.check_errors()
 
 
@@ -23180,7 +23197,7 @@ def k2115(c):
     # R2 (K2190): the lines of the circuits under « Tours de piste VFR », the read itinerary and the straight line NA → NB (a found CIRCUIT does not replace a link)
     # under « Points de report VFR »
     c.eq([[k, t] for k, t, _ in q['lines']], [
-        ['circuit', 'Tour de piste'], ['inks', 'Noir : voilure fixe ; vert : hélicoptères ; violet : départ'],
+        ['circuit', 'Tour de piste'], ['inks', 'voilure fixehélicoptèresdépart'],
         ['types', 'hélicoptèreavionplaneur'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
          'four lines under the circuits, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
     c.eq(c.js(_K2190_LEGEND)['vrp'], ['itinerary', 'route', 'inks', 'toCheck'], 'the itinerary read and the straight line under the box of the points (R2)', what='legend of the points')
@@ -24111,13 +24128,14 @@ def k2605(c):
     q = c.js("""() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]');
       return { lines: [...u.querySelectorAll('li')].map(l => l.dataset.lg), signs: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.dataset.i, Math.round(parseFloat(s.style.height) * 10) / 10]),
         names: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => { const w = s.parentElement.parentElement.nextElementSibling; return [w.textContent, w.getBoundingClientRect().top >= s.parentElement.parentElement.getBoundingClientRect().bottom - 1] }),
-        inks: u.querySelector('li[data-lg=inks] > span').textContent.replace(/[\\u00a0\\u202f]/g, ' '), words: u.textContent.replace(/\\s+/g, ' ') } }""")
+        inks: [...u.querySelectorAll('li[data-lg=inks] [data-ink]')].map(e => e.dataset.ink + ':' + e.textContent).join(' | '), words: u.textContent.replace(/\\s+/g, ' ') } }""")
     c.eq(q['signs'], [['ac-helicopter', 35.9], ['ac-plane', 28], ['ac-glider', 28], ['ac-tug', 42], ['ac-microlight', 28]],
          'the legend shows the five signs, 28 px high, the tug 42 (red before: no sign, « Planeur : écrit sur le trait »)', what=str(q))
     c.ok('écrit sur le trait' not in q['words'], q['words'], 'the type is no longer « written on the track »: no such line', what='words')
     c.eq(q['names'], [['hélicoptère', True], ['avion', True], ['planeur', True], ['remorqueur', True], ['ULM', True]],
          'one word under each sign (the ergonomist, 23 Dec 2026: « un mot par signe »), in the words of the user', what='names')
-    c.eq(q['inks'], 'Noir : voilure fixe ; vert : hélicoptères ; violet : départ', 'the line of the inks says « voilure fixe » for the black, the words of the user', what='inks')
+    c.eq(q['inks'], 'fixed:voilure fixe | rotary:hélicoptères | departure:départ', 'the inks: each dot then its word, « voilure fixe » in the words of the user, no '
+         'colour named (the ergonomist, 24 Dec 2026, K2996)', what='inks')
     # each sign sits on a piece of ITS OWN track: the stroke the Map gives its type (plain, 7/4, 14/10, dash-dot), one sample for each sign, no other line
     p = c.js("""async () => { const P = CanvasRenderingContext2D.prototype, sd = P.setLineDash, st = P.stroke, out = {}; let dash = '';
       P.setLineDash = function (a) { dash = a.join(','); return sd.apply(this, arguments) };

@@ -304,6 +304,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- Map, legend of the VFR tracks: each ink is a dot followed by its word (« voilure fixe », « hélicoptères », « départ »), no colour named, since by night the fixed wing is white (K2996).
 - L132 expects the regime `package` for NAV Portugal (a source that fetches since its profile says so); its other expectations are unchanged.
 - Three bench expectations follow the decisions on NAV Portugal and the second source of France: K76 compares the page table with `ZONE_SOURCE` (the primary source of each zone), L87 and L129 give Portugal the `awaitsTick` the launcher now says.
 - The page's mirror of the sources (`shared/aero_zones.js`) says NAV Portugal is taken by the launcher with the package taken by hand only as a fallback (`hand: fallback`), like its profile and the launcher's own mirror: K52 compared the two and found this one line out of date.

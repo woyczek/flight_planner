@@ -907,13 +907,13 @@ export const TX = {
   lgVfr: {
     circuit: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
     itinerary: ['Itinéraire VFR', 'VFR route', 'VFR-Route', 'Itinerario VFR'],
-    // les encres, une partie par encre dessinée, jointes en une phrase (la première lettre en capitale)
+    // les encres : une pastille et son mot par encre dessinée, SANS nom de couleur (l'ergonome, 24 déc. 2026 : de nuit la voilure fixe est blanche,
+    // une légende ne nomme pas une couleur que le thème change ; la pastille dit l'encre)
     inks: {
-      fixed: ['noir : voilure fixe', 'black: fixed wing', 'schwarz: Starrflügler', 'negro: ala fija'],
-      rotary: ['vert : hélicoptères', 'green: helicopters', 'grün: Hubschrauber', 'verde: helicópteros'],
-      departure: ['violet : départ', 'purple: departure', 'violett: Abflug', 'violeta: salida']
+      fixed: ['voilure fixe', 'fixed wing', 'Starrflügler', 'ala fija'],
+      rotary: ['hélicoptères', 'helicopters', 'Hubschrauber', 'helicópteros'],
+      departure: ['départ', 'departure', 'Abflug', 'salida']
     },
-    inkSep: [' ; ', '; ', '; ', '; '],
     // E (the ergonomist, 21 Dec 2026): the circuits of another runway than the flight's, in the grey of « Flèche au seuil : autre piste »
     other: ['Gris : tour d’une autre piste', 'Grey: circuit of another runway', 'Grau: Platzrunde einer anderen Piste',
       'Gris: circuito de otra pista'
