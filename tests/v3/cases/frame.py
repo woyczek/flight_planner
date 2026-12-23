@@ -24229,8 +24229,8 @@ def k2339(c):
       rule="The ergonomist, 23 Dec 2026 (the root of the site: presentation at the first visit, the app once « configured »; « Passer » is not configuring): a MIRROR in localStorage of this browser, written by ONE function (FrameFirstStart.mirror) where the frame rereads the identity (app.js loadDevice); the root reads it and writes nothing; « Tout réinitialiser » empties the whole localStorage.")
 def k2740(c):
     key = 'sogFrame:configured'
-    # a device with no identity at all (the tutorial skipped, nothing set): the mark is absent
-    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    # a device with no identity at all (the tutorial skipped, nothing set): the mark is absent; `trigram=''` because c.open seeds 'ABC' by default
+    c.open('settings', trigram='', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.until("!!window.FrameFirstStart && !!window.FrameFirstStart.mirror", what='the first start, loaded')
     c.wait(600)
     c.eq(c.js("(k) => localStorage.getItem(k)", key), None, 'no trigram and no usual field: the mark is absent', what='absent')
