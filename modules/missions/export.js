@@ -1,14 +1,24 @@
 // V3 missions — « Exporter » une mission (couloir C du 23/12) : le calcul PUR des fichiers que la fiche télécharge. Ni page, ni stockage, ni
 // réseau, ni DOM : l'écran (export_view.js) pose le bouton et fait le téléchargement par un Blob.
 //
-// Trois fichiers, un même nom de base :
-//   · le YAML de la mission, tel que lu (la V2 : mission_editor.html, « Exporter la mission (YAML) ») ;
+// La règle de l'ergonome (23/12) : un fichier RELU par l'atelier exporte le FICHIER, complet (auteur, date, méta, paramètres du générateur :
+// des champs techniques, pas des secrets) — un YAML amputé qui a l'air d'une mission serait un piège à la réimportation ; ce que personne
+// ne relit (le PDF, export_pdf.js) exporte LA VUE de la fiche. La garde : ce que le pilote ne doit découvrir QU'EN VOL — la liste FERMÉE
+// IN_FLIGHT ; une mission qui en porte un seul champ n'est exportée en fichier nulle part hors de l'atelier (export_view.js le dit).
+//
+// Deux fichiers relus, un même nom de base :
+//   · le YAML de la mission, complet (la V2 : mission_editor.html, « Exporter la mission (YAML) ») ; les commentaires du fichier ne
+//     survivent pas à la lecture ;
 //   · le Markdown : les textes de la mission (introduction, résumé, description, équipes, objectifs, points, rendez-vous, risques, notes)
 //     PUIS le YAML en bloc « ```yaml ». Le Markdown est une lecture pour l'humain, le bloc est la SOURCE : « Ajouter des missions »
-//     (paste.js blocksOf, puis add.read) relit ce fichier tel quel et retrouve exactement le YAML — c'est le contrôle d'aller-retour du banc ;
+//     (paste.js blocksOf, puis add.read) relit ce fichier tel quel et retrouve exactement le YAML — c'est le contrôle d'aller-retour du banc :
+//     un fichier relu, il suit donc le YAML ;
 //   · le nom de base « ID_type_titre », sans accents ni signes (la V2 safeStem).
 //
 // API :
+//   IN_FLIGHT : la liste fermée des champs que le pilote découvre en vol (les tiroirs, `phases`, SOG-0440) ; la tenir = un cas témoin par
+//     champ (tests/v3/cases/missions.py _IN_FLIGHT_WITNESS, contrôlé par N384).
+//   inFlightOf(doc) → les champs de IN_FLIGHT que porte le document (échec fermé : un document illisible rend ['?']).
 //   stemOf(doc) → le nom de base sûr (jamais vide : « mission »), 90 signes au plus.
 //   yamlOf(doc, Y) → le texte YAML (Y : js-yaml, passé par l'appelant).
 //   markdownOf(doc, Y, tt) → le Markdown (tt : (rangée de quatre mots) → le mot de la langue de l'écran, ctx.t).
@@ -21,8 +31,18 @@ import {
 
 export const TX = {
   head: ['Exporter', 'Export', 'Exportieren', 'Exportar'],
-  yaml: ['YAML', 'YAML', 'YAML', 'YAML'],
-  md: ['Markdown', 'Markdown', 'Markdown', 'Markdown'],
+  // au niveau 3, le nom du format peut paraître (l'ergonome, 23/12) ; deux boutons qui ne se ressemblent pas
+  yaml: ['Exporter le fichier de mission (YAML)', 'Export the mission file (YAML)', 'Missionsdatei exportieren (YAML)',
+    'Exportar el archivo de misión (YAML)'
+  ],
+  md: ['Exporter le texte de la mission (Markdown)', 'Export the mission text (Markdown)', 'Missionstext exportieren (Markdown)',
+    'Exportar el texto de la misión (Markdown)'
+  ],
+  drawersRefused: ['Cette mission à tiroirs n’est pas exportée : son contenu se découvre en vol.',
+    'This mission with drawers is not exported: its content is discovered in flight.',
+    'Diese Mission mit Schubladen wird nicht exportiert: ihr Inhalt wird im Flug entdeckt.',
+    'Esta misión con cajones no se exporta: su contenido se descubre en vuelo.'
+  ],
   yamlDone: ['YAML exporté.', 'YAML exported.', 'YAML exportiert.', 'YAML exportado.'],
   mdDone: ['Markdown exporté.', 'Markdown exported.', 'Markdown exportiert.', 'Markdown exportado.'],
   fail: ['Export impossible : le fichier n’a pas pu être construit.', 'Export failed: the file could not be built.',
@@ -54,6 +74,17 @@ export const TX = {
   hazard: ['niveau', 'level', 'Stufe', 'nivel'],
   mitigation: ['mesure', 'measure', 'Maßnahme', 'medida']
 };
+
+/** Les champs découverts en vol (voir l'en-tête) : une liste FERMÉE, tenue par Création ; un champ ajouté = son cas témoin. */
+export const IN_FLIGHT = Object.freeze(['phases']);
+
+/** Les champs de IN_FLIGHT présents (une valeur non vide) ; un document qui n'est pas un objet : ['?'] (échec fermé). */
+export function inFlightOf(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return ['?'];
+  const full = v => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array
+    .isArray(v) && !Object.keys(v).length);
+  return IN_FLIGHT.filter(k => Object.prototype.hasOwnProperty.call(doc, k) && full(doc[k]));
+}
 
 const txt = v => String(v ?? '').trim();
 const arr = v => Array.isArray(v) ? v : v ? [v] : [];

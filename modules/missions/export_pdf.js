@@ -1,19 +1,23 @@
-// V3 missions — « Exporter » en PDF, première passe (couloir C du 23/12) : le brief d'équipage — les faits de la mission, l'aéronef, le
-// résumé, la description, les risques, les équipes et les rendez-vous — bâti dans un document jsPDF que l'APPELANT passe (la bibliothèque
+// V3 missions — « Télécharger la fiche » (couloir C du 23/12 ; l'ergonome, 23/12 au soir) : la fiche du pilote en PDF — les faits de la
+// mission, l'aéronef, le résumé, la description, les risques, les équipes et les rendez-vous — bâtie depuis LA VUE DE LA FICHE (pilotView
+// du lecteur, drawers_run.js sees ; jamais le document lu : ce que la fiche ne montre pas ne peut pas y entrer, un champ ajouté plus tard
+// non plus), dans un document jsPDF que l'APPELANT passe (la bibliothèque
 // est celle du dépôt, apps/cpco/jspdf.umd.min.js 4.2.1, chargée par export_view.js : jamais un CDN). Pur au sens du module : ni DOM, ni
 // stockage, ni réseau ; le document est rendu à l'appelant (il l'enregistre). Hors de cette passe : les cartes, l'exercice, la chronologie
 // (V2 : mission_editor.html exportPdf, 2840-2932). Tout texte du fichier de mission est NON FIABLE : il va dans le PDF par doc.text (jamais
 // une annotation, jamais de lien), après la même substitution typographique que la V2 (la police standard du PDF n'a ni œ, ni tirets longs).
 //
-// API : pdfOf(JsPDF, doc, tt, { date }) → le document jsPDF (A4, portrait), pied numéroté « n / N » ; tt : (rangée de quatre mots) → le mot.
+// API : pdfOf(JsPDF, view, tt, { date }) → le document jsPDF (A4, portrait), pied numéroté « n / N » ; tt : (rangée de quatre mots) → le mot.
+//   stemDocOf(view) → l'objet que export.js stemOf nomme (identifiant, type, titre, cible), tiré de la vue.
 
 import {
   TX as X
 } from './export.js';
 
 export const TX = {
-  pdf: ['↓ PDF', '↓ PDF', '↓ PDF', '↓ PDF'],
-  pdfDone: ['PDF exporté.', 'PDF exported.', 'PDF exportiert.', 'PDF exportado.'],
+  // le libellé dit ce que fait le bouton : il rend un fichier (l'ergonome, 23/12 : ni flèche, ni nom de format seul)
+  pdf: ['Télécharger la fiche', 'Download the sheet', 'Blatt herunterladen', 'Descargar la ficha'],
+  pdfDone: ['Fiche téléchargée.', 'Sheet downloaded.', 'Blatt heruntergeladen.', 'Ficha descargada.'],
   facts: ['Faits de la mission', 'Mission facts', 'Einsatzdaten', 'Datos de la misión'],
   none: ['Non renseigné', 'Not set', 'Nicht angegeben', 'Sin indicar'],
   teamsN: ['Équipes impliquées', 'Teams involved', 'Beteiligte Teams', 'Equipos implicados'],
@@ -35,14 +39,26 @@ export const safe = s => String(s ?? '').replace(/[’‘]/g, '\'').replace(/[�
   .replace(/œ/g, 'oe')
   .replace(/Œ/g, 'OE').replace(/[\u202f\u00a0]/g, ' ').replace(/→/g, '->').replace(/[^\x09\x0a\x0d\x20-\x7e\u00a1-\u00ff]/g, '?');
 
-/** Le brief d'équipage (voir l'en-tête). */
+/** Le nom de la fiche, depuis la vue (voir l'API). */
+export const stemDocOf = v => ({
+  mission: {
+    id: obj(v).id,
+    type: obj(v).type
+  },
+  title: obj(v).title,
+  target: {
+    name: obj(obj(v).target).name
+  }
+});
+
+/** La fiche (voir l'en-tête). */
 export function pdfOf(JsPDF, d, tt, {
   date = ''
 } = {}) {
   const w = k => tt(X[k] || TX[k]),
-    y_ = obj(d),
-    m = obj(y_.mission),
-    ac = arr(y_.aircraft).filter(a => a && typeof a === 'object'),
+    v = obj(d), // la vue de la fiche (readMission puis pilotView) : ses noms de champs, jamais ceux du fichier
+    ac = arr(v.aircraft).filter(a => a && typeof a === 'object'),
+    place = p => [txt(obj(p).name), txt(obj(p).icao)].filter(Boolean).join(' - '),
     pdf = new JsPDF({
       unit: 'mm',
       format: 'a4',
@@ -104,14 +120,14 @@ export function pdfOf(JsPDF, d, tt, {
     num = v => Number.isFinite(+v) && v !== null && v !== '' ? (+v).toFixed(5) : '',
     none = w('none');
   pdf.setProperties({
-    title: safe(txt(y_.title) || txt(m.id) || 'Mission'),
+    title: safe(txt(v.title) || txt(v.id) || 'Mission'),
     subject: 'Mission'
   });
   // le titre
   y = 22;
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(20);
-  const title = pdf.splitTextToSize(safe([txt(m.id), txt(y_.title)].filter(Boolean).join(' - ') || 'Mission'), WIDTH);
+  const title = pdf.splitTextToSize(safe([txt(v.id), txt(v.title)].filter(Boolean).join(' - ') || 'Mission'), WIDTH);
   pdf.text(title, 105, y, {
     align: 'center'
   });
@@ -119,44 +135,44 @@ export function pdfOf(JsPDF, d, tt, {
   // les faits, l'aéronef
   head(w('facts'));
   table([w('info'), w('value')], [
-    [w('lType'), txt(m.type) || none],
-    [w('lSub'), txt(m.subtype) || none],
-    [w('lFrom'), txt(obj(y_.origin).name) || none],
-    [w('lTo'), txt(obj(y_.destination).name) || none],
-    [w('teamsN'), String(arr(y_.teams).filter(t => t && typeof t === 'object').length)],
+    [w('lType'), txt(v.type) || none],
+    [w('lSub'), txt(v.subtype) || none],
+    [w('lFrom'), place(v.origin) || none],
+    [w('lTo'), place(v.destination) || none],
+    [w('teamsN'), String(arr(v.teams).filter(t => t && typeof t === 'object').length)],
     [w('acN'), String(ac.length)],
-    [w('lAircraft'), ac.map(a => [txt(a.type) || none, txt(a.callsign) || txt(a.registration)].filter(Boolean).join(' - ')).join(
-      ', ') || none]
+    [w('lAircraft'), ac.map(a => [txt(a.type) || none, txt(a.callsign)].filter(Boolean).join(' - ')).join(', ') || none]
   ], [60, 110]);
   // le résumé, la description
-  if (txt(y_.summary)) {
+  if (txt(v.summary)) {
     head(w('secSummary'));
-    para(y_.summary);
+    para(v.summary);
   }
-  if (txt(y_.detailed_description)) {
+  const details = arr(v.details).map(txt).filter(Boolean);
+  if (details.length) {
     head(w('secDetail'));
-    para(y_.detailed_description);
+    details.forEach(p => para(p));
   }
   // les risques
-  const risks = arr(y_.risks).map(r => r && typeof r === 'object' ? [txt(r.hazard), r.level && `(${txt(r.level)})`, r.mitigation && `- ${txt(r.mitigation)}`]
-    .filter(Boolean).join(' ') : txt(r)).filter(Boolean);
+  const risks = arr(v.risks).map(r => r && typeof r === 'object' ? [txt(r.hazard), r.consequence && `: ${txt(r.consequence)}`, r.mitigation &&
+    `- ${txt(r.mitigation)}`
+  ].filter(Boolean).join(' ') : '').filter(Boolean);
   if (risks.length) {
     head(w('secRisks'));
     risks.forEach(r => para('• ' + r));
   }
   // les équipes, les rendez-vous
-  const teams = arr(y_.teams).filter(t => t && typeof t === 'object');
+  const teams = arr(v.teams).filter(t => t && typeof t === 'object');
   if (teams.length) {
     head(w('secTeams'));
-    table([w('colName'), w('colService'), w('colRole')], teams.map(t => [txt(t.name || t.callsign), txt(t.service || t.operator), txt(t
-      .role)]), [60, 55, 55]);
+    table([w('colName'), w('colService'), w('colRole')], teams.map(t => [txt(t.name), txt(t.service), txt(t.role)]), [60, 55, 55]);
   }
-  const rdv = arr(y_.rendezvous).filter(r => r && typeof r === 'object');
+  const rdv = arr(v.rendezvous).filter(r => r && typeof r === 'object');
   if (rdv.length) {
     head(w('secRdv'));
     table(['ID', w('colName'), w('colPos'), w('colDetails')], rdv.map(r => [txt(r.id), txt(r.name), Number.isFinite(+r.lat) && Number
       .isFinite(+r.lon) ?
-      `${num(r.lat)}, ${num(r.lon)}` : '', txt(r.role || r.description)
+      `${num(r.lat)}, ${num(r.lon)}` : '', txt(r.role || arr(r.participants).map(txt).join(', '))
     ]), [18, 50, 44, 58]);
   }
   // le pied de chaque page : l'identifiant, la date, « n / N »
@@ -170,7 +186,7 @@ export function pdfOf(JsPDF, d, tt, {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.5);
     pdf.setTextColor(70, 79, 84);
-    pdf.text(safe([txt(m.id), date].filter(Boolean).join(' - ')), 12, ph - 6);
+    pdf.text(safe([txt(v.id), date].filter(Boolean).join(' - ')), 12, ph - 6);
     pdf.text(`${p} / ${n}`, pw - 12, ph - 6, {
       align: 'right'
     });

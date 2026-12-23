@@ -29,6 +29,7 @@
   import * as P from '../paste.js?v=0';
   import * as A from '../add.js?v=0';
   import * as PD from '../export_pdf.js?v=0';
+  import * as MS from '../../../frame/lib/mission.js?v=0';
   await import('../../../frame/lib/js-yaml.min.js');
   await import('../../../apps/cpco/jspdf.umd.min.js');
   const Y = globalThis.jsyaml,
@@ -215,17 +216,18 @@
   ck('les deux fichiers : types texte, UTF-8', /^text\/yaml;charset=utf-8$/.test(f.yaml.type) && /^text\/markdown;charset=utf-8$/.test(f.md
     .type));
 
-  // 5 le PDF du brief (première passe)
-  const pdf = PD.pdfOf(globalThis.jspdf.jsPDF, doc, tt(0), {
+  // 5 la fiche en PDF : bâtie depuis LA VUE de la fiche (le lecteur, puis pilotView), jamais le document (l'ergonome, 23/12)
+  const view = d => MS.pilotView(MS.readMission(d), []),
+    pdf = PD.pdfOf(globalThis.jspdf.jsPDF, view(doc), tt(0), {
       date: '2026-12-23'
     }),
     raw = pdf.output(),
-    big = PD.pdfOf(globalThis.jspdf.jsPDF, {
+    big = PD.pdfOf(globalThis.jspdf.jsPDF, view({
       ...doc,
       detailed_description: Array.from({
         length: 120
       }, (_, i) => `Paragraphe ${i} du brief de l'équipage.`).join('\n\n')
-    }, tt(1), {
+    }), tt(1), {
       date: '2026-12-23'
     });
   ck('le PDF : une page A4, signature PDF, le pied « 1 / 1 » et l\'identifiant', raw.startsWith('%PDF-') && pdf.getNumberOfPages() === 1 &&
@@ -237,6 +239,8 @@
     `(${big.getNumberOfPages()} / ${big.getNumberOfPages()})`), big.getNumberOfPages());
   ck('le PDF : la typographie que la police n\'a pas est remplacée (œ, guillemets, tiret long, espace fine)', PD.safe(
     'Pêche à l\'œuf — « x\u202f! »') === 'Pêche à l\'oeuf  -  " x ! "', PD.safe('Pêche à l\'œuf — « x\u202f! »'));
+  ck('le PDF : le nom de la fiche se tire de la vue', X.stemOf(PD.stemDocOf(view(doc))) === X.stemOf(doc), X.stemOf(PD.stemDocOf(view(
+    doc))));
   ck('le PDF : une mission vide ne lève pas', PD.pdfOf(globalThis.jspdf.jsPDF, null, tt(0)).getNumberOfPages() === 1);
 
   window.__bench = {

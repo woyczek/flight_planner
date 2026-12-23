@@ -20215,6 +20215,7 @@ def n347(c):
 
 # ---- Couloir C (23/12) : « Exporter » une mission — export.js (pur), export_view.js (les boutons), le banc modules/missions/test/export.html
 EX = 'modules/missions/export.js'
+EXP = 'modules/missions/export_pdf.js'
 _EX_SLOT = f'{M} .ms-actions [data-actslot] [data-ex]'
 
 
@@ -20222,16 +20223,16 @@ _EX_SLOT = f'{M} .ms-actions [data-actslot] [data-ex]'
 _EX_MISSION = _AS_MISSION[:_AS_MISSION.index('phases:')]
 
 
-def _ex_sheet(c):
-    """Opens the sheet of X-905A, a mission without drawers (Compagnie, Everyday level), and waits for the export buttons."""
+def _ex_sheet(c, level=3, mission=None):
+    """Opens the sheet of X-905A, a mission without drawers (Compagnie, at `level`: 3 for the workshop formats), and waits for its export."""
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
-    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _EX_MISSION]])
-    c.open('missions', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', mission or _EX_MISSION]])
+    c.open('missions', wait=False, app='company', docs=[['device/level.json', {'level': level}, 'cache']])
     c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
     c.tap(f'{M} [data-list] [data-id="X-905A"]')
-    c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_EX_SLOT} [data-ex-md]')", timeout=15000,
-            what='the sheet of X-905A with its export buttons')
+    c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_EX_SLOT} [data-ex-pdf]')", timeout=15000,
+            what='the sheet of X-905A with its export')
 
 
 def _ex_download(c, kind):
@@ -20249,16 +20250,16 @@ def _ex_download(c, kind):
     return name, text, seen
 
 
-@case('N348', 'Missions › Exporter: the sheet of a mission offers « ↓ YAML » — a downloaded file named from the id, the type and the title without accents, '
+@case('N348', 'Missions › Exporter, level 3: the sheet of a mission offers « Exporter en YAML » — a downloaded file named from the id, the type and the title without accents, '
       'holding the mission as read; nothing asked from the network', 'N', tags=('missions',), designs=('standard',), langs4=True,
       rule='couloir C of 23 Dec 2026 (V2 mission_editor.html 3861-3875, 2311-2327): export.js builds the file name and the YAML, export_view.js (posed '
       'by drawers_view.js show, level >= 2) downloads it through a Blob and an object URL — no request; the two buttons are in the place [data-actslot] of the row')
 def n348(c):
     _ex_sheet(c)
     c.eq(c.count(_EX_SLOT), 1, 'one group « Exporter » in the place of the actions row', what='the group')
-    c.eq(c.count(f'{_EX_SLOT} button'), 3, 'three buttons: YAML, Markdown, PDF', what='the buttons')
+    c.eq(c.count(f'{_EX_SLOT} button'), 3, 'level 3: three buttons, the sheet (PDF), YAML, Markdown', what='the buttons')
     c.eq(c.attr(_EX_SLOT, 'aria-label'), tx(EX, 'head', c.lang), 'the group is named « Exporter » in the language of the screen', what='group label')
-    c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-yaml]')), norm('↓ ' + tx(EX, 'yaml', c.lang)), 'the YAML button says so', what='button text')
+    c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-yaml]')), norm(tx(EX, 'yaml', c.lang)), '« Exporter en YAML »: the verb, then the format', what='button text')
     n0 = len(c.note_log())
     name, text, seen = _ex_download(c, 'yaml')
     c.eq(name, 'X-905A_SAR_Recherche_cachee.yaml', 'the file is named from the id, the type and the title, without accents', what='file name')
@@ -20293,23 +20294,27 @@ def n349(c):
 
 @case('N350', 'Missions › Exporter: the words of the three buttons and of the group in the four languages, one row high on a phone (the buttons stay in the '
       'row of the sheet, no overflow to the side)', 'N', tags=('missions',), designs=('standard',), langs4=True,
-      rule='couloir C of 23 Dec 2026: every screen word of export.js TX in four languages (fr, en, de, es); the group is short enough for the row at 390 px')
+      rule='couloir C of 23 Dec 2026, the ergonomist 23/12: every screen word of export.js and export_pdf.js TX in four languages (fr, en, de, es), '
+      'a verb on every button; the group stays inside the sheet at 390 px')
 def n350(c):
     _ex_sheet(c)
-    c.eq(norm(c.text(f'{_EX_SLOT} [data-ex-md]')), norm('↓ ' + tx(EX, 'md', c.lang)), 'the Markdown button', what='button text')
-    c.eq(c.attr(f'{_EX_SLOT} [data-ex-md]', 'title'), f"{tx(EX, 'head', c.lang)} — {tx(EX, 'md', c.lang)}", 'its title names the action in the language', what='title')
+    c.eq([norm(c.text(f'{_EX_SLOT} [data-ex-{k}]')) for k in ('pdf', 'yaml', 'md')], [norm(tx(EXP, 'pdf', c.lang)), norm(tx(EX, 'yaml', c.lang)),
+         norm(tx(EX, 'md', c.lang))], 'the three buttons say what they do, in the language of the screen', what='button text')
     over = c.js(f"() => {{ const g = document.querySelector('{_EX_SLOT}'), s = document.querySelector('{M} .ms-sheet'); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.right > b.right + 1 || a.left < b.left - 1; }}")
     c.eq(over, False, 'the group stays inside the sheet', what='no overflow')
     c.check_errors()
 
 
-@case('N351', 'Missions › Exporter: « ↓ PDF » downloads the crew brief (facts, aircraft, summary, description, teams) as a one-page A4 PDF named from the mission, '
+@case('N351', 'Missions › « Télécharger la fiche » (the Current level: the only export there) downloads the sheet (facts, aircraft, summary, description, teams) '
+      'as a one-page A4 PDF named from the mission, '
       'with jsPDF of the repository (no CDN, no request outside the page) and the footer « 1 / 1 »', 'N', tags=('missions',), designs=('standard',), langs4=True,
       rule='couloir C of 23 Dec 2026 (V2 exportPdf 2840-2932, footer 2591-2611): export_pdf.js builds the document with the jsPDF class that export_view.js loads '
       'from apps/cpco/jspdf.umd.min.js (4.2.1, script-src \'self\'); first pass without maps, exercise and timeline')
 def n351(c):
     from pathlib import Path
-    _ex_sheet(c)
+    _ex_sheet(c, level=2)
+    c.eq([c.count(f'{_EX_SLOT} button'), norm(c.text(f'{_EX_SLOT} [data-ex-pdf]'))], [1, norm(tx(EXP, 'pdf', c.lang))],
+         'the Current level: « Télécharger la fiche » alone (the workshop formats are level 3)', what='level 2')
     seen = []
     handler = lambda r: seen.append(r.url)
     c.page.on('request', handler)
@@ -20319,7 +20324,7 @@ def n351(c):
         name, raw = dl.value.suggested_filename, Path(dl.value.path()).read_bytes()
     finally:
         c.page.remove_listener('request', handler)
-    c.eq(name, 'X-905A_SAR_Recherche_cachee_dossier_mission.pdf', 'the PDF is named from the mission', what='file name')
+    c.eq(name, 'X-905A_SAR_Recherche_cachee_fiche.pdf', 'the PDF is named from the mission', what='file name')
     c.ok(raw.startswith(b'%PDF-') and b'(1 / 1)' in raw and b'X-905A' in raw, raw[:60], 'a PDF with its numbered footer and the identifier of the mission')
     c.eq([u for u in seen if not u.startswith(c.base) and not u.startswith('blob:') and not u.startswith('data:') and 'tiles.openfreemap.org' not in u], [], 'nothing asked outside the page (but the tiles of the Théâtre map, drawn by the sheet itself)', what='requests')
     c.eq(sorted(u.rsplit('/', 1)[-1] for u in seen if 'jspdf' in u), ['jspdf.umd.min.js'], 'jsPDF comes from the repository, once', what='the library')
@@ -20340,13 +20345,96 @@ def n359(c):
         c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
                 what='the sheet of X-905A (a mission with one drawer) and its row of actions')
         c.settle()
-        c.eq(c.count(f'{M} .ms-sheet [data-ex]'), 0, 'no export on the sheet of a mission with drawers (the file would tell them)', what='drawers')
+        c.eq(c.count(f'{M} .ms-sheet [data-ex]'), 0, 'the Current level: no export, and no sentence (it would name the drawers, SOG-0440)',
+             what='drawers')
         c.ok('secret' not in (c.text(f'{M} .ms-sheet') or '').lower(), '', 'nothing of the drawer on the sheet', what='sheet')
+        # level 3: the refusal is SAID (the ergonomist, 23/12), no button missing in silence
+        c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 3}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{M} .ms-sheet [data-ex-refused]')",
+                timeout=20000, what='level 3: the refusal')
+        c.eq([c.count(f'{M} .ms-sheet [data-ex] button'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]'))], [0, norm(tx(EX, 'drawersRefused', c.lang))],
+             'level 3: no file, the refusal said', what='said')
         # the same mission without its drawer: the export is there
         c.js(_TEXTS_JS, [['missions/X_TIR/X-905A/missionX-905A.yaml', _EX_MISSION]])
         c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
-        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{M} .ms-sheet [data-ex-yaml]')",
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{M} .ms-sheet [data-ex-pdf]')",
                 timeout=20000, what='the export of the same mission without drawers')
+        c.eq(c.count(f'{M} .ms-sheet [data-ex-refused]'), 0, 'no refusal for a mission without drawers', what='no refusal')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+# the witness words: in fields of the file the sheet never shows (or shows another way), each one a word nobody else writes
+_EX_WITNESS = ['TEMOINREG', 'TEMOINOPE', 'TEMOINNIV', 'TEMOINRDV', 'TEMOINAUT', 'TEMOINEXO']
+_EX_WITNESS_MISSION = _EX_MISSION.replace('aircraft: [{ type: EC25,', 'aircraft: [{ type: EC25, registration: TEMOINREG,') + """teams: [{ name: Equipe Test, operator: TEMOINOPE }]
+risks: [{ hazard: Vent test, level: TEMOINNIV }]
+rendezvous: [{ id: RV1, name: Point test, lat: 45.1, lon: 1.1, description: TEMOINRDV }]
+author_notes: TEMOINAUT
+exercise: { injects: [TEMOINEXO] }
+"""
+
+
+@case('N383', 'Missions › « Télécharger la fiche »: the PDF is the SHEET the pilot sees, never the file — a witness word in every field the sheet does not show '
+      '(registration, operator of a team, level of a risk, description of a rendezvous, notes of the author, the exercise) is in no byte of the PDF',
+      'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23/12: « Télécharger la fiche » is built from the view of the sheet (drawers_run.js sees, pilotView of the reader), not from '
+           's.open.doc; the old PDF read the file and printed the registration, the operator, the level and the description')
+def n383(c):
+    from pathlib import Path
+    _ex_sheet(c, level=2, mission=_EX_WITNESS_MISSION)
+    sheet = c.text(f'{M} .ms-sheet') or ''
+    c.eq([w for w in _EX_WITNESS if w in sheet], [], 'the sheet itself shows none of the witness words (the control)', what='sheet')
+    with c.page.expect_download(timeout=20000) as dl:
+        c.tap(f'{_EX_SLOT} [data-ex-pdf]')
+    raw = Path(dl.value.path()).read_bytes()
+    c.ok(b'Equipe Test' in raw and b'Point test' in raw, raw[:60], 'the PDF holds what the sheet shows (a team, a rendezvous)')
+    c.eq([w for w in _EX_WITNESS if w.encode() in raw], [], 'no witness word in the PDF: nothing the sheet hides goes out', what='witness')
+    c.check_errors()
+
+
+# the fields the pilot discovers in flight (export.js IN_FLIGHT, a closed list) and the witness case of each one (N384 holds the two together)
+_IN_FLIGHT_WITNESS = {'phases': 'N385'}
+
+
+@case('N384', 'Missions › the closed list of the fields discovered in flight (export.js IN_FLIGHT) has one witness case per field, and the sheet\'s export '
+      'refuses through it', 'N', tags=('missions', 'security'), static=True,
+      rule='the ergonomist, 23/12: a mission with one field of the list is never exported as a file outside the workshop; the list is CLOSED, held by '
+           'Création; a field added to the list without its witness case turns this case red')
+def n384(c):
+    import ast
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    src = (root / 'modules/missions/export.js').read_text(encoding='utf-8')
+    m = re.search(r"export const IN_FLIGHT = Object\.freeze\((\[[^\]]*\])\)", src)
+    c.ok(bool(m), '', 'export.js declares IN_FLIGHT, frozen')
+    c.eq(sorted(ast.literal_eval(m.group(1))), sorted(_IN_FLIGHT_WITNESS), 'one witness case per field of the list, no more, no less', what='list')
+    view = (root / 'modules/missions/export_view.js').read_text(encoding='utf-8')
+    c.ok('X.inFlightOf(doc)' in view and 'if (refused && level < 3) return stop();' in view, '', 'the sheet refuses through the list (and stays '
+         'silent at the Current level)')
+
+
+@case('N385', 'Missions › witness of the field « phases » (the drawers, discovered in flight): a mission carrying it, even with no drawer the reader '
+      'accepts, offers no file at level 3 and says why; the witness word is nowhere on the sheet', 'N', tags=('missions', 'security'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 23/12: the guard is the field, not what the reader makes of it (fail closed); witness case of export.js IN_FLIGHT (N384)')
+def n385(c):
+    mission = _EX_MISSION + """phases:
+  - title: Suite inventée
+    message: TEMOINPHA
+"""
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', mission]])
+        c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 3}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
+                what='the sheet of X-905A and its row of actions')
+        c.settle()
+        c.eq([c.count(f'{M} .ms-sheet [data-ex] button'), norm(c.text(f'{M} .ms-sheet [data-ex-refused]') or '')], [0, norm(tx(EX, 'drawersRefused', c.lang))],
+             'the field « phases » present: no file, the refusal said', what='refused')
+        c.ok('TEMOINPHA' not in (c.text(f'{M} .ms-sheet') or ''), '', 'the witness word is nowhere on the sheet', what='witness')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
