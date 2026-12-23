@@ -24419,7 +24419,8 @@ def k2531(c):
             'writeFailures': [{'at': 1, 'head': 'put', 'raw': 'refused c:/Users/jane/x.json', 'file': 'pilot/ABC/x.json'}],
             'aerodbError': 'cannot open /Users/jane/aerodb.sqlite and \\\\server\\share\\a.db and file:///home/jane/b', 'host': host,
             'spaced': ['EACCES C:\\Users\\Jean Dupont\\Mes documents\\a b.pdf', '\\\\PC-JEAN\\Partage perso\\x', '/Users/Jean Dupont/Library/x', '/mnt/c/Users/Jean Dupont/Desktop/f.txt',
-                       '/Volumes/Disque dur/Mes fichiers/a.json', '/root/.ssh/x', '/private/var/folders/ab/T/x.tmp', '/run/media/jean/USB KEY/a.txt'],
+                       '/Volumes/Disque dur/Mes fichiers/a.json', '/root/.ssh/x', '/private/var/folders/ab/T/x.tmp', '/run/media/jean/USB KEY/a.txt',
+                       'dossier C:\\Users\\Jean Dupont introuvable', 'cwd=/Users/Jean Dupont', '\\\\PC-JEAN\\Mes partages\\Jean Dupont'],
             'keyPath': 'C:\\Users\\Jean Dupont\\k.json'}
     c.js("""(r) => { const o = FrameData.diagnostic; FrameData.diagnostic = async () => { const d = await o(); return { ...d, lastReadError: r.lastReadError, failures: r.failures,
         page: { ...(d.page || {}), launcher: { ...(d.page?.launcher || {}), host: r.host }, writeFailures: r.writeFailures, spaced: r.spaced, [r.keyPath]: 1 }, aerodb: { ...(d.aerodb || {}), error: r.aerodbError } } } }""", raws)
@@ -24433,14 +24434,14 @@ def k2531(c):
     c.until("(window.__copied || []).length > 0", timeout=10000, what='the diagnostic copied')
     out = c.js("window.__copied.at(-1)")
     json.loads(out)
-    leaks = [out[max(0, out.index(x) - 50):out.index(x) + 40] for x in (host, 'C:\\\\Users', 'c:/Users', '/home/jane', '/Users/jane', '\\\\\\\\server', 'file:///home', 'jane', 'Dupont', 'Jean', 'PC-JEAN', 'Mes documents', 'Partage', 'Library', 'Desktop', 'Disque dur', '.ssh', 'USB KEY', 'b.pdf') if x in out]
+    leaks = [out[max(0, out.index(x) - 50):out.index(x) + 40] for x in (host, 'C:\\\\Users', 'c:/Users', '/home/jane', '/Users/jane', '\\\\\\\\server', 'file:///home', 'jane', 'Dupont', 'Jean', 'PC-JEAN', 'Mes documents', 'Partage', 'Library', 'Desktop', 'Disque dur', '.ssh', 'USB KEY', 'b.pdf', 'Mes partages', 'introuvable') if x in out]
     c.eq(leaks, [], 'the copied diagnostic holds neither the name of the computer nor any path of the computer', what='no name, no path')
     # what is not a path of the computer stays: the path of the repository, the time
     c.eq([x for x in ('airline/settings.json', 'pilot/ABC/x.json') if x not in out], [], 'a path of the repository stays (it is the information)', what='repository paths')
     c.ok('\u2026' in out or '…' in out, out[:200], 'a path of the computer is replaced by « … »')
     # the same filter, called on a shape the case cannot reach from the page (the failed reads of the frame)
     got = c.js("""() => SogSettingsParts.diagnostic.scrub({ launcher: { host: 'X', lan: false }, said: 'no route to pc-jane.LOCAL', readFailures: [{ at: 1, head: 'GET', raw: 'boom C:\\\\Users\\\\jane\\\\x and https://example.org/a/b', file: 'data/x.json' }], n: 3, ok: true }, 'PC-JANE.local')""")
-    c.eq(got, {'launcher': {'lan': False}, 'said': 'no route to …', 'readFailures': [{'at': 1, 'head': 'GET', 'raw': 'boom … and https://example.org/a/b', 'file': 'data/x.json'}], 'n': 3, 'ok': True},
+    c.eq(got, {'launcher': {'lan': False}, 'said': 'no route to …', 'readFailures': [{'at': 1, 'head': 'GET', 'raw': 'boom … https://example.org/a/b', 'file': 'data/x.json'}], 'n': 3, 'ok': True},
          'the filter removes the name, replaces a path of the computer, keeps an address of the web, a repository path, numbers and booleans', what='filter')
     c.check_errors()
 
