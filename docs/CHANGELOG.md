@@ -20,6 +20,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - The return of the IVAO sign-in no longer leaves its tokens in the address bar when `sessionStorage` throws (strict private browsing): the mark of the request is read and spent by `frame/lib/ivao_mark.js` (never throws; no storage means no request in progress), and the address is replaced in every case (Security, 23 Dec 2026; case K2781).
 - Map: the OpenStreetMap credit of the ground layer is drawn to the right of the « i » credits button instead of under it, so the licence notice is entirely readable (K2750).
+- Settings › « Données hors ligne » is drawn at EVERY level, Discovery included (the ergonomist, 23 Dec 2026: « Libérez de la place dans Réglages › Données hors ligne » is a need of every pilot, and a note never sends a pilot to a card he cannot see); the manuals, `frame/settings/SPEC.md` and case A27 follow, case K2780 added.
 
 ## [6.0.0-alpha.7] — 2026-12-24
 

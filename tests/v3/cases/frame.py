@@ -973,7 +973,7 @@ def a27(c):
     c.eq(c.attr('[data-settings-back]', 'href'), '#settings', 'a "← Settings" link back to the list', what='back link')
     c.tap('[data-settings-back]')
     c.until("!!document.querySelector('[data-card=\"identity\"]')", what='the list is drawn again')
-    c.eq(c.count('[data-card="offline"]'), 0, 'back in the list at Discovery, the offline data card is not there', what='offline in the Discovery list')
+    c.eq(c.count('[data-card="offline"]'), 1, 'back in the list at Discovery, the offline data card is there too (drawn at every level, 23 Dec 2026)', what='offline in the Discovery list')
 
 
 @case('A25', 'Weather layer bench', 'A', tags=('weather',), designs=('standard',), screens=False, night=False,
@@ -25206,3 +25206,18 @@ def k2782(c):
     c.ok('sogIvao' not in app and 'FrameIvaoMark.spent(' in app and 'FrameIvaoMark.note(' in app, 'app.js', 'app.js reads the mark through the file, never by its key')
     c.ok('now - at >= 0' in code, 'future', 'a mark dated in the future is not a recent request')
     c.ok('lib/ivao_mark.js' in (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8') and "'lib/ivao_mark.js'" in (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8'), 'shell', 'loaded by the page, kept by the SHELL')
+
+
+@case('K2780', 'The card « Données hors ligne » is drawn at EVERY level, Discovery included, with its gauge of the storage and its zones (the gesture that frees room), in the flat list of the Discovery level, which stays at seven cards at most', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'settings'),
+      rule="The ergonomist, 23 Dec 2026 (Features' finding): « une note ne peut pas envoyer un pilote vers une carte qu'il ne voit pas, et libérer de la place est un besoin de tout pilote ».")
+def k2780(c):
+    c.open('settings', docs=[['device/level.json', {'level': 1}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"identity\"]')", timeout=20000, what='Settings at the level Découverte')
+    c.until("!!document.querySelector('[data-card=\"offline\"] [data-offline] dd')", timeout=15000, what='the card Données hors ligne in the list at Découverte')
+    cards = c.js("() => [...document.querySelectorAll('#fView [data-card]')].map(k => k.dataset.card)")
+    c.eq(c.count('[data-card="offline"]'), 1, 'the card is drawn once at Discovery', what='offline')
+    c.ok(len([k for k in cards if k != 'status']) <= 7, cards, 'the flat list of Discovery stays at seven cards at most (the status block is not one of them)')
+    c.ok(cards.index('offline') > cards.index('access'), cards, 'the card comes after Access in the order of the path')
+    c.ok(c.js("() => !!document.querySelector('[data-card=\"offline\"] [data-offline] dt') && /./.test(document.querySelector('[data-card=\"offline\"] [data-offline]').textContent)"), 'gauge', 'the gauge of the storage and the zones line are written')
+    c.check_errors()

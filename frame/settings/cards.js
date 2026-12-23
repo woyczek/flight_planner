@@ -220,18 +220,16 @@
       <ul class="f-admin">${['repo', 'airline', 'base', 'pilot', 'devices', 'keys'].map(line).join('')}
         <li data-step="done" data-state="${st.done}"><b data-st>${esc(t(T.asState[st.done]))}</b> <span class="f-muted">${esc(t(T.asFinish))}</span>${c.status?.html() || ''}</li></ul></div>`;
   };
-  /** Carte Données hors ligne (squelette : l'état vivant est posé par settings.js) ; vide à Découverte. */
+  /** Carte Données hors ligne (squelette : l'état vivant est posé par settings.js) ; à tous les niveaux. */
   const offline = env => {
     const {
       t,
-      lvl,
-      focus,
       L,
       gh
     } = env;
-    if (lvl > 1 || focus === 'offline') return `<div class="f-card" data-card="offline"><h2>${esc(t(T.offlineData))}</h2><dl class="f-dl" data-offline><dt>${esc(t(T.zones))}</dt><dd>…</dd><dt>${esc(t(T.storage))}</dt><dd>…</dd></dl>
+    // à TOUS les niveaux (l'ergonome, 23 déc. 2026) : « Libérez de la place dans Réglages › Données hors ligne » est un besoin de tout pilote, et une note ne renvoie jamais vers une carte qu'il ne voit pas
+    return `<div class="f-card" data-card="offline"><h2>${esc(t(T.offlineData))}</h2><dl class="f-dl" data-offline><dt>${esc(t(T.zones))}</dt><dd>…</dd><dt>${esc(t(T.storage))}</dt><dd>…</dd></dl>
       <div data-zones></div>${!L?.data && !gh ? '<div data-nobase></div>' : ''}<p class="f-muted">${esc(t(T.zoneHint))}</p></div>`;
-    return '';
   };
   /** Carte Compte IVAO du pilote (par le relais) : avec un lanceur, à partir du niveau Courant ; le jeton n'est jamais montré. */
   const ivao = env => {
