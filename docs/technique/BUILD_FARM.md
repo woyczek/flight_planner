@@ -303,7 +303,8 @@ changes nothing there):
    checked against the lock file (`--locked` alone does not check again a source already unpacked in a cache);
 3. builds without network: `cargo build --release --locked --offline`, the paths of the runner compiled as `/home`,
    `/cargo` and `/src` (`--remap-path-prefix`), the symbols stripped (`CARGO_PROFILE_RELEASE_STRIP`, the crate's own
-   profile is not changed);
+   profile is not changed); on macOS the link leaves the symbols of Python to the interpreter that loads the module
+   (`-undefined dynamic_lookup`, what the usual builders of Python extensions pass);
 4. refuses the module if its bytes hold a folder or the name of the runner, in UTF-8 or UTF-16 (`clean`), or if
    Python does not load it or it does not name the sources of the commit (`load`);
 5. writes the provenance and the notice.

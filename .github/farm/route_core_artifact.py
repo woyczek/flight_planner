@@ -192,6 +192,7 @@ def provenance(module, out, target):
         'sources': sources(),
         'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'build': {'command': 'cargo build --release --locked --offline', 'strip': env.get('CARGO_PROFILE_RELEASE_STRIP', ''),
+                  'link_args': env.get('LINK_ARGS', ''),
                   'remapped_paths': list(REMAPPED), 'crates': [f'{p["name"]} {p["version"]}' for p in metadata()]},
         'run': {'workflow': env.get('GITHUB_WORKFLOW', ''), 'id': env.get('GITHUB_RUN_ID', ''),
                 'attempt': env.get('GITHUB_RUN_ATTEMPT', ''), 'event': env.get('GITHUB_EVENT_NAME', '')},
