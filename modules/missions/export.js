@@ -25,7 +25,9 @@ export const TX = {
   md: ['Markdown', 'Markdown', 'Markdown', 'Markdown'],
   yamlDone: ['YAML exporté.', 'YAML exported.', 'YAML exportiert.', 'YAML exportado.'],
   mdDone: ['Markdown exporté.', 'Markdown exported.', 'Markdown exportiert.', 'Markdown exportado.'],
-  fail: ['Export impossible : {e}', 'Export failed: {e}', 'Export nicht möglich: {e}', 'No se pudo exportar: {e}'],
+  fail: ['Export impossible : le fichier n’a pas pu être construit.', 'Export failed: the file could not be built.',
+    'Export nicht möglich: die Datei konnte nicht erstellt werden.', 'No se pudo exportar: no se pudo crear el archivo.'
+  ],
   // les titres de section : ceux de la V2 (BRIEF_TITLES de apps/cpco/mission_store.js), qu'un lecteur de brief reconnaît dans les 4 langues
   secIntro: ['Introduction', 'Introduction', 'Einleitung', 'Introducción'],
   secSummary: ['Résumé', 'Summary', 'Zusammenfassung', 'Resumen'],

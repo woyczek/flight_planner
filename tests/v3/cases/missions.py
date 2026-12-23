@@ -20175,11 +20175,15 @@ EX = 'modules/missions/export.js'
 _EX_SLOT = f'{M} .ms-actions [data-actslot] [data-ex]'
 
 
+# the mission of the export cases: _AS_MISSION WITHOUT its drawer (N359: a mission with drawers is never exported from the sheet)
+_EX_MISSION = _AS_MISSION[:_AS_MISSION.index('phases:')]
+
+
 def _ex_sheet(c):
-    """Opens the sheet of X-905A (Compagnie, Everyday level) and waits for the two export buttons."""
+    """Opens the sheet of X-905A, a mission without drawers (Compagnie, Everyday level), and waits for the export buttons."""
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
-    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _EX_MISSION]])
     c.open('missions', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
     c.tap(f'{M} [data-list] [data-id="X-905A"]')
@@ -20215,7 +20219,8 @@ def n348(c):
     n0 = len(c.note_log())
     name, text, seen = _ex_download(c, 'yaml')
     c.eq(name, 'X-905A_SAR_Recherche_cachee.yaml', 'the file is named from the id, the type and the title, without accents', what='file name')
-    c.ok('id: X-905A' in text and 'title: Recherche cachée' in text and 'Briefing secret.' in text, text[:200], 'the file holds the mission as read')
+    c.ok('id: X-905A' in text and 'title: Recherche cachée' in text and 'Un bateau inventé' in text and 'phases' not in text, text[:200],
+         'the file holds the mission as read (a mission without drawers)')
     c.eq([u for u in seen if not u.startswith(c.base) and not u.startswith('blob:') and not u.startswith('data:') and 'tiles.openfreemap.org' not in u], [],
          'the download asks nothing outside the page (a Blob)', what='requests')
     c.until(f"window.__notes.length > {n0}", timeout=6000, what='the notification of the export')
@@ -20276,3 +20281,29 @@ def n351(c):
     c.eq([u for u in seen if not u.startswith(c.base) and not u.startswith('blob:') and not u.startswith('data:') and 'tiles.openfreemap.org' not in u], [], 'nothing asked outside the page (but the tiles of the Théâtre map, drawn by the sheet itself)', what='requests')
     c.eq(sorted(u.rsplit('/', 1)[-1] for u in seen if 'jspdf' in u), ['jspdf.umd.min.js'], 'jsPDF comes from the repository, once', what='the library')
     c.check_errors()
+
+
+@case('N359', 'Missions › « Exporter » never on the sheet of a mission with drawers — the exported file is the WHOLE mission: its closed drawers '
+      '(messages, places) would reach the pilot who flies it; a mission without drawers keeps its export',
+      'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0440 (the very existence of the drawers is hidden from the pilot) against lane C of 23/12 (export_view.js offered « ↓ YAML » at '
+           'the Current level for every mission); fail closed: a mission whose drawers cannot be read is not exported either')
+def n359(c):
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
+                what='the sheet of X-905A (a mission with one drawer) and its row of actions')
+        c.settle()
+        c.eq(c.count(f'{M} .ms-sheet [data-ex]'), 0, 'no export on the sheet of a mission with drawers (the file would tell them)', what='drawers')
+        c.ok('secret' not in (c.text(f'{M} .ms-sheet') or '').lower(), '', 'nothing of the drawer on the sheet', what='sheet')
+        # the same mission without its drawer: the export is there
+        c.js(_TEXTS_JS, [['missions/X_TIR/X-905A/missionX-905A.yaml', _EX_MISSION]])
+        c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{M} .ms-sheet [data-ex-yaml]')",
+                timeout=20000, what='the export of the same mission without drawers')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
