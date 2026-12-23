@@ -1,5 +1,8 @@
-# Dépendances npm, projet Xcode généré (cap add ios) et images sources des icônes : tout se régénère (README.md)
+# Everything here is rebuilt on demand (README.md): the npm dependencies, the staged site and its manifest
+# (../desktop/stage_web.py), the generated native projects (cap add android / ios) and the icon sources.
 node_modules/
+www/
+www.manifest.txt
+android/
 ios/
 assets/
-# le site construit (../_site) est ignoré à la racine du dépôt
