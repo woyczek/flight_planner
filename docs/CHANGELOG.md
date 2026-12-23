@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Security (audit of the launcher, n° 1, twin rule): the path of a file in conflict that the data synchronisation writes (`data_path` in `tools/data_sync.py`) now refuses a short 8.3 name (`GIT~1`) and a `.git` component in any case, as the batch of the launcher does.
 - Case K2541 reads the write prefixes that the modules and the frame declare and fails when one is refused by the closed list of folders of `POST /__setup/batch` (`BATCH_ROOTS`), so a new document folder cannot be forgotten there.
 - Security (audit of the launcher, n° 1): `POST /__setup/batch` no longer lets a paired device write or delete in the excluded folders of `data/` (`Local/…`, `Weather/…`, `_CONFLITS/…`) by changing the case of the path or using a short 8.3 name (`GIT~1`), and writes only in the document folders of the frame.
 - ALPHA 7 (V3 Frame, 23 Dec 2026): the IVAO sign-in answers that carry an English sentence of service now carry the `code` of the closed list beside it — a discovery that does not answer (502) and too many sign-ins (429) are `network`, a token that is not one (400) is `invalid`; the 409 « no IVAO application here » stays without a code (the screen reads its status); the discovery that does not answer says a constant sentence (the reason of the failure goes to the console only). K2493.

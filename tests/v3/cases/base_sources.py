@@ -5404,3 +5404,21 @@ def k2541(c):
     c.ok(len(found) >= 20 and {'pilot/', 'missions/', 'airline/', 'sia/base/'} <= set(found), sorted(found), 'the declared prefixes are found (a reading that finds nothing would pass for nothing)')
     refused = {p: src for p, src in found.items() if not L.batch_path_ok(p + ('x.json' if p.endswith('/') else ''))}
     c.eq(refused, {}, 'every prefix a module declares is accepted by batch_path_ok: add its folder to BATCH_ROOTS in tools/launch.py', what='refused prefixes')
+
+
+@case('K2542', 'Security audit of tools/launch.py, n° 1, the twin rule of tools/data_sync.py: `data_path` (the path of a file in conflict, which the synchronisation WRITES) refuses a short 8.3 name (a component with `~digit`: `GIT~1` is `.git`) and a `.git` component in any case, and still accepts the paths of the data repository',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 23 Dec 2026, with the OK of principle of Sécurisation: « la même règle ~\\d (aucun composant ~chiffre) » for data_path, « la règle de data_file » of the launcher; data_path writes (resolve, the copy of the kept files), so the case of `.git` matters too')
+def k2542(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    with tempfile.TemporaryDirectory() as tmp:
+        data = os.path.join(tmp, 'data')
+        os.makedirs(data)
+        bad = ['GIT~1/x', 'GIT~1/hooks/y.json', 'PROGRA~1/y.json', 'pilot/ABC/x~1.json', 'pilot/_AVANT~1/c.json', '.GIT/config', '.git/HEAD', 'a/.Git/x.json', 'a\\b.json', 'C:x.json', '../x.json',
+               'con.json', 'a/./b.json', '/x.json', 'a/b./c.json']
+        good = ['pilot/ABC/flight.json', 'missions/m1/map.json', 'airline/settings.json', 'sia/base/fr/2026-10-29/airports.json', 'cr/reports/2026/id.json', 'AircraftDB/aircraft_db.json',
+                'utilisateurs/ABC.json', 'pilot/ABC/a~b.json', 'registry/fr_immat.json', '.gitignore', 'proc/local/x.json']
+        c.eq({p: DS.data_path(data, p) for p in bad if DS.data_path(data, p)}, {}, 'a short 8.3 name, a `.git` component in any case and the paths refused before are refused', what='refused')
+        c.eq([p for p in good if DS.data_path(data, p) != os.path.join(data, *p.split('/'))], [], 'the paths of the data repository are accepted as before', what='accepted')

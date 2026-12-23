@@ -739,13 +739,13 @@ WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin
 def data_path(data, rel):
     """Chemin relatif à data/ (séparateur « / ») → son chemin complet, ou '' (refusé) : la règle de data_file du lanceur —
     ni « \\ », ni « : » (lecteur, flux NTFS), ni caractère de contrôle, ni chemin absolu, ni composant vide, « . » ou
-    « .. », ni composant finissant par un point ou une espace, ni nom de périphérique de Windows ; le chemin réel reste
+    « .. », ni composant finissant par un point ou une espace, ni nom de périphérique de Windows, ni nom court 8.3 (« ~chiffre » : GIT~1 est .git), ni « .git » en aucune casse ; le chemin réel reste
     sous data/."""
     if not isinstance(rel, str) or not rel or len(rel) > 400 or rel.startswith('/') or any(c in rel for c in '\\:') or any(
             ord(c) < 32 for c in rel):
         return ''
     parts = rel.split('/')
-    if any(x in ('', '.', '..') or x != x.rstrip('. ') or WIN_RESERVED.fullmatch(x) for x in parts):
+    if any(x in ('', '.', '..') or x != x.rstrip('. ') or WIN_RESERVED.fullmatch(x) or re.search(r'~\d', x) or x.lower() == '.git' for x in parts):
         return ''
     full = os.path.join(data, *parts)
     base = os.path.normcase(os.path.realpath(data))
