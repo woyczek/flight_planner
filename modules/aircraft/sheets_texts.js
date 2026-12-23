@@ -127,6 +127,11 @@ export const TX = {
   rpmFlow: ['Débit ({u})', 'Fuel flow ({u})', 'Verbrauch ({u})', 'Consumo ({u})'],
   rpmFlowMin: ['Débit min (facultatif)', 'Min fuel flow (optional)', 'Min. Verbrauch (optional)', 'Consumo mín. (opcional)'],
   rpmFlowMax: ['Débit max (facultatif)', 'Max fuel flow (optional)', 'Max. Verbrauch (optional)', 'Consumo máx. (opcional)'],
+  // sous une borne de débit incohérente avec le nominal, dans la boîte d'une ligne (K2795) : la ligne n'entre pas dans la fiche
+  rpmBelowNom: ['au-dessous du débit nominal', 'below the nominal fuel flow', 'unter dem Nennverbrauch',
+    'por debajo del consumo nominal'
+  ],
+  rpmAboveNom: ['au-dessus du débit nominal', 'above the nominal fuel flow', 'über dem Nennverbrauch', 'por encima del consumo nominal'],
   rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],
   close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
   // la ligne « Sources » d'une carte de l'éditeur (SOG-0057) : les sources distinctes de ses champs ; « ? » : l'aide d'un champ

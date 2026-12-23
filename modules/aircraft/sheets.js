@@ -41,7 +41,8 @@ import {
   TYPE_CODE
 } from '../../frame/lib/aircraft_field.js'; // le champ d'aéronef commun (« Nouvelle fiche »)
 import {
-  openRpmDialog
+  openRpmDialog,
+  flowFaults
 } from './rpm_dialog.js'; // la boîte d'une ligne de la table régime / débit au téléphone (la boîte du cadre, .f-modal)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
@@ -62,6 +63,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]{cursor:pointer}
 [data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]:focus{outline:none;background:color-mix(in srgb, var(--sog-accent) 12%, transparent)} /* la ligne en focus : un fond léger (le contour de la ligne était coupé sur les côtés) */
 .f-modal.ac-rpmdlg .ac-g3{--f-min:150px;align-items:start} /* la boîte d'une ligne (posée hors du module) : deux champs de front au téléphone */
+.f-modal.ac-rpmdlg input[aria-invalid="true"]{border-color:var(--sog-err);outline:1px solid var(--sog-err)} /* une borne de débit incohérente avec le nominal (K2795) */
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}
@@ -1205,6 +1207,7 @@ export function createSheetsView(host) {
       st.rpmOpen = new Map();
       st.rpmCard = false;
       st.rpmFresh = null;
+      st.rpmHeld = null;
     }
     if (st.output?.id !== id && rpmEditable()) {
       st.output = {
@@ -1385,9 +1388,11 @@ export function createSheetsView(host) {
     const vu = viewUnit(p),
       h = num(r.altFt),
       n = num(r.rpm),
+      // la ligne gardée hors de la fiche (sa plage incohérente, K2795) : la boîte se rouvre sur ce qui avait été tapé
+      held = st.rpmHeld?.id === p.id && st.rpmHeld.row === r._rowId ? st.rpmHeld.vals : null,
       field = (k, label) => {
         const shown = FLOW_KEYS.has(k) ? fuelShown(p, r[k]) : String(r[k] ?? '');
-        return `<label class="f-field"><span>${esc(label)}</span><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}"></label>`;
+        return `<label class="f-field"><span>${esc(label)}</span><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(held?.[k] ?? shown)}"></label>`;
       };
     st.rpmDlg = openRpmDialog({
       title: h === null && n === null ? tt(TX.rpmAddAlt) : [h === null ? tt(TX.rpmNoAlt) : `${h} ft`, n === null ? '' : `${n} RPM`]
@@ -1398,8 +1403,21 @@ export function createSheetsView(host) {
         .rpmFlowMax))].join(''),
       close: tt(TX.close),
       remove: tt(TX.rpmDelRow),
+      faults: el => rpmFaults(el).map(f => ({
+        k: f.k,
+        text: tt(f.why === 'below' ? TX.rpmBelowNom : TX.rpmAboveNom)
+      })),
       onClose: el => rpmDone(p, i, el, false, opener),
       onRemove: el => rpmDone(p, i, el, true, opener)
+    });
+  }
+  /** Les bornes de débit de la boîte d'une ligne contre son nominal (la règle de rpm_dialog.js), lues telles que tapées (une seule unité). */
+  function rpmFaults(el) {
+    const v = k => num(el.querySelector(`input[data-rk="${k}"]`)?.value);
+    return flowFaults({
+      min: v('fuelFlowMin'),
+      nom: v('fuelFlowPerHour'),
+      max: v('fuelFlowMax')
     });
   }
   async function rpmDone(p, i, el, remove, opener) {
@@ -1407,10 +1425,20 @@ export function createSheetsView(host) {
     const q = st.edit,
       F = SH();
     if (!q || q.id !== p.id || gone() || !body()) return;
-    const d = readEditor(q, true);
-    if (!remove) readRpm(q, d, el);
+    const d = readEditor(q, true),
+      rowId = q.rpmFuelCurve[i]?._rowId,
+      // une plage incohérente (min > nominal, max < nominal) n'entre pas dans la fiche : la ligne garde son ancienne valeur, ce qui a été
+      // tapé reste à la boîte, qui se rouvre dessus (l'ergonome, 23 déc. 2026 : la plage fait la fourchette du devis de Fuel, K2795)
+      held = !remove && rpmFaults(el).length > 0;
+    st.rpmHeld = held ? {
+      id: q.id,
+      row: rowId,
+      vals: Object.fromEntries([...el.querySelectorAll('input[data-rk]')].map(x => [x.dataset.rk, x.value]))
+    } : st.rpmHeld?.row === rowId ? null : st.rpmHeld;
+    if (!remove && !held) readRpm(q, d, el);
     const row = remove ? null : d.rpmFuelCurve[i];
-    if (remove || num(row?.rpm) === null) d.rpmFuelCurve.splice(i, 1);
+    // une ligne neuve gardée hors de la fiche reste dans le brouillon, vide, pour se rouvrir (l'enregistrement la retire)
+    if (remove || (num(row?.rpm) === null && !held)) d.rpmFuelCurve.splice(i, 1);
     if (remove || num(row?.altFt) !== null || num(row?.rpm) === null) st.rpmFresh = null; // la ligne de « + Altitude » a pris son rang
     await editor(q.id, F.normalize(d));
     const b = body(),

@@ -2046,11 +2046,11 @@ def k2713(c):
                          ['Débit max (facultatif)', '42']]}, 'the row 2400 / 4000 in its box: labelled fields, the focus in « RPM »', what='box')
     c.shot('K2713_box_390_fr.png')
     c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2450')
-    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '44')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '41')   # inside 38–42 (a nominal out of its range: K2795)
     c.tap(f'{_DLG} [data-rpmdlg=close]')
     c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
-         [['2200', '34', '135'], ['2450', '44 (38–42)', '142'], ['2600', '47', '150']], 'the row read again with what was typed', what='4000 ft rows')
+         [['2200', '34', '135'], ['2450', '41 (38–42)', '142'], ['2600', '47', '150']], 'the row read again with what was typed', what='4000 ft rows')
     c.eq(c.js("[document.activeElement?.dataset?.do, document.activeElement?.cells?.[0]?.textContent.trim()]"), ['rpmrow', '2450'],
          'the focus is back on the row', what='focus after close')
     # « + Ligne » of the 8000 ft group: the box on a new row of that group
@@ -2101,7 +2101,7 @@ def k2713(c):
     c.tap(f'{M} {SHEETS} [data-do="apply"]')
     d = c.until_doc('aircraft/sheets/XRPM.json', lambda d: d and len(d['rpmFuelCurve']) == 7, 'the sheet is written with its seventh row')
     got = sorted([r['rpm'], r.get('altFt'), r.get('fuelFlowPerHour')] for r in d['rpmFuelCurve'])
-    c.eq(got, [[2200, 4000, 34], [2200, 8000, 31], [2400, 8000, 37], [2450, 4000, 44], [2600, 4000, 47], [2600, 8000, 43], [2800, 8000, 49]],
+    c.eq(got, [[2200, 4000, 34], [2200, 8000, 31], [2400, 8000, 37], [2450, 4000, 41], [2600, 4000, 47], [2600, 8000, 43], [2800, 8000, 49]],
          'the sheet carries the typed rows', what='stored table')
     c.eq([[r['rpm'], r.get('altFt'), r.get('fuelFlowMax'), r.get('tasKt')] for r in d['rpmFuelCurve'] if (r['rpm'], r.get('altFt')) in ((2200, 4000), (2800, 8000))],
          [[2200, 4000, None, 136], [2800, 8000, 52, None]], 'the values kept by Escape and by the veil are written', what='stored max and TAS')
@@ -2116,3 +2116,55 @@ def k2713(c):
     c.settle()
     src = norm(c.js("document.querySelector('[data-module=fuel] [data-src]')?.textContent || ''"))
     c.ok('2400 rpm entre 2200 et 2450 rpm' in src, src, 'the quote reads the row typed on the phone (2450 rpm)')
+
+
+_ROWS_4000 = f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"
+_FAULTS = ("[...document.querySelectorAll('.f-modal.ac-rpmdlg [role=dialog] input[data-rk]')].map(i => [i.dataset.rk, i.getAttribute('aria-invalid'), "
+           "(document.getElementById(i.getAttribute('aria-describedby') || '-')?.textContent || '').trim()]).filter(x => x[1] || x[2])")
+
+
+@case('K2795', 'Sheets on a phone: a flow range out of its nominal (min > nominal, max < nominal) never enters the sheet: the box keeps what was typed, marks the '
+      'field (aria-invalid) and says why under it; the read table keeps the old row; the box reopens on what was typed; corrected, the row enters',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026, on K2713): the 2450 row holds nominal 44 with min 38 and max 42, accepted silently; these bounds make the range of '
+      'Fuel\'s quote, so an inconsistent range gives a wrong quote. The rule: min ≤ nominal ≤ max, when each is given')
+def k2795(c):
+    _open_xrpm(c, 390)
+    _read_heads(c)   # the card of the table opened
+    row = f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(2)"
+    c.until(f"document.querySelector('{row}')?.dataset.do === 'rpmrow'", timeout=3000, what='a row of the read table opens its box')
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2400 / 4000')
+    c.eq(c.js(_FAULTS), [], 'the range 38 / 40 / 42 holds: no field marked', what='faults on opening')
+    c.page.fill(f'{_DLG} input[data-rk="rpm"]', '2450')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '44')
+    c.eq(c.js(_FAULTS), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'nominal 44 over max 42: « Débit max » marked, its sentence under it', what='faults 38 / 44 / 42')
+    c.eq(c.js(f"document.querySelector('{_DLG} input[data-rk=fuelFlowMax]').nextElementSibling?.id"), 'ac-rpmdlg-e-fuelFlowMax', 'the sentence right under the field',
+         what='sentence place')
+    c.js(f"document.querySelector('{_DLG} input[data-rk=fuelFlowMax]').scrollIntoView({{block: 'center'}})")
+    c.settle(quiet=300)
+    c.shot('K2795_incoherent_390_fr.png')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    c.eq(c.js(_ROWS_4000), [['2200', '34', '135'], ['2400', '40 (38–42)', '142'], ['2600', '47', '150']], 'the row did not enter the sheet: the read table keeps 2400 / 40 (38–42)',
+         what='4000 ft rows after Fermer')
+    # the box reopens on what was typed, the fault said again
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row, again')
+    c.eq([c.js(_DLG_STATE)['fields'][:3], c.js(_FAULTS)], [[['RPM', '2450'], ['Altitude (ft)', '4000'], ['Débit (kg/h)', '44']], [['fuelFlowMax', 'true', 'au-dessous du débit nominal']]],
+         'the box kept what was typed, the fault marked again', what='box reopened')
+    # a min over the nominal: the other sentence; Escape closes, nothing enters
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMax"]', '46')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMin"]', '45')
+    c.eq(c.js(_FAULTS), [['fuelFlowMin', 'true', 'au-dessus du débit nominal']], 'min 45 over nominal 44: « Débit min » marked, max no longer', what='faults 45 / 44 / 46')
+    c.page.keyboard.press('Escape')
+    c.until(f"!document.querySelector('{_DLG}')", what='Escape closes the box')
+    c.eq(c.js(_ROWS_4000)[1], ['2400', '40 (38–42)', '142'], 'Escape: the row still out of the sheet', what='row after Escape')
+    # corrected, the row enters
+    c.tap(row)
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row, a third time')
+    c.page.fill(f'{_DLG} input[data-rk="fuelFlowMin"]', '39')
+    c.eq(c.js(_FAULTS), [], '39 / 44 / 46 holds: no field marked', what='faults corrected')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    c.eq(c.js(_ROWS_4000)[1], ['2450', '44 (39–46)', '142'], 'the row corrected enters the sheet', what='row corrected')

@@ -9,9 +9,34 @@ import '../../frame/lib/esc.js'; // FrameEsc, l'échappement HTML du cadre
 const esc = globalThis.FrameEsc;
 
 /**
- * openRpmDialog({ title, fields, close, remove, onClose, onRemove }) → { drop }
+ * La règle d'une plage de débit (l'ergonome, 23 déc. 2026 : les bornes font la fourchette du devis de Fuel, une plage incohérente le
+ * fausse) : min ≤ nominal ≤ max, chaque borne comparée au nominal quand les deux sont données (null : non donnée).
+ * flowFaults({ min, nom, max }) → [{ k, why }] : le champ en faute (fuelFlowMin, fuelFlowMax) et 'above' (un min au-dessus du nominal)
+ * ou 'below' (un max au-dessous) ; [] : la plage tient.
+ */
+export function flowFaults({
+  min,
+  nom,
+  max
+}) {
+  const out = [];
+  if (nom !== null && min !== null && min > nom) out.push({
+    k: 'fuelFlowMin',
+    why: 'above'
+  });
+  if (nom !== null && max !== null && max < nom) out.push({
+    k: 'fuelFlowMax',
+    why: 'below'
+  });
+  return out;
+}
+
+/**
+ * openRpmDialog({ title, fields, close, remove, faults, onClose, onRemove }) → { drop }
  * - title : la ligne de tête (« 4000 ft · 2400 RPM ») ; fields : le HTML des champs (des label.f-field) ;
  * - close, remove : les mots de « Fermer » et de « Supprimer cette ligne » ;
+ * - faults(el) → [{ k, text }] : les champs en faute (data-rk) et la phrase dite sous chacun ; relu à l'ouverture et à chaque frappe,
+ *   le champ marqué aria-invalid ; la boîte garde ce qui est tapé ;
  * - onClose(el), onRemove(el) : appelés une fois, la boîte encore dans la page (ses champs lisibles) ;
  * drop() la retire sans rien rendre (le module démonté).
  */
@@ -20,6 +45,7 @@ export function openRpmDialog({
   fields,
   close,
   remove,
+  faults,
   onClose,
   onRemove
 }) {
@@ -30,6 +56,7 @@ export function openRpmDialog({
   const off = () => {
       done = true;
       el.removeEventListener('click', click);
+      el.removeEventListener('input', mark);
       document.removeEventListener('keydown', key);
       el.remove();
     },
@@ -54,10 +81,29 @@ export function openRpmDialog({
       if (e.defaultPrevented || e.key !== 'Escape') return;
       e.preventDefault();
       end('close');
+    },
+    // les champs en faute : marqués (aria-invalid), leur phrase sous eux (aria-describedby) ; les autres rendus nets
+    mark = () => {
+      const bad = new Map((faults?.(el) || []).map(f => [f.k, f.text]));
+      for (const i of el.querySelectorAll('input[data-rk]')) {
+        const k = i.dataset.rk,
+          id = `ac-rpmdlg-e-${k}`;
+        el.querySelector(`#${id}`)?.remove();
+        if (!bad.has(k)) {
+          i.removeAttribute('aria-invalid');
+          i.removeAttribute('aria-describedby');
+          continue;
+        }
+        i.setAttribute('aria-invalid', 'true');
+        i.setAttribute('aria-describedby', id);
+        i.insertAdjacentHTML('afterend', `<small class="f-err" id="${id}" data-rpmfault="${esc(k)}">${esc(bad.get(k))}</small>`);
+      }
     };
   el.addEventListener('click', click);
+  el.addEventListener('input', mark);
   document.addEventListener('keydown', key);
   document.body.append(el);
+  mark();
   el.querySelector('input')?.focus();
   return {
     drop: () => done || off()
