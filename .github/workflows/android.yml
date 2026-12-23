@@ -16,10 +16,6 @@ on:
         description: 'Cold cache only: download the Git LFS objects of the carried files (counts against the LFS quota)'
         type: boolean
         default: false
-      seed_lfs_cache:
-        description: 'ONE-OFF, cold cache only: warm the Git LFS cache from the iOS artifact of run 51352538462 (no LFS download); builds nothing'
-        type: boolean
-        default: false
   push:
     branches: ['claude/ferme-builds-82648c']
     paths:
@@ -36,7 +32,7 @@ defaults:
     shell: bash
 jobs:
   apk:
-    if: ${{ !inputs.seed_lfs_cache }}
+    if: ${{ !contains(github.event.head_commit.message, '[amorce-lfs]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -160,12 +156,14 @@ jobs:
   # ONE-OFF, to be removed with desktop/seed_lfs_cache.py once the cache is warm (decision of 23 December 2026: the
   # month's Git LFS quota is exhausted). Warms the cache the three workflows read, without a Git LFS download: the
   # objects are taken from the application built by ONE named run of « iOS (appli) », 51352538462, never « the latest ».
-  # Started by hand only, with « seed_lfs_cache » ticked; it builds nothing. It is the only job of the farm that may
-  # read the artifacts of another run (actions: read), and the job's own token goes to the download action alone.
+  # Started by ONE push of the farm's branch whose commit message holds the marker below (the workstation's token cannot
+  # start a workflow by hand, and the owner chose the push: 23 December 2026); that push builds nothing, and the next
+  # commit removes this job. It is the only job of the farm that may read the artifacts of another run (actions: read),
+  # and the job's own token goes to the download action alone.
   # The artifact is untrusted: it is not unpacked, and a file enters the cache only if its sha256 and its size are
   # those of its pointer, read from git; one difference fails the job before the cache is written.
   seed-lfs-cache:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.seed_lfs_cache }}
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[amorce-lfs]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
