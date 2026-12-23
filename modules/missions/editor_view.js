@@ -158,6 +158,7 @@ as RO from '../../frame/lib/reorder.js'; // SOG-0482 (lot 3) : LE bloc des flèc
 import * as RG from './registry.js';
 import * as SV from './editor_skel_view.js'; // SOG-0664 : le squelette de « Créer une mission » (son groupe, sa note)
 import * as TR from './editor_trial.js';
+import * as IM from './editor_itin_move.js'; // les flèches de l'itinéraire (sorties de ce fichier le 23/12, cas I65)
 import * as TH from './editor_thumb.js'; // le dessin du croquis de l'aperçu (sorti de ce fichier le 05/12, cas I65)
 import {
   createAdField
@@ -1450,56 +1451,6 @@ function edHandleHtml(s, run, l, reader) {
   });
 }
 
-/** Les flèches d'une liste de l'itinéraire (SOG-0482, lot 3 ; le bloc frame/lib/reorder.js : ses deux boutons, la flèche au bord GRISÉE avec son titre, jamais cachée) : sous la
- *  ligne choisie d'un lieu de la route du départ (liste « route ») ou de la suite d'un tiroir (liste « suite:<tiroir> »), au-dessus de sa fiche, puis « Retirer … de l'itinéraire »
- *  (le geste d'aujourd'hui : edroutedel, eddrchipdel ; `data-it` l'adresse à la ligne choisie). Le départ et l'arrivée n'ont pas de flèches, ni les lieux « hors itinéraire ».
- *  `id` d'une flèche : le rang du lieu dans sa route (il se lit sur la ligne, un lieu peut y figurer deux fois). */
-function edItinMoveHtml(s, l, lines, reader, plus) {
-  if (l.where !== 'start' && l.where !== 'drawer') return '';
-  const start = l.where === 'start',
-    mates = lines.filter(x => x.kind === 'place' && x.where === l.where && (start || x.drawer === l.drawer)),
-    i = mates.findIndex(x => x.at === l.at),
-    rank = start ? 0 : (reader.find(x => x.id === l.drawer) || {}).rank;
-  if (i < 0 || !start && !rank) return '';
-  const w = start ? 'start' : 'drawer',
-    attrs = `data-where="${w}" data-it="1"${start ? '' : ` data-dr="${esc(l.drawer)}"`}`,
-    arrows = RO.arrowsHtml({
-      lang: s.ctx.lang?.() || 'fr',
-      list: start ? 'route' : `suite:${l.drawer}`,
-      id: String(l.n),
-      n: mates.length,
-      i,
-      name: (s.ed.places || [])[l.i]?.id || '',
-      why: i === mates.length - 1 ? {
-        down: start ? s.tt(EDTX.itLimRoute) : s.tt(EDTX.itLimSuite, {
-          n: rank
-        })
-      } : {}
-    });
-  return `<div class="ms-itin-mv" data-chipmove="${w}"><div class="ms-itin-mvrow">${arrows}${plus.btn}</div>${plus.menu}<button type="button" class="f-linkbtn" data-do="${start ? 'edroutedel' : 'eddrchipdel'}" ${attrs} data-n="${l.n}">${esc(s.tt(EDTX.itRemove))}</button></div>`;
-}
-
-/** Les flèches d'un tiroir (liste « tiroirs ») : sous sa ligne choisie, au-dessus de sa fiche ; « ↑ » grisé pour le premier (« rien ne s'ouvre avant lui »), « ↓ » grisé pour le dernier
- *  (« l'Arrivée reste à la fin »). Un tiroir bouge AVEC sa suite : sa ligne de route est dans le même élément. `d` : le tiroir du lecteur ; `reader` : les tiroirs montrés. */
-function edItinDrawerMoveHtml(s, d, reader, plus) {
-  const i = reader.findIndex(x => x.id === d.id);
-  if (i < 0) return '';
-  return `<div class="ms-itin-mv" data-chipmove="drawers"><div class="ms-itin-mvrow">${RO.arrowsHtml({
-    lang: s.ctx.lang?.() || 'fr',
-    list: 'tiroirs',
-    id: d.id,
-    n: reader.length,
-    i,
-    name: s.tt(EDTX.atDrawer, {
-      n: d.rank
-    }),
-    why: {
-      up: s.tt(EDTX.itFirstDrawer),
-      down: s.tt(EDTX.itLastDrawer)
-    }
-  })}${plus.btn}</div>${plus.menu}</div>`;
-}
-
 /** Un geste d'une flèche du bloc (frame/lib/reorder.js, `bind`) : { list: 'route' | 'suite:<tiroir>' | 'tiroirs', id, dir }. L'état d'avant est gardé (edMapRemember : « Annuler le geste » le rend,
  *  l'ordre des tiroirs compris), le lieu ou le tiroir déplacé RESTE choisi, sa fiche ouverte ; après le redessin le focus revient sur la même flèche (RO.focusAfter). Aucune flèche ne franchit une limite :
  *  le déplacement se fait dans la liste des lignes MONTRÉES (un jeton que le lecteur ne résout pas reste où il est). */
@@ -1767,7 +1718,8 @@ function edItinHtml(s, doc, run = null) {
       html.push(`<button type="button" class="f-item ms-atpart ms-itin-pick" data-do="edsel" data-sel="${esc(d.id)}" data-part="${d.rank}" data-kind="drawer"${drag ? ' data-reorder-row' : ''}${sel === d.id ? ' aria-current="true"' : ''}><span class="ms-atparthead">${drag}<span class="ms-plbadge ms-badge-key">${esc(s.tt(EDTX.itBadgeDrawer))}</span><span class="ms-stepmark" data-kind="${todo.has(String(d.rank)) ? 'warn' : 'ok'}" data-dmark="${d.rank}" aria-hidden="true">${todo.has(String(d.rank)) ? '!' : ''}</span><b data-dtitle="${d.rank}">${esc(s.tt(EDTX.atDrawer, { n: d.rank }))}${d.title ? ` · ${esc(d.title)}` : ''}</b></span><span class="ms-trstate" data-trstate="${d.rank}" data-open="${run?.ok && run.drawers.find(x => x.id === d.id)?.open ? '1' : ''}">${run?.ok ? esc(trState(s, run.drawers.find(x => x.id === d.id) || {})) : ''}</span><span class="f-muted" data-dkey="${d.rank}">${esc(edKeyLine(s, d, drows))}</span></button>`);
       if (sel === d.id && !run) {
         strip = true;
-        html.push(edItinDrawerMoveHtml(s, d, reader, edPlusHtml(s, `drawer:${d.id}`, rows, lines, reader, said.title)), edDrawerHtml(s, doc));
+        html.push(IM.edItinDrawerMoveHtml(s, d, reader, edPlusHtml(s, `drawer:${d.id}`, rows, lines, reader, said.title)), edDrawerHtml(s,
+          doc));
       }
       return;
     }
@@ -1784,7 +1736,7 @@ function edItinHtml(s, doc, run = null) {
     const drag = edHandleHtml(s, run, l, reader);
     html.push(`<div class="ms-plrow${l.in ? ' ms-itin-in' : ''}" data-place="${l.i}" data-kind="${esc(r.kind)}" data-at="${esc(l.at)}"${drag ? ' data-reorder-row' : ''}${od?.bad ? ' data-outbad' : ''}${needs ? ' data-needs' : ''}>${drag}<button type="button" class="ms-plpick" data-do="edplace" data-i="${l.i}" data-at="${esc(l.at)}"${first ? ' data-first="1"' : ''}${k === openAt || k === mapAt ? ' aria-current="true"' : ''}><span class="ms-plbadge">${esc(s.tt(badge[r.kind]))}</span><span class="ms-plbody"><b>${esc(said.title(r))}</b><span class="f-muted">${esc(od ? od.text : l.where === 'drawer' ? edSuiteText(s, doc, l.at) : said.detail(r, l.i))}</span></span></button></div>`);
     if (k === openAt && !run) {
-      const st = edItinMoveHtml(s, l, lines, reader, edPlusHtml(s, l.at, rows, lines, reader, said.title));
+      const st = IM.edItinMoveHtml(s, l, lines, reader, edPlusHtml(s, l.at, rows, lines, reader, said.title));
       if (st) strip = true;
       html.push(st, edPlaceFormHtml(s, r, l.i, said));
     }
