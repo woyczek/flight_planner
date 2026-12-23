@@ -18604,11 +18604,12 @@ def a507(c):
       const stub = { atcParse: (a, b) => [...(a || []), ...(b || [])], announceOf: async o => { W.calls.push({ opened: [...o.opened].sort(), n: o.items.length, hasRead: typeof o.read === 'function', fix: o.fix && o.fix.lat }); return W.ann; } };
       W.own = { get: async () => W.doc, put: async (p, v) => { W.doc = v; W.puts++; } };
       W.stub = stub; W.mk = o => FrameAtcWatch.create({ entry: async () => stub, own: W.own, every: 120, floor: 0, ...(o || {}) });
+      W.fresh = () => Object.create(W.F, { net: { value: { fetch: W.F.net.fetch } } });   // a watcher of its own reads by a reader of its own (the copy of the publisher's period is shared by the watchers of ONE frame: K2345, K2346)
       W.item = (net, callsign) => ({ net, callsign, icao: callsign.slice(0, 4), kind: 'APP', freq: '120.500' });
     }""")
     W = lambda e: c.js("(() => new Function('W', " + __import__('json').dumps('with (W) { return (' + e + '); }') + ")(window.__w))()")
     # -- 1. no layer wanted: nothing is read, nothing waits
-    c.js("() => { const W = window.__w; W.w = W.mk(); W.api = W.w.of(); return W.w.start(W.F); }")
+    c.js("() => { const W = window.__w; W.w = W.mk(); W.api = W.w.of(); return W.w.start(W.fresh()); }")
     c.wait(400)
     c.eq([W('fetches.length'), W('w.state().timer'), W('fixfn === null'), W('api.wanted()')], [0, False, True, False], 'layer not wanted: no request, no timer, no position subscription', what='off')
     # -- 2. the layer is wanted during a flight: one read of each network, the timer waits, the choice is kept
@@ -18653,7 +18654,7 @@ def a507(c):
     c.wait(500)
     c.eq(W('fetches.length'), n, 'no request once the layer is off', what='no request')
     # -- 8. the floor (Security): flipping the layer off and on again, or waking the watcher otherwise, never reads twice within the floor
-    c.js("""() => { const W = window.__w; W.doc = null; W.w2 = W.mk({ floor: 60000 }); W.api2 = W.w2.of(); W.flows.ivao = [W.item('ivao', 'ZZEX_APP')]; W.f1 = W.fetches.length; return W.w2.start(W.F).then(() => { W.api2.want(true); }); }""")
+    c.js("""() => { const W = window.__w; W.doc = null; W.w2 = W.mk({ floor: 60000 }); W.api2 = W.w2.of(); W.flows.ivao = [W.item('ivao', 'ZZEX_APP')]; W.f1 = W.fetches.length; return W.w2.start(W.fresh()).then(() => { W.api2.want(true); }); }""")
     c.until("window.__w.fetches.length >= window.__w.f1 + 2", timeout=5000, what='the first read of the second watcher')
     c.js("() => { const W = window.__w; for (let i = 0; i < 10; i++) { W.api2.want(false); W.api2.want(true); } }")
     c.wait(600)
@@ -18661,7 +18662,7 @@ def a507(c):
     c.eq(W('w2.state().timer'), True, 'the next read waits on the one timer', what='floor timer')
     c.js("() => { window.__w.api2.want(false); }")
     # -- 9. a parser that throws: the read is kept (nothing said, nothing read in a loop), the watcher stays alive
-    c.js("""() => { const W = window.__w; W.n3 = W.fetches.length; W.w3 = FrameAtcWatch.create({ entry: async () => ({ atcParse: () => { throw new Error('boom'); }, announceOf: async () => [] }), own: W.own, every: 120, floor: 60000 }); W.api3 = W.w3.of(); W.doc = null; return W.w3.start(W.F).then(() => W.api3.want(true)); }""")
+    c.js("""() => { const W = window.__w; W.n3 = W.fetches.length; W.w3 = FrameAtcWatch.create({ entry: async () => ({ atcParse: () => { throw new Error('boom'); }, announceOf: async () => [] }), own: W.own, every: 120, floor: 60000 }); W.api3 = W.w3.of(); W.doc = null; return W.w3.start(W.fresh()).then(() => W.api3.want(true)); }""")
     c.until("window.__w.api3.last()", timeout=5000, what='the read is kept although the parser throws')
     c.eq([W('api3.last().items.length'), W('api3.last().ok.ivao'), W('Object.isFrozen(api3.last())'), W('Object.isFrozen(api3.last().items)')], [0, False, True, True], 'a parser that throws: no controller, the network not ok, the read kept (and frozen)', what='parser throws')
     c.js("() => { for (let i = 0; i < 10; i++) document.dispatchEvent(new Event('visibilitychange')); }")
@@ -18671,7 +18672,7 @@ def a507(c):
     # -- 10. the parser comes back: what a read the parser could not read hid is NOT « opened » (else every controller already there would be announced at once)
     c.js("""() => { const W = window.__w; W.boom = true; W.calls5 = []; W.flows.ivao = [W.item('ivao', 'ZZEX_APP')];
       W.w5 = FrameAtcWatch.create({ entry: async () => ({ atcParse: (a, b) => { if (W.boom) throw new Error('boom'); return [...(a || []), ...(b || [])]; }, announceOf: async o => { W.calls5.push([...o.opened]); return []; } }), own: W.own, every: 150, floor: 0 });
-      W.api5 = W.w5.of(); W.doc = null; return W.w5.start(W.F).then(() => W.api5.want(true)); }""")
+      W.api5 = W.w5.of(); W.doc = null; return W.w5.start(W.fresh()).then(() => W.api5.want(true)); }""")
     c.until("window.__w.api5.last()", timeout=5000, what='the first read (the parser throws)')
     c.js("() => { const W = window.__w; W.boom = false; }")
     c.until("window.__w.api5.last().ok.ivao", timeout=5000, what='the next read (the parser is healthy)')
@@ -23483,3 +23484,135 @@ def k2329(c):
         c.eq(message in c.text('body'), False, f'{code}: the launcher\'s English sentence is nowhere on the screen', what=f'{code} no launcher text')
     c.check_errors()
 
+
+@case('K2345', 'The network feeds (IVAO whazzup, VATSIM data) are read by ONE reader: the copy is kept for the publisher’s period, a hidden page makes ZERO request, the gap grows after a failure (2×, 4×… up to 10 min, a success resets it), two reads at once are one request, VATSIM says its own period (general.reload)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026 (the proof table of the Audit, C1 to C4; the user: « Cette donnée est très chère. on limite au maximum les impacts sur les serveurs upstream. Bloquant. »): frame/lib/net_feeds.js `FrameFeeds.create({ fetch, now, visible }).read(net)`, the clock and the visibility given, no real request; red before: the module does not exist (the three readers each pulled the whole feed)")
+def k2345(c):
+    c.open('flightlog', flight=False)
+    r = c.js("""async () => {
+      const out = {}, mk = () => { const o = { n: 0, t: 1000000, vis: true, fail: false, body: { clients: { pilots: [] } } };
+        o.fetch = async () => { o.n++; if (o.fail) return { ok: false, status: 503, headers: new Headers(), text: async () => '' };
+          const text = JSON.stringify(o.body); return { ok: true, status: 200, headers: new Headers(), text: async () => text } };
+        o.F = FrameFeeds.create({ fetch: o.fetch, now: () => o.t, visible: () => o.vis }); return o };
+      // the period of the publisher: a copy inside it, a new request after it (IVAO: 15 s)
+      let o = mk(); await o.F.read('ivao'); o.t += 14000; await o.F.read('ivao'); out.inside = o.n; o.t += 2000; await o.F.read('ivao'); out.after = o.n;
+      // a hidden page: zero request, the copy of before is given as it is; with no copy, « broken »
+      o = mk(); o.vis = false; const none = await o.F.read('ivao'); out.hiddenNone = [o.n, none.state];
+      o.vis = true; await o.F.read('ivao'); o.vis = false; o.t += 600000; const kept = await o.F.read('ivao'); out.hiddenKept = [o.n, kept.state];
+      // a failure: the gap doubles (2×, 4×, 8× the period), no request inside it; a success resets it
+      o = mk(); o.fail = true; const gaps = [];
+      for (let i = 0; i < 4; i++) { await o.F.read('ivao'); const before = o.n; let waited = 0; while (waited < 700000) { o.t += 1000; waited += 1000; await o.F.read('ivao'); if (o.n > before) break } gaps.push(waited / 1000) }
+      out.gaps = gaps;
+      o.fail = false; o.t += 700000; const ok = await o.F.read('ivao'); const n1 = o.n; o.t += 14000; await o.F.read('ivao'); out.reset = [ok.state, o.n - n1];
+      // two reads at once: one request
+      o = mk(); await Promise.all([o.F.read('ivao'), o.F.read('ivao'), o.F.read('ivao')]); out.once = o.n;
+      // VATSIM says its own period: general.reload (minutes)
+      o = mk(); o.body = { general: { reload: 2 }, pilots: [] }; await o.F.read('vatsim'); o.t += 100000; await o.F.read('vatsim'); const v1 = o.n; o.t += 30000; await o.F.read('vatsim'); out.vatsim = [v1, o.n];
+      // `period` given (the tests of the watcher: 0): no copy
+      o = mk(); await o.F.read('ivao', { period: 0 }); await o.F.read('ivao', { period: 0 }); out.nocopy = o.n;
+      // the pilot's session is read in the copy: one request for two reads
+      o = mk(); o.body = { clients: { pilots: [{ userId: 123456, lastTrack: { latitude: 47.5, longitude: -1.2, altitude: 3000, groundSpeed: 150, heading: 90, onGround: false } }] } };
+      const f1 = await o.F.pilotFix({ ivao: '123456' }), f2 = await o.F.pilotFix({ ivao: '123456' }); out.fix = [o.n, f1 && f1[0], f2 && f2[1].gsKt];
+      // found on VATSIM (both identifiers): the first round asks both, the next rounds ask ONLY VATSIM (C16)
+      o = mk(); const hosts = { ivao: 0, vatsim: 0 }; const was = o.fetch;
+      o.F = FrameFeeds.create({ now: () => o.t, visible: () => true, fetch: async u => { hosts[u.includes('ivao') ? 'ivao' : 'vatsim']++;
+        const text = JSON.stringify(u.includes('ivao') ? { clients: { pilots: [] } } : { pilots: [{ cid: 654321, latitude: 48, longitude: 2, altitude: 4000, groundspeed: 120, heading: 270 }] });
+        return { ok: true, status: 200, headers: new Headers(), text: async () => text } } });
+      const ids = { ivao: '123456', vatsim: '654321' }, round = []; for (let i = 0; i < 4; i++) { const f = await o.F.pilotFix(ids); round.push([f && f[0], hosts.ivao, hosts.vatsim]); o.t += 20000 }
+      out.found = round;
+      // found nowhere: both are searched, then only once a minute (the long period)
+      const h2 = { n: 0 }; const nobody = FrameFeeds.create({ now: () => o.t, visible: () => true, fetch: async () => { h2.n++; const text = JSON.stringify({ clients: { pilots: [] }, pilots: [] }); return { ok: true, status: 200, headers: new Headers(), text: async () => text } } });
+      o.t += 1000000; const seq = []; for (let i = 0; i < 7; i++) { await nobody.pilotFix(ids); seq.push(h2.n); o.t += 20000 }
+      out.search = seq;
+      // the rhythm of the pilot's position: visible 15 s only with the Map on screen and a launcher relaying, else 60 s; hidden: 120 s on ONE feed while the flight is started, else zero
+      const R = FrameFeeds.rhythm; out.rhythm = [R({ visible: true, map: true, launcher: true, started: true }), R({ visible: true, map: false, launcher: true, started: true }), R({ visible: true, map: true, launcher: false, started: true }),
+        R({ visible: false, map: true, launcher: true, started: true }), R({ visible: false, map: false, launcher: false, started: false })].map(r => [r.every, r.one]);
+      // PAGE HIDDEN, both identifiers, never found: ONE feed per round, alternating IVAO, VATSIM, IVAO…, the gap doubling (120 s, 240 s…); found on the 4th round (IVAO): that feed alone, every 120 s
+      const hh = { ivao: 0, vatsim: 0, on: false }; const hx = FrameFeeds.create({ now: () => o.t, visible: () => true, fetch: async u => { hh[u.includes('ivao') ? 'ivao' : 'vatsim']++;
+        const text = JSON.stringify(u.includes('ivao') ? { clients: { pilots: hh.on ? [{ userId: 123456, lastTrack: { latitude: 47.5, longitude: -1.2, altitude: 3000, groundSpeed: 150, heading: 90, onGround: false } }] : [] } } : { pilots: [] });
+        return { ok: true, status: 200, headers: new Headers(), text: async () => text } } });
+      o.t += 9000000; const rounds = [];
+      for (let i = 0; i < 7; i++) { if (i === 3) hh.on = true; const f = await hx.pilotFix(ids, { one: true }); rounds.push([f && f[0], hh.ivao, hh.vatsim]); o.t += 120000 }
+      out.rounds = rounds;
+      // lost on its network: back to the alternation, the gap starts again at 120 s (one feed on the next round, never two in one)
+      hh.on = false; const lostRounds = []; for (let i = 0; i < 3; i++) { const f = await hx.pilotFix(ids, { one: true }); lostRounds.push([f && f[0], hh.ivao, hh.vatsim]); o.t += 120000 }
+      out.lostRounds = lostRounds;
+      // one identifier only, never found: that feed alone, the gap doubling too (rounds of 120 s: reads at 0, 120, 360)
+      const h1 = { vatsim: 0, ivao: 0 }; const f1x = FrameFeeds.create({ now: () => o.t, visible: () => true, fetch: async u => { h1[u.includes('ivao') ? 'ivao' : 'vatsim']++;
+        const text = JSON.stringify({ pilots: [], clients: { pilots: [] } }); return { ok: true, status: 200, headers: new Headers(), text: async () => text } } });
+      o.t += 9000000; const single = []; for (let i = 0; i < 4; i++) { await f1x.pilotFix({ vatsim: '654321' }, { one: true }); single.push([h1.ivao, h1.vatsim]); o.t += 120000 }
+      out.single = single;
+      // back on the screen: a read at once, BOTH feeds when it is not found yet
+      const h4 = { ivao: 0, vatsim: 0 }; const bx = FrameFeeds.create({ now: () => o.t, visible: () => true, fetch: async u => { h4[u.includes('ivao') ? 'ivao' : 'vatsim']++;
+        const text = JSON.stringify({ pilots: [], clients: { pilots: [] } }); return { ok: true, status: 200, headers: new Headers(), text: async () => text } } });
+      o.t += 9000000; await bx.pilotFix(ids, { one: true }); const before = [h4.ivao, h4.vatsim]; o.t += 20000; await bx.pilotFix(ids); out.back = [before, [h4.ivao, h4.vatsim]];
+      return out }""")
+    c.eq(r['inside'], 1, 'inside the publisher’s period (14 s of 15 s) the copy is given: one request', what='copy')
+    c.eq(r['after'], 2, 'after the period, a new request', what='period')
+    c.eq(r['hiddenNone'], [0, 'broken'], 'a hidden page with no copy: zero request, « broken »', what='hidden, no copy')
+    c.eq(r['hiddenKept'], [1, 'ok'], 'a hidden page: zero request more, the copy of before is given', what='hidden, copy')
+    c.eq(r['gaps'], [30, 60, 120, 240], 'the gap after a failure grows: 2×, 4×, 8×, 16× the period of 15 s, no request inside it', what='gap')
+    c.eq(r['reset'], ['ok', 0], 'a success resets: the next read, inside the period, is the copy', what='reset')
+    c.eq(r['once'], 1, 'three reads at once are ONE request', what='coalesced')
+    c.eq(r['vatsim'], [1, 2], 'VATSIM’s own period (general.reload: 2 min): nothing at 100 s, a request at 130 s', what='vatsim period')
+    c.eq(r['nocopy'], 2, 'period 0 (the tests of the watcher): no copy', what='no copy')
+    c.eq(r['fix'], [1, 'ivao', 150], 'the pilot’s session is read in the copy: one request for two reads', what='pilot fix')
+    c.eq(r['found'], [['vatsim', 1, 1], ['vatsim', 1, 1], ['vatsim', 1, 1], ['vatsim', 1, 2]], 'found on VATSIM: the IVAO feed is asked once (the search), never again; VATSIM only after its own period (a minute)', what='found on one network')
+    c.eq(r['search'], [2, 2, 2, 4, 4, 4, 6], 'found nowhere: both feeds at once, then again only after a minute (the long period), not every round', what='long period')
+    c.eq(r['rhythm'], [[15000, False], [60000, False], [60000, False], [120000, True], [0, False]], 'the rhythm: 15 s only with the Map on screen and a launcher; 60 s otherwise; hidden with a started flight 120 s on one feed; hidden with no flight: zero', what='rhythm')
+    c.eq(r['rounds'], [[None, 1, 0], [None, 1, 1], [None, 1, 1], ['ivao', 2, 1], ['ivao', 3, 1], ['ivao', 4, 1], ['ivao', 5, 1]], 'page hidden, both identifiers, never found: ONE feed a round (IVAO, then VATSIM), the gap doubling (the third round reads nothing); found on the fourth round on IVAO: that feed alone, every round, VATSIM never again', what='hidden alternation')
+    c.eq(r['lostRounds'], [[None, 6, 1], [None, 6, 2], [None, 7, 2]], 'lost on its network (the read that finds nothing says nothing): the gap starts again at 120 s, then ONE feed a round (VATSIM, then IVAO: the alternation resumes), never two in one round', what='hidden lost')
+    c.eq(r['single'], [[0, 1], [0, 2], [0, 2], [0, 3]], 'one identifier, never found, page hidden: that feed alone, the gap doubling too', what='hidden single')
+    c.eq(r['back'], [[1, 0], [2, 1]], 'back on the screen: a read at once, both feeds when it is not found yet (the hidden round had read one)', what='back on the screen')
+    c.check_errors()
+
+
+@case('K2346', 'IVAO and VATSIM are read once for the whole frame: the position of a flight in progress, the watch of the controllers and a module (ctx.feeds, the ATIS of Fuel) share ONE request in the publisher’s period; no source file of the frame names the feed addresses any more', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026 (the proof table of the Audit): three independent readers pulled the whole feed every 15 s, hidden tab included; red before: `ctx.feeds` does not exist, the position and a module's own read are two requests, and app.js / atc_watch.js name the feed addresses")
+def k2346(c):
+    hits = {'n': 0}
+    whazzup = {'clients': {'pilots': [{'userId': 123456, 'lastTrack': {'latitude': 47.5, 'longitude': -1.2, 'altitude': 3000, 'groundSpeed': 150, 'heading': 90, 'onGround': False}}], 'atcs': []}}
+
+    def ivao(route):
+        hits['n'] += 1
+        route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps(whazzup))
+    c.context.route(re.compile(r'api\.ivao\.aero'), ivao)
+    c.open('flightlog', flight=False, identity={'ivao': '123456'}, docs=[_started_flight()])
+    c.until("window.SogFrame.live.last && window.SogFrame.live.last.source === 'ivao'", timeout=30000, what='a fix of the network')
+    n0 = hits['n']
+    r = c.js("""async () => { const F = FrameFeeds.of(SogFrame.net), a = await F.read('ivao'), b = await F.read('ivao'), s = await F.pilotFix({ ivao: '123456' });
+      return { same: a === b, state: a.state, fix: !!s, one: typeof F.read === 'function' } }""")
+    c.eq((r['same'], r['state'], r['fix']), (True, 'ok', True), 'a module and the position reader get the same copy', what='shared copy')
+    c.eq(hits['n'], n0, 'no request more for the module (the ATIS), the copy of the publisher’s period is given', what='one request')
+    for f in ('frame/app.js', 'frame/lib/atc_watch.js'):
+        src = (ROOT / f).read_text(encoding='utf-8')
+        c.ok('tracker/whazzup' not in src and 'vatsim-data.json' not in src, f, 'the frame reads the feeds through frame/lib/net_feeds.js only', what='no address in ' + f)
+    c.check_errors()
+
+
+@case('K2347', 'A pause of the position because the page is hidden is never said « Position perdue » (the page clock): hidden, no position for 4 minutes — nothing is said; back on the screen the judgement starts afresh and says it only after 2 minutes more without a position', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026 (the position read by the network pauses or slows when the page is hidden): « Position perdue » is never said because of the pause; on return, a read first, the judgement after (frame/app.js armLost); the shape of A391 (page clock, a simulator that stops answering)")
+def k2347(c):
+    mode = {'m': 'fix'}
+    _sim_launcher(c, mode)
+    c.page.clock.install()
+    c.open('fuel', flight=True, started=True, wait=False)
+    c.until("!!window.SogFrame && window.SogFrame.live.status === 'tracking'", timeout=30000, what='a first position is received')
+    lost = norm(tx('frame/app.js', 'lost', c.lang, after="SOG-0622 : une position qui n'arrive plus se DIT").replace('{n}', '2'))
+    pref = lost[:lost.index('2')]                                              # « Position perdue depuis » : the number of minutes counts from the LAST position (the pause included), so it is not 2
+    told = lambda: sum(1 for x in c.note_log() if norm(x).startswith(pref))             # noqa: E731
+    mode['m'] = 'none'
+    c.js("() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')) }")
+    c.page.clock.run_for(240000)
+    c.wait(400)
+    c.eq(told(), 0, 'hidden for 4 minutes with no position: nothing is said', what='hidden')
+    c.js("() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')) }")
+    c.page.clock.run_for(60000)
+    c.wait(300)
+    c.eq(told(), 0, 'back on the screen: one minute later, still nothing (the judgement starts afresh)', what='back')
+    c.page.clock.run_for(70000)
+    c.until(f"(window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim().startsWith({json.dumps(pref)}))", timeout=10000, what='« Position perdue » is said after 2 minutes on the screen')
+    c.check_errors()

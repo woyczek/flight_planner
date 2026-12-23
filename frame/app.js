@@ -5195,6 +5195,7 @@
       readFailure, // SOG-0828 : le détail d'une lecture en échec, pour le diagnostic des Réglages
       memoryOnly, // SOG-0607 : déclare un travail tenu en mémoire seulement ({ fr, en, de, es }), rend la fonction qui le relâche ; l'avertissement du navigateur est armé tant qu'il en tient un
       net,
+      feeds: window.FrameFeeds.of(net), // flux IVAO / VATSIM : UNE lecture pour le cadre (net_feeds.js)
       weather,
       // le lanceur du poste (INTEGRATION § 15.1) : ce que meta.launcher déclare ({ routes, read }) ; null sans lanceur, sur un
       // appareil appairé du réseau local (ses routes y sont refusées) ou sans déclaration
@@ -5857,48 +5858,26 @@
     }
     if (live.active) simTimer = setTimeout(simTick, CAD?.delay(p) ?? LIVE_SIM);
   }
-  /** Session en ligne du pilote, sans simulateur ni GPS récents : IVAO puis VATSIM (relais 15 s, direct 60 s). */
+  /** Session en ligne du pilote, sans simulateur ni GPS récents : IVAO puis VATSIM, lus dans la copie UNIQUE du cadre (frame/lib/net_feeds.js : la période de l'éditeur, aucune demande page cachée, l'écart qui
+   *  grandit après un échec). Le tour revient toutes les 15 s avec un lanceur, 60 s en appel direct, et s'arrête page cachée (la visibilité le relance). */
   async function netTick() {
     clearTimeout(netTimer);
     if (!live.active) return;
     if (!simFresh() && Date.now() - gpsAt > LIVE_GPS_FRESH) try {
-      const ivao = String(identity.ivao || '').trim(),
-        vatsim = String(identity.vatsim || '').trim();
-      let fix = null;
-      if (ivao) {
-        const r = await net.fetch('https://api.ivao.aero/v2/tracker/whazzup');
-        const p = r.ok ? (await r.json())?.clients?.pilots?.find(x => String(x.userId) === ivao) : null,
-          k = p?.lastTrack;
-        if (k && Number.isFinite(k.latitude)) fix = ['ivao', {
-          lat: k.latitude,
-          lon: k.longitude,
-          altFt: Math.round(k.altitude),
-          aglFt: null, // SOG-0447 : le réseau ne donne pas la hauteur sol ni le cap vrai ; « au sol » : seulement ce qu'IVAO écrit
-          onGround: typeof k.onGround === 'boolean' ? k.onGround : null,
-          headingDeg: null,
-          gsKt: Math.round(k.groundSpeed),
-          trackDeg: Math.round(k.heading)
-        }];
-      }
-      if (!fix && vatsim) {
-        const r = await net.fetch('https://data.vatsim.net/v3/vatsim-data.json');
-        const p = r.ok ? (await r.json())?.pilots?.find(x => String(x.cid) === vatsim) : null;
-        if (p) fix = ['vatsim', {
-          lat: p.latitude,
-          lon: p.longitude,
-          altFt: Math.round(p.altitude),
-          aglFt: null, // SOG-0447 : VATSIM ne donne ni la hauteur sol, ni « au sol », ni le cap vrai : inconnus
-          onGround: null,
-          headingDeg: null,
-          gsKt: Math.round(p.groundspeed),
-          trackDeg: Math.round(p.heading)
-        }];
-      }
+      const fix = await window.FrameFeeds.of(net).pilotFix(identity, {
+        one: document.visibilityState === 'hidden'
+      });
       if (fix && !simFresh() && Date.now() - gpsAt > LIVE_GPS_FRESH) onFix(...fix);
     } catch (e) {
       console.warn('live', e);
     }
-    netTimer = setTimeout(netTick, launcherHere ? LIVE_NET_RELAY : LIVE_NET_DIRECT);
+    const every = window.FrameFeeds.rhythm({
+      visible: document.visibilityState !== 'hidden',
+      map: current?.id === 'maps' || pane?.id === 'maps',
+      launcher: !!launcherHere,
+      started: flying(lastFlight) // les 24 h : jugées à chaque tour (aucune minuterie de plus)
+    }).every;
+    netTimer = every ? setTimeout(netTick, every) : null;
   }
   /** Distance en mètres entre deux points (haversine). */
   const metres = (a, b) => {
@@ -5934,14 +5913,18 @@
 
   function fixSeen() {
     fixAt = Date.now();
-    clearTimeout(lostTimer);
     if (lostTold) {
       lostTold = false;
       dismissNote('live-lost');
     }
+    armLost();
+  }
+  /** Le minuteur de « Position perdue » : jamais dit page cachée (une pause n'est pas une perte) ; au retour à l'écran il repart de zéro, après la lecture qui revient d'abord. */
+  function armLost() {
+    clearTimeout(lostTimer);
     lostTimer = setTimeout(() => {
       lostTimer = 0;
-      if (!live.active || lostTold) return;
+      if (!live.active || lostTold || document.visibilityState === 'hidden') return;
       lostTold = true;
       notify(t(T.live.lost, {
         n: Math.max(2, Math.round((Date.now() - fixAt) / 6e4))
@@ -6459,6 +6442,11 @@
       if (document.visibilityState === 'visible') {
         FD.status().then(paintSync), void reportsBack(); // téléphone rallumé : état du moment, et un signalement non envoyé repart
         if (launcherHere) void recheckLauncher();
+        // au retour à l'écran : une lecture d'abord, le jugement « position perdue » ensuite
+        if (live.active) {
+          void netTick();
+          if (fixAt) armLost();
+        }
       }
     });
     offlineApp();

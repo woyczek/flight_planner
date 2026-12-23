@@ -36,6 +36,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'settings/admin_links.js', 'settings/config.js', 'settings/join.js', 'lib/qr.js', 'lib/clipboard.js', 'lib/token_expiry.js',
     'lib/conflicts_screen.js', 'lib/long_tasks.js', 'lib/module_files.js', 'lib/company_logo.js', 'lib/esc.js', 'lib/page_wait.js',
     'lib/classic_replay.js', 'lib/size_text.js',
+    'lib/net_feeds.js',
     'lib/atc_watch.js',
     'lib/airspace_entry.js',
     'lib/ask_body.js', 'lib/day_text.js',
