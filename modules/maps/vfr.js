@@ -897,7 +897,7 @@ export function vfrTags(ctx, toC, pl) {
  *  Each line sits under the box that draws its mark: the itineraries under « Points de report VFR », the circuits and the
  *  departure under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
 const LG_PIECE =
-  100, // px: the piece of its own trace under each sign of the legend (long enough to show the dashes on both sides of the sign)
+  88, // px: the piece of its own trace under each sign of the legend (long enough to show the dashes on both sides of the sign)
   LG_INKS = ['fixed', 'rotary', 'departure'],
   LG_SIGNS = ['ac-helicopter', 'ac-plane', 'ac-glider', 'ac-tug',
     'ac-microlight'
@@ -921,7 +921,7 @@ export function circLegendSync() {
 function signPiece(k) {
   const aircraft = k === 'ac-helicopter' ? 'rotary' : 'fixed',
     cv = `<canvas data-swatch="sign-${k}" data-sw='${esc(JSON.stringify({ sign: k, aircraft }))}' style="position:absolute;left:0;top:19px"></canvas>`;
-  return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><span style="position:relative;display:block;width:${LG_PIECE}px;height:50px">${cv}<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;padding:3px;background:${esc(S.theme?.bg || '#ffffff')};color:${traceInk({ aircraft }, !!S.theme?.dark)}">${signHtml(k)}</span></span><span>${esc(tt(TX.lgVfr.typeNames[k]))}</span></span>`;
+  return `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><span style="position:relative;display:block;width:${LG_PIECE}px;height:50px">${cv}<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;color:${traceInk({ aircraft }, !!S.theme?.dark)}">${signHtml(k, 90)}</span></span><span>${esc(tt(TX.lgVfr.typeNames[k]))}</span></span>`;
 }
 
 /** The lines of the legend for the marks one box draws at this drawing (`g`: 'circ' or 'vrp', the prefix of S.lgVfrNow). */
@@ -967,7 +967,7 @@ function legendFill(ul, rows) {
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
-  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i${k === 'types' ? ' style="width:auto;height:auto;flex-wrap:wrap;gap:6px 16px;align-items:flex-end;color:var(--sog-fg)"' : ' aria-hidden="true"'}>${s}</i><span>${esc(t)}</span></li>`).join('');
+  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i${k === 'types' ? ' style="width:auto;height:auto;flex-wrap:wrap;gap:6px 8px;align-items:flex-end;font-style:normal;color:var(--sog-fg);flex:1 1 0;min-width:0"' : ' aria-hidden="true"'}>${s}</i><span>${esc(t)}</span></li>`).join('');
   const dpr = window.devicePixelRatio || 1,
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {

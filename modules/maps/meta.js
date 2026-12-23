@@ -56,7 +56,8 @@ export const meta = {
     'live_view.js?v=0', 'light.js?v=0',
     'view_state.js?v=0',
     'flight_time.js?v=0',
-    'mission_view.js?v=0', 'pilot.js?v=0', 'lib/safe_text.js?v=0', 'lib/trace_paint.js?v=0', '../../frame/lib/text.js?v=0',
+    'mission_view.js?v=0', 'pilot.js?v=0', 'lib/safe_text.js?v=0', 'lib/trace_paint.js?v=0', 'lib/label_place.js?v=0',
+    '../../frame/lib/text.js?v=0',
     '../missions/drawers.js?v=0',
     '../../frame/lib/esc.js?v=0', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/crossing.js?v=0',

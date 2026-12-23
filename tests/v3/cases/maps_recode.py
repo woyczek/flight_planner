@@ -24055,7 +24055,7 @@ _K2604_READ = """async (want) => {
     const d = g.getImageData(x0, y0, bw, bh).data, bgp = [d[0], d[1], d[2]], dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
     const A = new Uint8Array(bw * bh); let nA = 0, top = bh, bot = -1;
     for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = (y * bw + x) * 4, p = [d[i], d[i + 1], d[i + 2]];
-      if (d[i + 3] > 200 && dist(p, ink) < dist(ink, bgp) / 2) { A[y * bw + x] = 1; nA++; top = Math.min(top, y); bot = Math.max(bot, y) } }
+      if (d[i + 3] > 110 && dist(p, ink) < 120) { /* no plate behind a sign any more: the edge of the glyph is a half-transparent pixel of the ink */ A[y * bw + x] = 1; nA++; top = Math.min(top, y); bot = Math.max(bot, y) } }
     // the reference: the sign drawn by icons.js at w[1] px, inked with the ink of the track, rasterised at the scale of the canvas
     const svg = I.svg(w[0], { size: 22 * k }).replace('currentColor', '#000').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
@@ -24087,9 +24087,9 @@ def k2604(c):
          'the word of the type is gone: the departure says « départ », the plane keeps its cote, the others have the sign alone (red before: « planeur »)', what='texts')
     for k, (name, h) in _K2604_SIGNS.items():
         x = by.get(k)
-        c.ok(x is not None and x[2] == name and abs(x[3] - h) <= 4.5 and x[4] >= .8 and (k == 'P1' or x[5] >= .65) and abs(x[6] - h) <= .6, str(x),
+        c.ok(x is not None and x[2] == name and abs(x[3] - h) <= 4.5 and x[4] >= .8 and (k == 'P1' or x[5] >= .45) and abs(x[6] - h) <= .6, str(x),
              f'{k}: the pixels painted in its box are the sign {name}, {h} px high (rows of ink {h} ± 4: a stroke may touch the box, a thin part may fade), upright, in the ink of the track (they cover the sign at 80 % or more, '
-             'and at least 65 % of the ink is the sign)', what=k)
+             'and at least 45 % of the ink is the sign: the track shows through it, in the same ink)', what=k)
     for tone in ('jour', 'nuit'):   # the captures for the ergonomist, by day and by night (the bench's own browser only)
         if tone == 'nuit':
             _k2604_open(c, 'night')
@@ -24109,8 +24109,8 @@ def k2605(c):
     c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
     c.wait(400)
     q = c.js("""() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]');
-      return { lines: [...u.querySelectorAll('li')].map(l => l.dataset.lg), signs: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.dataset.i, Math.round(s.getBoundingClientRect().height * 10) / 10]),
-        names: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => { const w = s.parentElement.parentElement.nextElementSibling; return [w.textContent, w.getBoundingClientRect().top >= s.getBoundingClientRect().bottom - 1] }),
+      return { lines: [...u.querySelectorAll('li')].map(l => l.dataset.lg), signs: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => [s.dataset.i, Math.round(parseFloat(s.style.height) * 10) / 10]),
+        names: [...u.querySelectorAll('li[data-lg=types] svg')].map(s => { const w = s.parentElement.parentElement.nextElementSibling; return [w.textContent, w.getBoundingClientRect().top >= s.parentElement.parentElement.getBoundingClientRect().bottom - 1] }),
         inks: u.querySelector('li[data-lg=inks] > span').textContent.replace(/[\\u00a0\\u202f]/g, ' '), words: u.textContent.replace(/\\s+/g, ' ') } }""")
     c.eq(q['signs'], [['ac-helicopter', 28], ['ac-plane', 28], ['ac-glider', 28], ['ac-tug', 42], ['ac-microlight', 28]],
          'the legend shows the five signs, 28 px high, the tug 42 (red before: no sign, « Planeur : écrit sur le trait »)', what=str(q))
@@ -24132,6 +24132,17 @@ def k2605(c):
          'each sign sits on a piece of ITS OWN track: plain for the helicopter and the plane, tight dashes for the glider, long dashes for the microlight, dash-dot for the tug '
          '(red before: no piece of track under the signs)', what=str(p))
     c.eq(p['n'], [5, 5, 0], 'one sample for each sign, no other line', what=str(p))
+    c.eq(c.js("() => [...window.__mp.S.layersEl.querySelectorAll('[data-circ-lg] li[data-lg=types] svg')].map(s => getComputedStyle(s).transform)"), ['matrix(0, 1, -1, 0, 0, 0)'] * 5,
+         'the five signs lie on their piece of track, nose to the right (a quarter turn clockwise)', what='turned')
+    # the five signs, two rows at 390 (3 then 2), none cut off on the right; the words in the ink and the style of a label: neither italic nor grey
+    r = c.js("""() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'), lab = u.previousElementSibling, L = getComputedStyle(lab), ur = u.getBoundingClientRect(),
+        sv = [...u.querySelectorAll('li[data-lg=types] svg')], words = sv.map(s => s.parentElement.parentElement.nextElementSibling);
+      const pc = s => s.parentElement.parentElement, tops = [...new Set(sv.map(s => Math.round(pc(s).getBoundingClientRect().top)))].sort((a, b) => a - b);
+      return { rows: tops.map(t => sv.filter(s => Math.round(pc(s).getBoundingClientRect().top) === t).length), inside: sv.every(s => s.getBoundingClientRect().right <= ur.right + 1 && s.getBoundingClientRect().left >= ur.left - 1),
+        ink: [...new Set(words.map(w => getComputedStyle(w).color))], label: L.color, style: [...new Set(words.map(w => getComputedStyle(w).fontStyle))] } }""")
+    c.eq(r['rows'], [3, 2] if c.width < 600 else r['rows'], 'at 390 the five signs stand on two rows, three then two', what=str(r))
+    c.ok(r['inside'], str(r), 'no sign cut off at the side of the legend', what='inside')
+    c.eq([r['ink'], r['style']], [[r['label']], ['normal']], 'the words are in the ink of a label (the name of the layer above), neither grey nor italic', what=str(r))
     c.eq(p['centred'], [[True] * 4] * 5, 'each sign astride the middle of its piece, the track showing on both sides of it', what=str(p))
     for tone in ('jour', 'nuit'):
         if tone == 'nuit':
@@ -24191,7 +24202,7 @@ _K2889_DIST = """async (found) => { const m = window.__mpMap, S = window.__mp.S,
   const d2 = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2)) : 0;
     return Math.hypot(a.x + vx * t - p.x, a.y + vy * t - p.y) };
   return (S.trkLab || []).map(l => { const id = l.tr.id.split(':').pop(), pts = trk[id], sw = l.tr.sign ? W[l.tr.sign] * 22 / 32 : 0, y = (l.r.y0 + l.r.y1) / 2,
-      xs = l.tr.sign ? [l.r.x0 + 3 + sw / 2, l.r.x1 - 3 - sw / 2] : [(l.r.x0 + l.r.x1) / 2];
+      xs = l.tr.sign ? (l.spec && l.spec.rot ? [l.spec.px] : [l.r.x0 + 3 + sw / 2, l.r.x1 - 3 - sw / 2]) : [(l.r.x0 + l.r.x1) / 2];  // a turned sign: its box is wider, its centre is the point of the track the label sits on
     const d = Math.min(...xs.flatMap(x => pts.slice(1).map((b, i) => d2({ x, y }, pts[i], b))));
     return [id, l.text, Math.round(d * 10) / 10, Math.round((l.r.x1 - l.r.x0) * 10) / 10] }) }"""
 
@@ -24297,4 +24308,97 @@ def k2889(c):
     c.eq([[a[0], b[0]] for i, a in enumerate(labs) for b in labs[i + 1:] if a[1] < b[3] and a[3] > b[1] and a[2] < b[4] and a[4] > b[2]], [], 'no two labels overlap', what=str(labs))
     c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
     c.shot(f'K2889_vue_K2115_{c.width}.png')
+    c.check_errors()
+
+
+# K2938: no plate behind a sign (the user, 23 Dec 2026: « en transparence, les symboles ! »): the overlay canvas of the Map is transparent where nothing is painted, and a plate
+# is a painted pale rectangle (alpha .88) — read the four pixels 2 px outside the corners of the box of each sign: nothing painted at three of them at least
+_K2938_READ = """async () => { const S = window.__mp.S, cv = S.canvas, g = cv.getContext('2d'), k = cv.width / cv.clientWidth, W = { 'ac-helicopter': 22, 'ac-plane': 41, 'ac-glider': 48, 'ac-tug': 32, 'ac-microlight': 48 };
+  return (S.trkLab || []).filter(l => l.tr.sign).map(l => { const sw = W[l.tr.sign] * 22 / 32, sh = l.tr.sign === 'ac-tug' ? 33 : 22, left = !!l.spec?.left, cy = (l.r.y0 + l.r.y1) / 2,
+      x0 = left ? l.r.x1 - 3 - sw : l.r.x0 + 3, x1 = x0 + sw, y0 = cy - sh / 2, y1 = cy + sh / 2;
+    const alpha = (x, y) => g.getImageData(Math.round((x - cv.offsetLeft) * k), Math.round((y - cv.offsetTop) * k), 1, 1).data[3];
+    const a = [[x0 - 2, y0 - 2], [x1 + 2, y0 - 2], [x0 - 2, y1 + 2], [x1 + 2, y1 + 2]].map(([x, y]) => alpha(x, y));
+    return [l.tr.id.split(':').pop(), a, a.filter(v => v <= 30).length] }) }"""
+
+
+@case('K2938', 'No plate behind a sign on the Map: the box of a sign (the corners, outside the sign and its track) shows the ground of the map, not a pale or dark rectangle; the text of '
+      'a label keeps its own background; by day and by night', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The user, 23 Dec 2026: « en transparence, les symboles ! » and the ergonomist: the sign alone has no background, set right on its track, at most the one-pixel pale edge; '
+           'the text keeps its background. Invented aerodrome LFXC and tracks')
+def k2938(c):
+    if c.lang != 'fr':
+        return
+    for tone in ('jour', 'nuit'):
+        _k2604_open(c, 'night' if tone == 'nuit' else None)
+        got = c.js(_K2938_READ)
+        c.eq(sorted(x[0] for x in got), ['G1', 'H1', 'M1', 'P1', 'T1'], f'{tone}: the five signs are drawn', what=str(got))
+        c.eq([[x[0], x[2] >= 3] for x in sorted(got)], [[k, True] for k in ['G1', 'H1', 'M1', 'P1', 'T1']],
+             f'{tone}: nothing painted at the corners of the box of a sign: no plate (red before: the pale or dark plate of 3 px around each sign)', what=str(got))
+        c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.shot(f'K2938_signes_transparents_{c.width}_{tone}.png')
+    c.check_errors()
+
+
+# K2939 (the user, 23 Dec 2026: « le symbole tourne, pour indiquer le sens du tdp… l'avant, vers l'avant »): the sign is turned along its track, nose to the sense of the travel, the text stays
+# horizontal; the sense unknown (no hand read, no area, an end not twice nearer): the sign stays upright. The angle of the sign as painted (the matrix of the fill of its path) against the
+# angle of the segment it sits on, in the sense of the travel the case writes by hand from the hand of the track (left: points counter-clockwise on the ground, right: clockwise)
+_K2939_READ = """async (found) => { const m = window.__mpMap, S = window.__mp.S, P = CanvasRenderingContext2D.prototype, fl = P.fill, got = [];
+  // the centre of the sign is the origin when it is turned (the translation just before the rotation); the angle is read in the matrix at the fill of its path
+  const ro = P.rotate; let ctr = null; P.rotate = function () { const t = this.getTransform(); ctr = [t.e, t.f]; return ro.apply(this, arguments) };
+  P.fill = function (a, b) { if (a instanceof Path2D && b === 'evenodd') { const t = this.getTransform(); got.push([ctr[0], ctr[1], Math.atan2(t.b, t.a) * 180 / Math.PI]) } return fl.apply(this, arguments) };
+  (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200)); P.fill = fl; P.rotate = ro;
+  const cv = S.canvas, k = cv.width / cv.clientWidth, px = q => { const p = m.project([q[0], q[1]]); return { x: p.x, y: p.y } };
+  return got.map(([e, f, deg]) => { const cx = e / k + cv.offsetLeft, cy = f / k + cv.offsetTop; let best = null, all = [];
+    for (const t of found.traces) { const pts = t.segments[0].map(px), n = pts.length, area = pts.reduce((a, p, i) => a + p.x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * p.y, 0);
+      // area in screen px (y down): negative = counter-clockwise on the ground
+      const ccw = area < 0, order = !t.hand ? 0 : (ccw === (t.hand === 'MG') ? 1 : -1);
+      for (let i = 1; i < n; i++) { const a = pts[i - 1], b = pts[i], vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, u = Math.max(0, Math.min(1, ((cx - a.x) * vx + (cy - a.y) * vy) / l2)),
+          d = Math.hypot(a.x + vx * u - cx, a.y + vy * u - cy); all.push([d, t.id.split(':').pop(), order, Math.atan2(vy, vx) * 180 / Math.PI]) } }
+    all.sort((x, y) => x[0] - y[0]); const near = all.filter(x => x[0] < all[0][0] + .6 && x[1] === all[0][1]);
+    return [all[0][1], Math.round(all[0][0] * 10) / 10, Math.round(deg), near.map(x => x[2] === 0 ? 0 : Math.round(x[3] + (x[2] < 0 ? 180 : 0) + 90))] }) }"""
+_K2939_HANDS = {'state': 'ok', 'traces': [
+    _K2604_TRK('H1', _K2604_BOX(-0.726, 46.4155), ['helicopter'], hand='MG'),
+    _K2604_TRK('P1', _K2604_BOX(-0.694, 46.4155), ['powered-aircraft'], hand='MD', altitudeFt=1100, heightFt=1000),
+    _K2604_TRK('G1', _K2604_BOX(-0.726, 46.4045), ['glider'], hand='MG'),
+    _K2604_TRK('T1', _K2604_BOX(-0.694, 46.4045), ['towing'], hand='MD'),
+    _K2604_TRK('M1', _K2604_BOX(-0.726, 46.3935), ['ultralight'], hand='MG'),
+    # an open departure of helicopters from the aerodrome (46.40 -0.70): its far end (west) is twice as far as its near end, the nose goes to the west; an open arrival of planes the same way: nose to the east
+    _K2604_TRK('D1', [[-0.706, 46.3880], [-0.730, 46.3830]], ['helicopter'], phase='departure', closed=False),
+    _K2604_TRK('A1', [[-0.732, 46.3990], [-0.708, 46.3990]], ['powered-aircraft'], phase='arrival', closed=False)]}
+
+
+@case('K2939', 'The sign of a type is turned along its track, nose to the sense of the travel, the text staying horizontal: hand left, hand right, a departure (nose to the far end), an arrival '
+      '(nose to the aerodrome); the sense unknown (no hand read; an open track with no end twice nearer than the other): the sign stays upright', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The user, 23 Dec 2026: « le symbole tourne, pour indiquer le sens du tdp... l\'avant, vers l\'avant » ; the ergonomist: a departure nose to the end far from the aerodrome, an arrival '
+           'to it, sure only when one end is twice nearer than the other; otherwise upright. Invented aerodrome LFXC and tracks')
+def k2939(c):
+    if c.lang != 'fr':
+        return
+    _k2604_open(c, found=_K2939_HANDS)
+    got = c.js(_K2939_READ, _K2939_HANDS)
+    mod = lambda a: (round(a) % 360 + 360) % 360
+    close = lambda a, want: any(min(abs(mod(a) - mod(w)), 360 - abs(mod(a) - mod(w))) <= 4 for w in want)
+    by = {x[0]: x for x in got}
+    c.ok({'H1', 'P1', 'G1', 'T1', 'M1'} <= set(by), str(got), 'the signs of the five circuits are drawn', what='signs drawn')
+    bad = [x for k, x in by.items() if k in ('H1', 'P1', 'G1', 'T1', 'M1') and (not close(x[2], x[3]) or x[1] > 1.5)]   # and its centre on the segment (1.5 px)
+    c.eq(bad, [], 'each sign of a circuit with its hand (left for the helicopter, the glider and the microlight, right for the plane and the tug) lies along its segment, nose to the sense of the '
+         'travel (red before: every sign upright)', what=str(got))
+    # the open tracks: a departure nose away from the aerodrome (west), an arrival nose to it (east)
+    c.ok(all(k in by for k in ('D1', 'A1')) and close(by['D1'][2], [253]) and close(by['A1'][2], [90]), str(got),
+         'the departure (going west-south-west, away from the aerodrome) has its nose to its far end, the arrival (coming from the west) its nose to the aerodrome, to the east (red before: upright)', what='open tracks')
+    c.shot(f'K2939_signes_orientes_{c.width}_jour.png')
+    _k2604_open(c, 'night', found=_K2939_HANDS)   # the same scene by night, on the dark ground of the night base
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.shot(f'K2939_signes_orientes_{c.width}_nuit.png')
+    # the sense unknown: no hand read — the sign upright, whatever the track
+    _k2604_open(c)
+    got = c.js(_K2939_READ, _K2604_FOUND)
+    c.eq([[x[0], round(x[2])] for x in got if x[0] in ('H1', 'P1', 'G1', 'T1', 'M1')], [[k, 0] for k in ('H1', 'P1', 'G1', 'T1', 'M1')][:len([x for x in got if x[0] in ('H1', 'P1', 'G1', 'T1', 'M1')])],
+         'no hand read: the signs stay upright, not turned (never a sense said that is not known)', what=str(got))
+    # an open departure whose two ends are about as far from the aerodrome: the sense is not sure, the sign upright
+    one = dict(_K2939_HANDS, traces=[_K2604_TRK('D1', [[-0.722, 46.3880], [-0.722, 46.4120]], ['helicopter'], phase='departure', closed=False)])
+    _k2604_open(c, found=one)
+    got = c.js(_K2939_READ, one)
+    c.eq([[x[0], round(x[2])] for x in got], [['D1', 0]], 'a departure whose ends are not twice nearer one than the other: upright', what=str(got))
     c.check_errors()
