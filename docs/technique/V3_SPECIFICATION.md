@@ -1749,8 +1749,9 @@ redesigned for touch at that point.
        and names it ("débit à 6 700 rpm supérieur à celui de 7 250 rpm à 8 000 ft"), as a signal, never a refusal (SOG-0015:
        the sheet stays the user's); "Source" of the cruise names the two altitudes and the two rpm used; the editor shows
        one collapsible group per altitude ("8 000 ft · 4 régimes"), same lines, same JSON; `tasKt` becomes an optional
-       field per line, read when present, else `cruise.tasKt`; the lnmperf import sets `altFt` to the sheet's cruise
-       altitude on its single cruise line and the export takes the lines of the nearest altitude (frame/aerodb/sheets.js,
+       field per line, read when present, else `cruise.tasKt`; the lnmperf import creates no table row (a `.lnmperf`
+       has neither rpm nor altitude: the sheet's table stays the single source, decision of 9 Nov 2026, « Import unchanged »)
+       and the export takes the lines of the nearest altitude (frame/aerodb/sheets.js,
        AeroDB's file: Features SOG writes the patch, AeroDB reviews and commits it).
        **D — The « Auto » level** (user, 6 Nov: "écran 1 du pilote. on doit saisir un niveau, mais on ne le connaîtra que plus
        tard. mettre un bouton « auto » qui calcule en fonction du calcul carbu et temps"; SOG-0056). Ergonomics design of
