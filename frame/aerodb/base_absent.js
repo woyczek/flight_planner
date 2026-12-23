@@ -596,10 +596,20 @@
         j = s && typeof s.job === 'object' && s.job ? s.job : s;
       return j && typeof j === 'object' && typeof j.id === 'string' && j.set === 'base' ? j : null;
     };
+    // UN écouteur et UNE boucle de suivi au plus par boîte (la Carte redessine quand la réponse change, Carburant à son retour) : ce dessin remplace celui d'avant sur la même boîte, une boîte retirée du document arrête sa boucle
+    box.__abPaint?.stop?.();
+    const mine = box.__abPaint = {
+      dead: false
+    };
+    const alive = () => !mine.dead && box.isConnected;
+    mine.stop = () => {
+      mine.dead = true;
+      window.removeEventListener?.('aerodb:building', onBuilding);
+    };
     const adopt = async () => {
-      if (following || ctl) return;
+      if (following || ctl || !alive()) return;
       let j = await current();
-      if (!j || !box.isConnected || following || ctl) return;
+      if (!j || !alive() || following || ctl) return;
       // le DERNIER travail de la base a échoué (la page s'est ouverte après sa fin) : la même phrase, avec sa cause, que si le bloc l'avait lancé ; la mise à jour d'après (« Réessayer ») la remplace
       if (j.state !== 'running') return j.verb === 'update' && (j.state === 'error' || j.state === 'done' && j.result?.ok ===
         false) ? failed(j) : undefined;
@@ -619,8 +629,9 @@
           })).catch(() => {});
           draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
           await new Promise(res => setTimeout(res, W.pollMs));
-          if (!box.isConnected) return;
+          if (!alive()) return;
           const n = await current();
+          if (!alive()) return;
           if (n && n.state === 'running') {
             j = n;
             continue;
@@ -634,7 +645,7 @@
       }
       await finish(end, 'update', '');
     };
-    const onBuilding = () => box.isConnected ? adopt() : window.removeEventListener?.('aerodb:building', onBuilding);
+    const onBuilding = () => alive() ? adopt() : mine.stop();
     window.addEventListener?.('aerodb:building', onBuilding);
     box.onclick = e => {
       if (e.target.closest('[data-update]')) Promise.resolve(a.before?.()).catch(() => {}).then(() => run('update', {

@@ -36716,3 +36716,27 @@ def k2439(c):
     c.eq(r['building'], 'Base aéronautique en construction… Arrêter', 'the launcher of the screen refuses everything: the block follows the job by the launcher of aerodb', what='building')
     c.eq(r['cancel'], '[{"id":"j1"}]', '« Arrêter » cancels that job by the launcher of aerodb', what='cancel')
     c.eq(r['update'], '[["update",{"zones":["fr"],"fetch":true,"ead":false}]]', 'the update gesture starts the job by the launcher of aerodb', what='update')
+
+
+@case('K2480', "A block of the base drawn again on the SAME box follows the job once, not twice (Features, 23 Dec 2026: the Map redraws when its answer changes and Fuel at its return; each `paint` added its listener of `aerodb:building` and its follow-up loop, removed only when the box was detached: two loops read `regen/job` every 1.5 s): `paint` replaces what the previous `paint` of that box had set up: its listener is removed and its loop ends; with three paints on one box and a job that runs, `regen/job` is read once per step, as with one paint; the box still says « en construction… » and « Arrêter »",
+      'K', tags=('aerodb',), phone=False,
+      rule='Features, 23 Dec 2026: « garder l\'écouteur sur la boîte et le remplacer à chaque paint » (the way is mine to choose: a mark on the box that each paint takes over)')
+def k2480(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/[ \\t\\r\\n]+/g, ' ').trim()).join(' ');
+      let reads = 0;
+      const view = { id: 'j1', state: 'running', set: 'base', verb: 'update', args: { zones: ['fr'] }, done: 0, total: 1, unit: 'zones', started: 1 };
+      const s = scene({}); await s.db.baseAbsent();
+      const ask = s.launcher.request;
+      s.launcher.request = async (route, o) => route === 'regen/job' ? (reads++, { body: view }) : ask(route, o);
+      const count = async n => { reads = 0; const box = document.createElement('div'); document.body.append(box);
+        for (let i = 0; i < n; i++) { window.AeroDBBaseAbsent.paint(box, await s.db.baseAbsent({ home: 'LFXC' }), { tt, esc, api: s.db, launcher: s.launcher }); await wait(5); }
+        window.AeroDBBaseAbsent.W.pollMs = 40; await wait(700); window.dispatchEvent(new CustomEvent('aerodb:building')); await wait(60); const got = reads, text = txt(box); box.remove(); await wait(120); reads = 0; await wait(200); return { reads: got, box, text, gone: reads }; };
+      window.AeroDBBaseAbsent.W.pollMs = 40;
+      const one = await count(1), three = await count(3);
+      return { one: one.reads, three: three.reads, text: three.text, gone: three.gone };
+    }""")
+    c.ok(r['three'] <= r['one'] * 1.5 + 3, (r['one'], r['three']), 'three paints on one box read `regen/job` as often as one (no second loop, no second listener)')
+    c.eq(r['text'], 'Base aéronautique en construction… Arrêter', 'the box still says « en construction… » and « Arrêter »', what='text')
+    c.eq(r['gone'], 0, 'a box taken out of the document: no more reads of `regen/job`', what='removed')
