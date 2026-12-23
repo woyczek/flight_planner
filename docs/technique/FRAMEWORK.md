@@ -318,13 +318,14 @@ is produced, with the configured airline (“Settings › Installation › Virtu
 - **Where they are resolved**: `K.t` / `K.tf` (`shared/kit.js`, `K.brand(text)` for a text outside translation: header of a
   PDF, footer) and the translation of fixed texts (`content_i18n.js`: nodes, tooltips, tab title;
   original text kept, resolved again when the airline changes — event `suite-sources-change`).
-- **Where to write them**: displayed texts, in all four languages (`'Exercice {SOG}', '{SOG} exercise', '{SOG}-Übung', …`),
+- **Where to write them**: displayed texts, in all four languages (`'Réglages du {SOG}', '{SOG} settings', 'Einstellungen der {SOG}', …`),
   including the fixed HTML of the pages (`<title>{CENTRE} — Studio cartographique</title>`, `<p>{SOG_NOM} — …</p>`).
   The home page (`index.html`, without the toolkit) sets the name itself.
-- **Availability categories**: default labels (`shared/dispos.js`) and those of the test dataset
-  (`tools/jeu_essai/config/disponibilites.json`) as tokens (“{SOG} exercise”), resolved at display time
-  (`SuiteDispos.label` → `K.t`); the editor in “Settings › Centre” shows the token as is. A categories file
-  already written with a name in plain text keeps it (data).
+- **Availability categories**: since 23 December 2026 the default labels (`shared/dispos.js`) and those of the test
+  dataset (`tools/jeu_essai/config/disponibilites.json`) carry no company token: generic words (“Exercise”, “Flight
+  outside the company”). A categories file already written with a token or with a name in plain text keeps it
+  (data): a token there is still resolved at display time (`SuiteDispos.label` → `K.t`), and the editor in
+  “Settings › Centre” shows it as is.
 - **Where not to write them**: data (missions, files in `data/`, YAML headers), identifiers and fallback values
   (`by: … || 'CPCO'`, `X-SOG-Setup`), texts that quote the default values (“Back to SO Group Virtual”),
   comments, manuals.

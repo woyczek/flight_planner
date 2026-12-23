@@ -31,11 +31,11 @@ single availability per hour: one cannot be available for both “rescue” and 
 | | defence | all those of the domain | — |
 | | **custom civil security** | according to the pilot's preferences | — |
 | | **custom defence** | according to the pilot's preferences | C, T, N |
-| SOG exercise | SOG exercise flight | exercise | S |
-| | SOG control | exercise controller | AM |
-| Busy | flight outside SOG (IVAO / VATSIM) | none | G |
+| Exercise | exercise flight | exercise | S |
+| | company control | exercise controller | AM |
+| Busy | flight outside the company (IVAO / VATSIM) | none | G |
 | | DCS | none | DC |
-| | control outside SOG (IVAO / VATSIM) | none | AT |
+| | control outside the company (IVAO / VATSIM) | none | AT |
 | Unavailable | unavailable | none | IN |
 | | holidays | none | V |
 | | time off | none | Q |
@@ -45,7 +45,7 @@ single availability per hour: one cannot be available for both “rescue” and 
 these themes) or a **block list** (all but these themes). “Custom defence” for a pilot who only likes
 fighter missions = allow list COMBAT, ISR; for a pilot who refuses fighter missions = block list COMBAT.
 
-**ODV**: the categories are **grouped** (Available, SOG exercise, Busy, Unavailable) so as not to clutter the
+**ODV**: the categories are **grouped** (Available, Exercise, Busy, Unavailable) so as not to clutter the
 grid; the detail (category, themes opened) is in the tooltip and the slot panel.
 
 **ODV workbook**: secondary (import). On import, a pilot without preferences gets default ones based on their codes:

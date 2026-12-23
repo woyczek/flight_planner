@@ -75,7 +75,7 @@ The 12 types of the V0 tool correspond to the categories of `data/config/disponi
 | recup | Time off (« Récup ») | `recup` (Q) | — |
 
 - Rule (`SuiteDispos.affectable(catégorie)`): `affectable` field of the category (`vol`, `controle`, `divers`), otherwise
-  based on the type — `dispo`: everything; `atc`: control; `occupe` group (flight, control outside SOG, DCS): never;
+  based on the type — `dispo`: everything; `atc`: control; `occupe` group (flight, control outside the company, DCS): never;
   `indispo`: never. **A control is never assignable, except to control.**
 - Category `sol` (“Available on the ground only”, `occupe` group, `affectable: ["divers"]`) added to the default
   categories (`DEFAULT` of `shared/dispos.js`); `data/config/disponibilites.json` is generated for the user from
