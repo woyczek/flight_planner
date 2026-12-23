@@ -1351,6 +1351,14 @@ Pure (no DOM, no network, no storage), one file for every screen that says « ch
 
 **A module that imports it declares** `'../../frame/lib/kept_charts.js'` AND `'../../frame/lib/pdf_cause.js'` in `meta.files` (I26; Data does). The caller draws; it never builds a cause sentence of its own. Adding a cause is one row here, in four languages, with its case.
 
+## 12m. A fault of the launcher, said by the screen (`frame/lib/fault_text.js`, alpha 7, case K2328)
+
+The launcher gives the **code**, the screen has the **words**. `tools/launch.py` keeps a closed list (`FAULTS`: `denied`, `missing`, `network`, `invalid`, `failed`) with a constant English sentence made for its own console; that sentence is never drawn, in any language, and neither is the text of an exception.
+
+`faultWords(code, action, site?)` → a row `[fr, en, de, es]` (the same rank as `t(row)`; ES module, no DOM). `code` is a code of `FAULT_CODES` or the launcher's reply `{ code, message }` (only the code is read); anything else (unknown, absent, a reply without a code) says « erreur du lanceur » like `failed`, never a copied text. `action` is what the calling screen was doing, **one noun phrase with a capital** (« L’enregistrement de la clé »), as a row (a plain string serves the four languages). `denied` → « {action} : accès refusé à un fichier de ce poste. » · `missing` → « {action} : un fichier ou un dossier manque. » · `network` → « {action} : pas de réseau. », or « {site} ne répond pas. » when the screen names the site · `invalid` and `failed` → « {action} n’a pas abouti : erreur du lanceur. Le détail est au Journal. » The name of the action and of the site is put as it is (no replacement pattern).
+
+**Every screen that shows a fault of the launcher passes through it**; a launcher answer that carries a message but no `code` is a fault of the launcher's side (it must say its code, next to the message kept for its console). A module that imports it declares `'../../frame/lib/fault_text.js'` in `meta.files` (I26). The sources of the screens carry none of the launcher's English sentences (K2328 reads them from `tools/launch.py` and `tools/regen/route.py`).
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the

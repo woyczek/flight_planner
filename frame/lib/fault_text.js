@@ -1,0 +1,31 @@
+/* La phrase d'une FAUTE DU LANCEUR, dite par l'ÉCRAN : UNE fonction, quatre langues (alpha 7, l'ergonome, 23 déc. 2026).
+   Règle : le lanceur donne le CODE (tools/launch.py FAULTS : denied, missing, network, invalid, failed), l'écran a les MOTS ; la phrase constante du lanceur (anglaise, faite pour sa
+   console) ne se dessine jamais, dans aucune langue, et le texte d'une exception non plus. Tout écran qui montre une faute du lanceur passe par `faultWords`.
+   Code pur : ni DOM, ni réseau, ni stockage. Rangs : [fr, en, de, es], comme les textes du cadre (t(row)). */
+
+/** Les codes du lanceur, dans l'ordre de sa liste (tools/launch.py FAULTS). */
+export const FAULT_CODES = ['denied', 'missing', 'network', 'invalid', 'failed'];
+
+const NB = '\u202f'; // l'espace fine insécable du français avant les deux-points (écrite à la source)
+
+/** La phrase d'un code, en rang [fr, en, de, es].
+ *  - `code` : un code de FAULT_CODES, ou la réponse du lanceur ({ code, message } : seul le code est lu, jamais le message) ; tout autre (inconnu, absent, une réponse sans code) dit
+ *    « erreur du lanceur » comme `failed` — jamais un texte recopié.
+ *  - `action` : ce que l'écran appelant faisait, UN groupe nominal à majuscule (« L’enregistrement de la clé »), en rang [fr, en, de, es] ; une chaîne seule sert aux quatre langues.
+ *  - `site` : pour `network`, le site qui ne répond pas (« GitLab ne répond pas. ») ; sans lui, « {action} : pas de réseau. ». Le nom est posé tel quel (aucun motif de remplacement). */
+export function faultWords(code, action, site) {
+  const c = code && typeof code === 'object' ? code.code : code;
+  const k = FAULT_CODES.includes(c) ? c : 'failed';
+  const a = i => Array.isArray(action) ? String(action[i] ?? '') : String(action ?? '');
+  if (k === 'network' && site) return [`${site} ne répond pas.`, `${site} does not answer.`, `${site} antwortet nicht.`, `${site} no responde.`];
+  if (k === 'denied') return [`${a(0)}${NB}: accès refusé à un fichier de ce poste.`, `${a(1)}: access to a file on this computer was refused.`,
+    `${a(2)}: Zugriff auf eine Datei dieses Rechners verweigert.`, `${a(3)}: acceso denegado a un archivo de este equipo.`
+  ];
+  if (k === 'missing') return [`${a(0)}${NB}: un fichier ou un dossier manque.`, `${a(1)}: a file or a folder cannot be found on this computer.`,
+    `${a(2)}: Eine Datei oder ein Ordner fehlt.`, `${a(3)}: falta un archivo o una carpeta.`
+  ];
+  if (k === 'network') return [`${a(0)}${NB}: pas de réseau.`, `${a(1)}: no network.`, `${a(2)}: kein Netz.`, `${a(3)}: sin red.`];
+  return [`${a(0)} n’a pas abouti${NB}: erreur du lanceur. Le détail est au Journal.`, `${a(1)} did not complete: launcher error. The detail is in the Journal.`,
+    `${a(2)} ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im Protokoll.`, `${a(3)} no se completó: error del lanzador. El detalle está en el Diario.`
+  ];
+}

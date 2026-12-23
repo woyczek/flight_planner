@@ -23379,3 +23379,68 @@ def k2321(c):
     c.eq(c.js('() => window.__taps'), ['tapHand', 'tapTitle', 'tapTitle'], 'a touch 15 px under the text opens the link; the title, even at its lower edge, still opens the title', what='touches')
     c.js("() => { document.getElementById('tapBox')?.remove(); return true }")
     c.check_errors()
+
+@case('K2328', 'A fault of the launcher is said by the SCREEN, never by the launcher: ONE function of the frame (frame/lib/fault_text.js, faultWords) gives the sentence of a CODE (denied, missing, network, invalid, failed) with the action the calling screen names, in four languages; the five English sentences of the launcher (FAULTS) are on no screen, in no language; an unknown code is the « failed » sentence, never a text copied', 'K', static=True,
+      rule='Alpha 7 (the ergonomist, 23 Dec 2026, « The request is not valid. » on a French screen): the launcher gives the CODE, the screen has the WORDS; the constant sentence of the launcher is never drawn')
+def k2328(c):
+    import ast
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    NB = '\u202f'
+    # the sentences the launchers keep for their own console: read from the sources, never copied here
+    banned = []
+    for rel in ('tools/launch.py', 'tools/regen/route.py'):
+        m = re.search(r'^FAULTS = (\{.*\})\s*$', (ROOT / rel).read_text(encoding='utf-8'), re.M)
+        c.ok(bool(m), rel, 'the launcher keeps its closed list of sentences (FAULTS)')
+        banned += list(ast.literal_eval(m.group(1)).values())
+    banned = sorted(set(banned))
+    c.ok(len(banned) >= 5 and 'The request is not valid.' in banned, str(banned), 'the five English sentences of the launcher are read from its source')
+    mod = (ROOT / 'frame' / 'lib' / 'fault_text.js').as_uri()
+    script = ("import(process.argv[2]).then(m=>{const A=['L’enregistrement de la clé','Saving the key','Das Speichern des Schlüssels','El guardado de la clave'],o={codes:m.FAULT_CODES,rows:{},odd:{},obj:{}};"
+              "for(const k of m.FAULT_CODES) o.rows[k]=m.faultWords(k,A);"
+              "o.site=m.faultWords('network',A,'GitLab');"
+              "for(const k of ['nope','',null,undefined,'__proto__','constructor','toString',7,{}]) o.odd[String(k)]=m.faultWords(k,A);"
+              "o.obj.code=m.faultWords({code:'denied',message:'Access was refused.'},A);o.obj.bare=m.faultWords({message:'The request is not valid.'},A);"
+              "o.tricky=m.faultWords('missing',['$&{action}','$&{action}','$&{action}','$&{action}']);"
+              "o.str=m.faultWords('failed','Saving');o.none=m.faultWords('failed');"
+              "process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    A = ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave']
+    c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed'], 'the closed list of codes, in the launcher\'s order', what='codes')
+    fr = {'denied': f'L’enregistrement de la clé{NB}: accès refusé à un fichier de ce poste.', 'missing': f'L’enregistrement de la clé{NB}: un fichier ou un dossier manque.',
+          'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est au Journal.'}
+    fr['failed'] = fr['invalid']
+    for code, row in got['rows'].items():
+        c.eq(len(row), 4, f'{code}: one sentence per language', what=f'{code} rank')
+        c.eq(row[0], fr[code], f'{code}: the French sentence of the ergonomist, the action first', what=f'{code} fr')
+        c.ok(all(a in r for a, r in zip(A, row)), str(row), f'{code}: every language names the action of the screen')
+        c.eq([b for b in banned for r in row if b.lower() in r.lower()], [], f'{code}: none of the launcher\'s English sentences, in any language', what=f'{code} no launcher text')
+    c.ok(got['rows']['invalid'] == got['rows']['failed'], str(got['rows']['invalid']), 'invalid and failed say the same: an error of the launcher, the detail is in the Journal')
+    c.ok(all('Journal' in got['rows']['failed'][0] and w in r for w, r in zip(['Journal', 'Journal', 'Protokoll', 'Diario'], got['rows']['failed'])), str(got['rows']['failed']), 'the Journal is called by its word in each language')
+    c.eq(len({tuple(v) for v in got['rows'].values()}), 4, 'denied, missing, network and « error of the launcher » are four different sentences', what='distinct')
+    c.eq(got['site'][0], 'GitLab ne répond pas.', 'network with the site named: « {site} ne répond pas. »', what='site fr')
+    c.ok(len(got['site']) == 4 and all('GitLab' in r for r in got['site']) and not any(a in r for a, r in zip(A, got['site'])), str(got['site']), 'network with the site named: the site, in each language, and no action')
+    for k, row in got['odd'].items():
+        c.eq(row, got['rows']['failed'], f'a code that is not of the list ({k!r}) says « error of the launcher », never a text copied', what=f'odd {k}')
+    c.eq(got['obj']['code'], got['rows']['denied'], 'a reply of the launcher { code, message } is read by its code', what='object')
+    c.eq(got['obj']['bare'], got['rows']['failed'], 'a reply with only the constant sentence and no code is « error of the launcher »: the sentence is never read back', what='bare')
+    c.ok(all('$&{action}' in r for r in got['tricky']), str(got['tricky']), 'the name of the action is put as it is (no replacement pattern is interpreted)')
+    c.ok(len(got['str']) == 4 and all('Saving' in r for r in got['str']) and len(got['none']) == 4, str((got['str'], got['none'])), 'an action given as one string serves the four languages; none at all still gives four sentences')
+    # the five sentences are in no source of a screen: the launcher keeps them for its console
+    hits = []
+    for top in ('frame', 'modules', 'shared', 'apps'):
+        for f in (ROOT / top).rglob('*'):
+            if f.suffix not in ('.js', '.html') or not f.is_file() or f.name == 'docs_bundle.js':
+                continue
+            text = f.read_text(encoding='utf-8', errors='replace')
+            hits += [f'{f.relative_to(ROOT).as_posix()}: {b}' for b in banned if b in text]
+    c.eq(hits, [], 'no screen source carries a sentence of the launcher\'s FAULTS: they are said by frame/lib/fault_text.js', what='sources')
+

@@ -345,6 +345,7 @@ RULES = [
     ('frame/lib/test/weather_store.html', ['A25', 'I'], 'weather layer bench'),
     ('frame/lib/weather_store.js', ['A25', 'A8', 'D', 'E', 'F', 'I'], 'weather layer: its bench, the Status line, its readers, the map cut among them'),
     ('frame/lib/launcher_note.js', ['A132', 'A133', 'A428', 'K2075', 'I'], 'the launcher note and its waiting gestures (ctx.needLauncher, ctx.sayLauncher)'),
+    ('frame/lib/fault_text.js', ['K2328', 'I'], 'alpha 7: the sentence of a launcher fault code, said by the screen with its action, four languages; the launcher\'s English sentences on no screen'),
     ('frame/lib/routing.js', ['F', 'I'], "airway path finding: fuel's Auto button"),
     ('frame/lib/test/routing.html', ['F'], 'routing bench'),
     ('frame/lib/test/current_flight.html', ['D', 'I'], 'the flight in time: bench (D38)'),
