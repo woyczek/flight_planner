@@ -78,7 +78,8 @@ def segment(leg):
             said.append((r['code'], r['values']))
     return {'from': leg['start']['id'], 'to': leg['end']['id'], 'via': leg['via'], 'state': 'error' if reasons or leg.get('compatible') is False else 'ok', 'reasons': reasons,
             **({'control': leg['control'], 'layer': leg['layer'], 'controlReason': leg['control_reason']} if leg.get('control') else {}),       # SOG-0161 : controlled | incomplete | fallback | error, la couche (SID, LOW, HIGH, FRA, STAR), pourquoi
-            **({'nat': {**leg['nat'], **({'link': leg['nat_link']} if leg.get('nat_link') else {})}} if leg.get('nat') else {})}       # SOG-0263 : { track, direction, from, to, stale, issued } ; link: entry | exit pour un raccord DCT de la couche
+            **({'nat': {**leg['nat'], **({'link': leg['nat_link']} if leg.get('nat_link') else {})}} if leg.get('nat') else {}),
+            **({'verify': True} if leg.get('verify') else {})}       # α7 : un tronçon lu des seules pages HTML du SIA, pas encore recoupé       # SOG-0263 : { track, direction, from, to, stale, issued } ; link: entry | exit pour un raccord DCT de la couche
 
 
 def nat_of(segs):
@@ -167,6 +168,7 @@ def alternative(i, r, requested_fl):
     errors = [x for x in r.get('issues') or [] if x['level'] == 'ERREUR']
     return {'id': f'alt{i}', 'verdict': r.get('verdict'), 'violations': r.get('violations') or [], 'unverifiable': r.get('unverifiable') or [], 'warnings': r.get('warnings') or [], 'levelRule': level_rule_of(r), 'notVerified': r.get('not_verified') or [], 'points': points_of(r), 'name': name_of(r, requested_fl), 'route': r.get('route', ''), 'distanceNm': r.get('distance_nm'), 'fl': r.get('fl'), 'profile': thin((r.get('profile') or {}).get('points')),
             'sid': procedure(r, 'SID'), 'star': procedure(r, 'STAR'), 'faults': max(sum(1 for s in segs if s['state'] == 'error'), len(errors)), 'incomplete': bool(r.get('data_gaps')), 'segments': segs,
+            'verifySegments': sum(1 for s in segs if s.get('verify')),       # α7 (l'ergonome, 23 déc. 2026) : verify_segments du moteur, sous la forme de l'écran
             **({'nat': nat_of(segs)} if nat_of(segs) else {}),       # SOG-0263
             **({'control': {'controlledPct': r['control']['controlled_pct'], 'incompletePct': r['control']['incomplete_pct'], 'fallbackPct': r['control']['fallback_pct'], 'errorPct': r['control']['error_pct'],
                             'sections': [{'layer': s['layer'], 'control': s['control'], 'from': s['from'], 'to': s['to'], 'nm': s['nm'], 'reason': s['reason']} for s in r['control']['sections']]}} if r.get('control') else {})}
@@ -248,7 +250,7 @@ def to_view(plan_result, request, include_raw=False):
     message = f"Aucune route calculée{(' : ' + why[:160].rstrip('. ')) if why else ''}. Propositions de repli à examiner : routes partielles, une part n’est pas contrôlée." if status == 'proposal' else plan_result.get('alternative_message', '')
     changes = (p.get('profile_changes') or [])[:MAX_CHANGES] if p.get('ok') else []
     return {'ok': True, 'request': bounded_request(request), 'alternatives': alts, 'segments': alts[0]['segments'] if alts else [], 'issues': issues[:300], 'not_verified': p.get('not_verified') or [], 'rad': _with_violated(rad_view(p), plan_result), 'base': plan_result.get('base'), 'dct_limits': p.get('dct_limits') if p.get('ok') else None, 'fra_floors': p.get('fra_floors') if p.get('ok') else None,
-            'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, 'report': p.get('report', ''), 'message': message, 'status': status, 'budget': plan_result.get('budget'), 'timing': plan_result.get('timing'), 'sections': plan_result.get('sections'), 'gaps': p.get('gaps') or [], 'limitation': p.get('limitation', ''), 'limitation_code': p.get('limitation_code'),
+            'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, 'report': p.get('report', ''), 'message': message, 'status': status, 'skippedSegments': plan_result.get('skipped_segments') or 0, 'budget': plan_result.get('budget'), 'timing': plan_result.get('timing'), 'sections': plan_result.get('sections'), 'gaps': p.get('gaps') or [], 'limitation': p.get('limitation', ''), 'limitation_code': p.get('limitation_code'),
             'profile_changes': changes, 'profile_changes_total': p.get('profile_changes_total', len(changes)) if p.get('ok') else 0,       # SOG-0401 : de la route de tête seulement
             **({'window': plan_result['window']} if plan_result.get('window') else {}),      # la fenêtre du résultat (clock.py) : le cache des résultats la lit ici
             **({'plan': plan_result} if include_raw else {})}

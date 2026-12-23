@@ -42,6 +42,16 @@ class NoBase(ValueError):
         super().__init__('Base de navigation absente sur ce poste.')
 
 
+class NoAirways(ValueError):
+    """Aucun tronçon de voie utilisable dans la base à cette date (α7, 23 déc. 2026) : un fichier airways.json absent, vide, ou dont chaque tronçon est mal formé ou sans coordonnées (sauté et
+    compté : `skipped`). Un CODE pour l'écran (route/compute, la table FAULTS de BUGS), le texte d'avant gardé mot pour mot (un appelant qui le lit encore le reconnaît)."""
+    code = 'no_airways'
+
+    def __init__(self, skipped=0):
+        super().__init__('Aucun segment airway dans les cycles disponibles à cette date.')
+        self.skipped = skipped
+
+
 class Interrupted(Exception):
     """SOG-0524 : le garde-fou de TEMPS a joué (le poste est trop lent) : le calcul n'a pas été mené à son terme — ce n'est PAS une absence de route (jamais un ValueError : aucun `except ValueError` ne le prend pour une route introuvable)."""
 
@@ -208,7 +218,7 @@ class Nav:
     def __init__(self,root,date):
         self.root=Path(root); self.date=date; self.nodes={}; self.ids=collections.defaultdict(list)
         self.data_dir=Path(DATA_DIR) if DATA_DIR else self.root/'data'   # SOG-0081 : DATA_DIR
-        self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
+        self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.skipped_segments=0; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
         base=self.data_dir/'sia/base'   # SOG-0081 : data_dir
         if not base.is_dir(): raise NoBase()
         for zone in sorted(base.iterdir()):
@@ -230,18 +240,22 @@ class Nav:
                         if kind=='points' and point.get('lim')=='fir':self.fir_keys.add(key)
                         if kind=='vrp':self.vrp_keys.add(key)
                         if kind=='navaids':self.navaid_keys.add(key)
-            ways=datasets.dataset('airways');seen_edges=set();count=0
+            ways=datasets.dataset('airways');seen_edges={};count=0
             for w in ways:
-                if not self.valid(w.get('a',{})) or not self.valid(w.get('b',{})):continue
+                if not self.segment_ok(w):self.skipped_segments+=1;continue      # α7 (le relais et l'ergonome, 23 déc. 2026) : airways.json est une donnée de data/, une entrée non fiable : un tronçon mal formé ou sans coordonnées est SAUTÉ et COMPTÉ, jamais une exception qui perd tout le graphe
                 a,b=self.add(w['a']),self.add(w['b'])
                 signature=(a,b,w['route'],w.get('lower'),w.get('upper'),airway_permissions.signature(w))
-                if signature in seen_edges:continue
-                seen_edges.add(signature);count+=1
-                self.edges.append(airway_permissions.record(w,a,b,nm(self.nodes[a],self.nodes[b]),zone.name,datasets.cycles['airways']))      # SOG-0078 : `dir` ('F' a→b, 'B' b→a, 'FB' les deux ; absent : inconnu), et les permissions publiées par sens (SOG-0770)
+                if signature in seen_edges:
+                    if not w.get('verify'):seen_edges[signature].pop('verify',None)      # α7 : le même tronçon publié et lu des seules pages HTML : l'enregistrement officiel l'emporte, la route n'est pas marquée
+                    continue
+                edge=airway_permissions.record(w,a,b,nm(self.nodes[a],self.nodes[b]),zone.name,datasets.cycles['airways'])
+                if w.get('verify'):edge['verify']=True      # α7 : un tronçon lu des seules pages HTML ENR de l'eAIP, pas encore recoupé : GARDÉ dans le graphe (une base neuve doit calculer par les voies), rien dans le choix du chemin ; la route qui l'emprunte le dit (verify_segments)
+                seen_edges[signature]=edge;count+=1
+                self.edges.append(edge)      # SOG-0078 : `dir` ('F' a→b, 'B' b→a, 'FB' les deux ; absent : inconnu), et les permissions publiées par sens (SOG-0770)
             self.coverage.append(dict(zone=zone.name,cycle=datasets.cycles['airways'] or self.cycles[zone.name],segments=count,fresh=official_net.fresh_of(count,datasets.cycles['airways'],self.cycles[zone.name],datasets.sources['airways']),      # SOG-0738 : les tronçons du DERNIER cycle par genres (jamais le jeu figé)
                 dataset_cycles=datasets.cycles,sources=datasets.sources['airways']))
         self._xplane_overlay()      # SOG-0474 suite (Q-0108) : le réseau de repli X-Plane, personnel et local, pour les États SANS réseau officiel
-        if not self.edges: raise ValueError('Aucun segment airway dans les cycles disponibles à cette date.')
+        if not self.edges: raise NoAirways(self.skipped_segments)      # α7 : une erreur typée, son code pour l'écran
         import time as _time;_began=_time.perf_counter()      # SOG-0354 L5 (3) : le temps de la lecture des tracks (`timing.tracks_s`)
         try:nat_layer.add(self,nm);self.nat['seconds']=round(_time.perf_counter()-_began,3)   # SOG-0263 : la couche NAT (les tracks du jour, même périmées, dites périmées) ; un fichier illisible ne coûte pas le calcul
         except (OSError,ValueError,KeyError,TypeError) as exc:self.nat={'tracks':[],'issued':None,'stale':False,'skipped':[f'error: {exc.__class__.__name__}'],'links':0}
@@ -325,6 +339,13 @@ class Nav:
             cache=getattr(self,name,None)
             if cache is not None:cache.clear()
         if getattr(self,'fra',None):self.fra.release()      # SOG-0587 : les voisins de route libre du clic
+
+    @staticmethod
+    def segment_ok(w):
+        """α7 : un tronçon de airways.json qu'on peut mettre dans le graphe : un objet, le nom de sa voie (un texte non vide), et deux bouts qui sont des objets avec un identifiant (un texte non vide)
+        et des coordonnées (valid). Tout le reste (une entrée qui n'est pas un objet, un bout nul ou d'un autre type, un bout sans id, un tronçon sans route, une aide radio inconnue) est sauté par l'appelant."""
+        if not isinstance(w,dict) or not isinstance(w.get('route'),str) or not w['route'].strip():return False
+        return all(isinstance(w.get(k),dict) and isinstance(w[k].get('id'),str) and w[k]['id'].strip() and Nav.valid(w[k]) for k in ('a','b'))
 
     @staticmethod
     def valid(p): return all(isinstance(p.get(k),(int,float)) for k in ['lat','lon']) and -90<=p['lat']<=90 and -180<=p['lon']<=180      # SOG-0795 : les bornes seules : NaN et l'infini n'y entrent pas, un entier géant s'y compare sans passer par un flottant (math.isfinite levait OverflowError)
@@ -1089,7 +1110,7 @@ def assess(request,_nav=None,_rad=None,_path=None):
             lower=e.get('lower'),upper=e.get('upper'),node_constraints=e.get('node_constraints'),planned_speed_kt=e.get('planned_speed_kt'),speed_limit_ias=e.get('speed_limit_ias'),
             fra_floor_cap=e.get('fra_floor_cap'),procedure_id=e.get('procedure_id'),procedure_name=e.get('procedure_name'),procedure_partial=bool(e.get('partial')),procedure_airport=e.get('airport'),runways=e.get('runways'),source_zone=e.get('zone'),upper_from_note=e.get('upper_from_note'),lower_from_note=e.get('lower_from_note'),upper_kind=e.get('upper_kind'),lower_kind=e.get('lower_kind'),source_cycle=e.get('source_cycle') or nav.cycles.get(e.get('zone')),
             direction=({'F':'sens unique','B':'sens unique','FB':'double sens'}.get(e.get('dir'),'inconnue') if e['route']!='DCT' else 'non vérifiée'),
-            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src','published_series','source_flow','permission_error') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
+            nat=e.get('nat'),nat_link=e.get('nat_link'),origin=e.get('origin'),no_network=e.get('no_network'),src=e.get('src'),**{k:e[k] for k in ('dir_src','limits_src','published_series','source_flow','permission_error','verify') if e.get(k)}))      # SOG-0748 : la source d'un sens ou de limites repris du repli X-Plane, sur le tronçon   # SOG-0078 ; SOG-0354 L5 (2) : origin='random' = route libre CRÉÉE (jamais lue) ; SOG-0263 : la track NAT du tronçon et, pour un raccord DCT, entry / exit
     dep_elev=nav.ads.get(dep,{}).get('elev'); arr_elev=nav.ads.get(arr,{}).get('elev')
     dep_ft=flight_profile.elevation(dep,dep_elev); arr_ft=flight_profile.elevation(arr,arr_elev)      # SOG-0354 L5 (4) : une élévation hors de -1 500 à 30 000 ft est refusée, dite ; SOG-0805 : le profil reçoit ces nombres, jamais la valeur du fichier
     if dep_elev is None or arr_elev is None: issue('REVUE','Élévation AD absente : 0 ft utilisé pour le modèle vertical de simulation.')
