@@ -7978,31 +7978,36 @@
    "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
+  },
+  {
+   "id": "Q-0443",
+   "fiche": "",
+   "app": "",
+   "question": "À faire par toi : copier ici la ligne du Journal de ton lanceur pour la lecture des procédures de LFPO qui a dit « the request is not valid ».",
+   "context": "La cause est chez nous : une demande que le site du SIA dit invalide. Aucune session ne lit ton poste, et aucune n'essaie contre le vrai site. Sans cette ligne, BUGS cherche au code seul. Ne relance pas la lecture d'un terrain français d'ici le correctif. Mets la ligne dans ta réponse (Autre).",
+   "options": [
+    "Copiée (dans ma réponse)",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0444",
+   "fiche": "",
+   "app": "",
+   "question": "Décidé : la météo du monde (GFS) se prend au lancement, une fois par run au plus (plancher 30 min), sans nouvel essai seul après un échec. Après le tag, je veux l'accrocher au premier écran qui s'en sert. Contester ?",
+   "context": "Décision de l'ergonome, 23/12, sur ta règle du besoin. C'est le seul rafraîchissement au calendrier qui reste. Tout vol s'en sert. La mise à jour git de ton dépôt de données au lancement est gardée (c'est ton dépôt).",
+   "options": [
+    "D'accord",
+    "Je conteste"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
   }
  ],
  "readers": [
-  {
-   "id": "Q-0385",
-   "file": "tools/report-vfr/vac_trace_geometry.py",
-   "question": "Sans urgence : dans la boucle des flèches, la recherche des caps (for h in clean) ne compte ses comparaisons qu’après le test du QFU. Un PDF fabriqué peut faire environ 67 millions de tests non comptés (256 étiquettes de piste × 4 096 étiquettes × 64 flèches), de l’ordre d’une minute.",
-   "closes": "Un commit fix où la liste des caps est calculée une fois avant la boucle des flèches, ou où checked() est appelé avant le test.",
-   "state": "redelivered",
-   "blocks": "Rien : OUI de Sécurisation sur tools/ de 6f5f1f02b (13/12). Pour une carte officielle lue sur demande, ce n’est pas un risque.",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-21T13:40:41Z"
-  },
-  {
-   "id": "Q-0388",
-   "file": "tools/report-vfr/vac_server.py, tools/report-vfr/vac_parser.py, tools/proc_ocr.py",
-   "question": "Sans urgence : vac_server.py (_render_preview), vac_parser.py (render_previews) et proc_ocr.py (render_page, page_count) importent pypdfium2 sans le contrôle de la borne de sécurité (5.15.2 au moins) : lancés à la main, hors lanceur, ils ouvriraient un PDF avec une version exposée sans le dire.",
-   "closes": "Un commit fix qui branche ces trois fichiers sur pdf_guard.check_library(…, plain=True) avant leur premier import de pypdfium2, ou qui le dit dans leur en-tête.",
-   "state": "redelivered",
-   "blocks": "Rien pour le lanceur : ses enfants contrôlent déjà la borne (lot de Sécurisation du 14/12).",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-21T13:40:46Z"
-  },
   {
    "id": "Q-0389",
    "file": "tools/report-vfr/vac_trace_geometry.py, tools/report-vfr/vac_circuit_indications.py, tools/report-vfr/vac_auto.py",
@@ -8013,17 +8018,6 @@
    "choice": 1,
    "text": "",
    "at": "2026-12-21T13:40:45Z"
-  },
-  {
-   "id": "Q-0410",
-   "file": "tools/report-vfr/vac_track_metadata.py",
-   "question": "Dette technique, correction non décidée. Sur une VACH, un tracé où rien n’est lu (ni légende, ni pictogramme, ni encre verte) est classé « hélicoptère » parce que l’en-tête de la page dit HELIPORT, HELISTATION ou HELICOPTER (règle 4 de la fonction des types, preuve published-vach-heading). C’est juste sur une hélistation, faux sur la VACH d’un aérodrome à piste : le rappel du tour de piste avion y sort vert, et la page ne peut pas le distinguer d’un vrai tracé hélicoptère, car le fichier gardé ne dit pas d’où vient la voilure (aircraftScope vaut « explicit » pour le titre comme pour le pictogramme).",
-   "closes": "Spécification de correction, au choix de l’auteur. (A) Le lecteur dit la SOURCE de la voilure de chaque tracé, par un champ fermé aircraftBasis ∈ trace | heading | none : « trace » si une légende, un pictogramme ou l’encre du tracé l’établit, « heading » si seul l’en-tête de la VACH l’a donnée, « none » si rien ; aircraftTypes et aircraftScope restent tels quels. Le champ entre dans META_TYPES du fichier gardé et dans la lecture de la page, dans le même commit que le lecteur. Ou (B) la règle 4 ne pose plus « helicopter » par l’en-tête quand la carte n’est pas celle d’une hélistation seule : le",
-   "state": "redelivered",
-   "blocks": "Rien aujourd’hui : la Carte retire le rappel par coïncidence avec le tracé de la VAC (mesure provisoire d’AeroDB, 19/12). Sans la correction, un tracé de VACH sans jumeau sur la VAC et sans voilure lue sur lui reste dessiné vert, et la Carte ne peut pas écrire le cas « voilure non établie ».",
-   "choice": 1,
-   "text": "",
-   "at": "2026-12-21T13:40:48Z"
   },
   {
    "id": "Q-0411",
