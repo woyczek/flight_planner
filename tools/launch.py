@@ -1372,7 +1372,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         a = a if isinstance(a, dict) else {}
         dev = getattr(self, 'relay_device', None) if self._relay() else None
         if self._lan() and path.endswith('/start'):      # le retour d'IVAO n'arrive qu'au poste ou au relais : une demande d'un appareil du réseau local (device '') serait celle du poste (audit du 23 déc. 2026, n. 6)
-            return self._json({'error': 'réservé au poste'}, 403)
+            return self._json({'error': 'réservé au poste', 'code': 'denied'}, 403)
         if path.endswith('/revoke'):
             v = ivao_oauth_revoke(a.get('token'))
         else:

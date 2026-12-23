@@ -5731,6 +5731,7 @@ def k2551(c):
         c.eq(got['lan'][0], 403, 'a paired device of the local network is refused: ' + json.dumps(got['lan']), what='lan refused')
         c.eq(got['lan again'][0], 403, 'every time', what='lan refused again')
         c.eq(made, [('', 'http://127.0.0.1:8000/cb'), ('dev-1', 'https://relay.example.test/cb')], 'the refused requests created nothing; the workstation (device empty) and the relay device (its own id) each got one', what='requests made')
+        c.eq(got['lan'][1].get('code'), 'denied', 'the refusal says the code of the closed list like the other refusals of the launcher', what='code')
         c.eq((got['poste'][0], got['relay'][0]), (200, 200), 'the workstation and the relay still answer 200', what='allowed')
     finally:
         L.ivao_oauth_start = kept[0]
