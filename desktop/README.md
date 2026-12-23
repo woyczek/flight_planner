@@ -20,7 +20,9 @@ Nothing generated is versioned: `web/`, `web.manifest.txt`, `node_modules/`, `sr
 
 ## Building on GitHub Actions
 
-`.github/workflows/desktop.yml` ("Bureau (appli)"): one job per system, unsigned bundles as artifacts.
+`.github/workflows/desktop.yml` ("Bureau (appli)"): one job per system, unsigned bundles as artifacts. A macOS job
+that no runner takes within 15 minutes is cancelled by GitHub (capacity of its macOS runners), which marks the whole
+run failed: start it again (`BUILD_FARM.md`, section 4).
 
 ## Building locally
 
