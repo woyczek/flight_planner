@@ -974,7 +974,19 @@ class Setup(http.server.SimpleHTTPRequestHandler):
 
     def _chart_review(self):      # the chart workbench of the user, the SAME handler as his standalone server (SOG-0741)
         folder = os.path.join(ROOT, 'tools', 'report-vfr'); folder in sys.path or sys.path.append(folder)      # at the END: nothing of this folder covers a module of the suite
-        import vac_server; return vac_server.mounted(self, os.path.join(DATA, 'local', 'chart-review'), '/__setup/chart-review')
+        import vac_server
+        # ALPHA 7 : le gestionnaire de l'utilisateur (vac_server, pas à nous) écrit dans une COPIE de la requête ; sa réponse est lue ICI, à la frontière, avant la page : un 400 / 500 porte `str(exc)` (texte d'exception, chemin) → un code de FAULTS
+        # et sa phrase constante (le texte nettoyé va à la console, _fault) ; l'écriture réussie rend `path` relatif à data (« data/… »), jamais le chemin du poste ; tout le reste passe tel quel
+        box = object.__new__(type(self)); box.__dict__.update(self.__dict__); box.wfile, box._headers_buffer = io.BytesIO(), []
+        vac_server.mounted(box, os.path.join(DATA, 'local', 'chart-review'), '/__setup/chart-review')
+        self.close_connection = box.close_connection
+        raw = box.wfile.getvalue(); head, _, body = raw.partition(b'\r\n\r\n'); status = int(head.split(b' ', 2)[1]) if head.startswith(b'HTTP/') else 0
+        obj = json.loads(body) if b'application/json' in head and (status in (400, 500) or (status == 200 and self.command == 'POST')) else None
+        if isinstance(obj, dict) and (status != 200 or isinstance(obj.get('path'), str)):
+            if status == 200: obj['path'] = _clean(obj['path'])
+            else: f = _fault(ValueError(obj.get('error')) if status == 400 else OSError(obj.get('error')), 'chart-review'); obj = {'error': f['message'], 'code': f['code']}
+            body = json.dumps(obj, ensure_ascii=False).encode('utf-8'); raw = re.sub(rb'Content-Length: \d+', b'Content-Length: %d' % len(body), head) + b'\r\n\r\n' + body
+        self.wfile.write(raw)
 
     def do_GET(self):
         """GET : refus (chemins cachés, autre site, scripts de données hors format), index du pool refaits avant d'être

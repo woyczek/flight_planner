@@ -5825,3 +5825,99 @@ def k2554(c):
     bad = ['', None, 0, 'gitlab.example.org', 'http://gitlab.example.org', 'https://h.example.org/x', 'https://u:p@h.example.org', 'https://h.example.org@evil.example.net',
            'https://h.example.org#f', 'https://h.example.org?x=1', 'https://h.example.org:', 'https://h.example.org:\u0668\u0660', 'https://h\u00e9.example.org', 'https://' + 'a' * 600 + '.example.org']
     c.eq([f(v) for v in bad], [None] * len(bad), 'nothing, no scheme, http, a path, credentials, an at sign, a fragment, a query, an empty port, Unicode digits or letters, more than 500 characters: None', what='refused')
+
+
+def _chart_review_ask(L, data, path, command='GET', body=b'', headers=None, said=None):
+    """One request through the launcher's OWN route of the chart workbench (Setup._chart_review, over the real vac_server) on a socket-less request: (status, headers, body); the console of the launcher goes to `said`."""
+    import io
+    h = L.Setup.__new__(L.Setup)
+    h.command, h.path, h.port, h.client_address, h.request_version, h.requestline = command, path, 8042, ('127.0.0.1', 50000), 'HTTP/1.1', command + ' ' + path + ' HTTP/1.1'
+    h.server = types.SimpleNamespace(lan=False, server_port=8042)
+    h.headers = {'Host': '127.0.0.1:8042', **(headers or {})}
+    h.rfile, h.wfile, h.close_connection = io.BytesIO(body), io.BytesIO(), False
+    kept = (L.DATA, L.say)
+    try:
+        L.DATA = data
+        L.say = lambda m='': said.append(str(m)) if said is not None else None
+        h._chart_review()
+    finally:
+        L.DATA, L.say = kept
+    head, _, raw = h.wfile.getvalue().partition(b'\r\n\r\n')
+    lines = head.decode('latin-1').split('\r\n')
+    hd = {k.strip().lower(): v.strip() for k, _, v in (x.partition(':') for x in lines[1:])}
+    return int(lines[0].split()[1]), hd, raw
+
+
+def _chart_review_batch(td):
+    """An invented batch of the workbench under <td>/local/chart-review (one aerodrome, one retained original); returns (data folder, token of the page, the name of the retained PDF)."""
+    import hashlib
+    data = Path(td) / 'local' / 'chart-review'
+    (data / 'sources').mkdir(parents=True)
+    (data / 'base').mkdir()
+    good = b'%PDF-1.4 invented original'
+    name = hashlib.sha256(good).hexdigest() + '.pdf'
+    (data / 'sources' / name).write_bytes(good)
+    src = {'file': str(data / 'sources' / name), 'sha256': hashlib.sha256(good).hexdigest()}
+    (data / 'index.json').write_text(json.dumps({'aerodromes': [{'icao': 'LFXX', 'sources': {'VAC-aaaaaaaaaaaa': src}}]}), encoding='utf-8')
+    (data / 'base' / 'LFXX.json').write_text(json.dumps({'ad': 'LFXX', 'vac': {'sources': {'VAC-aaaaaaaaaaaa': src}, 'charts': {}}}), encoding='utf-8')
+    return data, name
+
+
+@case('K2572', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): the route of the chart workbench on the launcher (/__setup/chart-review/…, the handler of the user\'s own vac_server) renders to the page NO exception text and NO path of the workstation — an error that carried `str(exc)` (a 400 from a ValueError, a 500 from an OSError) is answered with a CODE of the closed list (FAULTS: `invalid`, `failed`) and the constant sentence of that code; the cleaned text goes to the console of the launcher',
+      'K', static=True, tags=('launcher',),
+      rule='ALPHA 7 (the ergonomist, 22 Dec 2026): a code of a closed list and a constant sentence, never the text of an exception or a path; tools/report-vfr/vac_server.py is the user\'s file, so the boundary (tools/launch.py) closes it')
+def k2572(c):
+    import re
+    from unittest.mock import patch
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'report-vfr'))
+    L = importlib.import_module('launch')
+    with tempfile.TemporaryDirectory() as td:
+        data, _ = _chart_review_batch(td)
+        shown = _chart_review_ask(L, td, '/__setup/chart-review/')[2].decode('utf-8')
+        token = re.search(r'name="vac-token" content="([^"]+)"', shown).group(1)
+        secret, where = 'invented-detail-4417', str(data / 'base' / 'LFXX.json')
+        said = []
+        with patch('vac_server.read', side_effect=ValueError(f'{secret} in {where}')):
+            st400, _, b400 = _chart_review_ask(L, td, '/__setup/chart-review/api/ad/LFXX', said=said)
+        with patch('vac_server.read', side_effect=OSError(f'{secret} cannot read {where}')):
+            st500, _, b500 = _chart_review_ask(L, td, '/__setup/chart-review/api/feedback/LFXX', 'POST', b'{}', {'X-VAC-Token': token, 'Content-Length': '2'}, said)
+        seen = b400.decode('utf-8') + b500.decode('utf-8')
+        c.ok(secret not in seen and Path(td).name not in seen and str(Path(td).resolve()) not in seen and 'ValueError' not in seen and 'OSError' not in seen, seen[:300], 'neither the text of the exception nor a folder of the workstation reaches the page')
+        j400, j500 = json.loads(b400), json.loads(b500)
+        c.eq(((st400, j400.get('code'), j400.get('error')), (st500, j500.get('code'), j500.get('error'))),
+             ((400, 'invalid', L.FAULTS['invalid']), (500, 'failed', L.FAULTS['failed'])), 'the status stays, the answer carries the CODE of the closed list and its constant sentence (`error`, the key the workbench reads)', what='codes')
+        c.ok(len(said) == 2 and all(secret in m for m in said) and not any(str(Path(td).resolve()) in m for m in said), str(said)[:300], 'the console of the launcher has the detail of each failure, cleaned of the path of the workstation')
+
+
+@case('K2573', 'ALPHA 7 (the audit of 23 Dec 2026, point 7): what the route of the chart workbench answers when nothing failed is unchanged — the page, a retained original (bytes and length), the constant refusals (403, 404, 409) as written by the handler — and the write that succeeds keeps its fields (`revision`, `patch`, `savedPoints`, `savedFields`) with the path of the file written given relative to the data folder (« data/… »), never as a path of the workstation',
+      'K', static=True, tags=('launcher',),
+      rule='ALPHA 7: closing the leak at the boundary changes no success; `path` stays for the line « Écrit : … » of the workbench, as `data/local/chart-review/corrections/<ICAO>.json`')
+def k2573(c):
+    import re
+    from unittest.mock import patch
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'report-vfr'))
+    L = importlib.import_module('launch')
+    with tempfile.TemporaryDirectory() as td:
+        data, name = _chart_review_batch(td)
+        page = _chart_review_ask(L, td, '/__setup/chart-review/')
+        token = re.search(r'name="vac-token" content="([^"]+)"', page[2].decode('utf-8')).group(1)
+        c.ok(page[0] == 200 and page[1]['content-type'].startswith('text/html') and int(page[1]['content-length']) == len(page[2]), str(page[:2]), 'the page: 200, HTML, its exact length')
+        pdf = _chart_review_ask(L, td, '/__setup/chart-review/source/VAC-aaaaaaaaaaaa/LFXX')
+        c.eq((pdf[0], pdf[1]['content-type'], pdf[2], int(pdf[1]['content-length'])), (200, 'application/pdf', b'%PDF-1.4 invented original', len(b'%PDF-1.4 invented original')), 'a retained original: bytes, type and length as before', what='original')
+        missing = _chart_review_ask(L, td, '/__setup/chart-review/nothing')
+        stale = _chart_review_ask(L, td, '/__setup/chart-review/api/feedback/LFXX', 'POST', b'{"expectedRevision": "stale"}', {'X-VAC-Token': token, 'Content-Length': '29'})
+        nope = _chart_review_ask(L, td, '/__setup/chart-review/api/feedback/LFXX', 'POST', b'{}', {'X-VAC-Token': 'wrong', 'Content-Length': '2'})
+        c.eq(((missing[0], json.loads(missing[2])), (stale[0], json.loads(stale[2])), (nope[0], json.loads(nope[2]))),
+             ((404, {'error': 'Page introuvable'}), (409, {'error': 'Visual review changed; reload before saving.'}), (403, {'error': 'Session invalide'})), 'a constant refusal keeps its status and its words (no exception text in them)', what='constant refusals')
+        said = []
+        body = json.dumps({'patch': {}, 'expectedRevision': None}).encode()
+        with patch('vac_server.normalise_patch', return_value={'points': [], 'fields': []}):
+            ok = _chart_review_ask(L, td, '/__setup/chart-review/api/corrections/LFXX', 'POST', body, {'X-VAC-Token': token, 'Content-Length': str(len(body))}, said)
+        j = json.loads(ok[2])
+        written = data / 'corrections' / 'LFXX.json'
+        c.ok(ok[0] == 200 and written.is_file() and int(ok[1]['content-length']) == len(ok[2]), str(ok[:2]), 'the write that succeeds: 200, the file written under the review folder')
+        c.eq((sorted(j), str(j.get('path')).replace('\\', '/'), j.get('savedPoints'), j.get('savedFields'), j.get('patch')), (['patch', 'path', 'revision', 'savedFields', 'savedPoints'], 'data/local/chart-review/corrections/LFXX.json', 0, 0, {'points': [], 'fields': []}),
+             'its answer keeps its fields; the path is relative to the data folder', what='success')
+        c.ok(str(Path(td).resolve()) not in ok[2].decode('utf-8') and Path(td).name not in ok[2].decode('utf-8'), ok[2].decode('utf-8')[:300], 'no path of the workstation in the success either')
