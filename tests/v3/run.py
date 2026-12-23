@@ -383,6 +383,9 @@ def aggregate(case, runs, known):
             out['shot'] = shots[0]
     else:
         out.update(status='SKIP', reason=runs[0].get('reason', ''))
+    touched = sorted({tuple(t) for r in runs for t in r.get('data_touched', [])})      # the data of the workstation, noted by the guard (note mode)
+    if touched:
+        out['data_touched'] = [list(t) for t in touched[:40]]
     retried = [f"{run_label(r)}: {r['retried']}" for r in runs if r.get('retried')]
     if retried:
         out['retried'] = retried
@@ -437,7 +440,9 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             # a figure of time taken beside another heavy job is declared: who held the other place when this pass took its own, and who holds one now
             'heavy': HL.beside_report(),
             # the network is cut (G1) and, when the guard tells its attempts (G2), a run that tried a real host is an ERROR: false = this pass could not keep G2
-            'net_cut': True, 'net_attempts_checked': lib.attempts_known()}
+            'net_cut': True, 'net_attempts_checked': lib.attempts_known(),
+            # the data of the workstation: the mode of the guard and, in note mode, the cases that read or wrote there (kind, path relative to data/, never a content)
+            'data_guard': {'mode': args.data_guard, 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')}}}
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
@@ -494,6 +499,7 @@ def main():
     ap.add_argument('--tag', help='run the cases carrying one of these tags')
     ap.add_argument('--journey', help='the guard cases and the end-to-end case of these journeys (P1..P6, commas), added to --changed / --for if given')
     ap.add_argument('--keep-server', action='store_true', help='leave the static server running and print its address')
+    ap.add_argument('--data-guard', choices=('note', 'refuse'), default='note', help='the data of the workstation (data/ of the checkout and of the main checkout): `note` (default) lists the cases that read or write there (report.json, last line of the pass) and refuses nothing; `refuse` makes such a run an ERROR « lecture hors fixture » (once the cases read a throw-away folder)')
     ap.add_argument('--wait', action='store_true', help='(kept: waiting is now the rule) a pass waits for the heavy job already running on this computer')
     ap.add_argument('--lock-timeout', type=int, default=HL.DEFAULT_TIMEOUT, metavar='SECONDS', help=f'how long a pass waits for the heavy lock before giving up (exit 3, it does not run anyway); default {HL.DEFAULT_TIMEOUT}, 0: no end')
     ap.add_argument('--no-wait', action='store_true', help='refuse to start (exit 3) instead of waiting when both heavy places of this computer are held')
@@ -503,6 +509,8 @@ def main():
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
     args = ap.parse_args()
     lib.net_guard()      # the network of this pass is cut before anything is read or imported (G1, 22 Dec 2026); the workers cut theirs (lib.worker_init)
+    os.environ[lib.DATA_GUARD_ENV] = args.data_guard      # the workers of the pass read the mode here
+    lib.data_guard(args.data_guard)     # the data of the workstation is watched: noted (default) or refused (23 Dec 2026, D297); the workers arm theirs
 
     # BEFORE the cases are imported (some resolve paths at import): a throw-away profile, inherited by every process of the pass
     profile_guard.isolate(lib.CHROME, TG.ledger_path().parent)
@@ -700,6 +708,9 @@ def main():
     HL.note(cases=len(results))      # the counter of the heavy jobs (heavy_lock.py): how many cases this pass played
     print(f"\n{len(results)} case(s): pass {n['pass']}, fail {n['fail']}, known {n['known']}, skip {n['skip']}" + (f", error {n['error']}" if n['error'] else '')
           + f" in {round(dur)} s  (tests/v3/report.md, report.json)")
+    seen = sorted(r['id'] for r in results if r.get('data_touched'))
+    if seen:      # note mode: the cases that went into the data of the workstation (the list with the paths is in report.json, meta.data_guard)
+        print(f"data guard ({args.data_guard}): {len(seen)} case(s) went into the data of the workstation: {', '.join(seen[:30])}" + (f' (+{len(seen) - 30})' if len(seen) > 30 else ''))
     return 1 if (n['fail'] or n['error']) else 0
 
 

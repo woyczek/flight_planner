@@ -995,6 +995,108 @@ def attempts_known():
     return callable(getattr(NG, 'attempts', None))
 
 
+# ------------------------------------------------------------------------------------------------------ the data of the workstation (the relay and the ergonomist, 23 Dec 2026, D297)
+# A case reads a FIXTURE, never the data repository of the workstation (data/ of the checkout, and the one of the main checkout that a worktree of the code finds through the common git
+# directory).  An audit hook of Python (it sees open, listdir, scandir, glob, the writes and the removals of THIS process, and can raise) watches every path under a protected root, in two modes:
+#   `note`   (the default, the first passes): it NOTES each access, with the kind and the path RELATIVE to the data folder (never a content), and refuses nothing; the run keeps its verdict and
+#            carries `data_touched`; report.json and the last line of the pass give the list: the cases to put on a fixture;
+#   `refuse` (`run.py --data-guard refuse`, once the cases read a throw-away folder): the access raises PermissionError, and `run_one` turns the run into an ERROR « lecture hors fixture : data/… »
+#            even when the case swallowed the exception (the same rule as the network, G2).
+_DG = {'armed': False, 'roots': [], 'attempts': [], 'lock': None, 'mode': 'note'}
+_DG_READ = {'os.listdir', 'os.scandir', 'glob.glob'}
+_DG_WRITE = {'os.mkdir', 'os.rmdir', 'os.remove', 'os.rename', 'os.chmod', 'os.truncate', 'shutil.rmtree', 'shutil.copyfile', 'shutil.copytree', 'shutil.move', 'shutil.copymode', 'shutil.copystat'}
+DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the workers of a pass (spawned processes inherit the environment)
+
+
+def _dg_abs(p):
+    try:
+        return os.path.abspath(os.fsdecode(p))
+    except Exception:  # noqa: BLE001 - what is not a path (a file descriptor, None) is not ours
+        return ''
+
+
+def data_roots():
+    """The data folders no case may touch: <checkout>/data and <main checkout>/data (the parent of the common git directory), absolute; [] where neither can be told."""
+    out = [_dg_abs(ROOT / 'data')]
+    try:
+        import subprocess
+        com = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=20).stdout.strip()
+        if com:
+            out.append(_dg_abs(Path(com).parent / 'data'))
+    except Exception:  # noqa: BLE001
+        pass
+    return sorted({r for r in out if r})
+
+
+def _dg_rel(p, roots):
+    """'data/<relative path>' (forward slashes, the case of the letters as written) when `p` is a protected root or under one, else ''."""
+    a = _dg_abs(p)
+    if not a:
+        return ''
+    n = os.path.normcase(a)
+    for r in roots:
+        k = os.path.normcase(r)
+        if n == k or n.startswith(k + os.sep):
+            return ('data/' + a[len(r):].lstrip('\\/').replace('\\', '/')).rstrip('/')
+    return ''
+
+
+def _dg_audit(event, args):
+    if not _DG['armed'] or not args:
+        return
+    try:
+        if event == 'open':
+            hit = _dg_rel(args[0], _DG['roots'])
+            if not hit:
+                return
+            mode, flags = (args[1] if len(args) > 1 else None), (args[2] if len(args) > 2 else None)
+            write = (isinstance(mode, str) and any(ch in mode for ch in 'wax+')) or (isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC))
+            kind = 'écriture' if write else 'lecture'
+        elif event in _DG_READ or event in _DG_WRITE:
+            hit = next((h for h in (_dg_rel(a, _DG['roots']) if isinstance(a, (str, bytes, os.PathLike)) else '' for a in args[:2]) if h), '')
+            if not hit and event == 'glob.glob' and isinstance(args[0], str):      # a pattern: its fixed beginning is the folder
+                hit = _dg_rel(re.split(r'[*?\\[]', args[0])[0] or '.', _DG['roots'])
+            if not hit:
+                return
+            kind = 'écriture' if event in _DG_WRITE else 'lecture'
+        else:
+            return
+    except Exception:  # noqa: BLE001 - the guard never fails a case by its own error
+        return
+    with _DG['lock']:
+        _DG['attempts'].append((kind, hit))
+    if _DG['mode'] == 'refuse':
+        raise PermissionError(f'{kind} hors fixture : {hit} (the bench keeps a case away from the data of the workstation: read a fixture)')
+
+
+def data_guard(mode=None, roots=None):
+    """Arms the watch in THIS process (once; `mode` 'note' or 'refuse', by default the environment variable of the pass, else 'note'; `roots` replaces the protected folders, for a test of the guard).
+    Done at the start of a pass (run.py, which gives the mode to its workers through the environment) and of every worker (worker_init)."""
+    import threading
+    mode = mode or os.environ.get(DATA_GUARD_ENV) or 'note'
+    if mode not in ('note', 'refuse'):
+        raise ValueError(f'data guard: mode {mode!r} is not note or refuse')
+    if _DG['lock'] is None:
+        _DG['lock'] = threading.Lock()
+    _DG['mode'] = mode
+    _DG['roots'] = [_dg_abs(r) for r in roots] if roots is not None else (_DG['roots'] or data_roots())
+    if not _DG['armed']:
+        sys.addaudithook(_dg_audit)               # a hook cannot be removed: `armed` is its switch
+        _DG['armed'] = True
+    return mode
+
+
+def data_attempts(clear=False):
+    """[(kind, 'data/<relative path>')] of the accesses of this process since the last clear."""
+    if _DG['lock'] is None:
+        return []
+    with _DG['lock']:
+        out = list(_DG['attempts'])
+        if clear:
+            _DG['attempts'].clear()
+    return out
+
+
 CLOSE_CAP_S = 30           # the most a run waits for the end of its browser context (23 Dec 2026: K2317 ended on a reload still asking its files, and ctx.close() never came back)
 _BROWSER_NAME = re.compile(r'chrome|chromium|headless_shell|msedge', re.I)
 
@@ -1081,8 +1183,18 @@ def close_context(ctx, cap):
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """One run, then G2: a run that TRIED to reach a real host fails, even if the case swallowed the exception (the guard refused it, nothing left the computer)."""
     _attempts(clear=True)
+    data_attempts(clear=True)
     res = _run_one(browser, base, case_id, width, design, lang, tone, timeout)
     tried = sorted(set(_attempts(clear=True)))
+    touched = sorted(set(data_attempts(clear=True)))
+    if touched and _DG['mode'] == 'refuse':       # the data of the workstation: the same rule as the network, even if the case swallowed the exception
+        before = {k: res.get(k) for k in ('status', 'measured') if res.get('status') in ('FAIL', 'ERROR')}
+        res.update(status='ERROR', measured=' ; '.join(f'{k} hors fixture : {p[:120]}' for k, p in touched[:6]) + (f' (+{len(touched) - 6})' if len(touched) > 6 else ''),
+                   expected='aucun accès au dossier de données du poste : un cas lit une fixture (le banc refuse, même si le cas a avalé l\'exception)', rule='data guard, the relay and the ergonomist, 23 Dec 2026 (D297)')
+        if before and 'before' not in res:
+            res['before'] = before
+    elif touched:                                 # note mode: the verdict stays, the list goes to the report
+        res['data_touched'] = [list(t) for t in touched[:40]]
     if tried:
         before = {k: res.get(k) for k in ('status', 'measured') if res.get('status') in ('FAIL', 'ERROR')}
         res.update(status='ERROR', measured='réseau tenté : ' + ', '.join(str(h)[:100] for h in tried[:10]) + (f' (+{len(tried) - 10})' if len(tried) > 10 else ''),
@@ -1189,6 +1301,7 @@ def worker_init(base, parent=None):
     when that process is gone (killed the hard way) the worker closes its browser and exits (parent_watch.py), it never lives on alone."""
     from playwright.sync_api import sync_playwright
     net_guard()                                   # before anything else of this worker: the environment is inherited, the patch of Python is not
+    data_guard()                                  # and the data of the workstation is watched (the hook of Python is per process; the mode comes from the pass through the environment)
     load_cases()
     pw = sync_playwright().start()
     _W.update(pw=pw, base=base, browser=pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']) if CHROME else pw.chromium.launch(args=['--no-sandbox', '--force_low_power_gpu']))

@@ -2632,6 +2632,100 @@ def i117(c):
                 pass
 
 
+_DATA_GUARD_SCRIPT = r"""
+import sys, os, json, glob, shutil, tempfile
+sys.path.insert(0, sys.argv[1])
+import lib
+mode = sys.argv[2]
+tmp = tempfile.mkdtemp(prefix='dg-')
+data, other, look = os.path.join(tmp, 'data'), os.path.join(tmp, 'other'), os.path.join(tmp, 'data2')
+for d in (data, other, look):
+    os.makedirs(d)
+    open(os.path.join(d, 'f.json'), 'w').write('{}')
+open(os.path.join(data, 'g.json'), 'w').write('{}')
+open(os.path.join(data, 'h.json'), 'w').write('{}')
+os.makedirs(os.path.join(data, 'proc', 'ground'))
+open(os.path.join(data, 'proc', 'ground', 'EGLL.json'), 'w').write('{}')
+lib.data_guard(mode, roots=[data])
+out = {}
+def tries(name, fn):
+    try:
+        fn(); out[name] = 'passed'
+    except PermissionError as e:
+        out[name] = str(e)[:70]
+    except Exception as e:
+        out[name] = type(e).__name__
+tries('read', lambda: open(os.path.join(data, 'proc', 'ground', 'EGLL.json')).read())
+tries('write', lambda: open(os.path.join(data, 'new.txt'), 'w').write('x'))
+tries('append', lambda: open(os.path.join(data, 'f.json'), 'a').write('x'))
+tries('listdir', lambda: os.listdir(data))
+tries('scandir', lambda: list(os.scandir(data)))
+tries('glob', lambda: glob.glob(os.path.join(data, '*.json')))
+tries('remove', lambda: os.remove(os.path.join(data, 'f.json')))
+tries('mkdir', lambda: os.mkdir(os.path.join(data, 'sub')))
+tries('rmtree', lambda: shutil.rmtree(os.path.join(data, 'proc')))
+tries('dotdots', lambda: open(os.path.join(other, '..', 'data', 'g.json')).read())
+os.chdir(tmp)
+tries('relative', lambda: open('data/h.json').read())
+tries('other', lambda: open(os.path.join(other, 'f.json')).read())
+tries('lookalike', lambda: open(os.path.join(look, 'f.json')).read())
+out['noted'] = sorted({tuple(x) for x in lib.data_attempts()})[:50]
+out['paths_relative'] = all((p == 'data' or p.startswith('data/')) and tmp not in p for k, p in lib.data_attempts())
+@lib.case('ZZ2', 'swallows the refusal', 'I', static=True)
+def zz2(c):
+    try:
+        open(os.path.join(data, 'proc', 'ground', 'EGLL.json')).read()
+    except Exception:
+        pass
+@lib.case('ZZ3', 'reads a fixture', 'I', static=True)
+def zz3(c):
+    open(os.path.join(other, 'f.json')).read()
+r2 = lib.run_one(None, '', 'ZZ2', 0, '-', '-', '-')
+r3 = lib.run_one(None, '', 'ZZ3', 0, '-', '-', '-')
+out['run_data'] = [r2['status'], r2.get('measured', '')[:90], r2.get('data_touched')]
+out['run_fixture'] = [r3['status'], r3.get('data_touched')]
+out['still_there'] = os.path.exists(os.path.join(data, 'f.json')) and os.path.exists(os.path.join(data, 'proc', 'ground', 'EGLL.json')) and not os.path.exists(os.path.join(data, 'sub'))
+print('RESULT ' + json.dumps(out))
+"""
+
+
+@case('I118', 'The bench watches the DATA of the workstation (tests/v3/lib.py `data_guard`, `data_roots`, `data_attempts`, `run_one`; run.py `--data-guard`, report.json meta.data_guard): an audit hook sees what a case opens, lists, scans, globs, writes or removes '
+      'under a protected root (<checkout>/data and <main checkout>/data). NOTE mode (the default): it records the kind and the path RELATIVE to data/, refuses nothing, the run keeps its verdict and carries `data_touched`; REFUSE mode: the access '
+      'raises, and the run is an ERROR « lecture hors fixture : data/… » even if the case swallowed the exception (D297, 23 Dec 2026). A lookalike folder (data2) and a fixture stay open in both', 'I', static=True,
+      rule="the relay and the ergonomist, 23 Dec 2026 (D297 read data/proc/ground/EGLL.json of the user's data repository, an author test wrote into data/local/upload): like the network, the bench watches then refuses")
+def i118(c):
+    import lib
+    roots = [os.path.normcase(r) for r in lib.data_roots()]
+    c.ok(os.path.normcase(os.path.abspath(str(c.root / 'data'))) in roots, str(roots), 'the data folder of this checkout is protected')
+    rc, out, _ = c.git('rev-parse', '--path-format=absolute', '--git-common-dir')
+    if rc == 0 and out.strip():
+        c.ok(os.path.normcase(os.path.abspath(str(Path(out.strip()).parent / 'data'))) in roots, str(roots), 'and the data folder of the main checkout, found through the common git directory (D297)')
+    here = str(Path(lib.__file__).resolve().parent)
+
+    def play(mode):
+        p = subprocess.run([sys.executable, '-W', 'ignore', '-c', _DATA_GUARD_SCRIPT, here, mode], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+        lines = [ln for ln in p.stdout.splitlines() if ln.startswith('RESULT ')]
+        c.ok(bool(lines), (p.stderr or p.stdout)[-300:], f'the proof script of the guard ran ({mode})')
+        return json.loads(lines[-1][7:])
+    N, R = play('note'), play('refuse')
+    ways = ('read', 'write', 'append', 'listdir', 'scandir', 'glob', 'remove', 'mkdir', 'rmtree', 'dotdots', 'relative')
+    c.eq({k: N[k] for k in ways}, {k: 'passed' for k in ways}, 'note mode refuses nothing: every access under the protected folder went through', what='note passed')
+    c.ok(N['still_there'] is False, str(N['still_there']), 'and, being allowed, the writes and the removals of the script did change the folder (note mode watches, it does not protect)')
+    c.eq(sorted({k for k, p in N['noted']}), ['lecture', 'écriture'], 'note mode: both kinds are recorded', what='kinds')
+    c.ok(('lecture', 'data/proc/ground/EGLL.json') in [tuple(x) for x in N['noted']] and N['paths_relative'], str(N['noted'])[:300], 'the path is RELATIVE to data/ (data/proc/ground/EGLL.json), never absolute')
+    c.eq((N['run_data'][0], N['run_data'][2]), ('PASS', [['lecture', 'data/proc/ground/EGLL.json']]), 'a run in note mode keeps its verdict and carries data_touched', what='note run')
+    c.eq(N['run_fixture'], ['PASS', None], 'a case on a fixture carries nothing', what='note fixture')
+    for k in ways:
+        c.ok('hors fixture' in R[k], f'{k}: {R[k]}', f'refuse mode: {k} under the protected folder is refused')
+    c.ok(R['read'].startswith('lecture') and R['write'].startswith('écriture') and R['append'].startswith('écriture') and R['remove'].startswith('écriture'), str(R), 'a read says « lecture », a write, an append or a removal says « écriture »')
+    c.eq((R['other'], R['lookalike'], R['still_there']), ('passed', 'passed', True), 'a fixture and a lookalike folder (data2) stay open; nothing under data/ was changed by the refused calls', what='open')
+    c.ok(R['run_data'][0] == 'ERROR' and 'lecture hors fixture : data/proc/ground/EGLL.json' in R['run_data'][1], str(R['run_data']), 'a case that swallows the refusal still ends in ERROR « lecture hors fixture : data/… » (run_one)')
+    c.eq(R['run_fixture'][0], 'PASS', 'a case that reads a fixture is untouched', what='refuse fixture')
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8', errors='replace')
+    c.ok("'--data-guard'" in src and "default='note'" in src.split("'--data-guard'")[1][:200] and 'lib.data_guard(args.data_guard)' in src and "'data_guard': {'mode'" in src and 'went into the data of the workstation' in src,
+         'not wired', 'run.py: --data-guard (note by default), the guard armed with it, the mode and the cases in report.json, a last line of the pass')
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):
