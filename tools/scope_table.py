@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import proc_readers  # noqa: E402
+import data_root  # noqa: E402
 import safe_json  # noqa: E402
 import scope_rows  # noqa: E402
 from scope_rows import GESTURES, MIN_OFFICIAL, SORTS, STATES  # noqa: E402,F401  (la dérivation est dans scope_rows : une seule logique)

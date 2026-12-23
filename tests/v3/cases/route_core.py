@@ -4777,3 +4777,10 @@ def k2528(c):
             c.eq(data_root.default(root), os.path.join(root, 'data'), 'and that is data_root.default', what='one function')
     finally:
         engine.DATA_DIR = saved
+    import subprocess
+    runs = {}
+    for tool in ('route_matrix.py', 'scope_table.py'):      # the default of --data is computed when main() builds its arguments: --help runs that line (Sécurisation, 23 Dec 2026)
+        r = subprocess.run([sys.executable, '-I', str(c.root / 'tools' / tool), '--help'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120, cwd=str(c.root),
+                           env=dict(os.environ, PYTHONUTF8='1'))
+        runs[tool] = (r.returncode, 'usage' in r.stdout.lower(), (r.stderr.strip().splitlines() or [''])[-1][:120])
+    c.eq(runs, {t: (0, True, '') for t in runs}, 'both tools start: main() builds its arguments, the default folder included, without an error', what='main runs')
