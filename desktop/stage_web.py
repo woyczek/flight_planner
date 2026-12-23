@@ -63,10 +63,11 @@ START = 'frame/index.html'  # the Pilot application (frame/SPEC.md, section 3.7)
 # The scope of a shell: the web side of the suite. A path ending with « / » is a folder taken recursively; the others
 # are single files. index.html (the redirect to START) and version.json are written by tools/build_pages.py.
 # Inside this scope, a file is carried only if the delivery white list (tools/publish_dist.py) names it.
-# No aeronautical data of a publisher is in this scope (no AIP base, chart, procedure, cycle or airspace: they live in
-# the private data repository, and data/ is refused below whatever this list becomes). What the scope does hold is the
-# public reference material shipped with the suite's code: frame/aerodb/airports_extract.json (OurAirports, public
-# domain), shared/carto/aero_zones_geo.js (Natural Earth outlines), shared/carto/villes_geonames.csv (GeoNames).
+# The rule is about PUBLISHERS' data, not about the public domain. No data of a publisher is in this scope (no AIP
+# base, chart, procedure, RAD, cycle, airspace or X-Plane file: they live in the private data repository, and data/ is
+# refused below whatever this list becomes). The scope does hold the public-domain reference material shipped with the
+# suite's code and its delivery archive: frame/aerodb/airports_extract.json (OurAirports), the country outlines
+# shared/carto/aero_zones_geo.js (Natural Earth) and the cities shared/carto/villes_geonames.csv (GeoNames).
 INCLUDE = (
     'index.html',
     'version.json',
