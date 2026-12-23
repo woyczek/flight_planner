@@ -721,7 +721,7 @@ airfield, a mission or a report number, or tick “Without report” to see only
 stay on the device: at the next visit a chip recalls them ("1 year · LFRS ✕") and removes them in one tap. A "—"
 instead of the block time: a report without times.
 
-<a id="flightlog-list"></a>**The list.** One line per flight: the date, the callsign, the route and the block time; when you fly for more than one airline, the airline of each report. An orange dot marks a flight
+<a id="flightlog-list"></a>**The list.** One line per flight: the date and, below it, the departure time in UTC when it is known ("09:30Z"; nothing for a report without times or for a website-log line, whose time zone is not known), the callsign, the route and the block time; when you fly for more than one airline, the airline of each report. An orange dot marks a flight
 without a report. On a computer, the line also shows the aircraft and the report number.
 
 <a id="flightlog-detail"></a>**The details of a flight.** Touch a line to unfold it: where the flight comes from (report, website log, IVAO or

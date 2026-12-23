@@ -250,6 +250,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - `installer_bibliotheques`, short PDF form: a library under the security floor still has its row (« TROP ANCIENNE ») and its banner said BEFORE the short question; the other details stay behind « d » (K1710 was red; K3285 extended).
 - Data, SIA package line: `packageOf` reads « a plain object » through `plain` of `frame/lib/untrusted.js` instead of a copy of the guard (K479).
 - Data, registry line: the call of the take of `export.csv` writes its verb in full (`set: 'registry', verb: 'import'`) like every call of the launcher (K2827); the closed table `TAKE` is unchanged.
+- **Each « Mes vols » row now shows its departure time in UTC under the date (« 09:30Z ») when the row knows it in UTC, and nothing when it does not; a long callsign keeps its width.** (Features SOG, K2851)
 - The route engine, the route matrix and the scope table take their default data folder from `tools/data_root.py`, and the `SOG_DATA` variable is gone (K2527, K2528).
 - Data manual (fr): the engine fold says « Module compilé (Rust). », the words of the screen, instead of « chargé (Rust) ».
 - `installer_bibliotheques` (run on purpose): the PDF-reading group takes the same short form as the start-up offer — one sentence, then the question alone « Install them now? [Y/n]   (d: details) » (four languages), a real Enter in a terminal = yes, `d` for the details (said again when the install starts), pending typed input flushed first; the optical group keeps « [o/N] » and « Enter skips it ».

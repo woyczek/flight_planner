@@ -2652,3 +2652,52 @@ def k3550(c):
     _ph_open(c, 'XQPH0')
     c.eq(c.count(f'{_FL} [data-dbphases]'), 0, 'no phases kept: no section, nothing empty', what='old report')
     c.check_errors()
+
+
+# K2851: the bench's clock runs from an invented day (12 June 2027, 10:00 UTC), never frozen, so the period of the list
+# (one year by default) holds the invented flights whatever the real day.
+def _k285_clock(c):
+    import datetime
+    c.page.clock.install(time=datetime.datetime(2027, 6, 12, 10, 0, 0, tzinfo=datetime.timezone.utc))
+    c.page.clock.resume()
+
+
+def _k285_cr(date, mid, typ, dep='LFXC', arr='LFXD', cs='XXX123', tl=None, utc=''):
+    meta = {'date': date, 'missionId': mid, **({'timeUtc': utc} if utc else {})}
+    return [f'cr/reports/{date[:4]}/{date}_{mid}.json',
+            {'metadata': meta, 'family': 'AIRLIFT', 'aircraft': [{'callsign': cs, 'type': typ, 'registration': 'F-GXXX'}],
+             'timeline': tl or {}, 'navigation': {'dep': dep, 'arr': arr}}, 'document']
+
+
+# K2851: each flight row says its departure in UTC under the day in words (« 09:30Z ») when the row knows
+# it in UTC — a report with UTC times, or with the UTC time of its plan —, and nothing when it does not (a report without times,
+# a website-log line whose hour has no known zone); the long callsign of the first row stays whole at 390.
+@case('K2851', 'Mes vols: the departure time in UTC on each flight row that knows it, nothing on the others; a long callsign stays whole', 'K',
+      tags=('flightlog',), designs=('standard',), langs4=False,
+      rule='ergonomist 23/12: two flights of one day are told apart by their hour; a time is never invented')
+def k2851(c):
+    _k285_clock(c)
+    docs = [_k285_cr('2027-06-11', 'XC1', 'XTA1', cs='XXXLONG 4321', tl={'tz': 'Z', 'offBlock': '09:30', 'onBlock': '11:00'}),
+            _k285_cr('2027-06-10', 'XC2', 'XTA1', cs='XXX124'),
+            _k285_cr('2027-06-09', 'XC3', 'XTA1', cs='XXX125', utc='07:15'),
+            ['pilot/ABC/site_log.json', {'entries': [{'date': '2027-06-08', 'time': '18:00', 'callsign': 'XXX126', 'registration': 'F-GXXX',
+                                                     'dep': 'LFXD', 'arr': 'LFXC', 'durationMin': 50}]}, 'document']]
+    c.open('flightlog', docs=docs)
+    c.until("!!document.querySelector('[data-module=flightlog] .f-item')", timeout=10000, what='the list')
+    c.wait(800)
+    w = c.js("window.innerWidth")
+    c.shot(f'K2851_rows_{w}.png')
+    c.eq(c.count('[data-module=flightlog] .f-item'), 4, 'four flights', what='lines of the list')
+    first = c.js("[...document.querySelectorAll('[data-module=flightlog] .f-item')].map(b => b.firstElementChild.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    want = ['11 juin 09:30Z', '10 juin', '9 juin 07:15Z', '8 juin']
+    c.eq(first, want, 'UTC departure on the rows that know it (UTC times, UTC time of the plan); the date alone on the others', what='first cell of each row')
+    # the callsign of the first row is laid out whole inside its cell: its last letter ends before the cell's edge (an ellipsis would
+    # cover the end of a text that overflows: one em is kept for it)
+    cut = c.js("""() => { const b = document.querySelector('[data-module=flightlog] .f-item');
+      const cell = [...b.children].find(e => e.textContent.includes('XXXLONG 4321')); if (!cell) return 'no cell';
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT); let n; while ((n = walk.nextNode()) && !n.data.includes('XXXLONG 4321'));
+      if (!n) return 'no text'; const r = document.createRange(), i = n.data.indexOf('XXXLONG 4321'); r.setStart(n, i); r.setEnd(n, i + 12);
+      const em = parseFloat(getComputedStyle(cell).fontSize), over = cell.scrollWidth > cell.clientWidth + 1;
+      return r.getBoundingClientRect().right <= cell.getBoundingClientRect().right - (over ? em : 0) + 0.5 }""")
+    c.eq(cut, True, 'the long callsign XXXLONG 4321 is whole on its row', what='callsign not cut')
+    c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth"), True, 'no horizontal scroll', what='page fits the window')

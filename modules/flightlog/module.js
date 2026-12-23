@@ -361,6 +361,7 @@ const STYLE = `
 [data-module="flightlog"] .fl-mid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="flightlog"] .fl-co{display:block;color:var(--sog-muted);font-size:var(--sog-size-s);overflow:hidden;text-overflow:ellipsis} /* la compagnie du CR (SOG-0181) */
 [data-module="flightlog"] .fl-detail{margin:0}
+[data-module="flightlog"] .fl-t{display:block} /* l'heure de départ UTC, sous la date */
 [data-module="flightlog"] .f-dot{margin-right:6px}
 [data-module="flightlog"] .fl-now{display:flex;gap:10px;align-items:center;justify-content:space-between}
 /* SOG-0894 L2 : le débriefing d'un vol (maquette v6) */
@@ -498,9 +499,15 @@ function renderBody() {
       dot = f.source === 'cr' ? '' : '<span class="f-dot" data-kind="warn" aria-hidden="true"></span>',
       // la compagnie du compte rendu, quand plus d'une existe (SOG-0181)
       co = f.source === 'cr' && S.airlines?.get(f.path) || '',
-      coHtml = co ? `<span class="fl-co" data-flairline>${esc(co)}</span>` : '';
+      coHtml = co ? `<span class="fl-co" data-flairline>${esc(co)}</span>` : '',
+      // l'heure de départ en UTC quand la ligne la connaît (whenZ « AAAA-MM-JJ HH:MMZ » : CR aux heures UTC ou à l'heure UTC de son
+      // plan, session réseau), sur sa propre ligne sous la date : la colonne de l'indicatif garde sa largeur ; rien sinon (CR sans
+      // heures, ligne du journal du site dont la zone n'est pas connue) : une heure n'est jamais inventée
+      z = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z$/.test(f.whenZ || '') ? f.whenZ : '',
+      day = z ? z.slice(0, 10) : f.date,
+      when = `${esc(F.dayText(day, tt))}${z ? ` <span class="fl-t">${esc(z.slice(11))}</span>` : ''}`;
     return `<div data-key="${esc(k)}">
-      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span class="fl-day">${dot}${esc(F.dayText(f.date, tt))}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span class="fl-day">${dot}${esc(F.dayText(f.date, tt))}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
+      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span class="fl-day">${dot}${when}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span class="fl-day">${dot}${when}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
       ${open ? `<div class="f-card fl-detail"><dl class="f-dl">
         <dt>${esc(tt(TX.source))}</dt><dd>${esc(tt(TX.sources[f.source], { n: f.network || '' }))}${f.open ? ` (${esc(tt(TX.inFlight))})` : ''}</dd>
         <dt>${esc(tt(TX.time))}</dt><dd>${esc(f.whenZ || `${f.date} ${f.time}`)}</dd>

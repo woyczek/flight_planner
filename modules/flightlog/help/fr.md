@@ -21,7 +21,7 @@ immatriculation, un terrain, une mission ou un numéro de compte rendu, ou coche
 qui en attendent un. Vos choix restent sur l’appareil : à la visite suivante, une puce les rappelle (« 1 an · LFRS ✕ »)
 et les retire d’un appui. Un « — » à la place du bloc : compte rendu sans heures.
 
-<a id="flightlog-list"></a>**La liste.** Une ligne par vol : la date, l’indicatif, la route et le temps de bloc ; quand vous volez pour plus d’une compagnie, la compagnie de chaque compte rendu. Un point orange marque un vol
+<a id="flightlog-list"></a>**La liste.** Une ligne par vol : la date et, dessous, l’heure de départ en UTC quand elle est connue (« 09:30Z » ; rien pour un compte rendu sans heures ni pour une ligne du journal du site, dont le fuseau n’est pas connu), l’indicatif, la route et le temps de bloc ; quand vous volez pour plus d’une compagnie, la compagnie de chaque compte rendu. Un point orange marque un vol
 sans compte rendu. Sur un ordinateur, la ligne montre aussi l’aéronef et le numéro du compte rendu.
 
 <a id="flightlog-detail"></a>**Le détail d’un vol.** Touchez une ligne pour la déplier : d’où vient le vol (compte rendu, journal du site, réseau
