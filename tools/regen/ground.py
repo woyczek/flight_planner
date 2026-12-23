@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -103,6 +104,9 @@ def _held(data, icao):
     return None
 
 
+_STATE_LOCK = threading.Lock()      # « lire, modifier, écrire » du fichier d'état d'un bloc (_remember, _note_refusal) : un travail libéré dont le fil court encore et le suivant sont dans le MÊME processus
+
+
 def _load_state(path):
     """Le document de data/local/ground_state.json (lecteur borné), RAMENÉ À SA FORME : { schema: 1, aerodromes: { <OACI>: { at, ok, reason?, message? } }, host?: { refused429: entier } } et rien d'autre (une clé étrangère, grosse ou non, n'est pas reportée d'une écriture à la suivante) ; un fichier absent, illisible ou d'une autre forme : un document neuf."""
     v, why = safe_json.read(path, HELD_MAX)
@@ -120,7 +124,7 @@ def _load_state(path):
 
 
 def _store_state(path, state):
-    """Lire-modifier-écrire SANS verrou, sur un `.tmp` de nom fixe : sûr parce qu'UN SEUL travail ground tourne à la fois (Jobs.start refuse un second travail tant que `cur` tourne : 409 `busy` ; ground/fetch n'est ni PARALLEL ni SIDE ; ground/state ne fait que lire un fichier remplacé d'un bloc par os.replace). Une réserve, générale à tous les verbes et non corrigée ici : un travail LIBÉRÉ par Jobs (silence, orphelin) dont le fil tourne encore pourrait écrire à côté du suivant."""
+    """Écrit le fichier d'état d'un bloc (`.tmp` puis os.replace). Le « lire, modifier, écrire » de l'appelant tient dans _STATE_LOCK (un travail LIBÉRÉ par Jobs dont le fil court encore et le suivant sont dans le même processus : sans lui, une entrée serait perdue ou un .tmp laissé) ; ground/state ne fait que lire un fichier remplacé d'un bloc."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.tmp', 'w', encoding='utf-8') as f:
         json.dump(state, f, ensure_ascii=False)
@@ -131,9 +135,10 @@ def _note_refusal(data):
     """Un 429 : l'heure du refus d'Overpass (l'hôte) est écrite dans le fichier d'état, `host: { refused429: epoch }` ; elle tient au redémarrage du lanceur ; ne lève jamais."""
     try:
         path = os.path.join(data, *STATE_FILE)
-        state = _load_state(path)
-        state['host'] = {'refused429': int(time.time())}
-        _store_state(path, state)
+        with _STATE_LOCK:
+            state = _load_state(path)
+            state['host'] = {'refused429': int(time.time())}
+            _store_state(path, state)
     except (OSError, TypeError, ValueError):
         pass
 
@@ -150,16 +155,17 @@ def _remember(data, icao, result):
     """Garde le résultat d'un terrain dans data/local/ground_state.json : { at, ok, reason?, message? } ; ne lève jamais."""
     path = os.path.join(data, *STATE_FILE)
     try:
-        state = _load_state(path)
-        entry = {'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': result.get('ok') is True}
-        if not entry['ok']:
-            entry['reason'] = str(result.get('reason') or 'failed')[:20]
-            entry['message'] = str(result.get('message') or '')[:300]
-        state['aerodromes'].pop(icao, None)
-        state['aerodromes'][icao] = entry
-        while len(state['aerodromes']) > STATE_MAX:
-            state['aerodromes'].pop(next(iter(state['aerodromes'])))
-        _store_state(path, state)
+        with _STATE_LOCK:
+            state = _load_state(path)
+            entry = {'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': result.get('ok') is True}
+            if not entry['ok']:
+                entry['reason'] = str(result.get('reason') or 'failed')[:20]
+                entry['message'] = str(result.get('message') or '')[:300]
+            state['aerodromes'].pop(icao, None)
+            state['aerodromes'][icao] = entry
+            while len(state['aerodromes']) > STATE_MAX:
+                state['aerodromes'].pop(next(iter(state['aerodromes'])))
+            _store_state(path, state)
     except (OSError, TypeError, ValueError):
         pass
 
@@ -167,8 +173,7 @@ def _remember(data, icao, result):
 def state(job, args, ctx):
     """Verbe ground/state (lecture seule) : { ok, aerodromes: { <OACI>: { at, ok, reason?, message? } } } — le dernier résultat de ground/fetch par terrain. Avec `args: { icaos: [<OACI>…] }` (au plus 20) : `held: { <OACI>: booléen }` en plus, pour les terrains demandés : vrai quand
     un travail d'office (auto) n'en demanderait rien parce que le dépôt les tient pour le cycle en cours (_held, la règle is_current) : la page n'a pas à juger avec sa propre règle."""
-    v, why = safe_json.read(os.path.join(ctx['data'], *STATE_FILE), HELD_MAX)
-    out = {'ok': True, 'aerodromes': v.get('aerodromes') if not why and isinstance(v, dict) and isinstance(v.get('aerodromes'), dict) else {}}
+    out = {'ok': True, 'aerodromes': _load_state(os.path.join(ctx['data'], *STATE_FILE))['aerodromes']}      # le même lecteur que l'écriture : une forme, jamais un champ étranger
     if args and args.get('icaos'):
         out['held'] = {k: _held(ctx['data'], k) is not None for k in args['icaos']}
     return out

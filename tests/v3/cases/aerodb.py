@@ -37047,6 +37047,31 @@ def k2594(c):
             kept = json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
             c.eq((sorted(kept), kept['host'], sorted(kept['aerodromes']), sorted(kept['aerodromes']['LFPO']), os.path.getsize(os.path.join(td, 'local', 'ground_state.json')) < 5000), (['aerodromes', 'host', 'schema'], {'refused429': int(at)}, ['LFPO', 'LFRA'], ['at', 'ok'], True),
                  'rewritten without the foreign keys (top level, host, entries), `host.refused429` kept as an integer, the entry of the aerodrome read added', what='reshaped')
+            # two writes of the state at the same time (a job freed by the launcher whose thread still runs, beside the next one): a lock around « load, change, write », both effects are in the file
+            import threading
+            put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}})
+            G2, orig_store, gate = kit2[1], kit2[1]._store_state, {'a_in': threading.Event(), 'go': threading.Event()}
+
+            def slow_store(path, state):
+                if threading.current_thread().name == 'writer-A':
+                    gate['a_in'].set()
+                    gate['go'].wait(10)      # the writer A stops IN its write; B starts meanwhile
+                return orig_store(path, state)
+            G2._store_state = slow_store
+            try:
+                ta = threading.Thread(name='writer-A', target=lambda: G2._remember(td, 'LFPO', {'ok': True}))
+                tb = threading.Thread(name='writer-B', target=lambda: G2._note_refusal(td))
+                ta.start()
+                c.ok(gate['a_in'].wait(10), '', 'the writer A is in its write')
+                tb.start()
+                time.sleep(0.4)
+                gate['go'].set()
+                ta.join(10)
+                tb.join(10)
+            finally:
+                G2._store_state = orig_store
+            both = json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
+            c.eq(('LFPO' in both['aerodromes'], isinstance(both.get('host', {}).get('refused429'), int), os.path.exists(os.path.join(td, 'local', 'ground_state.json.tmp'))), (True, True, False), 'two writers at once: the entry of the aerodrome AND the hour of the refusal are both in the file, no .tmp left', what='interleaved')
             put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}})
             kit2[2]['replies'] = [(429, b'')]
             kit2[2]['calls'].clear()
@@ -37103,6 +37128,11 @@ def k2661(c):
                 reset()
                 r = ask(td, 'LFZZ', True)
                 c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: nothing held, ONE request', what=name)
+        # ground/state gives the SAME shape as the file kept: one reader, one form (the screen never receives a foreign field)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            put(td, 'local/ground_state.json', {'schema': 1, 'junk': 'x' * 1000, 'aerodromes': {'LFZZ': {'at': cur + 'T10:00:00Z', 'ok': False, 'reason': 'no-data', 'message': 'kept', 'junk': 'z' * 1000}, 'bad code': {'at': 'x', 'ok': True}}, 'host': {'refused429': 1, 'junk': 'y'}})
+            r = RJ.REGISTRY[('ground', 'state')][0](RJ.Job('ground', 'state', {}), {'icaos': ['LFZZ']}, {'data': td})
+            c.eq(r, {'ok': True, 'aerodromes': {'LFZZ': {'at': cur + 'T10:00:00Z', 'ok': False, 'reason': 'no-data', 'message': 'kept'}}, 'held': {'LFZZ': True}}, 'ground/state: the answer carries no foreign field (top level, entries) and `held` is unchanged', what='state shape')
     finally:
         RJ.commit_outputs = real_commit
 
