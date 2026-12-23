@@ -3698,12 +3698,16 @@ def i39(c):
         def counted_open(*a, **k):
             calls['open'] += 1
             return open(*a, **k)
+        import lib as _lib
+        _paused = _lib.data_guard_paused()          # the guard's own lstat / islink on every folder would be counted as the launcher's (650 for 650 folders): the tree is a throw-away of the temp folder
+        _paused.__enter__()
         os.scandir, os.stat, os.lstat, os.path.islink, os.walk = (count('scandir', real['scandir']), count('stat', real['stat']), count('stat', real['lstat']), count('stat', real['islink']), count('stat', real['walk']))
         L.open = counted_open
         try:
             h2, _ = L.frame_tree()
         finally:
             os.scandir, os.stat, os.lstat, os.path.islink, os.walk = real['scandir'], real['stat'], real['lstat'], real['islink'], real['walk']
+            _paused.__exit__()
             del L.open
         folders = sum(1 for _ in [p for p in data.rglob('*') if p.is_dir() and not p.is_symlink()]) + 1
         c.eq(h2, head, 'nothing changed: the same head', what='same head')

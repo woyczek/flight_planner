@@ -1106,6 +1106,17 @@ def _dg_judge(event, args):
         raise PermissionError(f'{kind} hors fixture : {hit} (the bench keeps a case away from the data of the workstation: read a fixture)')
 
 
+class data_guard_paused:
+    """`with lib.data_guard_paused():` — the watch of the data folder is OFF inside, for a case that COUNTS the system calls of the launcher on a throw-away tree of the temp folder (I39): the guard's own realpath
+    and lstat would be counted with them (650 calls for 650 folders, seen in the wide pass of the train 0e05ce3acf).  It does not look at data/ of the workstation: a case that reads it does not go here."""
+    def __enter__(self):
+        self.was = _DG['armed']
+        _DG['armed'] = False
+
+    def __exit__(self, *a):
+        _DG['armed'] = self.was
+
+
 def data_guard(mode=None, roots=None):
     """Arms the watch in THIS process (once; `mode` 'note' or 'refuse', by default the environment variable of the pass, else 'note'; `roots` replaces the protected folders, for a test of the guard).
     Done at the start of a pass (run.py, which gives the mode to its workers through the environment) and of every worker (worker_init)."""
