@@ -22436,6 +22436,8 @@ def k3003(c):
     c.check_errors()
 
 
+# NOTE (24 Dec 2026): these four cases (K2600 to K2603) show REAL airfields (LFRS, LFML...) in the routes answered by the fake launcher, under an invented flight (LFXC to LFXD):
+# to be moved to LFXC / LFXD after the tag; do NOT take them as a model. Their data is not changed tonight.
 # K2600 to K2603 — « RAD automatique », lot n° 10 (modules/fuel/rad_need.js): AeroDB's radEnsure / radState are a DOUBLE of the case (the real ones are not written yet);
 # the launcher is the fake one of _route_launcher; LFXC and LFXD are invented
 _K2600_NOTES = "window.__radnotes = []; if (!window.__radL) { window.__radL = 1; addEventListener('frame-note', e => window.__radnotes.push([e.detail.kind, e.detail.text])) }"
@@ -22481,6 +22483,7 @@ def _k2600_shot(c, sel, name):
         shutil.copy(ROOT / got, out / name)
 
 
+# K2600: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2600', 'RAD automatique (lot 10): saving an IFR flight at FL200 asks AeroDB for the RAD once, with the facts of the flight; the same flight again asks nothing more; FL180 and a VFR flight ask nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
       rule='RAD automatique, framing of 23 Dec 2026 (§ 3 n° 10, D2): Fuel gives AeroDB the facts of the flight (departure, arrival, level from FL195, rules — absent: not VFR —, date) through radEnsure, memoised on the facts, and the launcher judges; below FL195 or VFR nothing goes; AeroDB\'s radEnsure is a double of the case')
@@ -22507,6 +22510,7 @@ def k2600(c):
     c.eq([a['rules'] for a in c.js("() => window.__rad.asks")], ['I'], 'an IFR flight (rules I) asks, the rule in the facts', what='IFR')
 
 
+# K2601: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2601', 'RAD automatique (lot 10): without radEnsure in AeroDB the lot shows NOTHING new (the routes zone, no note, no call); with it, a compute during the take answers at once with the running line', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='RAD automatique, D1, D6 and the condition of the ergonomist (23 Dec 2026): on a real workstation, where neither the frame nor the launcher has radEnsure yet, the lot shows nothing new: the zone of the routes keeps the ordinary noRad line of the base; with radEnsure the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. »')
@@ -22542,6 +22546,7 @@ def _k2602_arrive(c, other_step):
     return st
 
 
+# K2602: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2602', 'RAD automatique (lot 10): when the take lands the line offers « Recalculer avec le RAD » under its sentence, the list is byte-identical until the click, and the floating note comes ONLY when the Route step is not on screen', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='RAD automatique, D1 (binding) and the ergonomist (23 Dec 2026): nothing displayed — the route list, the route taken, the Auto level — changes until « Recalculer avec le RAD » is pressed; the line (ordinary ink, the sentence then the button below) says « Les restrictions du RAD sont maintenant sur ce poste. »; the result comes without a gesture: ONE floating note at the arrival only if the Route step is not on screen (if the pilot looks at it, the line is enough: never the same sentence twice)')
@@ -22576,14 +22581,15 @@ def k2602(c):
     c.eq(len(c.js("() => window.__radnotes")), 1, 'still one note (never two)', what='notes')
 
 
+# K2603: uses REAL airfields (LFRS, LFML...) in the routes of the fake launcher, under an invented flight: to be moved to LFXC / LFXD after the tag; do not take it as a model
 @case('K2603', 'RAD automatique (lot 10): a refused take, an unreadable file, a closed cause (no network) and a last-resort failure say their words with the Data link, OFF below Complet (levels 1 and 2) with its cause and a link to the level setting, open at Complet; a code AeroDB has not named says nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule='RAD automatique, D6 and the ergonomist (23 Dec 2026): « RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle. » (no HTTP code on screen), « RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle. », the common words of the faults for a closed cause, « RAD : le téléchargement automatique n’a pas abouti. » as the last resort, each with « Importer le RAD dans Données » made by the SAME function as the ordinary noRad line (off below Complet, its cause « Au niveau Complet (Réglages) », « Réglages » opening the card of the level); ordinary ink; the note only when the Route step is not on screen; a state or a reason AeroDB has not named (not-needed, out-of-range, refused without a status, an unknown code) says nothing')
+      rule='RAD automatique, D6 and the ergonomist (23 Dec 2026): « RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC. » (no HTTP code on screen), « RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC. », the common words of the faults for a closed cause, « RAD : le téléchargement automatique n’a pas abouti. » as the last resort, each with « Importer le RAD dans Données » made by the SAME function as the ordinary noRad line (off below Complet, its cause « Au niveau Complet (Réglages) », « Réglages » opening the card of the level); ordinary ink; the note only when the Route step is not on screen; a state or a reason AeroDB has not named (not-needed, out-of-range, refused without a status, an unknown code) says nothing')
 def k2603(c):
     link = '?app=maintenance#data?source=eurocontrol_rad'
     imp = 'Importer le RAD dans Données'
-    words = {'refused': 'RAD\u202f: le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle.',
-             'unread': 'RAD\u202f: le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle.',
+    words = {'refused': 'RAD\u202f: le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC.',
+             'unread': 'RAD\u202f: le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC.',
              'fault': 'Le téléchargement automatique du RAD\u202f: pas de réseau.',
              'general': 'RAD\u202f: le téléchargement automatique n’a pas abouti.'}
     got = {}

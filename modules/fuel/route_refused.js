@@ -60,16 +60,16 @@ export const TX = {
     'Las restricciones del RAD están ahora en este puesto.'
   ],
   radRedo: ['Recalculer avec le RAD', 'Recompute with the RAD', 'Mit dem RAD neu berechnen', 'Recalcular con el RAD'],
-  radRefused: ['RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle.',
-    'RAD: the EUROCONTROL site refused the request. No other will be made before the next cycle.',
-    'RAD: Die Website von EUROCONTROL hat die Anfrage abgelehnt. Vor dem nächsten Zyklus wird keine weitere gestellt.',
-    'RAD: el sitio de EUROCONTROL rechazó la solicitud. No se hará otra antes del próximo ciclo.'
+  radRefused: ['RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC.',
+    'RAD: the EUROCONTROL site refused the request. No other will be made before the next AIRAC cycle.',
+    'RAD: Die Website von EUROCONTROL hat die Anfrage abgelehnt. Vor dem nächsten AIRAC-Zyklus wird keine weitere gestellt.',
+    'RAD: el sitio de EUROCONTROL rechazó la solicitud. No se hará otra antes del próximo ciclo AIRAC.'
   ],
   radUnread: [
-    'RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle.',
-    'RAD: the received file could not be read. It is kept on this workstation; no other request will be made before the next cycle.',
-    'RAD: Die empfangene Datei konnte nicht gelesen werden. Sie wird auf diesem Rechner aufbewahrt; vor dem nächsten Zyklus wird keine weitere Anfrage gestellt.',
-    'RAD: no se pudo leer el archivo recibido. Se conserva en este puesto; no se hará otra solicitud antes del próximo ciclo.'
+    'RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC.',
+    'RAD: the received file could not be read. It is kept on this workstation; no other request will be made before the next AIRAC cycle.',
+    'RAD: Die empfangene Datei konnte nicht gelesen werden. Sie wird auf diesem Rechner aufbewahrt; vor dem nächsten AIRAC-Zyklus wird keine weitere Anfrage gestellt.',
+    'RAD: no se pudo leer el archivo recibido. Se conserva en este puesto; no se hará otra solicitud antes del próximo ciclo AIRAC.'
   ],
   radGeneral: ['RAD : le téléchargement automatique n’a pas abouti.',
     'RAD: the automatic download did not complete.',
