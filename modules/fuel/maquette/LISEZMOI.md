@@ -63,3 +63,18 @@ variantes du moteur). Captures : `routes_<état>_390.png`, `routes_<état>_1280.
 « la plus rapide », « la plus économe » (ceux de la fiche) ; la durée « 1 h 28 » (accordée par l'ergonome). Rien d'autre : « Distance »,
 « Temps », « Étape », « hors règle semi-circulaire », « raccord direct », « conforme à ce que nous savons lire », « Seul Eurocontrol
 valide un plan. » existent.
+
+---
+
+# Maquette : le bloc « Chargement » de l'étape « Vol » (passagers et emport)
+
+**Adresse ouvrable** : `/modules/fuel/maquette/chargement.html`. Autonome, type et nombres inventés (ZZT4), rien n'est lu ni écrit ; les
+curseurs bougent. Un bouton par état : `#normal`, `#court` (emport sous le devis), `#passagers` (masse sans carburant dépassée), `#lourd`
+(masse au décollage dépassée par l'emport), `#capacite` (le devis demande plus que les réservoirs). Validée par l'utilisateur le
+23 déc. 2026 (« oui, mais condense, c'est trop espacé ») : c'est la version resserrée qui fait foi. Les captures à 390 ne sont pas dans
+git (quota LFS) : elles se refont par la page.
+
+Règles de l'utilisateur : deux curseurs sur la première étape ; l'emport plus faible que le devis passe du bleu au rouge ; le curseur qui
+fait dépasser une masse passe au rouge ; le devis passe au rouge quand il dépasse la capacité. Ajouts de la session, dits à
+l'utilisateur : la valeur se tape aussi ; chaque rouge porte sa phrase ; par défaut l'emport suit le devis (« Revenir au devis » le rend
+au calcul) ; le curseur d'emport s'arrête à la capacité ; un repère marque le devis sur la piste.
