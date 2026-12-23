@@ -19279,7 +19279,8 @@ _CW_CHIPS390 = """(sel) => [...document.querySelector(sel).querySelectorAll('a.c
       'convoyage 15:00Z, décollage 19:00Z », « Convoyage · 15:00Z » —, on one line at 390 when it fits, else the word then the hour below, never cut '
       'in a word, each leading to the sheet of its mission; the occupations in words in the opened line; « libre » by the measure (two hours); '
       'a slot across midnight ONE line of the day it starts (STU « Pour tout 22–01Z » on Tuesday, nothing on Wednesday); « rien de déclaré » '
-      'under the name only when the whole week is empty, never under a mission',
+      'under the name only when the whole week is empty, never under a mission; at 390 a pilot with nothing that day but not the whole week says '
+      '« Rien de déclaré ce jour. » on his line (ABC on Tuesday), never a bare line',
       'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='SOG-0826 lot L2, mock-up L2b validated by the ergonomist (23/12) with four retouches: a short word never wraps (14 signs at most, '
       'dispos.js SHORT_MAX), the chip of a mission on two lines in a cell (id, then the hour, no middle dot), « journée » for a whole day, the chip '
@@ -19331,7 +19332,17 @@ def n319(c):
         c.eq(c.js(rg), ['Pour tout 22–01Z'], 'STU on Tuesday: his slot across midnight on ONE line, the day it starts', what='STU Tuesday')
         c.ok(c.js(f"(() => {{ const e = document.querySelector('{CP} .cw-row[data-p=STU] .cw-rg'); const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size }})()") == 1,
              'more than one line', '« Pour tout 22–01Z » on one line at 390')
+        # (d) at 390 the line is the DAY's: a pilot with nothing that day says ONE state on his line, never a bare line (ergonomist, 23/12)
+        nones = f"[...document.querySelectorAll('{CP} .cw-row[data-p=ABC] .cw-none')].map(e => e.textContent)"
+        c.eq(c.js(nones), ['Rien de déclaré ce jour.'], 'ABC on Tuesday: his week is not empty, nothing that day: « Rien de déclaré ce jour. »',
+             what='ABC Tuesday')
+        bare = f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].filter(r => !r.querySelector('.cw-pb .cw-rg, .cw-pb .cw-none')).map(r => r.dataset.p)"
+        c.eq(c.js(bare), [], 'no bare pilot line on Tuesday: each says its slots or that nothing is declared', what='bare Tuesday')
         c.shot(f'N319_{c.design}_{c.width}_fr_mardi.png')
+        c.tap(f'{CP} .cw-row[data-p=ABC] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} .cw-row[data-p=ABC] [data-det=ABC]')", what='ABC opened on Tuesday')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=ABC] .cw-none')].filter(e => e.textContent === 'Rien de déclaré ce jour.').length"), 1,
+             'ABC opened: « Rien de déclaré ce jour. » stays on his line, ONCE (the opened line does not say it again)', what='ABC opened')
         c.tap(f'{CP} .cw-dow [data-d="2"]')
         c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '2'", what='Wednesday 23')
         c.eq(c.js(rg), ['Récupération 9–12Z'], 'STU on Wednesday: nothing of the slot of Tuesday night', what='STU Wednesday')
@@ -19339,8 +19350,9 @@ def n319(c):
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] a.cw-m')", what='Thursday 24: MNO and his mission')
         c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
              'MNO: « rien de déclaré » under his name (nothing in his whole week)', what='MNO')
-        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row:not([data-p=MNO]) .cw-none')].map(e => e.closest('.cw-row').dataset.p)"), [],
-             'nobody else says « rien de déclaré »: they declared something this week', what='others')
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row:not([data-p=MNO]) .cw-pb .cw-none')].map(e => e.textContent).filter(x => x !== 'Rien de déclaré ce jour.')"), [],
+             'nobody else says « rien de déclaré »: they declared something this week, so it is « Rien de déclaré ce jour. »', what='others')
+        c.eq(c.js(bare), [], 'no bare pilot line on Thursday', what='bare Thursday')
         c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=MNO]').dataset.k"), 'occupied', 'MNO: occupied that day', what='MNO rank')
         c.tap(f'{CP} .cw-row[data-p=MNO] .cw-pb')
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] [data-det=MNO]')", what='MNO opened in place')

@@ -406,10 +406,10 @@ export function createWeekView(el, ctx, {
   }
 
   /** Le détail d'un pilote un jour — UN composant pour la ligne ouverte du téléphone et le volet du tableau : toutes ses plages du jour
-   *  (le libellé entier dessous), puis ses occupations en mots, par heure. */
-  function detailHtml(info, d) {
-    // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le détail le dit
-    const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
+   *  (le libellé entier dessous), puis ses occupations en mots, par heure. `said` : la ligne du téléphone dit déjà l'état vide. */
+  function detailHtml(info, d, said = false) {
+    // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le volet le dit, la ligne du téléphone aussi
+    const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone || said ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
       occ = info.occ.length ? info.occ.map(o => occLine(o, info)).join('') : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
     return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}</div>`;
   }
@@ -425,10 +425,11 @@ export function createWeekView(el, ctx, {
     const dowHtml = `<div class="f-tabs cw-dow" role="group" aria-label="${esc(t(DTX.days))}">${days.map((ms, k) => `<button type="button" data-do="day" data-d="${k}" aria-pressed="${k === s.day}" title="${esc(dayLong(ms))}" aria-label="${esc(dayLong(ms))}">${esc(`${initial(ms)} ${new Date(ms).getUTCDate()}`)}</button>`).join('')}</div>`;
     const rows = list.map(i => {
       const open = s.open?.p === i.p && s.open.d === s.day,
-        // « rien de déclaré » sous le nom seulement quand la SEMAINE entière est vide (un état, une place) ; il reste à la ligne ouverte
-        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : i.weekNone ? `<span class="cw-none">${esc(t(TX.nothing))}</span>` : '';
+        // la ligne est celle du JOUR : sans plage ce jour, UN état sur la ligne — « rien de déclaré » si la semaine entière est vide,
+        // sinon « Rien de déclaré ce jour. » ; il reste sur la ligne ouverte, que le détail ne répète pas (jamais de ligne nue)
+        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : `<span class="cw-none">${esc(t(i.weekNone ? TX.nothing : TX.nothingDay))}</span>`;
       return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
-        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && !i.weekNone ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d) : ''}</li>`;
+        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && i.pieces.length ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true) : ''}</li>`;
     }).join('');
     return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
       ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
