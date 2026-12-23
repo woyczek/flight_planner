@@ -668,10 +668,13 @@
         kept: true
       })).catch(() => null) : null,
       had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.ids;
-    if (cov && !cov.ids.includes(zone) && typeof reader?.put === 'function') await reader.put('cache/data/coverage.json', {
-      zones: [...had, zone],
-      updated_at: new Date().toISOString()
-    }).catch(() => {});
+    if (cov && !cov.ids.includes(zone) && typeof reader?.put === 'function') await Promise.resolve().then(() => reader.put(
+      'cache/data/coverage.json', {
+        zones: [...had, zone],
+        updated_at: new Date().toISOString()
+      })).catch(
+      () => {}
+    ); // une écriture refusée par le magasin LÈVE tout de suite (déclarée dans aerodb.js) : jamais une exception qui arrête la construction
   }
   /** Le geste qui DÉSIGNE un pays (`baseAbsent({ zone })`, 21 déc. 2026, l'ergonome : « aucun geste qui propose les données d'un pays ne mène à un écran fermé ») : le même bloc que le terrain habituel, SUR PLACE,
    *  pour cette zone seule (`ead: false`) : la phrase, les sites nommés avant le geste, « Ajouter {pays} », l'avancement et « Arrêter » dans le bloc. null : zone inconnue de la suite, ou déjà au cycle en vigueur. */

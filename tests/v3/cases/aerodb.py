@@ -36594,3 +36594,39 @@ def k2436(c):
     }""")
     c.eq({k: r[k] for k in ('undefined', 'null', 'string', 'number')}, {k: ['ok', 'before'] for k in ('undefined', 'null', 'string', 'number')}, 'an absent or non-object answer: nothing drawn, nothing thrown, the box left as it was', what='absent answer')
     c.ok('Base absente' in r['object'], r['object'], 'an object answer is painted as before')
+
+
+@case('K2437', "The usual aerodrome STARTS the build of its country in the real frame (an alpha 7 defect found by Features, 23 Dec 2026: `reference.add('LFRN')` answered `error` and sent no job): the frame's store refused the write of `cache/data/coverage.json` (« aerodb may not write … (not in its declared writes) ») by an exception that `.catch` did not see; aerodb now DECLARES that file among its writes (a prefix declared by several modules is shared) and the write cannot throw out of `cover`: with a bare launcher that knows `base/update`, `reference.add('LFRN')` answers `started`, the job `regen/job` is POSTed once for `fr` with `ead: false`, and the coverage of the station holds `fr` afterwards",
+      'K', tags=('aerodb',), phone=False,
+      rule='The user, 21 Dec 2026: « la construction de ce pays se fait dès que c\'est renseigné » ; Features, 23 Dec 2026 (the first-start tutorial: LFRN given, the block goes to « en construction… »)')
+def k2437(c):
+    import json as _j
+    import urllib.parse as _u
+    posts = []
+
+    def launcher(route):
+        u = _u.urlparse(route.request.url)
+        pth, q = u.path, u.query
+        ok = lambda body: route.fulfill(status=200, content_type='application/json', body=_j.dumps(body))
+        if pth.endswith('/__setup/status'):
+            return ok({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []})
+        if pth.endswith('/regen/verbs'):
+            return ok({'verbs': ['base/update']})
+        if pth.endswith('/regen/job'):
+            if route.request.method == 'POST':
+                posts.append(_j.loads(route.request.post_data or '{}'))
+                return ok({'job': 'j1'})
+            if 'id=j1' in q:
+                return ok({'id': 'j1', 'state': 'running', 'set': 'base', 'verb': 'update', 'args': {'zones': ['fr']}, 'step': 'x', 'done': 0, 'total': 1, 'unit': 'zones', 'started': 1})
+            return ok({'job': None})
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('fuel', flight=False)
+    r = c.js("""async () => { const a = window.SogFrame.aerodb; const out = {};
+      out.before = JSON.stringify((await a.stationCoverage()).ids);
+      out.add = (await Promise.race([a.reference.add('LFRN'), new Promise(r => setTimeout(() => r({ state: 'PENDING' }), 6000))])).state;
+      out.after = JSON.stringify(await a.stationCoverage()); return out; }""")
+    c.eq((r['before'], r['add'], r['after']), ('[]', 'started', '{"ids":["fr"],"stored":true}'), 'the usual aerodrome starts its country: `started`, the station coverage holds `fr` (written by aerodb, declared)', what='add LFRN')
+    mine = [p for p in posts if p.get('why') == 'update-data']      # the frame's own update of the screen (« screen-open », the zone nat) is another job
+    c.eq([(p.get('verb'), p.get('args')) for p in mine], [('update', {'zones': ['fr'], 'fetch': True, 'ead': False})], 'ONE job was POSTed by the gesture: the update of the country of the aerodrome only, without the EAD', what='one job')

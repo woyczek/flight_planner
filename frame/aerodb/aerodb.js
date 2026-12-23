@@ -3958,7 +3958,7 @@
         value: l,
         lost: r
       }
-    }, {
+    }, 'cache/data/coverage.json', {
       prefix: 'aircraft/sheets/',
       merge: (b, l, r) => window.AeroDBRegistry ? window.AeroDBRegistry.mergeSheets(b, l, r) : {
         value: l,
