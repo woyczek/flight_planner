@@ -20,6 +20,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Security (audit of the launcher, zip openings): the zip of GeoNames that `tools/update_cities_geonames.py` receives in memory is now opened by the guard of `tools/zip_guard.py` (new `open_zip_bytes`, the same entry and directory bounds as `open_zip`) before its directory is built, and a refused zip stops the tool with a message and exit code 1, the CSV untouched; `tools/regen_jobs.py` opens no zip itself (all the callers of `zip_check` already go through the guard, now swept by a case).
 - Security (audit of the launcher): the readers of the closed table (`aip.reader_table`) no longer touch the network: the Irish reader `tools/airnav_eaip.py` keeps only the analysis of the pages it is given, its development capture (`outbound.opener`) moved to `tools/airnav_capture.py`, outside the table, and the taking of AirNav stays in `aero_fetch.airnav` on its closed host table; the identifier `airnav_eaip` is unchanged. Case K2940.
 - Security: the outbound guard of the test launcher (`net_guard`) now raises a class of its own, `NetCut(OSError)`, for a refused host (same condition, same message), and `ground._no_contact` reads a refusal of the guard by that class instead of the words of its message (K2945 against the real guard).
+- The strict JSON reader judges the depth level by level at C speed when no text predicate is given, with the same values and refusals: the RAD and FRA books and every untrusted file read faster (K2686).
 
 ## [6.0.0-alpha.8] — 2026-12-25
 

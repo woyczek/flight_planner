@@ -19,6 +19,8 @@ place ; le cas K469 interdit d'en écrire une nouvelle ailleurs (hors la liste d
 import json
 import math
 import os
+from itertools import chain, compress, repeat
+from operator import is_
 
 
 def _refuse(name):
@@ -54,6 +56,10 @@ def _constant(_name):
     raise _Refused('non-finite')
 
 
+_INF = (math.inf, -math.inf)
+_CONTAINERS = frozenset((list, dict))
+
+
 def loads_strict(raw, limit, *, depth=64, refuse_text=None):
     """(valeur, raison) d'un JSON NON FIABLE lu strictement ; jamais d'exception. `raw` : des octets (UTF-8 strict, sans marque d'ordre) ou un
     texte (sa taille comptée en octets UTF-8). La raison est '' (lu) ou UN de ces codes, courts et stables (les appelants les gardent tels quels) :
@@ -80,14 +86,23 @@ def loads_strict(raw, limit, *, depth=64, refuse_text=None):
             text = bytes(raw).decode('utf-8')
         except UnicodeDecodeError:
             return None, 'bad-encoding'
+        overflow = []      # un nombre qui déborde en flottant infini (1e999) : noté, jugé APRÈS la lecture, dans l'ordre de toujours (le parcours ci-dessous)
+
+        def _float(s):
+            v = float(s)
+            if v in _INF:
+                overflow.append(s)
+            return v
         try:
-            value = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant)
+            value = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant, parse_float=_float)      # json.loads d'abord : sa récursion C refuse seule l'imbrication absurde
         except _Refused as r:
             return None, r.code
         except RecursionError:
             return None, 'too-deep'
         except ValueError:
             return None, 'bad-json'
+        if refuse_text is None and not overflow:
+            return _depth_only(value, depth)
         stack = [(value, 0)]
         while stack:
             x, d = stack.pop()
@@ -108,6 +123,26 @@ def loads_strict(raw, limit, *, depth=64, refuse_text=None):
         return value, ''
     except (MemoryError, RecursionError):
         return None, 'too-large'
+
+
+def _depth_only(value, depth):
+    """La voie rapide de loads_strict (Optimisation, 23/12/2026) : sans prédicat ni flottant infini, il ne reste à juger que la PROFONDEUR.
+    Le même verdict que le parcours valeur par valeur (une valeur, simple ou non, à plus de `depth` niveaux sous la racine : 'too-deep'),
+    mais niveau par niveau et à vitesse C : seuls les conteneurs descendent, une valeur simple n'est jamais regardée une à une. Au pire,
+    `depth` + 1 niveaux, chacun en un passage (le cas hostile d'un fichier très imbriqué et large reste plus rapide que le parcours)."""
+    if depth < 0:
+        return None, 'too-deep'
+    level, d = [value], 0
+    while level:
+        types = list(map(type, level))
+        lists = compress(level, map(is_, types, repeat(list)))
+        dicts = compress(level, map(is_, types, repeat(dict)))
+        children = list(chain(chain.from_iterable(lists), chain.from_iterable(map(dict.values, dicts))))
+        if children and d + 1 > depth:
+            return None, 'too-deep'
+        level = list(compress(children, map(_CONTAINERS.__contains__, map(type, children))))
+        d += 1
+    return value, ''
 
 
 def read(path, max_bytes, *, encoding='utf-8-sig'):
