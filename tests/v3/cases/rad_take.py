@@ -886,3 +886,181 @@ def k2629(c):
         'resumed': (True, 'read', True, 0, ['current'], []),
     }
     c.eq(seen, want, 'the gesture is accepted once the transfer is over, the archive is whole and ONE request was made, the take is queued once; its resumption reads (the reader answers) and asks nothing', what='cession')
+
+
+# ---- K2838: no code of the LAUNCHER reads a workbook or the archive of the RAD in its own process ------------------------------------------------------------------------------------------------
+NOPROC_ENTRIES = {'import_books': {'read_book', 'read_book_bounded', 'rad_book', 'fra_book'}, 'rad_archive': {'read_archive'}}      # the entries of the modules that are also called for other things
+NOPROC_SOURCES = (('rad_archive_book', 'tools/rad_archive_book.py'), ('xlsx', 'tools/route_engine/xlsx.py'))      # the readers themselves: EVERY function of these two files is a reader
+NOPROC_DYNAMIC = ('__import__', 'import_module', 'getattr', 'spec_from_file_location', 'run_path', 'run_module')
+# The closed table of the callers: (file, function, what it calls). It only SHRINKS: a call that is not in it is a fault of the case, a line of it that is not found is a fault too.
+NOPROC_CALLERS = {
+    # the launcher: the ONLY two doors, and both start a bounded child (python -I, empty folder, cleaned environment, memory and time bounded: pdf_guard._run_child)
+    ('tools/regen/rad.py', 'read_book', 'rad_archive.read_archive'),           # the archive of the RAD taken at the need of a flight
+    ('tools/regen/route.py', 'import_rad', 'import_books.read_book_bounded'),  # a workbook of the folder of downloads
+    # the two children (they ARE the bounded process)
+    ('tools/rad_archive_child.py', 'answer', 'rad_archive_book.read_archive'),
+    ('tools/route_engine/book_child.py', 'main', 'import_books.read_book'),
+    # inside the readers
+    ('tools/rad_archive_book.py', 'read_sheets', 'xlsx.sheets_of_zip'),
+    ('tools/route_engine/import_books.py', 'read_book', 'xlsx.sheet_names'),
+    ('tools/route_engine/import_books.py', 'read_book', 'xlsx.sheets'),
+    ('tools/route_engine/import_books.py', 'read_book', 'import_books.rad_book'),
+    ('tools/route_engine/import_books.py', 'read_book', 'import_books.fra_book'),
+}
+
+
+def _noproc_readers(root):
+    """{ module: the names of its reader functions }, read from the SOURCES (a reader added later is covered): every function of the two readers, and the entries of the two modules that are shared."""
+    import ast
+    out = {m: set(names) for m, names in NOPROC_ENTRIES.items()}
+    for mod, rel in NOPROC_SOURCES:
+        out[mod] = {n.name for n in ast.parse((root / rel).read_text(encoding='utf-8')).body if isinstance(n, ast.FunctionDef)}
+    return out
+
+
+def _noproc_scan(rel, src, readers):
+    """The set of (file, function, what) that `src` (the text of the file `rel`) reads a workbook or the archive with: a reference, a call or not, to a function of a reader through the name of its module
+    (imported with or without an alias, or through the dotted path), through a name imported from it, or through a dynamic import; the function is the outermost one that holds the reference."""
+    import ast
+    import warnings
+    with warnings.catch_warnings():      # a file of tools/ with an old escape in a string: the warning is not the case's
+        warnings.simplefilter('ignore')
+        tree = ast.parse(src)
+    alias, bare, found = {}, {}, set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name.split('.')[-1] in readers:
+                    alias.setdefault(a.asname or a.name, set()).add(a.name.split('.')[-1])
+        elif isinstance(n, ast.ImportFrom):
+            mod = (n.module or '').split('.')[-1]
+            for a in n.names:
+                if a.name in readers:
+                    alias.setdefault(a.asname or a.name, set()).add(a.name)
+                elif mod in readers and (a.name == '*' or a.name in readers[mod]):
+                    bare[a.asname or a.name] = (mod, a.name)
+    stem = rel.rsplit('/', 1)[-1][:-3]
+
+    def dotted(node):
+        parts = []
+        while isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        return [node.id] + parts[::-1] if isinstance(node, ast.Name) else None
+
+    def hit(node, fn):
+        if isinstance(node, ast.Attribute):
+            parts = dotted(node)
+            if parts and len(parts) >= 2:
+                mods = {parts[-2]} & set(readers) if len(parts) > 2 else alias.get(parts[0], set())
+                found.update((rel, fn, f'{m}.{parts[-1]}') for m in mods if parts[-1] in readers[m])
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id in bare:
+                found.add((rel, fn, '.'.join(bare[node.id])))
+            elif stem in NOPROC_ENTRIES and node.id in NOPROC_ENTRIES[stem] and node.id != 'read_book_bounded':      # the shared module itself: a bare call of its in-process entries
+                found.add((rel, fn, f'{stem}.{node.id}'))
+        elif isinstance(node, ast.ImportFrom) and any(a.name == '*' for a in node.names) and (node.module or '').split('.')[-1] in readers:
+            found.add((rel, fn, (node.module or '').split('.')[-1] + '.*'))
+        elif isinstance(node, ast.Call):
+            name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ''
+            words = [a.value for a in list(node.args) + [k.value for k in node.keywords] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            if name in NOPROC_DYNAMIC and any(w.split('.')[-1] in readers or any(w == f for fs in readers.values() for f in fs) for w in words):
+                found.add((rel, fn, 'dynamic:' + name))
+
+    def walk(node, fn, cls):
+        for ch in ast.iter_child_nodes(node):
+            if fn is None and isinstance(ch, ast.ClassDef):
+                walk(ch, None, ch.name)
+                continue
+            if fn is None and isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                walk(ch, (cls + '.' if cls else '') + ch.name, cls)
+                continue
+            hit(ch, fn or ((cls + '.' if cls else '') + '<module>'))
+            walk(ch, fn, cls)
+
+    walk(tree, None, '')
+    return found
+
+
+def _noproc_tree(root):
+    """{ relative path: source } of every Python file of tools/ (the launcher, its jobs, its tools, the engine of the route and the two children): nothing is left out."""
+    out = {}
+    for f in sorted((root / 'tools').rglob('*.py')):
+        if '__pycache__' not in f.parts:
+            out[f.relative_to(root).as_posix()] = f.read_text(encoding='utf-8')
+    return out
+
+
+@case('K2838', 'No code of the LAUNCHER reads a workbook or the archive of the RAD in its own process (security contract C5, by the syntax tree of every file of tools/): the readers of the archive (`rad_archive_book`: read_archive, read_sheets, every function) and of the '
+      'workbooks (`route_engine.xlsx`: sheets_of_zip, sheet_names, sheets, every function; `import_books.read_book`, `rad_book`, `fra_book`) are called by the two bounded children and inside the readers ONLY, and by the launcher through TWO doors that both '
+      'start a bounded child, `rad_archive.read_archive` (regen/rad.py read_book) and `import_books.read_book_bounded` (regen/route.py import_rad); the table of the callers is closed and only shrinks; a call added to a source, in any form (module, alias, dotted '
+      'path, name imported, star import, dynamic import), turns the case red; `rad_archive.read_archive` and `read_book_bounded` really start the child',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation C5 (3), 23 Dec 2026: the archive of the RAD and its workbooks are parsed in the CHILD only (rad_archive_child.py, import_books.read_book_bounded), never in the process of the launcher; K2776 checks the imports of the reader files, this case checks the CALLERS')
+def k2838(c):
+    import ast
+    readers = _noproc_readers(ROOT)
+    sources = _noproc_tree(ROOT)
+    c.ok(len(sources) > 100 and all(k in sources for k in ('tools/launch.py', 'tools/regen_jobs.py', 'tools/regen/rad.py', 'tools/regen/route.py', 'tools/rad_archive.py', 'tools/aero_fetch.py', 'tools/route_engine/engine.py')), len(sources),
+         'the whole of tools/ is read (the launcher, its jobs, the engine of the route, the readers and their children), no file is left out', what='scope')
+    c.ok({'read_archive', 'read_sheets', 'compile_book'} <= readers['rad_archive_book'] and {'sheets_of_zip', 'sheet_names', 'sheets'} <= readers['xlsx'] and readers['import_books'] <= {'read_book', 'read_book_bounded', 'rad_book', 'fra_book'}
+         and readers['rad_archive'] == {'read_archive'}, {m: sorted(v)[:4] for m, v in readers.items()}, 'the names of the readers are read from the sources and are the ones that the case is about', what='readers')
+
+    def verdict(found, table=NOPROC_CALLERS):
+        return {'unlisted': sorted(found - table), 'stale': sorted(table - found)}
+
+    per_file = {rel: _noproc_scan(rel, src, readers) for rel, src in sources.items()}
+    real = set().union(*per_file.values())
+    c.eq(verdict(real), {'unlisted': [], 'stale': []}, 'every call of a reader is in the closed table of the callers (two doors for the launcher, two children, the readers), and every line of the table is a call that is really there', what='callers')
+    c.eq(sorted({f for f, _fn, _w in real if f not in ('tools/regen/rad.py', 'tools/regen/route.py')}), ['tools/rad_archive_book.py', 'tools/rad_archive_child.py', 'tools/route_engine/book_child.py', 'tools/route_engine/import_books.py'],
+         'outside the two doors of the launcher, only the two children and the two reader files call a reader: not launch.py, not regen_jobs.py, not the engine, not the other jobs', what='files')
+
+    # the two doors really start a child: the read is `pdf_guard._run_child(... child=CHILD ...)` on the child script, and no in-process reader is named on the way
+    def func(rel, name):
+        return next(n for n in ast.parse(sources[rel]).body if isinstance(n, ast.FunctionDef) and n.name == name)
+
+    def runs_child(rel, name):
+        calls = [n for n in ast.walk(func(rel, name)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == '_run_child' and isinstance(n.func.value, ast.Name) and n.func.value.id == 'pdf_guard']
+        wired = [k for n in calls for k in n.keywords if k.arg == 'child' and 'CHILD' in ast.unparse(k.value)]
+        script = [n.value.args[-1].value for n in ast.parse(sources[rel]).body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'CHILD' for t in n.targets)
+                  and isinstance(n.value, ast.Call) and n.value.args and isinstance(n.value.args[-1], ast.Constant)]
+        return len(calls), len(wired), script
+    c.eq((runs_child('tools/rad_archive.py', '_ask'), runs_child('tools/route_engine/import_books.py', 'read_book_bounded')), ((1, 1, ['rad_archive_child.py']), (1, 1, ['book_child.py'])),
+         'the door of the archive (rad_archive._ask) and the door of the workbooks (import_books.read_book_bounded) each make ONE call of pdf_guard._run_child with `child=` set to their child script (python -I, bounded)', what='doors')
+    reaches = {n.func.id for n in ast.walk(func('tools/rad_archive.py', 'read_archive')) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    c.ok('_ask' in reaches, sorted(reaches), '`rad_archive.read_archive` reads the archive through `_ask` (the child) and names no reader of the in-memory module', what='read_archive')
+
+    # a call that is added turns the case red: the text of the call is appended to the real source (in memory), the verdict is asked again
+    def with_text(rel, text):
+        return (real - per_file[rel]) | _noproc_scan(rel, sources[rel] + text, readers)
+    added = {
+        'the archive reader in the launcher': ('tools/launch.py', '\n\ndef _probe(p):\n    import rad_archive_book\n    return rad_archive_book.read_archive(open(p, "rb").read(), "2026-11-26")\n'),
+        'the archive reader, from an alias': ('tools/regen_jobs.py', '\n\nimport rad_archive_book as _RB\n\n\ndef _probe(zf):\n    return _RB.read_sheets(zf)\n'),
+        'the workbook reader, whole module': ('tools/regen_jobs.py', '\n\nfrom route_engine import xlsx\n\n\ndef _probe(p):\n    return xlsx.sheets(p)\n'),
+        'the workbook reader, by its dotted path': ('tools/aero_fetch.py', '\n\nimport route_engine.xlsx\n\n\ndef _probe(p):\n    return route_engine.xlsx.sheets(p)\n'),
+        'the workbook reader, a name imported': ('tools/regen/route.py', '\n\nfrom route_engine.xlsx import sheets_of_zip as _z\n\n\ndef _probe(zf):\n    return _z(zf)\n'),
+        'the workbook reader, a star import': ('tools/regen/base.py', '\n\nfrom route_engine.xlsx import *\n'),
+        'the in-process book reader': ('tools/regen/rad.py', '\n\nfrom route_engine import import_books as _IB\n\n\ndef _probe(p):\n    return _IB.read_book(p)\n'),
+        'the in-process book reader, a name imported': ('tools/aero_fetch.py', '\n\nfrom route_engine.import_books import read_book as _rb\n\n\ndef _probe(p):\n    return _rb(p)\n'),
+        'the reader named without a call (handed to a thread)': ('tools/launch.py', '\n\ndef _probe(pool, p):\n    import rad_archive_book as B\n    return pool.submit(B.read_archive, p)\n'),
+        'a dynamic import': ('tools/launch.py', '\n\ndef _probe(p):\n    return __import__("route_engine.xlsx", fromlist=["sheets"]).sheets(p)\n'),
+        'a dynamic access': ('tools/launch.py', '\n\ndef _probe(m, p):\n    return getattr(m, "sheets_of_zip")(p)\n'),
+        'a door used from an unlisted job': ('tools/regen/base.py', '\n\nimport rad_archive\n\n\ndef _probe(a, y, d):\n    return rad_archive.read_archive(a, y, d)\n'),
+        'a door used from an unlisted function of its own file': ('tools/regen/route.py', '\n\ndef _probe(p):\n    from route_engine import import_books as I\n    return I.read_book_bounded(p)\n'),
+        'the parent of the child reads the archive itself': ('tools/rad_archive.py', '\n\ndef _probe(data, cycle):\n    return B.read_archive(data, cycle)\n'),
+        'the engine reads a workbook': ('tools/route_engine/engine.py', '\n\nfrom . import xlsx as _x\n\n\ndef _probe(p):\n    return _x.sheet_names(p)\n'),
+        'the shared module reads in process beside its bounded door': ('tools/route_engine/import_books.py', '\n\ndef _probe(path):\n    return read_book(path)\n'),
+    }
+    red = {}
+    for what, (rel, text) in added.items():
+        v = verdict(with_text(rel, text))
+        red[what] = bool(v['unlisted']) and not v['stale']
+    c.eq(red, {what: True for what in added}, 'a call of a reader added to a source, in any form, is UNLISTED: the case is red (every form is tried on the text of a real file of the launcher, in memory)', what='red')
+    green = {
+        'a read of the compiled books': ('tools/regen/route.py', '\n\ndef _probe(p):\n    from route_engine import import_books as I\n    return I.load(p)\n'),
+        'the held cycles': ('tools/regen/rad.py', '\n\ndef _probe(d):\n    import rad_archive\n    return rad_archive.held_cycles(d)\n'),
+        'the closed codes of the workbook reader': ('tools/regen/route.py', '\n\ndef _probe():\n    from route_engine import xlsx\n    return xlsx.CODES\n'),
+    }
+    c.eq({what: verdict(with_text(rel, text)) for what, (rel, text) in green.items()}, {what: {'unlisted': [], 'stale': []} for what in green},
+         'what is not a reader (the compiled books, the held cycles, the codes of the reader) is not refused: no false alarm', what='green')
+    c.ok(bool(verdict(real, NOPROC_CALLERS | {('tools/launch.py', 'main', 'xlsx.sheets')})['stale']), 'a line of the table that is no longer a call is a fault', 'the table only shrinks: a line that is not found is red too', what='stale')
