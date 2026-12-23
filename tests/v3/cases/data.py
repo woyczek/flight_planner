@@ -10052,7 +10052,8 @@ def l132(c):
     head = c.js("(e => e ? [e.dataset.now, e.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('[data-sheet=pt] [data-sheet-now]'))")
     c.eq([head[0], norm(head[1])] if head else None, ['pick', norm(N('pickEdition'))], 'the head line says what to do now: take the newer edition that is in Downloads', what='head line')
     reg = c.js("document.querySelector('[data-sheet=pt] [data-sheet-source=navpt]')?.dataset.regime")
-    c.eq(reg, 'hand', 'NAV Portugal is a hand-taken source on the sheet (its ISO is taken by hand), whatever the launcher calls its site reading', what='regime')
+    # NAV Portugal is a `package` source since 435a0cb424 (intake fetch + deposit-package: the launcher reads its pages, the ISO taken by hand is the fallback): `regimeOf` gives `package` to every source of that kind (SOG-0746), whatever regime the launcher lists (here `auto`); the head line and the gesture below still say what a SEEN file asks
+    c.eq(reg, 'package', 'NAV Portugal is a package source on the sheet (the launcher reads its pages, its ISO taken by hand is the fallback), whatever the launcher calls its site reading', what='regime')
     c.eq(c.js("[...document.querySelectorAll('[data-sheet=pt] [data-sheet-source=navpt] [data-verb=pickup]')].map(b => b.disabled)"), [False], 'the gesture to take the file is there and live', what='pickup button')
     upd = c.text('[data-sheet=pt] [data-sheet-update]')
     c.ok(norm(_trow('waitsFile', lang, after='    waitsFile:').split('{')[0]) not in norm(upd) and norm(_trow('waitsFile', lang, after='    waitsFile:')) not in norm(upd), upd, 'and « Ce pays attend un fichier : prenez-le d’abord » is not said under it')
