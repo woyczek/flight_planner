@@ -1340,14 +1340,18 @@ function traceAxis(toC, icao, tr, ad) {
  *  de la branche la plus longue (trace_paint.js labelPlaces) ; aucune place : l'étiquette se tait (la fiche dit la cote). Les places prises sont gardées
  *  (S.trkLab) et peintes après tous les traits (paintTraceLabels). */
 export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
+  const shown = mapTraces(icao);
   for (const {
       tr
     }
-    of mapTraces(icao)) {
+    of shown) {
     const sg = tr.sign ? signGlyph(tr.sign, SIGN_PX) : null,
       at = (tr.label || sg) && labelPlaces(ctx, toC, tr, tr.label || ' ', traceAxis(toC, icao, tr, ad));
     if (!at) continue;
-    if (sg) withSign(ctx, toC, tr, at, sg);
+    if (sg) withSign(ctx, toC, tr, at, sg, shown.filter(o => o.tr !== tr).map(o => ({
+      segs: segsOf(toC, o.tr),
+      rings: ringsOf(toC, o.tr)
+    })));
     MapsRender.kit.ask(pl, {
       layer: 'points',
       rank: 'runway',
@@ -1363,41 +1367,92 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
     });
   }
 }
-/** The boxes of a label that carries a sign (the aircraft type, on the left of the text): wider by the sign and a gap, as high as the sign, and each moved away from the
- *  stroke it stands beside by what it grew, so that the air between the stroke and the label stays what labelPlaces gave it. */
+/** The boxes of a label that carries a sign (the aircraft type, on the left of the text), ANCHORED ON ITS OWN TRACK (the ergonomist, 23 Dec 2026: « le signe et son altitude sont
+ *  ancrés sur leur propre trait, à cheval sur une branche de leur circuit, avec leur fond ; jamais flottants à côté ; aucune étiquette à l'intérieur du rectangle d'un autre
+ *  tracé quand une autre branche du sien est libre »): each place labelPlaces gave is moved onto the nearest point of the track, the box wider by the sign and a gap and
+ *  as high as the sign. The places that cover a stroke of another track, or fall inside the closed outline of another track, come after the free ones — and are left
+ *  out when a free one exists. `others`: the tracks of the aerodrome other than this one, { segs: [{ a, b }], rings: [[pts]] } in px. */
 const SIGN_PAD = 3,
   SIGN_GAP = 4;
+const segsOf = (toC, tr) => (tr.segments || []).flatMap(sg => {
+    const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    return q.slice(1).map((b, i) => ({
+      a: q[i],
+      b
+    }));
+  }),
+  ringsOf = (toC, tr) => (tr.segments || []).map(sg => (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon))).filter(q => q.length >
+    3 && q.every(p => p && Number
+      .isFinite(p.x)) && Math.hypot(q[0].x - q[q.length - 1].x, q[0].y - q[q.length - 1].y) < 1);
+/** Does the segment s touch the rectangle b (the parametric clip of Liang and Barsky)? */
+export function segHitsBox(s, b) {
+  let t0 = 0,
+    t1 = 1;
+  const dx = s.b.x - s.a.x,
+    dy = s.b.y - s.a.y;
+  for (const [p, q] of [
+      [-dx, s.a.x - b.x0],
+      [dx, b.x1 - s.a.x],
+      [-dy, s.a.y - b.y0],
+      [dy, b.y1 - s.a.y]
+    ]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+const inRing = (ring, x, y) => {
+  let on = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+    if ((ring[i].y > y) !== (ring[j].y > y) && x < (ring[j].x - ring[i].x) * (y - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x) on = !
+      on;
+  return on;
+};
 
-function withSign(ctx, toC, tr, at, sg) {
-  const pts = (tr.segments || []).flatMap(sg2 => (Array.isArray(sg2) ? sg2 : []).map(p => toC(p.lat, p.lon))).filter(p => p && Number
-    .isFinite(p.x) && Number.isFinite(p.y));
+function withSign(ctx, toC, tr, at, sg, others) {
+  const own = segsOf(toC, tr);
   ctx.save();
   ctx.font = LABEL_FONT;
   const tw = tr.label ? Math.ceil(ctx.measureText(tr.label).width) : 0;
   ctx.restore();
   const w = 2 * SIGN_PAD + sg.w + (tw ? SIGN_GAP + tw : 0),
-    h = Math.max(15, sg.h + 2 * SIGN_PAD);
-  at.boxes = at.boxes.map(b => {
-    const ow = b.x1 - b.x0,
-      oh = b.y1 - b.y0;
-    let near = null;
-    for (const p of pts)
-      if (!near || Math.hypot(p.x - b.cx, p.y - b.cy) < Math.hypot(near.x - b.cx, near.y - b.cy)) near = p;
-    const d = near ? Math.hypot(b.cx - near.x, b.cy - near.y) : 0,
-      nx = d > 0 ? (b.cx - near.x) / d : 0,
-      ny = d > 0 ? (b.cy - near.y) / d : 0,
-      grow = (Math.abs(nx) * w + Math.abs(ny) * h - Math.abs(nx) * ow - Math.abs(ny) * oh) / 2,
-      cx = b.cx + nx * grow,
-      cy = b.cy + ny * grow;
-    return {
-      x0: cx - w / 2,
-      x1: cx + w / 2,
-      y0: cy - h / 2,
-      y1: cy + h / 2,
-      cx,
-      cy
-    };
-  });
+    h = Math.max(15, sg.h + 2 * SIGN_PAD),
+    // the nearest point of the track to the old centre of the place
+    snap = b => {
+      let best = null;
+      for (const s of own) {
+        const vx = s.b.x - s.a.x,
+          vy = s.b.y - s.a.y,
+          l2 = vx * vx + vy * vy,
+          t = l2 ? Math.max(0, Math.min(1, ((b.cx - s.a.x) * vx + (b.cy - s.a.y) * vy) / l2)) : 0,
+          p = {
+            x: s.a.x + vx * t,
+            y: s.a.y + vy * t
+          };
+        if (!best || Math.hypot(p.x - b.cx, p.y - b.cy) < best.d) best = {
+          ...p,
+          d: Math.hypot(p.x - b.cx, p.y - b.cy)
+        };
+      }
+      return best ? {
+        x0: best.x - w / 2,
+        x1: best.x + w / 2,
+        y0: best.y - h / 2,
+        y1: best.y + h / 2,
+        cx: best.x,
+        cy: best.y
+      } : b;
+    },
+    free = b => !others.some(o => o.segs.some(s => segHitsBox(s, b)) || o.rings.some(r => inRing(r, b.cx, b.cy))),
+    boxes = at.boxes.map(snap),
+    ok = boxes.filter(free);
+  at.boxes = ok.length ? ok : boxes;
 }
 /** Peint une étiquette à signe dans sa place : le fond de la carte, le signe à gauche (22 px de haut, droit : jamais tourné avec le tracé), puis le texte, à l'encre du tracé. */
 function paintSigned(ctx, r, text, tr, theme) {

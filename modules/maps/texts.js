@@ -909,7 +909,7 @@ export const TX = {
     itinerary: ['Itinéraire VFR', 'VFR route', 'VFR-Route', 'Itinerario VFR'],
     // les encres, une partie par encre dessinée, jointes en une phrase (la première lettre en capitale)
     inks: {
-      fixed: ['noir : avions', 'black: aeroplanes', 'schwarz: Flugzeuge', 'negro: aviones'],
+      fixed: ['noir : voilure fixe', 'black: fixed wing', 'schwarz: Starrflügler', 'negro: ala fija'],
       rotary: ['vert : hélicoptères', 'green: helicopters', 'grün: Hubschrauber', 'verde: helicópteros'],
       departure: ['violet : départ', 'purple: departure', 'violett: Abflug', 'violeta: salida']
     },
@@ -918,8 +918,14 @@ export const TX = {
     other: ['Gris : tour d’une autre piste', 'Grey: circuit of another runway', 'Grau: Platzrunde einer anderen Piste',
       'Gris: circuito de otra pista'
     ],
-    // {t} : les types présents, « Planeur »
-    types: ['{t} : écrit sur le trait', '{t}: written on the track', '{t}: auf der Strecke geschrieben', '{t}: escrito sobre el trazado'],
+    // le mot sous le signe de chaque type d'aéronef, dans la légende (l'ergonome, 23 déc. 2026)
+    typeNames: {
+      'ac-helicopter': ['hélicoptère', 'helicopter', 'Hubschrauber', 'helicóptero'],
+      'ac-plane': ['avion', 'plane', 'Flugzeug', 'avión'],
+      'ac-glider': ['planeur', 'glider', 'Segelflugzeug', 'planeador'],
+      'ac-tug': ['remorqueur', 'tug', 'Schleppflugzeug', 'remolcador'],
+      'ac-microlight': ['ULM', 'microlight', 'Ultraleichtflugzeug', 'ULM']
+    },
     toCheck: ['À vérifier : lu sur la carte VAC, pas encore relu', 'To be checked: read on the VAC chart, not yet reviewed',
       'Zu prüfen: von der VAC-Karte gelesen, noch nicht geprüft', 'Por verificar: leído en la carta VAC, aún no revisado'
     ],

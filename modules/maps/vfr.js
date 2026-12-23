@@ -942,7 +942,8 @@ function legendRows(g) {
         otherInk: S.theme?.muted || null
       }), tt(TX.lgVfr.other)],
       // the types on the tracks are SIGNS (28 px, l'ergonome et l'utilisateur, 23 déc. 2026), no longer words: the signs present, side by side, no word of ours
-      signs.length && ['types', signs.map(signHtml).join(''), ''],
+      // each sign over its word (the ergonomist, 23 Dec 2026: « un mot par signe »), side by side and wrapping
+      signs.length && ['types', signs.map(k => `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px">${signHtml(k)}<span>${esc(tt(TX.lgVfr.typeNames[k]))}</span></span>`).join(''), ''],
       has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
       has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
     ].filter(Boolean);
@@ -955,7 +956,7 @@ function legendFill(ul, rows) {
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
-  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i aria-hidden="true"${k === 'types' ? ' style="width:auto;height:auto;gap:8px;align-items:center;color:var(--sog-fg)"' : ''}>${s}</i><span>${esc(t)}</span></li>`).join('');
+  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i${k === 'types' ? ' style="width:auto;height:auto;flex-wrap:wrap;gap:6px 16px;align-items:flex-end;color:var(--sog-fg)"' : ' aria-hidden="true"'}>${s}</i><span>${esc(t)}</span></li>`).join('');
   const dpr = window.devicePixelRatio || 1,
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {
