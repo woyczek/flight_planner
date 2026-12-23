@@ -107,8 +107,8 @@ def site_moved(rel, text, full):
     le lot réécrit le TEXTE entier du fichier et remettrait une ancienne valeur par-dessus celle que le verbe vient d'écrire et de confirmer (« confirmé = écrit »). `text` : le texte reçu (None : une suppression,
     non gardée) ; `full` : le fichier actuel. Un texte qui n'est pas un objet JSON n'est pas jugé ici (le lot l'écrit comme avant) ; un fichier absent ou illisible n'a pas de `site`. C'est le garde d'un contrat :
     aucun écran ne doit pouvoir produire un tel lot, ce n'est pas le refus d'un geste."""
-    m = re.fullmatch(r'airline/(?:([^/]+)/)?settings\.json', rel)
-    if not m or text is None or code_fault(m.group(1) or 'default'):
+    m = re.fullmatch(r'airline/(?:([^/]+)/)?settings\.json', rel, re.I)      # sans la casse : sous Windows et macOS `Airline/Settings.json` est le même fichier
+    if not m or text is None or code_fault((m.group(1) or 'default').lower()):
         return False
     new = safe_json.loads(text)[0]
     old = safe_json.read(full, MAX_SETTINGS)[0]
@@ -223,7 +223,7 @@ def write(body, L):
     Corps : { site, author, code } (`author` : le trigramme au nom duquel le fichier est commité, les règles de frame_batch ; `code` : la compagnie que la page envoie ; `default` sans lui ; rien d'autre).
     Le fichier est écrit ET commité par `launch.frame_batch` (`site_ok=True` : il passe SEUL son propre garde du champ `site`), le même chemin que les autres réglages : un fichier écrit sans commit
     resterait « modifié » dans l'arbre de data/ ; si data/ n'est pas un dépôt git, il est écrit sans commit, comme frame_batch. Réponse : { ok, host, head } (l'hôte retenu, sa forme ASCII telle quelle ;
-    head : la tête de l'arbre après le commit, celle de frame_batch) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est
+    head : la tête de l'arbre après le commit, celle de frame_batch ; `warning: 'merge-pending'` seulement quand une fusion attend dans data/ : frame_batch écrit alors SANS commit, l'hôte est confirmé, la page traduit le code) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est
     pas créé, 500 `failed`). Une écriture refusée ne commite rien ni ne confirme rien. L : le module du lanceur
     (DATA, data_file, FRAME_LOCK, _tree_forget, DEFA_LOCK, defa_state, _defa_save, say, FAULTS)."""
     a = safe_json.loads(body.decode('utf-8', 'replace'))[0] if isinstance(body, bytes) and len(body) <= MAX_BODY else None
@@ -247,7 +247,7 @@ def write(body, L):
                         s = L.defa_state()
                         s['confirmed_host'] = {**confirmed(s), company: host}
                         L._defa_save(s)
-                        return {'ok': True, 'host': host, 'head': r['head']}, 200
+                        return {'ok': True, 'host': host, 'head': r['head'], **({'warning': 'merge-pending'} if r.get('warning') else {})}, 200
                     why = f'not written ({st})'
             except OSError:
                 pass

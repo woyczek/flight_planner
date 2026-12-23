@@ -8149,6 +8149,14 @@ def k2674(c):
             seen['absent without site'] = (batch('airline/bb/settings.json', {'name': 'Second'})[1], _company_file(L, 'bb'))
             seen['not json'] = (batch('airline/cc/settings.json', 'not json')[1], Path(L.DATA, 'airline', 'cc', 'settings.json').read_text(encoding='utf-8'))
             seen['elsewhere'] = batch('airline/other.json', {'site': 'https://old.example.org/'})[1]
+            # the same files by another spelling of the path (Windows and macOS: one file): the guard reads the path without the case
+            seen['cases'] = {}
+            for rel, code in (('Airline/Settings.json', 'default'), ('AIRLINE/aa/SETTINGS.JSON', 'aa'), ('airline/AA/settings.json', 'aa')):
+                cur = _company_file(L, code)
+                moved = batch(rel, {**cur, 'site': 'https://old.example.org/'})
+                seen['cases'][rel] = (moved[1], moved[0].get('code'), moved[0].get('path'), _company_file(L, code) == cur)
+            same = os.path.exists(os.path.join(L.DATA, 'AIRLINE', 'aa', 'SETTINGS.JSON'))      # a file system that reads the two spellings as one file (a case-sensitive one would keep two files)
+            seen['same'] = batch('airline/AA/settings.json', {**_company_file(L, 'aa'), 'name': 'Third'})[1] if same else 200
             head, _ = L.frame_tree()      # a valid change AND a change of the `site` in the same batch: refused as a WHOLE, nothing written at all
             whole = L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/notes.json', 'text': '{}'}, {'path': 'airline/settings.json', 'text': json.dumps({**_company_file(L), 'site': 'https://old.example.org/'})}]})
             seen['whole'] = (whole[1], os.path.exists(Path(L.DATA, 'airline', 'aa', 'notes.json')), _company_file(L)['site'], L.frame_tree()[0] == head)
@@ -8159,6 +8167,9 @@ def k2674(c):
         c.eq({k: v for k, v in seen.items() if k.endswith(' other field')}, {'default other field': (200, True, {'name': 'Renamed', 'site': 'https://a.example.org/'}), 'aa other field': (200, True, {'name': 'Renamed', 'site': 'https://z.example.org/'})},
              'the other fields changed with the SAME `site`: the batch passes as before', what='other field')
         c.eq({k: v for k, v in seen.items() if k.endswith(' dropped')}, {'default dropped': (400, True), 'aa dropped': (400, True)}, 'a text that drops the `site` of the file is a change of it: refused', what='dropped')
+        c.eq(seen['cases'], {'Airline/Settings.json': (400, 'invalid', 'Airline/Settings.json', True), 'AIRLINE/aa/SETTINGS.JSON': (400, 'invalid', 'AIRLINE/aa/SETTINGS.JSON', True), 'airline/AA/settings.json': (400, 'invalid', 'airline/AA/settings.json', True)},
+             'a batch that changes the `site` through another spelling of the path (case) is refused like the lower-case one: 400 `invalid`, the path as received, nothing written', what='case of the path')
+        c.eq(seen['same'], 200, 'the same spelling with the `site` identical passes', what='case, same site')
         c.eq(seen['whole'], (400, False, 'https://a.example.org/', True), 'a batch with a valid change AND a change of the `site` is refused as a whole: the valid change is not written either, the head of the data is the same', what='whole')
         c.eq((seen['absent with site'], seen['absent without site'], seen['not json'], seen['elsewhere']), ((400, False), (200, {'name': 'Second'}), (200, 'not json'), 200),
              'a file that does not exist yet cannot get a `site` from the batch (the first setting is the verb\'s), one without `site` is written as before; a text that is not JSON and a file elsewhere are treated as before', what='others')
@@ -8187,6 +8198,13 @@ def k2674(c):
                 got = _company_post(L, '_post_company_site', body)
                 refused[label] = (got[0], got[1].get('ok'), got[1].get('code'))
             seen['refused'] = (refused, g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), _company_file(L, 'aa')['site'], _company_confirmed(L, 'aa'), (n0, n1))
+            merge = Path(L.DATA, '.git', 'MERGE_HEAD')      # a merge waits in data/: frame_batch writes WITHOUT a commit and says so (`warning`), the verb relays it as a short closed code
+            merge.write_text('0' * 40 + '\n', encoding='utf-8')
+            try:
+                got = _company_post(L, '_post_company_site', {'site': 'https://d.example.org', 'code': 'aa', 'author': 'ABC'})
+            finally:
+                merge.unlink()
+            seen['merge'] = (got, g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), _company_file(L, 'aa')['site'], _company_confirmed(L, 'aa'))
         finally:
             _company_restore(L, CS, w)
         c.eq((seen['ok'][0], seen['ok'][1].get('ok'), seen['ok'][1].get('host'), list(seen['ok'][1])), (200, True, 'b.example.org', ['ok', 'host', 'head']), 'the answer of the verb: { ok, host, head }', what='answer')
@@ -8195,6 +8213,8 @@ def k2674(c):
         c.eq(seen['refused'][0], {'no author': (400, False, 'invalid'), 'empty': (400, False, 'invalid'), 'one sign': (400, False, 'invalid'), 'six signs': (400, False, 'invalid'), 'anon': (400, False, 'invalid'), 'free name': (400, False, 'invalid'),
                                   'not text': (400, False, 'invalid'), 'extra key': (400, False, 'invalid'), 'local address': (403, False, 'denied'), 'auto': (403, False, 'denied'), 'no folder': (404, False, 'missing')},
              'an author that is not a trigram (as frame_batch counts it), a key that is not closed, a local address, `auto`, a company without folder: refused', what='refusals')
+        c.eq(seen['merge'], ((200, {'ok': True, 'host': 'd.example.org', 'warning': 'merge-pending'}), str(int(n0) + 1), 'M airline/aa/settings.json', 'https://d.example.org', 'd.example.org'),
+             'a merge waiting in data/: the file is written, NO commit, the host confirmed (the write took place) and the answer carries `warning` as a closed code, only then', what='merge pending')
         c.eq(seen['refused'][1:5], (str(int(n0) + 1), '', 'https://b.example.org', 'b.example.org'), 'a refused write commits nothing, writes nothing, confirms nothing (the commit count, the git tree, the file and the confirmed host are those of the last good write)', what='nothing')
 
 
