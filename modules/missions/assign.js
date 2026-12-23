@@ -58,6 +58,8 @@
 //     &at=<ISO>, la Semaine de Coordination), pour la mission id seulement ; null si l'adresse ne nomme pas cette mission ou ne demande rien.
 //     Tout est non fiable : un champ refusé reste vide ('').
 //   meOf(trigram) → le trigramme de l'auteur validé comme drawers_view.js le fait (bookPath : rogné, trois lettres), '' sinon.
+//   aircraftTakenOn(doc, registration, atMs, missionId) → [{ mission, takeoff }] : les lignes NON annulées d'une AUTRE mission qui ont la
+//     même immatriculation à moins d'OCCUPY_MS (deux heures) de atMs — le conflit d'aéronef, dit sous le champ, jamais bloquant.
 
 import {
   own
@@ -70,7 +72,8 @@ import {
   CALLSIGN,
   TYPE,
   ICAO,
-  REG
+  REG,
+  OCCUPY_MS
 } from './assigned.js'; // le lecteur de « Mes missions affectées » : la ligne construite doit y passer telle quelle ; ses règles de lecture
 import {
   bookPath,
@@ -756,6 +759,30 @@ export function askedOf(query, id) {
     out.time = iso.slice(11, 16);
   }
   return out;
+}
+
+/** Le conflit d'aéronef (voir l'en-tête) : la V2 le contrôlait à l'affectation ; la décision 37 de l'ergonome le met en attente, la
+ *  variante codée est la plus probable — un avertissement sous le champ, comme la ligne d'état du pilote, qui n'empêche pas d'affecter. */
+export function aircraftTakenOn(doc, registration, atMs, missionId) {
+  const reg = String(registration ?? '').trim().toUpperCase(),
+    r = readIndex(doc),
+    out = [];
+  if (!REG.test(reg) || !Number.isFinite(atMs) || !r.ok) return out;
+  try {
+    for (const l of r.lines) {
+      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée' || own(l, 'mission') === missionId) continue;
+      const ac = own(l, 'aircraft'),
+        lr = ac && typeof ac === 'object' ? String(own(ac, 'registration') ?? '').trim().toUpperCase() : '',
+        t = Date.parse(String(own(l, 'takeoff') ?? ''));
+      if (lr === reg && Number.isFinite(t) && Math.abs(t - atMs) < OCCUPY_MS) out.push({
+        mission: cut(own(l, 'mission'), 20),
+        takeoff: new Date(t).toISOString()
+      });
+    }
+  } catch {
+    return [];
+  }
+  return out.slice(0, 5);
 }
 
 /** Aujourd'hui, l'heure ronde suivante, en UTC (les valeurs des champs date et heure ; le procédé de depField, screen_flight.js). */

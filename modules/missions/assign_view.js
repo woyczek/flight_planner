@@ -80,6 +80,11 @@ export const TX = {
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
   lineOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
   // SOG-0826 B1 : la ligne d'état sous le champ Pilote, une par mission du pilote ce jour-là ({t} : « 19:40Z »)
+  // L4 suite : le conflit d'aéronef, sous le champ Aéronef (un avertissement, l'affectation reste possible)
+  aircraftTaken: ['{r} est déjà prévu sur {m} à {t}.', '{r} is already planned on {m} at {t}.',
+    '{r} ist bereits für {m} um {t} vorgesehen.',
+    '{r} ya está previsto en {m} a las {t}.'
+  ],
   taken: ['{p} est déjà affecté à {m} à {t}.', '{p} is already assigned to {m} at {t}.', '{p} ist bereits {m} um {t} zugewiesen.',
     '{p} ya está asignado a {m} a las {t}.'
   ],
@@ -681,13 +686,35 @@ const takenHtml = (w, v) => stateHtml(w, v.pilot, whenOf(v).day, 'data-as-taken'
 /** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
 const ferryTakenHtml = (w, v) => stateHtml(w, v.ferryPilot, ferryDayOf(v), 'data-as-ftaken');
 
+/** La ligne d'état sous le champ Aéronef : la même immatriculation sur une autre mission à moins de deux heures (assign.js
+ *  aircraftTakenOn) ; l'heure dite en UTC, avec son jour quand ce n'est pas celui du champ. */
+function aircraftTakenHtml(w, v) {
+  const {
+    day,
+    at
+  } = whenOf(v),
+    list = Number.isFinite(at) ? A.aircraftTakenOn(w.idx, v.registration, at, w.id) : [],
+    reg = String(v.registration || '').trim().toUpperCase(),
+    z = iso => Math.floor(Date.parse(iso) / DAY) * DAY === day ? fmtZ(iso) : w.tt(TX.onDay, {
+      t: fmtZ(iso),
+      dd: iso.slice(8, 10),
+      mm: iso.slice(5, 7)
+    });
+  return list.length ? `<div class="ms-astaken" data-as-rtaken>${list.map(o => `<p>${esc(w.tt(TX.aircraftTaken, {
+    r: reg,
+    m: o.mission,
+    t: z(o.takeoff)
+  }))}</p>`).join('')}</div>` : '';
+}
+
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
 function updateTaken(w) {
   if (!w.box) return;
   const v = readForm(w.box);
   for (const [attr, html, field] of [
       ['data-as-taken', takenHtml(w, v), 'pilot'],
-      ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot']
+      ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot'],
+      ['data-as-rtaken', aircraftTakenHtml(w, v), 'registration']
     ]) {
     const old = w.box.querySelector(`[${attr}]`);
     if (old) {
@@ -746,7 +773,7 @@ function onInput(e) {
   }
   if (k === 'ferryFrom') w.ad?.onInput(e);
   if (k === 'date' || k === 'time') updateFree(w);
-  if (k === 'pilot' || k === 'date' || k === 'time' || k === 'ferryPilot' || k === 'ferryTime') updateTaken(w);
+  if (k === 'pilot' || k === 'date' || k === 'time' || k === 'ferryPilot' || k === 'ferryTime' || k === 'registration') updateTaken(w);
   if (k === 'pilot') syncPicked(w);
   if (k === 'date' || k === 'time' || k === 'end' || k === 'ferryTime') updateShifts(w);
 }
@@ -798,7 +825,7 @@ function formHtml(w) {
     <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
     ${sb ? standbyHtml(w, v) : ''}
     ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
-    <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>
+    <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>${aircraftTakenHtml(w, v)}
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="ferry"${fy ? ' checked' : ''}> ${esc(tt(TX.ferry))}</label>
     ${fy ? ferryHtml(w, v) : ''}
     </div><datalist id="asPilots">${w.pilots.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>

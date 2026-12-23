@@ -19704,3 +19704,44 @@ def n356(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N357', 'Missions › « Affecter »: the aircraft conflict — the same registration on another mission less than two hours from the take-off is '
+      'said under the field Aéronef, as the pilot\'s state line, and never blocks; another registration, or the line cancelled: nothing',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the V2 checked the aircraft at assignment; decision 37 of the ergonomist (23/12) lists the aircraft conflict as waiting: the most '
+           'probable variant is coded (a warning, OCCUPY_MS = two hours, assign.js aircraftTakenOn), to be decided by the user')
+def n357(c):
+    import datetime
+    import json
+    today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    idx = {'updatedAt': f'{today}T08:00:00.000Z', 'assignments': [
+        {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'ABC', 'callsign': 'TEST21', 'takeoff': f'{today}T19:40:00.000Z',
+         'status': 'affectée', 'role': 'mission', 'aircraft': {'type': 'EC25', 'registration': 'F-TEST'}}]}
+    line = f'{_AS_BOX} [data-as-rtaken]'
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION],
+                         ['missions/affectations.json', json.dumps(idx)]])
+        # the form opened by the address (N356) at 20:00Z today; nothing typed yet: no line
+        c.open(f'missions?open=X-905A&assign=XYZ&at={today}T20:00:00Z', wait=False, app='company', trigram='QRS',
+               docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"!!document.querySelector('{_AS_BOX} [data-as=\"registration\"]')", timeout=20000, what='the form of X-905A')
+        c.settle()
+        c.eq(c.count(line), 0, 'no registration typed: no aircraft line', what='empty')
+        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'f-test')
+        c.until(f"!!document.querySelector('{line}')", timeout=6000, what='the aircraft line')
+        txt = norm(c.text(line))
+        c.ok('F-TEST' in txt and 'X-901A' in txt and '19:40' in txt, txt, 'F-TEST already planned on X-901A at 19:40 (40 min before), said under the field',
+             what='said')
+        c.ok(c.js(f"!document.querySelector('{_AS_BOX} [data-as-go]')?.disabled"), '', '« Affecter » stays possible (a warning, not a refusal)',
+             what='not blocking')
+        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-AUTR')
+        c.until(f"!document.querySelector('{line}')", timeout=6000, what='the line gone for another registration')
+        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-TEST')
+        c.page.fill(f'{_AS_BOX} [data-as="time"]', '22:00')
+        c.until(f"!document.querySelector('{line}')", timeout=6000, what='the line gone at 22:00 (2 h 20 after)')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

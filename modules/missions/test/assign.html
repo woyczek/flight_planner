@@ -1166,6 +1166,52 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       time: ''
     })));
 
+  // ---- L4 suite : le conflit d'aéronef (la V2 le contrôlait ; décision 37 « attend » : la variante la plus probable, un avertissement)
+  const acDoc = {
+      assignments: [{
+        mission: 'X-901A',
+        pilot: 'ABC',
+        takeoff: '2026-12-24T09:00:00.000Z',
+        aircraft: {
+          type: 'EC25',
+          registration: 'F-TEST'
+        },
+        role: 'mission'
+      }, {
+        mission: 'X-902A',
+        pilot: 'DEF',
+        takeoff: '2026-12-24T10:30:00.000Z',
+        status: 'annulée',
+        aircraft: {
+          registration: 'F-TEST'
+        },
+        role: 'mission'
+      }, {
+        mission: 'X-903A',
+        pilot: 'GHI',
+        takeoff: '2026-12-24T12:00:00.000Z',
+        aircraft: {
+          registration: 'F-AUTR'
+        },
+        role: 'mission'
+      }]
+    },
+    acAt = Date.UTC(2026, 11, 24, 10, 0),
+    acOf = (d, r, at, id) => typeof A.aircraftTakenOn === 'function' ? A.aircraftTakenOn(d, r, at, id) : 'absent';
+  ck('aircraftTakenOn : la même immatriculation (« f-test » est F-TEST) sur une autre mission à moins de deux heures ; ni une annulée, ni une autre immatriculation, ni la mission elle-même',
+    J(acOf(acDoc, ' f-test ', acAt, 'X-905A')) === J([{
+      mission: 'X-901A',
+      takeoff: '2026-12-24T09:00:00.000Z'
+    }]) && J(acOf(acDoc, 'F-TEST', acAt, 'X-901A')) === '[]' && J(acOf(acDoc, 'F-TEST', Date.UTC(2026, 11, 24, 11, 0), 'X-905A')) ===
+    '[]' && J(acOf(acDoc, 'F-AUTR', acAt, 'X-905A')) === '[]', acOf(acDoc, ' f-test ', acAt, 'X-905A'));
+  ck('aircraftTakenOn : sans immatriculation lisible, sans heure, ou un fichier illisible : rien, jamais une exception', [
+    [acDoc, '', acAt],
+    [acDoc, '../x', acAt],
+    [acDoc, 'F-TEST', NaN],
+    [null, 'F-TEST', acAt],
+    ['x', 'F-TEST', acAt]
+  ].every(([d, r, at]) => J(acOf(d, r, at, 'X-905A')) === '[]'));
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,
