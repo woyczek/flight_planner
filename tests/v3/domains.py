@@ -662,6 +662,7 @@ RULES = [
     ('frame/aerodb/rad_take.js', ['K2646', 'I26', 'I65'], 'the automatic RAD, AeroDB side: radEnsure and radState, the closed contract {state, reason, status}'),
     ('frame/aerodb/rad_take.js', ['K2826'], 'the off switch of the automatic take reads as not-needed, in one place (ensure and state).'),
     ('frame/aerodb/rad_take.js', ['K2827'], 'every call of the verb rad-take outside a click carries auto: true: the closed table of callers and of generic calls with a verb that is not a literal (Sécurisation).'),
+    ('frame/aerodb/rad_take.js', ['K2828'], 'an older launcher that does not know the verb (400 unknown operation) reads as not-needed, in one helper for the take and the state.'),
     ('frame/aerodb/base_absent.js', ['K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744', 'K2644', 'K2482', 'K2486'], 'the block no base / old base: states, gestures, buttons'),
     ('frame/aerodb/base_absent.js', ['K2642', 'K2511', 'K2510', 'K2486', 'K2482', 'K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),

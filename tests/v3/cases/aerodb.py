@@ -39796,3 +39796,42 @@ def k2827(c):
         c.ok(len(scan(m)) >= 1, name, f'red when: {name}', what=name)
     c.ok('apps/aide/docs_bundle.js' in base and any(p.startswith('apps/') and p.endswith('.html') for p in base), 'ALSO', 'the scan reads apps/, tools/ and docs/ too (the manuals and the pages with inline scripts)', what='also')
     c.ok(scan({**base, 'modules/data/gesture.js': "btn.addEventListener('click', () => job({ set: 'route', verb: 'rad-take' }));"}) == [], 'manual', 'the manual gesture of Données inside a click is allowed (and only there)', what='manual')
+
+
+@case('K2828', "An OLDER launcher that does not know the verb reads as « nothing to do » (the Relais, Features K2601, 23 Dec 2026): it answers 400 `unknown operation route/rad-take` (tools/regen_jobs.py `start`, the wording kept since October; the client gives `{ ok: false, status: 400, route, message }`); `radEnsure` and `radState` bring that exact answer back to `not-needed` in ONE helper, never to `failed`; any other 400 (bad arguments), another verb's unknown operation, a 404 or a 500 stay what they were",
+      'K', tags=('aerodb',), static=True,
+      rule="the Relais, 23 Dec 2026: « un lanceur plus ancien, qui ne connaît pas le verbe rad-take, fait répondre failed à radEnsure, et le pilote lirait « la prise automatique n’a pas abouti » à chaque vol … prends la forme exacte que rend launch.py »")
+def k2828(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'rad_take.js').read_text(encoding='utf-8')
+    # the wording is the launcher's own: read it in the code, never guess it
+    jobs = (ROOT / 'tools' / 'regen_jobs.py').read_text(encoding='utf-8')
+    c.ok("f'unknown operation {key[0]}/{key[1]}'" in jobs, 'wording', 'the launcher answers `unknown operation <set>/<verb>` (400) for a verb that is not in its registry', what='wording')
+    script = ("globalThis.window = {};\n" + src + """
+(async () => {
+  const R = window.AeroDBRadTake, out = {};
+  const mk = answer => ({ info: () => ({}), job: async () => answer });
+  const facts = { dep: 'LFXC', arr: 'LFXD', fl: 350, rules: 'I', date: '2026-12-24' };
+  const old = verb => ({ ok: false, status: 400, route: 'regen/job', message: 'unknown operation route/' + verb });
+  out.ensure = await R.ensure(mk(old('rad-take')), facts);
+  out.state = await R.state(mk(old('rad-state')));
+  out.otherVerb = await R.ensure(mk(old('rad-state')), facts);
+  out.badArgs = await R.ensure(mk({ ok: false, status: 400, route: 'regen/job', message: 'invalid arguments' }), facts);
+  out.notFound = await R.ensure(mk({ ok: false, status: 404, route: 'regen/job', message: 'unknown route' }), facts);
+  out.server = await R.ensure(mk({ ok: false, status: 500, route: 'regen/job', message: 'unknown operation route/rad-take' }), facts);
+  out.stateOther = await R.state(mk({ ok: false, status: 400, route: 'regen/job', message: 'unknown operation route/rad-take' }));
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq((o['ensure'], o['state']), ({'state': 'not-needed'}, {'state': 'not-needed'}), 'an older launcher: not-needed for the take and for the state, never failed', what='older')
+    c.eq((o['otherVerb'], o['badArgs']), ({'state': 'failed'},) * 2, 'another verb\'s unknown operation and bad arguments stay a failure', what='others')
+    c.eq((o['notFound'], o['server'], o['stateOther']), ({'state': 'failed'},) * 3, 'a 404, a 500 and the unknown operation of the OTHER verb stay what they were', what='kept')
