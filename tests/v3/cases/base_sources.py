@@ -6400,3 +6400,45 @@ def k2566(c):
         c.eq([x.get('ok') for x in r] + [os.path.isfile(os.path.join(data, 'local', n)) for n in ('xp_output.json', 'landings_folder.json')], [True, True, True, True], 'a local folder is accepted and kept, as before', what='accepted')
 
 
+@case('K2567', 'Securisation audit of launch.py (23 Dec 2026, no. 15): PUT /__setup/lnmperf-folder refuses, before any test on it, a folder that is a UNC path, takes a \\\\?\\ or \\\\.\\ prefix, is relative, has « .. » or a control character (400, error `absent`, tools/.lnmperf.json untouched, no isdir / stat / open / real path on it: each opens an outgoing SMB session); GET and lnmperf_folder() read a kept folder of that shape as « not set », still without touching it; a local folder is accepted as before',
+      'K', static=True, tags=('launcher',),
+      rule='Securisation 23 Dec 2026: « PUT lnmperf-folder accepte un chemin UNC (authentification SMB sortante) » ; BUGS: the handler asks xplane_net.path_shape, the same function as the X-Plane folder')
+def k2567(c):
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    N = importlib.import_module('nosim_dirs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        state, good = os.path.join(td, 'lnmperf.json'), os.path.join(td, 'Documents', 'Little Navmap Files')
+        os.makedirs(good)
+        old = (L.LNMPERF_STATE, L.DATA, N._on)
+        L.LNMPERF_STATE, L.DATA, N._on = state, os.path.join(td, 'data'), False
+        try:
+            def ask(method, folder=None):
+                me = types.SimpleNamespace(_allowed=lambda: True, _lan=lambda: False, path='/__setup/lnmperf-folder', command=method, _json=lambda d, code=200: (code, d))
+                return L.Setup._lnmperf(me, json.dumps({'folder': folder}).encode('utf-8') if method == 'PUT' else b'')
+            kept = {'folder': good}
+            Path(state).write_text(json.dumps(kept), encoding='utf-8')
+            bad = UNC_FORMS + ['Little Navmap Files', 'Documents\\Little Navmap Files', os.path.join(td, 'a', '..', 'Documents'), good + '\x07']
+            got = {}
+            for form in bad:
+                with _UncTrap() as t:
+                    code, d = ask('PUT', form)
+                got['PUT', form] = (code, d.get('error'), t.calls, json.loads(Path(state).read_text(encoding='utf-8')) == kept)
+            c.eq(got, {('PUT', f): (400, 'absent', [], True) for f in bad}, 'a folder of that shape is refused (400, `absent`), nothing is tested on it, the setting is intact', what='PUT refused')
+            seen = {}
+            for form in bad:
+                Path(state).write_text(json.dumps({'folder': form}), encoding='utf-8')
+                with _UncTrap() as t:
+                    code, d = ask('GET')
+                    seen[form] = (code, d.get('folder'), d.get('exists'), L.lnmperf_folder(), t.calls)
+            c.eq(seen, {f: (200, '', False, '', []) for f in bad}, 'a kept folder of that shape is read as « not set » (GET and lnmperf_folder), without touching it', what='kept setting')
+            Path(state).write_text(json.dumps(kept), encoding='utf-8')
+            other = os.path.join(td, 'Documents')
+            code, d = ask('PUT', other)
+            c.eq((code, d.get('ok'), json.loads(Path(state).read_text(encoding='utf-8'))), (200, True, {'folder': other}), 'a local folder is accepted and kept, as before', what='PUT accepted')
+        finally:
+            L.LNMPERF_STATE, L.DATA, N._on = old
+
+

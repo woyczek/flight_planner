@@ -772,7 +772,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if u.path == '/__setup/lnmperf-folder':
             if self.command == 'GET':
                 f = _read_json(nosim_dirs.state(LNMPERF_STATE)).get('folder') or ''
-                f = f if nosim_dirs.allowed(f) else ''      # lanceur d'essai : le dossier réglé sur le poste n'est pas dit ni lu
+                f = f if f and not xplane_net.path_shape(f) and nosim_dirs.allowed(f) else ''      # lanceur d'essai : le dossier réglé sur le poste n'est pas dit ni lu ; un réglage de forme UNC n'est pas testé
                 return self._json({'folder': _clean(f) if self._lan() else f, 'exists': bool(f) and os.path.isdir(f), 'suggestions': [] if self._lan() else lnmperf_suggestions()})      # un appareil appairé ne lit jamais un chemin du poste (compte Windows) : dossier nettoyé, aucune suggestion
             if self.command != 'PUT':
                 return self._json({'error': 'méthode refusée'}, 405)
@@ -781,7 +781,10 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             except (ValueError, AttributeError):
                 return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
             if folder:
-                folder = os.path.abspath(os.path.expanduser(folder))
+                folder = os.path.expanduser(folder)
+                if xplane_net.path_shape(folder):      # la forme d'abord, AVANT tout test sur le disque (allowed, isdir) : un chemin UNC ou à préfixe de périphérique ouvrirait une session SMB sortante
+                    return self._json({'ok': False, 'error': 'absent', 'message': 'Dossier absent.'}, 400)
+                folder = os.path.abspath(folder)
             if not nosim_dirs.allowed(folder):      # lanceur d'essai : le réglage du poste (tools/.lnmperf.json) ne s'écrit ni ne s'efface, sauf un dossier SOUS le faux profil
                 return self._json({'ok': False, 'error': 'nosim', 'message': 'Lanceur d’essai : seul un dossier du faux profil (--profile) se règle.'}, 403)
             if folder:
@@ -2644,7 +2647,7 @@ LNMPERF_NAME = re.compile(r'^(?!\.)[^\\/:*?"<>|\x00-\x1f]{1,120}\.lnmperf$', re.
 def lnmperf_folder():
     """Dossier des fiches Little Navmap réglé sur ce poste, '' s'il ne l'est pas ou n'existe plus."""
     f = _read_json(nosim_dirs.state(LNMPERF_STATE)).get('folder') or ''
-    return f if f and nosim_dirs.allowed(f) and os.path.isdir(f) else ''
+    return f if f and not xplane_net.path_shape(f) and nosim_dirs.allowed(f) and os.path.isdir(f) else ''
 
 
 def lnmperf_suggestions():
