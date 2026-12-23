@@ -13,6 +13,10 @@ soient dans une partie, font refuser le classeur.
 Un refus est une XlsxError à `code` FERMÉ (CODES) et à phrase FIXE (MESSAGES) : jamais un nom de partie, jamais un texte de cellule ; toute autre erreur de lecture (zip abîmé, XML mal formé, indice
 hors liste, nombre illisible…) devient XlsxError('invalid') : aucune autre exception ne sort de `sheets`.
 
+Le fichier s'ouvre par zip_guard.open_zip, comme tout zip qu'on n'a pas écrit (règle du relais, 23/12/2026 : tout fichier tiers est une entrée non fiable) : zipfile construit l'annuaire
+central entier dès l'ouverture, avant tout budget d'ici. Le nombre d'entrées est donc lu d'abord dans l'enregistrement de fin du zip (zip_guard.directory), et un classeur de plus de
+MAX_MEMBERS entrées est refusé (too-large) sans que l'annuaire soit construit ; au-delà, les plafonds de zip_guard s'appliquent aussi.
+
 Les budgets (des classeurs réels d'EUROCONTROL, attendus par import_books) : le RAD tient en quelques dizaines de milliers de lignes de ses annexes sur ~17 colonnes (quelques centaines de milliers
 de cellules, quelques millions de signes, quelques dizaines de Mo de XML) ; les points FRA, quelques milliers de lignes sur 15 colonnes. Chaque budget laisse une marge de 5 à 10 fois.
 
@@ -26,6 +30,8 @@ import zipfile
 import zlib
 import xml.etree.ElementTree as ET
 
+import zip_guard      # tools/ : sur le chemin de chaque appelant (book_child, import_books, regen/route)
+
 MAX_BYTES = 64 * 1024 * 1024        # taille d'un classeur
 MAX_XML = 160 * 1024 * 1024         # octets XML décompressés, TOUTES les parties lues du classeur
 MAX_CELLS = 3_000_000               # cellules rendues, TOUTES les feuilles, complétion à la largeur de la feuille comprise
@@ -34,6 +40,7 @@ MAX_SHARED = 1_000_000              # chaînes partagées
 MAX_ROWS = 200_000                  # lignes d'une feuille
 MAX_COLS = 200                      # largeur d'une feuille (une cellule au-delà est ignorée)
 MAX_SHEETS = 40
+MAX_MEMBERS = 4_096                 # entrées du zip (un classeur réel en a quelques dizaines : ses feuilles, leurs relations, styles, thème) ; lu avant l'annuaire
 MAX_HELD = 10_000                   # éléments XML tenus en mémoire depuis le dernier libéré (une ligne a au plus ~200 cellules, une chaîne partagée quelques dizaines de passages)
 MAX_DEPTH = 64                      # imbrication des éléments XML (SpreadsheetML en a moins de 10)
 MAX_TREE = 20_000                   # éléments d'une petite partie lue en arbre (classeur, relations, styles : quelques centaines dans un classeur réel ; l'arbre entier est tenu)
@@ -323,11 +330,14 @@ def _guarded(read):
 
 
 def _opened(path, read):
-    """`read(zf)` sur le classeur `path`, ouvert ici (taille du fichier bornée d'abord)."""
+    """`read(zf)` sur le classeur `path`, ouvert ici : la taille du fichier, puis le nombre d'entrées lu dans l'enregistrement de fin (sans annuaire), puis zip_guard.open_zip."""
     def run():
         if os.path.getsize(path) > MAX_BYTES:
             raise XlsxError('too-large')
-        with zipfile.ZipFile(path) as zf:
+        members = zip_guard.directory(path)
+        if members and members[0] > MAX_MEMBERS:
+            raise XlsxError('too-large')
+        with zip_guard.open_zip(path) as zf:
             return read(zf)
     return _guarded(run)
 

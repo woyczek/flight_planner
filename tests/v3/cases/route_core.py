@@ -1702,3 +1702,65 @@ def k2617(c):
                'not a zip': 'invalid', 'through': (1, True), 'streamed': (1, 1, True)},
          'the open-zip entry gives the rows of sheets() (all the sheets, or those asked for), refuses a bomb and a DOCTYPE with the same codes, says invalid for '
          'what is not an open zip; sheets() reads through it; the one `.read(` of the module is the bounded read of _chunks, on zf.open', what='one reader')
+
+
+@case('K2687', 'Route engine, the workbook reader opens the file through zip_guard.open_zip, as every zip we did not write: sheets() and sheet_names() call it '
+      'once and build no zipfile.ZipFile of their own; the number of entries is read first in the end record of the zip, and a workbook of more than '
+      'MAX_MEMBERS entries is refused too-large WITHOUT open_zip being called (the central directory is never built); one of exactly MAX_MEMBERS entries is '
+      'read; a refusal of zip_guard itself comes out as a closed code', 'K', static=True, tags=('route-core',),
+      rule='Relay, 23 Dec 2026, the ergonomist said yes: every third-party file is an untrusted input; the workbook given by the user opens through '
+      'zip_guard.open_zip (Sécurisation)')
+def k2687(c):
+    import inspect
+    import tempfile
+    import zipfile
+    _engine()
+    from route_engine import xlsx
+    import zip_guard
+    limit = getattr(xlsx, 'MAX_MEMBERS', 4_096)
+    real, calls, got = zip_guard.open_zip, [], {}
+
+    def spy(path):
+        calls.append(os.path.basename(path))
+        return real(path)
+
+    def padded(path, n):
+        """The plain workbook of K2614 with tiny parts added until the zip holds `n` entries."""
+        _xlsx_raw(path, [('A', _K2614_A), ('B', _K2614_B)], shared=_K2614_SHARED, extra={'xl/styles.xml': _K2614_STYLES})
+        with zipfile.ZipFile(path, 'a') as z:
+            for i in range(n - len(z.namelist())):
+                z.writestr(f'customXml/item{i}.xml', b'')
+        return path
+
+    def outcome(read):
+        try:
+            return ('read', read())
+        except xlsx.XlsxError as e:
+            return ('refused', e.code)
+        except Exception as e:  # noqa: BLE001 — the case says which exception escaped
+            return ('raised', type(e).__name__)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        plain = _xlsx_raw(os.path.join(td, 'plain.xlsx'), [('A', _K2614_A), ('B', _K2614_B)], shared=_K2614_SHARED, extra={'xl/styles.xml': _K2614_STYLES})
+        full = padded(os.path.join(td, 'full.xlsx'), limit)
+        over = padded(os.path.join(td, 'over.xlsx'), limit + 1)
+        zip_guard.open_zip = spy
+        try:
+            got['plain'] = (outcome(lambda: xlsx.sheets(plain)) == ('read', _K2614_OLD), outcome(lambda: xlsx.sheet_names(plain)), calls[:])
+            del calls[:]
+            got['exactly the limit'] = (outcome(lambda: xlsx.sheets(full)) == ('read', _K2614_OLD), calls[:])
+            del calls[:]
+            got['over the limit'] = (outcome(lambda: xlsx.sheets(over)), outcome(lambda: xlsx.sheet_names(over)), calls[:])
+            del calls[:]
+            ceiling = zip_guard.MAX_MEMBERS
+            zip_guard.MAX_MEMBERS = 3          # the guard's own ceiling, lowered for this read only: its refusal must come out closed
+            try:
+                got['guard refuses'] = (outcome(lambda: xlsx.sheets(plain)), calls[:])
+            finally:
+                zip_guard.MAX_MEMBERS = ceiling
+        finally:
+            zip_guard.open_zip = real
+    got['no ZipFile of its own'] = 'zipfile.ZipFile(' in inspect.getsource(xlsx._opened)
+    c.eq(got, {'plain': (True, ('read', ['A', 'B']), ['plain.xlsx', 'plain.xlsx']), 'exactly the limit': (True, ['full.xlsx']),
+               'over the limit': (('refused', 'too-large'), ('refused', 'too-large'), []), 'guard refuses': (('refused', 'invalid'), ['plain.xlsx']),
+               'no ZipFile of its own': False},
+         'the workbook opens through zip_guard.open_zip; too many entries are refused from the end record, before the directory is built', what='zip guard')
