@@ -2,8 +2,8 @@
 
 This folder wraps the V3 Pilot application (`frame/index.html`) in a native window for Windows, Linux and macOS with
 [Tauri 2](https://tauri.app/). The web code is **not** duplicated: `stage_web.py` builds the site as GitHub Pages serves
-it and keeps only the scope of a shell (the frame, the modules, the icon, the documents the help reads, the licences),
-filtered by the delivery white list of `tools/publish_dist.py`;
+it and keeps only the scope of a shell (the web side of the suite: no tool, no launcher), filtered by the delivery
+white list of `tools/publish_dist.py`;
 Tauri embeds that folder in the executable. No data, no launcher, and no native access for the page (no command, no
 plugin, no capability). How the farm builds it, and what is not covered (signing, stores, delivery):
 `docs/technique/BUILD_FARM.md`.
@@ -12,7 +12,7 @@ Nothing generated is versioned: `web/`, `web.manifest.txt`, `node_modules/`, `sr
 
 | File | Role |
 | --- | --- |
-| `stage_web.py` | The scope of every shell (desktop and mobile), the manifest, and the checks that fail on a forbidden path |
+| `stage_web.py` | The scope of every shell (desktop and mobile), the sparse-checkout list of a runner, the manifest, and the checks that fail on a forbidden path |
 | `package.json`, `package-lock.json` | The Tauri CLI, pinned and locked |
 | `src-tauri/tauri.conf.json` | Name, identifier `org.sogvirtual.flightplanner`, the window, `frontendDist: ../web`, bundle targets |
 | `src-tauri/Cargo.toml`, `Cargo.lock` | The shell's crate (`tauri` only), locked |
