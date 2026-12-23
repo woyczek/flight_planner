@@ -36685,3 +36685,34 @@ def k2438(c):
     c.eq(r['lastFailNoCause'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a failure whose cause the launcher does not give: the sentence as before, never a guessed cause', what='no cause')
     c.ok('pas encore construite' in r['lastOk'] and 'n’a pas abouti' not in r['lastOk'], r['lastOk'], 'the last job succeeded: nothing said about it')
     c.ok('pas encore construite' in r['down'], r['down'], 'the launcher does not answer: the block stays as it was')
+
+
+@case('K2439', "The block of the base uses the launcher of AERODB, never the one of the screen that draws it (Features, 23 Dec 2026: the Map declares no route of the launcher, so its launcher refuses `regen/job` (403 « route not declared »): the block could neither follow the build nor stop it nor start it from the Map): `AeroDB.baseAbsent` hands to the block the launcher that aerodb already uses (`regen/verbs`, `regen/job`, `regen/job/cancel`: the routes aerodb declares), and `paint` takes it over the launcher that the caller gives; no module has a new route; with a caller whose every call is refused, the block still says « en construction… » for a job that runs, « Arrêter » cancels it, and the update gesture starts it",
+      'K', tags=('aerodb',), phone=False,
+      rule='Features, the relay, 23 Dec 2026 (way a: « sans élargir aucun module » ; the permanent rule: no session widens the launcher access of a module)')
+def k2439(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/[ \\t\\r\\n]+/g, ' ').trim()).join(' ');
+      const refuse = { ok: false, status: 403, refused: true, message: 'route not declared' };
+      // the launcher of a screen that declares no route (the Map): every call refused
+      const caller = { info: () => ({ host: 'TEST' }), call: async () => refuse, job: async () => refuse, request: undefined };
+      const posts = [], jobs = [];
+      let view = { id: 'j1', state: 'running', set: 'base', verb: 'update', args: { zones: ['fr'] }, done: 0, total: 1, unit: 'zones', started: 1 };
+      const s = scene({}); await s.db.baseAbsent();
+      const ask = s.launcher.request, run = s.launcher.job;
+      s.launcher.request = async (route, o) => route === 'regen/job' ? { body: view } : route === 'regen/job/cancel' ? (posts.push(o?.json), { body: { ok: true } }) : ask(route, o);
+      s.launcher.job = async (route, body, o) => { if (body.verb === 'hosts') return run(route, body, o); jobs.push(body); return { state: 'done', result: { ok: true } }; };
+      const a = await s.db.baseAbsent({ home: 'LFXC' }), box = document.createElement('div'); document.body.append(box);
+      window.AeroDBBaseAbsent.W.pollMs = 25; window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: caller }); await wait(60);
+      const out = { building: txt(box), hasLauncher: typeof a.launcher };
+      box.querySelector('[data-stop]').click(); await wait(40); out.cancel = JSON.stringify(posts);
+      // no job running: the update gesture goes by the launcher of aerodb too
+      view = null; const b = document.createElement('div'); document.body.append(b);
+      window.AeroDBBaseAbsent.paint(b, await s.db.baseAbsent({ home: 'LFXC' }), { tt, esc, api: s.db, launcher: caller }); await wait(60);
+      b.querySelector('[data-update]').click(); await wait(60); out.update = JSON.stringify(jobs.filter(j => j.verb === 'update').map(j => [j.verb, j.args]));
+      return out;
+    }""")
+    c.eq(r['building'], 'Base aéronautique en construction… Arrêter', 'the launcher of the screen refuses everything: the block follows the job by the launcher of aerodb', what='building')
+    c.eq(r['cancel'], '[{"id":"j1"}]', '« Arrêter » cancels that job by the launcher of aerodb', what='cancel')
+    c.eq(r['update'], '[["update",{"zones":["fr"],"fetch":true,"ead":false}]]', 'the update gesture starts the job by the launcher of aerodb', what='update')

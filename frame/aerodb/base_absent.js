@@ -441,7 +441,11 @@
   // Le bloc du RAD « à la main » ne se montre qu'au niveau Complet (l'ergonome, 22 déc. 2026) : sous ce niveau (Données fermé) il se tait ; un fichier de niveau illisible ne ferme rien
   window.AeroDBBaseAbsent = async (...args) => {
     const a = await answer(...args);
-    if (a && typeof a === 'object') a.radShown = !(await dataClosed(args[3]));
+    if (a && typeof a === 'object') a.radShown = !(await dataClosed(args[3])), Object.defineProperty(a, 'launcher', {
+      value: args[1],
+      enumerable: false,
+      writable: true
+    }); // le lanceur d'AERODB (celui de `reference.add` : regen/verbs, regen/job, regen/job/cancel, déclarés par aerodb) : le bloc s'en sert, jamais de celui de l'écran qui l'héberge (la Carte ne déclare aucune route : 403)
     if (a && lastFail && ['absent', 'stale'].includes(a.state) && a.canUpdate) a.label = W.retry, a.text = failText({
       ...lastFail,
       held: a.state === 'stale'
@@ -459,7 +463,9 @@
     launcher
   }) => {
     if (!a || typeof a !== 'object')
-      return; // une réponse absente (l'état qui n'a pas encore répondu, un appelant qui n'a rien reçu) : rien à dessiner, jamais une exception chez le pilote
+      return;
+    launcher = a.launcher ||
+      launcher; // une réponse absente (l'état qui n'a pas encore répondu, un appelant qui n'a rien reçu) : rien à dessiner, jamais une exception chez le pilote
     const sitesLine = s => {
         const hosts = s.hosts,
           sl = hosts.length > 3 ? W.nSites(hosts.length) : [0, 1, 2, 3].map(() => hosts.join(', ')),
