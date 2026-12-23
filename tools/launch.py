@@ -64,7 +64,7 @@ def _clean(text):
 
 
 # ALPHA 7 (l'ergonome, 22 déc. 2026) : aucune chaîne d'exception ne sort du lanceur vers un écran ni vers une réponse /__setup/ : un CODE d'une liste fermée et une phrase constante ; le détail (nettoyé) va à la console du lanceur
-FAULTS = {'denied': 'Access was refused.', 'missing': 'A file or a folder is missing.', 'network': 'The site did not answer.', 'invalid': 'The request is not valid.', 'failed': 'The operation failed.'}
+FAULTS = {'denied': 'Access was refused.', 'missing': 'A file or a folder is missing.', 'network': 'The site did not answer.', 'invalid': 'The request is not valid.', 'failed': 'The operation failed.', 'reserved': 'This identifier is reserved.'}
 
 
 def fault_code(e):
@@ -1430,6 +1430,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             return self._json({'ok': False, 'message': 'JSON invalide'}, 400)
         a = a if isinstance(a, dict) else {}
+        if not path.endswith('/revoke') and device_access.reserved(a.get('trigram')): return self._json({'ok': False, 'code': 'reserved', 'message': FAULTS['reserved']}, 400)      # ANON : jamais appairé ni nommé (révoquer une ligne ANON reste permis)
         if path.endswith('/revoke'):
             ch = str(a.get('channel') or '')
             if ch and ch not in device_access.CHANNELS:
@@ -1439,11 +1440,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'ok': True, 'removed': n})
         if path.endswith('/name'):
             if not device_access.name(str(a.get('id') or ''), a.get('trigram')):
-                return self._json({'ok': False, 'message': 'trigramme attendu, appareil sans trigramme'}, 400)
+                return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)      # trigramme hors forme ou ANON, ou appareil déjà nommé : le code fermé, l'écran a les mots
             return self._json({'ok': True})
         code = device_access.new_code(a.get('trigram'))
         if not code:
-            return self._json({'ok': False, 'message': 'trigramme attendu (2 à 5 lettres ou chiffres)'}, 400)
+            return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)      # trigramme hors forme ou ANON
         return self._json({'ok': True, 'code': code, 'trigram': str(a.get('trigram')).upper(), 'expires_in': device_access.CODE_TTL})
 
     @route('GET', '/__setup/gitlab/tokens', public='poste')
@@ -1717,7 +1718,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if self._relay() and getattr(self, 'relay_device', None) and isinstance(a, dict):
             a['author'] = self.relay_device['trigram']  # relais : l'auteur du jeton de l'appareil
         author = str(a.get('author') or '').upper()
-        if not re.fullmatch(r'[A-Z0-9]{2,5}', author) or author == 'ANON': return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)      # un passage a un auteur, comme un lot (frame_batch)
+        if not re.fullmatch(r'[A-Z0-9]{2,5}', author) or author == device_access.ANON: return self._json({'ok': False, 'code': 'invalid', 'message': FAULTS['invalid']}, 400)      # un passage a un auteur, comme un lot (frame_batch)
         with SYNC_LOCK.by(jobs_view.who(a, self._lan() or self._relay())):      # SOG-0916 : la liste des travaux dit qui tient et qui attend (trigramme, écran, « appareil appairé »)
             # pont du registre avant (le registre rejoué part dans ce passage) et après (comptes rendus reçus : le
             # registre rejoué partira au passage suivant)
@@ -3510,7 +3511,7 @@ def frame_batch(a, site_ok=False):
     if len(changes) > BATCH_MAX:
         return {'ok': False, 'message': f'lot trop grand : {len(changes)} changements ({BATCH_MAX} au plus)'}, 400
     # un lot a un auteur : sans trigramme, l'appli garde ses écritures sur l'appareil (frame/SPEC.md § 2)
-    if not re.fullmatch(r'[A-Z0-9]{2,5}', author) or author == 'ANON':
+    if not re.fullmatch(r'[A-Z0-9]{2,5}', author) or author == device_access.ANON:
         return {'ok': False, 'message': 'trigramme de l’auteur manquant : rien n’est écrit sans lui'}, 400
     with FRAME_LOCK:
         _tree_forget()

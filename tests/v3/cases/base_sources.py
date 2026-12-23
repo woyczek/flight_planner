@@ -6828,23 +6828,23 @@ def k2800(c):
             D.OLD = {ch: os.path.join(td, ch + '.old.json') for ch in D.CHANNELS}      # the old files of the launcher are never read nor removed
             D._devices.update(mtime=None, list=[])
             D.state = {'codes': {}, 'fails': {}, 'wrong': {ch: [] for ch in D.CHANNELS}, 'closed': {ch: False for ch in D.CHANNELS}}
-            for tri in ('abc', 'A1', 'Z9Z9Z', 'ANON'):      # what the pairing accepts: 2 to 5 letters or digits, put in capitals
+            for tri in ('abc', 'A1', 'Z9Z9Z'):      # what the pairing accepts: 2 to 5 letters or digits, put in capitals (not ANON: K2836)
                 code = D.new_code(tri, ('relay',))
                 res = D.attempt('192.168.1.5', code, 'Invented phone', 'relay')
                 made[tri] = res[0] + ' ' + res[2]
                 del ran[:]
                 st = _caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'SPOOF', 'gesture': True}).encode(), relay=True, cookie=res[1])
                 signed[tri] = (st[0], list(ran))
-            refused = {tri: D.new_code(tri, ('relay',)) for tri in ('', 'A', 'ABCDEF', 'A B', '+++', '\u0661\u0662')}      # what it refuses: nothing, one letter, six, a space, a sign, Arabic-Indic digits
+            refused = {tri: D.new_code(tri, ('relay',)) for tri in ('', 'A', 'ABCDEF', 'A B', '+++', '\u0661\u0662', 'ANON')}      # what it refuses: nothing, one letter, six, a space, a sign, Arabic-Indic digits, ANON (K2836)
             D._save([{'id': 'x', 'hash': 'h', 'channel': 'relay', 'trigram': 'abcdef', 'label': '', 'at': D._iso(), 'last': '', 'expires': D._iso(time.time() + 3600)}])
             D._devices.update(mtime=None, list=[])
             hand = D.devices()      # a line written by hand with a trigram out of the form is dropped at the reading: such a device is never paired
     finally:
         D.FILE, D.state, L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA, D.OLD = kept[0], kept[2], kept[3], kept[4], kept[5], kept[6], kept[7]
         D._devices.update(kept[1])
-    c.eq(made, {'abc': 'ok ABC', 'A1': 'ok A1', 'Z9Z9Z': 'ok Z9Z9Z', 'ANON': 'ok ANON'}, 'the real pairing makes a device of each trigram of the form, in capitals', what='paired')
-    c.eq(signed, {'abc': (200, ['ABC']), 'A1': (200, ['A1']), 'Z9Z9Z': (200, ['Z9Z9Z']), 'ANON': (400, [])},
-         'a relayed device signs the synchronisation with its own trigram, never the page\'s: it passes the guard; the one trigram of the form that the guard refuses is ANON (as frame_batch refuses it: a pilot « ANON » writes nothing)', what='relay signs')
+    c.eq(made, {'abc': 'ok ABC', 'A1': 'ok A1', 'Z9Z9Z': 'ok Z9Z9Z'}, 'the real pairing makes a device of each trigram of the form, in capitals (ANON is refused at the pairing: K2836; the sync guard of an ANON line written before is played there)', what='paired')
+    c.eq(signed, {'abc': (200, ['ABC']), 'A1': (200, ['A1']), 'Z9Z9Z': (200, ['Z9Z9Z'])},
+         'a relayed device signs the synchronisation with its own trigram, never the page\'s: it passes the guard (ANON, which the guard refuses as frame_batch does, can no longer be paired: K2836 plays an ANON line written before)', what='relay signs')
     c.eq(refused, {k: None for k in refused}, 'the pairing refuses a trigram out of the form (none, one letter, six, a space, a sign, non-ASCII digits): no such device exists', what='out of form')
     c.eq(hand, [], 'a line of the file of devices with a trigram out of the form is dropped at the reading', what='hand-written line')
 
@@ -9750,3 +9750,91 @@ def k2954(c):
     c.eq(seen['merge'], ((200, {'ok': True, 'host': 'a.example.org', 'warning': 'merge-pending'}), True, 'https://a.example.org/', 'a.example.org'), 'a merge waiting in data/: the file is written WITHOUT a commit, the answer says so, and the host that the pilot typed (the one written) is confirmed', what='merge')
     c.eq(seen['others'], (True, '', RELAY_UNCONF), 'no other path confirms: a batch that changes another field leaves the state as it is, a read of its own accord does not confirm, the relay says `unconfirmed`', what='others')
     c.eq(seen['detector'], (True, False), 'the check of the confirmation sees a confirmation put by another path than the verb (red, simulated in memory), and sees none when nothing happens', what='detector')
+
+
+@case('K2836', 'Pairing refuses the trigram ANON, at BOTH places (BUGS, 23 Dec 2026, from K2800): the code asked for a pilot (POST /__setup/devices) and the trigram put on a device afterwards (POST /__setup/devices/name) answer 400 with the closed code `reserved` (a code of its own, added to FAULTS) and its constant sentence (no free text), in any case (`ANON`, `anon`, `Anon`); every OTHER refusal of these routes (a trigram out of the form, a device unknown or already named) stays 400 `invalid`; revoking a device ANON stays allowed; no code is issued, no device is made, the file of devices is the same byte for byte, the trigram of a device stays what it was; `ABC` still passes at both places; a device ANON that EXISTS already (a line written before) is still read as it is, never removed, and its relayed synchronisation is still refused (K2800)',
+      'K', static=True, tags=('launcher',),
+      rule='K2800 showed that a device named ANON can be paired today but that /__setup/sync refuses it (the pilot ANON writes nothing, as frame_batch): such a device is a pairing that can never work; the fault is refused at the pairing, with the same closed code as any invalid trigram (alpha 7: the launcher gives the code, the screen has the words)')
+def k2836(c):
+    import time
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    D = L.device_access
+    kept = (D.FILE, dict(D._devices), D.state, L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA, D.OLD)
+    ran, got, shape = [], {}, {}
+    want = {'ok': False, 'code': 'reserved', 'message': L.FAULTS['reserved']}      # ANON: a code of its own
+    other = {'ok': False, 'code': 'invalid', 'message': L.FAULTS['invalid']}      # every other refusal stays `invalid`
+
+    def post(path, **body):
+        return _caps_request(L, 'POST', '/__setup/devices' + path, json.dumps(body).encode())
+
+    def file_bytes():
+        return Path(D.FILE).read_bytes() if os.path.exists(D.FILE) else None
+    try:
+        L.data_sync.run = lambda data, author, name='', gesture=False, decision=None, build=False: (ran.append(author) or {'ok': True})
+        L.registry_bridge, L.sync_status_reset = (lambda: None), (lambda: None)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            D.FILE = os.path.join(td, 'devices.json')
+            D.OLD = {ch: os.path.join(td, ch + '.old.json') for ch in D.CHANNELS}      # the old files of the launcher are never read nor removed
+            D._devices.update(mtime=None, list=[])
+            D.state = {'codes': {}, 'fails': {}, 'wrong': {ch: [] for ch in D.CHANNELS}, 'closed': {ch: False for ch in D.CHANNELS}}
+            # 1. asking a code for ANON: refused, no code, no device, no file
+            for tri in ('ANON', 'anon', 'Anon'):
+                st, out = post('', trigram=tri)
+                if (st, out) != (400, want) or D.pending() or file_bytes() is not None:
+                    got['code ' + tri] = (st, out, D.pending(), file_bytes())
+            for tri in ('A', 'ABCDEF', 'A B', '+++', 5, ['ABC'], None, ''):      # a trigram out of the form: `invalid`, never `reserved`
+                st, out = post('', trigram=tri) if tri is not None else post('')
+                if (st, out) != (400, other) or D.pending() or file_bytes() is not None:
+                    got['code form ' + repr(tri)] = (st, out, D.pending(), file_bytes())
+            # 2. the code of a pilot who is not ANON still passes, and pairs a device (the line is written)
+            st, out = post('', trigram='abc')
+            shape['code ABC'] = (st, out.get('ok'), out.get('trigram'), isinstance(out.get('code'), str), sorted(out))
+            res = D.attempt('192.168.1.5', out.get('code') or '', 'Invented phone', 'lan')
+            shape['paired ABC'] = (res[0], res[2], [d['trigram'] for d in D.listing()])
+            after_abc = file_bytes()
+            # 3. a device of the console has no trigram: ANON is refused at the naming, the line and the file stay as they were
+            console = D.console_code()
+            res = D.attempt('192.168.1.6', console, 'Invented tablet', 'lan')
+            tablet = next(d['id'] for d in D.listing() if not d['trigram'])
+            before = file_bytes()
+            for tri in ('ANON', 'anon', 'Anon'):
+                st, out = post('/name', id=tablet, trigram=tri)
+                tris = [d['trigram'] for d in D.listing() if d['id'] == tablet]
+                if (st, out) != (400, want) or tris != [''] or file_bytes() != before:
+                    got['name ' + tri] = (st, out, tris, file_bytes() == before)
+            for tri in ('A', 'ABCDEF', '+++', 5):      # out of the form: `invalid`; a device that does not exist: `invalid` too
+                st, out = post('/name', id=tablet, trigram=tri)
+                if (st, out) != (400, other) or file_bytes() != before:
+                    got['name form ' + repr(tri)] = (st, out, file_bytes() == before)
+            st, out = post('/name', id='nobody', trigram='XYZ')
+            if (st, out) != (400, other) or file_bytes() != before:
+                got['name unknown'] = (st, out, file_bytes() == before)
+            # 4. the same device takes ABC
+            st, out = post('/name', id=tablet, trigram='abc')
+            shape['name ABC'] = (st, out, [d['trigram'] for d in D.listing() if d['id'] == tablet])
+            # 5. a device ANON written BEFORE (by hand: the file of an older launcher) is read as it is and its synchronisation stays refused
+            old = {'id': 'old1', 'hash': D._hash('invented-token'), 'channel': 'relay', 'trigram': 'ANON', 'label': 'Invented old phone',
+                   'at': D._iso(), 'last': '', 'expires': D._iso(time.time() + 3600)}
+            D._save(D.devices() + [old])
+            D._devices.update(mtime=None, list=[])
+            del ran[:]
+            st, out = _caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'SPOOF', 'gesture': True}).encode(), relay=True, cookie='invented-token')
+            shape['old ANON'] = ([d['trigram'] for d in D.listing() if d['id'] == 'old1'], st, (out or {}).get('code'), list(ran))
+            # 6. the functions themselves: None / False, never a code or a device
+            shape['direct'] = (D.new_code('ANON'), D.new_code('anon', ('relay',)), D.name(tablet, 'ANON'), D.name('old1', 'ANON'), [D.reserved(t) for t in ('ANON', 'anon', 'Anon', 'ABC', 'ANONY', '', None)])
+            # 7. revoking is not pairing: the line ANON written before can still be removed by its trigram
+            st, out = post('/revoke', trigram='ANON')
+            shape['revoke'] = (st, out, [d['id'] for d in D.listing() if d['trigram'] == 'ANON'])
+    finally:
+        D.FILE, D.state, L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA, D.OLD = kept[0], kept[2], kept[3], kept[4], kept[5], kept[6], kept[7]
+        D._devices.update(kept[1])
+    c.eq(got, {}, 'ANON, anon and Anon are refused 400 with exactly {ok: false, code: reserved, message: FAULTS[reserved]} at the code asked for a pilot and at the naming; every other refusal (out of the form, unknown device) is 400 {ok: false, code: invalid, message: FAULTS[invalid]}; never a code issued, a device made, a change in the file of devices (byte for byte) nor in the trigram of the device (the entries: the gesture, then status, answer, state)', what='ANON refused')
+    c.eq((want['message'], other['message'], L.FAULTS['reserved'] != L.FAULTS['invalid'], 'reserved' in L.FAULTS), ('This identifier is reserved.', 'The request is not valid.', True, True), 'reserved is a code of the closed list with its own constant English sentence', what='reserved in FAULTS')
+    c.eq(shape['code ABC'], (200, True, 'ABC', True, ['code', 'expires_in', 'ok', 'trigram']), 'ABC still gets its code, in capitals, with the usual answer', what='ABC code')
+    c.eq(shape['paired ABC'], ('ok', 'ABC', ['ABC']), 'the code of ABC pairs a device of ABC', what='ABC paired')
+    c.eq(shape['name ABC'], (200, {'ok': True}, ['ABC']), 'the device of the console takes the trigram ABC', what='ABC named')
+    c.eq(shape['old ANON'], (['ANON'], 400, 'invalid', []), 'a device ANON paired BEFORE is kept as it is (listed, never removed) and the synchronisation of a relayed ANON stays refused 400 invalid: data_sync.run is not called', what='existing ANON')
+    c.eq(shape['direct'], (None, None, False, False, [True, True, True, False, False, False, False]), 'new_code and name refuse ANON themselves (None, False), whatever the route; reserved() is true for ANON in any case, and for nothing else', what='functions')
+    c.eq(shape['revoke'], (200, {'ok': True, 'removed': 1}, []), 'revoking by the trigram ANON is not refused as reserved: the line written before is removed', what='revoke')

@@ -36,6 +36,7 @@ TRIES_PER_IP = 5
 LOCK_S = 60
 TRIES_HOUR = 30  # codes faux en une heure sur un canal, toutes adresses : appairage fermé sur ce canal
 TRIGRAM = re.compile(r'[A-Z0-9]{2,5}')
+ANON = 'ANON'  # le pilote qui n'écrit rien (frame_batch, /__setup/sync) : jamais appairé ni nommé ; une ligne déjà au fichier reste lue
 # routes /__setup/ ouvertes à un appareil appairé : déclarées là où elles sont écrites, dans launch.py (@route(…,
 # public='lan', relay=True) ; table ROUTES) ; tout le reste (clés, clone, reprise, imports, maintenance, ces appareils) :
 # ce poste seulement
@@ -96,7 +97,8 @@ def device_label(ua):
 
 
 def _row(d, channel):
-    """Une ligne valide de la liste, ou None (une ligne du relais a toujours son trigramme : l'auteur de ses écritures)."""
+    """Une ligne valide de la liste, ou None (une ligne du relais a toujours son trigramme : l'auteur de ses écritures). Une ligne ANON
+    écrite avant son refus à l'appairage est lue telle quelle (jamais retirée : un appairage existant ne se perd pas ; /__setup/sync la refuse)."""
     if not isinstance(d, dict) or not isinstance(d.get('hash'), str) or len(d['hash']) != 64:
         return None
     tri = str(d.get('trigram') or '').upper()
@@ -175,11 +177,16 @@ def listing(channel=None):
             if channel in (None, d['channel'])]
 
 
+def reserved(trigram):
+    """Vrai si le trigramme (quelle que soit la casse) est ANON : valide dans sa forme, mais jamais appairé ni nommé."""
+    return str(trigram or '').upper() == ANON
+
+
 def new_code(trigram=None, channels=CHANNELS):
     """Code à 8 chiffres (un usage, 10 minutes) ; rouvre l'appairage fermé. Avec un trigramme (écran « Appareils ») : les deux
-    canaux ; sans (code de console du réseau local) : channels=('lan',). None si le trigramme est invalide."""
+    canaux ; sans (code de console du réseau local) : channels=('lan',). None si le trigramme est invalide ou réservé (ANON)."""
     tri = str(trigram or '').upper()
-    if trigram is not None and not TRIGRAM.fullmatch(tri):
+    if trigram is not None and (not TRIGRAM.fullmatch(tri) or reserved(tri)):
         return None
     if not tri and 'relay' in channels:  # le relais signe les écritures du trigramme de l'appareil : jamais sans
         return None
@@ -303,9 +310,9 @@ def forget(device_id=None, trigram=None, channel=None, every=False):
 
 
 def name(device_id, trigram):
-    """Pose un trigramme sur un appareil appairé par un code de console (sa ligne n'en a pas) ; vrai si c'est fait."""
+    """Pose un trigramme sur un appareil appairé par un code de console (sa ligne n'en a pas) ; vrai si c'est fait (jamais pour ANON)."""
     tri = str(trigram or '').upper()
-    if not TRIGRAM.fullmatch(tri):
+    if not TRIGRAM.fullmatch(tri) or reserved(tri):
         return False
     with _lock:
         lst = devices()
