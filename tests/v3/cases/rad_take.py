@@ -13,6 +13,10 @@ Rules covered
     verified book = zero request): a table of facts gives the expected code, the stand-in records ZERO request for held, VFR, FL190, out of the area, out of the cycles; the arguments are closed.
   * K2625 what the verb answers after the asked archive: read, unchanged, refused (with the HTTP status), failed (network, reader absent, reader refusing, reader raising), only closed codes, no text or path of an exception,
     the bytes received kept whatever the reading says, a second flight asks nothing.
+  * K2627 the policy: `route/rad-take` is in AUTO_OK and BACKGROUND (not a read, not beside), its form is closed, its stop class is clean / taken-stays and jobs_view.FORBIDDEN gained nothing; judged by `regen_auto.claim`, nothing to take
+    answers a closed word and creates NO job (even when the place is busy); a queued entry that has nothing to take any more is dropped.
+  * K2628 a route calculation started during the take runs to its end and the take is not cut; a take posted while `route/levels` holds the place joins the resume queue (no 409, once per demand) and starts when the place is free.
+  * K2629 a cession during the transfer leaves the archive whole and counts ONE request: the take is resumed alone and reads without asking again.
   * K2626 `route/rad-state` is a read (PARALLEL): no request, nothing written, the cycle in force, the books held, the memory of the take; `running` while the take holds the place.
 """
 import datetime
@@ -507,3 +511,173 @@ def k2626(c):
         'bad args': 400, 'running': 'running', 'after': 'unchanged',
     }
     c.eq(seen, want, 'rad-state: nothing known at first, then the 403 of the memory and the verified book, no request, the tree untouched; `running` during the take, then the archive is held (the memory says it answered)', what='state')
+
+
+def _world(td, mod, **kw):
+    """The real Jobs with the verbs of the RAD and two stand-ins of the route verbs (which run BESIDE a background job) and a quick gesture; a clock the case moves."""
+    clk = [0.0]
+    gates = {'compute': threading.Event(), 'levels': threading.Event()}
+
+    def long(name):
+        def run(job, a, ctx):
+            gates[name].wait(15)
+            return {'ok': True, 'name': name}
+        return run
+    ok = lambda a: a if isinstance(a, dict) else None
+    extra = {('route', 'compute'): (long('compute'), ok), ('route', 'levels'): (long('levels'), ok), ('gesture', 'run'): (lambda job, a, ctx: {'ok': True}, ok)}
+    return _jobs(td, mod, extra, clock=lambda: clk[0], **kw), clk, gates
+
+
+def _wait(pred, what, seconds=10):
+    t0 = time.time()
+    while not pred() and time.time() - t0 < seconds:
+        time.sleep(0.01)
+    return pred()
+
+
+@case('K2627', 'RAD, the policy of the job: `route/rad-take` is in AUTO_OK and BACKGROUND (so that a route calculation runs beside it) and neither a read nor a SIDE job; its form is closed; its stop class is clean / taken-stays and jobs_view.FORBIDDEN gained nothing; judged by `regen_auto.claim`, '
+      'nothing to take (a held book, VFR, FL190, out of the area, out of the cycles) answers a CLOSED word and creates NO job, whether the place is free or busy; a gesture-started take still judges itself; a queued entry that has nothing to take any more is dropped, never started',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (3): « juger par regen_auto.claim : rien à faire rend un mot fermé et ne crée aucun travail » ; « classe d\'arrêt clean / taken-stays » ; « jobs_view.FORBIDDEN : rien de nouveau sans l\'avoir lu »')
+def k2627(c):
+    AF = _tools()
+    import regen_jobs as J
+    import regen_policy as P
+    import jobs_view as V
+    cy = _cycles()
+    key = ('route', 'rad-take')
+    form = _flight()
+    c.eq((key in P.AUTO_OK, key in J.BACKGROUND, key in J.PARALLEL, key in J.READ_ONLY, key in J.SIDE), (True, True, False, False, False), 'the take is an automatic background job, not a read and not a job that runs beside', what='tables')
+    c.eq((P.auto_allowed(key, form), P.auto_allowed(key, {**form, 'x': 1}), P.auto_allowed(key, {k: v for k, v in form.items() if k != 'fl'}), P.auto_allowed(key, None)), (True, False, False, False), 'the form is closed', what='form')
+    stop = V.stop_of(key)
+    c.eq((stop['stop'], stop['effect'], stop['cause']), ('clean', 'taken-stays', ''), 'a stop is clean and the archive taken stays', what='stop class')
+    c.eq(sorted(V.FORBIDDEN), [('route', 'import-rad'), ('signalement', 'ajouter'), ('signalement', 'commenter'), ('signalement', 'noter')], 'FORBIDDEN gained nothing', what='forbidden')
+    seen = {}
+    mod = _module(reader=lambda d, s: {'ok': True})
+    with StandIn(AF) as net:
+        net.script = {u: [('ok', ZIP, 'application/zip')] for u in AF.RAD_URLS}
+        for what, flight, books in (('held', form, [cy['cur']]), ('VFR', _flight(rules='V'), []), ('FL190', _flight(fl=190), []), ('area', _flight(dep='KJFK', arr='CYYZ'), []), ('cycles', _flight(date=cy['beyond']), [])):
+            for busy in (False, True):
+                with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                    jobs, clk, gates = _world(td, mod)
+                    if books:
+                        _book(td, *books)
+                    if busy:
+                        jobs.start('route', 'levels', {}, author='TST')
+                    before = (jobs.cur.id if jobs.cur else None, len(jobs.reads), list(jobs.queue), dict(jobs.last))
+                    r = jobs.start(*key, flight, author='TST', page_auto=True)
+                    after = (jobs.cur.id if jobs.cur else None, len(jobs.reads), list(jobs.queue), dict(jobs.last))
+                    seen[(what, busy)] = ({k: r.get(k) for k in ('ok', 'state', 'reason', 'status', 'job')}, before == after, net.count())
+                    gates['levels'].set()
+                    if busy:
+                        jobs.cur.thread.join(5)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # a take started by a gesture (no `auto`) is a job and judges itself
+            jobs, clk, gates = _world(td, mod)
+            _book(td, cy['cur'])
+            r = jobs.start(*key, form, author='TST')
+            jobs.cur.thread.join(5)
+            seen['gesture'] = (bool(r.get('job')), jobs.cur.data['result']['state'], net.count())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # an entry of the queue that has nothing to take any more is dropped
+            jobs, clk, gates = _world(td, mod)
+            jobs.start('route', 'levels', {}, author='TST')
+            queued = jobs.start(*key, form, author='TST', page_auto=True)
+            _book(td, cy['cur'])      # the book lands meanwhile
+            gates['levels'].set()
+            jobs.cur.thread.join(5)
+            clk[0] = 10.0
+            started = jobs.resume_tick()
+            seen['dropped'] = (queued.get('state'), started, jobs.queue, jobs.cur.data['verb'], net.count())
+    nothing = lambda state: ({'ok': True, 'state': state, 'reason': None, 'status': None, 'job': None}, True, 0)
+    want = {(w, b): nothing(st) for w, st in (('held', 'held'), ('VFR', 'not-needed'), ('FL190', 'not-needed'), ('area', 'not-needed'), ('cycles', 'out-of-range')) for b in (False, True)}
+    want['gesture'] = (True, 'held', 0)
+    want['dropped'] = ('queued', None, [], 'levels', 0)
+    c.eq(seen, want, 'nothing to take: a closed word, no job, nothing queued, no request, the place busy or not; a held book started by a gesture says held; a queue entry that became useless is dropped', what='nothing to take')
+
+
+@case('K2628', 'RAD, beside and behind: a route calculation started DURING the take runs beside it, to its end, and the take is not cut (not asked to cede); a take posted while `route/levels` holds the place is not refused 409: it joins the resume queue (once per demand, a repeat adds nothing) '
+      'and starts alone when the place is free; the same demand posted while it runs answers `running`',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (3): « un calcul lancé pendant la prise va à son terme et la prise n\'est pas coupée » ; « une prise postée quand route/levels tient la place démarre quand elle se libère » ; une demande `auto` qui rencontre « occupé » entre dans la file existante, au lieu d\'un 409')
+def k2628(c):
+    AF = _tools()
+    cy = _cycles()
+    key = ('route', 'rad-take')
+    seen = {}
+    mod = _module(reader=lambda d, s: {'ok': True})
+    with StandIn(AF) as net:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            jobs, clk, gates = _world(td, mod)
+            hold = threading.Event()
+            net.script = {AF.RAD_URLS[0]: [('gate', hold, ZIP, 'application/zip')]}
+            r = jobs.start(*key, _flight(), author='TST', page_auto=True)
+            take = jobs.cur
+            _wait(lambda: net.asked, 'the transfer starts')
+            same = jobs.start(*key, _flight(), author='TST', page_auto=True)
+            comp = jobs.start('route', 'compute', {}, author='TST')
+            side = jobs.side
+            seen['beside'] = (bool(r.get('job')), {k: same.get(k) for k in ('ok', 'state', 'job')} == {'ok': True, 'state': 'running', 'job': take.id}, comp.get('ok'), side is not None and side.data['verb'], take.data.get('background'),
+                              take.data['state'], take.yielded, take.cancelled())
+            gates['compute'].set()
+            side.thread.join(5)
+            seen['compute ends'] = (side.data['state'], side.data['result'], take.data['state'], take.yielded, take.cancelled(), jobs.queue)
+            hold.set()
+            take.thread.join(10)
+            seen['take ends'] = (take.data['state'], take.data['result']['state'], _kept(td), net.count())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            jobs, clk, gates = _world(td, mod)
+            net.script = {AF.RAD_URLS[0]: [('ok', ZIP, 'application/zip')]}
+            jobs.start('route', 'levels', {}, author='TST')
+            levels = jobs.cur
+            first = jobs.start(*key, _flight(), author='TST', page_auto=True, why='flight-plan', screen='fuel')
+            again = jobs.start(*key, _flight(), author='TST', page_auto=True)
+            other = jobs.start(*key, _flight(date=cy['next']), author='TST', page_auto=True)
+            seen['queued'] = ([{k: x.get(k) for k in ('ok', 'state', 'status', 'job')} for x in (first, again, other)], [(e['key'], e['args']['date'] == cy['cur'], e['author'], e['why'], e['origin']) for e in jobs.queue][:1], len(jobs.queue), net.count(), levels.data['state'])
+            clk[0] = 2.0
+            early = jobs.resume_tick()
+            gates['levels'].set()
+            levels.thread.join(5)
+            clk[0] = 6.0
+            seen['quiet'] = (early, jobs.resume_tick() is not None)      # nothing while the place is held; after the quiet window of the resume, the first entry starts alone
+            started = jobs.cur
+            started.thread.join(10)
+            seen['resumed'] = (started.data['verb'], started.data['args']['date'] == cy['cur'], started.data['result'].get('state'), net.count(), [e['args']['date'] == cy['next'] for e in jobs.queue])
+    gate_closed = (True, True, True, 'compute', True, 'running', False, False)
+    want = {
+        'beside': gate_closed, 'compute ends': ('done', {'ok': True, 'name': 'compute'}, 'running', False, False, []), 'take ends': ('done', 'read', ZIP, 1),
+        'queued': ([{'ok': True, 'state': 'queued', 'status': None, 'job': None}] * 3, [(('route', 'rad-take'), True, 'TST', 'flight-plan', '')], 2, 0, 'running'),
+        'quiet': (None, True), 'resumed': ('rad-take', True, 'read', 1, [True]),
+    }
+    c.eq(seen, want, 'the calculation beside the take runs to its end and the take is not cut; a take posted behind route/levels is queued (once per demand, not refused), starts when the place is free, and asks ONE request', what='beside and behind')
+
+
+@case('K2629', 'RAD, a cession during the transfer: a gesture of the pilot that comes while the archive is in flight waits for the end of the transfer (the shield), the archive is left WHOLE on the disk and ONE request was made; the take then goes back to the queue (cut before the reading, never a failure) '
+      'and is resumed alone: it reads without asking again (zero more request)',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (3): « un transfert sous job.shield() (une cession ne jette pas les octets en vol) » ; « une cession pendant le transfert laisse l\'archive entière et compte UNE requête »')
+def k2629(c):
+    AF = _tools()
+    key = ('route', 'rad-take')
+    reads = []
+    mod = _module(reader=lambda d, s: reads.append(s) or {'ok': True, 'read': True})
+    seen = {}
+    with StandIn(AF) as net, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        jobs, clk, gates = _world(td, mod, yield_wait_s=1, shield_wait_s=8)
+        hold = threading.Event()
+        net.script = {AF.RAD_URLS[0]: [('gate', hold, ZIP, 'application/zip'), ('ok', ZIP2, 'application/zip')]}
+        jobs.start(*key, _flight(), author='TST', page_auto=True)
+        take = jobs.cur
+        _wait(lambda: net.asked and take.shielded, 'the archive is in flight, under the shield')
+        threading.Timer(0.4, hold.set).start()      # the transfer ends while the gesture waits
+        g = jobs.start('gesture', 'run', {}, author='TST')
+        take.thread.join(10)
+        seen['ceded'] = (g.get('ok'), take.data['state'], take.data.get('yielded'), take.data['result'], _kept(td) == ZIP, net.count(), list(reads), [(e['key'], e['tries']) for e in jobs.queue])
+        jobs.cur.thread.join(5)
+        clk[0] = 20.0
+        again = jobs.resume_tick()
+        jobs.cur.thread.join(10)
+        seen['resumed'] = (bool(again), jobs.cur.data['result']['state'], _kept(td) == ZIP, net.count(), list(reads), jobs.queue)
+    want = {
+        'ceded': (True, 'cancelled', True, {'ok': False, 'reason': 'yielded'}, True, 1, [], [(('route', 'rad-take'), 1)]),
+        'resumed': (True, 'read', True, 0, ['current'], []),
+    }
+    c.eq(seen, want, 'the gesture is accepted once the transfer is over, the archive is whole and ONE request was made, the take is queued once; its resumption reads (the reader answers) and asks nothing', what='cession')

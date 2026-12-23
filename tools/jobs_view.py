@@ -46,6 +46,7 @@ BY_VERB = {
     ('weather', 'world'): ('clean', 'nothing-undone', ''),              # la publication d'avant reste tant que la nouvelle n'est pas entière
     ('route', 'compute'): ('late', 'runs-to-end', ''),                  # le moteur ne reçoit aucun point d'arrêt : il va à son terme, le résultat est jeté, le cache de résultats est déjà écrit
     ('route', 'levels'): ('late', 'stops-between-levels', ''),          # lu entre deux niveaux, jamais pendant un niveau ; les niveaux déjà jugés sont gardés
+    ('route', 'rad-take'): ('clean', 'taken-stays', ''),                # 23 déc. : la prise du RAD : le transfert et l'écriture sont sous bouclier (jamais coupés), l'arrêt est lu avant et après ; l'archive reçue reste, la lecture reprend à la reprise
 }
 FORBIDDEN = {
     ('route', 'import-rad'): 'rad-write',      # l'écriture des deux fichiers, de l'index et du commit n'est pas sous bouclier

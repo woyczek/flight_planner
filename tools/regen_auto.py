@@ -38,8 +38,57 @@ def country_form(a):
             and a == {'zones': z, 'personal': [], 'fetch': True, 'ead': False, 'slices': s})
 
 
+RAD_KEY = ('route', 'rad-take')      # 23 déc. 2026 (décision A-bis) : la prise du RAD d'EUROCONTROL au besoin d'un vol (tools/regen/rad.py) : AUSSI `auto`, mais jugée AVANT le réseau et qui ne refuse jamais : elle rend un mot
+RAD_FORM = {'dep', 'arr', 'fl', 'rules', 'date'}
+
+
+def rad_allowed(a):
+    """Vrai pour la forme des arguments de route/rad-take (déjà contrôlés et normalisés par le verbe) ; les faits du vol sont jugés par le verbe (judge), jamais ici."""
+    return isinstance(a, dict) and set(a) == RAD_FORM
+
+
+def _rad_claim(jobs, a, resume):
+    """route/rad-take `auto` : le jugement des faits du vol (le `judge` du verbe, tel que le verbe enregistré le tient : jamais un nom de module) AVANT « occupé » et avant tout travail. Rien à prendre (un classeur tenu, un vol à vue, sous FL195, hors des États du RAD, hors des cycles) :
+    la réponse FERMÉE { ok: True, state, reason, status } et AUCUN travail ; une reprise de la file qui n'a plus rien à prendre est jetée (refus d'office, jamais relancée). None : l'archive est à prendre."""
+    fn = jobs.registry.get(RAD_KEY)
+    judge = getattr(fn[0], '__globals__', {}).get('judge') if fn else None
+    if judge is None or not rad_allowed(a):
+        return None
+    try:
+        said = judge(a, jobs.ctx.get('data'))
+    except Exception:  # noqa: BLE001  (un jugement qui échoue ne refuse pas : le verbe juge de nouveau et dit son échec)
+        return None
+    if said is None:
+        return None
+    return {'ok': False, 'status': 409, 'reason': 'auto-refused', 'state': said['state'], 'message': 'nothing to take'} if resume else said
+
+
+def claim_early(jobs, key, a, page_auto, resume):
+    """Avant la place : seul route/rad-take est jugé ici (voir _rad_claim) ; tout autre verbe : None."""
+    return _rad_claim(jobs, a, resume) if key == RAD_KEY and (page_auto is True or resume) else None
+
+
+def queue_busy(jobs, key, a, author, why, screen, page_auto, resume):
+    """Sous le verrou de Jobs.start, quand la place est prise : une demande `auto` de route/rad-take n'est pas refusée 409, elle entre dans la file de reprise existante (une entrée par verbe et arguments, RESUME_MAX au plus) et part seule quand la place se libère ;
+    la même demande déjà en cours : { state: running, job }. Une reprise (la file qui rejoue) garde son refus « occupé » : l'entrée reste en tête. None : ce n'est pas pour ce verbe (le refus « occupé » habituel)."""
+    if key != RAD_KEY or resume or page_auto is not True:
+        return None
+    import regen_policy
+    cur = jobs.cur
+    if cur is not None and cur.data['state'] == 'running' and (cur.data['set'], cur.data['verb']) == key and cur.data['args'] == a:
+        return {'ok': True, 'state': 'running', 'reason': None, 'status': None, 'job': cur.id}
+    if not any(e['key'] == key and e['args'] == a for e in jobs.queue):
+        jobs.queue.append({'key': key, 'args': a, 'author': author, 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': why, 'screen': screen})
+        while len(jobs.queue) > regen_policy.RESUME_MAX:
+            jobs._settle(jobs.queue.pop(0)['origin'], queued=False, gaveUp=True)
+        jobs._save()
+    return {'ok': True, 'state': 'queued', 'reason': None, 'status': None}
+
+
 def claim(jobs, key, a, page_auto, resume):
     """Sous le verrou de Jobs.start, juste avant le départ : None (rien à refuser : un autre verbe, ou la lecture est prise et marquée « en cours ») ou la réponse REFUSÉE de la demande `auto`."""
+    if key == RAD_KEY:      # le même jugement, sous le verrou : un classeur arrivé entre-temps ne fait pas partir de travail
+        return claim_early(jobs, key, a, page_auto, resume)
     if not (page_auto is True or resume):
         return None
     import importlib

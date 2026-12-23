@@ -10,7 +10,7 @@ import regen_auto
 # était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
 # la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
-AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build'), ('proc', 'eaip-fetch')}
+AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build'), ('proc', 'eaip-fetch'), ('route', 'rad-take')}
 ARRIVALS_MAX = 800      # SOG-0953 : les terrains d'un vfr/build lancé après l'arrivée de cartes : tous ceux qui sont arrivés, un seul travail et un seul commit (regen/vfr.py ARRIVALS_MAX = MAX_ICAOS)
 AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
 
@@ -28,6 +28,8 @@ def auto_allowed(key, a):
         return isinstance(icaos, list) and 0 < len(icaos) <= ARRIVALS_MAX
     if key == ('proc', 'eaip-fetch'):
         return regen_auto.allowed(a)      # 20 déc. : la forme seule ; les limites (un terrain du SIA, une fois par cycle…) sont jugées par regen_auto.claim, qui REFUSE
+    if key == ('route', 'rad-take'):
+        return regen_auto.rad_allowed(a)      # 23 déc. : la forme seule ; les faits du vol (VFR, niveau, États, cycles, classeur tenu) sont jugés par le verbe, avant le réseau (regen_auto.claim_early)
     if key == ('base', 'charts-build'):
         return a == {}      # SOG-0929 : sans argument (pas la forme { kept: true } d'une carte gardée, qui ne lit aucune carte d'un paquet)
     return False

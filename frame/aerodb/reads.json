@@ -573,7 +573,8 @@
    "reads": [],
    "writes": [],
    "named": [
-    "proc"
+    "proc",
+    "route"
    ]
   },
   "tools/regen_policy.py": {
@@ -583,7 +584,8 @@
    "reads": [],
    "writes": [],
    "named": [
-    "proc"
+    "proc",
+    "route"
    ]
   },
   "tools/regen_jobs.py": {

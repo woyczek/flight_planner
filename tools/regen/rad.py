@@ -11,7 +11,7 @@
   · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait du cycle en vigueur : { ok, cycle, held: [cycles des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
     `state` : running quand `route/rad-take` tient la place, sinon le code de l'emplacement du cycle en vigueur d'après la mémoire de la prise (None : rien demandé ce cycle).
 
-Le lecteur (tools/aero_rad_zip*.py, à AeroDB) n'est PAS importé ici : `reader` est un point d'injection (None tant que rien n'y est branché) ; l'appelant le remplace par une fonction `reader(data, slot) -> { ok: bool, reason?: code }`.
+Le lecteur (tools/aero_rad_zip*.py, à AeroDB) n'est PAS importé ici : `reader` est un point d'injection (None tant que rien n'y est branché) ; l'appelant le remplace par une fonction `reader(data, slot) -> { ok: bool, reason?: code, read?: True }`.
 Python : bibliothèque standard.
 """
 import datetime
@@ -127,7 +127,7 @@ def take(job, a, ctx):
     if not isinstance(res, dict):
         return answer('failed', 'reader', **where)
     if res.get('ok') is True:
-        return answer('read' if got['state'] == 'taken' else 'unchanged', **where)
+        return answer('read' if got['state'] == 'taken' or res.get('read') is True else 'unchanged', **where)      # `read: True` : le lecteur dit qu'il a lu l'archive (une reprise après une cession : les octets étaient déjà là)
     return answer('failed', res.get('reason') if res.get('reason') in REASONS else 'reader', **where)
 
 

@@ -416,7 +416,7 @@ PARALLEL = {('base', 'ead-plan'), ('base', 'hosts'), ('base', 'status'), ('base'
             ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
 CHARTS_KEY = ('base', 'charts-build')      # la lecture des cartes (la voie de fond) : la file la reconnaît par sa clé
-BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que son propre dossier de cartes : ni la base ni les procédures que le calcul lit)
+BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build'), ('route', 'rad-take')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que son propre dossier de cartes : ni la base ni les procédures que le calcul lit)
 OVERPASS_GAP_S = 10.0          # jamais deux requêtes d'Overpass parties à moins de 10 s l'une de l'autre, même cédées et reprises à la chaîne : le plancher de 30 s (MIN_GAP) ne s'applique pas à une reprise, c'est la seule borne de débit
 YIELD_WAIT_S, YIELD_SHIELD_WAIT_S = 8, 20      # l'attente d'une cession (le geste reçoit « occupé » au-delà, comme avant) ; 20 s tant que le travail écrit (bouclier)
 CEDED_KEPT = 32                # les cessions dont la page peut encore demander des nouvelles (view)
@@ -719,6 +719,8 @@ class Jobs:
                 return {'ok': False, 'status': 409, 'reason': held, 'message': f'no job starts now ({held})'}
             return self._start_read(key, fn, a, author, why, screen)
         resumable = bool(page_auto is True or _resume) and auto_allowed(key, a)      # jugé sur les arguments normalisés, après la garde
+        if (said := regen_auto.claim_early(self, key, a, page_auto, _resume)) is not None:      # route/rad-take `auto` : rien à prendre = un mot fermé, aucun travail (jugé avant « occupé »)
+            return said
         if key != ('weather', 'world') and not (auto or resumable):      # un travail lancé sans geste ne fait jamais céder un autre : il reçoit « occupé » (la page le prend pour « pas maintenant »)
             self._yield_auto(key)
         with self.lock:
@@ -729,6 +731,8 @@ class Jobs:
                 if key in SIDE and (self.cur.data.get('set'), self.cur.data.get('verb')) in BACKGROUND and not (self.side and self.side.data['state'] == 'running'):
                     side = True       # à côté de la lecture de fond, jamais à côté d'un autre travail
                 else:
+                    if (queued := regen_auto.queue_busy(self, key, a, author, why, screen, page_auto, _resume)) is not None:      # route/rad-take `auto` : la file de reprise, jamais un 409
+                        return queued
                     return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': self.cur.id, 'running': self._summary(self.cur)}
             free = _gap_free(key, a)      # SOG-0666 : la lecture de l'état (sans réseau) ne compte pas dans l'attente et n'y est pas soumise
             gap, now = None if free else self.min_gap.get(key), time.time()
