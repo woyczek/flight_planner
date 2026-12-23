@@ -5598,3 +5598,50 @@ def k2545(c):
             c.ok(got[p][0] in (403, 404) or got[p][1], (p, got[p][:2]), f'{name}: {p} is not served as a page without its sandbox')
         c.ok(got['/DATA/x.js'][0] in (403, 404), (name, got['/DATA/x.js'][:2]), f'{name}: /DATA/x.js is not served')
     c.eq(seen['in the suite']['/index.html'][:2], (200, False), 'a page of the suite itself is served without the sandbox of data/', what='suite page')
+
+
+@case('K2546', 'Audit of the launcher (BUGS, 23 Dec 2026, remarks of Sécurisation on c1fcfa80d4): with the data folder chosen OUTSIDE the suite, an old `data/` left inside the suite is served in the sandbox too (`/DATA/e.html` falls back on it on Windows), and the NTFS stream `::$DATA` of a page or a script of data/ is refused, never served',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026, on the fix of point 2: « disposition --data hors de la suite : /DATA/x retombe sur ROOT/data/x, servi sans sandbox ; flux de données NTFS /data/x/e.html::$DATA »')
+def k2546(c):
+    import http.client
+    import threading
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    page = '<script>parent.pwned = 1</script>'
+
+    def get(port, path):
+        k = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+        try:
+            k.request('GET', path, headers={'Sec-Fetch-Site': 'same-origin'})
+            r = k.getresponse()
+            body = r.read()
+            return r.status, (r.getheader('Content-Security-Policy') or '').startswith('sandbox'), b'pwned' in body
+        finally:
+            k.close()
+    saved = (L.ROOT, L.DATA, L.Setup.port, L.Setup.purge)
+    with tempfile.TemporaryDirectory() as td:
+        suite, other = Path(td, 'suite'), Path(td, 'other')
+        (suite / 'data' / 'x').mkdir(parents=True)      # the old copy left in the suite
+        (other / 'x').mkdir(parents=True)               # the folder chosen with --data
+        for d in (suite / 'data', other):
+            (d / 'e.html').write_text(page, encoding='utf-8')
+            (d / 'x' / 'e.html').write_text(page, encoding='utf-8')
+            (d / 'x.js').write_text('parent.pwned = 1;\n', encoding='utf-8')
+        L.ROOT, L.DATA, L.Setup.purge = str(suite), str(other), False
+        server = L.Server(('127.0.0.1', 0), lambda *a, **k: L.Setup(*a, directory=L.ROOT, **k))
+        L.Setup.port = server.server_port
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            got = {p: get(server.server_port, p) for p in ('/data/e.html', '/DATA/e.html', '/Data/e.html', '/DATA/x/e.html', '/DATA/x.js',
+                                                         '/data/x/e.html::$DATA', '/data/x/e.html::$data', '/data/x/e.html%3a%3a$DATA', '/data/x.js::$DATA', '/data/x.js%3a%3a%24DATA')}
+        finally:
+            server.shutdown(); server.server_close(); worker.join(timeout=5)
+            L.ROOT, L.DATA, L.Setup.port, L.Setup.purge = saved
+    c.eq(got['/data/e.html'][:2], (200, True), 'the page of the data folder chosen with --data is served in the sandbox', what='plain')
+    for p in ('/DATA/e.html', '/Data/e.html', '/DATA/x/e.html'):
+        c.ok(got[p][0] in (403, 404) or got[p][1], (p, got[p]), f'{p}: the old data/ of the suite is never served as a page without its sandbox')
+    c.ok(got['/DATA/x.js'][0] in (403, 404) or not got['/DATA/x.js'][2], got['/DATA/x.js'], '/DATA/x.js: the old script of the suite is not served')
+    for p in [q for q in got if '::' in q or '%3a' in q]:
+        c.eq((got[p][0], got[p][2]), (404, False), f'{p}: the NTFS stream of a page or a script of data/ is refused by _refused (a path with « : » is « not found »), never served', what=p)

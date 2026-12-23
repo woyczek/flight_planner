@@ -842,8 +842,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         f = self.translate_path(getattr(self, 'path', '') or '')
         if not f.lower().rstrip('. ').endswith(kinds):
             return ''
-        # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/
-        return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)))) else ''
+        # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/ — celui qu'on a choisi (--data) ou celui de la suite (une ancienne copie, où « /DATA/ » retombe sous Windows)
+        return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)), (f, os.path.join(ROOT, 'data')), (os.path.realpath(f), os.path.realpath(os.path.join(ROOT, 'data'))))) else ''
 
     def _data_script(self):
         """Chemin d'un .js du dossier de données, '' sinon."""
