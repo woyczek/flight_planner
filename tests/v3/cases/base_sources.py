@@ -6847,3 +6847,50 @@ def k2800(c):
          'a relayed device signs the synchronisation with its own trigram, never the page\'s: it passes the guard; the one trigram of the form that the guard refuses is ANON (as frame_batch refuses it: a pilot « ANON » writes nothing)', what='relay signs')
     c.eq(refused, {k: None for k in refused}, 'the pairing refuses a trigram out of the form (none, one letter, six, a space, a sign, non-ASCII digits): no such device exists', what='out of form')
     c.eq(hand, [], 'a line of the file of devices with a trigram out of the form is dropped at the reading', what='hand-written line')
+
+
+@case('K2987', 'Données: a zone of a PACKAGE source whose file is SEEN in Downloads (reason `pickup-waiting`) is « attend un fichier » in the three classifications (updatePlan, downloadPlan, balanceOf) — not « un paquet complet à prendre » — as waitKind says; without that reason, or with `source-missing` alone, the zone keeps taking the package (SOG-0370, the ergonomist: « le paquet pris à la main reste regardé EN PREMIER »)',
+      'K', static=True, tags=('data',),
+      rule='SOG-0370 (AeroDB, from the reds of Essais): since 435a0cb424 Portugal is a `package` source, and modules/data/model_status.js tested `PKG.includes(zone) && !z.buildable` before `pickup-waiting`: a package zone whose file is seen in Downloads left « attend un fichier » (« 1 zone a un paquet complet à prendre », « Tout mettre à jour (5) ») while its badge and the state cell of its sheet still said « Un fichier à prendre »: the sheet contradicted itself. The file seen wins over the package in the three functions; only `pickup-waiting` (not the whole HAND list, not `source-missing`); the EAD, buildable and awaitsTick tests stay before.')
+def k2987(c):
+    import shutil
+    node = shutil.which('node')
+    if not node:
+        raise Skip('Node is not here: model_status.js was not run')
+    script = r"""
+const fs = require('fs');
+const zs = fs.readFileSync('modules/data/zone_stale.js', 'utf8');
+const ms = fs.readFileSync('modules/data/model_status.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'\.\/zone_stale\.js';[^\n]*/, '');
+const A = new Function((zs + '\n' + ms).replace(/^export /gm, '') + '\nreturn { updatePlan, downloadPlan, balanceOf, waitKind, setPackageZones, setEadZones, setHandSources };')();
+const z = (reasons, buildable) => ({ state: 'stale', reasons, buildable: !!buildable, reason: reasons[0] || null });
+const seen = { code: 'pickup-waiting', source: 'navpt', zip: 'EAIP ISO (1).zip' }, missing = { code: 'source-missing', source: 'navpt' }, newer = { code: 'source-newer', source: 'navpt' };
+const zones = {
+  pt: z([seen]),                  // package zone, file seen
+  pm: z([missing]),               // package zone, source-missing alone
+  pn: z([newer]),                 // package zone, nothing seen
+  pb: z([seen], true),            // package zone, file seen, buildable
+  gb: z([seen]),                  // not a package zone, file seen
+  ee: z([seen]),                  // EAD zone, file seen: stays EAD
+};
+const status = { zones };
+const ids = Object.keys(zones);
+const where = (plan, id) => Object.keys(plan).filter(k => Array.isArray(plan[k]) && plan[k].some(x => (x && x.zone ? x.zone : x) === id));
+const run = hand => {
+  A.setPackageZones(['pt', 'pm', 'pn', 'pb']); A.setEadZones(['ee']); A.setHandSources(hand);
+  const u = A.updatePlan(status, ids), d = A.downloadPlan(status, ids), b = A.balanceOf(status, ids);
+  const o = {};
+  for (const id of ids) o[id] = [where(u, id).join('+'), where(d, id).join('+'), where(b, id).join('+'), A.waitKind(zones[id])];
+  return o;
+};
+console.log(JSON.stringify({ plain: run([]), hand: run(['navpt']) }));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    for label in ('plain', 'hand'):
+        g = got.get(label) or got
+        c.eq(g.get('pt'), ['waiting', 'waiting', 'waiting', 'hand'], f'{label}: a package zone whose file is seen in Downloads waits for a file in updatePlan, downloadPlan and balanceOf (the sheet says one thing: « Un fichier à prendre »), as waitKind says', what=f'{label} seen')
+        c.eq(g.get('pm'), ['pkg', 'pkg', 'pkg', 'hand'], f'{label}: a package zone with `source-missing` alone keeps taking the package (only the file SEEN wins)', what=f'{label} missing')
+        c.eq(g.get('pn'), ['pkg', 'pkg', 'pkg', None], f'{label}: a package zone with no file seen keeps taking the package', what=f'{label} nothing seen')
+        c.eq(g.get('pb'), ['build', 'waiting', 'rebuild', 'hand'], f'{label}: a buildable package zone with a file seen: unchanged (updatePlan builds it, balanceOf rebuilds it, downloadPlan keeps saying the file waits as it always did)', what=f'{label} buildable')
+        c.eq(g.get('gb'), ['waiting', 'waiting', 'waiting', 'hand'], f'{label}: a zone that is not a package zone, file seen: unchanged', what=f'{label} no package')
+        c.eq(g.get('ee'), ['ead', 'ead', 'ead', 'hand'], f'{label}: an EAD zone, file seen: stays « à lire avec l\'EAD » (the EAD test stays before)', what=f'{label} ead')

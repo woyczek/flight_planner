@@ -280,6 +280,8 @@ export const STATE_TONE = Object.freeze({
   failed: 'err',
   building: 'accent'
 });
+/** Un fichier de la zone est VU dans Téléchargements (`pickup-waiting`, ce code seul : ni `source-missing` ni `source-old`) : il gagne sur le paquet à prendre sur le site (SOG-0370). */
+const seen = z => z.reasons.some(r => r.code === 'pickup-waiting');
 /** Le plan de « Mettre à jour » sur une sélection d'après l'état : { build: [{ zone, reasons }] (pas à jour ET constructibles), waiting: [{ zone, reasons }] (pas à jour mais en attente d'un fichier : rien à construire), personal: [{ zone, reasons }] (en attente de la coche d'usage personnel), upToDate, unknown (sans état) }. */
 export function updatePlan(status, ids) {
   const build = [],
@@ -293,7 +295,8 @@ export function updatePlan(status, ids) {
     const z = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone] : null;
     if (!z) unknown++;
     else if (z.state === 'up-to-date') upToDate++;
-    else(z.buildable ? build : z.awaitsTick?.length ? personal : EAD.includes(zone) ? ticked() ? ead : personal : PKG.includes(zone) ? pkg :
+    else(z.buildable ? build : z.awaitsTick?.length ? personal : EAD.includes(zone) ? ticked() ? ead : personal : seen(z) ? waiting : PKG
+      .includes(zone) ? pkg :
       waitKind(z) === 'personal' ?
       personal : waiting).push({
       zone,
@@ -339,6 +342,9 @@ export function downloadPlan(status, ids) {
     else if (EAD.includes(id) && !z.buildable) out[ticked() ? 'ead' : 'personal'].push(
       id
     ); // le geste « Lire avec l'EAD » : ni téléchargée, ni construite, ni « en attente d'un fichier » ; sans la coche d'usage personnel, la zone attend la coche (SOG-0772)
+    else if (seen(z)) out.waiting.push(
+      id
+    ); // SOG-0370 : le fichier VU dans Téléchargements passe avant le paquet (le paquet pris à la main reste regardé en premier) : la zone attend ce fichier, comme son badge et sa fiche le disent
     else if (PKG.includes(id) && !z.buildable) out.pkg.push(
       id
     ); // le paquet complet (SOG-0746 amendé) : pris par « Mettre à jour » (le pas `package`), ni téléchargée, ni construite, ni « en attente d'un fichier »
@@ -405,6 +411,8 @@ export function balanceOf(status, ids) {
     else if (EAD.includes(id)) out[ticked() ? 'ead' : 'personal'].push(
       id
     ); // à lire avec l'EAD, au geste de l'utilisateur : ni un fichier à donner, ni une zone sans état ; sans la coche, elle attend la coche (SOG-0772)
+    else if (seen(z)) out.waiting.push(
+      id); // SOG-0370 : le fichier vu dans Téléchargements passe avant le paquet (même décision que downloadPlan)
     else if (PKG.includes(id)) out.pkg.push(
       id); // paquet complet pris par « Mettre à jour » (SOG-0746 amendé) : ni un fichier à donner, ni une zone sans état
     else {
