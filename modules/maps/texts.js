@@ -592,6 +592,11 @@ export const TX = {
       'Ciudades medianas (30 000 hab. o más)'
     ],
     citiesSmall: ['Petites villes', 'Small towns', 'Kleinstädte', 'Ciudades pequeñas'],
+    // la page des seuils (tune.js) : zoom_table.js adMinor
+    adMinor: ['Plates-formes ULM, terrains restreints', 'ULM platforms, restricted aerodromes',
+      'UL-Plätze, Flugplätze mit beschränkter Nutzung',
+      'Plataformas ULM, aeródromos restringidos'
+    ],
     graticule: ['Canevas', 'Graticule', 'Gradnetz', 'Retícula'],
     aar: ['Axes de ravitaillement (AAR)', 'Air refuelling tracks (AAR)', 'Luftbetankungsstrecken (AAR)',
       'Pistas de reabastecimiento (AAR)'

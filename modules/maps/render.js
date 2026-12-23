@@ -688,8 +688,12 @@
         lon: (b.e + b.w) / 2
       },
       ctl = el(profile, 'adControl') || 'all',
-      adOk = a => (a.type === 'HP' ? on(profile, 'adHeli') : a.type === 'LS' || (!a.hardLen && !a.water) ? on(profile, 'adStrip') : a
-        .state ? on(profile, 'adState') : a.public ? on(profile, 'adPublic') : on(profile, 'adRestricted')) && (ctl === 'all' || (ctl ===
+      // le genre d'un terrain est ce que la base en dit (type : HP hélistation, LS plate-forme ULM / terrain d'atterrissage, sinon aérodrome), jamais la longueur de
+      // sa piste en dur (un aérodrome en herbe est un aérodrome) ; un statut ABSENT n'est pas « restreint » : seul public === false l'est, l'inconnu se dessine comme
+      // l'ordinaire (l'ergonome, 23 déc. 2026)
+      adOk = a => (a.type === 'HP' ? on(profile, 'adHeli') : a.type === 'LS' ? on(profile, 'adStrip') : a.state ? on(profile, 'adState') :
+        a
+        .public === false ? on(profile, 'adRestricted') : on(profile, 'adPublic')) && (ctl === 'all' || (ctl ===
         'ctl') === !!a.controlled),
       // a DME paired with an ILS (the same ident, at the same aerodrome) is drawn only with its ILS (the ergonomist, 20 Dec 2026, V2: « un DME
       // orphelin de son ILS est une incohérence, pas une information ») — one rule for every view, `navIls`, no key of its own
@@ -1392,7 +1396,16 @@
         aarTracks: on(profile, 'aarTracks') && v('aar'),
         natTracks: on(profile, 'natTracks') && v('nat'),
         fixes: el(profile, 'fixes') !== false && v('fixes'),
-        awLabels: el(profile, 'awLabels') !== false && v('awLabels')
+        awLabels: el(profile, 'awLabels') !== false && v('awLabels'),
+        // les genres de terrains que le profil n'allume pas d'office (adStrip, adRestricted… à faux) reviennent de près, au seuil adMinor : la densité les retire de loin,
+        // jamais à tous les zooms sans qu'une case le dise (l'ergonome, 23 déc. 2026) ; dessinés, ils se prennent au doigt comme les autres (adHits)
+        ...(v('adMinor') ? {
+          adPublic: true,
+          adRestricted: true,
+          adState: true,
+          adHeli: true,
+          adStrip: true
+        } : {})
       }
     };
   }

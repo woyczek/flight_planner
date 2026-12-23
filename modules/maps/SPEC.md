@@ -946,7 +946,8 @@ range; the base map's own names hidden while ours are drawn (§ 5).
   range is always shown). Keys (`ZOOM_KEYS`): `asFir` (FIR, UIR, UTA, LTA, OCA, FRA), `asTma`, `asCta`, `asCtr`, `asR`,
   `asD`, `asP`, `asTsa` (TSA, TRA, CBA), `asOther`; `zoneLabels`; `awLow`, `awHigh`, `awLabels` (segment distance and
   tracks); `navaids`, `fixes`, `vrp`, `obstacles`, `mora`; `citiesBig`, `citiesMid`, `citiesSmall`; `graticule`, `aar`,
-  `pelican` (the symbol, from 6) and `pelicanNames` (the name, from 8.5), `nat`, `wind`, `contours`.
+  `pelican` (the symbol, from 6) and `pelicanNames` (the name, from 8.5), `nat`, `wind`, `contours`, `adMinor` (the kinds of aerodromes the view's
+  profile does not light at every zoom, below).
 - `atZoom(profile, z)` cuts the elements out of their range; `byZoom(data, profile, z, tier)` keeps the data shown
   (families, beacons, VRP, obstacles, MORA, towns); from afar (tier far) only the large aerodromes. Mission maps are not
   concerned.
@@ -970,6 +971,16 @@ range; the base map's own names hidden while ours are drawn (§ 5).
   5.25, other airspaces and MORA from 5.5, beacons and airway points from 5.75, segment labels from 7.75, obstacles from
   8.5, VRP from 9.25, medium towns from 6.5, small towns from 8.5, contours from 9. In VFR and Topo: FIR up to 7, TMA and
   CTA from 6, R, D and TSA from 6.5, CTR from 7, P from 7.5, others from 8, names from 6.
+- **The VRP threshold is wanted, not a defect** (the ergonomist, 23 Dec 2026): the reporting points of the base appear from 9.25 counted on the
+  **effective** zoom, brought back to the size of the module (`frameRef`, 0.85 × the module), so that a phone is lighter — at the MapLibre zoom 9.5 a
+  390 px phone stands near 8.6 and shows none, a desktop near 9.4 shows them; the reporting points of the aerodrome pinned or hovered stay drawn
+  whatever the zoom (`state.js vfrVrpZoom`).
+- **The kind of an aerodrome is what the base says, never its hard runway** (the ergonomist, 23 Dec 2026; `render.js` `drawPoints` `adOk`): `type`
+  `HP` a heliport (`adHeli`), `LS` a ULM platform / landing site (`adStrip`), anything else an aerodrome — a grass aerodrome (`hardLen` 0) is an
+  aerodrome; `public === false` is restricted (`adRestricted`), a status the base does not give is drawn as the ordinary (`adPublic`), never as
+  « restricted »; `state` a State aerodrome (`adState`). **Nothing is cut at every zoom without a layer box that says so**: a kind the profile does
+  not light (`false`) comes back from the threshold `adMinor` (8.5, effective zoom; `atZoom` lights the five kinds there) and is touchable once drawn
+  (`adHits`); from afar the density (tier far, `adCap`) still thins them. K2697.
 - **Precedence**: the built-in values, then the airline's (`airline/map_profiles.json`), then the device's
   (`layers[mode].zoom`), then the values being tuned (`#maps?tune=1`).
 - **A mode the airline never tuned follows a tuned one** (`repoZoom`): the ranges of a mode with no `elements.zoom` of its

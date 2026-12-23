@@ -19,6 +19,9 @@ export const ZOOM_IFR = {
     navaids: [5.75, 24],
     fixes: [5.75, 24],
     vrp: [9.25, 24],
+    // les genres de terrains que le profil de la vue n'allume pas d'office (plates-formes ULM, terrains d'usage restreint, hélistations en IFR) : de près, jamais coupés
+    // à tous les zooms (l'ergonome, 23 déc. 2026 : « rien n'est coupé à TOUS les zooms sans qu'une case de couche le dise ») ; render.js atZoom
+    adMinor: [8.5, 24],
     obstacles: [8.5, 24],
     mora: [5.5, 24],
     citiesBig: [0, 24],

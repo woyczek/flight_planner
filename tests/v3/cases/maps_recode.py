@@ -25118,3 +25118,64 @@ def k2695(c):
     c.wait(800)
     c.eq(c.js(_K2695_LINE, 'awHigh')['line'], None, '« Voies hautes » unticked: no line under its threshold', what='unticked')
     c.check_errors()
+
+
+# K2697: the dense invented VFR bench around LFXD — codes en X : aucune région OACI, donc jamais un terrain réel. Off the route LFXC -> LFXD: a grass aerodrome (XXHB, no hard
+# runway), a ULM platform (XXUL, type LS), an aerodrome whose status the base does not give (XXIN, no `public`), two ordinary paved aerodromes (XXH1, XXH2), a VOR, two
+# reporting points of LFXD and two towns; every name invented, no real town
+_K2697_EXTRA = {
+    'aerodromes': _K2695_EXTRA['aerodromes'] + [
+        {'icao': 'XXHB', 'name': 'TERRAIN INVENTE HERBE', 'type': 'AD', 'lat': 45.45, 'lon': 0.62, 'elev': 300, 'hardLen': 0, 'public': True},
+        {'icao': 'XXUL', 'name': 'PLATEFORME INVENTEE ULM', 'type': 'LS', 'lat': 45.70, 'lon': 0.75, 'elev': 320, 'hardLen': 0, 'public': True},
+        {'icao': 'XXIN', 'name': 'TERRAIN INVENTE STATUT INCONNU', 'type': 'AD', 'lat': 45.40, 'lon': 0.25, 'elev': 280, 'hardLen': 900},
+        {'icao': 'XXH1', 'name': 'TERRAIN INVENTE UN', 'type': 'AD', 'lat': 45.82, 'lon': 0.15, 'elev': 250, 'hardLen': 1200, 'public': True},
+        {'icao': 'XXH2', 'name': 'TERRAIN INVENTE DEUX', 'type': 'AD', 'lat': 45.52, 'lon': 0.95, 'elev': 350, 'hardLen': 1500, 'public': True}],
+    'navaids': [{'id': 'XCV', 'name': 'XC INVENTE', 'type': 'VOR', 'lat': 45.62, 'lon': 0.58, 'freq': 113.0}],
+    'vrp': [{'id': 'XD-N', 'code': 'N', 'name': 'POINT INVENTE NORD', 'icao': 'LFXD', 'lat': 45.70, 'lon': 0.40},
+            {'id': 'XD-S', 'code': 'S', 'name': 'POINT INVENTE SUD', 'icao': 'LFXD', 'lat': 45.50, 'lon': 0.42}],
+    'cities': _K2695_EXTRA['cities'],
+    'cells': {'45': [[-2, 2]], '46': [[-2, 2]]},
+}
+_K2697_AT = {'XXHB': (45.45, 0.62), 'XXUL': (45.70, 0.75), 'XXIN': (45.40, 0.25), 'XXH1': (45.82, 0.15), 'XXH2': (45.52, 0.95)}
+_K2697_SEEN = r"""(at) => { const S = window.__mp.S, codes = (S.adHits || []).map(h => h.a.icao || h.a.id), r = S.box.getBoundingClientRect(),
+    inView = k => { const p = S.map.project([at[k][1], at[k][0]]); return p.x > 12 && p.y > 12 && p.x < r.width - 12 && p.y < r.height - 12 };
+  return { eff: +S.mapEl.dataset.zoomEff, ads: Object.keys(at).filter(k => codes.includes(k)), view: Object.keys(at).filter(inView) } }"""
+
+
+@case('K2697', 'VFR view, aerodromes off the route by what the base says, never by the hard runway: a grass aerodrome (no hard runway) is drawn as an aerodrome; an aerodrome '
+      'with no status given is drawn as an ordinary one (absent is not « restricted »); a ULM platform (type LS) comes back from the effective zoom 8.5 and is touchable once '
+      'drawn — never cut at every zoom; three zooms on a dense invented bench', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026 (render.js adOk, an old functional defect): « Pas de piste en dur » ne veut pas dire « piste ULM » ; une valeur ABSENTE n'est pas une "
+           "valeur ; rien n'est coupé à TOUS les zooms sans qu'une case de couche le dise — ce que la densité retire de loin revient en zoomant, et reste touchable dès qu'il est dessiné")
+def k2697(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2697_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what='the flight LFXC → LFXD is drawn in the VFR view')
+    # by hand: mid tier from 80 px per degree (effective zoom 5.81) every aerodrome kind drawn by default; the ULM platform from the effective zoom 8.5
+    for z in (7, 8.2, 10):
+        c.js("([z, at]) => { window.__mp.S.map.jumpTo({ center: at, zoom: z }); return true }", [z, [0.75, 45.70] if z >= 10 else [0.5, 45.6]])  # zoom 10: on the ULM platform
+        c.until(f"() => Math.abs(window.__mp.S.map.getZoom() - {z}) < 0.01 && !!window.__mp.S.mapEl.dataset.zoomEff", timeout=10000, what=f'zoom {z}')
+        c.wait(2500)
+        g = c.js(_K2697_SEEN, _K2697_AT)
+        want = [k for k in g['view'] if k != 'XXUL' or g['eff'] >= 8.5]
+        if z < 10:
+            c.ok('XXHB' in g['view'] and 'XXIN' in g['view'], str(g), f'zoom {z}: the grass aerodrome and the unknown status are in the view (the fixture is valid)')
+        c.ok('XXUL' in g['view'] or z < 10, str(g), 'zoom 10: the ULM platform is in the view (the fixture is valid)')
+        c.eq([k for k in g['ads'] if k in g['view']], want, f'zoom {z} (effective {g["eff"]}): the grass aerodrome and the unknown status drawn (red before: hidden at every zoom); the ULM platform from 8.5',
+             what=f'drawn at {z}')
+        c.shot(f'K2697_vfr_z{str(z).replace(".", "")}_{c.width}.png')
+    # drawn, touchable: a real touch on the ULM platform, then on the grass aerodrome, pins their sheet
+    for k in ('XXUL', 'XXHB'):
+        c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", list(_K2697_AT[k]))
+        c.until(f"() => (window.__mp.S.adHits || []).some(h => h.a.icao === '{k}')", timeout=10000, what=f'{k} drawn at zoom 10, centred')
+        c.wait(800)
+        h = c.js(_K184X_HIT, k)
+        c.ok(h is not None, str(h), f'{k} is drawn at zoom 10')
+        box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+        x, y = box[0] + h['x'], box[1] + h['y']
+        c.page.touchscreen.tap(x, y) if c.phone else c.page.mouse.click(x, y)
+        c.until(f"() => window.__mp.S.vfrPin === '{k}'", timeout=6000, what=f'a touch on {k} opens its sheet')
+    c.check_errors()
