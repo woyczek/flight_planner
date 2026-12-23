@@ -5039,3 +5039,20 @@ def k2388(c):
         D.ROOT = saved
         d.close()
 
+
+
+@case('K2381', 'Cartes: a page WITHOUT a frame (`nogrid`), folded under its airfield, is reached by the fold, opened, and OFFERS « Caler à la main » like any open chart — the way out of a folded line, which has no link of its own (K2380)', 'K',
+      tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 23 Dec 2026 (α7): the fold keeps out what the pilot does not need; the way out is the opened page, it may not fall without a noise')
+def k2381(c):
+    if c.width > 760 or c.lang != 'fr':
+        return
+    cs = [card('vac', 'LFXC', 'VAC', 'pending', 'grid'), card('park', 'LFXC', 'VAC', 'nogrid', part=2, name='Plan de terrain inventé')]
+    cs[1]['page'] = 2
+    _open(c, cards=cs)
+    c.eq(c.count('[data-planches] [data-groups] [data-hand]'), 0, 'the folded line has no link of its own')
+    c.tap('[data-nogrid]')
+    c.tap('[data-planches] .pl-nogrid')
+    c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]')", timeout=15000, what='the opened page without a frame offers « Caler à la main »')
+    c.eq(c.js("document.querySelector('[data-planches] [data-gesture=byHand]').textContent.trim()"), 'Caler à la main', 'the gesture is the one of the hand calibration')
+    c.check_errors()
