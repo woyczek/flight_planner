@@ -16,6 +16,7 @@ Rules covered
 """
 import datetime
 import importlib
+import io
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import types
 import urllib.error
+import urllib.request
 from pathlib import Path
 
 from lib import ROOT, Fail, Skip, case
@@ -5256,18 +5258,21 @@ def k2448(c):
     leak = r'C:\Users\bob\data\secrets\ivao.json'
     KEY = 'TESTKEY-7f3a9c1e-not-a-real-key'      # a recognisable value: it must be in NO answer and not on the console (Sécurisation, 23 Dec 2026)
     answers = {}
-    saved = (L._write_json, L.outbound, dict(L._vatsim))
+    saved = (L._write_json, L.outbound, dict(L._vatsim), urllib.request.HTTPSHandler.https_open)
     err = io.StringIO()
 
     def refuse(path, obj):
         raise PermissionError(13, 'Permission denied', leak)
 
+    def refused_connection(*a, **k):
+        raise urllib.error.URLError(ConnectionRefusedError(10061, 'No connection could be made because the target machine actively refused it'))
+
     class Net:
-        def urlopen(self, *a, **k):
-            raise urllib.error.URLError(ConnectionRefusedError(10061, 'No connection could be made because the target machine actively refused it'))
+        urlopen = staticmethod(refused_connection)
     try:
         L._write_json = refuse
         L.outbound = Net()
+        urllib.request.HTTPSHandler.https_open = lambda self, req: refused_connection()      # VATSIM is read by the opener of the table (23 Dec 2026): the transport of https is the one that refuses, nothing leaves the machine
         L._vatsim.update(at=0, data=None)
         with contextlib.redirect_stdout(err):
             answers['secrets_save'] = L.secrets_save({'scope': 'app', 'service': 'ivao', 'values': {'apiKey': KEY}})
@@ -5277,7 +5282,7 @@ def k2448(c):
             answers['fault'] = L._fault(OSError(13, 'denied', leak), 'x')
             answers['out'] = L._out('fine line\nTraceback (most recent call last):\n  File "C:\\Users\\bob\\x.py", line 3, in f\nOSError: [Errno 13] denied\nlast fine line', 'x')
     finally:
-        L._write_json, L.outbound = saved[0], saved[1]
+        L._write_json, L.outbound, urllib.request.HTTPSHandler.https_open = saved[0], saved[1], saved[3]
         L._vatsim.clear()
         L._vatsim.update(saved[2])
     shown = json.dumps(answers, ensure_ascii=False)
@@ -9838,3 +9843,165 @@ def k2836(c):
     c.eq(shape['old ANON'], (['ANON'], 400, 'invalid', []), 'a device ANON paired BEFORE is kept as it is (listed, never removed) and the synchronisation of a relayed ANON stays refused 400 invalid: data_sync.run is not called', what='existing ANON')
     c.eq(shape['direct'], (None, None, False, False, [True, True, True, False, False, False, False]), 'new_code and name refuse ANON themselves (None, False), whatever the route; reserved() is true for ANON in any case, and for nothing else', what='functions')
     c.eq(shape['revoke'], (200, {'ok': True, 'removed': 1}, []), 'revoking by the trigram ANON is not refused as reserved: the line written before is removed', what='revoke')
+
+
+
+class _CountingBody(io.BytesIO):
+    """A response body that records how many bytes were asked of it and how many were given."""
+    asked = 0
+    given = 0
+
+    def read(self, n=-1):
+        out = super().read(n)
+        self.asked += 1 if n is None or n < 0 else n
+        self.given += len(out)
+        return out
+
+
+def _fake_https(L, plan):
+    """Replaces the transport of https for a case (nothing leaves the machine): `plan(i, request)` answers the i-th request with `(code, headers, body)`; returns what was asked. The real opener of the table, its redirect handler and the journal stay."""
+    import email.message
+    import urllib.response
+    asked, bodies = [], []
+
+    def https_open(self, req):
+        i = len(asked)
+        asked.append((req.full_url, dict(req.header_items())))
+        code, headers, body = plan(i, req)
+        msg = email.message.Message()
+        for k, v in headers.items():
+            msg[k] = v
+        resp = urllib.response.addinfourl(_CountingBody(body), msg, req.full_url, code)
+        resp.msg = 'fake'
+        bodies.append(resp.fp)
+        return resp
+    return https_open, asked, bodies
+
+
+@case('K2667', 'The ATC bookings of VATSIM (`launch.vatsim_bookings`, the route /__setup/vatsim-bookings; the ergonomist, 23 Dec 2026, decision D) are read by the OPENER of the closed table (https, three hops at most, the honest User-Agent, the failure journal), '
+      'with a CEILING on the body read BEFORE the JSON is parsed (`VATSIM_MAX`: one byte more is refused, never more than the ceiling plus one byte is read, nothing is kept), a copy kept 5 minutes (two calls in the window ask ONCE), a redirection to a host outside the table refused, '
+      'and the host is in the list of the contacted sites (no network: the transport of https is replaced, the opener, the redirects and the journal are the real ones)', 'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist (23 Dec 2026, D): « l\'ouvreur de la table, un plafond de lecture AVANT la lecture du JSON, la réponse gardée 5 min au moins » ; Sécurisation: a host read outside the table is a false declaration of the screen')
+def k2667(c):
+    import contextlib
+    import urllib.request
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    N = importlib.import_module('net_hosts')
+    ok_body = json.dumps([{'id': 1, 'cid': 100001, 'callsign': 'LFPG_TWR', 'start': '2026-12-24 10:00:00', 'end': '2026-12-24 12:00:00'}]).encode()
+    saved_state = dict(L._vatsim)
+    saved_open = urllib.request.HTTPSHandler.https_open
+    console = io.StringIO()
+    out = {}
+
+    def play(plan):
+        https_open, asked, bodies = _fake_https(L, plan)
+        urllib.request.HTTPSHandler.https_open = https_open
+        L._vatsim.update(at=0.0, data=None)
+        return asked, bodies
+    try:
+        with contextlib.redirect_stdout(console):
+            # (a) two calls in the window: ONE request, the second answer is the copy; the client is the honest one
+            asked, _ = play(lambda i, req: (200, {'Content-Type': 'application/json'}, ok_body))
+            first, second = L.vatsim_bookings(), L.vatsim_bookings()
+            out['a'] = (len(asked), first == second, len(first.get('bookings', [])), asked[0][1].get('User-agent', '').startswith('SOG-launcher/') if asked else None, asked[0][0] if asked else None)
+            # (b) a body past the ceiling: a closed refusal, never more than ceiling + 1 byte read, nothing kept, asked again next time
+            big = b'[' + b'1,' * (L.VATSIM_MAX if hasattr(L, 'VATSIM_MAX') else 1 << 20) + b'1]'
+            asked, bodies = play(lambda i, req: (200, {'Content-Type': 'application/json'}, big))
+            refused = L.vatsim_bookings()
+            out['b'] = (refused.get('code') in ('invalid', 'failed'), 'bookings' not in refused, L._vatsim['data'], max((b.given for b in bodies), default=None), len(asked))
+            L.vatsim_bookings()
+            out['b2'] = len(asked)
+            # (c) a redirection to a host outside the table: refused, one request only, nothing kept
+            asked, _ = play(lambda i, req: (302, {'Location': 'https://evil.example/api/booking'}, b''))
+            red = L.vatsim_bookings()
+            out['c'] = (red.get('code'), 'bookings' in red, len(asked), L._vatsim['data'])
+            # a redirection inside the table is followed (the hop is still the table's), nothing else changes
+            asked, _ = play(lambda i, req: (302, {'Location': 'https://atc-bookings.vatsim.net/api/booking?page=1'}, b'') if i == 0 else (200, {}, ok_body))
+            out['c2'] = (len(L.vatsim_bookings().get('bookings', [])), [u for u, _h in asked])
+    finally:
+        urllib.request.HTTPSHandler.https_open = saved_open
+        L._vatsim.clear()
+        L._vatsim.update(saved_state)
+    c.eq(out['a'], (1, True, 1, True, 'https://atc-bookings.vatsim.net/api/booking'), 'two calls inside the 5 minutes ask the site ONCE (the second answer is the kept copy), with the honest User-Agent of the launcher, at the address of the table', what='a: one request')
+    ceiling = getattr(L, 'VATSIM_MAX', None)
+    c.ok(isinstance(ceiling, int) and 0 < ceiling <= 16 << 20, ceiling, 'the ceiling of the body exists: a number of bytes, not more than 16 MiB')
+    c.eq(out['b'][:3] + (out['b'][3] is not None and out['b'][3] <= (ceiling or 0) + 1, out['b'][4]), (True, True, None, True, 1), 'a body of ceiling + a few bytes: a closed refusal (`invalid` or `failed`), no `bookings`, nothing kept, and at most ceiling + 1 byte was read', what='b: ceiling')
+    c.eq(out['b2'], 2, 'a refusal keeps nothing: the next call asks again', what='b: nothing kept')
+    c.eq(out['c'], ('network', False, 1, None), 'a redirection to a host outside the table is refused (`network`), after ONE request, nothing kept', what='c: redirect refused')
+    c.eq(out['c2'], (1, ['https://atc-bookings.vatsim.net/api/booking', 'https://atc-bookings.vatsim.net/api/booking?page=1']), 'a redirection to the same host (a host of the table, https) is followed', what='c: redirect in the table')
+    # (d) the host is the table's and is in the list of the contacted sites; the opener is the table's (the address is written once)
+    host = N.host_of(L.VATSIM_BOOKINGS)
+    rows = dict(N.listing([N.VATSIM_BOOKINGS]))
+    c.eq((host, rows.get(host)), ('atc-bookings.vatsim.net', 'Réseaux de vol (VATSIM)'), 'the host of the address is in the list of the contacted sites, with its usage', what='d: listed')
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    body = src.split('def vatsim_bookings():')[1].split('\n\n\n')[0]
+    c.ok('net_hosts.opener' in body and 'outbound.urlopen' not in body, body[:200], 'vatsim_bookings opens by the opener of the table, no longer by `outbound.urlopen`')
+
+
+@case('K2668', 'The route /__setup/vatsim-bookings stays the route of the workstation only (public \'poste\', not open to the relay): a paired device of the local network or of the relay is refused (403) by the gates, whose table is ROUTES; the page of the workstation is the only caller (no module of tools/ calls '
+      '`vatsim_bookings` by itself: no read without a gesture); a call that the handler refuses reads nothing', 'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist (23 Dec 2026, D): « refusée à un appareil appairé : inchangé » ; « sur un GESTE (l\'ouverture du Planning). Aucune lecture d\'office »')
+def k2668(c):
+    import contextlib
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    D = importlib.import_module('device_access')
+    c.eq(L.ROUTES.get(('GET', '/__setup/vatsim-bookings')), ('_get_vatsim_bookings', 'poste', False), 'the route is public \'poste\' and not open to the relay: the two gates refuse a paired device', what='route entry')
+
+    class Fake:
+        _lan_gate, _relay_gate = L.Setup._lan_gate, L.Setup._relay_gate
+        _open_unpaired = lambda self, path: False  # noqa: E731
+        _local_host = lambda self: True  # noqa: E731
+        _proxy_belt = lambda self: False  # noqa: E731
+        client_address = ('192.168.1.20', 5000)
+        command, path, port = 'GET', '/__setup/vatsim-bookings', 8999
+
+        def __init__(self, relay):
+            self.server = types.SimpleNamespace(lan=not relay, relay=relay)
+            self.headers = {'Cookie': '', 'X-Forwarded-Proto': 'https', 'Host': 'x'}
+            self.said = []
+
+        _lan = lambda self: not self.server.relay  # noqa: E731
+        _relay = lambda self: self.server.relay  # noqa: E731
+
+        def _json(self, obj, code=200):
+            self.said.append((code, obj))
+    saved = (D.paired, L.RELAY.host)
+    got = {}
+    try:
+        D.paired = lambda token, channel: {'tri': 'ABC'}
+        L.RELAY.host = 'relay.example.test'
+        for name, relay in (('lan', False), ('relay', True)):
+            f = Fake(relay)
+            done = (f._relay_gate() if relay else f._lan_gate())
+            got[name] = (done, f.said)
+    finally:
+        D.paired, L.RELAY.host = saved
+    c.eq(got, {'lan': (True, [(403, {'error': 'réservé au poste'})]), 'relay': (True, [(403, {'error': 'réservé au poste'})])}, 'a paired device of the local network and one of the relay both get 403 on this route', what='paired refused')
+
+    class Refusing:
+        _allowed = lambda self: False  # noqa: E731
+        said = []
+
+        def _json(self, obj, code=200):
+            self.said.append((code, obj))
+    calls = []
+    saved_v = L.vatsim_bookings
+    try:
+        L.vatsim_bookings = lambda: calls.append(1) or {}
+        r = Refusing()
+        L.Setup._get_vatsim_bookings(r, '/__setup/vatsim-bookings')
+    finally:
+        L.vatsim_bookings = saved_v
+    c.eq((r.said, calls), ([(403, {'error': 'refusé'})], []), 'a request that does not come from the page of the workstation gets 403 and reads nothing', what='handler')
+    callers = []
+    for f in sorted((c.root / 'tools').rglob('*.py')):
+        if '__pycache__' in f.parts:
+            continue
+        text = f.read_text(encoding='utf-8', errors='replace')
+        for m in re.finditer(r'(?<![A-Za-z_])vatsim_bookings\(', text):
+            line = text[:m.start()].count('\n') + 1
+            callers.append((f.name, text.splitlines()[line - 1].strip()[:60]))
+    c.eq(sorted(callers), [('launch.py', 'def vatsim_bookings():'), ('launch.py', 'return self._json(vatsim_bookings())')], 'the only call of vatsim_bookings in tools/ is the route (nothing calls it by itself: no read without a gesture)', what='callers')

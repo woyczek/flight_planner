@@ -2615,6 +2615,7 @@ def free(port):
 
 
 VATSIM_BOOKINGS = 'https://atc-bookings.vatsim.net/api/booking'
+VATSIM_MAX = 4 << 20  # octets lus au plus, AVANT le JSON : une liste de réservations (quelques milliers d'entrées de quelques centaines d'octets) tient très au large dans 4 Mio, jamais plus (le relais en lit 8 Mio)
 _vatsim = {'at': 0.0, 'data': None}
 
 
@@ -2624,9 +2625,12 @@ def vatsim_bookings():
     if _vatsim['data'] is not None and time.time() - _vatsim['at'] < 300:
         return _vatsim['data']
     try:
-        req = urllib.request.Request(VATSIM_BOOKINGS, headers={'Accept': 'application/json'})
-        with outbound.urlopen(req, timeout=15) as r:
-            data = json.load(r)
+        import net_hosts  # l'ouvreur de la table fermée : https, trois sauts au plus et dans la table, le User-Agent honnête, le journal des échecs
+        with net_hosts.opener((net_hosts.VATSIM_BOOKINGS,), what='VATSIM').open(urllib.request.Request(VATSIM_BOOKINGS, headers={'Accept': 'application/json'}), timeout=15) as r:
+            raw = r.read(VATSIM_MAX + 1)
+        if len(raw) > VATSIM_MAX:
+            raise ValueError('réponse au-delà du plafond')
+        data = json.loads(raw)
     except (OSError, ValueError) as e:
         fault = _fault(e, 'vatsim_bookings')
         return {'error': fault['message'], 'code': fault['code']}
