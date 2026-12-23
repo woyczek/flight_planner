@@ -267,7 +267,11 @@
       upCheck: ['La recherche de mise à jour', 'Checking for an update', 'Das Suchen nach einer Aktualisierung',
         'La búsqueda de actualización'
       ],
-      upGo: ['La mise à jour', 'The update', 'Das Aktualisieren', 'La actualización'],
+      upGo: ['La mise à jour de la suite', 'Updating the suite', 'Die Aktualisierung der Suite', 'La actualización de la suite'],
+      sync: ['La synchronisation', 'Synchronisation', 'Die Synchronisierung', 'La sincronización'],
+      remote: ['La lecture du dépôt distant', 'Reading the remote repository', 'Das Lesen des entfernten Repositorys',
+        'La lectura del repositorio remoto'
+      ],
       keySave: ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave'],
       keyErase: ['L’effacement de la clé', 'Erasing the key', 'Das Löschen des Schlüssels', 'El borrado de la clave'],
       folderOpen: ['L’ouverture du dossier', 'Opening the folder', 'Das Öffnen des Ordners', 'La apertura de la carpeta'],
@@ -283,9 +287,44 @@
     paired: !!c?.launcher?.()?.lan
   })) : null;
 
+  // ce que le lanceur n'a pas pu faire SANS code de la liste (le texte d'une exception, la sortie de git : un chemin du poste en puissance) : JAMAIS son texte, même abrégé (l'ergonome, 23 déc. 2026, audit de
+  // Sécurisation). UNE forme pour tous les sites, sur le modèle de faultWords : « {action} n’a pas abouti : {cause}. » quand la réponse porte une cause que le cadre sait dire (T.exchCause, sync_summary.js :
+  // lfs-hook, auth, push-rejected, conflict, network…), sinon « {action} n’a pas abouti. Le détail est dans la fenêtre noire du lanceur. » (un appareil relié : « sur le poste du lanceur »).
+  // Un code de la liste fermée passe d'abord par faultWords (faultLine). `act` : une clé de ACTS ; `cause` : le code de cause de la réponse, ou rien.
+  Object.assign(T, {
+    refusedCause: ['{a} n’a pas abouti\u202f: {c}.', '{a} did not complete: {c}.', '{a} ist nicht gelungen: {c}.',
+      '{a} no se completó: {c}.'
+    ],
+    refusedDetail: ['{a} n’a pas abouti. Le détail est {w}.', '{a} did not complete. The detail is {w}.',
+      '{a} ist nicht gelungen. Die Einzelheiten stehen {w}.', '{a} no se completó. El detalle está {w}.'
+    ],
+    refusedBlack: ['dans la fenêtre noire du lanceur', 'in the launcher’s black window', 'im schwarzen Fenster des Starters',
+      'en la ventana negra del lanzador'
+    ],
+    refusedPaired: ['sur le poste du lanceur', 'on the launcher’s workstation', 'auf dem Rechner des Starters',
+      'en el equipo del lanzador'
+    ]
+  });
+  const refusalLine = (c, t, r, act, cause) => {
+    const f = faultLine(c, t, r, act);
+
+    if (f !== null) return f;
+    const k = typeof cause === 'string' && cause !== 'other' && T.exchCause && Object.hasOwn(T.exchCause, cause) ? cause : '',
+      a = t(ACTS[act]);
+
+    return k ? t(T.refusedCause, {
+      a,
+      c: t(T.exchCause[k])
+    }) : t(T.refusedDetail, {
+      a,
+      w: t(c?.launcher?.()?.lan ? T.refusedPaired : T.refusedBlack)
+    });
+  };
+
   window.SogSettingsKit = {
     ftReady,
     faultLine,
+    refusalLine,
     teReady,
     recordOwn,
     expiry: () => TE,

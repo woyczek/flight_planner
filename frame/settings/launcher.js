@@ -18,7 +18,8 @@
     airlineDoc,
     howtoHtml,
     link,
-    faultLine
+    faultLine,
+    refusalLine
   } = window.SogSettingsKit;
   // textes de ce fichier, ajoutés aux textes communs des Réglages (window.SogSettingsT)
   Object.assign(T, {
@@ -112,6 +113,20 @@
       'This workstation’s launcher does not know this operation yet: restart it up to date (lancer.cmd), then try again.',
       'Der Starter dieses Rechners kennt diesen Vorgang noch nicht: aktualisiert neu starten (lancer.cmd), dann erneut versuchen.',
       'El lanzador de este puesto aún no conoce esta operación: reinícielo actualizado (lancer.cmd) y vuelva a intentarlo.'
+    ],
+    // les phrases CONSTANTES de ce qui s'est passé sans refus (un état normal ne se dit jamais par le texte du lanceur, l'ergonome, 23 déc. 2026)
+    histNone: ['Rien à reprendre : l’historique du dépôt n’a pas été réécrit.',
+      'Nothing to take up: the repository’s history has not been rewritten.',
+      'Nichts zu übernehmen: Der Verlauf des Repositorys wurde nicht neu geschrieben.',
+      'Nada que retomar: el historial del repositorio no se ha reescrito.'
+    ],
+    remoteOk: ['Le dépôt répond : {n} branche(s).', 'The repository answers: {n} branch(es).',
+      'Das Repository antwortet: {n} Branch(es).', 'El repositorio responde: {n} rama(s).'
+    ],
+    remoteOther: ['Autre dépôt que celui des données : le changement se confirme dans la fenêtre du lanceur.',
+      'Another repository than the data one: the change is confirmed in the launcher’s window.',
+      'Anderes Repository als das der Daten: Die Änderung wird im Fenster des Starters bestätigt.',
+      'Otro repositorio que el de los datos: el cambio se confirma en la ventana del lanzador.'
     ],
     confirmHint: ['Une fenêtre Oui / Non s’ouvrira sur ce poste (pas dans cette page) : répondez-lui avant de revenir ici.',
       'A Yes / No window will open on this workstation (not in this page): answer it before coming back here.',
@@ -482,6 +497,12 @@
       'Suite pasada a {v}: cierre la ventana del lanzador y vuelva a ejecutar lancer.cmd.'
     ],
     upWhy: {
+      // `failed` : un échec du lanceur, sans le texte de l'exception (la phrase de l'ergonome, forme sans cause)
+      failed: ['La mise à jour de la suite n’a pas abouti. Le détail est dans la fenêtre noire du lanceur.',
+        'Updating the suite did not complete. The detail is in the launcher’s black window.',
+        'Die Aktualisierung der Suite ist nicht gelungen. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+        'La actualización de la suite no se completó. El detalle está en la ventana negra del lanzador.'
+      ],
       'up-to-date': ['Déjà à jour.', 'Already up to date.', 'Bereits aktuell.', 'Ya está actualizada.'],
       dirty: ['Des fichiers de la suite ont été modifiés sur ce poste : rien n’est changé.',
         'Files of the suite were changed on this computer: nothing is changed.',
@@ -1065,6 +1086,8 @@
     }
     return false;
   }
+  /** Un refus du lanceur dit par l'écran : sans réponse ou route inconnue (un lanceur plus ancien) « relancez-le à jour », sinon la phrase constante de kit.js refusalLine (jamais le texte reçu). */
+  const refused = (c, t, r, act, cause) => !r || r.status === 404 ? t(T.launcherOld) : refusalLine(c, t, r, act, cause);
   /** Actions des cartes du lanceur. */
   async function run(env, act, b, e) {
     const {
@@ -1125,8 +1148,7 @@
           c.notify(t(T.upDone, {
             v: r.current?.version || ''
           }), 'ok');
-        } else say('update', r?.reason && T.upWhy[r.reason] ? t(T.upWhy[r.reason]) : faultLine(c, t, r, 'upGo') ?? (r?.message || ''),
-          'warn');
+        } else say('update', r?.reason && T.upWhy[r.reason] ? t(T.upWhy[r.reason]) : refused(c, t, r, 'upGo', r?.cause), 'warn');
       } finally {
         if (act === 'upCheck') b.disabled = false;
       }
@@ -1211,7 +1233,7 @@
       if (!tri) return say('hist', t(T.histNoTri), 'warn');
       say('hist', t(T.histReading), 'warn');
       const plan = await setup('sync-rewritten');
-      if (!plan?.ok || !plan.rewritten) return say('hist', faultLine(c, t, plan, 'histResume') ?? (plan?.message || t(T.launcherOld)),
+      if (!plan?.ok || !plan.rewritten) return say('hist', plan?.ok ? t(T.histNone) : refused(c, t, plan, 'histResume', plan?.cause),
         plan?.ok ? 'ok' : 'err');
       say('hist', '');
       const k = plan.kept?.length ? t(T.histKept, {
@@ -1227,11 +1249,11 @@
       const r = await setup('sync-rewritten', {
         author: tri
       });
-      if (!r?.ok) return say('hist', faultLine(c, t, r, 'histResume') ?? (r?.message || t(T.launcherOld)), 'err');
+      if (!r?.ok) return say('hist', refused(c, t, r, 'histResume', r?.cause), 'err');
       c.notify(t(T.histDone, {
         n: r.moved || 0
       }), r.sync?.ok ? 'ok' : 'warn');
-      if (r.sync && !r.sync.ok) say('hist', r.sync.message || '', 'warn');
+      if (r.sync && !r.sync.ok) say('hist', refusalLine(c, t, r.sync, 'sync', r.sync.cause), 'warn');
       return again();
     }
     if (act === 'remoteCheck' || act === 'remoteSave') {
@@ -1246,8 +1268,15 @@
           save: true
         } : {})
       });
-      const ck = r?.check || {},
-        text = [r?.saved?.message, confirmOpen(r?.saved) ? t(T.confirmOpen) : '', ck.message].filter(Boolean).join(' — ') || '?';
+      const sv = r?.saved,
+        ck = r?.check || {},
+        text = !r || r.status === 404 ? t(T.launcherOld) : [sv ? sv.ok ? t(T.saved) : sv.refused ? t(T.remoteOther) : refusalLine(c, t,
+            sv, 'remote', sv.cause) : '', confirmOpen(sv) ? t(T.confirmOpen) : '',
+          ck.ok ? t(T.remoteOk, {
+            n: Array.isArray(ck.branches) ? ck.branches.length : 0
+          }) : 'ok' in ck ? refusalLine(c, t, ck, 'remote', ck.cause) : ''
+        ].filter((x, i, all) => x && all.indexOf(x) === i).join(' — ') || refusalLine(c, t, r, 'remote', r
+          .cause); // une phrase une seule fois (l'enregistrement et la vérification disent la même)
       say('remote', text, r?.saved && !r.saved.ok ? 'err' : ck.ok ? 'ok' : 'warn');
       // enregistré : la ligne « Actuel » suit, le compte rendu de la vérification reste affiché
       if (save && r?.saved?.ok) {

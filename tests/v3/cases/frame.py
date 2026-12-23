@@ -24113,6 +24113,77 @@ def k2337(c):
     c.ok('c.notify(err?.message || String(err)' not in src and src.count('zoneFail:') == 1 and 'T.zoneFail' in src, 'zoneFail' in src, 'a zone that fails says the sentence of the screen, not the text of the exception')
 
 
+@case('K2878', 'Settings › the refusals of the launcher that used to draw ITS text (an exception up to 800 signs, the output of git): the update, the take-up of a rewritten history, the remote repository and the synchronisation of the take-up say one CONSTANT sentence of the screen (« … n’a pas abouti. Le détail est dans la fenêtre noire du lanceur. », or « … n’a pas abouti : {cause}. » when the cause is known), never the received text; the sources that still read `.message` are a closed table that only shrinks', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher', 'security'),
+      rule="The ergonomist (relay), 23 Dec 2026, from the reading of Sécurisation: launcher.js 1128 (update), 1214/1230/1234 (sync-rewritten) and 1250 (sync-remote) could draw the text of an exception or of git; one form « {action} n’a pas abouti » for all, never the received text, even abbreviated")
+def k2878(c):
+    leak = 'LANCEUR-TEXTE C:\\Users\\pilot\\secret.txt ' + 'x' * 800
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    remote = {'repo': True, 'remote': 'origin', 'url': 'https://framagit.org/ardonia/donnees.git', 'branch': 'main', 'state': 'repo', 'default': '', 'rewritten': True}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        path, post = u.path, route.request.method == 'POST'
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = status
+        elif path.endswith('/__setup/sync-remote'):
+            body = {'saved': {'ok': False, 'message': leak}, 'check': {'ok': False, 'message': leak}} if post else remote
+        elif path.endswith('/__setup/sync-rewritten'):
+            body = {'ok': False, 'message': leak}
+        elif path.endswith('/__setup/update') and not post:
+            body = {'ok': True, 'target': 'v6.0.0-beta.1', 'sha': 'b' * 40, 'commits': 5, 'current': {'version': 'v6.0.0-alpha.2'}, 'channel': 'early', 'channels': ['stable', 'early', 'suivi'], 'devBranch': 'v3'}
+        elif path.endswith('/__setup/update'):
+            body = {'ok': False, 'reason': 'failed', 'message': leak}
+        elif path.endswith('/__setup/secrets'):
+            body = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}}, 'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    NB = '\u202f' if c.lang == 'fr' else ''
+    detail = ['Le détail est dans la fenêtre noire du lanceur.', 'The detail is in the launcher’s black window.', 'Die Einzelheiten stehen im schwarzen Fenster des Starters.', 'El detalle está en la ventana negra del lanzador.'][i]
+    ok_ = ['n’a pas abouti', 'did not complete', 'ist nicht gelungen', 'no se completó']
+    remote_say = f"{['La lecture du dépôt distant', 'Reading the remote repository', 'Das Lesen des entfernten Repositorys', 'La lectura del repositorio remoto'][i]} {ok_[i]}. {detail}"
+    hist_say = f"{['La reprise de l’historique', 'Resuming the history', 'Das Wiederaufnehmen des Verlaufs', 'La reanudación del historial'][i]} {ok_[i]}. {detail}"
+    update_say = f"{['La mise à jour de la suite', 'Updating the suite', 'Die Aktualisierung der Suite', 'La actualización de la suite'][i]} {ok_[i]}. {detail}"
+    c.open('settings?card=admin&panel=remote', docs=LEVEL3, trigram='ABC')
+    c.until("!!document.querySelector('[data-f=remote]')", timeout=10000, what='the remote panel is drawn')
+    c.tap('[data-act=remoteCheck]')
+    c.until("document.querySelector('[data-card=remote] [data-msg]').textContent.trim() !== ''", timeout=8000, what='the check answers')
+    c.eq(norm(c.text('[data-card=remote] [data-msg]')), norm(remote_say), 'the remote repository: the constant sentence, once', what='remote check')
+    c.tap('[data-act=remoteSave]')
+    c.wait(800)
+    c.eq(norm(c.text('[data-card=remote] [data-msg]')), norm(remote_say), 'saving and checking say the same sentence once, not twice', what='remote save')
+    c.tap('[data-act=histResume]')
+    c.until("document.querySelector('[data-card=hist] [data-msg]').textContent.trim() !== '' && !/Lecture|Reading|Lesen|Leyendo|…/.test(document.querySelector('[data-card=hist] [data-msg]').textContent)", timeout=8000, what='the plan is refused')
+    c.eq(norm(c.text('[data-card=hist] [data-msg]')), norm(hist_say), 'the take-up of the history: the constant sentence', what='hist')
+    c.eq('LANCEUR-TEXTE' in c.text('body') or 'secret.txt' in c.text('body'), False, 'the launcher\'s text and the path of the workstation are nowhere on the screen', what='no leak')
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"update\"]')", what='the update entry')
+    c.tap('[data-act="adminPanel"][data-panel="update"]')
+    c.until("!!document.querySelector('[data-card=\"update\"] [data-up-channel]')", what='the channel')
+    c.page.select_option('[data-card="update"] [data-up-channel]', 'early')
+    c.tap('[data-card="update"] [data-act="upCheck"]')
+    c.until("!document.querySelector('[data-card=\"update\"] [data-act=\"upGo\"]').disabled", what='something to do')
+    c.tap('[data-card="update"] [data-act="upGo"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='a question first')
+    c.tap('.f-modal [data-ok]')
+    c.until("(document.querySelector('[data-card=\"update\"] [data-msg]').textContent || '').includes('" + detail[:12].replace("'", "\\'") + "')", timeout=8000, what='the refusal is said')
+    c.eq(norm(c.text('[data-card="update"] [data-msg]')), norm(update_say), 'the update: the constant sentence', what='update')
+    c.eq('LANCEUR-TEXTE' in c.text('body'), False, 'the launcher\'s text is nowhere on the update card', what='no leak (update)')
+    # the cause, when the reply has one that the screen knows: « … n'a pas abouti : {cause}. »
+    got = c.js("""lang => { const K = window.SogSettingsKit, L = ['fr','en','de','es'], t = (v, k) => { let s = Array.isArray(v) ? v[L.indexOf(lang)] : String(v); for (const x in (k || {})) s = s.split('{' + x + '}').join(k[x]); return s }
+      return { cause: K.refusalLine({}, t, { ok: false }, 'sync', 'lfs-hook'), other: K.refusalLine({}, t, { ok: false }, 'sync', 'other'), unknown: K.refusalLine({}, t, { ok: false }, 'sync', 'zz-new') } }""", c.lang)
+    c.ok(norm(got['cause']).startswith(norm(['La synchronisation n’a pas abouti' + NB + ': Git LFS', 'Synchronisation did not complete: Git LFS', 'Die Synchronisierung ist nicht gelungen: Git LFS', 'La sincronización no se completó: Git LFS'][i])), got['cause'], 'a known cause is said after the sentence')
+    c.eq([got['other'], got['unknown']], [norm(f"{['La synchronisation', 'Synchronisation', 'Die Synchronisierung', 'La sincronización'][i]} {ok_[i]}. {detail}")] * 2, 'the cause « other » and an unknown one say the sentence with the detail in the black window', what='no cause')
+    src = (ROOT / 'frame' / 'settings' / 'launcher.js').read_text(encoding='utf-8')
+    gone = [x for x in ('plan?.message', 'r?.saved?.message', 'ck.message', 'r.sync.message', "(r?.message || '')") if x in src]
+    c.eq(gone, [], 'the five sites no longer read the text of the launcher', what='sources')
+    left = len(re.findall(r'\.message\b', src))
+    c.ok(left <= 6, str(left), 'the sites of launcher.js that still read `.message` are a closed table (6: upCheck, the keys, the folder, the access clone and adopt ×3): it only shrinks')
+    c.check_errors()
+
+
 @case('K2338', 'The return of the IVAO sign-in is taken only after a request made from this tab, less than 15 minutes ago, and only once: a link « #ivao-return?access_token=… » opened without one keeps nothing (the account of another pilot is not laid on this device) and says the plain « no request in progress » sentence', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
       rule="Security audit of the browser, 23 Dec 2026 (minor): takeIvaoReturn (frame/app.js) accepted #ivao-return?access_token=… without a request in progress: a forged link could lay the tokens of an account of the attacker.")

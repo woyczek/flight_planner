@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Settings: the update, the take-up of a rewritten history, the remote repository and the synchronisation of the take-up no longer draw the text of the launcher (an exception up to 800 signs, the output of git) but one constant sentence of the screen, « … n’a pas abouti : {cause}. » when the cause is known or « … n’a pas abouti. Le détail est dans la fenêtre noire du lanceur. » (`refusalLine` in `frame/settings/kit.js`, four languages, case K2878).
 - Data: the head sentence of a country sheet now says "pick it up" when a file is seen in Downloads for a complete-package source too (Portugal), instead of "drop the file first" - it had ignored package sources since the Portugal source became a package.
 - Test bench: case K2214 now puts tools/ first on the import path whatever a previous case left there (K1980 leaves tools/regen at the head, where `vatspy` resolved to the wrong module).
 - Données: a country of a package source (Portugal, the Netherlands, Estonia) whose file is seen in Downloads is counted as waiting for a file in the three classifications (update plan, download plan, balance), like its badge and its sheet say, instead of « a complete package to take »; a package country with no file seen, or with `source-missing` alone, still takes the package (case K2987).
