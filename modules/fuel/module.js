@@ -7797,11 +7797,16 @@ function progressPlan(C) {
     distanceNm: nm,
     taxiMin: +S.settings.taxiMin || 0,
     q: C.q,
-    legWinds: WD.legWindsOf(pts),
+    legWinds: legWindsNow(pts),
     wind: f.wind,
     windComponent: window.FuelModel.windComponent,
     groundSpeed: window.FuelModel.groundSpeed // SOG-0281 : la même vitesse sol que le devis
   });
+}
+/** Les vents des tronçons de ces points : la prévision des points, sauf quand le pilote a saisi le vent (le devis dit alors « vent saisi » : windSource vide) — le vent
+ *  saisi gagne tant que ses champs sont remplis, les vider rend la main à la prévision. */
+function legWindsNow(pts) {
+  return WD.legWindsOf(pts, S.flight.windSource ? null : S.flight.wind);
 }
 /** Les tronçons du chemin pour le devis (SOG-0281) : [{ nm0, nm1, course (loxodromie), wind }] ramenés à la distance du devis D ; null sans
  *  deux points placés. Le même chemin et les mêmes vents que le plan de progression (progPath, legWindsOf). */
@@ -7812,7 +7817,7 @@ function quoteLegs(D) {
   for (let i = 1; i < P.length; i++) raw.push(raw[i - 1] + rhumbNm(P[i - 1], P[i]));
   const k = raw.at(-1) > 0 ? D / raw.at(-1) : 0;
   if (!k) return null;
-  const W = WD.legWindsOf(P);
+  const W = legWindsNow(P);
   return P.slice(1).map((p, i) => ({
     nm0: raw[i] * k,
     nm1: raw[i + 1] * k,
@@ -9108,7 +9113,7 @@ function navOf(P, pts, p) {
   return !P ? NAV.navLegs({
     points: ok,
     distanceNm: S.C?.nm,
-    legWinds: WD.legWindsOf(ok),
+    legWinds: legWindsNow(ok),
     wind: S.flight.wind,
     course: mc.course,
     missing: SG.carry(S.C, 'time', S)
@@ -9119,7 +9124,7 @@ function navOf(P, pts, p) {
     path: p?.path,
     q: S.C.q,
     planTasKt: FPL.planTasKt(S.C),
-    legWinds: WD.legWindsOf(ok),
+    legWinds: legWindsNow(ok),
     wind: S.flight.wind,
     triangle: window.FuelModel.windTriangle,
     course: mc.course

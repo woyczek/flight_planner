@@ -41,7 +41,7 @@ import datetime
 import re
 from pathlib import Path
 
-from lib import AERO_CYCLE, ROOT, Fail, Skip, aero_docs, case, flight_docs, norm, synthetic_airways, tx
+from lib import AERO_CYCLE, ROOT, Fail, Skip, aero_docs, case, flight_docs, norm, seed_forecast, synthetic_airways, tx
 from fixtures.procedures import proc_docs      # the invented procedures the cases seed (V3 spec 10.29 i)
 
 F = 'modules/fuel/module.js'
@@ -19171,4 +19171,85 @@ def k3008(c):
     c.eq(c.js("window.__fm === document.querySelector('[data-module=fuel]')"), True, 'the same Fuel, never remounted', what='same mount')
     c.ok(c.count(f'{blk} [data-update]') + c.count(f'{blk} [data-state="building"]') >= 1, norm(c.text(blk)),
          'the block offers the update of the country of LFBO, or follows its build', what='after')
+    c.check_errors()
+
+
+# ---------------------------------------------------------------------------------------------------------------- K2597 - K2609 (Fuel, review of steps 1 to 5)
+# The ergonomist's review of the Fuel screen (23 Dec 2026): wrong figures and gestures without effect.  Invented data only: LFXC (46.40, -0.70),
+# LFXD (45.60, 0.40), F-GXXX, an invented sheet.
+_K8_ADS = [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100}, {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 100}]
+_K8_SHEET = {'id': 'XT01', 'name': 'Invented craft', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': 40000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 7300}}
+
+
+def k8_docs(level_ft=6000, points=None):
+    """The planned flight LFXC → LFXD (invented) at `level_ft`, F-GXXX, the invented sheet."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            f = d[1]
+            f['aircraft'] = {'type': 'C30J', 'registration': 'F-GXXX', 'sheetId': 'XT01'}
+            pts = points or [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+            f['route'] = {'text': ' '.join(p['id'] for p in pts), 'dep': 'LFXC', 'arr': 'LFXD', 'points': pts, 'distanceNm': 62, 'trackDeg': 134}
+            f['level'] = {'ft': level_ft}
+            f.pop('profile', None)
+    return docs + [['aircraft/sheets/XT01.json', _K8_SHEET, 'document']]
+
+
+def k8_open(c, forecast=False, level_ft=6000, points=None):
+    """Opens the screen on the invented flight; `forecast`: a forecast wind written on the points of the route."""
+    docs = k8_docs(level_ft, points)
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    if forecast:    # a forecast wind written on the points (the Map's arrows, Fuel's own winds aloft), 224° 10 kt: a crosswind, as the winds aloft write it
+        c.js("""async () => { const d = FrameData.adapter({ id: 'maps', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+          const cur = (await d.get('pilot/ABC/current_flight.json')) || {};
+          const pts = cur.route.points.map(p => ({ ...p, wind: { dirDeg: 224, kt: 10, tempC: 5, levelFt: 6000, at: '2026-12-23T10:00:00Z' } }));
+          await d.put('pilot/ABC/current_flight.json', { ...cur, route: { ...cur.route, points: pts }, by: 'maps', updated_at: new Date().toISOString() }); return true }""")
+        c.wait(1500)
+        wait_quote(c)
+
+
+def k8_type(c, k, v):
+    """A value typed in the field data-k=`k`, as typed: input, then change, then blur (the field may sit in another step)."""
+    c.js("([k, v]) => { const i = document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`); i.focus(); i.value = v; "
+         "i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); i.blur() }", [k, v])
+    c.wait(600)
+
+
+def k8_tiles(c):
+    return c.js("() => [...document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b')].map(b => b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+
+
+def k8_num(t):
+    m = re.search(r'[\d][\d  .,]*', t or '')
+    return float(re.sub(r'[^\d.]', '', m.group(0).replace(',', '.'))) if m else None
+
+
+@case('K2597', 'Fuel, the typed wind wins while its fields are filled: with a forecast wind written on the points of the route, a wind typed (a headwind, then a tailwind of 80 kt on '
+      'LFXC → LFXD) changes the quote — the screen says « vent saisi », so the quote uses it —, and emptying both fields gives the forecast back', 'K', tags=('fuel',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026): « quand une prévision existe, le vent saisi est ignoré, et l\'écran dit "vent saisi" » — the quote lied; '
+           'expected by hand: route heading 134°, a headwind comes from 134°, a tailwind from 314°; 80 kt either way moves the block by far more than 5 %')
+def k2597(c):
+    k8_open(c, forecast=True)
+    forecast = k8_tiles(c)
+    k8_type(c, 'wdir', '134')
+    k8_type(c, 'wkt', '80')
+    c.until("(document.querySelector('[data-module=fuel] .fu-result')?.textContent || '').length > 0", what='the result bar')
+    c.wait(800)
+    head = k8_tiles(c)
+    k8_type(c, 'wdir', '314')
+    c.wait(800)
+    tail = k8_tiles(c)
+    c.ok('vent saisi' in norm(c.text(f'{FUEL} .fu-result') or ''), norm(c.text(f'{FUEL} .fu-result') or ''), 'the result says « vent saisi »')
+    hb, tb = k8_num(head[0]), k8_num(tail[0])
+    c.ok(hb is not None and tb is not None and hb > tb * 1.05, f'headwind {head}, tailwind {tail}, forecast {forecast}',
+         'a typed headwind of 80 kt costs more block fuel than a typed tailwind of 80 kt, by more than 5 % (red before: the same figure, the forecast wind of the points won)')
+    c.shot(f'K2597_vent_saisi_{c.width}_{c.lang}.png')
+    # emptying both fields: the forecast of the points takes control again
+    k8_type(c, 'wdir', '')
+    k8_type(c, 'wkt', '')
+    c.wait(800)
+    back = k8_tiles(c)
+    c.eq(back, forecast, 'the fields emptied: the quote is the forecast\'s again, the figures of the opening', what='forecast back')
     c.check_errors()

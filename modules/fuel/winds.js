@@ -147,8 +147,10 @@ export function meanWind(winds, nms) {
 }
 
 /** Le vent de chaque tronçon : moyenne vectorielle des vents prévus à ses deux bouts (prévision en altitude, points[].wind), sinon null
- *  (le tronçon prend le vent du vol). Lu par le devis et par le plan (SOG-0281), et par le plan de navigation (SOG-0928) ; venu de module.js (I65). */
-export function legWindsOf(pts) {
+ *  (le tronçon prend le vent du vol). `typed` : le vent du vol quand il est saisi (windSource vide), la prévision est alors laissée de côté. Lu par le devis et par le plan (SOG-0281), et par le plan de navigation (SOG-0928) ; venu de module.js (I65). */
+export function legWindsOf(pts, typed = null) {
+  // le vent saisi par le pilote (direction et vitesse remplies, sans météo réelle) gagne sur la prévision des points : tous les tronçons le prennent
+  if (typed && Number.isFinite(+typed.speedKt) && Number.isFinite(+typed.dirDeg)) return pts.slice(1).map(() => null);
   const vec = w => [w.kt * Math.sin(w.dirDeg * Math.PI / 180), w.kt * Math.cos(w.dirDeg * Math.PI / 180)],
     ok = w => w && Number.isFinite(+w.kt) && Number.isFinite(+w.dirDeg);
   return pts.slice(1).map((p, i) => {
