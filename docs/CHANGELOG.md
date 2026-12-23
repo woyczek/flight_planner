@@ -298,6 +298,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- The page's mirror of the sources (`shared/aero_zones.js`) says NAV Portugal is taken by the launcher with the package taken by hand only as a fallback (`hand: fallback`), like its profile and the launcher's own mirror: K52 compared the two and found this one line out of date.
 - Manuals: an image without text (the online controllers' chips) is one file for the four languages, listed under « plain » in frame/help/manual/shots.json and checked by K2073 (cited in each language, alternative text of that language).
 - **NAV Portugal's eAIP host `ais.nav.pt` is now declared by its source profile (fetch, with the deposit of the package as a fallback), so the closed list of the hosts says every site the code asks** (AeroDB, 23 Dec 2026).
 - Fuel, a refused route: a cause of route (no base included) is said as its cause, a launcher fault by faultWords, any other code as « cause non reconnue », never the code nor « erreur du lanceur » (K2690-K2692).

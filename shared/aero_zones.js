@@ -145,7 +145,7 @@
         'puntos designados (ENR 4.4), rutas convencionales y RNAV (ENR 3.1, 3.3)'),
       licence: 'NAV Portugal (usage personnel)',
       personal: 'licence', // reproduction et redistribution par accord préalable : la case dit qu'elle ne vaut que pour un dépôt à soi
-      hand: 'only',
+      hand: 'fallback',
       rank: 'primary',
       rhythm: 'editions',
       content: ['points', 'airways'],
