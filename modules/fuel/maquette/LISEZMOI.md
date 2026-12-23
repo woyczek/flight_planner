@@ -82,3 +82,15 @@ au calcul) ; le curseur d'emport s'arrête à la capacité ; un repère marque l
 Écran large (`?w=510`, la largeur de la colonne de Carburant à côté de la Carte) : dès 440 px de colonne, un curseur par ligne — nom, piste,
 valeur — et sa phrase dessous. Le maximum des passagers se dit « 82 au plus » (la charge que la masse sans carburant permet) : aucune
 fiche ne donne un nombre de sièges.
+
+---
+
+# Maquette : le brief du vol
+
+**Adresse ouvrable** : `/modules/fuel/maquette/brief.html`. Autonome, terrains (LFXC, LFXD, LFXE), type et nombres inventés. États :
+`#normal` (rien à signaler), `#alerte` (points d'attention), `#print` (la feuille imprimée, tout déplié, deux colonnes). PAS ENCORE
+validée par l'utilisateur : aucun code avant son oui. Captures à 390 et de la feuille hors git (quota LFS).
+
+Une page qui rassemble ce que Carburant, la Carte et la météo savent déjà du vol ; elle ne calcule rien de neuf. En tête, ce qui n'est PAS
+lu (NOTAM, SIGMET, activité réelle des zones). Puis : points d'attention (chacun avec sa source), carburant et repères, masses, météo
+(chaque terrain à son heure), route et procédures, heures, plan de navigation (replié au téléphone), cartes et aides.

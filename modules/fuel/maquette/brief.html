@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carburant : le brief du vol (maquette)</title>
+<style>
+/* Maquette autonome (rien n'est lu ni écrit ; terrains, type et nombres inventés) : le brief du vol, une page qui rassemble ce que
+   Carburant, la Carte et la météo savent déjà du vol, chaque partie avec l'heure pour laquelle elle vaut. Téléphone d'abord : une colonne,
+   les parties longues repliées ; à l'impression tout est déplié. */
+:root {
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --card: #fff;
+  --bg: #f3f4f6;
+  --warn: #9a5b00;
+  --warn-bg: #fff8e5;
+  --err: #b3261e;
+  --err-bg: #fdecea;
+  --ok: #1e7d32;
+  --accent: #1d6fd8;
+}
+
+* {
+  box-sizing: border-box
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+
+.note {
+  background: #fffbe6;
+  border-bottom: 1px solid #f0d78c;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #5c4a00
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px
+}
+
+.states a {
+  font-size: 13px;
+  border: 1px solid #e3c766;
+  border-radius: 14px;
+  padding: 3px 10px;
+  color: #5c4a00;
+  text-decoration: none;
+  background: #fff
+}
+
+.states a[aria-current] {
+  background: #5c4a00;
+  color: #fff
+}
+
+.page {
+  max-width: 390px;
+  margin: 0 auto;
+  padding-bottom: 16px
+}
+
+.bar {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px
+}
+
+.bar b {
+  font-size: 17px
+}
+
+.btn {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 7px 12px;
+  font: inherit;
+  white-space: nowrap
+}
+
+.head {
+  margin: 10px 12px 0
+}
+
+.head h1 {
+  font-size: 20px;
+  margin: 0
+}
+
+.head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px
+}
+
+/* ce que le brief ne lit pas : dit en tête, jamais passé sous silence */
+.unread {
+  margin: 8px 12px 0;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+  padding: 6px 10px;
+  font-size: 14px
+}
+
+.sec {
+  margin: 10px 12px 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px
+}
+
+.sec h2 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px
+}
+
+.sec h2 span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400
+}
+
+ul.pts {
+  margin: 0;
+  padding: 0;
+  list-style: none
+}
+
+ul.pts li {
+  padding: 4px 0 4px 22px;
+  position: relative;
+  border-top: 1px solid #eef1f4
+}
+
+ul.pts li:first-child {
+  border-top: 0
+}
+
+ul.pts li::before {
+  content: "!";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 16px
+}
+
+ul.pts li.red::before {
+  background: var(--err)
+}
+
+ul.pts li small,
+.src {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px
+}
+
+.none {
+  color: var(--ok);
+  margin: 0
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px
+}
+
+td,
+th {
+  padding: 3px 0;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400
+}
+
+td.n,
+th.n {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums
+}
+
+tr.tot td {
+  border-top: 1px solid var(--line);
+  font-weight: 700
+}
+
+tr.over td {
+  color: var(--err);
+  font-weight: 700
+}
+
+td small {
+  color: var(--muted)
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0
+}
+
+.kv dt {
+  color: var(--muted)
+}
+
+.kv dd {
+  margin: 0
+}
+
+.wx {
+  padding: 5px 0;
+  border-top: 1px solid #eef1f4
+}
+
+.wx:first-of-type {
+  border-top: 0
+}
+
+.cat {
+  display: inline-block;
+  min-width: 44px;
+  text-align: center;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--ok)
+}
+
+.cat.mvfr {
+  background: #1d6fd8
+}
+
+.cat.ifr {
+  background: var(--err)
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0
+}
+
+.nav {
+  font-size: 13px
+}
+
+.nav th {
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line)
+}
+
+.links a {
+  display: inline-block;
+  margin: 0 10px 4px 0;
+  color: var(--accent)
+}
+
+.foot {
+  margin: 10px 12px 0;
+  color: var(--muted);
+  font-size: 12.5px
+}
+
+/* ---- impression : une feuille A4, tout déplié, deux colonnes pour les parties courtes ---- */
+body.print {
+  background: #fff
+}
+
+body.print .page {
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  align-items: start
+}
+
+body.print .bar,
+body.print .note {
+  display: none
+}
+
+body.print .head,
+body.print .unread,
+body.print .wide,
+body.print .foot {
+  grid-column: 1 / -1
+}
+
+body.print .sec {
+  margin: 8px 0 0;
+  break-inside: avoid
+}
+
+body.print .head,
+body.print .unread,
+body.print .foot {
+  margin-left: 0;
+  margin-right: 0
+}
+
+body.print details summary {
+  display: none
+}
+
+@media print {
+  .note,
+  .bar {
+    display: none
+  }
+}
+</style>
+</head>
+<body>
+<div class="note">Maquette — terrains, type et nombres <b>inventés</b>, rien n'est lu ni écrit. Le brief s'ouvre par le bouton « Brief » de
+  l'étape Départ et de la barre du résultat.
+  <div class="states" id="states"></div>
+</div>
+
+<div class="page">
+  <div class="bar"><b>Brief du vol</b><span><span class="btn">Imprimer</span> <span class="btn">✕</span></span></div>
+
+  <div class="head">
+    <h1>LFXC → LFXD</h1>
+    <p>mer. 23 déc. 2026 · bloc 10:49Z · arrivée 12:27Z · ZZT4 F-ZZZZ · FL270 · dégagement LFXE</p>
+  </div>
+
+  <div class="unread" id="unread"></div>
+
+  <div class="sec wide">
+    <h2>Points d'attention</h2>
+    <div id="pts"></div>
+  </div>
+
+  <div class="sec">
+    <h2>Carburant <span>kg</span></h2>
+    <table>
+      <tr><td>Roulage <small>10 min</small></td><td class="n">150</td></tr>
+      <tr><td>Étape <small>1:28</small></td><td class="n">3 220</td></tr>
+      <tr><td>Réserve de route <small>5 %</small></td><td class="n">160</td></tr>
+      <tr><td>Dégagement LFXE <small>87 NM</small></td><td class="n">420</td></tr>
+      <tr><td>Réserve finale <small>30 min, turbine</small></td><td class="n">400</td></tr>
+      <tr class="tot"><td>Devis</td><td class="n">4 350</td></tr>
+      <tr id="row-load"><td>Emport</td><td class="n" id="load"></td></tr>
+    </table>
+    <dl class="kv" style="margin-top:6px;font-size:14px">
+      <dt>Minimum au décollage</dt><dd>4 200</dd>
+      <dt>Attendu à l'atterrissage</dt><dd>980</dd>
+      <dt>Minimum pour dégager</dt><dd>820</dd>
+    </dl>
+  </div>
+
+  <div class="sec">
+    <h2>Masses <span>t · limites SimBrief</span></h2>
+    <table>
+      <tr><td>Charge <small id="pax"></small></td><td class="n" id="m-load"></td></tr>
+      <tr id="r-zfm"><td>Sans carburant</td><td class="n" id="m-zfm"></td></tr>
+      <tr id="r-tow"><td>Décollage</td><td class="n" id="m-tow"></td></tr>
+      <tr id="r-ldw"><td>Atterrissage</td><td class="n" id="m-ldw"></td></tr>
+    </table>
+  </div>
+
+  <div class="sec wide">
+    <h2>Météo <span>lue à 10:31Z</span></h2>
+    <div class="wx"><b>LFXC</b> départ · <span class="cat">VFR</span> · METAR 10:30Z
+      <span class="src">24012KT 9999 SCT035 08/03 Q1018 · piste 25 : face 12 kt, travers 2 kt</span></div>
+    <div class="wx" id="wx-arr"></div>
+    <div class="wx"><b>LFXE</b> dégagement · <span class="cat mvfr">MVFR</span> · TAF pour 12:55Z
+      <span class="src">21010KT 6000 BKN018 · piste 20 : face 10 kt</span></div>
+    <div class="wx"><b>En route</b> FL270 · vent moyen 255° / 48 kt, de face 31 kt · ISA +4 °C au départ, −2 °C à l'arrivée
+      <span class="src">Météo-France (ARPEGE), calcul de 06Z, à l'heure de passage 10:59Z → 12:27Z</span></div>
+  </div>
+
+  <div class="sec">
+    <h2>Route <span>312 NM</span></h2>
+    <p style="margin:0">LFXC ABDIL UN860 NEPIX LFXD</p>
+    <dl class="kv" style="margin-top:6px;font-size:14px">
+      <dt>Départ</dt><dd>piste 25 · ABDIL 2N</dd>
+      <dt>Arrivée</dt><dd>NEPIX 4R · ILS 13R</dd>
+      <dt>ILS</dt><dd>XDT 110,30 · axe 134° · DME</dd>
+      <dt>TOC / TOD</dt><dd>39 NM après le départ · 75 NM avant l'arrivée</dd>
+    </dl>
+  </div>
+
+  <div class="sec">
+    <h2>Heures <span>UTC</span></h2>
+    <dl class="kv" style="font-size:14px">
+      <dt>Départ du bloc</dt><dd>10:49</dd>
+      <dt>Décollage</dt><dd>10:59</dd>
+      <dt>Atterrissage</dt><dd>12:27</dd>
+      <dt>Autonomie</dt><dd>2:41 · panne sèche 13:30</dd>
+    </dl>
+  </div>
+
+  <div class="sec wide">
+    <h2>Plan de navigation <span>6 lignes</span></h2>
+    <details id="nav">
+      <summary>Voir les 6 lignes</summary>
+      <table class="nav">
+        <tr><th>Point</th><th class="n">Rm</th><th class="n">NM</th><th class="n">Heure</th><th class="n">Carb.</th><th class="n">À bord</th></tr>
+        <tr><td>ABDIL</td><td class="n">248°</td><td class="n">21</td><td class="n">11:05</td><td class="n">310</td><td class="n">3 890</td></tr>
+        <tr><td>TOC</td><td class="n">251°</td><td class="n">18</td><td class="n">11:10</td><td class="n">240</td><td class="n">3 650</td></tr>
+        <tr><td>BALAN</td><td class="n">251°</td><td class="n">96</td><td class="n">11:36</td><td class="n">960</td><td class="n">2 690</td></tr>
+        <tr><td>TOD</td><td class="n">249°</td><td class="n">102</td><td class="n">12:04</td><td class="n">1 020</td><td class="n">1 670</td></tr>
+        <tr><td>NEPIX</td><td class="n">249°</td><td class="n">44</td><td class="n">12:16</td><td class="n">390</td><td class="n">1 280</td></tr>
+        <tr><td>LFXD</td><td class="n">134°</td><td class="n">31</td><td class="n">12:27</td><td class="n">300</td><td class="n">980</td></tr>
+      </table>
+    </details>
+  </div>
+
+  <div class="sec wide">
+    <h2>Cartes et aides</h2>
+    <div class="links"><a href="#">LFXC sol</a><a href="#">ABDIL 2N</a><a href="#">NEPIX 4R</a><a href="#">ILS 13R</a><a href="#">LFXD sol</a><a href="#">LFXE approche</a></div>
+    <span class="src">Aides sur la route : ZZV VOR 113,70 · BLN VOR 116,25</span>
+  </div>
+
+  <p class="foot">Brief établi à 10:32Z par Carburant. Ce n'est pas un dossier météo officiel. Chaque partie dit l'heure pour laquelle elle vaut ; ce qui
+    n'est pas lu est dit en tête.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STATES = {
+  normal: {label: 'Rien à signaler', pts: [], load: '4 350', loadSay: 'suit le devis', pax: '40 passagers', mload: '4,0',
+    zfm: ['38,3 / 42,5', 0], tow: ['42,5 / 49,0', 0], ldw: ['39,3 / 46,5', 0],
+    arr: ['VFR', '', '25014KT 9999 SCT040 · piste 13R : travers 13 kt, arrière 5 kt']},
+  alerte: {label: 'Points d\u2019attention', load: '3 800', loadSay: 'sous le devis : il manque 550', pax: '84 passagers', mload: '8,4',
+    zfm: ['42,7 / 42,5', 1], tow: ['46,4 / 49,0', 0], ldw: ['43,1 / 46,5', 0],
+    arr: ['IFR', 'ifr', 'TEMPO 1012/1014 28018G30KT 3000 SHRA BKN008 · piste 13R : travers 17 kt, arrière 6 kt'],
+    pts: [['red', 'Emport sous le devis : il manque 550 kg.', 'Carburant · emport saisi 3 800 kg'],
+      ['red', 'Masse sans carburant dépassée de 200 kg : 82 passagers au plus.', 'Masses · limite SimBrief 42,5 t'],
+      ['', 'LFXD à l\u2019arrivée : plafond 800 ft et 3 000 m en averses, par moments.', 'TAF pour 12:27Z · TEMPO 10 h – 14 h'],
+      ['', 'LFXD piste 13R : vent arrière 6 kt, rafales 30 kt.', 'TAF pour 12:27Z · la 31L aurait le vent de face'],
+      ['', 'Givrage possible en montée entre FL080 et FL140.', 'Atmosphère · indicatif, pas une prévision']]},
+  print: {label: 'À l\u2019impression', same: 'alerte'}
+};
+
+function setState(k) {
+  const key = STATES[k] ? k : 'normal',
+    s = STATES[STATES[key].same || key];
+  document.body.classList.toggle('print', key === 'print');
+  [...$('states').children].forEach(a => a.toggleAttribute('aria-current', a.dataset.k === key));
+  $('unread').textContent = 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones. À vérifier ailleurs avant de partir.';
+  $('pts').innerHTML = s.pts.length
+    ? `<ul class="pts">${s.pts.map(([c, t, src]) => `<li class="${c}">${t}<small>${src}</small></li>`).join('')}</ul>`
+    : '<p class="none">Rien à signaler dans ce que le brief lit.</p>';
+  $('load').innerHTML = `${s.load} <small>${s.loadSay}</small>`;
+  $('row-load').className = s.loadSay.startsWith('sous') ? 'over' : '';
+  $('pax').textContent = s.pax + ' × 100 kg, forfait';
+  $('m-load').textContent = s.mload;
+  for (const m of ['zfm', 'tow', 'ldw']) {
+    $('m-' + m).textContent = s[m][0];
+    $('r-' + m).className = s[m][1] ? 'over' : '';
+  }
+  $('wx-arr').innerHTML = `<b>LFXD</b> arrivée · <span class="cat ${s.arr[1]}">${s.arr[0]}</span> · TAF pour 12:27Z<span class="src">${s.arr[2]}</span>`;
+  $('nav').open = key === 'print';
+}
+
+$('states').innerHTML = Object.entries(STATES).map(([k, s]) => `<a href="#${k}" data-k="${k}">${s.label}</a>`).join('');
+addEventListener('hashchange', () => setState(location.hash.slice(1)));
+setState(location.hash.slice(1));
+</script>
+</body>
+</html>
