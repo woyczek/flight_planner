@@ -76,6 +76,8 @@
 
   @media (max-width: 860px) {
     .hero, .two { grid-template-columns: 1fr; }
+    .hero .shot { display: none; }
+    .hero { padding-bottom: 32px; }
     .steps, .grid { grid-template-columns: 1fr; }
     nav.top a { display: none; }
     nav.top a[hreflang] { display: inline; margin-left: 0; }   /* le lien de langue reste, seul */
@@ -124,7 +126,8 @@
       <li>Open source</li>
     </ul>
   </div>
-  <div class="shot"><img src="../tutorial/img/premiers_pas_14_bureau_devis.en.png" alt="On a computer: the level decision on the left, the flight on the map and its profile on the right"></div>
+  <!-- sous 860 px, pas d'image ici : l'écran d'ordinateur y est illisible, et les « trois saisies » qui suivent sont déjà trois captures de téléphone -->
+  <div class="shot"><img src="../tutorial/img/premiers_pas_14_bureau_devis.en.png" alt="On a computer: the level decision on the left, the flight on the map and its profile on the right" loading="lazy"></div>
 </div>
 
 <section id="premier">
