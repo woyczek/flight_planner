@@ -1064,6 +1064,8 @@ function draw() {
     // SOG-0954 (l'ergonome, 18/12) : la route prise d'un calcul sans classeur RAD (Carburant : route.noRad, vrai seulement si vrai — une
     // entrée de data/) porte sa marque à côté d'elle, jusqu'à ce qu'elle soit recalculée
     routeMark: mission || pick || S.route?.flight?.route?.from !== 'engine' || S.route.flight.route.noRad !== true ? '' : tt(TX.rNoRad),
+    // « XXFE fermé » sur l'étiquette d'un point de la route (l'ergonome, 24 déc. 2026 ; nature.js)
+    closedWord: mission ? null : closedText,
     overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd || cs ? (c, pl) => {
       // the ground is the base's (under the chart), painted at the level of the route: inside the frame of a chart under it, outside as before
       tee(() => {

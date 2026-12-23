@@ -156,15 +156,45 @@
         // SOG-0621 : un point dont l'identifiant est une coordonnée est montré sous son NOM (holdName, sinon `place`, le nom du lieu écrit par Carburant) quand il en a un, jamais sous la coordonnée seule
         coord = COORD_ID.test(p.id || ''),
         title = coord ? p.holdName || p.place || p.id || '' : p.holdName ? `${p.id || ''} (${p.holdName})` : p.id || p.name || '',
-        text = [title, alt, hold].filter(Boolean).join(' · ');
+        text = [title, alt, hold].filter(Boolean).join(' · '),
+        // un terrain fermé au milieu de la route (l'ergonome, 24 déc. 2026) : « XXFE fermé », le mot d'env.closedWord (nature.js) ; sans place
+        // pour lui, c'est le MOT qui cède, jamais le code (ses places viennent après celles du texte entier) ; les bouts : l'étiquette du terrain gardé le dit
+        word = !end && !coord && env?.closedWord ? env.closedWord(p.id) || '' : '',
+        long = word ? [`${title} ${word}`, alt, hold].filter(Boolean).join(' · ') : '';
       if (!text) continue;
       const f = end ? 13 * scale : f0,
-        r = {
-          x0: q.x + 7 * scale,
-          y0: q.y + 2 * scale,
-          x1: q.x + 9 * scale + text.length * f * .6,
-          y1: q.y + 4 * scale + f * 1.2
-        };
+        // les quatre places d'un texte (nord-est, sud-est, nord-ouest, sud-ouest) ; said : le texte écrit à cette place
+        spots = said => {
+          const r = {
+            x0: q.x + 7 * scale,
+            y0: q.y + 2 * scale,
+            x1: q.x + 9 * scale + said.length * f * .6,
+            y1: q.y + 4 * scale + f * 1.2,
+            said
+          };
+          return [r, {
+            x0: r.x0,
+            y0: q.y + 8 * scale,
+            x1: r.x1,
+            y1: q.y + 8 * scale + (r.y1 - r.y0),
+            said
+          }, {
+            x0: q.x - 10 * scale - (r.x1 - r.x0),
+            y0: r.y0,
+            x1: q.x - 10 * scale,
+            y1: r.y1,
+            align: 'right', // à gauche du point le texte finit au bord de sa boîte, quelle que soit sa largeur : il ne mord jamais sur le losange
+            said
+          }, {
+            x0: q.x - 10 * scale - (r.x1 - r.x0),
+            y0: q.y + 8 * scale,
+            x1: q.x - 10 * scale,
+            y1: q.y + 8 * scale + (r.y1 - r.y0),
+            align: 'right',
+            said
+          }];
+        },
+        r = spots(text)[0];
       // les deux bouts toujours écrits (sans place : quand même, sans la réserver)
       R.kit.ask(pl, {
         layer: 'routeLabels',
@@ -175,26 +205,9 @@
         anchor: q,
         force: end ? 'reserve' : false, // les deux bouts toujours écrits ET réservés : les autres textes les contournent
         // SOG-0723 : le nom du point passe avant « TOC » / « TOD » (le losange est réservé avant lui, jamais déplacé) : à sa place habituelle (nord-est), sinon sud-est, nord-ouest, sud-ouest
-        boxes: inView([r, {
-          x0: r.x0,
-          y0: q.y + 8 * scale,
-          x1: r.x1,
-          y1: q.y + 8 * scale + (r.y1 - r.y0)
-        }, {
-          x0: q.x - 10 * scale - (r.x1 - r.x0),
-          y0: r.y0,
-          x1: q.x - 10 * scale,
-          y1: r.y1,
-          align: 'right' // à gauche du point le texte finit au bord de sa boîte, quelle que soit sa largeur : il ne mord jamais sur le losange
-        }, {
-          x0: q.x - 10 * scale - (r.x1 - r.x0),
-          y0: q.y + 8 * scale,
-          x1: q.x - 10 * scale,
-          y1: q.y + 8 * scale + (r.y1 - r.y0),
-          align: 'right'
-        }], end),
+        boxes: inView([...(long ? spots(long) : []), ...spots(text)], end),
         paint: b => out.push({
-          text,
+          text: b.said || text,
           x: b.align === 'right' ? b.x1 : b.x0,
           y: b.y0 + (q.y + 3 * scale + f * .6 - r.y0),
           size: f,

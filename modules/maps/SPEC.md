@@ -364,6 +364,10 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   (edit.js), its line in the navigation plan (nav_view.js), the departure, arrival and alternate in the title of the flight (screen.js `header`, the tooltip)
   and the folds of « Cartes du vol » (flight_charts.js). The records of the route's middle aerodromes are asked too (draw.js `wantAdRecs`, not drawn); their
   arrival rewrites the title and the open plan.
+- **The purple label of a closed aerodrome in the middle of the route** (the ergonomist, 24 Dec 2026; case K2928): « XXFE fermé », the word of nature.js
+  (`closedText`, given to `drawFrame` as `closedWord`), by the same placement as the other labels of the route (render_route.js `routeLabels`): the four
+  places of the whole text first, then the four of the code alone — without room, the WORD yields, never the code. The two ends: the label of the kept
+  aerodrome says it (above).
 
 ## 4. The screen
 

@@ -24842,6 +24842,51 @@ def k2894(c):
     c.check_errors()
 
 
+def _k2928_flight():
+    pts = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XXFE', 'lat': 46.25, 'lon': 0.05}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    return flight(route={'text': 'LFXC XXFE LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': pts, 'distanceNm': 75, 'trackDeg': 120})
+
+
+# the texts the Map paints (fillText), recorded over one drawing
+_K2928_TEXTS = r"""async () => { const P = CanvasRenderingContext2D.prototype, f = P.fillText, seen = new Set();
+  P.fillText = function (t, ...a) { seen.add(String(t)); return f.call(this, t, ...a) };
+  try { window.__dr.schedule(); await new Promise(r => setTimeout(r, 1500)) } finally { P.fillText = f }
+  return [...seen].filter(t => /XXFE/.test(t)) }"""
+
+# the labels of the route for the same three points, by the Map's own routeLabels and placer (MapsRender.kit.ask), the word of nature.js; `tight`:
+# the places of the whole text « XXFE fermé » are taken on both sides of XXFE, those of « XXFE » alone are free
+_K2928_TIGHT = r"""async (tight) => { const N = await import('/modules/maps/nature.js'), S = window.__mp.S, R = window.MapsRender;
+  const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0, l = [];
+  const pl = { add: r => (l.push(r), true), take(r) { return l.some(q => hit(r, q)) ? false : this.add(r) } };
+  const pts = S.route.points.map(p => ({ id: p.id, lat: +p.lat, lon: +p.lon })), toC = (lat, lon) => ({ x: 200 + (lon - 0.05) * 400, y: 300 - (lat - 46.25) * 400 });
+  if (tight) pl.add({ x0: 200 + 45, y0: 200, x1: 200 + 300, y1: 400 }), pl.add({ x0: 200 - 300, y0: 200, x1: 200 - 50, y1: 400 });
+  return R.parts.route.routeLabels(pts, toC, 1, pl, null, { theme: { accent: '#000' }, closedWord: N.closedText }).map(t => t.text).filter(t => /XXFE/.test(t)) }"""
+
+
+@case('K2928', 'A CLOSED aerodrome in the middle of the route: its purple label says « XXFE fermé » (nature.js, the same reading), by the same placement as the '
+      'other labels of the route; in a tight scene, the WORD yields, never the code: « XXFE » alone stays', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=True,
+      rule="The ergonomist, 24 Dec 2026 (relayed by Features): OUI à « XXFE fermé » sur l'étiquette violette du point de route dessinée par render.js. « Le mot vient de "
+           "nature.js, la même lecture. Il passe par le même placement que les autres étiquettes de la route : s'il n'y a pas la place, c'est le MOT qui cède, jamais le code. »")
+def k2928(c):
+    closed = {'fr': 'fermé', 'en': 'closed', 'de': 'geschlossen', 'es': 'cerrado'}[c.lang]   # by hand, NATURE.ferme of frame/aerodb/aerodb.js
+    c.page.clock.install(time=_K2860_DAY)
+    c.page.clock.resume()
+    c.open('maps', docs=fdocs(_k2928_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, aero_extra=_K2860_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 3", timeout=15000, what='the flight LFXC → XXFE → LFXD')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [0.05, 46.25], zoom: 9 }); return true }")
+    c.until("() => window.__mp.S.adRecs?.get('XXFE')", timeout=10000, what='the record of the middle aerodrome read')
+    c.wait(1500)
+    drawn = c.js(_K2928_TEXTS)
+    c.ok(f'XXFE {closed}' in drawn, drawn, f'its purple label on the map says « XXFE {closed} » (red before: « XXFE »)', what='drawn')
+    c.shot(f'K2928_closed_route_{c.width}_{c.lang}.png')
+    c.eq(c.js(_K2928_TIGHT, False), [f'XXFE {closed}'], f'room around it: « XXFE {closed} »', what='free scene')
+    c.eq(c.js(_K2928_TIGHT, True), ['XXFE'], 'a tight scene: the word yields, « XXFE » alone stays (never cut, never silent)', what='tight scene')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}
