@@ -19596,9 +19596,10 @@ def k1735(c):
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
     script = 'globalThis.window = {}; globalThis.document = {};\n' + src('frame', 'aerodb', 'base_absent.js') + """
+window.AeroDB = { zoneBuilt: e => !!e?.cycles && typeof e.cycles === 'object' && !Array.isArray(e.cycles) && Object.keys(e.cycles).length > 0 }; // the real function is AeroDB.zoneBuilt (a zone is built when it has a cycle): the case gives the same rule
 const api = base => ({ publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, f = window.AeroDBBaseAbsent;
-Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), here), f(api(null), here), f(api({}), null), f(api({}), { info: () => ({ lan: true }) })])
+Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: { cycles: { '2026-10-29': {} } } }), here), f(api(null), here), f(api({}), null), f(api({}), { info: () => ({ lan: true }) })])
   .then(r => process.stdout.write(JSON.stringify(r)));"""
     out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
     c.eq([None if x is None else (x['text'][0], x['action'] and (x['action']['label'][0], x['action']['href'])) for x in out],
@@ -19726,9 +19727,10 @@ def k1744(c):
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
     script = "globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src('frame', 'aerodb', 'base_absent.js') + """
+window.AeroDB = { zoneBuilt: e => !!e?.cycles && typeof e.cycles === 'object' && !Array.isArray(e.cycles) && Object.keys(e.cycles).length > 0 }; // the real function is AeroDB.zoneBuilt (a zone is built when it has a cycle): the case gives the same rule
 const api = (state, base, held) => ({ state: () => Promise.resolve({ state }), offline: { zones: () => Promise.resolve(held ? [{ id: 'fr', cachedKb: 1200 }, { id: 'be', cachedKb: 0 }] : [{ id: 'be', cachedKb: 0 }]) }, publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, lan = { info: () => ({ lan: true }) }, f = window.AeroDBBaseAbsent;
-Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(api('noaccess', {}), here), f(api('noaccess', {}), lan), f({ publication: () => Promise.resolve({ base: {} }) }, null), f(api('noaccess', { fr: {} }, true), null)])
+Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(api('noaccess', {}), here), f(api('noaccess', {}), lan), f({ publication: () => Promise.resolve({ base: {} }) }, null), f(api('noaccess', { fr: { cycles: { '2026-10-29': {} } } }, true), null)])
   .then(r => process.stdout.write(JSON.stringify(r)));"""
     out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
     online = out[0] or {}
