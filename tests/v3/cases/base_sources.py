@@ -7530,3 +7530,209 @@ def k2738(c):
     c.eq({k: out.get('type', {}).get(k) for k in heli}, heli, 'the common `type` does not change with the nature: AD for the ulm, the glider and the altiport, HP for the heliports, MIL for the military', what='type')
     odd = {k: out.get('nature', {}).get(k) for k in ('XXQS', 'XXQN', 'XXQU', 'XXQF', 'XXQM')}
     c.eq(odd, {k: '(absent)' for k in odd}, 'an unknown or non-integer type (« 8 », null, 99, 8.5, -1) has no nature', what='odd')
+
+
+def _zip_blob(names, body=b'x'):
+    """A zip built in memory: one stored entry per name (the fixtures of K2956-K2958, invented)."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as z:
+        for n in names:
+            z.writestr(n, body)
+    return buf.getvalue()
+
+
+def _zip_bare_record(count, cd_size):
+    """A zip that is only its end-of-directory record, announcing `count` entries and a directory of `cd_size` bytes (nothing else: a hostile zip that costs 22 bytes)."""
+    import struct
+    return b'PK\x05\x06' + struct.pack('<HHHHIIH', 0, 0, count, count, cd_size, 0, 0)
+
+
+@case('K2956', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings): `zip_guard.open_zip_bytes(data)` opens a zip received in memory with EXACTLY the checks of `open_zip(path)` — the entry count and the directory size of the end record, read before the directory is built, over MAX_MEMBERS or CD_MAX is `BadZipFile(\'trop de membres\')` — and a normal zip is opened as before; the same bytes get the same verdict by path and in memory',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist via the relay, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — the zips read by the launcher open through tools/zip_guard before any other use. The guard took a path only; the zip of GeoNames arrives in memory (urlopen().read()), and writing it to disk to open it would add a file and a window. One sister function, no new rule: the same bounds, read by the same code on a file object')
+def k2956(c):
+    import tempfile
+    import zipfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import zip_guard
+    opener = getattr(zip_guard, 'open_zip_bytes', None)
+    c.ok(opener is not None, 'open_zip_bytes', 'the guard has its function for a zip in memory')
+    small = _zip_blob(['a.txt', 'b.txt', 'c.txt'])
+    six = _zip_blob([f'm{i}.txt' for i in range(6)])
+    bare = _zip_bare_record(65535, 0xFFFFFFF0)                      # no entries at all, but a directory announced at 4 GB
+    notzip = b'not a zip at all' * 10
+    keep = (zip_guard.MAX_MEMBERS, zip_guard.CD_MAX)
+
+    def verdict(open_one, blob):
+        try:
+            with open_one(blob) as z:
+                return 'opened ' + str(len(z.namelist()))
+        except zipfile.BadZipFile as e:
+            return 'refused ' + str(e)
+
+    got = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            def by_path(blob):
+                p = os.path.join(td, 'z.zip')
+                with open(p, 'wb') as f:
+                    f.write(blob)
+                return zip_guard.open_zip(p)
+            for bounds in ((200000, 64 * 1024 * 1024), (5, 64 * 1024 * 1024), (200000, 100)):
+                zip_guard.MAX_MEMBERS, zip_guard.CD_MAX = bounds
+                for name, blob in (('small', small), ('six', six), ('bare', bare), ('notzip', notzip)):
+                    mem = verdict(opener, blob) if opener else 'missing'
+                    got[(bounds, name)] = (mem, verdict(by_path, blob))
+    finally:
+        zip_guard.MAX_MEMBERS, zip_guard.CD_MAX = keep
+    differ = {k: v for k, v in got.items() if v[0] != v[1]}
+    c.eq(differ, {}, 'a zip in memory gets the verdict of the same bytes in a file, whatever the bounds (the entries: bounds and blob, then the verdict in memory and by path)', what='same verdict')
+    big = (200000, 64 * 1024 * 1024)
+    c.eq((got[(big, 'small')][0], got[(big, 'six')][0], got[(big, 'bare')][0]), ('opened 3', 'opened 6', 'refused trop de membres'), 'with the real bounds: a normal zip opens, a directory announced at 4 GB is refused by the guard (not by the library), before the directory is read', what='real bounds')
+    c.eq((got[((5, 64 * 1024 * 1024), 'six')][0], got[((200000, 100), 'small')][0]), ('refused trop de membres', 'refused trop de membres'), 'one entry over MAX_MEMBERS, or a directory over CD_MAX: refused, with the message of the guard', what='both bounds')
+
+
+@case('K2957', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings): the zip of GeoNames that `update_cities_geonames.rows_of` receives in memory goes through the guard of tools/zip_guard before the directory is built — a zip over the bounds makes `main` stop with a message on the error output and a non-zero exit code, the CSV left as it was and no trace; a normal zip is still read',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist via the relay, 23 Dec 2026: « tout fichier tiers est une entrée non fiable ». tools/update_cities_geonames.py:34 built `zipfile.ZipFile(io.BytesIO(data))` on what the site answered: the directory (up to millions of entries) is built in memory before any check. The fixtures are zips built here and a fake `urlopen` (no network); the real `rows_of` and `main`')
+def k2957(c):
+    import contextlib
+    import importlib
+    import io
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import zip_guard
+    saved_out = sys.stdout
+    sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')             # the tool reconfigures stdout when imported
+    try:
+        U = importlib.import_module('update_cities_geonames')
+    finally:
+        sys.stdout = saved_out
+    row = '\t'.join(['1', 'Ville', 'Ville', '', '-21.1', '55.5', 'P', 'PPL', 'RE', '', '', '', '', '', '1234'])
+    good = _zip_blob(['RE.txt'], (row + '\n').encode())
+    hostile = _zip_blob(['RE.txt'] + [f'x{i}.txt' for i in range(5)], (row + '\n').encode())
+    asked = []
+
+    class Reply:
+        def __init__(self, blob):
+            self.blob = blob
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return self.blob
+
+    def fake(blob):
+        def urlopen(url, timeout=None):
+            asked.append(url if isinstance(url, str) else url.full_url)
+            if not asked[-1].startswith('https://download.geonames.org/'):
+                raise AssertionError('a request to another host: ' + asked[-1])
+            return Reply(blob)
+        return urlopen
+
+    def run(blob, args=('RE',)):
+        out, err, code = io.StringIO(), io.StringIO(), None
+        kept = (U.urllib.request.urlopen, U.CSV, zip_guard.MAX_MEMBERS)
+        try:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                U.CSV = os.path.join(td, 'villes.csv')
+                before = b'"name","lat","lon","population","country","geonameid"\n"Old","1","2","5","FR","9"\n'
+                with open(U.CSV, 'wb') as f:
+                    f.write(before)
+                U.urllib.request.urlopen = fake(blob)
+                zip_guard.MAX_MEMBERS = 5
+                try:
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        U.main(list(args))
+                except SystemExit as e:
+                    code = e.code if e.code is not None else 0
+                except Exception as e:                                         # a trace: the case says which
+                    code = 'raised ' + type(e).__name__
+                with open(U.CSV, 'rb') as f:
+                    after = f.read()
+        finally:
+            U.urllib.request.urlopen, U.CSV, zip_guard.MAX_MEMBERS = kept
+        return code, err.getvalue(), after == before, after
+    code, err, untouched, _ = run(hostile)
+    c.ok(isinstance(code, int) and code != 0, repr(code), 'a zip over the bounds: the tool stops with a non-zero exit code (not a trace, not a success)')
+    c.ok(untouched and err.strip() != '' and 'Traceback' not in err, repr((untouched, err[:120])), 'the CSV is as it was and a message is on the error output')
+    code, err, untouched, after = run(good)
+    c.ok(code is None and not untouched and b'"Ville"' in after and b'"Old"' in after, repr((code, after[:200])), 'a normal zip is still read: the rows of the country are added, those of the other countries kept')
+    c.eq(sorted(set(asked)), ['https://download.geonames.org/export/dump/RE.zip'], 'the only address asked is the one of the site (the fake answered; no network)', what='hosts')
+
+
+@case('K2958', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings): the launcher\'s own decompression (`launch.extract_data`, the caller of `regen_jobs.zip_check`) refuses a zip over the entry bound (guard of zip_guard, before the directory is built) or over the unpacked size (`zip_check`, TooLarge) and writes nothing in data/; a normal archive of the data is still extracted — the callers of `zip_check` were all verified to open through the guard',
+      'K', static=True, tags=('launcher',),
+      rule='Audit item « tools/regen_jobs.py opens a zip without the guard »: re-verified, false as stated — zip_check takes an already-open ZipFile and no function of regen_jobs.py opens one; its four callers (launch.extract_data, proc_cifp, regen/base_sources, regen/base_state) open by zip_guard.open_zip (K2959 sweeps it). This case pins the real path of the launcher: it is green before and after (no change in regen_jobs.py)')
+def k2958(c):
+    import contextlib
+    import importlib
+    import io
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    import regen_jobs
+    import zip_guard
+    tree = _zip_blob(['pack/data_tree.js', 'pack/a.json'], b'{}')
+    over_count = _zip_blob(['pack/data_tree.js'] + [f'pack/x{i}.json' for i in range(5)], b'{}')
+    over_size = _zip_blob(['pack/data_tree.js', 'pack/big.bin'], b'0' * 200)
+    kept = (L.DATA, zip_guard.MAX_MEMBERS, regen_jobs.MAX_UNZIP)
+    got = {}
+    try:
+        for name, blob, members, unpacked in (('normal', tree, 200000, 1 << 30), ('over the entries', over_count, 5, 1 << 30), ('over the size', over_size, 200000, 100)):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                L.DATA = os.path.normpath(os.path.join(td, 'data'))
+                os.makedirs(L.DATA)
+                z = os.path.join(td, 'archive.zip')
+                with open(z, 'wb') as f:
+                    f.write(blob)
+                zip_guard.MAX_MEMBERS, regen_jobs.MAX_UNZIP = members, unpacked
+                with contextlib.redirect_stdout(io.StringIO()):
+                    res = L.extract_data(z, quiet=True)
+                got[name] = (res, sorted(os.path.relpath(os.path.join(d, f), L.DATA).replace('\\', '/') for d, _, fs in os.walk(L.DATA) for f in fs))
+    finally:
+        L.DATA, zip_guard.MAX_MEMBERS, regen_jobs.MAX_UNZIP = kept
+    c.eq(got, {'normal': (True, ['a.json', 'data_tree.js']), 'over the entries': (False, []), 'over the size': (False, [])},
+         'an archive of the data is extracted; one over the entry bound or the unpacked size is refused (False) and nothing is written in data/', what='extract_data')
+
+
+def _zip_openers(src):
+    """The line numbers of the calls that open a zip by the library (`zipfile.ZipFile(...)` or `ZipFile(...)`) in a source text."""
+    import ast
+    return [n.lineno for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and (
+        (isinstance(n.func, ast.Attribute) and n.func.attr == 'ZipFile') or (isinstance(n.func, ast.Name) and n.func.id == 'ZipFile'))]
+
+
+def _unguarded_checks(src):
+    """The names of the functions that call `zip_check` without any `zip_guard.open_zip(...)` in the same function: a zip that was opened some other way."""
+    import ast
+
+    def calls(node, attr):
+        return [n for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == attr]
+    return sorted(f.name for f in ast.walk(ast.parse(src)) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and calls(f, 'zip_check') and not any(
+        isinstance(x.func.value, ast.Name) and x.func.value.id == 'zip_guard' for x in calls(f, 'open_zip')))
+
+
+@case('K2959', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings): no `zipfile.ZipFile(` call in tools/regen_jobs.py nor in tools/update_cities_geonames.py (a zip is opened by tools/zip_guard only), the latter opens its zip by `zip_guard.open_zip_bytes`, and every function that calls `zip_check` opens its zip by `zip_guard.open_zip`; a source that brings the library call back, or a `zip_check` on a zip opened otherwise, is caught',
+      'K', static=True, tags=('launcher',),
+      rule='Ergonomist via the relay, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — the guard must not be bypassable by the next edit: an `ast` sweep (not a regex) of the two files of the audit and of the callers of `zip_check`, with a simulated red for each rule')
+def k2959(c):
+    tools = c.root / 'tools'
+
+    def text(*p):
+        return tools.joinpath(*p).read_text(encoding='utf-8')
+    c.eq({n: _zip_openers(text(n)) for n in ('regen_jobs.py', 'update_cities_geonames.py')}, {'regen_jobs.py': [], 'update_cities_geonames.py': []},
+         'no call of `ZipFile` in the two files (the lines found)', what='no library opening')
+    c.ok('zip_guard.open_zip_bytes(' in text('update_cities_geonames.py'), 'update_cities_geonames.py', 'the tool opens its zip by the guard for a zip in memory')
+    callers = {n: _unguarded_checks(text(*n.split('/'))) for n in ('launch.py', 'proc_cifp.py', 'regen/base_sources.py', 'regen/base_state.py')}
+    c.eq(callers, {n: [] for n in callers}, 'every function that calls zip_check opens its zip by zip_guard.open_zip (the names found)', what='callers of zip_check')
+    c.eq(_zip_openers('import io, zipfile\ndef f(d):\n    with zipfile.ZipFile(io.BytesIO(d)) as z:\n        return z\n'), [3], 'simulated red: the library call is found', what='sweep sees a call')
+    c.eq(_zip_openers('from zipfile import ZipFile\ndef f(p):\n    return ZipFile(p)\n'), [3], 'simulated red: the bare name is found too', what='sweep sees a bare call')
+    c.eq(_unguarded_checks('import zipfile\ndef g(p):\n    z = zipfile.ZipFile(p)\n    regen_jobs.zip_check(z)\ndef h(p):\n    with zip_guard.open_zip(p) as z:\n        regen_jobs.zip_check(z)\n'), ['g'],
+         'simulated red: a zip_check on a zip opened otherwise is found (g), the guarded one (h) is not', what='sweep sees an unguarded check')

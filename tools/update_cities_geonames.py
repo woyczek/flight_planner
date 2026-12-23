@@ -16,6 +16,8 @@ Usage (à la racine du dépôt) :
 """
 import csv, io, os, sys, urllib.request, zipfile
 
+import zip_guard    # un zip reçu est ouvert par le garde (annuaire borné avant d'être construit), jamais par zipfile.ZipFile
+
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 CSV = os.path.join(ROOT, 'shared', 'carto', 'villes_geonames.csv')
@@ -31,7 +33,12 @@ def rows_of(name, minimum):
     with urllib.request.urlopen(URL.format(name), timeout=120) as r:
         data = r.read()
     out = []
-    with zipfile.ZipFile(io.BytesIO(data)) as z, z.open(f'{name}.txt') as f:
+    try:
+        z = zip_guard.open_zip_bytes(data)
+    except zipfile.BadZipFile as e:                 # refusé par le garde, ou pas un zip : un message, le code de sortie 1, rien n'est écrit (le CSV l'est à la fin de main)
+        print(f'update_cities_geonames : {name}.zip refusé ({e}) ; villes_geonames.csv inchangé.', file=sys.stderr)
+        sys.exit(1)
+    with z, z.open(f'{name}.txt') as f:
         for line in io.TextIOWrapper(f, encoding='utf-8'):
             c = line.rstrip('\n').split('\t')
             # colonnes GeoNames : 0 id, 1 nom, 4 lat, 5 lon, 6 classe, 8 pays, 14 population
