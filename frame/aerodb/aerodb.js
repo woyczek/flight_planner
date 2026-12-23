@@ -2832,6 +2832,17 @@
         }
         return structuredClone(await pubC.p);
       },
+      /** La prise automatique du RAD (rad_take.js ; contrat fermé) : `await aerodb.radEnsure({ dep, arr, fl, rules, date })` demande au lanceur de ce poste la prise du RAD du vol, `await aerodb.radState()` dit où elle en est ; les deux rendent
+       *  `{ state, reason?, status? }` (state : held | read | unchanged | queued | running | refused | failed | not-needed | out-of-range) et ne lèvent jamais ; le lanceur juge le vol (VFR, niveau, zone, cycle), pas ce service. */
+      radEnsure: facts => loadOwn('rad_take.js', 'AeroDBRadTake').then(() => window.AeroDBRadTake.ensure(launcher, facts)).catch(() =>
+        ({
+          state: 'failed',
+          reason: 'child'
+        })),
+      radState: () => loadOwn('rad_take.js', 'AeroDBRadTake').then(() => window.AeroDBRadTake.state(launcher)).catch(() => ({
+        state: 'failed',
+        reason: 'child'
+      })),
       /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, publiées ou du poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
       scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o, {
         read,

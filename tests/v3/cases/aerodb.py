@@ -39605,3 +39605,71 @@ def k3100(c):
     c.eq(o.get('star'), [{'name': 'AD 2.EGXX-7-1', 'runway': '', 'url': base + 'graphics/461645.pdf'}], 'the STAR charts of the file, named by their label', what='only')
     c.eq(o.get('sids'), [], 'the SID charts leave out the chart a SID was read from (it has its own sheet)', what='sids')
     c.eq((o.get('evilOnly'), o.get('brokenOnly')), ([], []), 'a base outside the NATS host and a failing lookup: an empty list', what='only refused')
+@case('K2646', 'The automatic RAD, AeroDB side (the closed contract of the ergonomist, 23 Dec 2026): `radEnsure(facts)` sends the launcher ONE auto job `route/rad-take` with the five facts { dep, arr, fl, rules, date } and nothing else (`noRad` and any other key are ignored), and answers a closed `{ state, reason?, status? }`; `radState()` reads the read-only verb `route/rad-state`; with no launcher of this computer (online version, paired device) both answer `not-needed` and send nothing; a busy launcher is `queued` (or `running` when the busy job is the take itself); a refusal carries `http` and its status; an unknown state or reason never gets out; two calls for the same facts send one job; an exception never gets out',
+      'K', tags=('aerodb', 'rad'), static=True,
+      rule="the cadrage of the ergonomist (rad_auto_23-12, §3 point 9) and the answer given to Features (23 Dec 2026): states held, read, unchanged, queued, running, refused, failed, not-needed, out-of-range; reasons http (+ status), network, too-large, too-slow, format, archive, no-book, cycle, shape, write, child; AeroDB judges nothing of the flight (VFR, level, zone, cycle): the launcher does, before any network")
+def k2646(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'rad_take.js').read_text(encoding='utf-8') if (ROOT / 'frame' / 'aerodb' / 'rad_take.js').exists() else ''
+    aero = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok("radEnsure" in aero and "radState" in aero and "rad_take.js" in aero, 'aerodb.js hands both names to rad_take.js', 'aerodb.js hands both names to rad_take.js', what='wired')
+    script = ("globalThis.window = {};\n" + src + """
+(async () => {
+  const R = window.AeroDBRadTake, out = {}, calls = [];
+  const mk = (answer, info = () => ({})) => ({ info, job: async (route, body) => { calls.push(JSON.parse(JSON.stringify([route, body]))); return typeof answer === 'function' ? answer(body) : answer; } });
+  const facts = { dep: 'lfxc', arr: 'LFXD', fl: 350, rules: 'I', date: '2026-12-24', noRad: true, extra: 'x' };
+  out.held = await R.ensure(mk({ state: 'done', result: { state: 'held' } }), facts);
+  out.sent = calls.splice(0);
+  out.refused = await R.ensure(mk({ state: 'done', result: { state: 'refused', reason: 'format', status: 403 } }), facts);
+  out.refusedNoStatus = await R.ensure(mk({ state: 'done', result: { state: 'refused', status: 99999 } }), facts);
+  out.failed = await R.ensure(mk({ state: 'done', result: { state: 'failed', reason: 'too-slow', status: 500, path: 'C:/x' } }), facts);
+  out.unknown = await R.ensure(mk({ state: 'done', result: { state: 'weird', reason: 'nonsense' } }), facts);
+  out.badReason = await R.ensure(mk({ state: 'done', result: { state: 'failed', reason: 'C:/secret' } }), facts);
+  out.busy = await R.ensure(mk({ ok: false, status: 409, reason: 'busy', running: { set: 'base', verb: 'update' } }), facts);
+  out.busyTake = await R.ensure(mk({ ok: false, status: 409, reason: 'busy', running: { set: 'route', verb: 'rad-take' } }), facts);
+  out.paired = await R.ensure(mk({ ok: false, status: 403 }), facts);
+  out.nothing = await R.ensure(mk(null), facts);
+  out.offline = await R.ensure(mk({ offline: true }), facts);
+  out.throws = await R.ensure(mk(() => { throw new Error('C:/secret/path'); }), facts);
+  calls.length = 0;
+  out.lan = await R.ensure(mk({ state: 'done', result: { state: 'held' } }, () => ({ lan: true })), facts);
+  out.noLauncher = await R.ensure(null, facts);
+  out.noInfo = await R.ensure({ job: async () => ({}) }, facts);
+  out.badFacts = [await R.ensure(mk({}), { dep: 'LF', arr: 'LFXD', fl: 350, date: '2026-12-24' }), await R.ensure(mk({}), { dep: 'LFXC', arr: 'LFXD', fl: 'x', date: '2026-12-24' }),
+    await R.ensure(mk({}), { dep: 'LFXC', arr: 'LFXD', fl: 350, date: '24/12/2026' }), await R.ensure(mk({}), null), await R.ensure(mk({}), { dep: 'LFXC', arr: 'LFXD', fl: 350, date: '2026-12-24', rules: 'IFR; drop' })];
+    out.badRules = calls.map(x => x[1].args.rules);
+  calls.length = 0;
+  let release; const slow = mk(() => new Promise(r => { release = () => r({ state: 'done', result: { state: 'read' } }); }));
+  const p1 = R.ensure(slow, facts), p2 = R.ensure(slow, facts);
+  await new Promise(r => setTimeout(r, 10)); release();
+  out.same = [(await p1).state, (await p2).state, calls.length];
+  calls.length = 0;
+  out.state = await R.state(mk({ state: 'done', result: { state: 'running' } }));
+  out.stateSent = calls.splice(0);
+  out.stateNone = await R.state(null);
+  out.stateThrows = await R.state(mk(() => { throw new Error('x'); }));
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(o['sent'], [['regen/job', {'set': 'route', 'verb': 'rad-take', 'auto': True, 'why': 'flight-plan', 'args': {'dep': 'LFXC', 'arr': 'LFXD', 'fl': 350, 'date': '2026-12-24', 'rules': 'I'}}]], 'ONE auto job route/rad-take with the five facts only (the code folded to capitals; noRad and extra keys dropped)', what='job sent')
+    c.eq(o['held'], {'state': 'held'}, 'held is held', what='held')
+    c.eq(o['refused'], {'state': 'refused', 'reason': 'http', 'status': 403}, 'a refusal is always `http` (even if the launcher wrote another reason) and keeps its status', what='refused')
+    c.eq(o['refusedNoStatus'], {'state': 'refused', 'reason': 'http'}, 'a status out of 100..599 is dropped', what='refused no status')
+    c.eq(o['failed'], {'state': 'failed', 'reason': 'too-slow'}, 'a failure keeps its closed reason only (no status, no path)', what='failed')
+    c.eq((o['unknown'], o['badReason']), ({'state': 'failed'}, {'state': 'failed'}), 'an unknown state is a failure; an unknown reason is dropped (never a path out)', what='unknown')
+    c.eq((o['busy'], o['busyTake']), ({'state': 'queued'}, {'state': 'running'}), 'a busy launcher: queued; the take itself running: running', what='busy')
+    c.eq((o['paired'], o['nothing'], o['offline'], o['throws']), ({'state': 'not-needed'}, {'state': 'failed', 'reason': 'network'}, {'state': 'failed', 'reason': 'network'}, {'state': 'failed', 'reason': 'child'}), 'a paired device: not-needed; no answer or offline: failed network; an exception: failed child, never thrown, no message', what='edges')
+    c.eq((o['lan'], o['noLauncher'], o['noInfo']), ({'state': 'not-needed'},) * 3, 'no launcher of this computer (paired, none, no info): not-needed', what='no launcher')
+    c.eq(o['badFacts'][:4], [{'state': 'not-needed'}] * 4, 'facts that are missing or malformed send nothing and answer not-needed', what='bad facts')
+    c.eq(o['badRules'], [None], 'a `rules` that is not letters is dropped, the other facts still go (the launcher judges the flight)', what='bad rules')
+    c.eq(o['same'], ['read', 'read', 1], 'two calls for the same facts send ONE job and both get its answer', what='same facts')
+    c.eq((o['state'], o['stateSent']), ({'state': 'running'}, [['regen/job', {'set': 'route', 'verb': 'rad-state', 'args': {}}]]), 'radState reads the read-only verb route/rad-state', what='state')
+    c.eq((o['stateNone'], o['stateThrows']), ({'state': 'not-needed'}, {'state': 'failed', 'reason': 'child'}), 'radState without a launcher: not-needed; an exception: failed child', what='state edges')
