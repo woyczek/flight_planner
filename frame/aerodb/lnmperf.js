@@ -31,6 +31,10 @@
     FUEL = new Set(['fuelFlowPerHour', 'usableFuel', 'taxiFuel', 'reserveFuel', 'extraFuel']),
     KG_PER_LB = 0.45359237;
 
+  // Les erreurs que le service dit à l'écran : un CODE d'une liste fermée (le lanceur donne le code, l'écran a les mots, le texte va à la console).
+  const ERR_CODES = ['absent', 'data', 'nosim', 'ecriture', 'read', 'write', 'launcher', 'failed'],
+    errCode = (m, fallback) => ERR_CODES.includes(m) ? m : fallback;
+
   const T = {
     title: ['Fiches Little Navmap (.lnmperf)', 'Little Navmap sheets (.lnmperf)', 'Little-Navmap-Profile (.lnmperf)',
       'Fichas de Little Navmap (.lnmperf)'
@@ -247,7 +251,7 @@
       const r = await call('__setup/lnmperf-folder');
       return r && r.status === 200 ? r.body : null;
     }
-    /** Règle le dossier (vide : arrêt) ; { ok, folder } ou { ok: false, error: 'absent' | 'data' | message }. */
+    /** Règle le dossier (vide : arrêt) ; { ok, folder } ou { ok: false, error: 'absent' | 'data' | 'nosim' | 'ecriture' | 'launcher' } : un CODE d'une liste fermée, jamais le texte du lanceur (il va à la console). */
     async function setFolder(f) {
       const r = await call('__setup/lnmperf-folder', {
         method: 'PUT',
@@ -260,9 +264,11 @@
         error: 'launcher'
       };
       if (r.body?.ok && started) sync('folder');
-      return r.body?.ok ? r.body : {
+      if (r.body?.ok) return r.body;
+      console.warn('lnmperf folder:', r.status, r.body?.error, r.body?.message); // le texte du lanceur : à la console, jamais à l'écran
+      return {
         ok: false,
-        error: r.body?.error || r.body?.message || String(r.status)
+        error: errCode(r.body?.error, 'launcher')
       };
     }
 
@@ -271,9 +277,10 @@
       exportOnly = false
     } = {}) {
       return busy ||= run(reason, exportOnly).catch(e => {
+        console.warn('lnmperf pass:', e); // le texte de l'exception : à la console, jamais à l'écran
         emit({
           state: 'error',
-          message: e?.message || String(e)
+          message: errCode(e?.message, 'failed')
         });
         return state;
       }).finally(() => {
@@ -324,7 +331,7 @@
         linked = new Set(Object.values(man.files).map(m => m.sheetId));
       const read = async name => {
         const r = await call(`__setup/lnmperf?name=${enc(name)}`);
-        if (!r || r.status !== 200) throw new Error(r?.body?.error || 'read');
+        if (!r || r.status !== 200) throw new Error(errCode(r?.body?.error, 'read'));
         return r.body.text;
       };
       /** Fichier écrit depuis la fiche ; faux si la fiche n'a pas les champs requis par Little Navmap. */
@@ -340,7 +347,7 @@
           method: 'PUT',
           text
         });
-        if (!r || r.status !== 200) throw new Error(r?.body?.error || 'write');
+        if (!r || r.status !== 200) throw new Error(errCode(r?.body?.error, 'write'));
         man.files[name] = {
           sheetId: String(s.id),
           sha: r.body.sha,

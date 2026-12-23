@@ -37873,3 +37873,37 @@ def k2434(c):
     c.eq([raw(ebc), raw(b'garbage'), raw(b'')], ['encodage refusé'] * 3, 'a part that does not begin with « < » (EBCDIC, which expat reads, or anything else): refused', what='ebcdic')
     c.eq(raw(b'\r\n  <a>x</a>'), 'read', 'blanks before the first « < » (no declaration): read', what='leading blanks')
     c.eq(raw(b'\xef\xbb\xbf' + (head + '<a>x</a>').encode('utf-8')), 'read', 'UTF-8, with its BOM or not, is read', what='utf8 bom')
+
+
+@case('K2640', "The service of the Little Navmap files never hands a text of the launcher or of an exception to the screen (the second audit of Sécurisation, 23 Dec 2026, frame/aerodb/lnmperf.js:265; the rule of alpha 7: the launcher gives the CODE, the screen has the WORDS, the text goes to the console): `setFolder` answers `error` with a code of a closed list (`absent`, `data`, `nosim`, `ecriture`) or `launcher`, never the `message` of the launcher nor a text of its `error`; and a pass that fails on an exception says the closed code `failed` in the state, never the text of the exception",
+      'K', tags=('aerodb', 'launcher'), phone=False,
+      rule='Sécurisation, second audit of the browser side, 23 Dec 2026: one code of the closed list, and the text at the console')
+def k2640(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const answers = {};
+      const launcher = { info: () => ({ launcher: true }), request: async (path, o = {}) => {
+        if (path.endsWith('lnmperf-folder') && (o.method || 'GET') === 'PUT') return answers.put;
+        if (path.endsWith('lnmperf-folder')) return { status: 200, body: { folder: '/x', exists: true, suggestions: [] } };
+        throw new Error('boom: C:/Users/someone/secret/path.txt');
+      } };
+      const db = AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {}, put: async () => ({}) }, launcher, lnmperf: false });
+      const svc = await db.lnmperf(), out = {};
+      const logged = [];
+      const warn = console.warn; console.warn = (...a) => { logged.push(a.map(String).join(' ')); };
+      try {
+        for (const [k, put] of Object.entries({
+          absent: { status: 400, body: { ok: false, error: 'absent', message: 'Dossier absent.' } },
+          data: { status: 400, body: { ok: false, error: 'data', message: 'Dossier de données refusé.' } },
+          write: { status: 503, body: { ok: false, error: 'ecriture', message: 'Écriture impossible (fichier occupé ?) : OSError. Réessayez dans un instant.' } },
+          text: { status: 500, body: { error: 'Traceback: a text of the launcher', message: 'another text' } },
+          message: { status: 500, body: { message: 'only a message of the launcher' } },
+          bare: { status: 502, body: {} }
+        })) { answers.put = put; out[k] = (await svc.setFolder('/x')).error; }
+        const s = await svc.sync('manual');
+        out.sync = [s.state, s.message];
+      } finally { console.warn = warn; }
+      return { out, logged: logged.length };
+    }""")
+    c.eq(r['out'], {'absent': 'absent', 'data': 'data', 'write': 'ecriture', 'text': 'launcher', 'message': 'launcher', 'bare': 'launcher', 'sync': ['error', 'failed']},
+         'the answers of the launcher reach the screen as CODES of a closed list (the text of the launcher and the text of an exception stay out of it)', what='codes')
