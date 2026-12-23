@@ -810,6 +810,14 @@ before the start, in step 5 after (F11).
     refused field (« Le plan ne peut pas être copié pour VATSIM : {l}. À corriger à l’étape {Vol}. » — or {Route}, or « aux étapes {Vol}
     et {Route} », a closed table field → step; the names are those of the bar of steps, TX.stepNames, never retyped; the
     items of the lists without article), and offline. F410, F411, F412, K1748; F374, F378, F406 read the buttons here.
+- **Special handling reason STS/ (the ergonomist, 23 Dec 2026; K2694)**: under « Identifiant », in the fold « Plan de vol OACI (relecture) »,
+  a select « Traitement spécial (STS/) » (`fpl_sts.js` fieldHtml, `data-k="sts"`): « Aucun » first, then the thirteen codes of the Doc 4444 (ALTRV,
+  ATFMX, FFR, FLTCK, HAZMAT, HEAD, HOSP, HUM, MARSA, MEDEVAC, NONRVSM, SAR, STATE), each option saying the code AND its meaning in short words
+  (« HOSP — vol sanitaire déclaré par les autorités médicales »), four languages (`fpl_sts.js` TX). **ONE reason at a time**: the Doc 4444
+  admits several, but the multiple entry stays closed until a need opens it. **Never pre-filled** — not from the mission, not from its family
+  (HEMS does not give HOSP): the field stays empty until the pilot chooses. It is a datum of the FLIGHT, kept with it (`flight.fpl.sts`,
+  `FUEL_FIELDS` « fpl »), not a state of the screen; `stsOf` (`fpl_sts.js`) is the one reader — fpl.js writes `STS/<code>` BEFORE `PBN/` in item 18
+  and the IVAO link receives it through `item18` (`fpl_ivao.js`, unchanged); « Nouveau vol » empties it (`fpl: null`).
 - **Flight plan for the simulator**: three buttons — « .fms (XP 11/12) », « .fms (XP 10) », « .pln (MSFS) » — download the route and the
   chosen procedures (`frame/lib/fms.js`; 44 px; disabled under two placed points; named `LFRS-LFML_<day>.<ext>`) (F61, F60).
 - The procedure card after the start (§ 9.4), and the « Planned progress » card (§ 12).

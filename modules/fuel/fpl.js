@@ -31,6 +31,8 @@
 //     item18: [« PBN/… », « REG/… »…], regNeutral }.
 //   planTasKt(C) → kt : la vitesse vraie du plan de vol (celle de la case 15 : la croisière du devis, sinon de la fiche), entière ; SOG-0928 : le
 //     plan de navigation de la Carte (nav_plan.js) la lit ici, il n'y a pas de seconde lecture de la case 15.
+//   STS/ (fpl_sts.js) : o.sts, un code de la liste fermée du Doc 4444 (HOSP, SAR, MEDEVAC…), s'écrit STS/ EN TÊTE de la case 18, avant
+//     PBN/ ; un code hors liste n'est pas écrit ; ofFlight le lit dans flight.fpl.sts (stsOf).
 //   placeWord({ name, lat, lon }) : « 4542N00448E HELISTATION TEST » — la position en degrés et minutes, puis le nom réduit à l'alphabet
 //     du message (quarante signes) ; '' sans rien.
 
@@ -44,6 +46,9 @@ import {
 import {
   tokenize
 } from '../../frame/lib/route_text.js';
+import {
+  stsOf
+} from './fpl_sts.js'; // le motif de traitement spécial du vol (STS/), un seul lecteur
 
 /** SOG-0733 : la note sous la copie, quand le type est écrit en TYP/ (les mots du relais, en attente de l'ergonome ; français seul). */
 export const TX = {
@@ -273,7 +278,7 @@ const yymmdd = d => `${pad(d.getUTCFullYear() % 100, 2)}${pad(d.getUTCMonth() + 
 
 /** Le message de plan de vol (voir l'en-tête) ; les règles de forme vérifiées, dites par leurs codes : id, type, wake, dep, arr, altn,
  *  speed, level, route, routeword, reg, eet, alphabet ; une catégorie de sillage inconnue est supposée « M » et dite (notes.wake).
- *  o : { id, type, typeOfficial, wake, dep, arr, altn, reg, eobt: { at, now }, speedKt, levelFt, routeText, eetMin }. */
+ *  o : { id, type, typeOfficial, wake, dep, arr, altn, sts, reg, eobt: { at, now }, speedKt, levelFt, routeText, eetMin }. */
 export function message(o = {}) {
   const up = v => String(v ?? '').toUpperCase().trim(),
     id = up(o.id) || NEUTRAL_ID,
@@ -282,6 +287,11 @@ export function message(o = {}) {
     dep = up(o.dep),
     arr = up(o.arr),
     altn = up(o.altn),
+    sts = stsOf({
+      fpl: {
+        sts: o.sts
+      }
+    }), // la liste fermée : un code hors liste n'est pas écrit
     speed = Math.round(+o.speedKt || 0),
     level = Math.round((+o.levelFt || 0) / 100),
     eet = Math.round(+o.eetMin || 0),
@@ -319,7 +329,7 @@ export function message(o = {}) {
   // SOG-0422 : Eurocontrol exige l'immatriculation (EUIFPS002A) ; seule une immatriculation qui casserait la forme bloque
   if (!/^[A-Z0-9]{2,7}$/.test(reg)) errors.push('reg');
   if (!(eet > 0 && eet < 100 * 60)) errors.push('eet');
-  // case 18 dans l'ordre de l'appendice 2 : PBN, DEP, DEST, DOF, REG, TYP, ALTN
+  // case 18 dans l'ordre de l'appendice 2 : STS, PBN, DEP, DEST, DOF, REG, TYP, ALTN
   // SOG-0752 : les cases d'abord (fields), le texte ensuite, fait d'elles seules — le lien de dépôt sur IVAO lit les mêmes (fpl_ivao.js)
   const [equipment, transponder] = EQUIPMENT.split('/'),
     fields = {
@@ -339,7 +349,7 @@ export function message(o = {}) {
       altn: altn ? l13 ? l13[0] : altn : '',
       speedKt: speed,
       levelFl: level,
-      item18: [`PBN/${PBN}`, d13?.[1] ? `DEP/${d13[1]}` : '', a13?.[1] ? `DEST/${a13[1]}` : '', `DOF/${yymmdd(at)}`, `REG/${reg}`,
+      item18: [sts ? `STS/${sts}` : '', `PBN/${PBN}`, d13?.[1] ? `DEP/${d13[1]}` : '', a13?.[1] ? `DEST/${a13[1]}` : '', `DOF/${yymmdd(at)}`, `REG/${reg}`,
         typ ? `TYP/${typ}` : '', l13?.[1] ? `ALTN/${l13[1]}` : ''
       ].filter(Boolean),
       regNeutral
@@ -424,6 +434,7 @@ export function ofFlight({
       dep: r.dep,
       arr: r.arr,
       altn: r.altn,
+      sts: stsOf(f), // le motif de traitement spécial du vol, écrit STS/ en case 18
       // SOG-0483 : le lieu d'une hélistation (pas d'indicateur OACI) — le nom que la base donne, la position du point de la route
       places: placesOf(r, nameKnown, geo),
       reg: f.aircraft?.registration || '',

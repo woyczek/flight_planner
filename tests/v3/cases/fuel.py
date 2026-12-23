@@ -19401,3 +19401,58 @@ def k2505(c):
          'a code with a digit, at the arrival and at the alternate: ZZZZ, DEST/ and ALTN/ — one rule with the heliport (red before: refused, arr and altn)',
          what='digit code')
 
+
+
+@case('K2694', 'The ICAO flight plan of Fuel: the special handling reason STS/ — a select under the identification (« Aucun » first, then each code and its '
+      'meaning), one reason at a time, nothing filled from the mission, written STS/ BEFORE PBN/ in item 18, kept with the flight (flight.fpl.sts), '
+      'emptied by « Nouveau vol »', 'K', tags=('fuel',), designs=('standard',), screens=True,
+      rule='The ergonomist through the relay, 23 Dec 2026 (the STS/ mockup, four touch-ups): each option says the code AND its meaning, the empty one is '
+           '« Aucun »; ONE reason; no prefill from the mission or its family; a field of the flight, one reader (fpl.js), « Nouveau vol » empties it; '
+           'LFXC → LFXD, F-GXXX invented')
+def k2694(c):
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            f = d[1]
+            f['planned_at'] = '2026-12-31T09:30:00Z'
+            f['aircraft'] = {'type': 'C172', 'registration': 'F-GXXX'}
+            f['theme'] = 'HEMS'  # a family that suggests a medical flight: STS/ must NOT be filled from it
+            f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': '',
+                          'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}],
+                          'distanceNm': 60, 'trackDeg': 135}
+            f['level'] = {'ft': 3000}
+    c.page.set_viewport_size({'width': 390, 'height': 667})
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=10000, what='« Copier pour Eurocontrol »')
+    c.js(f"document.querySelector('{FUEL} details[data-fplfold]').open = true")
+    SEL = f'{FUEL} [data-fpl] select[data-k="sts"]'
+    c.until(f"!!document.querySelector('{SEL}')", timeout=5000, what='the STS/ select under the identification')
+    opts = c.js(f"[...document.querySelector('{SEL}').options].map(o => [o.value, o.textContent])")
+    c.eq([opts[0], opts[7], len(opts)],
+         [['', 'Aucun'], ['HOSP', 'HOSP — vol sanitaire déclaré par les autorités médicales'], 14],
+         'the empty option is « Aucun »; each other says the code and its meaning; the thirteen codes of the Doc 4444', what='options')
+    c.eq(opts[12], ['SAR', 'SAR — recherche et sauvetage'], 'SAR says search and rescue', what='SAR')
+    text = lambda: c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.eq(c.js(f"document.querySelector('{SEL}').value"), '', 'no prefill: the flight is of the family HEMS, the field stays empty', what='empty')
+    c.ok('STS/' not in text(), text(), 'no STS/ in the message while the pilot has not chosen')
+    c.page.select_option(SEL, 'HOSP')
+    c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/HOSP')", timeout=5000, what='STS/HOSP in the message')
+    c.eq(text().split('\n')[5], '-STS/HOSP PBN/B2D2 DOF/261231 REG/FGXXX)', 'item 18: STS/ before PBN/', what='item 18')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: d and (d.get('fpl') or {}).get('sts') == 'HOSP', 'the reason is kept with the flight', timeout=10000)
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'start'}})")
+    c.settle()
+    c.shot('K2694_390.png')
+    c.page.select_option(SEL, 'SAR')  # one reason at a time: the new one replaces the first
+    c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/SAR')", timeout=5000, what='STS/SAR')
+    c.eq(text().split('\n')[5], '-STS/SAR PBN/B2D2 DOF/261231 REG/FGXXX)', 'one reason: SAR replaced HOSP', what='one at a time')
+    c.page.select_option(SEL, '')
+    c.until(f"!document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/')", timeout=5000, what='STS/ withdrawn')
+    f = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and not d.get('fpl'), '« Aucun » empties the field of the flight', timeout=10000)
+    c.page.select_option(SEL, 'MEDEVAC')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: d and (d.get('fpl') or {}).get('sts') == 'MEDEVAC', 'MEDEVAC kept', timeout=10000)
+    c.tap(f'{FUEL} [data-do="newflight"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='a flight with a route: the question first')
+    c.tap('.f-modal [data-ok]')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: d and not d['route'].get('dep') and not d.get('fpl'), '« Nouveau vol » empties the reason', timeout=10000)
