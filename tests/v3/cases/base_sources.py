@@ -5962,3 +5962,83 @@ def k2578(c):
             st, hd, got = _chart_review_fake(L, td, 400, header, body, ctype)
             j = json.loads(got)
             c.eq((st, j, hd.get('content-length')), (400, {'error': L.FAULTS['invalid'], 'code': 'invalid'}, str(len(got))), 'the answer is replaced by its code and the length in the header is the one of the new body', what=header)
+
+
+# ---- BUGS, audit of tools/launch.py of 23 Dec 2026 (items 4, 5, 8, 11, 13): the cases below drive the real handler with a fake request
+def _caps_request(L, command, path, body=b'', *, lan=False, relay=False, length=None, forbid_read=False):
+    """Drives the REAL do_GET / do_POST of the launcher (its gates, its limits, its route table) with a fake request object, no socket:
+    returns (status, answer decoded from JSON or None). `lan`: the request comes from a paired device of the local network; `relay`: from a
+    paired device of the pilots' relay; neither: the workstation itself. `forbid_read`: the body must not be read at all (a refusal on the announced length)."""
+    import io
+
+    class NoRead:
+        def read(self, n=-1):
+            raise AssertionError('the body was read')
+
+    class Fake(L.Setup):
+        def __init__(self):
+            self.command, self.path, self.port, self.close_connection = command, path, 8000, False
+            self.client_address = ('192.168.1.20' if lan else '127.0.0.1', 50000)
+            self.server = types.SimpleNamespace(lan=lan, relay=relay)
+            host = 'relay.example.test' if relay else '192.168.1.10:8000' if lan else '127.0.0.1:8000'
+            self.headers = {'Host': host, 'Sec-Fetch-Site': 'same-origin', 'X-SOG-Setup': '1', 'Origin': f'http://{host}',
+                            'Content-Length': str(len(body) if length is None else length), **({'X-Forwarded-Proto': 'https'} if relay else {})}
+            self.rfile, self.wfile, self.status = (NoRead() if forbid_read else io.BytesIO(body)), io.BytesIO(), None
+
+        def send_response(self, code, message=None):
+            self.status = code
+
+        def send_header(self, key, value):
+            pass
+
+        def end_headers(self):
+            pass
+    f = Fake()
+    kept = (L.device_access.paired, dict(L.LAN), L.RELAY.host)
+    try:
+        L.device_access.paired = lambda token, channel: {'id': 'dev1', 'trigram': 'ABC', 'name': 'Invented phone'}
+        L.LAN['hosts'] = {'192.168.1.10:8000'}
+        L.RELAY.host = 'relay.example.test' if relay else ''
+        getattr(f, 'do_' + command)()
+    except AssertionError as e:      # the body was read although it had to be refused on its announced length
+        return str(e), None
+    finally:
+        L.device_access.paired = kept[0]
+        L.LAN.clear()
+        L.LAN.update(kept[1])
+        L.RELAY.host = kept[2]
+    raw = f.wfile.getvalue()
+    try:
+        return f.status, json.loads(raw.decode('utf-8')) if raw else None
+    except ValueError:
+        return f.status, raw[:80]
+
+
+@case('K2555', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 4): the request body of a device of the pilots\' RELAY is capped like the local network\'s (16 MiB), not at the 512 MiB of the workstation — batch, net and sync read it in memory — refused on the announced length (413) without reading a byte; the workstation keeps its own ceiling',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, item 4 (confirmed): « Le plafond du corps ne vaut 16 Mio que pour le réseau local. Un appareil du RELAIS a droit à 512 Mio sur batch, net et sync, lus en mémoire. Correctif : le même plafond que le réseau local pour le relais, hors la route d\'envoi en flux. »')
+def k2555(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    big = 100 * 1024 * 1024      # above the 16 MiB of the local network, under the 512 MiB of the workstation
+    reached = []
+    saved = (L.frame_batch, L.frame_net, L.data_sync.run, L.registry_bridge, L.DATA)
+    try:
+        L.frame_batch = lambda a: (reached.append('batch') or {'ok': True}, 200)
+        L.frame_net = lambda a, **k: (reached.append('net') or 200, {}, b'{}')
+        L.data_sync.run = lambda *a, **k: (reached.append('sync') or {'ok': True})
+        L.registry_bridge = lambda: None
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            relay = {p: _caps_request(L, 'POST', f'/__setup/{p}', b'{}', relay=True, length=big, forbid_read=True)[0] for p in ('batch', 'net', 'sync')}
+            lan = {p: _caps_request(L, 'POST', f'/__setup/{p}', b'{}', lan=True, length=big, forbid_read=True)[0] for p in ('batch', 'net', 'sync')}
+            c.eq((relay, lan), ({p: 413 for p in relay}, {p: 413 for p in lan}),
+                 'a device of the relay and a device of the local network are both refused (413) on the announced length of 100 MiB, the body never read', what='413 on the announced length')
+            c.eq(reached, [], 'no handler was reached by an oversize body', what='handler reached')
+            small = {p: _caps_request(L, 'POST', f'/__setup/{p}', b'{}', relay=True)[0] for p in ('batch', 'net', 'sync')}
+            c.eq(small, {'batch': 200, 'net': 200, 'sync': 200}, 'a small body from a relay device still reaches its route (batch, net, sync)', what='relay small body')
+            reached.clear()
+            own = _caps_request(L, 'POST', '/__setup/net', b'{}', length=big)[0]
+            c.eq((own, reached), (200, ['net']), 'the workstation itself keeps its own ceiling (512 MiB): 100 MiB is not refused for it', what='workstation')
+    finally:
+        L.frame_batch, L.frame_net, L.data_sync.run, L.registry_bridge, L.DATA = saved

@@ -1032,7 +1032,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             size = int(self.headers.get('Content-Length') or 0)
         except ValueError:
             return self._json({'error': 'taille invalide'}, 400)
-        limit = LAN_MAX_BODY if self._lan() else self.MAX_UPLOAD
+        limit = LAN_MAX_BODY if self._lan() or self._relay() else self.MAX_UPLOAD      # le relais comme le réseau local : 16 Mio (corps lu en mémoire) ; les 512 Mio sont ceux du poste
         limit = min(limit, ROUTE_BODY.get(path, limit))      # la taille que la route déclare dans la table, refusée sur la longueur annoncée
         if path in JOB_POSTS:          # démarrer, annuler, libérer un travail : jamais plus de quelques Mio (audit 202) ; refusé sur la longueur annoncée, AVANT toute lecture du corps
             limit = min(limit, JOB_MAX_BODY)
