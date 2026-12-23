@@ -58,11 +58,17 @@ def run(*args, cwd=None):
     return subprocess.run(args, cwd=cwd or ROOT, check=True, capture_output=True).stdout.decode('utf-8', 'replace').strip()
 
 
+def text(rel):
+    """A source as the fingerprints read it: its bytes with every CRLF as LF, so that a checkout that converts line
+    endings and the commit say the same thing (the farm itself builds from the bytes of the commit, which have none)."""
+    return read(rel).replace(b'\r\n', b'\n')
+
+
 def fnv(rels):
     """FNV-1a 64 bits over the files in order: the fingerprint tools/route_core/py/build.rs compiles into the module."""
     h = 0xcbf29ce484222325
     for rel in rels:
-        for b in read(rel):
+        for b in text(rel):
             h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
     return f'{h:016x}'
 
@@ -79,7 +85,7 @@ def sources():
     whole = hashlib.sha256()
     files = {}
     for rel in SOURCES:
-        body = read(rel)
+        body = text(rel)
         whole.update(body)
         files[rel] = hashlib.sha256(body).hexdigest()
     return {'files': files, 'sha256': whole.hexdigest(), 'fnv1a64': fnv(SOURCES)}
