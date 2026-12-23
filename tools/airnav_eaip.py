@@ -18,7 +18,6 @@ Bibliothèque standard seulement. Appelé par tools/aero_fetch.py (fournisseur �
 DECLARATION = {'contract': 'legacy', 'note': 'AirNav Ireland, eAIP pages (SOG-0741 lot sources: the reader written before the contract, kept as it is)'}
 import datetime
 import html as htmllib
-import json
 import math
 import os
 import re
@@ -237,48 +236,9 @@ def out_name(issue):
 
 
 def main(argv=None):
-    """Development replay/capture; originals stay local, refresh is explicit."""
-    import argparse
-    import hashlib
-    import urllib.request
-    import outbound
-    network=outbound.opener(what='AirNav development capture')
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('folder',nargs='?',default=os.path.join(DEV_CACHE,'replay'))
-    parser.add_argument('--refresh',action='store_true')
-    parser.add_argument('--datum',choices=('WGS84',))
-    parser.add_argument('--datum-reference')
-    args=parser.parse_args(sys.argv[1:] if argv is None else argv)
-    os.makedirs(DEV_CACHE,exist_ok=True)
-    def get(url):
-        parsed=urllib.parse.urlsplit(url)
-        if parsed.scheme!='https' or parsed.netloc!=urllib.parse.urlsplit(HOST).netloc:
-            raise ValueError('unsupported development source host')
-        key=hashlib.sha256(url.encode()).hexdigest();path=os.path.join(DEV_CACHE,key+'.html')
-        if os.path.isfile(path) and not args.refresh:
-            with open(path,'rb') as f:raw=f.read(MAX_ENR44_CHARS+1)
-        else:
-            with network.open(urllib.request.Request(url),timeout=60) as response:
-                actual_url=response.geturl()
-                raw=response.read(MAX_ENR44_CHARS+1)
-            if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
-            digest=hashlib.sha256(raw).hexdigest();originals=os.path.join(DEV_CACHE,'originals');os.makedirs(originals,exist_ok=True)
-            original=os.path.join(originals,digest+'.html')
-            if not os.path.exists(original):
-                with open(original,'wb') as f:f.write(raw)
-            with open(path,'wb') as f:f.write(raw)
-            with open(os.path.join(DEV_CACHE,key+'-'+digest+'.manifest.json'),'w',encoding='utf-8') as f:
-                json.dump({'files':[{'url':actual_url,'requestedUrl':url,'name':os.path.basename(parsed.path),'sha256':digest,'bytes':len(raw),'file':os.path.relpath(original,DEV_CACHE)}]},f)
-        if len(raw)>MAX_ENR44_CHARS:raise ValueError('development source byte bound')
-        return raw.decode('utf-8','replace')
-    cur=current_issue(get(AIM))
-    if not cur:raise ValueError('publisher edition absent from retained AIM page')
-    url,issue=cur
-    pages=[get(page_url(url,name)) for name in PAGES]
-    g,n,m=convert(pages[0],pages[1],issue,navaid_page=pages[2],datum=args.datum,datum_reference=args.datum_reference)
-    os.makedirs(args.folder,exist_ok=True);path=os.path.join(args.folder,out_name(issue))
-    with open(path,'w',encoding='utf-8') as f:json.dump(g,f,ensure_ascii=False)
-    print(f'{path} : {n} points, {m} segments (publisher edition {issue})')
+    """Development replay/capture: the network side is in tools/airnav_capture.py (outside the table of the readers); this reader only analyses the pages it is given."""
+    import airnav_capture
+    return airnav_capture.main(argv)
 
 
 if __name__ == '__main__':

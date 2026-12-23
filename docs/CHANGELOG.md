@@ -13,6 +13,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Published site and tutorials: the download link was missing. The overview (fr, en) has a "Download" button at the top and in step 1 of "Start", and the installation, Mac and Linux and update tutorials (fr, en, de, es) link the download page instead of "the one you were given": the list of versions on GitHub, the most recent at the top. One address, `DOWNLOAD` in `docs/site/build.py`, whose check refuses any other download address; the file name examples no longer carry a version number.
 
+- Security (audit of the launcher): the readers of the closed table (`aip.reader_table`) no longer touch the network: the Irish reader `tools/airnav_eaip.py` keeps only the analysis of the pages it is given, its development capture (`outbound.opener`) moved to `tools/airnav_capture.py`, outside the table, and the taking of AirNav stays in `aero_fetch.airnav` on its closed host table; the identifier `airnav_eaip` is unchanged. Case K2940.
 - Security: the outbound guard of the test launcher (`net_guard`) now raises a class of its own, `NetCut(OSError)`, for a refused host (same condition, same message), and `ground._no_contact` reads a refusal of the guard by that class instead of the words of its message (K2945 against the real guard).
 
 ## [6.0.0-alpha.8] — 2026-12-25

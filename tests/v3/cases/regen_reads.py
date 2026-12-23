@@ -6507,7 +6507,7 @@ print(json.dumps(out))
       rule='Sécurisation G6, 22 Dec 2026: no new module of tools/ opens the network outside outbound.py and the closed list already admitted; every new exit goes through the single guard')
 def k2414(c):
     admitted = {
-        'aero_fetch', 'airnav_eaip', 'build_aero_packs', 'build_aero_zones', 'build_airports_extract', 'build_fuel_poll_schumann', 'build_world_weather',
+        'aero_fetch', 'airnav_capture', 'build_aero_packs', 'build_aero_zones', 'build_airports_extract', 'build_fuel_poll_schumann', 'build_world_weather',
         'chart_cache', 'device_access', 'ead_probe', 'faa_nasr', 'framagit_release', 'launch', 'launch_bare', 'net_guard', 'net_hosts', 'net_relay', 'outbound',
         'pkg_fetch', 'proc_ead', 'proc_national', 'proc_roadmap', 'proc_sia', 'regen_jobs', 'route_matrix', 'save_textures', 'sim_position', 'source_atlas',
         'update_cities_geonames', 'vac_index', 'vatspy', 'vac_server', 'compile_core',
@@ -6527,6 +6527,197 @@ def k2414(c):
                 found[f.stem] = str(f.relative_to(c.root)).replace('\\', '/')
     new = sorted(set(found) - admitted)
     c.eq(new, [], 'every module of tools/ that imports a network module is in the closed list: a new one goes through outbound.py (or its owner asks Sécurisation to admit it)', what='closed list')
+
+
+# ---------------------------------------------------------------------------------------------------------------- the readers of the closed table touch no network (audit of the launcher, 23 Dec 2026)
+_RN_NET = ('urllib.request', 'urllib.error', 'urllib.response', 'http', 'socket', 'ssl', 'ftplib', 'smtplib', 'socketserver', 'xmlrpc', 'requests', 'urllib3', 'telnetlib', 'imaplib', 'poplib', 'webbrowser', 'asyncio')
+_RN_LOCAL = ('outbound', 'aero_fetch', 'airnav_capture', 'net_hosts', 'net_guard', 'net_relay', 'device_access', 'pkg_fetch', 'base_upload', 'data_sync')      # the modules of tools/ that open the network or hold its hosts: a reader of the table never takes one of them
+_RN_NAMES = ('urlopen', 'build_opener', 'install_opener', 'urlretrieve', 'opener', 'create_connection', 'create_default_context', 'wrap_socket', 'HTTPConnection', 'HTTPSConnection', 'getaddrinfo', 'gethostbyname', 'SMTP', 'SMTP_SSL', 'FTP')
+_RN_DYNAMIC = ('__import__', 'import_module', 'run_path', 'run_module', 'exec', 'eval')
+# THE exemptions, by file AND function, a closed list that may only shrink (the case pins it below): the development entry of the Irish reader hands over to the capture module, which is NOT in the table, by a LATE import
+# inside `main` and nowhere else; the loader of the table (`aip.readers.load`) is the one dynamic import, on a key of the closed table.
+_RN_EXEMPT = {('airnav_eaip.py', 'main'): {'airnav_capture'}, ('aip/readers/__init__.py', 'load'): {'import_module'}}
+
+
+def _rn_net(name):
+    return any(name == m or name.startswith(m + '.') for m in _RN_NET) or name.split('.')[0] in _RN_LOCAL
+
+
+def _rn_dotted(node):
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return '.'.join([node.id] + parts[::-1]) if isinstance(node, ast.Name) and parts else None
+
+
+def _rn_parents(tree):
+    parent = {}
+    for n in ast.walk(tree):
+        for ch in ast.iter_child_nodes(n):
+            parent[ch] = n
+    return parent
+
+
+def _rn_func(parent, n):
+    """The name of the function that holds the node (the nearest one), or None at the level of the module."""
+    while n in parent:
+        n = parent[n]
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return n.name
+    return None
+
+
+def _rn_scan(root, over=None, exempt=None):
+    """The files that the closed table of the readers loads (`tools/aip/reader_table.py`, read by `ast`, never imported) and every file of tools/ they import, late imports included, by `ast`: the problems found. `over`: { file: text } replaces or adds a source in memory (the red proof). `exempt`: { (file, function): the names allowed there }."""
+    over, exempt = over or {}, _RN_EXEMPT if exempt is None else exempt
+    tools = root / 'tools'
+
+    def text(rel):
+        return over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8') if (tools / rel).is_file() else None
+
+    def find(module):
+        for rel in (module.replace('.', '/') + '.py', module.replace('.', '/') + '/__init__.py'):
+            if text(rel) is not None:
+                return rel
+        return None
+    table = ast.literal_eval(next(n.value for n in ast.parse(text('aip/reader_table.py')).body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'TABLE' for t in n.targets)))
+    todo, seen, problems = [(find(mod), mod) for mod, _ in table.values()], {}, []
+    for rel, mod in todo:
+        if rel is None:
+            problems.append(f'{mod}: a module of the table is missing')
+    while todo:
+        rel, mod = todo.pop()
+        if rel is None or rel in seen:
+            continue
+        seen[rel] = tree = ast.parse(text(rel))
+        parent = _rn_parents(tree)
+
+        def allowed(n, word):
+            return word in exempt.get((rel, _rn_func(parent, n)), ())
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                mods = [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom) and not n.level and n.module:
+                mods = [n.module] + [f'{n.module}.{a.name}' for a in n.names]
+            else:
+                mods = []
+            for m in mods:
+                if allowed(n, m.split('.')[0]):
+                    continue
+                if _rn_net(m):
+                    problems.append(f'{rel}: imports {m}')
+                elif find(m):
+                    todo.append((find(m), m))
+            if isinstance(n, (ast.Name, ast.Attribute)):
+                dotted = _rn_dotted(n) if isinstance(n, ast.Attribute) else None
+                name = n.id if isinstance(n, ast.Name) else n.attr
+                if dotted and allowed(n, dotted.split('.')[0]) or allowed(n, name):
+                    pass
+                elif dotted and _rn_net(dotted):
+                    problems.append(f'{rel}: names {dotted}')
+                elif name in _RN_NAMES + _RN_DYNAMIC:
+                    problems.append(f'{rel}: names {name}')
+            if isinstance(n, ast.alias) and (n.asname or n.name) in _RN_NAMES + _RN_DYNAMIC and not allowed(n, n.name):
+                problems.append(f'{rel}: takes {n.name}')
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.fullmatch(r'(urllib\.request|http\.client|socket|ssl|outbound|aero_fetch)', n.value):
+                problems.append(f'{rel}: writes the name {n.value} as a text')
+    return sorted(set(problems)), sorted(seen), table
+
+
+def _rn_handover(root, over=None):
+    """The two conditions of the hand-over of the Irish reader, by `ast`: (1) `airnav_capture` is named in airnav_eaip.py by ONE late import inside `main` and nowhere else (never at the level of the module, never in another function); (2) no file of tools/ CALLS or takes `airnav_eaip.main` (`airnav_eaip.main`, an alias of the module, `from airnav_eaip import main` or `*`), and inside airnav_eaip.py `main()` is called only under `if __name__ == '__main__'`: it is reached by the command line alone. The unittest files of the author (tests/, outside tools/) that call it are outside this case."""
+    over, problems = over or {}, []
+    tools = root / 'tools'
+    files = {p.relative_to(tools).as_posix(): p.read_text(encoding='utf-8') for p in tools.rglob('*.py') if '__pycache__' not in p.parts}
+    files.update(over)
+    tree = ast.parse(files['airnav_eaip.py'])
+    parent = _rn_parents(tree)
+    imports = 0
+    for n in ast.walk(tree):
+        named = (isinstance(n, ast.Import) and any(a.name.split('.')[0] == 'airnav_capture' for a in n.names)) or (isinstance(n, ast.ImportFrom) and (n.module or '').split('.')[0] == 'airnav_capture') or (isinstance(n, ast.Name) and n.id == 'airnav_capture') or (isinstance(n, ast.Constant) and n.value == 'airnav_capture')
+        if named and _rn_func(parent, n) != 'main':
+            problems.append(f'airnav_eaip.py: names airnav_capture outside main (function {_rn_func(parent, n)})')
+        imports += isinstance(n, (ast.Import, ast.ImportFrom)) and named
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'main':
+            up, guarded = n, False
+            while up in parent:
+                up = parent[up]
+                guarded = guarded or isinstance(up, ast.If) and ast.unparse(up.test) == "__name__ == '__main__'"
+            if not guarded:
+                problems.append('airnav_eaip.py: main() is called outside the `__main__` guard')
+    if imports != 1:
+        problems.append(f'airnav_eaip.py: {imports} imports of airnav_capture, one expected (inside main)')
+    for rel, src in sorted(files.items()):
+        if rel == 'airnav_eaip.py':
+            continue
+        try:
+            t = ast.parse(src)
+        except SyntaxError:
+            continue
+        names = set()
+        for n in ast.walk(t):
+            if isinstance(n, ast.Import):
+                names |= {a.asname or a.name for a in n.names if a.name == 'airnav_eaip'}
+            elif isinstance(n, ast.ImportFrom) and n.module == 'airnav_eaip' and any(a.name in ('main', '*') for a in n.names):
+                problems.append(f'{rel}: takes main from airnav_eaip')
+        problems += [f'{rel}: calls airnav_eaip.main' for n in ast.walk(t) if isinstance(n, ast.Attribute) and n.attr == 'main' and isinstance(n.value, ast.Name) and n.value.id in names]
+    return sorted(set(problems))
+
+
+@case('K2940', 'No module of the CLOSED table of the readers (`aip.reader_table.TABLE`, the modules that `aip.readers.load` can import) opens or names the network: by `ast`, late imports included, in the module and in every file of tools/ it imports, no urllib.request, http, socket, ssl, outbound, aero_fetch, opener or urlopen; the Irish reader (`airnav_eaip`) only reads the pages it is given and its development capture lives in `airnav_capture`, outside the table, reached by ONE late import inside `airnav_eaip.main`, which no code of tools/ calls; the two exemptions are pinned by file and function (a third, a second hand-over, another reader or another target is red); the taking of AirNav stays in `aero_fetch.airnav`, on its closed host table; red by simulation',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist and BUGS (23 Dec 2026, audit of tools/launch.py), Sécurisation accepting the hand-over on three conditions: the readers of the table are readers only, nothing in them goes out; the exemption is one name and one function, `main` is reached by the command line alone, the loader is pinned by name; the network and its guard stay on the launcher side (aero_fetch behind outbound)')
+def k2940(c):
+    tools = c.root / 'tools'
+    pinned = {('airnav_eaip.py', 'main'): {'airnav_capture'}, ('aip/readers/__init__.py', 'load'): {'import_module'}}
+    pin_ok = lambda e: e == pinned  # noqa: E731
+    c.ok(pin_ok(_RN_EXEMPT), _RN_EXEMPT, 'the exemptions are the two pinned ones, by file and function, and nothing else: a third, a second hand-over, another reader or another target changes this list and is red', what='pinned')
+    problems, closure, table = _rn_scan(c.root)
+    c.eq(problems, [], 'no module of the table, and no file of tools/ that one of them imports, opens or names the network (the two pinned exemptions excepted)', what='clean')
+    c.ok(len(table) >= 25 and 'airnav_eaip.py' in closure and 'aip/readers/model.py' in closure and len(closure) > len(table), (len(table), len(closure)), 'the closed set read is the whole table (legacy and family modules) and what they import', what='complete')
+    c.eq(_rn_handover(c.root), [], 'airnav_capture is named by ONE late import inside airnav_eaip.main and nowhere else; nothing in tools/ calls or takes airnav_eaip.main, and inside the reader it runs under the `__main__` guard only (the unittest files of the author, in tests/, that call it are outside this case)', what='hand-over')
+    c.ok('airnav_capture' not in {m for m, _ in table.values()}, '', 'the capture module is NOT a module of the table: no identifier of a profile can load it', what='capture outside')
+    capture = (tools / 'airnav_capture.py').read_text(encoding='utf-8') if (tools / 'airnav_capture.py').is_file() else ''
+    c.ok('outbound.opener(' in capture and 'import outbound' in capture, '', 'the development capture reaches out through the one door of the launcher (outbound.opener), nowhere else', what='capture door')
+    reader = (tools / 'airnav_eaip.py').read_text(encoding='utf-8')
+    c.ok('urllib.request' not in reader and 'outbound' not in reader, '', 'the reader names no network module', what='reader')
+    fn = next(n for n in ast.parse((tools / 'aero_fetch.py').read_text(encoding='utf-8')).body if isinstance(n, ast.FunctionDef) and n.name == 'airnav')
+    asked = [ast.unparse(n.args[0]) for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'get']
+    c.eq(sorted(asked), ['airnav_eaip.AIM', 'airnav_eaip.page_url(url, airnav_eaip.PAGES[0])', 'airnav_eaip.page_url(url, airnav_eaip.PAGES[1])', 'airnav_eaip.page_url(url, airnav_eaip.PAGES[2])'], 'the taking of AirNav asks the same four pages as before, through `get` of aero_fetch (the outbound guard), the addresses built by the reader from its own closed list', what='taking')
+    spec = importlib.util.spec_from_file_location('net_hosts_k2940', tools / 'net_hosts.py')
+    nh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nh)
+    c.eq((nh.BASE_SOURCES.get('airnav'), 'www.airnav.ie' in nh.BASE_FETCH), (('www.airnav.ie',), True), 'the host of the taking is in the closed table of the launcher (net_hosts.BASE_SOURCES, and so BASE_FETCH)', what='host table')
+
+    def add(k, v):
+        return ((tools / k).read_text(encoding='utf-8') if (tools / k).is_file() else '') + v
+
+    def red(why, needle, over, exempt=None):
+        got = _rn_scan(c.root, {k: add(k, v) for k, v in over.items()}, exempt)[0]
+        c.ok(any(needle in p for p in got), got[:4], f'RED: {why}', what=why[:40])
+
+    def red_hand(why, needle, over):
+        got = _rn_handover(c.root, {k: add(k, v) for k, v in over.items()})
+        c.ok(any(needle in p for p in got), got[:4], f'RED: {why}', what=why[:40])
+    red('an import of urllib.request in the Irish reader', 'airnav_eaip.py: imports urllib.request', {'airnav_eaip.py': '\nimport urllib.request\n'})
+    red('a late import of outbound in a reader of the family', 'imports outbound', {'aip/readers/model.py': '\ndef _late():\n    import outbound\n'})
+    red('a urlopen named in a legacy reader', 'names urlopen', {'lfv_eaip.py': '\ndef _x(u):\n    return urlopen(u)\n'})
+    red('a network import in a file that a reader imports', 'imports http.client', {'eaip_annexe15.py': '\nimport http.client\n'})
+    red('a `from urllib import request`', 'imports urllib.request', {'enav_enr.py': '\nfrom urllib import request\n'})
+    red('the capture imported by another reader than the one named', 'imports airnav_capture', {'avians_eaip.py': '\ndef _y():\n    import airnav_capture\n'})
+    red('the capture imported at the level of the module of the Irish reader', 'airnav_eaip.py: imports airnav_capture', {'airnav_eaip.py': '\nimport airnav_capture\n'})
+    red('the capture imported in another function of the Irish reader', 'airnav_eaip.py: imports airnav_capture', {'airnav_eaip.py': '\ndef other():\n    import airnav_capture\n'})
+    red('a dynamic import outside the loader', 'names import_module', {'aip/readers/__init__.py': '\ndef other(x):\n    import importlib\n    return importlib.import_module(x)\n'})
+    red('the old reader, as it was (the capture inside the module)', 'airnav_eaip.py: imports outbound', {'airnav_eaip.py': '\ndef main():\n    import outbound\n    return outbound.opener(what="x")\n'}, {})
+    red_hand('the capture imported at the level of the module', 'outside main', {'airnav_eaip.py': '\nimport airnav_capture\n'})
+    red_hand('a second import of the capture inside the reader', 'imports of airnav_capture', {'airnav_eaip.py': '\ndef main2():\n    import airnav_capture\n'})
+    red_hand('a module of the launcher calls airnav_eaip.main', 'launch.py: calls airnav_eaip.main', {'launch.py': '\nimport airnav_eaip\n\n\ndef _z():\n    airnav_eaip.main([])\n'})
+    red_hand('a verb of regen calls it through an alias', 'regen/x.py: calls airnav_eaip.main', {'regen/x.py': 'import airnav_eaip as _a\n\n\ndef _z():\n    return _a.main\n'})
+    red_hand('a module takes main from the reader', 'aero_fetch.py: takes main from airnav_eaip', {'aero_fetch.py': '\nfrom airnav_eaip import main\n'})
+    red_hand('the reader calls its own main outside the command line', 'outside the `__main__` guard', {'airnav_eaip.py': '\nmain()\n'})
+    for why, extra in (('a third exemption', {('lfv_eaip.py', 'x'): {'outbound'}}), ('a second hand-over (another reader)', {('avians_eaip.py', 'main'): {'airnav_capture'}}), ('another target of the hand-over', {('airnav_eaip.py', 'main'): {'airnav_capture', 'pkg_fetch'}}), ('the loader exempted by another function', {('aip/readers/__init__.py', 'other'): {'import_module'}})):
+        c.ok(not pin_ok({**_RN_EXEMPT, **extra}), why, f'RED: {why}', what=why[:40])
 
 
 @case('K2412', 'The taking of the five pages of the SIA eAIP of France (`aero_fetch.sia_pages`, the ergonomist 22 Dec 2026, the grid of Sécurisation): a CLOSED list of five names under the folder of the cycle, one request per page and one at a time, ALL OR NOTHING (any code, type, size, redirection or network failure stops the whole taking without a second try, nothing is put in place, the older cycle stays), the raw pages written in an exclusive temporary folder of data/local/ then put in place at once, the older cycles removed after, the sentence names the code only, no real network',

@@ -384,7 +384,7 @@ def no_way_out(c):
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import outbound
-    bare = (ROOT / 'tools' / 'airnav_eaip.py').read_text(encoding='utf-8').count('urlopen(')
+    bare = sum((ROOT / 'tools' / name).read_text(encoding='utf-8').count('urlopen(') for name in ('airnav_eaip.py', 'airnav_capture.py'))
     followed = []
     for target in ('http://www.airnav.ie/invented', 'https://elsewhere.invalid/invented'):
         try:
