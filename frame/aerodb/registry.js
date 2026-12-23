@@ -670,8 +670,17 @@
       async list() {
         return [...(await load()).sheets.values()].map(x => x.sheet).sort((a, b) => whenOf(b) - whenOf(a));
       },
-      async get(id) {
-        return (await load()).sheets.get(String(id))?.sheet || null;
+      /** Une fiche par son identifiant (null si elle est inconnue). `{ example: true }` : « pour un vol d'exemple » (le geste « Voir la démo », 23 déc. 2026) : l'identifiant est cherché parmi les fiches d'exemple LIVRÉES seulement
+       *  et la fiche d'exemple est rendue MÊME quand le pilote a la sienne du même type (l'exemple n'est alors plus montré par `list`) ; la fiche du pilote ne s'y mêle jamais ; null pour un identifiant qui n'est pas celui d'un exemple. UN seul endroit : la démo et le calcul de Carburant passent par là. */
+      async get(id, {
+        example = false
+      } = {}) {
+        const st = await load();
+        if (example === true) {
+          const s = (st.examples || []).find(x => x?.id === String(id));
+          return s ? annotate(JSON.parse(JSON.stringify(s))) : null;
+        }
+        return st.sheets.get(String(id))?.sheet || null;
       },
       /** Origine et date de chaque champ, valeurs écartées : { chemin: { at, source, kept: [...] } }. */
       async origins(id) {

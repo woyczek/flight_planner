@@ -624,6 +624,7 @@ RULES = [
     ('frame/aerodb/base_absent.js', ['K2642', 'K2511', 'K2510', 'K2486', 'K2482', 'K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
     ('frame/aerodb/aerodb.js', ['K2820'], 'AeroDB.zoneName: the short name of a zone for a pilot screen, null when unknown, never the code.'),
+    ('frame/aerodb/registry.js', ['K2823', 'K2296'], 'sheets.get(id, { example: true }): the shipped example sheet for a demo flight, even hidden by the sheet of the pilot of the same type.'),
     ('frame/aerodb/aerodb.js', ['K2821'], 'AeroDB.demoFlight: the shipped demo flight (LFBO to LFBD on the example sheet of the C172), read closed, served offline.'),
     ('frame/aerodb/demo_flight.js', ['K2821'], 'the closed reader of the shipped demo flight (4 KB, closed shape, an example sheet of the same type).'),
     ('frame/sw.js', ['K2821'], 'the demo flight and its reader are in the offline list (Frame granted the two lines).'),

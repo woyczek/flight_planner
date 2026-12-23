@@ -48,7 +48,7 @@
   };
   window.AeroDBDemoFlight = {
     cleaned,
-    /** `{ ok: true, flight }` ou `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }` ; `sheets` : le registre des fiches (`aircraft().sheets`, `get(id)`) : la fiche nommée doit y être, marquée exemple, du même type. Jamais d'exception. */
+    /** `{ ok: true, flight }` ou `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }` ; `sheets` : le registre des fiches (`aircraft().sheets`, `get(id, { example: true })` : la fiche d'exemple livrée, même cachée par la fiche du pilote) : la fiche nommée doit y être, marquée exemple, du même type. Jamais d'exception. */
     async read({
       sheets,
       url = new URL(FILE, HERE).href,
@@ -66,7 +66,9 @@
           ok: false,
           reason: 'invalid'
         };
-        const s = await sheets?.get?.(flight.aircraft.sheetId);
+        const s = await sheets?.get?.(flight.aircraft.sheetId, {
+          example: true
+        });
         return s && s.example === true && s.icao === flight.aircraft.type ? {
           ok: true,
           flight

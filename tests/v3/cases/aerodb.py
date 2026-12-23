@@ -38144,7 +38144,8 @@ def k2821(c):
     script = ("globalThis.window = {}; globalThis.location = { href: 'https://site.example/v3/frame/aerodb/aerodb.js' }; globalThis.document = {};\n" + src + """
 (async () => {
   const D = window.AeroDBDemoFlight, base = %s, out = {};
-  const sheetOk = { get: async id => id === 'C172-EXEMPLE' ? { id, example: true, icao: 'C172' } : null };
+  const asked = [];
+  const sheetOk = { get: async (id, o) => { asked.push(o && o.example); return id === 'C172-EXEMPLE' ? { id, example: true, icao: 'C172' } : null; } };
   const run = (doc, sheets = sheetOk) => D.read({ sheets, fetcher: async () => ({ ok: true, text: async () => typeof doc === 'string' ? doc : JSON.stringify(doc) }) });
   const mut = f => { const x = JSON.parse(JSON.stringify(base)); f(x); return x; };
   out.good = await run(base);
@@ -38168,6 +38169,7 @@ def k2821(c):
     noRegistry: await run(base, null),
     throwsFetch: await D.read({ sheets: sheetOk, fetcher: async () => { throw new Error('C:/secret'); } })
   };
+  out.asked = asked.slice(0, 1);
   out.noFetchOk = await D.read({ sheets: sheetOk, fetcher: async () => ({ ok: false }) });
   process.stdout.write(JSON.stringify(out));
 })();""" % json.dumps(d))
@@ -38180,4 +38182,39 @@ def k2821(c):
     c.eq(o['good'], {'ok': True, 'flight': want}, 'the shipped flight is handed over closed: aircraft, route, example (no schema)', what='good')
     c.eq({k: v for k, v in o['bad'].items() if v.get('ok') is not False}, {}, 'every hostile variant is refused, none throws', what='hostile')
     c.eq({k: v['reason'] for k, v in o['bad'].items()}, {'extraKey': 'invalid', 'withRegistration': 'invalid', 'missingKey': 'invalid', 'extraInRoute': 'invalid', 'badLat': 'invalid', 'badId': 'invalid', 'notAtDep': 'invalid', 'notExample': 'invalid', 'badSheetId': 'invalid', 'control': 'invalid', 'tooMany': 'invalid', 'notJson': 'invalid', 'big': 'absent', 'otherType': 'no-sheet', 'noSheet': 'no-sheet', 'notExampleSheet': 'no-sheet', 'noRegistry': 'no-sheet', 'throwsFetch': 'invalid'}, 'the closed reasons: absent (no file or too big), invalid (shape), no-sheet (the sheet is not a shipped example of that type)', what='reasons')
+    c.eq(o['asked'], [True], 'the demo asks the registry for the EXAMPLE sheet by `{ example: true }`: the sheet of the pilot of the same type never takes its place (one place decides, Fuel asks the same way)', what='example option')
     c.eq(o['noFetchOk'], {'ok': False, 'reason': 'absent'}, 'a file that does not load is absent', what='absent')
+
+
+@case('K2823', "`sheets.get(id, { example: true })` — « for a demo flight » (the ergonomist, 23 Dec 2026, choice (a): the demo ALWAYS takes the example sheet, the pilot's own sheet never mixes into it): the shipped example sheet of that id even when the pilot holds a sheet of the same type (the registry then hides the example from `list`); null for an id that is not a shipped example; without the option nothing changes",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist through the relay, 23 Dec 2026: « La démo prend TOUJOURS la fiche d'exemple ; la fiche du pilote ne s'y mêle jamais. C'est décidé à UN endroit : ta fonction du registre … accepte « pour un vol d'exemple » ». Browser case (the registry is read in a page): replayed by Essais")
+def k2823(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
+    r = c.js("""async () => {
+      const ex = (t, name) => ({ id: `${t}-EXEMPLE`, name, icao: t, type: t, example: true, cruise: { fuelFlowPerHour: 100, tasKt: 100 }, usableFuel: 500 });
+      const good = { schema: 1, sheets: [ex('ZZQ1', 'Exemple ZZQ1'), ex('ZZQ2', 'Exemple ZZQ2')] };
+      const f0 = window.fetch;
+      window.fetch = (u, ...a) => /demo_sheets[.]json/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify(good), { status: 200 })) : f0(u, ...a);
+      const clone = v => JSON.parse(JSON.stringify(v));
+      const out = {};
+      try {
+        const files = { 'aircraft/sheets/ZZQ1.json': { id: 'ZZQ1', name: 'Ma fiche ZZQ1', icao: 'ZZQ1', type: 'ZZQ1', cruise: { fuelFlowPerHour: 55, tasKt: 90 }, usableFuel: 300 } };
+        const db = AeroDB.create({ reader: { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { files[p] = clone(v); return { rev: 'w' }; }, remove: async p => { delete files[p]; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: false });
+        const reg = await db.aircraft();
+        out.listed = (await reg.sheets.list()).map(s => s.id + (s.example ? '*' : '')).sort();
+        const plain = await reg.sheets.get('ZZQ1-EXEMPLE'), asked = await reg.sheets.get('ZZQ1-EXEMPLE', { example: true });
+        out.plain = plain; out.example = asked && { id: asked.id, example: asked.example === true, flow: asked.cruise.fuelFlowPerHour };
+        out.other = (await reg.sheets.get('ZZQ2-EXEMPLE', { example: true }))?.id;
+        out.mine = { plain: (await reg.sheets.get('ZZQ1'))?.cruise.fuelFlowPerHour, asked: await reg.sheets.get('ZZQ1', { example: true }), unknown: await reg.sheets.get('ZZQ9-EXEMPLE', { example: true }), falsy: (await reg.sheets.get('ZZQ1-EXEMPLE', { example: false })) };
+        out.noWrite = Object.keys(files);
+      } finally { window.fetch = f0; }
+      return out;
+    }""")
+    c.eq(r['listed'], ['ZZQ1', 'ZZQ2-EXEMPLE*'], 'the pilot holds a sheet of ZZQ1: the example of ZZQ1 is hidden from the list', what='hidden')
+    c.eq((r['plain'], r['mine']['falsy']), (None, None), 'without the option the hidden example is not served (nothing changes)', what='plain')
+    c.eq(r['example'], {'id': 'ZZQ1-EXEMPLE', 'example': True, 'flow': 100}, 'with `{ example: true }` the shipped example is served, even hidden: the fuel flow is the example\'s, never the pilot\'s 55', what='example')
+    c.eq(r['other'], 'ZZQ2-EXEMPLE', 'an example that is shown is served the same way', what='shown')
+    c.eq(r['mine'], {'plain': 55, 'asked': None, 'unknown': None, 'falsy': None}, 'the sheet of the pilot is still served by its own id; with the option an id that is not a shipped example gives null (the pilot sheet never mixes in)', what='mine')
+    c.eq(r['noWrite'], ['aircraft/sheets/ZZQ1.json'], 'nothing is written', what='no write')
