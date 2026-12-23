@@ -38866,3 +38866,21 @@ const mk = (reply, o = {}) => { const calls = []; return { calls, info: () => ('
     c.eq((o['word'], o['notOk'], o['throws']), ({'state': 'launcher'}, {'state': 'launcher'}, {'state': 'launcher'}), 'a word out of the list, a refusal (the relay, a device not allowed, an older launcher) or a failure: `launcher`, the screen shows the kept copy with its age, no note, no error', what='refused')
     c.eq((o['noLauncher'], o['paired']), ([{'state': 'launcher'}, 0, {'state': 'launcher'}, {'state': 'launcher'}], [{'state': 'started'}, 1]), 'no launcher: no request; a paired device of the local network asks like the station', what='launchers')
     c.eq((o['together'], o['then']), ([{'state': 'started'}, {'state': 'started'}, 1], 2), 'two screens that ask together make ONE request; a later ask is a new one (the launcher answers fresh)', what='together')
+
+@case('K2955', 'AIXM 5 aerodromes (BUGS, 23 Dec 2026, condition of the ergonomist for the legend of the Map): `public` is false only for a PURELY military aerodrome; a joint civil and military one (`controlType` JOINT of the AIXM 5.1 list, or any form that names the civil as well, « CIVMIL ») stays public and is drawn as open to civil traffic',
+      'K', tags=('aerodb',), phone=False,
+      rule='the ergonomist via Features, 23 Dec 2026: « un terrain MIXTE civil et militaire sort public: false et se dessine militaire ou privé ; un terrain ouvert au trafic civil reste public ; seul un MIL pur met public à false ». Invented aerodromes (LFXC, LFXD, and codes in X: XXC1 to XXC6); the values read: the AIXM 5.1 list (CIVIL, MIL, JOINT, OTHER, from memory of the standard) and the mixed forms')
+def k2955(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/vrp_sources.html', wait_until='load')
+    c.page.wait_for_function('!!window.AeroSources', timeout=30000)
+    head = '<?xml version="1.0"?><message:AIXMBasicMessage xmlns:message="http://www.aixm.aero/schema/5.1.1" xmlns:aixm="http://www.aixm.aero/schema/5.1.1" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink">'
+    kinds = [('XXC1', 'CIVIL', True), ('XXC2', 'MIL', False), ('LFXC', 'JOINT', True), ('LFXD', 'CIVMIL', True), ('XXC3', 'CIV_MIL', True), ('XXC4', 'MILITARY', False), ('XXC5', 'OTHER', True), ('XXC6', '', True)]
+    ah = lambda n, desig, ctl: (f'<message:hasMember><aixm:AirportHeliport gml:id="id.a{n}"><gml:identifier codeSpace="urn:uuid:">u{n}</gml:identifier><aixm:timeSlice><aixm:AirportHeliportTimeSlice>'
+                                f'<aixm:designator>{desig}</aixm:designator><aixm:name>TERRAIN {desig}</aixm:name><aixm:locationIndicatorICAO>{desig}</aixm:locationIndicatorICAO><aixm:type>AD</aixm:type>'
+                                + (f'<aixm:controlType>{ctl}</aixm:controlType>' if ctl else '') + f'<aixm:fieldElevation uom="FT">500</aixm:fieldElevation><aixm:ARP><aixm:ElevatedPoint><gml:pos>{48 + n / 10} 2.0</gml:pos></aixm:ElevatedPoint></aixm:ARP>'
+                                '</aixm:AirportHeliportTimeSlice></aixm:timeSlice></aixm:AirportHeliport></message:hasMember>')
+    xml = head + ''.join(ah(i, d, ctl) for i, (d, ctl, _) in enumerate(kinds)) + '</message:AIXMBasicMessage>'
+    r = c.js("""(x) => window.AeroSources.aixm5(x).aero.aerodromes.map(a => [a.icao, a.public])""", xml)
+    got = {icao: pub for icao, pub in r}
+    c.eq(got, {d: pub for d, _, pub in kinds},
+         'public is false for MIL and MILITARY only; CIVIL, JOINT, CIVMIL, CIV_MIL, OTHER and an absent controlType stay public (a mixed aerodrome is open to civil traffic)', what='public')

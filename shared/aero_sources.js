@@ -600,6 +600,7 @@
       if (dfs && !dfsAerodrome(s))
         continue; // DFS lot 3 : seulement les terrains qui ont un indicatif OACI (AD, HP, LS) : pas les 1 100 terrains de loisirs sans indicatif
       const el = kid(s, 'fieldElevation'),
+        ctl = text(s, 'controlType'),
         ad = {
           id: text(s, 'designator'),
           icao: text(s, 'locationIndicatorICAO') || text(s, 'designator'),
@@ -609,7 +610,8 @@
           lat: p[0],
           lon: p[1],
           elev: el ? Math.round(toFt(+el.textContent, el.getAttribute('uom'))) : null,
-          public: !/MIL/.test(text(s, 'controlType'))
+          // ouvert au trafic civil : « MIL » seul est militaire ; un terrain mixte (JOINT de l'AIXM 5.1, ou toute forme qui nomme aussi le civil : CIVMIL) reste public
+          public: !(/MIL/.test(ctl) && !/CIV|JOINT/.test(ctl))
         };
       out.aero.aerodromes.push(ad);
       adById.set(idOf(f), ad);
