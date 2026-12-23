@@ -16509,22 +16509,24 @@ _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits
 def _d418(c, o):
     """The Map at 390 in its VFR view, the card of LFXA (the flight's departure, runway 32 chosen in Fuel, or the first runway drawn when 32 is not) pinned with the invented answers of
     `o`: vac (vacCircuits ; { answer } : the answer of the launcher to base/charts { action: 'circuits' }, read by the REAL chart_pages.circuits, D425), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
-    chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFXA."""
+    chart read, None = no chart), code (the bench's aerodrome, LFXA by default: a NEW case takes LFXC, K2863). Returns the lines of the card and the strokes drawn for it."""
+    code = o.get('code', 'LFXA')
     c.page.set_viewport_size({'width': 390, 'height': 844})
     f = flight()
     # an invented aerodrome (the relay, 14 Dec 2026: no invented hand on a real aerodrome), the flight's departure
-    pts = [{'id': 'LFXA', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
+    pts = [{'id': code, 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
     # the runway chosen is one the bench draws (the ergonomist, 18 Dec 2026: « Départ : piste 32 » under a drawing of 05/23 made the eye judge on an inconsistency)
     rwy = '32' if not o.get('runways') or '32' in o['runways'] else o['runways'][0]
     # `chosen`: None, no runway chosen for the flight (E, 21 Dec 2026: with one chosen, the circuits of another runway are grey — a case judging the inks has none)
     rwy = o['chosen'] if 'chosen' in o else rwy
-    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy} if rwy else {}, 'arr': {}})
+    f['route'] = dict(f['route'], dep=code, text=code + ' ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy} if rwy else {}, 'arr': {}})
     if o.get('arrive'):   # the dense bench (V1): the flight ARRIVES at LFXA, its route drawn into it
         back = f['route']['points'][1:][::-1] + [pts[0]]
-        f['route'] = dict(f['route'], dep=back[0]['id'], arr='LFXA', text=' '.join(p['id'] for p in back), points=back, procedures={'dep': {}, 'arr': {'rwy': rwy}})
+        f['route'] = dict(f['route'], dep=back[0]['id'], arr=code, text=' '.join(p['id'] for p in back), points=back, procedures={'dep': {}, 'arr': {'rwy': rwy}})
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']] + list(o.get('docs', ())), flight=False, airfields=True, wait=False,
            airspaces=o.get('airspaces', ()),
-           aero_extra=dict({'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+           aero_extra=dict({'aerodromes': [{'icao': code, 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}]
+                            + list(o.get('ads', ())),   # `ads`: aerodromes laid on the bench by a lot that draws them (K2857)
                             'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}}, **o.get('extra', {})))
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
@@ -16537,36 +16539,36 @@ def _d418(c, o):
         // the extraction file (o.xml) stays « deposited » on the launcher: the Map never asks it (K2103; window.__d418.jobs: what the Map asked)
         launcher: o.real_found || o.real_relu ? S.ctx.launcher : { job: async (route, body) => (window.__d418.jobs.push(`${body?.set}/${body?.verb}`),
           route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false }) } };
-      if (!o.real_vfr) A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;   // real_vfr: the REAL vfrRoutes, reading sia/vfr/LFXA.json of the data (K2014)
-      if (!o.real_relu) A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };   // real_relu: the REAL vacTraces, through the test launcher (K2011)
+      if (!o.real_vfr) A.vfrRoutes = async icao => icao === o.code ? o.compiled : null;   // real_vfr: the REAL vfrRoutes, reading sia/vfr/LFXA.json of the data (K2014)
+      if (!o.real_relu) A.vacTraces = async icao => icao === o.code && o.relu ? o.relu : { state: 'none' };   // real_relu: the REAL vacTraces, through the test launcher (K2011)
       // a track of the answer without `nature` is a circuit here (the benches were written when the Map drew every track found as a circuit, before R1): a bench that wants another
       // nature, or none, says it (`nature: null` stays null); real_found: the REAL vacFound derives it from what the test launcher read (K2009, K2180)
-      if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? (Array.isArray(o.found.traces) ? { ...o.found, traces: o.found.traces.map(t => ({ nature: 'circuit', ...t })) } : o.found) : { state: 'none' };
+      if (!o.real_found) A.vacFound = async icao => icao === o.code && o.found ? (Array.isArray(o.found.traces) ? { ...o.found, traces: o.found.traces.map(t => ({ nature: 'circuit', ...t })) } : o.found) : { state: 'none' };
       window.__d425 = [];
       // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
       // cases gives ONE job id to every base/charts read: the Map's « local » reads overwrite the « circuits » one)
       if (o.vac && 'answer' in o.vac) A.vacCircuits = async icao => { if (!window.AeroDBChartPages) await A.chartsLocal().catch(() => null);
         return window.AeroDBChartPages.circuits(async b => (window.__d425.push(b.args?.action), b.set === 'base' && b.verb === 'charts' && b.args?.action === 'circuits'
-          && b.args?.icao === 'LFXA' ? o.vac.answer : { ok: false, reason: 'unreadable' }), String(icao || '').trim().toUpperCase(), {}, A.runways) };
-      else A.vacCircuits = async icao => icao === 'LFXA' && o.vac ? o.vac : { state: 'not-read' };
-      A.chartState = async icao => icao === 'LFXA' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
+          && b.args?.icao === o.code ? o.vac.answer : { ok: false, reason: 'unreadable' }), String(icao || '').trim().toUpperCase(), {}, A.runways) };
+      else A.vacCircuits = async icao => icao === o.code && o.vac ? o.vac : { state: 'not-read' };
+      A.chartState = async icao => icao === o.code && o.chart ? o.chart : { verdict: 'unknown', why: [] };
       // LFRN (K2051): the charts of the workstation (chartsLocal: its `unread` list) and the address of the VAC (chartUrl), when the case gives them
       if ('local' in o) A.chartsLocal = async () => o.local;
-      if ('url' in o) A.chartUrl = async p => p?.icao === 'LFXA' && p.kind === 'VAC' ? o.url : null;
+      if ('url' in o) A.chartUrl = async p => p?.icao === o.code && p.kind === 'VAC' ? o.url : null;
       // K2055: the index of the pages of a workstation with its launcher (chartPages; chartOriginal: « Superposer » possible), as the real one answers it
       if ('pages' in o) { A.chartPages = async () => o.pages; A.chartOriginal ||= async () => null }
       const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
-      A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
+      A.runways = async icao => icao === o.code ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
       // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
       // for LFXA (the capture the user judged: arrows beside no runway), an empty list it does not ask again
-      S.runways = new Map(S.runways || []).set('LFXA', o.drawn === false ? [] : await A.runways('LFXA'));
+      S.runways = new Map(S.runways || []).set(o.code, o.drawn === false ? [] : await A.runways(o.code));
       // S.circuitsState / S.circuits: the read of the extraction file, forgotten — a Map that still had the path would ask it again here (the red of K2103, K2010)
       S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null;
-      return true }""", o)
-    c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
-      window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""")
+      return true }""", dict(o, code=code))
+    c.js("""async (code) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: code, name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+      window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""", code)
     c.wait(2500)
-    return c.js(_D418_LINES), c.js(_D418_DRAW, 'LFXA')
+    return c.js(_D418_LINES), c.js(_D418_DRAW, code)
 
 
 def _d418_shots(c, name):
@@ -22238,21 +22240,25 @@ _BENCH_NAV = [{'kind': 'ILS', 'id': 'XAI', 'name': 'LFXA 23R', 'freq': '110.30',
 _BENCH_CTR = {'type': 'CTR', 'cls': 'D', 'name': 'GRAND TERRAIN CTR', 'lower': 'SFC', 'upper': '2000',
               'rings': [[[46.33, -0.82], [46.33, -0.58], [46.47, -0.58], [46.47, -0.82], [46.33, -0.82]]]}
 # the runways of the bench, for AeroDB and for the Map (S.runways), forgotten caches, a new drawing
-_BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, list = Object.entries(rw).map(([id, [lat, lon]]) => ({ id, lat, lon, approx: false }));
-  A.runways = async icao => icao === 'LFXA' ? list : [];
-  S.runways = new Map(S.runways || []).set('LFXA', list);
-  for (const k of ['rwGeo', 'found', 'vacCirc', 'vacCircAt']) S[k]?.delete?.('LFXA');
+_BENCH_RUNWAYS = """async ([rw, code]) => { const S = window.__mp.S, A = S.ctx.aerodb, list = Object.entries(rw).map(([id, [lat, lon]]) => ({ id, lat, lon, approx: false }));
+  A.runways = async icao => icao === code ? list : [];
+  S.runways = new Map(S.runways || []).set(code, list);
+  for (const k of ['rwGeo', 'found', 'vacCirc', 'vacCircAt']) S[k]?.delete?.(code);
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c, twins=False, docs=(), nav=(), chosen=None):
+def _bench_dense(c, twins=False, docs=(), nav=(), chosen=None, ads=(), code='LFXA'):
     """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
     stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once; `nav`: beacons added to the bench's (K2237); `chosen`: the runway of
-    the flight's arrival (K2238), « 05 » otherwise."""
-    _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS + (_BENCH_TWINS if twins else [])}, 'runways': ['05', '23'], 'arrive': True,
+    the flight's arrival (K2238), « 05 » otherwise; `ads`: aerodromes laid on the bench (K2857); `code`: the bench's aerodrome — LFXA for the cases written before
+    the rule « a NEW case takes LFXC or LFXD only » (the user, 23 Dec 2026), LFXC for a new one (K2857, K2863, K2864): the same bench, the same place."""
+    ours = lambda t: {**t, 'id': t['id'].replace('LFXA', code, 1)}   # a track of the bench is keyed by its aerodrome
+    nav_of = lambda n: {**n, **({'ad': code} if n.get('ad') == 'LFXA' else {}), 'name': n['name'].replace('LFXA', code)}
+    _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': [ours(t) for t in _BENCH_TRACKS + (_BENCH_TWINS if twins else [])]}, 'runways': ['05', '23'],
+              'arrive': True, 'code': code,
               'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
-              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV + list(nav)}, 'docs': list(docs), **({'chosen': chosen} if chosen else {})})
-    c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': [nav_of(n) for n in _BENCH_NAV] + list(nav)}, 'docs': list(docs), 'ads': list(ads), **({'chosen': chosen} if chosen else {})})
+    c.js(_BENCH_RUNWAYS, [{k: list(v) for k, v in _BENCH_RWY.items()}, code])
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
         c.page.set_viewport_size({'width': 1280, 'height': 900})
         c.js("() => { window.__mpMap.resize(); return true }")
@@ -25266,15 +25272,13 @@ _K2863_MARKS = r"""(k) => { const S = window.__mp.S, h = (S.adHits || []).find(h
       rule="The ergonomist, 23 Dec 2026, rule (b): « une valeur ABSENTE n'est pas une valeur ; sans public le statut est inconnu, pas restreint, et l'inconnu se dessine "
            "comme l'ordinaire » — the visibility followed it (47ef467dd7), the symbol did not: XXIN was drawn as a restricted aerodrome")
 def k2863(c):
-    ui = {'preset': 'vfr', 'layers': {}}
-    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2697_EXTRA, wait=False)
-    c.ready('maps', sheet=True)
-    c.js(_K184X_IMPORT)
-    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
-            what='the flight LFXC → LFXD is drawn in the VFR view')
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')   # THE dense bench, under LFXC (the user: a new case takes LFXC or LFXD only)
+    at = {a['icao']: (a['lat'], a['lon']) for a in _K2857_ADS}
     got = {}
     for k in ('XXHB', 'XXIN'):
-        lat, lon = _K2697_AT[k]
+        lat, lon = at[k]
         c.js(_K2863_SPY)
         c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", [lat, lon])
         c.until(f"() => (window.__mp.S.adHits || []).some(h => h.a.icao === '{k}')", timeout=10000, what=f'{k} drawn at zoom 10, centred')
@@ -25285,4 +25289,31 @@ def k2863(c):
     # by hand: the public one has its four marks (the fixture is valid; a drawing painted twice counts them twice), the one with no status too (red before: none)
     c.ok(bool(got.get('XXHB')) and got['XXHB'] % 4 == 0, str(got), 'XXHB, public: its four marks', what='XXHB, public: its marks')
     c.ok(bool(got.get('XXIN')) and got['XXIN'] % 4 == 0, str(got), 'XXIN, no status: the four marks of the ordinary', what='XXIN, no status: the marks')
+    c.check_errors()
+
+
+# K2857: the five invented aerodromes of K2697 laid on THE dense bench (V1, K2193), each by a neighbour of the bench — a reporting point, a beacon, an itinerary —
+# where a new code could walk on another text. Codes en X : aucune région OACI, donc jamais un terrain réel.
+_K2857_ADS = [
+    {'icao': 'XXHB', 'name': 'TERRAIN INVENTE HERBE', 'type': 'AD', 'lat': 46.445, 'lon': -0.765, 'elev': 130, 'hardLen': 0, 'public': True},        # by NA
+    {'icao': 'XXUL', 'name': 'PLATEFORME INVENTEE ULM', 'type': 'LS', 'lat': 46.365, 'lon': -0.635, 'elev': 125, 'hardLen': 0, 'public': True},     # by NC
+    {'icao': 'XXIN', 'name': 'TERRAIN INVENTE STATUT INCONNU', 'type': 'AD', 'lat': 46.425, 'lon': -0.615, 'elev': 140, 'hardLen': 900},           # by the VOR XAV
+    {'icao': 'XXH1', 'name': 'TERRAIN INVENTE UN', 'type': 'AD', 'lat': 46.375, 'lon': -0.765, 'elev': 110, 'hardLen': 1200, 'public': True},      # by the NDB XN
+    {'icao': 'XXH2', 'name': 'TERRAIN INVENTE DEUX', 'type': 'AD', 'lat': 46.455, 'lon': -0.700, 'elev': 150, 'hardLen': 1500, 'public': True}]     # by NB, R2
+
+
+@case('K2857', 'The five invented aerodromes (grass, ULM platform, status not given, two with a hard runway) laid on the dense bench, shot in the VFR view at '
+      'three zooms for the eye of the ergonomist', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026 (the user's rule of 20 Dec): a lot that draws is judged ONCE on the dense invented bench, with airspaces, reporting points, "
+           "beacons, towns, circuits and airways — there the new codes may walk on each other or cover a reporting point")
+def k2857(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')   # THE dense bench, under LFXC (the user: a new case takes LFXC or LFXD only)
+    c.js("w => { window.__mp.S.sh?.set?.(w < 600 ? 'collapsed' : 'default', true); return true }", c.width)
+    for z in (7, 8.2, 10):
+        c.js("([z, at]) => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: at, zoom: z }); return true }",
+             [z, [-0.69, 46.41]])
+        c.wait(1500)
+        c.shot(f'K2857_vfr_z{str(z).replace(".", "")}_{c.width}_dense.png')
     c.check_errors()
