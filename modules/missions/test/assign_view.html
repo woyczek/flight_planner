@@ -88,6 +88,7 @@
         level,
         notes: [],
         puts: [],
+        gets: [], // les chemins lus (L4 : la semaine d'avant lue aussi)
         store,
         t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''),
         // la troisième valeur (key, at, action : « Annuler » de « Retirer ») gardée à part : `notes` garde sa forme [kind, text]
@@ -96,7 +97,10 @@
           c.opts = o;
         },
         data: {
-          get: async p => store.has(p) ? structuredClone(store.get(p)) : null,
+          get: async p => {
+            c.gets.push(p);
+            return store.has(p) ? structuredClone(store.get(p)) : null;
+          },
           put: async (p, v) => {
             c.puts.push(p);
             store.set(p, structuredClone(v));
@@ -640,6 +644,8 @@
   await until(() => !!box());
   setWhen('2026-12-21', '19:00');
   await readyFree();
+  ck('L4 : le lundi 21/12 (2026-W52), la semaine d\'AVANT est lue aussi (VWX, 2026-W51) : le `prev` de freeOn (Affectation, 989b510d8b)',
+    cf.gets.includes('disponibilites/ABC/2026-W52.json') && cf.gets.includes('disponibilites/VWX/2026-W51.json'), cf.gets);
   ck('L3 : la liste est au-dessus du champ Pilote (après le titre, avant les champs) ; « Disponibles à 19:00Z » puis « Libres à d’autres heures ce jour »',
     q('[data-as-free-list]').nextElementSibling === q('.ms-asfields') && J(heads()) === J(['Disponibles à 19:00Z',
       'Libres à d’autres heures ce jour'

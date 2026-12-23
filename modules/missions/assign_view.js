@@ -478,19 +478,25 @@ function whenOf(v) {
   };
 }
 
-/** Lit les disponibilités d'une semaine (un fichier par pilote, weekFilesFor) et les catégories ; faux si le formulaire a changé
- *  d'ici là. Une lecture refusée ou absente : personne (la liste dit alors « Aucun pilote libre »). */
-async function loadWeek(w, week) {
+/** Lit les disponibilités d'une semaine et de la semaine d'AVANT (un fichier par pilote chacune, weekFilesFor) et les catégories ;
+ *  faux si le formulaire a changé d'ici là. La semaine d'avant est le `prev` de freeOn (Affectation, L4) : la plage du dimanche soir
+ *  qui finit le lundi, vue entière à l'heure. Une lecture refusée ou absente : personne (la liste dit alors « Aucun pilote libre »). */
+async function loadWeek(w, week, before) {
   const data = w.ctx.data,
     get = p => Promise.resolve().then(() => data.get(p)).catch(() => null),
     [paths, cfg] = await Promise.all([Promise.resolve().then(() => data.list?.(FREE_DIR)).catch(() => null), get(FREE_CFG)]),
-    files = F.weekFilesFor(paths, week),
-    docs = await Promise.all(files.map(f => get(f.path)));
+    read = async wk => {
+        const files = F.weekFilesFor(paths, wk),
+          docs = await Promise.all(files.map(f => get(f.path)));
+        return Object.fromEntries(files.map((f, i) => [f.tri, docs[i]]));
+      },
+      [weeks, prev] = await Promise.all([read(week), read(before)]);
   if (W !== w || w.free?.week !== week) return false;
 
   w.free = {
     week,
-    weeks: Object.fromEntries(files.map((f, i) => [f.tri, docs[i]])),
+    weeks,
+    prev,
     cfg
   };
   return true;
@@ -511,7 +517,8 @@ function ensureWeek(w, v) {
     weeks: null,
     cfg: null
   };
-  loadWeek(w, week).then(ok => {
+  // la semaine ISO d'avant : celle du même jour sept jours plus tôt (isoWeek de Coordination, la même règle que son weeksToRead)
+  loadWeek(w, week, isoWeek(day - 7 * DAY)).then(ok => {
     if (ok && W === w && w.open && w.box) updateFree(w);
   }).catch(() => {});
 }
@@ -562,6 +569,7 @@ function freeHtml(w, v) {
         to: day + DAY
       }),
       busy: A.busyOn(w.idx, day),
+      prev: w.free.prev, // la semaine d'avant, lue seulement à l'heure (989b510d8b) ; un freeOn plus ancien l'ignore
       lang: w.ctx.lang?.() || 'fr',
       config: w.free.cfg,
       at
