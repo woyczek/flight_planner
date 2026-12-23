@@ -79,3 +79,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   runs of themes, `gapsOf`) make ONE piece: the choice is of an hour, not of a theme; end to end they stay two. A piece that starts
   at the start of a whole day keeps `at` null (the day only), its button says its hours. Twelve pieces at most: two hours each fill a
   day.
+- **24 Dec 2026 — L4b point 3: « Affecter à une mission… » for EVERY pilot of the day** (the ergonomist: OUI; Création: the form). It
+  replaces « never an occupied or unavailable one » above: free, occupied, unavailable or « rien de déclaré », the button is there. A
+  pilot without a free piece sends the day only. Under the line of the day, the state lines of `pilotStateOn` (Création,
+  `modules/missions/pilot_state.js`) for the hour chosen, in ordinary ink — no orange, no note, no question: the sentences of the
+  sheet, escaped and written as given. The Semaine passes its week's documents, not the week before (its limit at the day, above).

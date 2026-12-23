@@ -97,6 +97,10 @@ Coordination). The rule of « libre » exists once there; `week.js` uses it.
   cie', hours: '19–23Z', whole: false }]`; ABC (« Pour tout », `dispo`) `[]`. Nothing of it on the screen of the Semaine yet: it will
   call Création's `pilotStateOn` when it exists.
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).
+- The Semaine reads the state of a pilot through Création's `pilotStateOn({ idx, weeks, config }, tri, dayMs, { lang, at, t })`
+  (`modules/missions/pilot_state.js`, which calls `declaredOn` above): `idx` the index of assignments as read, `weeks` the documents of
+  the week shown as read, `t` the frame's `ctx.t`; each `text` is escaped and written, never rewritten here. A change of that
+  signature replays N371.
 
 ## 6. « Affecter depuis la Semaine » (lot L4b): the address for Missions
 

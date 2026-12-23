@@ -15,10 +15,12 @@
 // qui passe minuit est UNE ligne du jour où elle commence (« Pour tout 22–01Z »). « Rien de déclaré » : sous le nom, seulement quand la
 // semaine entière est vide ; jamais sous une mission (un état, une place).
 //
-// L4b (« Affecter depuis la Semaine », le geste du planning de la V2) : un pilote LIBRE un jour a « Affecter à une mission… » dans sa
-// ligne ouverte (téléphone) et dans le volet (tableau) ; le bouton ouvre dessous une courte liste des missions du registre (un champ
-// pour chercher, huit au plus, les autres dites) ; toucher une mission mène à « Affecter cette mission » de Missions, le pilote et le
-// jour pré-remplis — l'heure aussi quand une de ses plages la fixe (week.js assignHref, free.js firstFreeAt).
+// L4b (« Affecter depuis la Semaine », le geste du planning de la V2) : TOUT pilote de la journée (libre, occupé, indisponible, rien de
+// déclaré : point 3, l'ergonome, 24/12) a « Affecter à une mission… » dans sa ligne ouverte (téléphone) et dans le volet (tableau) ; le
+// bouton ouvre dessous une courte liste des missions du registre (un champ pour chercher, huit au plus, les autres dites) ; toucher une
+// mission mène à « Affecter cette mission » de Missions, le pilote et le jour pré-remplis — l'heure aussi quand un morceau libre la fixe
+// (week.js assignHref, free.js freePiecesOn ; plusieurs : au choix). Sous la ligne du jour, ce qui occupe le pilote à cette heure, en
+// encre ordinaire : les lignes d'état de pilotStateOn (modules/missions/pilot_state.js, Création), les mêmes phrases que la fiche.
 //
 // Lit : la liste de disponibilites/ (data.list), puis les fichiers de la semaine montrée — un par pilote, week.js MAX_FILES au plus —,
 // config/disponibilites.json (les catégories de la compagnie), missions/affectations.json (l'index des affectations, relu par
@@ -41,6 +43,9 @@ import {
   shapeOf,
   REGISTRY_NODES_MAX
 } from '../../frame/lib/mission.js'; // un registre à ancres ou trop gros se dit illisible, comme dans Missions
+import {
+  pilotStateOn
+} from '../missions/pilot_state.js'; // l'état d'un pilote à une heure : les phrases de la fiche, une règle (Création, L4b point 3)
 
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
@@ -251,6 +256,8 @@ a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 
 .cw-ash{margin:0;font-size:.85em;color:var(--sog-muted)}
 .cw-asp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .cw-asp>span{flex-basis:100%}
+.cw-ast{display:flex;flex-direction:column;gap:2px}
+.cw-ast p{margin:0}
 .cw-asp button{min-height:44px;min-width:44px;font-size:1.15em}
 .cw-asp button[aria-pressed=true]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff);font-weight:700}
 `;
@@ -272,6 +279,9 @@ export function createWeekView(el, ctx, {
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
       occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
+      idx: null, // L4b point 3 : l'index des affectations tel que lu, les documents de la semaine { TRI: document } tels que lus, la
+      docs: null, // configuration des catégories : ce que pilotStateOn relit lui-même
+      cfg: null,
       pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d, k } (d : le jour, minuit UTC en ms ;
       // k : le morceau libre choisi, le premier d'office)
       q: '', // L4b : ce qui est cherché dans cette liste
@@ -311,6 +321,9 @@ export function createWeekView(el, ctx, {
       cats
     })]));
     s.cats = cats;
+    s.idx = assignments;
+    s.docs = Object.assign(Object.create(null), Object.fromEntries(files.map((f, i) => [f.tri, docs[i]]))); // des trigrammes seuls
+    s.cfg = cfg;
     s.missions = K.missionsOfWeek(assignments, week);
     s.occupied = K.occupationsOfWeek(assignments, week);
     s.rows = K.weekRows({
@@ -503,11 +516,10 @@ export function createWeekView(el, ctx, {
     return line + self + standby;
   }
 
-  /** L4b : « Affecter à une mission… » d'un pilote libre un jour, et sous lui, ouverte, la liste des missions du registre — chacune un
-   *  lien vers « Affecter cette mission » de Missions, le pilote et le jour (ou l'heure) pré-remplis. '' pour un pilote qui n'est pas
-   *  libre ce jour-là. */
+  /** L4b : « Affecter à une mission… » d'un pilote un jour (tout pilote de la journée, point 3), et sous lui, ouverte, la ligne du jour
+   *  (l'heure, ou ses morceaux libres au choix), ce qui occupe le pilote à cette heure (pilotStateOn), puis la liste des missions du
+   *  registre — chacune un lien vers « Affecter cette mission » de Missions, le pilote et le jour (ou l'heure) pré-remplis. */
   function assignHtml(info, d, where) {
-    if (!info.free) return '';
     const open = s.pick?.p === info.p && s.pick.d === d,
       btn = `<button type="button" class="cw-as" data-do="assign" data-p="${esc(info.p)}" data-day="${d}" aria-expanded="${open}">${esc(t(TX.assign))}</button>`;
     if (!open) return `<div class="cw-asw" data-assign="${esc(info.p)}">${btn}</div>`;
@@ -525,7 +537,18 @@ export function createWeekView(el, ctx, {
           d: dayText(d, true)
         },
         when = slots.length > 1 ? `<div class="cw-ash cw-asp" data-assign-when role="group"><span>${esc(t(TX.assignPick, words))}</span>${slots.map((x, i) => `<button type="button" data-do="slot" data-slot="${i}" data-k="aw-slot-${i}" data-i="${where}" aria-pressed="${i === k}">${esc(x.hours)}</button>`).join('')}</div>` : `<p class="cw-ash" data-assign-when>${esc(at !== null ? t(TX.assignAt, { ...words, h: fmtZ(at) }) : t(TX.assignDay, words))}</p>`;
-      body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `${when}
+      // ce qui occupe le pilote à cette heure (ou ce jour, sans heure) : un fait, en encre ordinaire, ni note ni question (point 3)
+      const said = pilotStateOn({
+          idx: s.idx,
+          weeks: s.docs,
+          config: s.cfg
+        }, info.p, d, {
+          lang: lang(),
+          at: at ?? undefined,
+          t // ctx.t du cadre : ses espaces fines
+        }),
+        state = said.length ? `<div class="cw-ast" data-pilot-state>${said.map(x => `<p data-state="${esc(x.kind)}">${esc(x.text)}</p>`).join('')}</div>` : '';
+      body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `${when}${state}
         <input type="search" class="cw-asq" data-do="q" data-k="aw-q" data-i="${where}" value="${esc(s.q)}" placeholder="${esc(t(TX.findMission))}" aria-label="${esc(t(TX.findMission))}" maxlength="40">
         ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
         ${all.more ? `<p class="cw-msg" data-reg-more>${esc(t(TX.regMore, { n: all.more }))}</p>` : ''}`;

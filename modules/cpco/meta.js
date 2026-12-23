@@ -9,6 +9,7 @@ export const meta = {
   title: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
   files: ['meta.js', 'dispos.js', 'dispos_view.js', 'free.js', 'week.js', 'week_view.js', '../missions/assigned.js',
+    '../missions/pilot_state.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/geo.js', '../../frame/lib/time.js', '../../frame/lib/esc.js', '../../frame/lib/dom.js',
     '../../frame/lib/js-yaml.min.js'
