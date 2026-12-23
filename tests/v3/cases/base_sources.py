@@ -7736,3 +7736,43 @@ def k2959(c):
     c.eq(_zip_openers('from zipfile import ZipFile\ndef f(p):\n    return ZipFile(p)\n'), [3], 'simulated red: the bare name is found too', what='sweep sees a bare call')
     c.eq(_unguarded_checks('import zipfile\ndef g(p):\n    z = zipfile.ZipFile(p)\n    regen_jobs.zip_check(z)\ndef h(p):\n    with zip_guard.open_zip(p) as z:\n        regen_jobs.zip_check(z)\n'), ['g'],
          'simulated red: a zip_check on a zip opened otherwise is found (g), the guarded one (h) is not', what='sweep sees an unguarded check')
+
+
+@case('K2983', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the downloaded wheels and Python): no `zipfile.ZipFile(` call in tools/pkg_wheel.py, tools/pkg_build.py nor tools/pkg_relock.py (a zip is opened by tools/zip_guard only), and each of them opens its archive by `zip_guard.open_zip(`, at the exact place where it used to build the directory; a source that brings the library call back is caught',
+      'K', static=True, tags=('launcher', 'delivery', 'security'),
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — the guard must not be bypassable by the next edit: the `ast` sweep of K2959 (same `_zip_openers`), extended to the three files that open the downloaded archives, with a simulated red; the sweep also counts the guarded openings (3 in all: one per file) so that deleting an opening is no way to pass')
+def k2983(c):
+    import ast
+    tools = c.root / 'tools'
+    names = ('pkg_wheel.py', 'pkg_build.py', 'pkg_relock.py')
+    srcs = {n: tools.joinpath(n).read_text(encoding='utf-8') for n in names}
+    c.eq({n: _zip_openers(s) for n, s in srcs.items()}, {n: [] for n in names}, 'no call of `ZipFile` in the three files (the lines found)', what='no library opening')
+
+    def guarded(src):
+        return [n.lineno for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'open_zip'
+                and isinstance(n.func.value, ast.Name) and n.func.value.id == 'zip_guard']
+    c.eq({n: len(guarded(s)) for n, s in srcs.items()}, {n: 1 for n in names}, 'each file opens its one archive by `zip_guard.open_zip(` (the count of guarded openings per file)', what='guarded opening')
+    c.eq(_zip_openers('import zipfile\ndef f(p):\n    with zipfile.ZipFile(p) as z:\n        return z\n'), [3], 'simulated red: the library call that the three files used to hold is found', what='sweep sees a call')
+    c.eq(guarded('import zip_guard\ndef f(p):\n    return zip_guard.open_zip(p)\ndef g(p):\n    return other.open_zip(p)\n'), [3], 'simulated red: only `zip_guard.open_zip` counts as a guarded opening', what='sweep counts the guard')
+
+
+@case('K2984', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the downloaded wheels and Python): `import zip_guard` resolves wherever tools/pkg_wheel.py, pkg_build.py and pkg_relock.py run — each puts its own folder on sys.path before importing it (loaded by path, from another working folder, in an isolated interpreter) — and tools/zip_guard.py is in the delivery list of tools/ with pkg_wheel.py and pkg_build.py (pkg_relock.py, the maintainer\'s tool, is not delivered)',
+      'K', static=True, tags=('launcher', 'delivery', 'security'),
+      rule='BUGS brief of 23 Dec 2026: the new import of the three files must hold where they run — a package that ships pkg_wheel.py and pkg_build.py without tools/zip_guard.py would break at import. The interpreter is isolated (-I: no PYTHONPATH, no current folder), started in an empty folder, loads each file by its path and says where `zip_guard` came from; nothing else runs')
+def k2984(c):
+    import subprocess
+    import tempfile
+    tools = c.root / 'tools'
+    pd = tools.joinpath('publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
+    listed = {n: re.search(rf'\b{re.escape(n)}\b', pd) is not None for n in ('zip_guard.py', 'pkg_wheel.py', 'pkg_build.py', 'pkg_relock.py')}
+    c.eq(listed, {'zip_guard.py': True, 'pkg_wheel.py': True, 'pkg_build.py': True, 'pkg_relock.py': False}, 'zip_guard.py is delivered with the two delivered tools that import it; pkg_relock.py (maintainer) is not in the list', what='delivery list')
+    code = ("import importlib.util, os, sys\n"
+            "for name in sys.argv[2:]:\n"
+            "    sys.modules.pop('zip_guard', None)\n"
+            "    spec = importlib.util.spec_from_file_location('probe_' + name, os.path.join(sys.argv[1], name + '.py'))\n"
+            "    m = importlib.util.module_from_spec(spec)\n"
+            "    spec.loader.exec_module(m)\n"
+            "    print(name, os.path.normcase(os.path.realpath(m.zip_guard.__file__)) == os.path.normcase(os.path.realpath(os.path.join(sys.argv[1], 'zip_guard.py'))))\n")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        r = subprocess.run([sys.executable, '-I', '-c', code, str(tools), 'pkg_wheel', 'pkg_build', 'pkg_relock'], cwd=td, capture_output=True, text=True, timeout=120)
+    c.eq((r.returncode, r.stdout.split('\n')[:3]), (0, ['pkg_wheel True', 'pkg_build True', 'pkg_relock True']), 'each file, loaded by path from another folder in an isolated interpreter, imports tools/zip_guard.py (the first line of the error output, if any, is the cause)', what='import resolves ' + r.stderr.strip()[-200:].replace('\n', ' '))

@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import pkg_lock  # noqa: E402
+import zip_guard  # noqa: E402     # une roue est une entrée non fiable : son annuaire est borné (zip_guard) AVANT d'être construit
 
 MAX_ENTRIES = 8000
 MAX_ENTRY = 150 * 1024 ** 2            # une entrée décompressée : 150 Mo au plus
@@ -250,7 +251,9 @@ def inspect(path, name, entry, python_full='3.12.0', learn=False):
     if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400 or not stat.S_ISREG(st.st_mode) or st.st_size != entry['size']:
         raise WheelRefused('file')
     try:
-        z = zipfile.ZipFile(path)
+        z = zip_guard.open_zip(path)
+    except zip_guard.TooManyMembers:      # l'annuaire annonce trop de membres : refusé sans l'avoir construit, comme check_entries le refuse après coup
+        raise WheelRefused('bounds') from None
     except (zipfile.BadZipFile, OSError):
         raise WheelRefused('file') from None
     with z:

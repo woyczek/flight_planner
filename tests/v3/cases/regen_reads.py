@@ -2839,7 +2839,7 @@ def k1984(c):
     src = (ROOT / 'tools' / 'pkg_wheel.py').read_text(encoding='utf-8')
     import ast
     mods = {n.names[0].name.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import)}
-    c.eq(sorted(mods), ['os', 'pkg_lock', 're', 'stat', 'sys', 'zipfile'], 'the module reads an archive and nothing else: no network, no process, no extraction (no extract call)', what='imports')
+    c.eq(sorted(mods), ['os', 'pkg_lock', 're', 'stat', 'sys', 'zip_guard', 'zipfile'], 'the module reads an archive and nothing else: no network, no process, no extraction (no extract call)', what='imports')
     c.ok('.extract' not in src and 'extractall' not in src, '', 'nothing is extracted here (lot 4 does it, with the same bounds)', what='no extraction')
 
 
@@ -3278,7 +3278,7 @@ def k1986(c):
     src = (ROOT / 'tools' / 'pkg_build.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     mods = {n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)}
-    c.eq(sorted(mods), ['base64', 'csv', 'errno', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'time', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
+    c.eq(sorted(mods), ['base64', 'csv', 'errno', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'time', 'zip_guard', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
     c.ok('subprocess' not in src and 'os.system' not in src and 'os.environ' not in src and 'getenv' not in src and '.extractall' not in src, '', 'no process, no environment variable, no extractall (every entry is written by this module, bounded)', what='no process')
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
     c.ok("lock['python_version']" in src and 'private' in src, '', 'the marker of a wheel on the full version of Python is evaluated with the one of the lock (b), and the private copy exists (N3)', what='source')
@@ -3600,7 +3600,7 @@ def k1987(c):
     src = (ROOT / 'tools' / 'pkg_relock.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     top = sorted({n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)})
-    c.eq(top, ['argparse', 'datetime', 'difflib', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'safe_json', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
+    c.eq(top, ['argparse', 'datetime', 'difflib', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'safe_json', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zip_guard', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
     users = sorted(f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess' and n.attr in ('run', 'Popen', 'call', 'check_output'))
     c.eq(users, ['powershell_signer'], 'the only process is PowerShell for the Authenticode check, in ONE function, on a file made by this module', what='one process')
     c.ok('os.environ' not in src and 'getenv' not in src and '--yes' not in src.replace("Aucune autre option : jamais de --yes", '') and 'shell=True' not in src, '', 'no environment variable, no shell, no option that skips a question', what='no skip')
@@ -8283,3 +8283,180 @@ console.log(JSON.stringify({ chapters: LEVELS.chapters, sensitive: SENSITIVE,
     c.eq(sorted(set(marked) - set(used)), [], 'the chapters of the closed list are marked by the module', what='marked')
     c.eq(sorted(k for k in used if k in out['sensitive'] and out['chapters'].get(k) != 3), [], 'a sensitive chapter that the module marks is at 3', what='sensitive at 3')
     c.eq(sorted(k for k in marked if out['chapters'].get(k) is None), [], 'the closed list names chapters of the table only', what='closed list')
+
+
+def _zip_bare_record(count, cd_size):
+    """A zip that is only its end-of-directory record, announcing `count` entries and a directory of `cd_size` bytes (22 bytes: the hostile directory of K2980-K2982, invented)."""
+    import struct
+    return b'PK\x05\x06' + struct.pack('<HHHHIIH', 0, 0, count, count, cd_size, 0, 0)
+
+
+@contextlib.contextmanager
+def _zip_watch(bound=None):
+    """What the three openers of a downloaded archive do, seen from outside: the names of the zips the library BUILT a directory for (`built`) and of those that reached `pkg_wheel.check_entries` (`judged`); `bound` lowers zip_guard.MAX_MEMBERS for the time of the block (a case never builds a big zip). Everything is put back."""
+    import os
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import pkg_wheel
+    import zip_guard
+    built, judged = [], []
+    real_zip, real_check, kept = zipfile.ZipFile, pkg_wheel.check_entries, zip_guard.MAX_MEMBERS
+
+    class Watched(real_zip):
+        def __init__(self, file, *a, **k):
+            built.append(os.path.basename(file) if isinstance(file, str) else '?')
+            super().__init__(file, *a, **k)
+
+    def watched_check(z):
+        judged.append(os.path.basename(z.filename or ''))
+        return real_check(z)
+    zipfile.ZipFile, pkg_wheel.check_entries = Watched, watched_check
+    if bound is not None:
+        zip_guard.MAX_MEMBERS = bound
+    try:
+        yield built, judged
+    finally:
+        zipfile.ZipFile, pkg_wheel.check_entries, zip_guard.MAX_MEMBERS = real_zip, real_check, kept
+
+
+@case('K2980', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the downloaded wheels): `pkg_wheel.inspect` opens a wheel by the guard of tools/zip_guard — a directory over the bounds (more entries than MAX_MEMBERS, or a directory announced at 4 GB) is refused \'bounds\' BEFORE the library builds it and before `check_entries` reads any entry; a normal wheel is judged as before, and a file that is not a zip is still refused \'file\'',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — the wheels are downloaded (the lock gives their size, not their directory): tools/pkg_wheel.py:253 built `zipfile.ZipFile(path)` (the whole directory, in memory) before `check_entries` judged the entries. The wheel is invented (the helper of K1984), the bound is lowered (no big zip), the spies see what the library builds and what check_entries receives')
+def k2980(c):
+    import importlib
+    import os
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PW = importlib.import_module('pkg_wheel')
+    lock = PL.parse(_pkg_lock_text())
+    name = 'pypdf'
+
+    def verdict(path, entry):
+        try:
+            return ('judged', PW.inspect(path, name, entry)['files'])
+        except PW.WheelRefused as exc:
+            return ('refused', exc.code)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        path, entry = _pkg_wheel(td, lock, name)
+        with zipfile.ZipFile(path) as z:
+            members = len(z.namelist())
+        bare, notzip = os.path.join(td, 'bare.whl'), os.path.join(td, 'notzip.whl')
+        with open(bare, 'wb') as f:
+            f.write(_zip_bare_record(65535, 0xFFFFFFF0))
+        with open(notzip, 'wb') as f:
+            f.write(b'not a zip at all' * 10)
+        with _zip_watch() as (built, judged):
+            normal = verdict(path, entry)
+        c.eq((normal, built, judged), (('judged', members), ['pypdf-6.21.4-py3-none-any.whl'], ['pypdf-6.21.4-py3-none-any.whl']), 'a normal wheel is judged as before (the entries counted, the library built its directory, check_entries read it)', what='normal wheel')
+        with _zip_watch(bound=members - 1) as (built, judged):
+            many = verdict(path, entry)
+        c.eq((many, built, judged), (('refused', 'bounds'), [], []), 'a wheel with one entry more than MAX_MEMBERS is refused \'bounds\': the library built nothing and check_entries was not called', what='too many entries')
+        with _zip_watch() as (built, judged):
+            hostile = verdict(bare, dict(entry, size=os.path.getsize(bare)))
+        c.eq((hostile, built, judged), (('refused', 'bounds'), [], []), 'a directory announced at 4 GB in a 22-byte file is refused \'bounds\' at the real bounds: nothing built, nothing judged', what='announced directory')
+        with _zip_watch() as (built, judged):
+            plain = verdict(notzip, dict(entry, size=os.path.getsize(notzip)))
+        c.eq((plain, judged), (('refused', 'file'), []), 'a file that is not a zip is still refused \'file\'', what='not a zip')
+
+
+@case('K2981', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the Python and the wheels at assembly): `pkg_build._extract` opens its archive by the guard of tools/zip_guard — one over the entry or directory bound is refused BuildRefused(\'archive\') before the library builds its directory, before `check_entries` and before a byte is written; `assemble` builds nothing and leaves nothing when the Python archive is the hostile one; a normal archive is extracted and assembled as before',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — tools/pkg_build.py:139 built `zipfile.ZipFile(zip_path)` on the downloaded Python archive (the one that no `inspect` judges first) and on each wheel. The archives are invented (K1986\'s inputs), the bound is lowered, the copy of the Python in the private folder is `0.in`')
+def k2981(c):
+    import importlib
+    import os
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PB = importlib.import_module('pkg_build')
+    PW = importlib.import_module('pkg_wheel')
+
+    def extract(zip_path, dest):
+        try:
+            return ('wrote', sorted(PB._extract(zip_path, dest)))
+        except PB.BuildRefused as exc:
+            return ('refused', exc.code)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        small, bare = os.path.join(td, 'small.zip'), os.path.join(td, 'bare.zip')
+        with zipfile.ZipFile(small, 'w', zipfile.ZIP_DEFLATED) as z:
+            for n in ('python.exe', 'LICENSE.txt', 'lib/a.py'):
+                z.writestr(n, b'x')
+        with open(bare, 'wb') as f:
+            f.write(_zip_bare_record(65535, 0xFFFFFFF0))
+        dest = {k: os.path.join(td, k) for k in ('ok', 'many', 'bare')}
+        for d in dest.values():
+            os.makedirs(d)
+        with _zip_watch() as (built, judged):
+            got = extract(small, dest['ok'])
+        c.eq((got, built, judged), (('wrote', ['LICENSE.txt', 'lib/a.py', 'python.exe']), ['small.zip'], ['small.zip']), 'a normal archive is extracted as before', what='normal')
+        with _zip_watch(bound=2) as (built, judged):
+            many = extract(small, dest['many'])
+        c.eq((many, built, judged, os.listdir(dest['many'])), (('refused', 'archive'), [], [], []), 'an archive of three entries over a bound of two is refused \'archive\': nothing built, nothing judged, nothing written', what='too many entries')
+        with _zip_watch() as (built, judged):
+            hostile = extract(bare, dest['bare'])
+        c.eq((hostile, built, judged, os.listdir(dest['bare'])), (('refused', 'archive'), [], [], []), 'a directory announced at 4 GB is refused \'archive\' at the real bounds: nothing built, nothing judged, nothing written', what='announced directory')
+        src, parent = os.path.join(td, 'src'), os.path.join(td, 'suite')
+        os.makedirs(src)
+        os.makedirs(parent)
+        inp = _pkg_build_inputs(src)
+        lock, files = inp['lock'], inp['files']
+        counts = {}
+        for n, p in files.items():
+            with zipfile.ZipFile(p) as z:
+                counts[n] = len(z.namelist())
+        wheels = max(v for n, v in counts.items() if n != 'python')
+        c.ok(counts['python'] > wheels, repr(counts), 'fixture: the Python archive has more entries than any wheel (the bound can fall between them)')
+        with _zip_watch(bound=counts['python'] - 1) as (built, judged):
+            try:
+                PB.assemble(lock, files, parent)
+                res = 'accepted'
+            except PB.BuildRefused as exc:
+                res = exc.code
+        c.eq((res, '0.in' in built, '0.in' in judged, os.listdir(parent)), ('archive', False, False, []), 'assembly with a hostile Python archive: refused \'archive\', its directory never built (the copy 0.in), nothing left in the suite folder', what='assemble hostile python')
+        with _zip_watch() as (built, judged):
+            r = PB.assemble(lock, files, parent)
+        c.eq((os.path.basename(r['folder']) == r['name'], PB.verify(r['folder'])['date'], '0.in' in built, '0.in' in judged), (True, '2026-12-19', True, True), 'the same inputs at the real bounds assemble and verify as before (the Python archive is opened and judged)', what='assemble normal')
+
+
+@case('K2982', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, zip openings, the Python archive of the relock): `pkg_relock.check_signatures` opens the downloaded Python archive by the guard of tools/zip_guard — one over the bounds (or a directory announced at 4 GB) is refused RelockRefused(\'python\', detail \'archive\') before the library builds its directory, before `check_entries` and before the signer is asked for a file; a normal archive is checked as before',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Ergonomist and Sécurisation, 23 Dec 2026: « tout fichier tiers est une entrée non fiable » — tools/pkg_relock.py:518 built `zipfile.ZipFile(zip_path)` on the Python archive the relock downloads, before `check_entries`. The archive is invented, the signer is a fake (no process, no PowerShell), the bound is lowered')
+def k2982(c):
+    import importlib
+    import os
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PR = importlib.import_module('pkg_relock')
+    PSF = 'CN=Python Software Foundation, O=Python Software Foundation, C=US'
+
+    def check(zip_path, work):
+        asked = []
+        try:
+            r = PR.check_signatures(zip_path, '3.12.7', work, lambda p: asked.append(os.path.basename(p)) or ('Valid', PSF))
+            return ('checked', r['signed'], r['binaries']), asked
+        except PR.RelockRefused as exc:
+            return ('refused', exc.code, exc.detail), asked
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        small, bare, notzip = (os.path.join(td, n) for n in ('python.zip', 'bare.zip', 'notzip.zip'))
+        with zipfile.ZipFile(small, 'w', zipfile.ZIP_DEFLATED) as z:
+            for n in ('python.exe', 'pythonw.exe', 'python312.dll', 'LICENSE.txt'):
+                z.writestr(n, b'MZ fake')
+        with open(bare, 'wb') as f:
+            f.write(_zip_bare_record(65535, 0xFFFFFFF0))
+        with open(notzip, 'wb') as f:
+            f.write(b'not a zip at all' * 10)
+        work = {k: os.path.join(td, 'w-' + k) for k in ('ok', 'many', 'bare', 'notzip')}
+        for d in work.values():
+            os.makedirs(d)
+        with _zip_watch() as (built, judged):
+            got, asked = check(small, work['ok'])
+        c.eq((got, sorted(asked), built, judged), (('checked', 3, 3), ['0.exe', '1.exe', '2.dll'], ['python.zip'], ['python.zip']), 'a normal archive is checked as before: the signer is asked for the three binaries', what='normal')
+        with _zip_watch(bound=3) as (built, judged):
+            many, asked = check(small, work['many'])
+        c.eq((many, asked, built, judged, os.listdir(work['many'])), (('refused', 'python', 'archive'), [], [], [], []), 'an archive of four entries over a bound of three is refused (python, archive): nothing built, nothing judged, the signer never asked, nothing written', what='too many entries')
+        with _zip_watch() as (built, judged):
+            hostile, asked = check(bare, work['bare'])
+        c.eq((hostile, asked, built, judged, os.listdir(work['bare'])), (('refused', 'python', 'archive'), [], [], [], []), 'a directory announced at 4 GB is refused (python, archive) at the real bounds, with the same silence', what='announced directory')
+        with _zip_watch() as (built, judged):
+            plain, asked = check(notzip, work['notzip'])
+        c.eq((plain, asked, judged), (('refused', 'python', 'archive'), [], []), 'a file that is not a zip is still refused (python, archive)', what='not a zip')

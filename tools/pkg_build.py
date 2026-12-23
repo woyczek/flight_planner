@@ -35,6 +35,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import pkg_lock  # noqa: E402
 import pkg_wheel  # noqa: E402
+import zip_guard  # noqa: E402     # le Python et les roues téléchargés sont des entrées non fiables : annuaire borné (zip_guard) AVANT d'être construit
 
 MARKER = 'package.complete'
 COPY = 'python_package.lock'
@@ -136,7 +137,7 @@ def _extract(zip_path, dest, records=None):
     """Extrait une archive DÉJÀ jugée par pkg_wheel.check_entries dans `dest` ; chaque entrée est lue au plus de sa taille déclarée (un en-tête qui ment : refus) ; rend { chemin relatif: (sha256 hexa, taille) } des fichiers écrits."""
     wrote = {}
     try:
-        with zipfile.ZipFile(zip_path) as z:
+        with zip_guard.open_zip(zip_path) as z:
             infos, _names = pkg_wheel.check_entries(z)
             root = os.path.realpath(dest)
             for i in infos:
@@ -164,7 +165,7 @@ def _extract(zip_path, dest, records=None):
                 if count != i.file_size:
                     raise BuildRefused('archive')
                 wrote[n] = (h.hexdigest(), count)
-    except pkg_wheel.WheelRefused:
+    except (pkg_wheel.WheelRefused, zip_guard.TooManyMembers):
         raise BuildRefused('archive') from None
     except (zipfile.BadZipFile, OSError):
         raise BuildRefused('io') from None

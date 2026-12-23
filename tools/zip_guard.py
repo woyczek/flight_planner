@@ -9,6 +9,10 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem
 
 
+class TooManyMembers(zipfile.BadZipFile):
+    """Le refus du garde (trop de membres, annuaire trop grand) : une BadZipFile, donc attrapée comme avant par qui attrape BadZipFile ; qui veut dire « hors des bornes » plutôt que « pas une archive » l'attrape avant elle (les roues et l'archive du Python : pkg_wheel, pkg_build, pkg_relock)."""
+
+
 def directory(path):
     """(nombre d'entrées, taille de l'annuaire en octets) lus dans l'enregistrement de fin du zip — les derniers octets du fichier, zip64 compris — SANS construire l'annuaire (zipfile.ZipFile le charge entier avant tout contrôle) ; None si l'enregistrement est introuvable (ZipFile dira BadZipFile)."""
     with open(path, 'rb') as f:
@@ -50,7 +54,7 @@ def open_zip(path):
     """ZipFile(path) après contrôle de l'enregistrement de fin : BadZipFile (« trop de membres ») au-delà des plafonds ; l'annuaire n'est alors pas lu."""
     info = directory(path)
     if info and (info[0] > MAX_MEMBERS or info[1] > CD_MAX):
-        raise zipfile.BadZipFile('trop de membres')
+        raise TooManyMembers('trop de membres')
     return zipfile.ZipFile(path)
 
 
@@ -59,5 +63,5 @@ def open_zip_bytes(data):
     f = io.BytesIO(data)
     info = _directory(f)
     if info and (info[0] > MAX_MEMBERS or info[1] > CD_MAX):
-        raise zipfile.BadZipFile('trop de membres')
+        raise TooManyMembers('trop de membres')
     return zipfile.ZipFile(f)

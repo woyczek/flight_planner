@@ -34,6 +34,7 @@ import python_floor  # noqa: E402
 import pkg_lock  # noqa: E402
 import pkg_plan  # noqa: E402
 import pkg_wheel  # noqa: E402
+import zip_guard  # noqa: E402     # l'archive du Python téléchargée est une entrée non fiable : annuaire borné (zip_guard) AVANT d'être construit
 import safe_json  # noqa: E402
 
 HOSTS = ('pypi.org', 'files.pythonhosted.org', 'www.python.org')
@@ -515,7 +516,7 @@ def check_signatures(zip_path, version, workdir, signer):
     must = list(SIGNED) + [f"python{version.split('.')[0]}{version.split('.')[1]}.dll"]
     states, outside = {}, []
     try:
-        with zipfile.ZipFile(zip_path) as z:
+        with zip_guard.open_zip(zip_path) as z:
             infos, _ = pkg_wheel.check_entries(z)
             files = [i for i in infos if not i.orig_filename.endswith('/')]
             binaries = [i for i in files if i.orig_filename.lower().endswith(SIGNED_EXT)]
