@@ -300,6 +300,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 /* l'ergonome, 14 déc. 2026 : feuille agrandie, une ligne visible sépare le pied (ses notes, le même sous chaque vue) du corps qui défile */
 [data-module="maps"] .mp-notes{flex:none;max-height:5.5em;overflow:auto;padding:4px 8px 6px;border-top:1px solid var(--sog-border);font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
 [data-module="maps"] .mp-notes p{margin:0 0 2px}
+[data-module="maps"].f-sheet[data-sheet="expanded"] .mp-notes{max-height:14em}
 [data-module="maps"] .mp-notes:empty{display:none}
 /* SOG-0928 : le plan de navigation sous le profil (nav_view.js), dans la feuille agrandie seulement (comme la ligne de texte) : il prend la
    place qu'il lui faut, jusqu'à la moitié de la feuille, et défile dedans ; le profil garde le reste. D'abord ce qu'on tient (cap, Vi, temps :

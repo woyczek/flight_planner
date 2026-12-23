@@ -13365,6 +13365,31 @@ def k2885(c):
     c.check_errors()
 
 
+@case('K2920', 'The Map, sheet expanded at 390, the base missing: the gesture of AeroDB\'s block is whole — its bottom is above the top of the tab bar and the notes do not cut it', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026): the button of the block was half under the bottom bar. Measured: the sheet stops at the bar (not a frame defect); the notes box, 5.5 em high with a scroll, cut the block of the base (91 px)')
+def k2920(c):
+    import json as _json, re as _re, urllib.parse as _up
+    def launcher(route):
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=_json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(_re.compile(r'/__setup/'))
+    c.context.route(_re.compile(r'/__setup/'), launcher)
+    f = _nf_flight()
+    f['route']['points'] = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    c.open('maps', docs=fdocs(f), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=15000, what='block')
+    c.drag('.mp-grip', -300)
+    r = c.js("""() => { const b = q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom] };
+      return { tab: b('.f-tabbar'), notes: b('.mp-notes'), btn: b('.mp-notes [data-nobase] button, .mp-notes [data-nobase] a') } }""")
+    c.ok(r['btn'][1] <= r['tab'][0] and r['btn'][1] <= r['notes'][1] + 0.5, str(r), 'expanded at 390: the bottom of the gesture is above the tab bar and inside the notes box (nothing cuts it)')
+    c.shot(f'K2920_block_whole_{c.width}.png')
+    c.check_errors()
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),
