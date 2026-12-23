@@ -6165,6 +6165,32 @@ def k2559(c):
         D.state, D.devices, D._save = saved
 
 
+def _obj_posts_missing(src):
+    """The POST paths whose handler parses the body with json.loads and then uses the result (`.get`, `[…]`, `in`, or passed to a call) without `isinstance(<it>, dict)` and that are not declared `obj=True`
+    in their @route: a route added tomorrow that forgets it is named here. Read from the source by `ast` (the decorators included), so a copy of it can be tested."""
+    import ast
+    cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == 'Setup')
+    declared, found = set(), {}
+    for fn in (n for n in cls.body if isinstance(n, ast.FunctionDef)):
+        paths = []
+        for d in fn.decorator_list:
+            if isinstance(d, ast.Call) and getattr(d.func, 'id', '') == 'route' and d.args and getattr(d.args[0], 'value', '') == 'POST':
+                paths += [a.value for a in d.args[1:] if isinstance(a, ast.Constant)]
+                if any(k.arg == 'obj' and getattr(k.value, 'value', False) is True for k in d.keywords):
+                    declared.update(paths)
+        parsed = {t.id for n in ast.walk(fn) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and ast.unparse(n.value.func) == 'json.loads'
+                  for t in n.targets if isinstance(t, ast.Name)}
+        for name in parsed:
+            nodes = list(ast.walk(fn))
+            used = any((isinstance(n, ast.Call) and any(getattr(x, 'id', '') == name for x in n.args)) or (isinstance(n, ast.Attribute) and n.attr == 'get' and getattr(n.value, 'id', '') == name) or (isinstance(n, ast.Subscript) and getattr(n.value, 'id', '') == name)
+                       or (isinstance(n, ast.Compare) and any(isinstance(o, ast.In) for o in n.ops) and any(getattr(x, 'id', '') == name for x in n.comparators)) for n in nodes)
+            checked = any(isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'isinstance' and len(n.args) == 2 and getattr(n.args[0], 'id', '') == name
+                          and getattr(n.args[1], 'id', '') == 'dict' for n in nodes)
+            if used and not checked:
+                found[fn.name] = paths
+    return sorted(p for ps in found.values() for p in ps if p not in declared), found
+
+
 OBJECT_POSTS = ('adopt', 'aero-fetch', 'aircraft-db', 'aircraft-publish', 'clone', 'defa-site', 'lan', 'relax', 'secrets', 'site-allow', 'site-remove', 'sync-remote', 'vfr-import')
 
 
@@ -6204,6 +6230,15 @@ def k2578(c):
             L.relax_set, L.site_remove, L.secrets_save = kept
         c.eq((got, reached), ([200, 200, 200, 200, 200], [('relax', True), ('relax', False), ('site-remove', 'https://example.org/'), ('site-remove', ''), ('secrets', ['scope'])]),
              'an object, an empty body and a text that is not JSON reach their handlers exactly as before', what='unchanged')
+        # the guard: a handler of a POST route that parses the body and uses it as an object without testing it (`isinstance(a, dict)`) is declared `obj=True` — a route added tomorrow that forgets it is named here
+        src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+        missing, found = _obj_posts_missing(src)
+        c.eq(missing, [], 'every POST handler that reads its JSON body as an object without testing it is declared `obj=True` in its @route', what='routes without obj')
+        c.eq(sorted(p.rsplit('/', 1)[1] for ps in found.values() for p in ps), sorted(OBJECT_POSTS),
+             'the handlers the guard finds are the 13 paths of the audit (the others test `isinstance(a, dict)` themselves)', what='handlers found')
+        c.eq(sorted(L.ROUTE_OBJ), sorted('/__setup/' + n for n in OBJECT_POSTS), 'the table of the launcher holds exactly those paths', what='ROUTE_OBJ')
+        c.eq(_obj_posts_missing(src.replace("'/__setup/relax', public='poste', obj=True", "'/__setup/relax', public='poste'"))[0], ['/__setup/relax'],
+             'a copy of the source without `obj=True` on a path: the guard goes red and names the path', what='red copy')
     finally:
         L.DATA = saved
 
