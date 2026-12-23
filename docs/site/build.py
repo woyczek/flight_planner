@@ -56,6 +56,7 @@ SWITCH = """<!DOCTYPE html>
 <html lang="@default@">
 <head>
 <meta charset="utf-8">
+@csp@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pilote — ASR</title>
 <meta name="author" content="ASR — Aeronautics Software Resources">
@@ -89,6 +90,8 @@ SWITCH = """<!DOCTYPE html>
 """
 
 sys.path.insert(0, TUTORIAL)
+import base64  # noqa: E402
+import hashlib  # noqa: E402
 import build_html  # noqa: E402  (le gabarit des tutoriels, importé, jamais modifié d'ici)
 
 
@@ -110,7 +113,45 @@ def switch(root):
     for mark, value in (('default', 'en' if 'en' in langs else langs[0]), ('langs', repr(langs)), ('site', site), ('app', app),
                         ('key', KEY), ('links', ' · '.join(links))):
         page = page.replace(f'@{mark}@', value)
-    return page
+    return page.replace('@csp@', csp_meta(page))
+
+
+def inline_hashes(page):
+    """Les empreintes CSP (`'sha256-…'`) des scripts et des styles en ligne d'une page d'aiguillage : le texte exact entre les balises,
+    en UTF-8, fins de ligne LF (ce que l'analyseur HTML donne au navigateur)."""
+    def of(tag):
+        return ["'sha256-" + base64.b64encode(hashlib.sha256(t.replace('\r\n', '\n').encode('utf-8')).digest()).decode('ascii') + "'"
+                for t in re.findall(rf'<{tag}>(.*?)</{tag}>', page, re.S)]
+    return of('script'), of('style')
+
+
+def csp_meta(page):
+    """La balise CSP de la page d'aiguillage (Sécurisation, 23/12) : la racine partage son origine avec l'appli, donc rien n'y tourne
+    que SON script et SON style, reconnus par leur empreinte (jamais 'unsafe-inline') ; aucune autre source, ni base, ni formulaire."""
+    scripts, styles = inline_hashes(page)
+    return ('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src ' + ' '.join(scripts) + '; style-src '
+            + ' '.join(styles) + '; base-uri \'none\'; form-action \'none\'">')
+
+
+def csp_faults(page, name):
+    """Les défauts de la CSP d'une page d'aiguillage CONSTRUITE : balise absente ou placée après le script, 'unsafe-inline', directive
+    manquante, empreinte qui n'est pas celle du script ou du style de la page."""
+    m = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', page)
+    if not m:
+        return [f'{name} : pas de balise CSP']
+    out, policy = [], m.group(1)
+    if m.start() > page.index('<script>'):
+        out.append(f'{name} : la balise CSP est après le script')
+    for need in ("default-src 'none'", "base-uri 'none'", "form-action 'none'"):
+        if need not in policy:
+            out.append(f'{name} : CSP sans {need}')
+    if 'unsafe' in policy:
+        out.append(f"{name} : CSP avec 'unsafe-…'")
+    for kind, hashes in zip(('script-src', 'style-src'), inline_hashes(page)):
+        got = re.search(rf'{kind} ([^;]*)', policy)
+        if not hashes or not got or got.group(1).split() != hashes:
+            out.append(f'{name} : {kind} n’est pas l’empreinte du texte en ligne de la page')
+    return out
 
 
 def typo(text):
@@ -209,6 +250,14 @@ def build(out, root=None, pointers=False):
             faults.append('--root : pas de v3/frame/ dans ce dossier (l’appli se construit avant la page de la racine)')
         with open(os.path.join(root, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(switch(True))
+    # La CSP se lit sur les pages ÉCRITES (relues du disque), pas sur le gabarit : celle de /site/ toujours, celle de la racine si elle est
+    # construite ; sans --root, la page de la racine est contrôlée telle qu'elle serait écrite.
+    built = [(os.path.join(out, 'index.html'), 'index.html')] + ([(os.path.join(root, 'index.html'), 'racine index.html')] if root else [])
+    for path, name in built:
+        with open(path, encoding='utf-8', newline='') as f:
+            faults += csp_faults(f.read(), name)
+    if not root:
+        faults += csp_faults(switch(True), 'racine index.html (non écrite)')
     return pages, images, faults
 
 
