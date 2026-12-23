@@ -360,10 +360,9 @@ def route(method, *paths, public='poste', relay=False, body=None, unpaired=False
 
 def _is_obj(body):
     """Le corps est-il un objet JSON (ou vide, ou illisible : le gestionnaire le dit lui-même) ? Faux pour `[]`, `null`, `1`, `"x"` et un JSON trop imbriqué."""
-    try:
-        return isinstance(json.loads(body or b'{}'), dict)
-    except (ValueError, RecursionError) as e:
-        return not isinstance(e, RecursionError)
+    body = body or b'{}'
+    value, why = safe_json.loads_strict(body, max(len(body), 1))      # le lecteur commun : trop imbriqué = `too-deep`, jamais une exception
+    return isinstance(value, dict) if not why else why != 'too-deep'      # illisible d'une autre façon : le gestionnaire le dit lui-même
 
 
 class Setup(http.server.SimpleHTTPRequestHandler):

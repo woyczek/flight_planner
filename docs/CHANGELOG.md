@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- The launcher reads the body of an object-only route through the common bounded reader (`safe_json.loads_strict`) instead of a guard of its own around `json.loads`, with the same answers: `[]`, `null`, `1`, a string and a too-deeply nested body are refused, an unreadable one is left to the handler; case K469 holds again.
 - The sessionStorage key `sogIvao` (the IVAO sign-in request noted in the tab) is declared in the registry of `frame/lib/device_reset.js`, which turns case K2314 green again.
 - Security (audit of the launcher, n° 1, visibility): the gesture « Reprendre le nouvel historique » no longer drops in silence a file whose path the synchronisation refuses (`~digit`, `.git`): it stops, names the path and puts `data/` back as it was.
 - Security (audit of the launcher, n° 1, twin rule): the path of a file in conflict that the data synchronisation writes (`data_path` in `tools/data_sync.py`) now refuses a short 8.3 name (`GIT~1`) and a `.git` component in any case, as the batch of the launcher does.
