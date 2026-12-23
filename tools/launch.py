@@ -3639,6 +3639,11 @@ def airline_host(code='default'):
     return host
 
 
+def company_host(code='default'):
+    """L'hôte du site de la compagnie `code` que le relais peut contacter : celui du réglage ET confirmé pour ce code par un geste de ce poste (company_site.company_host) ; '' sinon."""
+    return company_site.company_host(code, airline_host, DEFA_STATE)
+
+
 class NotPublic(OSError):
     """Hôte relayé qui mène à une adresse non publique (réseau du poste, boucle locale) : refusé."""
 
@@ -3651,7 +3656,7 @@ def _not_public(e):
 
 def relay_host(host):
     """Hôte que le relais peut joindre : un site de l'appli (NET_HOSTS) ou le site de la compagnie."""
-    return bool(host) and (host in NET_HOSTS or host == airline_host())
+    return bool(host) and (host in NET_HOSTS or host == company_host())
 
 
 class _RelayHTTPS(http.client.HTTPSConnection):
@@ -3693,12 +3698,12 @@ NET_OPENER = outbound.opener(_RelayRedirect(), _RelayHTTPSHandler(context=ssl.cr
 def frame_net(a, site_ok=True, own=True):
     """Relais d'un appel { url, method, accept, contentType, body } : (statut, en-têtes, corps). site_ok faux (relais de la
     compagnie) : la liste blanche NET_HOSTS seule, jamais le site de la compagnie (aucun hôte choisi par la page). own faux :
-    l'appel d'un invité (appareil appairé, relais de la compagnie), qui ne prend jamais la dernière place."""
+    l'appel d'un invité (appareil appairé, relais de la compagnie), qui ne prend jamais la dernière place. `code` (facultatif, `default` sans lui) : la compagnie dont le site est demandé ; il ne sert qu'à choisir l'hôte permis (company_host : le réglage de ce code ET confirmé par un geste de ce poste), jamais la méthode, les en-têtes ni NET_HOSTS ; refus : 403, avec le seul motif fermé `unconfirmed` quand l'hôte est celui du réglage mais pas confirmé (company_site.refusal)."""
     url = str(a.get('url') or '')
     u = urllib.parse.urlparse(url)
-    site = site_ok and u.scheme == 'https' and bool(u.hostname) and u.hostname not in NET_HOSTS and u.hostname == airline_host()
+    site = site_ok and u.scheme == 'https' and bool(u.hostname) and u.hostname not in NET_HOSTS and u.hostname == company_host(a.get('code', 'default'))
     if u.scheme != 'https' or not (u.hostname in NET_HOSTS or site):
-        return 403, {'Content-Type': 'application/json'}, json.dumps({'error': 'site non relayé'}).encode()
+        return 403, *company_site.refusal(u.scheme, u.hostname, a.get('code', 'default'), site_ok, airline_host)
     method = str(a.get('method') or 'GET').upper()
     if method not in (('GET',) if site else ('GET', 'POST')):
         return 405, {'Content-Type': 'application/json'}, json.dumps({'error': 'méthode refusée'}).encode()

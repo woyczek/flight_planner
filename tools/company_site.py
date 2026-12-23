@@ -377,6 +377,29 @@ def gate(state, setting, force, code='default'):
     return None if before == host else {'why': 'changed' if before else 'unconfirmed', 'host': host}
 
 
+def company_host(code, setting_of, state_path):
+    """L'hôte du site de la compagnie `code` que le lanceur peut CONTACTER pour la page (le relais, launch.frame_net) : l'hôte du réglage (`setting_of(code)` : launch.airline_host, le réglage brut que la synchronisation peut changer) s'il est PUBLIC et ÉGAL à l'hôte
+    que le geste de CE poste a confirmé pour CE code (`confirmed_host` de tools/.defa_site.json, la même règle que la lecture d'office, `gate`), sinon '' : jamais confirmé, confirmé pour un autre code, réglage changé depuis, aucun réglage public, code refusé
+    (`code_fault`, avant toute lecture : aucun chemin n'est construit d'un code non validé). L'état est lu par `safe_json` (borné, jamais d'exception)."""
+    if code_fault(code):
+        return ''
+    host = str(setting_of(code) or '').lower()
+    if not public(host):
+        return ''
+    raw = safe_json.load(state_path, MAX_SETTINGS, {})
+    return host if confirmed(raw if isinstance(raw, dict) else {}).get(code, '') == host else ''
+
+
+def refusal(scheme, host, code, site_ok, setting_of):
+    """(en-têtes, corps) du 403 du relais quand l'adresse n'est pas relayée : `{ error: 'site non relayé' }` et rien de plus, SAUF un seul motif fermé, `unconfirmed` (en-tête `X-SOG-Reason` et champ `reason`), quand l'hôte demandé EST celui du réglage public de ce code (que la page
+    connaît : c'est son propre réglage) et que ce poste ne l'a pas confirmé (jamais, ou changé depuis : `company_host` a rendu autre chose). Un hôte étranger, un code refusé, un réglage absent, http, ou le relais de la compagnie (`site_ok` faux) : le refus d'avant, sans motif.
+    `setting_of` : launch.airline_host."""
+    hdrs, out = {'Content-Type': 'application/json'}, {'error': 'site non relayé'}
+    if site_ok and scheme == 'https' and host and not code_fault(code) and public(host) and host == str(setting_of(code) or '').lower():
+        hdrs['X-SOG-Reason'], out['reason'] = 'unconfirmed', 'unconfirmed'
+    return hdrs, json.dumps(out).encode()
+
+
 def site_moved(rel, text, full):
     """Vrai quand un changement du lot générique du cadre (POST /__setup/frame, `frame_batch`) changerait le champ `site` du réglage d'une compagnie (airline/settings.json, airline/<code>/settings.json, code permis) :
     le lot réécrit le TEXTE entier du fichier et remettrait une ancienne valeur par-dessus celle que le verbe vient d'écrire et de confirmer (« confirmé = écrit »). `text` : le texte reçu (None : une suppression,

@@ -9339,3 +9339,314 @@ def k2909(c):
     c.eq(seen['check'], [None] * len(bad), 'the check of the verb refuses each of them (a 400 for the screen)', what='check')
     c.eq(seen['verb'], ['bad-code'] * len(seen['verb']), 'the verb refuses the ones that would pass the shape of a code (`default`, `perso`, the reserved names), even without the check', what='verb')
     c.eq((seen['carry'], seen['tree']), (['' ] * len(bad), True), 'the carry refuses them too, and the data folder and the state are the same bytes after all of it', what='carry')
+
+
+# ---- the page relay (POST /__setup/net, launch.frame_net) reaches the site of a company only when THIS workstation confirmed that host for that code (company_site.company_host) ----
+
+RELAY_PLAIN = (403, None, json.dumps({'error': 'site non relayé'}).encode())      # the refusal as it always was: no reason, no header
+RELAY_UNCONF = (403, 'unconfirmed', json.dumps({'error': 'site non relayé', 'reason': 'unconfirmed'}).encode())
+RELAY_PAGE = b'<html>invented</html>'
+RELAY_NO = object()      # no `code` in the body
+RELAY_HEADERS = {'Accept': '*/*', 'Accept-encoding': 'gzip'}
+
+
+def _relay_world(td, site=None):
+    """The REAL `frame_net` of the launcher over a throwaway data folder: the opener of the relay is a fake that COUNTS what it is asked to open (url, method, headers, body) and never reaches a socket."""
+    import io
+    L, CS, w = _company_world(td, site, lambda url, answer: answer())
+    w['net'], w['net_kept'] = [], L.NET_OPENER
+
+    class Resp:
+        status = 200
+        headers = {'Content-Type': 'text/html'}
+
+        def __init__(self):
+            self.b = io.BytesIO(RELAY_PAGE)
+
+        def read1(self, n=-1):
+            return self.b.read1(n)
+
+        def read(self, n=-1):
+            return self.b.read(n)
+
+        def close(self):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class Fake:
+        def open(self, req, timeout=None):
+            w['net'].append((req.full_url, req.get_method(), dict(req.header_items()), req.data))
+            return Resp()
+    L.NET_OPENER = Fake()
+    return L, CS, w
+
+
+def _relay_restore(L, CS, w):
+    L.NET_OPENER = w['net_kept']
+    _company_restore(L, CS, w)
+
+
+def _relay_confirm(L, **hosts):
+    """What a gesture of this workstation leaves in tools/.defa_site.json: the host confirmed per code (an invented state file, not the gesture)."""
+    p = Path(L.DEFA_STATE)
+    s = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'auto': True}
+    s['confirmed_host'] = hosts
+    p.write_text(json.dumps(s), encoding='utf-8')
+
+
+def _relay_call(L, url, code=RELAY_NO, method=None, **kw):
+    """(status, reason header, body) of the REAL frame_net; the body of a refusal is the whole body."""
+    a = {'url': url, **({'method': method} if method else {}), **({} if code is RELAY_NO else {'code': code})}
+    st, h, out = L.frame_net(a, **kw)
+    return st, h.get('X-SOG-Reason'), out
+
+
+def _relay_row(L, w, url, code, **kw):
+    """The answer of the relay, or ('OPENED', answer) when something was opened."""
+    n = len(w['net'])
+    got = _relay_call(L, url, code, **kw)
+    return got if len(w['net']) == n else ('OPENED', got)
+
+
+@case('K2950', 'The page relay and the site of a company: `default` (no `code`, or `code: default`) and a company other than `default` (its `code`) are relayed to the host of their setting ONLY when that host is the one this workstation confirmed for that code — one opening, the right host, a GET with the headers of always; the hosts of the application (NET_HOSTS) are relayed as before, with or without a `code`, whatever it says',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS / Security, 23 Dec 2026: a company other than default had no way through the relay (`site not relayed`); the host that the synchronisation brought into the setting was reachable without a gesture of this workstation — the same rule as the read of its own accord (company_site.gate)')
+def k2950(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _relay_world(td, SITE)
+        _company_set(L, 'https://aa.example.org/', 'aa')
+        _relay_confirm(L, default='flotte.example.org', aa='aa.example.org')
+        APP = 'https://api.open-meteo.com/v1/forecast'
+        try:
+            for label, url, code in (('no code', PAGE['flotte'] + '?x=1', RELAY_NO), ('default', PAGE['flotte'], 'default'), ('aa', 'https://aa.example.org/flotte.php', 'aa'),
+                                     ('aa without code', 'https://aa.example.org/flotte.php', RELAY_NO), ('default host with aa', PAGE['flotte'], 'aa'),
+                                     ('app host', APP, RELAY_NO), ('app host, code', APP, 'aa'), ('app host, bad code', APP, 'AA'), ('app host, number', APP, 5)):
+                n = len(w['net'])
+                seen[label] = (_relay_call(L, url, code), w['net'][n:])
+            seen['slots'] = (L._net_slots['all'], sum(L._net_slots['host'].values()))
+        finally:
+            _relay_restore(L, CS, w)
+    ok = lambda url: ((200, None, RELAY_PAGE), [(url, 'GET', RELAY_HEADERS, None)])
+    no = (RELAY_PLAIN, [])
+    c.eq([seen['no code'], seen['default']], [ok(PAGE['flotte'] + '?x=1'), ok(PAGE['flotte'])], '`default` with its host confirmed: with no `code` and with `code: default` the same relay as always, one opening, a GET, the headers of always', what='default')
+    c.eq(seen['aa'], ok('https://aa.example.org/flotte.php'), 'a company other than `default` with its host confirmed for its code: relayed, ONE opening, the host of its setting', what='company')
+    c.eq([seen['aa without code'], seen['default host with aa']], [no, no], 'the host of `aa` without its code is not the host of `default`, and the host of `default` with the code of `aa` is not the host of `aa`: refused as always, nothing opened', what='other company')
+    c.eq([seen['app host'], seen['app host, code'], seen['app host, bad code'], seen['app host, number']], [ok(APP)] * 4, 'a host of the application is relayed as before: the `code` neither opens nor closes anything for it, whatever it says', what='app hosts')
+    c.eq(seen['slots'], (0, 0), 'the slots of the relay are given back', what='slots')
+
+
+@case('K2951', 'The page relay refuses the site of a company with ONE closed form, `unconfirmed` (403, `X-SOG-Reason: unconfirmed`, body { error, reason }), when the host IS the one of the setting but this workstation did not confirm it for that code (never, confirmed for another code, setting changed since); every other refusal (another company\'s host, a host that is not the setting, a code that is not a company code, `perso`, a path, a bad type, no setting) is the 403 of always, with no reason — and nothing is ever opened',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS / Security, 23 Dec 2026: the code only chooses the allowed host, it is never built into a path before its check (company_site.code_fault); the refusal says nothing more than the page already knows (the host of its own setting)')
+def k2951(c):
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _relay_world(td, SITE)
+        AA = 'https://aa.example.org/flotte.php'
+        try:
+            for code in ('aa', 'bb', 'perso'):
+                _company_set(L, f'https://{code}.example.org/', code)
+            Path(L.DATA, 'x').mkdir()
+            Path(L.DATA, 'x', 'settings.json').write_text(json.dumps({'name': 'Invented', 'site': 'https://x.example.org/'}), encoding='utf-8')      # what `../x` would read if the code were built into a path
+            _relay_confirm(L)
+            seen['never'] = (_relay_row(L, w, AA, 'aa'), _relay_row(L, w, PAGE['flotte'], RELAY_NO), _relay_row(L, w, PAGE['flotte'], 'default'))
+            _relay_confirm(L, bb='aa.example.org')
+            seen['other code'] = _relay_row(L, w, AA, 'aa')
+            _relay_confirm(L, aa='old.example.org', default='old.example.org')      # confirmed, then the setting changed (the synchronisation rewrote it)
+            seen['changed'] = (_relay_row(L, w, AA, 'aa'), _relay_row(L, w, 'https://old.example.org/x', 'aa'), _relay_row(L, w, PAGE['flotte'], RELAY_NO), _relay_row(L, w, 'https://old.example.org/x', RELAY_NO))
+            _relay_confirm(L, aa='aa.example.org', bb='bb.example.org', perso='perso.example.org', **{'../x': 'x.example.org', 'AA': 'aa.example.org', 'con': 'aa.example.org', 'zz': 'zz.example.org'})
+            bad = {'perso': ('https://perso.example.org/', 'perso'), '../x': ('https://x.example.org/', '../x'), 'upper': (AA, 'AA'), 'long': (AA, 'a' * 3000), 'number': (AA, 5), 'none': (AA, None), 'list': (AA, ['aa']),
+                   'dict': (AA, {'aa': 1}), 'true': (AA, True), 'empty': (AA, ''), 'reserved': (AA, 'con'), 'one sign': (AA, 'a'), 'space': (AA, 'aa '), 'newline': (AA, 'aa\n'), 'slash': (AA, 'aa/bb'),
+                   'no setting': ('https://zz.example.org/', 'zz'), 'bb host with aa': ('https://bb.example.org/', 'aa'), 'subdomain': ('https://sub.aa.example.org/', 'aa'), 'other host': ('https://evil.example.org/', 'aa'),
+                   'http': ('http://aa.example.org/', 'aa'), 'no host': ('https:///x', 'aa'), 'not a url': ('aa', 'aa'), 'empty url': ('', 'aa')}
+            seen['bad'] = {k: _relay_row(L, w, u, code) for k, (u, code) in bad.items()}
+            _company_set(L, 'https://127.0.0.1/', 'aa')      # a private address is no site, even confirmed
+            _relay_confirm(L, aa='127.0.0.1')
+            seen['private'] = _relay_row(L, w, 'https://127.0.0.1/', 'aa')
+            seen['opened'] = list(w['net'])
+        finally:
+            _relay_restore(L, CS, w)
+    c.eq(seen['never'], (RELAY_UNCONF, RELAY_UNCONF, RELAY_UNCONF), 'the host of the setting, never confirmed (a company, `default` with no code, `default` with its code): the closed refusal `unconfirmed`, nothing opened', what='never')
+    c.eq(seen['other code'], RELAY_UNCONF, 'a host confirmed for ANOTHER code does not open this one: `unconfirmed`', what='other code')
+    c.eq(seen['changed'], (RELAY_UNCONF, RELAY_PLAIN, RELAY_UNCONF, RELAY_PLAIN), 'a setting changed since the confirmation (a company, then `default`): the new host is `unconfirmed`, the old host is not the setting any more and is refused as a foreign host, nothing opened', what='changed')
+    c.eq(seen['bad'], {k: RELAY_PLAIN for k in seen['bad']}, 'a code that is not a company code (`perso`, `../x`, upper case, 3000 signs, not a string, empty, reserved, a path), a host that is not the setting (another company, a subdomain, a stranger), no setting, http, no host, no url: the 403 of always, with no reason and no header, even where a state says that host is confirmed', what='refused')
+    c.eq(seen['private'], RELAY_PLAIN, 'a setting that is a private address is no site, confirmed or not: the 403 of always', what='private')
+    c.eq(seen['opened'], [], 'not one opening in the whole table', what='no opening')
+
+
+@case('K2952', 'The page relay, what the code does NOT change: the company relay (`site_ok` false) never gets the site of a company, with a `code` or without, confirmed or not, and learns no reason; a guest (`own` false) is relayed like the page, one slot of the guests; the method is GET only for the site (405), and the headers and the body of a call to an application host are the same with and without a `code`; the route (`POST /__setup/net`) hands the body to the relay as it is',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS / Security, 23 Dec 2026: the `code` only chooses the allowed host; the company relay (paired device on the local network) keeps the white list of the application alone')
+def k2952(c):
+    import io
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _relay_world(td, SITE)
+        _company_set(L, 'https://aa.example.org/', 'aa')
+        AA, APP = 'https://aa.example.org/flotte.php', 'https://api.open-meteo.com/v1/forecast'
+        off = lambda url, code: _relay_row(L, w, url, code, site_ok=False)
+        try:
+            _relay_confirm(L, default='flotte.example.org', aa='aa.example.org')
+            seen['relay'] = [off(AA, 'aa'), off(PAGE['flotte'], RELAY_NO), off(PAGE['flotte'], 'default'), off(APP, 'aa')[1]]
+            _relay_confirm(L)      # nothing confirmed: the company relay still learns no reason
+            seen['relay unconfirmed'] = [off(AA, 'aa'), off(PAGE['flotte'], RELAY_NO)]
+            _relay_confirm(L, aa='aa.example.org')
+            n = len(w['net'])
+            seen['guest'] = (_relay_call(L, AA, 'aa', own=False), _relay_call(L, AA, 'aa', own=True), w['net'][n:], (L._net_slots['all'], L._net_slots['guest'], sum(L._net_slots['host'].values())))
+            n = len(w['net'])
+            seen['methods'] = [_relay_call(L, AA, 'aa', method=m) for m in ('POST', 'PUT', 'HEAD', 'DELETE')] + [_relay_call(L, AA, RELAY_NO, method='POST')]
+            seen['methods opened'] = len(w['net']) - n
+            n = len(w['net'])
+            body = {'url': APP, 'method': 'POST', 'accept': 'application/json', 'contentType': 'text/plain', 'body': 'invented'}
+            for extra in ({}, {'code': 'aa'}, {'code': 'AA'}, {'code': None}):
+                L.frame_net({**body, **extra})
+            seen['app calls'] = w['net'][n:]
+
+            class Req:
+                def __init__(self, lan=False, relay=False):
+                    self._lan, self._relay = (lambda: lan), (lambda: relay)
+                    self.sent, self.heads, self.wfile = [], [], io.BytesIO()
+
+                def send_response(self, code):
+                    self.sent.append(code)
+
+                def send_header(self, k, v):
+                    self.heads.append((k, v))
+
+                def end_headers(self):
+                    pass
+
+                def _json(self, out, code=200):
+                    self.sent.append(code)
+            routes = []
+            for lan, relay in ((False, False), (True, False), (False, True)):
+                r, n = Req(lan, relay), len(w['net'])
+                L.Setup._post_net(r, '/__setup/net', json.dumps({'url': AA, 'code': 'aa'}).encode())
+                routes.append((r.sent, [h for h in r.heads if h[0] == 'X-SOG-Reason'], r.wfile.getvalue(), len(w['net']) - n))
+            seen['route'] = routes
+            r, n = Req(), len(w['net'])
+            L.Setup._post_net(r, '/__setup/net', b'not json')
+            seen['route bad'] = (r.sent, len(w['net']) - n)
+            seen['slots'] = (L._net_slots['all'], L._net_slots['guest'], sum(L._net_slots['host'].values()))
+        finally:
+            _relay_restore(L, CS, w)
+    c.eq(seen['relay'], [RELAY_PLAIN, RELAY_PLAIN, RELAY_PLAIN, (200, None, RELAY_PAGE)], 'the company relay (`site_ok` false): the site of a company is refused with the 403 of always whatever the code, confirmed or not; an application host still goes through (200)', what='company relay')
+    c.eq(seen['relay unconfirmed'], [RELAY_PLAIN, RELAY_PLAIN], 'and it learns no reason: an unconfirmed host is the same plain refusal for it', what='no reason')
+    c.eq(seen['guest'][:2], ((200, None, RELAY_PAGE), (200, None, RELAY_PAGE)), 'a guest (`own` false) is relayed like the page when the host is confirmed', what='guest')
+    c.eq(seen['guest'][2:], ([(AA, 'GET', RELAY_HEADERS, None)] * 2, (0, 0, 0)), 'the same GET, the same headers, and the slots (the guest one included) are given back', what='guest slots')
+    c.eq((seen['methods'], seen['methods opened']), ([(405, None, json.dumps({'error': 'méthode refusée'}).encode())] * 4 + [RELAY_PLAIN], 0), 'the site is GET only: a POST, PUT, HEAD, DELETE of a confirmed company is refused 405; without its `code` the host is not the one of `default` and the refusal is the plain 403; nothing opened', what='methods')
+    h = {'Accept': 'application/json', 'Accept-encoding': 'gzip', 'Content-type': 'text/plain'}
+    c.eq(seen['app calls'], [('https://api.open-meteo.com/v1/forecast', 'POST', h, b'invented')] * 4, 'a call to an application host: the same method, headers and body with no `code`, a code of a company, a bad code, a null code', what='app calls')
+    c.eq(seen['route'], [([200], [], RELAY_PAGE, 1), ([200], [], RELAY_PAGE, 1), ([403], [], RELAY_PLAIN[2], 0)], 'the route hands the body to the relay: the page of the workstation and a guest are relayed (one opening), the company relay is refused with no reason', what='route')
+    c.eq(seen['route bad'], ([400], 0), 'a body that is not JSON is refused 400 as before, nothing opened', what='route bad')
+    c.eq(seen['slots'], (0, 0, 0), 'all the slots are given back', what='slots')
+
+
+# the callers of `airline_host` (the RAW setting of a company): each one is pinned and classed, so that a new door to the site of a company cannot appear without this case turning red
+RELAY_CALLERS = {
+    'tools/launch.py:sites_view': 'a', 'tools/launch.py:defa_state': 'a', 'tools/launch.py:_data_rows': 'a',      # a: shows or compares the setting, opens nothing
+    'tools/launch.py:defa_refresh': 'b',      # b: opens only after the gate of the read (company_site.gate: the gesture confirms, the read of its own accord needs the confirmed host)
+    'tools/launch.py:company_host': 'c', 'tools/launch.py:frame_net': 'c',      # c: the relay; the host it may open is company_site.company_host (setting AND confirmed)
+}
+RELAY_USERS = ('tools/launch.py:relay_host', 'tools/launch.py:frame_net')      # the functions of the relay that choose a company host: they must go through company_host
+RELAY_OPENS = {'urlopen', 'create_connection', 'HTTPSConnection', 'HTTPConnection', 'HTTPSHandler', 'Request', 'fetch', 'opener', 'NET_OPENER', 'OPENER', 'frame_net', 'defa_refresh', 'getaddrinfo'}
+
+
+def _relay_sweep(files):
+    """The problems of the callers of `airline_host` in a { path: text } of the launcher's Python: a caller that is not pinned, a class `a` that opens a connection (itself or in what it calls directly), a class `b` that does not go through `gate`,
+    a class `c` or a function of the relay that does not go through `company_host`. The references count whether they are calls or a function handed over (`airline_host` passed as an argument)."""
+    import ast
+    funcs, problems = {}, []
+    for path, text in files.items():
+        tree = ast.parse(text)
+        for node in tree.body:
+            for f in ([node] if isinstance(node, ast.FunctionDef) else [m for m in node.body if isinstance(m, ast.FunctionDef)] if isinstance(node, ast.ClassDef) else []):
+                funcs[f'{path}:{f.name}'] = f
+        module = [n for n in tree.body if not isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+        funcs[f'{path}:<module>'] = ast.Module(body=module, type_ignores=[])
+    names = lambda node: {n.id for n in ast.walk(node) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)}
+
+    def opens(key):
+        direct = names(funcs[key])
+        hop = set()
+        for n in ast.walk(funcs[key]):
+            if isinstance(n, ast.Call):
+                f = n.func
+                target = f'{key.split(":")[0]}:{f.id}' if isinstance(f, ast.Name) else f'tools/company_site.py:{f.attr}' if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == 'company_site' else ''
+                if target in funcs and target != key:
+                    hop |= names(funcs[target])
+        return sorted(RELAY_OPENS & (direct | hop))
+    found = {k for k, f in funcs.items() if not k.endswith(':airline_host') and 'airline_host' in names(f)}
+    for key in sorted(found - set(RELAY_CALLERS)):
+        problems.append(f'new caller of airline_host: {key}')
+    for key, kind in RELAY_CALLERS.items():
+        if key not in funcs:
+            problems.append(f'pinned caller missing: {key}')
+        elif kind == 'a' and opens(key):
+            problems.append(f'{key} (a) opens a connection: {opens(key)}')
+        elif kind == 'b' and 'gate' not in names(funcs[key]):
+            problems.append(f'{key} (b) does not go through the gate')
+        elif kind == 'c' and 'company_host' not in names(funcs[key]):
+            problems.append(f'{key} (c) does not go through company_host')
+    for key in RELAY_USERS:
+        if key not in funcs or 'company_host' not in names(funcs[key]):
+            problems.append(f'{key} does not go through company_host')
+    return problems
+
+
+@case('K2953', 'The host of the site of a company that the launcher CONTACTS is the one that this workstation confirmed, never the raw setting that the synchronisation can change: `default` with no confirmed host, or a site changed in data/ without a gesture, is refused `unconfirmed` and nothing is opened; the gesture of the read (`force`) confirms it and the relay passes; and a sweep of the code pins every caller of `airline_host` and what it may do (a new caller, a caller that shows the setting but opens, a relay back on the raw setting: red)',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS / Security, 23 Dec 2026: « le trou que le n° 8 ferme pour la lecture » — the relay opened the host of the setting without a confirmed host; Security: a sweep of the callers of airline_host, each classed (shows the setting / goes through the gate / goes through company_host)')
+def k2953(c):
+    seen = {}
+    A, B = 'https://a.example.org/flotte.php', 'https://b.example.org/flotte.php'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _relay_world(td, None)
+        read = lambda code, host: L.defa_refresh(force=True, code=code, pages={'flotte': f'https://{host}/flotte.php', 'log': ''})
+        try:
+            _company_set(L, 'https://a.example.org/')
+            seen['hole'] = (_relay_row(L, w, A, RELAY_NO), _relay_row(L, w, A, 'default'))      # a setting that came by the synchronisation: no gesture yet
+            read('default', 'a.example.org')      # the gesture: confirms the host of the setting, then reads
+            n = len(w['net'])
+            seen['confirmed'] = (_relay_call(L, A), w['net'][n:], _company_confirmed(L))
+            _company_set(L, 'https://b.example.org/')      # the synchronisation rewrites the file: a new host, no gesture
+            n = len(w['net'])
+            seen['moved'] = (_relay_row(L, w, B, RELAY_NO), _relay_row(L, w, B, 'default'), _relay_row(L, w, A, RELAY_NO), len(w['net']) - n)
+            read('default', 'b.example.org')      # the gesture on the new host
+            n = len(w['net'])
+            seen['again'] = (_relay_call(L, B), [u for u, *_ in w['net'][n:]], _company_confirmed(L), _relay_row(L, w, A, RELAY_NO))
+            _company_set(L, 'https://aa.example.org/', 'aa')      # a company other than default: the same
+            seen['company'] = [_relay_row(L, w, 'https://aa.example.org/f', 'aa')]
+            read('aa', 'aa.example.org')
+            n = len(w['net'])
+            seen['company'] += [_relay_call(L, 'https://aa.example.org/f', 'aa'), len(w['net']) - n, _company_confirmed(L, 'aa')]
+        finally:
+            _relay_restore(L, CS, w)
+    c.eq(seen['hole'], (RELAY_UNCONF, RELAY_UNCONF), '`default` with a site in its setting and no host confirmed by a gesture of this workstation: refused `unconfirmed`, nothing opened (the host that the synchronisation brought is not reachable)', what='hole')
+    c.eq(seen['confirmed'], ((200, None, RELAY_PAGE), [('https://a.example.org/flotte.php', 'GET', RELAY_HEADERS, None)], 'a.example.org'), 'after the gesture of the read (`force`): the host is confirmed and the relay passes, one opening, the right host', what='confirmed')
+    c.eq(seen['moved'], (RELAY_UNCONF, RELAY_UNCONF, RELAY_PLAIN, 0), 'the site changed in data/ without a gesture (the file rewritten): the new host is refused `unconfirmed`, the old one is not the setting any more (the plain refusal), nothing opened', what='moved')
+    c.eq(seen['again'], ((200, None, RELAY_PAGE), ['https://b.example.org/flotte.php'], 'b.example.org', RELAY_PLAIN), 'the gesture of the read on the new host confirms it: the relay passes (one opening, the new host) and the old host stays refused', what='again')
+    c.eq(seen['company'], [RELAY_UNCONF, (200, None, RELAY_PAGE), 1, 'aa.example.org'], 'a company other than `default`: refused until the gesture of the read for ITS code, then relayed (one opening)', what='company')
+    # the sweep of the callers of `airline_host`
+    root = ROOT / 'tools'
+    files = {p.relative_to(ROOT).as_posix(): p.read_text(encoding='utf-8') for pat in ('*.py', 'regen/*.py', 'route_engine/*.py') for p in sorted(root.glob(pat))}
+    c.eq(_relay_sweep(files), [], 'every caller of `airline_host` in tools/ is pinned and does what its class allows (a: shows the setting and opens nothing; b: opens only after the gate of the read; c: goes through company_host), and the relay goes through company_host', what='sweep')
+    launch = files['tools/launch.py']
+    pre = 'return bool(host) and (host in NET_HOSTS or host == company_host())'
+    sims = {
+        'a new caller that opens a connection': ({**files, 'tools/x.py': 'import urllib.request\ndef go(code):\n    return urllib.request.urlopen("https://" + airline_host(code))\n'}, 'new caller of airline_host: tools/x.py:go'),
+        'a new caller that only hands the function over': ({**files, 'tools/x.py': 'def go(code):\n    return helper(airline_host)\n'}, 'new caller of airline_host: tools/x.py:go'),
+        'a caller of class a that opens': ({**files, 'tools/launch.py': launch.replace('**company_site.view(airline_host(code), defa_state(code), code)}', '**company_site.view(airline_host(code), NET_OPENER.open(airline_host(code)) and defa_state(code), code)}')}, 'tools/launch.py:sites_view (a) opens a connection'),
+        'a caller of class a that calls a reader': ({**files, 'tools/launch.py': launch.replace('**company_site.view(airline_host(code), defa_state(code), code)}', '**company_site.view(airline_host(code), company_site.fetch(airline_host(code), 1) and defa_state(code), code)}')}, 'tools/launch.py:sites_view (a) opens a connection'),
+        'the redirection of the relay back on the raw setting': ({**files, 'tools/launch.py': launch.replace(pre, 'return bool(host) and (host in NET_HOSTS or host == airline_host())')}, 'new caller of airline_host: tools/launch.py:relay_host'),
+        'the read that skips the gate': ({**files, 'tools/launch.py': launch.replace('company_site.gate(', '(lambda *a: None)(')}, 'tools/launch.py:defa_refresh (b) does not go through the gate'),
+    }
+    for label, (variant, expect) in sims.items():
+        c.ok(label.startswith('a new caller') or variant['tools/launch.py'] != launch, label, f'the simulation is a real change: {label}')
+        c.ok(any(p.startswith(expect) for p in _relay_sweep(variant)), _relay_sweep(variant), f'red when it happens, in memory: {label}')
