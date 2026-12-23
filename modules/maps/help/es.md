@@ -100,7 +100,7 @@ densidad en todas partes, filtrada solo por la complejidad — salvo una vista d
 del vuelo de todos modos (el chip «i» lo dice). De cerca, todo se dibuja de todos modos. Cada elemento del mapa tiene su rango de zoom: los puntos de notificación VFR solo aparecen
 muy cerca, los CTR de cerca, las TMA en vista media, las FIR de lejos. El tamaño del mapa también cuenta: en un marco
 pequeño (teléfono, panel de la vista doble) muestra menos elementos que en uno grande con el mismo zoom, como si
-estuviera más lejos (el zoom se corrige con la media del alto y del ancho del marco, 900 px sin corrección).
+estuviera más lejos (el zoom se corrige con la media del alto y del ancho del marco, 900 px sin corrección). Bajo su umbral, una capa marcada lo dice en su línea de la lista: «Aerovías superiores: ocultas a este zoom: acerque»; lo mismo «Ciudades», bajo el umbral de las ciudades medianas. La línea sigue al zoom.
 
 <a id="maps-airspaces"></a>**Toque o pase por encima para saber más.** Toque, haga clic o pase sobre el nombre de una aerovía, la etiqueta de un
 espacio o una barba de viento: una pequeña burbuja da lo esencial en dos líneas — para una aerovía, el tramo (punto →

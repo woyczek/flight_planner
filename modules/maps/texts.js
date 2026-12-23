@@ -456,6 +456,12 @@ export const TX = {
     'R-, D-, P- und andere Lufträume außerhalb des {n}-NM-Korridors um den Flug bei diesem Zoom ausgeblendet: hineinzoomen, die Komplexität erhöhen oder „Nur rund um den Flug“ abwählen.',
     'Espacios R, D, P y otros fuera del corredor de {n} NM alrededor del vuelo ocultos a este zoom: acerque, suba la complejidad o desmarque «Solo alrededor del vuelo».'
   ],
+  // la ligne d'une couche cochée que le zoom coupe (le relais, 23 déc. 2026 : « Voies hautes : masquées à ce zoom : zoomez », de même pour Villes) : les mots de corrNote,
+  // le nom de la case lu dans sa clé (layerNames), jamais recopié ; layers.js fillLayers
+  zoomUnder: ['{l}\u202f: masquées à ce zoom\u202f: zoomez', '{l}: hidden at this zoom: zoom in',
+    '{l}: bei diesem Zoom ausgeblendet: hineinzoomen',
+    '{l}: ocultas a este zoom: acerque'
+  ],
   corrForced: ['Vue de plus de 3 000 NM de large : seulement autour du vol — zoomez pour décocher',
     'View more than 3,000 NM wide: around the flight only — zoom in to untick',
     'Ansicht von mehr als 3 000 NM Breite: nur rund um den Flug — hineinzoomen zum Abwählen',

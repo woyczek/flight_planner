@@ -103,7 +103,7 @@ ohnehin alles gezeichnet. Jedes Element der Karte hat seinen Zoombereich: VFR-Me
 erscheinen erst ganz nah, CTR aus der Nähe, TMA in mittlerer Ansicht, FIR von weitem. Auch die Größe der Karte zählt: In
 einem kleinen Rahmen (Telefon, Fenster der Doppelansicht) zeigt sie bei gleichem Zoom weniger Elemente als in einem
 großen, als wären Sie weiter weg (der Zoom wird um den Mittelwert aus Höhe und Breite des Rahmens korrigiert, 900 px
-bedeuten keine Korrektur).
+bedeuten keine Korrektur). Unter ihrer Schwelle sagt eine angehakte Ebene es in ihrer Zeile der Liste: „Obere Flugwege: bei diesem Zoom ausgeblendet: hineinzoomen“; ebenso „Städte“, unter der Schwelle der Mittelstädte. Die Zeile folgt dem Zoom.
 
 <a id="maps-airspaces"></a>**Antippen oder darüberfahren für mehr.** Tippen, klicken oder fahren Sie über den Namen eines Flugwegs, die
 Beschriftung eines Luftraums oder eine Windfieder: eine kleine Blase nennt das Wesentliche in zwei Zeilen — für einen

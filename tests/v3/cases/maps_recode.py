@@ -25030,3 +25030,73 @@ def k2509(c):
     c.eq(c.js("() => window.__k1921.reads"), ['LFXD', 'LFXC'], 'no second read of LFXC', what='reads after')
     c.check_errors()
 
+
+
+# K2695: the flight LFXC -> LFXD (invented aerodromes), an invented upper airway across it and two invented medium towns beside it
+_K2695_FLIGHT = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}],
+                 'distanceNm': 65, 'trackDeg': 136}
+_K2695_EXTRA = {
+    'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC INVENTE', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True},
+                   {'icao': 'LFXD', 'name': 'LFXD INVENTE', 'lat': 45.60, 'lon': 0.40, 'elev': 150, 'hardLen': 1800, 'public': True}],
+    'cities': [{'name': 'VILLEMOYENNE', 'lat': 46.10, 'lon': -0.40, 'population': 60000}, {'name': 'BOURGINVENTE', 'lat': 45.80, 'lon': 0.10, 'population': 45000}],
+}
+_K2695_AW = [{'route': 'UX95', 'a': {'id': 'TSX01', 'lat': 46.70, 'lon': -1.30}, 'b': {'id': 'TSX02', 'lat': 45.30, 'lon': 1.00}, 'lower': 19500, 'upper': 46000, 'nm': 128.0}]
+# the line under a layer's box in the Layers content: shown or not, its words (spaces collapsed)
+_K2695_LINE = r"""(k) => { const S = window.__mp.S, box = S.layersEl.querySelector(`input[data-layer="${k}"]`), row = box && box.closest('label');
+  let n = row && row.nextElementSibling;
+  while (n && n.tagName === 'UL') n = n.nextElementSibling;
+  const line = n && n.tagName === 'SMALL' && window.__t.shown(n) ? n.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return { ticked: !!box && box.checked, line, eff: +S.mapEl.dataset.zoomEff } }"""
+
+
+@case('K2695', 'A ticked layer under its zoom threshold says so on its line in Layers: « Voies hautes : masquées à ce zoom : zoomez » (upper airways, threshold 5), '
+      '« Villes : masquées à ce zoom : zoomez » (towns, under the medium towns\' 6.5); the line follows the zoom — at zoom 6 the upper airways\' line is gone; at the '
+      'whole flight LFXC → LFXD (65 NM) neither line is there', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The relay, 23 Dec 2026: « La ligne de la couche le dit sous son seuil : \"Voies hautes : masquées à ce zoom : zoomez\", et de même pour Villes, sous 6,5 pour les "
+           "villes moyennes. Pas de mot neuf, quatre langues par la même clé. Un cas : zoom de tout le vol, la ligne affichée ; au zoom 6, elle disparaît. »")
+def k2695(c):
+    if c.lang != 'fr':
+        raise Skip('French only (régime du 26/11): the words are written by hand')
+    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)), flight=False, airways=_K2695_AW, aero_extra=_K2695_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what='the flight LFXC → LFXD is drawn')
+    c.tap('[data-mp="layers"]')
+    c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=detail]'))", what='the Layers content')
+    if not c.js("document.querySelector('input[data-layer=cities]').checked"):
+        c.tap('input[data-layer="cities"]')       # « Villes », ticked by the pilot's touch
+    c.until("document.querySelector('input[data-layer=cities]').checked && document.querySelector('input[data-layer=awHigh]').checked", what='« Voies hautes » and « Villes » ticked')
+    c.wait(800)
+    up, town = c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
+    # the whole flight: the thresholds written here by hand (upper airways 5, medium towns 6.5) against the effective zoom of the drawing
+    want = ('Voies hautes : masquées à ce zoom : zoomez' if up['eff'] < 5 else None, 'Villes : masquées à ce zoom : zoomez' if up['eff'] < 6.5 else None)
+    c.eq((up['line'], town['line']), want, f'the whole flight LFXC → LFXD (effective zoom {up["eff"]}): each line as its threshold says (red before: no line)', what='whole flight')
+    c.shot(f'K2695_layers_whole_flight_{c.width}.png')
+
+    def zoom(z, test):
+        c.js("(z) => { window.__mp.S.map.jumpTo({ zoom: z }); return true }", z)
+        c.until(f"() => {{ const e = +window.__mp.S.mapEl.dataset.zoomEff; return {test} }}", timeout=10000, what=f'the map drawn at zoom {z}')
+        c.wait(600)
+        return c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
+
+    up, town = zoom(4.2, 'e < 5')
+    c.eq(up['line'], 'Voies hautes : masquées à ce zoom : zoomez', f'zoom 4.2 (effective {up["eff"]}): the line of « Voies hautes » says it (red before: no line)', what='upper at 4.2')
+    c.eq(town['line'], 'Villes : masquées à ce zoom : zoomez', f'zoom 4.2: the line of « Villes » says it (red before: no line)', what='towns at 4.2')
+    c.js("() => { document.querySelector('input[data-layer=awHigh]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K2695_layers_zoom42_{c.width}.png')
+    up, town = zoom(6, 'e >= 5 && e < 6.5')
+    c.eq(up['line'], None, f'zoom 6 (effective {up["eff"]}): the line of « Voies hautes » is gone', what='upper at 6')
+    c.eq(town['line'], 'Villes : masquées à ce zoom : zoomez', f'zoom 6: the line of « Villes » stays (under 6.5)', what='towns at 6')
+    c.js("() => { document.querySelector('input[data-layer=awHigh]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K2695_layers_zoom6_{c.width}.png')
+    up, town = zoom(8, 'e >= 6.5')
+    c.eq((up['line'], town['line']), (None, None), 'zoom 8: neither line', what='at 8')
+    # unticked, no line even under the threshold
+    zoom(4.2, 'e < 5')
+    c.tap('input[data-layer="awHigh"]')
+    c.wait(800)
+    c.eq(c.js(_K2695_LINE, 'awHigh')['line'], None, '« Voies hautes » unticked: no line under its threshold', what='unticked')
+    c.check_errors()

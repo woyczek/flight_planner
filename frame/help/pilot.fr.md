@@ -402,7 +402,7 @@ dessiné de toute façon.
 Chaque élément de la carte a sa plage de zoom : les points de report VFR n’apparaissent que tout près, les CTR de
 près, les TMA en vue moyenne, les FIR de loin. La taille de la carte compte aussi : sur un petit cadre (téléphone, volet
 de la vue double) elle montre moins d’éléments qu’un grand au même zoom, comme si vous étiez plus loin (le zoom est
-corrigé par la moyenne de la hauteur et de la largeur du cadre, 900 px sans correction).
+corrigé par la moyenne de la hauteur et de la largeur du cadre, 900 px sans correction). Sous son seuil, une couche cochée le dit sur sa ligne de la liste : « Voies hautes : masquées à ce zoom : zoomez » ; de même « Villes », sous le seuil des villes moyennes. La ligne suit le zoom.
 
 <a id="maps-airspaces"></a>**Toucher ou survoler pour en savoir plus.** Touchez, cliquez ou survolez le nom d’une voie, le libellé d’un espace ou
 une barbule de vent : une petite bulle donne l’essentiel en deux lignes — pour une voie, le tronçon (point → point), sa

@@ -55,7 +55,8 @@ import {
 import {
   layersNow,
   detailShift,
-  fillLayers
+  fillLayers,
+  ZOOM_UNDER
 } from './layers.js';
 import {
   refresh,
@@ -1166,6 +1167,12 @@ function draw() {
     S.corrForced = forced;
     fillLayers();
     status();
+  }
+  // les couches cochées que le zoom effectif de CE dessin coupe (sous leur seuil) : leur ligne dans Couches le dit, réécrite quand cela change (le relais, 23 déc. 2026)
+  const under = mission ? '' : Object.keys(ZOOM_UNDER).filter(k => !!L[k] && !zoomOn(ZOOM_UNDER[k])).join(',');
+  if (under !== (S.zoomUnder || '')) {
+    S.zoomUnder = under;
+    fillLayers();
   }
   const dd = S.data?.data,
     empty = corr > 0 && !!dd && fresh() && !(dd.airspaces || []).length && !(dd.aerodromes || []).length && !(dd.navaids || []).length && !

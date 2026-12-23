@@ -222,6 +222,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-layers .mp-circ-row{grid-column:1/-1}
 [data-module="maps"] .mp-circ-lg{grid-column:1/-1;list-style:none;margin:0 0 6px;padding:0 0 0 26px;color:var(--sog-muted);font-size:var(--sog-size-s,.9em)}
 [data-module="maps"] .mp-circ-lg[hidden]{display:none}
+/* la ligne d'une couche cochée que le zoom coupe (layers.js ZOOM_UNDER) : toute la largeur, sous sa case, alignée sur son libellé */
+[data-module="maps"] .mp-l-under{grid-column:1/-1;margin:0 0 6px;padding:0 0 0 26px;font-size:var(--sog-size-s,.9em)}
+[data-module="maps"] .mp-l-under[hidden]{display:none}
 [data-module="maps"] .mp-circ-lg li{display:flex;align-items:center;gap:8px;min-height:22px}
 [data-module="maps"] .mp-circ-lg i{flex:none;display:flex;gap:2px;width:52px;height:12px} /* la place de trois échantillons d'encre (vfr.js circLegendSync) : toutes les lignes alignées */
 [data-module="maps"] .mp-circ-lg canvas{display:block;width:28px;height:12px}

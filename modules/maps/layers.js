@@ -264,6 +264,12 @@ const asGroups = () => window.SiaAero.LAYER_GROUPS;
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp', 'circ',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
 ];
+/** Les couches dont la ligne dit qu'elles sont masquées sous leur seuil de zoom (le relais, 23 déc. 2026) : la case → la clé de seuil (zoom_table.js) qui la coupe ;
+ *  les villes, sous celui des villes moyennes (les grandes restent, les moyennes et les petites partent). */
+export const ZOOM_UNDER = Object.freeze({
+  awHigh: 'awHigh',
+  cities: 'citiesMid'
+});
 /** Le groupe « Selon le vol », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
  *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers). */
 const MISSION_KEYS = ['aar', 'pelican'].slice(0, 7),
@@ -481,7 +487,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span data-detail-v></span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
-${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}`).join('')}
+${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under f-muted" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
@@ -542,6 +548,20 @@ export function fillLayers() {
     }
   }
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
+  // la ligne d'une couche cochée sous le seuil de son zoom (S.zoomUnder, posé par draw.js à chaque dessin) : elle suit le zoom, rien d'autre
+  const under = new Set(String(S.zoomUnder || '').split(',').filter(Boolean));
+  for (const u of S.layersEl.querySelectorAll('[data-under]')) {
+    const k = u.dataset.under,
+      on = under.has(k),
+      txt = on ? tt(TX.zoomUnder, {
+        l: tt(TX.layerNames[k])
+      }) : '',
+      box = S.layersEl.querySelector(`input[data-layer="${k}"]`);
+    if (u.textContent !== txt) u.textContent = txt;
+    if (u.hidden === on) u.hidden = !on;
+    if (box && box.hasAttribute('aria-describedby') !== on) on ? box.setAttribute('aria-describedby', u.id) : box.removeAttribute(
+      'aria-describedby');
+  }
   const why = S.layersEl.querySelector('.mp-corr-why'),
     note = S.layersEl.querySelector('.mp-cx-note');
   if (why && why.hidden === !!S.corrForced) why.hidden = !S.corrForced;
