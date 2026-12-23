@@ -24968,3 +24968,51 @@ def k2507(c):
     c.shot(f'K2507_pistes_relues_{c.width}_fr.png')
     c.check_errors()
 
+
+# B2 (b), alpha 7: ONE gesture — touching an aerodrome readable on demand reads its procedures (the gesture of Fuel, one shared block), its VAC and its
+# ground follow from that read; a held aerodrome, or one touched again, asks nothing
+_K2509_PIN = """async (a) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: a[0], name: a[0] + ' TEST', lat: a[1], lon: a[2] }, null, true) }"""
+
+
+@case('K2509', 'Map, B2 (b): ONE gesture instead of three — touching an aerodrome OF THE FLIGHT whose procedures are readable on demand reads them at '
+      'once (no « Lire les procédures » to press), once; touched again it asks nothing; an aerodrome outside the flight keeps the button (the gesture); '
+      'no launcher on this device asks nothing', 'K',
+      tags=('maps',), designs=('standard',), night=False, langs4=False,
+      rule='The ergonomist, 23 Dec 2026 (B2, the user\'s priority 1; decision 46: « un geste au lieu de trois », « procédures au clic pour un terrain hors du '
+           'vol, ou sur un geste (recommandé : geste) ») — the user, 23 Dec 2026: « doit-il télécharger tout de suite sa VAC et son sol ? oui. »')
+def k2509(c):
+    c.page.add_init_script(_fake_cov({'LFXC': 'orange', 'LFXD': 'orange'}))
+    ui = {'preset': 'vfr', 'layers': {}}
+    f = flight()
+    f['route']['altn'] = 'LFXC'  # LFXC is the alternate of the flight, LFXD is not of the flight
+    c.open('maps?view=-1.2,45.3,0.9,46.7', docs=fdocs(f) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K2507_AD, 'cells': _K2507_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_COV_IMPORT)
+    unpin = "async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }"
+    # no launcher on this device: the touch asks nothing (the card keeps the sentence of Fuel)
+    c.js(_K1921_SET, ['none', []])
+    c.js(_K2509_PIN, ['LFXC', 46.40, -0.70])
+    c.until("() => !!document.querySelector('.mp-ad-cov')", timeout=8000, what='the coverage line of LFXC')
+    c.wait(800)
+    c.eq(c.js("() => window.__k1921.reads"), [], 'no launcher: nothing asked', what='no launcher')
+    # a launcher here: the touch reads the procedures of the alternate at once, the card redrawn once it is held
+    c.js(unpin)
+    c.js(_K1921_SET, ['here', []])
+    c.js(_K2509_PIN, ['LFXC', 46.40, -0.70])
+    c.until("() => window.__k1921.reads.length > 0", timeout=8000, what='the touch reads the procedures of LFXC (red before: nothing until « Lire les procédures »)')
+    c.until("() => !!document.querySelector('.mp-ad-cov[data-level=green]')", timeout=8000, what='the card redrawn once LFXC is held')
+    c.eq(c.js("() => window.__k1921.reads"), ['LFXC'], 'one read, of LFXC', what='reads')
+    c.shot(f'K2509_lu_au_toucher_{c.width}_fr.png')
+    # touched again: nothing asked again; LFXD, outside the flight: the button stays the gesture, nothing asked
+    c.js(unpin)
+    c.js(_K2509_PIN, ['LFXC', 46.40, -0.70])
+    c.js(unpin)
+    c.js(_K2509_PIN, ['LFXD', 45.60, 0.40])
+    c.until("() => !!document.querySelector('.mp-dbody [data-ad-read] [data-do=\"procfetch\"]')", timeout=8000,
+            what='LFXD, outside the flight: its button « Lire les procédures »')
+    c.wait(800)
+    c.eq(c.js("() => window.__k1921.reads"), ['LFXC'], 'no second read of LFXC, none of LFXD outside the flight', what='reads after')
+    c.shot(f'K2509_hors_vol_bouton_{c.width}_fr.png')
+    c.check_errors()
+

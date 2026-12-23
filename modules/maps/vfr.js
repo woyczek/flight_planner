@@ -46,6 +46,7 @@ import {
 } from '../../frame/lib/adnames.js';
 import {
   covCard,
+  covTouchRead,
   covWaiting
 } from './coverage.js';
 import {
@@ -445,7 +446,7 @@ export function pinAd(a, focus = null, touch = false) {
   };
   vfrOf(a.icao);
   baseVrpOf(a.icao);
-  if (touch) vacAutoRead(a.icao);
+  if (touch) vacAutoRead(a.icao), covTouchRead(a.icao); // B2 (b) : un geste — la VAC détenue lue, les procédures lisibles à la demande lues
   pinView(a.icao);
   schedule();
 }

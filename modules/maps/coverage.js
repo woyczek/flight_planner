@@ -98,6 +98,7 @@ export function covFlush() {
     list.forEach(k => c.flying.delete(k));
     if (!S || S.cov !== c || c.gen !== gen) return;
     list.forEach((k, i) => c.cache.set(k, rows[i] || null));
+    if (c.touch && list.includes(c.touch)) covTouchRead(c.touch); // B2 (b) : le terrain touché attendait sa réponse
     schedule();
     refreshAdCard();
   });
@@ -130,6 +131,29 @@ export function covEvents() {
     };
   el.addEventListener('click', click);
   return () => el.removeEventListener('click', click);
+}
+/** B2 (b) (l'ergonome, 23 déc. 2026 : « un geste au lieu de trois » ; l'utilisateur, 20 déc. : « Oui, ainsi que ses procédures », 23 déc. : « doit-il télécharger
+ *  tout de suite sa VAC et son sol ? oui. ») : le TOUCHER d'un terrain lisible à la demande (le même critère que l'offre de la fiche, covCard) lit ses procédures
+ *  tout de suite, pour un terrain DU VOL (départ, arrivée, dégagement : décision 46 du 23 déc., « procédures au clic pour un terrain hors du vol, ou sur un
+ *  geste (recommandé : geste) » — hors du vol, le bouton de la fiche reste le geste, en attendant son mot) — le geste de Carburant (PRD.readProcedures : une lecture à la fois sur l'appareil, ses mots, ses refus), sans « Lire les procédures » à presser ;
+ *  son sol suit comme après le bouton (AeroDB, readGroundAfter) et sa fin redessine la fiche (AeroDB annonce { procedures } : pistes relues, ligne VAC). Une fois par terrain et par montage ; rien pour un terrain détenu ou
+ *  sans voie de lecture, rien sans lanceur sur CE poste (un appareil relié, hors ligne : la fiche garde la phrase de Carburant). Sans réponse de couverture
+ *  encore, le terrain attend la sienne (covFlush). */
+export function covTouchRead(icao) {
+  const k = up(icao);
+  if (!covAvail() || !isCode(k)) return;
+  const c = C(),
+    e = entry(k);
+  c.touch = e === undefined ? k : null; // la réponse est en route : covFlush rappelle
+  const fr = S.route?.flight?.route || {};
+  if (!e || (c.read ||= new Set()).has(k) || ![fr.dep, fr.arr, fr.altn].some(v => up(v) === k)) return;
+  if (e.level !== 'orange' || !Object.hasOwn(TX.covOnDemand, e.reason) || PRD.launcherState(S.ctx) !== 'ok' || navigator.onLine === false)
+    return;
+  c.read.add(k);
+  const ctx = S.ctx;
+  void PRD.readProcedures(ctx, k, {
+    started: refreshAdCard
+  }).then(() => S?.ctx === ctx && refreshAdCard());
 }
 /** Base d'aerodb changée (what.coverage ou what.refreshed) : tout ce qui était connu est redemandé au prochain dessin, en un lot ;
  *  les anciennes réponses restent en place jusqu'à l'arrivée des nouvelles (la couche ne clignote pas), celles d'un lot parti
