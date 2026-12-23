@@ -9944,7 +9944,7 @@ def _sg_launcher(c, root, data=True):
         RJ.load_verbs()
     st = {'posts': [], 'up': True, 'detect': True, 'views': {}, 'n': 0}
     status = {'server': True, 'root': '', 'git': True, 'data': data, 'dataGit': data, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False,
-              'version': {'version': 'alpha.6-25-g1a2b3c4', 'date': '2026-11-13', 'time': '15:00'}}
+              'version': {'version': '6.0.0-alpha.6-25-g1a2b3c4', 'date': '2026-11-13', 'time': '15:00'}}
 
     def handler(route):
         req = route.request
@@ -10012,7 +10012,7 @@ def a179(c):
         c.until("document.querySelectorAll('[data-mine] li[data-id]').length === 1", timeout=15000, what='the report in « Mes signalements »')
         doc = json.loads(f.read_text(encoding='utf-8'))
         sid, e = next(iter(doc['items'].items()))
-        c.eq((e['kind'], e['title'], e['state'], len(e['images']), sorted(e.get('ctx', {})), e['ctx'].get('version')), ('regression', 'Le bouton Appliquer reste gris', 'new', 2, ['design', 'lang', 'size', 'tone', 'version'], 'alpha.6-25-g1a2b3c4'), 'the launcher wrote the report with its two captures and the context shapes', what='entry')
+        c.eq((e['kind'], e['title'], e['state'], len(e['images']), sorted(e.get('ctx', {})), e['ctx'].get('version')), ('regression', 'Le bouton Appliquer reste gris', 'new', 2, ['design', 'lang', 'size', 'tone', 'version'], '6.0.0-alpha.6-25-g1a2b3c4'), 'the launcher wrote the report with its two captures and the context shapes', what='entry')
         c.eq(sorted(p.name for p in (root / 'organisation' / 'images').iterdir()), [f'{sid}-1.png', f'{sid}-2.png'], 'the captures are in organisation/images/ under the names the launcher made', what='images')
         c.eq(c.js("document.querySelector('[data-mine] li').dataset.id"), sid, 'the list shows the identifier the launcher gave', what='mine')
         c.eq(c.js("document.querySelector('[data-title]').value + document.querySelector('[data-text]').value"), '', 'the form is empty again', what='cleared')
@@ -12093,7 +12093,7 @@ def _sg_list_launcher(c, items):
     by = {i['id']: i for i in items}
     st = {'posts': [], 'fail': set(), 'views': {}, 'n': 0, 'by': by}
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False,
-              'version': {'version': 'alpha.6-25-g1a2b3c4', 'date': '2026-11-13', 'time': '15:00'}}
+              'version': {'version': '6.0.0-alpha.6-25-g1a2b3c4', 'date': '2026-11-13', 'time': '15:00'}}
 
     def fold(s):
         return ''.join(ch for ch in unicodedata.normalize('NFKD', s or '') if not unicodedata.combining(ch)).lower()
@@ -21161,7 +21161,7 @@ def k1743(c):
     # 2. a station with its launcher and no remote repository, nothing waiting: calm too
     # (a launcher that only says it is there: the verbs of _sg_launcher are not needed, and the page would post base jobs to them)
     status = {'server': True, 'root': '', 'git': True, 'data': False, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False,
-              'version': {'version': 'alpha.6-25-g1a2b3c4', 'date': '2026-12-15', 'time': '09:00'}}
+              'version': {'version': '6.0.0-alpha.6-25-g1a2b3c4', 'date': '2026-12-15', 'time': '09:00'}}
     c.context.route(re.compile(r'/__setup/'), lambda route: route.fulfill(status=200 if route.request.url.split('?')[0].endswith('/__setup/status') else 404,
                                                                          content_type='application/json', body=json.dumps(status if route.request.url.split('?')[0].endswith('/__setup/status') else {})))
     c.open('fuel', trigram='')
@@ -23615,4 +23615,27 @@ def k2347(c):
     c.eq(told(), 0, 'back on the screen: one minute later, still nothing (the judgement starts afresh)', what='back')
     c.page.clock.run_for(70000)
     c.until(f"(window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim().startsWith({json.dumps(pref)}))", timeout=10000, what='« Position perdue » is said after 2 minutes on the screen')
+    c.check_errors()
+
+
+@case('K2349', 'The suite version is made clean AT THE SOURCE (readVersion): a « git describe » that took a backup tag or a branch (« backup/v3-…-g8e5d2fd ») shows its short SHA or nothing — on the line of the State, never the name of a branch; a real version, with or without its SHA, stays; the same rule as the About card (K2538)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026 (the captures of the walk-through: « SOG backup/v3-avant-refactoring-… » on the State line): one rule, written where the version enters (frame/app.js `versionShown`, the same expression as frame/settings/diagnostic.js), so the State line, the About card, the diagnostic and the report carry it already clean; red before: the State line shows the tag")
+def k2349(c):
+    ver = {'version': 'x', 'date': '2026-12-23'}
+    c.context.route(re.compile(r'/version\.json(\?|$)'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(ver)))
+    line = "(() => { const l = document.querySelector('[data-card=\"status\"] li[data-k=\"version\"]'); return l ? l.textContent.replace(/\\s+/g, ' ').trim() : null })()"
+    for given, want in (('backup/v3-avant-refactoring-2026-11-11-5272-g8e5d2fdbc6', '8e5d2fd'), ('8e5d2fdbc6a1', '8e5d2fd'), ('6.0.0-alpha.6+8e5d2fd', '6.0.0-alpha.6+8e5d2fd'),
+                        ('6.0.0-alpha.2-25-g1a2b3c4', '6.0.0-alpha.2-25-g1a2b3c4'), ('6.0.0-alpha.6', '6.0.0-alpha.6'), ('6.0.0-alpha.6-gabc1234567', '6.0.0-alpha.6-gabc1234567'), ('backup/sans-sha', None), ('jalon-3-gzzzzzzz', None)):
+        ver['version'] = given
+        c.open('settings', docs=LEVEL3)
+        c.until("!!document.querySelector('[data-card=\"status\"] .f-status-list > li')", timeout=15000, what='the status block')
+        c.wait(700)
+        got = c.js(line)
+        if want is None:
+            c.eq(got, None, f'« {given} » has no version and no SHA: the State shows no version line', what=f'none: {given}')
+        else:
+            c.ok(got is not None and got.startswith(f'SOG {want} · '), got, f'« {given} » is shown as « {want} » on the State line')
+        text = c.js("document.body.textContent")
+        c.ok('backup' not in text and 'refactoring' not in text and 'jalon' not in text, given, 'no branch name nor internal tag on the screen')
     c.check_errors()

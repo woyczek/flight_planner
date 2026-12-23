@@ -2848,6 +2848,14 @@
   /** La version de la suite (1er nov. 2026) : écrite une fois par le lanceur (son statut) ou par tools/build_pages.py
    *  (version.json du site sans lanceur) ; { version, date } ou null (copie servie à plat). Le bloc d'état, le diagnostic
    *  copiable et la carte « À propos » des Réglages (ctx.version) la lisent ici. */
+  /** La version montrée (la MÊME règle que frame/settings/diagnostic.js, K2538) : « 6.0.0-alpha.6 », « 6.0.0-alpha.6+8e5d2fd » ou « 6.0.0-alpha.2-25-g1a2b3c4 » ou « 6.0.0-alpha.6-gabc1234 » passent telles quelles ; un SHA nu est montré court ; TOUTE autre chaîne (un `git
+   *  describe` qui a pris une étiquette de sauvegarde ou une branche : « backup/v3-…-g8e5d2fd ») est réduite à son SHA court, ou à rien : jamais le nom d'une branche ni d'une étiquette interne. Posée À LA SOURCE : suiteVersion.version est déjà propre
+   *  pour la ligne de l'état, la carte À propos, le diagnostic et le signalement. */
+  const VERSION_OK = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?(?:\+[0-9a-f]{7,12})?(?:-(?:\d+-)?g[0-9a-f]{7,40})?$/;
+  const versionShown = raw => {
+    const s = String(raw ?? '').trim();
+    return VERSION_OK.test(s) ? s : (s.match(/^([0-9a-f]{7,40})$/) || s.match(/-g([0-9a-f]{7,40})$/))?.[1].slice(0, 7) ?? '';
+  };
   async function readVersion() {
     let reached =
       true; // faux quand la lecture a échoué par le RÉSEAU (hors ligne), vrai pour une réponse, même 404 (SOG-0876 : « vérification impossible hors ligne »)
@@ -2858,15 +2866,16 @@
       return null;
     });
     if (reached) upd.checkedAt = Date.now();
-    const next = v && typeof v.version === 'string' && v.version ? {
-      version: v.version.slice(0, 80),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? v.date : '',
-      ...(/^\d{2}:\d{2}$/.test(v.time || '') ? {
-        time: v.time // l'heure du commit (HH:MM), absente d'un lanceur plus ancien
-      } : {}),
-      // l'adresse publique du dépôt du code (https), ou null : la carte « À propos » en tire le dépôt et le signalement
-      web: typeof v.web === 'string' && /^https:\/\/[^\s"<>]+$/.test(v.web) ? v.web.slice(0, 200) : null
-    } : null;
+    const shown = versionShown(v?.version),
+      next = v && shown ? {
+        version: shown,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? v.date : '',
+        ...(/^\d{2}:\d{2}$/.test(v.time || '') ? {
+          time: v.time // l'heure du commit (HH:MM), absente d'un lanceur plus ancien
+        } : {}),
+        // l'adresse publique du dépôt du code (https), ou null : la carte « À propos » en tire le dépôt et le signalement
+        web: typeof v.web === 'string' && /^https:\/\/[^\s"<>]+$/.test(v.web) ? v.web.slice(0, 200) : null
+      } : null;
     if (next && !bootVersion) bootVersion = next.version + '|' + (next.date || '') + '|' + (next.time || '');
     if (!reached !== upd.offline) {
       upd.offline = !reached;
