@@ -1,4 +1,4 @@
-# Build farm, compiled module of the route engine (docs/technique/BUILD_FARM.md, section 10): route_core_native, the
+# Build farm, compiled module of the route engine (docs/technique/BUILD_FARM.md, section 11): route_core_native, the
 # PyO3 module of tools/route_core/py, built for each system FROM THE COMMIT and left as a workflow artifact with a
 # provenance file and the notice of the crates' licences. The module of a published package comes from here, never
 # from a workstation. Nothing is published, released or signed by this workflow.
