@@ -88,8 +88,8 @@ en-têtes et les rôles ; le Relais tranche.
 
 | # | Constat | Changement | Taille |
 | --- | --- | --- | --- |
-| B0 | **Défaut en ligne.** `docs/tutorial/build_html.py` l. 67 écrit `'\u202f\1'` dans une chaîne non brute : en français, chaque « : ; ! ? » » devient le caractère 0x01, affiché en carré. Compté dans les pages livrées : `installation.fr.html` 114, `installation.mac-linux.fr.html` 30, `update.fr.html` 21 ; les pages en, de, es : 0. C’est la page que l’appli ouvre par « Comment installer la suite » | Chaîne brute (`r'…\1'`), pages refaites, et un cas statique : aucun caractère de contrôle dans `docs/tutorial/*.html`. Non corrigé ici (fichier d’une autre session) ; `premiers_pas.fr.html` est fabriqué en posant les espaces fines avant l’appel | S, à faire tout de suite |
-| B1 | `installation.fr.md` : 21 étapes ; les étapes 7 à 21 décrivent « Construire une base », pays, code… que le profil nu ne montre plus (trois cartes, base en fond) | L’arrêter à l’étape 6 et renvoyer à « Premiers pas » (livré ici, `docs/tutorial/premiers_pas.fr.md`) | S, non fait ici : fichier d’une autre session |
+| B0 | `build_html.py` l. 67 écrivait 0x01 à la place de la ponctuation française : corrigé par Frame, son propriétaire, avant le tag (cas K2341, K2342) ; rien de cette branche n’y touche | fait par Frame | S |
+| B1 | Le tutoriel d’installation était déjà réécrit sur le vrai premier démarrage (02f2e08226, 22/12, quatre langues), absent de `origin/v3` où cette branche est née. Reste fait à part, avant le tag (branche `installation-sans-base`) : l’étape 10 dit « rien à construire », le bouton « Mettre à jour ma base » est facultatif ; README et `docs/INSTALL.md` alignés. À trancher : « Premiers pas » recoupe ses étapes 7 à 16 | fait à part | M |
 | B2 | « Premiers pas » n’est pas dans l’aide de l’appli | L’inscrire dans `TUTORIALS` de `frame/help/help.js`, en tête | S · Aide |
 | B3 | `docs/INSTALL.md` l. 98 parle d’un code à 6 chiffres ; le code en fait 8 (`tools/device_access.py` l. 10) | Corriger | S |
 | B4 | `README.md` décrit la V2, en anglais, sans téléphone ni V3 | Le réécrire depuis la plaquette | M |
