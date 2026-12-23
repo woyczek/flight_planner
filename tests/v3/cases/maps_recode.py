@@ -19538,10 +19538,12 @@ _K184X_TAP = """(k) => { const S = window.__mp.S, h = (S.adHits || []).find(h =>
   window.__tp.tapAt(h.x, h.y, +h.a.lat, +h.a.lon); return { pin: S.vfrPin || null } }"""
 
 
-def _k184x_open(c, preset, f=None):
+def _k184x_open(c, preset, f=None, index=False):
     ui = {'preset': preset, 'layers': {}}
-    c.open('maps?view=-1.8,46.95,-1.1,47.35', docs=fdocs(f or flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
-           aero_extra={'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}, wait=False)
+    extra = {'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}
+    # index: the light index of the zone too, which AeroDB's suggestion reads (the search of the Map takes its aerodromes from it, K2895)
+    c.open('maps?view=-1.8,46.95,-1.1,47.35', docs=fdocs(f or flight()) + [['cache/maps/ui.json', ui, 'cache']] + (_aeroindex(True, extra) if index else []),
+           flight=False, airfields=True, aero_extra=extra, wait=False)
     c.ready('maps', sheet=True)
     c.js(_K184X_IMPORT)
 
@@ -19580,7 +19582,7 @@ def k1842(c):
       rule='The ergonomist, 16 Dec 2026: « LA RECHERCHE de la Carte trouve tout terrain de la base par son code […] Le terrain trouvé reste dessiné tant que sa '
            'feuille est ouverte. »; the user: « une recherche. j\'ai affiché la carte via la popup de recherche »')
 def k1843(c):
-    _k184x_open(c, 'low')
+    _k184x_open(c, 'low', index=True)
     found = c.js("async () => (await window.__fd.searchPlaces('LF128', window.__mp.S.ctx.aerodb)).filter(p => p.kind === 'aerodrome').map(p => p.code)")
     c.ok('LF128' in found, found, 'the search finds the heliport by its list code', what='search')
     c.eq(c.js("() => (window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF128')"), False, 'before: not drawn (the heliports layer is off)',
@@ -24600,6 +24602,19 @@ _K2860_AT = {'XXFE': (46.25, 0.05), 'XXFO': (46.25, 0.20)}
 _K2860_DAY = datetime.datetime(2027, 6, 12, 9, 30, 0)   # the invented date of the captures (the brief): the page clock RUNS from it, never frozen
 
 
+def _aeroindex(airfields=False, extra=None):
+    """The light index of the bench's zone fr (shared/sia_base.js aeroIndex: a 4-letter code, or a heliport of the SIA by its list code), built from the
+    aerodromes the bench publishes: AeroDB's suggestion reads it, and the search of the Map takes its aerodromes from the suggestion only (K2895)."""
+    from lib import aero_docs
+    ads = next((d[1]['data'] for d in aero_docs(airfields=airfields, extra=extra) if d[0].endswith('/aerodromes.json')), [])
+    code = lambda a: str(a.get('icao') or a.get('id') or '').upper()
+    rows = [[code(a), a.get('name', ''), a['lat'], a['lon'], a.get('elev'), a.get('bearing'), a.get('magVar'), a.get('hardLen'), a.get('type') or 'AD',
+             a.get('nature')] for a in ads if re.fullmatch(r'[A-Z]{4}', code(a)) or a.get('type') == 'HP' and re.fullmatch(r'[A-Z]{2}\d{3}', code(a))]
+    data = {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type', 'nature'], 'rows': rows}
+    return [[f'sia/base/fr/{AERO_CYCLE}/aeroindex.json', {'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': 'aeroindex', 'parserVersion': 1, 'data': data,
+                                                          'updated_at': f'{AERO_CYCLE}T00:00:00Z'}, 'reference']]
+
+
 def _k2860_flight(arr='LFXD'):
     at = {'LFXD': (45.60, 0.40), 'XXFE': (46.25, 0.05)}[arr]
     return flight(route={'text': f'LFXC {arr}', 'dep': 'LFXC', 'arr': arr, 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70},
@@ -24611,7 +24626,8 @@ def _k2860_open(c, preset, arr='LFXD'):
     c.page.clock.install(time=_K2860_DAY)
     c.page.clock.resume()
     ui = {'preset': preset, 'layers': {}}
-    c.open('maps', docs=fdocs(_k2860_flight(arr)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2860_EXTRA, wait=False)
+    c.open('maps', docs=fdocs(_k2860_flight(arr)) + [['cache/maps/ui.json', ui, 'cache']] + _aeroindex(extra=_K2860_EXTRA), flight=False, aero_extra=_K2860_EXTRA,
+           wait=False)
     c.ready('maps', sheet=True)
     c.js(_K184X_IMPORT)
     c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
@@ -24723,7 +24739,8 @@ def k2865(c):
     word = {'fr': 'plate-forme ULM', 'en': 'microlight site', 'de': 'Ultraleichtgelände', 'es': 'plataforma de ultraligeros'}[c.lang]  # by hand, NATURE.ulm of aerodb.js
     c.page.clock.install(time=_K2860_DAY)
     c.page.clock.resume()
-    c.open('maps', docs=fdocs(_k2860_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, aero_extra=_K2865_EXTRA, wait=False)
+    c.open('maps', docs=fdocs(_k2860_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']] + _aeroindex(extra=_K2865_EXTRA), flight=False,
+           aero_extra=_K2865_EXTRA, wait=False)
     c.ready('maps', sheet=True)
     c.js(_K184X_IMPORT)
     c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight is drawn')
@@ -24828,7 +24845,8 @@ def k2894(c):
     # the arrival of the flight: the title of the flight and the navigation plan name it with the word
     c.page.clock.install(time=_K2860_DAY)
     c.page.clock.resume()
-    c.open('maps', docs=fdocs(_k2894_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, aero_extra=_K2860_EXTRA, wait=False)
+    c.open('maps', docs=fdocs(_k2894_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']] + _aeroindex(extra=_K2860_EXTRA), flight=False,
+           aero_extra=_K2860_EXTRA, wait=False)
     c.ready('maps', sheet=True)
     c.js(_K184X_IMPORT)
     c.until("() => !!window.__mp.S && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight LFXC → XXFE')
@@ -24884,6 +24902,83 @@ def k2928(c):
     c.shot(f'K2928_closed_route_{c.width}_{c.lang}.png')
     c.eq(c.js(_K2928_TIGHT, False), [f'XXFE {closed}'], f'room around it: « XXFE {closed} »', what='free scene')
     c.eq(c.js(_K2928_TIGHT, True), ['XXFE'], 'a tight scene: the word yields, « XXFE » alone stays (never cut, never silent)', what='tight scene')
+    c.check_errors()
+
+
+_K2895_OPTS = r"""() => [...document.querySelectorAll('.mp-find-sug [role=option]')].map(o => [o.dataset.code || '', o.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()])"""
+
+
+# a microlight site of openAIP WITHOUT an ICAO code (not in the light index: AeroDB's suggestion does not know it), named as the coded XXFO; a CLOSED
+# strip of openAIP without a code too (aerodb.find alone knows both, and carries their nature: af9d6be9a0)
+_K2895_EXTRA = {'aerodromes': _K2865_EXTRA['aerodromes'] + [{'name': 'TERRAIN INVENTE EST', 'type': 'AD', 'lat': 46.05, 'lon': 0.30, 'elev': 150, 'hardLen': 300,
+                                                            'public': True, 'nature': 'ulm'},
+                                                           {'name': 'BANDE ABANDONNEE SUD', 'type': 'AD', 'lat': 45.90, 'lon': -0.20, 'elev': 90, 'hardLen': 500,
+                                                            'public': True, 'nature': 'ferme'}],
+                'cells': _K2860_EXTRA['cells']}
+
+
+@case('K2895', 'The search of the Map merges: AeroDB\'s suggestion first, in its order, then the aerodromes WITHOUT an ICAO code that only aerodb.find knows, no '
+      'duplicate; each passes AeroDB.proposal (shown or not, and its word), no rule of nature of ours: (i) the name of a CLOSED aerodrome typed is not '
+      'proposed; (ii) its full code is, with « fermé »; (iii) the name of a microlight site is proposed with its nature; (iv) a microlight site WITHOUT a code '
+      'named as a coded aerodrome: both are proposed; (v) that microlight site without a code, by a part of its name: proposed with its word; (vi) a CLOSED site '
+      'without a code: not proposed by a part of its name, proposed with « fermé » by its full name', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 24 Dec 2026 (relayed by Features), way A: « La loupe prend suggest d'abord, dans son ordre, puis COMPLÈTE par find pour les terrains que "
+           "suggest n'a pas (les sans-code OACI), sans doublon. La règle de nature reste chez AeroDB, à UN endroit … La loupe ne fait que fusionner. »")
+def k2895(c):
+    closed = {'fr': 'fermé', 'en': 'closed', 'de': 'geschlossen', 'es': 'cerrado'}[c.lang]   # by hand, NATURE of frame/aerodb/aerodb.js
+    ulm = {'fr': 'plate-forme ULM', 'en': 'microlight site', 'de': 'Ultraleichtgelände', 'es': 'plataforma de ultraligeros'}[c.lang]
+    c.page.clock.install(time=_K2860_DAY)
+    c.page.clock.resume()
+    c.open('maps', docs=fdocs(_k2860_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']] + _aeroindex(extra=_K2895_EXTRA), flight=False,
+           aero_extra=_K2895_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight LFXC → LFXD')
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+
+    def ask(text, code):
+        c.js("() => { const q = document.querySelector('.mp-find-q'); q.focus(); q.select(); return true }")
+        c.page.keyboard.type(text)
+        c.until(f"() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.dataset.code === '{code}')", timeout=8000,
+                what=f'« {text} »: {code} proposed')
+        c.wait(1500)   # the last search answered (the list of the whole text)
+        return c.js(_K2895_OPTS)
+
+    # (i) the start of the name of the closed aerodrome (« TERRAIN INVENTE OUEST »): XXFO is proposed, XXFE is not
+    opts = ask('TERRAIN INVENTE', 'XXFO')
+    c.eq([o[0] for o in opts if o[0] in ('XXFE', 'XXFO')], ['XXFO'], 'the name typed: the closed XXFE is not proposed (red before: find\'s own list gave it)',
+         what='(i) name')
+    c.shot(f'K2895_name_{c.width}_{c.lang}.png')
+    # (ii) its full code: proposed, with the word
+    opts = ask('XXFE', 'XXFE')
+    row = next(o[1] for o in opts if o[0] == 'XXFE')
+    c.ok(row.startswith(f'XXFE {closed}'), row, f'its full code: proposed, « XXFE {closed} … »', what='(ii) code')
+    # (iii) the name of a microlight site: proposed with its nature
+    opts = ask('PLATEFORME', 'XXUL')
+    row = next(o[1] for o in opts if o[0] == 'XXUL')
+    c.ok(row.startswith(f'XXUL {ulm}'), row, f'the name of a microlight site: « XXUL {ulm} … »', what='(iii) ulm')
+    c.shot(f'K2895_ulm_{c.width}_{c.lang}.png')
+    # (iv) the full name of the coded XXFO, which is also the name of a microlight site without a code: both are proposed, the suggestion's first
+    opts = ask('TERRAIN INVENTE EST', 'XXFO')
+    c.eq([o[0] for o in opts if o[0] in ('XXFO', 'TERRAIN INVENTE EST')], ['XXFO', 'TERRAIN INVENTE EST'],
+         'a microlight site without a code named as XXFO: both proposed, the suggestion first (red before: the suggestion alone, without it)', what='(iv) no code')
+    # (v) a part of the name of that microlight site without a code: proposed, with the word proposal gives it (red before: find gave no nature)
+    opts = ask('INVENTE EST', 'TERRAIN INVENTE EST')
+    row = next(o[1] for o in opts if o[0] == 'TERRAIN INVENTE EST')
+    c.ok(ulm in row, row, f'a part of its name: « TERRAIN INVENTE EST … {ulm} »', what='(v) no code, word')
+    c.shot(f'K2895_nocode_{c.width}_{c.lang}.png')
+    # (vi) a part of the name of a CLOSED site without a code: not proposed (the list empty: « Aucun lieu trouvé »); its full name: proposed, with the word
+    c.js("() => { const q = document.querySelector('.mp-find-q'); q.focus(); q.select(); return true }")
+    c.page.keyboard.type('ABANDONNEE')
+    c.until("() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.dataset.code === 'BANDE ABANDONNEE SUD') || "
+            "document.querySelector('.mp-find-none')?.hidden === false", timeout=8000, what='« ABANDONNEE »: the search answered')
+    c.wait(1500)
+    c.eq([o[0] for o in c.js(_K2895_OPTS) if o[0] == 'BANDE ABANDONNEE SUD'], [], 'a part of the name of a closed site without a code: not proposed '
+         '(red before: find gave no nature, proposal let it pass)', what='(vi) closed, part')
+    opts = ask('BANDE ABANDONNEE SUD', 'BANDE ABANDONNEE SUD')
+    row = next(o[1] for o in opts if o[0] == 'BANDE ABANDONNEE SUD')
+    c.ok(closed in row, row, f'its full name: proposed, « BANDE ABANDONNEE SUD … {closed} »', what='(vi) closed, full name')
     c.check_errors()
 
 

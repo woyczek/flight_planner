@@ -87,6 +87,19 @@ const rankOf = (p, q) => {
   return code && code === q ? 0 : code && code.startsWith(q) ? 1 : name.startsWith(q) || name.split(/[^A-Z0-9]+/).some(w => w.startsWith(
     q)) ? 2 : 3;
 };
+/** Le rang d'un terrain proposé par la suggestion d'AeroDB (suggest.js : 0 code exact, 1 début de code, 2 pays, 3 début de nom, 4 début d'un mot,
+ *  5 contenu ; une ligne de la liste livrée au-delà de 2 compte 3), ramené sans changer son ordre aux rangs des autres lieux (rankOf). */
+const adRank = h => (k => k <= 1 ? k : k <= 4 ? 2 : 3)(h?.origin === 'list' && +h?.rank >= 3 ? 3 : Number.isFinite(+h?.rank) ? +h.rank : 3);
+/** Ce qu'AeroDB dit d'un terrain trouvé ainsi : { shown, word } (AeroDB.proposal, la règle de la nature à UN endroit, la même que celle de sa suggestion ;
+ *  how : 'code' son code tapé en entier, 'exact' son nom entier, 'name' sinon) ; le SEUL point d'appel de la loupe : elle ne fait que fusionner, aucune
+ *  règle de nature ici (sans la fonction : proposé, sans mot). */
+function said(A, h, Q) {
+  const how = h?.code && fold(h.code) === Q ? 'code' : fold(h?.name || '').trim() === Q ? 'exact' : 'name';
+  return A.proposal?.(h, how) || {
+    shown: true,
+    word: null
+  };
+}
 /** Les propositions pour un texte (SOG-0491, refusée au test : « REN » donnait tout sauf la VOR REN) : l'identifiant EXACT d'abord, où qu'il soit — aerodb.find ne lit que les zones OUVERTES,
  *  coordsAll cherche l'identifiant dans toutes les zones publiées — puis les identifiants qui commencent par le texte, puis les noms ; aerodb.find (lieux des zones ouvertes, villes) et suggest
  *  (les terrains de toutes les zones) complètent ; SHOWN au plus, sans doublon (un identifiant donné par deux sources n'est proposé qu'une fois). */
@@ -107,33 +120,45 @@ export async function searchPlaces(q, A) {
     add = p => {
       if (!p) return;
       const k = `${p.kind}|${p.value}`;
-      if (seen.has(k) || [...seen].some(s => s.endsWith(`|${p.value}`) && p.kind === 'aerodrome')) {
-        // le même terrain donné par une autre source : sa nature (la suggestion d'AeroDB la porte) rejoint le lieu déjà pris
-        const o = p.nature && out.find(x => x.value === p.value && !x.nature);
-        if (o) o.nature = p.nature;
-        return;
-      }
+      if (seen.has(k) || [...seen].some(s => s.endsWith(`|${p.value}`) && p.kind === 'aerodrome')) return;
       seen.add(k);
       out.push(p);
     };
+  // les terrains (l'ergonome, 24 déc. 2026, voie A) : la suggestion d'AeroDB d'abord, dans son ordre ; puis les terrains SANS code OACI que seuls coordsAll
+  // et aerodb.find connaissent (une plate-forme d'openAIP), à la suite, sans doublon ; chacun passe par AeroDB.proposal (said) : proposé ou non, et son mot
+  const oaci = c => /^[A-Z]{4}$/.test(String(c || '').toUpperCase()),
+    more = [],
+    take = (h, sr) => {
+      const v = said(A, h, Q),
+        p = v.shown ? place(h, 'aerodrome') : null;
+      if (p) add({
+        ...p,
+        sr,
+        word: v.word
+      });
+    };
   for (const x of Array.isArray(exact) ? exact.slice(0, 6) : []) {
     const it = x?.item || {};
-    add(place({
-      code: it.icao || it.id,
-      name: it.name,
-      lat: it.lat,
-      lon: it.lon,
-      nature: x?.kind === 'aerodrome' ? A.natureOf?.(it) : null // la fiche du terrain lue par AeroDB : sa nature
-    }, ['aerodrome', 'navaid', 'point', 'vrp'].includes(x?.kind) ? x.kind : 'point'));
+    const h = {
+      ...it,
+      code: it.icao || it.id
+    };
+    if (x?.kind === 'aerodrome') {
+      if (!oaci(h.code)) more.push(h);
+    } else add(place(h, ['navaid', 'point', 'vrp'].includes(x?.kind) ? x.kind : 'point'));
   }
-  for (const h of Array.isArray(found) ? found : []) add(place(h, ['aerodrome', 'navaid', 'point', 'vrp', 'city'].includes(h?.kind) ? h
-    .kind : 'point'));
-  for (const h of Array.isArray(ads) ? ads : []) add(place(h, 'aerodrome'));
-  // l'ordre : exact, début d'identifiant, noms ; à rang égal, l'ordre des sources (la même suite stable)
+  for (const h of Array.isArray(found) ? found : [])
+    if (h?.kind === 'aerodrome') {
+      if (!oaci(h.code)) more.push(h);
+    } else add(place(h, ['navaid', 'point', 'vrp', 'city'].includes(h?.kind) ? h.kind : 'point'));
+  for (const h of Array.isArray(ads) ? ads : []) take(h, adRank(h));
+  for (const h of more) take(h, 3.5); // après tous les terrains de la suggestion
+  // l'ordre : exact, début d'identifiant, noms ; à rang égal, l'ordre des sources (la même suite stable) ; un terrain garde le rang que la
+  // suggestion lui donne (adRank), sans second tri chez nous ; ses compléments viennent après lui
   const shown = out.map((p, i) => ({
     p,
     i,
-    r: rankOf(p, Q)
+    r: p.sr ?? rankOf(p, Q)
   })).sort((a, b) => a.r - b.r || KIND[a.p.kind] - KIND[b.p.kind] || a.i - b.i).map(x => x.p).slice(0, SHOWN);
   // l'état de la recherche des terrains d'AeroDB (suggest.js : 'empty' quand aucune zone n'est publiée sur ce poste) : une liste vide
   // faute de base n'est pas « aucun lieu trouvé » (l'utilisateur, 21 déc. 2026, base vierge : « lfrn » sous LFRN dessiné par le vol)
@@ -143,8 +168,8 @@ export async function searchPlaces(q, A) {
 const search = q => searchPlaces(q, S.ctx?.aerodb);
 
 const kindText = kind => tt(TX.findKinds[kind] || TX.findKinds.point);
-/** La nature d'un terrain proposé : le mot de natureWord d'AeroDB dans la langue de l'écran (l'ergonome, 23 déc. 2026), '' sans nature. */
-const natureText = p => (w => w ? tt(w) : '')(p.nature ? S.ctx?.aerodb?.natureWord?.(p.nature) : null);
+/** La nature d'un terrain proposé : le mot qu'AeroDB.proposal lui donne (said), dans la langue de l'écran (l'ergonome, 23 et 24 déc. 2026), '' sans mot. */
+const natureText = p => Array.isArray(p.word) ? tt(p.word) : '';
 /** Centre la carte sur le lieu (la caméra est ensuite celle de l'utilisateur) ; sur le fond uni, le cadre se pose autour de lui. */
 function centerOn(p) {
   S.userMoved = true;
