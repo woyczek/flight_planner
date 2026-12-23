@@ -156,7 +156,7 @@
       id: 'exercice_ctrl',
       groupe: 'exercice',
       type: 'atc',
-      label: L4('Contrôle de la compagnie', 'Company control', 'Lotsendienst der Gesellschaft', 'Control de la compañía'),
+      label: L4('Contrôle en exercice', 'Exercise control', 'Lotsendienst in Übung', 'Control en ejercicio'),
       couleur: '#C4BD97',
       ouverts: ['CONTROLE'],
       odv: ['AM']
@@ -164,9 +164,9 @@
       id: 'vol_hors',
       groupe: 'occupe',
       type: 'occupe',
-      label: L4('Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the company (IVAO / VATSIM)',
-        'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
-        'Vuelo fuera de la compañía (IVAO / VATSIM)'),
+      label: L4('Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the airline (IVAO / VATSIM)',
+        'Flug außerhalb der Fluggesellschaft (IVAO / VATSIM)',
+        'Vuelo fuera de la aerolínea (IVAO / VATSIM)'),
       couleur: '#FFD966',
       ouverts: 'none',
       odv: ['G']
@@ -192,8 +192,8 @@
       id: 'ctrl_hors',
       groupe: 'occupe',
       type: 'atc',
-      label: L4('Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the company (IVAO / VATSIM)',
-        'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)', 'Control fuera de la compañía (IVAO / VATSIM)'),
+      label: L4('Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the airline (IVAO / VATSIM)',
+        'Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM)', 'Control fuera de la aerolínea (IVAO / VATSIM)'),
       couleur: '#7030A0',
       ouverts: 'none',
       odv: ['AT']
