@@ -25046,7 +25046,10 @@ _K2695_LINE = r"""(k) => { const S = window.__mp.S, box = S.layersEl.querySelect
   let n = row && row.nextElementSibling;
   while (n && n.tagName === 'UL') n = n.nextElementSibling;
   const line = n && n.tagName === 'SMALL' && window.__t.shown(n) ? n.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
-  return { ticked: !!box && box.checked, line, eff: +S.mapEl.dataset.zoomEff } }"""
+  return { ticked: !!box && box.checked, line, eff: +S.mapEl.dataset.zoomEff, ink: line ? getComputedStyle(n).color : null, rowInk: row ? getComputedStyle(row).color : null } }"""
+# where the rows AFTER the two lines sit in the Layers content (px from its top, whatever its scroll): the line never makes the panel jump as the zoom changes
+_K2695_ROWS = r"""() => { const L = window.__mp.S.layersEl, top = L.getBoundingClientRect().top, y = k => Math.round(L.querySelector(`input[data-layer="${k}"]`).closest('label').getBoundingClientRect().top - top);
+  return { awLabels: y('awLabels'), graticule: y('graticule'), navaids: y('navaids') } }"""
 
 
 @case('K2695', 'A ticked layer under its zoom threshold says so on its line in Layers: « Voies hautes : masquées à ce zoom : zoomez » (upper airways, threshold 5), '
@@ -25069,15 +25072,19 @@ def k2695(c):
     c.until("document.querySelector('input[data-layer=cities]').checked && document.querySelector('input[data-layer=awHigh]').checked", what='« Voies hautes » and « Villes » ticked')
     c.wait(800)
     up, town = c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
+    rows0 = c.js(_K2695_ROWS)
     # the whole flight: the thresholds written here by hand (upper airways 5, medium towns 6.5) against the effective zoom of the drawing
     want = ('Voies hautes : masquées à ce zoom : zoomez' if up['eff'] < 5 else None, 'Villes : masquées à ce zoom : zoomez' if up['eff'] < 6.5 else None)
     c.eq((up['line'], town['line']), want, f'the whole flight LFXC → LFXD (effective zoom {up["eff"]}): each line as its threshold says (red before: no line)', what='whole flight')
-    c.shot(f'K2695_layers_whole_flight_{c.width}.png')
+    c.js("() => { document.querySelector('input[data-layer=cities]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K2695_couches_{c.width}.png')
 
     def zoom(z, test):
         c.js("(z) => { window.__mp.S.map.jumpTo({ zoom: z }); return true }", z)
         c.until(f"() => {{ const e = +window.__mp.S.mapEl.dataset.zoomEff; return {test} }}", timeout=10000, what=f'the map drawn at zoom {z}')
         c.wait(600)
+        c.eq(c.js(_K2695_ROWS), rows0, f'zoom {z}: the rows after the lines stay where they were (§ 3.14: the place is held, the panel never jumps)', what=f'rows at {z}')
         return c.js(_K2695_LINE, 'awHigh'), c.js(_K2695_LINE, 'cities')
 
     up, town = zoom(4.2, 'e < 5')
@@ -25087,6 +25094,7 @@ def k2695(c):
     c.wait(300)
     c.shot(f'K2695_layers_zoom42_{c.width}.png')
     up, town = zoom(6, 'e >= 5 && e < 6.5')
+    town6 = town
     c.eq(up['line'], None, f'zoom 6 (effective {up["eff"]}): the line of « Voies hautes » is gone', what='upper at 6')
     c.eq(town['line'], 'Villes : masquées à ce zoom : zoomez', f'zoom 6: the line of « Villes » stays (under 6.5)', what='towns at 6')
     c.js("() => { document.querySelector('input[data-layer=awHigh]').scrollIntoView({ block: 'center' }); return true }")
@@ -25094,6 +25102,7 @@ def k2695(c):
     c.shot(f'K2695_layers_zoom6_{c.width}.png')
     up, town = zoom(8, 'e >= 6.5')
     c.eq((up['line'], town['line']), (None, None), 'zoom 8: neither line', what='at 8')
+    c.eq(town6['ink'], town6['rowInk'], 'the line is in the ordinary ink, the one of its layer\'s name (never muted)', what='ink')
     # unticked, no line even under the threshold
     zoom(4.2, 'e < 5')
     c.tap('input[data-layer="awHigh"]')

@@ -79,6 +79,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Map: the runways of an aerodrome are read again when its procedures arrive (B2 (a), alpha 7).** The Map kept the first answer of `runways` (none, before any reading) for the whole mount: touched before its procedures, an aerodrome never got its circuit runways nor its threshold vectors. On AeroDB's `{ procedures }` announcement both lists are read again, the previous one drawn until the new arrives, a later read always winning. Case K2507.
 - `frame/INTEGRATION.md`: the key of `#flightlog?debrief=` is now date | callsign | registration | departure time (Features, `modules/flightlog/model.js`); the older form without the time is still read.
 - **« Mes vols » keeps both legs of a round trip flown the same day with the same aircraft, and matches a website-log or network line to a report by the order of the day's flights.** (Features SOG, 23 Dec 2026) The merge no longer folds two flights of one day, callsign and registration into one; the key of a flight now ends with its departure time.
+- **Map, Layers: the « masquées à ce zoom » line is in the ordinary ink and holds its place while its layer is ticked**, so the panel never jumps as the zoom changes (§ 3.14; K2695).
 - **Map: a ticked layer under its zoom threshold says so on its line in Layers** (« Voies hautes : masquées à ce zoom : zoomez », and the same for « Villes » under the medium towns' threshold), the line following the zoom (K2695).
 
 ## [6.0.0-alpha.8] — 2026-12-25

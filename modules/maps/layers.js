@@ -487,7 +487,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span data-detail-v></span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
-${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under f-muted" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
+${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
@@ -548,17 +548,20 @@ export function fillLayers() {
     }
   }
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
-  // la ligne d'une couche cochée sous le seuil de son zoom (S.zoomUnder, posé par draw.js à chaque dessin) : elle suit le zoom, rien d'autre
+  // la ligne d'une couche cochée sous le seuil de son zoom (S.zoomUnder, posé par draw.js à chaque dessin) : elle suit le zoom, rien d'autre ; sa place est tenue
+  // tant que la couche est cochée (§ 3.14 : le zoom ne fait jamais sauter le volet), elle n'arrive ou ne part qu'avec la coche, sous le doigt
   const under = new Set(String(S.zoomUnder || '').split(',').filter(Boolean));
   for (const u of S.layersEl.querySelectorAll('[data-under]')) {
     const k = u.dataset.under,
       on = under.has(k),
-      txt = on ? tt(TX.zoomUnder, {
+      held = !!L[k],
+      txt = held ? tt(TX.zoomUnder, {
         l: tt(TX.layerNames[k])
       }) : '',
       box = S.layersEl.querySelector(`input[data-layer="${k}"]`);
     if (u.textContent !== txt) u.textContent = txt;
-    if (u.hidden === on) u.hidden = !on;
+    if (u.hidden === held) u.hidden = !held;
+    if (u.hasAttribute('data-off') === on) on ? u.removeAttribute('data-off') : u.setAttribute('data-off', '');
     if (box && box.hasAttribute('aria-describedby') !== on) on ? box.setAttribute('aria-describedby', u.id) : box.removeAttribute(
       'aria-describedby');
   }
