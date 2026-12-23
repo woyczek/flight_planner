@@ -3,7 +3,9 @@
 Used by the build farm (.github/workflows/android.yml, ios.yml, desktop.yml; docs/technique/BUILD_FARM.md) and by a
 local build. Standard library only.
 
+    python desktop/stage_web.py lfs-key                    # key=... and files=...: the cache key of the carried Git LFS objects
     python desktop/stage_web.py sparse | git sparse-checkout add --stdin   # the runner checks out what a shell carries
+    python desktop/stage_web.py check-pointers             # fails if a carried file is still a Git LFS pointer
     python desktop/stage_web.py stage desktop/web          # or mobile/www
     python desktop/stage_web.py check-dir desktop/web
     python desktop/stage_web.py check-zip app-debug.apk --web-root assets/public --manifest mobile/www.manifest.txt
@@ -29,6 +31,11 @@ link to the V2 pages, which is why the scope is the whole web side.
 
 `sparse` prints, as sparse-checkout patterns, the tracked files a shell carries: a runner checks out those and the
 scripts that build the site, and nothing else of the repository (Git LFS files included: only the carried ones).
+
+Git LFS: `lfs-key` gives the key under which a runner caches the LFS objects of the carried files, and only those (a
+hash of their pointers: it changes when a carried image changes, not otherwise). A carried file left as a pointer (cold
+cache, exhausted quota) is refused by `check-pointers`, by `stage` and by every package check: a shell is never built
+with pointers in place of its images.
 
 The checks fail (exit code 1) on a FORBIDDEN path. They are a second lock, not the rule: the rule is the two lists.
 """
@@ -81,6 +88,7 @@ FORBIDDEN_ROOT = ('data',)
 FORBIDDEN_DIRS = ('organisation', 'secrets', 'lab', 'proc_work', 'rad', 'data_avant_*', 'ead_*', '.launcher', '.claude',
                   '.github', '_archives', 'tests', 'test', 'demo', 'maquette', 'captures')
 FORBIDDEN_NAMES = ('pass', '.git', '.defa_instance')
+LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
 
 
 def fail(message):
@@ -109,6 +117,45 @@ def carried(tracked, pd):
     """The tracked files a shell carries, sorted: in the scope, on the delivery list, not forbidden by it."""
     named = pd.named_tools()
     return sorted(p for p in tracked if in_scope(p) and pd.listed(p, named) and not pd.forbidden(p))
+
+
+def is_pointer(head):
+    """True for the first bytes of a Git LFS pointer left in place of the file."""
+    return head.startswith(LFS_HEAD)
+
+
+def lfs_key():
+    """Prints key=<cache key> and files=<count> for the Git LFS objects of the carried files. The key is a hash of the
+    pointers (git blob ids, read from the index: no file content is needed), the same on every system."""
+    paths = carried(tracked_files(), delivery())
+    attrs = subprocess.run(['git', 'check-attr', '-z', '--stdin', 'filter'], cwd=ROOT, check=True, capture_output=True,
+                           input='\0'.join(paths).encode('utf-8')).stdout.decode('utf-8').split('\0')
+    lfs = {attrs[i] for i in range(0, len(attrs) - 2, 3) if attrs[i + 2] == 'lfs'}
+    if not lfs:
+        fail('lfs-key: no carried file is a Git LFS file (is .gitattributes checked out?)')
+    index = subprocess.run(['git', 'ls-files', '-s', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.decode('utf-8')
+    blobs = sorted(f'{entry.split()[1]}\t{path}' for entry, _tab, path in (e.partition('\t') for e in index.split('\0') if e)
+                   if path in lfs)
+    digest = hashlib.sha256('\n'.join(blobs).encode('utf-8')).hexdigest()
+    sys.stdout.buffer.write(f'key=sog-shell-lfs-v1-{digest}\nfiles={len(blobs)}\n'.encode('ascii'))
+
+
+def check_pointers():
+    """Fails when a carried file of this checkout is still a Git LFS pointer, or is absent."""
+    left, absent, paths = [], [], carried(tracked_files(), delivery())
+    for rel in paths:
+        try:
+            with open(os.path.join(ROOT, *rel.split('/')), 'rb') as f:
+                if is_pointer(f.read(len(LFS_HEAD))):
+                    left.append(rel)
+        except OSError:
+            absent.append(rel)
+    if absent:
+        fail(f'{len(absent)} carried file(s) absent from this checkout, e.g. {absent[0]}')
+    if left:
+        fail(f'{len(left)} carried file(s) are Git LFS pointers, not the files themselves (cold cache, or the Git LFS quota '
+             f'is exhausted), e.g. {left[0]}: nothing is built with a pointer in place of an image')
+    print(f'stage_web: {len(paths)} carried files in this checkout, no Git LFS pointer')
 
 
 def sparse():
@@ -263,6 +310,11 @@ def check_conf():
     print('stage_web: configuration of the shells: staged folder only')
 
 
+def no_pointer(left, what):
+    if left:
+        fail(f'{os.path.basename(os.path.normpath(what))}: {len(left)} Git LFS pointer(s) in place of the files, e.g. {left[0]}')
+
+
 def options(args):
     """--web-root, --manifest, --allow a,b and --strip prefix, taken out of args."""
     opts = {'web-root': '', 'manifest': None, 'allow': '', 'strip': ''}
@@ -285,19 +337,37 @@ def options(args):
 
 def main(argv):
     if not argv:
-        fail('usage: sparse | stage <out> | check-dir <dir> | check-zip <file> | check-list | check-conf')
+        fail('usage: lfs-key | sparse | check-pointers | stage <out> | check-dir <dir> | check-zip <file> | check-list | check-conf')
     cmd, (rest, web_root, manifest, allow, strip) = argv[0], options(argv[1:])
     if cmd == 'sparse' and not rest:
         sparse()
+    elif cmd == 'lfs-key' and not rest:
+        lfs_key()
+    elif cmd == 'check-pointers' and not rest:
+        check_pointers()
     elif cmd == 'stage' and len(rest) == 1:
         stage(rest[0])
     elif cmd == 'check-dir' and len(rest) == 1:
         if not os.path.isdir(rest[0]):
             fail(f'not a folder: {rest[0]}')
-        check_paths(walk(rest[0]), os.path.basename(os.path.normpath(rest[0])), web_root, manifest, allow)
+        names = walk(rest[0])
+        left = []
+        for rel in names:
+            with open(os.path.join(rest[0], *rel.split('/')), 'rb') as f:
+                if is_pointer(f.read(len(LFS_HEAD))):
+                    left.append(rel)
+        no_pointer(left, rest[0])
+        check_paths(names, os.path.basename(os.path.normpath(rest[0])), web_root, manifest, allow)
     elif cmd == 'check-zip' and len(rest) == 1:
         with zipfile.ZipFile(rest[0]) as z:
             names = [n for n in z.namelist() if not n.endswith('/')]
+            left = []
+            for info in z.infolist():
+                if not info.is_dir() and info.file_size < 1024:
+                    with z.open(info) as f:
+                        if is_pointer(f.read(len(LFS_HEAD))):
+                            left.append(info.filename)
+        no_pointer(left, rest[0])
         check_paths(names, os.path.basename(rest[0]), web_root, manifest, allow)
     elif cmd == 'check-list' and not rest:
         names = []
