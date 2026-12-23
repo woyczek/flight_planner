@@ -18219,9 +18219,9 @@ def k2373(c):
     c.until(f"!!document.querySelector('{FUEL} [data-lvlwarn] [data-noradtext]')", timeout=10000, what='the noRad line under the level')
     got = c.js(f"""(() => {{ const e = document.querySelector('{FUEL} [data-lvlwarn] [data-noradtext]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
         const l = e.querySelector('[data-radlink]');
-        return [n(e.textContent), l?.tagName || '', l?.getAttribute('aria-disabled') || '', e.querySelectorAll('a').length] }})()""")
-    c.eq(got, [_NORAD_FR + ' — Au niveau Complet (Réglages)', 'SPAN', 'true', 0],
-         'at Courant: the sentence stays, its link greyed (no address), the reason at its end (red before: a link to Données, closed to the device)', what='greyed')
+        return [n(e.textContent), l?.tagName || '', l?.getAttribute('aria-disabled') || '', e.querySelectorAll('a[href*="source="]').length, e.querySelectorAll('a[data-lvllink]').length] }})()""")
+    c.eq(got, [_NORAD_FR + ' — Au niveau Complet (Réglages)', 'SPAN', 'true', 0, 1],
+         'at Courant: the sentence stays, its link greyed (no address to Données), the reason at its end, and « Réglages » is the one link, to the level setting (alpha 7, RAD automatique: the same function for every line of the RAD)', what='greyed')
     c.js(f"document.querySelector('{FUEL} [data-lvlwarn]').scrollIntoView({{block: 'center'}})")
     c.shot(f'K2373_rad_eteint_{c.width}.png')
     c.check_errors()
@@ -18650,7 +18650,7 @@ def _k2476_open(c, answer, ft=5000):
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
               'route': {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': ft}}
     c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']],
-           aero_extra={'aerodromes': _K2476_AD})
+           aero_extra={'aerodromes': _K2476_AD}, **({'level': level} if level else {}))
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]:not([aria-disabled=true])')", timeout=10000, what='« Calculer LFXC → LFXD » offered')
     return st
@@ -22438,15 +22438,17 @@ def k3003(c):
 
 # K2600 to K2603 — « RAD automatique », lot n° 10 (modules/fuel/rad_need.js): AeroDB's radEnsure / radState are a DOUBLE of the case (the real ones are not written yet);
 # the launcher is the fake one of _route_launcher; LFXC and LFXD are invented
+_K2600_NOTES = "window.__radnotes = []; if (!window.__radL) { window.__radL = 1; addEventListener('frame-note', e => window.__radnotes.push([e.detail.kind, e.detail.text])) }"
 _K2600_STUB = """(() => { window.__rad = { asks: [], answer: { state: 'running' }, now: null }; let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
     real = v && { ...v, create: (...a) => { const db = v.create(...a); try { db.radEnsure = async f => { window.__rad.asks.push(f); return window.__rad.answer };
       db.radState = async () => window.__rad.now || window.__rad.answer } catch (e) {} return db } } } }) })()"""
 _K2600_PLAIN = "(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null })"
 
 
-def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True):
+def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True, level=None):
     """The Route step of LFXC → LFXD at `ft` (route.rules `rules`), the fake launcher, the double of radEnsure answering `answer`; returns the launcher's state."""
     c.page.set_viewport_size({'width': c.width, 'height': c.height})
+    c.page.add_init_script(_K2600_NOTES)
     if stub:
         c.page.add_init_script(_K2600_STUB)
     if answer:
@@ -22460,7 +22462,7 @@ def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True):
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'planned_at': '2026-12-24T09:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
               'route': route, 'level': {'ft': ft}}
     c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']],
-           aero_extra={'aerodromes': _K2476_AD})
+           aero_extra={'aerodromes': _K2476_AD}, **({'level': level} if level else {}))
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]:not([aria-disabled=true])')", timeout=10000, what='« Calculer LFXC → LFXD » offered')
     return st
@@ -22469,7 +22471,8 @@ def _k2600_open(c, ft=20000, rules=None, norad=True, answer=None, stub=True):
 def _k2600_shot(c, sel, name):
     """The line `sel` in the middle of the screen, the capture taken and copied outside git (the folder of the lot)."""
     import shutil
-    c.js(f"document.querySelector('{sel}').scrollIntoView({{block: 'center'}})")
+    if sel:
+        c.js(f"document.querySelector('{sel}').scrollIntoView({{block: 'center'}})")
     c.wait(300)
     got = c.shot(name)
     out = Path('C:/Users/mojan/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_e7de97fb-7d7b-47eb-b014-d9667e9bda6e/rad_need_23-12')
@@ -22504,58 +22507,129 @@ def k2600(c):
     c.eq([a['rules'] for a in c.js("() => window.__rad.asks")], ['I'], 'an IFR flight (rules I) asks, the rule in the facts', what='IFR')
 
 
-@case('K2601', 'RAD automatique (lot 10): without radEnsure in AeroDB nothing happens and nothing is said (the ordinary noRad line stays); with it, a compute during the take answers at once with the running line', 'K',
+@case('K2601', 'RAD automatique (lot 10): without radEnsure in AeroDB the lot shows NOTHING new (the routes zone, no note, no call); with it, a compute during the take answers at once with the running line', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule='RAD automatique, D1 and D6: the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. » while the launcher takes the archive; an AeroDB that has no radEnsure yet leaves the ordinary noRad line')
+      rule='RAD automatique, D1, D6 and the condition of the ergonomist (23 Dec 2026): on a real workstation, where neither the frame nor the launcher has radEnsure yet, the lot shows nothing new: the zone of the routes keeps the ordinary noRad line of the base; with radEnsure the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. »')
 def k2601(c):
-    _k2600_open(c, stub=False)                     # an AeroDB without radEnsure
+    _k2600_open(c, stub=False)                     # an AeroDB without radEnsure (the real workstation today)
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the routes computed without RAD')
-    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts] [data-rnorad]')"), _NORAD_FR.replace('\u202f', ' ') + ' — Au niveau Complet (Réglages)', 'no radEnsure: the ordinary noRad line (its link greyed at level 2, as K2373 says), nothing said about a take', what='ordinary line')
+    c.wait(5000)                                   # long enough for a poll (3 s) or a safety call to show up if the lot did anything
+    legacy = ('<p class="f-warn" data-rnorad=""><span data-noradtext="">Route calculée sans contrôle RAD\u202f: le classeur RAD n’est pas importé. Le validateur d’EUROCONTROL peut la refuser. '
+              '<span class="f-muted" data-radlink="" data-locked="level" aria-disabled="true">Importez-le dans Données</span> pour la contrôler. '
+              '<span class="f-muted" data-lockwhy="">— Au niveau Complet (Réglages)</span></span></p>')
+    zone = c.js(f"() => document.querySelector('{FUEL} [data-routealts]').outerHTML").replace('<a href="#settings?card=display" data-lvllink="">Réglages</a>', 'Réglages')
+    c.ok(legacy in zone, zone[:900], 'the routes zone holds the ordinary noRad line of the base, byte for byte (the only difference allowed: « Réglages » is the link to the level setting)')
+    c.eq([zone.count(k) for k in ('data-radstate', 'data-radredo')], [0, 0], 'no line of the take, no button', what='zone')
+    c.eq(c.js("() => window.__radnotes"), [], 'no floating note', what='notes')
     _k2600_open(c)                                 # the double answers « running »
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=3000, what='the compute answers at once, no wait for the RAD')
     c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts] [data-rnorad]')"), 'Route calculée sans les restrictions du RAD : téléchargement en cours.', 'the running line, the words of the ergonomist', what='running line')
     c.eq(c.count(f'{FUEL} [data-routealts] [data-rnorad] a, {FUEL} [data-routealts] [data-rnorad] button'), 0, 'no link and no button while it runs', what='controls')
-    _k2600_shot(c, f'{FUEL} [data-routealts] [data-rnorad]', f'K2601_running_{c.width}_fr.png')
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-routealts] [data-rnorad]').classList.contains('f-warn')"), False, 'ordinary ink', what='ink')
+    c.eq(c.js("() => window.__radnotes"), [], 'running says no note', what='notes')
 
 
-@case('K2602', 'RAD automatique (lot 10): when the take lands the same line offers « Recalculer avec le RAD » and the list in the page is byte-identical until the click, which recomputes', 'K',
-      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule='RAD automatique, D1 (binding): nothing displayed — the route list, the route taken, the Auto level — changes until the pilot presses « Recalculer avec le RAD »; the line alone changes, in place, and says « Les restrictions du RAD sont maintenant sur ce poste. »')
-def k2602(c):
+def _k2602_arrive(c, other_step):
+    """Opens the take (running), computes on the Route step, goes to the Flight step if `other_step`; returns the launcher's state (the caller lets the double say its word)."""
     st = _k2600_open(c)
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]') && document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length >= 1", timeout=10000, what='the routes computed during the take')
     c.wait(5000)                                   # the second request of the compute (the other routes) has answered: the list is at rest
+    if other_step:
+        to_step(c, 0)
+    return st
+
+
+@case('K2602', 'RAD automatique (lot 10): when the take lands the line offers « Recalculer avec le RAD » under its sentence, the list is byte-identical until the click, and the floating note comes ONLY when the Route step is not on screen', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
+      rule='RAD automatique, D1 (binding) and the ergonomist (23 Dec 2026): nothing displayed — the route list, the route taken, the Auto level — changes until « Recalculer avec le RAD » is pressed; the line (ordinary ink, the sentence then the button below) says « Les restrictions du RAD sont maintenant sur ce poste. »; the result comes without a gesture: ONE floating note at the arrival only if the Route step is not on screen (if the pilot looks at it, the line is enough: never the same sentence twice)')
+def k2602(c):
+    st = _k2602_arrive(c, False)
     before = c.js(f"() => document.querySelector('{FUEL} [data-altlist]').outerHTML")
     posts = len(st['posts'])
     c.js("() => { window.__rad.now = { state: 'read' }; return true }")      # the launcher has the RAD: the next look says « read »
     c.until(f"!!document.querySelector('{FUEL} [data-radstate=landed]')", timeout=12000, what='the line says the RAD has landed (the double is looked at every 3 s)')
-    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts] [data-radstate=landed]')"), 'Les restrictions du RAD sont maintenant sur ce poste. Recalculer avec le RAD',
+    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts] [data-radstate=landed]')"), 'Les restrictions du RAD sont maintenant sur ce poste.Recalculer avec le RAD',
          'the landed line with its button', what='landed line')
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-routealts] [data-radstate=landed] button').getBoundingClientRect().top >= document.querySelector('{FUEL} [data-routealts] [data-radstate=landed]').getBoundingClientRect().top + 14"),
+         True, 'the button is BELOW the sentence (the text does not wrap around it)', what='button position')
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-routealts] [data-rnorad]').classList.contains('f-warn')"), False, 'ordinary ink: the line is a state, not an alert', what='ink')
+    c.eq(c.js("() => window.__radnotes"), [], 'the Route step is on screen: NO note, the line is enough', what='notes')
     c.eq(c.js(f"() => document.querySelector('{FUEL} [data-altlist]').outerHTML"), before, 'the list of the page is byte-identical (nothing displayed changed)', what='list')
     c.eq(len(st['posts']), posts, 'no compute started by itself', what='posts')
-    _k2600_shot(c, f'{FUEL} [data-routealts] [data-radstate=landed]', f'K2602_landed_{c.width}_fr.png')
+    _k2600_shot(c, f'{FUEL} [data-routealts] [data-radstate=landed]', f'K2602_landed_{c.width}_fr_v2.png')
     c.tap(f'{FUEL} [data-radredo]')
     c.wait(2500)
     c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'the click recomputes (the launcher got a new compute)')
+    # the other side: another step on screen when the result arrives: ONE note, and the line when the pilot comes back to the Route step
+    _k2602_arrive(c, True)
+    c.ok(not c.shown(f'{FUEL} [data-routealts]'), 'Route shown', 'the Route step is NOT on screen (the Flight step is)')
+    c.js("() => { window.__rad.now = { state: 'read' }; return true }")
+    c.until("window.__radnotes.length > 0", timeout=12000, what='the note at the arrival')
+    c.eq(c.js("() => window.__radnotes"), [['ok', 'Les restrictions du RAD sont maintenant sur ce poste.']], 'ONE floating note, with the sentence', what='notes')
+    _k2600_shot(c, None, f'K2602_note_{c.width}_fr_v2.png')
+    c.wait(1500)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-radstate=landed]')", timeout=5000, what='the line is there when the pilot comes back')
+    c.eq(len(c.js("() => window.__radnotes")), 1, 'still one note (never two)', what='notes')
 
 
-@case('K2603', 'RAD automatique (lot 10): a refused take and an unreadable file say their words with the Data link, open below the Complet level; an unknown code says the general phrase, never the raw text', 'K',
+@case('K2603', 'RAD automatique (lot 10): a refused take, an unreadable file, a closed cause (no network) and a last-resort failure say their words with the Data link, OFF below Complet (levels 1 and 2) with its cause and a link to the level setting, open at Complet; a code AeroDB has not named says nothing', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule='RAD automatique, D6: « RAD : le site d\'Eurocontrol a refusé la demande (code 403). Pas de nouvelle demande avant le prochain cycle. » and « RAD : le fichier reçu n\'a pas pu être lu. Il est gardé sur ce poste. », each with the existing link to the RAD line of Data, which is no longer greyed below Complet when it is the only way out of a refusal; a reason without its own phrase says the general one')
+      rule='RAD automatique, D6 and the ergonomist (23 Dec 2026): « RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle. » (no HTTP code on screen), « RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle. », the common words of the faults for a closed cause, « RAD : le téléchargement automatique n’a pas abouti. » as the last resort, each with « Importer le RAD dans Données » made by the SAME function as the ordinary noRad line (off below Complet, its cause « Au niveau Complet (Réglages) », « Réglages » opening the card of the level); ordinary ink; the note only when the Route step is not on screen; a state or a reason AeroDB has not named (not-needed, out-of-range, refused without a status, an unknown code) says nothing')
 def k2603(c):
     link = '?app=maintenance#data?source=eurocontrol_rad'
+    imp = 'Importer le RAD dans Données'
+    words = {'refused': 'RAD\u202f: le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle.',
+             'unread': 'RAD\u202f: le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle.',
+             'fault': 'Le téléchargement automatique du RAD\u202f: pas de réseau.',
+             'general': 'RAD\u202f: le téléchargement automatique n’a pas abouti.'}
     got = {}
     for name, ans in (('refused', {'state': 'refused', 'reason': 'http', 'status': 403}), ('unread', {'state': 'failed', 'reason': 'format'}),
-                      ('general', {'state': 'failed', 'reason': 'Ne pas montrer ce texte <b>brut</b>'})):
-        _k2600_open(c, answer=ans)                 # the device level is 2 (Everyday): below Complet
+                      ('fault', {'state': 'failed', 'reason': 'network'}), ('general', {'state': 'failed', 'reason': 'too-slow'})):
+        _k2602_arrive(c, False)                    # the take runs, the pilot looks at the Route step ...
+        c.js(f"() => {{ window.__rad.now = {json.dumps(ans)}; return true }}")      # ... and the launcher says its word
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-radstate={name}]')", timeout=12000, what=f'the {name} line')
+        c.wait(500)
+        got[name] = c.js("(s => { const e = document.querySelector(s); const a = e.querySelector('a[data-radlink]'); return [e.textContent.replace(/[\\s\\u00a0]+/g, ' ').trim(), a ? a.getAttribute('href') : '', !!e.querySelector('[data-locked]'), e.closest('p').classList.contains('f-warn'), window.__radnotes] })", f'{FUEL} [data-routealts] [data-radstate]')
+        _k2600_shot(c, f'{FUEL} [data-routealts] [data-radstate]', f'K2603_{name}_{c.width}_fr_v2.png')
+    for name, text in words.items():              # level 2: Data is closed, the link stays drawn, OFF, with its cause written once (as the ordinary noRad line); the Route step is on screen: no note
+        c.eq(got[name], [f"{text.replace(chr(0x202f), ' ')} {imp} — Au niveau Complet (Réglages)", '', True, False, []],
+             f'{name}: the words (no HTTP code on screen), the link « {imp} » OFF at level 2 with its cause, ordinary ink, no note (the Route step is on screen)', what=str(got[name]))
+    # the Flight step on screen when the refusal arrives: ONE note with the sentence, and the line on the Route step
+    _k2602_arrive(c, True)
+    c.js("() => { window.__rad.now = { state: 'refused', reason: 'http', status: 403 }; return true }")
+    c.until("window.__radnotes.length > 0", timeout=12000, what='the note of the failure')
+    c.eq(c.js("() => window.__radnotes"), [['warn', words['refused']]], 'ONE note, the sentence of the cause', what='notes')
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-radstate=refused]')", timeout=5000, what='the line stays on the Route step')
+    # level 3 (Complet): the same link, open
+    _k2600_open(c, level=3)
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-radstate]')", timeout=10000, what='the take line at level 3')
+    c.js("() => { window.__rad.now = { state: 'refused', reason: 'http', status: 403 }; return true }")
+    c.until(f"!!document.querySelector('{FUEL} [data-radstate=refused]')", timeout=12000, what='the refused line at level 3')
+    c.eq(c.js(f"() => [(document.querySelector('{FUEL} [data-radstate] a[data-radlink]') || document.body).getAttribute('href'), !!document.querySelector('{FUEL} [data-radstate] [data-locked]')]"), [link, False], 'at level 3 the link is open', what='level 3')
+    # levels 1 (Découverte, the default of a new workstation) and 2: the same OFF link, and « (Réglages) » opens the card with the level setting, not the top of the page
+    for lv in (1, 2):
+        _k2600_open(c, level=lv)
         c.tap(f'{FUEL} [data-do="rcompute"]')
-        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-radstate]')", timeout=10000, what=f'the {name} line')
-        got[name] = c.js("(s => { const e = document.querySelector(s); const a = e.querySelector('a[data-radlink]'); return [e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(), a ? a.getAttribute('href') : '', !!e.querySelector('[data-locked]')] })", f'{FUEL} [data-routealts] [data-radstate]')
-        _k2600_shot(c, f'{FUEL} [data-routealts] [data-radstate]', f'K2603_{name}_{c.width}_fr.png')
-    c.eq(got['refused'], ['RAD : le site d’Eurocontrol a refusé la demande (code 403). Pas de nouvelle demande avant le prochain cycle. Importez-le dans Données', link, False],
-         'refused: the words with the code, the link open at level 2', what=str(got['refused']))
-    c.eq(got['unread'], ['RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste. Importez-le dans Données', link, False], 'unreadable: the words, the link open', what=str(got['unread']))
-    c.eq(got['general'], ['RAD : la prise automatique n’a pas abouti. Importez-le dans Données', link, False], 'an unknown reason: the general phrase, the raw text never shown', what=str(got['general']))
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-radstate]')", timeout=10000, what=f'the take line at level {lv}')
+        c.js("() => { window.__rad.now = { state: 'refused', reason: 'http', status: 403 }; return true }")
+        c.until(f"!!document.querySelector('{FUEL} [data-radstate=refused]')", timeout=12000, what=f'the refused line at level {lv}')
+        c.eq(c.js(f"() => [!!document.querySelector('{FUEL} [data-radstate] [data-locked]'), !!document.querySelector('{FUEL} [data-radstate] a[data-radlink]'), (document.querySelector('{FUEL} [data-radstate] a[data-lvllink]') || document.body).getAttribute('href')]"),
+             [True, False, '#settings?card=display'], f'level {lv}: the link is OFF and « Réglages » leads to the level setting', what=f'level {lv}')
+    c.tap(f'{FUEL} [data-radstate] a[data-lvllink]')
+    c.until("location.hash.startsWith('#settings')", timeout=8000, what='the settings open')
+    c.until("!!document.querySelector('[data-card=display] input[data-level]')", timeout=8000, what='the card with the level block is there')
+    # what AeroDB has not named says nothing: no line of the take, no raw text, no note; and the safety net asks again, with the SAME five keys, when the launcher judged nothing was needed
+    for ans in ({'state': 'failed', 'reason': 'Ne pas montrer ce texte <b>brut</b>'}, {'state': 'not-needed'}, {'state': 'refused', 'reason': 'network'}, {'state': 'out-of-range'}):
+        _k2600_open(c, answer=ans)
+        c.tap(f'{FUEL} [data-do="rcompute"]')
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the ordinary line')
+        c.wait(1500)
+        c.eq(c.js(f"() => [document.querySelectorAll('{FUEL} [data-radstate]').length, window.__radnotes.length, document.body.innerHTML.includes('brut')]"), [0, 0, False], f'{ans}: nothing said, no raw text', what=str(ans))
+        asks = c.js("() => window.__rad.asks")
+        c.eq(asks, [{'dep': 'LFXC', 'arr': 'LFXD', 'fl': 200, 'rules': '', 'date': '2026-12-24'}] * (2 if ans['state'] in ('not-needed', 'out-of-range') else 1), 'the safety net asks again with the SAME facts (five keys) when nothing was needed; otherwise once', what=str(asks))

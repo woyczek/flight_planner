@@ -6,11 +6,19 @@
 // fois par vol), marquée noRad. L'état rendu — { state, reason, status }, listes fermées du cadrage § 3 n° 9 — est relu (radState, si AeroDB l'a)
 // tant que la prise court ; la ligne que l'écran en tire est dans route_refused.js (UN seul endroit : celle de noRad). D1 : rien de ce qui est affiché
 // (la liste, la route prise, le niveau Auto) ne change ; seule la ligne change, sur place, et le geste « Recalculer avec le RAD » refait le calcul.
-// Ce fichier ne dépend de rien (route_refused.js l'importe).
+// Forme prévue par AeroDB le 23/12, pas encore codée de son côté : radEnsure({ dep, arr, fl, rules, date }) et radState() rendent { state, reason, status }.
+// Ce fichier ne dépend que des codes de fault_text.js (route_refused.js l'importe).
+
+import {
+  FAULT_CODES
+} from '../../frame/lib/fault_text.js'; // les codes fermés des fautes du lanceur
 
 /** Les états et les raisons que le lanceur peut dire (listes fermées) : un autre mot n'est pas dit. */
 const STATES = ['held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range'],
-  UNREAD = ['format', 'archive', 'no-book', 'cycle', 'shape', 'child'], // le fichier est là, il ne se lit pas
+  UNREAD = ['format', 'archive', 'shape', 'too-large'], // le fichier est là, il ne se lit pas
+  LATER = ['network', 'too-slow', 'child', 'write', 'no-book',
+    'cycle'
+  ], // les autres causes d'un échec dites : une faute fermée du lanceur, sinon « n'a pas abouti »
   FL_MIN = 195, // le seuil du RAD (centaines de pieds)
   POLL_MS = 3000,
   POLL_MAX = 400; // un quart d'heure, puis on s'arrête
@@ -18,7 +26,7 @@ const STATES = ['held', 'read', 'unchanged', 'queued', 'running', 'refused', 'fa
 let painter = null, // la fonction qui récrit la ligne sur place (route_refused.js)
   cur = null; // l'écran (S de module.js) qui a demandé le dernier
 
-/** Pose la fonction qui redessine la ligne quand l'état change (route_refused.js, à son chargement). */
+/** Pose la fonction qui redessine la ligne quand l'état change (route_refused.js, à son chargement) ; elle reçoit l'écran et ce que dit view(). */
 export const onChange = fn => {
   painter = fn;
 };
@@ -45,6 +53,7 @@ export function factsOf(flight, fl) {
 const readState = r => STATES.includes(r?.state) ? {
   state: r.state,
   reason: typeof r.reason === 'string' ? r.reason : '',
+  code: FAULT_CODES.includes(r.code) ? r.code : '', // le code d'une faute fermée du lanceur (frame/lib/fault_text.js), s'il en porte un
   status: Number.isInteger(+r.status) && +r.status > 0 ? +r.status : 0
 } : null;
 
@@ -58,14 +67,15 @@ function apply(s, r, facts) {
   const before = n.rad?.state;
   if (running(before) || running(got.state)) n.wasRunning = true;
   n.rad = got;
-  if (before !== got.state) painter?.(s);
+  if (before !== got.state) painter?.(s, view());
   if (!running(got.state)) return;
   const A = s.ctx.aerodb;
+  if (typeof A.radState !== 'function') return; // faute de radState on ne rappelle pas radEnsure en boucle
   let k = 0;
   const poll = () => {
     n.timer = 0;
     if (s !== cur || n.rad !== got || ++k > POLL_MAX) return;
-    Promise.resolve().then(() => typeof A.radState === 'function' ? A.radState() : A.radEnsure(facts)).then(x => {
+    Promise.resolve().then(() => A.radState()).then(x => {
       const g = readState(x);
       if (g && n.rad === got) apply(s, g, facts);
       else if (n.rad === got) n.timer = setTimeout(poll, POLL_MS);
@@ -98,7 +108,14 @@ export function need(s, fl) {
   }
   n.fl = fl;
   if (!f) return;
-  const key = JSON.stringify(f);
+  const key = JSON.stringify(f),
+    leg = `${f.dep}>${f.arr}`;
+  if (n.leg !==
+    leg
+  ) { // les notes flottantes (route_refused.js) : une seule fois par sorte et par trajet, même si le niveau (les faits) change en route
+    n.leg = leg;
+    n.said = {};
+  }
   if (n.key === key) return;
   Object.assign(n, {
     key,
@@ -118,13 +135,14 @@ export function safety() {
     f = n && factsOf(s.flight, n.fl);
   if (!f || n.net || n.rad && !['not-needed', 'out-of-range'].includes(n.rad.state)) return;
   n.net = true;
-  post(s, {
-    ...f,
-    noRad: true
-  });
+  post(s, f); // les mêmes faits : le lanceur juge
 }
 
-/** Ce que la ligne dit : { kind: 'running' | 'landed' | 'refused' | 'unread' | 'general', status } ; null : la ligne ordinaire de noRad. */
+/** Ce que la ligne dit : { kind: 'running' | 'landed' | 'refused' | 'unread' | 'fault' | 'general', code } ; null : la ligne ordinaire de noRad.
+ *  - refused : le site d'Eurocontrol a refusé (le code HTTP ne s'affiche pas).
+ *  - unread : le fichier est là, il ne se lit pas.
+ *  - fault : une cause fermée du lanceur, dite par la fonction commune des fautes (code : denied, missing, network, invalid, failed).
+ *  - general : le dernier recours, une cause sans mots propres. */
 export function view() {
   const n = cur?.radNeed,
     r = n?.rad;
@@ -135,15 +153,21 @@ export function view() {
   if (['read', 'unchanged', 'held'].includes(r.state)) return n.wasRunning && !n.redone ? {
     kind: 'landed'
   } : null;
-  if (r.state === 'refused' && r.reason === 'http' && r.status) return {
-    kind: 'refused',
-    status: r.status
+  if (r.state === 'refused') return r.reason === 'http' && r.status ? {
+    kind: 'refused'
+  } : null; // le code HTTP ne s'affiche pas, mais il faut qu'il y soit
+  if (r.state !== 'failed') return null;
+  if (UNREAD.includes(r.reason)) return {
+    kind: 'unread'
   };
-  if (r.state === 'refused' || r.state === 'failed') return {
-    kind: r.state === 'failed' && UNREAD.includes(r.reason) ? 'unread' : 'general',
-    status: 0
+  if (!LATER.includes(r.reason)) return null; // un code qu'AeroDB n'a pas nommé : pas de texte autour
+  const code = r.code || (r.reason === 'network' ? 'network' : ''); // une faute fermée du lanceur : sa phrase commune
+  return code ? {
+    kind: 'fault',
+    code
+  } : {
+    kind: 'general'
   };
-  return null;
 }
 
 export const screen = () => cur;

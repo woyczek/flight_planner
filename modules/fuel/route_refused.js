@@ -60,21 +60,27 @@ export const TX = {
     'Las restricciones del RAD están ahora en este puesto.'
   ],
   radRedo: ['Recalculer avec le RAD', 'Recompute with the RAD', 'Mit dem RAD neu berechnen', 'Recalcular con el RAD'],
-  radRefused: ['RAD : le site d’Eurocontrol a refusé la demande (code {r}). Pas de nouvelle demande avant le prochain cycle.',
-    'RAD: the EUROCONTROL site refused the request (code {r}). No new request before the next cycle.',
-    'RAD: Die Website von EUROCONTROL hat die Anfrage abgelehnt (Code {r}). Keine neue Anfrage vor dem nächsten Zyklus.',
-    'RAD: el sitio de EUROCONTROL rechazó la solicitud (código {r}). Sin nueva solicitud antes del próximo ciclo.'
+  radRefused: ['RAD : le site d’Eurocontrol a refusé la demande. Aucune autre ne sera faite avant le prochain cycle.',
+    'RAD: the EUROCONTROL site refused the request. No other will be made before the next cycle.',
+    'RAD: Die Website von EUROCONTROL hat die Anfrage abgelehnt. Vor dem nächsten Zyklus wird keine weitere gestellt.',
+    'RAD: el sitio de EUROCONTROL rechazó la solicitud. No se hará otra antes del próximo ciclo.'
   ],
-  radUnread: ['RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste.',
-    'RAD: the received file could not be read. It is kept on this workstation.',
-    'RAD: Die empfangene Datei konnte nicht gelesen werden. Sie wird auf diesem Rechner aufbewahrt.',
-    'RAD: no se pudo leer el archivo recibido. Se conserva en este puesto.'
+  radUnread: [
+    'RAD : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle.',
+    'RAD: the received file could not be read. It is kept on this workstation; no other request will be made before the next cycle.',
+    'RAD: Die empfangene Datei konnte nicht gelesen werden. Sie wird auf diesem Rechner aufbewahrt; vor dem nächsten Zyklus wird keine weitere Anfrage gestellt.',
+    'RAD: no se pudo leer el archivo recibido. Se conserva en este puesto; no se hará otra solicitud antes del próximo ciclo.'
   ],
-  radGeneral: ['RAD : la prise automatique n’a pas abouti.',
+  radGeneral: ['RAD : le téléchargement automatique n’a pas abouti.',
     'RAD: the automatic download did not complete.',
     'RAD: Der automatische Download ist nicht abgeschlossen worden.',
     'RAD: la descarga automática no se completó.'
   ],
+  // ce que l'écran faisait, pour la phrase commune des fautes du lanceur (faultWords) : « Le téléchargement automatique du RAD : pas de réseau. »
+  radAction: ['Le téléchargement automatique du RAD', 'The automatic RAD download', 'Der automatische RAD-Download',
+    'La descarga automática del RAD'
+  ],
+  radImport: ['Importer le RAD dans Données', 'Import the RAD in Data', 'RAD unter Daten importieren', 'Importar el RAD en Datos'],
   // SOG-0206 : la cause quand le travail n'a rien rendu (jamais « n'a pas répondu » sans raison), avec « Réessayer »
   // alpha 7 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords)
   action: {
@@ -130,25 +136,36 @@ export const RAD_DATA_HREF = '?app=maintenance#data?source=eurocontrol_rad';
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /** Le niveau où Données s'ouvre (Maintenance › Données) : en dessous, le lien de la ligne noRad est éteint avec sa raison. */
 const DATA_LEVEL = 3;
-/** Les mots de la prise du RAD (rad_need.js view) : en cours, arrivé (le bouton « Recalculer avec le RAD » : le geste « Calculer », rien d'affiché ne change avant),
- *  refusé ou illisible (le lien de la ligne du RAD dans Données, TOUJOURS ouvert : c'est la seule sortie d'une cause qui n'en a pas d'autre, D6). link : les
- *  mots du lien de la ligne noRad. */
-function radSpan(v, tt, link) {
-  const [wording, extra] = v.kind === 'running' ? [TX.radRun, ''] : v.kind === 'landed' ? [TX.radLanded, ` <button type="button" data-do="rcompute" data-radredo>${escHtml(tt(TX.radRedo))}</button>`] : [v.kind === 'refused' ?
-    TX.radRefused : v.kind === 'unread' ? TX.radUnread : TX.radGeneral,
-    ` <a href="${RAD_DATA_HREF}" data-radlink>${escHtml(link)}</a>`
-  ];
-  return `<span data-noradtext data-radstate="${v.kind}">${escHtml(tt(wording, {
-    r: v.status
-  }))}${extra}</span>`;
+/** Les mots de la prise du RAD (rad_need.js view), en ENCRE ORDINAIRE (ce sont des états, pas des alertes) : en cours ; arrivé (la phrase, puis dessous le bouton
+ *  « Recalculer avec le RAD » : le geste « Calculer », rien d'affiché ne change avant) ; refusé, illisible, cause fermée du lanceur (la phrase commune des fautes) ou
+ *  dernier recours (le lien « Importer le RAD dans Données », TOUJOURS ouvert : c'est la seule sortie, D6). */
+const radWords = (v, tt) => v.kind === 'running' ? tt(TX.radRun) : v.kind === 'landed' ? tt(TX.radLanded) : v.kind === 'refused' ? tt(TX
+    .radRefused) : v.kind === 'unread' ? tt(TX.radUnread) :
+  v.kind === 'fault' ? tt(faultWords(v.code, TX.radAction)) : tt(TX.radGeneral);
+
+function radSpan(v, tt, level) {
+  const extra = v.kind === 'landed' ? `<br><button type="button" data-do="rcompute" data-radredo>${escHtml(tt(TX.radRedo))}</button>` : v.kind === 'running' ? '' :
+    ` ${dataLink(tt(TX.radImport), level, tt)}`; // sous le niveau Complet Données est fermé : le lien reste, ÉTEINT, avec sa raison (la même fonction que la ligne noRad ordinaire)
+  return `<span data-noradtext data-radstate="${v.kind}">${escHtml(radWords(v, tt))}${extra}</span>`;
 }
-// la ligne change sur place quand l'état de la prise change : seuls les éléments noRad sont récrits (la liste, la route prise, le niveau Auto ne bougent pas)
-RAD.onChange(s => {
+// la ligne change sur place quand l'état de la prise change (la liste, la route prise, le niveau Auto ne bougent pas) ; le résultat arrive SANS geste, parfois à une
+// autre étape : UNE note flottante du cadre, une seule fois, à l'arrivée (« maintenant sur ce poste ») et UNE à l'échec (la phrase de la cause) ; la ligne de l'étape
+// Route reste, avec sa sortie, en encre ordinaire (jamais la note ET une ligne colorée)
+RAD.onChange((s, v) => {
   const t = (row, vals) => s.ctx.t(row, vals);
   for (const el of s.body?.querySelectorAll('[data-noradtext]') || []) {
     const tpl = document.createElement('template');
     tpl.innerHTML = noRadSpan(t, s.ctx.level);
+    const host = el.closest('p[data-rnorad]');
     el.replaceWith(tpl.content.firstElementChild);
+    if (host) host.classList.toggle('f-warn', !v);
+  }
+  const n = s.radNeed,
+    route = s.body?.querySelector('[data-routealts]')?.closest('section.fu-step'); // l'étape Route
+  // UNE seule fonction décide de la note : elle ne paraît que si l'étape Route n'est PAS à l'écran (si le pilote la regarde, la ligne suffit : jamais la même phrase deux fois)
+  if (v && v.kind !== 'running' && n?.said && !n.said[v.kind] && !route?.getClientRects().length) {
+    n.said[v.kind] = true;
+    s.ctx.notify(radWords(v, t), v.kind === 'landed' ? 'ok' : 'warn');
   }
 });
 /** SOG-0954 : la phrase noRad, son lien posé sur les mots entre crochets (HTML sûr : chaque morceau échappé). `level` : le niveau de
@@ -157,14 +174,20 @@ RAD.onChange(s => {
 export function noRadSpan(tt, level = DATA_LEVEL) {
   const [a = '', link = '', b = ''] = tt(TX.noRad).split(/[[\]]/),
     v = RAD.view(); // la prise du RAD en cours, arrivée, refusée : ses mots, à la place de la phrase noRad (une seule ligne, ici)
-  if (v) return radSpan(v, tt, tt(TX.noRad).split(/[[\]]/)[1]);
+  if (v) return radSpan(v, tt, level);
   RAD.safety(); // le filet : une réponse sans RAD d'un vol que la prise n'a pas pris la demande aussi
-  if ((Number(level) || 1) >= DATA_LEVEL) return `<span data-noradtext>${escHtml(a)}<a href="${RAD_DATA_HREF}" data-radlink>${escHtml(link)}</a>${escHtml(b)}</span>`;
-  return `<span data-noradtext>${escHtml(a)}<span class="f-muted" data-radlink data-locked="level" aria-disabled="true">${escHtml(link)}</span>${escHtml(b)} ` +
-    `<span class="f-muted" data-lockwhy>— ${escHtml(levelReason(DATA_LEVEL, tt))}</span></span>`;
+  return `<span data-noradtext>${escHtml(a)}${dataLink(link, level, tt, b)}</span>`;
+}
+/** Où le niveau se règle : la carte « Affichage » des Réglages, qui porte le bloc « Niveau » (frame/settings/cards.js, data-card="display"). */
+const LEVEL_HREF = '#settings?card=display';
+/** Le lien vers la ligne du RAD dans Données (SOG-0125) : ouvert au niveau Complet et au-dessus ; en dessous, Données est fermé : les mots du lien restent, éteints, et la
+ *  raison est écrite une fois (« Au niveau Complet (Réglages) »). after : ce qui suit le lien dans sa phrase, avant la raison. UNE fonction pour la ligne noRad et celles de la prise. */
+function dataLink(label, level, tt, after = '') {
+  if ((Number(level) || 1) >= DATA_LEVEL) return `<a href="${RAD_DATA_HREF}" data-radlink>${escHtml(label)}</a>${escHtml(after)}`;
+  return `<span class="f-muted" data-radlink data-locked="level" aria-disabled="true">${escHtml(label)}</span>${escHtml(after)} <span class="f-muted" data-lockwhy>— ${escHtml(levelReason(DATA_LEVEL, tt)).replace(/\(([^()]*)\)$/, `(<a href="${LEVEL_HREF}" data-lvllink>$1</a>)`)}</span>`; // « (Réglages) » ouvre le réglage du niveau, pas le haut de la page
 }
 /** SOG-0954 : la ligne d'une réponse calculée sans RAD (n.noRad, route_engine.js normalize), au-dessus du résultat ; « » sinon. */
-export const noRadHtml = (n, tt, level) => n?.noRad === true ? `<p class="f-warn" data-rnorad>${noRadSpan(tt, level)}</p>` : '';
+export const noRadHtml = (n, tt, level) => n?.noRad === true ? `<p${RAD.view() ? '' : ' class="f-warn"'} data-rnorad>${noRadSpan(tt, level)}</p>` : '';
 
 /** SOG-0658 : un refus parce que le poste est occupé — LA demande de l'écran mise en attente par le cadre (ctx.launcher.busy.later :
  *  « En attente : {libellé} » avec « Annuler », relancée seule quand le poste est libre, encore en attente si elle est refusée de nouveau),
