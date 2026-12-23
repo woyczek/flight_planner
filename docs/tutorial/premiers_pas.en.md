@@ -153,4 +153,4 @@ In Help (“?” button), under “Start with…”:
 To use the suite on a phone connected to your computer, read “Tablet or phone on the local network” in
 [the installation guide](../INSTALL.md): this is not yet in Pilot’s Settings.
 
-*Pilot is published by ASR — “Aviate, Source, Release”.*
+*Pilot is published by ASR — Aeronautics Software Resources, a French non-profit association (“Aviate, Source, Release”).*

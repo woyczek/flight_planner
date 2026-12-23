@@ -1,4 +1,4 @@
-"""Site de présentation de Pilote (éditeur : ASR), construit pour GitHub Pages sous /site/ du site de la suite.
+"""Site de présentation de Pilote (éditeur : ASR — Aeronautics Software Resources), construit pour GitHub Pages sous /site/ du site de la suite.
 
     python docs/site/build.py _site/site                 # construit le site dans ce dossier, puis le contrôle
     python docs/site/build.py _site/site --root _site    # écrit EN PLUS la page de la racine du site publié (voir plus bas)
@@ -58,7 +58,7 @@ SWITCH = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pilote — ASR</title>
-<meta name="author" content="ASR">
+<meta name="author" content="ASR — Aeronautics Software Resources">
 <script>
 // Aiguillage (docs/site/build.py). Rien ne quitte le navigateur : la mémoire « présentation déjà vue » est dans localStorage.
 (function () {
@@ -81,7 +81,7 @@ SWITCH = """<!DOCTYPE html>
 <body>
 <main>
 <h1>Pilote</h1>
-<p><small>ASR — <span lang="en">Aviate, Source, Release</span></small></p>
+<p><small>ASR — <span lang="en">Aeronautics Software Resources · Aviate, Source, Release</span></small></p>
 <p>@links@</p>
 </main>
 </body>

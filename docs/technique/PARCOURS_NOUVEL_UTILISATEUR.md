@@ -1,6 +1,6 @@
 # Parcours du nouvel utilisateur — état, cible, changements à faire
 
-*ASR — « Aviate, Source, Release », éditeur et propriétaire de la suite.*
+*Édité par ASR — Aeronautics Software Resources, association loi 1901 (« Aviate, Source, Release »).*
 
 *Note de cadrage du 23 décembre 2026, branche `parcours-nouvel-utilisateur` (depuis `origin/v3`, 8e5d2fdbc6). Écrite en
 français pour être tranchée vite ; à traduire si elle reste (ligne dans `docs/debt.txt`). Aucun fichier de l’appli n’est
@@ -120,10 +120,11 @@ en-têtes et les rôles ; le Relais tranche.
 
 ## 5. Décisions qui te reviennent
 
-- **D1 — le nom.** Tranché en partie le 23/12 : l’éditeur est **ASR**, devise « Aviate, Source, Release » (posé sur le
-  site). Reste à trancher : l’appli s’appelle-t-elle **Pilote** partout où un débutant lit, et « X-Plane Web Suite »
-  et « SO Group Virtual » quittent-ils les textes du produit (README, LICENSE, nom de l’archive) ? Je le recommande :
-  SO Group Virtual est une compagnie qui utilise la suite, pas son nom.
+- **D1 — le nom.** Tranché le 23/12 pour l’éditeur : **ASR — Aeronautics Software Resources**, association loi 1901 ;
+  « Aviate, Source, Release » est sa devise, à côté du nom, jamais à sa place. ASR est éditeur, pas propriétaire : les
+  auteurs et les contributeurs gardent leurs droits, le projet est en copyleft. Le projet s’appelle « X-Plane Web Suite
+  (SOG Virtual) » ; « DEFA Virtual » ne nomme plus que la compagnie réelle et son site. Reste à trancher : l’appli
+  s’appelle-t-elle **Pilote** partout où un débutant lit ?
 - **D2 — le téléphone seul.** Soit il ne montre que ce qui est livré (aérodromes, fiches d’exemple, devis en ligne
   droite, compte rendu, carnet) et dit clairement « reliez votre ordinateur pour le reste » ; soit on lui donne les
   données d’un pays. Je recommande le premier : le second demande de redistribuer des données de tiers, ce que nous
@@ -165,12 +166,10 @@ en-têtes et les rôles ; le Relais tranche.
   espagnol : pas écrits, inscrits au registre de dette. L’appli s’appelle « Pilot » en anglais et « Pilote » en
   français : les deux pages suivent l’écran. Trois mots français vus sur l’écran anglais, à leurs propriétaires :
   « Base · Update (fr) » (bandeau de la base), « → Vol » (aide), « Plafond : FL121 » (profil de la Carte). Le site s’aiguille sur la langue du navigateur parmi celles qui existent, l’anglais par défaut.
-- **ASR.** « ASR — Aviate, Source, Release » est posé sur le site, les README (racine, `docs/`, `docs/en|de|es/`),
-  `LICENSE.md`, le tutoriel et cette note. Non fait, et pourquoi : `LICENSES/*.txt` sont les textes des licences de
-  tiers, à ne pas modifier ; les manuels et l’aide de la suite sont générés depuis des chapitres d’autres sessions
-  (une ligne de signature dans `frame/help/build_help.py` et dans le gabarit `docs/tutorial/build_html.py` les signe
-  tous d’un coup : lot pour Aide) ; la ligne de droit d’auteur de `LICENSE.md` garde ton nom à côté d’ASR, parce
-  qu’un titulaire de droits est une personne ou une personne morale : à toi de dire si ASR en est une.
+- **ASR.** Le nom et la devise sont posés sur le site, les README (racine, `docs/`, `docs/en|de|es/`), `LICENSE.md`
+  (éditeur ; droit d’auteur aux auteurs et contributeurs ; attribution dans ses mots), les tutoriels et cette note.
+  Non fait : `LICENSES/*.txt`, textes des licences de tiers ; les manuels et l’aide, générés depuis les chapitres
+  d’autres sessions (une ligne dans `frame/help/build_help.py` et dans `docs/tutorial/build_html.py` les signe tous).
 - **Deux défauts des pages livrées**, contournés par le constructeur et laissés à leur propriétaire : B0, et les pages
   allemande et espagnole de « Mettre à jour » qui citent `installation.de.html` et `installation.es.html`, absentes.
 

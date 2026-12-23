@@ -1,6 +1,6 @@
 # Pilot — prepare, fly, debrief
 
-*Presentation leaflet for Pilot, published by ASR (“Aviate, Source, Release”). Source of the text of the page `index.en.html` in the same folder:
+*Presentation leaflet for Pilot, published by ASR — Aeronautics Software Resources (“Aviate, Source, Release”). Source of the text of the page `index.en.html` in the same folder:
 a sentence changed here is changed there too.*
 
 > **For flight simulation only.** Nothing here is for preparing or conducting a real flight.
@@ -54,7 +54,7 @@ tools as you need them. You change level whenever you want, in Settings.
 
 ## Open source
 
-Pilot is published by **ASR — Aviate, Source, Release**. The code is under the MPL 2.0 licence, the documentation and images under CC BY-SA 4.0. The project lives at
+Pilot is published by **ASR — Aeronautics Software Resources**, a French non-profit association (“Aviate, Source, Release”). The code is under the MPL 2.0 licence, the documentation and images under CC BY-SA 4.0. The project lives at
 [framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Four languages: French, English,
 German, Spanish.
 

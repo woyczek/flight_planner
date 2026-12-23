@@ -1,6 +1,6 @@
 # Pilote — préparez, volez, racontez
 
-*Plaquette de présentation de Pilote, édité par ASR (« Aviate, Source, Release »). Source du texte de la page `index.fr.html` du même dossier :
+*Plaquette de présentation de Pilote, édité par ASR — Aeronautics Software Resources (« Aviate, Source, Release »). Source du texte de la page `index.fr.html` du même dossier :
 une phrase changée ici se change aussi là-bas.*
 
 > **Pour la simulation de vol seulement.** Rien ici ne sert à préparer ou à conduire un vol réel.
@@ -54,7 +54,7 @@ outils à mesure que vous en avez besoin. Vous changez de niveau quand vous voul
 
 ## Libre
 
-Pilote est édité par **ASR — Aviate, Source, Release**. Le code est sous licence MPL 2.0, la documentation et les images sous CC BY-SA 4.0. Le projet vit sur
+Pilote est édité par **ASR — Aeronautics Software Resources**, association loi 1901 (« Aviate, Source, Release »). Le code est sous licence MPL 2.0, la documentation et les images sous CC BY-SA 4.0. Le projet vit sur
 [framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Quatre langues : français, anglais,
 allemand, espagnol.
 
