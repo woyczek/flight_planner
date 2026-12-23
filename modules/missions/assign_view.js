@@ -27,8 +27,9 @@
 //     pilote et mission, par heure) : « {TRI} est déjà affecté à {mission} à {heure}. », « … : convoyage à {f}, décollage à {t}. »,
 //     « … est en astreinte pour {mission} de {a} à {b}. » (« , après un convoyage à {f} »), « … est en convoyage pour {mission} à
 //     {heure}. », en encre ordinaire (B1 puis L4, l'ergonome, 23/12) ; une heure d'un autre jour que celui du champ dit son jour
-//     (« 09:00Z le 22/12 ») ; sous Convoyeur, le jour est celui DU CONVOYAGE (la veille possible) ; « Affecter » écrit au premier
-//     geste, sa note offre « Annuler » ;
+//     (« 09:00Z le 22/12 ») ; sous Convoyeur, le jour est celui DU CONVOYAGE (la veille possible) ; puis ce qu'il a DÉCLARÉ et qui
+//     recouvre l'heure (L4b point 3 : « JKL a déclaré : Congés, journée. ») — l'affectation reste possible ; lignes et mots :
+//     pilot_state.js pilotStateOn, la même fonction que la Semaine ; « Affecter » écrit au premier geste, sa note offre « Annuler » ;
 //   · SOG-0826 L4 (l'ergonome, 23/12 : l'effet d'un geste se voit là où est le doigt) : la case « Astreinte » juste AU-DESSUS du
 //     décollage, qui devient « Prêt à (UTC) » ; « Préavis (minutes) » et « Fin de l'astreinte (UTC) » juste SOUS lui, « le lendemain »
 //     dit à côté d'une fin plus tôt que « prêt ». Après l'Aéronef, la case « Convoyage avant la mission » : son départ (LE champ de
@@ -57,6 +58,7 @@ import {
 import {
   occupationsOf
 } from './assigned.js'; // L4 : ce qui occupe un pilote, une seule fonction (la Semaine de Coordination la lit aussi)
+import * as PS from './pilot_state.js'; // L4b : l'état d'un pilote (occupé, déclaré), la règle et ses mots, partagés avec la Semaine
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
 export const TX = {
@@ -85,29 +87,6 @@ export const TX = {
     '{r} ist bereits für {m} um {t} vorgesehen.',
     '{r} ya está previsto en {m} a las {t}.'
   ],
-  taken: ['{p} est déjà affecté à {m} à {t}.', '{p} is already assigned to {m} at {t}.', '{p} ist bereits {m} um {t} zugewiesen.',
-    '{p} ya está asignado a {m} a las {t}.'
-  ],
-  // SOG-0826 L4 : la ligne d'état d'une astreinte ({a}, {b} : « 19:00Z ») et d'un convoyage
-  takenStandby: ['{p} est en astreinte pour {m} de {a} à {b}.', '{p} is on standby for {m} from {a} to {b}.',
-    '{p} ist für {m} von {a} bis {b} in Bereitschaft.', '{p} está de guardia para {m} de {a} a {b}.'
-  ],
-  takenFerry: ['{p} est en convoyage pour {m} à {t}.', '{p} is ferrying for {m} at {t}.', '{p} ist um {t} auf Überführung für {m}.',
-    '{p} está en traslado para {m} a las {t}.'
-  ],
-  // L4 (l'ergonome, 23/12) : UNE ligne pour le pilote qui convoie lui-même avant sa mission ({f} : le convoyage)
-  takenSelfFerry: ['{p} est déjà affecté à {m} : convoyage à {f}, décollage à {t}.',
-    '{p} is already assigned to {m}: ferry flight at {f}, take-off at {t}.',
-    '{p} ist bereits {m} zugewiesen: Überführung um {f}, Start um {t}.',
-    '{p} ya está asignado a {m}: traslado a las {f}, despegue a las {t}.'
-  ],
-  takenStandbyFerry: ['{p} est en astreinte pour {m} de {a} à {b}, après un convoyage à {f}.',
-    '{p} is on standby for {m} from {a} to {b}, after a ferry flight at {f}.',
-    '{p} ist für {m} von {a} bis {b} in Bereitschaft, nach einer Überführung um {f}.',
-    '{p} está de guardia para {m} de {a} a {b}, tras un traslado a las {f}.'
-  ],
-  // une heure d'un autre jour que celui du champ : son jour la suit ({t} : « 09:00Z »)
-  onDay: ['{t} le {dd}/{mm}', '{t} on {dd}/{mm}', '{t} am {dd}.{mm}.', '{t} el {dd}/{mm}'],
   // L4 : l'astreinte (la case juste au-dessus du décollage, qui devient l'heure où le pilote est prêt) et le convoyage d'avant
   standby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
   ready: ['Prêt à (UTC)', 'Ready at (UTC)', 'Bereit um (UTC)', 'Listo a las (UTC)'],
@@ -537,7 +516,10 @@ function ensureWeek(w, v) {
     cfg: null
   };
   loadWeek(w, week, before).then(ok => {
-    if (ok && W === w && w.open && w.box) updateFree(w);
+    if (ok && W === w && w.open && w.box) {
+      updateFree(w);
+      updateTaken(w); // ce que le pilote a déclaré, maintenant lu
+    }
   }).catch(() => {});
 }
 
@@ -627,64 +609,41 @@ function updateFree(w) {
   ensureWeek(w, v);
 }
 
-/** Les lignes d'état d'un pilote (voir l'en-tête) : une par mission qui l'occupe le jour UTC `day`, par heure ; '' sans pilote
- *  lisible, sans jour lisible ou sans occupation. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). */
-function stateHtml(w, tri, day, attr) {
-  const me = A.meOf(String(tri || '').trim().toUpperCase()),
-    list = me && Number.isFinite(day) ? occupationsOf(w.idx, {
-      from: day,
-      to: day + DAY
-    })[me] || [] : [],
-    // l'heure, et son jour quand ce n'est pas celui du champ
-    z = ms => {
-      const iso = new Date(ms).toISOString(),
-        t = fmtZ(iso);
-      return Math.floor(ms / DAY) * DAY === day ? t : w.tt(TX.onDay, {
-        t,
-        dd: iso.slice(8, 10),
-        mm: iso.slice(5, 7)
-      });
-    },
-    // UNE ligne par mission : ses intervalles portent les mêmes champs (occupationsOf), le premier les dit
-    byMission = [...new Map(list.map(o => [o.mission, o])).keys()].map(m => list.find(o => o.mission === m)),
-    say = o => {
-      const v = {
-        p: me,
-        m: o.mission
-      };
-      if (o.kind === 'ferry') return w.tt(TX.takenFerry, {
-        ...v,
-        t: z(o.ferryAt ?? o.from)
-      });
-      if (o.kind === 'standby') return w.tt(o.ferryAt !== undefined ? TX.takenStandbyFerry : TX.takenStandby, {
-        ...v,
-        a: z(o.readyAt ?? o.from),
-        b: z(o.endAt ?? o.to),
-        f: o.ferryAt !== undefined ? z(o.ferryAt) : ''
-      });
-      return w.tt(o.ferryAt !== undefined ? TX.takenSelfFerry : TX.taken, {
-        ...v,
-        t: z(o.takeoff ?? o.from),
-        f: o.ferryAt !== undefined ? z(o.ferryAt) : ''
-      });
-    };
-  return byMission.length ? `<div class="ms-astaken" ${attr}>${byMission.map(o => `<p>${esc(say(o))}</p>`).join('')}</div>` : '';
+/** Les lignes d'état d'un pilote (pilot_state.js pilotStateOn : les missions qui l'occupent le jour UTC `day`, puis ce qu'il a déclaré à
+ *  l'heure `at`) ; '' sans ligne. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). Les déclarations ne se disent qu'avec la
+ *  semaine du jour lue (w.free, ensureWeek) ; lue, updateTaken redessine. */
+function stateHtml(w, tri, day, at, attr) {
+  const wk = w.free?.weeks && w.free.week === F.weeksToRead(day)[0] ? w.free : null,
+    list = PS.pilotStateOn({
+      idx: w.idx,
+      weeks: wk?.weeks,
+      prev: wk?.prev,
+      config: wk?.cfg
+    }, tri, day, {
+      lang: w.ctx.lang?.() || 'fr',
+      at,
+      t: w.tt
+    });
+  return list.length ? `<div class="ms-astaken" ${attr}>${list.map(o => `<p data-as-state="${esc(o.kind)}">${esc(o.text)}</p>`).join('')}</div>` : '';
 }
 
-/** Le jour UTC du convoyage (son heure le jour du décollage, ou la veille) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
-function ferryDayOf(v) {
+/** L'instant du convoyage (son heure le jour du décollage, ou la veille) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
+function ferryAtOf(v) {
   const {
     at
   } = whenOf(v),
     r = Number.isFinite(at) ? A.shiftOf(new Date(at).toISOString(), v.ferryTime, -1) : null;
-  return r ? Math.floor(Date.parse(r.at) / DAY) * DAY : NaN;
+  return r ? Date.parse(r.at) : NaN;
 }
 
 /** La ligne d'état sous le champ Pilote. */
-const takenHtml = (w, v) => stateHtml(w, v.pilot, whenOf(v).day, 'data-as-taken');
+const takenHtml = (w, v) => stateHtml(w, v.pilot, whenOf(v).day, whenOf(v).at, 'data-as-taken');
 
 /** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
-const ferryTakenHtml = (w, v) => stateHtml(w, v.ferryPilot, ferryDayOf(v), 'data-as-ftaken');
+const ferryTakenHtml = (w, v) => {
+  const f = ferryAtOf(v);
+  return stateHtml(w, v.ferryPilot, Math.floor(f / DAY) * DAY, f, 'data-as-ftaken');
+};
 
 /** La ligne d'état sous le champ Aéronef : la même immatriculation sur une autre mission à moins de deux heures (assign.js
  *  aircraftTakenOn) ; l'heure dite en UTC, avec son jour quand ce n'est pas celui du champ. */
@@ -695,7 +654,7 @@ function aircraftTakenHtml(w, v) {
   } = whenOf(v),
     list = Number.isFinite(at) ? A.aircraftTakenOn(w.idx, v.registration, at, w.id) : [],
     reg = String(v.registration || '').trim().toUpperCase(),
-    z = iso => Math.floor(Date.parse(iso) / DAY) * DAY === day ? fmtZ(iso) : w.tt(TX.onDay, {
+    z = iso => Math.floor(Date.parse(iso) / DAY) * DAY === day ? fmtZ(iso) : w.tt(PS.WORDS.onDay, {
       t: fmtZ(iso),
       dd: iso.slice(8, 10),
       mm: iso.slice(5, 7)

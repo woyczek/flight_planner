@@ -16,7 +16,7 @@ export const meta = {
     'editor_flow_texts.js', // SOG-0620 lot 2 : le déroulé de l'atelier (Création), importé par editor_view.js
     'skeleton.js',
     'editor_skel_view.js', // SOG-0664 : le squelette de « Créer une mission » (Création) — le calcul pur et son groupe dans l'atelier
-    'assign.js', 'assign_view.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
+    'assign.js', 'assign_view.js', 'pilot_state.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
     // SOG-0826 L3 : les pilotes libres de « Affecter cette mission », la règle de Coordination (free.js importe dispos.js ; I26)
     '../cpco/free.js', '../cpco/dispos.js',
     'reader.js',

@@ -1,0 +1,219 @@
+<!doctype html>
+<!-- Banc de l'état d'un pilote (modules/missions/pilot_state.js, SOG-0826 L4b point 3) : UNE règle dit pourquoi un pilote n'est pas
+     libre, pour la fiche (« Affecter… ») et la Semaine de Coordination — les missions qui l'occupent (occupationsOf d'assigned.js), puis
+     ce qu'il a déclaré et qui recouvre l'heure (declaredOn de modules/cpco/free.js) ; les mots une seule fois ; une entrée hostile ne lève
+     pas. Trigrammes, missions et semaines inventés (la semaine 2026-W52 des cas de Coordination). Page nue ;
+     window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>pilot_state — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">pilot_state.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  // le module chargé à la main : absent (avant le lot), chaque ligne est rouge au lieu d'une page qui ne charge pas
+  let PS = null;
+  try {
+    PS = await import('../pilot_state.js?v=0');
+  } catch (e) {
+    ck('pilot_state.js se charge', false, String(e?.message || e));
+  }
+  /** pilotStateOn sans jamais lever : sa valeur, ou « THROW » / « absent ». */
+  const st = (...a) => {
+    try {
+      return PS ? PS.pilotStateOn(...a) : 'absent';
+    } catch (e) {
+      return `THROW ${e?.message || e}`;
+    }
+  };
+  const J = v => JSON.stringify(v),
+    W = '2026-W52', // lundi 21 décembre 2026
+    MON = Date.UTC(2026, 11, 21),
+    at = (h, m = 0) => MON + h * 3600e3 + m * 60e3,
+    NB = '\u202f';
+  /** Le document d'un fichier de disponibilités, tel que lu (schéma 3 de la V2) : ses plages [début, fin, catégorie]. */
+  const doc = (tri, ranges) => ({
+    schema: 3,
+    pilot: tri,
+    week: W,
+    tz: 'UTC',
+    ranges: ranges.map(([start, end, cat]) => ({
+      start,
+      end,
+      cat
+    }))
+  });
+  const weeks = {
+      DEF: doc('DEF', [
+        ['2026-12-21T19:00', '2026-12-21T23:00', 'vol_hors']
+      ]),
+      JKL: doc('JKL', [
+        ['2026-12-21T00:00', '2026-12-22T00:00', 'conges']
+      ]),
+      ABC: doc('ABC', [
+        ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+      ])
+    },
+    idx = {
+      assignments: [{
+        mission: 'X-901A',
+        pilot: 'JKL',
+        takeoff: '2026-12-21T20:00:00.000Z',
+        role: 'mission'
+      }, {
+        mission: 'X-902A',
+        pilot: 'ABC',
+        takeoff: '2026-12-22T00:30:00.000Z',
+        role: 'mission'
+      }]
+    },
+    src = {
+      idx,
+      weeks,
+      prev: {},
+      config: null
+    };
+
+  // ---- 1. les mots : une seule fois, quatre langues
+  ck('WORDS : taken, takenStandby, takenFerry, takenSelfFerry, takenStandbyFerry, declared, onDay — quatre textes chacun', PS && [
+    'taken', 'takenStandby', 'takenFerry', 'takenSelfFerry', 'takenStandbyFerry', 'declared', 'onDay'
+  ].every(k => Array.isArray(PS.WORDS[k]) && PS.WORDS[k].length === 4 && PS.WORDS[k].every(x => typeof x === 'string' && x)));
+
+  // ---- 2. déjà affecté, puis déclaré : l'ordre et la forme
+  ck('JKL lundi à 20:00Z : « déjà affecté à X-901A » PUIS « a déclaré : Congés, journée. » (la journée recouvre tout) ; espace fine en français',
+    J(st(src, ' jkl ', MON, {
+      lang: 'fr',
+      at: at(20)
+    })) === J([{
+      kind: 'taken',
+      mission: 'X-901A',
+      text: 'JKL est déjà affecté à X-901A à 20:00Z.'
+    }, {
+      kind: 'declared',
+      cat: 'conges',
+      text: `JKL a déclaré${NB}: Congés, journée.`
+    }]), st(src, ' jkl ', MON, {
+      lang: 'fr',
+      at: at(20)
+    }));
+  ck('DEF « Vol hors cie » 19–23Z : à 10:00Z rien ; à 20:00Z « DEF a déclaré : Vol hors cie, 19–23Z. » ; sans heure, la plage du jour',
+    J(st(src, 'DEF', MON, {
+      at: at(10)
+    })) === '[]' && J(st(src, 'DEF', MON, {
+      at: at(20)
+    })) === J([{
+      kind: 'declared',
+      cat: 'vol_hors',
+      text: `DEF a déclaré${NB}: Vol hors cie, 19–23Z.`
+    }]) && J(st(src, 'DEF', MON, {})) === J(st(src, 'DEF', MON, {
+      at: at(20)
+    })), st(src, 'DEF', MON, {
+      at: at(10)
+    }));
+  ck('ABC (« Pour tout », groupe dispo) à 20:00Z : rien — une plage de disponibilité ne se dit jamais', J(st(src, 'ABC', MON, {
+    at: at(20)
+  })) === '[]', st(src, 'ABC', MON, {
+    at: at(20)
+  }));
+
+  // ---- 3. la langue, la traduction de l'appelant, les semaines pas encore lues
+  const en = st(src, 'JKL', MON, {
+    lang: 'en'
+  });
+  ck('en : « JKL has declared: …, all day. » — le mot « journée » de Coordination dans la langue', Array.isArray(en) &&
+    /^JKL has declared: .+, all day\.$/
+    .test(en[en.length - 1]?.text || ''), en);
+  ck('t de l\'appelant (ctx.t du cadre) : c\'est lui qui écrit chaque phrase', J(st(src, 'JKL', MON, {
+    t: (row, v) => `T:${row[0].slice(0, 6)}:${v.p}`
+  })) === J([{
+    kind: 'taken',
+    mission: 'X-901A',
+    text: 'T:{p} es:JKL'
+  }, {
+    kind: 'declared',
+    cat: 'conges',
+    text: 'T:{p} a :JKL'
+  }]), st(src, 'JKL', MON, {
+    t: (row, v) => `T:${row[0].slice(0, 6)}:${v.p}`
+  }));
+  ck('semaines pas encore lues (weeks absent) : les missions seules', J(st({
+    idx
+  }, 'JKL', MON, {
+    at: at(20)
+  })) === J([{
+    kind: 'taken',
+    mission: 'X-901A',
+    text: 'JKL est déjà affecté à X-901A à 20:00Z.'
+  }]));
+
+  // ---- 4. l'hostile : rien ne lève, rien n'est inventé
+  ck('trigramme illisible, jour illisible, source ou semaines hostiles : [] sans lever', [
+    [src, '../x', MON, {}],
+    [src, 'JK', MON, {}],
+    [src, 42, MON, {}],
+    [src, 'JKL', NaN, {}],
+    [null, 'JKL', MON, {}],
+    ['x', 'JKL', MON, null],
+    [{
+      idx: 'x',
+      weeks: 'x'
+    }, 'JKL', MON, {
+      at: 'x'
+    }],
+    [{
+      idx: {
+        assignments: [null, 1, 'x', {
+          mission: '<b>',
+          pilot: 'JKL',
+          takeoff: 'x'
+        }]
+      },
+      weeks: {
+        JKL: {
+          ranges: 'x'
+        }
+      }
+    }, 'JKL', MON, {}]
+  ].every(a => J(st(...a)) === '[]'), [st(src, '../x', MON, {}), st(null, 'JKL', MON, {})]);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

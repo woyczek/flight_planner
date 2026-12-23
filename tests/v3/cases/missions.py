@@ -5604,6 +5604,7 @@ def n88(c):
 # SOG-0443: the screen « Affecter… ». An invented mission X-905A (type EC25, base XTST, one drawer whose words must never show), two
 # invented pilots ABC and XYZ (a record under pilot/<TRI>/ is their folder), ABC already on X-901A at 19:40Z; the device that assigns is QRS.
 AV = 'modules/missions/assign_view.js'
+PSW = 'modules/missions/pilot_state.js'  # L4b: the state words of a pilot (« déjà affecté… », « a déclaré… ») live there
 _AS_REGISTRY = """missions:
   - { id: X-905A, family: TESTTIROIR, title: Recherche cachée, folder: X_TIR/X-905A, files: [missionX-905A.yaml] }
 """
@@ -5718,7 +5719,7 @@ def n89(c):
     # SOG-0826 B1 (the ergonomist, 23/12): ABC already has X-901A today — a state line under the field Pilote, in ordinary ink, and ONE
     # « Affecter » writes (the floating « warn » and the second « Affecter » are gone)
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line under the field Pilote')
-    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), fmt('taken', p='ABC', m='X-901A', t='19:40Z'),
+    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), norm(tx(PSW, 'taken', c.lang).format(p='ABC', m='X-901A', t='19:40Z')),
          'under the field Pilote: « ABC est déjà affecté à X-901A à 19:40Z. », word for word', what='the state line')
     c.ok(c.count(f'{_AS_BOX} [role="status"]') == 0 and c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as-taken]')).color")
          == c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as=pilot]').closest('.f-field')).color"),
@@ -5860,7 +5861,7 @@ def n321(c):
     # SOG-0826 B1: a pilot who already flies that day — the state line under the field Pilote; a pilot without a mission: none
     c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'GHI')
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line of GHI')
-    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), fmt('taken', p='GHI', m='X-901A', t='09:00Z'),
+    c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), norm(tx(PSW, 'taken', c.lang).format(p='GHI', m='X-901A', t='09:00Z')),
          'GHI already on X-901A today: « GHI est déjà affecté à X-901A à 09:00Z. » under the field', what='the state line')
     # a row has two looks only, chosen (aria-pressed) or not: ABC, touched twice, the pointer still where the finger left it, is drawn
     # like STU (the ergonomist, 23/12: the screen never states two pilots)
@@ -19742,6 +19743,51 @@ def n357(c):
         c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-TEST')
         c.page.fill(f'{_AS_BOX} [data-as="time"]', '22:00')
         c.until(f"!document.querySelector('{line}')", timeout=6000, what='the line gone at 22:00 (2 h 20 after)')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N380', 'Missions › « Affecter »: what the pilot DECLARED is said on his state line — a pilot on leave typed by hand: « JKL a déclaré : Congés, '
+      'journée. »; a slot of another category only when it covers the take-off (DEF « Vol hors cie » 19–23Z: said at 20:00Z, not at 10:00Z); '
+      'ordinary ink, no note, and « Affecter » stays possible',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0826 L4b point 3 (the ergonomist, 23/12: ONE rule says a pilot is not free — pilot_state.js pilotStateOn, read by the sheet '
+           'and by the Week of Coordination; the declared slots by free.js declaredOn; the orange withdrawn: ordinary ink, like B1)')
+def n380(c):
+    import datetime
+    now = datetime.datetime.now(datetime.timezone.utc)
+    today = now.strftime('%Y-%m-%d')
+    year, num, _ = now.isocalendar()
+    week = f'{year}-W{num:02d}'
+    tomorrow = (now + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+
+    def slot(tri, a, b, cat):
+        """The availability file of an invented pilot this week: one slot today."""
+        return [f'disponibilites/{tri}/{week}.json', {'schema': 3, 'pilot': tri, 'week': week, 'tz': 'UTC',
+                                                      'ranges': [{'start': f'{today}T{a}', 'end': b if 'T' in b else f'{today}T{b}', 'cat': cat}]}, 'document']
+
+    line = f'{_AS_BOX} [data-as-taken] [data-as-state="declared"]'
+    head = lambda tri: norm(tx(PSW, 'declared', c.lang).split('{s}')[0].replace('{p}', tri))
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open(f'missions?open=X-905A&assign=JKL&at={today}T20:00:00Z', wait=False, app='company', trigram='QRS',
+               docs=[['device/level.json', {'level': 2}, 'cache'], slot('JKL', '00:00', f'{tomorrow}T00:00', 'conges'), slot('DEF', '19:00', '23:00', 'vol_hors')])
+        c.until(f"!!document.querySelector('{line}')", timeout=20000, what='the declared line of JKL')
+        txt = norm(c.text(line))
+        c.ok(txt.startswith(head('JKL')) and txt.endswith(norm(tx(PSW, 'declared', c.lang).split('{h}')[1])), txt,
+             'JKL on leave: « JKL a déclaré : … » on the state line', what='leave')
+        c.ok(c.count(f'{_AS_BOX} [data-as-taken] [data-as-state="taken"]') == 0, '', 'no mission of JKL: the declared line alone', what='alone')
+        c.ok(c.js(f"!document.querySelector('{_AS_BOX} [data-as-go]')?.disabled"), '', '« Affecter » stays possible', what='not blocking')
+        c.eq(len(c.note_log()), 0, 'no floating note (the state line says it)', what='no note')
+        c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'DEF')
+        c.until(f"(document.querySelector('{line}')?.textContent || '').includes('DEF')", timeout=6000, what='the declared line of DEF at 20:00Z')
+        c.ok('19' in c.text(line) and '23' in c.text(line), norm(c.text(line)), 'DEF « Vol hors cie » 19–23Z covers 20:00Z: said with its hours',
+             what='covers')
+        c.page.fill(f'{_AS_BOX} [data-as="time"]', '10:00')
+        c.until(f"!document.querySelector('{line}')", timeout=6000, what='no declared line at 10:00Z (19–23Z does not cover it)')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
