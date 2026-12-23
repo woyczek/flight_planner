@@ -6304,6 +6304,8 @@ class _UncTrap:
                     self.calls.append(_name)
                     if _name in ('isdir', 'isfile', 'exists', 'islink'):
                         return False      # what the real test answers for a host that does not answer
+                    if _name == 'realpath':
+                        return a[0]      # a real path that cannot be resolved comes back as it was given
                     raise OSError('simulated: the host does not answer')
                 return _real(*a, **k)
             setattr(m, name, wrap)
@@ -6442,3 +6444,30 @@ def k2567(c):
             L.LNMPERF_STATE, L.DATA, N._on = old
 
 
+
+
+@case('K2569', 'Securisation audit of launch.py (23 Dec 2026, no. 15): nosim_dirs.allowed (a folder set by hand under --no-sim) asks the form of the path BEFORE resolving it: a UNC path, a \\\\?\\ or \\\\.\\ prefix, a relative path, « .. » or a control character is not allowed and is never resolved (realpath on a UNC path opens an outgoing SMB session); a folder under the fake profile is allowed as before, one outside it is not, and outside --no-sim everything is allowed',
+      'K', static=True, tags=('launcher',),
+      rule='Securisation 23 Dec 2026: agreement of the owner of tools/nosim_dirs.py; BUGS: allowed() asks xplane_net.path_shape before realpath')
+def k2569(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('nosim_dirs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        profile, inside, outside = os.path.join(td, 'profile'), os.path.join(td, 'profile', 'Documents'), os.path.join(td, 'elsewhere')
+        os.makedirs(inside)
+        os.makedirs(outside)
+        old = (N._on, N._profile)
+        try:
+            N._on, N._profile = True, profile
+            bad = UNC_FORMS + ['Documents', os.path.join(profile, 'a', '..', 'Documents'), inside + '\x07']
+            got = {}
+            for form in bad:
+                with _UncTrap() as t:
+                    got[form] = (N.allowed(form), t.calls)
+            c.eq(got, {f: (False, []) for f in bad}, 'a path of a refused form is not allowed under --no-sim and is never resolved (no realpath on it)', what='refused')
+            c.eq((N.allowed(inside), N.allowed(profile), N.allowed(outside), N.allowed('')), (True, True, False, False), 'a folder under the fake profile is allowed as before, one outside it and the empty path are not', what='local')
+            N._on = False
+            c.eq(N.allowed(UNC_FORMS[0]), True, 'outside --no-sim nothing changes: allowed answers true without any test', what='not under --no-sim')
+        finally:
+            N._on, N._profile = old

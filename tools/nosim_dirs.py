@@ -10,6 +10,8 @@ Bibliothèque standard seulement."""
 import os
 import tempfile
 
+import xplane_net      # la forme d'un chemin (path_shape), sans aucun import local : pas de cycle
+
 _on = False
 _profile = ''
 
@@ -63,7 +65,7 @@ def allowed(path):
     """Un dossier réglé à la main (les fiches Little Navmap) : hors --no-sim oui ; sous --no-sim, seulement s'il est SOUS le faux profil (ni au-dessus, ni à côté)."""
     if not _on:
         return True
-    if not path or not _profile:
+    if not path or not _profile or xplane_net.path_shape(path):      # la forme d'abord : un chemin UNC n'est jamais résolu (realpath ouvrirait une session SMB sortante)
         return False
     p, base = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(_profile))
     return p == base or p.startswith(base + os.sep)
