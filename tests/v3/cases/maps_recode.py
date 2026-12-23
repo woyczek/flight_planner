@@ -13462,8 +13462,8 @@ def k2921(c):
 
 _PN_JS = """() => { const S = window.__mp.S, t = h => (h || '').replace(/<[^>]+>/g, ' ').replace(/[\\u202f\\u00a0]/g, ' ').replace(/[ \\t\\n]+/g, ' ').trim();
   return { src: S.prof?.planSource || null, notes: t(S.softHtml), map: S.planNames || [], cut: (document.querySelector('canvas.mp-pc')?.dataset.toc || '').split('|').filter(Boolean) } }"""
-_PN_RATES = 'Trajectoire verticale estimée : montée et descente aux taux de l’aéronef (devis pas encore calculé dans Carburant).'
-_PN_STD = 'Trajectoire verticale estimée : montée et descente aux taux standard (performances de l’aéronef non lues dans Carburant).'
+_PN_RATES = 'Trajectoire verticale estimée, aux taux de l’aéronef.'
+_PN_STD = 'Trajectoire verticale estimée, aux taux standard.'
 
 
 def _pn_flight(kind):
@@ -13576,6 +13576,44 @@ def k2926(c):
     c.ok(shown == ([10, 20, 30, 40, 50] if c.width < 500 else [10, 20, 30, 40, 50, 60]), str([shown, r]), 'the figures are under the axis; at 390 « 60 », next to « LFXD 66 NM », is silent (its tick stays), at 1280 there is room: all six')
     c.shot(f'K2926_{"expanded" if c.width < 1000 else "wide"}_{c.width}.png')
     c.check_errors()
+
+
+@case('K2935', 'The Map, sheet expanded at 390, the base missing: the two notes of the vertical path each fit on ONE line (the detail goes to the « i » legend)', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026), before the capture K2926_expanded_390: « condense »; two notes of one line (« Relief indisponible : MORA des cases traversées. », « Trajectoire verticale estimée, aux taux standard. »), the parenthesis in the legend')
+def k2935(c):
+    import json as _json, re as _re, urllib.parse as _up
+    def launcher(route):
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=_json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(_re.compile(r'/__setup/'))
+    c.context.route(_re.compile(r'/__setup/'), launcher)
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.geo && !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=20000, what='the profile and the block of the base')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+    c.wait(1200)
+    r = c.js("""() => { const S = window.__mp.S, n = e => (e.textContent || '').replace(/[\\u202f\\u00a0]/g, ' ').replace(/[ \\t\\n]+/g, ' ').trim(), b = e => e.getBoundingClientRect();
+      const ps = [...S.notesEl.querySelectorAll('p')].map(p => ({ t: n(p), h: Math.round(b(p).height), lh: parseFloat(getComputedStyle(p).lineHeight) || 16 }));
+      return { ps, notes: n(S.notesEl), strip: Math.round(b(S.stripEl).height), gap: Math.round(b(S.notesEl).top - b(S.profBox).bottom), sheet: Math.round(b(S.dataEl).height), profile: Math.round(b(S.profBox).height), notesH: Math.round(b(S.notesEl).height) } }""")
+    one = lambda t: [p for p in r['ps'] if p['t'].startswith(t)]
+    for t, want in (('Relief indisponible', 'Relief indisponible : MORA des cases traversées.'), ('Trajectoire verticale estimée', 'Trajectoire verticale estimée, aux taux standard.')):
+        ps = one(t)
+        c.ok(len(ps) == 1 and ps[0]['t'].replace('\u202f', ' ') == want, str(r), f'the note reads « {want} »')
+        c.ok(len(ps) == 1 and ps[0]['h'] <= ps[0]['lh'] * 1.5, str(r), f'« {t}… » fits on ONE line at {c.width}')
+    c.js("() => { document.querySelector('[data-legend]').click(); return true }")
+    c.wait(500)
+    lg = c.js("() => (document.querySelector('.mp-legend')?.textContent || '').replace(/[\\u202f\\u00a0]/g, ' ')")
+    c.ok('Taux standard : les performances de l’aéronef ne sont pas lues dans Carburant.' in lg, lg, 'the detail of the sentence is in the « i » legend')
+    c.js("() => { document.querySelector('[data-legend]').click(); return true }")
+    c.wait(300)
+    c.shot(f'K2935_expanded_{c.width}.png')
+    c.ok(True, str(r), 'measured only (not asserted): the height of the sheet, the stops are the Frame\'s')
+    c.check_errors()
+
 
 
 _CLEAR_BENCH = """async () => { const P = window.__pe;

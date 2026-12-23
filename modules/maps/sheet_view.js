@@ -388,6 +388,9 @@ function legendOf(view) {
   const P = MapsRender.palette(!!S.theme?.dark); // la palette de la Carte (§ 10.29 f)
   if (d.plan) rows.push([sw('line', P.plan), esc(tt(TX.lgPlan))]);
   if (d.tocTod) rows.push([sw('diamond', P.plan), esc(tt(TX.lgToc))]);
+  // le détail de la phrase « trajectoire verticale estimée » des notes (une ligne dans les notes, son détail ici)
+  const pn = window.MapsProfile?.planNote(S.prof);
+  if (d.plan && pn) rows.push([sw('diamond', P.plan), esc(tt(pn === 'rates' ? TX.lgPlanRates : TX.lgPlanStd))]);
   if (S.route?.direct) rows.push([sw('dashdot', P.plan), esc(tt(TX
     .lgDirect))]); // la route n'est que la ligne droite départ → arrivée (trait tiret-point de la carte)
   if (d.terrain) rows.push([sw('relief', P.terrain), esc(tt(TX.lgTerrain))]);

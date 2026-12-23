@@ -154,10 +154,10 @@ export const TX = {
   noZoneHere: ['hors espace choisi', 'outside the airspaces shown', 'außerhalb der gezeigten Lufträume',
     'fuera de los espacios mostrados'
   ],
-  noTerrain: ['Relief indisponible : le profil montre les MORA des cases traversées.',
-    'Terrain unavailable: the profile shows the MORA of the cells crossed.',
-    'Gelände nicht verfügbar: das Profil zeigt die MORA der überflogenen Felder.',
-    'Relieve no disponible: el perfil muestra las MORA de las celdas atravesadas.'
+  noTerrain: ['Relief indisponible : MORA des cases traversées.',
+    'Terrain unavailable: MORA of the cells crossed.',
+    'Gelände nicht verfügbar: MORA der überflogenen Felder.',
+    'Relieve no disponible: MORA de las celdas atravesadas.'
   ],
   pick: ['Carte à montrer', 'Map to show', 'Anzuzeigende Karte', 'Mapa que mostrar'],
   flight: ['Vol prévu', 'Planned flight', 'Geplanter Flug', 'Vuelo previsto'],
@@ -1724,16 +1724,27 @@ export const TX = {
     'Vertikalprofil nicht gezeichnet: keine Reiseflughöhe.', 'Trayectoria vertical no trazada: sin nivel de crucero.'
   ],
   planEstimated: [
-    'Trajectoire verticale estimée : montée et descente aux taux standard (performances de l’aéronef non lues dans Carburant).',
-    'Vertical path estimated: climb and descent at standard rates (the aircraft’s performance is not read from Fuel).',
-    'Vertikalprofil geschätzt: Steig- und Sinkflug mit Standardraten (Leistungsdaten des Flugzeugs nicht aus Carburant gelesen).',
-    'Trayectoria vertical estimada: ascenso y descenso a tasas estándar (rendimiento de la aeronave no leído en Carburant).'
+    'Trajectoire verticale estimée, aux taux standard.',
+    'Vertical path estimated, at standard rates.',
+    'Vertikalprofil geschätzt, mit Standardraten.',
+    'Trayectoria vertical estimada, a tasas estándar.'
+  ],
+  // le détail des deux phrases ci-dessus, dans la légende « i » de la coupe (une ligne par note, l'ergonome, 23 déc. 2026)
+  lgPlanStd: ['Taux standard : les performances de l’aéronef ne sont pas lues dans Carburant.',
+    'Standard rates: the aircraft’s performance is not read from Fuel.',
+    'Standardraten: die Leistungsdaten des Flugzeugs werden nicht aus Carburant gelesen.',
+    'Tasas estándar: el rendimiento de la aeronave no se lee en Carburant.'
+  ],
+  lgPlanRates: ['Taux de l’aéronef : le devis n’est pas encore calculé dans Carburant.',
+    'The aircraft’s rates: the quote is not yet calculated in Fuel.',
+    'Raten des Flugzeugs: die Berechnung in Carburant ist noch nicht erfolgt.',
+    'Tasas de la aeronave: el presupuesto aún no está calculado en Carburant.'
   ],
   planRates: [
-    'Trajectoire verticale estimée : montée et descente aux taux de l’aéronef (devis pas encore calculé dans Carburant).',
-    'Vertical path estimated: climb and descent at the aircraft’s rates (quote not yet calculated in Fuel).',
-    'Vertikalprofil geschätzt: Steig- und Sinkflug mit den Raten des Flugzeugs (Berechnung in Carburant noch nicht erfolgt).',
-    'Trayectoria vertical estimada: ascenso y descenso a las tasas de la aeronave (presupuesto aún no calculado en Carburant).'
+    'Trajectoire verticale estimée, aux taux de l’aéronef.',
+    'Vertical path estimated, at the aircraft’s rates.',
+    'Vertikalprofil geschätzt, mit den Raten des Flugzeugs.',
+    'Trayectoria vertical estimada, a las tasas de la aeronave.'
   ],
   lgDirect: ['Route en ligne droite', 'Straight-line route', 'Route in gerader Linie', 'Ruta en línea recta'],
   // AeroDB plafonne un espace de classe E sous le plancher de la classe A (capped: 'classA') : le plafond est déduit, pas publié
