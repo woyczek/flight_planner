@@ -119,7 +119,8 @@ The farm reads four files it does not own and never changes: `tools/build_pages.
 ## 3. Git LFS: a cache, and a download only when it is asked
 
 The images of the suite are Git LFS files, and LFS downloads are metered (the monthly quota was exhausted on
-23 December 2026). A whole checkout with `lfs: true` is 902 files and 141 MB; a shell carries 503 of them, 33 MB. So:
+23 December 2026). A whole checkout with `lfs: true` is 902 files and 141 MB; a shell carries 503 of them, 33 MB
+(476 distinct objects, 31 MB: some images are the same file at two paths). So:
 
 - **No workflow downloads LFS objects by itself.** The checkout takes none (`lfs` is off). The job computes a key
   (`stage_web.py lfs-key`: a hash of the pointers of the carried files, the same on the three systems) and restores
@@ -143,6 +144,11 @@ The images of the suite are Git LFS files, and LFS downloads are metered (the mo
 ```sh
 gh workflow run android.yml --ref <branch> -f lfs_download=true    # once, when the cache is cold and the quota allows
 ```
+
+The cache of the farm's branch was first warmed on 23 December 2026 **without a download**, the quota being exhausted:
+a one-off job, since removed (commits `865d2c8c17` to `ec37f9d497`), took the objects from the iOS application built
+that morning by run 51352538462, and let a file into the cache only if its sha256 and its size were those of its
+pointer read from git. That is a recipe for a cold cache and an empty quota, not a part of the farm.
 
 ## 4. Running a build
 
@@ -171,7 +177,7 @@ Windows minutes twice).
   a third party controls is expanded inside a `run` script.
 - No repository secret is referenced. No token, key, certificate or keystore is created, read or stored.
 - Only actions published by GitHub (`actions/checkout`, `setup-python`, `setup-node`, `cache`, `upload-artifact`), each
-  pinned by commit SHA. Rust comes from the runner's `rustup`, Java and the Android SDK from the runner image.
+  pinned by commit SHA (read from the publisher with `git ls-remote`: lightweight tags, so the SHA is the commit). Rust comes from the runner's `rustup`, Java and the Android SDK from the runner image.
 - Locked dependencies: `mobile/package-lock.json` and `desktop/package-lock.json` (`npm ci`), `desktop/src-tauri/Cargo.lock`
   (`cargo --locked`). Everything comes from npmjs and crates.io.
 - Artifacts are kept 7 days. No binary is committed: icons, native projects and staged folders are rebuilt at each run.
@@ -228,3 +234,37 @@ Windows minutes twice).
 ## 8. Building locally
 
 Not needed: the runners do it. For a local build, see `mobile/README.md` and `desktop/README.md`.
+
+## 9. Starting a run from a workstation: what the GitHub token must hold
+
+Found on 23 December 2026: the GitHub CLI of the workstation could read the runs and could not start one —
+`gh workflow run` answered `HTTP 403: Resource not accessible by personal access token`, and the response named the
+missing permission in its header `X-Accepted-Github-Permissions: actions=write`. The CLI is signed in with a
+**fine-grained personal access token**: it holds only the permissions ticked when it was made, whatever the role of
+its owner on the repository (here administrator). Git pushes do not use it: they go through the SSH key.
+
+What works without changing anything: a **push** of the farm's branch starts the three workflows (path filters,
+section 4), and the owner can start any of them from the Actions tab.
+
+To let the CLI start, cancel or re-run a workflow: GitHub > Settings > Developer settings > Personal access tokens >
+Fine-grained tokens > the token > *Repository permissions* > **Actions: Read and write**. The value of the token does
+not change, so nothing is to be done on the workstation. The permissions of such a token, as far as the farm goes
+(the first two lines are what GitHub answered on 23 December; the others are GitHub's documented model, to be read
+again on the token's own page):
+
+| Repository permission | Read | Write | Needed by |
+| --- | --- | --- | --- |
+| Actions | list workflows, runs, logs, artifacts, caches | start (`workflow_dispatch`), cancel, re-run; delete runs, artifacts and caches; enable or disable a workflow | read: following a run; write: starting one by hand |
+| Metadata | mandatory with any other permission | — | everything |
+| Contents | files, commits, branches through the API or https | push over https, tags, releases | nothing here (pushes are SSH) |
+| Workflows | — | change files under `.github/workflows` through the API or https | nothing here (pushes are SSH) |
+| Secrets | names of the repository secrets | create or replace a secret (a value is never readable) | never for a session: the owner sets signing secrets himself |
+| Variables, Environments | read | create, change | not used |
+| Pages | settings and builds of the Pages site | change them, request a build | not used by the farm |
+| Administration | repository settings | settings, branch protection, deletion | never for a session |
+
+What "Actions: Read and write" adds to every tool that uses the token: starting any workflow of the repository that
+has a manual trigger — `pages.yml` included, which publishes the site —, cancelling and re-running runs, deleting
+caches and artifacts. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
+on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
+branch. *Repository access* of the token should stay limited to this repository.
