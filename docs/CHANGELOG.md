@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Test bench: case K2545 (the sandbox of the pages of data/) now serves its `--data` layout from a folder of its own instead of the checkout, so it no longer reads the workstation's data/ (the data guard, in refuse mode, stays silent).
 - Security (audit of the launcher, n° 12, condition of Sécurisation): a body that the strict reader does not read (malformed, a repeated key, NaN, not UTF-8, a list holding a NaN) is now refused 400 `invalid` by the guard of the object-only routes before any handler runs, instead of being read as `{}` or as a list by `json.loads`; case K2800 plays every route of `ROUTE_OBJ`. It also holds for `/__setup/sync` and `/__setup/gitlab/admin` (declared object-only), and a synchronisation pass never starts without a valid author trigram (as for a batch of writes): 400 `invalid`, nothing runs.
 - The launcher reads the body of an object-only route through the common bounded reader (`safe_json.loads_strict`) instead of a guard of its own around `json.loads`, with the same answers: `[]`, `null`, `1`, a string and a too-deeply nested body are refused, an unreadable one is left to the handler; case K469 holds again.
 - The sessionStorage key `sogIvao` (the IVAO sign-in request noted in the tab) is declared in the registry of `frame/lib/device_reset.js`, which turns case K2314 green again.

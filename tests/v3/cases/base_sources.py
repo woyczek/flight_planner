@@ -5570,7 +5570,9 @@ def k2545(c):
         root = Path(td, 'suite')
         root.mkdir()
         (root / 'index.html').write_text('<p>page of the suite</p>', encoding='utf-8')
-        for name, (r, d) in {'--data': (saved[0], Path(td, 'other')), 'in the suite': (root, root / 'data')}.items():
+        outer = Path(td, 'suite2')       # the suite of the `--data` layout: a folder of the case, never the checkout (its data/ is the workstation's: the data guard refuses it)
+        outer.mkdir()
+        for name, (r, d) in {'--data': (outer, Path(td, 'other')), 'in the suite': (root, root / 'data')}.items():
             fill(d)
             L.ROOT, L.DATA, L.Setup.purge = str(r), str(d), False
             server = L.Server(('127.0.0.1', 0), lambda *a, **k: L.Setup(*a, directory=L.ROOT, **k))
