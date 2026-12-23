@@ -16,6 +16,10 @@ on:
         description: 'Cold cache only: download the Git LFS objects of the carried files (counts against the LFS quota)'
         type: boolean
         default: false
+      seed_lfs_cache:
+        description: 'ONE-OFF, cold cache only: warm the Git LFS cache from the iOS artifact of run 51352538462 (no LFS download); builds nothing'
+        type: boolean
+        default: false
   push:
     branches: ['claude/ferme-builds-82648c']
     paths:
@@ -32,6 +36,7 @@ defaults:
     shell: bash
 jobs:
   apk:
+    if: ${{ !inputs.seed_lfs_cache }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -113,12 +118,16 @@ jobs:
             --iconBackgroundColor '#101317' --iconBackgroundColorDark '#101317' \
             --splashBackgroundColor '#f5f6f8' --splashBackgroundColorDark '#101317'
           npx --no-install cap sync android
-      - name: Portrait only (frame/SPEC.md, section 3.6)
+      - name: Portrait only (frame/SPEC.md, section 3.6), no backup of the storage
         working-directory: mobile/android
         run: |
           sed -i -E '0,/<activity/s//<activity android:screenOrientation="portrait"/' app/src/main/AndroidManifest.xml
           test "$(grep -o 'android:screenOrientation="portrait"' app/src/main/AndroidManifest.xml | wc -l)" -eq 1
           test "$(grep -o '<activity' app/src/main/AndroidManifest.xml | wc -l)" -eq 1
+          # no adb or cloud backup of the application's storage (the template of Capacitor allows it)
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' app/src/main/AndroidManifest.xml
+          test "$(grep -o 'android:allowBackup="false"' app/src/main/AndroidManifest.xml | wc -l)" -eq 1
+          ! grep -q 'android:allowBackup="true"' app/src/main/AndroidManifest.xml
       - name: Debug APK
         working-directory: mobile/android
         run: |
@@ -147,3 +156,91 @@ jobs:
           path: out/
           retention-days: 7
           if-no-files-found: error
+
+  # ONE-OFF, to be removed with desktop/seed_lfs_cache.py once the cache is warm (decision of 23 December 2026: the
+  # month's Git LFS quota is exhausted). Warms the cache the three workflows read, without a Git LFS download: the
+  # objects are taken from the application built by ONE named run of « iOS (appli) », 51352538462, never « the latest ».
+  # Started by hand only, with « seed_lfs_cache » ticked; it builds nothing. It is the only job of the farm that may
+  # read the artifacts of another run (actions: read), and the job's own token goes to the download action alone.
+  # The artifact is untrusted: it is not unpacked, and a file enters the cache only if its sha256 and its size are
+  # those of its pointer, read from git; one difference fails the job before the cache is written.
+  seed-lfs-cache:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.seed_lfs_cache }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /desktop/
+            /tools/build_pages.py
+            /tools/version_stamps.py
+            /tools/csp_policy.py
+            /tools/publish_dist.py
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Key of the Git LFS objects a shell carries
+        id: carried
+        run: python desktop/stage_web.py lfs-key >> "$GITHUB_OUTPUT"
+      - name: Is the cache cold?
+        id: lfs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
+          lookup-only: true
+      - name: Nothing to do on a warm cache
+        if: steps.lfs.outputs.cache-hit == 'true'
+        run: |
+          echo "::error::The cache of the carried Git LFS objects is already warm: nothing to seed."
+          exit 1
+      - name: The iOS application of run 51352538462, as one archive, not unpacked
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-pilote-ios-simulator
+          run-id: 51352538462
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/seed
+          skip-decompress: true
+      # the carried files are checked out as POINTERS (no smudge), and Git LFS has an address that answers nothing
+      - name: Check out what a shell carries, Git LFS files as pointers
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: lfs.url
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
+        run: |
+          git config core.autocrlf false
+          git lfs install --local
+          python desktop/stage_web.py sparse | git sparse-checkout add --stdin
+      - name: Objects from the application, each checked against its pointer (sha256 and size)
+        run: |
+          ls -l "$RUNNER_TEMP/seed"
+          python desktop/seed_lfs_cache.py "$RUNNER_TEMP/seed" --objects .git/lfs/objects
+      # the carried files are removed and git writes them again (it does not rewrite a file it believes unchanged):
+      # Git LFS replaces the pointers from these objects, without network, and the farm's own check reads the result
+      # (every carried Git LFS file is the file of its pointer)
+      - name: Git LFS finds them, and the carried files are whole
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: lfs.url
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
+        run: |
+          python desktop/stage_web.py sparse | sed 's#^/##' > "$RUNNER_TEMP/carried.txt"
+          xargs -d '\n' rm -f -- < "$RUNNER_TEMP/carried.txt"
+          git checkout-index -u --stdin < "$RUNNER_TEMP/carried.txt"
+          python desktop/stage_web.py check-pointers
+      - name: Keep the Git LFS objects for the next runs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
