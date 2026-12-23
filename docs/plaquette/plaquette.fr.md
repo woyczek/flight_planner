@@ -1,0 +1,66 @@
+# Pilote — préparez, volez, racontez
+
+*Plaquette de présentation de la suite SO Group Virtual. Source du texte de la page `index.fr.html` du même dossier :
+une phrase changée ici se change aussi là-bas.*
+
+> **Pour la simulation de vol seulement.** Rien ici ne sert à préparer ou à conduire un vol réel.
+
+## En une phrase
+
+Pilote rassemble, dans une seule application, ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte,
+la météo, le compte rendu et le carnet de vos vols. Elle marche sur un téléphone comme sur un ordinateur.
+
+## Un premier devis en trois saisies
+
+Un aéronef, un départ, une arrivée : le carburant et le temps de vol s’affichent aussitôt, en bas de l’écran. Aucun
+compte à ouvrir, aucun mot de passe, aucune commande à taper. Les aérodromes du monde et une liste d’aéronefs sont
+livrés avec l’application ; des fiches d’exemple permettent d’essayer tout de suite.
+
+![Le devis sur un ordinateur : la décision du niveau à gauche, le vol sur la carte à droite](../tutorial/img/premiers_pas_14_bureau_devis.fr.png)
+
+## Ce que vous faites avec
+
+| | |
+| --- | --- |
+| **Préparer** | Carburant bloc, délestage, temps de vol, début de descente. Un dessin compare chaque niveau de vol : le plus économique, le plus rapide, le vôtre. |
+| **Carte** | Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces aériens, terrains, balises et voies dès que la base de votre pays est construite. |
+| **Météo** | La météo des terrains du trajet et le vent prévu le long de la route, à votre niveau. |
+| **Compte rendu** | Le vol terminé se raconte en quelques champs, préremplis depuis votre préparation et, si vous volez en réseau, depuis IVAO ou VATSIM. |
+| **Mes vols** | Votre carnet : chaque vol préparé, volé, rendu. |
+| **Compagnie** | Pour une compagnie virtuelle : missions, flotte, affectations. Des familles de missions variées, de l’évacuation sanitaire au ravitaillement en vol. |
+
+## Trois niveaux, un seul écran
+
+L’application s’ouvre au niveau **Découverte** : cinq entrées, rien de plus. **Courant** puis **Complet** ajoutent les
+outils à mesure que vous en avez besoin. Vous changez de niveau quand vous voulez, dans les Réglages.
+
+## Vos données restent chez vous
+
+- Tout est gardé sur votre appareil et sur votre ordinateur. Rien ne part vers nous : il n’y a pas de « nous » au bout
+  du fil, pas de serveur de la suite, pas de compte de la suite.
+- Les données aéronautiques viennent des sources officielles (les publications d’information aéronautique des pays,
+  par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo). L’application les
+  télécharge elle-même, pour votre pays d’abord, et dit toujours d’où vient ce qu’elle montre.
+- Un compte chez un tiers (IVAO, VATSIM, SimBrief, le service d’un pays) ne se demande que pour ce qu’il apporte, au
+  moment où vous en avez besoin, jamais au premier démarrage.
+
+## Sur quel appareil
+
+| Appareil | Aujourd’hui (alpha 7) | Ce qui se prépare |
+| --- | --- | --- |
+| Ordinateur Windows | Une archive à dézipper, un double-clic sur « lancer ». | Un installeur en un geste, sans fenêtre noire. |
+| Ordinateur macOS, Linux | La même archive ; parcours pas encore confirmé par un testeur. | Le même installeur. |
+| Téléphone, tablette | Dans le navigateur, relié à votre ordinateur par un code. | Une application iPhone et Android. |
+
+## Libre
+
+Le code est sous licence MPL 2.0, la documentation et les images sous CC BY-SA 4.0. Le projet vit sur
+[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Quatre langues : français, anglais,
+allemand, espagnol.
+
+## Commencer
+
+1. **Installez** : [le tutoriel d’installation](../tutorial/installation.fr.md), pas à pas.
+2. **Faites vos premiers pas** : [de l’écran de bienvenue au premier devis](../tutorial/premiers_pas.fr.md), dix minutes.
+3. **Allez plus loin** : le bouton « ? » de l’application ouvre les tutoriels « Préparer un vol », « Écrire un compte
+   rendu » et « Rejoindre une compagnie ».

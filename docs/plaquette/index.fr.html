@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilote — préparez, volez, racontez</title>
+<meta name="description" content="Pilote : carburant, carte, météo, compte rendu et carnet de vol pour la simulation, sur téléphone et sur ordinateur, sans compte.">
+<!-- Plaquette de présentation. Le texte suit plaquette.fr.md (même dossier) : une phrase changée ici se change là-bas.
+     Page autonome : aucun script, aucune police ni feuille de style lue ailleurs ; les images sont celles du tutoriel « Premiers pas ». -->
+<style>
+  :root {
+    --bg: #0f1318; --panel: #171d25; --line: #2a3340; --text: #e8edf3; --soft: #9aa7b6;
+    --accent: #5aa2ff; --accent-ink: #0b1420; --warn: #e6b44a;
+    --w: 1080px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f5f6f8; --panel: #ffffff; --line: #d6dbe2; --text: #141a22; --soft: #556170; --accent: #1d4ed8; --accent-ink: #ffffff; --warn: #8a5a00; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: var(--w); margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
+  .brand { font-weight: 700; letter-spacing: .02em; }
+  .brand small { display: block; font-weight: 400; color: var(--soft); font-size: 13px; letter-spacing: 0; }
+  nav.top a { margin-left: 20px; text-decoration: none; color: var(--soft); font-size: 15px; }
+  nav.top a:hover { color: var(--text); }
+
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding: 40px 0 56px; }
+  .hero h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -.01em; }
+  .hero p.lead { font-size: 20px; color: var(--soft); margin: 0 0 26px; max-width: 34em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 12px 20px; border: 1px solid var(--line); text-decoration: none; color: var(--text); font-weight: 600; border-radius: 4px; }
+  .btn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 26px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 15px; }
+  .facts li::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  .shot { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; overflow: hidden; }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  .notice { border-left: 3px solid var(--warn); background: var(--panel); padding: 12px 16px; margin: 0 0 8px; font-size: 15px; }
+  .notice b { color: var(--warn); }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 10px; letter-spacing: -.005em; }
+  p.sub { color: var(--soft); margin: 0 0 30px; max-width: 46em; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px; }
+  .step .n { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .step h3 { margin: 4px 0 6px; font-size: 19px; }
+  .step p { margin: 0 0 14px; color: var(--soft); font-size: 15.5px; }
+  .phone { max-width: 240px; margin: 0 auto; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .phone img { display: block; width: 100%; height: auto; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .cell { background: var(--panel); padding: 20px; }
+  .cell h3 { margin: 0 0 6px; font-size: 18px; }
+  .cell p { margin: 0; color: var(--soft); font-size: 15.5px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  ul.plain { padding-left: 1.1em; margin: 0; }
+  ul.plain li { margin: 0 0 10px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--soft); font-size: 14px; }
+
+  @media (max-width: 860px) {
+    .hero, .two { grid-template-columns: 1fr; }
+    .steps, .grid { grid-template-columns: 1fr; }
+    nav.top { display: none; }
+    td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">Pilote<small>suite SO Group Virtual</small></div>
+  <nav class="top">
+    <a href="#premier">Premier devis</a>
+    <a href="#outils">Les outils</a>
+    <a href="#donnees">Vos données</a>
+    <a href="#appareils">Appareils</a>
+    <a href="#commencer">Commencer</a>
+  </nav>
+</header>
+
+<p class="notice"><b>Pour la simulation de vol seulement.</b> Rien ici ne sert à préparer ou à conduire un vol réel.</p>
+
+<div class="hero">
+  <div>
+    <h1>Préparez, volez, racontez.</h1>
+    <p class="lead">Pilote rassemble dans une seule application ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte, la météo, le compte rendu et le carnet de vos vols.</p>
+    <div class="cta">
+      <a class="btn main" href="../tutorial/installation.fr.html">Installer</a>
+      <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
+    </div>
+    <ul class="facts">
+      <li>Aucun compte à ouvrir</li>
+      <li>Téléphone et ordinateur</li>
+      <li>Marche sans réseau</li>
+      <li>Libre</li>
+    </ul>
+  </div>
+  <div class="shot"><img src="../tutorial/img/premiers_pas_14_bureau_devis.fr.png" alt="Sur un ordinateur : la décision du niveau à gauche, le vol sur la carte et sa coupe à droite"></div>
+</div>
+
+<section id="premier">
+  <h2>Un premier devis en trois saisies</h2>
+  <p class="sub">Un aéronef, un départ, une arrivée : le carburant et le temps de vol s’affichent aussitôt. Les aérodromes du monde et une liste d’aéronefs sont livrés avec l’application ; des fiches d’exemple permettent d’essayer tout de suite.</p>
+  <div class="steps">
+    <div class="step">
+      <div class="n">1 · Bienvenue</div>
+      <h3>Votre langue, et c’est parti</h3>
+      <p>Trois cartes courtes, toutes facultatives. « Passer » les ferme.</p>
+      <div class="phone"><img src="../tutorial/img/premiers_pas_01_bienvenue.fr.png" alt="La carte de bienvenue sur un téléphone"></div>
+    </div>
+    <div class="step">
+      <div class="n">2 · Trois saisies</div>
+      <h3>Aéronef, départ, arrivée</h3>
+      <p>Tapez un code ou un nom, choisissez dans la liste.</p>
+      <div class="phone"><img src="../tutorial/img/premiers_pas_06_devis.fr.png" alt="L’étape Vol remplie, le devis dans la barre du bas"></div>
+    </div>
+    <div class="step">
+      <div class="n">3 · Décider</div>
+      <h3>Le bon niveau, d’un coup d’œil</h3>
+      <p>Le plus économique, le plus rapide, le vôtre : un dessin les compare.</p>
+      <div class="phone"><img src="../tutorial/img/premiers_pas_08_resultat.fr.png" alt="La décision du niveau : carburant et temps pour chaque niveau"></div>
+    </div>
+  </div>
+</section>
+
+<section id="outils">
+  <h2>Ce que vous faites avec</h2>
+  <p class="sub">L’application s’ouvre au niveau Découverte : cinq entrées, rien de plus. Courant puis Complet ajoutent les outils à mesure que vous en avez besoin.</p>
+  <div class="grid">
+    <div class="cell"><h3>Préparer</h3><p>Carburant bloc, délestage, temps de vol, début de descente. Un dessin compare chaque niveau de vol.</p></div>
+    <div class="cell"><h3>Carte</h3><p>Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces, terrains, balises et voies dès que les données de votre pays sont là.</p></div>
+    <div class="cell"><h3>Météo</h3><p>La météo des terrains du trajet et le vent prévu le long de la route, à votre niveau.</p></div>
+    <div class="cell"><h3>Compte rendu</h3><p>Le vol terminé se raconte en quelques champs, préremplis depuis votre préparation et, en réseau, depuis IVAO ou VATSIM.</p></div>
+    <div class="cell"><h3>Mes vols</h3><p>Votre carnet : chaque vol préparé, volé, rendu.</p></div>
+    <div class="cell"><h3>Compagnie</h3><p>Pour une compagnie virtuelle : missions, flotte, affectations. Des familles de missions variées, de l’évacuation sanitaire au ravitaillement en vol.</p></div>
+  </div>
+</section>
+
+<section id="donnees">
+  <div class="two">
+    <div>
+      <h2>Vos données restent chez vous</h2>
+      <ul class="plain">
+        <li>Tout est gardé sur votre appareil et sur votre ordinateur. Il n’y a pas de serveur de la suite, pas de compte de la suite.</li>
+        <li>Les données aéronautiques viennent des sources officielles (les publications des pays, par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo). L’application dit toujours d’où vient ce qu’elle montre.</li>
+        <li>Un compte chez un tiers (IVAO, VATSIM, SimBrief, le service d’un pays) ne se demande que pour ce qu’il apporte, au moment du besoin, jamais au premier démarrage.</li>
+      </ul>
+    </div>
+    <div class="shot"><img src="../tutorial/img/premiers_pas_15_bureau_carte.fr.png" alt="La Carte sur un ordinateur : la route et sa coupe"></div>
+  </div>
+</section>
+
+<section id="appareils">
+  <h2>Sur quel appareil</h2>
+  <p class="sub">La suite est en préversion (alpha 7). Voici ce qui existe, et ce qui se prépare.</p>
+  <table>
+    <tr><th>Appareil</th><th>Aujourd’hui</th><th>Ce qui se prépare</th></tr>
+    <tr><td>Ordinateur Windows</td><td>Une archive à dézipper, un double-clic sur « lancer ».</td><td>Un installeur en un geste, sans fenêtre noire.</td></tr>
+    <tr><td>Ordinateur macOS, Linux</td><td>La même archive ; parcours pas encore confirmé par un testeur.</td><td>Le même installeur.</td></tr>
+    <tr><td>Téléphone, tablette</td><td>Dans le navigateur, relié à votre ordinateur par un code.</td><td>Une application iPhone et Android.</td></tr>
+  </table>
+</section>
+
+<section id="commencer">
+  <h2>Commencer</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Installez</h3><p>Pas à pas, sans commande à taper.</p><a class="btn main" href="../tutorial/installation.fr.html">Tutoriel d’installation</a></div>
+    <div class="step"><div class="n">2</div><h3>Premiers pas</h3><p>De l’écran de bienvenue au premier devis : dix minutes.</p><a class="btn" href="../tutorial/premiers_pas.fr.html">Ouvrir le tutoriel</a></div>
+    <div class="step"><div class="n">3</div><h3>Allez plus loin</h3><p>Le bouton « ? » de l’application ouvre « Préparer un vol », « Écrire un compte rendu » et « Rejoindre une compagnie ».</p></div>
+  </div>
+</section>
+
+<footer>
+  Pilote, suite SO Group Virtual. Code sous licence MPL 2.0 ; documentation et images sous CC BY-SA 4.0.
+  Projet : <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. Français, anglais, allemand, espagnol.
+</footer>
+
+</div>
+</body>
+</html>
