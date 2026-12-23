@@ -55,7 +55,8 @@ follow them in order with the “Next” button, or tap a number.
 
 **The aeronautical base.** A block at the top of the screen talks about the “aeronautical base”: this is the data for
 your country (airspaces, airways, beacons). If you gave a home airfield, it builds itself and the block says so; this
-needs an Internet connection. You have nothing to do and nothing to wait for: the quote works without it.
+needs an Internet connection. You have nothing to do and nothing to wait for: the quote works without it, and
+the more you use the suite, the more complete the base gets.
 
 **At the bottom of the screen**, on a phone, five entries: Prepare, Map, Weather, Report, Flights. On a
 computer, these are the lines in the left-hand column.

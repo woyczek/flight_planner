@@ -56,7 +56,8 @@ les suivre dans l’ordre avec le bouton « Suivant », ou toucher un numéro.
 
 **La base aéronautique.** Un bloc en tête de l’écran parle de la « base aéronautique » : ce sont les données de votre
 pays (espaces aériens, voies, balises). Si vous avez donné un terrain habituel, elle se construit seule et le bloc le
-dit ; cela demande une connexion à Internet. Vous n’avez rien à faire et rien à attendre : le devis marche sans elle.
+dit ; cela demande une connexion à Internet. Vous n’avez rien à faire et rien à attendre : le devis marche sans elle, et
+plus vous utilisez la suite, plus la base se complète.
 
 **En bas de l’écran**, sur un téléphone, cinq entrées : Préparer, Carte, Météo, CR (le compte rendu), Vols. Sur un
 ordinateur, ce sont les lignes de la colonne de gauche.
