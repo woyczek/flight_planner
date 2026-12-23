@@ -2991,6 +2991,8 @@
       /** Les limites FIR / UIR de VATSIM (SOG-0914, VATSpy Data Project, CC BY-SA 4.0) publiées par la construction : le fichier `sia/base/vatsim/airspaces.json` tel qu'il est, ou null (absent, pas encore lu). Un fichier hostile : `perimeter.js` le revalide avant de s'en servir. `vatsimFirs('notice')` : la mention de la source (`NOTICE.json` : dépôt, licence, commit lu, date), que la page Données revalide. */
       vatsimFirs: async which => valueOf(await read(`${PUB}vatsim/${which === 'notice' ? 'NOTICE' : 'airspaces'}.json`, true)) || null,
       perimeter: () => loadOwn('perimeter.js', 'AeroDBPerimeter').then(() => window.AeroDBPerimeter.bind(api)),
+      /** Les FIR qu'une route traverse (`points` : les sommets dans l'ordre, { lat, lon } ou [lat, lon]) : `{ ok, firs: [{ code, name, origin }], uncovered, vatsim? }` ; perimeter.js `firsAlong`. */
+      firsAlong: (points, o) => api.perimeter().then(P => P.firsAlong(points, o)),
       /** Toutes les zones connues de la suite (AERODB_ZONES), publiées ou non : [{ id, names: [fr, en, de, es], frames, published }],
        *  dans l'ordre de leur nom français (« Ajouter un pays » du module Données). */
       async zones() {

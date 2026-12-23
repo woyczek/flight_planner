@@ -334,9 +334,111 @@
         reason: 'none'
       });
     }
+    /** The FIR crossed by a route (a SIGMET without a drawn zone is kept only when its FIR is one of these): `firsAlong(points, { stepNm })` with `points` = the vertices of the route in order, `{ lat, lon }` or `[lat, lon]`
+     *  (1 to 500) → `{ ok: true, firs: [{ code, name, origin: 'base' | 'vatsim' }…] (in the order of the route, once each), uncovered (the samples of the route in NO FIR: the ocean, a zone not built), vatsim? (the
+     *  attribution of the VATSIM boundaries, only when one is used) }` | `{ ok: false, reason: 'points' }`. The route is read every `stepNm` NM along each leg (great circle, 5 NM by default, 2 000 samples at most: a longer
+     *  route is read less finely); a sample takes the official FIR of the base first, and the VATSIM boundaries only where the base holds none (another origin, never a merge of geometries). Frozen. */
+    async function firsAlong(points, {
+      stepNm = 5
+    } = {}) {
+      const bad = () => Object.freeze({
+        ok: false,
+        reason: 'points'
+      });
+      const pts = (Array.isArray(points) ? points : []).map(p => Array.isArray(p) ? [+p[0], +p[1]] : [+p?.lat, +p?.lon]);
+      if (!pts.length || pts.length > 500 || !pts.every(p => finite(p[0]) && finite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <=
+          180)) return bad();
+      const R = Math.PI / 180,
+        vec = p => [Math.cos(p[0] * R) * Math.cos(p[1] * R), Math.cos(p[0] * R) * Math.sin(p[1] * R), Math.sin(p[0] * R)],
+        legNm = (a, b) => Math.acos(Math.min(1, Math.max(-1, vec(a).reduce((s, v, i) => s + v * vec(b)[i], 0)))) * 3440.065;
+      const total = pts.slice(1).reduce((s, p, i) => s + legNm(pts[i], p), 0),
+        step = Math.max(Number.isFinite(+stepNm) && +stepNm > 0 ? +stepNm : 5, total / 2000);
+      const samples = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1],
+          b = pts[i],
+          d = legNm(a, b),
+          n = Math.max(1, Math.ceil(d / step)),
+          va = vec(a),
+          vb = vec(b),
+          w = Math.acos(Math.min(1, Math.max(-1, va.reduce((s, v, k) => s + v * vb[k], 0))));
+        for (let k = 1; k <= n; k++) {
+          const f = k / n,
+            sa = w < 1e-9 ? 1 - f : Math.sin((1 - f) * w) / Math.sin(w),
+            sb = w < 1e-9 ? f : Math.sin(f * w) / Math.sin(w),
+            v = va.map((x, j) => sa * x + sb * vb[j]);
+          samples.push(k === n ? b : [Math.asin(Math.max(-1, Math.min(1, v[2]))) / R, Math.atan2(v[1], v[0]) / R]);
+        }
+      }
+      const lats = samples.map(p => p[0]),
+        lons = samples.map(p => p[1]);
+      const base = await api.airspaces({
+        bbox: [Math.min(...lons) - .5, Math.min(...lats) - .5, Math.max(...lons) + .5, Math.max(...lats) + .5],
+        types: ['FIR']
+      }).catch(() => []);
+      const set = vatsimRecords(typeof api.vatsimFirs === 'function' ? await Promise.resolve(api.vatsimFirs()).catch(() => null) :
+        null);
+      const inVatsim = (r, lat, lon) => r.rings.some(g => inRing(g, lat, lon)) && !r.holes.some(g => inRing(g, lat, lon));
+      const found = [],
+        seen = new Set();
+      let uncovered = 0,
+        last = null,
+        usedVatsim = false;
+      for (const [lat, lon] of samples) {
+        let hit = last && last.test(lat, lon) ? last : null;
+        if (!hit) {
+          const b = base.find(s => holds(s, lat, lon));
+          if (b) hit = {
+            key: 'b:' + (b.code ?? '') + '|' + (b.name ?? ''),
+            rec: {
+              code: typeof b.code === 'string' ? b.code : null,
+              name: String(b.name ?? ''),
+              origin: 'base'
+            },
+            test: (la, lo) => holds(b, la, lo)
+          };
+          else if (set) {
+            const v = set.records.find(r => inVatsim(r, lat, lon));
+            if (v) hit = {
+              key: 'v:' + v.id,
+              rec: {
+                code: v.code,
+                name: v.name,
+                origin: 'vatsim'
+              },
+              test: (la, lo) => inVatsim(v, la, lo)
+            };
+          }
+        }
+        last = hit;
+        if (!hit) {
+          uncovered++;
+          continue;
+        }
+        if (!seen.has(hit.key)) {
+          seen.add(hit.key);
+          found.push(Object.freeze(hit.rec));
+          if (hit.rec.origin === 'vatsim') usedVatsim = true;
+        }
+      }
+      return Object.freeze({
+        ok: true,
+        firs: Object.freeze(found),
+        uncovered,
+        ...(usedVatsim ? {
+          vatsim: Object.freeze({
+            licence: set.notice.licence,
+            licenceUrl: set.notice.licenceUrl,
+            source: set.notice.repository,
+            commit: set.notice.commit
+          })
+        } : {})
+      });
+    }
     return Object.freeze({
       perimeterOf,
       firOfCentre,
+      firsAlong,
       limitRead,
       limitsOf
     });

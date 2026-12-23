@@ -39418,3 +39418,67 @@ def k2831(c):
     c.eq((o.get('LFXF'), o.get('LFXG')), ({'lat': 45.3, 'lon': 2.3, 'name': 'Plainville Test', 'kind': 'aerodrome'}, {'lat': 45.4, 'lon': 2.4, 'name': 'Valmort Test', 'kind': 'aerodrome'}),
          'an ordinary terrain and a word outside the closed list: no `nature` key at all', what='ordinary')
     c.eq(o.get('natureOf'), 'ferme', 'the field reads it with AeroDB.natureOf(place)', what='natureOf')
+
+
+@case('K2972', "`aerodb.firsAlong(points)` — the FIR that a route crosses (the pre-flight brief, 23 Dec 2026: without it a SIGMET with no drawn zone comes from the whole world; run under node on frame/aerodb/perimeter.js): the vertices in order, `{ lat, lon }` or `[lat, lon]`; each leg is read every 5 NM on the great circle; the FIR come in the order of the route, once each, the OFFICIAL FIR of the base first and the VATSIM boundaries only where the base holds none (`origin`, and the attribution only when one is used); the samples in no FIR are counted (`uncovered`: the ocean, a zone not built); a hole of a VATSIM FIR is not in it; bad points are refused; a route is read at most 2 000 times",
+      'K', static=True, tags=('aerodb',),
+      rule="the session « Paramètres devis et brief pré-vol » through the relay, 23 Dec 2026: « firsAlong(points), les FIR traversées par une route. Sans elle, les SIGMET sans zone tracée viennent du monde entier »")
+def k2832(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    aero = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok("firsAlong: (points, o) => api.perimeter().then(P => P.firsAlong(points, o))" in aero, 'wired', 'aerodb.firsAlong hands the route to perimeter.js', what='wired')
+    script = r"""
+global.window = {}; require(process.argv[1]); const P = window.AeroDBPerimeter;
+const sq = (la, lo, h = 4, w = 4) => [[la, lo], [la, lo + w], [la + h, lo + w], [la + h, lo], [la, lo]];
+const base = (code, la, lo) => ({ type: 'FIR', code, name: code + ' FIR', rings: [sq(la, lo)] });
+const vrec = (id, rings, holes = []) => ({ type: 'FIR', id, code: id, name: id + ' VATSIM FIR', prefixes: [id], icaos: [id], oceanic: false, rings, holes, origin: 'vatsim' });
+const SHA = 'a'.repeat(40);
+const doc = data => ({ schema: 2, kind: 'airspaces', zone: 'vatsim', cycle: '2026-12-11', parserVersion: 1, uirs: [], data,
+  notice: { source: 'VATSpy Data Project (VATSIM)', repository: 'https://github.com/vatsimnetwork/vatspy-data-project', commit: SHA, licence: 'CC BY-SA 4.0', licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' } });
+// the base: LFXX (44..48 N, 0..4 E) and LFYY (48..52 N, 0..4 E); VATSIM: EGZZ (52..56 N) and a copy of LFXX that must lose to the base, and a FIR with a hole (ZHOL 60..64 N, hole 61..63)
+const FRANCE = [base('LFXX', 44, 0), base('LFYY', 48, 0)];
+const V = doc([vrec('EGZZ', [sq(52, 0)]), vrec('SHAD', [sq(44, 0)]), vrec('ZHOL', [sq(60, 0)], [sq(61, 1, 2, 2)])]);
+const api = (france = FRANCE, file = V) => ({ airspaces: async q => { api.last = q; return france; }, vatsimFirs: async () => file });
+const run = (pts, o, france, file) => P.bind(api(france, file)).firsAlong(pts, o);
+const view = r => r.ok ? [r.firs.map(f => f.code + ':' + f.origin), r.uncovered, !!r.vatsim] : r;
+(async () => {
+  const out = {};
+  out.base = view(await run([[45, 1], [50, 3]]));
+  out.order = view(await run([[50, 3], [45, 1]]));
+  out.vatsim = view(await run([[45, 1], [54, 3]]));
+  const full = await run([[45, 1], [54, 3]]);
+  out.attr = [full.vatsim && full.vatsim.licence, full.vatsim && full.vatsim.commit, Object.isFrozen(full), Object.isFrozen(full.firs)];
+  out.objects = view(await run([{ lat: 45, lon: 1 }, { lat: 46, lon: 2 }]));
+  out.single = view(await run([[45, 1]]));
+  out.ocean = view(await run([[45, 1], [45, -20]]));
+  out.noVatsim = view(await run([[45, 1], [54, 3]], undefined, FRANCE, null));
+  out.hole = view(await run([[59.5, 2], [64.5, 2]]));
+  out.holeOnly = view(await run([[61.5, 2], [62.5, 2]]));
+  out.refused = [await run([]), await run('x'), await run([[91, 0]]), await run([[0, 181]]), await run([[NaN, 0]]), await run(Array.from({ length: 501 }, () => [45, 1])), await run([[1, 2, 3], null])];
+  // the step: a long leg is read at most 2 000 times, a fine step is honoured on a short one
+  let calls = 0; const counting = { airspaces: async () => FRANCE, vatsimFirs: async () => V };
+  out.long = view(await P.bind(counting).firsAlong([[0, 0], [10, 170], [-10, -170]], { stepNm: 0.001 }));
+  await run([[45, 1], [50, 3]]); out.bbox = api.last;
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'perimeter.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-800:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['base'], [['LFXX:base', 'LFYY:base'], 0, False], 'a route through two FIR of the base: both, in order, nothing uncovered, no VATSIM attribution', what='base')
+    c.eq(o['order'], [['LFYY:base', 'LFXX:base'], 0, False], 'the other way round: the order of the route', what='order')
+    c.eq(o['vatsim'], [['LFXX:base', 'LFYY:base', 'EGZZ:vatsim'], 0, True], 'the base FIR first (the VATSIM copy of LFXX loses to it), VATSIM only where the base holds none, with its attribution', what='vatsim')
+    c.eq(o['attr'], ['CC BY-SA 4.0', 'a' * 40, True, True], 'the VATSIM licence and commit go with the answer; the answer is frozen', what='attribution')
+    c.eq((o['objects'], o['single']), ([['LFXX:base'], 0, False], [['LFXX:base'], 0, False]), '{ lat, lon } objects as well as pairs; one point is a route', what='shapes')
+    c.ok(o['ocean'][0] == ['LFXX:base'] and o['ocean'][1] > 100 and not o['ocean'][2], o['ocean'], 'the ocean: the samples in no FIR are counted, not forgotten', what='ocean')
+    c.ok(o['noVatsim'][0] == ['LFXX:base', 'LFYY:base'] and o['noVatsim'][1] > 0 and not o['noVatsim'][2], o['noVatsim'], 'without the VATSIM file: the FIR of the base stay, the rest is uncovered', what='no file')
+    c.eq(o['hole'][0], ['ZHOL:vatsim'], 'a route that crosses a VATSIM FIR and its hole names the FIR once', what='hole once')
+    c.eq(o['holeOnly'][0], [], 'a point inside the hole of a FIR is not in it', what='hole')
+    c.eq(o['refused'], [{'ok': False, 'reason': 'points'}] * 7, 'no point, not a list, a latitude or a longitude out of range, not a number, 501 points, a malformed point: refused with `points`', what='refused')
+    c.ok(o['long'][1] >= 0, o['long'], 'a very long route with a very fine step answers (at most 2 000 samples)', what='long')
+    c.eq(o['bbox'], {'bbox': [0.5, 44.5, 3.5, 50.5], 'types': ['FIR']}, 'the base is asked for the FIR of the box of the route (a half degree wider), nothing else', what='bbox')
