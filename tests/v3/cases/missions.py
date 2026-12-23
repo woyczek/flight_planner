@@ -21071,3 +21071,171 @@ def n382(c):
     _ed_open_edit(c)
     c.eq(c.js(author), '', '« Modifier » a mission without author: nothing prefilled', what='modify')
     c.js(_REG_CLEAR)
+
+
+# ---- Coordination, lot L5 « Journal » (modules/cpco/journal.js, journal_view.js; session « Affectation des missions », 24/12): who
+# assigned or withdrew which pilot, on which mission, when and from which device, the most recent first. missions/affectations.json keeps
+# only the CURRENT state of each line (mission + pilot + role), not its history: the journal says the LAST action of each line, and the
+# screen says that cut in one neutral line. Ids N360 to N364 are kept for it; invented data, airfields LFXC and LFXD only.
+def _cj_docs(extra=()):
+    """The invented index of the journal (clock: Wednesday 23 December 2026, 16:00Z): seven lines — STU assigned by GHI at 15:42Z, JKL
+    withdrawn by GHI at 15:40Z (assigned by ABC before), GHI assigned by ABC at 14:05Z with DEF ferrying his aircraft LFXD → LFXC (both at
+    14:05Z), MNO on standby assigned by DEF on Tuesday 22 at 09:30Z, PQR who withdrew himself on Tuesday 22 at 08:10Z, and VWX whose date
+    is unreadable (last, « Sans date »). `extra`: more lines appended."""
+    lines = [
+        {'mission': 'X-901A', 'pilot': 'GHI', 'role': 'mission', 'status': 'affectée', 'title': 'Recherche en mer', 'callsign': 'SAR31',
+         'takeoff': '2026-12-24T19:00:00Z', 'departure': 'LFXC', 'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'},
+         'ferry': {'from': 'LFXD', 'to': 'LFXC', 'takeoff': '2026-12-24T15:00:00Z', 'pilot': 'DEF'},
+         'updated_at': '2026-12-23T14:05:00Z', 'by': 'ABC'},
+        {'mission': 'X-901A', 'pilot': 'DEF', 'role': 'convoyage', 'for_pilot': 'GHI', 'status': 'affectée', 'title': 'Recherche en mer',
+         'departure': 'LFXD', 'destination': 'LFXC', 'takeoff': '2026-12-24T15:00:00Z', 'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'},
+         'updated_at': '2026-12-23T14:05:00Z', 'by': 'ABC'},
+        {'mission': 'X-905A', 'pilot': 'JKL', 'role': 'mission', 'status': 'annulée', 'title': 'Recherche cachée', 'takeoff': '2026-12-26T10:00:00Z',
+         'departure': 'LFXD', 'aircraft': {'type': 'F406'}, 'updated_at': '2026-12-23T15:40:00Z', 'by': 'GHI', 'assigned_by': 'ABC'},
+        {'mission': 'X-905A', 'pilot': 'STU', 'role': 'mission', 'status': 'affectée', 'title': 'Recherche cachée', 'takeoff': '2026-12-26T10:00:00Z',
+         'departure': 'LFXD', 'aircraft': {'type': 'F406'}, 'updated_at': '2026-12-23T15:42:00Z', 'by': 'GHI'},
+        {'mission': 'X-907A', 'pilot': 'MNO', 'role': 'mission', 'status': 'affectée', 'title': 'Patrouille côtière',
+         'alert': {'ready_at_utc': '2026-12-22T18:00:00Z', 'window_end_utc': '2026-12-22T22:00:00Z', 'notice_min': 15},
+         'updated_at': '2026-12-22T09:30:00Z', 'by': 'DEF'},
+        {'mission': 'X-903A', 'pilot': 'PQR', 'role': 'mission', 'status': 'annulée', 'title': 'Vol de nuit', 'takeoff': '2026-12-22T20:00:00Z',
+         'updated_at': '2026-12-22T08:10:00Z', 'by': 'PQR'},
+        {'mission': 'X-909A', 'pilot': 'VWX', 'role': 'mission', 'status': 'affectée', 'title': 'Semaine suivante', 'takeoff': '2027-01-06T14:00:00Z',
+         'updated_at': 'hier', 'by': 'ABC'},
+    ] + list(extra)
+    return [['missions/affectations.json', {'updatedAt': '2026-12-23T15:42:00Z', 'assignments': lines}, 'document']]
+
+
+# the journal as the screen draws it: each line, its day, its hour, its sentence and its detail (spaces collapsed), its mission link
+_CJ_ROWS = """() => [...document.querySelectorAll('[data-module="cpco"] [data-view=journal] .cj-row')].map(r => {
+  const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+  return { day: r.closest('[data-day]')?.dataset.day || '', t: n(r.querySelector('.cj-t')?.textContent), s: n(r.querySelector('.cj-s')?.textContent),
+    d: n(r.querySelector('.cj-d')?.textContent), act: r.dataset.act, href: r.querySelector('a.cw-m')?.getAttribute('href') || '' };
+})"""
+
+
+def _cj_open(c, docs, what='Journal read'):
+    """Opens Coordination › Journal (#cpco?view=journal) in Compagnie, the clock frozen on Wednesday 23 December 2026 at 16:00Z."""
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco?view=journal', wait=False, app='company', docs=docs)
+    c.until(f"!!document.querySelector('{CP} [data-view=journal][data-loaded]')", timeout=30000, what=what)
+    c.settle()
+
+
+@case('N360', 'Coordination bench: the « Journal » (modules/cpco/journal.js) — each line of missions/affectations.json read by Missions\' lineOf '
+      '(a cancelled line too: « retiré »), its LAST action (assigned or withdrawn), who did it (`by`, a trigram) and who had assigned before '
+      '(`assigned_by`, on a withdrawn line only), the most recent first (same instant: by mission, the mission line before the ferry, then '
+      'trigram), an unreadable date last, LINES_MAX lines read, hostile inputs (not an object, __proto__, a cancelled line without mission, '
+      'texts for numbers, a by that is not a trigram, 10 000 lines) and the pages of 50', 'N', tags=('missions',),
+      designs=('standard',), screens=False,
+      rule='SOG-0826 lot L5 (brief of 24/12): read only; missions/affectations.json keeps the current state of each line, not its history, so '
+      'the journal says the last action of each line; every key by own(), every line through lineOf, at most LINES_MAX (5 000) lines')
+def n360(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/journal.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/journal.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 25, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (25 at least)')
+
+
+@case('N361', 'Coordination › Journal: the third tab; the last action of each assignment, the most recent first, under the title of its day '
+      '(« Mercredi 23 déc. »), its hour in UTC (« 15:42Z »), « GHI a affecté STU à X-905A », « GHI a retiré JKL de X-905A (affecté par ABC) », '
+      '« ABC a confié le convoyage de X-901A à DEF », the detail (title, callsign, take-off or standby, aircraft), the mission a link to its sheet, '
+      'an unreadable date last under « Sans date »; the cut said in one neutral line; nothing sticks out at 390',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-0826 lot L5 (brief of 24/12): who assigned or withdrew which pilot, on which mission, when, from which device, the most recent '
+      'first; read only; the file keeps the current state of each line, so the screen says the last action of each line and says so')
+def n361(c):
+    _cj_open(c, _cj_docs())
+    c.eq([c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))")],
+         [['dispos:false', 'week:false', 'journal:true']], 'the tabs: « Mes disponibilités », « Semaine », then « Journal » pressed', what='tabs')
+    rows = c.js(_CJ_ROWS)
+    c.eq([[r['day'], r['t'], r['s'], r['act']] for r in rows], [
+        ['2026-12-23', '15:42Z', 'GHI a affecté STU à X-905A', 'assigned'],
+        ['2026-12-23', '15:40Z', 'GHI a retiré JKL de X-905A (affecté par ABC)', 'withdrawn'],
+        ['2026-12-23', '14:05Z', 'ABC a affecté GHI à X-901A', 'assigned'],
+        ['2026-12-23', '14:05Z', 'ABC a confié le convoyage de X-901A à DEF', 'assigned'],
+        ['2026-12-22', '09:30Z', 'DEF a affecté MNO à X-907A', 'assigned'],
+        ['2026-12-22', '08:10Z', 'PQR a retiré PQR de X-903A', 'withdrawn'],
+        ['', '', 'ABC a affecté VWX à X-909A', 'assigned']],
+        'the last action of each line, the most recent first; the same instant: the mission line before its ferry; an unreadable date last',
+        what='journal')
+    c.eq([r['d'] for r in rows[2:5]], ['Recherche en mer · SAR31 · décollage jeu. 24 déc. 19:00Z · EC25 F-ZXCA',
+                                       'Recherche en mer · pour GHI · LFXD → LFXC · décollage jeu. 24 déc. 15:00Z · EC25 F-ZXCA',
+                                       'Patrouille côtière · astreinte prête mar. 22 déc. 18:00Z'],
+         'the detail: title, callsign, « pour GHI » and the route of a ferry, take-off with its day (or the standby), aircraft', what='detail')
+    c.eq(rows[0]['href'], '#missions?open=X-905A', 'the mission is a link to its sheet', what='link')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] [data-day] > h3')].map(h => h.textContent.replace(/\\s+/g, ' ').trim())"),
+         ['Mercredi 23 déc.', 'Mardi 22 déc.', 'Sans date'], 'the title of each day, then « Sans date »', what='days')
+    c.eq(norm(c.text(f'{CP} [data-view=journal] [data-cut]')),
+         'Seule la dernière action de chaque affectation paraît : le fichier des affectations ne garde pas les précédentes.',
+         'one neutral line says the cut (the file keeps the current state of each line)', what='cut')
+    c.eq(c.count(f'{CP} [data-view=journal] [data-more]'), 0, 'seven lines: no « Voir les {n} suivants »', what='more')
+    if c.width < 760:
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.tagName + '.' + e.className).slice(0, 5)"),
+             [], 'nothing of the Journal sticks out of the screen at 390', what='390 bounds')
+    c.shot(f'N361_{c.design}_{c.width}_fr_journal.png')
+    c.check_errors()
+
+
+@case('N362', 'Coordination › Journal at 1280 in the FOUR languages (the tab, the sentences, the detail, the line of the cut) and a hostile file: '
+      'a title with markup shown as text, a line that is not an object, a cancelled line without mission, a by that is not a trigram (« ? »), '
+      '__proto__, sixty lines more: the first 50, then « Voir les {n} suivants » shows the rest',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-0826 lot L5 (brief of 24/12): the file is an untrusted input — numbers bounded, keys by own(), texts by esc, LINES_MAX lines, '
+      'never a path taken as it is; four languages (fr, en, de, es)')
+def n362(c):
+    tabs = {'fr': 'Journal', 'en': 'Journal', 'de': 'Protokoll', 'es': 'Diario'}
+    first = {'fr': 'GHI a affecté STU à X-905A', 'en': 'GHI assigned STU to X-905A', 'de': 'GHI hat STU X-905A zugewiesen',
+             'es': 'GHI asignó a STU a X-905A'}
+    withdrawn = {'fr': 'GHI a retiré JKL de X-905A (affecté par ABC)', 'en': 'GHI withdrew JKL from X-905A (assigned by ABC)',
+                 'de': 'GHI hat JKL aus X-905A entfernt (zugewiesen von ABC)', 'es': 'GHI retiró a JKL de X-905A (asignado por ABC)'}
+    third = {'fr': 'ABC a affecté GHI à X-901A', 'en': 'ABC assigned GHI to X-901A', 'de': 'ABC hat GHI X-901A zugewiesen',
+             'es': 'ABC asignó a GHI a X-901A'}
+    ferry = {'fr': 'ABC a confié le convoyage de X-901A à DEF', 'en': 'ABC gave the ferry of X-901A to DEF',
+             'de': 'ABC hat die Überführung für X-901A an DEF übertragen', 'es': 'ABC confió el traslado de X-901A a DEF'}
+    detail = {'fr': 'Recherche en mer · SAR31 · décollage jeu. 24 déc. 19:00Z · EC25 F-ZXCA',
+              'en': 'Recherche en mer · SAR31 · take-off Thu 24 Dec 19:00Z · EC25 F-ZXCA',
+              'de': 'Recherche en mer · SAR31 · Start Do. 24. Dez. 19:00Z · EC25 F-ZXCA',
+              'es': 'Recherche en mer · SAR31 · despegue jue. 24 dic. 19:00Z · EC25 F-ZXCA'}
+    cut = {'fr': 'Seule la dernière action de chaque affectation paraît : le fichier des affectations ne garde pas les précédentes.',
+           'en': 'Only the latest action of each assignment is shown: the assignments file does not keep the earlier ones.',
+           'de': 'Nur die letzte Aktion jeder Zuweisung erscheint: Die Datei der Zuweisungen behält die früheren nicht.',
+           'es': 'Solo aparece la última acción de cada asignación: el archivo de asignaciones no guarda las anteriores.'}
+    for lang in ('fr', 'en', 'de', 'es'):
+        if lang == 'fr':
+            _cj_open(c, _cj_docs(), what='Journal read (fr)')
+        else:
+            c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
+            c.page.reload(wait_until='load')
+            c.until(f"(t) => !!document.querySelector('{CP} [data-view=journal][data-loaded]') && document.querySelector('{CP} .cp-tabs [data-tab=journal]')?.textContent.trim() === t",
+                    arg=tabs[lang], timeout=30000, what=f'Journal in {lang}')
+            c.settle()
+        rows = c.js(_CJ_ROWS)
+        c.eq([r['s'] for r in rows[:4]], [first[lang], withdrawn[lang], third[lang], ferry[lang]], f'the sentences ({lang})',
+             what=f'{lang} sentences')
+        c.eq(rows[2]['d'], detail[lang], f'the detail, the day of the take-off in the language ({lang})', what=f'{lang} detail')
+        c.eq(norm(c.text(f'{CP} [data-view=journal] [data-cut]')), cut[lang], f'the line of the cut ({lang})', what=f'{lang} cut')
+        c.shot(f'N362_{c.design}_{c.width}_{lang}_journal.png')
+    # a hostile file, back in French: markup in a title, not an object, no mission, a by that is not a trigram, __proto__, sixty lines more
+    c.page.add_init_script("try { localStorage.setItem('sogFrame:lang', 'fr') } catch (e) {}")
+    many = [{'mission': f'X-{100 + k:03d}A', 'pilot': 'ABC', 'role': 'mission', 'status': 'affectée', 'title': 'Vol de série',
+             'takeoff': '2026-12-28T10:00:00Z', 'updated_at': f'2026-12-20T{k // 6:02d}:{(k % 6) * 10:02d}:00Z', 'by': 'DEF'} for k in range(60)]
+    hostile = [{'mission': 'X-911A', 'pilot': 'YZA', 'role': 'mission', 'status': 'affectée', 'title': '<img src=x onerror="window.__cjx=1">',
+                'updated_at': '2026-12-23T15:50:00Z', 'by': '<b>x</b>'},
+               'not an object', ['X-912A'], {'pilot': 'BCD', 'status': 'annulée', 'updated_at': '2026-12-23T15:55:00Z', 'by': 'ABC'},
+               {'__proto__': {'mission': 'X-913A'}, 'pilot': 'EFG', 'updated_at': '2026-12-23T15:56:00Z'}]
+    _cj_open(c, _cj_docs(hostile + many), what='Journal read (hostile)')
+    rows = c.js(_CJ_ROWS)
+    c.eq(rows[0]['s'], '? a affecté YZA à X-911A', 'a by that is not a trigram says « ? »; markup in a title is text', what='hostile by')
+    c.ok(rows[0]['d'].startswith('<img src=x onerror='), rows[0]['d'], 'the title shown as text, never as markup')
+    c.eq(c.js('window.__cjx || 0'), 0, 'no markup of the file ran', what='hostile markup')
+    c.eq(len(rows), 50, 'the first 50 lines of the 68 readable ones', what='page')
+    c.eq(norm(c.text(f'{CP} [data-view=journal] [data-more]')), 'Voir les 18 suivants', 'the button says how many follow', what='more')
+    c.tap(f'{CP} [data-view=journal] [data-more]')
+    c.until(f"document.querySelectorAll('{CP} [data-view=journal] .cj-row').length === 68", what='the rest shown')
+    c.eq(c.count(f'{CP} [data-view=journal] [data-more]'), 0, 'everything shown: no button', what='more gone')
+    c.check_errors()
