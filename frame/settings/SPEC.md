@@ -254,7 +254,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    `--data` at start, the system's Downloads, Little Navmap's own, Settings › Little Navmap sheets, unknown to the launcher
    for X-Plane) and « Ouvrir » for a folder present: `POST /__setup/folders/open { id }`, the id only, the launcher takes the
    path itself and opens it in this computer's file explorer. A path is changed where it says, never here.
-9a-ter. **Hosts the page may contact** (page served by a launcher, Full level; SOG-0121, 11 Dec 2026): a panel of the
+9a-ter. **Sites the suite can contact** (« Sites que la suite peut contacter », formerly « Hôtes que la page peut contacter »; page served by a launcher, Full level; SOG-0121, 11 Dec 2026): a panel of the
    Administration card, `[data-card="hosts"]` inside `[data-adminpanel="hosts"]`, its title and sentence in `admin_links.js`, read
    only (no field), **no table of its own**: everything is read from the tables that exist, with one `GET /__setup/sites`
    (`sites_view()` → `{ fixed, config, user, modules, pages, pageNames, relay }`). The categories are the ORIGIN of each host, read as given:
@@ -265,6 +265,7 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    launcher's relay calls (`relay`, NET_HOSTS) carries « passe par le lanceur » (`[data-relayed]`); a relayed host that no
    other list holds is shown under « Seulement par le lanceur ». Every host of CSP_CONNECT is displayed. A launcher without the
    keys `modules`, `pages`, `relay` still draws the first, second and fifth group.
+   A last group, « Lu par le lanceur » (`launcher`, 23 Dec 2026): what the LAUNCHER reads by itself, from `launcher: [{ host, what, when, bound }]` of the view (codes of closed lists, tools/launcher_sites.py; the words of `what` and `bound` are those of tools/help_sites.py, case K2877): one line per site and per reason, `[data-site]`, « what it is for · when »: « sans geste » + its bound (« au plus une fois par jour »), « à l'ouverture de la Carte » (charts) or of a field's sheet (procedures), « à votre demande »; a code the screen does not know is never drawn (case K2876). The counts of every fold say « sites », not « hôtes ».
    Form (the ergonomist, 11 Dec 2026): each origin is a closed fold `<details>` whose summary says « origin · N hôtes » (the noun
    agreed by `plural.js`), only « Ajoutés par vous » opens at once, an empty origin says « origin · aucun » (no fold); a module is
    named by its screen name (`FrameJobsView.SCREEN`, the names the frame already says), never by its identifier; one tight

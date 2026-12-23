@@ -268,10 +268,14 @@ they are named without a link); paths relative to the root of the suite: `frame/
 - **Folders of this computer** (Administration, with the launcher): where the suite, the data, the downloads, Little
   Navmap’s databases and sheets are on this computer, the path read only and where it comes from; “Open” shows the folder
   in the file explorer. A path is changed where it says, never here; X-Plane is unknown to the launcher.
-- **Hosts the page may contact** (Administration, with the launcher): the websites the suite’s pages are allowed to call,
+- **Sites the suite can contact** (Administration, with the launcher): the websites the suite’s pages are allowed to call,
   read only, sorted by origin (the code, the configuration, each module, the tool pages, the ones you added), each in a closed fold that says how many websites it holds (only « Added by you » is open), all over https; a website
   the launcher calls in place of the page is marked "goes through the launcher". A website is removed in Maintenance,
   never here.
+  A last fold, “Read by the launcher”, says what the launcher reads by itself, what each website is for and when it is read (automatically, when a flight needs it, when a screen that the line names opens, or at your request).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+<!-- generated:launcher-sites:end -->
 - **Pilots' tokens (GitLab)**: in the Maintenance application, on the launcher’s computer, « Pilots' tokens » creates
   one project access token per pilot (named after the trigram, Developer role, one year at most) and revokes it. After
   « Create the token », the screen shows only that token, at the top: copy it at once (it will not be shown again), with

@@ -45,6 +45,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/ask_body.js', 'lib/day_text.js',
     'lib/csv.js',
     'settings/kit.js',
+    'settings/sites_read.js',
     'settings/launcher.js',
     'settings/where.js',
     'settings/access.js', 'settings/diagnostic.js', 'settings/space.js', 'settings/jobs.js', 'lib/job_cause_words.js', 'lib/jobs_view.js',

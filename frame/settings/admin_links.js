@@ -158,14 +158,14 @@
     panel: 'hosts',
     where: 'launcher',
     poste: true,
-    title: ['Hôtes que la page peut contacter', 'Hosts the page may contact', 'Hosts, die die Seite kontaktieren darf',
-      'Hosts que la página puede contactar'
+    title: ['Sites que la suite peut contacter', 'Sites the suite can contact', 'Websites, die die Suite kontaktieren kann',
+      'Sitios que la suite puede contactar'
     ],
     text: [
-      'Les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (code, configuration, modules, ajoutés par vous) ; en lecture seule.',
-      'The websites the suite’s pages are allowed to call, sorted by origin (code, configuration, modules, added by you); read only.',
-      'Die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (Code, Konfiguration, Module, von Ihnen hinzugefügt); nur lesbar.',
-      'Los sitios que las páginas de la suite pueden llamar, ordenados por su origen (código, configuración, módulos, añadidos por usted); solo lectura.'
+      'Les sites que les pages de la suite ont le droit d’appeler, rangés selon leur origine (code, configuration, modules, ajoutés par vous), puis ce que le lanceur lit lui-même et quand ; en lecture seule.',
+      'The websites the suite’s pages are allowed to call, sorted by origin (code, configuration, modules, added by you), then what the launcher reads by itself and when; read only.',
+      'Die Websites, die die Seiten der Suite aufrufen dürfen, nach Herkunft geordnet (Code, Konfiguration, Module, von Ihnen hinzugefügt), dann was der Starter selbst liest und wann; nur lesbar.',
+      'Los sitios que las páginas de la suite pueden llamar, ordenados por su origen (código, configuración, módulos, añadidos por usted), luego lo que el lanzador lee por sí mismo y cuándo; solo lectura.'
     ]
   }, {
     id: 'data',

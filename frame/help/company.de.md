@@ -375,10 +375,59 @@ werden sie ohne Link genannt); Pfade relativ zur Wurzel der Suite: `frame/aerodb
 - **Ordner dieses Rechners** (Verwaltung, mit dem Starter): wo die Suite, die Daten, die Downloads, die Datenbanken und
   Blätter von Little Navmap auf diesem Rechner liegen, der Pfad nur lesbar und woher er kommt; „Öffnen“ zeigt den Ordner im
   Dateiexplorer. Ein Pfad wird dort geändert, wo es angegeben ist, nie hier; X-Plane ist dem Starter unbekannt.
-- **Hosts, die die Seite kontaktieren darf** (Verwaltung, mit dem Starter): die Websites, die die Seiten der Suite aufrufen
+- **Websites, die die Suite kontaktieren kann** (Verwaltung, mit dem Starter): die Websites, die die Seiten der Suite aufrufen
   dürfen, nur lesbar, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, die Werkzeugseiten, die von Ihnen
   hinzugefügten), jede in einem geschlossenen Block mit der Anzahl ihrer Websites (nur „Von Ihnen hinzugefügt“ ist offen), alle über https; eine Website, die der Starter anstelle der Seite aufruft, trägt den Vermerk „läuft über den Starter“. Eine
   Website wird in der Wartung entfernt, nie hier.
+  Ein letzter Block, „Vom Starter gelesen“, sagt, was der Starter selbst liest, wozu jede Website dient und wann sie gelesen wird (automatisch, wenn ein Flug es braucht, beim Öffnen eines Bildschirms, den die Zeile nennt, oder auf Ihre Anfrage).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Vom Starter gelesen, nicht über eine Seite (aus seinen geschlossenen Tabellen von Websites berechnete Liste; für jede Website, wozu sie dient, dann was das Lesen auslöst: „automatisch“: der Starter liest eigenständig, innerhalb der genannten Grenze; „wenn ein Flug es braucht“: ein Flug oder der Bedarf eines Platzes oder eines Zyklus verlangt es, nie von sich aus; „beim Öffnen von …“: der genannte Bildschirm verlangt es beim Öffnen; „auf Ihre Anfrage“: eine Schaltfläche, ein Klick oder ein Import):
+
+- `aeronav.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `aim-prod.avinor.no`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `aim.eans.ee`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `aip.dfs.de`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `aip.enaire.es`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `airframedb.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `ais.lgs.lv`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `ais.nav.pt`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `api.github.com`: Lotsensektoren (VATSpy); auf Ihre Anfrage.
+- `atc-bookings.vatsim.net`: ATC-Reservierungen von VATSIM; auf Ihre Anfrage.
+- `cfapps.icao.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `doc8643.icao.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `eaip.avians.is`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `eaip.eans.ee`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `eaip.isavia.is`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `eaip.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `en.wikipedia.org`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `files.pythonhosted.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.
+- `learningzone.eurocontrol.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `nfdc.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); beim Öffnen von Karte.
+- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); wenn ein Flug es braucht.
+- `nomads.ncep.noaa.gov`: Weltwetter (globale Vorhersage); automatisch, höchstens alle 6 h einmal.
+- `overpass-api.de`: Bodenebene eines Platzes: Rollwege, Positionen, Haltepunkte (OpenStreetMap); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden Platz; nach einem Fehlschlag kein neuer Versuch vor 10 min; vor 1 h nach 3 Fehlschlägen; vor 6 h nach 6 Fehlschlägen.
+- `pypi.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.
+- `raw.githubusercontent.com`: Lotsensektoren (VATSpy); auf Ihre Anfrage.
+- `s3.openaip.net`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `services6.arcgis.com`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.aidu.mod.uk`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.airnav.ie`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.ais.fi`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `www.aurora.nats.co.uk`: Karten, die die Karte öffnet; auf Ihre Anfrage.
+- `www.aviationfanatic.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `www.ead.eurocontrol.int`: EAD-Luftfahrtdatenbank, mit Ihrem Konto; auf Ihre Anfrage.
+- `www.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
+- `www.navcanada.ca`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.nm.eurocontrol.int`: RAD von EUROCONTROL (Streckenbeschränkungen); auf Ihre Anfrage.
+- `www.sia.aviation-civile.gouv.fr`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
+- `www.sia.aviation-civile.gouv.fr`: Karten, die die Karte öffnet; auf Ihre Anfrage.
+- `www.sia.aviation-civile.gouv.fr`: Verfahren eines Platzes (SIA); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden gelesenen Platz oder jedes gelesene Archiv.
+- `www.simbrief.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
+- `www.wikidata.org`: Luftfahrzeugtypen; auf Ihre Anfrage.
+<!-- generated:launcher-sites:end -->
 - **Token der Piloten (GitLab)**: In der Anwendung Maintenance erstellt „Token der Piloten“ auf dem Rechner des Starters
   ein Projektzugangstoken je Pilot (nach seinem Kürzel benannt, Rolle Developer, höchstens ein Jahr) und widerruft es.
   Nach „Token erstellen“ zeigt der Bildschirm nur dieses Token, oben: Kopieren Sie es sofort (es wird nicht wieder

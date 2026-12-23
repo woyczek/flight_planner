@@ -1615,7 +1615,7 @@ def a47(c):
     c.eq(opened, [{'id': 'data'}], 'the id only goes to the launcher, never a path', what='open request')
 
 
-@case('A560', 'Administration › Hosts the page may contact: read only, sorted by origin, every host of the policy shown, the relayed ones marked', 'A', designs=('standard',), screens=False, night=False, langs4=True,
+@case('A560', 'Administration › Sites the suite can contact: read only, sorted by origin, every host of the policy shown, the relayed ones marked', 'A', designs=('standard',), screens=False, night=False, langs4=True,
       rule='SOG-0121 (option A, 11 Dec 2026): the card reads the launcher\'s tables as they are (GET /__setup/sites: fixed, config, modules by module, pages, user, relay) and invents none; categories = the ORIGIN of each host; every host of csp_policy.CONNECT is displayed; a host the launcher\'s relay calls says « passe par le lanceur »; nothing to type')
 def a560(c):
     import importlib
@@ -1642,13 +1642,13 @@ def a560(c):
         route.fulfill(status=200, content_type='application/json', body=json.dumps(out))
     c.context.route(re.compile(r'/__setup/'), launcher)
     c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
-    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"hosts\"]')", what='the « Hôtes que la page peut contacter » entry (with a launcher)')
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"hosts\"]')", what='the « Sites que la suite peut contacter » entry (with a launcher)')
     c.tap('[data-act="adminPanel"][data-panel="hosts"]')
     c.until("document.querySelectorAll('[data-hosts-group]').length > 0", what='the groups are drawn')
     groups = c.js("[...document.querySelectorAll('[data-hosts-group]')].map(s => [s.dataset.hostsGroup, s.dataset.module || '', [...s.querySelectorAll('[data-host]')].map(li => li.dataset.host)])")
     ids = [g[0] for g in groups]
-    c.eq(ids, ['fixed', 'config'] + ['modules'] * len(real['modules']) + ['pages'] * len(real['pages']) + ['user', 'relay'],
-         'the origins in the launcher\'s order: code, configuration, one group per module, tool pages, yours, the launcher alone', what='groups')
+    c.eq(ids, ['fixed', 'config'] + ['modules'] * len(real['modules']) + ['pages'] * len(real['pages']) + ['user', 'relay', 'launcher'],
+         'the origins in the launcher\'s order: code, configuration, one group per module, tool pages, yours, the launcher alone, what the launcher reads itself', what='groups')
     by = {g[0] + ':' + g[1]: g[2] for g in groups}
     c.eq(by['fixed:'], list(L.CSP_CONNECT), 'every host of the policy\'s fixed list is displayed, none added', what='fixed')
     c.eq(by['config:'], real['config'], 'the configuration\'s sites as read', what='config')
@@ -1676,11 +1676,11 @@ def a560(c):
     for g, own in zip(summ, groups):
         if g[2]:
             m = re.search(r' · (\d+) (\S+)$', norm(g[4]))
-            forms = {'fr': ('hôte', 'hôtes'), 'en': ('host', 'hosts'), 'de': ('Host', 'Hosts'), 'es': ('host', 'hosts')}[c.lang]
-            n = len(own[2])
+            forms = {'fr': ('site', 'sites'), 'en': ('site', 'sites'), 'de': ('Website', 'Websites'), 'es': ('sitio', 'sitios')}[c.lang]
+            n = len(own[2]) if own[0] != 'launcher' else len(real.get('launcher') or [])
             if not m or '(s)' in g[4] or int(m.group(1)) != n or m.group(2) != forms[0 if (n < 2 if c.lang == 'fr' else n == 1) else 1]:
                 wrong.append(g[0] + ':' + g[4])
-    c.eq(wrong, [], 'each fold says its count (« Code de la suite · 23 hôtes ») : the number of the hosts it holds, the noun agreed, never « (s) »', what='counts')
+    c.eq(wrong, [], 'each fold says its count (« Code de la suite · 23 sites ») : the number of the hosts it holds, the noun agreed, never « (s) »', what='counts')
     empty = [g[4] for g in summ if not g[2]]
     c.ok(all(norm(x).endswith(' · ' + norm(tx('frame/settings/launcher.js', 'hostsNone', c.lang))) for x in empty), empty, 'an empty origin says « · aucun » (no fold to open)')
     names = {g[1]: g[4].split(' › ', 1)[-1].split(' · ')[0] for g in summ if g[0] == 'modules'}
@@ -1717,6 +1717,137 @@ def a560(c):
     c.until("!!document.querySelector('[data-hosts] [data-kind=\"err\"]')", what='the failure is said')
     c.eq(norm(c.text('[data-hosts] [data-kind="err"]')), norm(tx('frame/settings/launcher.js', 'hostsFail', c.lang)), 'in the language of the run', what='failure')
 
+
+@case('K2876', 'Settings › Administration › Sites que la suite peut contacter: the group « Lu par le lanceur » says, for each site the LAUNCHER reads by itself, what it is for and when it is read (« sans geste, au plus une fois par jour » / « quand un vol en a besoin » / « à l’ouverture de la Carte » / « à votre demande »), in pilot words, in four languages; a code the screen does not know is never drawn', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher', 'settings'),
+      rule="The ergonomist (relay), 23 Dec 2026: the group reads `launcher: [{host, what, when, bound}]` of GET /__setup/sites (BUGS, tools/launcher_sites.py), four « when » derived from the code (auto, need, page-open, gesture); off, the RAD says « à votre demande »; neither « hôte » nor « en-tête »")
+def k2876(c):
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    steps = [[1, 600], [3, 3600], [6, 21600]]
+    # the zone nat has TWO rows at the launcher (tools/launcher_sites.py): the one a flight asks (`need`) and the one a screen opens (`page-open`); neither has a bound (`bound: None`), so the screen draws none
+    rows = [{'host': 'nms.aim.faa.gov', 'what': 'nat', 'when': 'need', 'bound': None, 'page': None, 'steps': None},
+            {'host': 'nms.aim.faa.gov', 'what': 'nat', 'when': 'page-open', 'bound': None, 'page': ['maps', 'fuel'], 'steps': None},
+            {'host': 'nomads.ncep.noaa.gov', 'what': 'weather', 'when': 'auto', 'bound': 'every-6h', 'page': None, 'steps': None},
+            {'host': 'www.sia.aviation-civile.gouv.fr', 'what': 'procedures', 'when': 'need', 'bound': 'per-cycle', 'page': None, 'steps': None},
+            {'host': 'www.sia.aviation-civile.gouv.fr', 'what': 'charts', 'when': 'gesture', 'bound': None, 'page': None, 'steps': None},
+            {'host': 'www.nm.eurocontrol.int', 'what': 'rad', 'when': 'need', 'bound': 'per-cycle', 'page': None, 'steps': None},
+            {'host': 'overpass.example.org', 'what': 'ground', 'when': 'need', 'bound': 'per-terrain-retry', 'page': None, 'steps': steps},
+            {'host': 'pypi.org', 'what': 'pypi', 'when': 'gesture', 'bound': None, 'page': None, 'steps': None}, {'host': 'aip.example.org', 'what': 'eaip', 'when': 'gesture', 'bound': 'every-6h', 'page': None, 'steps': None},
+            {'host': 'unreadable-steps.example.org', 'what': 'ground', 'when': 'need', 'bound': 'per-terrain-retry', 'page': None, 'steps': [[1, 90]]},
+            {'host': 'unnamed-screen.example.org', 'what': 'nat', 'when': 'page-open', 'bound': None, 'page': ['zz'], 'steps': None},
+            {'host': 'new.example.org', 'what': 'zz_new', 'when': 'sometimes', 'bound': 'zz_bound', 'page': 'zz_page', 'steps': 'zz_steps'}]
+    body = {'fixed': ['https://tile.openstreetmap.org'], 'config': [], 'user': [], 'modules': {}, 'pages': {}, 'pageNames': {}, 'relay': [], 'launcher': rows}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        out = status if path.endswith('/__setup/status') else body if path.endswith('/__setup/sites') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(out))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"hosts\"]')", what='the entry of the panel')
+    entry = c.js("document.querySelector('[data-act=\"adminPanel\"][data-panel=\"hosts\"]').textContent")
+    c.ok(norm(['Sites que la suite peut contacter', 'Sites the suite can contact', 'Websites, die die Suite kontaktieren kann', 'Sitios que la suite puede contactar'][i]) in norm(entry), entry, 'the entry carries the new name of the panel')
+    c.tap('[data-act="adminPanel"][data-panel="hosts"]')
+    c.until("!!document.querySelector('[data-hosts-group=\"launcher\"]')", what='the group « Lu par le lanceur »')
+    c.js("document.querySelectorAll('[data-hosts] details').forEach(d => { d.open = true })")
+    lines = c.js("[...document.querySelectorAll('[data-hosts-group=\"launcher\"] [data-site]')].map(li => [li.dataset.site, li.dataset.what, li.textContent.trim()])")
+    title = c.js("document.querySelector('[data-hosts-group=\"launcher\"] summary').textContent.trim()")
+    want_title = ['Lu par le lanceur · 12 sites', 'Read by the launcher · 12 sites', 'Vom Starter gelesen · 12 Websites', 'Leído por el lanzador · 12 sitios'][i]
+    c.eq(norm(title), norm(want_title), 'the fold says its title and its count, the noun agreed', what='fold title')
+    w = {
+        'base': ['base aéronautique d’un pays', 'aeronautical base of a country', 'Luftfahrtdatenbank eines Landes', 'base aeronáutica de un país'][i],
+        'weather': ['météo du monde (prévision mondiale)', 'world weather (global forecast)', 'Weltwetter (globale Vorhersage)', 'meteorología mundial (previsión global)'][i],
+        'procedures': ['procédures d’un terrain (SIA)', 'procedures of a field (SIA)', 'Verfahren eines Platzes (SIA)', 'procedimientos de un aeródromo (SIA)'][i],
+        'charts': ['cartes ouvertes par la Carte', 'charts that the Map opens', 'Karten, die die Karte öffnet', 'cartas que abre el Mapa'][i],
+        'rad': ['RAD d’EUROCONTROL (restrictions de route)', 'EUROCONTROL RAD (route restrictions)', 'RAD von EUROCONTROL (Streckenbeschränkungen)', 'RAD de EUROCONTROL (restricciones de ruta)'][i],
+        'ead': ['base aéronautique EAD, avec votre compte', 'EAD aeronautical base, with your account', 'EAD-Luftfahrtdatenbank, mit Ihrem Konto', 'base aeronáutica EAD, con su cuenta'][i],
+        'eaip': ['site d’un éditeur d’eAIP', 'site of an eAIP publisher', 'Website eines eAIP-Herausgebers', 'sitio de un editor de eAIP'][i],
+        'pypi': ['bibliothèques Python facultatives', 'optional Python libraries', 'optionale Python-Bibliotheken', 'bibliotecas Python opcionales'][i]}
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    H = importlib.import_module('help_sites')
+    L4 = c.lang
+    word = lambda code: H.WORDS[L4][code]      # the words of the launcher's table of the help: one list, the screen says what the manual says
+    when = lambda row: H.when_word(L4, row) + ((', ' + H.bound_word(L4, row)) if row['bound'] and row['when'] != 'gesture' else '')      # what starts the read, the bound after it: the generator's own sentence
+    want = [(r['host'], norm(' · '.join(x for x in (word(r['what']) if r['what'] in H.WORDS[L4] else '', when(r) if r['when'] != 'sometimes' and r['host'] not in ('unreadable-steps.example.org', 'unnamed-screen.example.org') else '') if x)))
+            for r in rows[:9]]
+    # a bound whose steps cannot be said (90 s is neither whole minutes nor whole hours): the bound is not drawn, never a wrong number; a screen the screen does not know: no « when »
+    want += [('unreadable-steps.example.org', norm(word('ground') + ' · ' + word('need'))), ('unnamed-screen.example.org', norm(word('nat'))), ('new.example.org', '')]
+    if c.lang == 'fr':      # the French, as the ergonomist said it
+        c.eq([word('auto'), word('need'), word('gesture')], ['sans geste', 'quand un vol en a besoin', 'à votre demande'], 'the « when » in French', what='when words')
+        nat = [norm(t[len('nms.aim.faa.gov'):].strip()) for h, _w, t in lines if h == 'nms.aim.faa.gov']
+        c.eq(nat, [norm('routes NAT du jour (Atlantique Nord, FAA) · quand un vol en a besoin'), norm('routes NAT du jour (Atlantique Nord, FAA) · à l’ouverture de la Carte ou de Carburant')], 'the NAT tracks: one line for the flight that needs them, one for the screens that open them, and no bound on either (the launcher keeps none for them)', what='nat lines')
+        c.eq(H.when_word('fr', rows[1]), 'à l’ouverture de la Carte ou de Carburant', 'the screens of the row are named, with their article', what='screens')
+        c.eq(H.bound_word('fr', rows[6]), 'au plus une fois par cycle AIRAC pour chaque terrain ; après un échec, pas de nouvel essai avant 10 min ; avant 1 h après 3 échecs ; avant 6 h après 6 échecs', 'the steps of the bound come from the launcher', what='steps')
+    got = [(h, norm(t[len(h):].strip())) for h, _w, t in lines]
+    c.eq(got, want, 'each site: what it is for, then when it is read (the four « when » of the launcher, the bound after it); a code the screen does not know says only the site', what='lines')
+    text = norm(c.text('[data-hosts-group="launcher"]'))
+    c.eq([x for x in ('zz_new', 'zz_bound', 'zz_page', 'sometimes', 'every-6h', 'per-cycle', 'per-terrain-retry', 'page-open', 'gesture') if x in text], [], 'never a code of the launcher on the screen', what='no code')
+    c.eq([x for x in ('hôte', 'en-tête', 'header', 'host', 'kopfzeile', 'cabecera') if x in text.lower()], [], 'pilot words: neither « hôte » nor « en-tête » (nor their translations) in the group', what='pilot words')
+    c.check_errors()
+
+
+@case('K2877', 'Sites que la suite peut contacter, the words and the manuals: the screen\'s words for what a site is for and for its bound are those of the generator of the help (tools/help_sites.py WORDS), the old name « Hôtes que la page peut contacter » is in no source of the screen nor built manual, the four chapters of Settings carry the two markers and the built manuals carry the generated block', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'help'),
+      rule="The ergonomist (relay), 23 Dec 2026: one list, computed from the launcher's tables (BUGS, tools/help_sites.py); the screen has no table of its own for what the launcher reads; frame/help/build_help.py fills the block between help_sites.BEGIN and help_sites.END")
+def k2877(c):
+    import importlib
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    H = importlib.import_module('help_sites')
+    src = (ROOT / 'frame' / 'settings' / 'sites_read.js').read_text(encoding='utf-8')
+
+    def table(name):
+        m = re.search(r'^    ' + name + r': \{\n(.*?)\n    \},', src, re.M | re.S)
+        c.ok(bool(m), name, f'sites_read.js has the table {name}')
+        return {k.strip("'"): re.findall(r"'((?:[^'\\]|\\.)*)'", v) for k, v in re.findall(r"^      ('?[\w-]+'?): \[(.*?)\](?:,|$)", m.group(1), re.M | re.S)}
+    what, bound = table('siteWhat'), table('siteBound')
+    c.eq(sorted(what), sorted(k for k in H.WORDS['fr'] if k not in ('gesture', 'auto', 'need', 'page-open', 'every-6h', 'per-cycle', 'per-terrain-retry')), 'every code of `what` of the generator is known to the screen, none more', what='what codes')
+    c.eq(sorted(bound), ['every-6h', 'per-cycle', 'per-terrain-retry'], 'the three bounds', what='bounds')
+    diff = []
+    for table_ in (what, bound):
+        for k, row in table_.items():
+            c.eq(len(row), 4, f'{k}: four languages', what=f'{k} rank')
+            for i, lang in enumerate(('fr', 'en', 'de', 'es')):
+                word = H.WORDS[lang][k]
+                # « procedures » and « charts »: the manual adds WHEN to the words (« lues à l'ouverture de sa fiche »); the screen says it in its own « when »
+                if row[i].replace('’', "'") != word.replace('’', "'") and k not in ('procedures', 'charts'):
+                    diff.append((k, lang, row[i], word))
+    c.eq(diff, [], 'the words of `what` and of `bound` are those of tools/help_sites.py, in the four languages', what='words')
+    # the other words of the lines: the four « when », the names of the screens with their article, how they are joined, the steps of the wait after a failure: ALL read from the generator, none written twice
+    def inline(name):
+        m = re.search(r'^    ' + name + r': (\[.*?\]),\n(?=    \w)', src, re.M | re.S)
+        c.ok(bool(m), name, f'sites_read.js has {name}')
+        return [re.findall(r"'((?:[^'\\]|\\.)*)'", g) for g in re.findall(r'\[((?:\s*\'(?:[^\'\\]|\\.)*\'\s*,?)+)\]', m.group(1))] if name in ('siteJoin', 'siteStep') else re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1))
+    norm_ = lambda x: x.replace('’', "'")
+    diff = []
+    for name, code in (('siteAuto', 'auto'), ('siteNeed', 'need'), ('siteAsk', 'gesture'), ('siteOpen', 'page-open')):
+        got = inline(name)
+        diff += [(name, l) for k, l in enumerate(H.LANGS) if norm_(got[k]) != norm_(H.WORDS[l][code])]
+    for name, tbl in (('siteJoin', H.JOIN), ('siteStep', H.STEP)):
+        got = inline(name)
+        diff += [(name, l) for k, l in enumerate(H.LANGS) if [norm_(x) for x in got[k]] != [norm_(x) for x in tbl[l]]]
+    pages = table('sitePages')
+    diff += [(f'sitePages.{code}', l) for code in H.PAGES['fr'] for k, l in enumerate(H.LANGS) if norm_(pages[code][k]) != norm_(H.PAGES[l][code])]
+    c.eq(sorted(pages), sorted(H.PAGES['fr']), 'the screens that the generator names, none more', what='pages')
+    c.eq(diff, [], 'the « when », the names of the screens, their joint and the steps are those of tools/help_sites.py, in the four languages', what='other words')
+    old = ('Hôtes que la page peut contacter', 'Hosts the page may contact', 'Hosts, die die Seite kontaktieren darf', 'Hosts que la página puede contactar')
+    left = []
+    for rel in ['frame/settings/admin_links.js', 'frame/settings/launcher.js', 'frame/settings/sites_read.js'] + [f'frame/settings/help/{l}.md' for l in H.LANGS] + [f'frame/help/{a}.{l}.md' for a in ('pilot', 'maintenance', 'company') for l in H.LANGS]:
+        text = (ROOT / rel).read_text(encoding='utf-8')
+        left += [f'{rel}: {o}' for o in old if o in text]
+    c.eq(left, [], 'no source of the screen nor built manual carries the old name of the panel', what='old name')
+    links = (ROOT / 'frame' / 'settings' / 'admin_links.js').read_text(encoding='utf-8')
+    c.ok(all(H.HEADINGS[l] in links for l in H.LANGS), 'headings', 'the entry of the panel is named with the generator\'s heading, in the four languages')
+    for l in H.LANGS:
+        chap = (ROOT / 'frame' / 'settings' / 'help' / f'{l}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+        c.ok(chap.count(H.BEGIN) == 1 and chap.count(H.END) == 1 and chap.index(H.BEGIN) < chap.index(H.END) and H.HEADINGS[l] in chap, l, f'the chapter of Settings in {l}: the heading and the two markers, once, in order')
+        for a in ('pilot', 'maintenance', 'company'):
+            built = (ROOT / 'frame' / 'help' / f'{a}.{l}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+            c.ok(H.BEGIN + '\n' + H.sites_block(l) + '\n' + H.END in built, f'{a}.{l}', f'the built manual {a}.{l}.md carries the generated block, as it is now (build_help.py)')
+    bh = (ROOT / 'frame' / 'help' / 'build_help.py').read_text(encoding='utf-8')
+    c.ok('help_sites.fill(' in bh, 'build_help', 'the builder of the help fills the block with help_sites.fill')
 
 @case('A48', 'A service screen and an older launcher: said, never a broken screen', 'A', designs=('standard',), screens=False, night=False, langs4=True,
       rule='R-C4 (30 Oct 2026, one list of routes): the frame reads the launcher’s published table (GET /__setup/routes, once); a service screen whose declared routes are not all published says the launcher is older; a launcher without the table: nothing checked')

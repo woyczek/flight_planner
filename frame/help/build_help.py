@@ -7,6 +7,8 @@ Sources, pour chaque application de APPS (frame/app.js) :
   · puis les chapitres des écrans du cadre (FRAME_CHAPTERS : frame/settings/help/<langue>.md, Réglages) ;
   · puis, pour Pilote seulement, les chapitres de fin (PILOT_LAST : frame/help/references/<langue>.md, « Textes de référence »).
 Règles :
+  · entre les marqueurs help_sites.BEGIN et help_sites.END d'un chapitre (frame/settings/help/<langue>.md), le bloc « Sites que le lanceur lit lui-même » est calculé par tools/help_sites.py (fill(texte, langue)),
+    à partir des tables fermées du lanceur : le manuel ne le recopie jamais ;
   · un module qui a un dossier help/ doit avoir ses quatre langues, un titre « # … » en tête et au moins une section
     « ## … » (la première est l'aide en page) : sinon refus, rien n'est écrit ;
   · un module sans dossier help/ est signalé (« sans chapitre ») et laissé de côté ;
@@ -34,6 +36,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import help_sites  # noqa: E402  la liste « Sites que la suite peut contacter » (ce que le lanceur lit lui-même), remplie entre deux marqueurs : jamais recopiée à la main
 LANGS = ('fr', 'en', 'de', 'es')
 # chapitres des écrans du cadre, après les modules : (id, dossier)
 FRAME_CHAPTERS = [('settings', os.path.join(ROOT, 'frame', 'settings', 'help'))]
@@ -259,7 +263,7 @@ def main(args):
             if not os.path.isfile(p):
                 errors.append(f'{rel(d)}/{lang}.md manquant')
                 continue
-            t = read(p).strip()
+            t = help_sites.fill(read(p).strip(), lang)  # entre help_sites.BEGIN et help_sites.END, la liste calculée ; un chapitre sans marqueurs reste tel quel
             if not t.startswith('# '):
                 errors.append(f'{rel(d)}/{lang}.md : doit commencer par un titre « # … »')
             if len(re.findall(r'^# ', t, re.M)) != 1:

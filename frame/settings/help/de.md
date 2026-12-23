@@ -284,10 +284,14 @@ werden sie ohne Link genannt); Pfade relativ zur Wurzel der Suite: `frame/aerodb
 - **Ordner dieses Rechners** (Verwaltung, mit dem Starter): wo die Suite, die Daten, die Downloads, die Datenbanken und
   Blätter von Little Navmap auf diesem Rechner liegen, der Pfad nur lesbar und woher er kommt; „Öffnen“ zeigt den Ordner im
   Dateiexplorer. Ein Pfad wird dort geändert, wo es angegeben ist, nie hier; X-Plane ist dem Starter unbekannt.
-- **Hosts, die die Seite kontaktieren darf** (Verwaltung, mit dem Starter): die Websites, die die Seiten der Suite aufrufen
+- **Websites, die die Suite kontaktieren kann** (Verwaltung, mit dem Starter): die Websites, die die Seiten der Suite aufrufen
   dürfen, nur lesbar, nach Herkunft geordnet (der Code, die Konfiguration, jedes Modul, die Werkzeugseiten, die von Ihnen
   hinzugefügten), jede in einem geschlossenen Block mit der Anzahl ihrer Websites (nur „Von Ihnen hinzugefügt“ ist offen), alle über https; eine Website, die der Starter anstelle der Seite aufruft, trägt den Vermerk „läuft über den Starter“. Eine
   Website wird in der Wartung entfernt, nie hier.
+  Ein letzter Block, „Vom Starter gelesen“, sagt, was der Starter selbst liest, wozu jede Website dient und wann sie gelesen wird (automatisch, wenn ein Flug es braucht, beim Öffnen eines Bildschirms, den die Zeile nennt, oder auf Ihre Anfrage).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+<!-- generated:launcher-sites:end -->
 - **Token der Piloten (GitLab)**: In der Anwendung Maintenance erstellt „Token der Piloten“ auf dem Rechner des Starters
   ein Projektzugangstoken je Pilot (nach seinem Kürzel benannt, Rolle Developer, höchstens ein Jahr) und widerruft es.
   Nach „Token erstellen“ zeigt der Bildschirm nur dieses Token, oben: Kopieren Sie es sofort (es wird nicht wieder

@@ -277,10 +277,14 @@ nombran sin enlace); rutas relativas a la raíz de la suite: `frame/aerodb/bench
 - **Carpetas de este equipo** (Administración, con el lanzador): dónde están la suite, los datos, las descargas, las bases
   y fichas de Little Navmap en este equipo, la ruta en solo lectura y de dónde viene; «Abrir» muestra la carpeta en el
   explorador de archivos. Una ruta se cambia donde se indica, nunca aquí; X-Plane es desconocido para el lanzador.
-- **Hosts que la página puede contactar** (Administración, con el lanzador): los sitios que las páginas de la suite pueden
+- **Sitios que la suite puede contactar** (Administración, con el lanzador): los sitios que las páginas de la suite pueden
   llamar, solo lectura, ordenados por su origen (el código, la configuración, cada módulo, las páginas de herramienta, los
   que usted añadió), cada uno en un pliegue cerrado que dice cuántos sitios tiene (solo «Añadidos por usted» está abierto), todos por https; un sitio que el lanzador llama en lugar de la página lleva la mención «pasa por el lanzador». Un sitio
   se quita en Mantenimiento, nunca aquí.
+  Un último pliegue, «Leído por el lanzador», dice lo que el lanzador lee por sí mismo, para qué sirve cada sitio y cuándo se lee (automáticamente, cuando un vuelo lo necesita, al abrir una pantalla que la línea nombra, o a petición suya).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+<!-- generated:launcher-sites:end -->
 - **Tokens de los pilotos (GitLab)**: en la aplicación Maintenance, en el equipo del lanzador, «Tokens de los pilotos»
   crea un token de acceso de proyecto por piloto (con su trigrama, rol Developer, un año como máximo) y lo revoca. Tras
   «Crear el token», la pantalla solo muestra ese token, arriba: cópielo enseguida (no se volverá a mostrar), con lo que

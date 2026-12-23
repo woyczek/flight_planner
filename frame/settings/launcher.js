@@ -496,7 +496,7 @@
       'Nur lesbar: Ein Pfad wird dort geändert, wo es angegeben ist (beim Start, in Little Navmap oder unter Einstellungen › Little-Navmap-Blätter), nie in dieser Karte. „Öffnen“ zeigt den Ordner im Dateiexplorer dieses Rechners.',
       'Solo lectura: una ruta se cambia donde se indica (al iniciar, en Little Navmap o en Ajustes › Fichas de Little Navmap), nunca en esta tarjeta. «Abrir» muestra la carpeta en el explorador de archivos de este equipo.'
     ],
-    // volet « Hôtes que la page peut contacter » (SOG-0121) : lecture seule des tables du lanceur (GET /__setup/sites), aucune table de plus
+    // volet « Sites que la suite peut contacter » (SOG-0121) : lecture seule des tables du lanceur (GET /__setup/sites), aucune table de plus
     hostsHint: [
       'Tous en https. Les sites ajoutés sur ce poste se retirent dans Maintenance.',
       'All over https. The websites added on this computer are removed in Maintenance.',
@@ -504,14 +504,15 @@
       'Todos por https. Los sitios añadidos en este equipo se quitan en Mantenimiento.'
     ],
     // le compte d'un pli (« Code de la suite · 23 hôtes ») : accordé par le nombre (frame/lib/plural.js)
-    hostsCount: ['{n} hôte(s)', '{n} host(s)', '{n} Host(s)', '{n} host(s)'],
+    hostsCount: ['{n} site(s)', '{n} site(s)', '{n} Website(s)', '{n} sitio(s)'],
     hostsGroups: {
       fixed: ['Code de la suite', 'Suite code', 'Code der Suite', 'Código de la suite'],
       config: ['Configuration de la suite', 'Suite configuration', 'Konfiguration der Suite', 'Configuración de la suite'],
       modules: ['Modules', 'Modules', 'Module', 'Módulos'],
       pages: ['Pages d’outil', 'Tool pages', 'Werkzeugseiten', 'Páginas de herramienta'],
       user: ['Ajoutés par vous', 'Added by you', 'Von Ihnen hinzugefügt', 'Añadidos por usted'],
-      relay: ['Seulement par le lanceur', 'Through the launcher only', 'Nur über den Starter', 'Solo por el lanzador']
+      relay: ['Seulement par le lanceur', 'Through the launcher only', 'Nur über den Starter', 'Solo por el lanzador'],
+      launcher: ['Lu par le lanceur', 'Read by the launcher', 'Vom Starter gelesen', 'Leído por el lanzador']
     },
     hostsRelay: ['passe par le lanceur', 'goes through the launcher', 'läuft über den Starter', 'pasa por el lanzador'],
     hostsNone: ['aucun', 'none', 'keine', 'ninguno'],
@@ -733,7 +734,7 @@
       return `<li data-folder="${esc(f.id)}"><b>${esc(name)}</b> ${path}<br><span class="f-muted">${esc(from)}</span>${f.exists ? ` <button type="button" data-act="folderOpen" data-id="${esc(f.id)}">${esc(t(T.folderOpen))}</button>` : ''}</li>`;
     }).join('') || `<li class="f-msg" data-kind="err">${esc(t(T.folderFail, { m: '' }))}</li>`;
   }
-  /** Volet « Hôtes que la page peut contacter » de la carte Administration (SOG-0121) : rempli par paintHosts (GET /__setup/sites). */
+  /** Volet « Sites que la suite peut contacter » de la carte Administration (SOG-0121) : rempli par paintHosts (GET /__setup/sites). */
   function hostsHtml(env) {
     return `<div data-card="hosts"><p class="f-muted">${esc(env.t(T.hostsHint))}</p><div data-hosts><p class="f-muted">…</p></div></div>`;
   }
@@ -778,9 +779,14 @@
       id: 'relay',
       hosts: list(v.relay).filter(h => !seen.has(h))
     });
+    out.push({
+      id: 'launcher',
+      hosts: [],
+      rows: (Array.isArray(v.launcher) ? v.launcher : []).map(window.SogSettingsKit.sites.row).filter(Boolean)
+    });
     return out;
   }
-  /** Les hôtes que les pages peuvent contacter : un groupe par origine (le code, la configuration, chaque module, les pages d'outil, vous, le lanceur seul),
+  /** Les sites que la suite peut contacter : un groupe par origine (le code, la configuration, chaque module, les pages d'outil, vous, le lanceur seul),
    *  chaque hôte écrit tel que le lanceur le donne, marqué « passe par le lanceur » s'il est de ceux que son relais appelle. Rien à saisir. */
   async function paintHosts(env) {
     const {
@@ -804,8 +810,9 @@
       };
     // un pli par origine, fermé, avec son compte ; seul « Ajoutés par vous » s'ouvre d'emblée (le reste vient du code, de la configuration ou des modules)
     box.innerHTML = hostGroups(v).map(g => {
-      const title = g.module ? `${t(T.hostsGroups.modules)} › ${name(g.module)}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.label ? t(g.label) : g.page}` : t(T.hostsGroups[g.id]),
-        rows = g.hosts.map(o => {
+      const total = g.rows ? g.rows.length : g.hosts.length,
+        title = g.module ? `${t(T.hostsGroups.modules)} › ${name(g.module)}` : g.page ? `${t(T.hostsGroups.pages)} › ${g.label ? t(g.label) : g.page}` : t(T.hostsGroups[g.id]),
+        rows = g.rows ? g.rows.map(r => window.SogSettingsKit.sites.line(r, t)).join('') : g.hosts.map(o => {
           let h = o;
           try {
             h = new URL(o).hostname;
@@ -818,7 +825,7 @@
       // le pli est celui du cadre (SogFrame.fold, frame/lib/fold.js) : sans clé, rien n'est retenu d'un dessin à l'autre
       return `<section ${attrs}>${window.SogFrame.fold.fold({
         open: g.id === 'user',
-        title: `${title} · ${t(T.hostsCount, { n: g.hosts.length })}`,
+        title: `${title} · ${t(T.hostsCount, { n: total })}`,
         sumAttrs: {
           style: 'padding:6px 0'
         },

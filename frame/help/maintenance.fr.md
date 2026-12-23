@@ -465,10 +465,59 @@ nommés sans lien) ; chemins relatifs à la racine de la suite : `frame/aerodb/b
 - **Dossiers du poste** (Administration, avec le lanceur) : où sont la suite, les données, les téléchargements, les
   bases et les fiches de Little Navmap sur ce poste, chemin en lecture seule et d’où il vient ; « Ouvrir » montre le
   dossier dans l’explorateur. Un chemin se change là où il est dit, jamais ici ; X-Plane est inconnu du lanceur.
-- **Hôtes que la page peut contacter** (Administration, avec le lanceur) : les sites que les pages de la suite ont le droit
+- **Sites que la suite peut contacter** (Administration, avec le lanceur) : les sites que les pages de la suite ont le droit
   d’appeler, en lecture seule, rangés selon leur origine (le code, la configuration, chaque module, les pages d’outil, ceux
   que vous avez ajoutés), chacune dans un pli fermé qui dit son nombre de sites (seul « Ajoutés par vous » est ouvert), tous en https ; un site que le lanceur appelle à la place de la page porte la mention « passe par le lanceur ».
   Un site se retire dans Maintenance, jamais ici.
+  Un dernier pli, « Lu par le lanceur », dit ce que le lanceur lit lui-même, à quoi sert chaque site et quand il est lu (sans geste, quand un vol en a besoin, à l’ouverture d’un écran que la ligne nomme, ou à votre demande).
+
+<!-- generated:launcher-sites:begin (tools/help_sites.py --write ; do not edit by hand) -->
+Lus par le lanceur, sans passer par une page (liste calculée à partir de ses tables fermées de sites ; pour chaque site, à quoi il sert, puis ce qui déclenche la lecture : « sans geste » : le lanceur la fait seul, dans la limite dite ; « quand un vol en a besoin » : un vol, ou le besoin d’un terrain ou d’un cycle, la demande, jamais d’office ; « à l’ouverture de … » : l’écran nommé la demande en s’ouvrant ; « à votre demande » : un bouton, un clic ou un import) :
+
+- `aeronav.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `aim-prod.avinor.no` : site d’un éditeur d’eAIP ; à votre demande.
+- `aim.eans.ee` : site d’un éditeur d’eAIP ; à votre demande.
+- `aip.dfs.de` : base aéronautique d’un pays ; à votre demande.
+- `aip.enaire.es` : base aéronautique d’un pays ; à votre demande.
+- `airframedb.com` : types d’aéronefs ; à votre demande.
+- `ais.lgs.lv` : site d’un éditeur d’eAIP ; à votre demande.
+- `ais.nav.pt` : site d’un éditeur d’eAIP ; à votre demande.
+- `api.github.com` : secteurs des contrôleurs (VATSpy) ; à votre demande.
+- `atc-bookings.vatsim.net` : réservations ATC de VATSIM ; à votre demande.
+- `cfapps.icao.int` : types d’aéronefs ; à votre demande.
+- `doc8643.icao.int` : types d’aéronefs ; à votre demande.
+- `eaip.avians.is` : base aéronautique d’un pays ; à votre demande.
+- `eaip.eans.ee` : site d’un éditeur d’eAIP ; à votre demande.
+- `eaip.isavia.is` : base aéronautique d’un pays ; à votre demande.
+- `eaip.lvnl.nl` : site d’un éditeur d’eAIP ; à votre demande.
+- `en.wikipedia.org` : types d’aéronefs ; à votre demande.
+- `files.pythonhosted.org` : bibliothèques Python facultatives ; à votre demande.
+- `learningzone.eurocontrol.int` : types d’aéronefs ; à votre demande.
+- `nfdc.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; à l’ouverture de la Carte.
+- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; quand un vol en a besoin.
+- `nomads.ncep.noaa.gov` : météo du monde (prévision mondiale) ; sans geste, au plus une fois toutes les 6 h.
+- `overpass-api.de` : sol d’un terrain : pistes de circulation, postes, points d’attente (OpenStreetMap) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ; après un échec, pas de nouvel essai avant 10 min ; avant 1 h après 3 échecs ; avant 6 h après 6 échecs.
+- `pypi.org` : bibliothèques Python facultatives ; à votre demande.
+- `raw.githubusercontent.com` : secteurs des contrôleurs (VATSpy) ; à votre demande.
+- `s3.openaip.net` : base aéronautique d’un pays ; à votre demande.
+- `services6.arcgis.com` : base aéronautique d’un pays ; à votre demande.
+- `www.aidu.mod.uk` : base aéronautique d’un pays ; à votre demande.
+- `www.airnav.ie` : base aéronautique d’un pays ; à votre demande.
+- `www.ais.fi` : site d’un éditeur d’eAIP ; à votre demande.
+- `www.aurora.nats.co.uk` : cartes ouvertes par la carte ; à votre demande.
+- `www.aviationfanatic.com` : types d’aéronefs ; à votre demande.
+- `www.ead.eurocontrol.int` : base aéronautique EAD, avec votre compte ; à votre demande.
+- `www.faa.gov` : base aéronautique d’un pays ; à votre demande.
+- `www.lvnl.nl` : site d’un éditeur d’eAIP ; à votre demande.
+- `www.navcanada.ca` : base aéronautique d’un pays ; à votre demande.
+- `www.nm.eurocontrol.int` : RAD d’EUROCONTROL (restrictions de route) ; à votre demande.
+- `www.sia.aviation-civile.gouv.fr` : base aéronautique d’un pays ; à votre demande.
+- `www.sia.aviation-civile.gouv.fr` : cartes ouvertes par la carte ; à votre demande.
+- `www.sia.aviation-civile.gouv.fr` : procédures d’un terrain (SIA) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ou archive lu.
+- `www.simbrief.com` : types d’aéronefs ; à votre demande.
+- `www.wikidata.org` : types d’aéronefs ; à votre demande.
+<!-- generated:launcher-sites:end -->
 - **Jetons des pilotes (GitLab)** : dans l’application Maintenance, sur le poste du lanceur, « Jetons des pilotes »
   crée un jeton d’accès de projet par pilote (à son trigramme, rôle Developer, un an au plus) et le révoque. Après
   « Créer le jeton », l’écran ne montre que lui, en haut : copiez-le aussitôt (il ne sera plus affiché), avec ce qu’il
