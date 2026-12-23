@@ -812,8 +812,9 @@ before the start, in step 5 after (F11).
     items of the lists without article), and offline. F410, F411, F412, K1748; F374, F378, F406 read the buttons here.
 - **Special handling reason STS/ (the ergonomist, 23 Dec 2026; K2694)**: under « Identifiant », in the fold « Plan de vol OACI (relecture) »,
   a select « Traitement spécial (STS/) » (`fpl_sts.js` fieldHtml, `data-k="sts"`): « Aucun » first, then the thirteen codes of the Doc 4444 (ALTRV,
-  ATFMX, FFR, FLTCK, HAZMAT, HEAD, HOSP, HUM, MARSA, MEDEVAC, NONRVSM, SAR, STATE), each option saying the code AND its meaning in short words
-  (« HOSP — vol sanitaire déclaré par les autorités médicales »), four languages (`fpl_sts.js` TX). **ONE reason at a time**: the Doc 4444
+  ATFMX, FFR, FLTCK, HAZMAT, HEAD, HOSP, HUM, MARSA, MEDEVAC, NONRVSM, SAR, STATE), each option saying the code and a SHORT meaning (25 signs at most in each of the four languages, so that no label is cut in the closed select at 390:
+  « HOSP — vol sanitaire »; `fpl_sts.js` TX.codes); under the field, when a reason is chosen, ONE line in ordinary ink with its full meaning as a sentence
+  (`[data-fplstsmean]`, « Vol sanitaire déclaré par les autorités médicales. », TX.full; nothing for « Aucun »; `set()` redraws it). **ONE reason at a time**: the Doc 4444
   admits several, but the multiple entry stays closed until a need opens it. **Never pre-filled** — not from the mission, not from its family
   (HEMS does not give HOSP): the field stays empty until the pilot chooses. It is a datum of the FLIGHT, kept with it (`flight.fpl.sts`,
   `FUEL_FIELDS` « fpl »), not a state of the screen; `stsOf` (`fpl_sts.js`) is the one reader — fpl.js writes `STS/<code>` BEFORE `PBN/` in item 18

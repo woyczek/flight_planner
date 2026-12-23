@@ -6,9 +6,11 @@
 //
 // API :
 //   CODES : la liste fermée des motifs (Doc 4444).
-//   TX : label, none, codes { CODE: [fr, en, de, es] } — le sens du code en mots courts (quatre langues).
+//   TX : label, none, codes { CODE: [fr, en, de, es] } — le sens COURT du code (25 signes au plus), full — son sens en une phrase.
+//   meaning(flight, tt) : la phrase du motif choisi ('' sans motif), dite sous le champ.
 //   stsOf(flight) → code : le motif du vol ('' sans motif ou hors liste).
-//   set(flight, v) : écrit (ou retire) le motif dans le vol ; `flight.fpl` devient null quand il ne reste rien.
+//   set(flight, v, el, tt) : écrit (ou retire) le motif dans le vol ; `flight.fpl` devient null quand il ne reste rien ; avec le select `el`,
+//     redessine la ligne de sens.
 //   fieldHtml(flight, tt, esc) : le champ de l'étape (un select, « Aucun » d'abord), son geste est data-k="sts".
 
 export const CODES = ['ALTRV', 'ATFMX', 'FFR', 'FLTCK', 'HAZMAT', 'HEAD', 'HOSP', 'HUM', 'MARSA', 'MEDEVAC', 'NONRVSM', 'SAR', 'STATE'];
@@ -16,33 +18,59 @@ export const CODES = ['ALTRV', 'ATFMX', 'FFR', 'FLTCK', 'HAZMAT', 'HEAD', 'HOSP'
 export const TX = {
   label: ['Traitement spécial (STS/)', 'Special handling (STS/)', 'Sonderbehandlung (STS/)', 'Tratamiento especial (STS/)'],
   none: ['Aucun', 'None', 'Keiner', 'Ninguno'],
+  // le sens COURT de chaque code (25 signes au plus, dans les quatre langues : l'option tient dans le select fermé à 390)
   codes: {
     ALTRV: ['réservation d’altitude', 'altitude reservation', 'Höhenreservierung', 'reserva de altitud'],
-    ATFMX: ['exemption ATFM accordée par l’autorité ATS', 'exempted from ATFM measures by the ATS authority',
-      'von ATFM-Maßnahmen befreit durch die ATS-Behörde', 'exento de medidas ATFM por la autoridad ATS'
-    ],
+    ATFMX: ['exempté des mesures ATFM', 'ATFM exemption', 'ATFM-Ausnahme', 'exento de ATFM'],
     FFR: ['lutte contre l’incendie', 'fire-fighting', 'Brandbekämpfung', 'lucha contra incendios'],
-    FLTCK: ['vol de contrôle des aides à la navigation', 'flight check of navigation aids', 'Flugvermessung von Navigationshilfen',
-      'vuelo de comprobación de ayudas a la navegación'
-    ],
-    HAZMAT: ['matières dangereuses à bord', 'hazardous material on board', 'Gefahrgut an Bord', 'material peligroso a bordo'],
-    HEAD: ['chef d’État à bord', 'Head of State flight', 'Flug mit Staatsoberhaupt', 'vuelo de jefe de Estado'],
-    HOSP: ['vol sanitaire déclaré par les autorités médicales', 'medical flight declared by the medical authorities',
-      'Sanitätsflug, von der Gesundheitsbehörde erklärt', 'vuelo sanitario declarado por las autoridades médicas'
-    ],
+    FLTCK: ['contrôle des aides radio', 'navaid flight check', 'Navhilfen-Flugprüfung', 'prueba de radioayudas'],
+    HAZMAT: ['matières dangereuses', 'hazardous material', 'Gefahrgut', 'material peligroso'],
+    HEAD: ['chef d’État', 'Head of State', 'Staatsoberhaupt', 'jefe de Estado'],
+    HOSP: ['vol sanitaire', 'medical flight', 'Sanitätsflug', 'vuelo sanitario'],
     HUM: ['mission humanitaire', 'humanitarian mission', 'humanitärer Einsatz', 'misión humanitaria'],
-    MARSA: ['séparation assurée par le militaire (MARSA)', 'military assumes responsibility for separation (MARSA)',
-      'Staffelung durch das Militär (MARSA)', 'separación a cargo del militar (MARSA)'
-    ],
-    MEDEVAC: ['évacuation sanitaire d’urgence vitale', 'life-critical medical evacuation', 'lebensrettende medizinische Evakuierung',
-      'evacuación médica de urgencia vital'
-    ],
-    NONRVSM: ['sans RVSM, en espace RVSM', 'non-RVSM aircraft in RVSM airspace', 'ohne RVSM im RVSM-Luftraum',
-      'sin RVSM en espacio RVSM'
-    ],
+    MARSA: ['séparation militaire', 'military separation', 'Staffelung: Militär', 'separación militar'],
+    MEDEVAC: ['évacuation sanitaire', 'medical evacuation', 'Medizin. Evakuierung', 'evacuación médica'],
+    NONRVSM: ['non RVSM en RVSM', 'non-RVSM in RVSM', 'Nicht-RVSM in RVSM', 'no RVSM en RVSM'],
     SAR: ['recherche et sauvetage', 'search and rescue', 'Suche und Rettung', 'búsqueda y salvamento'],
-    STATE: ['vol d’État : militaire, douane ou police', 'state flight: military, customs or police',
-      'Staatsflug: Militär, Zoll oder Polizei', 'vuelo de Estado: militar, aduanas o policía'
+    STATE: ['vol d’État', 'state flight', 'Staatsflug', 'vuelo de Estado']
+  },
+  // son sens complet, une phrase, dite sous le champ quand le motif est choisi
+  full: {
+    ALTRV: ['Vol effectué selon une réservation d’altitude.', 'Flight operated under an altitude reservation.',
+      'Flug nach einer Höhenreservierung.', 'Vuelo realizado con una reserva de altitud.'
+    ],
+    ATFMX: ['Vol exempté des mesures ATFM par l’autorité ATS.', 'Flight exempted from ATFM measures by the ATS authority.',
+      'Flug, von der ATS-Behörde von ATFM-Maßnahmen befreit.', 'Vuelo exento de las medidas ATFM por la autoridad ATS.'
+    ],
+    FFR: ['Vol de lutte contre l’incendie.', 'Fire-fighting flight.', 'Flug zur Brandbekämpfung.', 'Vuelo de lucha contra incendios.'],
+    FLTCK: ['Vol de contrôle des aides à la navigation.', 'Flight check of navigation aids.', 'Flug zur Prüfung von Navigationshilfen.',
+      'Vuelo de comprobación de ayudas a la navegación.'
+    ],
+    HAZMAT: ['Vol transportant des matières dangereuses.', 'Flight carrying hazardous material.', 'Flug mit Gefahrgut an Bord.',
+      'Vuelo con material peligroso a bordo.'
+    ],
+    HEAD: ['Vol d’un chef d’État.', 'Flight of a Head of State.', 'Flug eines Staatsoberhaupts.', 'Vuelo de un jefe de Estado.'],
+    HOSP: ['Vol sanitaire déclaré par les autorités médicales.', 'Medical flight declared by the medical authorities.',
+      'Sanitätsflug, von der Gesundheitsbehörde erklärt.', 'Vuelo sanitario declarado por las autoridades médicas.'
+    ],
+    HUM: ['Vol d’une mission humanitaire.', 'Flight on a humanitarian mission.', 'Flug eines humanitären Einsatzes.',
+      'Vuelo de una misión humanitaria.'
+    ],
+    MARSA: ['Séparation assurée par le militaire (MARSA), exemption de la séparation IFR.',
+      'Military assumes responsibility for separation (MARSA).', 'Staffelung durch das Militär (MARSA).',
+      'Separación a cargo del militar (MARSA).'
+    ],
+    MEDEVAC: ['Évacuation sanitaire d’urgence vitale.', 'Life-critical medical evacuation.', 'Lebensrettende medizinische Evakuierung.',
+      'Evacuación médica de urgencia vital.'
+    ],
+    NONRVSM: ['Avion sans RVSM qui entre en espace RVSM.', 'Aircraft without RVSM entering RVSM airspace.',
+      'Flug ohne RVSM im RVSM-Luftraum.', 'Aeronave sin RVSM en espacio RVSM.'
+    ],
+    SAR: ['Vol de recherche et sauvetage.', 'Search and rescue flight.', 'Flug zur Suche und Rettung.',
+      'Vuelo de búsqueda y salvamento.'
+    ],
+    STATE: ['Vol d’État : militaire, douane ou police.', 'State flight: military, customs or police.',
+      'Staatsflug: Militär, Zoll oder Polizei.', 'Vuelo de Estado: militar, aduanas o policía.'
     ]
   }
 };
@@ -53,8 +81,9 @@ export const stsOf = f => {
   return CODES.includes(v) ? v : '';
 };
 
-/** Écrit le motif choisi dans le vol ; hors liste ou vide : retiré, et `fpl` avec lui quand il est vide. */
-export function set(f, v) {
+/** Écrit le motif choisi dans le vol ; hors liste ou vide : retiré, et `fpl` avec lui quand il est vide. Avec `el` (le select) et `tt`,
+ *  la ligne de sens sous le champ est redessinée (rien pour « Aucun »). */
+export function set(f, v, el, tt) {
   const code = String(v || '').toUpperCase(),
     rest = {
       ...(f.fpl && typeof f.fpl === 'object' ? f.fpl : {})
@@ -62,10 +91,18 @@ export function set(f, v) {
   delete rest.sts;
   if (CODES.includes(code)) rest.sts = code;
   f.fpl = Object.keys(rest).length ? rest : null;
+  const line = el?.closest?.('[data-fplstsbox]')?.querySelector('[data-fplstsmean]');
+  if (line && tt) {
+    line.textContent = meaning(f, tt);
+    line.hidden = !stsOf(f);
+  }
 }
+
+/** Le sens complet du motif choisi, une phrase ('' sans motif). */
+export const meaning = (f, tt) => stsOf(f) ? tt(TX.full[stsOf(f)]) : '';
 
 /** Le champ sous l'identifiant : « Aucun », puis chaque code et son sens. */
 export function fieldHtml(f, tt, esc) {
   const cur = stsOf(f);
-  return `<label class="f-field">${esc(tt(TX.label))}<select data-k="sts" data-fplsts><option value=""${cur ? '' : ' selected'}>${esc(tt(TX.none))}</option>${CODES.map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(`${c} — ${tt(TX.codes[c])}`)}</option>`).join('')}</select></label>`;
+  return `<div data-fplstsbox><label class="f-field">${esc(tt(TX.label))}<select data-k="sts" data-fplsts><option value=""${cur ? '' : ' selected'}>${esc(tt(TX.none))}</option>${CODES.map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(`${c} — ${tt(TX.codes[c])}`)}</option>`).join('')}</select></label><p data-fplstsmean${cur ? '' : ' hidden'}>${esc(meaning(f, tt))}</p></div>`;
 }

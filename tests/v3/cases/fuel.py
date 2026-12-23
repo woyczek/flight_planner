@@ -19405,7 +19405,7 @@ def k2505(c):
 
 @case('K2694', 'The ICAO flight plan of Fuel: the special handling reason STS/ — a select under the identification (« Aucun » first, then each code and its '
       'meaning), one reason at a time, nothing filled from the mission, written STS/ BEFORE PBN/ in item 18, kept with the flight (flight.fpl.sts), '
-      'emptied by « Nouveau vol »', 'K', tags=('fuel',), designs=('standard',), screens=True,
+      'emptied by « Nouveau vol »; each option short (25 signs, no label cut at 390 in each language), the full sense in a line under the field', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=True,
       rule='The ergonomist through the relay, 23 Dec 2026 (the STS/ mockup, four touch-ups): each option says the code AND its meaning, the empty one is '
            '« Aucun »; ONE reason; no prefill from the mission or its family; a field of the flight, one reader (fpl.js), « Nouveau vol » empties it; '
            'LFXC → LFXD, F-GXXX invented')
@@ -19430,10 +19430,21 @@ def k2694(c):
     SEL = f'{FUEL} [data-fpl] select[data-k="sts"]'
     c.until(f"!!document.querySelector('{SEL}')", timeout=5000, what='the STS/ select under the identification')
     opts = c.js(f"[...document.querySelector('{SEL}').options].map(o => [o.value, o.textContent])")
-    c.eq([opts[0], opts[7], len(opts)],
-         [['', 'Aucun'], ['HOSP', 'HOSP — vol sanitaire déclaré par les autorités médicales'], 14],
-         'the empty option is « Aucun »; each other says the code and its meaning; the thirteen codes of the Doc 4444', what='options')
-    c.eq(opts[12], ['SAR', 'SAR — recherche et sauvetage'], 'SAR says search and rescue', what='SAR')
+    c.eq([o[0] for o in opts], ['', 'ALTRV', 'ATFMX', 'FFR', 'FLTCK', 'HAZMAT', 'HEAD', 'HOSP', 'HUM', 'MARSA', 'MEDEVAC', 'NONRVSM', 'SAR', 'STATE'],
+         'the empty option, then the thirteen codes of the Doc 4444', what='codes')
+    long = max(len(o[1].split(' — ', 1)[1]) for o in opts[1:])
+    c.ok(all(' — ' in o[1] and o[1].startswith(o[0]) for o in opts[1:]) and long <= 25, [o[1] for o in opts], f'each option: the code, then a short sense of 25 signs at most (the longest: {long})')
+    if c.lang == 'fr':
+        c.eq([opts[0][1], opts[7][1], opts[12][1], opts[6][1], opts[13][1]],
+             ['Aucun', 'HOSP — vol sanitaire', 'SAR — recherche et sauvetage', 'HEAD — chef d’État', 'STATE — vol d’État'], 'the empty option is « Aucun »; the short senses', what='options')
+    # no label cut at 390: the widest option text (the select's own font) against the room inside the closed select
+    room = c.js(f"""() => {{ const s = document.querySelector('{SEL}'), cs = getComputedStyle(s), g = document.createElement('canvas').getContext('2d');
+      g.font = `${{cs.fontWeight}} ${{cs.fontSize}} ${{cs.fontFamily}}`;
+      return {{ room: s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24,
+               widest: Math.max(...[...s.options].map(o => g.measureText(o.textContent).width)) }} }}""")
+    c.ok(room['widest'] <= room['room'], room, 'the widest option text fits the closed select (24 px kept for the arrow)')
+    mean = lambda: c.js(f"(() => {{ const p = document.querySelector('{FUEL} [data-fplstsmean]'); return [p.textContent, !p.hidden && p.offsetParent !== null] }})()")
+    c.eq(mean()[1], False, 'nothing under the field for « Aucun »', what='no sense line')
     text = lambda: c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
     c.eq(c.js(f"document.querySelector('{SEL}').value"), '', 'no prefill: the flight is of the family HEMS, the field stays empty', what='empty')
     c.ok('STS/' not in text(), text(), 'no STS/ in the message while the pilot has not chosen')
@@ -19441,13 +19452,18 @@ def k2694(c):
     c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/HOSP')", timeout=5000, what='STS/HOSP in the message')
     c.eq(text().split('\n')[5], '-STS/HOSP PBN/B2D2 DOF/261231 REG/FGXXX)', 'item 18: STS/ before PBN/', what='item 18')
     c.until_doc('pilot/ABC/current_flight.json', lambda d: d and (d.get('fpl') or {}).get('sts') == 'HOSP', 'the reason is kept with the flight', timeout=10000)
+    sense = mean()
+    c.eq(sense[1], True, 'the sense line is shown under the field for HOSP', what='sense line')
+    if c.lang == 'fr':
+        c.eq(sense[0], 'Vol sanitaire déclaré par les autorités médicales.', 'the full sense, one sentence', what='sense text')
     c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'start'}})")
     c.settle()
-    c.shot('K2694_390.png')
+    c.shot(f'K2694_{c.lang}_390_v2.png')
     c.page.select_option(SEL, 'SAR')  # one reason at a time: the new one replaces the first
     c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/SAR')", timeout=5000, what='STS/SAR')
     c.eq(text().split('\n')[5], '-STS/SAR PBN/B2D2 DOF/261231 REG/FGXXX)', 'one reason: SAR replaced HOSP', what='one at a time')
     c.page.select_option(SEL, '')
+    c.eq(mean()[1], False, 'back to « Aucun »: the sense line goes', what='sense line gone')
     c.until(f"!document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/')", timeout=5000, what='STS/ withdrawn')
     f = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and not d.get('fpl'), '« Aucun » empties the field of the flight', timeout=10000)
     c.page.select_option(SEL, 'MEDEVAC')
