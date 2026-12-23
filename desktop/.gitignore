@@ -1,0 +1,8 @@
+# Everything here is rebuilt on demand (README.md): the staged site and its manifest, the npm dependencies, the icons
+# made from ../assets/favicon-flight.svg, and what cargo and Tauri write. No binary is ever committed.
+web/
+web.manifest.txt
+node_modules/
+src-tauri/icons/
+src-tauri/target/
+src-tauri/gen/
