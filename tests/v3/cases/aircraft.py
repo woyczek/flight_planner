@@ -2353,3 +2353,23 @@ def k2853(c):
     rows = c.js(_RPM_ROWS)
     a = next(r[0] for r in rows if r[1:] == ['4000', '4000', '2400'])
     c.eq(_row_faults(c, a), [['fuelFlowMax', 'true', 'au-dessous du débit nominal']], 'the row still marked', what='row after the save')
+
+
+@case('K2882', 'Fuel: a row of the RPM table without nominal flow gives the SAME flow by the three paths of the quote (FuelModel.interpRange, '
+      'FuelLevels.rpmRows, FlightPerfModel.mapAt): the middle of its range, (min + max) / 2; one bound alone stands for the nominal',
+      'M', tags=('aircraft', 'fuel'), designs=('standard',), screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026), on the finding of K2795: one fallback rule in one function of the performance model; model.js took the min, '
+      'levels.js and performance_model.js the middle')
+def k2882(c):
+    from lib import flight_docs
+    c.open('fuel', docs=flight_docs())
+    c.until("!!(window.FlightPerfModel && window.FuelModel && window.FuelLevels)", timeout=15000, what='the three libraries of the quote')
+    got = c.js("""(() => {
+      const one = [{ rpm: 2400, fuelFlowMin: 38, fuelFlowMax: 42 }, { rpm: 2600, fuelFlowMax: 50 }],
+        two = [{ rpm: 2400, altFt: 4000, fuelFlowMin: 38, fuelFlowMax: 42 }, { rpm: 2600, altFt: 4000, fuelFlowMax: 50 },
+               { rpm: 2400, altFt: 8000, fuelFlowMin: 30, fuelFlowMax: 34 }, { rpm: 2600, altFt: 8000, fuelFlowMax: 44 }];
+      return { model: [FuelModel.interpRange(one, 2400).nominal, FuelModel.interpRange(one, 2600).nominal],
+               levels: FuelLevels.rpmRows(one).map(r => r.ff),
+               perf: FlightPerfModel.mapAt(two, 4000).map(r => r.fuelFlowPerHour) } })()""")
+    c.eq(got, {'model': [40, 50], 'levels': [40, 50], 'perf': [40, 50]},
+         '38–42 without nominal: 40 by the three paths; « max 50 » alone: 50', what='flow of a row without nominal')

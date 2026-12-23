@@ -796,6 +796,21 @@
     };
     return m;
   }
+  /** La plage { min, nominal, max } d'une ligne de la table RPM, la SEULE règle de repli (l'ergonome, 23 déc. 2026, K2882) : sans
+   *  nominal, le débit est le milieu de la plage, (min + max) / 2 ; une borne seule tient lieu de nominal ; une borne manquante prend le
+   *  nominal. Lue par mapAt (ici), FuelModel.interpRange (model.js) et FuelLevels.rpmRows (levels.js) ; NaN sans aucun débit. */
+  function flowRange(r) {
+    const num = v => v === null || v === undefined || v === '' ? NaN : +v,
+      n = num(r?.fuelFlowPerHour),
+      lo = num(r?.fuelFlowMin),
+      hi = num(r?.fuelFlowMax),
+      nom = Number.isFinite(n) ? n : Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : Number.isFinite(lo) ? lo : hi;
+    return {
+      min: Number.isFinite(lo) ? lo : nom,
+      nominal: nom,
+      max: Number.isFinite(hi) ? hi : nom
+    };
+  }
   /** Cartographie moteur (table RPM / N1 → débit) ramenée à l'altitude h (ft). Chaque ligne peut porter une altitude
    *  (altFt, colonne facultative) : avec moins de deux altitudes différentes, ou sans h, les lignes valides sont rendues
    *  telles quelles (comportement d'avant). Avec deux altitudes ou plus : lignes groupées par altitude (une ligne sans
@@ -816,18 +831,8 @@
         have = new Set(g.map(r => num(r.rpm)));
       return [...g, ...loose.filter(r => !have.has(num(r.rpm)))].sort((x, y) => num(x.rpm) - num(y.rpm));
     };
-    /** Plage { min, nominal, max } d'une ligne, valeurs manquantes complétées par les autres valeurs de la ligne. */
-    const rng = r => {
-      const n = num(r.fuelFlowPerHour),
-        lo = num(r.fuelFlowMin),
-        hi = num(r.fuelFlowMax),
-        nom = Number.isFinite(n) ? n : Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : Number.isFinite(lo) ? lo : hi;
-      return {
-        min: Number.isFinite(lo) ? lo : nom,
-        nominal: nom,
-        max: Number.isFinite(hi) ? hi : nom
-      };
-    };
+    /** Plage { min, nominal, max } d'une ligne : la règle de repli unique (flowRange). */
+    const rng = flowRange;
     /** Plage interpolée au régime rpm dans le groupe g (bornée aux lignes extrêmes). */
     const at = (g, rpm) => {
       if (rpm <= num(g[0].rpm)) return rng(g[0]);
@@ -875,6 +880,7 @@
     isa,
     kindOf,
     mapAt,
+    flowRange,
     // tasOf(h, ve, dT = 0) : la conversion du modèle hors d'un modèle (atmosphère standard, ou d'écart ISA dT)
     tasOf: (h, ve, dT = 0) => tasIn(x => isa(x, dT), h, ve)
   };

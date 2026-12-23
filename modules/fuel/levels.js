@@ -49,8 +49,7 @@
   const rpmRows = (curve, h) => (h == null || !window.FlightPerfModel?.mapAt ? curve || [] : window.FlightPerfModel.mapAt(curve || [], h))
     .map(r => ({
       rpm: +r.rpm,
-      ff: Number.isFinite(+r.fuelFlowPerHour) && r.fuelFlowPerHour !== null && r.fuelFlowPerHour !== '' ? +r.fuelFlowPerHour : (+r
-        .fuelFlowMin + +r.fuelFlowMax) / 2
+      ff: window.FlightPerfModel.flowRange(r).nominal // la règle de repli unique (sans nominal, le milieu de la plage ; K2882)
     })).filter(r => r.rpm > 0 && r.ff > 0).sort((a, b) => a.rpm - b.rpm);
   /** Régime de la table pour un débit ff (interpolation linéaire entre deux lignes) ; null hors de la table. */
   const rpmForFF = (rows, ff) => {

@@ -150,15 +150,10 @@ import {
   function interpRange(curve, rpm, h) {
     if (Number.isFinite(h) && window.FlightPerfModel?.mapAt) curve = window.FlightPerfModel.mapAt(curve, h);
     const c = [...curve].filter(p => Number.isFinite(p.rpm) && [p.fuelFlowMin, p.fuelFlowPerHour, p.fuelFlowMax].some(Number.isFinite))
-      .sort((a, b) => a.rpm - b.rpm),
-      value = (p, k, fallback) => Number.isFinite(p[k]) ? p[k] : p[fallback];
+      .sort((a, b) => a.rpm - b.rpm);
     if (!c.length || !Number.isFinite(rpm)) return null;
-    /** Plage de la ligne k, valeurs manquantes complétées par les voisines. */
-    const at = k => ({
-      min: value(c[k], 'fuelFlowMin', 'fuelFlowPerHour'),
-      nominal: value(c[k], 'fuelFlowPerHour', 'fuelFlowMin'),
-      max: value(c[k], 'fuelFlowMax', 'fuelFlowPerHour')
-    });
+    /** Plage de la ligne k : la règle de repli unique du modèle de performances (sans nominal, le milieu de la plage ; K2882). */
+    const at = k => window.FlightPerfModel.flowRange(c[k]);
     if (rpm <= c[0].rpm) return at(0);
     if (rpm >= c.at(-1).rpm) return at(c.length - 1);
     for (let i = 1; i < c.length; i++)
