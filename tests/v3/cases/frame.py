@@ -7721,13 +7721,13 @@ def a331(c):
 # the fake launcher of A129: /__setup/status says a launcher is here; /__setup/net is answered by the page itself (a patched fetch), after a delay, so that
 # the calls overlap and the case can count how many are in flight at once, per host and in all
 FAKE_RELAY = """(() => {
-  const real = window.fetch.bind(window), st = window.__relay = { cur: 0, max: 0, host: {}, maxHost: 0, log: [], busy: {} };
+  const real = window.fetch.bind(window), st = window.__relay = { cur: 0, max: 0, host: {}, maxHost: 0, log: [], busy: {}, codes: [] };
   window.fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input?.url || String(input);
     if (!url.includes('__setup/net')) return real(input, init);
     const a = JSON.parse(init.body), u = new URL(a.url), key = u.hostname + u.pathname;
     st.cur++; st.max = Math.max(st.max, st.cur); st.host[u.hostname] = (st.host[u.hostname] || 0) + 1; st.maxHost = Math.max(st.maxHost, st.host[u.hostname]);
-    st.log.push(key);
+    st.log.push(key); st.codes.push([u.hostname, a.code === undefined ? null : a.code]);
     return new Promise((res, rej) => { init.signal?.addEventListener('abort', () => { st.cur--; st.host[u.hostname]--; rej(new DOMException('aborted', 'AbortError')) }, { once: true }); setTimeout(() => {
       if (init.signal?.aborted) return;
       st.cur--; st.host[u.hostname]--;
@@ -7737,6 +7737,7 @@ FAKE_RELAY = """(() => {
       if (u.pathname === '/timeout') return mk(502, { 'X-SOG-Offline': '1', 'X-SOG-Reason': 'timeout' }, 'unreachable');
       if (u.pathname === '/refused') return mk(502, { 'X-SOG-Offline': '1', 'X-SOG-Reason': 'refused' }, 'unreachable');
       if (u.pathname === '/http404') return mk(404, { 'X-SOG-Reason': 'http-404' }, 'no');
+      if (u.pathname === '/unconfirmed') return mk(403, { 'X-SOG-Reason': 'unconfirmed', 'Content-Type': 'application/json' }, '{"error": "site non relayé", "reason": "unconfirmed"}');
       mk(200, {}, 'ok');
     }, u.pathname.startsWith('/slow') ? 1500 : 60) });
   };
@@ -7750,12 +7751,13 @@ def a129(c):
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
     c.context.add_init_script(FAKE_RELAY)
     c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=CTX_MODULE))
-    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(status)))
-    c.open('atmosphere', wait=False)
+    # a launcher is here (the frame reads /__setup/status once at the start), and the airline of the device has a site (the legs of the end)
+    docs = _airlines_launcher(c, {'airline/index.json': {'airlines': [{'code': 'xa', 'name': 'Xa'}]}, 'airline/xa/settings.json': {'name': 'Xa', 'site': 'https://xa.example/'}})
+    c.open('atmosphere', docs=docs, wait=False)
     c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
     c.until('!!window.__relay', what='the fake relay')
-    # a launcher is here (the frame reads /__setup/status once at the start)
-    c.wait(1500)
+    c.until("window.__ctx.airline && window.__ctx.airline.code === 'xa'", timeout=20000, what='the airline of the device')
+    c.wait(500)
     call = """async (urls) => { const rs = await Promise.all(urls.map(u => window.__ctx.net.fetch(u))); return rs.map(r => [r.status, r.headers.get('x-sog-offline'), r.headers.get('x-sog-reason')]) }"""
     one = 'https://api.open-meteo.com/v1/forecast?n='
     res = c.js(call, [one + str(i) for i in range(10)])
@@ -7779,6 +7781,30 @@ def a129(c):
     # the reason reaches the caller; « offline » is the sign of the network only
     res = c.js(call, ['https://api.open-meteo.com/timeout', 'https://api.open-meteo.com/refused', 'https://api.open-meteo.com/http404'])
     c.eq(res, [[503, '1', 'timeout'], [503, '1', 'refused'], [404, None, 'http-404']], 'timeout, refused: offline with their reason; an HTTP error: its status and reason, not offline', what='reasons')
+    # the site of the airline: the relay is told whose site it is (`code`, the airline of the frame), and only for it — a host of the relay carries none
+    c.js('() => { window.__relay.codes = [] }')
+    c.js(call, ['https://xa.example/flotte.json', 'https://api.open-meteo.com/v1/forecast?n=site'])
+    c.eq(c.js('window.__relay.codes'), [['xa.example', 'xa'], ['api.open-meteo.com', None]], 'the body of the relay carries `code` for the site of the airline, and none for a host of the relay', what='code in the body')
+    # a site not confirmed on this workstation: the relay refuses (403, X-SOG-Reason: unconfirmed); the frame says it, in the language of the page, ONCE, with the gesture that confirms; the caller still gets the answer
+    words = {'fr': 'Le site de la compagnie n’est pas encore confirmé sur ce poste : vérifiez son adresse, puis « Enregistrer la compagnie » (Site › Site de la compagnie).',
+             'en': 'The airline’s website is not confirmed on this workstation yet: check its address, then “Save the airline” (Website › Airline website).',
+             'de': 'Die Website der Fluggesellschaft ist auf diesem Rechner noch nicht bestätigt: Prüfen Sie ihre Adresse und wählen Sie dann „Fluggesellschaft speichern“ (Website › Website der Fluggesellschaft).',
+             'es': 'El sitio de la aerolínea aún no está confirmado en este puesto: compruebe su dirección y elija después «Guardar la aerolínea» (Sitio › Sitio de la aerolínea).'}[c.lang]
+    res = c.js(call, ['https://xa.example/unconfirmed', 'https://xa.example/unconfirmed'])
+    c.eq(res, [[403, None, 'unconfirmed']] * 2, 'the caller gets the refusal as it is (403, the closed reason), not « offline »', what='unconfirmed answer')
+    notes = c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.querySelector('span')?.textContent || '')")
+    c.eq(len([n for n in notes if norm(n) == norm(words)]), 1, 'one note, the sentence of the frame in the language of the page (never the text of the launcher), said once for two refusals', what='unconfirmed note')
+    # the labels the sentence quotes are the ones of the screens: the menu entry (this file), the screen and the button (the module of the website, when it is in the train)
+    menu = {'fr': 'Site', 'en': 'Website', 'de': 'Website', 'es': 'Sitio'}[c.lang]
+    app_js = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"id: 'website',\s*label: \[[^\]]*'%s'" % re.escape(menu), app_js) is not None, menu, 'the menu entry « %s » exists in the frame' % menu)
+    site = ROOT / 'modules' / 'website' / 'module.js'
+    if site.exists():
+        src = site.read_text(encoding='utf-8')
+        button = {'fr': 'Enregistrer la compagnie', 'en': 'Save the airline', 'de': 'Fluggesellschaft speichern', 'es': 'Guardar la aerolínea'}[c.lang]
+        c.ok(button in src, button, 'the button the sentence quotes is the one of the module of the website')
+        title = {'fr': 'Site de la compagnie', 'en': 'Airline website', 'de': 'Website der Fluggesellschaft', 'es': 'Sitio de la aerolínea'}[c.lang]
+        c.ok(title in src, title, 'and the title of the screen it names is the one of the module of the website')
     c.check_errors()
 
 

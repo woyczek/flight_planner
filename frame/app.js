@@ -1611,12 +1611,14 @@
           // le relais rend la réponse du site telle quelle (pas du JSON du lanceur) : le seul appel direct du cadre au lanceur ; en file par hôte
           // (relayTake), un « occupé » reçu quand même rejoué (SOG-0198) ; la raison du lanceur (X-SOG-Reason : busy, timeout, reset, refused,
           // unreachable, http-<code>) est rendue à l'appelant telle quelle, X-SOG-Offline restant le seul signe de « hors ligne »
+          // `code` : le relais ne passe le site d'une compagnie que pour son code (absent : default) et si son hôte est confirmé sur ce poste
           const body = JSON.stringify({
             url: u.href,
             method: init.method || 'GET',
             accept: new Headers(init.headers || {}).get('Accept') || '',
             contentType: new Headers(init.headers || {}).get('Content-Type') || '',
-            body: typeof init.body === 'string' ? init.body : undefined
+            body: typeof init.body === 'string' ? init.body : undefined,
+            code: site ? airline.code : undefined
           });
           for (let n = 0;; n++) {
             const free = await relayTake(u.hostname, init.signal);
@@ -1641,6 +1643,10 @@
               await new Promise(res => setTimeout(res, busyDelay(r)));
               continue;
             }
+            // le refus fermé du relais (site non confirmé) : dit ici, une fois, avec le geste qui confirme ; la réponse reste rendue telle quelle
+            if (r.status === 403 && r.headers.get('x-sog-reason') === 'unconfirmed') notify(t(FrameNeedWords.unconfirmed), 'warn', {
+              key: 'site-unconfirmed'
+            });
             return r.headers.get('x-sog-offline') ? offline(r.headers.get('x-sog-reason') || 'unreachable') : r;
           }
         }

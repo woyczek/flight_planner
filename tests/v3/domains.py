@@ -386,7 +386,7 @@ RULES = [
     ('frame/lib/relaunch.js', ['K3243', 'K3244', 'K3245', 'K3246', 'K3247', 'K3248', 'A158', 'A48', 'I'], 'what to restart when the launcher no longer answers: one fragment chosen by the code the launcher gives'),
     ('frame/lib/launcher_note.js', ['A132', 'A133', 'A428', 'K2075', 'K3249', 'I'], 'the launcher note and its waiting gestures (ctx.needLauncher, ctx.sayLauncher)'),
     ('frame/settings/kit.js', ['K2329', 'K2878'], 'alpha 7: faultLine, the sentence of a launcher code on the Settings screens'),
-    ('frame/lib/need_words.js', ['A133', 'K2871', 'I'], 'the reasons said before a gesture (ctx.needLauncherText, ctx.needTrigram) and the trigram sentence, one source'),
+    ('frame/lib/need_words.js', ['A133', 'A129', 'K2871', 'I'], 'the reasons said before a gesture (ctx.needLauncherText, ctx.needTrigram) and the trigram sentence, one source'),
     ('frame/settings/devices.js', ['K2329'], 'alpha 7: the refusals of the devices screen are said by their code'),
     ('frame/lib/icons.js', ['K2330', 'A286', 'A455', 'I', 'K2333', 'K2343'], 'alpha 7: the five silhouettes of the traffic-pattern types (helicopter, plane, glider, tug, microlight), solid signs on the grid of 32'),
     ('frame/lib/fault_text.js', ['K2328', 'K2329', 'K2783', 'I'], 'alpha 7: the sentence of a launcher fault code, said by the screen with its action, four languages; the launcher\'s English sentences on no screen'),

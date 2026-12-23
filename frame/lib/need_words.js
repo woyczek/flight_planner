@@ -48,9 +48,18 @@
       'El lanzador sigue sin responder.'
     ]
   };
+  // le site de la compagnie n'est pas confirmé sur ce poste (le relais l'a refusé : 403, X-SOG-Reason: unconfirmed) : le geste qui le confirme est « Enregistrer la compagnie » du module Site
+  // (menu « Site », écran « Site de la compagnie »), qui confirme l'hôte en l'écrivant ; les libellés sont ceux du module (modules/website/module.js), la forme celle de l'ergonome (23 déc. 2026)
+  const UNCONFIRMED = [
+    'Le site de la compagnie n’est pas encore confirmé sur ce poste : vérifiez son adresse, puis « Enregistrer la compagnie » (Site › Site de la compagnie).',
+    'The airline’s website is not confirmed on this workstation yet: check its address, then “Save the airline” (Website › Airline website).',
+    'Die Website der Fluggesellschaft ist auf diesem Rechner noch nicht bestätigt: Prüfen Sie ihre Adresse und wählen Sie dann „Fluggesellschaft speichern“ (Website › Website der Fluggesellschaft).',
+    'El sitio de la aerolínea aún no está confirmado en este puesto: compruebe su dirección y elija después «Guardar la aerolínea» (Sitio › Sitio de la aerolínea).'
+  ];
   window.FrameNeedWords = {
     TRIGRAM,
     need: NEED,
+    unconfirmed: UNCONFIRMED,
     launcherKey: (state, declared) => state !== 'up' ? state : declared ? '' : 'undeclared',
     trigramFor: t => ({
       text: t(TRIGRAM),
