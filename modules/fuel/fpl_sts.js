@@ -30,7 +30,7 @@ export const TX = {
     HUM: ['mission humanitaire', 'humanitarian mission', 'humanitärer Einsatz', 'misión humanitaria'],
     MARSA: ['séparation militaire', 'military separation', 'Staffelung: Militär', 'separación militar'],
     MEDEVAC: ['évacuation sanitaire', 'medical evacuation', 'Medizin. Evakuierung', 'evacuación médica'],
-    NONRVSM: ['non RVSM en RVSM', 'non-RVSM in RVSM', 'Nicht-RVSM in RVSM', 'no RVSM en RVSM'],
+    NONRVSM: ['aéronef non agréé RVSM', 'not RVSM approved', 'ohne RVSM-Zulassung', 'aeronave sin RVSM'],
     SAR: ['recherche et sauvetage', 'search and rescue', 'Suche und Rettung', 'búsqueda y salvamento'],
     STATE: ['vol d’État', 'state flight', 'Staatsflug', 'vuelo de Estado']
   },
@@ -63,8 +63,8 @@ export const TX = {
     MEDEVAC: ['Évacuation sanitaire d’urgence vitale.', 'Life-critical medical evacuation.', 'Lebensrettende medizinische Evakuierung.',
       'Evacuación médica de urgencia vital.'
     ],
-    NONRVSM: ['Avion sans RVSM qui entre en espace RVSM.', 'Aircraft without RVSM entering RVSM airspace.',
-      'Flug ohne RVSM im RVSM-Luftraum.', 'Aeronave sin RVSM en espacio RVSM.'
+    NONRVSM: ['Aéronef non agréé RVSM qui demande à voler en espace RVSM.', 'Aircraft not RVSM approved, asking to fly in RVSM airspace.',
+      'Luftfahrzeug ohne RVSM-Zulassung, das im RVSM-Luftraum fliegen will.', 'Aeronave sin RVSM que solicita volar en espacio RVSM.'
     ],
     SAR: ['Vol de recherche et sauvetage.', 'Search and rescue flight.', 'Flug zur Suche und Rettung.',
       'Vuelo de búsqueda y salvamento.'

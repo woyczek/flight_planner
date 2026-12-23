@@ -19459,6 +19459,15 @@ def k2694(c):
     c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'start'}})")
     c.settle()
     c.shot(f'K2694_{c.lang}_390_v2.png')
+    c.page.select_option(SEL, 'NONRVSM')  # the longest code: its label fits the closed select, its sense line says the rest
+    c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/NONRVSM')", timeout=5000, what='STS/NONRVSM')
+    if c.lang == 'fr':
+        c.eq([opts[11][1], mean()[0]], ['NONRVSM — aéronef non agréé RVSM', 'Aéronef non agréé RVSM qui demande à voler en espace RVSM.'],
+             'NONRVSM says the aircraft (not approved RVSM), the line says the rest', what='NONRVSM')
+    c.eq(mean()[1], True, 'the sense line follows the new reason', what='NONRVSM line')
+    c.js(f"document.querySelector('{FUEL} [data-fpl]').scrollIntoView({{block: 'start'}})")
+    c.settle()
+    c.shot(f'K2694_{c.lang}_390_v3.png')
     c.page.select_option(SEL, 'SAR')  # one reason at a time: the new one replaces the first
     c.until(f"document.querySelector('{FUEL} [data-fpltext]').textContent.includes('STS/SAR')", timeout=5000, what='STS/SAR')
     c.eq(text().split('\n')[5], '-STS/SAR PBN/B2D2 DOF/261231 REG/FGXXX)', 'one reason: SAR replaced HOSP', what='one at a time')
