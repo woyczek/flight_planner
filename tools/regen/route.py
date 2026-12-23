@@ -4,18 +4,17 @@ Le moteur est RouteSim 2 (tools/route_engine : engine, fra, procedures, flight_p
 
   · `route/compute` { dep, arr, route?, via?, fl, date?, mode?, radius?, dep_runway?, arr_runway?, speed_kt?, terminal_speed_kt?, climb_fpm?, descent_fpm?, allow_levels?, alternatives?, alternative_levels?, enable_fra?,
     level_strategy? } (demande FERMÉE : tout autre champ est refusé, voir route_engine/plan.py check_request ; le contrat de sortie est dans frame/aerodb/INTEGRATION.md « Route computation ») : le plan (route calculée ou
-    contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc), le RAD du cycle du vol (data/local/rad/rad_<cycle>.json.gz D'ABORD, puis l'ancien data/route/rad.json.gz tant qu'il existe : on n'y touche pas) et data/route/fra.json.gz.
-    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true, radState } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée) ; `radState` : l'état du RAD du poste pour la date du vol, LU À LA RÉPONSE (jamais gardé avec le
-    résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer.
+    contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc), le RAD et les points FRA du cycle du vol (data/local/rad/rad_<cycle>.json.gz et fra_<cycle>.json.gz D'ABORD, puis les anciens data/route/rad.json.gz et fra.json.gz tant qu'ils existent : on n'y touche pas).
+    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true, radState, radCycle } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée) ; `radState` : l'état du RAD du poste pour la date du vol, LU À LA RÉPONSE (jamais gardé avec le
+    résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer ; `radCycle` : le début (AAAA-MM-JJ) du cycle du livre tenu, `null` sans livre (ni chemin ni nom de fichier).
   · `route/import-rad` { dry?: vrai (par défaut), books?: [{ name, size }] } : lit les classeurs RAD (RAD_<cycle>_v….xlsx) et les points FRA (eurocontrol-airac-<cycle>-fra-points-….xlsx) de Téléchargements (comme base/pickup : le plan
-    montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE : un RAD dans data/local/rad/rad_<cycle>.json.gz (un fichier par cycle, local au poste, SANS commit : jamais dans le dépôt des données), les points FRA dans data/route/fra.json.gz (un cycle du classeur
-    remplace le même cycle ; les autres restent : une donnée compilée n'est jamais purgée) avec l'index et UN commit (les points FRA seuls). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
-  · `route/fra-points` { date? } (SOG-0153, lecture seule) : les points du classeur FRA en vigueur à cette date, pour la LECTURE LOCALE de la page : { ok, cycle, count, _points: [[id, lat, lon, FIR]] } (« _points » : pour la page seule, jamais écrit) ; sans classeur { ok: False, reason: 'no-fra' }.
+    montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE dans data/local/rad/ : un fichier par cycle et par sorte, `rad_<cycle>.json.gz` et `fra_<cycle>.json.gz` (un cycle du classeur remplace le même cycle ; les autres restent : une donnée compilée n'est jamais purgée),
+    local au poste, SANS commit : jamais dans le dépôt des données (data/route/ n'est plus écrit : ni les fichiers, ni l'index). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
+  · `route/fra-points` { date? } (SOG-0153, lecture seule) : les points du classeur FRA en vigueur à cette date (data/local/rad/ d'abord, l'ancien data/route/fra.json.gz en second), pour la LECTURE LOCALE de la page : { ok, cycle, count, _points: [[id, lat, lon, FIR]] } (« _points » : pour la page seule, jamais écrit) ; sans classeur { ok: False, reason: 'no-fra' }.
 Licence des classeurs : EUROCONTROL NM (RAD et points FRA), usage de la compagnie, publiés dans son dépôt privé seulement ; la page le dit avant la prise (SOURCES, frame/aerodb/DECISIONS.md).
 Python : bibliothèque standard (le lecteur de classeurs route_engine/xlsx.py ; pas d'openpyxl).
 """
 import datetime
-import json
 import os
 import re
 import sys
@@ -23,14 +22,14 @@ import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
-import regen_jobs  # noqa: E402  (le socle : commit_outputs, merge_pending, inside)
+import regen_jobs  # noqa: E402  (le socle : merge_pending, inside, clean_error)
 
 MAX_BOOKS = 12
 _STAND_IN = []      # [dossier, fichier] : l'unique livre vide de ce processus (voir _book)
 BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
-RAD_REL = ('local', 'rad')      # D5 (the ergonomist, 23 Dec 2026): the RAD lives on the workstation, never in the data repository: one file per cycle, `rad_<start of the cycle>.json.gz` = [ the book of that cycle ]
-CYCLE_FILE = re.compile(r'rad_(\d{4}-\d\d-\d\d)\.json\.gz')
+RAD_REL = ('local', 'rad')      # D5 (the ergonomist, 23 Dec 2026): the RAD AND the FRA points live on the workstation, never in the data repository: one file per cycle and per kind in this one folder, `rad_<start of the cycle>.json.gz` and `fra_<start>.json.gz` = [ the book of that cycle ]
+CYCLE_FILE = re.compile(r'(rad|fra)_(\d{4}-\d\d-\d\d)\.json\.gz')
 MAX_CYCLE_FILES = 256      # the folder is a workstation's: never walked past this many entries
 
 
@@ -55,14 +54,14 @@ def _fault(e, reason, job, ctx):
 
 
 def _legacy_paths(data):
-    """(rad.json.gz, fra.json.gz) de data/route/ : le RAD y est l'ANCIEN emplacement (on n'y touche pas), les points FRA y restent."""
+    """(rad.json.gz, fra.json.gz) de data/route/ : les ANCIENS emplacements (lus en second, jamais écrits ni supprimés)."""
     folder = os.path.join(data, *DATA_REL)
     return os.path.join(folder, 'rad.json.gz'), os.path.join(folder, 'fra.json.gz')
 
 
-def cycle_file(data, start):
-    """Le chemin du fichier RAD d'un cycle (AAAA-MM-JJ, le « Valid From » du livre) sous data/local/rad/."""
-    return os.path.join(data, *RAD_REL, f'rad_{start}.json.gz')
+def cycle_file(data, kind, start):
+    """Le chemin du fichier d'un cycle (kind : 'rad' | 'fra' ; start : AAAA-MM-JJ, le « Valid From » ou la date d'effet du livre) sous data/local/rad/."""
+    return os.path.join(data, *RAD_REL, f'{kind}_{start}.json.gz')
 
 
 def flight_date(args):
@@ -74,30 +73,42 @@ def flight_date(args):
         return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 
-def _cycle_file(data, date):
-    """Le fichier RAD du cycle qui contient `date`, ou None : lu au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, au plus MAX_CYCLE_FILES entrées."""
+def _cycle_files(data, kind):
+    """{ début du cycle (AAAA-MM-JJ) : chemin } des fichiers `kind` de data/local/rad/, lus au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, au plus MAX_CYCLE_FILES entrées."""
+    found = {}
     try:
-        day = datetime.date.fromisoformat(date)
         with os.scandir(os.path.join(data, *RAD_REL)) as it:
-            best = None
             for n, e in enumerate(it):
-                m = CYCLE_FILE.fullmatch(e.name)
                 if n >= MAX_CYCLE_FILES:
                     break
-                if not m:
-                    continue
-                start = datetime.date.fromisoformat(m.group(1))
-                if start <= day < start + datetime.timedelta(days=28) and e.is_file(follow_symlinks=False) and not e.is_symlink() and (best is None or start > best[0]):
-                    best = (start, e.path)
-            return best[1] if best else None
+                m = CYCLE_FILE.fullmatch(e.name)
+                if m and m.group(1) == kind and e.is_file(follow_symlinks=False) and not e.is_symlink():
+                    datetime.date.fromisoformat(m.group(2))
+                    found[m.group(2)] = e.path
     except (OSError, ValueError):
+        pass
+    return found
+
+
+def _cycle_of(data, date, kind):
+    """(début, chemin) du fichier `kind` du cycle qui contient `date` (début <= date < début + 28 j, comme le moteur), ou None."""
+    try:
+        day = datetime.date.fromisoformat(date)
+        best = None
+        for start, path in _cycle_files(data, kind).items():
+            first = datetime.date.fromisoformat(start)
+            if first <= day < first + datetime.timedelta(days=28) and (best is None or start > best[0]):
+                best = (start, path)
+        return best
+    except ValueError:
         return None
 
 
 def _paths(data, date=None):
-    """(le RAD à lire, les points FRA) : pour un vol à `date`, le fichier du cycle sous data/local/rad/ D'ABORD ; sinon (ou sans date) l'ancien data/route/rad.json.gz, qu'il existe ou non (D5 : le chemin qui n'existe pas dit « aucun livre »)."""
+    """(le RAD à lire, les points FRA à lire) : pour un vol à `date`, chaque fichier du cycle sous data/local/rad/ D'ABORD ; sinon (ou sans date) l'ancien de data/route/, qu'il existe ou non (D5 : le chemin qui n'existe pas dit « aucun livre »)."""
     rad_file, fra_file = _legacy_paths(data)
-    return (_cycle_file(data, date) if date else None) or rad_file, fra_file
+    local = {k: _cycle_of(data, date, k) if date else None for k in ('rad', 'fra')}
+    return (local['rad'] or (None, rad_file))[1], (local['fra'] or (None, fra_file))[1]
 
 
 def _book(data, date):
@@ -131,8 +142,8 @@ def _decide(data, date):
 _COVERS = {}      # ancien fichier → (empreinte, [débuts de cycle]) : le fichier n'est relu que s'il change
 
 
-def _legacy_covers(path, date):
-    """Vrai si un livre de l'ancien fichier couvre `date` (début <= date < début + 28 j) ; relu seulement quand le fichier change (date, taille), jamais par réponse."""
+def _legacy_cycle(path, date):
+    """Le début du cycle de l'ancien fichier qui couvre `date` (début <= date < début + 28 j), ou None ; relu seulement quand le fichier change (date, taille), jamais par réponse."""
     try:
         st = os.stat(path)
         sig = (st.st_mtime_ns, st.st_size)
@@ -141,30 +152,38 @@ def _legacy_covers(path, date):
             _COVERS.clear()
             _COVERS[path] = (sig, [b['start'] for b in I.load(path) if isinstance(b, dict) and isinstance(b.get('start'), str)])
         day = datetime.date.fromisoformat(date)
-        for start in _COVERS[path][1]:
+        for start in sorted(_COVERS[path][1], reverse=True):
             if datetime.date.fromisoformat(start) <= day < datetime.date.fromisoformat(start) + datetime.timedelta(days=28):
-                return True
+                return start
     except (OSError, ValueError):
         pass
-    return False
+    return None
+
+
+def rad_now(data, date):
+    """(état, début du cycle tenu ou None) du RAD du poste pour la date d'un vol, LUS MAINTENANT. État (liste fermée) : `held` un livre couvre la date (le fichier du cycle, ou l'ancien fichier qui en porte un), `absent` aucun fichier RAD, `stale` un fichier
+    est là mais aucun livre ne couvre la date (le moteur dit « contrôle RAD indisponible »)."""
+    here = _cycle_of(data, date, 'rad')
+    if here:
+        return 'held', here[0]
+    legacy = _legacy_paths(data)[0]
+    if not os.path.isfile(legacy):
+        return 'absent', None
+    start = _legacy_cycle(legacy, date)
+    return ('held', start) if start else ('stale', None)
 
 
 def rad_state(data, date):
-    """L'état du RAD du poste pour la date d'un vol, LU MAINTENANT (closed list) : `held` un livre couvre la date (le fichier du cycle, ou l'ancien fichier qui en porte un), `absent` aucun fichier RAD, `stale` un fichier est là mais aucun livre
-    ne couvre la date (le moteur dit « contrôle RAD indisponible »)."""
-    if _cycle_file(data, date):
-        return 'held'
-    legacy = _legacy_paths(data)[0]
-    if not os.path.isfile(legacy):
-        return 'absent'
-    return 'held' if _legacy_covers(legacy, date) else 'stale'
+    """L'état seul de rad_now."""
+    return rad_now(data, date)[0]
 
 
 def _rad_attach(res, data, date):
-    """`radState` sur une copie d'une réponse qui a abouti, APRÈS le cache (comme _nat_attach) : l'état à la LECTURE de la réponse, jamais celui du moment du calcul ; rien n'est gardé avec le résultat."""
+    """`radState` et `radCycle` sur une copie d'une réponse qui a abouti, APRÈS le cache (comme _nat_attach) : l'état à la LECTURE de la réponse, jamais celui du moment du calcul ; rien n'est gardé avec le résultat. `radCycle` : le début du cycle tenu, sans chemin ni nom de fichier."""
     if not isinstance(res, dict) or res.get('ok') is not True:
         return res
-    return {**res, 'radState': rad_state(data, date)}
+    state, cycle = rad_now(data, date)
+    return {**res, 'radState': state, 'radCycle': cycle}
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/compute
@@ -422,20 +441,6 @@ def _scan(ctx):
     return dict(sorted(found.items())[:MAX_BOOKS])
 
 
-def write_index(data, now=None):
-    """data/route/index.json : { rad: [cycles], fra: [cycles], at } — les cycles des classeurs compilés (une date AAAA-MM-JJ par classeur, triées), relus des fichiers eux-mêmes ; `at` : l'heure de cet import (UTC). Rend son chemin relatif à data/."""
-    import datetime
-    from route_engine import import_books as I
-    rad_file, fra_file = _legacy_paths(data)      # the cycles of the PUBLISHED files (data/route/): the RAD of the workstation (data/local/rad/) is never listed, never committed
-    index = {'rad': sorted({b['start'] for b in I.load(rad_file)}), 'fra': sorted({b['start'] for b in I.load(fra_file)}),
-             'at': (now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ')}
-    path = os.path.join(os.path.dirname(rad_file), 'index.json')
-    with open(path + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
-        f.write(json.dumps(index, indent=1) + '\n')
-    os.replace(path + '.tmp', path)
-    return 'route/index.json'
-
-
 def import_rad(job, args, ctx):
     from route_engine import import_books as I
     data, dry = ctx['data'], args['dry']
@@ -458,7 +463,7 @@ def import_rad(job, args, ctx):
             failed.append({'name': name, 'error': 'unreadable' if isinstance(e, OSError) else regen_jobs.clean_error(str(e), ctx)[:100]})      # a file name or a path of the workstation never goes into an answer
     taken = []
     rad_new, fra_new = [], []
-    commit = None
+    commit = None      # kept in the answer for the page (it reads it): nothing of the import is committed any more
     if not dry and not job.cancelled():
         want = args.get('books')
         if want is None:
@@ -470,20 +475,12 @@ def import_rad(job, args, ctx):
                 continue
             (rad_new if got[0] == 'rad' else fra_new).append(got[1])
             taken.append(b['name'])
-        fra_file = _legacy_paths(data)[1]
-        base = os.path.realpath(data)
         if rad_new or fra_new:
-            if (rad_new and not regen_jobs.inside(os.path.join(data, *RAD_REL), base)) or (fra_new and not regen_jobs.inside(os.path.dirname(fra_file), base)):
+            if not regen_jobs.inside(os.path.join(data, *RAD_REL), os.path.realpath(data)):
                 return {'ok': False, 'reason': 'failed', 'dry': dry, 'message': 'unsafe path', 'files': files, 'taken': [], 'failed': failed}
-            for entry in rad_new:      # D5: the RAD goes to data/local/rad/ (one file per cycle, replacing the same cycle), by the same atomic write; NO commit: it is not a file of the data repository
-                I.write(cycle_file(data, entry['start']), [entry])
-            if fra_new:      # the FRA points keep their place in data/route/ and their commit (the ergonomist's D5 speaks of the RAD only)
-                I.write(fra_file, I.merge(I.load(fra_file), fra_new))
-                paths = ['route/fra.json.gz', write_index(data)]            # le petit index des cycles présents, que la page lit (publication().route) sans ouvrir les .gz
-                done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), paths, f":card_file_box: Points FRA d'EUROCONTROL compilés ({', '.join(sorted({e['start'] for e in fra_new}))})")
-                commit = done.get('commit')
-                if done.get('warning'):
-                    job.log('git: ' + done['warning'])
+            for kind, new in (('rad', rad_new), ('fra', fra_new)):      # D5: the RAD and the FRA points go to data/local/rad/ (one file per cycle and kind, replacing the same cycle), by the same atomic write; NO commit, NO index: they are not files of the data repository
+                for entry in new:
+                    I.write(cycle_file(data, kind, entry['start']), [entry])
     chosen = {b['name'] for b in (args.get('books') or [])}
     relevant = [f for f in failed if f['name'] in chosen]       # un classeur illisible de Téléchargements que le pilote n'a pas choisi n'est pas un échec de la prise
     reason = 'cancelled' if job.cancelled() else 'failed' if relevant and not taken and not dry else 'partial' if relevant and not dry else None
@@ -509,19 +506,30 @@ def fra_points(job, args, ctx):
     l'écrit pas dans tools/.regen_last.json) et ces points n'entrent jamais dans data/sia/base (licence : voir l'en-tête du module). Sans classeur : { ok: False, reason: 'no-fra' }."""
     import datetime as dt
     from route_engine import fra as fra_module, import_books
-    _, fra_file = _legacy_paths(ctx['data'])
-    if not os.path.isfile(fra_file):
+    data = ctx['data']
+    local, legacy_file = _cycle_files(data, 'fra'), _legacy_paths(data)[1]      # the files of the cycles under data/local/rad/ FIRST, the old data/route/fra.json.gz second (a cycle in both: the local one)
+    if not local and not os.path.isfile(legacy_file):
         return {'ok': False, 'reason': 'no-fra', 'message': 'no EUROCONTROL FRA points imported on this workstation (job route/import-rad)'}
     try:
-        books = import_books.load(fra_file)
+        old = import_books.load(legacy_file) if os.path.isfile(legacy_file) else []
     except (OSError, ValueError) as e:
         return _fault(e, 'failed', job, ctx)
+    valid = lambda b: isinstance(b, dict) and isinstance(b.get('start'), str) and isinstance(b.get('rows'), list)
+    by_start = {b['start']: b for b in old if valid(b)}
     when = args.get('date') or dt.date.today().isoformat()
-    books = [b for b in books if isinstance(b, dict) and isinstance(b.get('start'), str) and isinstance(b.get('rows'), list)]
-    if not books:
+    starts = sorted(set(local) | set(by_start))
+    if not starts:
         return {'ok': False, 'reason': 'no-fra', 'message': 'the FRA file holds no book'}
-    inforce = [b for b in books if b['start'] <= when]
-    book = max(inforce or books, key=lambda b: b['start'])        # le cycle de la date, à défaut le plus récent qui la précède, à défaut le plus ancien
+    start = max([x for x in starts if x <= when] or starts)        # le cycle de la date, à défaut le plus récent qui la précède, à défaut le plus ancien
+    book = by_start.get(start)
+    if start in local:
+        try:
+            mine = [b for b in import_books.load(local[start]) if valid(b) and b['start'] == start]
+        except (OSError, ValueError) as e:
+            return _fault(e, 'failed', job, ctx)
+        book = mine[0] if mine else book
+    if book is None:
+        return {'ok': False, 'reason': 'no-fra', 'message': 'the FRA file holds no book'}
     seen, points = set(), []
     for r in book['rows']:
         v = r.get('v') if isinstance(r, dict) else None

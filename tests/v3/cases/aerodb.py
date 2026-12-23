@@ -6332,8 +6332,8 @@ def k101(c):
         c.ok(refused, '', 'a workbook with a DOCTYPE (entities) is refused')
 
 
-@case('K102', 'Job route/import-rad (SOG-0081): the plan shows what Downloads holds, the pilot picks, the RAD is compiled into data/local/rad/ (one file per cycle, no commit), the FRA points into data/route/ (committed once), a changed file is refused', 'K', static=True,
-      rule='SOG-0081: like base/pickup the plan (dry, the default) lists the EUROCONTROL workbooks of Downloads (name, size, kind, cycle) and writes nothing; the run takes ONLY the books the plan showed and refuses a file that is no longer the one shown; the compiled RAD (data/local/rad/rad_<cycle>.json.gz, D5 of 23 Dec 2026) and fra.json.gz keep the other cycles; the FRA points alone are committed, never the RAD; nothing outside data/local/rad/ and data/route/')
+@case('K102', 'Job route/import-rad (SOG-0081): the plan shows what Downloads holds, the pilot picks, the RAD and the FRA points are compiled into data/local/rad/ (one file per cycle and kind, no commit, no index), a changed file is refused', 'K', static=True,
+      rule='SOG-0081: like base/pickup the plan (dry, the default) lists the EUROCONTROL workbooks of Downloads (name, size, kind, cycle) and writes nothing; the run takes ONLY the books the plan showed and refuses a file that is no longer the one shown; the compiled files (data/local/rad/rad_<cycle>.json.gz and fra_<cycle>.json.gz, D5 of 23 Dec 2026) keep the other cycles; nothing is committed, nothing is written outside data/local/rad/')
 def k102(c):
     import json
     import os
@@ -6369,19 +6369,16 @@ def k102(c):
         c.eq((res['taken'], [f['error'] for f in res['failed'] if f['name'] == shown[0]['name']], os.path.exists(os.path.join(data, 'local', 'rad'))), ([], ['changed'], False), 'a file that is no longer the one shown (another size): refused, nothing written', what='changed')
         res = run(dry=False, books=shown)
         c.eq((res['ok'], res['taken'], res['rad'], res['fra']), (True, [s['name'] for s in shown], ['2026-10-29'], ['2026-10-29']), 'the two books chosen are taken', what='taken')
-        rad, fra = I.load(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz')), I.load(os.path.join(data, 'route', 'fra.json.gz'))
-        c.eq(([(b['start'], b['title']) for b in rad], [(b['start'], len(b['rows'])) for b in fra]), ([('2026-10-29', 'RAD 2611 V1.0 (Rolling RAD Document)')], [('2026-10-29', 2)]), 'the RAD compiled in data/local/rad/rad_2026-10-29.json.gz (one file per cycle), the FRA points in data/route/fra.json.gz', what='compiled')
-        c.eq((sorted(os.listdir(data)), os.path.exists(os.path.join(data, 'route', 'rad.json.gz'))), (['local', 'route'], False), 'nothing else is written in data/ (the workbooks are not copied: licence); no RAD in data/route/ any more', what='only local/rad and route')
-        ix = json.load(open(os.path.join(data, 'route', 'index.json'), encoding='utf-8'))
-        c.eq((ix['rad'], ix['fra'], bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', ix['at']))), ([], ['2026-10-29'], True), 'data/route/index.json lists the cycles of the PUBLISHED files (the page reads it, not the .gz) and the time of the import: the RAD of the workstation is not in it', what='index')
+        rad, fra = I.load(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz')), I.load(os.path.join(data, 'local', 'rad', 'fra_2026-10-29.json.gz'))
+        c.eq(([(b['start'], b['title']) for b in rad], [(b['start'], len(b['rows'])) for b in fra]), ([('2026-10-29', 'RAD 2611 V1.0 (Rolling RAD Document)')], [('2026-10-29', 2)]), 'the RAD and the FRA points compiled in data/local/rad/ (rad_2026-10-29.json.gz, fra_2026-10-29.json.gz: one file per cycle and kind)', what='compiled')
+        c.eq((sorted(os.listdir(data)), sorted(os.listdir(os.path.join(data, 'local', 'rad')))), (['local'], ['fra_2026-10-29.json.gz', 'rad_2026-10-29.json.gz']), 'nothing else is written in data/ (the workbooks are not copied: licence); nothing in data/route/ any more, no index', what='only local/rad')
         # a second cycle arrives: the first stays
         RF.write_xlsx(os.path.join(dl, 'RAD_2612_v1_0.xlsx'), [(n, rows if n != 'Cover' else [['RAD 2612 V1.0 (Rolling RAD Document)'], ['Valid From 26/11/2026']]) for n, rows in RF.rad_sheets()])
         plan = run()
         pick = [{'name': f['name'], 'size': f['size']} for f in plan['files'] if f['name'] == 'RAD_2612_v1_0.xlsx']
         res = run(dry=False, books=pick)
-        c.eq((sorted(os.listdir(os.path.join(data, 'local', 'rad'))), [b['start'] for b in I.load(os.path.join(data, 'local', 'rad', 'rad_2026-11-26.json.gz'))], res['rad']), (['rad_2026-10-29.json.gz', 'rad_2026-11-26.json.gz'], ['2026-11-26'], ['2026-11-26']),
+        c.eq((sorted(os.listdir(os.path.join(data, 'local', 'rad'))), [b['start'] for b in I.load(os.path.join(data, 'local', 'rad', 'rad_2026-11-26.json.gz'))], res['rad']), (['fra_2026-10-29.json.gz', 'rad_2026-10-29.json.gz', 'rad_2026-11-26.json.gz'], ['2026-11-26'], ['2026-11-26']),
              'a later cycle is added as its own file, the first stays (never purged)', what='second cycle')
-        c.eq(json.load(open(os.path.join(data, 'route', 'index.json'), encoding='utf-8'))['rad'], [], 'the index is the published one: still no RAD cycle (a RAD alone does not rewrite it)', what='index 2')
         c.ok(res['commit'] is None, str(res), 'without a data repository there is no commit (and no error)')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         DS = importlib.import_module('data_sync')
@@ -6396,9 +6393,8 @@ def k102(c):
         c.eq((r['ok'], r['commit'], os.path.isfile(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz')), _d5_git(data, 'rev-parse', 'HEAD').strip() == head), (True, None, True, True),
              'with a data repository, a RAD alone is written under data/local/rad/ and NOT committed (D5: it is not a file of the data repository)', what='rad no commit')
         r = take('eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx')
-        names = _d5_git(data, 'show', '--name-only', '--format=', '-1').split()
-        c.eq((r['ok'], bool(re.fullmatch(r'[0-9a-f]{40}', r.get('commit') or '')), sorted(names), _d5_git(data, 'show', '-s', '--format=%an', '-1').strip()), (True, True, ['route/fra.json.gz', 'route/index.json'], 'TST'),
-             'the FRA points are committed (one commit, the page\'s author\'s): route/fra.json.gz and route/index.json, no RAD file', what='fra commit')
+        c.eq((r['ok'], r['commit'], os.path.isfile(os.path.join(data, 'local', 'rad', 'fra_2026-10-29.json.gz')), _d5_git(data, 'rev-parse', 'HEAD').strip() == head, os.path.exists(os.path.join(data, 'route'))), (True, None, True, True, False),
+             'the FRA points too: written under data/local/rad/, NOT committed, nothing in data/route/ (no index)', what='fra no commit')
 
 
 @case('K103', 'Job route/compute (SOG-0081): the route of the README example (LFPO SITET KEPAD EIDW) on a small base, the mandatory passages kept, a RAD segment rule that makes the plan impossible, a closed request, a bounded answer', 'K', static=True,
@@ -41623,5 +41619,152 @@ def k2634(c):
             r = run_c(dict(_rad_req(), date='2026-11-26T12:00'))
             c.eq((r['ok'], r.get('noRad'), r['radState']), (True, None, 'stale'), 'a flight of the next cycle: the compute is not refused, noRad is not set (a file is there), the state says `stale` — the page knows a RAD is wanted', what='stale answer')
             c.eq('radState' in R._rad_attach({'ok': False, 'reason': 'invalid'}, data, '2026-11-09'), False, 'an answer that did not succeed carries no radState', what='refused')
+    finally:
+        back()
+
+
+# ----------------------------------------------------------------------------------------------------------------------- the FRA points follow the RAD (cases K2635-K2638)
+def _fra_book(start, ident, lat='N590416', lon='E0171529', fir='ESAA', file='fra.xlsx'):
+    """A compiled FRA book of one point (the shape of import_books.fra_book: 15 texts per row)."""
+    return {'file': file, 'start': start, 'sha256': '0' * 64, 'rows': [{'row': 2, 'v': ['', '', ident, lat, lon, 'BOREALIS FRA', 'I', '-', '', '', '-', 'FL285 / FL660', 'H24', fir, '']}]}
+
+
+@case('K2635', 'RAD automatique, the FRA points follow the RAD (the ergonomist, 23 Dec 2026): the file of the cycle `fra_<cycle>.json.gz` under data/local/rad/ is read BEFORE the old data/route/fra.json.gz (for the calculation and for route/fra-points); the old one is read when it is alone; the old file and its index are never written',
+      'K', static=True, tags=('route', 'rad'),
+      rule='D5 extended: one regime for the RAD and the FRA points, under data/local/, no commit; « local d\'abord, ancien en second » ; a cycle in both: the local one')
+def k2635(c):
+    import hashlib
+    import importlib
+    import os
+    import tempfile
+    from route_engine import import_books as I
+    RJ = _regen()
+    R = importlib.import_module('regen.route')
+    sha = lambda p: (hashlib.sha256(open(p, 'rb').read()).hexdigest(), os.stat(p).st_mtime_ns)
+
+    class Job:
+        def step(self, *a):
+            pass
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        legacy, index = os.path.join(data, 'route', 'fra.json.gz'), os.path.join(data, 'route', 'index.json')
+        I.write(legacy, [_fra_book('2026-10-29', 'OLDPT')])
+        open(index, 'w', encoding='utf-8').write('{"rad": [], "fra": ["2026-10-29"], "at": "2026-11-01T00:00:00Z"}\n')
+        before = (sha(legacy), sha(index))
+        ids = lambda d: sorted(p[0] for p in R.fra_points(Job(), {'date': d}, {'data': data})['_points'])
+        c.eq((ids('2026-11-10'), R._paths(data, '2026-11-10')[1] == legacy, R._decide(data, '2026-11-10')[2] == legacy), (['OLDPT'], True, True), 'the old file ALONE is still read: by the points of the page, by the path of the calculation', what='legacy alone')
+        I.write(os.path.join(data, 'local', 'rad', 'fra_2026-10-29.json.gz'), [_fra_book('2026-10-29', 'NEWPT')])
+        local = os.path.join(data, 'local', 'rad', 'fra_2026-10-29.json.gz')
+        c.eq((ids('2026-11-10'), R._paths(data, '2026-11-10')[1] == local, R._decide(data, '2026-11-10')[2] == local), (['NEWPT'], True, True), 'the file of the cycle under data/local/rad/ is read FIRST (the same cycle is in both: the local one)', what='local first')
+        os.remove(legacy)
+        c.eq((ids('2026-11-10'), R._decide(data, '2026-11-10')[2] == local), (['NEWPT'], True), 'the file of the cycle ALONE serves', what='local alone')
+        I.write(legacy, [_fra_book('2026-10-29', 'OLDPT')])
+        os.utime(legacy, ns=(before[0][1], before[0][1]))
+        # nothing of the reads writes in data/route/
+        mid = (sha(legacy), sha(index))
+        ids('2026-11-10')
+        R._decide(data, '2026-11-10')
+        c.eq((sha(index), sha(legacy)), (mid[1], mid[0]), 'reading writes nothing in data/route/ (the old file and its index keep their bytes and their date)', what='untouched')
+        c.eq(before[1], sha(index), 'the index of the old place is the same bytes and the same date as at the start (it is no longer written)', what='index')
+
+
+@case('K2636', 'RAD automatique, the manual import of the FRA points (the ergonomist, 23 Dec 2026): the FRA workbook is compiled into data/local/rad/fra_<cycle>.json.gz, NO commit and no index, ONE new file under data/local/, nothing else written (data/route/ of a pilot untouched); an unsafe folder refuses and writes nothing',
+      'K', static=True, tags=('route', 'rad'),
+      rule='D5 extended: « les points FRA suivent le RAD : un seul régime, sous data/local/, sans commit » ; the old data/route/fra.json.gz and index.json are neither written nor deleted')
+def k2636(c):
+    import hashlib
+    import importlib
+    import os
+    import tempfile
+    import route_fixture as RF
+    from route_engine import import_books as I
+    RJ = _regen()
+    R = importlib.import_module('regen.route')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(os.path.join(data, 'route'))
+        RF.write_xlsx(os.path.join(dl, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), RF.fra_sheets())
+        I.write(os.path.join(data, 'route', 'fra.json.gz'), [_fra_book('2026-09-03', 'PILOT')])
+        open(os.path.join(data, 'route', 'index.json'), 'w', encoding='utf-8').write('{"rad": [], "fra": ["2026-09-03"], "at": "2026-09-04T00:00:00Z"}\n')
+        tree = lambda: sorted((os.path.relpath(os.path.join(d, n), data).replace('\\', '/'), hashlib.sha256(open(os.path.join(d, n), 'rb').read()).hexdigest(), os.stat(os.path.join(d, n)).st_mtime_ns) for d, _, ns in os.walk(data) for n in ns)
+        before = tree()
+        ctx = {'data': data, 'secrets': td, 'downloads': lambda: [dl]}
+        check = RJ.REGISTRY[('route', 'import-rad')][1]
+        run = lambda **a: RJ.REGISTRY[('route', 'import-rad')][0](RJ.Job('route', 'import-rad', {}, author='TST'), check(a), ctx)
+        shown = [{'name': f['name'], 'size': f['size']} for f in run()['files']]
+        real = R.regen_jobs.inside
+        R.regen_jobs.inside = lambda *a, **k: False
+        try:
+            res = run(dry=False, books=shown)
+        finally:
+            R.regen_jobs.inside = real
+        c.eq((res['ok'], res['message'], tree() == before), (False, 'unsafe path', True), 'a data folder that does not resolve under data/ is refused and nothing is written', what='unsafe')
+        res = run(dry=False, books=shown)
+        after = tree()
+        added = [n for n, _, _ in after if n not in {m for m, _, _ in before}]
+        c.eq((res['ok'], res['fra'], res['rad'], res['commit'], added), (True, ['2026-10-29'], [], None, ['local/rad/fra_2026-10-29.json.gz']), 'the FRA points are taken: ONE new file, data/local/rad/fra_2026-10-29.json.gz, no commit, nothing else new in data/ (no index, no temporary file)', what='written')
+        c.eq([x for x in after if x[0].startswith('route/')], [x for x in before if x[0].startswith('route/')], 'data/route/fra.json.gz and index.json of the pilot: same bytes, same dates (nothing written, nothing deleted)', what='old untouched')
+        c.eq(sorted(p[0] for p in R.fra_points(RJ.Job('route', 'fra-points', {}), {'date': '2026-11-10'}, ctx)['_points']), ['ABADI', 'ABAKO'], 'the points of the page are the new ones (local first): the old book of 3 September is not the one in force', what='read')
+
+
+@case('K2637', 'RAD automatique, a FRA of another cycle is ignored (the ergonomist, 23 Dec 2026): a `fra_<cycle>` file whose cycle (28 days) does not contain the date of the flight is not the calculation\'s book (the old file is read), and a file whose book is not the cycle its name says is not read as that cycle',
+      'K', static=True, tags=('route', 'rad'),
+      rule='the engine keeps a book only while start <= date < start + 28 days (fra.py): the choice by name follows the same window; the name is not trusted for the content (route/fra-points checks the start of the book)')
+def k2637(c):
+    import importlib
+    import os
+    import tempfile
+    from route_engine import import_books as I
+    RJ = _regen()
+    R = importlib.import_module('regen.route')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        legacy = os.path.join(data, 'route', 'fra.json.gz')
+        local = lambda start: os.path.join(data, 'local', 'rad', f'fra_{start}.json.gz')
+        I.write(local('2026-12-03'), [_fra_book('2026-12-03', 'NEXT')])
+        c.eq((R._paths(data, '2026-11-09')[1], R._decide(data, '2026-11-09')[2]), (legacy, None), 'a FRA of the next cycle only: for a flight of the 9 November the calculation has no FRA (the old path, which is absent)', what='next cycle')
+        I.write(local('2026-10-29'), [_fra_book('2026-10-29', 'NOV')])
+        c.eq((R._paths(data, '2026-11-25')[1] == local('2026-10-29'), R._paths(data, '2026-11-26')[1], R._paths(data, '2026-10-28')[1]), (True, legacy, legacy), 'the cycle of 29 October holds its 28 days (the 25 November is the last), the day after and the day before are out', what='window')
+        I.write(legacy, [_fra_book('2026-10-29', 'OLD')])
+        c.eq(R._paths(data, '2026-11-26')[1], legacy, 'a date out of the local cycles reads the old file', what='old second')
+
+        class Job:
+            def step(self, *a):
+                pass
+        I.write(local('2026-10-29'), [_fra_book('2026-09-03', 'MISNAMED')])      # the name says 29 Oct, the book says 3 Sep
+        res = R.fra_points(Job(), {'date': '2026-11-10'}, {'data': data})
+        c.eq((res['ok'], res['cycle'], sorted(p[0] for p in res['_points'])), (True, '2026-10-29', ['OLD']), 'a file whose book is not the cycle of its name is not read as that cycle: the old book of the cycle serves', what='misnamed')
+
+
+@case('K2638', 'RAD automatique, `radCycle` (the ergonomist, 23 Dec 2026): the answer carries the start (AAAA-MM-JJ) of the cycle held beside `radState`, `null` without a book, never a path or a file name, read when the answer is given (a kept answer says the cycle of this reading)',
+      'K', static=True, tags=('route', 'rad'),
+      rule='the Data screen reads `radState` with the cycle: the answer gives the start of the cycle of the book held (file of the cycle or old file), nothing of the workstation\'s folders')
+def k2638(c):
+    import importlib
+    import os
+    import tempfile
+    back = _rad_day()
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            RJ, data, ctx, add_rad = _norad_scene(td)
+            R = importlib.import_module('regen.route')
+            fn = RJ.REGISTRY[('route', 'compute')][0]
+            run = lambda a: fn(RJ.Job('route', 'compute', {}, author='TST'), a, ctx)
+            r = run(_rad_req())
+            c.eq((r['radState'], r['radCycle']), ('absent', None), 'no RAD: `absent`, no cycle', what='absent')
+            _rad_put(data, td, 'local')
+            r = run(_rad_req())
+            c.eq((r['radState'], r['radCycle'], len(str(r['radCycle']))), ('held', '2026-10-29', 10), 'the file of the cycle: `held`, the start of its cycle, a date and nothing else (no path, no name)', what='local')
+            os.remove(os.path.join(data, 'local', 'rad', 'rad_2026-10-29.json.gz'))
+            add_rad()
+            r = run(_rad_req())
+            c.eq((r['radState'], r['radCycle']), ('held', '2026-10-29'), 'the old file that holds the cycle: the same', what='legacy')
+            c.eq(R.rad_now(data, '2026-11-26'), ('stale', None), 'a date no book covers: `stale`, no cycle', what='stale')
+            r2 = run(_rad_req())
+            c.eq((r2['cache']['hit'], r2['radCycle']), (True, '2026-10-29'), 'a kept answer carries the cycle of this reading', what='kept')
+            os.remove(os.path.join(data, 'route', 'rad.json.gz'))
+            r3 = run(_rad_req())
+            c.eq((r3.get('noRad'), r3['cache']['hit'], r3['radState'], r3['radCycle']), (True, True, 'absent', None), 'the RAD gone: the kept unchecked answer says `absent` and no cycle at this reading', what='gone')
     finally:
         back()
