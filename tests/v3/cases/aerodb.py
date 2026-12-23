@@ -41875,14 +41875,14 @@ def _radz_book(start='29/01/2027', code='2701', extra=(), path=None, sheets=None
             return f.read()
 
 
-def _radz_swap(wb, changes=None, add=None):
-    """The workbook `wb` (bytes) with some parts replaced (`changes`: name → bytes) and some parts added (`add`)."""
+def _radz_swap(wb, changes=None, add=None, methods=None):
+    """The workbook `wb` (bytes) with some parts replaced (`changes`: name → bytes) and some parts added (`add`); `methods`: name → the compression method of a part (the others are deflated)."""
     import io
     import zipfile
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(wb)) as zi, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zo:
         for i in zi.infolist():
-            zo.writestr(i.filename, (changes or {}).get(i.filename, zi.read(i.filename)))
+            zo.writestr(i.filename, (changes or {}).get(i.filename, zi.read(i.filename)), compress_type=(methods or {}).get(i.filename))
         for n, d in (add or {}).items():
             zo.writestr(n, d)
     return out.getvalue()
@@ -41896,15 +41896,15 @@ def _radz_part(wb, name):
 
 
 def _radz_zip(members):
-    """An archive (bytes) of [(name, bytes)]; the names are written as given (a name twice is allowed)."""
+    """An archive (bytes) of [(name, bytes)] or [(name, bytes, compression method)]; the names are written as given (a name twice is allowed)."""
     import io
     import warnings
     import zipfile
     out = io.BytesIO()
     with warnings.catch_warnings(), zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
         warnings.simplefilter('ignore')
-        for name, body in members:
-            zf.writestr(name, body)
+        for m in members:
+            zf.writestr(m[0], m[1], compress_type=m[2] if len(m) > 2 else None)
     return out.getvalue()
 
 
@@ -42221,6 +42221,7 @@ def k2774(c):
     many = copy.deepcopy(entry)
     many['sheets']['Annex 1'] = [{'row': 2, 'v': ['x'], 'strike_removed': False}] * (B.MAX_RECORDS + 1)
     c.eq(Z.checked({'book': many}, '2027-01-29'), (None, 'shape'), 'more records than a RAD has: `shape`', what='records')
+    c.eq(Z.MAX_OUT, 48 * 1024 * 1024, 'the answer of the child is read back as JSON in the launcher: its bound is 48 Mio (a real RAD is about 7 Mo decompressed per cycle)', what='MAX_OUT')
     # the child itself: fake children that fail in every way (the module constant CHILD names the script that is run)
     closed = lambda r: set(r) <= {'state', 'reason', 'cycle'} and r['state'] in ('read', 'unchanged', 'failed') and (r['state'] != 'failed' or r['reason'] in Z.FAILURES) and r['cycle'] == '2027-01-29'
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -42363,3 +42364,90 @@ def k2776(c):
     c.eq({n: [s for s in strings(src) if 'index.json' in s or 'route' in s.lower().replace('route_engine', '')] for n, src in files.items()}, {n: [] for n in files}, 'no string of the code names index.json or a route folder (only the comments say they are not touched)', what='no index')
     c.ok(all(len(s.splitlines()) < 1500 for s in files.values()), [len(s.splitlines()) for s in files.values()], 'each file is far under the cap of I65', what='size')
     c.eq(sorted(set(B.REASONS) | {'too-slow', 'shape', 'write', 'child'}), sorted(Z.FAILURES), 'the closed failure codes: too-large, too-slow, format, archive, no-book, cycle, shape, write, child', what='codes')
+
+
+def _radz_alive(pid):
+    """True while the process `pid` runs (read-only: Windows asks for its exit code, elsewhere the signal 0)."""
+    import os
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL('kernel32')
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        h = k.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            code = wintypes.DWORD()
+            return bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259      # STILL_ACTIVE
+        finally:
+            k.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+@case('K2777', 'Only the two plain compression methods are read (Sécurisation R1, 23 Dec 2026): a member of the archive AND every part of the workbook must be `stored` or `deflated`; bzip2, lzma or any other method is refused with `format` before a byte is inflated (their decompressors have their own bombs); a member that is not read (a note in the archive in bzip2) does not matter; a stored member and a stored part are read',
+      'K', static=True, tags=('aerodb',),
+      rule='Sécurisation R1, 23 Dec 2026: ZIP_STORED and ZIP_DEFLATED only, for the member of the archive and for each part of the workbook')
+def k2777(c):
+    import tracemalloc
+    import zipfile
+    B, _Z, _RF = _radz_env()
+    wb = _radz_book()
+    plain = {'stored': zipfile.ZIP_STORED, 'deflated': zipfile.ZIP_DEFLATED}
+    odd = {'bzip2': zipfile.ZIP_BZIP2, 'lzma': zipfile.ZIP_LZMA}
+    c.eq({k: _radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', wb, m)])) for k, m in plain.items()}, {'stored': 'read', 'deflated': 'read'}, 'the workbook stored or deflated in the archive: read', what='plain member')
+    c.eq({k: _radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', wb, m)])) for k, m in odd.items()}, {'bzip2': 'format', 'lzma': 'format'}, 'the workbook in bzip2 or lzma in the archive: `format`', what='odd member')
+    part = 'xl/worksheets/sheet4.xml'
+    c.eq({k: _radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', _radz_swap(wb, methods={part: m}))])) for k, m in plain.items()}, {'stored': 'read', 'deflated': 'read'}, 'a part of the workbook stored or deflated: read', what='plain part')
+    c.eq({k: _radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', _radz_swap(wb, methods={part: m}))])) for k, m in odd.items()}, {'bzip2': 'format', 'lzma': 'format'}, 'a part of the workbook in bzip2 or lzma: `format`', what='odd part')
+    c.eq({k: _radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', _radz_swap(wb, methods={'xl/sharedStrings.xml': m}))])) for k, m in odd.items()}, {'bzip2': 'format', 'lzma': 'format'}, 'the shared strings in bzip2 or lzma: `format` too', what='odd shared strings')
+    c.eq(_radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', wb), ('notes/readme.txt', b'x' * 200, zipfile.ZIP_BZIP2)])), 'read', 'a member that is not read (a note in bzip2 next to the workbook) is not refused: only what is inflated is judged', what='unread member')
+    bomb = _radz_zip([('RAD_2701_v1_0.xlsx', b'\0' * (30 * 1024 * 1024), zipfile.ZIP_BZIP2)])
+    tracemalloc.start()
+    try:
+        v = _radz_verdict(B, bomb)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    c.ok(v in ('format', 'too-large') and peak < 4 * 1024 * 1024, f'{v} {peak}', 'a bzip2 bomb (30 Mio of zeros in a few tens of bytes): refused, nothing inflated (the memory stays under 4 Mio)', what='bzip2 bomb')
+
+
+@case('K2778', 'The memory ceiling of the child holds through the very call that the reader uses (Sécurisation R3, 23 Dec 2026): a fake child that allocates far above the ceiling (576 Mio against a ceiling of 256 Mio, in blocks, for at most a second) is stopped by `pdf_guard._run_child` and the parent says `child` with the closed dict; no process of the case is left alive (the child writes its pid, the case asks the system); the case is bounded in time',
+      'K', static=True, tags=('aerodb',),
+      rule='Sécurisation R3, 23 Dec 2026: show the memory ceiling through the same pdf_guard._run_child, `child` (or `too-large`) on the parent side, no process left alive; the job object applies the ceiling on this Windows workstation')
+def k2778(c):
+    import os
+    import tempfile
+    import time
+    B, Z, _RF = _radz_env()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        pidfile = os.path.join(td, 'pid.txt')
+        script = os.path.join(td, 'kid_greedy.py')
+        with open(script, 'w', encoding='utf-8') as f:
+            f.write('import json, os, sys, time\nopen(%r, "w").write(str(os.getpid()))\nkeep = []\nfor _ in range(12):\n    keep.append(bytearray(b"\\x01") * (48 * 1024 * 1024))\n    time.sleep(0.05)\n'
+                    'json.dump({"refusal": "no-book"}, open(sys.argv[1], "w"))\n' % pidfile)
+        arc = os.path.join(td, 'AIRAC.zip')
+        with open(arc, 'wb') as f:
+            f.write(b'PK\x03\x04 the fake child never reads it')
+        t0 = time.time()
+        with _radz_patch(Z, CHILD=script, MEMORY=256 * 1024 ** 2, TIMEOUT=30):
+            r = Z.read_archive(arc, '2027-01-29', os.path.join(td, 'data'))
+        took = time.time() - t0
+        c.eq(r, {'state': 'failed', 'reason': 'child', 'cycle': '2027-01-29'}, 'a child that goes above the memory ceiling is stopped: `child` (if it was not stopped it would have answered `no-book`)', what='ceiling')
+        c.ok(td not in repr(r), repr(r), 'no path in the answer', what='no leak')
+        c.ok(took < 30, f'{took:.1f} s', 'the case is bounded in time: it came back before the ceiling of 30 s', what='time')
+        pid = int(open(pidfile).read()) if os.path.isfile(pidfile) else 0
+        for _ in range(30):
+            if not pid or not _radz_alive(pid):
+                break
+            time.sleep(0.1)
+        c.ok(pid > 0 and not _radz_alive(pid), f'pid {pid}', 'the child ran (it wrote its pid) and no process of the case is left alive', what='no process left')

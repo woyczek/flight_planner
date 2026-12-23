@@ -39,6 +39,7 @@ SHEETS = {' '.join(n.split()).casefold(): n for n in ('Cover', 'Annex 1', 'Annex
 REQUIRED = ('Annex 1', 'Annex 2B', 'Annex 3B DCT')      # the sheets that the engine indexes without a default
 REASONS = ('too-large', 'format', 'archive', 'no-book', 'cycle')
 _ZIP_HEADS = (b'PK\x03\x04', b'PK\x05\x06')
+PLAIN_METHODS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)      # the only compression methods that are inflated, for a member of the archive and for a part of the workbook
 
 
 class Refused(Exception):
@@ -74,6 +75,8 @@ def read_member(zf, info, cap):
     """The bytes of a member, read in blocks and counted: never more than the member declares, never more than `cap` (the declared size is a header, a lie is possible)."""
     if info.flag_bits & 0x1:
         raise Refused('format')      # encrypted: not a book that anyone can read here
+    if info.compress_type not in PLAIN_METHODS:
+        raise Refused('format')      # bzip2, lzma, any other method: their decompressors have their own bombs, and a RAD is deflated (Sécurisation R1)
     if info.file_size > cap:
         raise Refused('too-large')
     out = bytearray()
