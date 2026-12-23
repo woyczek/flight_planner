@@ -23928,3 +23928,24 @@ def k2932(c):
         c.wait(300)
         c.shot(f'K2932_{c.design}_{c.width}_{c.lang}_niveau.png')
     c.check_errors()
+
+
+@case('K2931', 'Fuel mounted BEFORE the trigram is set, on a second device whose pilot already has Fuel settings (pilot/ABC/fuel.json): once the trigram is set, '
+      'the settings of the pilot are taken without a new mount — the quote settings show them', 'K', tags=('fuel',), designs=('standard',), langs4=False,
+      rule='the same defect as K2924, for the settings: pilot/<tri>/fuel.json was read at the mount only; on frame-owner, when the path changes, it is read again '
+           '(owner_watch.js); invented LFXC → LFXD, sheet XT01, trigram ABC, settings taxi 25 min, reserve 45 min')
+def k2931(c):
+    put_id = """async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
+      .put('device/identity.json', { trigram: 'ABC' }); return true }"""
+    settings = {'schema': 1, 'taxiMin': 25, 'reserveMin': 45, 'contingencyPct': 5, 'entries': {}, 'updated_at': '2027-06-01T10:00:00Z'}
+    c.open('fuel', trigram='', docs=[['aircraft/sheets/XT01.json', _K10_SHEET, 'document'], ['pilot/ABC/fuel.json', settings, 'document']],
+           airfields=True, aero_extra={'aerodromes': _K8_ADS}, wait=False)
+    c.ready('fuel')
+    c.wait(1500)
+    val = "(k) => { const i = document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`); return i ? i.value : null }"
+    c.eq([c.js(val, 'taxiMin'), c.js(val, 'reserveMin')], ['10', '30'], 'no trigram: the settings of the device (the defaults)', what='before')
+    c.js(put_id)
+    c.until("(v) => { const i = document.querySelector('[data-module=fuel] input[data-k=\"taxiMin\"]'); return !!i && i.value === '25' }", timeout=12000,
+            what='the settings of the pilot reach Fuel once the trigram is set (red before: read at the mount only)')
+    c.eq(c.js(val, 'reserveMin'), '45', 'the reserve too', what='reserve')
+    c.check_errors()

@@ -130,7 +130,8 @@ import {
 import * as FSH from './flight_sheet.js'; // K2862 : la fiche du vol prise au registre (celle d'exemple pour un vol d'exemple)
 import * as EXL from './example_line.js'; // K2794 : la ligne du vol d'exemple de « Voir la démo »
 import {
-  watchOwned
+  watchOwned,
+  followOwner
 } from './owner_watch.js'; // le vol écouté sous le trigramme courant, suivi quand l'identité change
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
 import * as PL from './plan_lines.js'; // SOG-0924 (temps 1) : les lignes typées des groupes de l'écran Devis
@@ -9179,6 +9180,21 @@ export async function mount(el, ctx) {
     self.fdStatus = st; // gardé même suspendue : la reprise le dessine (keep.js)
     if (gone(self)) return;
     sendDraw();
+  }));
+  // K2931 : les réglages du pilote (pilot/<tri>/fuel.json), lus au montage, relus quand le trigramme change : un second appareil prend ceux
+  // que le pilote a déjà, sans nouveau montage ; l'affichage du document de l'appareil l'emporte, comme au montage
+  S.stops.push(followOwner(() => pilotPath('fuel.json'), async path => {
+    const fs = await Promise.resolve().then(() => ctx.data.read(path, {
+      wait: true
+    })).then(r => r?.value ?? null).catch(() => null);
+    if (gone(self) || !fs || path !== pilotPath('fuel.json')) return;
+    S.settings = {
+      ...S.settings,
+      ...settingsFrom(fs, S.display0),
+      ...displayOf(S.display0)
+    };
+    S.settingsPending = false;
+    if (S.view === 'plan') renderPlan();
   }));
   // K2924 : le chemin suit le trigramme (owner_watch.js) ; Carburant monté avant lui n'écoute plus pilot/ANON/ pour toujours
   S.stops.push(watchOwned(ctx, () => pilotPath('current_flight.json'), self.onFlight = async () => {
