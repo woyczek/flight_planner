@@ -17,7 +17,8 @@ Les budgets (des classeurs réels d'EUROCONTROL, attendus par import_books) : le
 de cellules, quelques millions de signes, quelques dizaines de Mo de XML) ; les points FRA, quelques milliers de lignes sur 15 colonnes. Chaque budget laisse une marge de 5 à 10 fois.
 
 API : sheets(path, only=None) → [(nom, [ligne…])] où une ligne est (numéro, [cellules]) et une cellule (valeur texte, barrée) ; les valeurs sont celles qu'openpyxl rendrait, écrites par str() ;
-`only` borne la lecture aux feuilles nommées (import_books.read_book ne lit que celles qu'il garde). sheet_names(path) → [noms des feuilles], sans lire aucune feuille."""
+`only` borne la lecture aux feuilles nommées (import_books.read_book ne lit que celles qu'il garde). sheet_names(path) → [noms des feuilles], sans lire aucune feuille.
+sheets_of_zip(zf, only=None) : la même lecture sur un zipfile.ZipFile déjà ouvert — la SEULE entrée pour un autre module ; les fonctions en _ sont privées."""
 import datetime as dt
 import os
 import re
@@ -293,23 +294,24 @@ def _listed(zf, budget):
     return out
 
 
-def _read(path, only, names_only=False):
-    if os.path.getsize(path) > MAX_BYTES:
+def _from_zip(zf, only, names_only=False):
+    """La lecture d'un classeur déjà ouvert (privée : l'entrée publique est sheets_of_zip). Chaque partie passe par _chunks (zf.open, morceaux comptés), jamais par une lecture entière."""
+    if sum(i.compress_size for i in zf.infolist()) > MAX_BYTES:
         raise XlsxError('too-large')
     budget = _Budget()
-    with zipfile.ZipFile(path) as zf:
-        names = set(zf.namelist())
-        if 'xl/workbook.xml' not in names:
-            raise XlsxError('invalid')
-        if names_only:
-            return [n for n, part in _listed(zf, budget) if part in names]
-        shared, styles = _shared(zf, budget), _styles(zf, budget)
-        return [(n, _sheet(zf, part, shared, styles, budget)) for n, part in _listed(zf, budget) if part in names and (only is None or n in only)]      # une feuille hors de `only` n'est jamais décompressée
+    names = set(zf.namelist())
+    if 'xl/workbook.xml' not in names:
+        raise XlsxError('invalid')
+    if names_only:
+        return [n for n, part in _listed(zf, budget) if part in names]
+    shared, styles = _shared(zf, budget), _styles(zf, budget)
+    return [(n, _sheet(zf, part, shared, styles, budget)) for n, part in _listed(zf, budget) if part in names and (only is None or n in only)]      # une feuille hors de `only` n'est jamais décompressée
 
 
-def _guarded(path, only, names_only=False):
+def _guarded(read):
+    """`read()` sous la garde des codes fermés : XlsxError telle quelle, toute autre erreur de lecture devenue XlsxError (jamais son texte)."""
     try:
-        return _read(path, only, names_only)
+        return read()
     except XlsxError:
         raise
     except MemoryError:
@@ -320,12 +322,30 @@ def _guarded(path, only, names_only=False):
         raise XlsxError('unreadable') from None
 
 
+def _opened(path, read):
+    """`read(zf)` sur le classeur `path`, ouvert ici (taille du fichier bornée d'abord)."""
+    def run():
+        if os.path.getsize(path) > MAX_BYTES:
+            raise XlsxError('too-large')
+        with zipfile.ZipFile(path) as zf:
+            return read(zf)
+    return _guarded(run)
+
+
+def sheets_of_zip(zf, only=None):
+    """Les feuilles d'un classeur DÉJÀ OUVERT (`zf` : un zipfile.ZipFile, par exemple sur un io.BytesIO d'une archive lue en mémoire) : ce que sheets() rend, sous les MÊMES bornes
+    (le budget du classeur entier, la mémoire d'un élément ouvert, la profondeur) et les MÊMES codes fermés (XlsxError). C'est la SEULE entrée de ce lecteur pour un autre module que
+    sheets() et sheet_names() : les fonctions en _ sont privées, aucun module ne les appelle ni ne recopie la lecture des cellules (une seule lecture des classeurs dans la suite).
+    `only` : comme pour sheets(). Le classeur n'est pas fermé ici : il est à l'appelant."""
+    return _guarded(lambda: _from_zip(zf, None if only is None else set(only)))
+
+
 def sheet_names(path):
     """Les noms des feuilles du classeur, dans l'ordre (seuls xl/workbook.xml et ses relations sont lus) ; XlsxError (code fermé) sinon."""
-    return _guarded(path, None, True)
+    return _opened(path, lambda zf: _from_zip(zf, None, True))
 
 
 def sheets(path, only=None):
     """[(nom de feuille, [(numéro de ligne, [(texte, barré)…])…])…] ; la ligne est complétée jusqu'à la dernière colonne de la feuille par des cellules vides ('', False). `only` : un ensemble de
-    noms de feuilles, les seules lues (les autres ne sont ni décompressées ni comptées dans les budgets) ; None : toutes. XlsxError (code fermé) sinon."""
-    return _guarded(path, None if only is None else set(only))
+    noms de feuilles, les seules lues (les autres ne sont ni décompressées ni comptées dans les budgets) ; None : toutes. XlsxError (code fermé) sinon. Ouvre le fichier et lit par sheets_of_zip."""
+    return _opened(path, lambda zf: sheets_of_zip(zf, only))

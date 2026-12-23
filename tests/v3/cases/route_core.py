@@ -1640,3 +1640,64 @@ def k2616(c):
          'one open element that holds too many children, too deep a nesting, a small part with too many elements: refused (too-large) with a peak of memory '
          'under 20 MB; a workbook of the real shape reads as before', what='open element')
     c.eq((getattr(xlsx, 'MAX_HELD', None), getattr(xlsx, 'MAX_DEPTH', None), getattr(xlsx, 'MAX_TREE', None)), (10_000, 64, 20_000), 'the bounds of the elements held', what='bounds')
+
+
+@case('K2617', 'Route engine, ONE workbook reader for every module: xlsx.sheets_of_zip(zf, only) reads a zipfile already open (an archive read in memory, '
+      'io.BytesIO) under the same budgets, bounds and closed codes and gives the rows sheets() gives for the same file; a bomb and a DOCTYPE are refused the '
+      'same way through both; sheets() opens the file and goes through sheets_of_zip (its code and its call); something that is not an open zip is invalid; '
+      'every part is streamed through _chunks (no `.read(` of a whole part anywhere else in xlsx.py)', 'K', static=True,
+      tags=('route-core',), rule='Optimisation, 23 Dec 2026: a module of another session called the private functions of the old reader (_parse, _shared, '
+      '_styles) and copied its reading of the cells; the suite keeps one reader, with one public entry for an open zip; Sécurisation: the bytes of a part '
+      'read from an in-memory zip are counted by the same _chunks')
+def k2617(c):
+    import inspect
+    import io
+    import tempfile
+    import zipfile
+    _engine()
+    from route_engine import xlsx
+    entry = getattr(xlsx, 'sheets_of_zip', None)
+
+    def both(path, only=None):
+        out = []
+        for read in (lambda: xlsx.sheets(path, only=only), lambda: entry(zipfile.ZipFile(io.BytesIO(open(path, 'rb').read())), only=only)):
+            try:
+                out.append(('read', read()))
+            except xlsx.XlsxError as e:
+                out.append(('refused', e.code))
+            except Exception as e:  # noqa: BLE001 — the case says which exception escaped
+                out.append(('raised', type(e).__name__))
+        return out
+    got = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        plain = _xlsx_raw(os.path.join(td, 'plain.xlsx'), [('A', _K2614_A), ('B', _K2614_B)], shared=_K2614_SHARED, extra={'xl/styles.xml': _K2614_STYLES})
+        bomb = _xlsx_raw(os.path.join(td, 'bomb.xlsx'), [('Annex 2B', _far_rows(20_000))])
+        doctype = _xlsx_raw(os.path.join(td, 'doctype.xlsx'), [('S', '')], extra={'xl/sharedStrings.xml': b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "a">]><sst/>'})
+        a, b = both(plain)
+        got['same rows'] = (a == b, a == ('read', _K2614_OLD))
+        a, b = both(plain, only={'B'})
+        got['only'] = (a == b, a[1] if a[0] == 'read' else a)
+        got['bomb'] = both(bomb)
+        got['doctype'] = both(doctype)
+        try:
+            entry(None)
+            got['not a zip'] = 'read'
+        except xlsx.XlsxError as e:
+            got['not a zip'] = e.code
+        except Exception as e:  # noqa: BLE001
+            got['not a zip'] = type(e).__name__
+        calls = []
+        if entry is not None:
+            xlsx.sheets_of_zip = lambda zf, only=None: (calls.append(only), entry(zf, only=only))[1]
+        try:
+            xlsx.sheets(plain)
+        finally:
+            if entry is not None:
+                xlsx.sheets_of_zip = entry
+        got['through'] = (len(calls), 'sheets_of_zip(' in inspect.getsource(xlsx.sheets))
+    source, chunks = inspect.getsource(xlsx), inspect.getsource(xlsx._chunks)
+    got['streamed'] = (source.count('.read('), chunks.count('.read('), 'zf.open(' in chunks)
+    c.eq(got, {'same rows': (True, True), 'only': (True, [_K2614_OLD[1]]), 'bomb': [('refused', 'too-large')] * 2, 'doctype': [('refused', 'refused')] * 2,
+               'not a zip': 'invalid', 'through': (1, True), 'streamed': (1, 1, True)},
+         'the open-zip entry gives the rows of sheets() (all the sheets, or those asked for), refuses a bomb and a DOCTYPE with the same codes, says invalid for '
+         'what is not an open zip; sheets() reads through it; the one `.read(` of the module is the bounded read of _chunks, on zf.open', what='one reader')
