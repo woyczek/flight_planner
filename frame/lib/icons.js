@@ -11,6 +11,9 @@
 // API : svg(nom, { size, title, filled }) → chaîne SVG (vide si le nom est inconnu, ou si filled est demandé sans variante
 // pleine ; décorative sauf si title est donné ; filled : la variante pleine, marquée data-filled) ; has(nom) ;
 // hasFilled(nom) ; names().
+//
+// SILHOUETTES (ac-helicopter, ac-plane, ac-glider, ac-tug, ac-microlight : les types de tour de piste, vus de dessus) : des signes PLEINS d'une grille de 32 de haut, pas des traits ; `size` est la
+// hauteur en px d'une grille de 32 (22 → 22 px de haut, le remorqueur 33) ; voir la table `S`. Cas K2330.
 import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 const P = {
   // navigation / applications
@@ -108,7 +111,30 @@ const F = {
   overlay: '<rect x="3" y="9" width="12" height="12" rx="2.5"/><path fill="none" stroke-width="2" stroke-dasharray="0 3.55" d="M9 6.5V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/>',
   settings: '<path fill-rule="evenodd" d="M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 4.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z"/><path fill="none" stroke-width="2" d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 };
-const esc = globalThis.FrameEsc;
+// SILHOUETTES (alpha 7, l'ergonome et l'utilisateur, 23 déc. 2026 : les types de tour de piste de la Carte, vus de dessus) : des signes PLEINS, pas des traits — un dessin par signe, redessiné d'après
+// les pictogrammes de l'utilisateur (courbes, ailes effilées, proportions), les détails qui survivent à 22 px (verrière en réserve claire, moyeu et pales, chariot et roues, câble) et rien de plus fin.
+// [largeur, hauteur, tracés] en unités d'une grille de 32 de haut ; `size` est la hauteur en px d'une grille de 32 : le même `size` donne la même échelle à tous les signes (22 → 22 px de haut, le
+// remorqueur, 48 de haut, en fait 33). Largeur : 1,5 fois la hauteur au plus. Encre : currentColor (celle du tracé), jamais une couleur écrite ici ; les réserves sont des creux (fill-rule evenodd),
+// pas une couleur de fond. Pas de variante pleine : ils le sont déjà.
+const S = {
+  'ac-helicopter': [22, 32,
+    '<path d="M13.41 12.36 21.83 20.77 20.72 21.88 12.31 13.46zM9.59 13.46 1.18 21.88 0.07 20.77 8.49 12.36zM8.49 9.64 0.07 1.23 1.18 0.12 9.59 8.54zM12.31 8.54 20.72 0.12 21.83 1.23 13.41 9.64z"/><path d="M9.25 11a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z"/><path fill-rule="evenodd" d="M10.95 3.5C12.4 3.5 13.5 5 13.5 8.2C13.5 10 12.7 11.2 12.7 12.4C13.4 13.4 13.8 15 13.7 16.6C13.6 18.4 12.3 19.6 11.75 21.2L11.65 31.4H10.25L10.15 21.2C9.6 19.6 8.3 18.4 8.2 16.6C8.1 15 8.5 13.4 9.2 12.4C9.2 11.2 8.4 10 8.4 8.2C8.4 5 9.5 3.5 10.95 3.5zM9.4 6.5a1.55 2 0 1 0 3.1 0a1.55 2 0 1 0 -3.1 0z"/><path d="M6.6 4.8 7.4 4.8 7.4 18.4 6.6 18.4zM14.5 4.8 15.3 4.8 15.3 18.4 14.5 18.4zM7.2 24.4 14.7 24.4 14.7 26.2 7.2 26.2zM12.5 27 13.3 27 13.3 31.6 12.5 31.6z"/>'
+  ],
+  'ac-plane': [41, 32,
+    '<path d="M1 8.9H40Q41 8.9 41 9.9V14Q41 15 40 14.9L23 14.5H18L1 14.9Q0 15 0 14V9.9Q0 8.9 1 8.9z"/><path fill-rule="evenodd" d="M18 4.6C18 3 18.9 2.3 20.5 2.3C22.1 2.3 23 3 23 4.6V9L23.4 17.5L21.2 31.5L20.5 32L19.8 31.5L17.6 17.5L18 9zM18.7 7.9C18.9 6.9 19.6 6.6 20.5 6.6C21.4 6.6 22.1 6.9 22.3 7.9C22.1 8.5 21.4 8.8 20.5 8.8C19.6 8.8 18.9 8.5 18.7 7.9zM18.7 17.4C18.9 16.5 19.6 16.2 20.5 16.2C21.4 16.2 22.1 16.5 22.3 17.4L22.1 19.2C21.6 19.5 21.1 19.6 20.5 19.6C19.9 19.6 19.4 19.5 18.9 19.2z"/><path d="M13.5 1.1Q20.5 .5 27.5 1.1Q27.6 1.8 27.5 2.1Q20.5 1.6 13.5 2.1Q13.4 1.8 13.5 1.1zM20.5 0L21.3 1.6L20.5 2.6L19.7 1.6z"/><path d="M13 26.7L19.2 25.7V30.6L13.5 30.3Q12.8 30.2 12.9 29.6zM28 26.7L21.8 25.7V30.6L27.5 30.3Q28.2 30.2 28.1 29.6z"/>'
+  ],
+  'ac-glider': [48, 32,
+    '<path fill-rule="evenodd" d="M24 2C25.4 2 26.1 4.6 26.1 7.6V11L47.3 11.8C47.8 11.9 48 12.3 48 12.8C48 13.3 47.7 13.7 47.2 13.8L26.1 15.8L24.9 17V26.3L29.8 26.8V28.7L24.7 28.5L24 30.4L23.3 28.5L18.2 28.7V26.8L23.1 26.3V17L21.9 15.8L0.8 13.8C0.3 13.7 0 13.3 0 12.8C0 12.3 0.2 11.9 0.7 11.8L21.9 11V7.6C21.9 4.6 22.6 2 24 2zM22.95 7.9a1.05 3.3 0 1 0 2.1 0a1.05 3.3 0 1 0 -2.1 0z"/>'
+  ],
+  'ac-tug': [32, 48,
+    '<path d="M4.4 5.6H27.2Q28.3 5.6 28.3 6.7V8.7Q28.3 9.8 27.2 9.7L17.7 9.4H14.3L4.8 9.7Q3.7 9.8 3.7 8.7V6.7Q3.7 5.6 4.4 5.6z"/><path fill-rule="evenodd" d="M16 2.4C17.2 2.4 17.7 3.2 17.7 4.6V9.6L18.1 12.6L17 18L16.4 18.8L16 19.2L15.6 18.8L15 18L13.9 12.6L14.3 9.6V4.6C14.3 3.2 14.8 2.4 16 2.4zM14.9 4.9C15.1 4.3 15.5 4.1 16 4.1C16.5 4.1 16.9 4.3 17.1 4.9C16.9 5.4 16.5 5.6 16 5.6C15.5 5.6 15.1 5.4 14.9 4.9z"/><path d="M12.6 .7Q16 .3 19.4 .7Q19.5 1.3 19.4 1.6Q16 1.3 12.6 1.6Q12.5 1.3 12.6 .7zM16 -.2L16.6 .9L16 1.9L15.4 .9z"/><path d="M11.6 15.1L15.2 14.4V17.6L12 17.5Q11.3 17.4 11.4 16.8zM20.4 15.1L16.8 14.4V17.6L20 17.5Q20.7 17.4 20.6 16.8z"/><path d="M15.6 20.2H16.4V29.6H15.6z"/><path fill-rule="evenodd" d="M16 30.3C16.9 30.3 17.3 31.6 17.3 33.4V35.6L31.2 36.2C31.7 36.3 32 36.6 32 37.1C32 37.6 31.7 37.9 31.2 37.9L17.3 38.7L16.7 39.6V45.2L19.9 45.5V47.0L16.6 46.9L16 48L15.4 46.9L12.1 47.0V45.5L15.3 45.2V39.6L14.7 38.7L0.8 37.9C0.3 37.9 0 37.6 0 37.1C0 36.6 0.3 36.3 0.8 36.2L14.7 35.6V33.4C14.7 31.6 15.1 30.3 16 30.3zM15.2 33a0.8 2.1 0 1 0 1.6 0a0.8 2.1 0 1 0 -1.6 0z"/>'
+  ],
+  'ac-microlight': [48, 32,
+    '<path d="M24 8.1L47.4 22.8Q48 23.3 47.8 24.1L47.6 24.5Q47.3 24.9 46.8 24.6L24 18.8L1.2 24.6Q0.7 24.9 0.4 24.5L0.2 24.1Q0 23.3 0.6 22.8z"/><path d="M24 2.8C25.3 2.8 25.9 5 25.9 8.3H22.1C22.1 5 22.7 2.8 24 2.8z"/><path d="M22.2 19.6Q24 19 25.8 19.6V26.5Q24 27.2 22.2 26.5zM22.2 21.2L21.4 21.9L16.6 25.3L15.9 24.4zM25.8 21.2L26.6 21.9L31.4 25.3L32.1 24.4zM15.1 24.6 16.7 24.6 16.7 29 15.1 29zM31.3 24.6 32.9 24.6 32.9 29 31.3 29z"/><path d="M19.6 28.1Q24 27.7 28.4 28.1Q28.5 28.6 28.4 28.9Q24 28.6 19.6 28.9Q19.5 28.6 19.6 28.1z"/>'
+  ]
+};
+const esc = globalThis.FrameEsc,
+  own = (t, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k);
 
 /** SVG d'une icône (chaîne) ; décorative (aria-hidden) sauf si title est donné ; nom inconnu : chaîne vide. filled : la
  *  variante pleine (data-filled), vide si l'icône n'en a pas. */
@@ -117,6 +143,13 @@ export function svg(name, {
   title = '',
   filled = false
 } = {}) {
+  const sil = !filled && own(S, name) ? S[name] : null;
+  if (sil) {
+    const k = size / 32,
+      px = v => +(v * k).toFixed(2),
+      a11 = title ? `role="img" aria-label="${esc(title)}"` : 'aria-hidden="true" focusable="false"';
+    return `<svg class="f-icon" data-i="${esc(name)}" data-solid="" viewBox="0 0 ${sil[0]} ${sil[1]}" width="${px(sil[0])}" height="${px(sil[1])}" fill="currentColor" stroke="none" ${a11}>${title ? `<title>${esc(title)}</title>` : ''}${sil[2]}</svg>`;
+  }
   const body = filled ? F[name] : P[name];
   if (!body) return '';
   const a11y = title ? `role="img" aria-label="${esc(title)}"` : 'aria-hidden="true" focusable="false"',
@@ -124,8 +157,8 @@ export function svg(name, {
   return `<svg class="f-icon" data-i="${esc(name)}"${filled ? ' data-filled' : ''} viewBox="0 0 24 24" width="${size}" height="${size}" ${paint} stroke-linecap="round" stroke-linejoin="round" ${a11y}>${title ? `<title>${esc(title)}</title>` : ''}${body}</svg>`;
 }
 /** Vrai si l'icône existe. */
-export const has = name => Object.prototype.hasOwnProperty.call(P, name);
+export const has = name => own(P, name) || own(S, name);
 /** Vrai si l'icône a une variante pleine. */
 export const hasFilled = name => Object.prototype.hasOwnProperty.call(F, name);
 /** Noms de toutes les icônes. */
-export const names = () => Object.keys(P);
+export const names = () => [...Object.keys(P), ...Object.keys(S)];

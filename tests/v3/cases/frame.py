@@ -24562,3 +24562,52 @@ def k2537(c):
     card = c.text('[data-card="join"]')
     c.eq([leak in card, c.count('[data-card="join"] b')], [False, 0], 'the launcher\'s own sentence is nowhere on the card, and its markup draws nothing', what='no launcher sentence')
     c.check_errors()
+@case('K2330', 'The five silhouettes of the traffic-pattern types (frame/lib/icons.js): helicopter, plane, glider, tug, microlight, seen from above — SOLID signs on the grid of 32, one scale for all (22 px high; the tug, 48 high, 33), at most 1.5 times as wide as high, ink = currentColor and never a colour written in the drawing, reserves as hollows, decorative unless titled, no filled variant', 'K', static=True,
+      rule='Alpha 7 (the ergonomist, 23 Dec 2026, on the pictograms of the user): redrawn as vectors after the user\'s PNG (curves, tapered wings, proportions), the details that survive at 22 px kept (canopy, hub and blades, carriage and wheels, cable), the fine strokes left')
+def k2330(c):
+    import shutil
+    import subprocess
+    import xml.etree.ElementTree as ET
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    names = ['ac-helicopter', 'ac-plane', 'ac-glider', 'ac-tug', 'ac-microlight']
+    mod = (ROOT / 'frame' / 'lib' / 'esc.js').as_uri(), (ROOT / 'frame' / 'lib' / 'icons.js').as_uri()
+    script = ("import(process.argv[2]).then(()=>import(process.argv[3])).then(m=>{const o={svg:{},titled:{},filled:{},size:{}};"
+              f"for(const n of {json.dumps(names)}){{o.svg[n]=m.svg(n,{{size:22}});o.size[n]=m.svg(n,{{size:28}});o.titled[n]=m.svg(n,{{size:22,title:'x'}});o.filled[n]=[m.hasFilled(n),m.svg(n,{{filled:true}})];}}"
+              "o.has=[m.has('ac-glider'),m.has('constructor'),m.has('__proto__')];o.listed=m.names();o.unknown=m.svg('ac-nothing');o.old=m.svg('plane',{size:20});"
+              "process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod[0], mod[1]], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    box = {'ac-helicopter': (22, 32), 'ac-plane': (41, 32), 'ac-glider': (48, 32), 'ac-tug': (32, 48), 'ac-microlight': (48, 32)}
+    c.eq(got['has'], [True, False, False], 'the five exist; a prototype name is not an icon', what='has')
+    c.eq([n in got['listed'] for n in names], [True] * 5, 'listed among the names of the suite', what='names')
+    c.eq(got['unknown'], '', 'an unknown name stays empty', what='unknown')
+    c.ok(got['old'].startswith('<svg') and 'viewBox="0 0 24 24"' in got['old'], got['old'][:120], 'the outline icons are untouched (24 x 24, stroke)')
+    drawings = set()
+    for n in names:
+        w, h = box[n]
+        el = ET.fromstring(got['svg'][n])
+        k = 22 / 32
+        c.eq((el.get('viewBox'), abs(float(el.get('width')) - w * k) < 0.011, abs(float(el.get('height')) - h * k) < 0.011), (f'0 0 {w} {h}', True, True), f'{n}: the grid of 32, 22 px for a 32 grid (the tug 33 high)', what=f'{n} size')
+        c.ok(float(el.get('width')) <= 1.5 * 22 + 1e-6, str(el.get('width')), f'{n}: at most 1.5 times as wide as high (22 px)')
+        c.eq((el.get('fill'), el.get('stroke'), el.get('aria-hidden'), el.get('data-i')), ('currentColor', 'none', 'true', n), f'{n}: solid, ink = currentColor, decorative, named', what=f'{n} paint')
+        text = got['svg'][n]
+        c.eq([re.findall(r'#[0-9a-fA-F]{3,8}\b|rgb|hsl|fill="(?!currentColor|none)[^"]+"', text), re.findall(r'<script|\bon[a-z]+=', text)], [[], []], f'{n}: no colour written in the drawing, no script', what=f'{n} ink')
+        paths = el.findall('{*}path') or el.findall('path')
+        c.ok(len(paths) >= 1 and all((p.get('d') or '').strip() for p in paths), f'{len(paths)}', f'{n}: drawn with paths')
+        w28 = ET.fromstring(got['size'][n])
+        c.eq((abs(float(w28.get('height')) - h * 28 / 32) < 0.011, round(float(w28.get('height')) / h * 32)), (True, 28), f'{n}: size 28 is the same drawing, scaled (legend and sheet)', what=f'{n} 28')
+        t = ET.fromstring(got['titled'][n])
+        c.eq((t.get('role'), t.get('aria-label'), t.get('aria-hidden')), ('img', 'x', None), f'{n}: a title makes it an image, named', what=f'{n} title')
+        c.eq(got['filled'][n], [False, ''], f'{n}: no filled variant (already solid)', what=f'{n} filled')
+        drawings.add(''.join(p.get('d') for p in paths))
+    c.eq(len(drawings), 5, 'five different drawings', what='distinct')
+    el = {n: ET.fromstring(got['svg'][n]) for n in names}
+    glider, plane = [float(el[x].get('width')) for x in ('ac-glider', 'ac-plane')]
+    c.ok(glider > plane * 1.1, f'{glider} vs {plane}', 'the glider is wider than the plane at the same height: its wing is much longer')
+
