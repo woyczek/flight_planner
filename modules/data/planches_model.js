@@ -294,7 +294,7 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
     };
   }
   if (c.status === 'uncalibrated') {
-    // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) et une page sans aucune cause (pas
+    // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : ADC, APDC, GMC ; les SID et les STAR en ont un depuis le 16 déc. 2026, leur échec dit sa cause en rouge) et une page sans aucune cause (pas
     // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
     tone = (!c.cause || c.cause === 'no-auto') && !c.readFailed ? 'mute' : 'err';
     // `readFailed` : la relecture de cette page a échoué pendant cette visite (planches_reread.js) : l'état est l'échec, jamais « pas lue »

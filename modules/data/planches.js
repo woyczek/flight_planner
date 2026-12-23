@@ -264,11 +264,12 @@ function drawList() {
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
       const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${w}</button>${tail}`;
-      // « pas de calage automatique » sans issue sur la ligne : le lien « Caler à la main » la suit DANS la ligne, sans hauteur de plus (l'ergonome, 22 déc. 2026) ; il a sa colonne,
+      // une page SANS calage, quelle qu'en soit la cause (pas de calage automatique, pas de cadre, pas de point, graduations trop rares d'une SID ou d'une STAR…) : le lien « Caler à la main »
+      // suit la ligne DANS la ligne, sans hauteur de plus (l'ergonome, 22 et 23 déc. 2026 : une seule règle) ; il a sa colonne,
       // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (coupé par « … » avant la colonne) ouvre la carte, le lien son calage à la main, aucun recouvrement
-      if (c.status === 'uncalibrated' && c.cause === 'no-auto' && !c.readFailed && c.box && word) {
+      if (c.status === 'uncalibrated' && !c.readFailed && c.box) {
         const go = esc(t(TXP.byHand));
-        return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${esc(word)} · </span></span>`,
+        return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${word ? `${esc(word)} · ` : ''}</span></span>`,
           `<button type="button" class="pl-handlink" data-hand="${esc(k)}">${go}</button>`)}</div>`;
       }
       return line(word ? `<span class="pl-w">${esc(word)}</span>` : '');

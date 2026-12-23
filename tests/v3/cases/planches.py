@@ -4786,20 +4786,24 @@ def k2254(c):
     _shot(c, 'K2254_lecture_arretee')
     c.check_errors()
 
-@case('K2380', 'Cartes: where a LINE of the list says « pas de calage automatique » (cause `no-auto`) the LINK « Caler à la main » follows the sentence INSIDE the line — no height more than a neighbour line, two targets that do not overlap '
-      '(the link opens the hand calibration of THAT chart, the rest of the line opens the chart), the gesture wins on a narrow window (the cause word leaves the line, never a wrap); another cause keeps its line alone',
+@case('K2380', 'Cartes: a LINE of the list of a page with NO calibration, whatever the cause (no automatic calibration, no frame, no points, graduations too few on a SID), carries the LINK « Caler à la main » after its sentence INSIDE the line — '
+      'no height more than a line of a calibrated page, two targets that do not overlap (the link opens the hand calibration of THAT chart, the rest of the line opens the chart), the gesture wins on a narrow window (the cause word leaves the line, never a wrap); a calibrated page has no link',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
-      rule='the ergonomist, 22 Dec 2026 (α7): wherever a screen says the cause no-auto, the gesture « Caler à la main » follows the sentence; in the list, in the line, same height, a link not a button')
+      rule='the ergonomist, 22 and 23 Dec 2026 (α7): ONE rule, a page with no calibration offers the gesture « Caler à la main » in its line whatever the cause (a SID or a STAR whose automatic calibration failed too); in the list, in the line, same height, a link not a button')
 def k2380(c):
     go = {'fr': 'Caler à la main', 'en': 'Calibrate by hand', 'de': 'Von Hand kalibrieren', 'es': 'Calibrar a mano'}[c.lang]
     cs = [card('vac', 'LFXC', 'ADC', 'uncalibrated', cause='no-auto', name='Plan de sol inventé'),
           card('ils', 'LFXC', 'GMC', 'uncalibrated', cause='no-frame', name='Plan de mouvement inventé'),
-          card('rnav', 'LFXC', 'APDC', 'uncalibrated', cause='no-points', name='Plan de parking inventé')]
+          card('rnav', 'LFXC', 'APDC', 'uncalibrated', cause='no-points', name='Plan de parking inventé'),
+          card('sid', 'LFXC', 'SID', 'uncalibrated', cause='few-graduations', name='Départ inventé 2B · RWY 14'),
+          card('vacb', 'LFXC', 'VAC', 'pending', 'grid', name='Atterrissage à vue inventé')]
     _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.eq([c.count('[data-planches] [data-groups] [data-key]'), c.count('[data-planches] [data-groups] [data-hand]')], [1, 0], 'a calibrated page has its line and no link')
     c.tap('[data-planches] [data-chip=uncalibrated]')
     row = lambda sha: f'[data-planches] [data-groups] [data-key="{SHA[sha]}:1:LFXC"]'
     got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => [b.dataset.hand, b.textContent.trim()])""")
-    c.eq(got, [[f'{SHA["vac"]}:1:LFXC', go]], 'ONE line carries the link: the chart whose cause is no-auto, with the word of the gesture')
+    c.eq(sorted(got), sorted([[f'{SHA[k]}:1:LFXC', go] for k in ('vac', 'ils', 'rnav', 'sid')]), 'EVERY line of a page with no calibration carries the link, whatever its cause (no-auto, no-frame, no-points, few-graduations of a SID), with the word of the gesture')
     # the link has its COLUMN, at the right, over the WHOLE height of the line: two targets side by side, no overlap, and the line is not higher than a neighbour (the ergonomist, 22 Dec 2026)
     zone = c.js("""() => { const h = document.querySelector('[data-planches] [data-groups] [data-hand]'), r = h.getBoundingClientRect(), w = h.parentElement.getBoundingClientRect(), b = h.parentElement.querySelector('.pl-row').getBoundingClientRect(),
       t = h.parentElement.querySelector('.pl-t').getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, on = (x, y) => document.elementFromPoint(x, y) === h; let up = cy, down = cy, left = cx, right = cx;
@@ -4812,8 +4816,7 @@ def k2380(c):
     c.ok(zone['titleGap'] >= 0, zone, 'the title is cut before the column of the link, never under it')
     c.ok(zone['textBottom'] <= 4, zone, 'the link is on the second text line of the line, at the foot of the line like the cause')
     h = lambda sha: c.js(f"Math.round((e => e.parentElement.classList.contains('pl-rowwrap') ? e.parentElement : e)(document.querySelector('{row(sha)}')).getBoundingClientRect().height)")
-    c.eq(h('vac'), h('ils'), 'the line with the link is as high as the line of a neighbour with another cause')
-    c.eq(c.count(f'{row("ils")} ~ [data-hand], {row("ils")} [data-hand]'), 0, 'another cause has no link')
+    c.eq([h('ils'), h('rnav'), h('sid')], [h('vac')] * 3, 'the lines with the link are all as high, whatever the cause')
     wrap = c.js(f"(() => {{ const w = document.querySelector('{row('vac')} .pl-w'); return [w.scrollWidth <= w.clientWidth + 1, w.getBoundingClientRect().height < 24, w.dataset.tight || ''] }})()")
     c.ok((wrap[0] or wrap[2] == '1') and wrap[1], wrap, 'the second line is never wrapped: the sentence fits in its place, or leaves it (a hidden word), and the link stays on ONE line')
     if c.width <= 760 and c.lang == 'de':
