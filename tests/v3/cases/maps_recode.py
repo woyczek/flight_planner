@@ -24922,3 +24922,49 @@ def k2997(c):
                 missing.append(f'{path}: « {nocal} »')
     c.eq(bad, [], 'a SID or a STAR that the reader tries (AUTO_KINDS) is never said « no automatic calage for this kind of chart » in a manual', what='no-auto said')
     c.eq(missing, [], 'the manual says the sentence the screen says: the no-auto cause for a kind the reader does not try, « SID … son calage automatique a échoué » otherwise', what='sentence of the screen')
+
+
+# B2 (a), alpha 7: the runways of an aerodrome are read again when its procedures arrive — the Map kept the first answer ([] before any reading) for the whole mount
+_K2507_AD = [{'icao': 'LFXC', 'name': 'XC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 200, 'hardLen': 1200, 'public': True},
+             {'icao': 'LFXD', 'name': 'XD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 300, 'hardLen': 1000, 'public': True}]
+_K2507_CELLS = {'45': [[-1, 1]], '46': [[-1, 1]]}
+_K2507_INIT = """(() => { let ab;
+  const patch = (A) => { window.__rw = { on: false, asked: 0, fns: [] };
+    const o = A.runways; A.runways = async (icao) => { if (String(icao).toUpperCase() !== 'LFXC') return o ? o.call(A, icao) : [];
+      window.__rw.asked++; return window.__rw.on ? [{ id: 'RW06', lat: 46.3970, lon: -0.7080 }, { id: 'RW24', lat: 46.4030, lon: -0.6920 }] : [] };
+    const on = A.on; A.on = function (ev, fn) { if (ev === 'change') window.__rw.fns.push(fn); return on.call(A, ev, fn) };
+    return A };
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
+    set(v) { ab = v; if (v && v.create && !v.__rw) { const o = v.create; v.__rw = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()"""
+_K2507_STATE = """() => { const S = window.__mp.S, g = S.rwGeo && S.rwGeo.get('LFXC'), r = S.runways && S.runways.get('LFXC');
+  return { geo: Array.isArray(g) ? g.map(w => w.id) : g === undefined ? null : String(g), thr: Array.isArray(r) ? r.map(w => w.id) : r === undefined ? null : String(r) } }"""
+
+
+@case('K2507', 'Map, B2 (a): an aerodrome touched before its procedures are read — its runways are read again when they arrive (AeroDB announces { procedures: LFXC }), '
+      'without another gesture; before, the first answer (no runway) was kept for the whole mount and the circuit hands never found their runway', 'K',
+      tags=('maps',), designs=('standard',), night=False, langs4=False,
+      rule='The ergonomist, 23 Dec 2026 (B2, « un geste au lieu de trois » — « pistes relues (S.rwGeo) »); the measure of 23 Dec on the trial launcher: '
+           'S.rwGeo never read again after the procedures (circuits.js loadRunways)')
+def k2507(c):
+    c.page.add_init_script(_K2507_INIT)
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-0.80,46.34,-0.60,46.46', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K2507_AD, 'cells': _K2507_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_COV_IMPORT)
+    c.js(_COV_PIN, ['LFXC', 46.40, -0.70])
+    c.until("() => window.__rw.asked > 0 && window.__mp.S.rwGeo && Array.isArray(window.__mp.S.rwGeo.get('LFXC'))", timeout=10000,
+            what='the runways of LFXC asked once the aerodrome is touched (none yet: its procedures are not read)')
+    before = c.js(_K2507_STATE)
+    c.eq(before['geo'], [], 'no runway before the procedures', what='before')
+    # the procedures of LFXC arrive: AeroDB writes them, then announces the change (aerodb.js: emit({ procedures, coverage }))
+    c.js("() => { window.__rw.on = true; for (const fn of window.__rw.fns) fn({ procedures: 'LFXC', coverage: true }); return true }")
+    c.until("() => { const g = window.__mp.S.rwGeo && window.__mp.S.rwGeo.get('LFXC'); return Array.isArray(g) && g.length === 2 }", timeout=6000,
+            what='the runways of LFXC read again, without another gesture (red before: [] kept)')
+    after = c.js(_K2507_STATE)
+    c.eq(after['geo'], ['06', '24'], 'the two runways of the procedures', what='circuit runways')
+    c.ok(after['thr'] in (None, ['RW06', 'RW24'], ['06', '24']) or (isinstance(after['thr'], list) and len(after['thr']) == 2), after,
+         'the runway list of the threshold vectors, when it was asked, is read again too (never the empty answer kept)', what='threshold runways')
+    c.shot(f'K2507_pistes_relues_{c.width}_fr.png')
+    c.check_errors()
+

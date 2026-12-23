@@ -24,6 +24,9 @@ import {
   schedule
 } from './draw.js';
 import {
+  wantRunways
+} from './procs.js'; // B2 (a) : la liste des pistes des vecteurs de seuil, relue avec celle des tours
+import {
   fold
 } from '../../frame/lib/fold.js'; // le pli de la suite (SOG-0719) : jamais un pli écrit à la main
 import {
@@ -688,17 +691,20 @@ function loadVacCircuits(icao) {
   });
 }
 /** Les pistes d'UN terrain (aerodb.runways) : [{ id (sans « RW »), lat, lon (le seuil, null sans lui) }] ; une lecture par montage, la Carte redessinée et la fiche rafraîchie à
- *  l'arrivée (la main réglementaire et les flèches de main en dépendent). */
-function loadRunways(icao) {
+ *  l'arrivée (la main réglementaire et les flèches de main en dépendent). `again` (B2 (a), runwaysAgain) : relue même déjà connue — la réponse d'avant reste dessinée
+ *  jusqu'à la nouvelle, et une lecture partie avant (S.rwGen) ne l'écrase jamais. */
+function loadRunways(icao, again = false) {
   if (!isCode(icao)) return;
   S.rwGeo ||= new Map();
-  if (S.rwGeo.has(icao)) return;
-  S.rwGeo.set(icao, 'loading');
+  if (S.rwGeo.has(icao) && !again) return;
+  if (!Array.isArray(S.rwGeo.get(icao))) S.rwGeo.set(icao, 'loading');
   const me = S,
     m = S.rwGeo, // comme loadTraces
+    gen = ((S.rwGen ||= new Map()).get(icao) || 0) + 1,
     A = S.ctx?.aerodb;
+  S.rwGen.set(icao, gen);
   Promise.resolve().then(() => typeof A?.runways === 'function' ? A.runways(icao) : null).catch(() => null).then(w => {
-    if (S !== me || S.rwGeo !== m) return;
+    if (S !== me || S.rwGeo !== m || S.rwGen.get(icao) !== gen) return;
     const seen = new Set(),
       out = [];
     for (const x of (Array.isArray(w) ? w : []).slice(0, 24)) {
@@ -717,6 +723,12 @@ function loadRunways(icao) {
     schedule();
     cardAnswered(icao, me, true);
   });
+}
+/** B2 (a) (l'ergonome, 23 déc. 2026) : les procédures d'un terrain sont arrivées (AeroDB annonce { procedures }) : ses pistes déjà demandées sont relues, sans
+ *  autre geste — la première réponse (aucune piste, avant toute lecture) n'est plus gardée tout le montage ; un terrain jamais demandé n'est pas lu ici. */
+export function runwaysAgain(icao) {
+  if (S?.rwGeo?.has(icao)) loadRunways(icao, true);
+  wantRunways([icao], true); // la liste des vecteurs de seuil (procs.js), si elle était demandée
 }
 const rwysOf = icao => {
   const w = S.rwGeo?.get(icao);

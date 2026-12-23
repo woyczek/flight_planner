@@ -131,7 +131,8 @@ import {
   adChartsEvents
 } from './ad_charts.js'; // SOG-0850 : « Superposer » sur la fiche d'un terrain
 import {
-  circuitEvents
+  circuitEvents,
+  runwaysAgain
 } from './circuits.js'; // SOG-0855 : « Signaler » du désaccord VAC lue / tracé extrait
 import {
   groundEvents,
@@ -445,6 +446,7 @@ export async function mount(el, ctx) {
     // c'est son départ ou son arrivée
     const r = S.route?.flight?.route,
       k = String(e?.procedures || '').toUpperCase();
+    if (k) runwaysAgain(k); // B2 (a) : ses pistes relues (la première réponse, avant toute lecture, était gardée tout le montage)
     if (k && r && [r.dep, r.arr].some(x => String(x || '').toUpperCase() === k)) {
       S.procsKey = null;
       loadProcs();

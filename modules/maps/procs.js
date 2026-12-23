@@ -1115,16 +1115,22 @@ export function runwayPoint(icao, name) {
 }
 /** Les pistes des terrains : une seule réserve, S.runways (Map OACI → fiches d'aerodb ; undefined : demandée, [] : rien), un seul
  *  chemin (refonte R-M4) : les codes pas encore demandés partent à aerodb en un lot, la carte est redessinée à l'arrivée du lot. */
-export function wantRunways(icaos) {
+export function wantRunways(icaos, again = false) {
   const A = S?.ctx.aerodb;
   if (!A?.runways) return;
+  // `again` (B2 (a)) : relues même déjà connues (les procédures du terrain viennent d'arriver), la liste d'avant dessinée jusqu'à la nouvelle
   const M = S.runways ||= new Map(),
-    ask = [...new Set((icaos || []).map(i => String(i || '').toUpperCase()).filter(i => isCode(i) && !M.has(i)))];
+    G = S.runwaysGen ||= new Map(),
+    ask = [...new Set((icaos || []).map(i => String(i || '').toUpperCase()).filter(i => isCode(i) && (again ? M.has(i) : !M.has(i))))];
   if (!ask.length) return;
-  for (const i of ask) M.set(i, undefined);
+  for (const i of ask) {
+    if (!again) M.set(i, undefined);
+    G.set(i, (G.get(i) || 0) + 1);
+  }
+  const gens = ask.map(i => G.get(i));
   return Promise.all(ask.map(i => Promise.resolve().then(() => A.runways(i)).then(l => [i, l || []], () => [i, []]))).then(got => {
     if (!S || S.runways !== M) return;
-    for (const [i, l] of got) M.set(i, l);
+    got.forEach(([i, l], n) => G.get(i) === gens[n] && M.set(i, l)); // une lecture plus récente du même terrain l'emporte
     schedule();
   });
 }
