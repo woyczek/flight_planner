@@ -623,6 +623,7 @@ RULES = [
     ('frame/aerodb/base_absent.js', ['K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744', 'K2644', 'K2482', 'K2486'], 'the block no base / old base: states, gestures, buttons'),
     ('frame/aerodb/base_absent.js', ['K2642', 'K2511', 'K2510', 'K2486', 'K2482', 'K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
+    ('frame/aerodb/aerodb.js', ['K2820'], 'AeroDB.zoneName: the short name of a zone for a pilot screen, null when unknown, never the code.'),
     ('frame/aerodb/aerodb.js', ['K2642'], 'AeroDB.zoneBuilt(entry): a zone is built when its base has at least one cycle (one function, for the coverage, the stale state and Données).'),
     ('frame/aerodb/aerodb.js', ['K2295', 'K2293', 'K2289'], 'AeroDB.stationCoverage(): the zones the station defines, read-only, untrusted'),
     ('frame/aerodb/suggest.js', ['K2288', 'K2264', 'K126', 'K1568'], 'the shipped list of aerodromes answers the search too: code, name, city, seven at most, the base wins by code, `origin`'),

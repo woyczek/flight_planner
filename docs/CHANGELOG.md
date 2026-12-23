@@ -306,6 +306,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 - Map, legend of the VFR tracks: the grey of the other runways is said like the other inks, a dot then « tour d’une autre piste », no colour named (K2996).
 - Map, legend of the VFR tracks: each ink is a dot followed by its word (« voilure fixe », « hélicoptères », « départ »), no colour named, since by night the fixed wing is white (K2996).
+- `AeroDB.zoneName(id, lang)` gives the short name of a zone for a pilot's screen (« France », « Atlantique Nord ») from the table of the zones, in four languages; null for a zone it does not know, never its code.
 - L132 expects the regime `package` for NAV Portugal (a source that fetches since its profile says so); its other expectations are unchanged.
 - Three bench expectations follow the decisions on NAV Portugal and the second source of France: K76 compares the page table with `ZONE_SOURCE` (the primary source of each zone), L87 and L129 give Portugal the `awaitsTick` the launcher now says.
 - The page's mirror of the sources (`shared/aero_zones.js`) says NAV Portugal is taken by the launcher with the package taken by hand only as a fallback (`hand: fallback`), like its profile and the launcher's own mirror: K52 compared the two and found this one line out of date.

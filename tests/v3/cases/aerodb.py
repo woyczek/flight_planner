@@ -38072,3 +38072,34 @@ def k2643(c):
         c.eq(when.findall(text), [], f'{lang}: the sentence does not say WHEN the weather is read', what=f'when {lang}')
     c.ok('data-auto-weather' in src and 'T.autoWeather' in src, 'raw', 'the screen draws the sentence', what='drawn')
 
+
+@case('K2820', "`AeroDB.zoneName(id, lang)` gives the SHORT name of a zone for a pilot's screen (« France », « Atlantique Nord ») from the table AERODB_ZONES, in four languages, and null for a zone it does not know, never the code (the ergonomist, 23 Dec 2026: the status line said « Base · Mettre à jour (nat) », a code between brackets)",
+      'K', tags=('aerodb', 'zones'), static=True,
+      rule="the ergonomist (relay), 23 Dec 2026: one public function, four languages, read from AERODB_ZONES (no second table of names); null for a zone with no known name, and NEVER the code as a fallback: Frame then leaves the brackets out")
+def k2820(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "vm.runInContext(fs.readFileSync('frame/aerodb/zones.js', 'utf8'), w); vm.runInContext(fs.readFileSync('frame/aerodb/aerodb.js', 'utf8'), w);\n"
+              "const db = w.AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });\n"
+              "const ids = ['fr', 'nat', 'zz', '', null, undefined, 7, '__proto__', 'constructor'];\n"
+              "const out = { fr: ['fr', 'en', 'de', 'es', 0, 1, 2, 3, undefined, 'xx', 9].map(l => db.zoneName('fr', l)), nat: ['fr', 'en', 'de', 'es'].map(l => db.zoneName('nat', l)),\n"
+              "  none: ids.slice(2).map(i => db.zoneName(i)), plain: db.zoneName('ad', 'fr'), full: db.zoneNames('fr')[0], all: Object.keys(w.AERODB_ZONES).map(i => db.zoneName(i, 'en')).filter(x => !x || /[()]/.test(x)) };\n"
+              "process.stdout.write(JSON.stringify(out));")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(o.get('fr'), ['France', 'France', 'Frankreich', 'Francia', 'France', 'France', 'Frankreich', 'Francia', 'France', None, None],
+         str(o)[:300], 'France in four languages, by name or by number, French by default; an unknown language: null', what='fr')
+    c.eq(o.get('nat'), ['Atlantique Nord', 'North Atlantic', 'Nordatlantik', 'Atlántico Norte'], 'the precision between brackets (« océanique, NAT ») is left out: a name for a pilot, not for a table', what='nat')
+    c.eq(o.get('none'), [None] * 7, 'an unknown zone, an empty one, nothing, a number, a name of the prototype: null, never the code', what='none')
+    c.eq(o.get('plain'), 'Andorre', 'a name with no brackets is kept as it is', what='plain')
+    c.eq(o.get('all'), [], 'every zone of the table has a short name without brackets in English', what='all')

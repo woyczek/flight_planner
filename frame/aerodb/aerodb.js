@@ -2832,6 +2832,13 @@
         zones,
         valueOf, launcher)),
       zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
+      /** Le nom COURT d'une zone pour un écran de pilote (« France », « Atlantique Nord ») : le nom de AERODB_ZONES dans la langue (`lang` : 'fr' | 'en' | 'de' | 'es' ou 0 à 3, 'fr' par défaut) sans sa précision entre parenthèses ; null pour une zone inconnue, JAMAIS son code. */
+      zoneName: (id, lang = 'fr') => {
+        const n = typeof id === 'string' && Object.hasOwn(zones, id) ? zones[id]?.n?.[typeof lang === 'number' ? lang : ['fr', 'en',
+          'de', 'es'
+        ].indexOf(lang)] : null;
+        return typeof n === 'string' && n.replace(/\s*\(.*$/, '').trim() || null;
+      },
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
        *  proc/<cycle>/index.json, sia/vfr/index.json et la liste d'AircraftDB/ seulement. { base: { zone: { cycles: { date: {
