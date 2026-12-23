@@ -4,7 +4,7 @@ dropped by one tap.  Invented data only: LFXC -> LFXD, F-GXXX, the pilot ABC.
 Cases: K2720 K2721 K2722."""
 import datetime
 
-from lib import case, norm
+from lib import ROOT, case, norm
 
 R = '[data-module="report"]'
 # an IndexedDB write ABORTED with QuotaExceededError after its request succeeded: what a full disk does (the form of A381); only the
@@ -93,6 +93,15 @@ def k2721(c):
     c.until("!!document.querySelector('.f-modal [data-ok]')", what='a question is asked')
     c.shot(f'K2721_{c.design}_{c.width}_ask.png')
     c.eq(_val(c, 'aircraft.0.registration'), 'F-GXXX', 'behind the question nothing is lost yet', what='registration')
+    # the frame's `danger` option (1290e5f677): « Continuer la saisie » is the filled button, and a tap on the veil answers « no »; a frame without it keeps the rest
+    if 'danger' in (ROOT / 'frame' / 'lib' / 'ask_body.js').read_text(encoding='utf-8'):
+        c.eq(c.js("[document.querySelector('.f-modal [data-ok]').classList.contains('primary'), document.activeElement === document.querySelector('.f-modal [data-no]')]"),
+             [False, True], '« Abandonner » is the outline button, « Continuer la saisie » the filled one with the focus', what='button weights')
+        c.page.mouse.click(4, 4)
+        c.until("!document.querySelector('.f-modal')", what='a tap on the veil answers « no »')
+        c.eq(_val(c, 'aircraft.0.callsign'), 'TEST 1', 'the veil keeps the work', what='kept by the veil')
+        c.tap(f'{R} [data-do="new"]')
+        c.until("!!document.querySelector('.f-modal [data-ok]')", what='asked again')
     c.tap('.f-modal [data-no]')
     c.wait(500)
     c.eq([_val(c, 'aircraft.0.registration'), _val(c, 'aircraft.0.callsign')], ['F-GXXX', 'TEST 1'], 'the answer « continue » keeps the work', what='kept')

@@ -453,15 +453,15 @@ function saveDraft(edit = true) {
     s.ctx.notify(s.ctx.writeFailText?.(e, tt(TX.draftFailed), DRAFT) || tt(TX.draftFailed), 'err');
   }), 600);
 }
-/** Vrai si le formulaire peut être remplacé : rien de non enregistré, ou le pilote abandonne sa saisie (question du cadre, départ sur
- *  « Continuer la saisie »). */
+/** Vrai si le formulaire peut être remplacé : rien de non enregistré, ou le pilote abandonne sa saisie (question du cadre, danger : départ sur
+ *  « Continuer la saisie », bouton plein). */
 async function discardOk() {
   if (!S?.dirty) return true;
   const s = S,
     yes = await s.ctx.ask(tt(TX.discardAsk), {
       ok: tt(TX.discardOk),
       cancel: tt(TX.discardStay),
-      focus: 'no'
+      danger: true // la question perd la saisie : le bouton plein est « Continuer la saisie », le départ y est, un toucher hors de la boîte vaut « non »
     });
   return S === s && yes;
 }
