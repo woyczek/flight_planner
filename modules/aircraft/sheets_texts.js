@@ -119,8 +119,6 @@ export const TX = {
   rpmAddAlt: ['+ Altitude', '+ Altitude', '+ Höhe', '+ Altitud'],
   // la boîte d'une ligne de la table au téléphone (l'ergonome, 23 déc. 2026) : ses champs étiquetés, le débit dans l'unité de la fiche
   rpmAlt: ['Altitude (ft)', 'Altitude (ft)', 'Höhe (ft)', 'Altitud (ft)'],
-  // l'en-tête de la colonne d'altitude de la table de l'ordinateur, comme « TAS kt » (« ft » seul ne disait rien)
-  rpmAltHead: ['Altitude ft', 'Altitude ft', 'Höhe ft', 'Altitud ft'],
   // la plage d'un débit lu, quand une seule borne est donnée : « 49 (max 52) », « 49 (min 45) »
   rpmMinWord: ['min', 'min', 'min', 'mín.'],
   rpmMaxWord: ['max', 'max', 'max', 'máx.'],
@@ -151,9 +149,10 @@ export const TX = {
   ],
   rpmFixRow: ['Corriger la ligne', 'Fix the row', 'Zeile korrigieren', 'Corregir la fila'],
   rpmSaveWithout: ['Enregistrer sans elle', 'Save without it', 'Ohne sie speichern', 'Guardar sin ella'],
-  // l'aperçu d'une ligne sans aucun débit (ni min, ni nominal, ni max), restée hors de la fiche (K2856, K2890)
-  rpmHeldEmpty: ['RPM {r} : débit à remplir, ligne non enregistrée', 'RPM {r}: fuel flow to fill in, row not saved',
-    'RPM {r}: Verbrauch auszufüllen, Zeile nicht gespeichert', 'RPM {r}: consumo por rellenar, fila no guardada'
+  // l'aperçu d'une ligne sans aucun débit (ni min, ni nominal, ni max), restée hors de la fiche (K2856, K2890) : {f}, les mots de la
+  // table (rpmToFix, « à corriger »)
+  rpmHeldEmpty: ['RPM {r} : {f}, ligne non enregistrée', 'RPM {r}: {f}, row not saved', 'RPM {r}: {f}, Zeile nicht gespeichert',
+    'RPM {r}: {f}, fila no guardada'
   ],
   rpmAboveNom: ['au-dessus du débit nominal', 'above the nominal fuel flow', 'über dem Nennverbrauch', 'por encima del consumo nominal'],
   rpmDelRow: ['Supprimer cette ligne', 'Delete this row', 'Diese Zeile löschen', 'Eliminar esta fila'],

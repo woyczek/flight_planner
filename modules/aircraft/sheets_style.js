@@ -17,9 +17,12 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 .f-modal.ac-rpmdlg .ac-g3{--f-min:150px;align-items:start} /* la boîte d'une ligne (posée hors du module) : deux champs de front au téléphone */
 .f-modal.ac-rpmdlg input[aria-invalid="true"],[data-module="aircraft"] input[data-rpm][aria-invalid="true"]{border-color:var(--sog-err);outline:1px solid var(--sog-err)} /* une borne de débit incohérente avec le nominal (K2795, K2819) */
 [data-module="aircraft"] .ac-rpmcell{display:inline-block;width:min-content;text-align:left;vertical-align:top} /* un champ de la table de l'ordinateur et sa phrase : à son bord gauche, à sa largeur */
-[data-module="aircraft"] td small[data-rpmfault]{display:block;white-space:normal} /* sa phrase sous le champ, dans la cellule de la table de l'ordinateur */
-.f-modal.ac-rpmdlg small[data-rpmhelp]{display:block} /* « Au moins une des trois valeurs. » sous les débits, l'encre ordinaire (K2856) */
-[data-module="aircraft"] td small[data-rpmhelp]{display:block;white-space:normal;text-align:center} /* la même, au milieu des trois colonnes de débit de l'ordinateur */
+[data-module="aircraft"] tfoot .ac-rpmcell{width:calc(7 * var(--sog-field-text));white-space:nowrap} /* l'aide au pied : la largeur du champ (7em à --sog-field-text), à gauche sous le premier débit */
+/* la phrase sous un champ et l'aide « Au moins une des trois valeurs. » (K2856) : une seule taille aux deux largeurs, --sog-size-s du
+   texte de la page (la table est déjà à --sog-size-s : 1em y vaut la même taille), l'encre ordinaire ; .f-field-say de Frame les reprendra */
+.f-modal.ac-rpmdlg small[data-rpmhelp],.f-modal.ac-rpmdlg small[data-rpmfault]{display:block;font-size:var(--sog-size-s)}
+[data-module="aircraft"] td small[data-rpmfault],[data-module="aircraft"] td small[data-rpmhelp]{display:block;font-size:1em}
+[data-module="aircraft"] td small[data-rpmfault]{white-space:normal}
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
 [data-module="aircraft"] .ac-svg text{fill:var(--sog-muted);font-size:11px}

@@ -612,7 +612,8 @@ export function createSheetsView(host) {
         return review(st.sheets.find(x => x.id === p.id), out, {
           notes: [...held.map(h => [h.row, h.why]), ...pend.map(([, e]) => [e.vals, e.why])].map(([r, why]) => tt(why === 'empty' ? TX
             .rpmHeldEmpty : TX.rpmHeldOut, {
-              r: where(r)
+              r: where(r),
+              f: tt(TX.rpmToFix) // les mots que la table porte déjà (« à corriger »)
             }))
         });
       }
@@ -737,7 +738,9 @@ export function createSheetsView(host) {
     if (e.target.dataset?.k === 'newac') return NF.onInput(e), newLine();
     if (e.target.dataset?.k === 'fillq') return fillResults(e.target.value);
     // un débit de la table de l'ordinateur : sa ligne relue contre la règle de la plage à chaque frappe (K2819)
-    if (e.target.matches?.('input[data-rpm][data-fu]') && body()?.contains(e.target)) return rpmMark(body(), e.target.dataset.rpm);
+    // une ligne sans débit n'est marquée qu'en la quittant (rpmOut) ; marquée déjà, elle le reste tant qu'aucun débit n'est tapé (K2925)
+    if (e.target.matches?.('input[data-rpm][data-rk]') && body()?.contains(e.target)) return rpmMark(body(), e.target.dataset.rpm, !!body()
+      .querySelector(`input[data-rpm="${e.target.dataset.rpm}"][aria-invalid="true"][aria-describedby^="ac-rpm-help"]`));
     if (e.target.dataset?.k !== 'q' || !body()) return;
     st.q = e.target.value;
     const list = body().querySelector('[data-list]');
@@ -1248,8 +1251,16 @@ export function createSheetsView(host) {
           rows = all.filter(x => !freshRows.includes(x)),
           keys = [...new Set(rows.map(x => x.h))].sort((a, b) => a === null ? -1 : b === null ? 1 : a - b),
           edit = rpmEditable(),
-          head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">${esc(tt(TX.rpmAltHead))}</th><th class="f-num">${esc(FLOW[vu])} min</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">${esc(FLOW[vu])} max</th><th class="f-num">TAS kt</th><th></th></tr>` :
-          `<tr><th class="f-num">RPM</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">TAS kt</th></tr>`, // lue : sans « ft », le groupe la dit
+          // les en-têtes lisent les clés des champs de la boîte (rpmOpen) : un même champ, un même nom aux deux largeurs (l'ergonome, 23 déc. 2026)
+          hd = {
+            alt: tt(TX.rpmAlt),
+            ff: tt(TX.rpmFlow, {
+              u: FLOW[vu]
+            }),
+            tas: tt(FIELD_TX['TAS (kt)'])
+          },
+          head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">${esc(hd.alt)}</th><th class="f-num">${esc(tt(TX.rpmFlowMin))}</th><th class="f-num">${esc(hd.ff)}</th><th class="f-num">${esc(tt(TX.rpmFlowMax))}</th><th class="f-num">${esc(hd.tas)}</th><th></th></tr>` :
+          `<tr><th class="f-num">RPM</th><th class="f-num">${esc(hd.ff)}</th><th class="f-num">${esc(hd.tas)}</th></tr>`, // lue : sans « ft », le groupe la dit
           line = ({
             r,
             i
@@ -1263,7 +1274,7 @@ export function createSheetsView(host) {
           cols = edit ? '' :
           '<colgroup><col style="width:30%"><col style="width:45%"><col style="width:25%"></colgroup>',
           // en champs : sous les trois débits, la ligne d'aide permanente (K2856), la phrase d'une ligne sans débit
-          foot = list => edit ? `<tfoot><tr><td></td><td></td><td colspan="3"><small id="ac-rpm-help-${list[0]?.i ?? 'x'}" data-rpmhelp>${esc(tt(TX.rpmFlowHelp))}</small></td><td></td><td></td></tr></tfoot>` : '',
+          foot = list => edit ? `<tfoot><tr><td></td><td></td><td class="f-num"><span class="ac-rpmcell"><small id="ac-rpm-help-${list[0]?.i ?? 'x'}" data-rpmhelp>${esc(tt(TX.rpmFlowHelp))}</small></span></td><td></td><td></td><td></td><td></td></tr></tfoot>` : '',
           grid = list => `<div class="f-scroll"><table class="f-table${edit ? '' : ' ac-rpmread'}">${cols}<thead>${head}</thead><tbody>${list.map(line).join('')}</tbody>${foot(list)}</table></div>`,
           table = (list, h) => grid(list) + add(h),
           group = h => {
@@ -1412,14 +1423,16 @@ export function createSheetsView(host) {
       help: tt(TX.rpmFlowHelp),
       close: tt(TX.close),
       remove: tt(TX.rpmDelRow),
-      faults: el => rpmFaults(el),
+      // une ligne sans débit n'est marquée qu'après un geste qui l'a quittée (sa saisie retenue : « Fermer » une fois) ; à l'ouverture
+      // d'une ligne neuve, rien n'est marqué, la ligne d'aide est là (l'ergonome, 23 déc. 2026, K2925)
+      faults: el => rpmFaults(el, null, !!held),
       onClose: el => rpmDone(p, i, el, false, opener),
       onRemove: el => rpmDone(p, i, el, true, opener)
     });
   }
   /** Les bornes de débit d'une ligne contre son nominal (la règle de rpm_dialog.js) : dans la boîte (el), ou la ligne i de la table de
    *  l'ordinateur (el : l'éditeur), lues telles que tapées (une seule unité) → [{ k, why, text }], la phrase dite sous le champ. */
-  function rpmFaults(el, i = null) {
+  function rpmFaults(el, i = null, empty = true) {
     const v = k => num(el.querySelector(`input${i === null ? '' : `[data-rpm="${i}"]`}[data-rk="${k}"]`)?.value),
       // aucun débit : les trois champs renvoient à la ligne d'aide sous eux, qui sert de phrase (K2856), celle de la boîte ou de la table
       help = i === null ? 'ac-rpmdlg-help' : el.querySelector(`input[data-rpm="${i}"]`)?.closest('table')?.querySelector('[data-rpmhelp]')?.id;
@@ -1428,7 +1441,7 @@ export function createSheetsView(host) {
       min: v('fuelFlowMin'),
       nom: v('fuelFlowPerHour'),
       max: v('fuelFlowMax')
-    }).filter(f => f.why !== 'empty' || v('rpm') !== null).map(f => f.why === 'empty' ? {
+    }).filter(f => f.why !== 'empty' || (empty && v('rpm') !== null)).map(f => f.why === 'empty' ? {
       ...f,
       ref: help
     } : {
@@ -1436,10 +1449,16 @@ export function createSheetsView(host) {
       text: tt(RPM_WHY[f.why])
     });
   }
-  /** Table de l'ordinateur (K2819) : les champs de débit de la ligne i (toutes sans i) marqués comme dans la boîte. */
-  function rpmMark(b, i = null) {
+  /** Table de l'ordinateur (K2819) : les champs de débit de la ligne i (toutes sans i) marqués comme dans la boîte ; empty faux : une
+   *  ligne sans débit n'est pas (encore) marquée — on y tape, elle n'a pas été quittée (K2925). */
+  function rpmMark(b, i = null, empty = true) {
     const rows = i === null ? [...new Set([...b.querySelectorAll('input[data-rpm][data-fu]')].map(x => x.dataset.rpm))] : [String(i)];
-    for (const r of rows) markFaults(b.querySelectorAll(`input[data-rpm="${r}"][data-fu]`), rpmFaults(b, r), k => `ac-rpm-e-${r}-${k}`);
+    for (const r of rows) markFaults(b.querySelectorAll(`input[data-rpm="${r}"][data-fu]`), rpmFaults(b, r, empty), k => `ac-rpm-e-${r}-${k}`);
+  }
+  /** La sortie d'une ligne de la table de l'ordinateur (le focus va hors de ses champs) : sa marque d'une ligne sans débit (K2925). */
+  function rpmOut(e) {
+    const r = e.target?.matches?.('input[data-rpm][data-rk]') && body()?.contains(e.target) ? e.target.dataset.rpm : null;
+    if (r !== null && rpmEditable() && e.relatedTarget?.dataset?.rpm !== r) rpmMark(body(), r);
   }
   /** À l'enregistrement (K2819) : une ligne dont la plage tient mal (flowFaults) n'entre pas dans la fiche — sa ligne enregistrée
    *  (st.rpmBase, par _rowId) reste, une ligne neuve est retirée ; elles reviennent telles que tapées après « Appliquer » (rpmBack).
@@ -1555,6 +1574,8 @@ export function createSheetsView(host) {
     st.rpmFresh = null;
     await editor(p.id, readEditor(p, true));
     if (sel) body()?.querySelector(sel)?.focus();
+    const at = document.activeElement?.dataset?.rpm; // la ligne où va le curseur n'a pas été quittée : pas encore marquée sans débit
+    if (at !== undefined && body()?.contains(document.activeElement)) rpmMark(body(), at, false);
   }
   /** Fiche de l'éditeur avec les valeurs des champs (nombres lus, vides → null). */
   function readEditor(p, keepEmpty = false) {
@@ -1700,6 +1721,7 @@ export function createSheetsView(host) {
     },
     onFocusIn: e => NF.onFocusIn(e),
     onFocusOut: e => {
+      rpmOut(e);
       rpmLeave(e);
       return NF.onFocusOut(e);
     },

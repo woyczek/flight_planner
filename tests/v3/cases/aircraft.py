@@ -1930,9 +1930,9 @@ _RPM_ROWS = (f"[...document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-
       'altitude: a row without group, the altitude to type). Before: one « + Ligne » at the bottom, a row without altitude, retyped « ft » each time')
 def k2710(c):
     _open_xrpm(c)
-    # the head of the computer table: « Altitude ft », like « TAS kt » (the ergonomist, 23 Dec 2026: « ft » alone said nothing)
+    # the head of the computer table: the words of the box, read from the same keys (the ergonomist, 23 Dec 2026: one field, one name at both widths)
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] thead th')].map(h => h.textContent.trim())"),
-         ['RPM', 'Altitude ft', 'kg/h min', 'kg/h', 'kg/h max', 'TAS kt', ''], 'the head of the table', what='head at 1280')
+         ['RPM', 'Altitude (ft)', 'Débit min', 'Débit (kg/h)', 'Débit max', 'TAS (kt)', ''], 'the head of the table', what='head at 1280')
     c.js(f"document.querySelector('{M} {SHEETS} details[data-rpmgroup]').scrollIntoView({{block: 'start'}}); scrollBy(0, -80)")
     c.settle(quiet=300)
     c.shot('K2710_head_1280_fr.png')
@@ -2008,7 +2008,7 @@ def k2711(c):
 def k2712(c):
     _open_xrpm(c, 390)
     h = _read_heads(c)
-    c.eq([[g, t] for g, t, _ in h], [['4000', ['RPM', 'kg/h', 'TAS kt']], ['8000', ['RPM', 'kg/h', 'TAS kt']]], 'three columns, no « ft »', what='headers')
+    c.eq([[g, t] for g, t, _ in h], [['4000', ['RPM', 'Débit (kg/h)', 'TAS (kt)']], ['8000', ['RPM', 'Débit (kg/h)', 'TAS (kt)']]], 'three columns, no « ft »', what='headers')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
          [['2200', '34', '135'], ['2400', '40 (38–42)', '142'], ['2600', '47', '150']], 'the rows of 4000 ft: rpm, flow (the nominal, then its range in brackets), TAS', what='rows')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup] tbody td')].filter(t => t.scrollWidth > t.clientWidth + 1).length"), 0,
@@ -2017,7 +2017,7 @@ def k2712(c):
     c.tap(f'{M} {SHEETS} [data-do="back"]')
     edit_sheet(c, 'XONE')
     h = _read_heads(c)
-    c.eq([[g, t] for g, t, _ in h], [['6000', ['RPM', 'kg/h', 'TAS kt']]], 'one curve at 6000 ft: one group, « 6000 ft · 2 régimes »', what='one curve')
+    c.eq([[g, t] for g, t, _ in h], [['6000', ['RPM', 'Débit (kg/h)', 'TAS (kt)']]], 'one curve at 6000 ft: one group, « 6000 ft · 2 régimes »', what='one curve')
     c.ok(norm(c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary') or '').startswith('6000 ft'), c.text(f'{M} {SHEETS} details[data-rpmgroup="6000"] > summary'),
          'the altitude is said by the group')
 
@@ -2386,7 +2386,19 @@ def k2882(c):
 
 # the permanent help line under the three flows of the box (K2856): its text, in the ink of the labels
 _HELP = ("(() => { const h = document.querySelector('.f-modal.ac-rpmdlg [data-rpmhelp]'), l = document.querySelector('.f-modal.ac-rpmdlg label span'); "
-         "return [h?.textContent.trim(), !!h && getComputedStyle(h).color === getComputedStyle(l).color] })()")
+         "return [h?.textContent.trim(), !!h && getComputedStyle(h).color === getComputedStyle(l).color, "
+         "!!h && Math.abs(parseFloat(getComputedStyle(h).fontSize) - 0.9 * parseFloat(getComputedStyle(document.body).fontSize)) < 0.2] })()")
+# the read row that says « à corriger » in the 4000 ft group (1-based, for nth-child)
+_TO_FIX_ROW = (f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')]"
+               ".findIndex(r => r.cells[1]?.textContent.trim() === 'à corriger') + 1")
+
+
+def _reopen_to_fix(c):
+    """Opens the box of the read row « à corriger » of the 4000 ft group (phone)."""
+    n = c.js(_TO_FIX_ROW)
+    c.ok(n > 0, n, 'a row says « à corriger »')
+    c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child({n})")
+    c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row « à corriger »')
 _NO_FLOW_BOX = [[k, 'true', 'Au moins une des trois valeurs.'] for k in ('fuelFlowPerHour', 'fuelFlowMin', 'fuelFlowMax')]
 _ROWS_NOM = f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"
 
@@ -2405,14 +2417,19 @@ def k2890(c):
     # a new row without any flow: refused
     c.tap(f'{M} {SHEETS} details[data-rpmgroup="4000"] [data-do=rpmadd]')
     c.until(f"!!document.querySelector('{_DLG}')", what='the box of a new row')
-    c.eq(c.js(_HELP), ['Au moins une des trois valeurs.', True], 'the permanent help line under the flows, ordinary ink, before anything typed', what='help line')
+    c.eq(c.js(_HELP), ['Au moins une des trois valeurs.', True, True], 'the permanent help line under the flows, ordinary ink and size, before anything typed',
+         what='help line')
     c.page.fill(f'{_DLG} input[data-rk="rpm"]', '3000')
-    c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'an rpm without any flow: the three flow fields marked, the help line as their sentence',
+    c.eq(c.js(_FAULTS), [], 'an rpm typed, no flow yet: nothing marked before a gesture leaves the row (K2925)', what='faults while typing')
+    c.tap(f'{_DLG} [data-rpmdlg=close]')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    _reopen_to_fix(c)
+    c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'the row left without any flow, reopened: the three flow fields marked, the help line as their sentence',
          what='faults of a row without flow')
     c.eq(c.count(f'{_DLG} small[data-rpmfault]'), 0, 'no sentence of its own under a field', what='no « à remplir »')
     c.shot('K2890_au_moins_un_390_fr.png')
     c.tap(f'{_DLG} [data-rpmdlg=close]')
-    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+    c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box again')
     # the review writes the same forms: two rows removed
     for n in (3, 1):   # 2600 then 2200
         c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child({n})")
@@ -2427,7 +2444,8 @@ def k2890(c):
     c.eq(sorted(c.js(_REVIEW_FLOWS)), [['RPM 2200 @ 4000 ft (retirée)', '(min 30)', '—'], ['RPM 2600 @ 4000 ft (retirée)', '(max 52)', '—']],
          'the review writes the same forms', what='review rows')
     c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
-         ['RPM 3000 @ 4000 ft : débit à remplir, ligne non enregistrée'], 'the review says the row without flow stays out', what='review note')
+         ['RPM 3000 @ 4000 ft : à corriger, ligne non enregistrée'], 'the review says the row without flow stays out, in the words of the table',
+         what='review note')
     c.tap(f'{M} {SHEETS} [data-do="apply"]')
     d = c.until_doc('aircraft/sheets/XNOM.json', lambda d: d and len(d['rpmFuelCurve']) == 2, 'the sheet is written')
     c.eq(sorted([r['rpm'], r.get('fuelFlowMin'), r.get('fuelFlowPerHour'), r.get('fuelFlowMax')] for r in d['rpmFuelCurve']),
@@ -2452,10 +2470,14 @@ def k2856(c):
         c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(4)")   # 2800, 55
         c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2800')
         c.page.fill(f'{_DLG} input[data-rk="fuelFlowPerHour"]', '')
-        c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'no flow left: the three flow fields marked, the help line as their sentence', what='faults emptied')
-        c.shot('K2856_a_remplir_390_fr.png')
+        c.eq(c.js(_FAULTS), [], 'no flow left, the box still open: nothing marked before « Fermer » (K2925)', what='faults emptied')
         c.tap(f'{_DLG} [data-rpmdlg=close]')
         c.until(f"!document.querySelector('{_DLG}')", what='the box closed')
+        _reopen_to_fix(c)
+        c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'reopened: the three flow fields marked, the help line as their sentence', what='faults after « Fermer »')
+        c.shot('K2856_a_remplir_390_fr.png')
+        c.tap(f'{_DLG} [data-rpmdlg=close]')
+        c.until(f"!document.querySelector('{_DLG}')", what='the box closed again')
         c.eq(c.js(_ROWS_NOM), [['2200', '(min 30)', '135'], ['2400', '(38–42)', '142'], ['2600', '(max 52)', '150'], ['2800', 'à corriger', '']],
              'the emptied row stays out, « à corriger »; the others as they are', what='read rows')
         return
@@ -2463,8 +2485,14 @@ def k2856(c):
     idx = {r[3]: r[0] for r in rows}
     c.eq([_row_faults(c, idx[k]) for k in ('2200', '2400', '2600')], [[], [], []], 'the rows of the sheet without nominal are not marked', what='faults on drawing')
     c.page.fill(f'{M} {SHEETS} input[data-rpm="{idx["2800"]}"][data-rk="fuelFlowPerHour"]', '')
+    c.eq(_row_faults(c, idx['2800']), [], 'no flow left, the cursor still in the row: nothing marked yet (K2925)', what='faults while in the row')
+    c.page.focus(f'{M} {SHEETS} input[data-rpm="{idx["2200"]}"][data-rk="rpm"]')
     c.eq(_row_faults(c, idx['2800']), [[k, 'true', 'Au moins une des trois valeurs.'] for k in ('fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax')],
-         'no flow left: the three flow fields marked, the help line under them as their sentence', what='faults emptied')
+         'the row left: the three flow fields marked, the help line under them as their sentence', what='faults emptied')
+    c.eq(c.js(f"(() => {{ const i = document.querySelector('{M} {SHEETS} input[data-rpm=\"{idx['2800']}\"][data-rk=fuelFlowMin]'), "
+              "h = i.closest('table').querySelector('tfoot [data-rpmhelp]'), a = i.getBoundingClientRect(), b = h.getBoundingClientRect(); "
+              "return [Math.abs(a.left - b.left) <= 1, Math.abs(parseFloat(getComputedStyle(h).fontSize) - 0.9 * parseFloat(getComputedStyle(document.body).fontSize)) < 0.2] })()"),
+         [True, True], 'the help line starts under the first flow field, in the size of the box of a phone', what='help line place and size')
     c.eq([c.count(f'{M} {SHEETS} small[data-rpmfault]'), c.js(f"document.querySelector('{M} {SHEETS} input[data-rpm=\"{idx['2800']}\"]')"
           ".closest('table').querySelector('tfoot [data-rpmhelp]')?.textContent.trim()")], [0, 'Au moins une des trois valeurs.'],
          'no sentence of its own under a field; the help line under the three flow columns', what='help line')
@@ -2477,4 +2505,38 @@ def k2856(c):
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
     clear_notes(c)
     c.eq([norm(t) for t in c.js(f"[...document.querySelectorAll('{M} {SHEETS} [data-review] [data-reviewnote]')].map(e => e.textContent)")],
-         ['RPM 2800 @ 4000 ft : débit à remplir, ligne non enregistrée'], 'the review says the row stays out', what='review note')
+         ['RPM 2800 @ 4000 ft : à corriger, ligne non enregistrée'], 'the review says the row stays out, in the words of the table', what='review note')
+
+
+@case('K2925', 'Sheets: a NEW row of the RPM table shows no marked field when it opens, nor while it is typed; the help line « Au moins une des trois valeurs. » '
+      'is there; the mark of a row without flow comes with the first gesture that leaves it — « Fermer » of the box on a phone (the row then says '
+      '« à corriger », its box reopens marked), the cursor going to another row on a computer',
+      'M', tags=('aircraft',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='The ergonomist (23 Dec 2026, OUI DE POSE of C6): no field marked at the opening of the box of a new row; the mark comes with the first '
+      'gesture that would leave the row without flow: « Fermer », « Enregistrer », or leaving the row on a computer')
+def k2925(c):
+    _open_xrpm(c)
+    if c.page.viewport_size['width'] <= 760:
+        _read_heads(c)
+        c.tap(f'{M} {SHEETS} details[data-rpmgroup="4000"] [data-do=rpmadd]')
+        c.until(f"!!document.querySelector('{_DLG}')", what='the box of a new row')
+        c.eq([c.js(_FAULTS), c.count(f'{_DLG} input[aria-invalid]'), c.js(_HELP)[0]], [[], 0, 'Au moins une des trois valeurs.'],
+             'the box of a new row: no field marked, the help line there', what='box opened')
+        c.page.fill(f'{_DLG} input[data-rk="rpm"]', '3000')
+        c.eq(c.count(f'{_DLG} input[aria-invalid]'), 0, 'an rpm typed, no flow: still nothing marked, the row is not left', what='box typed')
+        c.tap(f'{_DLG} [data-rpmdlg=close]')
+        c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
+        _reopen_to_fix(c)
+        c.eq(c.js(_FAULTS), _NO_FLOW_BOX, 'after « Fermer », its box reopens marked', what='box reopened')
+        return
+    c.tap(f'{M} {SHEETS} details[data-rpmgroup="4000"] [data-do=rpmadd]')
+    c.until("document.activeElement?.dataset?.rk === 'rpm'", what='the cursor in the new row')
+    k = c.js('document.activeElement.dataset.rpm')
+    c.eq(_row_faults(c, k), [], 'a new row: no field marked', what='new row')
+    c.page.keyboard.type('3000')
+    c.page.keyboard.press('Tab')
+    c.eq([c.js('document.activeElement?.dataset?.rpm'), _row_faults(c, k)], [k, []], 'an rpm typed, the cursor on in the row: still nothing marked',
+         what='row typed')
+    c.page.focus(f'{M} {SHEETS} input[data-rpm="0"][data-rk="rpm"]')
+    c.eq(_row_faults(c, k), [[x, 'true', 'Au moins une des trois valeurs.'] for x in ('fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax')],
+         'the row left without flow: its three flow fields marked, the help line as their sentence', what='row left')
