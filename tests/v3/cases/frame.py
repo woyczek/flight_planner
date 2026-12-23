@@ -24279,3 +24279,37 @@ def k2742(c):
     c.eq([s for s in sheets if f'@import url("design/{s}.css")' not in css], [], 'every design sheet of frame/design/ is imported by frame.css', what='imported')
     c.eq([s for s in sheets if f"'design/{s}.css'" not in sw], [], 'every design sheet is kept offline by the SHELL of sw.js', what='shell')
     c.eq([s for s in sheets if s not in ids], [], 'every design sheet belongs to a design of the list', what='sheet in list')
+
+
+@case('K2743', 'Reset device, the window (the ergonomist saw it on the mock-up of the backup, 23 Dec 2026): « Sera effacé de cet appareil : » / « Ne sera pas touché : », « ressaisir » with two s, the count of documents agreed by the common plural function (« 1 document gardé », « 3 documents gardés »), and NO big blank around the list (the paragraph and the list sit one gap apart)', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="The ergonomist, 23 Dec 2026: « 1 documents gardés » by the common plural function, « ressaisir » written « ressaisir », the titles « Sera effacé de cet appareil : » and « Ne sera pas touché : », and the two big blanks above and below the list are a layout anomaly (the margins of a paragraph and of a list ADDED to the gap of the column).")
+def k2743(c):
+    lang = c.lang
+    leaves = {'fr': 'Sera effacé de cet appareil :', 'en': 'Erased from this device:', 'de': 'Wird von diesem Gerät gelöscht:', 'es': 'Se borrará de este dispositivo:'}[lang]
+    c.open('settings?card=reset', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"reset\"] [data-act=\"resetAll\"]')", timeout=15000, what='the button in the Device card')
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window and its red button')
+    c.eq(norm(c.text('[data-device-reset] > div > p:first-of-type b')), norm(leaves), 'what leaves is titled « Sera effacé… » (red before: « Part de cet appareil : »)', what='leaves title')
+    # no big blank: the paragraph that titles the list, the list and the next paragraph sit one gap apart (the gap of the column, never the margins on top of it)
+    box = c.js("""() => { const d = document.querySelector('[data-device-reset] > div'), ps = [...d.querySelectorAll(':scope > p')], ul = d.querySelector(':scope > ul'), gap = parseFloat(getComputedStyle(d).rowGap) || 0;
+      const title = ps[0].getBoundingClientRect(), list = ul.getBoundingClientRect(), after = ps[1].getBoundingClientRect();
+      return { gap, above: Math.round(list.top - title.bottom), below: Math.round(after.top - list.bottom) } }""")
+    c.eq((box['above'], box['below']), (round(box['gap']), round(box['gap'])), 'one gap above and one gap below the list, no more (red before: the margins of the paragraph and of the list were added)', what='blanks')
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='Escape closes the window')
+    if lang != 'fr':
+        return
+    # the words of the source and the agreement of the count, by the common plural function
+    src = (ROOT / 'frame' / 'lib' / 'device_reset_view.js').read_text(encoding='utf-8')
+    c.ok('resaisir' not in src and src.count('ressaisir') == 2, src.count('ressaisir'), '« ressaisir » with two s, in both lines of the profile (red before: « resaisir »)')
+    c.ok('Part de cet appareil' not in src and 'Bouge pas' not in src and 'Ne sera pas touché :' in src, 'titles', 'the two titles of the mock-up')
+    rows = dict(zip(('fr', 'en', 'de', 'es'), re.findall(r"'([^']*)'", re.search(r"docs: \[(.*?)\]", src, re.S).group(1))))
+    got = c.js("""async (rows) => { const P = await import('/frame/lib/plural.js'); return Object.fromEntries(Object.entries(rows).map(([l, r]) => [l, [0, 1, 3].map(n => P.agree(r, { n }, l).replace(/\\{n\\}/g, n))])) }""", rows)
+    c.eq(got, {'fr': ['0 document gardé sur cet appareil ;', '1 document gardé sur cet appareil ;', '3 documents gardés sur cet appareil ;'],
+               'en': ['0 documents kept on this device;', '1 document kept on this device;', '3 documents kept on this device;'],
+               'de': ['0 Dokumente auf diesem Gerät gehalten;', '1 Dokument auf diesem Gerät gehalten;', '3 Dokumente auf diesem Gerät gehalten;'],
+               'es': ['0 documentos guardados en este dispositivo;', '1 documento guardado en este dispositivo;', '3 documentos guardados en este dispositivo;']},
+         'the count of documents is agreed in four languages (red before: « 1 documents gardés »)', what='plural')
+    c.check_errors()

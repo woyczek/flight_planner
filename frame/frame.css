@@ -2067,6 +2067,10 @@ html.f-land .f-notes-more {
 .f-modal>div>p+p {
   margin-top: 0
 }
+/* la boîte « Tout réinitialiser » (frame/lib/device_reset_view.js) : le dialogue est une colonne à écart (--sog-gap) ; les marges d'un paragraphe et d'une liste s'y AJOUTAIENT, d'où deux grands blancs autour de la liste (l'ergonome, 23 déc. 2026) : l'écart seul sépare les blocs */
+.f-modal[data-device-reset]>div>:is(p, ul) {
+  margin-block: 0
+}
 .f-modal>div>p,
 .f-modal>div>label {
   flex: 0 1 auto;

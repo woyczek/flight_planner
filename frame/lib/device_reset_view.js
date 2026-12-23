@@ -14,13 +14,15 @@ const TX = {
   title: ['Tout réinitialiser sur cet appareil ?', 'Reset everything on this device?', 'Alles auf diesem Gerät zurücksetzen?',
     '¿Restablecer todo en este dispositivo?'
   ],
-  leaves: ['Part de cet appareil :', 'Leaves this device:', 'Verlässt dieses Gerät:', 'Se va de este dispositivo:'],
-  profile: ['votre profil : trigramme {tri}, clés à resaisir (jeton, météo, IVAO) ;',
+  leaves: ['Sera effacé de cet appareil :', 'Erased from this device:', 'Wird von diesem Gerät gelöscht:',
+    'Se borrará de este dispositivo:'
+  ],
+  profile: ['votre profil : trigramme {tri}, clés à ressaisir (jeton, météo, IVAO) ;',
     'your profile: trigram {tri}, keys to enter again (token, weather, IVAO);',
     'Ihr Profil: Trigramm {tri}, Schlüssel neu einzugeben (Token, Wetter, IVAO);',
     'su perfil: trigrama {tri}, claves que volver a introducir (token, meteorología, IVAO);'
   ],
-  profileNone: ['votre profil : clés à resaisir (jeton, météo, IVAO) ;', 'your profile: keys to enter again (token, weather, IVAO);',
+  profileNone: ['votre profil : clés à ressaisir (jeton, météo, IVAO) ;', 'your profile: keys to enter again (token, weather, IVAO);',
     'Ihr Profil: Schlüssel neu einzugeben (Token, Wetter, IVAO);',
     'su perfil: claves que volver a introducir (token, meteorología, IVAO);'
   ],
@@ -28,17 +30,19 @@ const TX = {
   missions: ['vos missions et brouillons gardés dans le navigateur ;', 'your missions and drafts kept in the browser;',
     'Ihre im Browser gehaltenen Missionen und Entwürfe;', 'sus misiones y borradores guardados en el navegador;'
   ],
-  docs: ['{n} documents gardés sur cet appareil ;', '{n} documents kept on this device;', '{n} auf diesem Gerät gehaltene Dokumente;',
-    '{n} documentos guardados en este dispositivo;'
+  // les marques d'accord (s) sont résolues par ctx.t d'après {n} (frame/lib/plural.js) : « 1 document gardé », « 3 documents gardés »
+  docs: ['{n} document(s) gardé(s) sur cet appareil ;', '{n} document(s) kept on this device;',
+    '{n} Dokument(e) auf diesem Gerät gehalten;',
+    '{n} documento(s) guardado(s) en este dispositivo;'
   ],
   caches: ['les cartes et bases gardées pour le hors ligne.', 'the charts and bases kept for offline use.',
     'die für offline gehaltenen Karten und Basen.',
     'los mapas y bases guardados para trabajar sin conexión.'
   ],
-  stays: ['Ne bouge pas : les données du poste (vols, verdicts, bases, cartes, clés du poste) ne sont pas touchées.',
-    'Stays: the data of the workstation (flights, verdicts, bases, charts, keys of the workstation) is not touched.',
-    'Bleibt: die Daten des Rechners (Flüge, Urteile, Basen, Karten, Schlüssel des Rechners) werden nicht angetastet.',
-    'No se toca: los datos del equipo (vuelos, veredictos, bases, mapas, claves del equipo).'
+  stays: ['Ne sera pas touché : les données du poste (vols, verdicts, bases, cartes, clés du poste).',
+    'Not touched: the data of the workstation (flights, verdicts, bases, charts, keys of the workstation).',
+    'Nicht angetastet: die Daten des Rechners (Flüge, Urteile, Basen, Karten, Schlüssel des Rechners).',
+    'No se tocará: los datos del equipo (vuelos, veredictos, bases, mapas, claves del equipo).'
   ],
   shared: ['Cette adresse est partagée avec d’autres sites : seul ce que la suite y a écrit est effacé.',
     'This address is shared with other sites: only what the suite wrote there is erased.',
