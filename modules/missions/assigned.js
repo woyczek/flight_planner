@@ -23,14 +23,23 @@
 //     annulées de la mission, un par pilote), huit au plus ; `more` : ceux qui ne sont pas dits (« et {n} autres », jamais une coupe muette).
 //   orderState(line, readAt, now) → 'unread' | 'changed' | '' : « ordre non lu » sans lecture ; « ordre modifié » quand `updated_at` de la
 //     ligne est après ma lecture — une date future ou illisible n'est pas une modification (décision de l'ergonome du 04/12).
-//   occupationsOf(doc | lines, { from, to }) → { TRI: [{ from, to, kind, mission, label }] } : ce qui occupe chaque pilote, en
-//     intervalles [from, to[ (millisecondes), par début, ceux qui touchent la fenêtre [from, to[ seulement (SOG-0826 L4, la décision de
-//     l'ergonome du 23/12 : UNE fonction, lue par « Affecter » et par la Semaine de Coordination, jamais deux calculs). kind :
-//     'mission' (du décollage à OCCUPY_MS après), 'standby' (l'astreinte : de « prêt » à sa fin, OCCUPY_MS sans fin lisible),
-//     'ferry' (le convoyeur, de son décollage au décollage de la mission — ou au « prêt » de son astreinte —, qu'il soit le pilote de
-//     la mission ou un autre ; lu dans `ferry` de la ligne de mission ET dans une ligne `role: 'convoyage'`, le même vol dit une fois).
-//     label : l'indicatif (mission, astreinte) ou le terrain de départ (convoyage), du texte brut que l'écran ne traduit pas. Les
-//     lignes annulées n'occupent personne ; une ligne illisible est écartée ; rien ne lève ; OCCUPY_MAX intervalles par pilote.
+//   occupationsOf(doc | lines, { from, to }) → { TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] } :
+//     ce qui occupe chaque pilote, en intervalles [from, to[ (millisecondes), par début, ceux qui touchent la fenêtre [from, to[
+//     seulement. UNE fonction, lue par « Affecter » et par la Semaine de Coordination, jamais deux calculs ; UNE pastille par (pilote,
+//     mission) : les intervalles d'une même mission portent les mêmes champs, l'écran les regroupe par `mission` (la règle de
+//     l'ergonome du 23/12, corrigée le même jour) :
+//       · kind 'mission' : du décollage à OCCUPY_MS après ; 'standby' (l'astreinte) : de « prêt » (readyAt) à sa fin (endAt ;
+//         OCCUPY_MS sans fin lisible) ;
+//       · un convoyage occupe OCCUPY_MS à partir de SON décollage (ferryAt), borné au début de la mission qu'il sert (« la veille » à
+//         21:00 n'occupe pas le convoyeur 23 heures) ; route : « LFXC → XTST » ;
+//       · le pilote qui convoie pour SA mission : ferryAt et route sur sa pastille, ses deux intervalles soudés s'ils se touchent ;
+//       · un convoyeur qui n'est pas le pilote : kind 'ferry', takeoff = le début de la mission servie ;
+//       · un convoyage est lu dans `ferry` de la ligne de mission ET dans une ligne `role: 'convoyage'` (V2, ou écrite pour un autre
+//         convoyeur) : dit une fois.
+//     takeoff, ferryAt, readyAt, endAt : des millisecondes ; label : l'indicatif de la mission, route : du texte brut que l'écran ne
+//     traduit pas ; un champ sans objet n'est pas posé. Les lignes annulées n'occupent personne ; une ligne illisible est écartée ;
+//     rien ne lève ; OCCUPY_MAX intervalles par pilote. OCCUPY_MS est LE nombre de la suite pour « une mission occupe » : la règle de
+//     « libre » (modules/cpco/free.js) l'importe d'ici.
 
 import * as MS from '../../frame/lib/mission.js'; // le trigramme : la règle du lecteur
 import {
@@ -262,16 +271,20 @@ export function occupationsOf(src, {
 } = {}) {
   const lo = Number.isFinite(from) ? from : -Infinity,
     hi = Number.isFinite(to) ? to : Infinity,
-    out = {},
-    seen = new Set();
+    groups = new Map(); // `${TRI}|${mission}` → { tri, desc, spans: [[a, b]…] } : UNE pastille
 
-  // un intervalle gardé s'il touche la fenêtre et n'a pas déjà été dit (le convoyage lu des deux côtés)
-  const add = (tri, o) => {
-    if (!(o.to > o.from) || o.to <= lo || o.from >= hi) return;
-    const k = `${tri}|${o.kind}|${o.mission}|${o.from}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    (out[tri] ||= []).push(o);
+  // une pastille ouverte ou complétée : les champs déjà posés gardés, les intervalles ajoutés
+  const put = (tri, desc, span) => {
+    const key = `${tri}|${desc.mission}`,
+      g = groups.get(key);
+    if (!g) return void groups.set(key, {
+      tri,
+      desc,
+      spans: [span]
+    });
+    for (const [k, v] of Object.entries(desc))
+      if (g.desc[k] === undefined) g.desc[k] = v;
+    g.spans.push(span);
   };
 
   try {
@@ -284,70 +297,102 @@ export function occupationsOf(src, {
       midIn = a => {
         const v = cut(own(a, 'mission'), 12).toUpperCase();
         return MS.MISSION_ID.test(v) ? v : '';
-      };
+      },
+      route = (a, b) => a && b ? `${a} → ${b}` : undefined,
+      // un convoyage : OCCUPY_MS à partir de son décollage, borné au début de la mission servie
+      ferrySpan = (ft, start) => [ft, start !== null && start > ft ? Math.min(ft + OCCUPY_MS, start) : ft + OCCUPY_MS],
+      served = new Map(); // `${mission}|${pilote}` → { start, label } : ce que lit une ligne de convoyage
 
-    // le début de chaque ligne de mission (son décollage, ou le « prêt » de son astreinte) : la fin d'une ligne de convoyage
-    const starts = new Map();
+    // les lignes de mission : leur pastille, puis le convoyage d'avant qu'elles portent
     for (const a of lines) {
       if (own(a, 'role') === 'convoyage') continue;
-      const start = msAt(standbyOf(a)?.readyAt) ?? msAt(own(a, 'takeoff'));
-      if (start !== null) starts.set(`${midIn(a)}|${triIn(a, 'pilot')}`, start);
-    }
-
-    for (const a of lines) {
       const tri = triIn(a, 'pilot'),
         mission = midIn(a),
-        t = msAt(own(a, 'takeoff'));
-      if (!tri || !mission) continue;
-
-      // une ligne de convoyage (V2, ou écrite par « Affecter » pour un autre convoyeur) : jusqu'au début de la mission de son pilote
-      if (own(a, 'role') === 'convoyage') {
-        const end = starts.get(`${mission}|${triIn(a, 'for_pilot')}`);
-        if (t !== null) add(tri, {
-          from: t,
-          to: end > t ? end : t + OCCUPY_MS,
-          kind: 'ferry',
-          mission,
-          label: adOf(a, 'departure')
-        });
-        continue;
-      }
-
-      // la ligne de mission : son astreinte, sinon son vol ; puis le convoyage d'avant qu'elle porte
-      const cs = cut(own(a, 'callsign'), 12).toUpperCase(),
-        label = CALLSIGN.test(cs) ? cs : '',
+        t = msAt(own(a, 'takeoff')),
         sb = standbyOf(a),
         ready = msAt(sb?.readyAt),
         start = ready ?? t;
-      if (ready !== null) add(tri, {
-        from: ready,
-        to: msAt(sb.endAt) ?? ready + OCCUPY_MS,
-        kind: 'standby',
-        mission,
+      if (!tri || !mission || start === null) continue;
+
+      const cs = cut(own(a, 'callsign'), 12).toUpperCase(),
+        label = CALLSIGN.test(cs) ? cs : '',
+        endAt = ready !== null ? msAt(sb.endAt) ?? ready + OCCUPY_MS : null;
+      served.set(`${mission}|${tri}`, {
+        start,
         label
       });
-      else if (t !== null) add(tri, {
-        from: t,
-        to: t + OCCUPY_MS,
-        kind: 'mission',
+      put(tri, {
+        kind: ready !== null ? 'standby' : 'mission',
         mission,
+        takeoff: t ?? start,
+        ...(ready !== null ? {
+          readyAt: ready,
+          endAt
+        } : {}),
         label
-      });
+      }, [start, endAt ?? start + OCCUPY_MS]);
+
       const f = sub(a, 'ferry'),
         fp = triIn(f, 'pilot'),
         ft = msAt(own(f, 'takeoff'));
-      if (fp && ft !== null && start !== null && ft < start) add(fp, {
-        from: ft,
-        to: start,
+      if (!fp || ft === null || ft >= start) continue;
+      const r = route(adOf(f, 'from'), adOf(f, 'to') || adOf(a, 'departure'));
+      put(fp, fp === tri ? {
+        mission,
+        ferryAt: ft,
+        route: r
+      } : {
         kind: 'ferry',
         mission,
-        label: adOf(f, 'from')
-      });
+        takeoff: start,
+        ferryAt: ft,
+        route: r,
+        label
+      }, ferrySpan(ft, start));
+    }
+
+    // les lignes de convoyage : sur la pastille du convoyeur pour cette mission (la sienne s'il en est le pilote), dites une fois
+    for (const a of lines) {
+      if (own(a, 'role') !== 'convoyage') continue;
+      const tri = triIn(a, 'pilot'),
+        mission = midIn(a),
+        t = msAt(own(a, 'takeoff')),
+        sv = served.get(`${mission}|${triIn(a, 'for_pilot') || tri}`);
+      if (!tri || !mission || t === null) continue;
+      put(tri, {
+        kind: 'ferry',
+        mission,
+        takeoff: sv?.start ?? t,
+        ferryAt: t,
+        route: route(adOf(a, 'departure'), adOf(a, 'destination')),
+        label: sv?.label ?? ''
+      }, ferrySpan(t, sv?.start ?? null));
     }
   } catch {
     return {}; // une ligne qui ne se lit pas (un accesseur qui lève) : personne n'est dit occupé plutôt qu'un calcul à moitié
   }
 
+  // chaque pastille : ses intervalles soudés quand ils se touchent, ceux qui touchent la fenêtre, ses champs sans les absents
+  const out = {};
+  for (const {
+      tri,
+      desc,
+      spans
+    }
+    of groups.values()) {
+    const fused = [];
+    for (const [a, b] of spans.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]))
+      if (fused.length && a <= fused.at(-1)[1]) fused.at(-1)[1] = Math.max(fused.at(-1)[1], b);
+      else fused.push([a, b]);
+    const fields = Object.fromEntries(['kind', 'mission', 'takeoff', 'ferryAt', 'readyAt', 'endAt', 'route', 'label'].filter(k => desc[
+      k] !== undefined).map(k => [k, desc[k]]));
+    for (const [a, b] of fused)
+      if (b > lo && a < hi)(out[tri] ||= []).push({
+        from: a,
+        to: b,
+        ...fields
+      });
+  }
   for (const k of Object.keys(out)) out[k] = out[k].sort((x, y) => x.from - y.from || x.to - y.to).slice(0, OCCUPY_MAX);
   return out;
 }

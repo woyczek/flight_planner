@@ -771,9 +771,42 @@
   stage.innerHTML = '';
 
   // ---- 7. SOG-0826 L4 : l'astreinte et le convoyage (les décisions de l'ergonome du 23/12)
+  // MNO : une astreinte d'hier 22:00Z à aujourd'hui 02:00Z (une occupation d'un autre jour) ; PQR : une mission à 20:00Z qu'il
+  // convoie lui-même à 15:00Z (deux intervalles, UNE ligne)
+  const YDAY = new Date(Date.parse(`${TODAY}T00:00:00Z`) - 864e5).toISOString().slice(0, 10),
+    DDMM = `${YDAY.slice(8, 10)}/${YDAY.slice(5, 7)}`,
+    idx7 = index();
+  idx7.assignments.push({
+    mission: 'X-902A',
+    pilot: 'MNO',
+    callsign: 'TEST22',
+    takeoff: `${YDAY}T22:00:00.000Z`,
+    status: 'affectée',
+    role: 'mission',
+    alert: {
+      ready_at_utc: `${YDAY}T22:00:00.000Z`,
+      aerodrome: 'XTST',
+      notice_min: 30,
+      window_end_utc: `${TODAY}T02:00:00.000Z`
+    }
+  }, {
+    mission: 'X-903A',
+    pilot: 'PQR',
+    callsign: 'TEST23',
+    takeoff: `${TODAY}T20:00:00.000Z`,
+    departure: 'XTST',
+    status: 'affectée',
+    role: 'mission',
+    ferry: {
+      from: 'LFXD',
+      to: 'XTST',
+      takeoff: `${TODAY}T15:00:00.000Z`,
+      pilot: 'PQR'
+    }
+  });
   const c7 = fakeCtx({
       docs: {
-        [P]: index(),
+        [P]: structuredClone(idx7),
         'pilot/ABC/a.json': {},
         'pilot/XYZ/a.json': {}
       }
@@ -831,12 +864,14 @@
   });
   ck('L4 : un convoyage plus tard que la mission est lu la veille, et le champ le DIT (« la veille »)', text('[data-as-shift="ferry"]') ===
     'la veille');
-  ck('L4 : le Convoyeur a la ligne d\'état de Pilote (ABC, déjà sur X-901A ce jour-là)', text('[data-as-ftaken]') ===
-    'ABC est déjà affecté à X-901A à 19:40Z.' && q('[data-as-ftaken]').previousElementSibling === group('[data-as="ferryPilot"]'),
-    text('[data-as-ftaken]'));
+  ck('L4 : la ligne sous Convoyeur lit le jour DU CONVOYAGE — la veille, ABC (occupé seulement le jour de la mission) : pas de ligne',
+    !q('[data-as-ftaken]'), text('[data-as-ftaken]'));
   fill({
     ferryTime: '15:00'
   });
+  ck('L4 : le Convoyeur a la ligne d\'état de Pilote (convoyage ce jour-là : ABC, déjà sur X-901A)', text('[data-as-ftaken]') ===
+    'ABC est déjà affecté à X-901A à 19:40Z.' && q('[data-as-ftaken]').previousElementSibling === group('[data-as="ferryPilot"]'),
+    text('[data-as-ftaken]'));
   ck('L4 : un convoyage plus tôt que la mission : rien n\'est dit', text('[data-as-shift="ferry"]') === '');
   await go(c7);
   const d7 = c7.store.get(P),
@@ -871,11 +906,22 @@
     J(qa('[data-as-taken] p').map(e => e.textContent)) === J(['ABC est en convoyage pour X-905A à 15:00Z.',
       'ABC est déjà affecté à X-901A à 19:40Z.'
     ]), qa('[data-as-taken] p').map(e => e.textContent));
+  fill({
+    pilot: 'MNO'
+  });
+  ck('L4 une occupation d\'un autre jour que celui du champ : la ligne DIT le jour (« de 22:00Z le JJ/MM à 02:00Z »)', text(
+    '[data-as-taken]') === `MNO est en astreinte pour X-902A de 22:00Z le ${DDMM} à 02:00Z.`, text('[data-as-taken]'));
+  fill({
+    pilot: 'PQR'
+  });
+  ck('L4 le pilote qui convoie pour SA mission : UNE ligne (deux intervalles, une pastille) — « convoyage à 15:00Z, décollage à 20:00Z »',
+    J(qa('[data-as-taken] p').map(e => e.textContent)) === J(['PQR est déjà affecté à X-903A : convoyage à 15:00Z, décollage à 20:00Z.']),
+    qa('[data-as-taken] p').map(e => e.textContent));
   const puts7 = c7.puts.length;
   c7.opts.action.run();
   await until(() => c7.puts.length > puts7);
   await sleep(30);
-  ck('L4 « Annuler » : les deux lignes ôtées d\'un coup, le fichier tel qu\'avant', J(c7.store.get(P).assignments) === J(index()
+  ck('L4 « Annuler » : les deux lignes ôtées d\'un coup, le fichier tel qu\'avant', J(c7.store.get(P).assignments) === J(idx7
     .assignments), c7.store.get(P).assignments);
   DV.stop();
   stage.innerHTML = '';

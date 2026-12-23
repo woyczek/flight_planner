@@ -20,10 +20,12 @@
 //     mission (assign.js busyOn). Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
 //   · « Retirer » écrit tout de suite ; sa notification offre « Annuler », qui remet la ligne telle qu'elle était (assign.js restored),
 //     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ;
-//   · sous le champ Pilote, une ligne d'état par occupation de ce pilote CE jour-là (occupationsOf de assigned.js, par heure) : « {TRI}
-//     est déjà affecté à {mission} à {heure}. », « … est en astreinte pour {mission} de {a} à {b}. », « … est en convoyage pour
-//     {mission} à {heure}. », en encre ordinaire (B1 puis L4, l'ergonome, 23/12) ; « Affecter » écrit au premier geste, sa note offre
-//     « Annuler » ;
+//   · sous le champ Pilote, une ligne d'état par mission qui occupe ce pilote CE jour-là (occupationsOf de assigned.js, UNE pastille par
+//     pilote et mission, par heure) : « {TRI} est déjà affecté à {mission} à {heure}. », « … : convoyage à {f}, décollage à {t}. »,
+//     « … est en astreinte pour {mission} de {a} à {b}. » (« , après un convoyage à {f} »), « … est en convoyage pour {mission} à
+//     {heure}. », en encre ordinaire (B1 puis L4, l'ergonome, 23/12) ; une heure d'un autre jour que celui du champ dit son jour
+//     (« 09:00Z le 22/12 ») ; sous Convoyeur, le jour est celui DU CONVOYAGE (la veille possible) ; « Affecter » écrit au premier
+//     geste, sa note offre « Annuler » ;
 //   · SOG-0826 L4 (l'ergonome, 23/12 : l'effet d'un geste se voit là où est le doigt) : la case « Astreinte » juste AU-DESSUS du
 //     décollage, qui devient « Prêt à (UTC) » ; « Préavis (minutes) » et « Fin de l'astreinte (UTC) » juste SOUS lui, « le lendemain »
 //     dit à côté d'une fin plus tôt que « prêt ». Après l'Aéronef, la case « Convoyage avant la mission » : son départ (LE champ de
@@ -88,6 +90,19 @@ export const TX = {
   takenFerry: ['{p} est en convoyage pour {m} à {t}.', '{p} is ferrying for {m} at {t}.', '{p} ist um {t} auf Überführung für {m}.',
     '{p} está en traslado para {m} a las {t}.'
   ],
+  // L4 (l'ergonome, 23/12) : UNE ligne pour le pilote qui convoie lui-même avant sa mission ({f} : le convoyage)
+  takenSelfFerry: ['{p} est déjà affecté à {m} : convoyage à {f}, décollage à {t}.',
+    '{p} is already assigned to {m}: ferry flight at {f}, take-off at {t}.',
+    '{p} ist bereits {m} zugewiesen: Überführung um {f}, Start um {t}.',
+    '{p} ya está asignado a {m}: traslado a las {f}, despegue a las {t}.'
+  ],
+  takenStandbyFerry: ['{p} est en astreinte pour {m} de {a} à {b}, après un convoyage à {f}.',
+    '{p} is on standby for {m} from {a} to {b}, after a ferry flight at {f}.',
+    '{p} ist für {m} von {a} bis {b} in Bereitschaft, nach einer Überführung um {f}.',
+    '{p} está de guardia para {m} de {a} a {b}, tras un traslado a las {f}.'
+  ],
+  // une heure d'un autre jour que celui du champ : son jour la suit ({t} : « 09:00Z »)
+  onDay: ['{t} le {dd}/{mm}', '{t} on {dd}/{mm}', '{t} am {dd}.{mm}.', '{t} el {dd}/{mm}'],
   // L4 : l'astreinte (la case juste au-dessus du décollage, qui devient l'heure où le pilote est prêt) et le convoyage d'avant
   standby: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
   ready: ['Prêt à (UTC)', 'Ready at (UTC)', 'Bereit um (UTC)', 'Listo a las (UTC)'],
@@ -540,6 +555,12 @@ function freeHtml(w, v) {
   if (w.free?.week !== isoWeek(day) || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
 
   const list = F.freeOn(w.free.weeks, day, {
+      // `occupied` : la règle de « libre » en intervalles (Affectation, 32f3d62575) ; `busy` reste tant que ce commit n'est pas posé
+      // (chaque version de freeOn ignore la clé de l'autre), puis part avec busyOn
+      occupied: occupationsOf(w.idx, {
+        from: day,
+        to: day + DAY
+      }),
       busy: A.busyOn(w.idx, day),
       lang: w.ctx.lang?.() || 'fr',
       config: w.free.cfg,
@@ -582,36 +603,64 @@ function updateFree(w) {
   ensureWeek(w, v);
 }
 
-/** Les lignes d'état d'un pilote (voir l'en-tête) : une par occupation qui touche le jour UTC des champs Décollage, par heure ; '' sans
- *  pilote lisible, sans date lisible ou sans occupation. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). */
-function stateHtml(w, tri, v, attr) {
-  const {
-    day
-  } = whenOf(v),
-    me = A.meOf(String(tri || '').trim().toUpperCase()),
+/** Les lignes d'état d'un pilote (voir l'en-tête) : une par mission qui l'occupe le jour UTC `day`, par heure ; '' sans pilote
+ *  lisible, sans jour lisible ou sans occupation. `attr` : data-as-taken (Pilote) ou data-as-ftaken (Convoyeur). */
+function stateHtml(w, tri, day, attr) {
+  const me = A.meOf(String(tri || '').trim().toUpperCase()),
     list = me && Number.isFinite(day) ? occupationsOf(w.idx, {
       from: day,
       to: day + DAY
     })[me] || [] : [],
-    z = ms => fmtZ(new Date(ms).toISOString()),
-    say = o => o.kind === 'standby' ? w.tt(TX.takenStandby, {
-      p: me,
-      m: o.mission,
-      a: z(o.from),
-      b: z(o.to)
-    }) : w.tt(o.kind === 'ferry' ? TX.takenFerry : TX.taken, {
-      p: me,
-      m: o.mission,
-      t: z(o.from)
-    });
-  return list.length ? `<div class="ms-astaken" ${attr}>${list.map(o => `<p>${esc(say(o))}</p>`).join('')}</div>` : '';
+    // l'heure, et son jour quand ce n'est pas celui du champ
+    z = ms => {
+      const iso = new Date(ms).toISOString(),
+        t = fmtZ(iso);
+      return Math.floor(ms / DAY) * DAY === day ? t : w.tt(TX.onDay, {
+        t,
+        dd: iso.slice(8, 10),
+        mm: iso.slice(5, 7)
+      });
+    },
+    // UNE ligne par mission : ses intervalles portent les mêmes champs (occupationsOf), le premier les dit
+    byMission = [...new Map(list.map(o => [o.mission, o])).keys()].map(m => list.find(o => o.mission === m)),
+    say = o => {
+      const v = {
+        p: me,
+        m: o.mission
+      };
+      if (o.kind === 'ferry') return w.tt(TX.takenFerry, {
+        ...v,
+        t: z(o.ferryAt ?? o.from)
+      });
+      if (o.kind === 'standby') return w.tt(o.ferryAt !== undefined ? TX.takenStandbyFerry : TX.takenStandby, {
+        ...v,
+        a: z(o.readyAt ?? o.from),
+        b: z(o.endAt ?? o.to),
+        f: o.ferryAt !== undefined ? z(o.ferryAt) : ''
+      });
+      return w.tt(o.ferryAt !== undefined ? TX.takenSelfFerry : TX.taken, {
+        ...v,
+        t: z(o.takeoff ?? o.from),
+        f: o.ferryAt !== undefined ? z(o.ferryAt) : ''
+      });
+    };
+  return byMission.length ? `<div class="ms-astaken" ${attr}>${byMission.map(o => `<p>${esc(say(o))}</p>`).join('')}</div>` : '';
+}
+
+/** Le jour UTC du convoyage (son heure le jour du décollage, ou la veille) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
+function ferryDayOf(v) {
+  const {
+    at
+  } = whenOf(v),
+    r = Number.isFinite(at) ? A.shiftOf(new Date(at).toISOString(), v.ferryTime, -1) : null;
+  return r ? Math.floor(Date.parse(r.at) / DAY) * DAY : NaN;
 }
 
 /** La ligne d'état sous le champ Pilote. */
-const takenHtml = (w, v) => stateHtml(w, v.pilot, v, 'data-as-taken');
+const takenHtml = (w, v) => stateHtml(w, v.pilot, whenOf(v).day, 'data-as-taken');
 
-/** La ligne d'état sous le champ Convoyeur : la même. */
-const ferryTakenHtml = (w, v) => stateHtml(w, v.ferryPilot, v, 'data-as-ftaken');
+/** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
+const ferryTakenHtml = (w, v) => stateHtml(w, v.ferryPilot, ferryDayOf(v), 'data-as-ftaken');
 
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
 function updateTaken(w) {
@@ -678,7 +727,7 @@ function onInput(e) {
   }
   if (k === 'ferryFrom') w.ad?.onInput(e);
   if (k === 'date' || k === 'time') updateFree(w);
-  if (k === 'pilot' || k === 'date' || k === 'ferryPilot') updateTaken(w);
+  if (k === 'pilot' || k === 'date' || k === 'time' || k === 'ferryPilot' || k === 'ferryTime') updateTaken(w);
   if (k === 'pilot') syncPicked(w);
   if (k === 'date' || k === 'time' || k === 'end' || k === 'ferryTime') updateShifts(w);
 }

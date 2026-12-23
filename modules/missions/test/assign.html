@@ -644,13 +644,121 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     from: DAY18,
     to: DAY18 + 24 * H
   });
-  ck('L4 occupationsOf : ABC en astreinte de 20:00Z à 23:00Z (pas en plus « mission ») ; DEF en convoyage de 15:00Z au « prêt » de la mission, dit UNE fois (la ligne de mission et la sienne)',
+  ck('L4 occupationsOf : ABC en astreinte de 20:00Z à 23:00Z (pas en plus « mission ») ; DEF en convoyage de 15:00Z à 17:00Z (borné au « prêt »), dit UNE fois (la ligne de mission et la sienne)',
     J((occ4.ABC || []).map(span)) === J([
       ['mission', 'X-901A', '19:40', '21:40'],
       ['standby', ID, '20:00', '23:00']
     ]) && J((occ4.DEF || []).map(span)) === J([
-      ['ferry', ID, '15:00', '20:00']
-    ]) && occ4.DEF[0].label === 'LFXC', occ4);
+      ['ferry', ID, '15:00', '17:00']
+    ]) && occ4.DEF[0].route === 'LFXC → XTST', occ4);
+  // la décision (2) de l'ergonome, 23/12 : UNE occupation par (pilote, mission), ses champs pour que chaque écran dise sa phrase sans
+  // recalcul ; les instants en millisecondes, les textes bruts ; un champ sans objet n'est pas posé
+  const at = hm => Date.parse(`2026-11-18T${hm}:00Z`),
+    same = (o, want) => J(Object.keys(o || {}).sort().map(k => [k, o[k]])) === J(Object.keys(want).sort().map(k => [k, want[k]]));
+  ck('L4 (2) l\'astreinte d\'ABC : { from: prêt, to: fin, kind: standby, mission, takeoff, readyAt, endAt, label } — ni ferryAt ni route (DEF convoie)',
+    same(occ4.ABC?.[1], {
+      from: at('20:00'),
+      to: at('23:00'),
+      kind: 'standby',
+      mission: ID,
+      takeoff: at('20:00'),
+      readyAt: at('20:00'),
+      endAt: at('23:00'),
+      label: 'TEST31'
+    }), occ4.ABC?.[1]);
+  ck('L4 (2) le convoyeur d\'un AUTRE pilote (DEF) : OCCUPY_MS à partir de SON décollage (15:00Z → 17:00Z) ; { kind: ferry, takeoff (celui de la mission servie), ferryAt, route, label }',
+    same(occ4.DEF?.[0], {
+      from: at('15:00'),
+      to: at('17:00'),
+      kind: 'ferry',
+      mission: ID,
+      takeoff: at('20:00'),
+      ferryAt: at('15:00'),
+      route: 'LFXC → XTST',
+      label: 'TEST31'
+    }), occ4.DEF?.[0]);
+  const selfMission = A.lineOf(MISSION, chk({
+      ...FY,
+      ferryPilot: 'abc'
+    }).value, {
+      by: 'QRS',
+      now: NOW
+    }),
+    selfStandby = A.lineOf(MISSION, chk({
+      ...SB,
+      ...FY,
+      ferryPilot: 'abc'
+    }).value, {
+      by: 'QRS',
+      now: NOW
+    }),
+    occSelf = occupationsOf([selfMission], {}),
+    occSelfSb = occupationsOf([selfStandby], {});
+  const selfDesc = {
+    kind: 'mission',
+    mission: ID,
+    takeoff: at('20:00'),
+    ferryAt: at('15:00'),
+    route: 'LFXC → XTST',
+    label: 'TEST31'
+  };
+  ck('L4 (2) le pilote qui convoie pour SA mission : UNE pastille (les mêmes champs), deux intervalles qui ne se touchent pas — 15:00Z → 17:00Z et 20:00Z → 22:00Z',
+    occSelf.ABC?.length === 2 && same(occSelf.ABC[0], {
+      from: at('15:00'),
+      to: at('17:00'),
+      ...selfDesc
+    }) && same(occSelf.ABC[1], {
+      from: at('20:00'),
+      to: at('22:00'),
+      ...selfDesc
+    }), occSelf);
+  const occTouch = occupationsOf([A.lineOf(MISSION, chk({
+    ...FY,
+    ferryPilot: 'abc',
+    ferryTime: '19:00'
+  }).value, {
+    by: 'QRS',
+    now: NOW
+  })], {});
+  ck('L4 (2) ses deux intervalles soudés quand ils se touchent : convoyage à 19:00Z (borné à 20:00Z), mission 20:00Z → 22:00Z = 19:00Z → 22:00Z',
+    occTouch.ABC?.length === 1 && occTouch.ABC[0].from === at('19:00') && occTouch.ABC[0].to === at('22:00') && occTouch.ABC[0]
+    .ferryAt === at('19:00'), occTouch);
+  const occEve = occupationsOf([A.lineOf(MISSION, chk({
+    ...FY,
+    ferryTime: '21:00'
+  }).value, {
+    by: 'QRS',
+    now: NOW
+  })], {});
+  ck('L4 (2) « la veille » à 21:00Z : le convoyeur occupé 2 h (21:00Z → 23:00Z le 17), pas 23 h', occEve.DEF?.length === 1 && occEve.DEF[0]
+    .from === Date.parse('2026-11-17T21:00:00Z') && occEve.DEF[0].to === Date.parse('2026-11-17T23:00:00Z'), occEve);
+  ck('L4 (2) en astreinte ET convoyant lui-même : UNE pastille — le convoyage 15:00Z → 17:00Z, l\'astreinte 20:00Z → 23:00Z',
+    occSelfSb.ABC?.length === 2 && occSelfSb.ABC[0].to === at('17:00') && same(occSelfSb.ABC[1], {
+      from: at('20:00'),
+      to: at('23:00'),
+      kind: 'standby',
+      mission: ID,
+      takeoff: at('20:00'),
+      readyAt: at('20:00'),
+      endAt: at('23:00'),
+      ferryAt: at('15:00'),
+      route: 'LFXC → XTST',
+      label: 'TEST31'
+    }), occSelfSb);
+  const v2self = {
+      mission: ID,
+      pilot: 'ABC',
+      for_pilot: 'ABC',
+      role: 'convoyage',
+      status: 'affectée',
+      departure: 'LFXD',
+      destination: 'XTST',
+      takeoff: '2026-11-18T14:00:00Z'
+    },
+    occV2 = occupationsOf([L, v2self], {});
+  ck('L4 (2) une ligne de convoyage du pilote POUR LUI-MÊME (une forme de V2) : sur SA pastille (kind mission, ferryAt, route) — 14:00Z → 16:00Z puis 20:00Z → 22:00Z',
+    occV2.ABC?.length === 2 && occV2.ABC.every(o => o.kind === 'mission' && o.ferryAt === at('14:00') && o.route === 'LFXD → XTST' && o
+      .label === 'TEST31') && occV2.ABC[0].to === at('16:00') && occV2.ABC[1].from === at('20:00'), occV2);
   const u1 = A.restoredAll(g1.doc, g1.steps, {
     now: NOW + MIN
   });
