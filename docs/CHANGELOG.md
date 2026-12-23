@@ -326,6 +326,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Map on a phone: the « no base » note steps aside when another note with an action is asked, so « Ouvrir » of a mission message is the one shown (N271).
 - Map, sheet expanded on a phone: the notes grow to 14 em only when they hold the « no base » block, so the touch under « Caler à la main » opens again (K2420).
 - Map: the note « no aeronautical base » on a phone is said once per mount again, so coming back to the Map says it (D5b).
+- **Fuel: the flight date helpers (whenToIso, isoToWhen, whenField, syncPlanned) moved out of module.js into modules/fuel/flight_date.js**, unchanged (I65).
 - Map, legend of the VFR tracks: the grey of the other runways is said like the other inks, a dot then « tour d’une autre piste », no colour named (K2996).
 - Map, legend of the VFR tracks: each ink is a dot followed by its word (« voilure fixe », « hélicoptères », « départ »), no colour named, since by night the fixed wing is white (K2996).
 - `AeroDB.demoFlight()` hands over the demo flight shipped with the suite (`frame/aerodb/demo_flight.json`, LFBO to LFBD on the example sheet of the C172, no registration, no level, no profile) for the « Voir la démo » gesture: `{ ok: true, flight }` after a closed check, or `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }`; both files are kept for offline use.
