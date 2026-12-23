@@ -20,8 +20,9 @@ python docs/site/build.py _site/site --root _site   # also write the root page o
 
 Published under `/site/` of the GitHub Pages site of the suite by `.github/workflows/pages.yml` (one step of the single
 deployment: a repository has one Pages site and each deployment replaces it whole, so no other workflow may deploy).
-`.github/workflows/site.yml` builds and checks the site on every push that touches its sources, on any branch, and
-uploads it as the artifact `site-presentation`; it deploys nothing.
+`.github/workflows/site.yml` checks the site on every push that touches its sources, on any branch
+(`build.py --check --pointers`): it deploys nothing and pulls no Git LFS object, a pointer in place of an image being
+accepted there only; the build that publishes refuses one.
 
 Root of the published site (`--root`): a first visit shows the leaflet in the language of the browser; once the visitor
 has opened the application from it, the browser remembers (`localStorage`, key `asr.pilote.presentation`, nothing is

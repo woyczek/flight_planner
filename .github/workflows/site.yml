@@ -1,9 +1,10 @@
-# Site de présentation de Pilote (éditeur : ASR) : construction et contrôle, SANS déploiement.
-# Un dépôt n'a qu'un site Pages et chaque déploiement le remplace en entier : le site de présentation est publié sous
-# /site/ par .github/workflows/pages.yml (push de develop ou de v3), jamais d'ici. Cette action construit le site avec
-# docs/site/build.py à chaque poussée qui touche ses sources, sur toute branche, l'arrête sur un défaut (lien ou image
-# sans fichier, pointeur Git LFS, caractère de contrôle dans une page) et le dépose en artefact « site-presentation »
-# (un zip à ouvrir sur son poste : index.html), pour le relire avant qu'il n'arrive sur v3.
+# Site de présentation de Pilote (éditeur : ASR) : CONTRÔLE seul, sans déploiement et sans aucun objet Git LFS.
+# Un dépôt n'a qu'un site Pages et chaque déploiement le remplace en entier : le site est publié sous /site/ par
+# .github/workflows/pages.yml, jamais d'ici. Cette action refait les pages avec docs/site/build.py à chaque poussée qui
+# touche ses sources, sur toute branche, et s'arrête sur un défaut : lien ou image sans fichier dans le dépôt, caractère
+# de contrôle dans une page. Elle ne tire AUCUNE image (lfs: false, --pointers) : avec « lfs: true », chaque poussée
+# tirait tout le LFS du commit (alerte de l'Audit, 23/12). Le refus d'un pointeur à la place d'une image reste la règle
+# de la construction qui publie (build.py sans --pointers, dans pages.yml). Pour voir le site : le construire sur son poste.
 name: Site de présentation (contrôle)
 on:
   push:
@@ -23,21 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Relecture de Sécurisation (23/12). Le jeton ne reste pas dans le dépôt extrait : rien ici ne pousse. Et les images
-      # du site seules sont tirées de Git LFS : « lfs: true » tirerait tout le LFS du commit à chaque poussée (quota).
       - uses: actions/checkout@v4
         with:
           lfs: false
           persist-credentials: false
-      - name: Images du site (Git LFS, ces dossiers seuls)
-        run: git lfs pull --include="docs/tutorial/img,docs/site"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Construire et contrôler le site
-        run: python docs/site/build.py _site/site
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site-presentation
-          path: _site/site
-          if-no-files-found: error
+      - name: Contrôler le site (pages, liens, images présentes)
+        run: python docs/site/build.py --check --pointers

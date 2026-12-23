@@ -3,6 +3,7 @@
     python docs/site/build.py _site/site                 # construit le site dans ce dossier, puis le contrôle
     python docs/site/build.py _site/site --root _site    # écrit EN PLUS la page de la racine du site publié (voir plus bas)
     python docs/site/build.py --check                    # construit dans un dossier temporaire, contrôle, ne garde rien
+    python docs/site/build.py --check --pointers         # le même contrôle sur une extraction SANS Git LFS (voir Contrôles)
 
 Ce que le site contient, et d'où cela vient (une source par sujet, rien n'est recopié à la main) :
   index.<langue>.html    docs/site/index.<langue>.html (la plaquette ; son texte suit plaquette.<langue>.md du même dossier) ;
@@ -27,7 +28,10 @@ Sans --root, la racine n'est pas touchée (elle reste le renvoi vers l'appli éc
 
 Contrôles, qui arrêtent la construction (code de sortie 1) : aucun caractère de contrôle dans une page (le gabarit en a
 écrit : voir `typo`), aucun pointeur Git LFS à la place d'une image, tout lien et toute image relatifs trouvent leur
-fichier dans le site (sauf l'appli, hors de ce dossier). Bibliothèque standard seulement, aucun accès au réseau."""
+fichier dans le site (sauf l'appli, hors de ce dossier). Ces contrôles lisent les pages construites, pas le dossier de sortie :
+ils valent quel que soit ce dossier. --pointers (avec --check seulement, jamais pour publier) accepte un pointeur Git LFS à la
+place d'une image : l'action de contrôle n'a alors aucun objet LFS à tirer ; l'image doit toujours exister dans le dépôt.
+Bibliothèque standard seulement, aucun accès au réseau."""
 import os
 import re
 import shutil
@@ -156,7 +160,7 @@ def refs(page):
     return out
 
 
-def build(out, root=None):
+def build(out, root=None, pointers=False):
     """Écrit le site dans `out` (créé au besoin ; les fichiers du site y sont remplacés) et, si `root` est donné, la page
     d'aiguillage de la racine du site publié dans `root`/index.html ; rend les pages, les images et la liste des défauts."""
     faults = []
@@ -196,8 +200,8 @@ def build(out, root=None):
             faults.append(f'image absente : {os.path.relpath(src, os.path.dirname(DOCS))}')
             continue
         with open(src, 'rb') as f:
-            if f.read(40).startswith(b'version https://git-lfs'):
-                faults.append(f'pointeur Git LFS à la place de l’image : docs/{target} (extraction sans lfs)')
+            if f.read(40).startswith(b'version https://git-lfs') and not pointers:
+                faults.append(f'pointeur Git LFS à la place de l’image : {os.path.relpath(src, os.path.dirname(DOCS))} (extraction sans lfs)')
                 continue
         shutil.copyfile(src, os.path.join(out, target))
     if root:
@@ -217,12 +221,14 @@ def main(argv):
             return 2
         root = os.path.abspath(argv[k + 1])
         argv = argv[:k] + argv[k + 2:]
-    if len(argv) != 1:
+    pointers = '--pointers' in argv
+    argv = [a for a in argv if a != '--pointers']
+    if len(argv) != 1 or (pointers and (argv[0] != '--check' or root)):
         print(__doc__)
         return 2
     if argv[0] == '--check':
         with tempfile.TemporaryDirectory() as out:
-            pages, images, faults = build(out)
+            pages, images, faults = build(out, pointers=pointers)
     else:
         out = os.path.abspath(argv[0])
         if root and os.path.dirname(out) != root:
