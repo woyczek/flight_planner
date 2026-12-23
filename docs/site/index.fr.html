@@ -32,6 +32,7 @@
   .hero h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -.01em; }
   .hero p.lead { font-size: 20px; color: var(--soft); margin: 0 0 26px; max-width: 34em; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .online { margin: 14px 0 0; max-width: 36em; color: var(--soft); font-size: 15px; }   /* l'encre atténuée du site : lisible, jamais un gris pâle */
   .btn { display: inline-block; padding: 12px 20px; border: 1px solid var(--line); text-decoration: none; color: var(--text); font-weight: 600; border-radius: 4px; }
   .btn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 26px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 15px; }
@@ -114,6 +115,8 @@
       <a class="btn" href="../tutorial/installation.fr.html">Installer</a>
       <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
     </div>
+    <!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
+    <p class="online">En ligne, le devis marche, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.</p>
     <ul class="facts">
       <li>Aucun compte à ouvrir</li>
       <li>Téléphone et ordinateur</li>
@@ -154,7 +157,7 @@
   <p class="sub">L’application s’ouvre au niveau Découverte : cinq entrées, rien de plus. Courant puis Complet ajoutent les outils à mesure que vous en avez besoin.</p>
   <div class="grid">
     <div class="cell"><h3>Préparer</h3><p>Carburant bloc, délestage, temps de vol, début de descente. Un dessin compare chaque niveau de vol.</p></div>
-    <div class="cell"><h3>Carte</h3><p>Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces, terrains, balises et voies au fil de la base aéronautique, qui se construit seule à mesure que vous utilisez l’application.</p></div>
+    <div class="cell"><h3>Carte</h3><p>Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces, terrains, balises et voies, lus dans la base aéronautique de votre ordinateur, qui se construit seule à mesure que vous utilisez l’application.</p></div>
     <div class="cell"><h3>Météo</h3><p>La météo des terrains du trajet et le vent prévu le long de la route, à votre niveau.</p></div>
     <div class="cell"><h3>Compte rendu</h3><p>Le vol terminé se raconte en quelques champs, préremplis depuis votre préparation et, en réseau, depuis IVAO ou VATSIM.</p></div>
     <div class="cell"><h3>Mes vols</h3><p>Votre carnet : chaque vol préparé, volé, rendu.</p></div>

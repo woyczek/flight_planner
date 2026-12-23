@@ -10,6 +10,9 @@ a sentence changed here is changed there too.*
 Pilot brings together, in a single application, what you need for a virtual flight: fuel and level, the map,
 the weather, the report and the log of your flights. It works on a phone as well as on a computer.
 
+<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
+Online, the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.
+
 ## A first quote in three entries
 
 An aircraft, a departure, an arrival: fuel and flight time appear straight away, at the bottom of the screen. No
@@ -23,7 +26,7 @@ application; example sheets let you try it at once.
 | | |
 | --- | --- |
 | **Prepare** | Block fuel, trip fuel, flight time, top of descent. A chart compares each flight level: the most economical, the fastest, your own. |
-| **Map** | Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways as the aeronautical base fills in: it builds itself while you use the application. |
+| **Map** | Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways, read from the aeronautical base of your computer, which builds itself while you use the application. |
 | **Weather** | The weather at the airfields on your trip and the forecast wind along the route, at your level. |
 | **Report** | The finished flight is told in a few fields, prefilled from your preparation and, if you fly online, from IVAO or VATSIM. |
 | **My flights** | Your log: every flight prepared, flown, reported. |

@@ -32,6 +32,7 @@
   .hero h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -.01em; }
   .hero p.lead { font-size: 20px; color: var(--soft); margin: 0 0 26px; max-width: 34em; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .online { margin: 14px 0 0; max-width: 36em; color: var(--soft); font-size: 15px; }   /* l'encre atténuée du site : lisible, jamais un gris pâle */
   .btn { display: inline-block; padding: 12px 20px; border: 1px solid var(--line); text-decoration: none; color: var(--text); font-weight: 600; border-radius: 4px; }
   .btn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 26px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 15px; }
@@ -114,6 +115,8 @@
       <a class="btn" href="../tutorial/installation.en.html">Install</a>
       <a class="btn" href="../tutorial/premiers_pas.en.html">See the first steps</a>
     </div>
+    <!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
+    <p class="online">Online, the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.</p>
     <ul class="facts">
       <li>No account to open</li>
       <li>Phone and computer</li>
@@ -154,7 +157,7 @@
   <p class="sub">The application opens at the Discovery level: five entries, nothing more. Everyday then Full add tools as you need them.</p>
   <div class="grid">
     <div class="cell"><h3>Prepare</h3><p>Block fuel, trip fuel, flight time, top of descent. A chart compares each flight level.</p></div>
-    <div class="cell"><h3>Map</h3><p>Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways as the aeronautical base fills in: it builds itself while you use the application.</p></div>
+    <div class="cell"><h3>Map</h3><p>Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways, read from the aeronautical base of your computer, which builds itself while you use the application.</p></div>
     <div class="cell"><h3>Weather</h3><p>The weather at the airfields on your trip and the forecast wind along the route, at your level.</p></div>
     <div class="cell"><h3>Report</h3><p>The finished flight is told in a few fields, prefilled from your preparation and, online, from IVAO or VATSIM.</p></div>
     <div class="cell"><h3>My flights</h3><p>Your log: every flight prepared, flown, reported.</p></div>

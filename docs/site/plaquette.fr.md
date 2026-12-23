@@ -10,6 +10,9 @@ une phrase changée ici se change aussi là-bas.*
 Pilote rassemble, dans une seule application, ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte,
 la météo, le compte rendu et le carnet de vos vols. Elle marche sur un téléphone comme sur un ordinateur.
 
+<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
+En ligne, le devis marche, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.
+
 ## Un premier devis en trois saisies
 
 Un aéronef, un départ, une arrivée : le carburant et le temps de vol s’affichent aussitôt, en bas de l’écran. Aucun
@@ -23,7 +26,7 @@ livrés avec l’application ; des fiches d’exemple permettent d’essayer tou
 | | |
 | --- | --- |
 | **Préparer** | Carburant bloc, délestage, temps de vol, début de descente. Un dessin compare chaque niveau de vol : le plus économique, le plus rapide, le vôtre. |
-| **Carte** | Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces aériens, terrains, balises et voies au fil de la base aéronautique, qui se construit seule à mesure que vous utilisez l’application. |
+| **Carte** | Votre route sur une carte aéronautique, avec sa coupe : relief, montée, croisière, descente. Espaces, terrains, balises et voies, lus dans la base aéronautique de votre ordinateur, qui se construit seule à mesure que vous utilisez l’application. |
 | **Météo** | La météo des terrains du trajet et le vent prévu le long de la route, à votre niveau. |
 | **Compte rendu** | Le vol terminé se raconte en quelques champs, préremplis depuis votre préparation et, si vous volez en réseau, depuis IVAO ou VATSIM. |
 | **Mes vols** | Votre carnet : chaque vol préparé, volé, rendu. |
