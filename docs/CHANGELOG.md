@@ -1,5 +1,5 @@
 # Changelog — X-Plane Web Suite (SOG Virtual)
-Toutes les évolutions notables de la suite (CR DEFA, Landing Performance Dashboard, Flight
+Toutes les évolutions notables de la suite (CR, Landing Performance Dashboard, Flight
 Performance & Fuel Planner, Missions SIA, framework commun). Format inspiré de
 [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; numérotation `majeur.mineur.correctif`.
 La version affichée en pied de page de chaque page (lien vers ce fichier) vient de

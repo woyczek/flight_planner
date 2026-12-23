@@ -250,7 +250,7 @@ Categorías por defecto (el Centro puede modificar esta lista):
 |---|---|
 | Disponible | Disponible para todo (O), Disponible seguridad civil (SC), Disponible defensa (D+), Seguridad civil personalizada (SC-), Defensa personalizada (D-) |
 | Ejercicio | Vuelo en ejercicio (S), Control en ejercicio (AM) |
-| Ocupado | Vuelo fuera de la aerolínea (IVAO / VATSIM) (G), DCS (DC), Control fuera de la aerolínea (IVAO / VATSIM) (AT) |
+| Ocupado | Vuelo fuera de la compañía (IVAO / VATSIM) (G), DCS (DC), Control fuera de la compañía (IVAO / VATSIM) (AT) |
 | No disponible | No disponible (IN), Vacaciones (V), Descanso (Q), Actividad real (IR) |
 
 **La cuadrícula**: una fila por día, un eje de tiempo continuo de 0 a 24 h UTC, una línea por hora y una línea más fina a la media hora. El recuadro «Cómo usarlo», plegado bajo la cuadrícula, recoge las reglas siguientes.
