@@ -10942,3 +10942,66 @@ def k2497(c):
     c.eq((got['alien'].get('host', ''), got['odd'].get('http'), got['big'].get('http')), ('', None, None), 'a host that is not in the closed table is dropped; a status that is not a number of three digits is dropped', what='model guards')
     c.ok(all(isinstance(r, list) and len(r) == 4 and all(isinstance(x, str) and x for x in r) for r in got['rows']), str(got['rows']), 'the status and the address have a sentence in each of the four languages')
     c.eq(re.findall(r'l\.message|\.message\b', (ROOT / 'modules' / 'data' / 'world.js').read_text(encoding='utf-8')), [], 'world.js draws no message', what='world.js')
+
+@case('K2560', 'ALPHA 7 (BUGS, 23 Dec 2026): base_upload.receive — a write that fails or a file that cannot be read says a CONSTANT sentence under `disk` (507) or `type` (415), never the text of the exception (a path of the workstation, « Errno », the text of a reader); the detail goes to the console of the launcher, cleaned (the data folder is « data »)',
+      'K', static=True, tags=('launcher',),
+      rule='ALPHA 7 (the ergonomist, 22 Dec 2026): « aucune chaîne d\'exception vers un écran ni vers une réponse /__setup/ » ; audit de Sécurisation du 23 déc. 2026, n° 7 : tools/base_upload.py no(\'disk\'|\'type\', str(e)[:120])')
+def k2560(c):
+    import contextlib
+    import io
+    import zipfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    U = importlib.import_module('base_upload')
+    console_log = importlib.import_module('console_log')
+    MARK = 'LEAKMARK-4f1c'
+    body = b'%PDF-1.4\n% an invented document\n'
+
+    def gone(*a, **k):
+        raise OSError(13, f'{MARK} Permission denied', LEAKPATH[0])
+
+    def recognising(**info):
+        return lambda *a, **k: dict({'source': 's', 'zone': 'z', 'name': 'n.pdf', 'kind': '', 'cycle': ''}, **info)
+    LEAKPATH = ['']
+    scenes = {
+        'folder': ({}, True),      # the data folder is a FILE: makedirs fails with its path in the text
+        'replace': ({'os.replace': gone}, False),      # the PDF cannot take its work name
+        'read': ({'recognise': gone}, False),
+        'read value': ({'recognise': lambda *a, **k: (_ for _ in ()).throw(ValueError(f'{MARK} {LEAKPATH[0]}'))}, False),
+        'take': ({'recognise': recognising(take=[('m', 'b')]), 'zipfile.ZipFile': gone}, False),
+        'stage': ({'recognise': recognising(stage={'n': 1}), 'stage_piece': gone}, False),
+        'enr': ({'recognise': recognising(pdf_enr=True, s={'geojson': {}}), '_write_pdf_enr': gone}, False),
+        'aimbe': ({'recognise': recognising(aimbe=True), '_write_aimbe': gone}, False),
+        'bhansa': ({'recognise': recognising(bhansa=True), '_write_bhansa': gone}, False),
+    }
+    seen = {}
+    for name, (patches, as_file) in scenes.items():
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, 'data')
+            LEAKPATH[0] = data
+            if as_file:
+                open(data, 'wb').close()
+            else:
+                os.makedirs(data)
+            saved = []
+            for key, value in patches.items():
+                holder, _, attr = key.rpartition('.')
+                target = {'': U, 'os': os, 'zipfile': zipfile}[holder]
+                saved.append((target, attr, getattr(target, attr)))
+                setattr(target, attr, value)
+            con = io.StringIO()
+            console_log._state.update(last=None, count=0)      # identical lines that follow each other are counted, not written again: one scene, one fresh console
+            try:
+                with contextlib.redirect_stdout(con):
+                    status, out = U.receive(io.BytesIO(body), len(body), 'x.pdf', data)
+            finally:
+                for target, attr, old in reversed(saved):
+                    setattr(target, attr, old)
+            seen[name] = (status, out, con.getvalue(), data)
+    shown = json.dumps({k: v[1] for k, v in seen.items()}, ensure_ascii=False)
+    dirty = [k for k, (s, o, say, data) in seen.items() if MARK in json.dumps(o) or data in json.dumps(o) or data.replace('\\', '\\\\') in json.dumps(o) or 'Errno' in json.dumps(o) or 'WinError' in json.dumps(o)]
+    c.eq(dirty, [], 'no answer of the intake carries the text of an exception or a path of the workstation: ' + shown[:300], what='no leak')
+    c.eq({k: (v[0], v[1].get('reason'), v[1].get('message')) for k, v in seen.items()},
+         {k: (507 if k not in ('read', 'read value', 'take') else 415, 'disk' if k not in ('read', 'read value', 'take') else 'type', 'The file could not be written on this computer.' if k not in ('read', 'read value', 'take') else 'The file could not be read.') for k in scenes},
+         'the answer is the status and the reason of the closed list with ONE constant sentence per reason (the screen says the words from the reason)', what='constant sentences')
+    quiet = [k for k, (s, o, say, data) in seen.items() if (MARK not in say and k != 'folder') or data in say or 'upload (' not in say]
+    c.eq(quiet, [], 'the detail of each failure is on the console of the launcher, cleaned (the data folder is « data », never its path)', what='console')

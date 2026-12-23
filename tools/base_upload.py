@@ -987,6 +987,17 @@ def _drop(path):
         pass
 
 
+# ALPHA 7 (BUGS, 23 Dec 2026): « le lanceur donne le CODE, l'écran a les MOTS » : `disk` and `type` say ONE constant sentence each, never the text of the exception (a path of the workstation, a system message); the detail goes to the console of the launcher, cleaned
+WORDS = {'disk': 'The file could not be written on this computer.', 'type': 'The file could not be read.'}
+
+
+def _said(where, error, data):
+    """The detail of a failure, on the console of the launcher only: the kind of exception and its text, the data folder written « data » and any user folder « ~ » (data_sync.clean_text, the one function of the launcher)."""
+    import console_log
+    import data_sync
+    console_log.emit(data_sync.clean_text(f'upload ({where}) : {type(error).__name__} : {error}', data))
+
+
 def _refusal_codes():
     from aip.common import REFUSAL_FAMILY
     return REFUSAL_FAMILY
@@ -997,6 +1008,9 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
     busy() : un travail du lanceur tourne ; merge_pending() : une fusion interrompue attend dans data/ ; target : l'en-tête `X-SOG-Source` (SOG-0861, voir form_not_taken)."""
     def no(reason, message='', expected=None, close=False, running=None, code=None, takes=None):
         return STATUS[reason], {'ok': False, 'reason': reason, 'message': message or reason, **({'code': code} if code else {}), **({'takes': takes} if takes is not None else {}), **({'expected': list(expected)} if expected else {}), **({'running': running} if running else {}), **({'_close': True} if close else {})}
+    def fail(reason, error, where, close=False):      # the answer of a failure of the disk or of the reading: the constant sentence of the reason, the detail to the console
+        _said(where, error, data)
+        return no(reason, WORDS[reason], close=close)
     if not isinstance(length, int) or length <= 0:
         return no('empty', 'fichier vide', close=True)
     if length > MAX_BYTES:
@@ -1018,7 +1032,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             if (n.startswith('.recv-') and n.endswith('.part') or re.fullmatch(r'recv-[0-9a-f]{12}\.pdf', n)) and time.time() - os.path.getmtime(p) > 3600:
                 _drop(p)
     except OSError as e:
-        return no('disk', str(e)[:120], close=True)
+        return fail('disk', e, 'folder', close=True)
     tmp = os.path.join(folder, f'.recv-{secrets.token_hex(6)}.part')
     h, got = hashlib.sha256(), 0
     try:
@@ -1054,7 +1068,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             return no(r.reason, r.message, r.expected, close=False, code=r.code)
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             _drop(tmp)
-            return no('type', str(e)[:120])
+            return fail('type', e, 'read')
         if info.get('take'):                               # une archive dont on ne prend que des membres (SOG-0273) : ils sont posés sous leur nom, l'archive n'est pas gardée
             try:
                 with zipfile.ZipFile(tmp) as z:
@@ -1074,7 +1088,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
                 return no(r.reason, r.message, r.expected, close=False)
             except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
                 _drop(tmp)
-                return no('type', str(e)[:120])
+                return fail('type', e, 'archive')
             _drop(tmp)
             return 200, {'ok': True, 'source': info['source'], 'zone': info['zone'], 'name': done[0], 'names': done, 'kind': info.get('kind', ''), 'size': got, 'replaced': True, 'sha256': h.hexdigest()}
         if info.get('stage'):                               # a piece of a collection: kept in reserve until the assembly (`assemble`), never installed alone
@@ -1083,7 +1097,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             except Refused as r:
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
-                return no('disk', str(e)[:120])
+                return fail('disk', e, 'write')
             finally:
                 _drop(tmp)
         if info.get('pdf_enr'):
@@ -1112,7 +1126,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
                     _drop(raw)
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
-                return no('disk', str(e)[:120])
+                return fail('disk', e, 'write')
             finally:
                 _drop(tmp)
         if info.get('aimbe'):                               # SOG-0541 : l'ENR 3.2 de Belgique : le PDF n'est pas gardé, seul son dérivé (zones/be/) l'est
@@ -1121,7 +1135,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             except Refused as r:
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
-                return no('disk', str(e)[:120])
+                return fail('disk', e, 'write')
             finally:
                 _drop(tmp)
         if info.get('bhansa'):                              # SOG-0917 : une fiche AD 4 de Bosnie-Herzégovine : seuls les FAITS sont gardés (zones/ba/), jamais le PDF
@@ -1130,7 +1144,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
             except Refused as r:
                 return no(r.reason, r.message, r.expected, code=r.code)
             except OSError as e:
-                return no('disk', str(e)[:120])
+                return fail('disk', e, 'write')
             finally:
                 _drop(tmp)
         if info.get('derive'):                              # le registre : dérivé à cinq colonnes, l'original (tiers : propriétaires, adresses) est supprimé aussitôt, jamais gardé, jamais dit
@@ -1163,7 +1177,7 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
         return 200, {'ok': True, 'source': info['source'], 'zone': info['zone'], 'name': info['name'], 'size': got, **({'cycle': info['cycle']} if info['cycle'] else {}), **extra, 'replaced': replaced, 'sha256': digest}
     except OSError as e:
         _drop(tmp)
-        return no('disk', str(e)[:120])
+        return fail('disk', e, 'file')
 
 
 def main(argv=None):
