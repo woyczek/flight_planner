@@ -35,5 +35,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **23 Dec 2026 — L4: the MEASURE of « libre »** (the ergonomist, on the objection of the coordinator: one hour left is not a free
   pilot): free = an uncovered piece of at least `OCCUPY_MS` (two hours, the time a mission occupies its pilot); available at `at` =
   [at, at + two hours[ uncovered. The slots are taken whole (a slot across midnight is not cut for the measure). `OCCUPY_MS` is
-  declared in `free.js` until Création agrees to its import from Missions (`modules/missions/assigned.js` exports it, 951519c6be).
+  declared in `free.js`; Création agreed (23/12) that `free.js` imports it from `../missions/assigned.js`: the import is put in at
+  the merge, its export not being on this base yet.
 

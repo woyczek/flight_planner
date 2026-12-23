@@ -63,7 +63,7 @@ export const MAX_PILOTS = 200;
 /** Les intervalles d'occupation lus au plus pour UN pilote : cinq mille (occupationsOf en rend quelques-uns par jour). */
 export const OCC_MAX = 5000;
 
-// OCCUPY_MS de missions/assigned.js (Création, 951519c6be, pas encore sur cette base) : import à poser dès l'accord de Création
+// OCCUPY_MS de missions/assigned.js : import à poser à la pose, accord de Création 23/12
 /** Deux heures : ce qu'occupe une mission, et la mesure de « libre » (un morceau découvert d'au moins cette durée). */
 export const OCCUPY_MS = 2 * 3600e3;
 
