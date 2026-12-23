@@ -19319,6 +19319,18 @@ def n319(c):
         c.eq(norm(c.text(f'{CP} .cw-list + [data-partial]')), 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
              'the line under the list says the cut', what='partial 390')
         c.shot(f'N319_{c.design}_{c.width}_fr_jour.png')
+        # L4b retouche (coordinator, 24/12): no blank under the name of an OPENED line — the gap from the name to the first slot is the
+        # one of a closed line, at 2 px
+        gap = (f"(p => {{ const r = document.querySelector('{CP} .cw-phone .cw-row[data-p=' + p + ']'), n = r.querySelector('.cw-pb > span'), "
+               "g = r.querySelector('.cw-rg'); return g ? Math.round(g.getBoundingClientRect().top - n.getBoundingClientRect().bottom) : null })")
+        closed = c.js(gap, 'ABC')
+        c.tap(f'{CP} .cw-row[data-p=ABC] .cw-pb')
+        c.until(f"!!document.querySelector('{CP} .cw-phone [data-det=ABC]')", what='ABC opened')
+        opened = c.js(gap, 'ABC')
+        c.ok(closed is not None and opened is not None and abs(opened - closed) <= 2, f'closed {closed} px, opened {opened} px',
+             'the opened line keeps the gap of the closed one between the name and the first slot (2 px at most)')
+        c.tap(f'{CP} .cw-row[data-p=ABC] .cw-pb')
+        c.until(f"!document.querySelector('{CP} .cw-phone [data-det=ABC]')", what='ABC closed again')
         c.page.locator(f'{CP} .cw-chk input').check()
         c.until(f"document.querySelectorAll('{CP} .cw-list > .cw-row').length === 3", what='« Libres seulement »: the free pilots of Monday')
         c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-list > .cw-row')].map(r => r.dataset.p)"), ['ABC', 'PQR', 'STU'], 'free only',
@@ -19515,6 +19527,13 @@ def n371(c):
     c.eq(c.count(f'{det} [data-missions]'), 0, 'the list is closed until the button is touched', what='closed')
     c.tap(f'{det} [data-do=assign]')
     c.until(f"!!document.querySelector('{det} [data-missions]')", timeout=15000, what='the missions of the register')
+    # L4b retouche: the field « Chercher une mission » takes the focus as soon as the register is read, at the first opening as at the next
+    focused = f"!!document.activeElement?.matches?.('{det} .cw-asq')"
+    c.until(focused, what='the search field has the focus (first opening)')
+    c.tap(f'{det} [data-do=assign]')
+    c.until(f"!document.querySelector('{det} [data-missions]')", what='closed')
+    c.tap(f'{det} [data-do=assign]')
+    c.until(focused, what='the search field has the focus again (next opening)')
     c.eq(c.js(f"[...document.querySelectorAll('{det} [data-missions] a')].map(a => a.dataset.mission)"), _AW_IDS8,
          'eight missions, recent series first; no organisation, no id outside MISSION_ID', what='list')
     c.eq(norm(c.text(f'{det} [data-reg-more]')), 'Et 2 autres : précisez la recherche.', 'the two others are said', what='more')
@@ -19542,8 +19561,13 @@ def n371(c):
     # the others of Monday: STU free from 21:00Z (his mission X-905A occupies him until then); DEF, GHI, JKL, MNO have no button
     _aw_open(c)
     det = _aw_det(c, 'STU')
-    c.tap(f'{det} [data-do=assign]')
+    # the focus put elsewhere (a button of the frame, outside the module) before the register is read: the field does not take it back
+    c.js(f"(() => {{ document.querySelector('{det} [data-do=assign]').click(); const b = [...document.querySelectorAll('button')]"
+         f".find(x => !x.closest('{CP}') && x.offsetParent !== null); b.dataset.awElse = '1'; b.focus() }})()")
     c.until(f"!!document.querySelector('{det} [data-missions]')", timeout=15000, what='STU: the list')
+    c.wait(300)
+    c.eq(c.js("document.activeElement?.dataset?.awElse || document.activeElement?.className || document.activeElement?.tagName"), '1',
+         'the focus the user put elsewhere is not stolen', what='no steal')
     c.eq([norm(c.text(f'{det} [data-assign-when]')), c.js(f"document.querySelector('{det} [data-mission=\"X-905A\"]').getAttribute('href')")],
          ['Pour STU, lun. 21 déc. à 21:00Z', '#missions?open=X-905A&assign=STU&at=2026-12-21T21%3A00%3A00Z'],
          'STU: the first uncovered piece of two hours starts at 21:00Z', what='STU')

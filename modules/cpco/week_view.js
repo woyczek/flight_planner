@@ -269,6 +269,7 @@ export function createWeekView(el, ctx, {
       occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
       pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d } (d : le jour, minuit UTC en ms)
       q: '', // L4b : ce qui est cherché dans cette liste
+      wantFocus: false, // L4b : le champ de recherche prend le focus au prochain dessin où il paraît
       reg: {
         state: 'idle' // L4b : le registre — 'idle' pas encore lu, 'wait', 'ok' (doc), 'missing'
       },
@@ -529,7 +530,10 @@ export function createWeekView(el, ctx, {
    *  `said` : la ligne du téléphone dit déjà l'état vide ; where : 'phone' ou 'side' (le champ de recherche retrouvé après un rendu). */
   function detailHtml(info, d, said = false, where = 'side') {
     // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le volet le dit, la ligne du téléphone aussi
-    const ranges = info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone || said ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
+    // au téléphone, la ligne dit déjà les plages du jour (entières, une fois ouverte) : le détail ne les répète pas — sinon un blanc sous
+    // le nom (le bouton de la ligne garde sa hauteur) les séparait de lui
+    const ranges = where === 'phone' ? '' : info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone ||
+      said ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
       occ = info.occ.length ? info.occ.map(o => occLine(o, info)).join('') : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
     return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}${assignHtml(info, d, where)}</div>`;
   }
@@ -547,9 +551,9 @@ export function createWeekView(el, ctx, {
       const open = s.open?.p === i.p && s.open.d === s.day,
         // la ligne est celle du JOUR : sans plage ce jour, UN état sur la ligne — « rien de déclaré » si la semaine entière est vide,
         // sinon « Rien de déclaré ce jour. » ; il reste sur la ligne ouverte, que le détail ne répète pas (jamais de ligne nue)
-        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d)).join('') : `<span class="cw-none">${esc(t(i.weekNone ? TX.nothing : TX.nothingDay))}</span>`;
+        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d, open)).join('') : `<span class="cw-none">${esc(t(i.weekNone ? TX.nothing : TX.nothingDay))}</span>`;
       return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
-        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open && i.pieces.length ? '' : words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true, 'phone') : ''}</li>`;
+        <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true, 'phone') : ''}</li>`;
     }).join('');
     return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
       ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
@@ -604,12 +608,24 @@ export function createWeekView(el, ctx, {
       ${!s.loaded ? '' : empty ? emptyHtml() : phoneHtml() + deskHtml()}</div></section>`; // rien avant la première lecture : jamais « personne » à tort
   }
 
-  /** Dessine l'écran (défilement et champ en cours gardés). */
+  /** Dessine l'écran (défilement et champ en cours gardés) ; L4b : le champ « Chercher une mission » prend le focus dès qu'il paraît
+   *  après « Affecter à une mission… », sauf si l'utilisateur l'a mis ailleurs entre-temps (hors de la page, ou ailleurs que le bouton). */
   function draw() {
     if (!s.alive) return;
+    const before = document.activeElement;
     keepScroll(el, () => {
       el.innerHTML = html();
     });
+    if (!s.wantFocus) return;
+    const free = !before || before === document.body || before === el || !!before.closest?.('.cw-asw'),
+      field = [...el.querySelectorAll('.cw-asq')].find(x => x.offsetParent !== null);
+    if (!free) s.wantFocus = false; // le focus est ailleurs : il y reste
+    else if (field) {
+      s.wantFocus = false;
+      field.focus({
+        preventScroll: true
+      });
+    }
   }
 
   // ---------------------------------------------------------------- les gestes
@@ -651,14 +667,9 @@ export function createWeekView(el, ctx, {
         d
       };
       s.q = '';
+      s.wantFocus = !!s.pick; // le champ prendra le focus dès qu'il paraît (draw), le registre lu
       draw();
-      if (s.pick) {
-        void readRegistry();
-        // le champ de la liste montrée (le téléphone et le tableau sont tous deux dans la page, l'un caché par la largeur)
-        [...el.querySelectorAll('.cw-asq')].find(x => x.offsetParent !== null)?.focus?.({
-          preventScroll: true
-        });
-      }
+      if (s.pick) void readRegistry();
       return;
     }
     if (what === 'pilot' || what === 'cell') {
