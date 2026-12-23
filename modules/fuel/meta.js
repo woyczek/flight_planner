@@ -52,7 +52,7 @@ export const meta = {
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     'altn_check.js', 'altn_nolen.js', 'sheet_gaps.js', '../aircraft/sheets_texts.js', 'mission_chip.js', 'proc_text.js',
     'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
-    'copy_said.js', 'route_texts.js',
+    'copy_said.js', 'route_texts.js', 'wx_hours.js', 'mass.js', 'mass_view.js', 'load.js', 'load_view.js', 'load_ctl.js',
     'route_timing.js', 'auto_words.js', 'mission_names.js',
     'quote_calc.js', 'policy.js', 'policy_view.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',
     'no_base.js', 'isa_calc.js', 'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
