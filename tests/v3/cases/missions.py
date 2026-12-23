@@ -16526,13 +16526,20 @@ def n265(c):
               return [Math.round(b.getBoundingClientRect().top) >= Math.round(w.getBoundingClientRect().bottom) - 1,
                       Math.round(b.getBoundingClientRect().width) >= Math.round(e.getBoundingClientRect().width) - 2,
                       Math.round(w.getBoundingClientRect().height / lh) <= 2] }})()"""
-            c.js(f"document.querySelector('{S}').style.maxWidth = '400px'")
-            c.wait(300)
+            # the host narrowed by a RULE on the block's selector, not by a style on its element: a late re-render of the block under load
+            # (a train alongside) replaced the element and its inline width with it — measured [False, False, True], the wide layout. Then
+            # the layout is waited for (a ceiling, the state of the host said if it never comes), never a fixed pause (the relay, 23/12)
+            host = f"(() => {{ const s = document.querySelector('{S}'); return s && [s.getBoundingClientRect().width, getComputedStyle(s).maxWidth] }})()"
+            c.js("(sel) => { const sh = new CSSStyleSheet(); sh.replaceSync(sel + '{max-width:400px !important}'); window.__n265host = sh; "
+                 "document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh] }", S)
+            c.until(f"(() => {{ try {{ return {env}.every(Boolean) }} catch {{ return false }} }})()", timeout=5000, what='the envelope laid out for a host of 400 px',
+                    diag=f"[{env}, {host}]")
             c.eq(c.js(env), [True, True, True], 'the block in a host of 400 px at 1280: the button UNDER the text, full width, the text on two lines at most',
                  what='narrow host')
             c.shot(f'N265_{c.design}_{c.width}_{c.lang}_enveloppe_400.png')  # for the relay: the envelope in a narrow host at 1280
-            c.js(f"document.querySelector('{S}').style.maxWidth = ''")
-            c.wait(300)
+            c.js("() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== window.__n265host) }")
+            c.until(f"(() => {{ try {{ return !{env}[0] }} catch {{ return false }} }})()", timeout=5000, what='the envelope laid out again for its width',
+                    diag=f"[{env}, {host}]")
             c.eq(c.js(env)[0], False, 'back to its width: the button beside the text again', what='wide host')
         # the kickers follow the reading order; on a phone the gestures are in the place of the row of actions of the sheet (askSlot), outside the block
         kickers = ["Vient d'arriver", 'Maintenant', 'Ce que vous pouvez faire', 'Avant'] if c.width >= 760 else ["Vient d'arriver", 'Maintenant', 'Avant']
