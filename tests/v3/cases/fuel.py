@@ -23826,3 +23826,36 @@ def k2924(c):
     wait_quote(c)
     c.ok(len(k8_tiles(c)) == 3, k8_tiles(c), 'and its quote is figured')
     c.check_errors()
+
+
+def fu_clock(c):
+    """The bench's clock RUNS from an invented day (12 June 2027, 10:00 UTC), never frozen: the captures of the screen show that day. Before c.open."""
+    c.page.clock.install(time=datetime.datetime(2027, 6, 12, 10, 0, 0, tzinfo=datetime.timezone.utc))
+    c.page.clock.resume()
+
+
+_K2927_ADS = [dict(_K8_ADS[0]), dict(_K8_ADS[1], nature='ferme'), {'icao': 'XXFE', 'name': 'XXFE TEST', 'lat': 46.00, 'lon': -0.20, 'elev': 100, 'nature': 'ferme'}]
+
+
+@case('K2927', 'Fuel, the list of points of the step Route: an aerodrome the base says CLOSED (AeroDB.natureOf of its record is ferme) says so on its line '
+      '(data-nature="ferme", the word of AeroDB.natureWord), an ordinary one says nothing; the departure, a point between and the arrival', 'K', tags=('fuel',),
+      designs=('standard',), langs4=False,
+      rule='the ergonomist through Features (23 Dec 2026): « fermé » wherever the flight names the aerodrome, the word and the nature read from AeroDB, nothing '
+           'copied; the step-1 fields say it through Frame\'s ad_field, the route lines of Fuel here; invented LFXC (ordinary), XXFE and LFXD (closed)')
+def k2927(c):
+    pts = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XXFE', 'lat': 46.00, 'lon': -0.20}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    fu_clock(c)
+    c.open('fuel', docs=k8_docs(6000, pts), airfields=True, aero_extra={'aerodromes': _K2927_ADS})
+    to_step(c, 1)
+    c.until("document.querySelectorAll('[data-module=fuel] [data-pts] > .fu-pt').length === 3", timeout=10000, what='the three points are listed')
+    nat = "() => [...document.querySelectorAll('[data-module=fuel] [data-pts] > .fu-pt')].map(e => [e.querySelector('.fu-ptid b').textContent, e.dataset.nature || ''])"
+    c.until(f"() => JSON.stringify(({nat})()) === JSON.stringify([['LFXC', ''], ['XXFE', 'ferme'], ['LFXD', 'ferme']])", timeout=10000,
+            what='the closed ones carry data-nature="ferme", the ordinary one nothing (red before: no line said it)')
+    word = c.js("() => [...document.querySelectorAll('[data-module=fuel] [data-pts] > .fu-pt[data-nature=ferme] [data-closed]')].map(e => e.textContent.trim())")
+    c.eq(word, ['fermé', 'fermé'], 'the word on the line, once checked by hand: « fermé »', what='word')
+    c.eq(c.js("() => document.querySelectorAll('[data-module=fuel] [data-pts] > .fu-pt:not([data-nature]) [data-closed]').length"), 0, 'an ordinary aerodrome says nothing', what='ordinary')
+    if c.width == 390:
+        c.js("() => { const l = document.querySelector('[data-module=fuel] [data-pts]'), d = l.closest('details'); if (d) d.open = true; l.scrollIntoView({ block: 'center' }) }")
+        c.wait(300)
+        c.shot(f'K2927_{c.design}_{c.width}_{c.lang}_ferme.png')
+    c.check_errors()

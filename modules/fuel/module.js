@@ -6803,8 +6803,9 @@ function renderPts() {
     const id = esc(p.id || '?'),
       lock = p.lock === 'mission', // SOG-0193 L3 : ni monté, ni descendu, ni retiré
       off = lock ? ` disabled title="${esc(tt(TX.ptLocked, { id: p.mission || p.id }))}"` : '',
-      bad = rc ? rc.find(g => g.state === 'error' && g.to === String(p.id || '').toUpperCase()) : null;
-    return `${before}<div class="f-item fu-pt${bad ? ' fu-pterr' : ''}${mid && holdShown(p) ? ' fu-pthas' : ''}"${p.id ? ` data-hover-pt="${id}"` : ''}${bad ? ` data-segerr="${esc(`${bad.from}-${bad.to}`)}"` : ''}>${bad ? `<small class="fu-segwhy" data-segwhy>${esc(RR.segLine(bad.reasons, RLMH))}</small>` : ''}<span class="fu-ptid">${p.place ? `<b data-place>${esc(p.place)}</b><small class="f-muted">${id}</small>` : `<b>${id}</b><small class="f-muted">${(+p.lat).toFixed(2)} ${(+p.lon).toFixed(2)}</small>`}${lock ? `<small class="fu-ptlock" data-lock>${svg('pin')} ${esc(tt(TX.ptLock, { id: p.mission || p.id }))}</small>` : ''}${mid && !holdShown(p) ? holdAdd(p, i) : ''}</span>
+      bad = rc ? rc.find(g => g.state === 'error' && g.to === String(p.id || '').toUpperCase()) : null,
+      shut = adShut(p.id); // K2927 : un terrain que la base dit fermé est dit tel, avec le mot d'AeroDB
+    return `${before}<div class="f-item fu-pt${bad ? ' fu-pterr' : ''}${mid && holdShown(p) ? ' fu-pthas' : ''}"${p.id ? ` data-hover-pt="${id}"` : ''}${shut ? ' data-nature="ferme"' : ''}${bad ? ` data-segerr="${esc(`${bad.from}-${bad.to}`)}"` : ''}>${bad ? `<small class="fu-segwhy" data-segwhy>${esc(RR.segLine(bad.reasons, RLMH))}</small>` : ''}<span class="fu-ptid">${p.place ? `<b data-place>${esc(p.place)}</b><small class="f-muted">${id}</small>` : `<b>${id}</b><small class="f-muted">${(+p.lat).toFixed(2)} ${(+p.lon).toFixed(2)}</small>`}${shut ? `<small data-closed>${esc(tt(shut))}</small>` : ''}${lock ? `<small class="fu-ptlock" data-lock>${svg('pin')} ${esc(tt(TX.ptLock, { id: p.mission || p.id }))}</small>` : ''}${mid && !holdShown(p) ? holdAdd(p, i) : ''}</span>
       ${mid ? `<input data-k="ptalt" data-i="${i}" inputmode="numeric" maxlength="3" value="${p.alt_ft > 0 ? Math.round(p.alt_ft / 100) : ''}" placeholder="${hint}" aria-label="${esc(tt(TX.ptLevel, { id: p.id }))}">` : '<span class="fu-ptgap"></span>'}
       <button type="button" data-do="ptup" data-i="${i}" ${i > 1 && i < pts.length - 1 && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptUp, { id: p.id }))}">${svg('chevron-up')}</button><button type="button" data-do="ptdown" data-i="${i}" ${i > 0 && i < pts.length - 2 && !lock ? '' : 'disabled'}${off} aria-label="${esc(tt(TX.ptDown, { id: p.id }))}">${svg('chevron-down')}</button><button type="button" data-do="ptdel" data-i="${i}"${off} aria-label="${esc(tt(TX.ptDel, { id: p.id }))}">${svg('x')}</button>${mid && holdShown(p) ? holdField(p, i) : ''}</div>${after}${unRows(i)}`;
   }).join('') : `<p class="f-muted">${esc(tt(TX.ptsNone))}</p>`;
@@ -6812,6 +6813,25 @@ function renderPts() {
   if (n) n.textContent = tt(TX.ptsN, {
     n: pts.length ? shown + groups.length : 0
   });
+}
+/** K2927 : les mots « fermé » d'AeroDB ([fr, en, de, es], natureWord('ferme'), jamais recopiés ici) quand le code `id` est un terrain dont la
+ *  fiche dit la nature 'ferme' (natureOf) ; null pour tout autre point, et avec une base sans ces deux fonctions. La fiche est demandée une fois
+ *  par code (coords) ; à la réponse, la liste est redessinée, sauf pendant la frappe d'un de ses champs. Aucune autre nature n'est dite ici. */
+function adShut(id) {
+  const A = S.ctx?.aerodb,
+    code = String(id || '').trim().toUpperCase(),
+    seen = S.adShut ||= new Map(),
+    s = S;
+  if (typeof A?.natureOf !== 'function' || typeof A?.natureWord !== 'function' || !S.AD?.isCode?.(code)) return null;
+  if (!seen.has(code)) {
+    seen.set(code, null);
+    Promise.resolve().then(() => A.coords(code)).then(place => {
+      if (S !== s || A.natureOf(place) !== 'ferme') return;
+      seen.set(code, A.natureWord('ferme'));
+      if (!S.body?.querySelector('[data-pts]')?.contains(document.activeElement)) renderPts();
+    }, () => seen.delete(code)); // une base qui n'a pas répondu : redemandé au prochain dessin
+  }
+  return seen.get(code);
 }
 /** Points changés à la main : texte de la route réécrit, distance et route vraie déduites, vol courant écrit, devis
  *  refait ; la liste est redessinée sauf pendant la frappe d'un niveau (le champ garde la main). */
