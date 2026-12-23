@@ -60,6 +60,7 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] details.ac-curves>summary{cursor:pointer;margin:4px 0;font-weight:600}
 [data-module="aircraft"] .ac-rpmread{table-layout:fixed}
 [data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]{cursor:pointer}
+[data-module="aircraft"] .ac-rpmread tr[data-do="rpmrow"]:focus{outline:none;background:color-mix(in srgb, var(--sog-accent) 12%, transparent)} /* la ligne en focus : un fond léger (le contour de la ligne était coupé sur les côtés) */
 .f-modal.ac-rpmdlg .ac-g3{--f-min:150px;align-items:start} /* la boîte d'une ligne (posée hors du module) : deux champs de front au téléphone */
 [data-module="aircraft"] .ac-rpmfoot{margin-top:var(--sog-gap)} /* « + Altitude » et « Proposer depuis les mesures » : leur ligne, à part du dernier groupe */
 [data-module="aircraft"] .ac-svg{display:block;max-width:640px;background:var(--sog-chart-bg);border-radius:var(--sog-radius-s)}
@@ -1220,6 +1221,14 @@ export function createSheetsView(host) {
         const shown = FLOW_KEYS.has(k) ? fuelShown(p, v) : String(v ?? '');
         return `<td class="f-num"><input data-rpm="${i}" data-rk="${k}"${FLOW_KEYS.has(k) ? ` data-fu data-shown="${esc(shown)}"` : ''} inputmode="decimal" value="${esc(shown)}" style="width:7em" aria-label="${esc(k)}"></td>`;
       },
+      // le débit d'une ligne lue : le nominal d'abord, la plage entre parenthèses — « 40 (38–42) », « 49 (max 52) », « 49 (min 45) »,
+      // « 47 » seul (l'ergonome, 23 déc. 2026 : « 49 / 52 » ne disait pas si c'était min / nominal ou nominal / max)
+      flowText = r => {
+        const v = k => r[k] === null || r[k] === undefined || r[k] === '' ? '' : fuelShown(p, r[k]),
+          [lo, nom, hi] = [v('fuelFlowMin'), v('fuelFlowPerHour'), v('fuelFlowMax')],
+          range = lo && hi ? `${lo}\u2013${hi}` : hi ? `${tt(TX.rpmMaxWord)} ${hi}` : lo ? `${tt(TX.rpmMinWord)} ${lo}` : '';
+        return range ? `${nom ? `${nom} ` : ''}(${range})` : nom;
+      },
       // SOG-0028 (3) et (4) : la table groupée par altitude (une courbe par altitude, repliable ; une seule courbe : la table à plat,
       // comme avant) et une colonne TAS facultative par ligne ; l'état ouvert / fermé de chaque groupe est gardé d'un dessin à l'autre
       rpmTablesHtml = () => {
@@ -1240,7 +1249,7 @@ export function createSheetsView(host) {
             i
           }) => edit ?
           `<tr${warnRow(nm, r) ? ' class="ac-rpmwarn" data-rpmwarn-row' : ''}>${rpmCell(i, 'rpm', r.rpm)}${rpmCell(i, 'altFt', r.altFt)}${rpmCell(i, 'fuelFlowMin', r.fuelFlowMin)}${rpmCell(i, 'fuelFlowPerHour', r.fuelFlowPerHour)}${rpmCell(i, 'fuelFlowMax', r.fuelFlowMax)}${rpmCell(i, 'tasKt', r.tasKt)}<td><button type="button" data-do="rpmdel" data-i="${i}" aria-label="${esc(tt(TX.remove))}">✕</button></td></tr>` :
-          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc([r.fuelFlowMin, r.fuelFlowPerHour, r.fuelFlowMax].filter(x => x != null && x !== '').map(x => fuelShown(p, x)).join(' / '))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
+          `<tr data-do="rpmrow" data-i="${i}" tabindex="0"><td class="f-num">${esc(r.rpm)}</td><td class="f-num">${esc(flowText(r))}</td><td class="f-num">${esc(r.tasKt ?? '')}</td></tr>`,
           // « + Ligne » sous la table d'un groupe : sa ligne neuve prend l'altitude du groupe (h ; null : sans altitude)
           add = h => `<button type="button" data-do="rpmadd" data-alt="${h === null ? '' : h}">${esc(tt(TX.rpmAdd))}</button>`,
           // la table lue (téléphone) : des colonnes de largeur fixe, les mêmes dans tous les groupes (l'ergonome, 23 déc. 2026 : « kg/h »

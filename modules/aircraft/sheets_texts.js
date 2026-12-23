@@ -121,6 +121,9 @@ export const TX = {
   rpmAlt: ['Altitude (ft)', 'Altitude (ft)', 'Höhe (ft)', 'Altitud (ft)'],
   // l'en-tête de la colonne d'altitude de la table de l'ordinateur, comme « TAS kt » (« ft » seul ne disait rien)
   rpmAltHead: ['Altitude ft', 'Altitude ft', 'Höhe ft', 'Altitud ft'],
+  // la plage d'un débit lu, quand une seule borne est donnée : « 49 (max 52) », « 49 (min 45) »
+  rpmMinWord: ['min', 'min', 'min', 'mín.'],
+  rpmMaxWord: ['max', 'max', 'max', 'máx.'],
   rpmFlow: ['Débit ({u})', 'Fuel flow ({u})', 'Verbrauch ({u})', 'Consumo ({u})'],
   rpmFlowMin: ['Débit min (facultatif)', 'Min fuel flow (optional)', 'Min. Verbrauch (optional)', 'Consumo mín. (opcional)'],
   rpmFlowMax: ['Débit max (facultatif)', 'Max fuel flow (optional)', 'Max. Verbrauch (optional)', 'Consumo máx. (opcional)'],

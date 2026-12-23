@@ -2006,7 +2006,9 @@ def k2712(c):
     h = _read_heads(c)
     c.eq([[g, t] for g, t, _ in h], [['4000', ['RPM', 'kg/h', 'TAS kt']], ['8000', ['RPM', 'kg/h', 'TAS kt']]], 'three columns, no « ft »', what='headers')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
-         [['2200', '34', '135'], ['2400', '38 / 40 / 42', '142'], ['2600', '47', '150']], 'the rows of 4000 ft: rpm, flow (min / nominal / max), TAS', what='rows')
+         [['2200', '34', '135'], ['2400', '40 (38–42)', '142'], ['2600', '47', '150']], 'the rows of 4000 ft: rpm, flow (the nominal, then its range in brackets), TAS', what='rows')
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup] tbody td')].filter(t => t.scrollWidth > t.clientWidth + 1).length"), 0,
+         'every cell holds its text at 390 (the flow column too)', what='cells overflowing')
     # one curve with an altitude: no « ft » column either, so its group says it (the flat table said it in its column)
     c.tap(f'{M} {SHEETS} [data-do="back"]')
     edit_sheet(c, 'XONE')
@@ -2048,7 +2050,7 @@ def k2713(c):
     c.tap(f'{_DLG} [data-rpmdlg=close]')
     c.until(f"!document.querySelector('{_DLG}')", what='« Fermer » closes the box')
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
-         [['2200', '34', '135'], ['2450', '38 / 44 / 42', '142'], ['2600', '47', '150']], 'the row read again with what was typed', what='4000 ft rows')
+         [['2200', '34', '135'], ['2450', '44 (38–42)', '142'], ['2600', '47', '150']], 'the row read again with what was typed', what='4000 ft rows')
     c.eq(c.js("[document.activeElement?.dataset?.do, document.activeElement?.cells?.[0]?.textContent.trim()]"), ['rpmrow', '2450'],
          'the focus is back on the row', what='focus after close')
     # « + Ligne » of the 8000 ft group: the box on a new row of that group
@@ -2079,7 +2081,7 @@ def k2713(c):
     c.until(f"!document.querySelector('{_DLG}')", timeout=2000, what='(3) a tap on the veil closes the box')
     c.page.set_viewport_size({'width': 390, 'height': 844})
     c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"8000\"] tbody tr')].map(r => [...r.cells].map(t => t.textContent.trim()))"),
-         [['2200', '31', ''], ['2400', '37', ''], ['2600', '43', ''], ['2800', '49 / 52', '']], '(3) closed by the veil, nothing lost: the new row in the 8000 ft group, with its max', what='8000 ft rows')
+         [['2200', '31', ''], ['2400', '37', ''], ['2600', '43', ''], ['2800', '49 (max 52)', '']], '(3) closed by the veil, nothing lost: the new row in the 8000 ft group, with its max', what='8000 ft rows')
     # Escape closes without loss too
     c.tap(f"{M} {SHEETS} details[data-rpmgroup=\"4000\"] tbody tr:nth-child(1)")
     c.until(f"!!document.querySelector('{_DLG}')", what='the box of the row 2200 / 4000')
@@ -2092,7 +2094,7 @@ def k2713(c):
          ['+ Altitude', True], '« + Altitude » and « Proposer depuis les mesures » on one line at 390', what='foot line')
     c.js(f"document.querySelector('{M} {SHEETS} details[data-rpmgroup]').scrollIntoView({{block: 'start'}}); scrollBy(0, -120)")
     c.settle(quiet=300)
-    c.shot('K2713_table_390_fr.png')
+    c.shot('K2713_table_390_fr_v2.png')
     c.tap(f'{M} {SHEETS} [data-do="save"]')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the review is shown')
     clear_notes(c)
