@@ -152,3 +152,5 @@ Dans l’aide (bouton « ? »), sous « Commencer par… » :
 
 Pour utiliser la suite sur un téléphone relié à votre ordinateur, lisez « Tablet or phone on the local network » dans
 [le guide d’installation](../INSTALL.md) (en anglais) : le geste n’est pas encore dans les Réglages de Pilote.
+
+*Pilote est édité par ASR — « Aviate, Source, Release ».*

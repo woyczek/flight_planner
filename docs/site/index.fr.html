@@ -7,7 +7,7 @@
 <meta name="author" content="ASR">
 <meta name="description" content="Pilote : carburant, carte, météo, compte rendu et carnet de vol pour la simulation, sur téléphone et sur ordinateur, sans compte.">
 <!-- Page d’accueil du site de présentation (docs/site/build.py la publie sous /site/). Le texte suit plaquette.fr.md (même dossier) : une phrase changée ici se change là-bas.
-     Page autonome : aucun script, aucune police ni feuille de style lue ailleurs ; les images sont celles du tutoriel « Premiers pas ». -->
+     Page autonome : aucune police ni feuille de style lue ailleurs, un seul script en fin de page (la mémoire « déjà vue ») ; les images sont celles du tutoriel « Premiers pas ». -->
 <style>
   :root {
     --bg: #0f1318; --panel: #171d25; --line: #2a3340; --text: #e8edf3; --soft: #9aa7b6;
@@ -91,6 +91,7 @@
     <a href="#donnees">Vos données</a>
     <a href="#appareils">Appareils</a>
     <a href="#commencer">Commencer</a>
+    <!--langues-->
   </nav>
 </header>
 
@@ -103,7 +104,7 @@
     <div class="cta">
       <a class="btn main" href="../tutorial/installation.fr.html">Installer</a>
       <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
-      <a class="btn" href="../../frame/">Essayer dans le navigateur</a>
+      <a class="btn" href="../../frame/" data-app>Essayer dans le navigateur</a>
     </div>
     <ul class="facts">
       <li>Aucun compte à ouvrir</li>
@@ -194,5 +195,13 @@
 </footer>
 
 </div>
+<script>
+// Qui ouvre l'appli depuis cette page a vu la présentation : la racine du site le mènera désormais droit à l'appli.
+// La mémoire reste dans ce navigateur (localStorage), rien n'est envoyé. Retour ici depuis la suite : l'adresse /site/.
+document.addEventListener('click', function (e) {
+  var a = e.target.closest ? e.target.closest('a[data-app]') : null;
+  if (a) { try { localStorage.setItem('asr.pilote.presentation', 'seen'); } catch (err) {} }
+});
+</script>
 </body>
 </html>

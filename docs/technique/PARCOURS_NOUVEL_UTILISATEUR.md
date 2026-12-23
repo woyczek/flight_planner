@@ -1,5 +1,7 @@
 # Parcours du nouvel utilisateur — état, cible, changements à faire
 
+*ASR — « Aviate, Source, Release », éditeur et propriétaire de la suite.*
+
 *Note de cadrage du 23 décembre 2026, branche `parcours-nouvel-utilisateur` (depuis `origin/v3`, 8e5d2fdbc6). Écrite en
 français pour être tranchée vite ; à traduire si elle reste (ligne dans `docs/debt.txt`). Aucun fichier de l’appli n’est
 modifié sur cette branche : elle porte cette note, le tutoriel « Premiers pas », la plaquette et leurs captures.*
@@ -135,15 +137,38 @@ en-têtes et les rôles ; le Relais tranche.
 
 - **Où.** `docs/site/` : la page d’accueil (`index.fr.html`), son texte (`plaquette.fr.md`), le constructeur
   (`build.py`). Les tutoriels restent dans `docs/tutorial/`, leur seule source ; le site les refait.
-- **Publié comment.** Sous `/site/` du site GitHub Pages de la suite, par une étape ajoutée à `pages.yml`. Pas par une
-  action de déploiement à part : un dépôt n’a qu’un site Pages et chaque déploiement le remplace en entier, l’appli
-  publiée disparaîtrait. `site.yml` (neuve) construit et contrôle sur toute branche, sans déployer.
-- **Quand.** Quand `docs/site/` arrive sur `v3` : `pages.yml` ne construit que `develop` et `v3`. Sur cette branche,
-  rien n’est publié. `pages.yml` est dit « identique sur develop et sur v3 » : l’étape est écrite pour ne rien faire
-  tant que `v3` n’a pas le dossier, la même copie va donc sur les deux.
-- **À trancher (D5).** La racine du site renvoie aujourd’hui à l’appli (SOG-0278, ta décision du 13/11, tenue par un cas statique). Pour un visiteur qui découvre, la
-  racine devrait être la présentation, avec « Essayer dans le navigateur » vers l’appli. Non fait : cela déplace ce
-  que voient ceux qui ont l’adresse de la racine en favori ; les adresses `/v3/frame/` ne bougent pas.
+- **Publié comment.** Sous `/site/` du site GitHub Pages de la suite, par une étape de `pages.yml` que le Relais écrit
+  (ton mot du 23/12 : c’est lui qui change ce fichier). Pas par une action de déploiement à part : un dépôt n’a qu’un
+  site Pages et chaque déploiement le remplace en entier. `site.yml` (neuve) construit et contrôle sur toute branche,
+  sans déployer. L’étape à écrire, après la construction de la V3 et après `--root-only` :
+  `python v3/docs/site/build.py _site/site --root _site`.
+- **La racine du site** (ton oui du 23/12, à deux conditions). Avec `--root`, la racine devient un aiguillage :
+  première visite → la présentation, dans la langue du navigateur ; dès que le visiteur a ouvert l’appli depuis la
+  présentation, son navigateur s’en souvient et la racine le mène droit à l’appli ; une adresse avec ancre ou requête
+  (`#fuel`, `?join=…`) va toujours à l’appli, adresse gardée (SOG-0278, les liens déjà donnés ne bougent pas) ;
+  `?presentation` ou `/site/` montrent la présentation même à qui l’a déjà vue. Vérifié sur sept cas, sur ce poste,
+  avec une appli factice.
+  - *Condition 1, « un cookie qui désactive la première présentation » :* tenue par `localStorage` (clé
+    `asr.pilote.presentation`) plutôt que par un cookie. Même durée de vie dans un navigateur, mais rien n’est envoyé
+    au serveur à chaque requête, et aucune question de bandeau de consentement. La mémoire se pose au clic sur
+    « Essayer dans le navigateur », pas à la simple vue : qui lit la page et revient le lendemain pour installer la
+    retrouve.
+  - *Condition 2, « y revenir depuis la suite » :* l’adresse existe (`/site/`), le lien dans l’appli **n’existe pas
+    encore** : un lien « Présentation » dans l’aide ou dans ⚙ Réglages › À propos, fichiers d’Aide et de Réglages. Tant
+    qu’il manque, `--root` ne doit pas être activé dans `pages.yml` : la condition ne serait pas tenue. Sous le
+    lanceur, la même page est à `/docs/site/index.fr.html`.
+  - *Ce que cela change pour ceux qui utilisent déjà l’appli :* à la racine sans ancre, ils voient la présentation
+    une fois, un clic les ramène à l’appli pour de bon. K231 lit le renvoi écrit par `build_pages.py --root-only` :
+    ce renvoi reste écrit, puis remplacé ; le cas est à récrire par son propriétaire pour lire la page finale.
+- **Langues.** Le tutoriel à l’écran (les trois cartes) est en quatre langues. « Premiers pas », la plaquette et le
+  site sont écrits en français, et en anglais (en cours le 23/12) ; allemand et espagnol : pas écrits, inscrits au
+  registre de dette. Le site s’aiguille sur la langue du navigateur parmi celles qui existent, l’anglais par défaut.
+- **ASR.** « ASR — Aviate, Source, Release » est posé sur le site, les README (racine, `docs/`, `docs/en|de|es/`),
+  `LICENSE.md`, le tutoriel et cette note. Non fait, et pourquoi : `LICENSES/*.txt` sont les textes des licences de
+  tiers, à ne pas modifier ; les manuels et l’aide de la suite sont générés depuis des chapitres d’autres sessions
+  (une ligne de signature dans `frame/help/build_help.py` et dans le gabarit `docs/tutorial/build_html.py` les signe
+  tous d’un coup : lot pour Aide) ; la ligne de droit d’auteur de `LICENSE.md` garde ton nom à côté d’ASR, parce
+  qu’un titulaire de droits est une personne ou une personne morale : à toi de dire si ASR en est une.
 - **Deux défauts des pages livrées**, contournés par le constructeur et laissés à leur propriétaire : B0, et les pages
   allemande et espagnole de « Mettre à jour » qui citent `installation.de.html` et `installation.es.html`, absentes.
 

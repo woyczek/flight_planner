@@ -1,16 +1,28 @@
 """Site de présentation de Pilote (éditeur : ASR), construit pour GitHub Pages sous /site/ du site de la suite.
 
-    python docs/site/build.py _site/site      # construit le site dans ce dossier, puis le contrôle
-    python docs/site/build.py --check         # construit dans un dossier temporaire, contrôle, ne garde rien
+    python docs/site/build.py _site/site                 # construit le site dans ce dossier, puis le contrôle
+    python docs/site/build.py _site/site --root _site    # écrit EN PLUS la page de la racine du site publié (voir plus bas)
+    python docs/site/build.py --check                    # construit dans un dossier temporaire, contrôle, ne garde rien
 
 Ce que le site contient, et d'où cela vient (une source par sujet, rien n'est recopié à la main) :
-  index.html             docs/site/index.fr.html (la plaquette ; son texte suit plaquette.fr.md du même dossier) ;
+  index.<langue>.html    docs/site/index.<langue>.html (la plaquette ; son texte suit plaquette.<langue>.md du même dossier) ;
+  index.html             une page d'aiguillage : elle ouvre la plaquette dans la langue du navigateur ; c'est l'adresse du
+                         retour depuis la suite (« Présentation » : /site/) : elle ne renvoie jamais à l'appli ;
   tutorial/*.html        les tutoriels de docs/tutorial/ (premiers_pas, installation, installation.mac-linux, update),
                          refaits ici depuis leur Markdown avec le gabarit de docs/tutorial/build_html.py ;
   tutorial/img/*         les images que ces pages citent, et elles seules.
-Dans le dépôt, index.fr.html cite ../tutorial/ (les tutoriels) et ../../frame/ (l'appli) : il s'ouvre tel quel depuis le
-lanceur. Dans le site publié, ces chemins deviennent tutorial/ et ../v3/frame/ (.github/workflows/pages.yml : la V3 est
+Dans le dépôt, index.<langue>.html cite ../tutorial/ (les tutoriels) et ../../frame/ (l'appli) : il s'ouvre tel quel depuis
+le lanceur. Dans le site publié, ces chemins deviennent tutorial/ et ../v3/frame/ (.github/workflows/pages.yml : la V3 est
 sous /v3/, ce site sous /site/).
+
+Racine du site publié (--root DOSSIER, le dossier qui contient site/ et v3/) : DOSSIER/index.html devient une page d'aiguillage.
+  · un visiteur qui arrive pour la première fois voit la plaquette, dans sa langue ;
+  · dès qu'il a ouvert l'appli depuis la plaquette, son navigateur s'en souvient (localStorage, clé `asr.pilote.presentation` :
+    rien n'est envoyé à aucun serveur) et la racine le mène droit à l'appli ;
+  · une adresse qui porte une ancre ou une requête (#fuel, ?join=…) va toujours à l'appli, adresse et ancre gardées
+    (SOG-0278 : les liens déjà donnés ne bougent pas) ;
+  · `?presentation` à la racine, ou l'adresse /site/, montrent la plaquette même à qui l'a déjà vue.
+Sans --root, la racine n'est pas touchée (elle reste le renvoi vers l'appli écrit par tools/build_pages.py --root-only).
 
 Contrôles, qui arrêtent la construction (code de sortie 1) : aucun caractère de contrôle dans une page (le gabarit en a
 écrit : voir `typo`), aucun pointeur Git LFS à la place d'une image, tout lien et toute image relatifs trouvent leur
@@ -26,14 +38,74 @@ DOCS = os.path.dirname(HERE)
 TUTORIAL = os.path.join(DOCS, 'tutorial')
 STEMS = ('premiers_pas', 'installation', 'installation.mac-linux', 'update')
 LANGS = ('fr', 'en', 'de', 'es')
+NAMES = {'fr': 'Français', 'en': 'English', 'de': 'Deutsch', 'es': 'Español'}
+KEY = 'asr.pilote.presentation'           # la mémoire « présentation déjà vue » du navigateur (index.<langue>.html l'écrit)
 APP = '../v3/frame/'                       # l'appli publiée, vue depuis /site/
 REPO = 'https://framagit.org/asr/flight_planner/-/blob/v3/docs/'   # un document du dépôt qui n'est pas dans le site
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilote, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
 PHONE_CSS = 'figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}'
 
+# La page d'aiguillage. @…@ : remplacés par `switch`. Écrite pour tout navigateur (pas de syntaxe récente) ; sans script, les liens.
+SWITCH = """<!DOCTYPE html>
+<html lang="@default@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilote — ASR</title>
+<meta name="author" content="ASR">
+<script>
+// Aiguillage (docs/site/build.py). Rien ne quitte le navigateur : la mémoire « présentation déjà vue » est dans localStorage.
+(function () {
+  var langs = @langs@, fallback = '@default@', site = '@site@', app = '@app@';
+  var q = location.search, h = location.hash, seen = false;
+  try { seen = localStorage.getItem('@key@') === 'seen'; } catch (e) {}
+  var ask = /[?&]presentation(=|&|$)/.test(q);
+  var deep = (h && h.length > 1) || (q && q.length > 1 && !ask);
+  if (app && !ask && (deep || seen)) { location.replace(app + q + h); return; }
+  var want = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''], lang = fallback;
+  for (var i = 0; i < want.length; i++) {
+    var c = String(want[i]).slice(0, 2).toLowerCase();
+    if (langs.indexOf(c) >= 0) { lang = c; break; }
+  }
+  location.replace(site + 'index.' + lang + '.html');
+})();
+</script>
+<style>body{margin:0;background:#0f1318;color:#e8edf3;font:17px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:34em;margin:18vh auto;padding:0 24px}a{color:#5aa2ff}small{color:#9aa7b6}</style>
+</head>
+<body>
+<main>
+<h1>Pilote</h1>
+<p><small>ASR — <span lang="en">Aviate, Source, Release</span></small></p>
+<p>@links@</p>
+</main>
+</body>
+</html>
+"""
+
 sys.path.insert(0, TUTORIAL)
 import build_html  # noqa: E402  (le gabarit des tutoriels, importé, jamais modifié d'ici)
+
+
+def site_langs():
+    """Les langues dans lesquelles la plaquette est écrite (docs/site/index.<langue>.html), dans l'ordre de LANGS."""
+    return [c for c in LANGS if os.path.exists(os.path.join(HERE, f'index.{c}.html'))]
+
+
+def switch(root):
+    """La page d'aiguillage : celle de /site/ (root faux : la langue seule, jamais l'appli) ou celle de la racine du site
+    publié (root vrai : l'appli pour qui a déjà vu la plaquette ou suit un lien profond, la plaquette sinon)."""
+    langs = site_langs()
+    site = 'site/' if root else ''
+    app = APP[3:] if root else ''
+    links = [f'<a href="{site}index.{c}.html" lang="{c}">{NAMES[c]}</a>' for c in langs]
+    if root:
+        links.append(f'<a href="{app}">Pilote (application)</a>')
+    page = SWITCH
+    for mark, value in (('default', 'en' if 'en' in langs else langs[0]), ('langs', repr(langs)), ('site', site), ('app', app),
+                        ('key', KEY), ('links', ' · '.join(links))):
+        page = page.replace(f'@{mark}@', value)
+    return page
 
 
 def typo(text):
@@ -41,6 +113,14 @@ def typo(text):
     la ponctuation (chaîne non brute) ; une fois les espaces posées ici, elle ne trouve plus rien à remplacer."""
     text = re.sub('[ \u00a0]([:;!?»])', '\u202f\\1', text)
     return re.sub('«[ \u00a0]', '«\u202f', text)
+
+
+def fallback(m):
+    """Le lien vers un tutoriel pas encore écrit dans cette langue : sa page anglaise."""
+    stem, lang = m.group(1), m.group(2)
+    if not os.path.exists(os.path.join(TUTORIAL, f'{stem}.{lang}.md')):
+        lang = 'en'
+    return f']({stem}.{lang}.md)'
 
 
 def tutorial(stem, lang, tmp):
@@ -51,18 +131,18 @@ def tutorial(stem, lang, tmp):
     md = open(src, encoding='utf-8').read()
     if lang == 'fr':
         md = typo(md)
-    # liens entre tutoriels : le gabarit ne connaît pas premiers_pas ; les autres documents du dépôt sont cités à leur adresse
+    # les autres documents du dépôt sont cités à leur adresse ; un tutoriel absent dans cette langue : sa page anglaise (les pages
+    # de et es de « update » citent installation.de/es) ; le gabarit ne connaît pas premiers_pas : son lien est réécrit ici
     md = re.sub(r'\]\(\.\./([A-Za-z0-9_./-]+\.md)\)', lambda m: f']({REPO}{m.group(1)})', md)
-    # un tutoriel pas encore écrit dans cette langue : sa page anglaise (les pages de et es de « update » citent installation.de/es)
-    md = re.sub(r'\]\(((?:%s))\.(fr|en|de|es)\.md\)' % '|'.join(re.escape(x) for x in STEMS),
-                lambda m: f']({m.group(1)}.{m.group(2) if os.path.exists(os.path.join(TUTORIAL, m.group(1) + "." + m.group(2) + ".md")) else "en"}.md)', md)
+    md = re.sub(r'\]\((%s)\.(fr|en|de|es)\.md\)' % '|'.join(re.escape(x) for x in STEMS), fallback, md)
     md = re.sub(r'\]\((premiers_pas)\.(fr|en|de|es)\.md\)', r'](\1.\2.html)', md)
     path = os.path.join(tmp, f'{stem}.{lang}.md')
     open(path, 'w', encoding='utf-8', newline='\n').write(md)
     build_html.LANG = lang  # le gabarit lit la langue dans cette variable de module (sa boucle principale la pose)
     page = build_html.page(path, lang, stem)
     page = page.replace('</style>', PHONE_CSS + '</style>', 1)
-    return page.replace('<main>\n', f'<main>\n<p class="site-back"><a href="../index.html">← {BACK[lang]}</a></p>\n', 1)
+    home = f'../index.{lang}.html' if lang in site_langs() else '../index.html'
+    return page.replace('<main>\n', f'<main>\n<p class="site-back"><a href="{home}">← {BACK[lang]}</a></p>\n', 1)
 
 
 def refs(page):
@@ -75,13 +155,19 @@ def refs(page):
     return out
 
 
-def build(out):
-    """Écrit le site dans `out` (créé au besoin ; les fichiers du site y sont remplacés) ; rend la liste des défauts trouvés."""
+def build(out, root=None):
+    """Écrit le site dans `out` (créé au besoin ; les fichiers du site y sont remplacés) et, si `root` est donné, la page
+    d'aiguillage de la racine du site publié dans `root`/index.html ; rend les pages, les images et la liste des défauts."""
     faults = []
     os.makedirs(os.path.join(out, 'tutorial', 'img'), exist_ok=True)
     pages = {}
-    index = open(os.path.join(HERE, 'index.fr.html'), encoding='utf-8').read()
-    pages['index.html'] = index.replace('../tutorial/', 'tutorial/').replace('../../frame/', APP)
+    langs = site_langs()
+    for lang in langs:
+        index = open(os.path.join(HERE, f'index.{lang}.html'), encoding='utf-8').read()
+        others = ''.join(f'<a href="index.{c}.html" lang="{c}" hreflang="{c}">{NAMES[c]}</a>' for c in langs if c != lang)
+        pages[f'index.{lang}.html'] = (index.replace('../tutorial/', 'tutorial/').replace('../../frame/', APP)
+                                       .replace('<!--langues-->', others))
+    pages['index.html'] = switch(False)
     with tempfile.TemporaryDirectory() as tmp:
         for stem in STEMS:
             for lang in LANGS:
@@ -96,7 +182,7 @@ def build(out):
             target = os.path.normpath(os.path.join(os.path.dirname(name), url)).replace('\\', '/')
             if target.startswith('tutorial/img/'):
                 images.add(target)
-            elif url == APP or target.rstrip('/') == os.path.normpath(APP).replace('\\', '/'):
+            elif url == APP:
                 continue  # l'appli : hors de ce dossier, publiée par le même déploiement
             elif target not in pages:
                 faults.append(f'{name} : « {url} » ne mène à aucune page du site')
@@ -112,10 +198,23 @@ def build(out):
                 faults.append(f'pointeur Git LFS à la place de l’image : docs/{target} (extraction sans lfs)')
                 continue
         shutil.copyfile(src, os.path.join(out, target))
+    if root:
+        if not os.path.isdir(os.path.join(root, 'v3', 'frame')):
+            faults.append('--root : pas de v3/frame/ dans ce dossier (l’appli se construit avant la page de la racine)')
+        with open(os.path.join(root, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(switch(True))
     return pages, images, faults
 
 
 def main(argv):
+    root = None
+    if '--root' in argv:
+        k = argv.index('--root')
+        if k + 1 >= len(argv):
+            print(__doc__)
+            return 2
+        root = os.path.abspath(argv[k + 1])
+        argv = argv[:k] + argv[k + 2:]
     if len(argv) != 1:
         print(__doc__)
         return 2
@@ -123,7 +222,11 @@ def main(argv):
         with tempfile.TemporaryDirectory() as out:
             pages, images, faults = build(out)
     else:
-        pages, images, faults = build(os.path.abspath(argv[0]))
+        out = os.path.abspath(argv[0])
+        if root and os.path.dirname(out) != root:
+            print('--root : le dossier donné doit être celui qui contient le site (par exemple _site pour _site/site)')
+            return 2
+        pages, images, faults = build(out, root)
     print(f'{len(pages)} page(s), {len(images)} image(s), {len(faults)} défaut(s)')
     for fault in faults:
         print('  ' + fault)

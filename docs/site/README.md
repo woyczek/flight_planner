@@ -4,8 +4,8 @@ The public pages that present the suite to a new user. French only for now (debt
 
 | File | Role |
 | --- | --- |
-| `index.fr.html` | The home page (the leaflet): self-contained, no script, no font or style sheet read elsewhere |
-| `plaquette.fr.md` | The text of the leaflet in Markdown: a sentence changed here is changed in `index.fr.html` too |
+| `index.<lang>.html` | The home page (the leaflet), one per written language: self-contained, no font or style sheet read elsewhere, one script (it remembers that the visitor opened the application) |
+| `plaquette.<lang>.md` | The text of the leaflet in Markdown: a sentence changed here is changed in `index.<lang>.html` too |
 | `build.py` | Builds the site and checks it (standard library, no network) |
 
 The tutorials are not copied here: `build.py` rebuilds them from `docs/tutorial/*.md` with the template of
@@ -14,6 +14,7 @@ The tutorials are not copied here: `build.py` rebuilds them from `docs/tutorial/
 ```sh
 python docs/site/build.py _site/site      # build, then check
 python docs/site/build.py --check         # build in a temporary folder, check, keep nothing
+python docs/site/build.py _site/site --root _site   # also write the root page of the published site
 ```
 
 Published under `/site/` of the GitHub Pages site of the suite by `.github/workflows/pages.yml` (one step of the single
@@ -21,5 +22,10 @@ deployment: a repository has one Pages site and each deployment replaces it whol
 `.github/workflows/site.yml` builds and checks the site on every push that touches its sources, on any branch, and
 uploads it as the artifact `site-presentation`; it deploys nothing.
 
-In the repository, `index.fr.html` links to `../tutorial/` and `../../frame/` so that it opens as is from the launcher
+Root of the published site (`--root`): a first visit shows the leaflet in the language of the browser; once the visitor
+has opened the application from it, the browser remembers (`localStorage`, key `asr.pilote.presentation`, nothing is
+sent anywhere) and the root goes straight to the application; an address with an anchor or a query always goes to the
+application; `?presentation`, or the address `/site/`, shows the leaflet again (the way back from the suite).
+
+In the repository, `index.<lang>.html` links to `../tutorial/` and `../../frame/` so that it opens as is from the launcher
 (`/docs/site/index.fr.html`); in the published site these become `tutorial/` and `../v3/frame/`.
