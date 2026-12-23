@@ -9,6 +9,11 @@ Rules covered
   * K2622 the slot follows the date of the flight (CURRENT for the cycle in force, AIRAC+1 only for the next one, nothing beyond), the holds (404 of the next cycle and 429: 24 h; a network failure: 10 minutes,
     three at most per cycle), and a memory file that is garbage is an empty memory.
   * K2623 the host is in the closed table of the launcher (net_hosts.BASE_SOURCES) and in no other.
+  * K2624 the verb `route/rad-take` judges the facts of a flight BEFORE any network, in order (not VFR, FL195 or more, an RAD State at departure or arrival, a date in the cycle in force or the next, then the index: a held,
+    verified book = zero request): a table of facts gives the expected code, the stand-in records ZERO request for held, VFR, FL190, out of the area, out of the cycles; the arguments are closed.
+  * K2625 what the verb answers after the asked archive: read, unchanged, refused (with the HTTP status), failed (network, reader absent, reader refusing, reader raising), only closed codes, no text or path of an exception,
+    the bytes received kept whatever the reading says, a second flight asks nothing.
+  * K2626 `route/rad-state` is a read (PARALLEL): no request, nothing written, the cycle in force, the books held, the memory of the take; `running` while the take holds the place.
 """
 import datetime
 import email.message
@@ -20,6 +25,10 @@ import urllib.error
 from pathlib import Path
 
 from lib import ROOT, case
+
+import importlib.util
+import threading
+import time
 
 CYCLE, NEXT_CYCLE = '2026-11-26', '2026-12-24'      # the AIRAC cycle in force on TODAY and the next one
 TODAY = '2026-12-01'
@@ -93,6 +102,9 @@ class StandIn:
             return self.Resp(url, out[1], out[2], final=url + '?elsewhere')
         if kind == 'big':
             return self.Resp(url, b'x', 'application/zip', length=10 ** 9)
+        if kind == 'gate':      # the transfer is held (out[1]: an Event) until the case lets it go
+            out[1].wait(15)
+            return self.Resp(url, out[2], out[3])
         return self.Resp(url, out[1], out[2], out[3] if len(out) > 3 else None)
 
     def count(self):
@@ -281,3 +293,217 @@ def k2623(c):
     c.ok(all(N.allowed(N.BASE_FETCH, u) and N.host_of(u) == host and u.startswith(f'https://{host}/RAD/assets/AIRAC-RAD_DATA/') for u in AF.RAD_URLS), '', 'both addresses are accepted by `allowed`, on that host, under the path of the decision')
     c.eq(sorted({k for k, v in N.BASE_SOURCES.items() if host in v}), ['rad'], 'no source of base/fetch names the host (the take of the RAD is not a « Mettre à jour » source)', what='sources')
     c.ok('rad' not in BS.SOURCES, '', 'the key `rad` is not the id of a source of base/fetch')
+
+
+# ---------------------------------------------------------------------------------------------------------------------- the verbs, played through the real Jobs
+def _cycles():
+    """The cycle in force TODAY and its neighbours, as dates: the cases never depend on the day they run."""
+    import aero_cycles
+    cur = aero_cycles.airac_start()
+    d = datetime.date.fromisoformat(cur)
+    return {'cur': cur, 'next': (d + datetime.timedelta(days=28)).isoformat(), 'beyond': (d + datetime.timedelta(days=56)).isoformat(), 'past': (d - datetime.timedelta(days=1)).isoformat()}
+
+
+def _module(reader=None):
+    """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired)."""
+    _tools()
+    spec = importlib.util.spec_from_file_location('regen_rad_case', ROOT / 'tools' / 'regen' / 'rad.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.reader = reader
+    return mod
+
+
+def _jobs(data, mod, extra=None, **kw):
+    import regen_jobs as J
+    return J.Jobs({**mod.VERBS, **(extra or {})}, ctx={'data': str(data)}, min_gap={}, auto_resume=False, **kw)
+
+
+def _book(data, *cycles):
+    """The index of the books held (the file that the manual import writes): `route/index.json`."""
+    (Path(data) / 'route').mkdir(parents=True, exist_ok=True)
+    (Path(data) / 'route' / 'index.json').write_text(json.dumps({'rad': list(cycles), 'fra': [], 'at': '2026-12-01T00:00:00Z'}), encoding='utf-8')
+
+
+def _play(jobs, args, auto=False, verb='rad-take'):
+    """Posts the verb; the result of the job (waited for), or the answer of the POST when no job was created."""
+    r = jobs.start('route', verb, args, author='TST', page_auto=auto)
+    if not r.get('job'):
+        return r
+    j = next(x for x in (jobs.cur, jobs.side, jobs.reads.get(r['job'])) if x is not None and x.id == r['job'])
+    j.thread.join(15)
+    return j.data['result']
+
+
+def _flight(**kw):
+    return {'dep': 'LFPG', 'arr': 'EDDM', 'fl': 200, 'rules': 'I', 'date': _cycles()['cur'], **kw}
+
+
+def _closed(res, mod):
+    """A result holds codes only: the keys, the state and the reason are of the closed lists, the status an integer of an HTTP code."""
+    return (set(res) <= {'ok', 'state', 'reason', 'status', 'slot', 'cycle'} and res.get('state') in mod.STATES and res.get('reason') in (None, *mod.REASONS)
+            and (res.get('status') is None or (res.get('reason') == 'http' and type(res['status']) is int and 100 <= res['status'] <= 599)))
+
+
+@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the index (a held, verified book in force: ZERO request); '
+      'a table of facts gives the expected code and the stand-in opener records zero request for held, VFR, FL190, out of the area and out of the cycles; the arguments are closed (types and bounds)',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026) and D2 of the ergonomist: « jugé par le lanceur avant tout réseau » ; « le calendrier d\'abord : un classeur tenu, vérifié et en vigueur = zéro requête » ; le lanceur ne rend que des codes')
+def k2624(c):
+    AF = _tools()
+    cy = _cycles()
+    mod = _module(reader=lambda data, slot: {'ok': True})
+    rows = [      # (what, flight, books held, expected (state, reason, status), requests)
+        ('held', _flight(), [cy['cur']], ('held', None, None), 0),
+        ('VFR', _flight(rules='V'), [], ('not-needed', None, None), 0),
+        ('FL190', _flight(fl=190), [], ('not-needed', None, None), 0),
+        ('FL0', _flight(fl=0), [], ('not-needed', None, None), 0),
+        ('out of the area', _flight(dep='KJFK', arr='CYYZ'), [], ('not-needed', None, None), 0),
+        ('beyond the cycles', _flight(date=cy['beyond']), [], ('out-of-range', None, None), 0),
+        ('before the cycle', _flight(date=cy['past']), [], ('out-of-range', None, None), 0),
+        ('held but not a cycle start', _flight(), [(datetime.date.fromisoformat(cy['cur']) + datetime.timedelta(days=1)).isoformat()], ('read', None, None), 1),
+        ('held, another cycle', _flight(), [cy['next']], ('read', None, None), 1),
+        ('FL195', _flight(fl=195), [], ('read', None, None), 1),
+        ('arrival only in the area', _flight(dep='KJFK', arr='EGLL', fl=300), [], ('read', None, None), 1),
+        ('departure only in the area', _flight(dep='LFPG', arr='KJFK', fl=300), [], ('read', None, None), 1),
+        ('next cycle', _flight(date=cy['next']), [], ('read', None, None), 1),
+        ('next cycle held', _flight(date=cy['next']), [cy['next']], ('held', None, None), 0),
+    ]
+    seen, want, closed = {}, {}, []
+    with StandIn(AF) as net:
+        for what, flight, books, expect, requests in rows:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                if books:
+                    _book(td, *books)
+                net.script = {u: [('ok', ZIP, 'application/zip')] for u in AF.RAD_URLS}
+                res = _play(_jobs(td, mod), flight, auto=True)
+                seen[what] = ((res.get('state'), res.get('reason'), res.get('status')), net.count())
+                want[what] = (expect, requests)
+                closed.append((what, _closed(res, mod)))
+    c.eq(seen, want, 'the code of each row of the table of facts, and the number of requests it made (zero before the archive is needed)', what='facts')
+    c.eq([w for w, ok in closed if not ok], [], 'every answer holds closed codes only', what='closed')
+    bad = [{**_flight(), k: v} for k, v in (('dep', 'lfpg'), ('arr', 'LFPGX'), ('dep', ''), ('arr', 7), ('fl', 601), ('fl', -1), ('fl', True), ('fl', 200.0), ('fl', '200'), ('rules', 'X'), ('rules', 'i'), ('date', '2026-13-01'), ('date', '26-12-01'), ('date', 5))]
+    bad += [{**_flight(), 'extra': 1}, {k: v for k, v in _flight().items() if k != 'rules'}, {}, [], None]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        jobs = _jobs(td, mod)
+        refused = [jobs.start('route', 'rad-take', b, page_auto=True).get('status') for b in bad]
+        with StandIn(AF) as net:
+            c.eq((refused, net.count()), ([400] * len(bad), 0), 'a closed form: a bad type, a bad bound, a missing or an extra key is refused 400 and asks nothing', what='closed arguments')
+    prefixes = mod.zone_prefixes()
+    src = (ROOT / 'tools' / 'regen' / 'rad.py').read_text(encoding='utf-8')
+    c.ok(prefixes and {'LF', 'ED', 'EG'} <= prefixes and 'ZONE_PREFIXES = {' not in src, '', 'the States of the RAD are the prefixes that the engine holds (rad_flight.ZONE_PREFIXES), read there, never copied into the verb')
+
+
+def _kept(data, slot='current'):
+    f = Path(data) / 'local' / 'rad' / f'{slot}.zip'
+    return f.read_bytes() if f.is_file() else None
+
+
+@case('K2625', 'RAD, what route/rad-take answers once the archive is asked: read (the injected reader said yes; the book then lands and the next flight is `held`, zero request), unchanged, refused with the HTTP status (a 403 then a new flight: zero request), failed (network; no reader wired: `reader`; a reader that refuses: its code; '
+      'a reader that raises: `child`); the bytes received are KEPT whatever the reading says; only closed codes, never the text of an exception or a path; the next cycle asks only AIRAC+1',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026): « les octets reçus sont gardés même si la lecture échoue » ; le verbe appelle le lecteur par un point d\'injection et, faute de lecteur, répond un code fermé ; règle alpha 7 : jamais un texte d\'exception ni un chemin à la page')
+def k2625(c):
+    AF = _tools()
+    cy = _cycles()
+    seen, closed = {}, []
+    calls = []
+
+    def lands(data, slot):      # a reader that makes the book land: the index of the books held
+        calls.append(slot)
+        _book(data, cy['cur'] if slot == 'current' else cy['next'])
+        return {'ok': True}
+
+    def secret(data, slot):
+        raise RuntimeError(f'C:\\Users\\secret\\{data}')
+    with StandIn(AF) as net:
+        def run(what, reader, script, flights=None, extra=None):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                mod = _module(reader=reader)
+                jobs = _jobs(td, mod)
+                net.script = {AF.RAD_URLS[0]: list(script), AF.RAD_URLS[1]: list(extra or [])}
+                out = []
+                for f in flights or [_flight(), _flight()]:
+                    res = _play(jobs, f, auto=True)
+                    closed.append((what, _closed(res, mod), 'secret' in json.dumps(res) or td in json.dumps(res) or 'Traceback' in json.dumps(res)))
+                    out.append(((res.get('state'), res.get('reason'), res.get('status'), res.get('slot')), net.count()))
+                logs = ' '.join(jobs.cur.data['log']) if jobs.cur else ''
+                seen[what] = (out, _kept(td), 'secret' in logs or td in logs)
+        run('read', lands, [('ok', ZIP, 'application/zip')])
+        run('no reader', None, [('ok', ZIP, 'application/zip')])
+        run('reader refuses', lambda d, s: {'ok': False, 'reason': 'archive'}, [('ok', ZIP, 'application/zip')])
+        run('reader unknown code', lambda d, s: {'ok': False, 'reason': 'whatever it says'}, [('ok', ZIP, 'application/zip')])
+        run('reader raises', secret, [('ok', ZIP, 'application/zip')])
+        run('reader says no book', lambda d, s: {'ok': False, 'reason': 'no-book'}, [('ok', ZIP, 'application/zip')])
+        run('403', lands, [('http', 403)], [_flight(), _flight(fl=250), _flight(dep='LFPG', arr='EGLL')])
+        run('network', lands, [('net',)])
+        run('page', lands, [('ok', b'<html>checking</html>', 'application/zip')])
+        run('next cycle', lands, [], [_flight(date=cy['next']), _flight(date=cy['next'])], [('ok', ZIP2, 'application/zip')])
+    want = {
+        'read': ([(('read', None, None, 'current'), 1), (('held', None, None, None), 0)], ZIP, False),
+        'no reader': ([(('failed', 'reader', None, 'current'), 1), (('failed', 'reader', None, 'current'), 0)], ZIP, False),
+        'reader refuses': ([(('failed', 'archive', None, 'current'), 1), (('failed', 'archive', None, 'current'), 0)], ZIP, False),
+        'reader unknown code': ([(('failed', 'reader', None, 'current'), 1), (('failed', 'reader', None, 'current'), 0)], ZIP, False),
+        'reader raises': ([(('failed', 'child', None, 'current'), 1), (('failed', 'child', None, 'current'), 0)], ZIP, False),
+        'reader says no book': ([(('failed', 'no-book', None, 'current'), 1), (('failed', 'no-book', None, 'current'), 0)], ZIP, False),
+        '403': ([(('refused', 'http', 403, 'current'), 1), (('refused', 'http', 403, 'current'), 0), (('refused', 'http', 403, 'current'), 0)], None, False),
+        'network': ([(('failed', 'network', None, 'current'), 1), (('failed', 'network', None, 'current'), 0)], None, False),
+        'page': ([(('refused', 'format', None, 'current'), 1), (('refused', 'format', None, 'current'), 0)], None, False),
+        'next cycle': ([(('read', None, None, 'next'), 1), (('held', None, None, None), 0)], None, False),
+    }
+    c.eq(seen, want, 'each outcome says its closed code; the next flight asks nothing; the archive stays on the disk when the reading fails; the log of the job holds no text of the exception', what='outcomes')
+    c.eq([(w, a, b) for w, a, b in closed if not a or b], [], 'every answer is closed codes only: no text, no path, no exception', what='closed')
+    c.eq(calls, ['current', 'next'], 'the reader is called once per archive taken, with the slot of that archive (and never for a refusal, a failure of the network or a page that is not an archive)', what='reader calls')
+
+
+@case('K2626', 'RAD, route/rad-state is a READ (PARALLEL and READ_ONLY, the client of the launcher says so too; route/rad-take is neither): no request, no child, NOTHING written (the tree is the same before and after); it says the cycle in force, the books held (verified cycles only), '
+      'the archives present, what the memory of the take says per slot, and `running` while route/rad-take holds the place',
+      'K', static=True, tags=('launcher',),
+      rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (1): « rad-state : lecture (PARALLEL), sans réseau ni enfant » ; une lecture n\'écrit RIEN, pas même un cache (K1461, K1462)')
+def k2626(c):
+    import re
+    AF = _tools()
+    import regen_jobs as J
+    cy = _cycles()
+    mod = _module(reader=lambda d, s: {'ok': True})
+    key, take = ('route', 'rad-state'), ('route', 'rad-take')
+    src = (ROOT / 'frame' / 'lib' / 'launcher.js').read_text(encoding='utf-8')
+    client = set(re.findall(r"'([a-z0-9_-]+/[a-z0-9_-]+)'", re.search(r'const LAUNCHER_READ_ONLY = \[(.*?)\];', src, re.S).group(1)))
+    c.eq((key in J.PARALLEL, key in J.READ_ONLY, 'route/rad-state' in client, take in J.PARALLEL, take in J.READ_ONLY, 'route/rad-take' in client), (True, True, True, False, False, False),
+         'rad-state is a parallel read that the client skips the send for; rad-take is a job that writes: in none of the three tables', what='lanes')
+
+    def tree(root):
+        return {p.relative_to(root).as_posix(): ('d',) if p.is_dir() else ('f', p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(Path(root).rglob('*'))}
+    seen = {}
+    with StandIn(AF) as net:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            jobs = _jobs(td, mod)
+            first = _play(jobs, {}, verb='rad-state')
+            seen['empty'] = (first, net.count())
+            net.script = {AF.RAD_URLS[0]: [('http', 403)]}
+            _play(jobs, _flight(), auto=True)
+            net.count()
+            _book(td, cy['cur'], '1999-01-01', 'not a date')      # only a cycle start counts as a verified book
+            before = tree(td)
+            second = _play(jobs, {}, verb='rad-state')
+            seen['after a 403'] = (second, net.count(), tree(td) == before)
+            seen['bad args'] = jobs.start(*key, {'date': cy['cur']}).get('status')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # while the take holds the place
+            gate = threading.Event()
+            net.script = {AF.RAD_URLS[0]: [('gate', gate, ZIP, 'application/zip')]}
+            jobs = _jobs(td, mod)
+            r = jobs.start('route', 'rad-take', _flight(), page_auto=True)
+            t0 = time.time()
+            while not net.asked and time.time() - t0 < 10:
+                time.sleep(0.01)
+            seen['running'] = _play(jobs, {}, verb='rad-state')['state']
+            gate.set()
+            jobs.cur.thread.join(15)
+            seen['after'] = _play(jobs, {}, verb='rad-state')['state']
+    base = {'ok': True, 'cycle': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    want = {
+        'empty': (base, 0),
+        'after a 403': ({**base, 'held': [cy['cur']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
+        'bad args': 400, 'running': 'running', 'after': 'unchanged',
+    }
+    c.eq(seen, want, 'rad-state: nothing known at first, then the 403 of the memory and the verified book, no request, the tree untouched; `running` during the take, then the archive is held (the memory says it answered)', what='state')

@@ -1130,6 +1130,13 @@
     }
    ]
   },
+  "tools/regen/rad.py": {
+   "when": "serve",
+   "reads": [
+    "route"
+   ],
+   "writes": []
+  },
   "tools/fra_routes.py": {
    "when": "build",
    "reads": [
