@@ -38,10 +38,12 @@
    *  sous 100 à 599 ; un `refused` porte toujours `http`. */
   const cleaned = res => {
     const s = res && typeof res === 'object' ? res : {};
-    const state = STATES.includes(s.state) ? s.state : 'failed';
+    const state = s.state === 'off' ? 'not-needed' : STATES.includes(s.state) ? s.state :
+      'failed'; // `off` : l'interrupteur de la prise automatique du lanceur est éteint (avant tout réseau) : « rien à faire », jamais un échec
     const out = {
       state
     };
+    if (s.state === 'off') return out; // rien d'autre ne sort avec `off`: ni cause, ni code
     let reason = REASONS.includes(s.reason) ? s.reason : undefined;
     if (state === 'refused') reason = 'http';
     if (['refused', 'failed'].includes(state) && reason) out.reason = reason;

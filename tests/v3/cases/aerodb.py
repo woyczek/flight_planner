@@ -39673,3 +39673,37 @@ def k2646(c):
     c.eq(o['same'], ['read', 'read', 1], 'two calls for the same facts send ONE job and both get its answer', what='same facts')
     c.eq((o['state'], o['stateSent']), ({'state': 'running'}, [['regen/job', {'set': 'route', 'verb': 'rad-state', 'args': {}}]]), 'radState reads the read-only verb route/rad-state', what='state')
     c.eq((o['stateNone'], o['stateThrows']), ({'state': 'not-needed'}, {'state': 'failed', 'reason': 'child'}), 'radState without a launcher: not-needed; an exception: failed child', what='state edges')
+
+
+@case('K2826', "The off switch of the automatic RAD take reads as « nothing to do » (BUGS, Features and the ergonomist, 23 Dec 2026): the launcher answers the closed word `off` (`{ ok: true, state: 'off', reason: null, status: null }`) to every `auto` take while its constant is false, before any network; `radEnsure` and `radState` bring it back to `not-needed` in ONE place, never to `failed` (the screen shows nothing new: the ordinary « sans RAD » line)",
+      'K', tags=('aerodb',), static=True,
+      rule="Features through the relay, 23 Dec 2026: « Éteint, l'écran ne doit RIEN montrer de neuf … ramener `off` à `not-needed` à ce seul endroit, dans ensure et dans state »")
+def k2826(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'rad_take.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {};\n" + src + """
+(async () => {
+  const R = window.AeroDBRadTake, out = {};
+  const mk = answer => ({ info: () => ({}), job: async () => answer });
+  const facts = { dep: 'LFXC', arr: 'LFXD', fl: 350, rules: 'I', date: '2026-12-24' };
+  const off = { state: 'done', result: { ok: true, state: 'off', reason: null, status: null } };
+  out.ensure = await R.ensure(mk(off), facts);
+  out.state = await R.state(mk(off));
+  out.withCause = await R.ensure(mk({ state: 'done', result: { state: 'off', reason: 'http', status: 403 } }), facts);
+  out.upper = await R.ensure(mk({ state: 'done', result: { state: 'OFF' } }), facts);
+  out.listed = R.STATES.includes('off');
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq((o['ensure'], o['state']), ({'state': 'not-needed'}, {'state': 'not-needed'}), 'off is not-needed for the take and for the state: nothing new on the screen', what='off')
+    c.eq(o['withCause'], {'state': 'not-needed'}, 'a cause or a status written with `off` never gets out', what='no cause')
+    c.eq((o['upper'], o['listed']), ({'state': 'failed'}, False), 'only the exact word `off` is understood; it is not a state of the closed list (the screen never sees it)', what='exact')
