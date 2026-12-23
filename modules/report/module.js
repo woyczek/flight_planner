@@ -105,6 +105,11 @@ const TX = {
     'Report {id} saved: it will leave at the next synchronisation.',
     'Bericht {id} gespeichert: er geht bei der nächsten Synchronisation hinaus.',
     'Informe {id} guardado: saldrá en la próxima sincronización.'),
+  // SOG-0606 : la TÊTE d'une écriture refusée (la cause est écrite par le cadre : ctx.writeFailText, « {tête} : {cause} » ; le texte brut du navigateur n'est jamais dit)
+  saveFailed: L('CR non enregistré', 'Report not saved', 'Bericht nicht gespeichert', 'Informe no guardado'),
+  afterSaveFailed: L('CR enregistré, mais le vol en cours n\'a pas été clos', 'Report saved, but the current flight was not closed',
+    'Bericht gespeichert, aber der aktuelle Flug wurde nicht abgeschlossen', 'Informe guardado, pero el vuelo actual no se cerró'),
+  draftFailed: L('Brouillon non gardé', 'Draft not kept', 'Entwurf nicht gespeichert', 'Borrador no guardado'),
   newReport: L('Nouveau CR', 'New report', 'Neuer Bericht', 'Nuevo informe'),
   // SOG-0827 : le mot de la suite pour l'impression (shared/mission_core) ; l'impression du navigateur propose aussi le PDF
   print: L('PDF / Imprimer', 'PDF / Print', 'PDF / Drucken', 'PDF / Imprimir'),
@@ -426,7 +431,7 @@ function freshMission(fam = 'HEMS') {
 function saveDraft() {
   clearTimeout(S.draftTimer);
   const s = S;
-  s.draftTimer = setTimeout(() => s.ctx.data.put(DRAFT, {
+  s.draftTimer = setTimeout(() => Promise.resolve(s.ctx.data.put(DRAFT, {
     at: new Date().toISOString(),
     path: s.path,
     mission: s.m,
@@ -434,6 +439,11 @@ function saveDraft() {
     missionSeen: !!s.missionSeen
   }, {
     policy: 'cache'
+  })).catch(e => {
+    // SOG-0606 : un brouillon refusé (stockage plein) se dit, une fois par ouverture ; jamais une promesse rejetée sans suite
+    if (S !== s || s.draftWarned) return;
+    s.draftWarned = true;
+    s.ctx.notify(s.ctx.writeFailText?.(e, tt(TX.draftFailed), DRAFT) || tt(TX.draftFailed), 'err');
   }), 600);
 }
 /** Enregistre le CR : numéro attribué au premier enregistrement (V2 : crId, toutes familles), statistiques, auteur,
@@ -467,17 +477,24 @@ async function save() {
       airlineName: a?.name || '',
       airlineKind: a?.kind || ''
     }));
-  await S.ctx.data.put(path, {
-    ...prev,
-    ...structuredClone(m),
-    ...(airline ? {
-      airline,
-      ...snap
-    } : {}),
-    schema: SCHEMA,
-    updated_at: new Date().toISOString(),
-    by: tri || prev.by || ''
-  });
+  try {
+    await S.ctx.data.put(path, {
+      ...prev,
+      ...structuredClone(m),
+      ...(airline ? {
+        airline,
+        ...snap
+      } : {}),
+      schema: SCHEMA,
+      updated_at: new Date().toISOString(),
+      by: tri || prev.by || ''
+    });
+  } catch (e) {
+    // SOG-0606 : écriture refusée (stockage plein…) : une note, la cause dite par le cadre ; le formulaire reste tel quel, le même geste refera l'essai
+    if (!S) return;
+    return S.ctx.notify(S.ctx.writeFailText?.(e, tt(TX.saveFailed), path) || tt(TX.saveFailed), 'err');
+  }
+  if (!S) return;
   S.path = path;
   S.saved = savedOf({
     ...prev,
@@ -487,7 +504,7 @@ async function save() {
   airlineLine();
   clearTimeout(S.draftTimer); // un brouillon en attente (frappe de moins de 600 ms) ne revient pas après l'enregistrement
   await S.ctx.data.remove(DRAFT).catch(() => {});
-  if (S.usedStarted) { // vol démarré rapporté : la carte « Vol en cours » ne le repropose plus
+  if (S.usedStarted) try { // vol démarré rapporté : la carte « Vol en cours » ne le repropose plus
     const kept = (await S.ctx.data.get(STARTED).catch(() => null))?.done || [];
     await S.ctx.data.put(STARTED, {
       done: [...new Set([...kept, S.usedStarted])].slice(-20)
@@ -508,13 +525,17 @@ async function save() {
       by: 'report'
     }));
     S.usedStarted = '';
+  } catch (e) { // le CR est écrit : une écriture refusée après lui se dit à part (SOG-0606), le geste ne repart pas à zéro
+    if (!S) return;
+    S.ctx.notify(S.ctx.writeFailText?.(e, tt(TX.afterSaveFailed), STARTED) || tt(TX.afterSaveFailed), 'err');
   }
   S.flightCo = null; // SOG-0041 : enregistré, le CR porte sa compagnie (savedOf) ; un compte rendu suivant repart de la courante
-  await S.ctx.data.put(PREFS, {
+  await Promise.resolve(S.ctx.data.put(PREFS, {
     family: m.family
   }, {
     policy: 'cache'
-  });
+  })).catch(() => {}); // la famille proposée au prochain CR : sans elle rien n'est perdu
+  if (!S) return;
   S.tzOrigin = {}; // ancien CR : réécrit en UTC et marqué, les heures saisies n'ont plus à être rappelées
   S.ctx.notify(tt(TX.saved, {
     id: m.metadata.missionId
