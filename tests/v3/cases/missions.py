@@ -20060,3 +20060,111 @@ def n343(c):
     c.eq(c.js(f"document.querySelector('{M} [data-reglist] [data-rowid=\"X-003B\"] [data-rstatus]')?.dataset.rstatus"), 'reported',
          'the same pill in the Registry', what='registry')
     c.check_errors()
+
+
+# ---- Couloir B (23/12) : « Ajouter des missions » lit le Markdown d'une mission, remet en forme les risques écrits à la main, dit ce qui manque de l'opération
+_MDB_MD = ('# Mission X-961A — Fret inventé\n\n## Introduction\n\nType : TESTCO\nSous-type : Fret\nAéronef : EC25 — AZUR31\n'
+           'Départ : Base Test (XTST) — 45.1, 1.2\n\n## Summary\n\nUn fret inventé à livrer.\n\n## Objectif principal\n\nLivrer le fret.\n\n'
+           '## Points tournants\n\n| ID | Nom | Latitude | Longitude | Rôle |\n|----|-----|----------|-----------|------|\n'
+           '| TP1 | Pont | 45.0 | 1.3 | entrée |\n\n## Risques à prendre en compte\n\n- **Givrage** — conséquence : perte de portance — mesure : dégivrage\n')
+
+
+def _mdb_paste(c, text, width=1280, files=None):
+    """Opens « Ajouter des missions » on the invented registry, pastes (and/or chooses files), reads: what the screen says it read."""
+    c.page.set_viewport_size({'width': width, 'height': c.height})
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_CLEAR_ADD)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _ADD_REGISTRY], ['missions/X_CO/X-101A/missionX-101A.yaml', mission_doc('X-101A')]])
+    c.open('missions', wait=False, app='company')
+    c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-101A\"]')", timeout=15000, what='the list of missions')
+    c.tap(f'{M} [data-do="add"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=add] textarea[data-k=addtext]')", what='the add screen')
+    if files:
+        c.page.set_input_files(f'{M} [data-pane=add] input[type=file]', files=files)
+    if text:
+        c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', text)
+    c.tap(f'{M} [data-do="addread"]')
+    c.until(f"!!document.querySelector('{M} [data-found]')", what='what was read')
+    return c.js(f"""(() => ({{ items: [...document.querySelectorAll('{M} [data-addlist] [data-add]')].map(e => e.dataset.add),
+      refused: [...document.querySelectorAll('{M} [data-refused] li')].map(e => [e.dataset.reason, e.textContent]),
+      missing: document.querySelector('{M} [data-missing]')?.textContent || '' }}))()""")
+
+
+@case('N344', 'Missions › « Ajouter des missions » reads the Markdown of a mission (summary<ID>.md, the current format) alone: pasted or chosen as a file, it is one mission '
+      'ready to add, written as a YAML at its own place with its turning point, its risk and its summary; an old-format Markdown (« TYPE: », « TURNING POINTS: ») too',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the V2 knew it (mission_store.js parseMarkdown, modernMdMetadata, extractMdMetadata; mission_editor.html importMissionFiles): the pilot of the CPCO drops the summaryNN.md '
+      'the generator wrote; modules/missions/mdread.js; an invented mission, XTST')
+def n344(c):
+    a = _mdb_paste(c, _MDB_MD)
+    c.eq([a['items'], a['refused']], [['X-961A'], []], 'the Markdown pasted alone: one mission read', what='pasted')
+    c.tap(f'{M} [data-do="addwrite"]')
+    c.until(f"!document.querySelector('{M} [data-pane=add]')", what='back to the list')
+    t = c.js(_TEXT_OF, 'missions/X_TESTCO/X-961A/missionX-961A.yaml') or ''
+    c.ok('id: X-961A' in t and 'type: TESTCO' in t and 'Pont' in t and 'Givrage' in t and 'Un fret inventé' in t, t[:300],
+         'written as a YAML at its own place: id, family, turning point, risk, summary')
+    legacy = '# Mission X-962A\n\nTYPE: TESTCO\nSÉRIE: Recherche\n\nTURNING POINTS:\n- TP1 | Pont | 45.0 | 1,3 | entrée\n\nNOTES:\n- Une consigne\n'
+    b = _mdb_paste(c, '', files=[{'name': 'summaryX-962A.md', 'mimeType': 'text/markdown', 'buffer': legacy.encode('utf-8')}])
+    c.eq([b['items'], b['refused']], [['X-962A'], []], 'the old format, chosen as a .md file: one mission read', what='legacy')
+    c.js(_CLEAR_ADD)
+    c.check_errors()
+
+
+@case('N345', 'Missions › the Markdown of a mission and its YAML, pasted together (the YAML in a block, the Markdown around it) or chosen as two files, are ONE mission: '
+      'the YAML wins where both speak, the Markdown adds its turning point; nothing is said to be « around the blocks, not read »',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the V2 « Markdown exporté (textes + YAML intégré) » and « YAML + Markdown d\'une mission » (fromTexts); modules/missions/mdread.js mergeDoc, paste.js rest; invented mission')
+def n345(c):
+    fence = '`' * 3
+    yaml = 'mission: { id: X-961A, type: TESTCO }\ntitle: Titre du YAML\n'
+    a = _mdb_paste(c, _MDB_MD + f'\n{fence}yaml\n{yaml}{fence}\n')
+    c.eq([a['items'], a['refused']], [['X-961A'], []], 'a Markdown with its YAML block: one mission', what='embedded')
+    c.ok(not c.js(f"!!document.querySelector('{M} [data-outside]')"), '', 'the text around the block is read, not said ignored')
+    c.tap(f'{M} [data-do="addwrite"]')
+    c.until(f"!document.querySelector('{M} [data-pane=add]')", what='back to the list')
+    t = c.js(_TEXT_OF, 'missions/X_TESTCO/X-961A/missionX-961A.yaml') or ''
+    c.ok('Titre du YAML' in t and 'Pont' in t and 'Fret inventé' not in t, t[:300], 'the YAML title wins over the Markdown title; the Markdown turning point is added')
+    b = _mdb_paste(c, '', files=[{'name': 'mission.yaml', 'mimeType': 'text/yaml', 'buffer': yaml.encode('utf-8')},
+                                 {'name': 'summary.md', 'mimeType': 'text/markdown', 'buffer': _MDB_MD.encode('utf-8')}])
+    c.eq([b['items'], b['refused']], [['X-961A'], []], 'two files of one mission: one mission, not two', what='two files')
+    # the same mission as the stored one, or a new version: the screen says which, and the keys that differ
+    stored = mission_doc('X-101A')
+    _mdb_paste(c, stored)
+    c.eq(c.js(f"document.querySelector('{M} [data-add=\"X-101A\"] [data-diff]')?.dataset.diff"), 'same', 'the mission as stored: said identical', what='same')
+    _mdb_paste(c, stored.replace('title:', 'title: Autre ', 1) if 'title:' in stored else stored + '\ntitle: Autre\n')
+    c.eq(c.js(f"document.querySelector('{M} [data-add=\"X-101A\"] [data-diff]')?.dataset.diff"), 'new', 'a changed mission: said a new version', what='new')
+    c.ok('title' in c.js(f"document.querySelector('{M} [data-add=\"X-101A\"] [data-diff]')?.textContent || ''"), '', 'the differing key is named')
+    c.js(_CLEAR_ADD)
+    c.check_errors()
+
+
+@case('N346', 'Missions › risks and objectives written by hand are tidied before writing: « danger — niveau — conséquence — mesure » lines (tab, em dash, bar or semicolon) '
+      'become risks with a level, a line without a separator becomes a note, a numbered primary objective becomes the first objective and the others secondary',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the V2 tidyMission / parseRiskLine (mission_store.js): the YAML written by an assistant or by hand holds risks as strings; modules/missions/mdread.js tidy; invented mission')
+def n346(c):
+    hand = ('mission: { id: X-963A, type: TESTCO }\ntitle: Écrite à la main\nrisks:\n  - "1. Givrage — élevé — perte de portance — dégivrage"\n'
+            '  - "Brume | modéré | cap au sol"\n  - "Penser à la météo"\nobjectives:\n  primary: "1. Livrer\\n2. Rentrer\\n3. Compter"\n')
+    a = _mdb_paste(c, hand)
+    c.eq([a['items'], a['refused']], [['X-963A'], []], 'the hand-written mission is read', what='read')
+    c.tap(f'{M} [data-do="addwrite"]')
+    c.until(f"!document.querySelector('{M} [data-pane=add]')", what='back to the list')
+    t = c.js(_TEXT_OF, 'missions/X_TESTCO/X-963A/missionX-963A.yaml') or ''
+    c.ok('hazard: Givrage' in t and 'level: Élevé' in t and 'mitigation: dégivrage' in t and 'level: Modéré' in t and 'Penser à la météo' in t and '1. Givrage' not in t, t[:500],
+         'the risks are objects with a level, the bare line is a note, the list prefix is gone')
+    c.ok('primary: Livrer' in t and 'Rentrer' in t and 'Compter' in t and '2. Rentrer' not in t, t[:500], 'the numbered objective is split: first primary, the others secondary')
+    c.js(_CLEAR_ADD)
+    c.check_errors()
+
+
+@case('N347', 'Missions › several missions of one operation in one paste: each is read, and the screen says which missions the operation announces and nobody brought yet',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the V2 « Missions de l\'opération encore à charger » (mission_editor.html importMissionFiles, mission_store.js plannedIds); add.js `missing`; invented missions')
+def n347(c):
+    pool = ('mission: { id: X-964A, type: TESTCO }\ntitle: Équipe A\noperation: { id: OP-9, name: Opération inventée, missions: [X-964A, X-964B, X-964C] }\n---\n'
+            'mission: { id: X-964B, type: TESTCO }\ntitle: Équipe B\noperation: { id: OP-9, name: Opération inventée, missions: [X-964A, X-964B, X-964C] }\n')
+    a = _mdb_paste(c, pool)
+    c.eq(a['items'], ['X-964A', 'X-964B'], 'the two missions of the operation are read', what='two')
+    c.ok('X-964C' in a['missing'] and 'X-964B' not in a['missing'] and 'X-964A' not in a['missing'], a['missing'], 'the screen says X-964C is still to come, and only it')
+    c.js(_CLEAR_ADD)
+    c.check_errors()
