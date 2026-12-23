@@ -10,7 +10,8 @@ Ce que le site contient, et d'où cela vient (une source par sujet, rien n'est r
                          retour depuis la suite (« Présentation » : /site/) : elle ne renvoie jamais à l'appli ;
   tutorial/*.html        les tutoriels de docs/tutorial/ (premiers_pas, installation, installation.mac-linux, update),
                          refaits ici depuis leur Markdown avec le gabarit de docs/tutorial/build_html.py ;
-  tutorial/img/*         les images que ces pages citent, et elles seules.
+  tutorial/img/*         les images que ces pages citent, et elles seules ;
+  img/*                  les images de docs/site/img/ que la plaquette cite (le logo d'ASR, au pied de page seulement).
 Dans le dépôt, index.<langue>.html cite ../tutorial/ (les tutoriels) et ../../frame/ (l'appli) : il s'ouvre tel quel depuis
 le lanceur. Dans le site publié, ces chemins deviennent tutorial/ et ../v3/frame/ (.github/workflows/pages.yml : la V3 est
 sous /v3/, ce site sous /site/).
@@ -148,7 +149,7 @@ def tutorial(stem, lang, tmp):
 def refs(page):
     """Les adresses relatives citées par une page (href et src), sans ancre ni adresse complète."""
     out = []
-    for url in re.findall(r'(?:href|src)="([^"]+)"', page):
+    for url in re.findall(r'(?:href|src|srcset)="([^"]+)"', page):
         url = url.split('#')[0].split('?')[0]
         if url and not re.match(r'[a-z]+:', url):
             out.append(url)
@@ -160,6 +161,7 @@ def build(out, root=None):
     d'aiguillage de la racine du site publié dans `root`/index.html ; rend les pages, les images et la liste des défauts."""
     faults = []
     os.makedirs(os.path.join(out, 'tutorial', 'img'), exist_ok=True)
+    os.makedirs(os.path.join(out, 'img'), exist_ok=True)
     pages = {}
     langs = site_langs()
     for lang in langs:
@@ -180,7 +182,7 @@ def build(out, root=None):
             faults.append(f'{name} : caractère de contrôle dans la page')
         for url in refs(page):
             target = os.path.normpath(os.path.join(os.path.dirname(name), url)).replace('\\', '/')
-            if target.startswith('tutorial/img/'):
+            if target.startswith('tutorial/img/') or target.startswith('img/'):
                 images.add(target)
             elif url == APP:
                 continue  # l'appli : hors de ce dossier, publiée par le même déploiement
@@ -189,9 +191,9 @@ def build(out, root=None):
         with open(os.path.join(out, name), 'w', encoding='utf-8', newline='\n') as f:
             f.write(page)
     for target in sorted(images):
-        src = os.path.join(DOCS, target)
+        src = os.path.join(HERE if target.startswith('img/') else DOCS, target)   # img/ : docs/site/img ; tutorial/img/ : docs/tutorial/img
         if not os.path.exists(src):
-            faults.append(f'image absente : docs/{target}')
+            faults.append(f'image absente : {os.path.relpath(src, os.path.dirname(DOCS))}')
             continue
         with open(src, 'rb') as f:
             if f.read(40).startswith(b'version https://git-lfs'):

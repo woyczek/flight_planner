@@ -70,7 +70,8 @@
 
   footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--soft); font-size: 14px; }
   footer p { margin: 0 0 6px; }
-  footer .asr { color: var(--text); font-size: 16px; letter-spacing: .04em; }
+  footer .asr { margin: 0 0 14px -10px; }
+  footer .asr img { display: block; height: 84px; width: auto; }
 
   @media (max-width: 860px) {
     .hero, .two { grid-template-columns: 1fr; }
@@ -189,7 +190,7 @@
 </section>
 
 <footer>
-  <p class="asr"><b>ASR</b> — <span lang="en">Aviate, Source, Release</span></p>
+  <p class="asr"><picture><source srcset="img/asr-horizontal.webp" media="(prefers-color-scheme: light)"><img src="img/asr-horizontal-on-dark.webp" width="1493" height="640" alt="ASR — Aviate, Source, Release"></picture></p>
   <p>Pilot is published by ASR. Code under the MPL 2.0 licence; documentation and images under CC BY-SA 4.0.
   Project: <a href="https://framagit.org/asr/flight_planner">framagit.org/asr/flight_planner</a>. French, English, German, Spanish.</p>
 </footer>

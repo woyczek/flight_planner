@@ -6,6 +6,7 @@ The public pages that present the suite to a new user. French only for now (debt
 | --- | --- |
 | `index.<lang>.html` | The home page (the leaflet), one per written language: self-contained, no font or style sheet read elsewhere, one script (it remembers that the visitor opened the application) |
 | `plaquette.<lang>.md` | The text of the leaflet in Markdown: a sentence changed here is changed in `index.<lang>.html` too |
+| `img/asr-*.webp` | The logo of ASR (given by the owner, 23 Dec): horizontal and stacked, each for a light and for a dark background. Used in the footer of the leaflet only, never in the application |
 | `build.py` | Builds the site and checks it (standard library, no network) |
 
 The tutorials are not copied here: `build.py` rebuilds them from `docs/tutorial/*.md` with the template of
