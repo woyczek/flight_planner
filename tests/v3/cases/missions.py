@@ -18643,7 +18643,7 @@ def n308(c):
     c.eq(c.js("""async () => { const F = await import('/modules/missions/follow.js');
       return [F.readMine({ mission: 'X-002A', notes: 1e999, abandonedAt: '2026-13-45' }, 'X-002A'),
               F.crLine({ metadata: { missionId: 'CRX-002A-1', date: '2026-02-30' } }).date, F.readV2({ notes: 42, flownAt: '2026-02-28' })] }"""),
-         [{'notes': '', 'abandonedAt': '', 'set': True}, '', {'status': '', 'flownAt': '2026-02-28', 'notes': ''}],
+         [{'notes': '', 'abandonedAt': '', 'status': '', 'flownAt': '', 'set': True}, '', {'status': '', 'flownAt': '2026-02-28', 'notes': ''}],
          'no « Infinity », no 13th month, no 30 February', what='untrusted values')
     sv_open(c, 'X-003B')
     c.eq(norm(c.text(f'{M} [data-pane=mission] [data-flown]') or ''), norm(row(c, 'flownOn').replace('{d}', '23/10/2026') + ' · ' +
@@ -18709,7 +18709,7 @@ def n309(c):
     c.ok(re.fullmatch(r'Enregistré · \d{2} h \d{2}', saved) is not None, saved, 'Enregistré · 12 h 10 (the French time)')
     d = sv_doc(c, 'pilot/ABC/suivi/X-002A.json', lambda d: d.get('notes') == 'Vent de travers, piste 33')
     c.eq([sorted(d), d.get('mission'), d.get('notes'), d.get('abandonedAt')],
-         [['abandonedAt', 'mission', 'notes', 'schema', 'updated_at'], 'X-002A', 'Vent de travers, piste 33', ''],
+         [['abandonedAt', 'flownAt', 'mission', 'notes', 'schema', 'status', 'updated_at'], 'X-002A', 'Vent de travers, piste 33', ''],
          'my file holds its fields only', what='my file')
     c.eq(c.doc('missions/X_TEST/X-002A/suivi.yaml'), None, 'nothing is written in the mission folder', what='no shared file')
     c.page.reload()
@@ -19924,3 +19924,139 @@ def n388(c):
              'the trusted archive is ranged; the eight others are refused whole (entries, count, total, size, name, reserved name, '
              'double, encrypted), nothing of them is written; the run exits 1 without a trace',
              what=f'(exit, refused, written, trace) — stderr {r.stderr[-300:]!r}')
+
+
+# ---- Couloir A (23/12) : filtres, suivi, export CSV et pastilles de la liste des missions (V2 mission_registry.js repris dans V3)
+RF = 'modules/missions/regfilters.js'
+_REG_A = (REGISTRY
+          .replace("    folder: X_TEST/X-001A\n", "    folder: X_TEST/X-001A\n    rdv: 1\n    aar: true\n    teamCount: 2\n    theatre: métropole\n    status: planned\n", 1)
+          .replace("    folder: X_TEST/X-002A\n", "    folder: X_TEST/X-002A\n    rdv: 0\n    aar: false\n    teamCount: 1\n    theatre: Corse\n", 1)
+          .replace("    folder: Y_TEST/X-003B\n", "    folder: Y_TEST/X-003B\n    theatre: métropole\n", 1)
+          .replace("    folder: Y_TEST/X-003C\n", "    folder: Y_TEST/X-003C\n    rdv: 0\n    aar: true\n    teamCount: 3\n    theatre: Corse\n", 1))
+_TEXTS_A = [['missions/mission_registry.yaml', _REG_A]] + TEXTS[1:]
+_SET_FIELD = """([k, v]) => { const e = document.querySelector(`[data-module="missions"] [data-k="${k}"]`); if (!e) return false;
+  e.value = v; e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true }"""
+
+
+def a_ids(c):
+    """The missions shown in the list, in order."""
+    return c.js(f"[...document.querySelectorAll('{M} [data-list] [data-id]')].map(e => e.dataset.id)")
+
+
+def a_set(c, k, v):
+    c.ok(c.js(_SET_FIELD, [k, v]), '', f'the field {k} is there')
+    c.settle()
+
+
+@case('N340', 'Missions › the list filters like the registry of the V2: status, theatre, rendezvous, air refuelling, number of teams — kept '
+              'between visits, cleared with one gesture',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='V2 shared/mission_registry.js (1502-1517, 1575-1585, 1797-1811): the filters of the registry; a line whose field is unknown '
+           'never passes a filter that asks for it; the state is kept on the device (cache/missions/filters.json), data/ is untrusted')
+def n340(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC')], _TEXTS_A)
+    c.eq(sorted(a_ids(c)), ['X-001A', 'X-002A', 'X-003B', 'X-003C'], 'no filter: every mission', what='all')
+    a_set(c, 'rf_status', 'planned')
+    c.eq(a_ids(c), ['X-001A'], 'status « planifiée » (the status of the registry row)', what='status')
+    a_set(c, 'rf_status', 'reported')
+    c.eq(a_ids(c), ['X-003B'], 'status « CR fait »: my report of X-003B', what='status reported')
+    a_set(c, 'rf_status', '')
+    a_set(c, 'rf_theatre', 'Corse')
+    c.eq(sorted(a_ids(c)), ['X-002A', 'X-003C'], 'theatre', what='theatre')
+    a_set(c, 'rf_aar', 'yes')
+    c.eq(a_ids(c), ['X-003C'], 'with air refuelling', what='aar')
+    a_set(c, 'rf_aar', '')
+    a_set(c, 'rf_rdv', 'without')
+    c.eq(sorted(a_ids(c)), ['X-002A', 'X-003C'], 'without rendezvous (a mission whose field is unknown never passes)', what='rdv')
+    a_set(c, 'rf_teamsMin', '2')
+    c.eq(a_ids(c), ['X-003C'], 'at least two teams', what='teams')
+    c.shot(f'N340_filtres_{c.width}.png')
+    c.page.reload()
+    c.until(f"!!document.querySelector('{M} [data-rfilters]')", timeout=15000, what='the list is drawn again')
+    c.until(f"document.querySelector('{M} [data-k=rf_teamsMin]')?.value === '2'", timeout=8000, what='the filters are kept')
+    c.eq(a_ids(c), ['X-003C'], 'the filters are still there after a reload', what='kept')
+    c.tap(f'{M} [data-do="rfclear"]')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 4", what='« Effacer les filtres »')
+    c.eq(c.count(f'{M} [data-do="rfclear"]'), 0, 'no filter: no « Effacer »', what='cleared')
+    c.check_errors()
+
+
+@case('N341', 'Missions › the follow-up: the status of the life cycle chosen, « Volée le », the free notes found by the search — all in MY file',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='V2 shared/mission_registry.js (63-70, 2020-2050): status, « Volée le » (the status becomes « volée »), notes found by the search; '
+           'V3 keeps ONE store (pilot/<TRI>/suivi/<ID>.json, field by field), never a second file; « abandonnée » is the drop of the follow-up')
+def n341(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    sv_open(c, 'X-001A')
+    sv_detail(c)
+    c.eq(c.js(f"document.querySelector('{M} [data-k=svstatus]')?.value"), 'generated', 'a mission nobody followed is « générée »', what='default')
+    c.ok(c.js(_SET_FIELD, ['svstatus', 'planned']), '', 'the status select is there')
+    c.eq(sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('status') == 'planned').get('status'), 'planned', 'written in MY follow-up', what='status')
+    c.ok(c.js(_SET_FIELD, ['svflown', '2026-10-05']), '', 'the date field is there')
+    d = sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('flownAt') == '2026-10-05')
+    c.eq([d.get('status'), d.get('flownAt')], ['flown', '2026-10-05'], '« Volée le » makes the status « volée », field by field', what='flown')
+    c.eq(norm(c.text(f'{M} [data-svstate="own"]') or ''), norm(row(c, 'flownOn').replace('{d}', '05/10/2026')),
+         '« Volée le » said on the sheet', what='sheet')
+    c.ok(c.js(_SET_FIELD, ['svnotes', 'zébrure à vérifier']), '', 'the notes field is there')
+    sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('notes') == 'zébrure à vérifier')
+    sv_back(c)
+    c.eq(c.js(f"document.querySelector('{M} [data-id=\"X-001A\"] [data-rstatus]')?.dataset.rstatus"), 'flown', 'the status pill of the list', what='pill')
+    a_set(c, 'q', 'zebrure')
+    c.eq(a_ids(c), ['X-001A'], 'the free notes are found by the search', what='search')
+    c.eq(c.js(f"document.querySelector('{M} [data-id=\"X-001A\"] [data-where]')?.dataset.where"), 'notes', 'and the list says where', what='where')
+    c.shot(f'N341_suivi_{c.width}.png')
+    a_set(c, 'q', '')
+    sv_open(c, 'X-001A')
+    sv_detail(c)
+    c.ok(c.js(_SET_FIELD, ['svstatus', 'cancelled']), '', 'the status select is there')
+    d = sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('abandonedAt'))
+    c.ok(bool(d.get('abandonedAt')) and d.get('status') == '', '', '« abandonnée » is the drop of the follow-up')
+    c.check_errors()
+
+
+@case('N342', 'Missions › « Exporter en CSV »: the missions kept by the filters, « ; », BOM, the columns of the V2, no formula in a cell',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='V2 shared/mission_registry.js (3414-3431): registre_missions.csv, « ; » separator, UTF-8 BOM, lists joined by « + »; the texts come '
+           'from files of data/ (untrusted): a cell that starts with = + - @ tab CR is prefixed so a spreadsheet never reads it as a formula')
+def n342(c):
+    reg = _REG_A.replace("title: Quatrième essai", "title: =HYPERLINK(\"x\")", 1)
+    sv_mount(c, [report(1, 'X-003B', 'ABC')], [['missions/mission_registry.yaml', reg]] + TEXTS[1:])
+    a_set(c, 'rf_theatre', 'Corse')
+    with c.page.expect_download(timeout=10000) as dl:
+        c.tap(f'{M} [data-do="rfcsv"]')
+    raw = open(dl.value.path(), 'rb').read()
+    lines = raw.decode('utf-8').split('\r\n')
+    c.eq([dl.value.suggested_filename, raw[:3] == b'\xef\xbb\xbf', len(lines)], ['registre_missions.csv', True, 3], 'the file, its BOM, the header and the two missions of the filter', what='file')
+    head = lines[0].lstrip('\ufeff').split(';')
+    c.eq([head[0], head[4], head[10], head[11], head[14]], ['id', 'title', 'aar', 'theatre', 'status'], 'the columns of the V2', what='head')
+    byid = {l.split(';')[0]: l.split(';') for l in lines[1:]}
+    c.eq(sorted(byid), ['X-002A', 'X-003C'], 'only the missions kept by the filter', what='kept')
+    c.eq([byid['X-002A'][4], byid['X-003C'][4], byid['X-003C'][10], byid['X-003C'][5]], ['Second essai', '"\'=HYPERLINK(""x"")"', 'true', '3'],
+         'text as it is, a formula neutralised, the booleans and the team count', what='cells')
+    # each starting character of a formula, and each character that forces quotes, through the pure function itself
+    got = c.js("""async () => { const RF = await import('/modules/missions/regfilters.js');
+      return ['=a', '+a', '-a', '@a', '\\ta', '\\ra', 'a;b', 'a"b', 'a\\nb', 'plain'].map(t => {
+        const row = RF.csv([{ row: { id: 'X', title: t, types: [], callsigns: [] } }]).split('\\r\\n');
+        return row.slice(1).join('\\r\\n').slice('X;;;;'.length, -';'.repeat(13).length) }) }""")
+    c.eq(got[:6], ["'=a", "'+a", "'-a", "'@a", "'\ta", '"\'\ra"'], 'every formula starter (= + - @ tab CR) gets an apostrophe', what='starters')
+    c.eq(got[6:], ['"a;b"', '"a""b"', '"a\nb"', 'plain'], 'a cell with ; " or a newline is quoted, quotes doubled', what='quoting')
+    c.check_errors()
+
+
+@case('N343', 'Missions › the list and the Registry show the status as a pill and the number of reports of each mission',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='V2 shared/mission_registry.js (1871-1885): the status pill, the number of reports; here the status is the life cycle of the '
+           'follow-up (derived: reports, my choice, the V2), the count is every pilot\'s reports (what the Suivi lists)')
+def n343(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC'), report(2, 'X-003B', 'XYZ')], _TEXTS_A)
+    c.eq([c.js(f"document.querySelector('{M} [data-id=\"{i}\"] [data-rstatus]')?.dataset.rstatus") for i in ('X-001A', 'X-002A', 'X-003B')],
+         ['planned', 'generated', 'reported'], 'one status pill by line (registry status, nothing said, a report of mine)', what='pills')
+    c.eq([c.js(f"document.querySelector('{M} [data-id=\"{i}\"] [data-crn]')?.dataset.crn") for i in ('X-001A', 'X-003B')], [None, '2'],
+         'the number of reports, every pilot\'s: none shown for none', what='count')
+    c.eq(norm(c.text(f'{M} [data-id="X-003B"] [data-crn]')), norm(row(c, 'crCount', RF).replace('{n}', '2')), 'said in words', what='words')
+    c.shot(f'N343_pastilles_{c.width}.png')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.until(f"!!document.querySelector('{M} [data-reglist] [data-rstatus]')", what='the Registry is drawn')
+    c.eq(c.js(f"document.querySelector('{M} [data-reglist] [data-rowid=\"X-003B\"] [data-rstatus]')?.dataset.rstatus"), 'reported',
+         'the same pill in the Registry', what='registry')
+    c.check_errors()

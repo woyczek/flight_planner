@@ -7,7 +7,8 @@ export const meta = {
   apps: ['company'], // l'application Compagnie (?app=company), seule (décision de l'utilisateur, 1er nov. 2026)
   level: 1,
   title: ['Missions', 'Missions', 'Missionen', 'Misiones'],
-  files: ['meta.js', 'add.js', 'move.js', 'registry.js', 'search.js', 'choice.js', 'paste.js', 'editor.js', 'editor_texts.js',
+  files: ['meta.js', 'add.js', 'move.js', 'registry.js', 'search.js', 'choice.js', 'regfilters.js', 'paste.js', 'editor.js',
+    'editor_texts.js',
     'editor_view.js',
     'draft.js',
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_thumb.js', 'editor_map.js', 'assigned.js',

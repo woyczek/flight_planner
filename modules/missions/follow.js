@@ -12,10 +12,10 @@
 //   linesByMission(lines) → Map id → lignes, la plus récente d'abord.
 //   flownMine(lines, me) → Map id → { date, n } : MES vols d'une mission ; la date du dernier.
 //   minePath(tri, id) → 'pilot/<TRI>/suivi/<ID>.json' | null.
-//   readMine(doc, id) → { notes, abandonedAt, set } : mon suivi lu (set : le fichier existe et nomme cette mission).
+//   readMine(doc, id) → { notes, abandonedAt, status, flownAt, set } : mon suivi lu (set : le fichier existe et nomme cette mission).
 //   mineDoc(id, mine, now) → le document à écrire (rien d'autre que ses champs).
 //   readV2(src) → { status, flownAt, notes } | null : le suivi de la V2 lu (statut dans une liste fermée, date au format, notes bornées).
-//   stateOf({ id, mine, v2, flown }) → { abandoned, abandonedAt, fromV2, v2Status, v2FlownAt } : ce que l'écran dit.
+//   stateOf({ id, mine, v2, flown }) → { abandoned, abandonedAt, fromV2, v2Status, v2FlownAt, ownFlownAt } : ce que l'écran dit.
 // Puis, sortis de module.js (I65, plafond de 3 000 lignes) : mineOf(s) lit MON suivi par s.ctx.data ; v2Of(doc, readRegistry) ; followOf(s, r) ;
 // suiviHtml(s, r, h) et regFollowHtml(s, row, h, wide), h = { TX, esc, day } du module (les textes restent dans son bloc TX).
 import {
@@ -177,11 +177,16 @@ export function readMine(doc, id) {
   if (!d || cut(own(d, 'mission'), 40).toUpperCase() !== String(id || '').toUpperCase()) return {
     notes: '',
     abandonedAt: '',
+    status: '',
+    flownAt: '',
     set: false
   };
+  const st = cut(own(d, 'status'), 20);
   return {
     notes: text(own(d, 'notes'), NOTES_MAX),
     abandonedAt: dayOf(own(d, 'abandonedAt')),
+    status: V2_STATUS.includes(st) ? st : '', // le statut de cycle de vie que le pilote a choisi (liste fermée : celle de la V2)
+    flownAt: dayOf(own(d, 'flownAt')), // « Volée le » saisi par le pilote, quand aucun compte rendu n'en donne la date
     set: true
   };
 }
@@ -193,6 +198,8 @@ export function mineDoc(id, mine, now = new Date().toISOString()) {
     mission: String(id || ''),
     notes: text(mine?.notes, NOTES_MAX),
     abandonedAt: dayOf(mine?.abandonedAt),
+    status: V2_STATUS.includes(mine?.status) ? mine.status : '',
+    flownAt: dayOf(mine?.flownAt),
     updated_at: String(now)
   };
 }
@@ -221,14 +228,16 @@ export function stateOf({
   const v2Ab = v2?.status === 'cancelled',
     set = !!mine?.set,
     abandonedAt = set ? mine.abandonedAt : '',
-    flownAny = !!flown || !!v2?.flownAt,
+    ownFlown = set ? mine.flownAt || '' : '',
+    flownAny = !!flown || !!v2?.flownAt || !!ownFlown,
     abandoned = !flownAny && (set ? !!abandonedAt : v2Ab);
   return {
     abandoned,
     abandonedAt: abandoned ? abandonedAt : '',
     fromV2: abandoned && !set,
     v2Status: v2?.status || '',
-    v2FlownAt: !flown && v2?.flownAt ? v2.flownAt : ''
+    v2FlownAt: !flown && !ownFlown && v2?.flownAt ? v2.flownAt : '',
+    ownFlownAt: !flown ? ownFlown : '' // « Volée le » que j'ai saisi moi-même (suivi.json) : un compte rendu, s'il existe, dit la date
   };
 }
 
@@ -299,7 +308,7 @@ export function suiviHtml(s, r, h) {
       const t = esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '));
       return `<li data-cr>${crPath(l.path) ? `<button type="button" class="f-linkbtn" data-do="svcr" data-path="${esc(l.path)}">${t}</button>` : t}</li>`;
     },
-    state = fo.flown ? '' : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
+    state = fo.flown ? '' : fo.ownFlownAt ? `<p data-svstate="own">${esc(s.tt(TX.flownOn, { d: day(fo.ownFlownAt) }))}</p>` : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
     `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,
     lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
     v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
@@ -308,7 +317,7 @@ export function suiviHtml(s, r, h) {
     `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
     // l'abandon dit EN TÊTE du suivi, à la place de « Pas encore volée. » (la maquette ; l'ergonome, 11 déc.) ; le geste « Abandonner »
     // reste en bas
-    ab = fo.flown || fo.v2FlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
+    ab = fo.flown || fo.v2FlownAt || fo.ownFlownAt || !canWrite ? '' : fo.abandoned ? `<p data-svab>${esc(fo.fromV2 ? s.tt(TX.svAbandonedV2) : s.tt(TX.svAbandonedOn, { d: day(fo.abandonedAt) }))} <button type="button" class="f-linkbtn" data-do="svresume">${esc(s.tt(TX.svResume))}</button></p>` :
     `<p class="f-row"><button type="button" data-do="svabandon">${esc(s.tt(TX.svAbandon))}</button></p>`;
   return fo.abandoned && ab ? `<div data-suivi>${ab}${lines}${v2st}${v2n}${notes}</div>` :
     `<div data-suivi>${state}${lines}${v2st}${v2n}${notes}${ab}</div>`;
@@ -337,6 +346,9 @@ export function regFollowHtml(s, row, h, wide = false) {
     txt = fo.flown?.date ? s.tt(TX.flownOn, {
       d: day(fo.flown.date)
     }) + (fo.flown.n > 1 ? ` · ${s.tt(TX.svFlights, { n: fo.flown.n })}` : '') :
+    fo.ownFlownAt ? s.tt(TX.flownOn, {
+      d: day(fo.ownFlownAt)
+    }) :
     fo.v2FlownAt ? `${s.tt(TX.flownOn, { d: day(fo.v2FlownAt) })} · ${s.tt(TX.svByV2)}` : '';
   return (txt ? `${sep}<span class="f-muted" data-rflown>${esc(txt)}</span>` : '') + (fo.abandoned ?
     `${txt ? ' ' : sep}<span class="f-badge" data-kind="warn" data-rabandoned>${esc(s.tt(TX.svAbandoned))}</span>` : '');

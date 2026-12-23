@@ -30,6 +30,8 @@ import {
   edInput
 } from './editor_view.js'; // l'éditeur de missions (SOG-0287) : son écran, sorti de ce fichier le 17 nov. 2026 (le calcul pur : editor.js)
 import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
+import *
+as RF from './regfilters.js'; // les filtres de la liste (statut, théâtre, rendez-vous, ravitaillement, équipes), l'export CSV, les pastilles
 import * as BM from './brief_map.js'; // SOG-0457 : « Théâtre », la carte de la mission dans le Brief
 import * as AS from './assigned.js'; // « Mes missions affectées » (SOG-0114 (A)) : le calcul pur
 import * as AV from './assigned_view.js'; // « Mes missions affectées » : lues et peintes (N315, sorti de ce fichier)
@@ -1030,6 +1032,9 @@ export async function mount(el, ctx) {
   s.regWhy = got.why ? got : null;
   s.rows = MS.readRegistry(got.doc).filter(r => !r.organisation).sort((a, b) => b.id.localeCompare(a.id)); // les séries récentes d'abord
   s.v2 = FL.v2Of(got.doc, MS.readRegistry); // SOG-0897 : le suivi de la V2, tel que la ligne du registre le garde
+  s.facts = RF.factsOf(got.doc, MS
+    .readRegistry); // les faits des lignes que les filtres lisent (rendez-vous, ravitaillement, équipes, théâtre)
+  s.rf = RF.clean(await Promise.resolve(s.ctx.data.get(RF.FILTERS_PATH)).catch(() => null)); // les filtres gardés d'une visite à l'autre
   s.idx = null; // l'index de la recherche se rebâtit à la prochaine frappe sur ces lignes (SOG-0288)
   await above;
   if (S !== s) return;
@@ -1243,7 +1248,10 @@ const playable = (s, r) => !s.tree || s.tree.has(`missions/${r.folder}/${r.file}
 const filtered = s => s.rows.filter(r => playable(s, r) && ofAirline(s, r) && (!s.family || r.family === s.family) && (!s.subtype || r
   .subtype === s
   .subtype) && (!s.category || catOf(s, r)?.id === s
-  .category) && (!s.q || qWhere(s, r, s.q) !== null) && (!s.onlyAb || FL.followOf(s, r).abandoned));
+  .category) && (!s.q || qWhere(s, r, s.q) !== null) && (!s.onlyAb || FL.followOf(s, r).abandoned) && rfKeep(s, r));
+
+/** Les filtres du registre de la V2 (regfilters.js) : la ligne est-elle retenue ? Le statut se lit du suivi, pas du registre. */
+const rfKeep = (s, r) => !RF.active(s.rf) || RF.matches(s.rf, r, s.facts?.get(r.id), RF.statusOf(FL.followOf(s, r), s.facts?.get(r.id)));
 
 /** Dessine la liste, ou la mission choisie. */
 function draw(s) {
@@ -1303,6 +1311,7 @@ function listHtml(s) {
     ${scopeHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.search))}</span><input type="search" data-k="q" value="${esc(s.q)}" placeholder="${esc(s.tt(TX.search))}" autocomplete="off"><small class="f-muted" data-searchhint>${esc(s.tt(TX.searchHint))}</small></label>
     ${famFilterHtml(s, 'family', 'subtype', mine, s.family, s.subtype)}
+    ${RF.barHtml(s, { esc })}
     ${cats.length ? `<label class="f-field"><span class="f-sr">${esc(s.tt(TX.allCategories))}</span><select data-k="category"><option value="">${esc(s.tt(TX.allCategories))}</option>${cats.map(c => `<option value="${esc(c.id)}"${s.category === c.id ? ' selected' : ''}>${esc(MC.nameOf(s.cats, c.id, lang))}</option>`).join('')}</select></label>` : ''}
     <div data-results>${resultsHtml(s)}</div></div>`;
 }
@@ -1318,7 +1327,7 @@ function resultsHtml(s) {
     row = r => {
       const f = s.flown.get(r.id) ?? (r.formerId ? s.flown.get(r.formerId) : undefined),
         co = coName(s, r);
-      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}${FL.followOf(s, r).abandoned ? ` <span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandonedRow))}</span>` : ''}</span></button>`;
+      return `<button type="button" class="f-item ms-mrow" data-id="${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.title)}${co ? ` <span class="f-badge" data-co>${esc(co)}</span>` : ''}</span><span class="f-muted">${esc([r.originIcao && r.destinationIcao ? `${r.originIcao} → ${r.destinationIcao}` : r.originIcao, r.types[0], hmm(r.blockMin)].filter(Boolean).join(' · '))}${whereHtml(s, r, s.q)}${f !== undefined ? ` <span class="f-badge" data-kind="ok" data-flown>${esc(s.tt(TX.flown, { d: day(f) }))}</span>` : ''}${FL.followOf(s, r).abandoned ? ` <span class="f-badge" data-kind="warn" data-abandoned>${esc(s.tt(TX.svAbandonedRow))}</span>` : ''}${RF.pillsHtml(s, r, { esc })}</span></button>`;
     };
   let fam = '',
     body = '';
@@ -1452,7 +1461,11 @@ function qWhere(s, r, q) {
   };
   const key = `${r.id}\u0000${rowPath(r)}`;
   if (s.qMemo.m.has(key)) return s.qMemo.m.get(key);
-  const keys = SE.where([...SE.rowFields(r), ...(s.idx.map.get(rowPath(r)) || [])], qf),
+  // mes notes libres du suivi (pilot/<TRI>/suivi/<ID>.json) se cherchent comme le reste : un mot de « Mes notes » retrouve la mission
+  const mine = s.mine?.get(r.id)?.notes ? [
+      ['notes', SE.fold(s.mine.get(r.id).notes)]
+    ] : [],
+    keys = SE.where([...SE.rowFields(r), ...mine, ...(s.idx.map.get(rowPath(r)) || [])], qf),
     out = !keys.length ? null : keys.includes('id') || keys.includes('title') ? [] : keys;
   s.qMemo.m.set(key, out);
   return out;
@@ -1636,7 +1649,7 @@ function detailHtml(s, r, m) {
     load = `<dl class="f-dl">${dl(TX.operation, r.operation)}${dl(TX.route, [dep, arr].filter(Boolean).join(' → '))}${dl(TX.aircraft, ac)}${dl(TX.block, hmm(m.estimate?.blockMin || r.blockMin))}${dl(TX.payload, m.payload.description)}${dl(TX.massKg, m.payload.massKg !== null ? String(m.payload.massKg) : '')}${dl(TX.pax, m.payload.passengers !== null ? String(m.payload.passengers) : '')}</dl>${m.constraints?.length ? `<ul class="ms-lines">${m.constraints.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   // la place du bouton documentation (SOG-0084, § 10.46) et l'historique des affectations (lot 5) viendront après la charge
   return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>
-    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }), true)}`;
+    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }) + RF.chosenHtml(s, r, { esc }), true)}`;
 }
 /** Les images héritées d'une mission sans coordonnées (le dossier de la mission, un nom de fichier vérifié par le lecteur) : lues en
  *  octets, montrées si ce sont des PNG ; rien sinon. */
@@ -1718,6 +1731,77 @@ function svShowAb(s) {
   draw(s);
 }
 
+/** Un filtre de la liste change : gardé sur l'appareil (cache), les résultats seuls redessinés (le champ garde son curseur). */
+function rfSet(s, key, value) {
+  if (!(key in RF.EMPTY)) return;
+  rfApply(s, RF.clean({
+    ...s.rf,
+    [key]: value
+  }), false);
+}
+/** Prend un état de filtres ; `bar` : la barre se redessine aussi (« Effacer les filtres »). */
+function rfApply(s, next, bar) {
+  s.rf = next;
+  s.all = false;
+  s.ctx.data.put(RF.FILTERS_PATH, next, {
+    policy: 'cache'
+  })?.catch?.(() => {});
+  if (bar) return draw(s);
+  const was = RF.active(next);
+  // le bouton « Effacer » apparaît ou disparaît avec le premier et le dernier filtre : la barre se redessine alors, hors du champ en saisie
+  if (was !== !!s.el.querySelector('[data-do="rfclear"]') && !s.el.querySelector('[data-rfilters] input:focus')) return draw(s);
+  results(s);
+}
+/** Le statut choisi ou « Volée le », écrit dans MON suivi (svSave : champ par champ) ; « abandonnée » est l'abandon du suivi. */
+function rfChosen(s, k, v) {
+  const id = s.open?.row?.id;
+  if (!id) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (k === 'svflown') return svSave(s, id, v ? {
+    flownAt: v,
+    status: 'flown',
+    abandonedAt: ''
+  } : {
+    flownAt: ''
+  }, true);
+  if (v === 'cancelled') return svSave(s, id, {
+    status: '',
+    abandonedAt: today
+  }, true);
+  return svSave(s, id, {
+    status: v,
+    abandonedAt: '',
+    ...(v === 'flown' && !s.mine?.get(id)?.flownAt ? {
+      flownAt: today
+    } : {})
+  }, true);
+}
+/** Exporte les missions retenues par les filtres (et la recherche) en CSV : « ; », BOM, registre_missions.csv. */
+function rfCsv(s) {
+  const list = filtered(s).map(row => {
+    const facts = s.facts?.get(row.id),
+      fo = FL.followOf(s, row);
+    return {
+      row,
+      facts,
+      fo,
+      status: RF.statusOf(fo, facts)
+    };
+  });
+  if (!list.length) return s.ctx.notify(s.tt(RF.TX.csvNone), 'warn');
+  const a = document.createElement('a'),
+    url = URL.createObjectURL(new Blob([RF.csv(list)], {
+      type: 'text/csv;charset=utf-8'
+    }));
+  a.href = url;
+  a.download = 'registre_missions.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  s.ctx.notify(s.tt(RF.TX.csvDone, {
+    n: list.length
+  }), 'ok');
+}
+
 /** SOG-0897 : écrit MON suivi d'une mission (pilot/<TRI>/suivi/<ID>.json, ses champs seulement) ; « Enregistré · heure » après. */
 async function svSave(s, id, patch, redraw = false) {
   const p = FL.minePath(s.ctx.identity?.trigram, id);
@@ -1730,6 +1814,7 @@ async function svSave(s, id, patch, redraw = false) {
     set: true
   };
   (s.mine ||= new Map()).set(id, next);
+  s.qMemo = null; // la recherche relit mes notes
   if (redraw) draw(s);
   try {
     await s.ctx.data.put(p, FL.mineDoc(id, next), {
@@ -1824,6 +1909,8 @@ function onInput(s, e) {
     return;
   }
   const k = e.target?.dataset?.k;
+  if (k === 'svstatus' || k === 'svflown') return rfChosen(s, k, e.target.value);
+  if (k?.startsWith('rf_')) return rfSet(s, k.slice(3), e.target.value);
   if (k === 'scope') {
     s.scope = ['perso', 'all'].includes(e.target.value) ? e.target.value : 'mine';
     s.family = '';
@@ -1886,6 +1973,12 @@ function onClick(s, e) {
         notes: (cur ? `${cur} · ${v2}` : v2).slice(0, FL.NOTES_MAX)
       }, true);
     }
+    case 'rfclear':
+      return rfApply(s, {
+        ...RF.EMPTY
+      }, true);
+    case 'rfcsv':
+      return rfCsv(s);
     case 'svshowab':
       return svShowAb(s);
     case 'svall':
@@ -2592,13 +2685,13 @@ function regListHtml(s) {
     wide = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x));
-      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) + FL.regFollowHtml(s, x.e.row, { TX, esc, day }, true) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
+      return `<tr data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><td><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}</td><td><button type="button" class="ms-regid" data-do="regsheet" ${rid(x)} title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</button></td><td>${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) + FL.regFollowHtml(s, x.e.row, { TX, esc, day }, true) + RF.pillsHtml(s, x.e.row, { esc }) : ''}</td><td>${esc(x.fam || '—')}</td><td class="ms-rnum">${esc(x.series === null ? '—' : cut(x.series, 8))}</td><td class="ms-rnum">${esc(x.route || '—')}</td><td class="ms-rnum">${regDurHtml(s, x.dur) || '—'}</td><td class="ms-ract">${regRowMenuHtml(s, x)}</td></tr>`;
     },
     narrow = x => {
       const [k, st, kind, marks] = regItemState(s, x, plan),
         on = sel !== null && String(sel) === String(keyOf(x)),
         two = [x.fam, x.series === null ? '' : `${s.tt(TX.regSeries).toLowerCase()} ${cut(x.series, 8)}`, x.route].filter(Boolean);
-      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}${x.kind === 'line' ? FL.regFollowHtml(s, x.e.row, { TX, esc, day }) : ''}</span></li>`;
+      return `<li data-do="regsheet" ${rid(x)} data-rowid="${esc(x.id)}"${on ? ' aria-selected="true"' : ''}><span><b title="${esc(x.id)}">${esc(x.id.length > 12 ? `${x.id.slice(0, 11)}…` : x.id)}</b> ${esc(x.title)}${x.kind === 'line' ? whereHtml(s, x.e.row, r.q) : ''}</span>${regRowMenuHtml(s, x)}<span class="ms-rl2"><span class="f-badge" data-kind="${kind}" data-rstate="${k}">${esc(st)}</span>${marks}${two.length ? ` · ${esc(two.join(' · '))}` : ''}${x.dur ? ` · ${regDurHtml(s, x.dur)}` : ''}${x.kind === 'line' ? FL.regFollowHtml(s, x.e.row, { TX, esc, day }) + RF.pillsHtml(s, x.e.row, { esc }) : ''}</span></li>`;
     },
     lines = rows.length ? r.wide ? `<div class="f-scroll"><table class="f-table ms-regtable" data-reglist><thead>${SL.headHtml(REG_COLS, r.sort || REG_SORT, { lang, actions: true })}</thead><tbody>${shown.map(wide).join('')}</tbody></table></div>` :
     `<ul class="ms-reglist" data-reglist>${shown.map(narrow).join('')}</ul>` : '';
