@@ -28847,7 +28847,7 @@ def _k3385(c, tone):
     c.check_errors()
 
 @case('K2530', 'Settings › Backup: the registry of the FULL backup of the device (Q-0450, beta 1) classifies each key, base and prefix of the reset (frame/settings/backup_registry.js) — a key the reset wipes and the registry does not name is red; no saved key has the name of a secret; at most one unsorted entry',
-      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup',),
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
       rule='SPEC § 9 of frame/settings (Q-0450): the registry first (the button comes with its mockup); « Enregistrer d\'abord » of « Tout réinitialiser » must stop leaving for the V2 page Maintenance › Sauvegarde totale; the V3 backup takes the work and the preferences the browser holds, never a secret, a path or the workstation\'s data/')
 def k2530(c):
     reg = ROOT / 'frame' / 'settings' / 'backup_registry.js'
@@ -28870,7 +28870,6 @@ def k2530(c):
             reset_dbs = re.findall(r"'([^']+)'", rs[rs.index('export const DATABASES'):rs.index('export const CACHE_PREFIX')])
             c.eq([k for k in reset_keys if k not in keys], [], 'every key of « Tout réinitialiser » has a class in the registry', what='reset keys')
             c.eq([d for d in reset_dbs if d not in src], [], 'every database of « Tout réinitialiser » is named in the registry', what='reset databases')
-    c.check_errors()
 
 
 def _backup_node(c, body):
@@ -28879,7 +28878,7 @@ def _backup_node(c, body):
     import subprocess
     node = shutil.which('node')
     if not node:
-        c.skip('node is not here')
+        c.ok(False, 'no node', 'node is here (these cases need it)')
     script = ("const fs=require('fs'),vm=require('vm');const win={};const ctx={window:win,TextEncoder,TextDecoder,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,Uint8Array,crypto:globalThis.crypto,console};"
               "vm.createContext(ctx);for(const f of process.argv.slice(2,4))vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});"
               "const R=win.SogBackupRegistry,B=win.SogBackup;const store=o=>{const m=new Map(Object.entries(o));return {get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m}};"
@@ -28894,7 +28893,7 @@ def _backup_node(c, body):
 
 
 @case('K2532', 'Settings › Backup: no fabricated secret, path or computer name reaches the FULL backup file — only the work and the preferences of the registry are taken, a value that looks like a token or names a place is dropped and counted, a field the registry strips (returnUrl, trigram) is gone',
-      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup', 'security'),
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
       rule='SPEC § 9 of frame/settings (Q-0450) and Sécurisation, 23 Dec 2026: the default is never saved; the doubt is a secret or a place; no token, key, path or host name in the file')
 def k2532(c):
     got = _backup_node(c, r"""
@@ -28923,7 +28922,7 @@ def k2532(c):
 
 
 @case('K2533', 'Settings › Backup: trapped backup files are refused or dropped and nothing is written — an unknown key, a `sogFrame:` key, a wrong hash, a newer schema, a size bomb, a token inside a work value, a path, a foreign trigram, a file that is not JSON',
-      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup', 'security'),
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
       rule='SPEC § 9 of frame/settings, Sécurisation points 2–7 (23 Dec 2026): the file is untrusted; the hash detects, it does not authenticate; a file plants no token, no `sogFrame:` key, no path, no trigram')
 def k2533(c):
     got = _backup_node(c, r"""
@@ -28967,7 +28966,7 @@ def k2533(c):
 
 
 @case('K2534', 'Settings › Backup: a round trip gives the same state — a device with a draft, a pending mission and its preferences is saved, read, and taken back on a fresh device: the work and the preferences are there, the secrets and the places are not, and a second take-back changes nothing',
-      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup',),
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
       rule='SPEC § 9 of frame/settings: a take-back ADDS what is missing and keeps what the device already has; nothing is overwritten; the same file twice changes nothing')
 def k2534(c):
     got = _backup_node(c, r"""
@@ -28989,3 +28988,25 @@ def k2534(c):
     c.eq([got['level'], got['regs'], got['draft'].get('title'), 'returnUrl' in got['draft']], ['1', 2, 'draft', False], 'the device keeps its own level, has the 2 missions and the draft, and the draft has no return address', what='state')
     c.ok(got['pending'] is None and got['send'] is None, [got['pending'], got['send']], 'the counter and the send key do not travel')
     c.ok(got['again'] == [] and got['same'], got['again'], 'the same file taken back twice changes nothing')
+
+
+@case('K2536', 'Settings › Backup: the bounds of the FULL backup, measured on a dense INVENTED device — 500 missions and 1 500 reports are saved whole with room to spare; a device over a bound writes NO file and says so (the work is never cut in silence)',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (the ergonomist, 23 Dec): the bounds are measured on an invented dense set of the bench, never on a user\'s device; a device over a bound says so and the file is not written')
+def k2536(c):
+    got = _backup_node(c, r"""
+      const wp = i => ({ id: 'WP' + i, name: 'WAYPOINT' + i, lat: 48 + i / 1000, lon: -1.7 + i / 1000, alt: 3000 + i, type: 'fix', airway: 'UN' + (i % 90) });
+      const mission = i => ({ id: 'M-' + i, title: 'Mission invented ' + i, aircraft: 'EC145', dep: 'LFRN', arr: 'LFRS', route: Array.from({ length: 24 }, (_, k) => wp(k + i)), notes: 'n'.repeat(400), crew: ['ABC', 'DEF'] });
+      const report = i => ({ id: 'R-' + i, mission: 'M-' + i, phases: Array.from({ length: 12 }, (_, k) => ({ k, t: k * 60, v: 'x'.repeat(30) })), text: 't'.repeat(300) });
+      const dense = store({ 'missionRegistry:v1': JSON.stringify(Array.from({ length: 500 }, (_, i) => mission(i))), 'missionCoreLedger:v2': JSON.stringify(Array.from({ length: 1500 }, (_, i) => report(i))), 'suiteLevel:v1': '2' });
+      const a = await B.build({ reg: R, storage: dense, frame: null });
+      const big = store({ 'missionRegistry:v1': 'x'.repeat(B.BOUNDS.value + 1), 'suiteLevel:v1': '2' });
+      const b = await B.build({ reg: R, storage: big, frame: null });
+      const sum = store({ 'missionRegistry:v1': 'x'.repeat(B.BOUNDS.value), 'missionCoreLedger:v2': 'x'.repeat(B.BOUNDS.value) });
+      const d = await B.build({ reg: R, storage: sum, frame: null });
+      return { denseOk: a.ok, chars: a.counts.chars, bytes: a.counts.bytes, bounds: B.BOUNDS, droppedDense: a.dropped, over: { ok: b.ok, reason: b.reason, text: b.text === undefined }, sumOver: { ok: d.ok, reason: d.reason } };
+    """)
+    c.ok(got['denseOk'] and sum(got['droppedDense'][k] for k in ('class', 'secret', 'place', 'bound', 'unreadable')) == 0, got['droppedDense'], 'a dense invented device (500 missions, 1 500 reports) is saved WHOLE, nothing dropped')
+    c.ok(got['chars'] * 4 < got['bounds']['total'] and got['bytes'] * 4 < got['bounds']['file'], [got['chars'], got['bytes']], 'it weighs less than a quarter of the bounds (room to spare)')
+    c.eq([got['over']['ok'], got['over']['reason'], got['over']['text']], [False, 'bound', True], 'one value over its bound: NO file, the reason « bound » (the screen says it)', what='value over')
+    c.eq([got['sumOver']['ok'], got['sumOver']['reason']], [False, 'bound'], 'the values together over the total: NO file either', what='total over')

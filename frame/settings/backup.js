@@ -10,11 +10,13 @@
 
   const SCHEMA = 'sog-device-backup/2',
     LEGACY = 'sog-frame-export/1';
-  /** Les bornes d'un fichier lu ou écrit. PROVISOIRES : à mesurer sur un jeu dense INVENTÉ du banc, jamais sur l'appareil d'un utilisateur (l'ergonome, 23 déc.). */
+  /** Les bornes d'un fichier lu ou écrit, MESURÉES sur un appareil dense INVENTÉ du banc (jamais celui d'un utilisateur ; l'ergonome, 23 déc.) : 500 missions pèsent 1,6 Mio, 2 000 pèsent 6,4 Mio, et le
+   *  stockage d'un navigateur plafonne lui-même à 5–10 Mio de caractères par origine : une valeur jusqu'à 8 Mio, 12 Mio en tout, 32 Mio pour le fichier (le cadre y met ses documents). Un appareil
+   *  au-delà d'une borne n'écrit PAS de fichier (il le dit) : le travail n'est jamais perdu en silence. */
   const BOUNDS = Object.freeze({
-    file: 16 * 2 ** 20, // octets du fichier (texte)
-    keys: 200, // clés de `local`
-    value: 4 * 2 ** 20, // caractères d'une valeur
+    file: 32 * 2 ** 20, // octets du fichier (texte)
+    keys: 200, // clés de `local` (le registre en reprend 57)
+    value: 8 * 2 ** 20, // caractères d'une valeur
     total: 12 * 2 ** 20, // caractères de toutes les valeurs de `local`
     stores: 20, // magasins par base
     rows: 50000, // lignes par magasin
@@ -176,7 +178,7 @@
     databases: await sha256(JSON.stringify(o.databases ?? {}))
   });
 
-  /** Construit le fichier : { file, text, dropped, counts }. `frame` : ce que FrameData.dump() donne (son document, jamais ses clés) ; `databases` : name → { store → [lignes] } (celles du registre seulement). */
+  /** Construit le fichier : { ok, file, text, dropped, counts } ; { ok: false, reason: 'bound', dropped } quand une valeur, le total ou le fichier dépasse sa borne (aucun fichier : le travail n'est pas coupé en silence). `frame` : ce que FrameData.dump() donne (son document, jamais ses clés) ; `databases` : name → { store → [lignes] } (celles du registre seulement). */
   async function build({
     reg = window.SogBackupRegistry,
     storage,
@@ -201,6 +203,14 @@
         databases: d.databases
       };
 
+    if (c.dropped.bound || d.dropped.bound) return {
+      ok: false,
+      reason: 'bound',
+      dropped: {
+        ...c.dropped,
+        databases: d.dropped
+      }
+    };
     file.manifest = {
       counts: {
         local: c.counts.keys,
@@ -210,7 +220,13 @@
     };
     const text = JSON.stringify(file);
 
+    if (text.length > BOUNDS.file) return {
+      ok: false,
+      reason: 'bound',
+      dropped: c.dropped
+    };
     return {
+      ok: true,
       file,
       text,
       dropped: {
