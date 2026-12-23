@@ -483,6 +483,18 @@ def proc_ad(*codes):
     return {'aerodromes': [{'icao': k, 'name': f'{k} TEST', 'lat': at[k][0], 'lon': at[k][1], 'elev': 500} for k in codes]}
 
 
+# the invented aerodromes of the procedure fixtures, declared in the bench's base of aerodromes: in a real base an aerodrome that has procedures is
+# always a known aerodrome, and Fuel writes no unknown code to the flight (entry_check.js, 290570252b)
+PROC_ADS = {'LFVC': {'icao': 'LFVC', 'name': 'LFVC TEST', 'lat': 45.05, 'lon': 3.50, 'elev': 400},
+            'LFVD': {'icao': 'LFVD', 'name': 'LFVD TEST', 'lat': 45.80, 'lon': 3.50, 'elev': 400},
+            'LFVE': {'icao': 'LFVE', 'name': 'LFVE TEST', 'lat': 45.80, 'lon': 3.20, 'elev': 400}}
+
+
+def proc_ads(*codes):
+    """`aero_extra` of open_proc: these aerodromes of the procedure fixtures in the base of aerodromes."""
+    return {'aerodromes': [PROC_ADS[k] for k in codes]}
+
+
 def sel_opts(c, k):
     """[(value, label)] of the select data-k=`k`, or None when there is none."""
     return c.js("""(k) => { const s = document.querySelector('[data-module=fuel] select[data-k="' + k + '"]');
@@ -999,6 +1011,7 @@ def opt_info(c, k, start):
       rule='V3 spec 10.23: ⚠ orange = in conflict with the chosen runway only (never the STAR / approach continuity), reason in the title, still selectable, no notification')
 def f26(c):
     open_proc(c, aero_extra=proc_ad('LFVC'))  # the base knows the aerodrome of its procedures (23 Dec 2026: an unknown code never enters the flight)
+    open_proc(c, aero_extra=proc_ads('LFVC'))
     wait_rows(c, 'arr')
     set_icao(c, 'arr', 'LFVC')
     c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-star\"] option')].some(o => /ARR1A/.test(o.textContent))", what='the row of LFVC is drawn')
@@ -1094,6 +1107,7 @@ def f30(c):
       'SOG-0816 (the ergonomist, choice a, 4 Dec 2026): a STAR of status doubt WITH a name is listed like the doubtful approach, « ⚑ à vérifier », never with a sure record of its name')
 def f31(c):
     open_proc(c, aero_extra=proc_ad('LFVD'))  # the base knows the aerodrome of its procedures (23 Dec 2026: an unknown code never enters the flight)
+    open_proc(c, aero_extra=proc_ads('LFVD'))
     wait_rows(c, 'arr')
     set_icao(c, 'arr', 'LFVD')
     c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-star\"] option')].some(o => /ORD1A/.test(o.textContent))", what='the row of LFVD is drawn')
@@ -1956,6 +1970,7 @@ def f65(c):
       '"via OKAPI 1A", by IAF; a final reads "ILS 06", "RNP 06", its published name in the title; apptrans is the segment\'s id')
 def f66(c):
     open_proc(c, aero_extra=proc_ad('LFVE'))  # the base knows the aerodrome of its procedures (23 Dec 2026: an unknown code never enters the flight)
+    open_proc(c, aero_extra=proc_ads('LFVE'))
     wait_rows(c, 'arr')
     set_icao(c, 'arr', 'LFVE')
     c.until("[...document.querySelectorAll('[data-module=fuel] select[data-k=\"p-arr-app\"] option')].some(o => /LFVE/.test(o.value))", what='the approach list of LFVE is drawn')
