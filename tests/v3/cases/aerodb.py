@@ -39283,6 +39283,7 @@ def k2649(c):
         c.skip('node is not here')
     src = (ROOT / 'frame' / 'aerodb' / 'suggest.js').read_text(encoding='utf-8')
     script = ("globalThis.window = {};\n" + src + "\n"
+              "const proposal = (a, how) => (a && a.nature === 'ferme' && how !== 'code' && how !== 'exact' ? { shown: false, word: null } : { shown: true, word: null });  // the rule of AeroDB.proposal; K2970 runs the real one\n"
               "const fold = s => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().trim();\n"
               "const OK = ['ulm', 'planeur', 'piste', 'altiport', 'hydro', 'ferme'];\n"
               "const rows = [{ icao: 'LFXC', name: 'Rennemont Test', lat: 45, lon: 2, hardLen: 1500, type: 'AD', nature: 'ferme' },\n"
@@ -39290,7 +39291,7 @@ def k2649(c):
               "  { icao: 'LFXE', name: 'Hautval Test', lat: 45.2, lon: 2.2, hardLen: 0, type: 'AD', nature: 'ulm' },\n"
               "  { icao: 'LFXF', name: 'Plainville Test', lat: 45.3, lon: 2.3, hardLen: 2000, type: 'AD' },\n"
               "  { icao: 'LFXG', name: 'Valmort Test', lat: 45.4, lon: 2.4, hardLen: 100, type: 'AD', nature: 'ordinaire' }];\n"
-              "const ask = window.AeroDBSuggest.create({ now: () => 1e12, fold, num: v => (Number.isFinite(+v) ? +v : null), natureOf: a => (OK.includes(a?.nature) ? a.nature : null),\n"
+              "const ask = window.AeroDBSuggest.create({ now: () => 1e12, fold, num: v => (Number.isFinite(+v) ? +v : null), natureOf: a => (OK.includes(a?.nature) ? a.nature : null), proposal,\n"
               "  published: async () => ({ fr: { prefixes: ['LF'] } }), zones: { fr: { n: ['France', 'France', 'Frankreich', 'Francia'] } }, aka: {}, wait: 50, rows: async id => rows, listed: () => null });\n"
               "(async () => { const q = async t => (await ask(t)).map(x => x.code + ':' + (x.nature || '-'));\n"
               "  const out = { word: await q('test'), part: await q('renne'), full: await q('rennemont test'), code: await q('LFXC'), codePart: await q('LFX'), country: await q('france'), piste: await q('bassecombe') };\n"
@@ -39338,3 +39339,45 @@ def k2824(c):
     c.eq(o.get('none'), [[None, None]] * 7, 'unknown, another case, empty, a number, names of the prototype: no word, never a guess', what='none')
     c.eq((o.get('badForm'), o.get('copy')), (['Revêtue', 'Paved', 'Befestigt', 'Pavimentada'], 'Revêtue'), 'an unknown form is the short one; the table is not handed over (a copy)', what='form')
     c.ok(all(len(set(o[k][i])) == 4 and all(isinstance(s, str) and s for s in o[k][i]) for k in ('hard', 'soft', 'water', 'grass', 'gravel') for i in (0, 1)), o, 'four different non-empty words everywhere', what='four')
+
+
+@case('K2970', "`AeroDB.proposal(ad, how)` → `{ shown, word }` — the rule of the closed terrains at ONE place, the same for the suggestion and for the Map's lens (the ergonomist through Features, 23 Dec 2026): a closed terrain is proposed by its code (`how` 'code') or its whole name ('exact'), never by a part of its name ('name', and any other word); `word` says its nature in four languages (« fermé », « plate-forme ULM »…), null for an ordinary terrain; the suggestion calls this same function (suggest.js writes no `ferme` of its own); the table of words is not handed over",
+      'K', tags=('aerodb',), static=True,
+      rule="Features through the relay, 23 Dec 2026: « la règle de nature n'existe qu'à UN endroit, chez toi … aerodb.proposal(ad, how) → { shown, word }, how valant 'name' ou 'code' »")
+def k2830(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    sug = (ROOT / 'frame' / 'aerodb' / 'suggest.js').read_text(encoding='utf-8')
+    c.ok('ferme' not in sug, 'suggest.js', 'suggest.js writes no rule of the closed terrains of its own (it calls the one of AeroDB)', what='one place')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'), fs = require('fs'); vm.createContext(w);\n"
+              "vm.runInContext(fs.readFileSync('frame/aerodb/aerodb.js', 'utf8'), w); vm.runInContext(fs.readFileSync('frame/aerodb/suggest.js', 'utf8'), w);\n"
+              "const db = w.AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });\n"
+              "const out = {}, closed = { nature: 'ferme' };\n"
+              "out.closed = ['code', 'exact', 'name', 'other', undefined, null].map(h => db.proposal(closed, h).shown);\n"
+              "out.words = ['ulm', 'planeur', 'piste', 'altiport', 'hydro', 'ferme'].map(n => [n, db.proposal({ nature: n }, 'name').shown, db.proposal({ nature: n }, 'name').word && db.proposal({ nature: n }, 'name').word[0], JSON.stringify(db.proposal({ nature: n }, 'code').word) === JSON.stringify(db.natureWord(n))]);\n"
+              "out.plain = [{}, { nature: 'ordinaire' }, { nature: '__proto__' }, null, undefined, 4].map(a => [db.proposal(a, 'name'), db.proposal(a, 'code')]);\n"
+              "out.copy = (() => { const a = db.proposal(closed, 'code').word; a[0] = 'X'; return db.proposal(closed, 'code').word[0]; })();\n"
+              "const fold = s => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().trim();\n"
+              "const rows = [{ icao: 'LFXC', name: 'Rennemont Test', lat: 45, lon: 2, hardLen: 1500, type: 'AD', nature: 'ferme' }, { icao: 'LFXE', name: 'Hautval Test', lat: 45.2, lon: 2.2, hardLen: 0, type: 'AD', nature: 'ulm' }];\n"
+              "const ask = w.AeroDBSuggest.create({ now: () => 1e12, fold, num: v => (Number.isFinite(+v) ? +v : null), natureOf: a => db.natureOf(a), proposal: (a, how) => db.proposal(a, how),\n"
+              "  published: async () => ({ fr: { prefixes: ['LF'] } }), zones: { fr: { n: ['France', 'France', 'Frankreich', 'Francia'] } }, aka: {}, wait: 50, rows: async () => rows, listed: () => null });\n"
+              "(async () => { const q = async t => (await ask(t)).map(x => x.code + ':' + (x.nature || '-'));\n"
+              "  out.through = { part: await q('renne'), full: await q('rennemont test'), code: await q('LFXC'), ulm: await q('hautval') };\n"
+              "  process.stdout.write(JSON.stringify(out)); })();")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(o.get('closed'), [True, True, False, False, False, False], str(o)[:300], 'a closed terrain: shown for its code and its whole name, hidden for a part of its name, for any other word and for none', what='closed')
+    c.eq([[n, s, w, same] for n, s, w, same in o.get('words', [])], [['ulm', True, 'plate-forme ULM', True], ['planeur', True, 'terrain de planeurs', True], ['piste', True, 'bande d’atterrissage', True],
+                                                                    ['altiport', True, 'altiport', True], ['hydro', True, 'hydrobase', True], ['ferme', False, 'fermé', True]], 'the other natures are shown by any means and say their word; the closed one says « fermé » (hidden by a name)', what='words')
+    c.eq(o.get('plain'), [[{'shown': True, 'word': None}, {'shown': True, 'word': None}]] * 6, 'an ordinary terrain, an unknown nature, a name of the prototype, nothing: shown, no word', what='plain')
+    c.eq(o.get('copy'), 'fermé', 'the table of words is not handed over', what='copy')
+    c.eq(o.get('through'), {'part': [], 'full': ['LFXC:ferme'], 'code': ['LFXC:ferme'], 'ulm': ['LFXE:ulm']}, 'the suggestion applies the SAME function: the closed terrain by its code and its whole name only, the ULM one by its name', what='through the suggestion')

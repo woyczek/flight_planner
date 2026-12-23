@@ -2835,6 +2835,14 @@
       natureOf: a => natureKey(a?.nature),
       /** Les mots de cette nature : [fr, en, de, es], ou null pour une nature inconnue. */
       natureWord: n => natureKey(n) ? [...NATURE[n]] : null,
+      /** Ce que la suggestion et la loupe disent d'un terrain trouvé ainsi : `{ shown, word }` : UNE règle pour toutes les voies. `how` : 'code' (son code tapé en entier), 'exact' (son nom entier) ou 'name' (une partie du nom ; tout autre mot vaut 'name') ; un terrain FERMÉ n'est proposé que par 'code' ou 'exact' ; `word` : les mots de sa nature ([fr, en, de, es], « fermé » compris) ou null. */
+      proposal: (a, how) => {
+        const n = natureKey(a?.nature);
+        return {
+          shown: !(n === 'ferme' && how !== 'code' && how !== 'exact'),
+          word: n ? [...NATURE[n]] : null
+        };
+      },
       /** Les mots d'une surface de piste : [fr, en, de, es], ou null pour une surface sans mot (`unknown`, ou inconnue). `form` : 'short' (« Revêtue », par défaut : un champ, une liste) ou 'full' (« piste revêtue » : une légende où le mot est seul). Clés : hard, soft, water (les classes du lecteur), grass, gravel (les mots de Compte rendu). */
       surfaceWord: (s, form = 'short') => typeof s === 'string' && Object.hasOwn(SURFACE, s) ? [...SURFACE[s][form === 'full' ? 1 :
         0
@@ -3562,6 +3570,7 @@
           published: async () => (await published()).zones || {},
           rows: zoneRows,
           natureOf: a => natureKey(a?.nature),
+          proposal: (a, how) => api.proposal(a, how),
           listed: () => refInit().then(r => r.list(), () => null)
         }))(text, o);
       },

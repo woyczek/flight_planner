@@ -21,6 +21,7 @@
 
   /** L'index. `env` = { now(), fold(texte), num(valeur), published() → { id: entrée du manifeste }, zones (AERODB_ZONES), aka (les sigles des pays par zone),
    *  rows(id) → les terrains de la zone, [] si elle n'en a légitimement pas, 'late' si sa lecture est en retard (elle continue), null si elle a échoué ; wait (ms) ;
+   *  proposal(terrain, how) → { shown, word } : la règle d'AeroDB.proposal (un terrain fermé n'est proposé que par son code ou son nom entier), la MÊME pour la loupe de la Carte ;
    *  listed() → la liste d'aérodromes livrée lue par airports.js (`parse`), ou null : ses terrains répondent aussi, un code de la base gagne ; chaque proposition dit son `origin` }. */
   function create(env) {
     const {
@@ -158,8 +159,8 @@
       for (const id of ids)
         for (const a of entries.get(id)?.rows || []) {
           have.add(a.code);
-          if (a.nature === 'ferme' && a.code !== Q && a.fold !== q)
-            continue; // un terrain fermé n'est pas proposé : seul son code ou son nom entier le trouve
+          if (!env.proposal(a, a.code === Q ? 'code' : a.fold === q ? 'exact' : 'name').shown)
+            continue; // un terrain fermé n'est pas proposé : seul son code ou son nom entier le trouve (la règle est celle d'AeroDB.proposal, la même pour la loupe de la Carte)
           let rank = -1;
           if (a.code === Q) rank = 0;
           else if (a.code.startsWith(Q)) rank = 1;
