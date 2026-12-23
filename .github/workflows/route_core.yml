@@ -143,6 +143,11 @@ jobs:
           python-version: '3.10'
       - name: Python loads it (the oldest version the module accepts, abi3)
         run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Python loads it (the version of the launcher's stations today)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
