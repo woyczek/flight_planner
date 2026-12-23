@@ -25166,7 +25166,7 @@ def k2697(c):
         c.ok('XXUL' in g['view'] or z < 10, str(g), 'zoom 10: the ULM platform is in the view (the fixture is valid)')
         c.eq([k for k in g['ads'] if k in g['view']], want, f'zoom {z} (effective {g["eff"]}): the grass aerodrome and the unknown status drawn (red before: hidden at every zoom); the ULM platform from 8.5',
              what=f'drawn at {z}')
-        c.shot(f'K2697_vfr_z{str(z).replace(".", "")}_{c.width}.png')
+        c.shot(f'K2697_vfr_z{str(z).replace(".", "")}_{c.width}_v2.png')
     # drawn, touchable: a real touch on the ULM platform, then on the grass aerodrome, pins their sheet
     for k in ('XXUL', 'XXHB'):
         c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", list(_K2697_AT[k]))
@@ -25178,4 +25178,39 @@ def k2697(c):
         x, y = box[0] + h['x'], box[1] + h['y']
         c.page.touchscreen.tap(x, y) if c.phone else c.page.mouse.click(x, y)
         c.until(f"() => window.__mp.S.vfrPin === '{k}'", timeout=6000, what=f'a touch on {k} opens its sheet')
+    c.check_errors()
+
+
+# K2698: the same invented bench as K2697 (codes en X : aucune région OACI, donc jamais un terrain réel), plus an invented public heliport
+_K2698_EXTRA = {**_K2697_EXTRA, 'aerodromes': _K2697_EXTRA['aerodromes'] + [
+    {'icao': 'XXHP', 'name': 'HELISTATION INVENTEE', 'type': 'HP', 'lat': 45.30, 'lon': 0.80, 'elev': 290, 'hardLen': 0, 'public': True}]}
+_K2698_AT = {**_K2697_AT, 'XXHP': (45.30, 0.80)}
+# the texts painted on the canvases since the last reset that carry the code k (alone, or first, then its name)
+_K2698_LABEL = r"""(k) => (window.__mpTexts || []).filter(t => t === k || t.startsWith(k + ' ') || t.startsWith(k + '\u00a0'))"""
+
+
+@case('K2698', 'VFR view, zoom 10, each aerodrome off the route centred alone: its code is written by its symbol — the grass aerodrome, the ULM platform, an aerodrome with a '
+      'hard runway, the heliport (all public: their symbol carries the four marks) and the one with no status given (no marks); one label rule for every kind', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The relay, 23 Dec 2026, on K2697_vfr_z10_390.png: « au centre, XXUL n'est qu'un petit rond, sans code » — the place a public aerodrome's symbol reserves "
+           "(1.95 times its size, SOG-0569) took the label's two places (1.9 times, below and above): the label of an open aerodrome was silent off the route")
+def k2698(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2698_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.js(_TEXTS_JS)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what='the flight LFXC → LFXD is drawn in the VFR view')
+    got = {}
+    for k in ('XXHB', 'XXUL', 'XXH1', 'XXHP', 'XXIN'):
+        lat, lon = _K2698_AT[k]
+        c.js("(p) => { window.__mpTexts = []; window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10 }); return true }", [lat, lon])
+        c.until(f"() => (window.__mp.S.adHits || []).some(h => h.a.icao === '{k}')", timeout=10000, what=f'{k} drawn at zoom 10, centred')
+        c.wait(1500)
+        got[k] = c.js(_K2698_LABEL, k)
+        if k == 'XXUL':
+            c.shot(f'K2698_code_xxul_{c.width}.png')
+    # by hand: each of the five has its code written (red before: the four public ones silent, the one with no status written)
+    c.eq(sorted(k for k, v in got.items() if v), ['XXH1', 'XXHB', 'XXHP', 'XXIN', 'XXUL'], str(got), what='codes written at zoom 10')
     c.check_errors()

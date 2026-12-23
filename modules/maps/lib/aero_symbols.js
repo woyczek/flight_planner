@@ -1167,6 +1167,11 @@
     if (labelFont) aerodromeLabel(ctx, ad, p, s, labelFont);
   }
 
+  /** La place que réserve le symbole d'un terrain, en fois sa taille (SOG-0569 : le symbole DESSINÉ tout entier) : les repères d'un terrain ouvert
+   *  dépassent à 1,95 fois sa taille, le rectangle d'une longue piste à 1,7, un rond seul à 1,2. La même mesure pour la réservation du symbole
+   *  (drawPoints) et pour la place de son étiquette (aerodromeLabel) : une seule règle, toutes natures. */
+  const adExtent = a => a.hardLen > 2300 ? 1.7 : a.public && !a.state ? 1.95 : 1.2;
+
   /** Étiquette d'un aérodrome (code OACI, nom, altitude, fréquence) près de son symbole. */
   function aerodromeLabel(ctx, ad, p, s, labelFont) {
     const main = ad.cov?.main || (ad.state ? C.red : C.blue);
@@ -1189,8 +1194,11 @@
         force: ad.end ? 'reserve' :
         false, // un terrain de la route : toujours écrit ET réservé (SOG-0760 : aucun nom de procédure ne le recouvre), la route n'en écrit pas un second
         anchor: p,
-        boxes: [at(p.y + s * 1.9)],
-        around: [at(p.y - s * 1.9 - +labelFont - 2)], // au-dessus du symbole, quand la route traverse le dessous (SPEC § 3)
+        // juste hors de la place réservée par son propre symbole (adExtent, plus 2 px, plus 1) : à 1,9 fois sa taille, l'étiquette d'un terrain
+        // ouvert tombait dans les 1,95 de ses repères et se taisait, dessous comme dessus (le relais, 23 déc. 2026, K2698)
+        boxes: [at(p.y + s * adExtent(ad) + 3)],
+        around: [at(p.y - s * adExtent(ad) - 3 - +labelFont -
+          2)], // au-dessus du symbole, quand la route traverse le dessous (SPEC § 3)
         paint: r => haloText(ctx, label, p.x, r.y0, +labelFont, main, 'center', 'top')
       });
     }
@@ -1598,12 +1606,11 @@
       const kept = adCap > 0 ? ads.filter((x, i) => x.a.end || i < adCap) : ads;
       const shown = kept.filter(x => adPl.take(sym(x.p, x.a.hardLen > 2300 ? 1.7 : 1.2, sa)));
       adDrawn = shown.map(x => x.a);
-      // SOG-0569 : la place réservée est celle du symbole DESSINÉ tout entier, plus 2 px : les repères d'un terrain ouvert dépassent à 1,95 fois sa taille, le
-      // rectangle d'une longue piste à 1,7 ; réservée à 1,2 fois, un nom de procédure venait se coller à lui
-      const extent = a => a.hardLen > 2300 ? 1.7 : a.public && !a.state ? 1.95 : 1.2;
+      // SOG-0569 : la place réservée est celle du symbole DESSINÉ tout entier (adExtent), plus 2 px ; réservée à 1,2 fois, un nom de procédure
+      // venait se coller à lui
       shown.forEach(x => {
         drawAerodrome(ctx, x.a, x.p, sa, 0);
-        const r = sym(x.p, extent(x.a), sa);
+        const r = sym(x.p, adExtent(x.a), sa);
         reserve({
           x0: r.x0 - 2,
           y0: r.y0 - 2,

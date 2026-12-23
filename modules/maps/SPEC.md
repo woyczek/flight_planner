@@ -229,7 +229,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   military one −100. At every zoom the drawn aerodromes are **the first `adCap` of the view by score** — one per 12 000 px² of the
   view, 12 at least (about 60 on a desktop screen, 16 on a phone) — then thinned by the collision of their symbols as before; the
   route's ends and the alternate (`end`) are always drawn, first; the small ones appear by zooming, the view then holding fewer.
-  The name follows its symbol (it is asked only for the symbols drawn). **The symbol follows the zoom**: 60 % of its size at
+  The name follows its symbol (it is asked only for the symbols drawn), **just outside the place its own symbol reserves** (`adExtent`, the one
+  measure of the reservation and of the label, every kind: the ticks of an open aerodrome or heliport to 1.95 times its size, a long runway 1.7,
+  a plain circle 1.2; at 1.9 the name of an open aerodrome fell in its own ticks and was silent off the route — the relay, 23 Dec 2026, K2698). **The symbol follows the zoom**: 60 % of its size at
   `COVER_ZOOM` (7) and below, full size from `runwayZoom` (the company's setting, 11 by default), linear between. Mission maps
   (drawn in full) have neither cap nor reduction. Noreg D101. Cost, at rest (A/B, 24 drawings, the real « us » base, KSET → KDOV,
   Auto): z5 46 → 29 ms, z6 32 → 19, z7 24 → 16 — the rest is the airspaces' native painting (see DECISIONS « Aerodromes by importance »).
