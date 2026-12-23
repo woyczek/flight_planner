@@ -1,15 +1,15 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-12-18",
+ "updated": "2026-12-23",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "38c8941",
-  "fiches": 947,
-  "untranslated": 399,
+  "organisation": "af17ff4",
+  "fiches": 968,
+  "untranslated": 420,
   "priorities": 500,
-  "capabilities_untranslated": 27,
-  "plan_untranslated": 50
+  "capabilities_untranslated": 31,
+  "plan_untranslated": 54
  },
  "owner": "ergonomics session (Simplification interface et ergonomie)",
  "note": {
@@ -597,6 +597,15 @@
      "en": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)",
      "de": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)",
      "es": "Signaler : un brouillon prérempli par un écran (texte, écran d'origine, terrain)"
+    },
+    {
+     "id": "SOG-0962",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Signaler : boutons éteints sans cause",
+     "en": "Signaler : boutons éteints sans cause",
+     "de": "Signaler : boutons éteints sans cause",
+     "es": "Signaler : boutons éteints sans cause"
     }
    ]
   },
@@ -3204,7 +3213,7 @@
     {
      "id": "SOG-0028",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Fiches : plusieurs courbes RPM / consommation par altitude, en palier",
      "en": "Sheets: several RPM / consumption curves per altitude, at level flight",
      "de": "Datenblätter: mehrere RPM-/Verbrauchskurven pro Höhe, im Reiseflug",
@@ -3786,6 +3795,24 @@
      "en": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet",
      "de": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet",
      "es": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet"
+    },
+    {
+     "id": "SOG-0957",
+     "kind": "feature",
+     "state": "later",
+     "fr": "LFRN en vue VFR : ni tour de piste ni main sur la Carte, alors que la VAC est lue",
+     "en": "LFRN en vue VFR : ni tour de piste ni main sur la Carte, alors que la VAC est lue",
+     "de": "LFRN en vue VFR : ni tour de piste ni main sur la Carte, alors que la VAC est lue",
+     "es": "LFRN en vue VFR : ni tour de piste ni main sur la Carte, alors que la VAC est lue"
+    },
+    {
+     "id": "SOG-0959",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Vue topo : les données VFR aussi",
+     "en": "Vue topo : les données VFR aussi",
+     "de": "Vue topo : les données VFR aussi",
+     "es": "Vue topo : les données VFR aussi"
     }
    ]
   },
@@ -3834,6 +3861,24 @@
      "en": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt",
      "de": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt",
      "es": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt"
+    },
+    {
+     "id": "SOG-0958",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Main MD/MG détectée : la montrer aussi dans Maintenance › Cartes, sous la VAC",
+     "en": "Main MD/MG détectée : la montrer aussi dans Maintenance › Cartes, sous la VAC",
+     "de": "Main MD/MG détectée : la montrer aussi dans Maintenance › Cartes, sous la VAC",
+     "es": "Main MD/MG détectée : la montrer aussi dans Maintenance › Cartes, sous la VAC"
+    },
+    {
+     "id": "SOG-0963",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Calage automatique par points : LFRZ SID RWY25 échoue malgré quatre points connus",
+     "en": "Calage automatique par points : LFRZ SID RWY25 échoue malgré quatre points connus",
+     "de": "Calage automatique par points : LFRZ SID RWY25 échoue malgré quatre points connus",
+     "es": "Calage automatique par points : LFRZ SID RWY25 échoue malgré quatre points connus"
     }
    ]
   },
@@ -4096,6 +4141,15 @@
      "en": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend",
      "de": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend",
      "es": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend"
+    },
+    {
+     "id": "SOG-0961",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : « calage automatique, à vérifier » mène au calage de CETTE carte",
+     "en": "Carte : « calage automatique, à vérifier » mène au calage de CETTE carte",
+     "de": "Carte : « calage automatique, à vérifier » mène au calage de CETTE carte",
+     "es": "Carte : « calage automatique, à vérifier » mène au calage de CETTE carte"
     }
    ]
   },
@@ -4963,6 +5017,48 @@
    ]
   },
   {
+   "id": "pilote-carte-rang-apres-sog-0961-avant-l-alpha",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte. **Rang :** après SOG-0961, avant l'alpha",
+    "en": "Carte. **Rang :** après SOG-0961, avant l'alpha",
+    "de": "Carte. **Rang :** après SOG-0961, avant l'alpha",
+    "es": "Carte. **Rang :** après SOG-0961, avant l'alpha"
+   },
+   "items": [
+    {
+     "id": "SOG-0966",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : la carte posée survit au retour de Maintenance",
+     "en": "Carte : la carte posée survit au retour de Maintenance",
+     "de": "Carte : la carte posée survit au retour de Maintenance",
+     "es": "Carte : la carte posée survit au retour de Maintenance"
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-source-github-woyczek",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte. **Source :** GitHub woyczek",
+    "en": "Carte. **Source :** GitHub woyczek",
+    "de": "Carte. **Source :** GitHub woyczek",
+    "es": "Carte. **Source :** GitHub woyczek"
+   },
+   "items": [
+    {
+     "id": "SOG-0967",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte (Carburant) : basculer la transparence ne recentre pas la carte",
+     "en": "Carte (Carburant) : basculer la transparence ne recentre pas la carte",
+     "de": "Carte (Carburant) : basculer la transparence ne recentre pas la carte",
+     "es": "Carte (Carburant) : basculer la transparence ne recentre pas la carte"
+    }
+   ]
+  },
+  {
    "id": "pilote-cartes-aerodb",
    "app": "pilote",
    "label": {
@@ -5019,6 +5115,57 @@
      "en": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire",
      "de": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire",
      "es": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire"
+    },
+    {
+     "id": "SOG-0954",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Points nommés des procédures (ex. RN703) invisibles hors du tracé de leur procédure, même pour caler la procédure",
+     "en": "Points nommés des procédures (ex. RN703) invisibles hors du tracé de leur procédure, même pour caler la procédure",
+     "de": "Points nommés des procédures (ex. RN703) invisibles hors du tracé de leur procédure, même pour caler la procédure",
+     "es": "Points nommés des procédures (ex. RN703) invisibles hors du tracé de leur procédure, même pour caler la procédure"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-carte-ordre-apres-sog-0957-trace-trouve-en-creux-sur-lequel-il-s-appuie",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes ; Carte. **Ordre :** après SOG-0957 (tracé trouvé en creux), sur lequel il s'appuie",
+    "en": "Cartes ; Carte. **Ordre :** après SOG-0957 (tracé trouvé en creux), sur lequel il s'appuie",
+    "de": "Cartes ; Carte. **Ordre :** après SOG-0957 (tracé trouvé en creux), sur lequel il s'appuie",
+    "es": "Cartes ; Carte. **Ordre :** après SOG-0957 (tracé trouvé en creux), sur lequel il s'appuie"
+   },
+   "items": [
+    {
+     "id": "SOG-0960",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Maintenance › Cartes : juger les tracés trouvés par le lecteur (bons / faux)",
+     "en": "Maintenance › Cartes : juger les tracés trouvés par le lecteur (bons / faux)",
+     "de": "Maintenance › Cartes : juger les tracés trouvés par le lecteur (bons / faux)",
+     "es": "Maintenance › Cartes : juger les tracés trouvés par le lecteur (bons / faux)"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-essais",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes ; Essais",
+    "en": "Cartes ; Essais",
+    "de": "Cartes ; Essais",
+    "es": "Cartes ; Essais"
+   },
+   "items": [
+    {
+     "id": "SOG-0956",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Banc de Maintenance › Cartes : le PDF générique dessine une piste sans rapport avec la base",
+     "en": "Banc de Maintenance › Cartes : le PDF générique dessine une piste sans rapport avec la base",
+     "de": "Banc de Maintenance › Cartes : le PDF générique dessine une piste sans rapport avec la base",
+     "es": "Banc de Maintenance › Cartes : le PDF générique dessine une piste sans rapport avec la base"
     }
    ]
   },
@@ -5069,6 +5216,111 @@
      "en": "VAC : le sens du tour de piste publié n'est pas affiché",
      "de": "VAC : le sens du tour de piste publié n'est pas affiché",
      "es": "VAC : le sens du tour de piste publié n'est pas affiché"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-echeance-apres-l-alpha-7",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes. **Échéance :** après l'alpha 7",
+    "en": "Cartes. **Échéance :** après l'alpha 7",
+    "de": "Cartes. **Échéance :** après l'alpha 7",
+    "es": "Cartes. **Échéance :** après l'alpha 7"
+   },
+   "items": [
+    {
+     "id": "SOG-0965",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Calage automatique du plan : nommer le contrôle qui a servi",
+     "en": "Calage automatique du plan : nommer le contrôle qui a servi",
+     "de": "Calage automatique du plan : nommer le contrôle qui a servi",
+     "es": "Calage automatique du plan : nommer le contrôle qui a servi"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-echeance-avant-l-alpha",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes. **Échéance :** avant l'alpha",
+    "en": "Cartes. **Échéance :** avant l'alpha",
+    "de": "Cartes. **Échéance :** avant l'alpha",
+    "es": "Cartes. **Échéance :** avant l'alpha"
+   },
+   "items": [
+    {
+     "id": "SOG-0964",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Export des verdicts : « reste à enregistrer » = le poste diffère de l'export (calages et tracés)",
+     "en": "Export des verdicts : « reste à enregistrer » = le poste diffère de l'export (calages et tracés)",
+     "de": "Export des verdicts : « reste à enregistrer » = le poste diffère de l'export (calages et tracés)",
+     "es": "Export des verdicts : « reste à enregistrer » = le poste diffère de l'export (calages et tracés)"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-echeance-avant-l-alpha-si-ca-tient-sinon-limite-connue-dans-version-md",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes. **Échéance :** avant l'alpha si ça tient, sinon limite connue dans VERSION.md",
+    "en": "Cartes. **Échéance :** avant l'alpha si ça tient, sinon limite connue dans VERSION.md",
+    "de": "Cartes. **Échéance :** avant l'alpha si ça tient, sinon limite connue dans VERSION.md",
+    "es": "Cartes. **Échéance :** avant l'alpha si ça tient, sinon limite connue dans VERSION.md"
+   },
+   "items": [
+    {
+     "id": "SOG-0969",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Verdicts : relire depuis l'export un verdict que le poste ne connaît pas (deux postes)",
+     "en": "Verdicts : relire depuis l'export un verdict que le poste ne connaît pas (deux postes)",
+     "de": "Verdicts : relire depuis l'export un verdict que le poste ne connaît pas (deux postes)",
+     "es": "Verdicts : relire depuis l'export un verdict que le poste ne connaît pas (deux postes)"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-echeance-le-jour-ou-un-ecran-parle-de-cette-difference-sans-effet-avant",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes. **Échéance :** le jour où un écran parle de cette différence ; sans effet avant",
+    "en": "Cartes. **Échéance :** le jour où un écran parle de cette différence ; sans effet avant",
+    "de": "Cartes. **Échéance :** le jour où un écran parle de cette différence ; sans effet avant",
+    "es": "Cartes. **Échéance :** le jour où un écran parle de cette différence ; sans effet avant"
+   },
+   "items": [
+    {
+     "id": "SOG-0972",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : garder la différence « lu ici sans main » / « tracé du lot de l'auteur »",
+     "en": "Carte : garder la différence « lu ici sans main » / « tracé du lot de l'auteur »",
+     "de": "Carte : garder la différence « lu ici sans main » / « tracé du lot de l'auteur »",
+     "es": "Carte : garder la différence « lu ici sans main » / « tracé du lot de l'auteur »"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-echeance-sans-urgence-avant-que-le-plafond-se-presente",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes. **Échéance :** sans urgence, avant que le plafond se présente",
+    "en": "Cartes. **Échéance :** sans urgence, avant que le plafond se présente",
+    "de": "Cartes. **Échéance :** sans urgence, avant que le plafond se présente",
+    "es": "Cartes. **Échéance :** sans urgence, avant que le plafond se présente"
+   },
+   "items": [
+    {
+     "id": "SOG-0970",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Verdicts : un geste pour faire le ménage des mots des vieilles pages",
+     "en": "Verdicts : un geste pour faire le ménage des mots des vieilles pages",
+     "de": "Verdicts : un geste pour faire le ménage des mots des vieilles pages",
+     "es": "Verdicts : un geste pour faire le ménage des mots des vieilles pages"
     }
    ]
   },
@@ -5626,6 +5878,27 @@
      "es": "Dar las consignas de vuelo con su plazo",
      "milestone": "6.0.0-alpha.6",
      "rank": 121
+    }
+   ]
+  },
+  {
+   "id": "pilote-installation-et-mise-a-jour-echeance-apres-l-alpha-7-avec-le-lot-de-menage",
+   "app": "pilote",
+   "label": {
+    "fr": "Installation et mise à jour. **Échéance :** après l'alpha 7, avec le lot de ménage",
+    "en": "Installation et mise à jour. **Échéance :** après l'alpha 7, avec le lot de ménage",
+    "de": "Installation et mise à jour. **Échéance :** après l'alpha 7, avec le lot de ménage",
+    "es": "Installation et mise à jour. **Échéance :** après l'alpha 7, avec le lot de ménage"
+   },
+   "items": [
+    {
+     "id": "SOG-0973",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Mise à jour : un geste de la suite elle-même, à partir de l'archive",
+     "en": "Mise à jour : un geste de la suite elle-même, à partir de l'archive",
+     "de": "Mise à jour : un geste de la suite elle-même, à partir de l'archive",
+     "es": "Mise à jour : un geste de la suite elle-même, à partir de l'archive"
     }
    ]
   },
@@ -7030,6 +7303,27 @@
      "en": "Signalements : que deviennent les « bugs à vérifier » ? (traités, mis en fiche, purgés)",
      "de": "Signalements : que deviennent les « bugs à vérifier » ? (traités, mis en fiche, purgés)",
      "es": "Signalements : que deviennent les « bugs à vérifier » ? (traités, mis en fiche, purgés)"
+    }
+   ]
+  },
+  {
+   "id": "pilote-signaler-source-github-woyczek",
+   "app": "pilote",
+   "label": {
+    "fr": "Signaler. **Source :** GitHub woyczek",
+    "en": "Signaler. **Source :** GitHub woyczek",
+    "de": "Signaler. **Source :** GitHub woyczek",
+    "es": "Signaler. **Source :** GitHub woyczek"
+   },
+   "items": [
+    {
+     "id": "SOG-0968",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Signaler : joindre une capture d'écran au ticket GitHub depuis l'appli",
+     "en": "Signaler : joindre une capture d'écran au ticket GitHub depuis l'appli",
+     "de": "Signaler : joindre une capture d'écran au ticket GitHub depuis l'appli",
+     "es": "Signaler : joindre une capture d'écran au ticket GitHub depuis l'appli"
     }
    ]
   },
@@ -12521,6 +12815,24 @@
      "en": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt",
      "de": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt",
      "es": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt"
+    },
+    {
+     "id": "SOG-0952",
+     "kind": "bug",
+     "state": "later",
+     "fr": "En-tête du jeu des points VFR : « à faire — incomplet : 28 sur 454 » en orange pour une opération que le pilote a choisi de ne pas faire",
+     "en": "En-tête du jeu des points VFR : « à faire — incomplet : 28 sur 454 » en orange pour une opération que le pilote a choisi de ne pas faire",
+     "de": "En-tête du jeu des points VFR : « à faire — incomplet : 28 sur 454 » en orange pour une opération que le pilote a choisi de ne pas faire",
+     "es": "En-tête du jeu des points VFR : « à faire — incomplet : 28 sur 454 » en orange pour une opération que le pilote a choisi de ne pas faire"
+    },
+    {
+     "id": "SOG-0953",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Une VAC ouverte d'un clic n'a pas ses points VFR : seul « Construire » sur tout le cache les fait",
+     "en": "Une VAC ouverte d'un clic n'a pas ses points VFR : seul « Construire » sur tout le cache les fait",
+     "de": "Une VAC ouverte d'un clic n'a pas ses points VFR : seul « Construire » sur tout le cache les fait",
+     "es": "Une VAC ouverte d'un clic n'a pas ses points VFR : seul « Construire » sur tout le cache les fait"
     }
    ]
   },
@@ -13101,6 +13413,27 @@
      "de": "Luftstraßen der Schweiz und Italiens: die Basis hat keine Quelle mehr, die Engine nutzt Dateien vom 1. Oktober",
      "es": "Aerovías de Suiza e Italia: la base ya no tiene fuente, el motor usa archivos del 1 de octubre",
      "rank": 476
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-echeance-apres-l-alpha-7",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données. **Échéance :** après l'alpha 7",
+    "en": "Données. **Échéance :** après l'alpha 7",
+    "de": "Données. **Échéance :** après l'alpha 7",
+    "es": "Données. **Échéance :** après l'alpha 7"
+   },
+   "items": [
+    {
+     "id": "SOG-0971",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Données : « Dernière opération » dit ce qui s'est passé, pas une alternative",
+     "en": "Données : « Dernière opération » dit ce qui s'est passé, pas une alternative",
+     "de": "Données : « Dernière opération » dit ce qui s'est passé, pas une alternative",
+     "es": "Données : « Dernière opération » dit ce qui s'est passé, pas une alternative"
     }
    ]
   },
@@ -16581,10 +16914,10 @@
  },
  "capabilities": {
   "asof": "2026-12-15",
-  "pct": 66,
-  "done": 77,
-  "part": 22,
-  "total": 134,
+  "pct": 65,
+  "done": 78,
+  "part": 23,
+  "total": 138,
   "groups": [
    {
     "id": "fly",
@@ -16594,10 +16927,10 @@
      "de": "Vorbereiten und fliegen",
      "es": "Preparar y volar"
     },
-    "pct": 65,
-    "done": 19,
-    "part": 10,
-    "total": 37,
+    "pct": 67,
+    "done": 20,
+    "part": 11,
+    "total": 38,
     "functions": [
      {
       "id": "fuel",
@@ -16699,10 +17032,10 @@
        "de": "Karte",
        "es": "Mapa"
       },
-      "pct": 53,
-      "done": 8,
-      "part": 3,
-      "total": 18,
+      "pct": 58,
+      "done": 9,
+      "part": 4,
+      "total": 19,
       "items": [
        {
         "fr": "Voir sa route et les voies aériennes sur la carte",
@@ -16821,7 +17154,7 @@
         "en": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
         "de": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
         "es": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
-        "s": "todo"
+        "s": "done"
        },
        {
         "fr": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
@@ -16829,6 +17162,13 @@
         "de": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
         "es": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
         "s": "todo"
+       },
+       {
+        "fr": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+        "en": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+        "de": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+        "es": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+        "s": "part"
        }
       ]
      },
@@ -17560,10 +17900,10 @@
      "de": "Grundlage",
      "es": "Base"
     },
-    "pct": 92,
+    "pct": 83,
     "done": 23,
     "part": 2,
-    "total": 26,
+    "total": 29,
     "functions": [
      {
       "id": "data",
@@ -17573,10 +17913,10 @@
        "de": "Daten",
        "es": "Datos"
       },
-      "pct": 89,
+      "pct": 73,
       "done": 7,
       "part": 2,
-      "total": 9,
+      "total": 11,
       "items": [
        {
         "fr": "Voir le cycle AIRAC en vigueur et l'état de la base par pays",
@@ -17640,6 +17980,20 @@
         "de": "Die An- und Abflugverfahren aller Staaten lesen",
         "es": "Leer los procedimientos de salida y llegada de todos los Estados",
         "s": "part"
+       },
+       {
+        "fr": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+        "en": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+        "de": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+        "es": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+        "s": "todo"
+       },
+       {
+        "fr": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+        "en": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+        "de": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+        "es": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+        "s": "todo"
        }
       ]
      },
@@ -17729,10 +18083,10 @@
        "de": "Hilfe",
        "es": "Ayuda"
       },
-      "pct": 88,
+      "pct": 78,
       "done": 7,
       "part": 0,
-      "total": 8,
+      "total": 9,
       "items": [
        {
         "fr": "Lire le manuel (pilote, compagnie, maintenance) en quatre langues",
@@ -17788,6 +18142,13 @@
         "en": "Read the help of the old pages",
         "de": "Die Hilfe der alten Seiten lesen",
         "es": "Leer la ayuda de las páginas antiguas",
+        "s": "todo"
+       },
+       {
+        "fr": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+        "en": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+        "de": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+        "es": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
         "s": "todo"
        }
       ]
@@ -18438,7 +18799,7 @@
    {
     "id": "maps.18",
     "fn": "maps",
-    "p": "doing",
+    "p": "done",
     "fr": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
     "en": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
     "de": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
@@ -18452,6 +18813,15 @@
     "en": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
     "de": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
     "es": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)"
+   },
+   {
+    "id": "maps.20",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+    "en": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+    "de": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte",
+    "es": "Voir le tracé des procédures du vol (SID, STAR, approche) dessiné sur la Carte, sans poser la carte"
    },
    {
     "id": "atmosphere.1",
@@ -18919,6 +19289,24 @@
     "es": "Leer los procedimientos de salida y llegada de todos los Estados"
    },
    {
+    "id": "data.10",
+    "fn": "data",
+    "p": "ask",
+    "fr": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+    "en": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+    "de": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)",
+    "es": "Découvrir la suite sans compte (démo : calages, relevés, ce que la base publiée contient), puis ouvrir le minimum de comptes (EAD, NavAir… selon son pays)"
+   },
+   {
+    "id": "data.11",
+    "fn": "data",
+    "p": "doing",
+    "fr": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+    "en": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+    "de": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd",
+    "es": "Installer la suite sous Windows sans Python en état de marche : un paquet « tout en un » avec Python et ses bibliothèques, et UN lancer.cmd"
+   },
+   {
     "id": "settings.1",
     "fn": "settings",
     "p": "done",
@@ -19274,6 +19662,15 @@
     "en": "Read the help of the old pages",
     "de": "Die Hilfe der alten Seiten lesen",
     "es": "Leer la ayuda de las páginas antiguas"
+   },
+   {
+    "id": "help.9",
+    "fn": "help",
+    "p": "ask",
+    "fr": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+    "en": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+    "de": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée",
+    "es": "Installer la suite pas à pas, avec un tutoriel « comme si j’avais 12 ans », de zéro à la première Carte affichée"
    },
    {
     "id": "aerodb.1",
