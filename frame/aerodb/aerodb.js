@@ -513,6 +513,18 @@
     };
   }
 
+  /** La nature d'un terrain d'openAIP (champ `nature` : ulm, planeur, piste, altiport, hydro, ferme ; absent pour un terrain ordinaire et pour tout terrain du SIA) : les mots, dans l'ordre fr, en, de, es.
+   *  Les clés sont les valeurs de la table fermée AeroSources.AERO_NATURE (shared/aero_sources.js, écrite UNE fois par le lecteur) : K2648 les compare, une septième valeur là-bas fait rougir ce cas. */
+  const NATURE = {
+    ulm: ['plate-forme ULM', 'microlight site', 'Ultraleichtgelände', 'plataforma de ultraligeros'],
+    planeur: ['terrain de planeurs', 'gliding site', 'Segelfluggelände', 'terreno de planeadores'],
+    altiport: ['altiport', 'altiport', 'Gebirgsflugplatz (Altiport)', 'altipuerto'],
+    ferme: ['fermé', 'closed', 'geschlossen', 'cerrado'],
+    piste: ['bande d\u2019atterrissage', 'landing strip', 'Landestreifen', 'pista de aterrizaje'],
+    hydro: ['hydrobase', 'water aerodrome', 'Wasserflugplatz', 'base de hidroaviones']
+  };
+  const natureKey = n => typeof n === 'string' && Object.hasOwn(NATURE, n) ? n : null;
+
   function create({
     reader = fetchReader(),
     zones = window.AERODB_ZONES || {},
@@ -2795,6 +2807,10 @@
         ].indexOf(lang)] : null;
         return typeof n === 'string' && n.replace(/\s*\(.*$/, '').trim() || null;
       },
+      /** La nature d'un terrain d'openAIP lue sur son enregistrement ou sa ligne de l'index léger : 'ulm' | 'planeur' | 'piste' | 'altiport' | 'hydro' | 'ferme', ou null (terrain ordinaire ou du SIA, qui fait autorité ; zone construite avant la colonne ; valeur hors de la table : rien de faux). */
+      natureOf: a => natureKey(a?.nature),
+      /** Les mots de cette nature : [fr, en, de, es], ou null pour une nature inconnue. */
+      natureWord: n => natureKey(n) ? [...NATURE[n]] : null,
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
        *  proc/<cycle>/index.json, sia/vfr/index.json et la liste d'AircraftDB/ seulement. { base: { zone: { cycles: { date: {
@@ -3517,6 +3533,7 @@
           wait: readWait,
           published: async () => (await published()).zones || {},
           rows: zoneRows,
+          natureOf: a => natureKey(a?.nature),
           listed: () => refInit().then(r => r.list(), () => null)
         }))(text, o);
       },

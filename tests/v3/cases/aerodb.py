@@ -39229,3 +39229,80 @@ const c = [async () => ({ zones: FR }), new Map([['fr', { id: 'fr', cycle: '2026
     c.eq(o.get('AFIL'), ['absent', None, None], 'AFIL, the other reserved indicator: absent', what='afil')
     c.eq(o.get('bare'), {'ZZZZ': ['absent', None, None], 'AFIL': ['absent', None, None], 'LFXX': ['unavailable', 'zone-not-built', 'fr'], 'ENXA': ['unavailable', 'zone-not-built', 'no'], 'QQQQ': ['absent', None, None]},
          'a BARE station on the real list: the reserved indicators and a prefix no country carries are absent, LFXX and ENXA are « zone to build » (France is not on the station yet)', what='bare')
+
+@case('K2648', "The nature of an openAIP aerodrome (BUGS' reader, 9384ea6a3b and 242f33d9df; the ergonomist, 23 Dec 2026): `AeroDB.natureOf(record)` gives the closed word or null, `AeroDB.natureWord(nature)` the four-language words, and the words table has EXACTLY the values of the closed table AeroSources.AERO_NATURE (the list is written once, in the reader)",
+      'K', tags=('aerodb', 'nature'), static=True,
+      rule="the ergonomist (relay), 23 Dec 2026: a terrain of the SIA has no nature (the SIA is the authority), a zone not rebuilt reads « no nature » (null, nothing false); words validated: plate-forme ULM, terrain de planeurs, altiport, fermé, bande d’atterrissage, hydrobase")
+def k2648(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("const w = { document: { currentScript: { src: 'http://x/frame/aerodb/aerodb.js' }, createElement() { return {}; }, head: { appendChild() {} }, querySelector() { return null; } },"
+              " location: { href: 'http://x/frame/aerodb/test/p.html', origin: 'http://x' }, addEventListener() {}, navigator: {}, setTimeout, clearTimeout, Date, URL, console, Promise, fetch: async () => ({ ok: false }) };\n"
+              "w.window = w; w.self = w; const vm = require('vm'); vm.createContext(w);\n"
+              "const fs = require('fs'), read = p => fs.readFileSync(p, 'utf8'); vm.runInContext(read('shared/aero_sources.js'), w);\n"
+              "const table = Object.values(w.AeroSources.AERO_NATURE).sort().filter((v, i, a) => a.indexOf(v) === i);\n"
+              "vm.runInContext(read('frame/aerodb/aerodb.js'), w);\n"
+              "const db = w.AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });\n"
+              "const out = { table, of: {}, words: {} };\n"
+              "for (const v of [...table, 'ordinaire', '', null, 7, 'FERME', undefined]) out.of[String(v)] = db.natureOf({ icao: 'LFXC', nature: v });\n"
+              "out.of.none = [db.natureOf({ icao: 'LFXC' }), db.natureOf(null), db.natureOf(undefined), db.natureOf('ferme')];\n"
+              "for (const v of [...table, 'ordinaire', null]) out.words[String(v)] = db.natureWord(v);\n"
+              "process.stdout.write(JSON.stringify(out));")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(o.get('table'), ['altiport', 'ferme', 'hydro', 'piste', 'planeur', 'ulm'], str(o)[:300], 'the closed table of the reader has these six values (the words table below must follow it)', what='table')
+    c.eq({k: o['of'][k] for k in o['table']}, {k: k for k in o['table']}, 'natureOf gives the word of every value of the table', what='of')
+    c.eq([o['of'][k] for k in ('ordinaire', '', 'null', '7', 'FERME', 'undefined')], [None] * 6, 'a word out of the table, an empty one, a number, another case: null, never a guess', what='bad')
+    c.eq(o['of']['none'], [None] * 4, 'no field, no record, a text instead of a record: null', what='none')
+    c.eq(sorted(k for k in o['words'] if o['words'][k]), sorted(o['table']), 'natureWord has words for exactly the values of the table of the reader (a seventh value there fails this case: the list stays written once)', what='parity')
+    c.eq((o['words']['ordinaire'], o['words']['null']), (None, None), 'no words for a nature that is not in the table', what='words none')
+    c.eq(o['words']['ulm'], ['plate-forme ULM', 'microlight site', 'Ultraleichtgelände', 'plataforma de ultraligeros'], 'ulm in four languages', what='ulm')
+    c.eq(o['words']['planeur'], ['terrain de planeurs', 'gliding site', 'Segelfluggelände', 'terreno de planeadores'], 'planeur in four languages', what='planeur')
+    c.eq(o['words']['altiport'], ['altiport', 'altiport', 'Gebirgsflugplatz (Altiport)', 'altipuerto'], 'altiport in four languages', what='altiport')
+    c.eq(o['words']['ferme'], ['fermé', 'closed', 'geschlossen', 'cerrado'], 'ferme in four languages', what='ferme')
+    c.eq(o['words']['piste'], ['bande d\u2019atterrissage', 'landing strip', 'Landestreifen', 'pista de aterrizaje'], 'piste in four languages, with the typographic apostrophe (the ergonomist)', what='piste')
+    c.eq(o['words']['hydro'], ['hydrobase', 'water aerodrome', 'Wasserflugplatz', 'base de hidroaviones'], 'hydro in four languages (never « hydrosurface »)', what='hydro')
+
+
+@case('K2649', "The suggestion keeps a CLOSED terrain out of its proposals but finds it by its full code or its full name, and every proposal says its `nature` when it has one (the ergonomist, 23 Dec 2026: « les terrains fermés ne seront plus proposés »)",
+      'K', tags=('aerodb', 'nature'), static=True,
+      rule="the ergonomist (relay), 23 Dec 2026: a `ferme` terrain is not suggested (neither by a word of its name, nor by its country), but typing its full OACI code or its full name still finds it, with `nature: 'ferme'`; the other natures are suggested and carry theirs")
+def k2649(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    src = (ROOT / 'frame' / 'aerodb' / 'suggest.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {};\n" + src + "\n"
+              "const fold = s => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().trim();\n"
+              "const OK = ['ulm', 'planeur', 'piste', 'altiport', 'hydro', 'ferme'];\n"
+              "const rows = [{ icao: 'LFXC', name: 'Rennemont Test', lat: 45, lon: 2, hardLen: 1500, type: 'AD', nature: 'ferme' },\n"
+              "  { icao: 'LFXD', name: 'Bassecombe Test', lat: 45.1, lon: 2.1, hardLen: 800, type: 'AD', nature: 'piste' },\n"
+              "  { icao: 'LFXE', name: 'Hautval Test', lat: 45.2, lon: 2.2, hardLen: 0, type: 'AD', nature: 'ulm' },\n"
+              "  { icao: 'LFXF', name: 'Plainville Test', lat: 45.3, lon: 2.3, hardLen: 2000, type: 'AD' },\n"
+              "  { icao: 'LFXG', name: 'Valmort Test', lat: 45.4, lon: 2.4, hardLen: 100, type: 'AD', nature: 'ordinaire' }];\n"
+              "const ask = window.AeroDBSuggest.create({ now: () => 1e12, fold, num: v => (Number.isFinite(+v) ? +v : null), natureOf: a => (OK.includes(a?.nature) ? a.nature : null),\n"
+              "  published: async () => ({ fr: { prefixes: ['LF'] } }), zones: { fr: { n: ['France', 'France', 'Frankreich', 'Francia'] } }, aka: {}, wait: 50, rows: async id => rows, listed: () => null });\n"
+              "(async () => { const q = async t => (await ask(t)).map(x => x.code + ':' + (x.nature || '-'));\n"
+              "  const out = { word: await q('test'), part: await q('renne'), full: await q('rennemont test'), code: await q('LFXC'), codePart: await q('LFX'), country: await q('france'), piste: await q('bassecombe') };\n"
+              "  process.stdout.write(JSON.stringify(out)); })();")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    c.eq(sorted(o.get('word', [])), ['LFXD:piste', 'LFXE:ulm', 'LFXF:-', 'LFXG:-'], str(o)[:300], 'a word of the names finds every terrain but the closed one; each says its nature when it has one (a word out of the closed list is no nature)', what='word')
+    c.eq(o.get('part'), [], 'the start of the name of the closed terrain does not propose it', what='part')
+    c.eq(o.get('full'), ['LFXC:ferme'], 'its full name finds it, with its nature', what='full')
+    c.eq(o.get('code'), ['LFXC:ferme'], 'its full code finds it, with its nature', what='code')
+    c.ok('LFXC:ferme' not in o.get('codePart', []) and 'LFXC:ferme' not in o.get('country', []), (o.get('codePart'), o.get('country')), 'a part of the code and the name of the country do not propose it either', what='not proposed')
+    c.eq(o.get('piste'), ['LFXD:piste'], 'the other natures are proposed as before', what='piste')

@@ -1332,8 +1332,15 @@ ATZ classed A to E — when the two have the same outline and the same floor as
 written in the base, and the same class (or the named one has none): only the named
 one stays, whatever the order of reading. Two OTHER polygons are doubles only with
 the same class and floor. A different floor, a different class or an area of
-another nature keeps both. The reader is version 36; the line of gain is offered
+another nature keeps both. The reader is version 38 (36 for this rule); the line of gain is offered
 to a country that holds the openAIP airspace file (K1320, K1321).
+
+The SIA is the authority: an aerodrome it publishes inherits no openAIP `nature`, closed included (K2801). An openAIP
+terrain of type 8 carries `nature: ferme`, and the closed table `AeroSources.AERO_NATURE` (ulm, planeur, piste, altiport, hydro,
+ferme) is written once, by the reader; the field travels in `aerodromes.json` and as the last column of the light index
+`aeroindex.json`. `AeroDB.natureOf` reads it (null when absent: a zone built before reader version 38 reads « no nature »,
+nothing false), `AeroDB.natureWord` gives its words in four languages, and the suggestion leaves a closed terrain out unless its
+full code or full name is typed (K2648, K2649).
 
 ### Named RNP coding with its coordinate appendix (`proc_named_rnp_annex`)
 

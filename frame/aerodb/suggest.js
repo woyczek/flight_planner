@@ -75,7 +75,10 @@
           lon: +a.lon,
           zone: id,
           hardLen: num(a.hardLen) ? +a.hardLen : 0,
-          type: TYPES.test(String(a.type || '').toUpperCase()) ? String(a.type).toUpperCase() : 'AD'
+          type: TYPES.test(String(a.type || '').toUpperCase()) ? String(a.type).toUpperCase() : 'AD',
+          ...(env.natureOf?.(a) ? {
+            nature: env.natureOf(a)
+          } : {})
         });
       }
       return out;
@@ -155,6 +158,8 @@
       for (const id of ids)
         for (const a of entries.get(id)?.rows || []) {
           have.add(a.code);
+          if (a.nature === 'ferme' && a.code !== Q && a.fold !== q)
+            continue; // un terrain fermé n'est pas proposé : seul son code ou son nom entier le trouve
           let rank = -1;
           if (a.code === Q) rank = 0;
           else if (a.code.startsWith(Q)) rank = 1;
@@ -171,6 +176,9 @@
             country: country(a.zone),
             hardLen: a.hardLen,
             type: a.type,
+            ...(a.nature ? {
+              nature: a.nature
+            } : {}),
             origin: 'base',
             rank
           });
