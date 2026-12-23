@@ -36,6 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import version_stamps  # noqa: E402
 import csp_policy  # noqa: E402
+import trial_modules  # noqa: E402
 
 ROOT = version_stamps.ROOT
 LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
@@ -97,11 +98,16 @@ def root_only(out, start):
     print(f'racine : renvoi vers {href}')
 
 
+def planned(tracked):
+    """Le plan du site : les chemins suivis par git (liste de chemins) que la construction emporte (ni les modules d'essai, tools/trial_modules.py)."""
+    return [f for f in tracked if f and not f.startswith(SKIP) and not trial_modules.is_trial(f)]
+
+
 def main(out, start=''):
     out = os.path.abspath(out)
     if os.path.isdir(out):
         shutil.rmtree(out)
-    files = [f for f in git('ls-files', '-z').split('\0') if f and not f.startswith(SKIP)]
+    files = planned(git('ls-files', '-z').split('\0'))
     meta = csp_meta()
     pointers = []
     for rel in files:

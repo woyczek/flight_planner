@@ -8163,3 +8163,51 @@ def k1820(c):
             return out
         a, b = ask([]), ask(['--profile', fake])
         c.eq(((a or {}).get('found'), (b or {}).get('found'), (b or {}).get('name')), (False, True, witness), 'the real test launcher: no zip without --profile, the witness with it', what='launcher')
+
+
+@case('K2830', 'The two builders (tools/build_pages.py: the GitHub Pages site; tools/publish_dist.py: the delivery archive) never carry a trial module (hello, keepdemo, keepmap): their plan holds no file of them and every file of the other modules; a module added enters, the table of trial modules is one (tools/trial_modules.py)', 'K', static=True,
+      rule='the ergonomist, 23 Dec 2026: the demonstration modules of the V3 frame leave the published site and the packages (a module that is not in the published catalogue is not in the build); their files stay in the repository, the sources are never deleted')
+def k2830(c):
+    import importlib
+    import inspect
+    sys.path.insert(0, str(c.root / 'tools'))
+    bp = importlib.import_module('build_pages')
+    pd = importlib.import_module('publish_dist')
+    trial = ('hello', 'keepdemo', 'keepmap')
+    mine = lambda ps, mods: sorted(p for p in ps if p.split('/')[:1] == ['modules'] and p.split('/')[1:2] and p.split('/')[1] in mods)
+    tracked = c.git('ls-files')[1].splitlines()
+    on_disk = sorted(p.name for p in (c.root / 'modules').iterdir() if p.is_dir())
+    others = [m for m in on_disk if m not in trial]
+    c.ok(all(m in on_disk for m in trial) and len(others) >= 5, on_disk, 'the repository keeps the sources of the trial modules (never deleted) beside the others')
+    # the real tree, through the plan the builders run (build_pages.main and publish_dist.build call them)
+    site = bp.planned(tracked)
+    c.eq(mine(site, trial), [], 'the plan of the site holds no file of a trial module', what='site, trial')
+    c.eq(mine(set(tracked) - set(site), others), [], 'every file of the other modules is in the plan of the site', what='site, others')
+    every = [(p, '100644', '0' * 40) for p in tracked]
+    archive = [p for p, _, _ in pd.selection(every)]
+    c.eq(mine(archive, trial), [], 'the plan of the archive holds no file of a trial module', what='archive, trial')
+    named = pd.named_tools()
+    would = [p for p in tracked if pd.listed(p, named) and not pd.forbidden(p)]
+    c.eq(mine(set(would) - set(archive), others), [], 'every file of the other modules that the white list lets through is in the plan of the archive', what='archive, others')
+    c.ok(len(mine(would, others)) >= 20 and len(mine(archive, others)) == len(mine(would, others)), len(mine(archive, others)), 'the other modules do ship (the plan is not empty)')
+    # a catalogue with one more module: it enters; a trial module never does, whatever it holds
+    fake = [*tracked, 'modules/extra/meta.js', 'modules/extra/module.js', 'modules/extra/lib/x.js', 'modules/hello/lib/x.js', 'modules/keepdemo/extra.js', 'modules/keepmap/extra.js']
+    c.eq(mine(bp.planned(fake), ('extra',)), ['modules/extra/lib/x.js', 'modules/extra/meta.js', 'modules/extra/module.js'], 'a module added to the catalogue is in the plan of the site', what='site, added')
+    c.eq(mine(bp.planned(fake), trial), [], 'a trial module holding more files stays out of the site', what='site, more')
+    chosen = [p for p, _, _ in pd.selection([(p, '100644', '0' * 40) for p in fake])]
+    c.eq(mine(chosen, ('extra',)), ['modules/extra/lib/x.js', 'modules/extra/meta.js', 'modules/extra/module.js'], 'a module added to the catalogue is in the plan of the archive', what='archive, added')
+    c.eq(mine(chosen, trial), [], 'a trial module holding more files stays out of the archive', what='archive, more')
+    # the package control refuses one that slipped in (a plan written by hand)
+    out = pd.check_package({'modules/hello/module.js': b'', 'modules/keepdemo/meta.js': b''}, set(tracked))
+    c.ok(any('modules/hello/module.js' in x and 'interdit' in x for x in out) and any('modules/keepdemo/meta.js' in x and 'interdit' in x for x in out), out[:4], 'the control of the package refuses a file of a trial module')
+    # ONE table, written once, shared by both builders; the two builders really use the plans above
+    TM = importlib.import_module('trial_modules')
+    c.eq(list(TM.TRIAL_MODULES), list(trial), 'the table of trial modules is the decided one', what='table')
+    c.ok(bp.trial_modules is TM and pd.trial_modules is TM, '', 'both builders read the same table (one module, not two lists)')
+    src = {n: (c.root / 'tools' / f'{n}.py').read_text(encoding='utf-8') for n in ('build_pages', 'publish_dist')}
+    c.ok(not any(re.search(r"keepdemo|keepmap|'hello'", s) for s in src.values()), '', 'no builder writes the name of a trial module itself')
+    c.ok('planned(' in inspect.getsource(bp.main) and 'selection(' in inspect.getsource(pd.build), '', 'the builders run the plans tested here')
+    # the table agrees with the frame: every trial module is one the frame adds to the menu on a development workstation only
+    app = (c.root / 'frame' / 'app.js').read_text(encoding='utf-8')
+    dev = app.split("getItem('sogFrame:dev') === '1'", 1)[1].split('} catch', 1)[0]
+    c.ok(all(re.search(r"id: '%s'" % m, dev) for m in trial), '', 'the trial modules are the ones frame/app.js adds for a development workstation only')

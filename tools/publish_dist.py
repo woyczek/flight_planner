@@ -31,6 +31,7 @@ Lanceurs : tools/publish_dist.sh (bash) et tools/publish_dist.cmd (Windows), mê
 """
 import argparse, ast, fnmatch, hashlib, io, json, os, posixpath, re, shutil, subprocess, sys, time, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # tools/version_stamps.py
+import trial_modules  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -148,7 +149,7 @@ def listed(path, named):
 
 def forbidden(path):
     parts = path.split('/')
-    return (path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT)
+    return (path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT) or trial_modules.is_trial(path)  # les modules d'essai : tools/trial_modules.py
             or parts[-1] in ('config.json', '.env') and not path.startswith('tools/data_template/'))
 
 
@@ -340,14 +341,19 @@ def entries(tag):
     return out
 
 
+def selection(every):
+    """Le plan de l'archive : parmi les (chemin, mode, sha) d'un ref, ceux que la liste blanche emporte."""
+    named = named_tools()
+    return [(p, m, h) for p, m, h in every if listed(p, named) and not forbidden(p)]
+
+
 def build(version, tag, out_zip):
     """Écrit l'archive (liste blanche, puis check_package) et sa liste ; retourne (nombre de fichiers, objets LFS manquants). Rien n'est écrit s'il en
     manque, ni si le contrôle refuse (SystemExit)."""
     store = lfs_store()
     every = entries(tag)
     tracked = {path for path, _, _ in every}
-    named = named_tools()
-    files = [(p, m, h) for p, m, h in every if listed(p, named) and not forbidden(p)]
+    files = selection(every)
     when = time.localtime(int(git('log', '-1', '--format=%ct', tag).strip()))[:6]  # date du commit tagué
     missing, buf = [], io.BytesIO()
     # les fichiers du tag sont d'abord extraits dans un dossier temporaire : les empreintes de livraison (?v=…) se
