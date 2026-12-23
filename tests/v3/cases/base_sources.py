@@ -6206,3 +6206,35 @@ def k2578(c):
              'an object, an empty body and a text that is not JSON reach their handlers exactly as before', what='unchanged')
     finally:
         L.DATA = saved
+
+
+@case('K2581', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, remark of Sécurisation on item 11): a relayed host that leads to a non-public address (NotPublic) is answered 403 with the code `denied` and the constant sentence on both paths of frame_net — the address (an address of the network of the workstation) goes to the console only, cleaned',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026: the URLError branch of frame_net gave `str(e.reason)` raw, the next one `_clean(e)`; the text of a NotPublic can carry an address or a path of the workstation: the page gets the closed code, the console the cleaned text')
+def k2579(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    leak = r'adresse non publique : 192.168.7.7 C:\Users\bob\x'
+    said = []
+
+    class Opener:
+        def __init__(self, wrapped):
+            self.wrapped = wrapped
+
+        def open(self, req, timeout=None):
+            raise (urllib.error.URLError(L.NotPublic(leak)) if self.wrapped else L.NotPublic(leak))
+    kept = (L.NET_OPENER, L.say)
+    got = {}
+    try:
+        L.say = lambda m='': said.append(m)
+        for wrapped in (True, False):
+            L.NET_OPENER = Opener(wrapped)
+            for who in ({}, {'relay': True}):
+                got[f"{'urlerror' if wrapped else 'direct'} {next(iter(who), 'poste')}"] = _caps_request(L, 'POST', '/__setup/net', json.dumps({'url': 'https://api.vatsim.net/v2/x'}).encode(), **who)
+    finally:
+        L.NET_OPENER, L.say = kept
+    shown = json.dumps(got, ensure_ascii=False)
+    c.ok('192.168' not in shown and 'bob' not in shown and 'Users' not in shown, shown[:300], 'no address and no path of the workstation in the answers')
+    c.eq({k: (v[0], (v[1] or {}).get('code'), (v[1] or {}).get('error')) for k, v in got.items()}, {k: (403, 'denied', L.FAULTS['denied']) for k in got},
+         'every answer is 403 with the code `denied` and the constant sentence', what='closed code')
+    c.ok(len(said) == 4 and all('192.168.7.7' in m and 'bob' not in m for m in said), said, 'the console says the address, the account of the workstation cleaned out')

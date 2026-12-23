@@ -3617,6 +3617,12 @@ class NotPublic(OSError):
     """Hôte relayé qui mène à une adresse non publique (réseau du poste, boucle locale) : refusé."""
 
 
+def _not_public(e):
+    """Réponse (403) d'un hôte relayé qui mène à une adresse non publique : le code `denied` et la phrase constante (le texte porte l'adresse du réseau du poste) ; le texte, nettoyé, va à la console."""
+    say(f'  Relais : refusé, {_clean(e)}')
+    return 403, {'Content-Type': 'application/json'}, json.dumps({'error': FAULTS['denied'], 'code': 'denied'}).encode()
+
+
 def relay_host(host):
     """Hôte que le relais peut joindre : un site de l'appli (NET_HOSTS) ou le site de la compagnie."""
     return bool(host) and (host in NET_HOSTS or host == airline_host())
@@ -3694,10 +3700,10 @@ def frame_net(a, site_ok=True, own=True):
             e.close()
     except urllib.error.URLError as e:
         if isinstance(e.reason, NotPublic):
-            return 403, {'Content-Type': 'application/json'}, json.dumps({'error': str(e.reason)}).encode()
+            return _not_public(e.reason)
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e.reason)}, b'unreachable'
     except NotPublic as e:
-        return 403, {'Content-Type': 'application/json'}, json.dumps({'error': _clean(e)}).encode()
+        return _not_public(e)
     except (OSError, ValueError, http.client.HTTPException) as e:      # InvalidURL (une adresse que http.client refuse), BadStatusLine… : une réponse, jamais une exception hors du gestionnaire
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e)}, b'unreachable'
     finally:
