@@ -29231,11 +29231,11 @@ def k1484(c):
     r = c.js("""async () => {
       const day = Date.parse('2026-11-10T12:00:00Z'), changes = [];
       const running = { id: 'abc123', set: 'base', verb: 'update', args: { zones: ['fr'] } };
-      const mk = (answer, files = {}) => {
+      const mk = (answer, files = {}, held = []) => {
         const bodies = [];
         const launcher = { info: () => ({}), job: async (route, body) => {
           bodies.push(JSON.parse(JSON.stringify(body)));
-          return body.verb === 'state' ? { state: 'done', result: { ok: true, aerodromes: {} } } : answer;
+          return body.verb === 'state' ? { state: 'done', result: { ok: true, aerodromes: {}, ...(body.args?.icaos ? { held: Object.fromEntries(body.args.icaos.map(i => [i, held.includes(i)])) } : {}) } } : answer;
         } };
         const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
         const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
@@ -29259,8 +29259,8 @@ def k1484(c):
       // ceded then given up (launcher.js busy(): 409, yielded, no running): silent too
       const g = mk({ ok: false, status: 409, route: 'regen/job', reason: 'busy', message: 'a job is already running', yielded: true, job: 'x1' });
       out.gaveUp = [(await readAuto(g.db, 'LFPG')).reason, (await g.db.groundStatus('LFPG')).state];
-      // the file of the cycle in force is there: nothing asked
-      const cur = mk(null, { 'proc/ground/LFBD.json': { icao: 'LFBD', cycle: '2099-01-01', source: 'osm', items: [] } });
+      // the launcher holds the file for the cycle in force (ground/state { icaos } says held): nothing asked
+      const cur = mk(null, { 'proc/ground/LFBD.json': { icao: 'LFBD', cycle: '2026-10-15', source: 'osm', items: [] } }, ['LFBD']);
       const rc = await readAuto(cur.db, 'LFBD');
       out.current = [rc.ok, rc.current, fetches(cur)];
       out.bad = (await readAuto(cur.db, 'x')).reason;
@@ -38884,3 +38884,46 @@ def k2955(c):
     got = {icao: pub for icao, pub in r}
     c.eq(got, {d: pub for d, _, pub in kinds},
          'public is false for MIL and MILITARY only; CIVIL, JOINT, CIVMIL, CIV_MIL, OTHER and an absent controlType stay public (a mixed aerodrome is open to civil traffic)', what='public')
+
+@case('K2645', 'The page never judges the cycle of a ground file: `readGroundAuto(icao)` asks the launcher\'s READ-ONLY verb `ground/state { icaos: [icao] }` and takes `held[icao] === true` as « nothing to ask » (the launcher\'s one rule, `ground.is_current`: the cycle in force, neither past nor future; BUGS, 23 Dec 2026); a file dated 2999 that the page holds is NOT « held » when the launcher says false (a job marked `auto` goes out); a launcher that does not answer `held` (older) leaves the job going out; a job refused for the host (`held: true, why: \'host-429\'`) says nothing (no status kept, no announce, `groundFailed` never emitted)',
+      'K', tags=('aerodb', 'ground'),
+      rule="the relay, 23 Dec 2026 (Sécurisation on BUGS' Overpass lot 8ad918d93a): « readGroundAuto compare had.cycle >= current sans borne haute : un fichier daté 2999 reste à jour pour la page » ; the ergonomist: « la règle du cycle sera UNE fonction du lanceur, la page ne rejuge pas avec une règle à elle » (`ground.is_current`, read through `ground/state { icaos }`)")
+def k2645(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z'), changes = [];
+      const mk = (state, fetchAnswer, files = {}) => {
+        const bodies = [];
+        const launcher = { info: () => ({}), job: async (route, body) => {
+          bodies.push(JSON.parse(JSON.stringify(body)));
+          return body.verb === 'state' ? { state: 'done', result: state(body) } : fetchAnswer;
+        } };
+        const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async () => [], watch: () => () => {}, revalidate: async () => null };
+        const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+        db.on('change', e => { if (e && e.ground) changes.push([e.ground, e.groundFailed === true, e.groundBusy === true]); });
+        return { db, bodies };
+      };
+      const noData = { state: 'done', result: { ok: false, reason: 'no-data', message: '' } };
+      const verbs = x => x.bodies.map(b => [b.set, b.verb, b.set === 'ground' && b.verb === 'fetch' ? b.auto === true : null, b.args?.icaos || null]);
+      const out = {};
+      // held by the launcher: nothing asked, the state verb is read-only and carries ONE code
+      const a = mk(b => ({ ok: true, aerodromes: {}, held: Object.fromEntries(b.args.icaos.map(i => [i, true])) }), noData);
+      const ra = await a.db.readGroundAuto('lfbd');
+      out.held = [ra.ok, ra.current, verbs(a)];
+      // a file dated 2999 on the page, the launcher says not held: the job goes out (the page does not rejudge)
+      const b = mk(x => ({ ok: true, aerodromes: {}, held: Object.fromEntries(x.args.icaos.map(i => [i, false])) }), noData, { 'proc/ground/LFBD.json': { icao: 'LFBD', cycle: '2999-01-01', source: 'osm', items: [] } });
+      out.future = [(await b.db.readGroundAuto('LFBD')).reason, verbs(b).map(v => v[1])];
+      // an older launcher (no `held`): the job goes out
+      const o = mk(() => ({ ok: true, aerodromes: {} }), noData);
+      out.old = [(await o.db.readGroundAuto('LFPG')).reason, verbs(o).map(v => v[1])];
+      // the host paused for an hour after a 429: silent, nothing kept
+      const h = mk(() => ({ ok: true, aerodromes: {}, held: { LFML: false } }), { state: 'done', result: { ok: false, reason: 'failed', held: true, why: 'host-429', until: 1, reached: false } });
+      const rh = await h.db.readGroundAuto('LFML');
+      out.paused = [rh.reason, rh.held, (await h.db.groundStatus('LFML')).state, changes.filter(x => x[0] === 'LFML')];
+      return out;
+    }""")
+    c.eq(r['held'], [True, True, [['ground', 'state', None, ['LFBD']]]], 'held by the launcher: { ok, current }, ONE read-only call ground/state with the one code, no fetch', what='held')
+    c.eq(r['future'], ['no-data', ['state', 'fetch']], 'a file dated 2999 held on the page is not « held » when the launcher says false: the auto job goes out', what='future')
+    c.eq(r['old'], ['no-data', ['state', 'fetch']], 'a launcher that does not answer `held`: the job goes out (the launcher judges it itself)', what='old launcher')
+    c.eq(r['paused'], ['failed', True, 'none', []], 'the host paused after a 429: the answer is given back, but nothing is kept (status none) and nothing is announced', what='paused')
+

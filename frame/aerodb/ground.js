@@ -78,7 +78,8 @@
         });
         // SOG-0841 / SOG-0203 : une lecture SANS geste qui trouve le poste occupé (409, ou cédée puis abandonnée) se tait : rien de gardé, rien d'annoncé (le lanceur ne la met pas en
         // file ; la prochaine demande la refait) ; « Votre demande partira » serait faux. Un vrai échec reste dit (SOG-0135)
-        else if (out?.ok === false && out.reason !== 'cancelled' && !(auto && out.reason === 'busy')) {
+        else if (out?.ok === false && out.reason !== 'cancelled' && !(auto && (out.reason === 'busy' || (out.held === true && out.why ===
+            'host-429')))) {
           groundSt.set(k, {
             state: out.reason === 'busy' ? 'busy' : 'failed',
             reason: String(out.reason || 'failed'),
@@ -209,6 +210,11 @@
             const why = res?.ok === false && typeof res.reason === 'string' ? res.reason : 'failed';
             return no(['no-data', 'cancelled', 'failed'].includes(why) ? why : 'failed', {
               message: String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
+              ...(res?.held === true ? {
+                held: true,
+                why: String(res.why || '').slice(0, 20)
+              } :
+              {}), // le lanceur n'a rien demandé à l'hôte (pause d'une heure après un 429, ou déjà vu ce cycle) : noteGround le lit
               ...(Array.isArray(res?.warnings) ? {
                 warnings: res.warnings
               } : {})
@@ -269,9 +275,9 @@
           procs: true
         } : st;
       },
-      /** La lecture du sol SANS geste du pilote (SOG-0203 : la Carte la demande quand elle montre un terrain ; SOG-0135 : celle qui suit les procédures) : rien si le fichier du
+      /** La lecture du sol SANS geste du pilote (SOG-0203 : la Carte la demande quand elle montre un terrain ; SOG-0135 : celle qui suit les procédures) : rien si le lanceur tient le terrain pour le cycle en cours (verbe ground/state { icaos } → held, SA règle ground.is_current) ; avant : rien si le fichier du
        *  terrain est du cycle en vigueur ({ ok: true, icao, current: true }), sinon le travail ground/fetch marqué `auto: true` par AeroDB (aucun drapeau pour les écrans) : il cède à
-       *  tout geste du pilote, le lanceur le reprend seul ; s'il trouve le poste occupé ou est abandonné, il se tait (ni état, ni annonce). Rend la réponse de fetchGround ; jamais
+       *  tout geste du pilote, le lanceur le reprend seul ; s'il trouve le poste occupé, est abandonné, ou l'hôte en pause une heure après un 429 (`held`, `why: 'host-429'`), il se tait (ni état, ni annonce). Rend la réponse de fetchGround ; jamais
        *  d'exception ; 'bad-icao' pour un code mal formé. */
       async readGroundAuto(icao, {
         why
@@ -282,9 +288,15 @@
           reason: 'bad-icao'
         };
         try {
-          const had = await api.ground(k).catch(() => null),
-            current = window.AeroAirac?.cycleOf?.(now())?.date || '';
-          if (had?.cycle && had.cycle >= current) return {
+          // « tenu » = la règle du LANCEUR (ground.is_current : le cycle en cours, ni passé ni futur), lue par le verbe de lecture ground/state { icaos } : la page ne rejuge pas le cycle (23 déc. 2026)
+          const held = (await launcher?.job?.('regen/job', {
+            set: 'ground',
+            verb: 'state',
+            args: {
+              icaos: [k]
+            }
+          }).catch(() => null))?.result?.held;
+          if (held && held[k] === true) return {
             ok: true,
             icao: k,
             current: true
