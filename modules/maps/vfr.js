@@ -532,17 +532,16 @@ export function unpinAd() {
   endData('ad');
   releaseAd();
 }
-/** Les natures que la ligne de la fiche d'un terrain dit (l'ergonome, 23 déc. 2026). */
-const NATURE_SAID = new Set(['ferme', 'altiport']);
-/** La nature d'un terrain que sa fiche dit sur sa ligne : le mot de natureWord d'AeroDB dans la langue de l'écran (« fermé », « altiport »), '' sinon — jamais un mot
- *  à nous. Lue sur ce qui a ouvert la fiche, sinon sur le terrain lu pour le vol (S.adRecs), dessiné ou lu pour la vue. */
+/** La nature d'un terrain que sa fiche dit sur sa ligne, toute nature d'AeroDB (une seule règle, l'ergonome, 23 déc. 2026) : le mot de natureWord dans la langue de
+ *  l'écran (« fermé », « altiport », « plate-forme ULM »…), '' sans nature — jamais un mot à nous.
+ *  Lue sur ce qui a ouvert la fiche, sinon sur le terrain lu pour le vol (S.adRecs), dessiné ou lu pour la vue. */
 function natureSaid(icao) {
   const A = S.ctx?.aerodb,
     k = String(icao || '').toUpperCase(),
     rec = S.adRecs?.get(k) || [...(S.adHits || []).map(h => h.a), ...(S.data?.data?.aerodromes || [])].find(a => MapsRender.adCode(a) ===
       k),
     n = S.vfrCard?.nature || A?.natureOf?.(rec),
-    w = NATURE_SAID.has(n) ? A?.natureWord?.(n) : null;
+    w = n ? A?.natureWord?.(n) : null;
   return w ? tt(w) : '';
 }
 /** Contenu d'un terrain épinglé, dans le bloc de données (à la place du profil vertical) : ses points de report (base

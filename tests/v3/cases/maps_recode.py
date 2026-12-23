@@ -24707,6 +24707,54 @@ def k2861(c):
     c.check_errors()
 
 
+# K2865: an invented ULM platform (openAIP nature 'ulm', type AD as the openAIP reader writes it), beside the bench of K2860
+_K2865_EXTRA = {'aerodromes': _K2860_ADS + [{'icao': 'XXUL', 'name': 'PLATEFORME INVENTEE NORD', 'type': 'AD', 'lat': 46.10, 'lon': 0.10, 'elev': 180,
+                                             'hardLen': 400, 'public': True, 'nature': 'ulm'}],
+                'cells': _K2860_EXTRA['cells']}
+
+
+@case('K2865', 'The NATURE of a terrain is said in words where the pilot looks at it: an invented ULM platform (AeroDB nature « ulm ») opened by a touch — its line says '
+      '« XXUL · plate-forme ULM » (natureWord, the language of the screen); searched in the loupe of the Map — its proposal says « plate-forme ULM » too', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 23 Dec 2026 (relayed by Features): « la NATURE se dit en mots là où le pilote regarde un terrain » — the line of the sheet opened at a touch, "
+           "for every nature (ulm, planeur, piste, altiport, hydro, ferme: one rule), and the proposal of the search (AeroDB's suggestion carries `nature`); the words "
+           "of natureWord only, no new sign")
+def k2865(c):
+    word = {'fr': 'plate-forme ULM', 'en': 'microlight site', 'de': 'Ultraleichtgelände', 'es': 'plataforma de ultraligeros'}[c.lang]  # by hand, NATURE.ulm of aerodb.js
+    c.page.clock.install(time=_K2860_DAY)
+    c.page.clock.resume()
+    c.open('maps', docs=fdocs(_k2860_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, aero_extra=_K2865_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight is drawn')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [0.10, 46.10], zoom: 10.5 }); return true }")
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.icao === 'XXUL')", timeout=10000, what='the ULM platform is drawn')
+    c.wait(800)
+    c.eq(c.js("() => { const S = window.__mp.S; return S.ctx.aerodb.natureOf(S.adHits.find(h => h.a.icao === 'XXUL').a) }"), 'ulm', 'AeroDB says « ulm » (the fixture is valid)',
+         what='fixture')
+    h = c.js(_K184X_HIT, 'XXUL')
+    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.touchscreen.tap(box[0] + h['x'], box[1] + h['y']) if c.phone else c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+    c.until("() => window.__mp.S.vfrPin === 'XXUL' && window.__mp.S.dpanel === 'ad'", timeout=8000, what='a touch on XXUL opens its sheet')
+    c.wait(1500)
+    t = c.js(r"() => window.__mp.S.dtitleEl.textContent.replace(/[\u00a0\u202f]/g, ' ')")
+    c.ok(t.startswith(f'XXUL · {word}'), t, f'its line says « XXUL · {word} » (red before: the name only)', what='sheet line')
+    c.shot(f'K2865_ulm_sheet_{c.width}_{c.lang}.png')
+    c.js("() => { window.__vf.unpinAd(); return true }")
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+    c.page.keyboard.type('XXUL')
+    c.until("() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.textContent.includes('XXUL') || o.dataset.code === 'XXUL')", timeout=8000,
+            what='XXUL proposed')
+    c.wait(400)
+    opts = c.js(r"() => [...document.querySelectorAll('.mp-find-sug [role=option]')].map(o => [o.dataset.code || '', o.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()])")
+    one = [t for k, t in opts if k == 'XXUL' or 'XXUL' in t]
+    c.ok(len(one) == 1 and one[0].startswith(f'XXUL {word}'), str(opts), f'the proposal of XXUL says « {word} » right after its code, seen even at 390 (red before: « aérodrome » only)',
+         what='proposal')
+    c.shot(f'K2865_ulm_search_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}

@@ -122,7 +122,8 @@ export async function searchPlaces(q, A) {
       code: it.icao || it.id,
       name: it.name,
       lat: it.lat,
-      lon: it.lon
+      lon: it.lon,
+      nature: x?.kind === 'aerodrome' ? A.natureOf?.(it) : null // la fiche du terrain lue par AeroDB : sa nature
     }, ['aerodrome', 'navaid', 'point', 'vrp'].includes(x?.kind) ? x.kind : 'point'));
   }
   for (const h of Array.isArray(found) ? found : []) add(place(h, ['aerodrome', 'navaid', 'point', 'vrp', 'city'].includes(h?.kind) ? h
@@ -142,6 +143,8 @@ export async function searchPlaces(q, A) {
 const search = q => searchPlaces(q, S.ctx?.aerodb);
 
 const kindText = kind => tt(TX.findKinds[kind] || TX.findKinds.point);
+/** La nature d'un terrain proposé : le mot de natureWord d'AeroDB dans la langue de l'écran (l'ergonome, 23 déc. 2026), '' sans nature. */
+const natureText = p => (w => w ? tt(w) : '')(p.nature ? S.ctx?.aerodb?.natureWord?.(p.nature) : null);
 /** Centre la carte sur le lieu (la caméra est ensuite celle de l'utilisateur) ; sur le fond uni, le cadre se pose autour de lui. */
 function centerOn(p) {
   S.userMoved = true;
@@ -213,7 +216,8 @@ function open() {
     if (!h.length) return list.close();
     list.show(input, h.map(p => ({
       value: p.value,
-      label: `${p.name !== p.value ? p.name : ''} · ${kindText(p.kind)}`.replace(/^ · /, '')
+      // « XXUL plate-forme ULM · Nom · aérodrome » : la nature juste après le code, comme la ligne de la fiche (une ligne trop longue se coupe par la fin)
+      label: [natureText(p), p.name !== p.value ? p.name : '', kindText(p.kind)].filter(Boolean).join(' · ')
     })));
   };
   const run = async () => {
