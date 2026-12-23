@@ -11,7 +11,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `module.js` | mount / unmount; the two tabs « Mes disponibilités » and « Semaine »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
-| `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
+| `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
@@ -83,6 +83,19 @@ Coordination). The rule of « libre » exists once there; `week.js` uses it.
   comes first in `pieces`, in place of the pieces of the day it contains. Those that cover first, then the others; inside each, by the hour of the first slot then
   trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
   (L4; alpha: no backward compatibility).
+- `declaredOn(weeks, dayMs, tri, { lang, config, prev, at })` → `[{ cat, short, hours, whole }]` (L4b point 3; its reader is
+  `pilotStateOn` of `modules/missions/pilot_state.js`, Création): what pilot `tri` DECLARED busy or unavailable on the UTC day — the
+  slots of the categories of the groups `occupe` and `indispo`, never `dispo` nor `exercice`. `weeks`, `prev`, `lang`, `config`: as
+  `freeOn`, the SAME untrusted reading (`readWeek`, bounds, own keys); `tri` a trigram that is an own key of `weeks`. With `at` (ms,
+  inside the day): only the slots that COVER `at` ([start, end[; a whole day covers the whole day), a slot begun the day before
+  included (`prev` for the day before in the previous week: Sunday 22–24Z + Monday 0–3Z at Monday 00:30Z → « 22–03Z »). Without `at`,
+  or `at` unreadable or outside the day: every slot of the day of those groups (a slot across midnight belongs to the day it starts;
+  `prev` adds nothing). `short`: the short word of the closed list, in the language; `hours`: « 8–12Z », « 18:30–22Z », « 22–01Z »,
+  or for a whole day Coordination's word (« journée », « all day », « ganztägig », « todo el día ») with `whole` true. By the hour,
+  `DECLARED_MAX` (12) at most; a hostile input gives `[]`, never a throw. JKL on holiday Monday → `[{ cat: 'conges', short: 'Congés',
+  hours: 'journée', whole: true }]`; DEF « Vol hors cie » 19–23Z: at 10:00Z `[]`, at 20:00Z `[{ cat: 'vol_hors', short: 'Vol hors
+  cie', hours: '19–23Z', whole: false }]`; ABC (« Pour tout », `dispo`) `[]`. Nothing of it on the screen of the Semaine yet: it will
+  call Création's `pilotStateOn` when it exists.
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).
 
 ## 6. « Affecter depuis la Semaine » (lot L4b): the address for Missions

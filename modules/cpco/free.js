@@ -62,6 +62,21 @@
 //       Ordre : ceux qui couvrent `at` d'abord, puis les autres libres du jour ; dans chaque groupe, par l'heure de la première plage du
 //       jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
 //
+//   declaredOn(weeks, dayMs, tri, { lang, config, prev, at }) → [{ cat, short, hours, whole }] (L4b point 3 ; le lecteur : pilotStateOn
+//       de modules/missions/pilot_state.js, Création) : ce que le pilote tri a DÉCLARÉ d'occupé ou d'indisponible le jour UTC de dayMs —
+//       les plages des catégories des groupes « occupe » et « indispo » (dispos.js GROUPS), jamais « dispo » ni « exercice ».
+//       · weeks, prev, lang, config : comme freeOn, la MÊME lecture non fiable (readWeek, bornes, clés propres) ; tri : un trigramme
+//         (/^[A-Z]{3}$/), une clé PROPRE de weeks ; sinon [] ;
+//       · at (facultatif) : un instant en ms DANS le jour — seules les plages qui RECOUVRENT at ([début, fin[ ; une journée entière
+//         recouvre tout le jour), une plage commencée la veille comprise (prev pour la veille dans la semaine d'avant, comme freeOn :
+//         dimanche 22–24Z + lundi 0–3Z, à lundi 00:30Z, « 22–03Z ») ; sans at, at illisible ou hors du jour : toutes les plages du jour
+//         de ces groupes (une plage qui passe minuit est du jour où elle commence ; prev n'y ajoute rien).
+//       cat : l'identifiant de la catégorie ; short : son mot court (la liste fermée, dans la langue) ; hours : « 8–12Z », « 18:30–22Z »,
+//       « 22–01Z », ou le mot de la journée entière de Coordination (TX.whole : « journée », « all day », « ganztägig », « todo el día ») ;
+//       whole : vrai pour une journée entière. Dans l'ordre des heures, DECLARED_MAX (12) au plus ; une entrée hostile rend [], sans
+//       jamais lever. Exemple : JKL congés lundi → [{ cat: 'conges', short: 'Congés', hours: 'journée', whole: true }] ; DEF « Vol hors
+//       cie » 19–23Z, à 10:00Z → [], à 20:00Z → [{ cat: 'vol_hors', short: 'Vol hors cie', hours: '19–23Z', whole: false }].
+//
 //   sharesTheme(catA, catB, domains) → deux catégories (dispos.js catById) ouvrent-elles au moins UN thème commun ? D'après leur champ
 //       `open` : « all » recoupe tout ce qui ouvre quelque chose ; « domain:d » et « prefs:d » recoupent le domaine d et ses thèmes ; une
 //       liste de thèmes recoupe ses thèmes ; « none » (ou illisible) ne recoupe rien. domains : { d: [thèmes] }, DOMAINS de la V2 sinon.
@@ -91,6 +106,12 @@ export const MAX_PILOTS = 200;
 
 /** Les intervalles d'occupation lus au plus pour UN pilote : cinq mille (occupationsOf en rend quelques-uns par jour). */
 export const OCC_MAX = 5000;
+
+/** Les plages déclarées rendues au plus (declaredOn). */
+export const DECLARED_MAX = 12;
+
+/** Les groupes de catégories que declaredOn rend : ce qui empêche (occupé, indisponible), jamais dispo ni exercice. */
+const DECLARED_GROUPS = ['occupe', 'indispo'];
 
 /** Les morceaux libres d'un jour rendus au plus (freePiecesOn) : douze morceaux de deux heures remplissent un jour. */
 export const FREE_PIECES_MAX = 12;
@@ -409,5 +430,34 @@ export function freeOn(weeks, dayMs, {
     pilot,
     covers,
     pieces
+  }));
+}
+
+/** Ce qu'un pilote a déclaré d'occupé ou d'indisponible un jour, à une heure s'il y en a une (voir le contrat). Pur. */
+export function declaredOn(weeks, dayMs, tri, opts) {
+  if (!Number.isFinite(dayMs) || weeks === null || typeof weeks !== 'object' || Array.isArray(weeks) || typeof tri !== 'string' || !TRI
+    .test(tri)) return [];
+  const o = opts !== null && typeof opts === 'object' && !Array.isArray(opts) ? opts : {},
+    prev = ownOf(o, 'prev'),
+    at = ownOf(o, 'at'),
+    day = Math.floor(dayMs / DAY) * DAY,
+    week = D.isoWeek(day),
+    li = langIndex(ownOf(o, 'lang')),
+    cats = D.categoriesOf(ownOf(o, 'config')),
+    when = typeof at === 'number' && at >= day && at < day + DAY ? at : NaN, // hors du jour, illisible : « pas d'heure »
+    model = readOf(ownOf(weeks, tri), tri, week, cats);
+  if (!model) return [];
+  const earlier = prev !== null && typeof prev === 'object' && !Array.isArray(prev) && Number.isFinite(when) ? readOf(ownOf(prev, tri),
+      tri, D.shiftWeek(week, -1), cats) : null,
+    // à l'heure : en temps réel, la veille comprise (sa semaine d'avant aussi, prev) ; au jour : les plages du jour, sa semaine seule
+    list = Number.isFinite(when) ? piecesOfWeek(earlier ? {
+      ranges: [...earlier.ranges, ...model.ranges]
+    } : model).filter(x => x.a <= when && when < x.b) : piecesOfDay(model, day);
+  return list.filter(x => DECLARED_GROUPS.includes(D.catById(cats, x.cat)?.group)).sort((x, y) => x.a - y.a || x.b - y.b).slice(0,
+    DECLARED_MAX).map(x => ({
+    cat: x.cat,
+    short: D.shortLabel(D.catById(cats, x.cat), li),
+    hours: x.whole ? TX.whole[li] : hoursOf(x),
+    whole: x.whole
   }));
 }

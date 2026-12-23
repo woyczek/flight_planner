@@ -727,6 +727,152 @@
       .FREE_PIECES_MAX, manyP.ok && manyP.v.length, odd
     ]);
 
+  // ---- L4b point 3 (ergonome : OUI ; Création : la forme, 24/12) : ce qu'un pilote a DÉCLARÉ d'occupé ou d'indisponible ce jour-là
+  // (declaredOn), lu par pilot_state.js de Création (pilotStateOn) ; la même lecture non fiable que freeOn
+  const dOn = (tri, opts, w = weeks) => safe(() => JSON.stringify(F.declaredOn(w, MON, tri, opts))),
+    dj = list => JSON.stringify(list.map(([cat, short, hours, whole]) => ({
+      cat,
+      short,
+      hours,
+      whole
+    })));
+  ck('declaredOn : JKL en congés journée le lundi, sans at — « Congés », « journée », whole ; la forme exacte { cat, short, hours, whole }',
+    dOn('JKL').v === dj([
+      ['conges', 'Congés', 'journée', true]
+    ]), dOn('JKL'));
+  ck('declaredOn : DEF « Vol hors cie » 19–23Z — à 10:00Z rien (la plage ne recouvre pas l\'heure) ; à 20:00Z « Vol hors cie », « 19–23Z » ; sans at, la plage du jour',
+    dOn('DEF', {
+      at: H(10)
+    }).v === '[]' && dOn('DEF', {
+      at: H(20)
+    }).v === dj([
+      ['vol_hors', 'Vol hors cie', '19–23Z', false]
+    ]) && dOn('DEF').v === dj([
+      ['vol_hors', 'Vol hors cie', '19–23Z', false]
+    ]), [dOn('DEF', {
+      at: H(10)
+    }), dOn('DEF', {
+      at: H(20)
+    }), dOn('DEF')]);
+  ck('declaredOn : ABC (« Pour tout », groupe dispo) et MNO (exercice ; sa récupération 8–10Z, indisponible, à 20:00Z non) — rien de dispo ni d\'exercice rendu',
+    dOn('ABC').v === '[]' && dOn('ABC', {
+      at: H(19)
+    }).v === '[]' && dOn('MNO', {
+      at: H(20)
+    }).v === '[]' && dOn('MNO').v === dj([
+      ['recup', 'Récupération', '8–10Z', false]
+    ]), [dOn('ABC'), dOn('MNO', {
+      at: H(20)
+    }), dOn('MNO')]);
+  ck('declaredOn : une journée recouvre toute heure du jour (JKL à 10:00Z) ; at hors du jour (le lendemain) ou illisible : toutes les plages du jour',
+    dOn('JKL', {
+      at: H(10)
+    }).v === dOn('JKL').v && dOn('DEF', {
+      at: H(44)
+    }).v === dOn('DEF').v && dOn('DEF', {
+      at: 'x'
+    }).v === dOn('DEF').v && dOn('DEF', {
+      at: NaN
+    }).v === dOn('DEF').v, [dOn('JKL', {
+      at: H(10)
+    }), dOn('DEF', {
+      at: H(44)
+    })]);
+  const words4 = ['en', 'de', 'es', 3].map(l => dOn('JKL', {
+    lang: l
+  }).v);
+  ck('declaredOn : quatre langues — le mot court de la liste fermée et le mot « journée » de Coordination (all day, ganztägig, todo el día)',
+    JSON.stringify(words4) === JSON.stringify([dj([
+      ['conges', 'Holidays', 'all day', true]
+    ]), dj([
+      ['conges', 'Urlaub', 'ganztägig', true]
+    ]), dj([
+      ['conges', 'Vacaciones', 'todo el día', true]
+    ]), dj([
+      ['conges', 'Vacaciones', 'todo el día', true]
+    ])]) && JSON.parse(dOn('DEF', {
+      lang: 'en'
+    }).v)[0].short === D.shortLabel(D.catById(null, 'vol_hors'), 1), words4);
+  const nightD = {
+    STU: doc('STU', [
+      ['2026-12-22T22:00', '2026-12-23T01:00', 'irl']
+    ])
+  };
+  const nTue = safe(() => JSON.stringify(F.declaredOn(nightD, MON + DAY, 'STU'))),
+    nWedAt = safe(() => JSON.stringify(F.declaredOn(nightD, MON + 2 * DAY, 'STU', {
+      at: MON + 2 * DAY + 30 * 60e3
+    }))),
+    nWed = safe(() => JSON.stringify(F.declaredOn(nightD, MON + 2 * DAY, 'STU')));
+  ck('declaredOn : une plage qui passe minuit (« Activ. réelle » mardi 22–01Z) — le mardi « 22–01Z » ; le mercredi à 00:30Z elle recouvre l\'heure, « 22–01Z » ; le mercredi sans heure : rien',
+    nTue.v === dj([
+      ['irl', 'Activ. réelle', '22–01Z', false]
+    ]) && nWedAt.v === nTue.v && nWed.v === '[]', [nTue, nWedAt, nWed]);
+  const hPrev = {
+      JKL: doc('JKL', [
+        ['2026-12-20T22:00', '2026-12-21T00:00', 'conges']
+      ], W0)
+    },
+    hCur = {
+      JKL: doc('JKL', [
+        ['2026-12-21T00:00', '2026-12-21T03:00', 'conges']
+      ])
+    };
+  const withP = dOn('JKL', {
+      at: at0030,
+      prev: hPrev
+    }, hCur),
+    noP = dOn('JKL', {
+      at: at0030
+    }, hCur),
+    dayP = dOn('JKL', {
+      prev: hPrev
+    }, hCur);
+  ck('declaredOn : prev — congés dimanche 22–24Z (W51) + lundi 0–3Z : à 00:30Z la plage entière « 22–03Z » ; sans prev « 0–3Z » ; sans heure, prev n\'ajoute rien (« 0–3Z »)',
+    withP.v === dj([
+      ['conges', 'Congés', '22–03Z', false]
+    ]) && noP.v === dj([
+      ['conges', 'Congés', '0–3Z', false]
+    ]) && dayP.v === noP.v, [withP, noP, dayP]);
+  const busyDay = {
+    DEF: doc('DEF', Array.from({
+      length: 20
+    }, (_, k) => [`2026-12-21T${String(23 - k).padStart(2, '0')}:00`, `2026-12-21T${String(23 - k).padStart(2, '0')}:30`, k % 2 ?
+      'dcs' : 'sol'
+    ]))
+  };
+  const crowdD = safe(() => F.declaredOn(busyDay, MON, 'DEF'));
+  ck('declaredOn : l\'ordre des heures ; DECLARED_MAX (12) plages au plus', F.DECLARED_MAX === 12 && crowdD.ok && crowdD.v.length === 12 &&
+    crowdD.v[0].hours === '4–4:30Z' && crowdD.v[11].hours === '15–15:30Z', crowdD.ok ? crowdD.v.map(x => x.hours) : crowdD);
+  const hostD = safe(() => [F.declaredOn(null, MON, 'JKL'), F.declaredOn(weeks, NaN, 'JKL'), F.declaredOn(weeks, 'lundi', 'JKL'), F
+    .declaredOn(weeks, 1e20, 'JKL', {
+      at: 1e20,
+      prev: weeks
+    }), F
+    .declaredOn(weeks, MON, 'jkl'), F.declaredOn(weeks, MON, '__proto__'), F.declaredOn(weeks, MON, 'ZZZ'), F.declaredOn([], MON,
+      'JKL'), F.declaredOn(JSON.parse('{"__proto__":{"JKL":1}}'), MON, 'JKL'), F.declaredOn(weeks, MON, {}), F.declaredOn({
+      JKL: 'texte'
+    }, MON, 'JKL'), F.declaredOn({
+      JKL: doc('JKL', [
+        ['2026-12-21T00:00', '2026-12-22T00:00', 'conges']
+      ], W0)
+    }, MON, 'JKL')
+  ]);
+  const hostOpts = safe(() => [null, 'x', 7, [], {
+    lang: {},
+    config: 'x',
+    prev: 'x',
+    at: {}
+  }, {
+    prev: JSON.parse('{"__proto__":{"JKL":1}}'),
+    config: {
+      categories: 'x'
+    }
+  }].map(o => JSON.stringify(F.declaredOn(weeks, MON, 'JKL', o))));
+  ck('declaredOn : entrées hostiles (weeks null ou liste, jour illisible ou démesuré, trigramme minuscule, « __proto__ », absent ou non texte, un document illisible ou d\'une autre semaine ; options hostiles) : [] ou la lecture sans elles, jamais une exception',
+    hostD.ok && hostD.v.every(x => Array.isArray(x) && !x.length) && hostOpts.ok && hostOpts.v.every(x => x === dOn('JKL').v), [hostD,
+      hostOpts
+    ]);
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,
