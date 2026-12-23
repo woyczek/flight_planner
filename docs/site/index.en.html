@@ -24,7 +24,7 @@
   .wrap { max-width: var(--w); margin: 0 auto; padding: 0 24px; }
   header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
   .brand { font-weight: 700; letter-spacing: .02em; }
-  .brand small { display: block; font-weight: 400; color: var(--soft); font-size: 13px; letter-spacing: 0; }
+  .brand small { display: block; font-weight: 400; color: var(--soft); font-size: 13px; letter-spacing: 0; white-space: nowrap; }
   nav.top a { margin-left: 20px; text-decoration: none; color: var(--soft); font-size: 15px; }
   nav.top a:hover { color: var(--text); }
 
@@ -93,7 +93,7 @@
 <div class="wrap">
 
 <header class="top">
-  <div class="brand">Pilot<small>by ASR · Aeronautics Software Resources</small></div>
+  <div class="brand">Pilot<small>by ASR — Aviate · Source · Release</small></div>
   <nav class="top">
     <a href="#premier">First quote</a>
     <a href="#outils">Tools</a>
