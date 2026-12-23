@@ -1,11 +1,15 @@
-# Licences — X-Plane Web Suite (DEFA Virtual)
+# Licences — X-Plane Web Suite (SOG Virtual)
 
 Ce document dit sous quelle licence est publié le projet, et sous quelles licences ou conditions sont utilisés le code,
-les images et les données de tiers. Mis à jour le 21 décembre 2026.
+les images et les données de tiers. Mis à jour le 23 décembre 2026.
 
 ## 1. Le projet
 
-© 2026 Gaétan Ryckeboer (RBR) et les contributeurs du projet.
+La suite est éditée par **ASR — Aeronautics Software Resources**, association loi 1901 (« Aviate, Source, Release »).
+Les auteurs et les contributeurs gardent leurs droits d'auteur : © 2026 Gaétan Ryckeboer (RBR) et les contributeurs du
+projet. Le projet est en copyleft : chacun peut l'utiliser, le modifier et le redistribuer aux conditions des licences
+ci-dessous. Un fichier de code modifié se partage sous la même licence (MPL 2.0, fichier par fichier) ; un contenu
+modifié se partage dans les mêmes conditions (CC BY-SA 4.0).
 
 | Partie | Licence | Texte |
 |---|---|---|
@@ -17,7 +21,7 @@ Avis de la MPL 2.0 (annexe A), valable pour chaque fichier de code du projet :
 > This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
 > distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-Attribution demandée pour le contenu : « X-Plane Web Suite (DEFA Virtual) — © Gaétan Ryckeboer (RBR) et
+Attribution demandée pour le contenu : « X-Plane Web Suite (SOG Virtual), éditée par ASR — © Gaétan Ryckeboer (RBR) et
 contributeurs, CC BY-SA 4.0 », avec un lien vers le dépôt <https://framagit.org/asr/flight_planner>.
 
 Les éléments des sections 2 à 6 restent sous leur propre licence : la MPL 2.0 et la CC BY-SA 4.0 ne s'y appliquent pas.
@@ -57,7 +61,7 @@ Modules Python utilisés par certains outils, installés à part et non inclus :
 | Villes (`shared/carto/villes_geonames.csv`) | GeoNames — <https://www.geonames.org> | CC BY 4.0 | « GeoNames (geonames.org), CC BY 4.0 » |
 | Aérodromes livrés (`frame/aerodb/airports_extract.json`, fait une fois par `tools/build_airports_extract.py` : code OACI, nom, ville, pays, position, sorte) | OurAirports — <https://ourairports.com>, lu sur <https://davidmegginson.github.io/ourairports-data/> ; la date de la lecture et l'empreinte SHA-256 du fichier lu sont écrites dans le fichier | domaine public (source non officielle, sans garantie) | « OurAirports (ourairports.com), domaine public » |
 | Liste des codes de types (`AircraftDB/aircraft_types.txt`) | désignateurs OACI (Doc 8643) utilisés par la suite | codes seulement (faits), sans les données de l'OACI | — |
-| Exemples (`examples/references/`) | indicatifs publics, flotte fictive, structure de la flotte DEFA Virtual | celle du contenu (section 1) | — |
+| Exemples (`examples/references/`) | indicatifs publics, flotte fictive, structure d'une flotte de compagnie virtuelle | celle du contenu (section 1) | — |
 
 **Non publiées, reconstruites sur chaque poste.** La base des types d'aéronefs (`AircraftDB/aircraft_db.js` : OACI,
 Doc 8643, recoupée EUROCONTROL, Wikidata) et celle des performances (`AircraftDB/aircraft_perf.js` : EUROCONTROL,

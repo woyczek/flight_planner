@@ -1,5 +1,7 @@
 # Documentation — SO Group Virtual suite
 
+*Published by **ASR — Aeronautics Software Resources**, a French non-profit association (“Aviate, Source, Release”).*
+
 *[← Back to the suite](../README.md)*
 
 The documentation is read in the suite itself: **Help** in the sidebar (or ☰ › Help) opens the chapter of the page

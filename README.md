@@ -1,5 +1,7 @@
 # Special Ops Virtual Suite — X-Plane Web Suite
 
+*Published by **ASR — Aeronautics Software Resources**, a French non-profit association (“Aviate, Source, Release”).*
+
 > ### 👉 New here? Start with the installation tutorial
 >
 > **[Installation tutorial (English)](docs/tutorial/installation.en.md)** · **[Tutoriel d'installation (français)](docs/tutorial/installation.fr.md)**
