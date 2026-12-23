@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- The sessionStorage key `sogIvao` (the IVAO sign-in request noted in the tab) is declared in the registry of `frame/lib/device_reset.js`, which turns case K2314 green again.
 - Security (audit of the launcher, n° 1, visibility): the gesture « Reprendre le nouvel historique » no longer drops in silence a file whose path the synchronisation refuses (`~digit`, `.git`): it stops, names the path and puts `data/` back as it was.
 - Security (audit of the launcher, n° 1, twin rule): the path of a file in conflict that the data synchronisation writes (`data_path` in `tools/data_sync.py`) now refuses a short 8.3 name (`GIT~1`) and a `.git` component in any case, as the batch of the launcher does.
 - Case K2541 reads the write prefixes that the modules and the frame declare and fails when one is refused by the closed list of folders of `POST /__setup/batch` (`BATCH_ROOTS`), so a new document folder cannot be forgotten there.

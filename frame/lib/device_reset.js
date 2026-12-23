@@ -136,6 +136,7 @@ export const KEYS = Object.freeze([
   'skeuoRegression:v1',
   'sog.launcher.seen',
   'sogDefaFlight',
+  'sogIvao', // sessionStorage : la demande de connexion IVAO notée dans cet onglet avant le départ chez IVAO (app.js takeIvaoReturn) ; le geste vide aussi sessionStorage en entier
   'suiteBackupLog:v1',
   'suiteLevel:v1',
   'suiteSession:v1',
