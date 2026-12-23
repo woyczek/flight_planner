@@ -7341,3 +7341,202 @@ def k2405(c):
     tools = ROOT / 'tools'
     using = sorted(str(p.relative_to(tools)) for p in tools.rglob('*.py') if p.name != 'low_priority.py' and '__pycache__' not in p.parts and 'low_priority.gesture(' in p.read_text(encoding='utf-8', errors='replace'))
     c.eq(using, ['regen_fast.py'], 'only the fast channel opens a gesture (the route of the pilot\'s click): no other file of tools/ raises a priority', what='one caller')
+
+
+# ---------------------------------------------------------------------------------------------------------------- the reading of the charts asks no origin site (alpha 7)
+_NN_NET = ('urllib.request', 'http.client', 'http.server', 'socket', 'ssl', 'ftplib', 'smtplib', 'socketserver', 'requests', 'urllib3', 'telnetlib', 'imaplib', 'poplib', 'xmlrpc.client', 'webbrowser', 'asyncio')
+_NN_LOCAL = ('outbound', 'aero_fetch', 'net_hosts', 'net_guard', 'net_relay', 'device_access')      # the network modules of tools/; chart_cache, proc_sia and regen_jobs are GATES (below), not listed here
+_NN_CALLS = ('urlopen', 'build_opener', 'install_opener', 'urlretrieve', 'create_connection', 'create_default_context', 'wrap_socket', 'HTTPConnection', 'HTTPSConnection', 'getaddrinfo', 'gethostbyname', 'gethostbyname_ex', 'SMTP', 'SMTP_SSL', 'FTP', 'FTP_TLS')
+_NN_DYNAMIC = ('__import__', 'import_module', 'run_path', 'run_module')
+_NN_CHAIN = ('regen/base_charts.py', 'aero_charts.py', 'aero_chart_local.py', 'aero_chart_native.py', 'aip_capture.py', 'pdf_guard.py', 'pdf_pool.py', 'aero_traces.py', 'eaip_fr_package.py', 'chart_commit.py', 'charts_queue.py',
+             'chart_keep.py', 'pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_geo_child.py', 'pdf_child.py')      # the chain of base/charts-build (regen/base_charts.build), by the names of the brief; TOOL_FILES (aero_chart_local) is added to it
+# The modules that import a network module (or a dynamic import: proc_pdf) and that the chain reaches for PURE things only: { module: (the files that may import it, the attributes they may take) }. Each attribute is checked pure in the module itself (no network name
+# in its code nor in what it calls in the same module). chart_keep takes three names of chart_cache and nothing else: the rest of chart_cache (prepare, serve, post: the gestures of the click and of the download) is never reached.
+_NN_GATES = {'chart_cache': ({'chart_keep'}, {'split', 'FILE_MAX', 'FREE_MIN'}),
+             'proc_sia': ({'aero_chart_local', 'chart_points', 'eaip_fr_package'}, {'MENU_NAME', 'cache_complete', 'icao_list', 'local_cycle', 'region_of', 'CYCLE_DIR', 'ICAO_RE', 'VAC_INDEX', 'page_name', 'pdf_names', 'procedure_files'}),
+             'regen_jobs': ({'base_charts'}, {'Cancelled', 'clean_error', 'merge_pending', 'shielded'}),
+             'chart_catalogue': ({'aero_charts'}, {'families'}),
+             'proc_pdf': ({'eaip_fr_package'}, {'safe_path'})}      # proc_pdf starts a child that imports the module it is given (`_child`): the chain takes safe_path only, never `limited`
+
+
+def _nn_net(name):
+    return any(name == m or name.startswith(m + '.') for m in _NN_NET) or name.split('.')[0] in _NN_LOCAL
+
+
+def _nn_dotted(node):
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return '.'.join([node.id] + parts[::-1]) if isinstance(node, ast.Name) and parts else None
+
+
+def _nn_parents(tree):
+    parent = {}
+    for n in ast.walk(tree):
+        for ch in ast.iter_child_nodes(n):
+            parent[ch] = n
+    return parent
+
+
+def _nn_gate_uses(tree, gate):
+    """(imported, attributes taken, bad uses) of the module `gate` in this tree: `import gate [as X]` (the scope of the function that imports it) and `from gate import a`; the alias used as a value, `*`: bad."""
+    parent = _nn_parents(tree)
+
+    def scope(n):
+        while n in parent:
+            n = parent[n]
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module)):
+                return n
+        return None
+    aliases, attrs, bad, imported = {}, set(), [], False
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == gate:
+                    imported = True
+                    aliases.setdefault(scope(n), set()).add(a.asname or a.name)
+        elif isinstance(n, ast.ImportFrom) and n.module == gate and not n.level:
+            imported = True
+            for a in n.names:
+                attrs.add(a.name) if a.name != '*' else bad.append('*')
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name):
+            s, names = scope(n), set()
+            while True:
+                names |= aliases.get(s, set())
+                if s is None or s not in parent:
+                    break
+                s = scope(s)
+            if n.id in names:
+                p = parent.get(n)
+                if isinstance(p, ast.Attribute) and p.value is n:
+                    attrs.add(p.attr)
+                elif not isinstance(p, ast.Import):
+                    bad.append(n.id)
+    return imported, attrs, bad
+
+
+def _nn_pure(tree, attr):
+    """The network names that the attribute `attr` of a module reaches in that module (its code and what it names in the same module); [('absent', attr)] when it does not exist."""
+    top = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            top.setdefault(n.name, []).append(n)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name):
+                        top.setdefault(x.id, []).append(n)
+    bound = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            bound |= {(a.asname or a.name) for a in n.names if '.' not in a.name and _nn_net(a.name)}
+        elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+            bound |= {(a.asname or a.name) for a in n.names if _nn_net(n.module) or _nn_net(f'{n.module}.{a.name}')}
+    seen, todo, bad = set(), [attr], []
+    while todo:
+        a = todo.pop()
+        if a in seen:
+            continue
+        seen.add(a)
+        if a not in top:
+            bad.append(('absent', a))
+            continue
+        for node in top[a]:
+            for x in ast.walk(node):
+                if isinstance(x, ast.Name):
+                    if x.id in bound or x.id in _NN_CALLS:
+                        bad.append((a, x.id))
+                    elif x.id in top:
+                        todo.append(x.id)
+                elif isinstance(x, ast.Attribute) and (x.attr in _NN_CALLS or _nn_net(_nn_dotted(x) or '-')):
+                    bad.append((a, x.attr))
+    return bad
+
+
+def _nn_scan(root, over=None, gates=None):
+    """The closed set of the reading of the charts, from its roots, by `ast` (late imports included): (problems, the files reached, { gate: the attributes taken }). `over`: { file: text } replaces or adds a source in memory (the red proof)."""
+    over, gates = over or {}, gates or _NN_GATES
+    tools = root / 'tools'
+
+    def text(rel):
+        return over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8') if (tools / rel).is_file() else None
+
+    def find(name):
+        return next((r for r in (f'{name}.py', f'report-vfr/{name}.py', f'regen/{name}.py') if text(r) is not None), None)
+    problems, seen, taken = [], {}, {g: set() for g in gates}
+    local = ast.literal_eval(next(n.value for n in ast.parse(text('aero_chart_local.py')).body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'TOOL_FILES' for t in n.targets)))
+    todo = list(_NN_CHAIN) + ['/'.join(p) for p in local]
+    for rel in todo:
+        if text(rel) is None:
+            problems.append(f'{rel}: a file of the chain is missing')
+    while todo:
+        rel = todo.pop()
+        if rel in seen or text(rel) is None:
+            continue
+        tree = seen[rel] = ast.parse(text(rel))
+        stem = rel.rsplit('/', 1)[-1][:-3]
+        for n in ast.walk(tree):
+            mods = [a.name for a in n.names] if isinstance(n, ast.Import) else ([n.module] + [f'{n.module}.{a.name}' for a in n.names] if n.module else []) if isinstance(n, ast.ImportFrom) and not n.level else []
+            for m in mods:
+                if _nn_net(m):
+                    problems.append(f'{rel}: imports the network module {m}')
+                elif m.split('.')[0] not in gates and find(m.split('.')[0]) and m == m.split('.')[0]:
+                    todo.append(find(m))
+            if isinstance(n, ast.Attribute) and _nn_net(_nn_dotted(n) or '-'):
+                problems.append(f'{rel}: names {_nn_dotted(n)}')
+            if isinstance(n, (ast.Name, ast.Attribute)) and (getattr(n, 'id', None) or n.attr) in _NN_CALLS + _NN_DYNAMIC:
+                problems.append(f'{rel}: names {getattr(n, "id", None) or n.attr}')
+        for gate, (importers, allowed) in gates.items():
+            imported, attrs, bad = _nn_gate_uses(tree, gate)
+            if imported and stem not in importers:
+                problems.append(f'{rel}: imports {gate}, which only {sorted(importers)} may')
+            taken[gate] |= attrs
+            problems += [f'{rel}: takes {gate}.{a}, outside {sorted(allowed)}' for a in sorted(attrs - allowed)] + [f'{rel}: uses {gate} as a value ({b})' for b in bad]
+    for gate, (importers, allowed) in gates.items():
+        tree = ast.parse(text(f'{gate}.py'))
+        problems += [f'{gate}.{a}: reaches {b}' for a in sorted(allowed) for b in _nn_pure(tree, a)]
+    return sorted(set(problems)), sorted(seen), taken
+
+
+@case('K2847', 'The reading of the charts that the launcher queues after an update (cause readers-changed: `Jobs._queue_stale_charts`, base/charts-build, regen/base_charts.build) asks NO site of origin: by `ast`, on the closed set of its files (the chain, TOOL_FILES of aero_chart_local, and every module they import, '
+      'late imports included), no network module is imported nor named (urllib.request, http.client, socket, ssl, outbound, aero_fetch, net_hosts…), no call of the network is named (urlopen, create_connection, getaddrinfo…), and the modules that import the network and that the chain reaches '
+      '(chart_cache from chart_keep, proc_sia, regen_jobs, chart_catalogue, proc_pdf) are reached for a closed list of attributes, each one pure in its own module; red by simulation: an `import urllib.request`, an `urlopen`, a new module that imports socket, a widened list',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (alpha 7, release sheet, 23 Dec 2026): the new print of the readers makes the launcher read every chart of the workstation again at the first start, and that reading must make no request to a site of origin (it reads PDFs that are already on the disk)')
+def k2847(c):
+    tools = c.root / 'tools'
+    problems, closure, taken = _nn_scan(c.root)
+    c.eq(problems, [], 'the reading of the charts imports and calls nothing of the network, and reaches the gates (modules that import the network) only by their closed lists of pure attributes', what='clean')
+    held = {rel for rel in _NN_CHAIN} | {'/'.join(p) for p in ast.literal_eval(next(n.value for n in ast.parse((tools / 'aero_chart_local.py').read_text(encoding='utf-8')).body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'TOOL_FILES' for t in n.targets)))}
+    c.eq(sorted(held - set(closure)), [], 'the closed set is at least the chain and TOOL_FILES (derived from aero_chart_local, never copied) and it grows by itself with every module they import', what='complete')
+    c.ok(len(closure) > len(held) and 'safe_json.py' in closure, len(closure), 'the closure reached more files than the roots (the imports of the imports)', what='closure')
+    base = (tools / 'regen' / 'base_charts.py').read_text(encoding='utf-8')
+    c.ok("('base', 'charts-build'): (build, check_build)" in base and "k = ('base', 'charts-build')" in (tools / 'regen_jobs.py').read_text(encoding='utf-8').split('def _queue_stale_charts', 1)[1][:900], '', 'the entry that this case guards is the one the launcher queues: _queue_stale_charts → base/charts-build → base_charts.build', what='entry')
+    c.eq(taken['chart_cache'], {'split', 'FILE_MAX', 'FREE_MIN'}, 'chart_keep takes exactly three names of chart_cache: the address split and the two bounds', what='chart_cache')
+    c.ok(taken['regen_jobs'] == _NN_GATES['regen_jobs'][1] and taken['proc_sia'] <= _NN_GATES['proc_sia'][1], {k: sorted(v) for k, v in taken.items()}, 'the names taken from regen_jobs and proc_sia are in their lists (the others are in the check above)', what='gates')
+
+    def red(why, needle, over, gates=None):
+        got = _nn_scan(c.root, {k: (tools / k).read_text(encoding='utf-8') + v if (tools / k).is_file() else v for k, v in over.items()}, gates)[0]
+        c.ok(any(needle in p for p in got), got[:4], f'RED: {why}', what=why[:40])
+    red('an import of urllib.request in a child of the readers', 'imports the network module urllib.request', {'pdf_vac_child.py': '\nimport urllib.request\n'})
+    red('an import of urllib.request from a late import in the builder of the chain', 'imports the network module urllib.request', {'regen/base_charts.py': '\ndef _late():\n    import urllib.request\n'})
+    red('an urlopen in the native reader', 'names urlopen', {'aero_chart_native.py': '\ndef _later(u):\n    return urlopen(u)\n'})
+    red('a `from urllib import request` in the builder', 'imports the network module urllib.request', {'regen/base_charts.py': '\nfrom urllib import request\n'})
+    red('http.client reached by an attribute chain', 'names http.client', {'aip_capture.py': '\nimport http\n\n\ndef _x():\n    return http.client.HTTPSConnection\n'})
+    red('a socket in the guard of the children', 'imports the network module socket', {'pdf_guard.py': '\nimport socket\n'})
+    red('outbound imported by the traces', 'imports the network module outbound', {'aero_traces.py': '\nimport outbound\n'})
+    red('a getaddrinfo called by a reader of the VAC', 'names getaddrinfo', {'report-vfr/vac_parser.py': '\ndef _x(h):\n    return socket_probe.getaddrinfo(h, 80)\n'})
+    red('a dynamic import', 'names __import__', {'pdf_pool.py': '\n_x = __import__("urllib.request")\n'})
+    red('a NEW module that the chain imports and that opens a socket (the set grows with the imports)', 'pdf_net_probe.py: imports the network module socket', {'pdf_net_probe.py': 'import socket\n', 'pdf_guard.py': '\nimport pdf_net_probe\n'})
+    red('chart_keep takes another name of chart_cache (the gesture of the download)', 'takes chart_cache.post', {'chart_keep.py': '\ndef _x(h):\n    return chart_cache.post(h, b"")\n'})
+    red('chart_keep takes another name of chart_cache by `from … import`', 'takes chart_cache.prepare', {'chart_keep.py': '\nfrom chart_cache import prepare\n'})
+    red('chart_cache imported by another file of the chain', 'imports chart_cache', {'aero_charts.py': '\nimport chart_cache\n'})
+    red('a name of proc_sia outside its list', 'takes proc_sia.download_aerodrome', {'aero_chart_local.py': '\ndef _x():\n    import proc_sia as S\n    return S.download_aerodrome\n'})
+    red('the alias of a gate passed as a value', 'uses chart_cache as a value', {'chart_keep.py': '\n_ALL = chart_cache\n'})
+    red('a name of regen_jobs outside its list', 'takes regen_jobs.fetch', {'regen/base_charts.py': '\ndef _x():\n    import regen_jobs\n    return regen_jobs.fetch\n'})
+    # the list widened by someone: the module is read again, and a name that reaches the network is red even if the list says it is allowed
+    wide = {**_NN_GATES, 'chart_cache': (_NN_GATES['chart_cache'][0], _NN_GATES['chart_cache'][1] | {'prepare', 'post'})}
+    red('the exemption of chart_cache widened to prepare and post: they reach the network in their own module', 'chart_cache.post: reaches', {'chart_keep.py': '\ndef _x(h):\n    return chart_cache.post(h, b"")\n'}, wide)
+    red('a function allowed in proc_sia that gains an urlopen', 'proc_sia.page_name: reaches', {'proc_sia.py': '\ndef page_name(icao):\n    return urlopen(icao)\n'})
