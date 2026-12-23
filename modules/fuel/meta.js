@@ -42,7 +42,7 @@ export const meta = {
   }],
   // gardés hors ligne dès la première visite (service worker du cadre) ; ../data/model_sets.js et model_kit.js : la règle de la coche
   // « usage personnel » du module Données (SOG-0210)
-  files: ['meta.js', 'flight_sheet.js', 'example_line.js', 'xp_keep.js', 'flight_date.js', 'performance_model.js', 'model.js',
+  files: ['meta.js', 'flight_sheet.js', 'example_line.js', 'owner_watch.js', 'xp_keep.js', 'flight_date.js', 'performance_model.js', 'model.js',
     'levels.js', 'weather.js', 'winds.js', 'entry_check.js', 'fig_marks.js', 'progress.js', 'procedures.js',
     'proc_read.js', '../data/texts.js',
     '../data/meta.js', // SOG-0948 : la phrase de Données d'un avis de lecture (proc_read.js, import à la demande)

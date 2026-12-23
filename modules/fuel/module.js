@@ -129,6 +129,9 @@ import {
 } from './xp_keep.js'; // SOG-0375 : une position lue dans X-Plane jamais écrite avec le vol (extrait de module.js, I65)
 import * as FSH from './flight_sheet.js'; // K2862 : la fiche du vol prise au registre (celle d'exemple pour un vol d'exemple)
 import * as EXL from './example_line.js'; // K2794 : la ligne du vol d'exemple de « Voir la démo »
+import {
+  watchOwned
+} from './owner_watch.js'; // le vol écouté sous le trigramme courant, suivi quand l'identité change
 import * as AL from './auto_limits.js'; // SOG-0653 : les bornes des niveaux d'« Auto » (extrait)
 import * as PL from './plan_lines.js'; // SOG-0924 (temps 1) : les lignes typées des groupes de l'écran Devis
 const {
@@ -8981,7 +8984,9 @@ export async function mount(el, ctx) {
   S.settingsPending = fuelSettings == null;
   const kept = kept0 || {};
   S.flight = flightOf(kept);
-  S.base = CF.routeBase(kept); // ce que l'enregistrement dit de la route et du niveau (R-F4 : on n'écrit que ce qui en diffère)
+  // ce que l'enregistrement dit de la route et du niveau (R-F4 : on n'écrit que ce qui en diffère) ; K2924 : sans enregistrement, le vol vide
+  // de Carburant (il n'a rien changé) — jamais une route vide comptée comme changée et remise par-dessus le vol écrit ensuite par un autre
+  S.base = CF.routeBase(kept0 ? kept : S.flight);
   rwyTextSync(); // SOG-0089 : le texte d'un vol d'avant ce lot refait depuis le modèle, avant le premier dessin, en mémoire
   S.settings = {
     // reserveMin et contingencyPct ne sont PAS ici : tant que le pilote n'en a tapé ou gardé aucun, le devis prend le défaut de son
@@ -9155,7 +9160,8 @@ export async function mount(el, ctx) {
     if (gone(self)) return;
     sendDraw();
   }));
-  S.stops.push(ctx.data.watch(pilotPath('current_flight.json'), self.onFlight = async () => {
+  // K2924 : le chemin suit le trigramme (owner_watch.js) ; Carburant monté avant lui n'écoute plus pilot/ANON/ pour toujours
+  S.stops.push(watchOwned(ctx, () => pilotPath('current_flight.json'), self.onFlight = async () => {
     if (gone(self)) return;
     const f = xpRestore(await ctx.data.get(pilotPath(
       'current_flight.json'))); // SOG-0375 : positions d'X-Plane gardées sur ce poste
@@ -9780,7 +9786,7 @@ async function flightArrives(self, job) {
   if (gone(self) || !S.flightPending) return;
   if (!S.flightSeen) {
     S.flight = flightOf(kept);
-    S.base = CF.routeBase(kept);
+    S.base = CF.routeBase(kept || S.flight); // K2924 : sans enregistrement, le vol vide de Carburant
     rwyTextSync(); // SOG-0089 : le vol arrivé tard, refait avant son dessin
   }
   flightDefaults(kept || {});

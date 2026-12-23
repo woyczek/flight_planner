@@ -23800,3 +23800,29 @@ def k2859(c):
     c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
     c.shot(f'K2859_{c.design}_{c.width}_{c.lang}_courbe.png')
     c.check_errors()
+
+
+@case('K2924', 'Fuel mounted BEFORE the trigram is set (the welcome cards of a first start): once the trigram is set (device/identity.json) and another module '
+      'writes the current flight under it, Fuel hears it — its route and its quote follow', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='Parcours on the Map (23 Dec 2026), the same defect in Fuel: ctx.data.watch(pilot/ANON/current_flight.json) put at the mount, never put again — '
+           'no write of the flight by another module reached Fuel; the fix, as the Map\'s (83926f6ccc): on frame-owner, the watch follows the new path and '
+           'the flight is read again; invented LFXC → LFXD, sheet XT01, trigram ABC')
+def k2924(c):
+    put_id = """async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] })
+      .put('device/identity.json', { trigram: 'ABC' }); return true }"""
+    other = """async ([doc]) => { const d = FrameData.adapter({ id: 'maps', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+      await d.put('pilot/ABC/current_flight.json', { ...doc, by: 'maps', updated_at: new Date().toISOString() }); return true }"""
+    c.open('fuel', trigram='', docs=[['aircraft/sheets/XT01.json', _K10_SHEET, 'document']], airfields=True, aero_extra={'aerodromes': _K8_ADS}, wait=False)
+    c.ready('fuel')
+    c.wait(1500)
+    c.eq(k8_tiles(c), [], 'no trigram, an empty flight: no quote yet', what='no quote')
+    c.js(put_id)
+    c.until("() => (document.querySelector('[data-module=fuel] input[data-k=dep]') || {}).value === '' && !!window.FrameData", timeout=5000, what='Fuel still mounted')
+    c.wait(1500)     # the frame reads the new identity and says frame-owner
+    doc = dict(k10_example(), example=False, level={'ft': 6000}, aircraft={'type': 'C30J', 'registration': 'F-GXXX', 'sheetId': 'XT01'})
+    c.js(other, [doc])
+    c.until("() => (document.querySelector('[data-module=fuel] input[data-k=dep]') || {}).value === 'LFXC'", timeout=12000,
+            what='the flight written by another module under the new trigram reaches Fuel (red before: it listened to pilot/ANON/ for ever)')
+    wait_quote(c)
+    c.ok(len(k8_tiles(c)) == 3, k8_tiles(c), 'and its quote is figured')
+    c.check_errors()
