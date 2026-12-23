@@ -1456,9 +1456,9 @@ def k95(c):
         c.ok(check(bad) is None, repr(bad), f'airline/migrate refuses {bad!r}')
     c.eq((check({}), check({'dry': False, 'code': 'dfa'})), ({'dry': True, 'code': None}, {'dry': False, 'code': 'dfa'}), 'dry by default, no code by default', what='args')
     mod = types.SimpleNamespace(**fn.__globals__)
-    c.eq([mod.propose(x) for x in ('DEFA Virtual', 'Air Inter VA', 'Éole-Air', '!!', '', 'A', 'Supercalifragilistic Air')], ['defa', 'air', 'eole', '', '', '', 'supercal'],
+    c.eq([mod.propose(x) for x in ('SO Group Virtual', 'Air Inter VA', 'Éole-Air', '!!', '', 'A', 'Supercalifragilistic Air')], ['so', 'air', 'eole', '', '', '', 'supercal'],
          'the proposed code: the first word, without accents, lower case, letters and digits, two to eight characters', what='propose')
-    settings = {'name': 'DEFA Virtual', 'site': 'https://flotte.defa-virtual.fr', 'schema': 1, 'updated_at': '2026-11-01T12:15:54.619Z', 'by': 'ALF'}
+    settings = {'name': 'SO Group Virtual', 'site': 'https://flotte.defa-virtual.fr', 'schema': 1, 'updated_at': '2026-11-01T12:15:54.619Z', 'by': 'ALF'}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         (data / 'airline').mkdir(parents=True)
@@ -1471,15 +1471,15 @@ def k95(c):
         # the plan: names and sizes, nothing written
         r = run()
         c.eq((r['ok'], r['dry'], r['proposed'], r['code'], r['name'], sorted(f['name'] for f in r['files']), r['fleet'], r['index']),
-             (True, True, 'defa', 'defa', 'DEFA Virtual', ['fleet.json', 'map_profiles.json', 'settings.json'], 'empty', 'created'), 'the plan: code proposed from the name, three files, the fleet empty (said), an index to create', what='plan')
-        c.ok(not (data / 'airline' / 'defa').exists() and not (data / 'airline' / 'index.json').exists() and all(set(f) == {'name', 'bytes'} for f in r['files']), str(os.listdir(data / 'airline')),
+             (True, True, 'so', 'so', 'SO Group Virtual', ['fleet.json', 'map_profiles.json', 'settings.json'], 'empty', 'created'), 'the plan: code proposed from the name, three files, the fleet empty (said), an index to create', what='plan')
+        c.ok(not (data / 'airline' / 'so').exists() and not (data / 'airline' / 'index.json').exists() and all(set(f) == {'name', 'bytes'} for f in r['files']), str(os.listdir(data / 'airline')),
              'dry: nothing written; the plan gives names and sizes, no path')
         # the run with the code the user confirmed
         r = run(dry=False, code='dfa')
         folder = data / 'airline' / 'dfa'
         c.eq((r['ok'], r['code'], sorted(os.listdir(folder)), json.loads((folder / 'fleet.json').read_text(encoding='utf-8')), json.loads((folder / 'settings.json').read_text(encoding='utf-8')) == settings),
              (True, 'dfa', ['fleet.json', 'map_profiles.json', 'settings.json'], {'schema': 1, 'aircraft': []}, True), 'the run: the settings and the map profiles copied, an empty fleet', what='run')
-        c.eq(json.loads((data / 'airline' / 'index.json').read_text(encoding='utf-8')), {'schema': 1, 'airlines': [{'code': 'dfa', 'name': 'DEFA Virtual'}]}, 'the index lists the airline', what='index')
+        c.eq(json.loads((data / 'airline' / 'index.json').read_text(encoding='utf-8')), {'schema': 1, 'airlines': [{'code': 'dfa', 'name': 'SO Group Virtual'}]}, 'the index lists the airline', what='index')
         c.eq(json.loads((data / 'airline' / 'settings.json').read_text(encoding='utf-8')), settings, 'nothing deleted: the old settings.json stays as a copy', what='old copy')
         c.ok(not list(folder.glob('*.tmp')), str(os.listdir(folder)), 'no temporary file left')
         # again: refused, nothing changed (never overwritten)

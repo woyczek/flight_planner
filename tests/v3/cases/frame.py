@@ -5093,10 +5093,10 @@ def _airline_code(c, want, timeout=8000):
       rule='V3_SPECIFICATION 10.38 step 1 (V3 Frame): FrameData.airline() = { code, name, settings, fleet } of the current airline, setAirline(code), the event frame-data-airline when it changes, the choice a setting of the device kept through a reload; no data/airline/index.json yet: the airline of today (code default)')
 def a93(c):
     docs = [
-        ['airline/index.json', {'airlines': [{'code': 'aiv', 'name': 'Air Inter Va'}, {'code': 'dfa', 'name': 'DEFA Virtual'}]}, 'document'],
+        ['airline/index.json', {'airlines': [{'code': 'aiv', 'name': 'Air Inter Va'}, {'code': 'dfa', 'name': 'SO Group Virtual'}]}, 'document'],
         ['airline/aiv/settings.json', {'name': 'Air Inter Va'}, 'document'],
         ['airline/aiv/fleet.json', {'schema': 1, 'aircraft': [{'reg': 'F-AIVA'}]}, 'document'],
-        ['airline/dfa/settings.json', {'name': 'DEFA Virtual'}, 'document'],
+        ['airline/dfa/settings.json', {'name': 'SO Group Virtual'}, 'document'],
     ]
     c.open('flightlog', flight=False, docs=docs)
     c.js("() => { window.__ev = []; window.addEventListener('frame-data-airline', e => window.__ev.push(e.detail.code)) }")
@@ -5107,11 +5107,11 @@ def a93(c):
     c.eq(c.js("() => FrameData.setAirline('nope')"), False, 'an unknown code is refused', what='unknown')
     c.page.reload(wait_until='load')
     c.until("!!window.FrameData", timeout=15000, what='the frame after the reload')
-    c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['dfa', 'DEFA Virtual'], 'the choice survives a reload (a setting of the device)', what='after reload')
+    c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['dfa', 'SO Group Virtual'], 'the choice survives a reload (a setting of the device)', what='after reload')
     # without an index (before the migration): the airline of today, code default
     c.js("() => FrameData.reset({ erase: 'sogFrame' })")   # the cache and the device's choices of the first part gone
-    c.open('flightlog', flight=False, docs=[['airline/settings.json', {'name': 'DEFA Virtual'}, 'document']])
-    c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['default', 'DEFA Virtual'], 'without index.json: the airline of today (default)', what='default')
+    c.open('flightlog', flight=False, docs=[['airline/settings.json', {'name': 'SO Group Virtual'}, 'document']])
+    c.eq(c.js("() => FrameData.airline().then(a => [a.code, a.name])"), ['default', 'SO Group Virtual'], 'without index.json: the airline of today (default)', what='default')
 
 
 @case('A95', 'Settings › Company (SOG-0039): the airlines of data/airline/index.json and « Personnel », the choice (FrameData.setAirline, greyed without it), « Add an airline » writes the folder and the index; every file read is untrusted', 'A',
@@ -5122,9 +5122,9 @@ def a95(c):
     sj = 'frame/settings/access.js'
     T = lambda k: tx(sj, k, lang, after='const TA = {')
     evil = '<img src=x onerror=window.__pwn=1>'
-    index = {'schema': 1, 'airlines': [{'code': 'dfa', 'name': 'DEFA Virtual'}, {'code': 'aiv', 'name': 'Air Inter VA'}, {'code': evil, 'name': 'x'}, {'code': 'AB', 'name': 'upper'}, {'code': 'dfa', 'name': 'twice'}, {'code': 'perso', 'name': 'no'}]}
+    index = {'schema': 1, 'airlines': [{'code': 'dfa', 'name': 'SO Group Virtual'}, {'code': 'aiv', 'name': 'Air Inter VA'}, {'code': evil, 'name': 'x'}, {'code': 'AB', 'name': 'upper'}, {'code': 'dfa', 'name': 'twice'}, {'code': 'perso', 'name': 'no'}]}
     docs = [['device/level.json', {'level': 3}, 'cache'], ['airline/index.json', index, 'document'],
-            ['airline/dfa/settings.json', {'schema': 1, 'name': 'DEFA Virtual', 'networks': {'ivao': True, 'vatsim': False, 'offline': False}}, 'document'],
+            ['airline/dfa/settings.json', {'schema': 1, 'name': 'SO Group Virtual', 'networks': {'ivao': True, 'vatsim': False, 'offline': False}}, 'document'],
             ['airline/dfa/fleet.json', {'schema': 1, 'aircraft': [{'registration': 'F-AAAA'}, {'registration': 'F-BBBB'}, {'registration': 'F-CCCC'}]}, 'document'],
             ['airline/aiv/settings.json', {'schema': 1, 'name': evil, 'networks': {'ivao': True, 'vatsim': True, 'offline': 'yes'}}, 'document']]
     rows = lambda: c.js("[...document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]')].map(li => [li.dataset.airline, li.hasAttribute('data-current'), li.querySelector('b').textContent, !!li.querySelector('input') && li.querySelector('input').disabled])")
@@ -5145,7 +5145,7 @@ def a95(c):
     c.open('settings?card=company', docs=docs)
     c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 3", timeout=15000, what='the three lines: dfa, aiv, personal')
     got = rows()
-    c.eq([[r[0], r[2]] for r in got], [['dfa', 'DEFA Virtual'], ['aiv', evil], ['perso', T('perso')]], 'the folders found, in order, then « personnel »; a hostile code, an upper-case code, a repeated one and « perso » itself are dropped; a name is text', what='lines')
+    c.eq([[r[0], r[2]] for r in got], [['dfa', 'SO Group Virtual'], ['aiv', evil], ['perso', T('perso')]], 'the folders found, in order, then « personnel »; a hostile code, an upper-case code, a repeated one and « perso » itself are dropped; a name is text', what='lines')
     c.ok(c.count('[data-card="company"] img') == 0 and c.js("window.__pwn === undefined"), got, 'a hostile name is text: no element, nothing runs')
     line = lambda code: norm(c.text(f'[data-card="company"] [data-airlines] [data-airline="{code}"]'))
     c.ok(norm(_noun(lang, 'aircraft', 3)) in line('dfa') and 'IVAO' in line('dfa') and 'VATSIM' not in line('dfa'), line('dfa'), 'a line: the name, the code, the networks read as booleans, the fleet count')
@@ -5221,10 +5221,10 @@ def _airlines_launcher(c, files):
 def a94(c):
     fix = ROOT / 'tests' / 'v3' / 'fixtures' / 'airline'
     files = {
-        'airline/index.json': {'airlines': [{'code': 'aiv', 'name': 'Air Inter Va'}, {'code': 'dfa', 'name': 'DEFA Virtual'}, {'code': 'zzz', 'name': 'Zed'}]},
+        'airline/index.json': {'airlines': [{'code': 'aiv', 'name': 'Air Inter Va'}, {'code': 'dfa', 'name': 'SO Group Virtual'}, {'code': 'zzz', 'name': 'Zed'}]},
         'airline/aiv/settings.json': {'name': 'Air Inter Va', 'site': 'https://aiv.example/', 'logo': 'logo.png', 'networks': {'ivao': 'AIV', 'vatsim': True, 'x': {'no': 1}}},
         'airline/aiv/logo.png': (fix / 'logo-dalton.png').read_bytes(),
-        'airline/dfa/settings.json': {'name': 'DEFA Virtual', 'site': 'https://dfa.example/', 'logo': 'airline/dfa/logo.png'},
+        'airline/dfa/settings.json': {'name': 'SO Group Virtual', 'site': 'https://dfa.example/', 'logo': 'airline/dfa/logo.png'},
         'airline/dfa/logo.png': (fix / 'logo-rm.png').read_bytes(),
         'airline/zzz/settings.json': {'name': 'Zed', 'logo': 'airline/aiv/logo.png'},   # a logo of another airline: refused
     }
@@ -5248,11 +5248,11 @@ def a94(c):
     c.eq(c.js("() => FrameData.setAirline('dfa')"), True, 'dfa is chosen', what='setAirline dfa')
     c.until("window.__airs[window.__airs.length - 1]?.code === 'dfa'", timeout=15000, what='the frame follows the choice')
     a = last()
-    c.eq((a['name'], a['site'], a.get('root')), ('DEFA Virtual', 'https://dfa.example/', 'airline/dfa/'), 'the name, the site and the folder of the chosen airline', what='dfa')
+    c.eq((a['name'], a['site'], a.get('root')), ('SO Group Virtual', 'https://dfa.example/', 'airline/dfa/'), 'the name, the site and the folder of the chosen airline', what='dfa')
     c.until(f"!!{logo} && {logo} !== {json.dumps(first)}", timeout=15000, what='its own logo (a full path in its own folder is taken)')
     c.tap('#fApp')
     c.until("!!document.querySelector('.f-tabpop [data-app=\"company\"] img.f-logo')", what='the logo in the switcher')
-    c.ok('DEFA Virtual' in c.js("document.querySelector('.f-tabpop [data-app=\"company\"]').textContent"), '', 'the switcher’s subtitle follows')
+    c.ok('SO Group Virtual' in c.js("document.querySelector('.f-tabpop [data-app=\"company\"]').textContent"), '', 'the switcher’s subtitle follows')
     c.tap('#fApp')
     c.until("!document.querySelector('.f-tabpop')", what='the switcher closed')
     # a logo named in the folder of another airline: refused, the tinted plane
@@ -5451,10 +5451,10 @@ def a102(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = Path(td) / 'data'
         (data / 'airline').mkdir(parents=True)
-        (data / 'airline' / 'settings.json').write_text(json.dumps({'name': 'DEFA Virtual', 'networks': {'ivao': True}}), encoding='utf-8')
+        (data / 'airline' / 'settings.json').write_text(json.dumps({'name': 'SO Group Virtual', 'networks': {'ivao': True}}), encoding='utf-8')
         (data / 'airline' / 'map_profiles.json').write_text('{"schema": 1, "profiles": []}', encoding='utf-8')
         st = _prio_launcher(c, Path(td), verb=('airline', 'migrate'), ctx={'data': str(data)})
-        docs = LEVEL3 + [['airline/settings.json', {'name': 'DEFA Virtual', 'networks': {'ivao': True}}, 'document']]
+        docs = LEVEL3 + [['airline/settings.json', {'name': 'SO Group Virtual', 'networks': {'ivao': True}}, 'document']]
         box = '[data-card="onboard"] [data-mig]'
         plan_btn, go_btn = f'{box} [data-act="companyPlan"]', f'{box} [data-act="companyMigrate"]'
         c.open('settings?card=company', docs=docs)
@@ -5464,25 +5464,25 @@ def a102(c):
         c.tap(plan_btn)
         c.until("!!document.querySelector('" + go_btn + "')", timeout=15000, what='the plan and its « Migrate » button')
         plan = norm(c.text(f'{box} [data-mig-plan]'))
-        c.ok(all(x in plan for x in ('DEFA Virtual', 'defa', 'settings.json', 'map_profiles.json', 'fleet.json')) and norm(T('migFleet')) in plan, plan, 'the plan: the name, the code proposed, the three files, the fleet said empty')
-        c.eq(c.js("document.querySelector('[data-card=\"onboard\"] [data-f=\"mig-code\"]').value"), 'defa', 'the proposed code fills the field', what='proposed')
-        c.ok(not (data / 'airline' / 'defa').exists() and not (data / 'airline' / 'index.json').exists(), sorted(os.listdir(data / 'airline')), 'the plan wrote nothing')
-        c.eq(norm(c.text(go_btn)), norm(T('migGo').replace('{c}', 'defa')), 'the button names the folder', what='button')
+        c.ok(all(x in plan for x in ('SO Group Virtual', 'so', 'settings.json', 'map_profiles.json', 'fleet.json')) and norm(T('migFleet')) in plan, plan, 'the plan: the name, the code proposed, the three files, the fleet said empty')
+        c.eq(c.js("document.querySelector('[data-card=\"onboard\"] [data-f=\"mig-code\"]').value"), 'so', 'the proposed code fills the field', what='proposed')
+        c.ok(not (data / 'airline' / 'so').exists() and not (data / 'airline' / 'index.json').exists(), sorted(os.listdir(data / 'airline')), 'the plan wrote nothing')
+        c.eq(norm(c.text(go_btn)), norm(T('migGo').replace('{c}', 'so')), 'the button names the folder', what='button')
         # ---- the migration
         c.tap(go_btn)
         for _ in range(40):
-            if (data / 'airline' / 'defa' / 'settings.json').exists() and (data / 'airline' / 'index.json').exists():
+            if (data / 'airline' / 'so' / 'settings.json').exists() and (data / 'airline' / 'index.json').exists():
                 break
             c.wait(250)
         idx = json.loads((data / 'airline' / 'index.json').read_text(encoding='utf-8'))
-        c.eq((sorted(os.listdir(data / 'airline' / 'defa')), idx['airlines'], (data / 'airline' / 'settings.json').exists()), (['fleet.json', 'map_profiles.json', 'settings.json'], [{'code': 'defa', 'name': 'DEFA Virtual'}], True),
+        c.eq((sorted(os.listdir(data / 'airline' / 'so')), idx['airlines'], (data / 'airline' / 'settings.json').exists()), (['fleet.json', 'map_profiles.json', 'settings.json'], [{'code': 'so', 'name': 'SO Group Virtual'}], True),
              'the folder, an empty fleet, the index; the old settings.json stays as a copy', what='migrated')
-        c.until(NOTE, norm(T('migDone').replace('{c}', 'defa')), what='the notification « migrated »')
+        c.until(NOTE, norm(T('migDone').replace('{c}', 'so')), what='the notification « migrated »')
         # ---- a second plan on the same code: refused, said (nothing overwritten)
-        before = (data / 'airline' / 'defa' / 'settings.json').read_bytes()
+        before = (data / 'airline' / 'so' / 'settings.json').read_bytes()
         c.tap(plan_btn)
         c.until("document.querySelector('[data-card=\"onboard\"] [data-mig] [data-msg]').textContent.trim() !== ''", timeout=15000, what='a message')
-        c.eq((norm(c.text('[data-card="onboard"] [data-mig] [data-msg]')) != '', (data / 'airline' / 'defa' / 'settings.json').read_bytes() == before), (True, True), 'a second plan: the airline already has its folder, said; nothing overwritten', what='exists')
+        c.eq((norm(c.text('[data-card="onboard"] [data-mig] [data-msg]')) != '', (data / 'airline' / 'so' / 'settings.json').read_bytes() == before), (True, True), 'a second plan: the airline already has its folder, said; nothing overwritten', what='exists')
         # ---- a hostile answer: only the closed list is read, nothing runs
         st['raw'] = {'ok': True, 'dry': True, 'code': '<img src=x onerror=window.__pwn=1>', 'name': '<img src=x onerror=window.__pwn=1>', 'files': [{'name': '../../x', 'bytes': 5}, {'name': 'settings.json', 'bytes': 'a'}], 'reason': '<b>x</b>'}
         c.page.fill('[data-card="onboard"] [data-f="mig-code"]', '')
@@ -8461,7 +8461,7 @@ CO_KINDS = {'va': {'fr': 'Commerciale', 'en': 'Commercial', 'de': 'Kommerziell',
 
 def _co_docs(n=2):
     codes = ['aiv', 'dfa', 'itf', 'sog', 'rmc', 'xyz', 'abc', 'def', 'ghi'][:n]
-    index = {'airlines': [{'code': k, 'name': {'aiv': 'Air Inter Va', 'dfa': 'DEFA Virtual'}.get(k, f'Compagnie {k.upper()}')} for k in codes]}
+    index = {'airlines': [{'code': k, 'name': {'aiv': 'Air Inter Va', 'dfa': 'SO Group Virtual'}.get(k, f'Compagnie {k.upper()}')} for k in codes]}
     docs = [['device/level.json', {'level': 3}, 'cache'], ['airline/index.json', index, 'document']]
     for k in codes:
         docs.append([f'airline/{k}/settings.json', {'name': index['airlines'][codes.index(k)]['name'], 'kind': 'sog' if k == 'dfa' else 'va'}, 'document'])
@@ -8528,7 +8528,7 @@ def a139(c):
     c.eq([len(codes), codes[-1]], [7, 'perso'], 'nine airlines known: seven rows, « Personnel » is the last', what='seven')
     # without an index (one airline, code default): no chip
     c.js("() => FrameData.reset({ erase: 'sogFrame' })")
-    c.open('atmosphere', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', {'name': 'DEFA Virtual'}, 'document']], wait=False)
+    c.open('atmosphere', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', {'name': 'SO Group Virtual'}, 'document']], wait=False)
     c.until('!!window.__ctx', timeout=20000, what='the module, no index')
     c.wait(1200)
     c.eq(c.js("document.getElementById('fCo').hidden"), True, 'a single airline without an index (code default): no chip', what='no chip')
@@ -9649,21 +9649,21 @@ def a154(c):
     c.check_errors()
 
 
-@case('A155', 'The three airlines of the user, as read on his device (itf, defa « DEFA Virtual » kind sog, perso; level 4): the header list, Settings › Company and FrameData.airlines() all show the three (SOG-0235, 12 Nov: the data were right, the display was blamed)', 'A',
+@case('A155', 'The three airlines of the user, as read on his device (itf, defa « SO Group Virtual » kind sog, perso; level 4): the header list, Settings › Company and FrameData.airlines() all show the three (SOG-0235, 12 Nov: the data were right, the display was blamed)', 'A',
       designs=('standard',), screens=True, night=False,
       rule='SOG-0235 (the user, 11 Nov evening: « toujours pas 3 compagnies, defa virtual a disparu »; the ergonomist read his device on 12 Nov: airline/index.json carries itf and defa, airline/defa/settings.json (kind sog, IVAO only) and fleet.json (no aircraft) exist, pilot/RBR/airline/perso/settings.json too, nothing pending, no conflict, level 4): with exactly that state every screen that lists the airlines lists the three, whatever the kind, the networks or an empty fleet (nothing filters DEFA out)')
 def a155(c):
     docs = [['device/level.json', {'level': 4}, 'cache'],
-            ['airline/index.json', {'schema': 1, 'airlines': [{'code': 'itf', 'name': 'AIR INTER VA'}, {'code': 'defa', 'name': 'DEFA Virtual'}]}, 'document'],
+            ['airline/index.json', {'schema': 1, 'airlines': [{'code': 'itf', 'name': 'AIR INTER VA'}, {'code': 'defa', 'name': 'SO Group Virtual'}]}, 'document'],
             ['airline/itf/settings.json', {'schema': 1, 'name': 'AIR INTER VA', 'kind': 'va', 'networks': {'ivao': True, 'vatsim': True}}, 'document'],
             ['airline/itf/fleet.json', {'schema': 1, 'aircraft': [{'type': 'A320', 'registration': 'F-ITFA'}]}, 'document'],
-            ['airline/defa/settings.json', {'schema': 1, 'name': 'DEFA Virtual', 'kind': 'sog', 'networks': {'ivao': True}}, 'document'],
+            ['airline/defa/settings.json', {'schema': 1, 'name': 'SO Group Virtual', 'kind': 'sog', 'networks': {'ivao': True}}, 'document'],
             ['airline/defa/fleet.json', {'schema': 1, 'aircraft': []}, 'document'],
             ['pilot/RBR/airline/perso/settings.json', {'schema': 1, 'name': 'Personnel'}, 'document']]
     c.open('settings?card=company', docs=docs, wait=False)
     c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 3", timeout=15000, what='the three lines of Settings › Company')
     c.eq(c.js("[...document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]')].map(n => n.dataset.airline)"), ['itf', 'defa', 'perso'], 'Settings › Company lists itf, defa and perso', what='settings')
-    c.eq(c.js("[...document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]')].map(n => n.textContent).join('|').includes('DEFA Virtual')"), True, 'DEFA Virtual is named there', what='name')
+    c.eq(c.js("[...document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]')].map(n => n.textContent).join('|').includes('SO Group Virtual')"), True, 'SO Group Virtual is named there', what='name')
     c.eq(c.js("FrameData.airlines().then(l => l.map(a => a.code))"), ['itf', 'defa', 'perso'], 'FrameData.airlines() gives the three', what='data')
     # the diagnostic of the device says what it sees of the airlines (the phone without a launcher: « Copy the diagnostic » settles where DEFA is lost): the index (in the tree? the kept document? stale?), the codes it cites, their two files in the tree; never a content
     dg = c.js("FrameData.diagnostic().then(d => d.airlines)")
@@ -9672,8 +9672,8 @@ def a155(c):
     c.until("!!document.getElementById('fCo') && !document.getElementById('fCo').hidden", timeout=20000, what='the chip')
     c.tap('#fCo')
     c.until("!!document.querySelector('.f-tabpop [data-co]')", what='the list')
-    rows = c.js("[...document.querySelectorAll('.f-tabpop [data-co]')].map(b => [b.dataset.co, b.textContent.includes('DEFA Virtual') || b.dataset.co !== 'defa'])")
-    c.eq(rows, [['itf', True], ['defa', True], ['perso', True]], 'the list of the header: itf, defa « DEFA Virtual », perso', what='header list')
+    rows = c.js("[...document.querySelectorAll('.f-tabpop [data-co]')].map(b => [b.dataset.co, b.textContent.includes('SO Group Virtual') || b.dataset.co !== 'defa'])")
+    c.eq(rows, [['itf', True], ['defa', True], ['perso', True]], 'the list of the header: itf, defa « SO Group Virtual », perso', what='header list')
     c.shot(f'A155_list_{c.width}_delivered.png')
     c.check_errors()
 
