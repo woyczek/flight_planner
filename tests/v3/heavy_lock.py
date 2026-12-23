@@ -5,7 +5,7 @@ capture of a mock-up or of a tutorial, a diagnostic.  Ten workers of each of two
 loaded computer is not a measure.  So they take THIS lock, the one entry point of the sessions' scripts, and when both places are held the
 script WAITS: it does not run beside the others, and it never runs « anyway ».  A train and the cases of a session can run together.
 
-The places: two lock files in the computer's temp folder, `sog-heavy.lock` and `sog-heavy-2.lock` (SLOTS = 2, and `-3`, `-4` while the user's grant of 22-23 Dec 2026 lasts, see GRANT; SOG_HEAVY_SLOTS=1 can only LOWER it, back to one
+The places: two lock files in the computer's temp folder, `sog-heavy.lock` and `sog-heavy-2.lock` (SLOTS = 2, and `-3` to `-6` while the user's grant of 22-23 Dec 2026 lasts, see GRANT; SOG_HEAVY_SLOTS=1 can only LOWER it, back to one
 place).  A job takes the first free one.  Three conditions of the ergonomist (20 Dec 2026), kept here:
   A. A MEASURE OF TIME does not share the computer.  A job that gives figures of time (the perf loop, a case that compares durations) takes BOTH places
      (`exclusive=True`, `--measure` on the command line and on run.py): nobody takes a place beside it, and it waits until nobody holds one.  A job that
@@ -56,7 +56,8 @@ _REAL_LOCK = LOCK          # the real lock of this computer (a case that points 
 BASE_SLOTS = 2              # the heavy places of this computer: two (the ergonomist 24 Nov, the user 20 Dec 2026)
 # A GRANT of the user, written here WITH HIS WORDS AND ITS END, never read from the environment nor a file of the temp folder (anyone could write that): more places for a time.
 # 22 Dec 2026, the user: « on double les sessions d'essais lourds pendant 24h » (typed in the chat of Essais, 17:57 local): four places until 23 Dec 2026 18:00 local; after that, two again, by itself.
-GRANT = {'slots': 4, 'until': 1798045200, 'words': "the user, 22 Dec 2026: « on double les sessions d'essais lourds pendant 24h »"}
+# 23 Dec 2026, the user: « il y a de la ram, tu peux ajouter 2 files. », then « On monte à 6, jusqu'au 28/12. » (typed in the chat of Essais, about 16:15 and 16:20 local): SIX places until 28 Dec 2026 included (the end is the start of 29 Dec, local).
+GRANT = {'slots': 6, 'until': 1798498800, 'words': "the user, 22 Dec 2026: « on double les sessions d'essais lourds pendant 24h »; 23 Dec 2026: « il y a de la ram, tu peux ajouter 2 files », « On monte à 6, jusqu'au 28/12. »"}
 
 
 def slots_at(now=None, env=None):
