@@ -110,8 +110,8 @@ of them; tapping the curve picks another.
 ![The Map: the route and its profile](img/premiers_pas_10_carte.en.png)
 
 **Tap “Map”** in the bottom bar. Your flight is drawn there; below it, its profile shows the climb, the cruise,
-the descent and the terrain below. On the Map, a note reminds you that the base is not built yet: close it with
-a tap on ✕. The base map and the aeronautical layers need an Internet connection.
+the descent and the terrain below. On the Map, a note reminds you that the base is not built yet; it goes away
+by itself, or with a tap on ✕. The base map and the aeronautical layers need an Internet connection.
 
 ![The Departure step](img/premiers_pas_09_depart.en.png)
 

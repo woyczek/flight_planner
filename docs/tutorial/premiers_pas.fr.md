@@ -110,8 +110,8 @@ d’eux ; toucher la courbe en choisit un autre.
 ![La Carte : la route et sa coupe](img/premiers_pas_10_carte.fr.png)
 
 **Touchez « Carte »** dans la barre du bas. Votre vol y est tracé ; dessous, sa coupe montre la montée, la croisière,
-la descente et le relief survolé. Sur la Carte, une note rappelle que la base n’est pas encore construite : fermez-la
-d’un toucher sur ✕. Le fond de carte et les couches aéronautiques demandent une connexion à Internet.
+la descente et le relief survolé. Sur la Carte, une note rappelle que la base n’est pas encore construite ; elle
+s’efface seule, ou d’un toucher sur ✕. Le fond de carte et les couches aéronautiques demandent une connexion à Internet.
 
 ![L’étape Départ](img/premiers_pas_09_depart.fr.png)
 
