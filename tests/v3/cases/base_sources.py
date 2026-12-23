@@ -8400,3 +8400,99 @@ def k2679(c):
         c.eq([v and v['host'] for v in views], ['flotte.example.org', 'a.example.org', None, None, None], 'the list follows the code that the page sends (`?code=`): the root for `default`, airline/<code>/ otherwise; a company with no setting, an invalid code and `perso` have no line', what='by code')
     c.ok(len(CS.NAME) == 4 and all(isinstance(x, str) and x.strip() for x in CS.NAME) and CS.NAME[0] == 'Le site de votre compagnie', CS.NAME, 'the name is said in four languages, French first')
     c.eq({k: v for k, v in seen.items() if k != 'set'}, {k: None for k in seen if k != 'set'}, 'no site set, or one that is not public: the line is absent', what='absent')
+
+
+@case('K2849', 'The site of the company can be REMOVED by its verb (`site: \'\'`, nothing else): the field is written out of airline/<code>/settings.json (the other fields kept), the host confirmed for THAT code is erased with it, no read is ever made again for the old host (the setting reads \'\', the reads are refused `unset` with no call, of its own accord or by a gesture), the answer is { ok, host: \'\', head }; a second removal is the same answer with nothing written; the other companies, `last`, `pages` and the produced files are not touched; `null`, an absent field, http, a bare word are refused as before; the removal goes through the SAME controls as the setting (code, author, `auto`, no folder, the lock, the batch guards, a merge that waits)',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026, Features request: « l\'hôte retenu est celui qu\'un geste de CE poste a posé, et le retirer est aussi un geste » — the verb of the setting, the same controls, no door opened (the page sends no host)')
+def k2849(c):
+    DS = importlib.import_module('data_sync')
+    A, B = 'https://a.example.org', 'https://b.example.org'
+    pa = {'flotte': 'https://a.example.org/flotte.php', 'log': 'https://a.example.org/log_vols.php'}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, None, lambda url, answer: answer())
+        g = lambda *a: _git(DS, L.DATA, *a).stdout.strip()
+        verb = lambda body, **k: _company_post(L, '_post_company_site', body, **k)
+        read = lambda **k: _company_post(L, '_post_defa_site', k)[1]['pages']['flotte']
+        files = lambda: sorted(str(p.relative_to(L.DATA)) for p in Path(L.DATA).rglob('*') if p.is_file() and '.git' not in p.parts)
+        seen = {}
+        try:
+            for code, name in (('aa', 'Invented A'), ('bb', 'Invented B'), ('default', 'Invented Root')):
+                _company_set(L, 'https://old.example.org/', code)
+                p = _company_path(L, code)
+                p.write_text(json.dumps({'name': name, 'site': 'https://old.example.org/', 'colour': '#123456'}), encoding='utf-8')
+            g('init', '-q')
+            g('add', '-A')
+            g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+            seen['set'] = [verb({'site': u, 'code': k})[0] for u, k in ((A, 'aa'), (B, 'bb'), (SITE, 'default'))]
+            read(force=True, code='default', pages={'flotte': PAGE['flotte'], 'log': ''})      # a read that writes `last` and `pages`: the removal must leave them as they are
+            state0, files0, def0, bb0, n0, head0 = _company_state(L), files(), _company_file(L), _company_file(L, 'bb'), g('rev-list', '--count', 'HEAD'), L.frame_tree()[0]
+            w['opens'].clear()
+            kids = len(w['children'])      # the child of the read of the control above
+            seen['before'] = (L.airline_host('aa'), _company_confirmed(L, 'aa'), _company_file(L, 'aa'))
+            # the removal
+            out = verb({'site': '', 'code': 'aa', 'author': 'xyz'}, keep_head=True)
+            seen['answer'] = (out[0], sorted(out[1]), out[1].get('ok'), out[1].get('host'), out[1].get('head') == L.frame_tree()[0], out[1].get('head') != head0)
+            seen['after'] = (_company_file(L, 'aa'), _company_confirmed(L, 'aa'), (_company_state(L).get('confirmed_host') or {}).get('aa', 'absent'), g('log', '-1', '--format=%an|%ae'), g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), L.airline_host('aa'))
+            seen['others'] = (_company_file(L) == def0, _company_confirmed(L, 'default'), _company_file(L, 'bb') == bb0, _company_confirmed(L, 'bb'), L.airline_host('bb'), L.airline_host())
+            st = _company_state(L)
+            seen['kept'] = ((st['last'], st['pages'], st['auto']) == (state0['last'], state0['pages'], state0['auto']), files() == files0)
+            # no read is made for the old host any more: by a gesture, of its own accord, by the page of the old host, by the page of another host
+            _company_new_day(L)
+            gest = read(force=True, code='aa', pages=pa)
+            _company_new_day(L)
+            own = read(auto=True, code='aa', pages=pa)
+            other = read(force=True, code='aa', pages={'flotte': 'https://elsewhere.example.org/flotte.php', 'log': ''})
+            seen['reads'] = ([(r.get('ok'), r.get('code'), r.get('why'), r.get('host', 'no host')) for r in (gest, own, other)], w['opens'][:], len(w['children']) - kids, _company_confirmed(L, 'aa'), L.sites_view('aa').get('company'))
+            # the second removal: the same answer, nothing written, no commit
+            n1, snap = g('rev-list', '--count', 'HEAD'), (_company_file(L, 'aa'), files())
+            again = verb({'site': '', 'code': 'aa'}, keep_head=True)
+            seen['again'] = (again[0], again[1].get('ok'), again[1].get('host'), sorted(again[1]), again[1].get('head') == L.frame_tree()[0], g('rev-list', '--count', 'HEAD') == n1, (_company_file(L, 'aa'), files()) == snap, g('status', '--porcelain'))
+            # blank after the strip is the removal too (the setting strips as well)
+            blank = verb({'site': '   ', 'code': 'bb'})
+            seen['blank'] = (blank, _company_file(L, 'bb'), _company_confirmed(L, 'bb'), L.airline_host('bb'))
+            # the field the verb of the setting reads: the setting of the default company, removed and set again
+            seen['reset'] = (verb({'site': '', 'code': 'default'})[0], L.airline_host(), verb({'site': SITE})[0], L.airline_host(), _company_confirmed(L, 'default'))
+            # refused as before: nothing removed, nothing written, nothing committed
+            n2, snap = g('rev-list', '--count', 'HEAD'), (_company_file(L), _company_confirmed(L), files(), g('status', '--porcelain'))
+            refused = {}
+            for label, body in (('null', {'site': None}), ('absent', {}), ('number', {'site': 0}), ('false', {'site': False}), ('list', {'site': []}), ('http', {'site': 'http://x'}), ('word', {'site': 'x'}), ('https only', {'site': 'https://'}),
+                                ('no author', json.dumps({'site': ''}).encode()), ('anon', {'site': '', 'author': 'anon'}), ('one sign', {'site': '', 'author': 'A'}), ('extra key', {'site': '', 'author': 'ABC', 'parent': 'x'}),
+                                ('auto', {'site': '', 'author': 'ABC', 'auto': True}), ('perso', {'site': '', 'code': 'perso'}), ('bad code', {'site': '', 'code': 'A_b'}), ('reserved', {'site': '', 'code': 'con'}), ('no folder', {'site': '', 'code': 'zz'})):
+                got = verb(body)
+                refused[label] = (got[0], got[1].get('ok'), got[1].get('code'))
+            seen['refused'] = (refused, (g('rev-list', '--count', 'HEAD'), _company_file(L), _company_confirmed(L), files(), g('status', '--porcelain')) == (n2, snap[0], snap[1], snap[2], snap[3]), Path(L.DATA, 'airline', 'zz').exists())
+            # the guards of the batch: a batch sent with the head from before the removal is a conflict; a batch that puts the field back is refused (only the verb writes it)
+            late = L.frame_batch({'parent': head0, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/notes.json', 'text': '{}'}]})
+            head = L.frame_tree()[0]
+            back = L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/settings.json', 'text': json.dumps({**_company_file(L, 'aa'), 'site': 'https://old.example.org/'})}]})
+            same = L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/settings.json', 'text': json.dumps({**_company_file(L, 'aa'), 'colour': '#654321'})}]})
+            seen['batch'] = ((late[1], late[0].get('conflict'), os.path.exists(Path(L.DATA, 'airline', 'aa', 'notes.json'))), (back[1], back[0].get('code')), (same[1], _company_file(L, 'aa')))
+            # a merge that waits in data/: the file is written WITHOUT a commit, the answer says so, the host is erased
+            verb({'site': B, 'code': 'bb'})
+            n3 = g('rev-list', '--count', 'HEAD')
+            merge = Path(L.DATA, '.git', 'MERGE_HEAD')
+            merge.write_text('0' * 40 + '\n', encoding='utf-8')
+            try:
+                got = verb({'site': '', 'code': 'bb'})
+            finally:
+                merge.unlink()
+            seen['merge'] = (got, g('rev-list', '--count', 'HEAD') == n3, g('status', '--porcelain'), 'site' in _company_file(L, 'bb'), _company_confirmed(L, 'bb'), L.airline_host('bb'))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq(seen['set'], [200, 200, 200], 'the three companies have a site set and confirmed by the verb (the setup of the case)', what='setup')
+        c.eq(seen['before'], ('a.example.org', 'a.example.org', {'name': 'Invented A', 'site': A, 'colour': '#123456'}), 'before the removal the launcher reads the host of the setting and has it confirmed', what='before')
+        c.eq(seen['answer'], (200, ['head', 'host', 'ok'], True, '', True, True), 'the answer of the removal is { ok: true, host: \'\', head }, the head being the head of the tree after the commit', what='answer')
+        c.eq(seen['after'], ({'name': 'Invented A', 'colour': '#123456'}, '', 'absent', 'XYZ|xyz@defa.local', str(int(n0) + 1), '', ''), 'the setting is written WITHOUT `site` (the other fields kept), the host of that code is erased from `confirmed_host`, one commit in the name of the author, the git tree clean, the launcher reads no host', what='after')
+        c.eq(seen['others'], (True, 'flotte.example.org', True, 'b.example.org', 'b.example.org', 'flotte.example.org'), 'the other companies are not touched: their files, their confirmed hosts, their hosts read by the launcher', what='others')
+        c.eq(seen['kept'], (True, True), '`last`, `pages`, `auto` and the files that the launcher produces are as they were', what='kept')
+        c.eq(seen['reads'], ([(False, 'denied', 'unset', 'no host')] * 3, [], 0, '', None), 'after the removal NO read leaves for the old host, by a gesture, of its own accord, with the pages of the old host or of another host: refused `denied` / `unset`, no host in the refusal, no call, no child process, nothing confirmed again, and the list of the sites has no line for it', what='no read')
+        c.eq(seen['again'], (200, True, '', ['head', 'host', 'ok'], True, True, True, ''), 'a second removal, with nothing to remove, is the same answer: nothing written, nothing committed', what='again')
+        c.eq(seen['blank'], ((200, {'ok': True, 'host': ''}), {'name': 'Invented B', 'colour': '#123456'}, '', ''), 'a blank site (after the strip, as the setting strips) is the removal too', what='blank')
+        c.eq(seen['reset'], (200, '', 200, 'flotte.example.org', 'flotte.example.org'), 'the root company: removed (the launcher reads no host), then set again by the verb (read and confirmed): the removal leaves the verb working', what='reset')
+        c.eq(seen['refused'], ({'null': (400, False, 'invalid'), 'absent': (400, False, 'invalid'), 'number': (400, False, 'invalid'), 'false': (400, False, 'invalid'), 'list': (400, False, 'invalid'), 'http': (400, False, 'invalid'), 'word': (400, False, 'invalid'), 'https only': (400, False, 'invalid'),
+                                'no author': (400, False, 'invalid'), 'anon': (400, False, 'invalid'), 'one sign': (400, False, 'invalid'), 'extra key': (400, False, 'invalid'), 'auto': (403, False, 'denied'), 'perso': (403, False, 'denied'), 'bad code': (400, False, 'invalid'),
+                                'reserved': (400, False, 'invalid'), 'no folder': (404, False, 'missing')}, True, False),
+             '`null`, an absent field, a number, `false`, a list, http, a bare word, https with no host: refused as before; and the removal is held to the SAME controls (author, `auto`, code, no folder): refused, nothing written, nothing committed, nothing erased', what='refused')
+        c.eq(seen['batch'], ((409, True, False), (400, 'invalid'), (200, {'name': 'Invented A', 'colour': '#654321'})), 'the guards of the batch are unchanged: a batch sent with the head from before the removal is a conflict (409, nothing written); a batch that puts the field back is refused (400); another field passes', what='batch guards')
+        c.eq(seen['merge'], ((200, {'ok': True, 'host': '', 'warning': 'merge-pending'}), True, 'M airline/bb/settings.json', False, '', ''), 'a merge waiting in data/: the setting is written without the field, NO commit, the host erased, and the answer carries the closed code `warning`', what='merge pending')

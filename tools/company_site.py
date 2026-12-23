@@ -186,7 +186,7 @@ def fetch(url, setting, refusal=None):
 
 def accept(a):
     """(url, hôte, compagnie, code, raison) du corps { site, code } du verbe qui écrit le site (`code` : la compagnie que la page envoie, `default` sans lui ; `author` : le trigramme du commit, obligatoire, les règles de frame_batch) : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
-    `xn--…`, jamais décodée ensuite) et son hôte, ou un code : `denied` (un corps qui dit `auto`, ou une adresse locale ou privée), `invalid` (tout autre corps, une adresse qui n'est pas en
+    `xn--…`, jamais décodée ensuite) et son hôte (la chaîne vide, après le strip, est le RETRAIT : adresse et hôte vides, sans code), ou un code : `denied` (un corps qui dit `auto`, ou une adresse locale ou privée), `invalid` (tout autre corps, une adresse qui n'est pas en
     https d'un hôte exact). Rien n'est lu au réseau."""
     if isinstance(a, dict) and 'auto' in a:
         return '', '', '', 'denied', 'of its own accord'
@@ -198,6 +198,8 @@ def accept(a):
     if code_fault(company):
         return '', '', '', code_fault(company), 'company code'
     s = a['site'].strip()
+    if not s:
+        return '', '', company, '', ''      # `site: ''` (nothing after the strip): NO site, the removal ; `null`, an absent field or another value is refused below, as before
     try:
         u = urllib.parse.urlsplit(s)
         host, port = u.hostname, u.port
@@ -241,11 +243,11 @@ def write(body, L):
                     doc, reason = safe_json.read(full, MAX_SETTINGS)
                 doc = {} if reason == 'missing' else doc
                 if (not reason or reason == 'missing') and isinstance(doc, dict):
-                    text = json.dumps({**doc, 'site': url}, ensure_ascii=False, indent=2) + '\n'
-                    r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True)
+                    text = json.dumps({**doc, 'site': url} if url else {k: v for k, v in doc.items() if k != 'site'}, ensure_ascii=False, indent=2) + '\n'
+                    r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True) if url or 'site' in doc else ({'ok': True, 'head': head}, 200)      # a removal with no `site` to remove writes nothing, commits nothing
                     if r.get('ok'):
                         s = L.defa_state()
-                        s['confirmed_host'] = {**confirmed(s), company: host}
+                        s['confirmed_host'] = {**confirmed(s), company: host} if url else {k: v for k, v in confirmed(s).items() if k != company}      # the removal erases the host confirmed for THIS code with the field
                         L._defa_save(s)
                         return {'ok': True, 'host': host, 'head': r['head'], **({'warning': 'merge-pending'} if r.get('warning') else {})}, 200
                     why = f'not written ({st})'
