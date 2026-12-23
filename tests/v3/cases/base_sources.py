@@ -5312,5 +5312,6 @@ def k2493(c):
         got['token'] = L.ivao_oauth_revoke('x')
     finally:
         L.ivao_oauth_cfg, L.ivao_oidc_meta = saved
+    c.ok('simulated' not in json.dumps(got) and 'OSError' not in json.dumps(got) and 'URLError' not in json.dumps(got), json.dumps(got)[:200], 'the answer of a discovery that fails carries a constant sentence, never the reason of the failure (the console has it)')
     c.eq({k: (v.get('status'), v.get('code')) for k, v in got.items()}, {'no application': (409, None), 'discovery': (502, 'network'), 'token': (400, 'invalid')},
          'the discovery that does not answer is `network` (502), a token that is not one `invalid` (400); the 409 stays without a code (the screen reads its status)', what='ivao oauth codes')

@@ -2306,7 +2306,8 @@ def ivao_oauth_start(device, redirect):
     try:
         meta = ivao_oidc_meta(cfg[2])
     except (OSError, ValueError) as e:
-        return {'ok': False, 'status': 502, 'code': 'network', 'message': f'IVAO discovery: {outbound.reason(e)}'}
+        say(f'IVAO discovery : {_clean(outbound.reason(e))}')      # the detail to the console only (Sécurisation, 23 Dec 2026): the answer carries a constant sentence
+        return {'ok': False, 'status': 502, 'code': 'network', 'message': 'IVAO discovery did not answer'}
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     state = secrets.token_urlsafe(24)
@@ -3222,7 +3223,8 @@ def secrets_test(service):
         try:
             ivao_oidc_meta(cfg[2])
         except (OSError, ValueError) as e:
-            return {'ok': False, 'error': f'IVAO discovery: {outbound.reason(e)}', 'code': 'network'}
+            say(f'IVAO discovery : {_clean(outbound.reason(e))}')
+            return {'ok': False, 'error': 'IVAO discovery did not answer', 'code': 'network'}
         return {'ok': True}
     if service != 'ivao':
         return {'ok': False, 'error': 'service sans clé à tester'}
