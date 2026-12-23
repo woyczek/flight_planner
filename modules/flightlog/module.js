@@ -649,7 +649,20 @@ export async function mount(el, ctx) {
   S.body.addEventListener('change', onInput);
   S.body.addEventListener('click', onClick);
   // CR enregistrés ici ou reçus, journal du site réécrit par website : liste relue
-  S.stops = [ctx.data.watch('cr/', () => load()), ctx.data.watch(`pilot/${tri() || 'ANON'}/site_log.json`, () => load())];
+  // le journal est sous le trigramme DE CE MOMENT : monté avant lui (les cartes de bienvenue d'un premier démarrage), l'écran écoutait pilot/ANON/ pour toujours ; le cadre dit le changement
+  // (frame-owner) : l'abonnement repart sur le nouveau chemin et le journal est relu
+  let logAt = `pilot/${tri() || 'ANON'}/site_log.json`,
+    logOff = ctx.data.watch(logAt, () => load());
+  S.owner = () => {
+    const at = `pilot/${tri() || 'ANON'}/site_log.json`;
+    if (!S || at === logAt) return;
+    logOff();
+    logAt = at;
+    logOff = S.ctx.data.watch(at, () => load());
+    load();
+  };
+  window.addEventListener('frame-owner', S.owner);
+  S.stops = [ctx.data.watch('cr/', () => load()), () => logOff(), () => window.removeEventListener('frame-owner', S.owner)];
   render();
   landingsLoad();
   await load();

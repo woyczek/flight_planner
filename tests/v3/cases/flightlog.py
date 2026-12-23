@@ -1179,6 +1179,19 @@ def g23(c):
     c.check_errors()
 
 
+@case('K2923', 'Mes vols mounted BEFORE the trigram is set: once it is set, the journal of the site written under it appears (the path of the journal was fixed at the mount)', 'G',
+      tags=('flightlog',), designs=('standard',), screens=False, night=False,
+      rule='Parcours / the relay (23 Dec 2026): the Map listened to pilot/ANON/current_flight.json for ever because its path was computed once at the mount, before the trigram of a first start; Mes vols had the same fault on pilot/<trigram>/site_log.json. It follows the change of owner (the window event frame-owner): it listens again under the new path and reads the journal')
+def k2923(c):
+    row = {'date': '2026-12-01', 'time': '08:00', 'callsign': 'XXX1', 'registration': 'F-GXXX', 'dep': 'LFXC', 'arr': 'LFXD', 'durationMin': 40, 'mission': 'LIAISON'}
+    c.open('flightlog', trigram='', flight=False, docs=[['pilot/ABC/site_log.json', {'schema': 1, 'entries': [row]}, 'document']])
+    c.wait(1200)
+    c.ok('LFXC' not in c.js("() => document.querySelector('[data-module=flightlog]')?.innerText || ''"), '', 'no trigram: the journal of ABC is not shown (the check means something)', what='before')
+    c.js("""async () => { await window.FrameData.adapter({ id: 'case-device', reads: ['device/'], writes: [{ prefix: 'device/', policy: 'cache' }] }).put('device/identity.json', { trigram: 'ABC' }); return true }""")
+    c.until("() => /LFXC/.test(document.querySelector('[data-module=flightlog]')?.innerText || '')", timeout=12000, what='the journal of the site under the new trigram')
+    c.check_errors()
+
+
 # what Mes vols reads, held on demand: a read whose path contains window.__hold waits until the case releases it
 _G24_HOLD = """() => { const d = window.FrameData, ad = d.adapter, airlines = d.airlines; window.__hold = ''; window.__held = []
   const held = v => new Promise(r => window.__held.push(r)).then(v)
