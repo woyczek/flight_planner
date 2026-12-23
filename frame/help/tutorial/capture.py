@@ -126,8 +126,8 @@ def wall_args(local=None):
 
 
 def checked_extra(extra):
-    """Les arguments en plus du mur : aucun ne le défait (proxy, résolveur, WebRTC : BB.UNDOING_ARGS, la liste du banc) ; sinon une erreur, jamais un Chrome sans mur."""
-    bad = [a for a in extra if str(a).split('=', 1)[0] in BB.UNDOING_ARGS]
+    """Les arguments en plus du mur : aucun ne le défait (proxy, résolveur, WebRTC : BB.undoes, le jugement du banc sur le NOM de l'interrupteur, casse et tirets indifférents) ; sinon une erreur, jamais un Chrome sans mur."""
+    bad = [a for a in extra if BB.undoes(a)]
     if bad:
         raise ValueError(f'un argument de Chrome défait le mur réseau : {bad}')
     return list(extra)

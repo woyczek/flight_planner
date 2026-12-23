@@ -24651,7 +24651,8 @@ def k2348(c):
     c.ok('--host-resolver-rules' not in ''.join(m.OFFLINE), m.OFFLINE, 'the OFFLINE list carries no resolver of its own: the wall is the only one', what='offline')
     # an extra argument cannot undo the wall (Sécurisation, 23 Dec 2026): every argument of the bench's list raises, with or without a value; a harmless one passes
     raised = []
-    for a in list(BB.UNDOING_ARGS) + ['--proxy-server=http://x:1', '--host-resolver-rules=MAP * 1.2.3.4']:
+    # Chromium reads a switch WITHOUT regard to case and with ONE dash (measured by Essais, 23 Dec 2026): the judgement is the bench's, on the NAME (BB.undoes)
+    for a in list(BB.UNDOING_ARGS) + ['--proxy-server=http://x:1', '--host-resolver-rules=MAP * 1.2.3.4', '--Proxy-Server=http://x:1', '-proxy-server=http://x:1', '--HOST-RESOLVER-RULES=MAP * 1.2.3.4', '-No-Proxy-Server']:
         try:
             m.checked_extra(['--ignore-certificate-errors', a])
             raised.append(None)
@@ -24659,6 +24660,7 @@ def k2348(c):
             raised.append(a)
     c.eq([r for r in raised if r is None], [], 'an extra argument that undoes the wall (proxy, resolver, WebRTC) raises, never a Chrome without the wall', what='undoing')
     c.eq(m.checked_extra(['--ignore-certificate-errors']), ['--ignore-certificate-errors'], 'a harmless extra argument passes', what='harmless')
+    c.ok('BB.undoes(' in src and 'in BB.UNDOING_ARGS' not in src, 'undoes', 'the judgement is the bench\'s function (BB.undoes), not a comparison written here')
     c.ok(src.count("sys.path.append(os.path.join(ROOT, 'tests', 'v3'))") == 1 and 'sys.path.insert(0' not in src.split('import bench_browser')[0].split('LE MUR')[-1], 'sys.path', 'tests/v3 is added at the END of the path: it never hides a standard module', what='path')
 
 @case('K2531', 'Settings › About › « Copy the diagnostic »: the file leaves with ONE filter — the name of the computer is removed (twice: launcher and page.launcher), and every path « X:\\… », « /Users/… », « /home/… », « \\\\server… » or « file:///… » of a raw text (a read error, the failures, the refused writes, the failed reads, the base) becomes « … »; a path of the repository stays (SOG-0235, Sécurisation)',
