@@ -1008,6 +1008,8 @@ _DG_WRITE = {'os.mkdir', 'os.rmdir', 'os.remove', 'os.rename', 'os.chmod', 'os.t
 DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the workers of a pass (spawned processes inherit the environment)
 
 
+import threading as _threading
+_DG_BUSY = _threading.local()
 _DG_PARENTS = {}                                     # folder as written -> its real folder (one realpath per folder, not per open); emptied at each run, so a link made by a case is seen
 
 
@@ -1028,8 +1030,13 @@ def _dg_abs(p):
         if real is None:
             real = _DG_PARENTS[parent] = _dg_strip(os.path.realpath(parent))
         full = os.path.join(real, name) if name else real
-        if name and (os.path.islink(full) or getattr(os.path, 'isjunction', lambda _p: False)(full)):
-            full = _dg_strip(os.path.realpath(full))
+        if name:                                  # the last name is followed when it is a link or a junction (a reparse point: lstat, Python 3.11 has no os.path.isjunction)
+            try:
+                attrs = getattr(os.lstat(full), 'st_file_attributes', 0)
+            except OSError:                       # a name that does not exist (yet): a folder of the data repository the checkout does not have is still a root to watch
+                attrs = 0
+            if attrs & 0x400 or os.path.islink(full):
+                full = _dg_strip(os.path.realpath(full))
         return full
     except Exception:  # noqa: BLE001 - what is not a path (a file descriptor, None) is not ours
         return ''
@@ -1063,13 +1070,13 @@ def data_roots():
 
 
 def _dg_audit(event, args):
-    if not _DG['armed'] or not args or _DG.get('busy'):
+    if not _DG['armed'] or not args or getattr(_DG_BUSY, 'on', False):
         return
-    _DG['busy'] = True                            # the guard's own realpath must not be judged by the guard
+    _DG_BUSY.on = True                            # the guard's own realpath must not be judged by the guard; per THREAD, so the real access of another thread is still judged
     try:
         _dg_judge(event, args)
     finally:
-        _DG['busy'] = False
+        _DG_BUSY.on = False
 
 
 def _dg_judge(event, args):

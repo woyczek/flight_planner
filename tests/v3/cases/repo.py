@@ -2668,6 +2668,11 @@ tries('dotdots', lambda: open(os.path.join(other, '..', 'data', 'g.json')).read(
 os.chdir(tmp)
 tries('relative', lambda: open('data/h.json').read())
 tries('other', lambda: open(os.path.join(other, 'f.json')).read())
+import threading
+lib._DG_BUSY.on = True                      # while THIS thread is judging, the real access of another thread must still be judged (the flag is per thread)
+_t = threading.Thread(target=lambda: tries('other_thread', lambda: open(os.path.join(data, 'g.json')).read()))
+_t.start(); _t.join()
+lib._DG_BUSY.on = False
 # a junction (or a link) OUTSIDE data/ that points into it, and the long-path prefix of Windows: the real path is what is judged (Sécurisation, 23 Dec 2026)
 import subprocess
 lnk = os.path.join(other, 'jl')
@@ -2681,6 +2686,7 @@ else:
 out['junction_made'] = made
 if made:
     tries('junction', lambda: open(os.path.join(lnk, 'g.json')).read())
+    tries('junction_listdir', lambda: os.listdir(lnk))      # the operation ON the junction itself, not on a file under it
 if sys.platform == 'win32':
     tries('longpath', lambda: open('\\\\?\\' + os.path.join(data, 'g.json')).read())
 tries('lookalike', lambda: open(os.path.join(look, 'f.json')).read())
@@ -2749,7 +2755,7 @@ def i118(c):
     N, R = play('note'), play('refuse')
     if not N['junction_made']:
         c.skip_step('no junction or link could be made here (mklink /J, os.symlink refused): the link cases of the guard are not measured')
-    ways = ('read', 'write', 'append', 'listdir', 'scandir', 'glob', 'remove', 'mkdir', 'rmtree', 'dotdots', 'relative') + (('junction',) if N['junction_made'] else ()) + (('longpath',) if 'longpath' in N else ()) + (('real_by_root_link',) if N.get('rootlink_made') else ())
+    ways = ('read', 'other_thread', 'write', 'append', 'listdir', 'scandir', 'glob', 'remove', 'mkdir', 'rmtree', 'dotdots', 'relative') + (('junction', 'junction_listdir') if N['junction_made'] else ()) + (('longpath',) if 'longpath' in N else ()) + (('real_by_root_link',) if N.get('rootlink_made') else ())
     c.eq({k: N[k] for k in ways}, {k: 'passed' for k in ways}, 'note mode refuses nothing: every access under the protected folder went through', what='note passed')
     c.eq((N['roots_found'], N['import'][0], N['import'][1]), (1, True, None), 'the guard tells how many folders it watches (one here), and the accesses made before the first run (the import of the case modules) are given once, on the first run', what='roots, import')
     c.ok(N['still_there'] is False, str(N['still_there']), 'and, being allowed, the writes and the removals of the script did change the folder (note mode watches, it does not protect)')
