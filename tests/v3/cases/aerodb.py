@@ -2076,6 +2076,7 @@ def k23(c):
         return [_eaip_rows(fx, Path(path).stem)]                 # one page per PDF (the seam is proc_pdf.all_pages_rows: one list of rows per page)
 
     def run(ctx, icao='LFBD', job=None):
+        P.forget_answers()
         got = RJ.REGISTRY[('proc', 'eaip-fetch')][0](job or RJ.Job('proc', 'eaip-fetch', {'icao': icao}, author='TST'), {'icao': icao}, ctx)
         return {k: v for k, v in got.items() if k != 'notices'} if isinstance(got, dict) else got      # SOG-0948: the reading of a French aerodrome says in `notices` that the SIA index of the VAC was not read (no server here): this case is about the coding PDFs
 
@@ -2177,7 +2178,7 @@ def k23(c):
                  'a 404 is failed, and the message says the AIRAC folder of the cycle is not published yet')
             state['fail'] = urllib.error.URLError('connection refused')
             r = run(ctx)
-            c.ok(r['ok'] is False and r['reason'] == 'failed' and 'connection refused' in r['message'], str(r), 'a network error is failed, with its message')
+            c.ok(r['ok'] is False and r['reason'] == 'failed' and r['cause'] == 'network' and 'connection refused' not in str(r), str(r), 'a network error is failed, with its cause, never the text of the exception')
             state['fail'] = None
             c.ok(not (data / 'proc' / 'manual' / 'LFBD.json').exists(), 'nothing', 'nothing was installed by the failures')
 

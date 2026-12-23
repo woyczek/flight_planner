@@ -6596,3 +6596,190 @@ def k2491(c):
              'an unexpected ValueError: the code `failed`, never `invalid`, no text of it')
         r = fn(J.Job('route', 'compute', {}, author='TST'), engine_form, ctx)
         c.ok(r.get('code') != 'invalid', json.dumps(r)[:200], 'a base with an airway is not refused as invalid')
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+@case('K2490', 'BLOCKING (the user, 23 Dec 2026, two reads of the procedures of LFPO that failed): what the read of an aerodrome (proc/eaip-fetch) has taken is KEPT and never asked again, even after a failure; the memory is kept PER ADDRESS: an address the site ANSWERED (a refusal 4xx, a 404…) is never asked again, an address that did NOT answer (network, 429, 5xx) is asked again by a gesture but not before 10 minutes, a corrected address is a new request; a refusal is `site-refused`; a PDF is written whole or not at all; no text of the site reaches an answer',
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (23 Dec 2026): « une ADRESSE qui a RÉPONDU (200, 403, 404, n'importe quel statut du site) n'est plus jamais demandée pendant le cycle ; seule une adresse qui n'a PAS répondu (panne de réseau, 429, 5xx) peut l'être de nouveau, à un geste, et pas avant le plancher de 10 minutes ; la mémoire est tenue PAR ADRESSE : si c'est notre adresse qui était fausse et qu'on la corrige, l'adresse corrigée est une demande neuve. Le texte du site ne va JAMAIS à l'écran » ; the user: « cette donnée est très chère, on limite au maximum les impacts sur les serveurs upstream »")
+def k2490(c):
+    import importlib
+    import pathlib
+    import urllib.error
+    J, _ = _imports()
+    if ('proc', 'eaip-fetch') not in J.REGISTRY:
+        J.load_verbs()
+    S, EAD, VI = (importlib.import_module(n) for n in ('proc_sia', 'proc_ead', 'vac_index'))
+    fx = ROOT / 'frame' / 'aerodb' / 'test' / 'fixtures' / 'eaip' / 'LFBD'
+    names = sorted(f.name[:-len('.rows.txt')] for f in fx.glob('*.rows.txt'))
+    page = ''.join(f'<a href="../Cartes/LFBD/{n}.pdf">{n}</a>' for n in names).encode()
+    SECRET = 'SITE-TEXT-THE-REQUEST-IS-NOT-VALID'
+    asked, plan = [], {}
+
+    def fake_fetch(url, timeout=60):
+        asked.append(url)
+        what = plan.get(url.rsplit('/', 1)[-1])
+        if isinstance(what, int):
+            raise urllib.error.HTTPError(url, what, SECRET, {}, None)
+        if what == 'net':
+            raise urllib.error.URLError(f'[WinError 10061] {SECRET}')
+        return page if '/html/eAIP/FR-AD-2.' in url else b'%PDF whole ' + url.rsplit('/', 1)[-1].encode()
+    rows = lambda path: [(fx / (Path(path).stem + '.rows.txt')).read_text(encoding='utf-8').splitlines()]
+    clock = [1000.0]
+    saved = (S.fetch, S.all_pages_rows, S.url_exists, VI._get, S.time_now)
+    S.fetch, S.all_pages_rows, S.url_exists, S.time_now = fake_fetch, rows, lambda url, timeout=30: False, lambda: clock[0]
+
+    def no_index(url):
+        raise OSError(SECRET)
+    VI._get = no_index
+    S.forget_answers()
+    cycle = EAD.lib_cycle('.')
+    third = names[1] + '.pdf'
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': str(Path(td) / 'secrets')}
+            PR = J.REGISTRY[('proc', 'eaip-fetch')][0].__globals__      # the module of the verb AS the launcher loaded it
+            PR['_VAC_FAILED'].clear()
+
+            def read(icao='LFBD'):
+                job = J.Job('proc', 'eaip-fetch', {'icao': icao}, author='TST')
+                got = J.REGISTRY[('proc', 'eaip-fetch')][0](job, {'icao': icao}, ctx)
+                return got, job
+            held = lambda: sorted(p.name for p in (data / 'local' / 'eaip' / cycle).glob('*') if p.suffix != '.json')
+            host = 'www.sia.aviation-civile.gouv.fr'
+            # 1. the site REFUSES the second PDF (403) after the page and the first PDF: the read stops AT ONCE, what was taken is kept
+            plan[third] = 403
+            r1, job1 = read()
+            first = list(asked)
+            c.ok(r1.get('ok') is False and r1.get('reason') == 'site-refused' and r1.get('status') == 403 and r1.get('host') == host and not r1.get('held'),
+                 json.dumps(r1)[:300], 'a 403 of the site is a REFUSAL: reason site-refused, the status (an integer), the host of the closed list')
+            c.ok(sum(u.endswith(third) for u in first) == 1 and len(first) == len(set(first)), str(len(first)), 'one request for the refused file, no new try inside the read')
+            c.ok(len(held()) == 2 and all(n.endswith('.pdf') or n.startswith('FR-AD-2.') for n in held()), str(held()), 'what had been taken (the page, the first PDF) is KEPT in the cache of the cycle, nothing thrown, no half file')
+            # 2. the same fiche reopened: the address that ANSWERED is not asked again, not one request (the page and the PDF are on the disk)
+            asked.clear()
+            clock[0] += 5 * 3600
+            r2, job2 = read()
+            c.ok(asked == [], str(asked), 'an address that answered (a refusal) is never asked again, even hours later: not a request, not a header')
+            c.ok(r2.get('reason') == 'site-refused' and r2.get('status') == 403 and r2.get('host') == host and r2.get('held') is True, json.dumps(r2)[:300], 'the same answer, marked `held` (nothing left for the upstream)')
+            seen = json.dumps([r1, r2, job1.view(), job2.view()])
+            c.ok(SECRET not in seen and 'WinError' not in seen and 'urlopen' not in seen, seen[:300], 'no text of the site, none of an exception, in the answers nor in the journal of the job')
+            # 3. a CORRECTED address is a new request: another file name for the same file, asked
+            rec = S.Reception(fake_fetch, S.SIA_HOSTS)
+            asked.clear()
+            wrong, fixed = first[-1], first[-1].rsplit('/', 1)[0] + '/FIXED.pdf'
+            try:
+                rec(wrong)
+                refused_again = False
+            except urllib.error.HTTPError as e:
+                refused_again = getattr(e, 'held', False)
+            plan['FIXED.pdf'] = None
+            rec(fixed)
+            c.ok(refused_again and asked == [fixed], str(asked), 'the address that answered is held, the corrected address is a NEW request (a pilot is never stuck a whole cycle on our fault)')
+            # 4. an address that did NOT answer (network): asked again by a gesture, not before 10 minutes; what is held is never asked
+            S.forget_answers()
+            for p in (data / 'local' / 'eaip' / cycle).glob('*.pdf'):
+                p.unlink()
+            plan.clear()
+            plan[third] = 'net'
+            asked.clear()
+            r3, job3 = read()
+            c.ok(r3.get('ok') is False and r3.get('reason') == 'failed' and r3.get('cause') == 'network' and r3.get('host') == host and not r3.get('held'), json.dumps(r3)[:300], 'a network failure stays `failed`, cause network, the site named')
+            plan.clear()
+            asked.clear()
+            clock[0] += 120
+            r4, job4 = read()
+            c.ok(not any(u.endswith(third) for u in asked) and r4.get('cause') == 'network' and r4.get('held') is True, str(asked) + json.dumps(r4)[:200],
+                 'two minutes later, an address that did not answer is NOT asked (the floor of 10 minutes), the answer is the held one, the files taken are not asked either')
+            asked.clear()
+            clock[0] += 600
+            r5, job5 = read()
+            c.ok(sum(u.endswith(third) for u in asked) == 1 and not any('/FR-AD-2.' in u or u.endswith(names[0] + '.pdf') for u in asked), str(asked),
+                 'after the floor the pilot\'s gesture asks the files that are NOT held, never the page nor the PDF already taken: two openings of the fiche, no duplicate request')
+            c.ok(r5.get('reason') != 'site-refused' and r5.get('held') is not True, json.dumps(r5)[:200], 'and a network failure is not remembered as a refusal')
+            seen = json.dumps([r3, r4, r5, job3.view(), job4.view(), job5.view()])
+            c.ok(SECRET not in seen and 'WinError' not in seen and 'urlopen' not in seen, seen[:300], 'no exception text either after a network failure')
+            # 5. a 404 is an answer too: held, with its own sentence (the folder of the cycle is not published yet)
+            S.forget_answers()
+            for p in (data / 'local' / 'eaip' / cycle).glob('*'):
+                p.unlink()
+            plan.clear()
+            plan['FR-AD-2.LFBD-fr-FR.html'] = 404
+            asked.clear()
+            r6, _ = read()
+            n6 = len(asked)
+            r7, _ = read()
+            c.ok(r6.get('reason') == 'failed' and r6.get('status') == 404 and 'not published yet' in r6.get('message', '') and len(asked) == n6 and r7.get('held') is True, json.dumps([r6, r7])[:300],
+                 'a 404 answers once, with its sentence, and is not asked again')
+            # 6. a PDF is written whole or not at all: a write that stops in the middle leaves no file under the final name
+            S.forget_answers()
+            for p in (data / 'local' / 'eaip' / cycle).glob('*'):
+                p.unlink()
+            plan.clear()
+            real = pathlib.Path.write_bytes
+
+            def cut(self, body):
+                if self.name.endswith('.pdf') or (self.name.endswith('.tmp') and 'DATA_01' in self.name):
+                    real(self, body[:4])
+                    raise OSError('disk full')
+                return real(self, body)
+            pathlib.Path.write_bytes = cut
+            try:
+                read()
+            finally:
+                pathlib.Path.write_bytes = real
+            c.ok(not list((data / 'local' / 'eaip' / cycle).glob('*.pdf')), str(held()), 'a write cut in the middle leaves NO .pdf (written under a temporary name, then replaced): a truncated file is never taken for a held one')
+    finally:
+        S.fetch, S.all_pages_rows, S.url_exists, VI._get, S.time_now = saved
+        S.forget_answers()
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+@case('K2492', 'LFPO (the ergonomist, 23 Dec 2026): the index of the VAC atlas of a cycle follows the same rule as the pages of an aerodrome — an index address that ANSWERED 4xx is held until the cycle changes (not one more request), an address that did NOT answer (network, 429, 5xx) is asked again by a gesture but not before 10 minutes; nothing of the text of the site is kept',
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (23 Dec 2026, by the relay): « Index VAC en échec : la même règle. S'il a répondu 4xx, il est tenu jusqu'au changement de cycle ; une panne de réseau reste redemandable au geste suivant, après 10 minutes » ; AeroDB: written agreement for one rule line in tools/vac_index.py")
+def k2492(c):
+    import importlib
+    import urllib.error
+    importlib.import_module('proc_sia')
+    S, VI = importlib.import_module('proc_sia'), importlib.import_module('vac_index')
+    clock = [5000.0]
+    real_clock = S.time_now
+    S.time_now = lambda: clock[0]
+    S.forget_answers()
+    asked, plan = [], {}
+
+    def get(url):
+        asked.append(url)
+        what = plan.get('what')
+        if isinstance(what, int):
+            raise urllib.error.HTTPError(url, what, 'SITE-TEXT', {}, None)
+        if what == 'net':
+            raise urllib.error.URLError('[WinError 10061] SITE-TEXT')
+        return b'<a href="AD-2.LFPG.pdf">x</a><a href="AD-2.LFBD.pdf">y</a>'
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = str(Path(td) / 'data')
+            Path(data).mkdir()
+            plan['what'] = 403
+            r1 = VI.ensure(data, '2026-11-26', get=get)
+            r2 = VI.ensure(data, '2026-11-26', get=get)
+            clock[0] += 5 * 3600
+            r3 = VI.ensure(data, '2026-11-26', get=get)
+            c.ok(len(asked) == 1 and not r1['ok'] and not r2['ok'] and not r3['ok'], str(asked), 'an index that answered 4xx: ONE request over three gestures, even hours later (held until the cycle changes: another cycle is another address)')
+            asked.clear()
+            plan['what'] = 'net'
+            VI.ensure(data, '2026-12-24', get=get)
+            VI.ensure(data, '2026-12-24', get=get)
+            clock[0] += 300
+            VI.ensure(data, '2026-12-24', get=get)
+            c.ok(len(asked) == 1, str(asked), 'a network failure: the second gesture, before 10 minutes, asks nothing')
+            clock[0] += 400
+            plan['what'] = None
+            r = VI.ensure(data, '2026-12-24', get=get)
+            c.ok(len(asked) == 2 and r['ok'] and r['fetched'] and r['icaos'] == 2, str(asked) + str(r), 'after 10 minutes the gesture asks again, and the index that answers is written')
+            c.ok('SITE-TEXT' not in json.dumps([r1, r2, r3, r]), 'text', 'nothing of the text of the site in an answer')
+    finally:
+        S.time_now = real_clock
+        S.forget_answers()

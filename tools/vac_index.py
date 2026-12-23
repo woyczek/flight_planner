@@ -95,7 +95,14 @@ def ensure(data, cycle, get=None, base=None):
         if held:
             return {'ok': True, 'fetched': False, 'icaos': held}
         url = base if base is not None else index_url(cycle)
-        codes = codes_of((get or _get)(url))
+        proc_sia.held_answer(url)      # LFPO (23 déc. 2026) : la mémoire des réponses PAR ADRESSE de proc_sia — un 4xx est tenu (une autre adresse à chaque cycle), une panne pas avant 10 minutes ; le code HTTP seul est gardé, jamais le texte du site
+        try:
+            raw = (get or _get)(url)
+        except BaseException as e:      # noqa: BLE001 — noté puis relevé : ensure() ne lève jamais (ci-dessous)
+            proc_sia.note_answer(url, e)
+            raise
+        proc_sia.note_answer(url)
+        codes = codes_of(raw)
         if not codes:
             return failed
         import eaip_fr_package

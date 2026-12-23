@@ -163,12 +163,25 @@ def _vac_index(job, data, cycle, state='', quiet=False):
     return got.get('warning') or {'code': VAC_INDEX_WARNING}
 
 
+SITE_HOST = 'www.sia.aviation-civile.gouv.fr'      # = proc_sia.SIA_HOSTS[0], la liste fermée : le site nommé dans un résultat vient d'ici, jamais d'un texte du site
+SITE_REFUSED_MESSAGE = 'the SIA site refused the request'      # phrase constante de repli : jamais le texte du site ; l'écran écrit les siens d'après `reason`, `status`, `host`
+
+
 def _explain_eaip(env, e):
-    """Les erreurs de l'eAIP du SIA dites à l'utilisateur (404 : le dossier du cycle n'est pas encore publié)."""
+    """Les erreurs de l'eAIP du SIA (LFPO, 23 déc. 2026). Le site a RÉPONDU par un refus (HTTP 4xx sauf 404 et 429) : `site-refused` (le code HTTP, le site de la liste fermée, jamais son texte). 404 : `failed`, le dossier du cycle n'est pas encore publié (ou
+    le terrain n'a pas de page). 429, une réponse d'erreur (5xx) ou une panne de réseau : `failed` avec `cause: 'network'` (le geste du pilote peut la réessayer, pas avant NO_ANSWER_FLOOR : proc_sia). `held: true` quand la réponse est celle de la
+    mémoire par adresse de proc_sia : AUCUNE demande n'est partie. Ce qui est pris est gardé sur le disque et ne se redemande pas."""
+    held = {'held': True} if getattr(e, 'held', False) else {}
     if isinstance(e, urllib.error.HTTPError):
+        env.job.log(f'{env.icao}: ' + ('réponse déjà reçue du site du SIA, aucune nouvelle demande' if held else "le site du SIA a répondu") + f' (HTTP {e.code})')      # le détail au journal, sans le texte du site
         if e.code == 404:
-            return env.failed(f'eAIP page not found (HTTP 404): the AIRAC folder of cycle {getattr(env, "cycle", "?")} is not published yet on the SIA site, or {env.icao} has no AD 2 page in it')
-        return env.failed(f'SIA site answered HTTP {e.code}')
+            return {**env.failed(f'eAIP page not found (HTTP 404): the AIRAC folder of cycle {getattr(env, "cycle", "?")} is not published yet on the SIA site, or {env.icao} has no AD 2 page in it'), 'status': 404, 'host': SITE_HOST, **held}
+        if 400 <= e.code <= 499 and e.code != 429:
+            return {'ok': False, 'reason': 'site-refused', 'status': e.code, 'host': SITE_HOST, 'message': SITE_REFUSED_MESSAGE, **held}
+        return {**env.failed(f'SIA site answered HTTP {e.code}'), 'status': e.code, 'cause': 'network', 'host': SITE_HOST, **held}
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        env.job.log(f'{env.icao}: ' + ('panne déjà notée pour le site du SIA, aucune nouvelle demande' if held else 'le site du SIA ne répond pas'))      # le texte de l'exception n'est écrit nulle part
+        return {**env.failed('the SIA site did not answer'), 'cause': 'network', 'host': SITE_HOST, **held}
     return None
 
 
@@ -633,7 +646,7 @@ def _auto_note(key, res, cancelled):
     st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
     if isinstance(res, dict) and res.get('ok') is True:
         st['held'] = True
-    elif isinstance(res, dict) and res.get('reason') in ('no-tables', 'no-credentials'):
+    elif isinstance(res, dict) and res.get('reason') in ('no-tables', 'no-credentials', 'site-refused'):
         st['fails'] = AUTO_FAILS
     else:
         st['fails'] += 1

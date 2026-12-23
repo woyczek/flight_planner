@@ -20,7 +20,9 @@ import math
 import os
 import re
 import sys
+import threading
 import time
+import urllib.error
 import urllib.request
 from urllib.parse import urlparse, quote
 from datetime import datetime, timezone
@@ -1448,6 +1450,64 @@ def fetch(url, timeout=60, limit=None):
             parts.append(part)
 
 
+# La mémoire des RÉPONSES, PAR ADRESSE (LFPO, 23 déc. 2026 ; l'ergonome : « une adresse qui a répondu — 200, 403, 404, n'importe quel statut du site — n'est plus jamais demandée pendant le cycle ; seule une adresse qui n'a PAS répondu (panne de
+# réseau, 429, 5xx) peut l'être de nouveau, à un geste, pas avant 10 minutes ; une adresse corrigée est une demande neuve »). Un 200 est le fichier gardé sur le disque (cache_page, pages_of). L'adresse porte le dossier du cycle : un nouveau
+# cycle a d'autres adresses. En mémoire du lanceur seulement ; le code HTTP (un entier) est la seule chose gardée du site, jamais son texte.
+NO_ANSWER_FLOOR = 600      # secondes entre deux demandes d'une adresse qui n'a pas répondu
+MEMORY_MAX = 2000      # adresses gardées (la plus ancienne s'en va)
+_ANSWERED = {}      # adresse → code HTTP (4xx sauf 429) : le site a répondu
+_NO_ANSWER = {}      # adresse → (horloge, code ou None) : 429, 5xx ou panne de réseau (None)
+_MEMORY = threading.Lock()
+
+
+def _held(url, code):
+    e = urllib.error.HTTPError(url, code, 'held', {}, None) if code else urllib.error.URLError('held')
+    e.held = True      # la réponse est celle de la mémoire : aucune demande n'est partie
+    return e
+
+
+def forget_answers():
+    """Efface la mémoire des réponses (les essais : un serveur d'essai change de réponse d'un cas à l'autre ; le lanceur ne l'appelle jamais)."""
+    with _MEMORY:
+        _ANSWERED.clear()
+        _NO_ANSWER.clear()
+
+
+def held_answer(url):
+    """Lève la réponse déjà reçue pour cette adresse, SANS aucune demande : le refus (4xx) d'une adresse qui a répondu ; l'échec (5xx, 429, panne) d'une adresse qui n'a pas répondu depuis moins de NO_ANSWER_FLOOR secondes. Sinon ne fait rien."""
+    with _MEMORY:
+        code = _ANSWERED.get(url)
+        if code:
+            raise _held(url, code)
+        seen = _NO_ANSWER.get(url)
+        if seen and time_now() - seen[0] < NO_ANSWER_FLOOR:
+            raise _held(url, seen[1])
+        _NO_ANSWER.pop(url, None)
+
+
+def note_answer(url, exc=None):
+    """Note ce que cette adresse a donné : `exc` None = elle a répondu (200 : rien à retenir) ; une HTTPError 4xx (sauf 429) = elle a répondu, tenue ; 429, 5xx, une panne de réseau = elle n'a pas répondu, tenue NO_ANSWER_FLOOR secondes ; toute autre exception
+    (un fichier trop gros, un disque) n'est pas une réponse du site."""
+    with _MEMORY:
+        if exc is None:
+            _ANSWERED.pop(url, None)
+            _NO_ANSWER.pop(url, None)
+            return
+        if getattr(exc, 'held', False):
+            return
+        if isinstance(exc, urllib.error.HTTPError):
+            code = exc.code
+            if 400 <= code <= 499 and code != 429:
+                _ANSWERED[url] = code
+            elif code == 429 or code >= 500:
+                _NO_ANSWER[url] = (time_now(), code)
+        elif isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)):
+            _NO_ANSWER[url] = (time_now(), None)
+        for memory in (_ANSWERED, _NO_ANSWER):
+            while len(memory) > MEMORY_MAX:
+                memory.pop(next(iter(memory)))
+
+
 class Reception:
     """Ce que le lanceur reçoit pour UN terrain : enveloppe de `get(url)` qui compte les fichiers demandés, les octets reçus et le temps, et refuse AVANT d'aller plus loin au-delà des bornes du terrain (RECEIVE_*, lues au départ du terrain). Un fichier pris
     du disque n'est pas une demande (`disk`). `line` : la ligne UNIQUE du journal, sans adresse, chemin ni nom de fichier."""
@@ -1474,8 +1534,14 @@ class Reception:
         self.asked += 1
 
     def __call__(self, url):
+        held_answer(url)      # une adresse qui a déjà répondu (ou qui vient de ne pas répondre) ne part pas : ni demande, ni décompte
         self.ask(url)
-        body = self.get(url)
+        try:
+            body = self.get(url)
+        except BaseException as e:      # noqa: BLE001 — noté puis relevé tel quel
+            note_answer(url, e)
+            raise
+        note_answer(url)
         self.bytes += len(body)
         if self.bytes > self.terrain:
             raise ReceiveRefused('terrain-too-big', f'more than {self.terrain // 1048576} MB for one aerodrome')
@@ -1806,7 +1872,10 @@ def _read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, s
         seen.add(name)
         get.disk += p.exists()
         if not p.exists():
-            p.write_bytes(get(f'{eaip}/html/eAIP/Cartes/{icao}/{quote(name)}'))
+            body = get(f'{eaip}/html/eAIP/Cartes/{icao}/{quote(name)}')
+            tmp = p.with_suffix('.tmp')      # écrit en entier sous un nom provisoire, puis remplacé (comme cache_page) : une coupure ne laisse jamais, sous le nom du fichier, un PDF tronqué qu'une lecture suivante tiendrait pour pris
+            tmp.write_bytes(body)
+            tmp.replace(p)
         try:
             from proc_fr_iac import is_final_chart
             pages = iac_pages_rows(p) if is_final_chart(name) else all_pages_rows(p)
