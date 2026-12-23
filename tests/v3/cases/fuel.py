@@ -22516,21 +22516,15 @@ def k2600(c):
     c.eq([a['rules'] for a in c.js("() => window.__rad.asks")], ['I'], 'an IFR flight (rules I) asks, the rule in the facts', what='IFR')
 
 
-@case('K2601', 'RAD automatique (lot 10): without radEnsure in AeroDB the lot shows NOTHING new (the routes zone, no note, no call); with it, a compute during the take answers at once with the running line', 'K',
+@case('K2601', 'RAD automatique (lot 10): with a launcher OLDER than the verb rad-take (400 « unknown operation route/rad-take ») nothing is said (the ordinary noRad line stays); with the double answering running, a compute during the take answers at once with the running line', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule='RAD automatique, D1, D6 and the condition of the ergonomist (23 Dec 2026): on a real workstation, where neither the frame nor the launcher has radEnsure yet, the lot shows nothing new: the zone of the routes keeps the ordinary noRad line of the base; with radEnsure the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. »')
+      rule='RAD automatique, D1 and D6: the first compute never waits (form b): it answers at once without the RAD restrictions and the line says « Route calculée sans les restrictions du RAD : téléchargement en cours. » while the launcher takes the archive; a launcher older than the verb (the 400 of tools/regen_jobs.py, read by the REAL rad_take.js as not-needed) leaves the ordinary noRad line')
 def k2601(c):
-    _k2600_open(c, stub=False)                     # an AeroDB without radEnsure (the real workstation today)
+    _k2600_open(c, stub=False, hook=lambda c, st: _k2866_launcher(c, st, older=True))   # the REAL AeroDB, a launcher without the verb rad-take
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the routes computed without RAD')
-    c.wait(5000)                                   # long enough for a poll (3 s) or a safety call to show up if the lot did anything
-    legacy = ('<p class="f-warn" data-rnorad=""><span data-noradtext="">Route calculée sans contrôle RAD\u202f: le classeur RAD n’est pas importé. Le validateur d’EUROCONTROL peut la refuser. '
-              '<span class="f-muted" data-radlink="" data-locked="level" aria-disabled="true">Importez-le dans Données</span> pour la contrôler. '
-              '<span class="f-muted" data-lockwhy="">— Au niveau Complet (Réglages)</span></span></p>')
-    zone = c.js(f"() => document.querySelector('{FUEL} [data-routealts]').outerHTML").replace('<a href="#settings?card=display" data-lvllink="">Réglages</a>', 'Réglages')
-    c.ok(legacy in zone, zone[:900], 'the routes zone holds the ordinary noRad line of the base, byte for byte (the only difference allowed: « Réglages » is the link to the level setting)')
-    c.eq([zone.count(k) for k in ('data-radstate', 'data-radredo')], [0, 0], 'no line of the take, no button', what='zone')
-    c.eq(c.js("() => window.__radnotes"), [], 'no floating note', what='notes')
+    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-routealts] [data-rnorad]')"), _NORAD_FR.replace('\u202f', ' ') + ' — Au niveau Complet (Réglages)', 'an older launcher: the ordinary noRad line (its link greyed at level 2, as K2373 says), nothing said about a take', what='ordinary line')
+    c.eq(c.count(f'{FUEL} [data-routealts] [data-radstate]'), 0, 'no sentence of the take', what='radstate')
     _k2600_open(c)                                 # the double answers « running »
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=3000, what='the compute answers at once, no wait for the RAD')
@@ -22644,9 +22638,10 @@ def k2603(c):
         c.eq(asks, [{'dep': 'LFXC', 'arr': 'LFXD', 'fl': 200, 'rules': '', 'date': '2026-12-24'}] * (2 if ans['state'] in ('not-needed', 'out-of-range') else 1), 'the safety net asks again with the SAME facts (five keys) when nothing was needed; otherwise once', what=str(asks))
 
 
-def _k2866_launcher(c, st):
+def _k2866_launcher(c, st, older=False):
     """The REAL AeroDB rad_take.js talks to this fake launcher: the take (verb rad-take) and the look (rad-state) both end with the answer of a launcher whose
-    automatic take is SWITCHED OFF (tools/regen/rad.py AUTO_TAKE = False): { ok: true, state: 'off', reason: null, status: null }, before any network."""
+    automatic take is SWITCHED OFF (tools/regen/rad.py AUTO_TAKE = False): { ok: true, state: 'off', reason: null, status: null }, before any network.
+    `older`: a launcher OLDER than the verb (K2601), the answer of tools/regen_jobs.py `start`: HTTP 400 { ok: false, status: 400, message: 'unknown operation route/<verb>' }."""
     import urllib.parse
     st['rad_jobs'] = []
     off = {'ok': True, 'state': 'off', 'reason': None, 'status': None}
@@ -22660,6 +22655,9 @@ def _k2866_launcher(c, st):
             if body.get('verb') not in ('rad-take', 'rad-state'):
                 return route.fallback()
             st['rad_jobs'].append(body.get('verb'))
+            if older:
+                return route.fulfill(status=400, content_type='application/json',
+                                     body=json.dumps({'ok': False, 'status': 400, 'message': f"unknown operation {body.get('set')}/{body.get('verb')}"}))
             return route.fulfill(status=200, content_type='application/json', body=json.dumps({'job': f"jr{len(st['rad_jobs'])}"}))
         jid = urllib.parse.parse_qs(u.query).get('id', [''])[0]
         if not jid.startswith('jr'):
