@@ -155,7 +155,7 @@ def kb4(c):
     words = words[words.index('const READ_REASONS = {'):]
     said = re.findall(r"'([^']+)'", words[words.index('    refused: ['):].split(']')[0])
     c.eq(said, [NOT_READ, 'unreliable reading, refused', 'Lesung nicht verlässlich, abgelehnt', 'lectura no fiable, rechazada'], 'the four languages of the screen', what='words')
-    bounded = (ROOT / 'frame/aerodb/aerodb.js').read_text(encoding='utf-8')
+    bounded = (ROOT / 'frame/aerodb/proc_source.js').read_text(encoding='utf-8')      # the closed list moved from aerodb.js to proc_source.js (the ceiling I65, 23 Dec 2026)
     bounded = bounded[bounded.index('const NONE_READ_CODES'):].split(']')[0]
     c.ok("'refused'" in bounded, bounded, 'the code passes the closed list of the « nothing read » failure', what='nothing read')
 

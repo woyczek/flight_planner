@@ -39835,3 +39835,47 @@ def k2828(c):
     c.eq((o['ensure'], o['state']), ({'state': 'not-needed'}, {'state': 'not-needed'}), 'an older launcher: not-needed for the take and for the state, never failed', what='older')
     c.eq((o['otherVerb'], o['badArgs']), ({'state': 'failed'},) * 2, 'another verb\'s unknown operation and bad arguments stay a failure', what='others')
     c.eq((o['notFound'], o['server'], o['stateOther']), ({'state': 'failed'},) * 3, 'a 404, a 500 and the unknown operation of the OTHER verb stay what they were', what='kept')
+
+@case('K2977', "The words of a FAILED read of procedures and the notices of a read live in `proc_source.js` (`failure(r, res, no)`, `noticesOf(res)`, moved out of `aerodb.js` on 23 Dec 2026 for the ceiling I65, run under node): an answer that succeeded gives null; a cancelled job `cancelled`, a released one `released`, a 409 `busy` (or `auto-refused` / `auto-limit` as the launcher says them), a 429 or `too-soon` carries `wait`, a 403 `paired`; a reason outside the closed list is `failed`; `site-refused` carries its status and host and NO message; `none-read` and `all-refused` carry bounded codes and integers; at most four notices, the code in the closed list",
+      'K', tags=('aerodb',), static=True,
+      rule="the ceiling I65 (the relay, 23 Dec 2026: « OUI au commit de DÉPLACEMENT SEUL de aerodb.js … vise une vraie marge, au moins 50 lignes ») ; the words are those of procJobEnd before the move, K382 K1366 K2162 (browser) replay them through aerodb.js")
+def k2977(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    aero = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('PS.failure(r, res, no)' in aero and 'PS.noticesOf(res)' in aero and 'const NONE_READ_CODES' not in aero and 'const noneRead' not in aero, 'source', 'aerodb.js hands the words of a failure to proc_source.js and keeps none of them', what='source')
+    script = r"""
+global.window = {}; require(process.argv[1]); const P = window.AeroDBProcSource;
+const no = (reason, more = {}) => ({ ok: false, reason, ...more });
+const f = (r, res) => P.failure(r, res, no);
+const out = {};
+out.ok = f({ state: 'done', result: { ok: true } }, { ok: true });
+out.cancelled = [f({ cancelled: true }, undefined), f({ state: 'cancelled', result: { reason: 'released' } }, { reason: 'released' }), f({ state: 'cancelled' }, { ok: false })];
+out.http = [f({ status: 409 }, { ok: false }), f({ status: 409, reason: 'auto-refused' }, {}), f({ status: 409, reason: 'auto-limit' }, {}), f({ status: 409, reason: 'zz' }, {}), f({ status: 429, wait: 12 }, {}), f({ reason: 'too-soon', wait: 'x' }, {}), f({ status: 403 }, {})];
+out.closed = ['no-credentials', 'host-refused', 'credentials-refused', 'zz-new', 'connection-refused-recently'].map(why => f({}, { ok: false, reason: why, until: 1796500000, message: 'm' }).reason);
+out.until = [f({}, { ok: false, reason: 'connection-refused-recently', until: 1796500000 }).until, f({}, { ok: false, reason: 'connection-refused-recently', until: -5 }).until, f({}, { ok: false, reason: 'failed', until: 5 }).until];
+const site = f({}, { ok: false, reason: 'site-refused', status: 404, host: 'ais.example.org', message: 'TEXT OF THE SITE', warnings: ['w'] });
+out.site = [site.reason, site.message, site.status, site.host, 'warnings' in site];
+out.none = f({}, { ok: false, reason: 'failed', code: 'none-read', counts: { docs: 9, read: 0, pages: 9 }, reasons: [['layout', 9], ['<script>', 2], ['geometry', 0]] });
+out.all = f({}, { ok: false, reason: 'failed', code: 'all-refused', counts: { docs: 6, read: 6, pages: 15, refused: 99999 }, reasons: [['geometry', 20]] });
+out.msg = [f({ offline: true }, { ok: false }).message, f({ message: 'from the job' }, { ok: false }).message];
+out.notices = [P.noticesOf({ notices: [1, 2, 3, 4, 5, 6].map(() => ({ code: 'vac-index-unread', text: 'x' })).concat([{ code: 'other' }]) }).length, P.noticesOf({ notices: [{ code: 'other' }, { code: 'vac-index-unread', extra: 1 }] }), P.noticesOf(null), P.noticesOf({ notices: 'x' })];
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'proc_source.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-600:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['ok'], None, 'an answer that succeeded is not a failure', what='success')
+    c.eq([x['reason'] for x in o['cancelled']], ['cancelled', 'released', 'cancelled'], 'a cancelled job, a job released by the launcher, a job cancelled too late to count', what='cancelled')
+    c.eq([[x['reason'], x.get('wait', 'none')] for x in o['http']], [['busy', 'none'], ['auto-refused', 'none'], ['auto-limit', 'none'], ['busy', 'none'], ['too-soon', 12], ['too-soon', None], ['paired', 'none']], 'a 409 is `busy` unless the launcher says one of its two closed words; a 429 or `too-soon` carries a bounded `wait`; a 403 is `paired`', what='http')
+    c.eq(o['closed'], ['no-credentials', 'host-refused', 'credentials-refused', 'failed', 'connection-refused-recently'], 'the closed list of reasons; anything else is `failed`', what='closed')
+    c.eq(o['until'], [1796500000, None, None], 'the end of the suspension of the EAD only with its own reason and a bounded integer', what='until')
+    c.eq(o['site'], ['site-refused', '', 404, 'ais.example.org', False], 'a refusal of the site: its status and host, never its text, no warnings', what='site')
+    c.eq((o['none']['code'], o['none']['counts'], o['none']['reasons']), ('none-read', {'docs': 9, 'read': 0, 'pages': 9}, [['layout', 9]]), '`none-read`: the bounded counts, the reasons in the closed list with n from 1', what='none-read')
+    c.eq((o['all']['code'], o['all'].get('counts'), o['all']['reasons']), ('all-refused', None, [['geometry', 20]]), '`all-refused` with a count out of range: the counts dropped as a whole, the rest kept', what='all-refused')
+    c.eq(o['msg'], ['launcher unreachable', 'from the job'], 'the message of the failure', what='message')
+    c.eq(o['notices'], [4, [{'code': 'vac-index-unread'}], [], []], 'at most four notices, the code in the closed list, only the code kept; an answer without them: none', what='notices')

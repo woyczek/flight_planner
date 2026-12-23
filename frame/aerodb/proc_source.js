@@ -64,9 +64,88 @@
       held: true
     } : {})
   };
+  // SOG-0433 : l'échec « rien de lu » du lanceur (tools/regen/proc.py) rendu en code et en entiers, BORNÉS ici (le résultat du lanceur est une entrée non fiable) : `code` seulement s'il vaut exactement 'none-read' (ou 'all-refused', ci-dessous) ;
+  // `counts` { docs, read, pages } : trois entiers de 0 à 9999 ; `reasons` : au plus trois paires [code, n], le code dans la liste fermée de proc_geometry et n un entier de 1 à 9999 ; le reste est jeté
+  // SOG-0374 (c) : l'échec « tout refusé » (code 'all-refused', chaque procédure lue refusée par le contrôle) passe de même, le code reçu gardé et `counts.refused` (même borne) en plus
+  const NONE_READ_CODES = new Set(['layout', 'low-read', 'title', 'no-legs', 'counts', 'vector', 'timeout', 'unread', 'name', 'repeat',
+    'zigzag', 'unresolved', 'rf-arc', 'geometry', 'uncheckable', 'no-table', 'refused', 'other'
+  ]);
+  const smallInt = (v, lo) => Number.isInteger(v) && v >= lo && v <= 9999 ? v : null;
+  const noneRead = res => {
+    if (res?.code !== 'none-read' && res?.code !== 'all-refused') return {};
+    const all = res.code === 'all-refused';
+    const c = res.counts && typeof res.counts === 'object' ? res.counts : {},
+      counts = {
+        docs: smallInt(c.docs, 0),
+        read: smallInt(c.read, 0),
+        pages: smallInt(c.pages, 0),
+        ...(all ? {
+          refused: smallInt(c.refused, 0)
+        } : {})
+      },
+      reasons = (Array.isArray(res.reasons) ? res.reasons : []).filter(x => Array.isArray(x) && NONE_READ_CODES.has(x[0]) && smallInt(x[
+        1], 1) !== null).slice(0, 3).map(x => [x[0], x[1]]);
+    return {
+      code: res.code,
+      ...(Object.values(counts).every(v => v !== null) ? {
+        counts
+      } : {}),
+      ...(reasons.length ? {
+        reasons
+      } : {})
+    };
+  };
+  // SOG-0948 : ce que le lanceur dit d'une lecture sans la faire échouer, `notices` : [{ code }] (jamais un texte : les `warnings` sont montrés tels quels, une notice est une
+  // CLÉ que l'écran traduit). Une entrée non fiable : au plus 4, le code dans la liste fermée ; le reste est jeté.
+  const NOTICE_CODES = ['vac-index-unread'],
+    noticesOf = res => (Array.isArray(res?.notices) ? res.notices : []).filter(x => x && NOTICE_CODES.includes(x.code)).slice(0, 4).map(
+      x => Object.fromEntries([
+        ['code', x.code]
+      ]));
+  /** What a launcher answer of a reading of procedures says when it is NOT a success (moved out of aerodb.js, 23 Dec 2026: the ceiling I65): the failure `no(reason, more)` of the closed words (`no-launcher` is the caller's), or null for an answer that succeeded. The answer of the launcher is an untrusted input: every field is bounded here. */
+  const failure = (r, res, no) => {
+    if (r.cancelled) return no('cancelled');
+    // SOG-0438 (contrat de V3 Frame, SOG-0432 c) : un travail libéré par le lanceur revient annulé, raison « released » : ces verbes écrivent, rien n'est relancé —
+    if (r.state === 'cancelled' && r.result?.reason === 'released') return no('released');
+    if (res?.ok !== true) { // un travail annulé trop tard pour l'être (fichiers déjà installés) vaut sa réussite
+      if (r.status === 409) return no(r.reason === 'auto-refused' || r.reason === 'auto-limit' ? r.reason :
+        'busy'); // la lecture d'office refusée par le lanceur (K2161) : son mot fermé
+      if (r.status === 429 || r.reason === 'too-soon') return no('too-soon', { // EAD Basic : 30 s entre deux lectures
+        wait: Number.isFinite(r.wait) ? r.wait : null
+      });
+      if (r.status === 403) return no('paired');
+      if (r.state === 'cancelled') return no('cancelled');
+      const why = res?.ok === false && typeof res.reason === 'string' ? res.reason : 'failed';
+      return no(['no-credentials', 'no-tables', 'no-package', 'not-personal', 'cancelled', 'failed', 'host-refused', 'site-refused',
+          'connection-refused-recently',
+          'credentials-refused' // SOG-0825 : les refus de la porte EAD (aip/ead_take.py) ; site-refused : un 4xx du site de l'éditeur, gardé par le lanceur pour le terrain et le cycle
+        ].includes(why) ? why :
+        'failed', {
+          message: why === 'site-refused' ? '' : String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
+          // SOG-0825 : la fin de la suspension de l'EAD (secondes depuis 1970, UTC), avec ce seul motif ; une entrée non fiable : un entier borné, sinon rien
+          ...(why === 'connection-refused-recently' && Number.isInteger(res.until) && res.until > 0 && res.until < 1e11 ? {
+            until: res.until
+          } : {}),
+          ...(Array.isArray(res?.warnings) && why !== 'site-refused' ? {
+            warnings: res.warnings
+          } : {}),
+          notices: noticesOf(res),
+          ...refusal(why, res),
+          ...(res?.stats && typeof res.stats === 'object' ? {
+            stats: res.stats
+          } : {}),
+          ...noneRead(
+            res
+          ) // SOG-0433 : « rien de lu » en code et en entiers, bornés ici (le résultat du lanceur est une entrée non fiable)
+        });
+    }
+    return null;
+  };
   window.AeroDBProcSource = {
     pick,
     request,
-    refusal
+    refusal,
+    failure,
+    noticesOf
   };
 })();
