@@ -37221,3 +37221,40 @@ def k2482(c):
     c.eq((r['ids'], r['cov']), (['be'], {'ids': ['be'], 'stored': True}), 'then the block of the base asks ONE country, and the station coverage is that country (not the three published ones)', what='block')
     c.eq(r['kept'], [['cache/data/coverage.json', ['fr', 'zz-unknown', 'be']]], 'a coverage file that exists is only added to: nothing removed, a zone this suite does not know kept', what='kept')
     c.eq(r['grown'], [['cache/data/coverage.json', ['gb', 'be']]], 'another file: the country is appended, nothing else changes', what='grown')
+
+
+@case('K2482', "The coverage of a station NEVER widens by itself (the user's rule through the ergonomist, 23 Dec 2026, half 1a of the rule of need: « pas question de faire les refresh de 300 pays tous les mois si on n'en a pas l'utilité »): `reference.add(icao)` on a station with no coverage file writes the country of THAT aerodrome ALONE (before: every published zone plus this one, so the next « Mettre à jour ma base » took them all); a file that exists is only added to (nothing removed, as before); a station with a launcher, published zones `fr` and `gb` and no file: the usual aerodrome of Belgium is given, then the block of the base asks ONE country (`ids: ['be']`), not three",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist, 23 Dec 2026 (the user's words: « en mode débutant, on ne va les chercher qu'à l'utilisation … Utilité = adep, adest, altn, ou route passant par les espaces »): « 1a … reference.add n'écrit que le pays du terrain, jamais « tout le publié » … Cas rouge : poste neuf, terrain habituel donné, puis « Mettre à jour ma base » → un seul pays demandé »")
+def k2482(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['EBXA', 'Bruxelles Essai', 'Bruxelles', 'BE', 50.9, 4.5, 'AD', 'M']];
+      const raw = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+        : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), ...zone('gb', [['EGLL', 'LONDON HEATHROW', 51.47, -0.45, 83, 0, 0, 3900]]),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, parts: {} }, gb: { cycle: '2026-10-29', prefixes: ['EG'], kb: {}, cells: {}, parts: {} } } } };
+      const clone = v => JSON.parse(JSON.stringify(v));
+      const calls = [];
+      const launcher = { info: () => ({ host: '127.0.0.1', lan: false }), request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts'] } } : null, current: async () => null,
+        job: async (route, body, opt) => { calls.push(clone(body)); if (body.verb === 'hosts') return { state: 'done', result: { hosts: ['sia.test'] } }; if (body.verb === 'cycle') return { state: 'done', result: { items: [] } };
+          opt?.onProgress?.({ state: 'running' }); return new Promise(() => {}); } };
+      const mk = (files) => { const f = clone(files), puts = [];
+        const db = AeroDB.create({ reader: { read: async p => p in f ? { value: clone(f[p]), rev: 'r' } : null, list: async prefix => Object.keys(f).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { puts.push([p, v.zones]); f[p] = clone(v); return { rev: 'w' }; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
+        return { db, puts }; };
+      const o = {};
+      const a = mk(held); o.out = (await a.db.reference.add('EBXA')).state; o.puts = a.puts; o.updates = calls.filter(b => b.verb === 'update').map(b => b.args.zones);
+      const block = await a.db.baseAbsent({ home: 'EBXA' }); o.ids = block?.ids ?? null; o.cov = await a.db.stationCoverage();
+      const b = mk({ ...held, 'cache/data/coverage.json': { zones: ['fr', 'zz-unknown'], updated_at: 'x' } }); await b.db.reference.add('EBXA'); o.kept = b.puts;
+      const d = mk({ ...held, 'cache/data/coverage.json': { zones: ['gb'], updated_at: 'x' } }); await d.db.reference.add('EBXA'); o.grown = d.puts;
+      return o;
+    }""")
+    c.eq((r['out'], r['puts'], r['updates']), ('started', [['cache/data/coverage.json', ['be']]], [['be']]), 'no coverage file: the file gets the country of the usual aerodrome ALONE, and the one update asked is that country (red before: [fr, gb, be])', what='alone')
+    c.eq((r['ids'], r['cov']), (['be'], {'ids': ['be'], 'stored': True}), 'then the block of the base asks ONE country, and the station coverage is that country (not the three published ones)', what='block')
+    c.eq(r['kept'], [['cache/data/coverage.json', ['fr', 'zz-unknown', 'be']]], 'a coverage file that exists is only added to: nothing removed, a zone this suite does not know kept', what='kept')
+    c.eq(r['grown'], [['cache/data/coverage.json', ['gb', 'be']]], 'another file: the country is appended, nothing else changes', what='grown')
