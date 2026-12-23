@@ -247,7 +247,7 @@ def attempt(ip, code, ua, channel):
         if not live:
             return 'expired', 0, ''
         c = code.strip() if isinstance(code, str) else ''
-        hit = next((k for k in live if re.fullmatch(r'\d{8}', c) and hmac.compare_digest(c, k)), None)
+        hit = next((k for k in live if re.fullmatch(r'[0-9]{8}', c) and c.isascii() and hmac.compare_digest(c, k)), None)
         if hit:
             tri = state['codes'].pop(hit)[0]
             state['fails'].pop(ip, None)

@@ -6140,3 +6140,26 @@ def k2558(c):
     finally:
         L.NET_OPENER = kept
     c.eq(got, {'poste': 502, 'relay': 502}, 'the call is answered 502 (a call that does not go through), on both channels, and nothing leaves the handler', what='invalid url')
+
+
+@case('K2559', 'Security audit of device_access.py (BUGS, with the written agreement of Sécurisation, 23 Dec 2026, item 9): a pairing code made of Unicode digits (Arabic-Indic « ١٢٣٤٥٦٧٨ ») is counted as a wrong code and raises nothing — `\\d` matched it and hmac.compare_digest refuses a non-ASCII str (a TypeError out of the pairing); the right code of eight ASCII digits is still accepted',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation audit of 23 Dec 2026, item 9, and its written agreement for the fix: `re.fullmatch(r\'[0-9]{8}\', c)` and `c.isascii()` before hmac.compare_digest; any code that does not conform is counted as a failure, answer \'wrong\' (the code says \'bad\')')
+def k2559(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    D = importlib.import_module('device_access')
+    saved = (D.state, D.devices, D._save)
+    try:
+        D.state = {'codes': {}, 'fails': {}, 'wrong': {ch: [] for ch in D.CHANNELS}, 'closed': {ch: False for ch in D.CHANNELS}}
+        D.devices, D._save = (lambda: []), (lambda rows: None)      # nothing is written: no list of devices
+        code = D.new_code('ABC', ('lan',))
+        try:
+            res = D.attempt('192.168.1.20', '\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668', 'Invented', 'lan')
+        except TypeError as e:
+            res = ('TypeError', str(e)[:60])
+        c.eq((res[0], len(D.state['wrong']['lan']), D.state['fails'].get('192.168.1.20', (0,))[0]), ('bad', 1, 1),
+             'Arabic-Indic digits: a refusal counted once (the hour and the address), no exception', what='unicode digits')
+        ok = D.attempt('192.168.1.21', code, 'Invented', 'lan')
+        c.eq((ok[0], ok[2]), ('ok', 'ABC'), 'the right code of eight ASCII digits is still accepted', what='right code')
+    finally:
+        D.state, D.devices, D._save = saved
