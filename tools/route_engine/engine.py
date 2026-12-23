@@ -10,7 +10,7 @@ from . import planning
 from . import rad_flight
 from . import nav_data
 from . import nat_layer     # SOG-0263
-from . import clock       # l'horloge du calcul : l'instant du vol et la fenêtre de son résultat
+from . import below_airways, clock       # l'horloge du calcul : l'instant du vol et la fenêtre de son résultat
 from . import graph_build   # Nav.routing_graph : la construction du graphe d'une demande
 from . import rust_core     # le cœur Rust (tools/route_core) : la boucle des routes de rechange, quand le module est compilé sur le poste ; sinon Python, la référence
 from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
@@ -853,6 +853,7 @@ class Nav:
             del g
             self.release_graph_caches()
             return self.generate(dep,arr,fl,radius,blocks,profile_options,allow_steps,via,when,enable_fra,dict(terminal or {},search_density='wide'))
+        if path is None and not (terminal or {}).get('require_fra'):below_airways.raise_if_below(self,fl,lambda f:self.routing_graph(dep,arr,f,radius,blocks,profile_options,allow_steps,via,when,enable_fra,terminal))      # O3 : un niveau qui franchit les planchers des voies relie les deux terrains : `below-airways`
         if path is None: raise (ValueError('Aucun chemin avec un tronçon FRA accessible aux conditions demandées.') if (terminal or {}).get('require_fra') else self.no_route_at_level(mandatory))
         return self.format_path(dep,path,via),path
 

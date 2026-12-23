@@ -3711,3 +3711,51 @@ def k3265(c):
         'licence names the same': all(x in lic for x in (name, who, url)),
     }, {'readme credit': True, 'no company name': True, 'licence names the same': True},
         'the package credit agrees with the attribution of LICENSE.md', what='the credit of the dispos package')
+
+
+def _below_bench(td):
+    """An invented base (ZZAA to ZZBB, one lane UH1 from 5 000 to 46 000 ft): the bench of K502, taken from the case file of the aerodromes."""
+    tests = str(ROOT / 'tests' / 'v3')
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    from cases import aerodb
+    return aerodb._sog532_bench(td, lanes=[('UH1', ['A0', 'P1', 'P2', 'P3', 'P4', 'B0'], 5000, 46000)])
+
+
+@case('K2525', 'Route engine, O3 (the ergonomist, 23 Dec 2026): a route asked BELOW the floor of the airways it would use says the closed code `below-airways` (with a dash) — in the answer of the engine (`error_code`, '
+      '`error_values`: the level asked and the lowest floor that connects) and on the screen (`issues[0].code`) — never the generic `no_route_at_level`; `level_matters` still reads it as a matter of level',
+      'K', static=True, tags=('route', 'fra-tools'),
+      rule='the ergonomist (O3): « le moteur doit pouvoir dire sous les voies : below-airways ». Invented bench of K502 (lane UH1 from 5 000 ft): FL030 is below its floor, FL150 has a route. Red before: no_route_at_level')
+def k2525(c):
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import plan as P, view as V
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _below_bench(td)
+        template = V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 30, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False})
+        res = P.compute(template, data, rad, None)
+        screen = V.to_view(res, template)
+    primary = res['primary']
+    c.eq((primary['ok'], primary.get('error_code'), primary.get('error_values')), (False, 'below-airways', {'fl': 30, 'floor_fl': 50}), 'FL030 under the 5 000 ft floor of the only lane: the code below-airways, the level asked and the floor that connects', what='primary')
+    c.eq((screen['issues'][0].get('code'), screen['issues'][0].get('values')), ('below-airways', {'fl': 30, 'floor_fl': 50, 'level_free': False}), 'the screen answer says it as the other reasons (`code`, `values`), the level held', what='screen')
+    c.eq(P.level_matters(primary, None)[0], True, 'a flight below the airways is a matter of level: another level may change the answer', what='level matters')
+
+
+@case('K2526', 'Route engine, O3: `below-airways` is said ONLY when a level that clears the floors connects the two ends — a level ABOVE the ceiling of the lane keeps `no_route_at_level`, a level with a route has no code, '
+      'and route/levels carries the code as `reason_code` on the row of the level below the airways',
+      'K', static=True, tags=('route', 'fra-tools'),
+      rule='the ergonomist (O3): the new code never replaces the old one where the floor is not the cause. Invented bench of K502 (lane UH1 5 000 to 46 000 ft): FL030 below, FL150 a route, FL500 above the ceiling')
+def k2526(c):
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import plan as P, view as V
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _below_bench(td)
+        template = V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 150, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False})
+        levels = P.levels(template, [30, 150, 500], data, rad, None)
+    rows = {r['fl']: r.get('reason_code') for r in levels['levels']}
+    c.eq(rows, {30: 'below-airways', 150: None, 500: 'no_route_at_level'}, 'below the floor: below-airways; a route: no code; above the ceiling: no_route_at_level', what='levels')

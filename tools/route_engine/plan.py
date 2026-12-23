@@ -268,7 +268,7 @@ def level_matters(primary, info):
             return True, 'une route NAT écartée pour le niveau est valable à un autre niveau : ' + ', '.join(info.get('level_tracks') or [])
         return False, 'aucune route NAT écartée pour le seul niveau : un autre niveau ne change pas la réponse'
     text = str(primary.get('error') or '')
-    if primary.get('error_code') == 'no_route_at_level' or 'à ce niveau' in text or LEVEL_WORDS.search(text):
+    if primary.get('error_code') in ('no_route_at_level', 'below-airways') or 'à ce niveau' in text or LEVEL_WORDS.search(text):
         return True, 'le réseau est coupé à ce niveau'
     return False, 'la raison du premier échec n\'est pas une affaire de niveau : ' + text[:120]
 

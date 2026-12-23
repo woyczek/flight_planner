@@ -6,7 +6,7 @@ import collections
 import json
 import sys
 
-from . import clock      # l'horloge du calcul : chaque graphe gardé garde aussi ce que sa construction a appris du temps
+from . import below_airways, clock      # l'horloge du calcul : chaque graphe gardé garde aussi ce que sa construction a appris du temps
 
 KEEP=2      # les graphes gardés d'une demande à la suivante (la base et la route libre) : celui de la route de tête et celui du niveau des alternatives
 COST_ONLY=('objective','fra_preference','_fuel_model')      # les champs que seul le coût des arêtes lit (planning.edge_cost) : les changer garde la structure du graphe
@@ -154,6 +154,7 @@ def _build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fal
             fallback=False
             if not near:      # SOG-0474 : la base n'a PAS le réseau de cet État (la Bosnie : ni point ni voie) : jamais une route perdue ; le dernier point connu, dans la partie principale du réseau à ce niveau, et UN direct jusqu'au terrain, DIT
                 far=self.no_network_anchor(airport,isdep,g,incoming,fl,a,b)
+                if far is None:below_airways.raise_if_below(self,fl,near=airport,radius=radius,dist=nm)      # O3 : des voies à ce rayon commencent au-dessus du niveau : `below-airways`
                 if far is None: raise ValueError(f'Aucun point du réseau au FL{fl:03d} à moins de {radius:g} NM de {self.nodes[airport]["id"]}. Couverture ou niveau insuffisant.')
                 near,fallback=[far],True
             for d,k in near:

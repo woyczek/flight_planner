@@ -99,7 +99,7 @@ def issue_kind(text):
 def failure_values(p):
     """Les valeurs du code d'un calcul qui échoue : celles du refus (SOG-0788) ; « aucune route à ce niveau » dit aussi `level_free` (un passage imposé n'est sur aucune voie : un autre niveau ne change rien, l'écran a deux phrases)."""
     values = dict(p.get('error_values') or {})
-    if p.get('error_code') == 'no_route_at_level':
+    if p.get('error_code') in ('no_route_at_level', 'below-airways'):      # O3 : « sous les voies » dit aussi `level_free` (faux : un autre niveau change la réponse)
         values['level_free'] = bool(p.get('level_free'))
     return values
 
