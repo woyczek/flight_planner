@@ -2,7 +2,7 @@
  "schema": "sog-recette/1",
  "generated": {
   "tool": "tools/recette_build.py",
-  "at": "2026-12-19",
+  "at": "2026-12-23",
   "tests": 564,
   "verdicts": 318
  },
@@ -6992,7 +6992,7 @@
    "title": {
     "fr": "Carburant : un plan de vol réduit à « DCT » sur 2 000 NM, pour un avion léger, part chez Eurocontrol et y est refusé de toutes parts"
    },
-   "test": "Carburant, deux terrains sans route calculée, base aéronautique construite : au-dessus de « Copier pour Eurocontrol », la ligne « Pas de route calculée : le vol est compté en ligne droite de … à … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
+   "test": "Carburant, deux terrains sans route calculée : au-dessus de « Copier pour Eurocontrol », la ligne « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler.",
    "since": "2026-11-30",
    "state": "todo"
   },
@@ -7661,109 +7661,6 @@
  ],
  "decisions": [
   {
-   "id": "Q-0396",
-   "fiche": "",
-   "app": "",
-   "question": "Binaires du cœur Rust, après l’alpha : quelle forge les construit et les publie, et avec quels comptes et certificats de signature (Apple, Windows) ?",
-   "context": "Décision de l’ergonome (18/12) : la livraison de binaires aux utilisateurs est un lot cadré APRÈS l’alpha, par les canaux existants de suite_update (pas un second téléchargement), justifié par un gain mesuré (13 % aujourd’hui sur les routes de rechange). Un binaire non signé est bloqué ou signalé par macOS et Windows : la signature demande un compte Apple Developer et un certificat de signature de code Windows.",
-   "options": [
-    "La forge GitHub (Actions) du dépôt, une construction par système à chaque version",
-    "Construits sur tes postes et déposés à la main dans la version",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0397",
-   "fiche": "",
-   "app": "",
-   "question": "Alpha 7 : ta phrase dit « l’affichage star/sid/app » : est-ce la CARTE posée en transparence sur la Carte (ce qui existe), ou aussi le TRACÉ de la procédure dessiné sur la Carte ?",
-   "context": "Ta phrase du 16/12 : « les calages auto et l’affichage star/sid/app sont importants. α-7 donc. » Traduite par l’ergonome : le calage automatique des VAC (plan), IAC et SID/STAR arrive « à vérifier » ou dit sa cause, et les SID, STAR et approches du vol se voient sur la Carte. Le sens du tour de piste (maps.16) : ton mot d’aujourd’hui, « c’est un tracé obligatoire sur la carte principale, hors superposition » ; l’ergonome recommande de le mettre dans l’alpha 7 : dis-le dans ta réponse si tu es d’accord.",
-   "options": [
-    "La carte posée seulement : calage automatique à vérifier (aerodb.16), superposer une VAC (maps.13), une carte d’approche (maps.14), une SID/STAR (maps.18)",
-    "La carte posée ET le tracé des SID, STAR et approches du vol dessiné sur la Carte, sans superposition (un travail de plus)",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0398",
-   "fiche": "",
-   "app": "",
-   "question": "V3 : les blocs Vol et Base entrent en entier, pour la France seulement ?",
-   "context": "Il reste 38 capacités à finir pour la V3 (31 en cours, 5 annoncées, 2 à cadrer), en plus des 4 de l’alpha 7 ; 73 sont livrées. Les capacités « pas prévues » (12) sont après, la retirée n’a pas de jalon. C’est le moment de sortir de la V3 celles qui peuvent attendre.",
-   "options": [
-    "Oui : Vol et Base, France ; les autres pays après la V3",
-    "Vol et Base, mais certaines capacités après (dis lesquelles)",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0399",
-   "fiche": "",
-   "app": "",
-   "question": "Missions dans la V3 : seulement « lire, préparer, suivre » ; X-Plane (tracer, objets, tiroirs, feu) et MSFS après ?",
-   "context": "Proposition de l’ergonome : missions.1 à missions.9 dans la V3, missions.10 à missions.14 après.",
-   "options": [
-    "Oui",
-    "Non : X-Plane entre aussi dans la V3",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0400",
-   "fiche": "",
-   "app": "",
-   "question": "Analyses et Équipe : après la V3 ?",
-   "context": "Tu as retardé Équipe le 11/12 (une application neuve, sur le même cadre). Analyses (débriefing, activité, atterrissages) n’est pas dans la phrase de l’alpha ni dans le cœur Vol/Base.",
-   "options": [
-    "Oui, les deux après",
-    "Analyses dans la V3, Équipe après",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0401",
-   "fiche": "",
-   "app": "",
-   "question": "Le Cadre (réglages, synchronisation, aide, supports) entre dans la V3, sauf la direction « calculs natifs » (supports.4) ?",
-   "context": "Le cadre porte toutes les pages : sans lui, rien ne s’ouvre. supports.4 (Rust, WebAssembly) reste une direction : la V3 sort en Python, ta règle du 18/12.",
-   "options": [
-    "Oui",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
-   "id": "Q-0402",
-   "fiche": "",
-   "app": "",
-   "question": "« Fini » : ces deux définitions, écrites une fois dans le plan, valent pour toutes les capacités et pour chaque jalon ?",
-   "context": "Une capacité est finie quand elle est vue sur origin/v3, qu’un écran l’appelle, que son cas est vert, en quatre langues, sa capture lue, et ton œil sur ton poste quand c’est une carte réelle. Un jalon est fini quand toutes ses capacités le sont, jalon figé, recette faite fiche par fiche, noreg complète verte, VERSION.md avec ses manques connus, manuels à jour ; puis son tag. Ce sont les règles déjà en vigueur, rassemblées.",
-   "options": [
-    "Oui",
-    "Oui, avec un ajout ou un retrait (à dire)"
-   ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 0
-  },
-  {
    "id": "Q-0403",
    "fiche": "",
    "app": "",
@@ -7792,74 +7689,435 @@
    "recommended": 0
   },
   {
-   "id": "Q-0405",
+   "id": "Q-0412",
    "fiche": "",
    "app": "",
-   "question": "Les sources publiées dans le dépôt privé de la compagnie : lesquelles, et pour qui ?",
-   "context": "Inventaire d’AeroDB, d’après les fichiers du dépôt (aucun site lu) : sur 37 sources publiées, 13 sont redistribuables (11 ouvertes, 2 non commerciales) et 24 ne le sont pas (20 « usage personnel », 2 « sur accord », 2 « inconnue » ; dans les 20, 5 sans aucune condition lue et naviair en fait « sur accord »). Toutes les routes hors France, Allemagne et États-Unis sont dans les 24. Aujourd’hui le pilote de la compagnie n’ouvre aucun compte : les comptes pèsent sur le poste de construction. Ce n’est pas un avis de juriste. L’ergonome retire sa borne « pas de service à nous qui redistribue » pour le dépôt privé de la compagnie ; elle reste pour ce qui en sort. Trois faits concrets, relevés par AeroDB et Sécurisation : (1) Naviair est maintenant écrit « sur accord écrit de la CAA danoise », mais sa ligne reste publiée (publish: true) dans le dépôt privé commun ; (2) la ligne DFS des procédures n’est pas publiée (publish: false), alors que la décision du 19/11 dit « dans le dépôt des données » ; (3) la construction ne distingue pas encore les données des exploitants d’aéroports (CC BY-NC) de celles de la DFS (CC BY). Rien ne bouge avant ta réponse. Quatrième fait : le classeur RAD d’EUROCONTROL est marqué à la fois « jamais dans la base publiée ni dans un export » (localOnly: true) et publié (publish: true) dans le catalogue ; sa licence de réutilisation n’est pas établie dans le dépôt.",
+   "question": "Le lecteur des titres de page (bêta 1) est un lecteur neuf. Qui l'écrit ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 21 du cadrage P7 (bêta 1) : une page sans titre lu prend le genre du fichier, sans phrase ; consignes sans calage ; cote sur la fiche = une ligne par piste, « 1100 ft (1000) » ou le mot en clair. Le lecteur des titres de page n'existe pas encore. Tes lecteurs sont à toi (vac_auto.py) ; AeroDB ne l'écrit qu'avec ton mot.",
    "options": [
-    "(A) Rien ne change : le dépôt privé publie les 37 sources, le pilote de la compagnie n’ouvre aucun compte",
-    "(B) Borne stricte : seules les 13 redistribuables sont publiées ; les routes hors France, Allemagne et États-Unis se construisent chez chaque pilote, avec ses comptes",
-    "(C) Ta règle du 14/12 tient pour la compagnie (groupe fermé, dépôt privé) ; ce qui sort du groupe (démo, paquet public, pilote sans jeton du dépôt) ne contient que les 13 redistribuables et nos données ; les 7 lignes sans condition lue sont relues sur les sites (ton mot) ; les 3 « sur accord » attendent ta demande aux éditeurs"
+    "Mon Codex",
+    "AeroDB, avec mon mot",
+    "Plus tard, après la bêta 1"
    ],
-   "since": "2026-12-18",
-   "state": "todo",
-   "recommended": 2
-  },
-  {
-   "id": "Q-0406",
-   "fiche": "",
-   "app": "",
-   "question": "Les « dix comptes à ouvrir » : qui les a comptés ?",
-   "context": "Un pilote de la compagnie n’ouvre aujourd’hui aucun compte (il lit le dépôt privé). Celui qui construit tout lui-même en rencontre : SIA (gratuit, à la main), NATS, EAD Basic (un compte pour neuf pays), plus GitHub, IVAO, VATSIM, SimBrief, avwx selon l’usage ; au plus 9, dont 2 simples numéros sans clé. AeroDB ne retrouve pas « dix » dans le dépôt.",
-   "options": [
-    "Un pilote de la compagnie",
-    "Quelqu’un qui construit tout lui-même, hors du dépôt de la compagnie",
-    "Autre (à dire)"
-   ],
-   "since": "2026-12-18",
+   "since": "2026-12-23",
    "state": "todo"
   },
   {
-   "id": "Q-0407",
+   "id": "Q-0413",
    "fiche": "",
    "app": "",
-   "question": "AeroDB estime-t-il un lecteur de l’ENR 3 de l’eAIP du SIA, pour que la France ait ses routes sans compte ?",
-   "context": "Fait lu par AeroDB dans le code : « Construire ce pays » pour la France sans le paquet du SIA donne les espaces, terrains, balises et points VFR, mais AUCUN point ni AUCUNE route aérienne ; « Calculer A → B » est alors refusé. Les routes de France existent dans l’ENR 3 de l’eAIP public du SIA (sans compte), que ce chemin ne lit pas ; aucun lecteur d’ENR 3 n’est dans le dépôt. Un lecteur neuf demande ton mot. L’ergonome recommande l’estimation : c’est le levier le plus direct de « le minimum de comptes ». La prise automatique du classeur RAD d’EUROCONTROL serait un hôte neuf, autre question.",
+   "question": "Ta lecture HTML des routes de France devient une source de la base dès l'alpha 7, avec « en cours – à vérifier » sur les segments venus d'elle seule. À confirmer ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 1, prise seule sur ton « tu décides ». Elle était « candidate ». Borne : verte sur essai au train du 23/12 au soir, sinon après le tag. À confirmer ou à retirer par toi (c'est dans ta liste « à faire à ton retour »).",
    "options": [
-    "Oui, une estimation seulement (rien de codé)",
-    "Non, la France garde le paquet du SIA pour ses routes"
+    "Confirmé",
+    "Retiré : elle reste candidate",
+    "Je conteste autrement (dis-le dans le texte)"
    ],
-   "since": "2026-12-18",
+   "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
   },
   {
-   "id": "Q-0408",
+   "id": "Q-0414",
    "fiche": "",
    "app": "",
-   "question": "Le paquet Windows tout en un sort-il dans l’alpha 7, ou plus tard dans la V3 ?",
-   "context": "Le paquet donne aux pilotes sans Python en état de marche une archive avec Python et ses bibliothèques, et un seul lancer.cmd. BUGS l’écrit en cinq lots, relus un par un par Sécurisation ; les lots 1 à 3 sont écrits, aucun n’est branché, aucun ne touche le réseau. Il n’existe encore aucun paquet : il faut d’abord ton geste « Refaire le verrou » (question suivante). L’ergonome recommande « plus tard » : l’alpha 7 a déjà son périmètre.",
+   "question": "Le lanceur prend, à chaque cycle, cinq pages publiques de l'eAIP de France : ENR 3.2, ENR 4.4, GEN 2.1, GEN 0.1 et la couverture (pas l'ENR 3.3). À confirmer ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 2. L'hôte du SIA est déjà dans la table des sites. Avec la n° 15 : ces cinq pages partent aussi quand le pays se construit seul après le choix du terrain habituel, la phrase du geste nommant le SIA. Licence vide (ta réponse à AeroDB : « licence vide, lues pour tous »).",
    "options": [
-    "Plus tard dans la V3 : l’alpha 7 sort sans lui",
-    "Dans l’alpha 7"
+    "Confirmé",
+    "Retiré",
+    "Je conteste autrement (dis-le dans le texte)"
    ],
-   "since": "2026-12-19",
+   "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
   },
   {
-   "id": "Q-0409",
+   "id": "Q-0415",
    "fiche": "",
    "app": "",
-   "question": "Veux-tu faire toi-même, sur ton poste, le geste « Refaire le verrou » du paquet Windows (télécharger Python et ses bibliothèques depuis python.org et PyPI), et quand ?",
-   "context": "Sans ce geste, aucun paquet n’existe : il fixe les versions de Python et des bibliothèques, avec leurs empreintes. Il demande le réseau et TON oui ; aucune session ne le lance, même pour voir. Il montre d’abord le plan (chaque fichier, son adresse, sa version, sa taille annoncée) sans rien télécharger ; tu dis oui sur cette liste ; puis il télécharge, vérifie chaque empreinte contre celle de PyPI, refuse une version retirée ou trop récente et un python.exe sans signature, en disant la cause et quoi faire. Le résultat est un texte que tu lis, et que Sécurisation relit, avant tout commit.",
+   "question": "Départs et arrivées : l'alpha 7 sort avec le calage à la main seulement. Ça te va ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 9. Écart possible avec « calages automatiques » de ta définition de l'alpha 7 : le calage automatique des départs et arrivées n'est pas prêt. Capture : l'encadré « Caler à la main » sur la Carte. Captures : organisation/captures_a_trancher_23-12/caler_a_la_main_22-12__carte_encadre_caler_a_la_main_390.png.",
    "options": [
-    "Oui, quand le lot 3b sera écrit et relu ; on me prévient",
-    "Oui, mais seulement juste avant la release du paquet",
-    "Non, pas de paquet tout en un pour l’instant"
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
    ],
-   "since": "2026-12-19",
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0416",
+   "fiche": "",
+   "app": "",
+   "question": "Une carte que tu cliques se lit en priorité BELOW_NORMAL (les lectures automatiques restent en IDLE). Ça amende ta règle « un travail de fond ne prend jamais le pas sur le simulateur ». D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 5, avec la n° 12 et la n° 16. Une carte cliquée n'est pas du fond ; la reconnaissance de caractères reste en IDLE. Faits de Sécurisation : le code avait écarté BELOW_NORMAL (« aurait encore disputé les cœurs au simulateur ») ; « après le simulateur » n'est pas mesuré, ni disque ni mémoire. Écrite (AeroDB 1f256d7ad7), elle ne part qu'avec une livraison qui change déjà un lecteur, dans un commit à part, retirable. Une mesure avec X-Plane lancé est à faire par toi (voir la question « À faire »). Captures : la lecture en cours et son arrivée. Captures : organisation/captures_a_trancher_23-12/lecture_auto_cartes_22-12__1_lecture_en_cours_390.png, organisation/captures_a_trancher_23-12/lecture_auto_cartes_22-12__2_lecture_arrivee_390.png.",
+   "options": [
+    "Confirmé, après ma mesure avec X-Plane",
+    "Non : IDLE pour toutes les lectures",
+    "Je conteste autrement (dis-le dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0417",
+   "fiche": "",
+   "app": "",
+   "question": "Coordination (après le tag) : sur l'écran « Affecter », la ligne d'état « {TRI} est déjà affecté à {mission} à {heure}. » REMPLACE l'avertissement flottant (mission à moins de deux heures, double appui). D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 30, contestable. Aussi : la vue Semaine est acceptée ; « libre » = une plage qui ouvre un thème de mission, au moins deux heures découvertes ; mots courts en liste fermée de 14 signes ; « Seuls paraissent les pilotes qui ont déclaré… » tant qu'il n'y a pas de registre des pilotes (à cadrer avec toi : données de personnes). « Retirer » gagne « Annuler ». Capture : un pilote déjà pris. Captures : organisation/captures_a_trancher_23-12/L3_affecter_23-12__N321_standard_390_fr_taken.png, organisation/captures_a_trancher_23-12/L3_affecter_23-12__N321_standard_390_fr_picked.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0418",
+   "fiche": "",
+   "app": "",
+   "question": "Coordination, « Affecter » (après le tag) : le bouton « Annuler » du bas du formulaire est retiré ; « ← Fiche » est la sortie, et « Annuler » ne veut plus dire que « défaire ». D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 36. Capture : l'écran après une affectation, avec « Annuler » dans la notification. Captures : organisation/captures_a_trancher_23-12/L3_affecter_23-12__N321_standard_390_fr_taken.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0419",
+   "fiche": "",
+   "app": "",
+   "question": "Coordination, lot « ailier, convoyage, astreinte » (après le tag) : le périmètre repris de la V2 te va-t-il ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 37. Dedans : ailier pré-rempli (indicatif suivant), convoyage saisi à la main (tout pilote, celui de la mission compris, champ de terrain commun), astreinte (case au-dessus de l'heure, « Prêt à », préavis, fin ; « le lendemain » et « la veille » dits en clair). Occupation en intervalles, UNE fonction : mission et convoyage = deux heures depuis le décollage, astreinte = de « prêt » à la fin ; une pastille par (pilote, mission). Attendent : le déclenchement de l'astreinte, le calcul automatique du convoyage, la liste « à affecter », le conflit d'aéronef, une seconde liste des libres pour le convoyeur. Captures : l'écran réel, deux cases cochées, refus d'une fin vide ; la Semaine. Captures : organisation/captures_a_trancher_23-12/L4_ecran_reel_23-12__L4_B1_deux_cases_haut_390.png, organisation/captures_a_trancher_23-12/L4_ecran_reel_23-12__L4_E_refus_fin_390.png, organisation/captures_a_trancher_23-12/L4_maquettes_23-12__L4_semaine_jour_390.png, organisation/captures_a_trancher_23-12/L4_maquettes_23-12__L4_semaine_1280.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0420",
+   "fiche": "",
+   "app": "",
+   "question": "Couleur IVAO : pastilles posées, et le contraste 3,1:1 du blanc sur la teinte accepté sans foncer. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décisions n° 25 et 31 (contestables). Même contraste accepté pour la pastille de la ligne de suivi d'un contrôleur ; l'encre d'avertissement reste pour l'état proche. Captures : avant et après, cartouches et bandes, ligne de suivi. Captures : organisation/captures_a_trancher_23-12/P3_ivao_couleur_22-12__P3_ivao_avant_apres_390.png, organisation/captures_a_trancher_23-12/P3_ivao_couleur_22-12__P3_ivao_cartouches_bandes_390.png, organisation/captures_a_trancher_23-12/P3_ivao_couleur_22-12__P3_suivi_ligne_avant_apres_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0421",
+   "fiche": "",
+   "app": "",
+   "question": "Épaisseur des itinéraires : la variante 2,0 px sur liseré a été choisie (pas la tienne à 2,6 px). Ça te va ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 18, choix à l'œil sur une planche à deux variantes. Si tu la trouves encore fine : 2,2 px sur le même liseré. Captures : organisation/captures_a_trancher_23-12/epaisseur_itineraires_22-12__planche_epaisseur_itineraires.png.",
+   "options": [
+    "Confirmé",
+    "Ma variante, 2,6 px",
+    "2,2 px sur le même liseré"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0422",
+   "fiche": "",
+   "app": "",
+   "question": "Carburant sans base : la note « Un direct de 55 NM ; les directs sont limités par Eurocontrol… » ne s'écrit plus sous l'étape Route ; elle vit dans la notification de « Copier pour Eurocontrol », qui passe alors en orange. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 33. Capture : avant et après, à 390. Captures : organisation/captures_a_trancher_23-12/P1_eurodate_23-12__K2469_avant_apres_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0423",
+   "fiche": "",
+   "app": "",
+   "question": "Incident du 22/12 au soir : une passe de BUGS a envoyé cinq vraies requêtes au site du SIA. Lu ?",
+   "context": "En rejouant un cas sur la prise des cinq pages, le banc a pris les cinq pages publiques, une fois chacune ; rien n'a été gardé. C'est une entorse à « aucune requête réseau sans ton mot ». Corrigé aussitôt ; l'ergonome a exigé une garde générale : le banc refuse toute sortie vers un hôte réel, prouvée par contre-épreuve (posée sur essai).",
+   "options": [
+    "Lu",
+    "Je veux en parler (dis-le dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0424",
+   "fiche": "",
+   "app": "",
+   "question": "À faire par toi : mesurer, avec X-Plane lancé, la lecture d'une carte cliquée (décision n° 5).",
+   "context": "Aucune session ne peut lancer X-Plane. La priorité BELOW_NORMAL ne part pas sans cette mesure.",
+   "options": [
+    "Fait",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0425",
+   "fiche": "",
+   "app": "",
+   "question": "À faire par toi : lancer une fois lancer.cmd à la main dans un vrai terminal (demande de Sécurisation).",
+   "context": "Décision n° 11 : lancer.cmd pose une question avant d'installer Python par winget (o/N, défaut non) ; le tutoriel gagne l'étape « taper la lettre ». Aucune session n'a de vrai terminal.",
+   "options": [
+    "Fait",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0426",
+   "fiche": "",
+   "app": "",
+   "question": "À faire par toi : rejouer une fois le tutoriel d'installation sur un poste nu, avec le vrai réseau.",
+   "context": "Téléchargement du pays, météo réelle, ouverture d'une VAC, « Superposer ». Aucune session ne peut le faire (pas de réseau réel sans ton mot). Captures : organisation/captures_a_trancher_23-12/tutoriel_base_23-12__tutoriel_etape16_390_4langues.png.",
+   "options": [
+    "Fait",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0427",
+   "fiche": "",
+   "app": "",
+   "question": "À faire par toi : pour les deux archives RAD téléchargées (cycle en cours et suivant), donner la taille en octets, la date et la liste des fichiers.",
+   "context": "Sert à fixer le plafond de taille et à choisir le seul tableau à lire (lot RAD d'après le tag). D'ici là : plafond provisoire de 32 Mio, lecteur écrit sur une archive inventée, la prise du RAD ne se pose pas. Aucune session ne lit ton poste.",
+   "options": [
+    "Fait",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
+  },
+  {
+   "id": "Q-0428",
+   "fiche": "",
+   "app": "",
+   "question": "Préséance des voies : union par (nom, paire d'extrémités) ; le XML du SIA gagne sur un attribut différent, l'écart compté au Journal. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 3, avec la n° 13 : la fusion écrite deux fois (AeroDB, BUGS), une seule gardée.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0429",
+   "fiche": "",
+   "app": "",
+   "question": "Lecture automatique des cartes : une place réservée aux gestes, le clic rejoint la lecture en cours, « lecture en cours » par carte. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 4. Captures : organisation/captures_a_trancher_23-12/lecture_auto_cartes_22-12__3_LFXC_lecture_puis_arrivee_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0430",
+   "fiche": "",
+   "app": "",
+   "question": "Tutoriel d'installation : réécrit sur le vrai premier démarrage (16 + 6 étapes), exemples LFRN → LFRS, la troisième partie sortie de la page. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décisions n° 6, 14 et 24. Posé sur essai. L'étape 16 montre la Carte pendant la construction de la base. Captures : organisation/captures_a_trancher_23-12/tutoriel_base_23-12__tutoriel_etape16_390_4langues.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0431",
+   "fiche": "",
+   "app": "",
+   "question": "Affectation des missions : après le tag, dans sa branche ; pas d'entrée « Coordination » avant son premier écran. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 7.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0432",
+   "fiche": "",
+   "app": "",
+   "question": "Hélistations : le lien par le nom (égal et unique des deux côtés) pour retrouver un code ; prise automatique de la liste décidée mais hors alpha 7. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 8. Captures : organisation/captures_a_trancher_23-12/helistation_sans_code_22-12__fiche_helistation_sans_code_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0433",
+   "fiche": "",
+   "app": "",
+   "question": "Fiche d'un terrain : une ligne de carte ne change pas de hauteur d'elle-même pendant et après une lecture. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 19 (deux lignes réservées).",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0434",
+   "fiche": "",
+   "app": "",
+   "question": "Sept lots ouverts en parallèle sur ton go (P1 à P7) ; « Route directe », la feuille coupée et la note GPS remontent dans l'alpha 7. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 20. Pas de bouton « Route directe » finalement : sans route, le vol est déjà compté en ligne droite (n° 26). Captures : organisation/captures_a_trancher_23-12/P2c_note_gps_23-12__P2c_note_gps_avant_apres_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0435",
+   "fiche": "",
+   "app": "",
+   "question": "Prise automatique (après le tag) : elle enchaîne la lecture, sans humain entre les deux ; garde : refus sous la moitié des codes en place ou pour une édition plus ancienne. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 22 (Sécurisation : aucune menace n'exige un humain entre les deux).",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0436",
+   "fiche": "",
+   "app": "",
+   "question": "Premier utilisateur : la Carte, sans base, montre le bloc de la base (et non « Accès aux données non réglé »). Corrigé avant la passe verte. Lu ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 23, défaut trouvé par Essais, corrigé à un endroit (l'état d'AeroDB). Captures : organisation/captures_a_trancher_23-12/carte_lanceur_nu_LFRN-LFRS_900px.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0437",
+   "fiche": "",
+   "app": "",
+   "question": "Parcours d'un premier utilisateur : deux défauts corrigés dans l'alpha 7 (un chemin de disque montré dans Carburant ; la cause d'un échec de construction non dite) ; deux retirés (non reproduits). D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décisions n° 26 et 32. Retirés : « date dans le passé » (une frappe d'Essais) et « Démarrer le vol à 900 px ». Au backlog après le tag : le champ Date non touché affiche l'heure du chargement. Captures : organisation/captures_a_trancher_23-12/parcours16_2c056f42e9__05_construction_en_cours.png, organisation/captures_a_trancher_23-12/parcours16_2c056f42e9__11_carte_900px.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0438",
+   "fiche": "",
+   "app": "",
+   "question": "Feuille de la Carte : l'indice de suite (dégradé en bas) et le bloc de la base en tête, seul au repos à 390, le profil sous le pli. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 27. Les images du tutoriel le montrent : le profil s'efface sous le bord ; on tire la feuille pour le voir. Captures : organisation/captures_a_trancher_23-12/P2_indice_de_suite_22-12__P2b_avant_apres_390.png, organisation/captures_a_trancher_23-12/P2_feuille_base_22-12__P2a_premier_demarrage_avant_apres_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0439",
+   "fiche": "",
+   "app": "",
+   "question": "Carburant sans base : un seul geste « Créer la fiche », pas de « Points non vérifiés », « Auto », « Calculer » et « Contrôler » éteints. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 28. Posé dans v3. Captures : organisation/captures_a_trancher_23-12/P1_AB3_apres_23-12__K2464_sans_base_390.png, organisation/captures_a_trancher_23-12/P1_AB3_apres_23-12__K2465_controler_eteint_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0440",
+   "fiche": "",
+   "app": "",
+   "question": "Page Données (niveau Complet) : une erreur brute du lanceur devient un code et « … : pas de réseau. ». D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 29. « {op} » non rempli et « 0 en échec () » : corrigés après la première passe verte (sur essai).",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0441",
+   "fiche": "",
+   "app": "",
+   "question": "Carburant, champ « Date du vol » : seule une valeur changée par toi fige la date ; une frappe sans effet ne pose rien. D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 34. Sur essai, après la première passe verte. Captures : organisation/captures_a_trancher_23-12/P1_eurodate_23-12__K2460_avant_apres_390.png.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
+   "state": "todo",
+   "recommended": 0
+  },
+  {
+   "id": "Q-0442",
+   "fiche": "",
+   "app": "",
+   "question": "Carte, note de lecture : « 1 zone n'a pas pu être lue : … » / « {n} zones n'ont pas pu être lues : nouvelle tentative dans {s} s. » ; sans délai : « … : une nouvelle tentative suivra. ». D'accord ?",
+   "context": "Décision prise seul (22-23/12), à contester si besoin. Décision n° 35. Sur essai, après la première passe verte.",
+   "options": [
+    "Confirmé",
+    "Je conteste (dis pourquoi dans le texte)"
+   ],
+   "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
   },
@@ -7897,6 +8155,217 @@
    "choice": null,
    "text": "deux maquettes, que je voie.",
    "at": "2026-12-15T07:54:47Z"
+  },
+  {
+   "id": "Q-0396",
+   "fiche": "",
+   "app": "",
+   "question": "Binaires du cœur Rust, après l’alpha : quelle forge les construit et les publie, et avec quels comptes et certificats de signature (Apple, Windows) ?",
+   "context": "Décision de l’ergonome (18/12) : la livraison de binaires aux utilisateurs est un lot cadré APRÈS l’alpha, par les canaux existants de suite_update (pas un second téléchargement), justifié par un gain mesuré (13 % aujourd’hui sur les routes de rechange). Un binaire non signé est bloqué ou signalé par macOS et Windows : la signature demande un compte Apple Developer et un certificat de signature de code Windows.",
+   "options": [
+    "La forge GitHub (Actions) du dépôt, une construction par système à chaque version",
+    "Construits sur tes postes et déposés à la main dans la version",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-21T12:54:47Z"
+  },
+  {
+   "id": "Q-0397",
+   "fiche": "",
+   "app": "",
+   "question": "Alpha 7 : ta phrase dit « l’affichage star/sid/app » : est-ce la CARTE posée en transparence sur la Carte (ce qui existe), ou aussi le TRACÉ de la procédure dessiné sur la Carte ?",
+   "context": "Ta phrase du 16/12 : « les calages auto et l’affichage star/sid/app sont importants. α-7 donc. » Traduite par l’ergonome : le calage automatique des VAC (plan), IAC et SID/STAR arrive « à vérifier » ou dit sa cause, et les SID, STAR et approches du vol se voient sur la Carte. Le sens du tour de piste (maps.16) : ton mot d’aujourd’hui, « c’est un tracé obligatoire sur la carte principale, hors superposition » ; l’ergonome recommande de le mettre dans l’alpha 7 : dis-le dans ta réponse si tu es d’accord.",
+   "options": [
+    "La carte posée seulement : calage automatique à vérifier (aerodb.16), superposer une VAC (maps.13), une carte d’approche (maps.14), une SID/STAR (maps.18)",
+    "La carte posée ET le tracé des SID, STAR et approches du vol dessiné sur la Carte, sans superposition (un travail de plus)",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 1,
+   "text": "je ne suis pas sûr d’avoir compris les différences.",
+   "at": "2026-12-21T12:55:55Z"
+  },
+  {
+   "id": "Q-0398",
+   "fiche": "",
+   "app": "",
+   "question": "V3 : les blocs Vol et Base entrent en entier, pour la France seulement ?",
+   "context": "Il reste 38 capacités à finir pour la V3 (31 en cours, 5 annoncées, 2 à cadrer), en plus des 4 de l’alpha 7 ; 73 sont livrées. Les capacités « pas prévues » (12) sont après, la retirée n’a pas de jalon. C’est le moment de sortir de la V3 celles qui peuvent attendre.",
+   "options": [
+    "Oui : Vol et Base, France ; les autres pays après la V3",
+    "Vol et Base, mais certaines capacités après (dis lesquelles)",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "j’ai modifié certaines priorités en chaudes. pour l’alpha 7. Vol et Base.",
+   "at": "2026-12-21T13:02:25Z"
+  },
+  {
+   "id": "Q-0399",
+   "fiche": "",
+   "app": "",
+   "question": "Missions dans la V3 : seulement « lire, préparer, suivre » ; X-Plane (tracer, objets, tiroirs, feu) et MSFS après ?",
+   "context": "Proposition de l’ergonome : missions.1 à missions.9 dans la V3, missions.10 à missions.14 après.",
+   "options": [
+    "Oui",
+    "Non : X-Plane entre aussi dans la V3",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-21T13:02:40Z"
+  },
+  {
+   "id": "Q-0400",
+   "fiche": "",
+   "app": "",
+   "question": "Analyses et Équipe : après la V3 ?",
+   "context": "Tu as retardé Équipe le 11/12 (une application neuve, sur le même cadre). Analyses (débriefing, activité, atterrissages) n’est pas dans la phrase de l’alpha ni dans le cœur Vol/Base.",
+   "options": [
+    "Oui, les deux après",
+    "Analyses dans la V3, Équipe après",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-21T13:02:49Z"
+  },
+  {
+   "id": "Q-0401",
+   "fiche": "",
+   "app": "",
+   "question": "Le Cadre (réglages, synchronisation, aide, supports) entre dans la V3, sauf la direction « calculs natifs » (supports.4) ?",
+   "context": "Le cadre porte toutes les pages : sans lui, rien ne s’ouvre. supports.4 (Rust, WebAssembly) reste une direction : la V3 sort en Python, ta règle du 18/12.",
+   "options": [
+    "Oui",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-21T13:03:13Z"
+  },
+  {
+   "id": "Q-0402",
+   "fiche": "",
+   "app": "",
+   "question": "« Fini » : ces deux définitions, écrites une fois dans le plan, valent pour toutes les capacités et pour chaque jalon ?",
+   "context": "Une capacité est finie quand elle est vue sur origin/v3, qu’un écran l’appelle, que son cas est vert, en quatre langues, sa capture lue, et ton œil sur ton poste quand c’est une carte réelle. Un jalon est fini quand toutes ses capacités le sont, jalon figé, recette faite fiche par fiche, noreg complète verte, VERSION.md avec ses manques connus, manuels à jour ; puis son tag. Ce sont les règles déjà en vigueur, rassemblées.",
+   "options": [
+    "Oui",
+    "Oui, avec un ajout ou un retrait (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-21T13:03:26Z"
+  },
+  {
+   "id": "Q-0405",
+   "fiche": "",
+   "app": "",
+   "question": "Les sources publiées dans le dépôt privé de la compagnie : lesquelles, et pour qui ?",
+   "context": "Inventaire d’AeroDB, d’après les fichiers du dépôt (aucun site lu) : sur 37 sources publiées, 13 sont redistribuables (11 ouvertes, 2 non commerciales) et 24 ne le sont pas (20 « usage personnel », 2 « sur accord », 2 « inconnue » ; dans les 20, 5 sans aucune condition lue et naviair en fait « sur accord »). Toutes les routes hors France, Allemagne et États-Unis sont dans les 24. Aujourd’hui le pilote de la compagnie n’ouvre aucun compte : les comptes pèsent sur le poste de construction. Ce n’est pas un avis de juriste. L’ergonome retire sa borne « pas de service à nous qui redistribue » pour le dépôt privé de la compagnie ; elle reste pour ce qui en sort. Trois faits concrets, relevés par AeroDB et Sécurisation : (1) Naviair est maintenant écrit « sur accord écrit de la CAA danoise », mais sa ligne reste publiée (publish: true) dans le dépôt privé commun ; (2) la ligne DFS des procédures n’est pas publiée (publish: false), alors que la décision du 19/11 dit « dans le dépôt des données » ; (3) la construction ne distingue pas encore les données des exploitants d’aéroports (CC BY-NC) de celles de la DFS (CC BY). Rien ne bouge avant ta réponse. Quatrième fait : le classeur RAD d’EUROCONTROL est marqué à la fois « jamais dans la base publiée ni dans un export » (localOnly: true) et publié (publish: true) dans le catalogue ; sa licence de réutilisation n’est pas établie dans le dépôt.",
+   "options": [
+    "(A) Rien ne change : le dépôt privé publie les 37 sources, le pilote de la compagnie n’ouvre aucun compte",
+    "(B) Borne stricte : seules les 13 redistribuables sont publiées ; les routes hors France, Allemagne et États-Unis se construisent chez chaque pilote, avec ses comptes",
+    "(C) Ta règle du 14/12 tient pour la compagnie (groupe fermé, dépôt privé) ; ce qui sort du groupe (démo, paquet public, pilote sans jeton du dépôt) ne contient que les 13 redistribuables et nos données ; les 7 lignes sans condition lue sont relues sur les sites (ton mot) ; les 3 « sur accord » attendent ta demande aux éditeurs"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 2,
+   "choice": 0,
+   "text": "Actuellement, le pilote de la compagnie difuse, c’est SA responsabilité. Il va falloir faire une passe sur les licences, effectivement pour une seconde phase, après l’α-7  On peut imaginer une coche « déposer les données aéronautiques dans le dépôt privé » avec un mot sur les licences, et un mot « réservé à un usage privé, redistribution interdite par les éditeurs » ; une compagnie pourrait avoir envie d’avoir un git pour tout le monde, sans les données « interdites ». Par exemple, une compagnie à 50 personnes. Si c’est une compagnie de 10, la question ne se pose pas, ça reste dans un cercle très fermé. Ce sont des exemples. Donc, il y a un besoin fonctionnel réel de séparation de l’envoi des données aéro, et des données compagnie, donc une coche.",
+   "at": "2026-12-21T13:18:38Z"
+  },
+  {
+   "id": "Q-0406",
+   "fiche": "",
+   "app": "",
+   "question": "Les « dix comptes à ouvrir » : qui les a comptés ?",
+   "context": "Un pilote de la compagnie n’ouvre aujourd’hui aucun compte (il lit le dépôt privé). Celui qui construit tout lui-même en rencontre : SIA (gratuit, à la main), NATS, EAD Basic (un compte pour neuf pays), plus GitHub, IVAO, VATSIM, SimBrief, avwx selon l’usage ; au plus 9, dont 2 simples numéros sans clé. AeroDB ne retrouve pas « dix » dans le dépôt.",
+   "options": [
+    "Un pilote de la compagnie",
+    "Quelqu’un qui construit tout lui-même, hors du dépôt de la compagnie",
+    "Autre (à dire)"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "choice": 2,
+   "text": "un dé, et mon nez. le chiffre ne repose sur rien.",
+   "at": "2026-12-21T13:19:01Z"
+  },
+  {
+   "id": "Q-0407",
+   "fiche": "",
+   "app": "",
+   "question": "AeroDB estime-t-il un lecteur de l’ENR 3 de l’eAIP du SIA, pour que la France ait ses routes sans compte ?",
+   "context": "Fait lu par AeroDB dans le code : « Construire ce pays » pour la France sans le paquet du SIA donne les espaces, terrains, balises et points VFR, mais AUCUN point ni AUCUNE route aérienne ; « Calculer A → B » est alors refusé. Les routes de France existent dans l’ENR 3 de l’eAIP public du SIA (sans compte), que ce chemin ne lit pas ; aucun lecteur d’ENR 3 n’est dans le dépôt. Un lecteur neuf demande ton mot. L’ergonome recommande l’estimation : c’est le levier le plus direct de « le minimum de comptes ». La prise automatique du classeur RAD d’EUROCONTROL serait un hôte neuf, autre question.",
+   "options": [
+    "Oui, une estimation seulement (rien de codé)",
+    "Non, la France garde le paquet du SIA pour ses routes"
+   ],
+   "since": "2026-12-18",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "et on code, bien sûr. imho, c’est la même chose, puisqu’on passe par l’EAD, l’eAIP. rien qu’à regarder les URL des VAC, on voit bien que c’est le même chemin que l’archive DVD sur le poste.",
+   "at": "2026-12-21T13:20:08Z"
+  },
+  {
+   "id": "Q-0408",
+   "fiche": "",
+   "app": "",
+   "question": "Le paquet Windows tout en un sort-il dans l’alpha 7, ou plus tard dans la V3 ?",
+   "context": "Le paquet donne aux pilotes sans Python en état de marche une archive avec Python et ses bibliothèques, et un seul lancer.cmd. BUGS l’écrit en cinq lots, relus un par un par Sécurisation ; les lots 1 à 3 sont écrits, aucun n’est branché, aucun ne touche le réseau. Il n’existe encore aucun paquet : il faut d’abord ton geste « Refaire le verrou » (question suivante). L’ergonome recommande « plus tard » : l’alpha 7 a déjà son périmètre.",
+   "options": [
+    "Plus tard dans la V3 : l’alpha 7 sort sans lui",
+    "Dans l’alpha 7"
+   ],
+   "since": "2026-12-19",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "dans la β1",
+   "at": "2026-12-21T12:54:19Z"
+  },
+  {
+   "id": "Q-0409",
+   "fiche": "",
+   "app": "",
+   "question": "Veux-tu faire toi-même, sur ton poste, le geste « Refaire le verrou » du paquet Windows (télécharger Python et ses bibliothèques depuis python.org et PyPI), et quand ?",
+   "context": "Sans ce geste, aucun paquet n’existe : il fixe les versions de Python et des bibliothèques, avec leurs empreintes. Il demande le réseau et TON oui ; aucune session ne le lance, même pour voir. Il montre d’abord le plan (chaque fichier, son adresse, sa version, sa taille annoncée) sans rien télécharger ; tu dis oui sur cette liste ; puis il télécharge, vérifie chaque empreinte contre celle de PyPI, refuse une version retirée ou trop récente et un python.exe sans signature, en disant la cause et quoi faire. Le résultat est un texte que tu lis, et que Sécurisation relit, avant tout commit.",
+   "options": [
+    "Oui, quand le lot 3b sera écrit et relu ; on me prévient",
+    "Oui, mais seulement juste avant la release du paquet",
+    "Non, pas de paquet tout en un pour l’instant"
+   ],
+   "since": "2026-12-19",
+   "state": "answered",
+   "recommended": 0,
+   "choice": 0,
+   "text": "",
+   "at": "2026-12-21T12:54:33Z"
   }
  ],
  "readers": [
@@ -7905,35 +8374,52 @@
    "file": "tools/report-vfr/vac_trace_geometry.py",
    "question": "Sans urgence : dans la boucle des flèches, la recherche des caps (for h in clean) ne compte ses comparaisons qu’après le test du QFU. Un PDF fabriqué peut faire environ 67 millions de tests non comptés (256 étiquettes de piste × 4 096 étiquettes × 64 flèches), de l’ordre d’une minute.",
    "closes": "Un commit fix où la liste des caps est calculée une fois avant la boucle des flèches, ou où checked() est appelé avant le test.",
-   "state": "taken",
+   "state": "redelivered",
    "blocks": "Rien : OUI de Sécurisation sur tools/ de 6f5f1f02b (13/12). Pour une carte officielle lue sur demande, ce n’est pas un risque.",
-   "choice": 0,
+   "choice": 1,
    "text": "",
-   "at": "2026-12-14T08:54:47Z"
+   "at": "2026-12-21T13:40:41Z"
   },
   {
    "id": "Q-0388",
    "file": "tools/report-vfr/vac_server.py, tools/report-vfr/vac_parser.py, tools/proc_ocr.py",
    "question": "Sans urgence : vac_server.py (_render_preview), vac_parser.py (render_previews) et proc_ocr.py (render_page, page_count) importent pypdfium2 sans le contrôle de la borne de sécurité (5.15.2 au moins) : lancés à la main, hors lanceur, ils ouvriraient un PDF avec une version exposée sans le dire.",
    "closes": "Un commit fix qui branche ces trois fichiers sur pdf_guard.check_library(…, plain=True) avant leur premier import de pypdfium2, ou qui le dit dans leur en-tête.",
-   "state": "todo",
-   "blocks": "Rien pour le lanceur : ses enfants contrôlent déjà la borne (lot de Sécurisation du 14/12)."
+   "state": "redelivered",
+   "blocks": "Rien pour le lanceur : ses enfants contrôlent déjà la borne (lot de Sécurisation du 14/12).",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-21T13:40:46Z"
   },
   {
    "id": "Q-0389",
    "file": "tools/report-vfr/vac_trace_geometry.py, tools/report-vfr/vac_circuit_indications.py, tools/report-vfr/vac_auto.py",
    "question": "Tour de piste, ton état du 14/12 comparé à tes verdicts attendus du 09/12. Désaccord : LFLE 14 lu main droite, attendu « les deux mains, main gauche de préférence en 14 ». Deux mains rendues en une : LFMI 15 lu main droite seule, attendu « les deux mains, main droite de préférence ». Pistes manquantes : LFRN 10, 14, 32R, 14L ; LFPN 07R ; LFLC 26, 26R, 01, 08, 08L ; LFMI 33 ; LFMD 17, 04, 22. Non lus : LFRS (21 MD, 03 MG attendus), LFMX. Pas dans ton tableau : LFSB, LFMN, LFPB.",
    "closes": "Un commit fix où LFLE 14 ne rend plus une main contraire au verdict attendu (la bonne, ou « doute »), et LFMI 15 rend les deux mains avec sa préférence ; les pistes manquantes au fil de tes relivraisons.",
-   "state": "todo",
-   "blocks": "L’affichage du sens lu sur la Carte (SOG-0855) : tant qu’une main lue contredit le validé, l’ergonome décide de ce que l’écran en fait. Rien ne bloque le départ des lecteurs à midi (aucun écran ne les lit encore)."
+   "state": "redelivered",
+   "blocks": "L’affichage du sens lu sur la Carte (SOG-0855) : tant qu’une main lue contredit le validé, l’ergonome décide de ce que l’écran en fait. Rien ne bloque le départ des lecteurs à midi (aucun écran ne les lit encore).",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-21T13:40:45Z"
   },
   {
    "id": "Q-0410",
    "file": "tools/report-vfr/vac_track_metadata.py",
    "question": "Dette technique, correction non décidée. Sur une VACH, un tracé où rien n’est lu (ni légende, ni pictogramme, ni encre verte) est classé « hélicoptère » parce que l’en-tête de la page dit HELIPORT, HELISTATION ou HELICOPTER (règle 4 de la fonction des types, preuve published-vach-heading). C’est juste sur une hélistation, faux sur la VACH d’un aérodrome à piste : le rappel du tour de piste avion y sort vert, et la page ne peut pas le distinguer d’un vrai tracé hélicoptère, car le fichier gardé ne dit pas d’où vient la voilure (aircraftScope vaut « explicit » pour le titre comme pour le pictogramme).",
    "closes": "Spécification de correction, au choix de l’auteur. (A) Le lecteur dit la SOURCE de la voilure de chaque tracé, par un champ fermé aircraftBasis ∈ trace | heading | none : « trace » si une légende, un pictogramme ou l’encre du tracé l’établit, « heading » si seul l’en-tête de la VACH l’a donnée, « none » si rien ; aircraftTypes et aircraftScope restent tels quels. Le champ entre dans META_TYPES du fichier gardé et dans la lecture de la page, dans le même commit que le lecteur. Ou (B) la règle 4 ne pose plus « helicopter » par l’en-tête quand la carte n’est pas celle d’une hélistation seule : le",
+   "state": "redelivered",
+   "blocks": "Rien aujourd’hui : la Carte retire le rappel par coïncidence avec le tracé de la VAC (mesure provisoire d’AeroDB, 19/12). Sans la correction, un tracé de VACH sans jumeau sur la VAC et sans voilure lue sur lui reste dessiné vert, et la Carte ne peut pas écrire le cas « voilure non établie ».",
+   "choice": 1,
+   "text": "",
+   "at": "2026-12-21T13:40:48Z"
+  },
+  {
+   "id": "Q-0411",
+   "file": "tools/report-vfr/vac_auto.py",
+   "question": "Dette technique, correction non décidée. Forme publiée : une page de VACH (atterrissage à vue) dont le bas porte un encart de plan du terrain, séparé du reste par un trait, avec sa propre échelle graphique. Le lecteur n’y note pas de second dessin (second_drawing), alors qu’il le note sur la VAC du même terrain.",
+   "closes": "Effet visible : les tracés de cet encart sont posés à l’échelle de la page, donc dessinés au mauvais endroit sur la Carte. Spécification de correction, au choix de l’auteur : le lecteur note le second dessin d’une page de VACH comme il le fait pour une VAC (le rectangle de l’encart, sa flèche du nord ou son échelle graphique). Un essai sur une VACH inventée avec un encart de plan en bas de page : le second dessin est noté.",
    "state": "todo",
-   "blocks": "Rien aujourd’hui : la Carte retire le rappel par coïncidence avec le tracé de la VAC (mesure provisoire d’AeroDB, 19/12). Sans la correction, un tracé de VACH sans jumeau sur la VAC et sans voilure lue sur lui reste dessiné vert, et la Carte ne peut pas écrire le cas « voilure non établie »."
+   "blocks": "Rien d’autre que ces tracés : aucune règle de retrait ne compense côté Carte (déduire le cadre d’une carte à partir d’une autre serait un second lecteur caché, décision de l’ergonome du 20/12). Ton lecteur est dans TOOL_FILES : toutes les cartes seraient relues."
   }
  ],
  "paths": {
@@ -8681,7 +9167,7 @@
      },
      {
       "gesture": "Garde les deux terrains et vide la route (aucune route calculée) ; regarde au-dessus de « Copier pour Eurocontrol ». Puis colle une route avec un saut de plus de 1 000 NM entre deux points.",
-      "expect": "(1) Avec la base construite, « Pas de route calculée : le vol est compté en ligne droite de … à … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler. (2) Le saut est dit une seule fois, sous la route ; rien au-dessus du bouton ; la notification de la copie le redit.",
+      "expect": "(1) « Aucune route calculée entre … » et la longueur du direct sont visibles sans ouvrir de pli ; à 390 le bouton reste visible sans défiler. (2) Le saut est dit une seule fois, sous la route ; rien au-dessus du bouton ; la notification de la copie le redit.",
       "fiches": [
        "SOG-0734",
        "SOG-0735"
