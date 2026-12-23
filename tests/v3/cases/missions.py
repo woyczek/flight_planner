@@ -5798,7 +5798,8 @@ def n321(c):
     year, num, _ = now.isocalendar()
     week = f'{year}-W{num:02d}'
     P = 'missions/affectations.json'
-    # invented pilots: GHI already flies X-901A today (not free), JKL on leave, ABC free 18–22Z, STU free 06–10Z
+    # invented pilots: GHI free 09–11Z but X-901A at 09:00Z takes his whole range (not free by both rules of « free »: the busy day of
+    # L3, the intervals of Affectation's L4), JKL on leave, ABC free 18–22Z, STU free 06–10Z
     idx = {'updatedAt': f'{today}T05:00:00.000Z', 'assignments': [
         {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'GHI', 'callsign': 'TEST21', 'takeoff': f'{today}T09:00:00.000Z',
          'status': 'affectée', 'role': 'mission'}]}
@@ -5809,7 +5810,7 @@ def n321(c):
                                                       'ranges': [{'start': f'{today}T{a}', 'end': f'{today}T{b}', 'cat': cat}]}, 'document']
 
     docs = [['device/level.json', {'level': 2}, 'cache'], slot('ABC', '18:00', '22:00'), slot('STU', '06:00', '10:00'),
-            slot('GHI', '17:00', '23:00'), slot('JKL', '00:00', '23:30', 'conges'),
+            slot('GHI', '09:00', '11:00'), slot('JKL', '00:00', '23:30', 'conges'),
             ['pilot/ABC/missions/X-001A.json', {'schema': 1, 'mission': 'X-001A'}, 'document']]
     row = lambda k: tx(AV, k, c.lang)
     fmt = lambda k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), row(k)))
@@ -5840,7 +5841,7 @@ def n321(c):
          [c.count(f'{_AS_BOX} [data-as-cancel]'), c.box(f'{_AS_BOX} [data-as-back]')],
          'no « Annuler » at the foot of the form: « ← Fiche », shown at every width, is the way out; « Annuler » only undoes (the note)')
     c.ok(group(False) == ['ABC'] and group(True) == ['STU'], [group(False), group(True)],
-         'ABC covers 19:00Z, STU is free earlier; GHI (already on X-901A today) and JKL (on leave) are not listed')
+         'ABC covers 19:00Z, STU is free earlier; GHI (his range taken by X-901A) and JKL (on leave) are not listed')
     c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as-free-list]').nextElementSibling?.matches('.ms-asfields')")
          and c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-free]')].every(b => b.tagName === 'BUTTON' && b.getBoundingClientRect().height >= 44)"),
          c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-free]')].map(b => b.getBoundingClientRect().height)"),

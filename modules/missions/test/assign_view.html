@@ -580,7 +580,8 @@
   DV.stop();
 
   // ---- 6. SOG-0826 L3 : les pilotes libres au-dessus du champ Pilote (la règle de free.js), puis « Retirer » défait par « Annuler »
-  // lundi 21 décembre 2026 (semaine 2026-W52) : ABC libre 18–22Z, STU libre 08–12Z, GHI libre mais déjà sur X-901A ce jour-là, JKL en
+  // lundi 21 décembre 2026 (semaine 2026-W52) : ABC libre 18–22Z, STU libre 08–12Z, GHI libre 09–11Z mais sa plage entière prise par X-901A à 09:00Z
+  // (absent selon les deux règles de « libre » : la journée occupée de L3, les intervalles de L4 d'Affectation), JKL en
   // congés, VWX déclaré pour la semaine d'avant seulement
   const DW = (tri, ranges, week = '2026-W52') => ({
       schema: 3,
@@ -613,7 +614,7 @@
           ['2026-12-21T08:00', '2026-12-21T12:00', 'tout']
         ]),
         'disponibilites/GHI/2026-W52.json': DW('GHI', [
-          ['2026-12-21T17:00', '2026-12-21T23:00', 'tout']
+          ['2026-12-21T09:00', '2026-12-21T11:00', 'tout']
         ]),
         'disponibilites/JKL/2026-W52.json': DW('JKL', [
           ['2026-12-21T00:00', '2026-12-22T00:00', 'conges']
