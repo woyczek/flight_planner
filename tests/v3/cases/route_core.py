@@ -28,6 +28,7 @@ Rules covered
     the launcher in a bounded child whose answer is checked again, the file read staying intact.
 """
 import os
+import re
 import sys
 
 from lib import ROOT, case
@@ -2198,3 +2199,96 @@ def k2654(c):
     raw = [p.read_bytes() for p in rust_core.SOURCES]
     copy, refused = rust_core.trial(real, hashlib.sha256(data).hexdigest())      # the bounded child compares the module's SOURCES with rust_core.fingerprint()
     c.eq((refused, b'\r\n' in b''.join(raw) or 'lf checkout'), (None, True), 'the module built on this CRLF checkout: its SOURCES is the fingerprint of the text (the child accepts it)', what='module')
+
+
+@case('K2655', 'Route engine, the line of the launcher\'s console at startup (launch.engine_line, 23 Dec 2026): ONE line, said once in its own thread, read '
+      'from rust_core.status() only — the Rust core in service, Python for lack of a module (with the steps: tools\\route_core\\compiler_coeur.cmd, '
+      'no path of a workstation), Python chosen, a shipped module not recognised, a module older than the suite, a module dropped, and a status that '
+      'raises (« état non lu »: the startup never depends on it); no import that compiles or builds, no request', 'K', static=True, tags=('route-core',),
+      rule='BUGS\'s accord (23 Dec 2026, launch.py): one console line through say(), read only rust_core.status(), try/except Exception, French, the command '
+           'written as is, once per startup, the ceiling of I65 kept; the ergonomist\'s final words (23 Dec 2026)')
+def k2655(c):
+    import ast
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import launch as L
+    from route_engine import rust_core
+    W = rust_core.LINES
+
+    def state(**k):
+        return dict(dict(engine='python', ready=False, cause=None, when=None, built=True, module='x', source=None, provenance=None), **k)
+
+    def boom():
+        raise RuntimeError('status en panne')
+    seen = {
+        'rust': L.engine_line(lambda: state(ready=True, source='local', provenance='poste')),
+        'rust after a computation': L.engine_line(lambda: state(engine='rust', ready=True, source='local')),
+        'absent': L.engine_line(lambda: state(cause='absent', built=False)),
+        'chosen': L.engine_line(lambda: state(cause='chosen')),
+        'shipped hash': L.engine_line(lambda: state(cause='hash', source='package')),
+        'shipped refused first load': L.engine_line(lambda: state(cause='error', source='package')),
+        'local sources': L.engine_line(lambda: state(cause='sources', source='local', provenance='poste')),
+        'local error': L.engine_line(lambda: state(cause='error', source='local', provenance='poste')),
+        'timeout': L.engine_line(lambda: state(cause='timeout', source='local', provenance='poste')),
+        'raises': L.engine_line(boom),
+        'not a dict': L.engine_line(lambda: None),
+    }
+    saved = rust_core.console_line
+    rust_core.console_line = lambda read=None: boom()
+    try:
+        seen['the line itself raises'] = L.engine_line()
+    finally:
+        rust_core.console_line = saved
+    c.eq(seen, {'rust': W['rust'], 'rust after a computation': W['rust'], 'absent': W['absent'], 'chosen': W['chosen'], 'shipped hash': W['shipped'],
+                'shipped refused first load': W['shipped'], 'local sources': W['sources'], 'local error': W['error'], 'timeout': W['error'],
+                'raises': W['unread'], 'not a dict': W['unread'], 'the line itself raises': W['unread']}, 'each state its sentence; an error says only « état non lu »', what='lines')
+    c.eq(W['absent'].count('tools\\route_core\\compiler_coeur.cmd'), 1, 'the steps name the command as is', what='command')
+    c.eq([k for k, v in W.items() if re.search(r'[A-Za-z]:[\\/]|Users|SynologyDrive', v) or not v.startswith('Moteur de route : ')], [], 'every sentence begins with « Moteur de route : », no path of a workstation', what='words')
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
+    calls = [n for n in ast.walk(main) if isinstance(n, ast.Call) and getattr(n.func, 'id', None) == 'engine_line']
+    threads = [n for n in ast.walk(main) if isinstance(n, ast.Call) and any(isinstance(k.value, ast.Constant) and k.value.value == 'route-engine-line' for k in n.keywords)]
+    line_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'engine_line')
+    reads = sorted({ast.unparse(n) for n in ast.walk(line_fn) if isinstance(n, ast.Attribute) and ast.unparse(n.value) == 'rust_core'})
+    c.eq((len(calls), len(threads)), (1, 1), 'said once per startup, in its own thread (the first load never delays the startup)', what='once')
+    c.eq(reads, ['rust_core.LINES', 'rust_core.console_line', 'rust_core.status'], 'the line reads rust_core.status() through console_line, and its words', what='reads')
+    c.eq([w for w in ('compile_core', 'compiler_coeur', 'cargo') if w in src], [], 'the launcher starts no build', what='no build')
+
+
+def _diag_fr(text, key, block=None):
+    """The French sentence of the key `key` of frame/settings/diagnostic.js (in the object `block` when given), or None."""
+    if block:
+        m = re.search(block + r':\s*\{(.*?)\n    \}', text, re.S)
+        text = m.group(1) if m else ''
+    m = re.search(r'\b' + key + r":\s*\['((?:[^'\\]|\\.)*)'", text)
+    return m.group(1) if m else None
+
+
+@case('K2656', 'Route engine, one source for the words: each line of the launcher\'s console (rust_core.LINES) is « Moteur de route : » followed by the French '
+      'sentence of the Diagnostic for the same cause (frame/settings/diagnostic.js: engRust, engNone, engChosen), then the remedy the ergonomist added; '
+      'where the Diagnostic does not have the new sentence yet (a shipped module « hash », a module older than the suite, a module dropped) only the '
+      'shared beginning (« Python ») is compared; the place it names, « Réglages › À propos, Diagnostic », is made of the words of the screens',
+      'K', static=True, tags=('route-core',),
+      rule='The coordinator (23 Dec 2026): the console line must not be a hand copy of the Diagnostic\'s sentences; Python cannot import the JS, so a static '
+           'case reads diagnostic.js and is red when the two diverge')
+def k2656(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import rust_core
+    W, head = rust_core.LINES, 'Moteur de route : '
+    diag = (ROOT / 'frame' / 'settings' / 'diagnostic.js').read_text(encoding='utf-8')
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    same = {'rust': _diag_fr(diag, 'engRust'), 'chosen': _diag_fr(diag, 'engChosen')}
+    c.ok(all(same.values()) and _diag_fr(diag, 'engNone') and _diag_fr(diag, 'engPython'), same, 'the sentences of the Diagnostic are found', what='read')
+    c.eq({k: W[k] for k in same}, {k: head + v for k, v in same.items()}, 'the Rust core and Python chosen: the Diagnostic\'s sentence itself', what='same')
+    c.ok(W['absent'].startswith(head + _diag_fr(diag, 'engNone') + ' '), W['absent'], '« Moteur de route : » + engNone, then the remedy', what='absent')
+    # waiting for Réglages (the new 'hash' code and the ergonomist's sentences of 23 Dec): only the beginning shared with engPython is compared
+    waiting = {'shipped': 'hash', 'sources': 'sources', 'error': 'error'}
+    shared = head + _diag_fr(diag, 'engPython').rstrip('.')
+    c.eq([k for k in waiting if not W[k].startswith(shared + ' (')], [], 'the sentences the Diagnostic does not have yet begin as its Python sentence', what='waiting')
+    words = {'Réglages': "device: ['Réglages'" in app, 'À propos': "about: ['À propos'" in diag, 'Diagnostic': "diag: ['Diagnostic'" in diag}
+    c.eq([k for k, v in words.items() if not v], [], 'the place named is made of the words of the screens (frame/app.js device, diagnostic.js about and diag)', what='place')
+    c.eq([k for k in ('error', 'unread') if 'Réglages › À propos, Diagnostic' not in W[k]], [], 'the place is written the same way in each sentence', what='place words')

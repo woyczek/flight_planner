@@ -39,6 +39,7 @@ import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12
 from launch_lnm import lnm_db_folder, lnm_db_kinds, lnmperf_entry, lnmperf_suggestions  # Little Navmap sur ce poste : ses dossiers, ses genres de bases, une fiche .lnmperf (tools/launch_lnm.py, sorti pour I65)
 import data_carry  # reprendre les données d'une ancienne installation (copie depuis le disque, SOG-0978) : le geste, ses plafonds, ses secrets à part
 import data_root  # où est le dossier des données : UNE fonction (B7), --data est la seule surcharge
+from route_engine import rust_core  # le moteur de route : sa ligne de console au démarrage (engine_line), lue de status() seule
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
 import device_forget  # « cet appareil s'oublie » : la route forget-me (sortie du lanceur pour son plafond)
 import suite_stop  # « Arrêter la suite » : ce qui tourne (GET) et l'arrêt confirmé (POST), du poste seulement, sans terminal
@@ -127,6 +128,15 @@ except Exception:
 def say(msg=''):
     """Message à la console du lanceur, écrit aussitôt (sortie non tamponnée)."""
     console_log.emit(msg)      # SOG-0265 : l'heure sur chaque ligne, les lignes identiques qui se suivent comptées (tools/console_log.py)
+
+
+def engine_line(read=None):
+    """La ligne du moteur de route, dite une fois par démarrage (main) : l'état de rust_core.status() seul (`read` le remplace dans un cas), dans les
+    mots de rust_core.LINES ; ni compilation, ni requête. Le démarrage n'en dépend jamais : une erreur ne dit que l'état non lu."""
+    try:
+        return rust_core.console_line(read or rust_core.status)
+    except Exception:
+        return rust_core.LINES['unread']
 
 
 def config_text():
@@ -4592,6 +4602,8 @@ def main():
     say('3. Navigateur')
     say(f'  {url}')
     say('  Testé avec Chrome et Edge.')
+    # le moteur de route : une ligne ; le premier chargement du module (une copie vérifiée, un sous-processus) se fait dans ce fil, le démarrage n'attend pas
+    threading.Thread(target=lambda: say(engine_line()), daemon=True, name='route-engine-line').start()
     # les empreintes des fichiers de data/ sont dressées au démarrage, pas à l'ouverture de la première page (SOG-0164), à partir de la mémoire
     # gardée dans data/local/frame_tree.json (SOG-0400) : seuls les fichiers changés depuis sont relus ; la mémoire est réécrite à l'arrêt
     try:
