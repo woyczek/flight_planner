@@ -96,27 +96,30 @@ export function importOutcome(final, shown) {
     message: short(r?.message, 160)
   };
 }
-/** Ce que la mémoire du poste (cache/data/route.json) et la publication d'AeroDB (publication().route, quand le lecteur la donne) disent des cycles présents : { rad: [dates], fra: [dates], at }. Les deux sources s'ajoutent ; une forme inattendue ne dit rien. */
-export function knownCycles(mem, pubRoute) {
-  const pick = (a, b, k) => [...new Set([...days(a?.[k]), ...days(b?.[k])])].sort(),
-    at = [mem?.at, pubRoute?.at].map(v => typeof v === 'string' ? Date.parse(v) : NaN).filter(Number.isFinite);
+/** Le travail du lanceur qui dit ce que ce poste tient : `route/rad-state` (lecture seule, aucun réseau, rien d'écrit ; tools/regen/rad.py). L'état de la ligne se lit de SA réponse seule : les noms des fichiers de data/local/rad/. */
+export const STATE_JOB = Object.freeze({
+  set: 'route',
+  verb: 'rad-state',
+  key: 'route/rad-state'
+});
+const MAX_CYCLES = 60;
+/** Ce que dit la fin de `route/rad-state` (la vue finale `{ state, result }`, lue comme une entrée non fiable) : { read: true, rad: [dates], fra: [dates] }, du plus ancien au plus récent ; null quand le travail n'a pas rendu une réponse lisible (pas de vue, travail refusé ou en échec) : une lecture qui a échoué n'est jamais « aucun RAD ». */
+export function heldOf(final) {
+  const r = final?.state === 'done' && final.result !== null && typeof final.result === 'object' ? final.result : null;
+  if (!r || r.ok !== true) return null;
   return {
-    rad: pick(mem, pubRoute, 'rad'),
-    fra: pick(mem, pubRoute, 'fra'),
-    at: at.length ? new Date(Math.max(...at)).toISOString() : null
+    read: true,
+    rad: days(r.held).slice(-MAX_CYCLES),
+    fra: days(r.fra).slice(-MAX_CYCLES)
   };
 }
-/** La mémoire après un import : les cycles d'avant plus ceux de la fin, la date et le commit de cet import. */
-export function memoryAfter(known, out, at) {
-  return {
-    rad: [...new Set([...known.rad, ...out.rad])].sort(),
-    fra: [...new Set([...known.fra, ...out.fra])].sort(),
-    at,
-    commit: out.commit
-  };
-}
-/** L'état de la ligne comme celui des autres jeux (pickState, STATE_ORDER) : `absent` sans cycle RAD ; `stale-cycle` (ambre, puis rouge) quand le dernier cycle RAD précède celui en vigueur ; `ok` sinon. `{ state, level, cycleDate }`. */
+/** L'état de la ligne comme celui des autres jeux (pickState, STATE_ORDER) : `absent` sans cycle RAD ; `stale-cycle` (ambre, puis rouge) quand le dernier cycle RAD précède celui en vigueur (le classeur est marqué, jamais purgé) ; `ok` sinon ; sans lecture (`known` null : pas de lanceur, ou la lecture n'a pas abouti) aucun verdict, `state` null. `{ state, level, cycleDate }`. */
 export function routeState(known, airac, now) {
+  if (!known) return {
+    state: null,
+    level: null,
+    cycleDate: null
+  };
   const last = known.rad.length ? known.rad[known.rad.length - 1] : null,
     date = last && airac ? cycleDateOf(airac, last) : null,
     stale = date && airac ? staleLevel(airac, date, now) : null,

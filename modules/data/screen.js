@@ -33,7 +33,6 @@ import {
   li,
   PERSONAL,
   PERSONAL_ROUTE,
-  ROUTE_MEM,
   S,
   tt,
   STATUS_LAST,
@@ -69,6 +68,7 @@ import {
   syncPackSwitches
 } from './packs.js';
 import {
+  readRouteState,
   routeRowHtml,
   showRoute,
   wantRoute
@@ -357,21 +357,16 @@ export async function load(fresh = false) {
     forgetReads(); // les fichiers ont bougé : la liste du cycle et les procédures se relisent
   }
   const me = S,
-    [cat, pub, zones, byState, stored, kept, routeMem, packsRaw, lastStatus] = await Promise.all([ask('sources'), ask('publication'), ask(
+    [cat, pub, zones, byState, stored, kept, packsRaw, lastStatus] = await Promise.all([ask('sources'), ask('publication'), ask(
         'zones'), ask(
         'coverageByState'),
-      S.ctx.data.get(COVERAGE).catch(() => null), S.personalRead ? null : S.ctx.data.get(PERSONAL).catch(() => null), S
-      .route.read ? null : S.ctx.data.get(ROUTE_MEM).catch(() => null), ask('packs'), S.statusLastRead ? null : S.ctx.data.get(
+      S.ctx.data.get(COVERAGE).catch(() => null), S.personalRead ? null : S.ctx.data.get(PERSONAL).catch(() => null), ask('packs'), S
+      .statusLastRead ? null : S.ctx.data.get(
         STATUS_LAST).catch(() => null)
     ]);
   const absent = await me.ctx.aerodb?.baseAbsent?.().catch(() =>
     null); // « base absente » : la phrase et le geste d'AeroDB (stateHeadHtml)
   if (S !== me) return; // démonté, ou remplacé, pendant la lecture
-  // les cycles RAD et points FRA importés sur ce poste (SOG-0125) : lus une fois par montage, puis la fin d'un import les tient à jour
-  if (!S.route.read) {
-    S.route.read = true;
-    S.route.mem = routeMem !== null && typeof routeMem === 'object' && !Array.isArray(routeMem) ? routeMem : null;
-  }
   // les sources sous licence personnelle cochées lors d'un passage d'avant (SOG-0079 : « garder cochées les cases cochées ») : lues une fois par montage, puis la case seule les change
   if (!S.personalRead) {
     S.personalRead = true;
@@ -429,6 +424,7 @@ export async function load(fresh = false) {
   wantRoute(); // le lien « ?source=eurocontrol_rad » : le groupe des procédures et la ligne Route s'ouvrent
   wantCharts(); // le lien « ?source=charts » : le groupe des procédures s'ouvre, la ligne « Cartes du poste » est marquée
   render();
+  readRouteState(); // le RAD de ce poste : la vue route/rad-state du lanceur ; la ligne Route seule se redessine à sa réponse
   showRoute();
   showCharts();
   showZone();

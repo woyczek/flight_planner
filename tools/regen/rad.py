@@ -9,7 +9,7 @@
     reason ∈ http (et alors `status`, un entier de 100 à 599) | network | too-large | too-slow | format | archive | no-book | cycle | shape | write | child | reader (ou None).
     Un texte d'exception ou un chemin n'arrive jamais à la page : le détail va au journal du travail (nettoyé).
   · L'INTERRUPTEUR (`AUTO_TAKE`, plus bas) : éteint, TOUT `auto: true` est décliné par le mot `off`, AVANT tout (les faits du vol, l'import d'un module, le réseau, un travail, un fichier) ; le geste du pilote (sans `auto`) n'en dépend pas.
-  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait : { ok, auto (l'interrupteur : false | true), cycle (la date AAAA-MM-JJ du plus récent classeur `rad_*.json.gz`, jamais un chemin ni un nom de fichier ; None sans classeur), current (le cycle en vigueur), held: [dates des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
+  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait : { ok, auto (l'interrupteur : false | true), cycle (la date AAAA-MM-JJ du plus récent classeur `rad_*.json.gz`, jamais un chemin ni un nom de fichier ; None sans classeur), current (le cycle en vigueur), held: [dates des classeurs tenus], fra: [dates des classeurs `fra_*.json.gz` tenus, même règle], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
     `state` : running quand `route/rad-take` tient la place, sinon le code de l'emplacement du cycle en vigueur d'après la mémoire de la prise (None : rien demandé ce cycle).
 
 Le lecteur (tools/rad_archive.py, à AeroDB) n'est PAS importé au chargement de ce fichier : `reader` est un point d'injection, branché sur `read_book`, qui l'importe À LA DEMANDE (le lanceur n'importe jamais un lecteur au démarrage) ; un cas ou l'appelant le remplace par une fonction
@@ -32,6 +32,9 @@ REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-
 # L'INTERRUPTEUR de la prise AUTOMATIQUE (`auto: true`, sans geste) : une CONSTANTE DU CODE, jamais un réglage du poste (un fichier lu au poste n'est pas fiable). ÉTEINT : « la première requête réelle du RAD est le mot de l'utilisateur ».
 # L'allumer = changer CETTE ligne, au mot de l'utilisateur, et le cas K2837 (qui affirme `False`) dans le même commit. Le geste manuel (le bouton du pilote) ne dépend pas de cette ligne.
 AUTO_TAKE = False
+FRA_BOOKS = ('local', 'rad')      # le dossier des classeurs FRA du poste (data/local/rad/) : `fra_<AAAA-MM-JJ du cycle>.json.gz`, lu au NOM ; les classeurs du RAD, eux, sont jugés par `rad_archive.held_cycles` (une seule règle)
+FRA_FILE = re.compile(r'fra_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')
+MAX_BOOK_FILES = 256      # le dossier est celui d'un poste : jamais parcouru au-delà de ce nombre d'entrées
 ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
 
@@ -93,6 +96,23 @@ def zone_prefixes():
     """Les préfixes OACI des États du RAD : les valeurs de `ZONE_PREFIXES` du moteur (route_engine/rad_flight.py), lues au moment du jugement."""
     from route_engine import rad_flight
     return {p for v in rad_flight.ZONE_PREFIXES.values() for p in v}
+
+
+def fra_cycles(data):
+    """Les cycles dont un classeur FRA (`fra_<AAAA-MM-JJ>.json.gz`) est TENU, lus aux noms, même règle que `rad_archive.held_cycles` (fichier ordinaire, ni lien ni dossier, début d'un cycle AIRAC, taille non nulle ; balayage borné) : une liste triée, [] sans dossier. Le lecteur d'AeroDB ne juge que le RAD ; les points FRA n'ont pas de lecteur de ce côté, d'où ce balayage-ci."""
+    import aero_cycles
+    out = set()
+    try:
+        with os.scandir(os.path.join(data, *FRA_BOOKS)) as it:
+            for n, e in enumerate(it):
+                if n >= MAX_BOOK_FILES:
+                    break
+                m = FRA_FILE.fullmatch(e.name)
+                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink() and regen_jobs.entry_size(e) > 0:      # une taille nulle : une écriture interrompue, pas un classeur
+                    out.add(m.group(1))
+    except OSError:
+        pass
+    return sorted(out)
 
 
 def judge(a, data, today=None, auto=False):
@@ -163,7 +183,7 @@ def state(job, a, ctx):
     busy = running() if callable(running) else None
     here = {s: os.path.isfile(os.path.join(data, *rel.split('/'))) for s, rel in zip(aero_fetch.RAD_SLOTS, aero_fetch.RAD_RELS)}
     now = slots.get('current')
-    return {'ok': True, 'auto': AUTO_TAKE is True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'archive': here, 'slots': slots,
+    return {'ok': True, 'auto': AUTO_TAKE is True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'fra': fra_cycles(data), 'archive': here, 'slots': slots,
             'state': 'running' if isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) == ('route', 'rad-take') else (now or {}).get('state')}
 
 

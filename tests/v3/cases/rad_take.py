@@ -698,7 +698,7 @@ def k2626(c):
             gate.set()
             jobs.cur.thread.join(15)
             seen['after'] = _play(jobs, {}, verb='rad-state')['state']
-    base = {'ok': True, 'auto': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    base = {'ok': True, 'auto': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'fra': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
     want = {
         'empty': (base, 0),
         'after a 403': ({**base, 'cycle': cy['next'], 'held': [cy['cur'], cy['next']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
@@ -1550,3 +1550,69 @@ def k3401(c):
             B.MAX_ARCHIVE = real
     c.eq(seen, {'40 MiB': ('taken', None, 40 * MiB), '64 MiB': ('taken', None, 64 * MiB), '65 MiB': ('refused', 'too-large', 65 * MiB), 'reader bound 1000': ('refused', 'too-large', 2000)},
          'a size declared up to the bound of the reader is not refused by the take, one over it is (its size kept), and when the bound of the reader changes the take follows', what='sizes')
+
+
+_K2806_NODE = """
+import { pathToFileURL } from 'node:url';
+globalThis.window = globalThis;
+await import(pathToFileURL('frame/aerodb/airac.js').href);
+const M = await import(pathToFileURL('modules/data/model_route.js').href);
+const airac = window.AeroAirac, views = JSON.parse(process.argv[1]), out = {};
+for (const [name, view, now] of views) {
+  const known = typeof M.heldOf === 'function' ? M.heldOf(view) : 'no-heldOf';
+  out[name] = [known, typeof known === 'string' ? null : M.routeState(known, airac, Date.parse(now)).state];
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@case('K2806', 'Données (the RAD row): the screen reads the state of the RAD from the view `route/rad-state` of the launcher (names of the files of data/local/rad/, never `route/index.json`, which nothing writes any more): no file = no RAD, a book `rad_2026-11-26.json.gz` = '
+      'the RAD of that cycle, a book of 0 bytes = no book, the cycle before the one in force = stale (marked, never purged), a read that did not succeed = not read (never « no RAD »); the FRA books come in the same answer; nothing is written',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the ergonomist (23 Dec 2026, defect n° 12): the screen of Données read route/index.json (frame/aerodb/publication.js, `publication().route`) which the launcher no longer writes: the state of the RAD was empty or false; one source of truth, the view the launcher already has; rule of 28 Oct: a compiled file is never purged, it is marked stale')
+def k2806(c):
+    import re
+    import subprocess
+    mod = _module()
+    seen, views = {}, []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        jobs = _jobs(td, mod)
+        empty = _play(jobs, {}, verb='rad-state')
+        rad = Path(td) / 'local' / 'rad'
+        rad.mkdir(parents=True)
+        (rad / 'rad_2026-11-26.json.gz').write_bytes(b'invented book')
+        (rad / 'fra_2026-11-26.json.gz').write_bytes(b'invented book')
+        (rad / 'rad_2026-10-29.json.gz').write_bytes(b'')      # an interrupted write: not a book
+        (rad / 'fra_2026-10-29.json.gz').write_bytes(b'')
+        (rad / 'fra_2026-11-27.json.gz').write_bytes(b'not a start of a cycle')
+        before = sorted(p.relative_to(td).as_posix() for p in Path(td).rglob('*'))
+        held = _play(jobs, {}, verb='rad-state')
+        after = sorted(p.relative_to(td).as_posix() for p in Path(td).rglob('*'))
+        seen['files'] = (before == after, (Path(td) / 'route').exists(), (Path(td) / 'route' / 'index.json').exists())
+    pick = lambda r: (r.get('ok'), r.get('cycle'), r.get('held'), r.get('fra'))
+    seen['empty'], seen['held'] = pick(empty), pick(held)
+    final = lambda r: {'state': 'done', 'result': r}
+    views = [['none', final(empty), '2026-12-02'], ['current', final(held), '2026-12-02'], ['stale', final(held), '2026-12-30'],
+             ['refused', {'state': 'failed', 'result': None}, '2026-12-02'], ['no view', None, '2026-12-02'],
+             ['hostile', final({'ok': True, 'held': ['2026-11-26', 'x', '2026-02-30', 5, None, '2026-11-26'], 'fra': 'no'}), '2026-12-02']]
+    r = subprocess.run(['node', '--input-type=module', '-e', _K2806_NODE, json.dumps(views)], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=30)
+    c.eq(r.returncode, 0, 'the model of the row loads in node', what=r.stderr[-300:] or 'loads')
+    got = json.loads(r.stdout)
+    seen['screen'] = {k: [v[0] if isinstance(v[0], str) or v[0] is None else [v[0].get('read'), v[0].get('rad'), v[0].get('fra')], v[1]] for k, v in got.items()}
+    texts = subprocess.run(['node', '--input-type=module', '-e', "import { pathToFileURL } from 'node:url'; const { TX } = await import(pathToFileURL('modules/data/texts.js').href); console.log(JSON.stringify([TX.route.noRad, TX.route.radCycle, TX.route.notRead, TX.route.pill]))"],
+                           cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=30)
+    t = json.loads(texts.stdout) if texts.returncode == 0 else []
+    words = [t[0], t[1], t[2], *[t[3][k] for k in ('absent', 'stale-cycle', 'ok')]] if len(t) == 4 and isinstance(t[3], dict) else []
+    seen['words'] = [bool(isinstance(w, list) and len(w) == 4 and len(set(w)) == 4 and all(isinstance(s, str) and s.strip() for s in w)) for w in words] if words else 'no words'
+    seen['rad-text'] = bool(words) and all('{d}' in s for s in t[1]) and all('{d}' not in s for s in t[0])
+    src = {p.name: p.read_text(encoding='utf-8') for p in (ROOT / 'modules' / 'data').glob('*.js')}
+    seen['reads'] = sorted(n for n, s in src.items() if re.search(r'route/index\.json|ROUTE_MEM|pub\??\.route\b|knownCycles|memoryAfter', s))
+    want = {
+        'files': (True, False, False),
+        'empty': (True, None, [], []), 'held': (True, '2026-11-26', ['2026-11-26'], ['2026-11-26']),
+        'screen': {'none': [[True, [], []], 'absent'], 'current': [[True, ['2026-11-26'], ['2026-11-26']], 'ok'], 'stale': [[True, ['2026-11-26'], ['2026-11-26']], 'stale-cycle'],
+                   'refused': [None, None], 'no view': [None, None], 'hostile': [[True, ['2026-11-26'], []], 'ok']},
+        'words': [True] * 6, 'rad-text': True, 'reads': [],
+    }
+    c.eq(seen, want, 'rad-state says the books held by their names (RAD and FRA, a book of 0 bytes or a name that is not a cycle start left out), nothing written and no route/index.json; the row reads that view alone: none = « absent », the cycle in force = ok, the one before = stale, an unread view = no verdict; '
+         'the words are in four languages; no file of the module reads route/index.json, the memory of the imports or publication().route any more', what='state')

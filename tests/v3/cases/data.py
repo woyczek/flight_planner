@@ -542,7 +542,7 @@ def l4(c):
     c.eq([c.count('[data-error="publication"]'), c.count('[data-error="zones"]'), c.count('[data-error="states"]')], [1, 1, 1], 'one line per failed call', what='error lines')
     c.eq(norm(c.text('[data-error="publication"]')), norm(tx(TX, 'pubError', c.lang)), 'worded in the language of the run', what='publication error')
     c.eq(c.count('details.f-group'), 5, 'the five folds (procedures, VFR points, aircraft, weather, sources) are still drawn (names and links)', what='groups')
-    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world])[data-state]'), 0, 'no state is invented without a publication (the route and world rows take their own from the workstation: its memory, SOG-0125, and its weather/world status, SOG-0138)', what='states')
+    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world])[data-state]'), 0, 'no state is invented without a publication (the route and world rows take their own from the workstation: its route/rad-state view, and its weather/world status, SOG-0138)', what='states')
     c.eq(c.doc('cache/data/coverage.json'), None, 'a degraded read writes no coverage', what='coverage.json')
     c.eq(c.js("[...document.querySelectorAll('[data-build] [data-verb]:not([data-verb=pickup]):not([data-verb=update]):not([data-verb=all]):not([data-verb^=select]), [data-publish] [data-verb]')].map(b => b.dataset.verb + (b.disabled ? ':off' : ''))"), ['download:off', 'build:off', 'purge:off', 'publish:off'], 'Télécharger, Construire, Purger and Publier, grey', what='[data-verb]')
     c.check_errors()
@@ -773,6 +773,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             return 'jed'
         if v == 'cycle' and st.get('cycle') is not None:
             return 'jcy'
+        if s == 'route' and v == 'rad-state' and st.get('rad_state') is not None:   # the RAD of the workstation (route/rad-state, a read: the names of the files of data/local/rad/), a dict or a function; LIVE
+            return 'jrs'
         if v == 'last' and st.get('last_results') is not None:   # K191
             return 'jla'
         if v == 'publish' and st.get('publish') is not None:   # SOG-0262, lot C
@@ -942,6 +944,9 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                 eargs = post.get('args') or {}   # base/ead-plan (a READ: no request to the EAD) and base/ead-update (the sub-phase of « Mettre à jour », SOG-0772): the RESULT is a function of the args { zones }
                 eres = st['ead_' + post['verb'].split('-', 1)[1]](eargs)
                 body = {'id': 'jed', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'documents', 'log': [], 'result': eres, 'zones': {}}
+            elif post and post.get('verb') == 'rad-state' and st.get('rad_state') is not None:
+                res = st['rad_state']() if callable(st['rad_state']) else st['rad_state']
+                body = {'id': 'jrs', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res, 'zones': {}}
             elif post and post.get('verb') == 'cycle' and st.get('cycle') is not None:
                 res = st['cycle']
                 if callable(res):   # the answer depends on the zone asked for (the view per zone, K182)
@@ -4379,14 +4384,18 @@ def l33(c):
     rad, fra = 'RAD_2611_v1.0.xlsx', 'eurocontrol-airac-2611-fra-points-20261105.xlsx'
     files = [{'name': rad, 'size': 1500000, 'kind': 'rad', 'cycle': cur.isoformat(), 'title': 'Rolling RAD'}, {'name': fra, 'size': 90000, 'kind': 'fra', 'cycle': cur.isoformat()}]
     plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'files': files, 'taken': [], 'failed': [{'name': 'RAD_vieux.xlsx', 'error': 'parse'}], 'rad': [], 'fra': [], 'commit': None})
-    st = _launcher(c, [plan], verbs=['base/fetch', 'base/build', 'base/purge', 'route/import-rad'])
+    rad_state = lambda held, fra: {'ok': True, 'cycle': held[-1] if held else None, 'current': cur.isoformat(), 'held': held, 'fra': fra, 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    st = _launcher(c, [plan], verbs=['base/fetch', 'base/build', 'base/purge', 'route/import-rad', 'route/rad-state'])
+    st['rad_state'] = rad_state([], [])      # the launcher says what data/local/rad/ holds: nothing yet (the screen reads that view alone, never route/index.json)
+    posts = lambda: [x for x in st['posts'] if x.get('verb') != 'rad-state']      # the reads of the view are not the gestures of the row
     cfg, _ = _fixture()
     _open(c, cfg)
     _all_open(c)
     row = lambda: c.js("(() => { const r = document.querySelector('[data-set=route]'); return r ? [r.dataset.state, r.dataset.cycle, r.closest('details.f-group').dataset.group] : null })()")
-    c.eq(row(), ['absent', '', 'proc'], 'one more row in the procedures group, nothing imported yet: the state of a source absent from the repository', what='row at first')
+    c.until("document.querySelector('[data-set=route]')?.dataset.state === 'absent'", timeout=12000, what='the row reads the view of the launcher')      # « non lu » until the answer comes
+    c.eq(row(), ['absent', '', 'proc'], 'one more row in the procedures group, nothing held yet: the state is « no RAD »', what='row at first')
     c.eq(norm(c.text('[data-set=route] summary b')), norm(_RT('name', lang)), 'its name', what='name')
-    c.eq(norm(c.text('[data-route-meta]')), norm(_RT('noImport', lang)), 'nothing imported on this workstation', what='meta')
+    c.eq(norm(c.text('[data-route-meta]')), norm(_RT('noRad', lang)), 'no RAD on this workstation', what='meta')
     c.js("document.querySelector('[data-set=route]').open = true")
     # ---- SOG-0237: where to create the free EUROCONTROL account (the EAD Basic page, direct link); nothing is asked or kept here
     c.eq(c.js("[...document.querySelectorAll('[data-route-account] a')].map(a => [a.getAttribute('href'), a.rel])"), [['https://www.ead.eurocontrol.int/cms-eadbasic/opencms/en/ead-solutions/ead-basic', 'noopener noreferrer']], 'the route row says where to register: the EAD Basic page of EUROCONTROL, in a link', what='account link')
@@ -4395,17 +4404,17 @@ def l33(c):
     # ---- the plan (dry): nothing is written, the question names the workbooks, their cycles and the licence
     c.tap('[data-verb=route-import]')
     c.until('!!document.querySelector("[data-route-ask]")', timeout=10000, what='the question')
-    c.eq({k: st['posts'][0][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': True}}, 'the plan is asked with dry sent explicitly', what='plan body')
+    c.eq({k: posts()[0][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': True}}, 'the plan is asked with dry sent explicitly', what='plan body')
     c.eq(c.js("[...document.querySelectorAll('[data-route-book]')].map(li => [li.dataset.routeBook, li.dataset.kind])"), [[rad, 'rad'], [fra, 'fra']], 'the workbooks found, by name and kind, in the question', what='books')
     c.ok('Rolling RAD' in c.text('[data-route-books]') and rad in c.text('[data-route-books]') and fra in c.text('[data-route-books]'), c.text('[data-route-books]'), 'the question names both workbooks and the title of the RAD')
     c.eq(c.count('[data-route-failed] li'), 1, 'the unreadable workbook of Downloads is said, not taken', what='failed')
     c.eq(c.count('[data-route-licence]'), 1, 'the licence is said before the import', what='licence')
     c.eq(c.count('[data-set=route] [data-verb=route-import]'), 0, 'no second button while the question is asked', what='no button')
-    c.eq(c.doc('cache/data/route.json'), None, 'nothing is written by the plan', what='no memory')
+    c.eq(c.doc('cache/data/route.json'), None, 'nothing is written by the plan (the page keeps no memory of the cycles: the launcher says them)', what='no memory')
     # ---- no: nothing goes
     c.tap('[data-verb=route-no]')
     c.until('!document.querySelector("[data-route-ask]")', timeout=4000, what='the question closes')
-    c.eq(len(st['posts']), 1, 'No sends nothing', what='posts')
+    c.eq(len(posts()), 1, 'No sends nothing', what='posts')
     # ---- yes: the real import, only the books shown (name and size)
     st['views'] = [plan]
     st['i'] = 0
@@ -4415,15 +4424,26 @@ def l33(c):
     st['views'] = [done]
     st['i'] = 0
     st['start'] = (200, {'job': 'j2'})
+    st['rad_state'] = rad_state([cur.isoformat()], [cur.isoformat()])      # the import wrote data/local/rad/rad_<cycle>.json.gz and fra_<cycle>.json.gz: the view says it at the next reading
     c.tap('[data-verb=route-yes]')
     c.until('!!document.querySelector("[data-route-result][data-result=done]")', timeout=12000, what='the end of the import')
-    c.eq({k: st['posts'][-1][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': False, 'books': [{'name': rad, 'size': 1500000}, {'name': fra, 'size': 90000}]}},
+    c.eq({k: posts()[-1][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': False, 'books': [{'name': rad, 'size': 1500000}, {'name': fra, 'size': 90000}]}},
          'the real import: the books the plan showed, name and size, nothing else', what='import body')
     c.ok(c.count('[data-route-cycles]') == 1 and 'abc1234' in c.text('[data-route-cycles]'), c.text('[data-route-result]'), 'the cycles present and the commit are said')
-    doc = c.until_doc('cache/data/route.json', lambda d: bool(d and d.get('rad') == [cur.isoformat()]), what='the memory of the cycles')
-    c.eq([doc['rad'], doc['fra'], doc['commit']], [[cur.isoformat()], [cur.isoformat()], 'abc1234'], 'the cycles present are kept on the workstation', what='memory')
-    c.eq(row()[:2], ['ok', cur.isoformat()], 'the row turned green: the RAD of the cycle in force is there', what='row after')
-    # ---- a new opening: the row remembers, no gesture
+    c.until(f"document.querySelector('[data-set=route]')?.dataset.state === 'ok'", timeout=12000, what='the row reads the view again after the import')
+    c.eq(c.doc('cache/data/route.json'), None, 'the page keeps no memory of the cycles of its own', what='no memory after')
+    c.eq(row()[:2], ['ok', cur.isoformat()], 'the row turned green: the RAD of the cycle in force is there, said by the launcher', what='row after')
+    c.eq(norm(c.text('[data-route-meta]')), norm(_RT('radCycle', lang).replace('{d}', _date_text(cur, lang)) + ' \u00b7 ' + _RT('fraCycle', lang).replace('{d}', _date_text(cur, lang))), 'the meta line says the RAD and the FRA points of the cycle', what='meta after')
+    # ---- a RAD of the cycle BEFORE the one in force: marked stale (never purged), the pill says it
+    st['rad_state'] = rad_state([prev.isoformat()], [])
+    c.page.reload()
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
+    c.settle()
+    _all_open(c)
+    c.until("document.querySelector('[data-set=route]')?.dataset.state === 'stale-cycle'", timeout=12000, what='the row reads the old cycle')
+    c.eq([row()[1], norm(c.text('[data-set=route] [data-pill]'))], [prev.isoformat(), norm(_trow('stale-cycle', lang, after='    pill: {'))], 'a RAD of the cycle before the one in force is marked stale (« Périmé »), never purged', what='stale')
+    st['rad_state'] = rad_state([cur.isoformat()], [cur.isoformat()])
+    # ---- a new opening: the row asks the launcher again, no gesture
     c.page.reload()
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
     c.settle()

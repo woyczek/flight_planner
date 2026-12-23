@@ -49,8 +49,6 @@ export async function untilPlace(ask) {
 export const STATUS_RETRY_MS =
   1e4; // une lecture COMPLÈTE de base/status qui n'a pas abouti : UNE relance automatique après ce délai, puis le bouton « Réessayer » (SOG-0511). La mesure : une lecture normale revient en quelques secondes au plus ; une seule relance dans ce délai suffit donc, la tête dit « Lecture… » jusque-là, puis l'échec et sa cause
 export const PERSONAL = 'cache/data/personal.json'; // { sources: [id], updated_at } : sources personnelles cochées, mémorisées (SOG-0079)
-export const ROUTE_MEM =
-  'cache/data/route.json'; // { rad: [dates], fra: [dates], at, commit } : les cycles RAD et points FRA importés sur ce poste (SOG-0125)
 export const JOURNAL = 'cache/data/journal.json'; // { ops: [opération], updated_at } : les 50 dernières opérations de ce poste (SPEC § 7)
 export const ROUTE = 'regen/job'; // le travail du lanceur : construction de la base (verbe D5 d'aerodb)
 export const VERBS_ROUTE = 'regen/verbs'; // { verbs: ['base/build', …] } : les opérations que ce lanceur connaît (lue une fois au montage)

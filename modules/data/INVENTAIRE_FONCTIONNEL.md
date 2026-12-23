@@ -122,7 +122,7 @@ Common gate for the verbs of a set panel: `M.setGate` (model_sets.js:243): `no-l
 | Publish phases asking / running; end `done`, `local`, `no-exchange`, `failed` (+ cause of 10, step of 6) | Publier panel | `ctx.data.sync` result (`M.publishOutcome`) | bar, lines (held, conflicts, refused), launcher message as text | § 5.8 (SOG-0155) | L11, L12, L59 |
 | Chain: asking, running (verb, i / m), stopping, publishing; set rows `done, nothing, failed, cancelled, skipped, notrun, running, waiting`; end `done / failed / cancelled` | chain card | `S.chain`, `S.chainEnd`, journal marker | `[data-chain]` list + count + « Arrêter »; end summary | § 5.3 | L18 |
 | Chain marker found without its end | chain card + notification | journal entry `running` | `TX.chainReload` (result `interrupted`) | § 5.3 | L18 (and L10 for builds) |
-| Route row: `absent`, `stale-cycle`, `ok`; phases planning / asking / running; results `none, failed, cancelled, refused, done, partial, not-shown` | proc group | `route.json` + `publication().route`; job views | pill, cycles meta, inline question, result + cycles + commit | § 5.7 | L33, L34, L35 |
+| Route row: `absent`, `stale-cycle`, `ok`; phases planning / asking / running; results `none, failed, cancelled, refused, done, partial, not-shown` | proc group | the `route/rad-state` view (names of the files of `data/local/rad/`); job views | pill, cycles meta, inline question, result + cycles + commit | § 5.7 | L33, L34, L35 |
 | World row: `absent`, `old` (> 12 h), `ok`; phases reading / running; results done / kept / failed / refused | weather group | `weather/world status|build` | pill, meta (run, steps, MB, age), local-only note | § 5.11 | L50, L51 |
 | Upload: running (name, %), ok / same / fail | zone line | `ctx.launcher.upload` | `progress` + « Annuler »; notification | § 5.8 | L70, L74 |
 | Coverage table: closed, loading, ready, busy (409), unread, no launcher, unknown verb | covtable | `base/coverage` | table + sort state, or state line + « Relire » | § 5.11 | L67 |
@@ -182,7 +182,7 @@ Common gate for the verbs of a set panel: `M.setGate` (model_sets.js:243): `no-l
 | `TX.chainDone/chainFailed/chainStopped/chainNotPublished` | « Tout mettre à jour terminé : n jeux. » / « … arrêté (set) : reason. Ce qui est déjà construit est gardé ; rien n'est publié » | end | ok / err / warn | notify + line |
 | `TX.chainReload` | « Chaîne interrompue par le rechargement : relancez « Tout mettre à jour » » | marker without end | warn | notify + line |
 | **Route / world** | | | | |
-| `TX.route.ask` / `go` / `cancel` | « Importer n classeurs de Téléchargements dans data/route/ ? » + licence | route plan | – | inline question |
+| `TX.route.ask` / `go` / `cancel` | « Importer n classeurs de Téléchargements dans data/local/rad/ ? » + licence | route plan | – | inline question |
 | `TX.route.done/partial/none/failed/cancelled/notShown`, `why.*` | « Importé : RAD du 8 oct. 2026 » / « Aucun classeur… déposez-les » | route end | ok / err | notify + line |
 | `TX.route.hint` / `account` | where to put workbooks; where to register (EAD Basic) | row detail | – | line |
 | `TX.world.done/kept/why.*`, `hint`, `local` | « Construit : run …, 25 étapes, 17,1 Mo (128 s) » | world end | ok / err | notify + line |

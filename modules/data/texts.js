@@ -2125,19 +2125,25 @@ export const TX = {
   // la ligne « Route (RAD, points FRA) » (route.js, SOG-0125)
   route: {
     name: ['Route (RAD, points FRA)', 'Route (RAD, FRA points)', 'Route (RAD, FRA-Punkte)', 'Ruta (RAD, puntos FRA)'],
-    noImport: ['Aucun import sur ce poste', 'Nothing imported on this workstation', 'Auf diesem Rechner nichts importiert',
-      'Nada importado en este puesto'
+    // l'état du RAD de CE poste, lu de la vue route/rad-state du lanceur (les noms des fichiers de data/local/rad/)
+    noRad: ['Aucun RAD sur ce poste', 'No RAD on this workstation', 'Kein RAD auf diesem Rechner', 'Ningún RAD en este puesto'],
+    notRead: ['État du RAD non lu', 'RAD state not read', 'RAD-Zustand nicht gelesen', 'Estado del RAD sin leer'],
+    radCycle: ['RAD du cycle du {d} sur ce poste', 'RAD of the cycle of {d} on this workstation',
+      'RAD des Zyklus vom {d} auf diesem Rechner',
+      'RAD del ciclo del {d} en este puesto'
     ],
-    radCycle: ['RAD du {d}', 'RAD of {d}', 'RAD vom {d}', 'RAD del {d}'],
     fraCycle: ['points FRA du {d}', 'FRA points of {d}', 'FRA-Punkte vom {d}', 'puntos FRA del {d}'],
-    importedToday: ['importé aujourd’hui', 'imported today', 'heute importiert', 'importado hoy'],
-    importedOne: ['importé il y a 1 jour', 'imported 1 day ago', 'vor 1 Tag importiert', 'importado hace 1 día'],
-    importedMany: ['importé il y a {n} jours', 'imported {n} days ago', 'vor {n} Tagen importiert', 'importado hace {n} días'],
+    // la pastille : un classeur d'un cycle avant celui en vigueur est dit périmé, jamais purgé (la prise automatique ou « Importer de Téléchargements » le refait)
+    pill: {
+      absent: ['Aucun RAD', 'No RAD', 'Kein RAD', 'Ningún RAD'],
+      'stale-cycle': ['Périmé', 'Outdated', 'Veraltet', 'Caducado'],
+      ok: ['À jour', 'Up to date', 'Aktuell', 'Al día']
+    },
     hint: [
-      'Les classeurs EUROCONTROL de votre dossier Téléchargements (RAD_<cycle>_v….xlsx et eurocontrol-airac-<cycle>-fra-points-….xlsx) sont compilés dans data/route/ pour le calcul de route. Un cycle remplace le même cycle ; les autres restent. Vous pouvez aussi les choisir avec « Choisir le fichier… ».',
-      'The EUROCONTROL workbooks in your Downloads folder (RAD_<cycle>_v….xlsx and eurocontrol-airac-<cycle>-fra-points-….xlsx) are compiled into data/route/ for route calculation. A cycle replaces the same cycle; the others stay. You can also pick them with “Choose the file…”.',
-      'Die EUROCONTROL-Arbeitsmappen in Ihrem Download-Ordner (RAD_<cycle>_v….xlsx und eurocontrol-airac-<cycle>-fra-points-….xlsx) werden für die Streckenberechnung in data/route/ kompiliert. Ein Zyklus ersetzt denselben Zyklus; die anderen bleiben. Sie können sie auch mit „Datei wählen…“ auswählen.',
-      'Los libros de EUROCONTROL de su carpeta de Descargas (RAD_<cycle>_v….xlsx y eurocontrol-airac-<cycle>-fra-points-….xlsx) se compilan en data/route/ para el cálculo de ruta. Un ciclo sustituye al mismo ciclo; los demás se conservan. También puede elegirlos con «Elegir el archivo…».'
+      'Les classeurs EUROCONTROL de votre dossier Téléchargements (RAD_<cycle>_v….xlsx et eurocontrol-airac-<cycle>-fra-points-….xlsx) sont compilés dans data/local/rad/ pour le calcul de route. Un cycle remplace le même cycle ; les autres restent. Vous pouvez aussi les choisir avec « Choisir le fichier… ».',
+      'The EUROCONTROL workbooks in your Downloads folder (RAD_<cycle>_v….xlsx and eurocontrol-airac-<cycle>-fra-points-….xlsx) are compiled into data/local/rad/ for route calculation. A cycle replaces the same cycle; the others stay. You can also pick them with “Choose the file…”.',
+      'Die EUROCONTROL-Arbeitsmappen in Ihrem Download-Ordner (RAD_<cycle>_v….xlsx und eurocontrol-airac-<cycle>-fra-points-….xlsx) werden für die Streckenberechnung in data/local/rad/ kompiliert. Ein Zyklus ersetzt denselben Zyklus; die anderen bleiben. Sie können sie auch mit „Datei wählen…“ auswählen.',
+      'Los libros de EUROCONTROL de su carpeta de Descargas (RAD_<cycle>_v….xlsx y eurocontrol-airac-<cycle>-fra-points-….xlsx) se compilan en data/local/rad/ para el cálculo de ruta. Un ciclo sustituye al mismo ciclo; los demás se conservan. También puede elegirlos con «Elegir el archivo…».'
     ],
     // où créer le compte (SOG-0237, faits d'AeroDB) : l'inscription est gratuite, sur la page EAD Basic d'EUROCONTROL ; aucun identifiant n'est demandé ni gardé ici
     account: [
@@ -2152,8 +2158,8 @@ export const TX = {
       'Arbeitsmappen im Download-Ordner werden gesucht …', 'Buscando libros en Descargas…'
     ],
     running: ['Import en cours…', 'Importing…', 'Import läuft …', 'Importando…'],
-    ask: ['Importer {n} de Téléchargements dans data/route/ ?', 'Import {n} from Downloads into data/route/?',
-      '{n} aus Downloads nach data/route/ importieren?', '¿Importar {n} de Descargas en data/route/?'
+    ask: ['Importer {n} de Téléchargements dans data/local/rad/ ?', 'Import {n} from Downloads into data/local/rad/?',
+      '{n} aus Downloads nach data/local/rad/ importieren?', '¿Importar {n} de Descargas en data/local/rad/?'
     ],
     go: ['Importer', 'Import', 'Importieren', 'Importar'],
     cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],

@@ -1,6 +1,7 @@
 // V3 data — la ligne « Route (RAD, points FRA) » (SPEC § 5.7, SOG-0125) : une ligne de plus dans la rangée des sources des procédures, avec « Importer de Téléchargements ». Le geste est celui des
 // prises de fichiers : le plan à blanc du travail route/import-rad d'abord (les classeurs trouvés par motif, leurs cycles et leur taille), une question qui les nomme, l'import des seuls classeurs montrés, puis les cycles
-// présents et leur date. L'état de la ligne est celui des autres jeux (model_route.routeState). Ne calcule aucune route et ne lit aucun classeur : le travail du lanceur le fait.
+// présents et leur date. L'état de la ligne est celui des autres jeux (model_route.routeState) ; il se lit d'UNE source, la vue `route/rad-state` du lanceur (les noms des fichiers de data/local/rad/ : readRouteState), jamais d'un
+// index ni d'une mémoire de la page. Ne calcule aucune route et ne lit aucun classeur : le travail du lanceur le fait.
 import * as M from './model.js';
 import {
   chap
@@ -25,7 +26,6 @@ import {
   li,
   ROUTE,
   refusedText,
-  ROUTE_MEM,
   S,
   tt,
   withSaid
@@ -42,13 +42,13 @@ import {
   uploadOff
 } from './upload.js';
 
-/** L'état de la ligne au montage : aucune phase, aucun plan ni résultat, la mémoire du poste lue par load(). */
+/** L'état de la ligne au montage : aucune phase, aucun plan ni résultat, ni cycle lu (readRouteState, à chaque load()). */
 export const routeInit = () => ({
   phase: null, // null | 'planning' | 'asking' | 'running'
   step: '',
   plan: null, // le plan montré dans la question : { files, failed } (l'import réel n'envoie que ces classeurs, nom et taille)
   result: null, // la dernière fin : { kind: 'none' | 'failed' | 'cancelled' | 'refused' | 'done' | 'partial' | 'not-shown', ... }
-  mem: null, // cache/data/route.json : { rad: [dates], fra: [dates], at, commit }
+  held: null, // ce que la vue route/rad-state du lanceur a dit : { read: true, rad: [dates], fra: [dates] } ; null : pas lue (pas de lanceur, verbe inconnu, lecture sans réponse)
   focus: false, // l'adresse demandait cette ligne (?source=eurocontrol_rad) : groupe et ligne ouverts, la ligne amenée à l'écran (showRoute)
   target: false // la même adresse : la ligne porte la marque d'une cible de lien (data-target, le contour de la fiche de #roadmap?fiche=) tant que l'écran est monté
 });
@@ -61,23 +61,42 @@ export function routeGate() {
     reason
   };
 }
-/** Les cycles présents : la mémoire du poste et, si le lecteur d'AeroDB le dit, la publication. */
-const known = () => M.knownCycles(S.route.mem, S.d?.pub?.route);
+/** Lit les cycles RAD et FRA que ce poste tient : le travail `route/rad-state` du lanceur (lecture seule, à côté de tout autre travail, ni réseau ni écriture), sa réponse lue par M.heldOf ; la ligne seule est redessinée. Le
+ *  lanceur ne connaît pas le verbe, ou la lecture n'a pas abouti : `held` est null (« non lu »), jamais « aucun RAD ». Ne lève jamais. */
+export async function readRouteState() {
+  const me = S;
+  let final = null;
+  if (S.ctx.launcher && S.known.includes(M.STATE_JOB.key)) {
+    try {
+      final = await S.ctx.launcher.job(ROUTE, {
+        set: M.STATE_JOB.set,
+        verb: M.STATE_JOB.verb,
+        why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
+        args: {}
+      }, {
+        onProgress: () => {},
+        signal: new AbortController().signal
+      });
+    } catch {
+      final = null;
+    }
+  }
+  if (S !== me) return; // démonté, ou remplacé, pendant la lecture
+  const held = M.heldOf(final);
+  if (JSON.stringify(held) === JSON.stringify(S.route.held)) return; // une écriture dans le DOM n'a lieu que si la valeur change
+  S.route.held = held;
+  renderRoute();
+}
 /** « 2026-10-08 » en date dans la langue ; le texte tel quel si la date est illisible. */
-/** « RAD du 8 oct. 2026 · points FRA du … » : le dernier cycle de chaque classeur, ou « aucun import ». */
+/** « RAD du cycle du 26 nov. 2026 sur ce poste · points FRA du … » : le dernier cycle de chaque classeur ; « Aucun RAD sur ce poste » ; « État du RAD non lu » quand la vue du lanceur n'a pas répondu. */
 function metaText() {
-  const k = known(),
-    parts = [];
-  if (k.rad.length) parts.push(tt(TX.route.radCycle, {
+  const k = S.route.held;
+  if (!k) return tt(TX.route.notRead);
+  const parts = [k.rad.length ? tt(TX.route.radCycle, {
     d: dateWords(k.rad[k.rad.length - 1])
-  }));
+  }) : tt(TX.route.noRad)];
   if (k.fra.length) parts.push(tt(TX.route.fraCycle, {
     d: dateWords(k.fra[k.fra.length - 1])
-  }));
-  if (!parts.length) return tt(TX.route.noImport);
-  const age = M.ageDays(k.at, S.now ?? Date.now());
-  if (age !== null) parts.push(tt(age === 0 ? TX.route.importedToday : age === 1 ? TX.route.importedOne : TX.route.importedMany, {
-    n: age
   }));
   return parts.join(' · ');
 }
@@ -117,18 +136,21 @@ function resultHtml() {
     }) : r.kind === 'none' ? tt(TX.route.none) : r.kind === 'cancelled' ? tt(TX.route.cancelled) : r.kind === 'not-shown' ? tt(TX.route
       .notShown) : r.kind === 'refused' ? refusedText(r) : tt(TX.route.failed);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
-    ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText() }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
+    ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
     ${r.message ? `<p class="f-muted" data-route-message>${esc(tt(TX.route.launcherSays, { m: r.message }))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
 }
-/** Les cycles présents après un import : « RAD : …, … · points FRA : … ». */
-function presentText() {
-  const k = known(),
+/** Les cycles présents après un import : « RAD : …, … · points FRA : … » ; ceux que la vue du lanceur a dits, plus ceux que cet import vient de poser (la vue se relit à la suite de l'import). */
+function presentText(r) {
+  const k = S.route.held,
+    all = (a, b) => [...new Set([...(a || []), ...b])].sort(),
+    rad = all(k?.rad, r.rad),
+    fra = all(k?.fra, r.fra),
     bits = [];
-  if (k.rad.length) bits.push(tt(TX.route.presentRad, {
-    d: k.rad.map(dateWords).join(', ')
+  if (rad.length) bits.push(tt(TX.route.presentRad, {
+    d: rad.map(dateWords).join(', ')
   }));
-  if (k.fra.length) bits.push(tt(TX.route.presentFra, {
-    d: k.fra.map(dateWords).join(', ')
+  if (fra.length) bits.push(tt(TX.route.presentFra, {
+    d: fra.map(dateWords).join(', ')
   }));
   return bits.join(' · ');
 }
@@ -167,10 +189,10 @@ function bodyHtml() {
 /** La ligne : le même gabarit que les autres jeux (résumé avec le nom, le texte de méta et la pastille d'état ; détail replié). */
 export function routeRowHtml() {
   if (!S.route) return '';
-  const st = M.routeState(known(), S.airac, S.now ?? Date.now()),
-    pill = `<span class="f-badge"${kind(st.level)} data-pill>${esc(tt(TX.state[st.state]))}</span>`,
+  const st = M.routeState(S.route.held, S.airac, S.now ?? Date.now()),
+    pill = st.state ? `<span class="f-badge"${kind(st.level)} data-pill>${esc(tt(TX.route.pill[st.state]))}</span>` : '',
     open = !!S.route.phase || !!S.route.result || S.route.focus;
-  return `<details class="f-card" data-set="route" data-status="used" data-state="${esc(st.state)}" data-cycle="${esc(st.cycleDate || '')}"${S.route.target ? ' data-target' : ''}${open ? ' open' : ''}>
+  return `<details class="f-card" data-set="route" data-status="used" data-state="${esc(st.state || 'unread')}" data-cycle="${esc(st.cycleDate || '')}"${S.route.target ? ' data-target' : ''}${open ? ' open' : ''}>
     <summary><span class="d-sum"><b>${esc(tt(TX.route.name))}</b><span class="f-muted" data-route-meta>${esc(metaText())}</span></span>${pill}</summary>${chap('route-import', bodyHtml())}</details>`; // l'état à 2 ; l'import (un compte EUROCONTROL, des classeurs déposés à la main) à 3
 }
 /** L'adresse `#data?source=eurocontrol_rad` (le lien du pas Route de Carburant, Features SOG) : à demander avant le premier dessin, elle ouvre le groupe des procédures et la ligne, et la marque. Une seule fois par montage. */
@@ -330,10 +352,6 @@ export async function answerRoute(yes) {
     S.ctx.notify(refusedText(refusal), 'err');
   } else {
     const out = M.importOutcome(final, plan.files);
-    if (out.rad.length || out.fra.length) {
-      S.route.mem = M.memoryAfter(known(), out, new Date().toISOString()); // les cycles présents : ceux d'avant et ceux de cet import
-      S.ctx.data.put(ROUTE_MEM, S.route.mem).catch(() => {});
-    }
     S.route.result = out;
     S.ctx.notify(out.kind === 'done' || out.kind === 'partial' ? tt(TX.route.done, {
       w: takenText(out)
