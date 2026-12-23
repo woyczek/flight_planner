@@ -5506,14 +5506,26 @@ def k2544(c):
         for k, val in (('user.name', 'pilote'), ('user.email', 'pilote@example.invalid')):
             g(b, 'config', k, val)
         put(b, 'outils/PROGRA~1/y.txt', 'mon fichier\n')
-        put(b, 'outils/ok.txt', 'un autre\n')
+        put(b, 'outils/A_ok.txt', 'un autre\n')   # before the refused one in the order of git: it would be copied first
         g(b, 'add', '-A')
         g(b, 'commit', '-qm', 'local change outside the pool')
         g(a, 'checkout', '-q', '--orphan', 'new')
         g(a, 'commit', '-qm', 'rewritten')
         g(a, 'push', '-q', '-f', 'origin', 'new:main')
         before = g(b, 'rev-parse', 'HEAD')[1]
-        r = DS.rewritten_resume(str(b), 'ABC')
+        import builtins
+        real_open, writes = builtins.open, []
+
+        def spy(file, mode='r', *args, **kw):
+            if 'w' in mode and str(file).startswith(str(b)) and os.sep + '.git' + os.sep not in str(file):
+                writes.append(str(file))
+            return real_open(file, mode, *args, **kw)
+        builtins.open = spy
+        try:
+            r = DS.rewritten_resume(str(b), 'ABC')
+        finally:
+            builtins.open = real_open
+        c.eq(writes, [], 'nothing is copied back before every kept path is checked: no file is written when one is refused', what='writes')
         c.ok(not r.get('ok') and 'PROGRA~1' in r.get('message', '') and 'refusé' in r['message'], json.dumps(r, ensure_ascii=False)[:300], 'the gesture stops and says which path is refused')
         c.eq(g(b, 'rev-parse', 'HEAD')[1], before, 'data/ is put back as it was (the same commit)', what='head')
     finally:

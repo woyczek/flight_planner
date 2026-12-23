@@ -1185,10 +1185,11 @@ def rewritten_resume(data, author, name=''):
             git(data, *who, 'commit', '-m', f'Reprise après réécriture de l’historique ({author}) : {len(pool)} fichier(s)', env=env, check=True)
             res['moved'] = len(pool)
         # fichiers hors du pool commités par ce poste depuis l'état commun : recopiés tels quels (octets), jamais commités
+        for p in res['kept']:  # jamais écarté en silence, et AVANT la première écriture : la reprise s'arrête (data/ remis comme avant) et dit le chemin, comme resolve()
+            if not data_path(data, p):
+                raise RuntimeError(f'chemin refusé : {p[:200]}')
         for p in res['kept']:
             full = data_path(data, p)
-            if not full:  # jamais écarté en silence : la reprise s'arrête (data/ remis comme avant) et dit le chemin, comme resolve()
-                raise RuntimeError(f'chemin refusé : {p[:200]}')
             raw = _at(data, ref, p, env)
             if raw is not None:
                 os.makedirs(os.path.dirname(full), exist_ok=True)
