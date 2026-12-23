@@ -914,9 +914,9 @@ export const TX = {
       rotary: ['hélicoptères', 'helicopters', 'Hubschrauber', 'helicópteros'],
       departure: ['départ', 'departure', 'Abflug', 'salida']
     },
-    // E (the ergonomist, 21 Dec 2026): the circuits of another runway than the flight's, in the grey of « Flèche au seuil : autre piste »
-    other: ['Gris : tour d’une autre piste', 'Grey: circuit of another runway', 'Grau: Platzrunde einer anderen Piste',
-      'Gris: circuito de otra pista'
+    // E (the ergonomist, 21 Dec 2026): the circuits of another runway than the flight's, in the grey of « Flèche au seuil : autre piste »; its dot then its words, no colour named (the ergonomist, 24 Dec 2026, K2996)
+    other: ['tour d’une autre piste', 'circuit of another runway', 'Platzrunde einer anderen Piste',
+      'circuito de otra pista'
     ],
     // le mot sous le signe de chaque type d'aéronef, dans la légende (l'ergonome, 23 déc. 2026)
     typeNames: {

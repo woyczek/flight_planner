@@ -1200,7 +1200,7 @@ const sameRunway = (chosen, id) => {
 
 /** E (the ergonomist, 21 Dec 2026): when the flight has a runway chosen at this aerodrome (flightRunway), each circuit of ANOTHER runway is drawn in grey — the
  *  existing convention « autre piste » of the threshold vectors (K2117), the same muted ink — and under the circuits of the chosen runway; a track without a runway
- *  (glider, helicopter, an itinerary) does not change. The legend says it (vfr.js circLegendSync, « Gris : tour d’une autre piste »). */
+ *  (glider, helicopter, an itinerary) does not change. The legend says it (vfr.js circLegendSync, « ● tour d’une autre piste »). */
 function byRunway(icao, list) {
   const chosen = flightRunway(String(icao || '').toUpperCase());
   if (!chosen) return list;

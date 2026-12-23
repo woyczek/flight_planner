@@ -1835,7 +1835,7 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   in Carburant, `circuits.js` `flightRunway`), each circuit of ANOTHER runway is drawn in grey — the muted ink of the threshold vectors not chosen (« Flèche au seuil :
   autre piste », K2117), its label too — and under the circuits of the chosen runway (`byRunway`, `trace_paint.js` `traceInk` `other`). The same runway: the same
   number, and the same letter when both have one (« 05 » keeps 05L and 05R; 23R, the same band the other way, is another runway). A track without a runway (glider,
-  helicopter, an itinerary) and the departure do not change. The legend under « Tours de piste VFR » says « Gris : tour d’une autre piste », a dot of that grey.
+  helicopter, an itinerary) and the departure do not change. The legend under « Tours de piste VFR » says « tour d’une autre piste » after a dot of that grey (no colour named, K2996).
   The hand arrow, the sign of a circuit where no track is drawn, follows the same rule: grey for another runway (her eye on B+E, 21 Dec 2026; case K2232).
 - **The rendering of the VFR tracks on the Map** (the ergonomist, 19–20 Dec 2026, A1–A5; case K2115): every track SOLID (a dash will say « variante » only, when the reader
   gives it: none today) — except the circuit of a glider, a microlight or a tug, whose stroke carries the dashes of its type (23 Dec 2026, C1, case K2759: glider 7/4, microlight 14/10, tug 12 · 7 · dot · 7; `trace_paint.js` `SIGN_DASH`), the aeroplane, the helicopter and the track for all types staying solid; the INK says the wing — black the aeroplanes, green the helicopters — and VIOLET the departure, whatever the wing (`trace_paint.js` `traceInk`);

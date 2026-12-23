@@ -21194,12 +21194,13 @@ def k2005(c):
 def k2996(c):
     c.open('maps', flight=False, wait=False)
     c.until("() => !!document.querySelector('[data-module=maps]')", timeout=20000, what='the Map')
-    inks = c.js("async () => (await import('/modules/maps/texts.js')).TX.lgVfr.inks")
+    lg = c.js("async () => (await import('/modules/maps/texts.js')).TX.lgVfr")
+    inks = {**lg['inks'], 'other': lg['other']}  # the grey of the other runways too: one form for an ink in this legend (the ergonomist, 24 Dec 2026)
     colours = ('noir', 'blanc', 'vert', 'violet', 'gris', 'black', 'white', 'green', 'purple', 'grey', 'gray', 'schwarz', 'weiß', 'weiss', 'grün', 'violett',
                'grau', 'negro', 'blanco', 'verde', 'violeta', 'morado')
     named = {k: [w for w in v if any(re.search(rf'(?<![a-zà-ÿß]){x}(?![a-zà-ÿß])', w.lower()) for x in colours)] for k, v in inks.items()}
-    c.eq(sorted(inks), ['departure', 'fixed', 'rotary'], 'the three inks of the legend', what='keys')
-    c.eq([len(v) for v in inks.values()], [4, 4, 4], 'four languages each', what='languages')
+    c.eq(sorted(inks), ['departure', 'fixed', 'other', 'rotary'], 'the three inks of the legend and the grey of the other runways', what='keys')
+    c.eq([len(v) for v in inks.values()], [4, 4, 4, 4], 'four languages each', what='languages')
     c.eq({k: v for k, v in named.items() if v}, {}, 'no word of the inks names a colour, in any language', what=str(inks))
     c.check_errors()
 
@@ -22386,7 +22387,7 @@ def k2227(c):
          '(red before: none)', what=str(a['tracks']))
     c.ok(a['muted'] and a['muted'] in a['inks'] and len(a['inks']) >= 2, str(a), 'the strokes of the circuits: the grey of the other runways (the muted ink of the '
          'threshold vectors) and the ink of the circuit of 05R', what='inks')
-    c.eq(a['legend'], ['Gris : tour d’une autre piste', True], 'the legend under « Tours de piste VFR »: one line, a dot of that grey', what=str(a['legend']))
+    c.eq(a['legend'], ['tour d’une autre piste', True], 'the legend under « Tours de piste VFR »: one line, a dot of that grey', what=str(a['legend']))
     # without a chosen runway: nothing grey, no line
     c.js("async () => { const S = window.__mp.S, f = S.route.flight; f.route = { ...f.route, procedures: { dep: {}, arr: {} } }; return true }")
     b = c.js(_K2227_AT)
