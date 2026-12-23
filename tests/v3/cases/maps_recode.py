@@ -21678,6 +21678,11 @@ _K2753_LABEL = r"""([sel, tail, name]) => { const root = document.querySelector(
     tail: seen(tail), name: seen(name), h: Math.round(top.getBoundingClientRect().height) } }"""
 _K2753_WORDS = {'fr': ('page', 'plan du terrain'), 'en': ('page', 'aerodrome plan'), 'de': ('Seite', 'Flugplatzplan'), 'es': ('página', 'plano del aeródromo')}
 _K2753_APP = {'fr': 'Approche', 'en': 'Approach', 'de': 'Anflug', 'es': 'Aproximación'}  # the word of an approach before its designation, in the list
+# the three kinds of procedure of LFXC (invented): the record, the words of its row (ours, around its fields), the designation the chip says after the kind
+_K2753_PROCS = [
+    ('app', {'id': 'LFXC.APP.RNP05.05', 'kind': 'APP', 'name': 'RNP RWY 05', 'runways': ['RW05']}, None, 'IAC', 'RNP RWY 05'),
+    ('sid', {'id': 'LFXC.SID.LUGEN1A', 'kind': 'SID', 'name': 'LUGEN 1A', 'runways': ['RW21']}, 'SID RWY 21 — LUGEN 1A', 'SID', 'RWY 21 — LUGEN 1A'),
+    ('star', {'id': 'LFXC.STAR.NEPIX2M', 'kind': 'STAR', 'name': 'NEPIX 2M', 'runways': ['RW21']}, 'STAR — NEPIX 2M', 'STAR', 'NEPIX 2M')]
 
 
 @case('K2753', 'The chip of a laid VAC says the aerodrome, the kind, then what tells the sheet apart: « LFXC · VAC · page 2 » (the words « Approche à vue (VAC) » repeat the '
@@ -21705,37 +21710,50 @@ def k2753(c):
     got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2', 'LFXC · VAC'])
     c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · VAC · {pg} 2', 1, 'whole', 'whole'],
          'page 2 of a VAC: the aerodrome, the kind, the page, on ONE line (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
-    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v3.png')
+    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v4.png')
     c.tap(f'[data-ad-charts] [data-lay="{b}:1:plan"]')
     c.until("() => window.__k2753.length === 2", timeout=8000, what='the plan laid')
     c.wait(300)
     got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', plan, 'Atterrissage à vue'])
     c.eq([got['text'].startswith('LFXC · VAC · Atterrissage à vue'), got['text'].endswith(f' · {plan}'), got['lines'], got['tail'], got['name']], [True, True, 2, 'whole', 'whole'],
          'the plan of a sheet with a long title: what it is on the first line (its long title cut at its END if it must), « plan du terrain » whole on the second', what=str(got))
-    # 3. an approach whose page 2 carries two drawings (K2752's): the NAME is what tells a procedure apart, never cut away; the row and the chip
-    v = hashlib.sha256(b'k2753-c').hexdigest()
-    c.js(_K2752_SET, [v, {'p1': False, 'overlay': False, 'order': False}])
+    # 3. a procedure whose page 2 carries two drawings (K2752's), for each kind: the row says our words around its fields, the chip the DESIGNATION after the kind
+    # — the kind never said twice, « Approche » after « IAC », « SID » after « SID » (the ergonomist, 23 Dec 2026, third and fourth rounds; a title read in the index
+    # stays whole: D384); the row, then « page 2 · plan du terrain » WHOLE, on the next line when it must
+    for tag, rec, words, short, desig in _K2753_PROCS:
+        v = hashlib.sha256(f'k2753-{tag}'.encode()).hexdigest()
+        words = words or f'{_K2753_APP[c.lang]} RNP RWY 05'
+        c.js(_K2752_SET, [v, {'p1': False, 'overlay': False, 'order': False, 'rec': rec}])
+        c.js(_K2752_PIN)
+        c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what=f'the card of LFXC and its {tag}')
+        c.js("() => { const d = document.querySelector('[data-ad-charts] details:has([data-lay])'); if (d && !d.open) d.querySelector(':scope > summary').click(); return true }")
+        c.until(f"() => document.querySelectorAll('[data-ad-charts] details[open] [data-lay^=\"{v}\"]').length === 2", timeout=5000, what=f'the two rows of the {tag}')
+        c.wait(300)
+        row = lambda k, t: c.js(_K2753_LABEL, [f'[data-ad-charts] .mp-fl-row:has([data-lay="{v}:{k}"]) .mp-fl-open', t, desig])
+        got = [row('2', f'{pg} 2'), row('2:plan', f'{pg} 2 · {plan}')]
+        c.eq([[g['text'], g['lines'] <= 2, g['tail'], g['name']] for g in got],
+             [[f'{words} · {pg} 2', True, 'whole', 'whole'], [f'{words} · {pg} 2 · {plan}', True, 'whole', 'whole']],
+             f'{tag}, the two rows: its words, then « page 2 · plan du terrain » WHOLE (red before 1c0c987069: « … · plan du terr… »)', what=str(got))
+        c.tap(f'[data-ad-charts] [data-lay="{v}:2:plan"]')
+        c.until(f"() => window.__mp.S.laid?.id === '{v}:2:plan' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what=f'the plan of the {tag} laid')
+        c.wait(300)
+        got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2 · {plan}', desig])
+        c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · {short} · {desig} · {pg} 2 · {plan}', 2 if c.width < 1000 else 1, 'whole', 'whole'],
+             f'{tag}, the chip: « LFXC · {short} · {desig} », then « page 2 · plan du terrain » under it (one line when they fit, at 1280), nothing cut (red before: '
+             '« LFXC · SID · SID RWY 21 — LUGEN 1A », « LFXC · STAR · STAR — NEPIX 2M »; for the approach, before 0981e8ec48, « Approche » after « IAC »)', what=str(got))
+        c.shot(f'K2753_chip_{tag}_plan_{c.lang}_{c.width}_v4.png')
+        if tag != 'app':
+            c.js("async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }")
+    c.js(_K2752_SET, [hashlib.sha256(b'k2753-app').hexdigest(), {'p1': False, 'overlay': False, 'order': False}])
+    # a chip too narrow one day (the approach laid again): the aerodrome yields first, the designation last — the runway is never lost
+    va = hashlib.sha256(b'k2753-app').hexdigest()
     c.js(_K2752_PIN)
-    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its approach read')
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its approach')
     c.js("() => { const d = document.querySelector('[data-ad-charts] details:has([data-lay])'); if (d && !d.open) d.querySelector(':scope > summary').click(); return true }")
-    c.until("() => document.querySelectorAll('[data-ad-charts] details[open] [data-lay]').length === 2", timeout=5000, what='the two rows of the approach')
+    c.until(f"() => !!document.querySelector('[data-ad-charts] details[open] [data-lay=\"{va}:2:plan\"]')", timeout=5000, what='the rows of the approach')
+    c.tap(f'[data-ad-charts] [data-lay="{va}:2:plan"]')
+    c.until(f"() => window.__mp.S.laid?.id === '{va}:2:plan' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='the approach laid again')
     c.wait(300)
-    row = lambda k, t: c.js(_K2753_LABEL, [f'[data-ad-charts] .mp-fl-row:has([data-lay="{v}:{k}"]) .mp-fl-open', t, 'RNP RWY 05'])
-    got = [row('2', f'{pg} 2'), row('2:plan', f'{pg} 2 · {plan}')]
-    c.eq([[g['text'], g['lines'] <= 2, g['tail'], g['name']] for g in got],
-         [[f'{_K2753_APP[c.lang]} RNP RWY 05 · {pg} 2', True, 'whole', 'whole'], [f'{_K2753_APP[c.lang]} RNP RWY 05 · {pg} 2 · {plan}', True, 'whole', 'whole']], 'the two rows: the name of the approach, then « page 2 · plan du terrain » WHOLE, on the next line when it must (red before: '
-         '« … · plan du terr… »)', what=str(got))
-    c.tap(f'[data-ad-charts] [data-lay="{v}:2:plan"]')
-    c.until(f"() => window.__mp.S.laid?.id === '{v}:2:plan' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='the plan of the approach laid')
-    c.wait(300)
-    # the chip says the aerodrome, the kind, the DESIGNATION of the procedure (its field, AeroDB's record name): « Approche » after « IAC » repeats the kind
-    # (the ergonomist, 23 Dec 2026, third round) — in the four languages the same words
-    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2 · {plan}', 'RNP RWY 05'])
-    c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · IAC · RNP RWY 05 · {pg} 2 · {plan}', 2 if c.width < 1000 else 1, 'whole', 'whole'],
-         'the chip: « LFXC · IAC · RNP RWY 05 », then « page 2 · plan du terrain » under it (one line when they fit, at 1280), nothing cut (red before: « LFXC · IAC · '
-         'Approche RNP RWY 05 », in es « RWY 05 » eaten by the ellipsis)', what=str(got))
-    c.shot(f'K2753_chip_approach_plan_{c.lang}_{c.width}_v3.png')
-    # a chip too narrow one day: the aerodrome yields first, the designation last — the runway is never lost
     got = c.js("([f]) => { document.querySelector('.mp-lay-chip').style.maxWidth = '200px'; return f() }".replace('f()', '(' + _K2753_LABEL + ')' + "(['.mp-lay-chip .mp-lay-t', 'LFXC · IAC', 'RNP RWY 05'])"), [0])
     c.eq([got['name'], got['tail']], ['whole', 'cut'], 'a chip of 200 px: « RNP RWY 05 » whole, « LFXC · IAC » eaten first', what=str(got))
     c.js("async () => { (await import('/modules/maps/chart_overlay.js')).chipFit(); return true }")
@@ -21749,12 +21767,12 @@ _K2752_SET = r"""([v, o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'h
   window.__k2752 = [];
   const geo = (n, box) => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: box || [100, 100, 500, 300],
     corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
-  const rec = { id: 'LFXC.APP.RNP05.05', kind: 'APP', name: 'RNP RWY 05', runways: ['RW05'] };
+  const rec = o.rec || { id: 'LFXC.APP.RNP05.05', kind: 'APP', name: 'RNP RWY 05', runways: ['RW05'] };
   const entry = (n, cal, extra = {}) => ({ sha256: v, page: n, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
     state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo(n) : null, ...extra });
   const plan = entry(2, true, { drawing: 'plan', drawingBox: [120, 120, 300, 260], georef: geo(4, [120, 120, 300, 260]) }),
     pages = [entry(1, o.p1), ...(o.order ? [plan, entry(2, true)] : [entry(2, true), plan])];
-  A.chartUrl = async (p, q) => { const u = p.id === rec.id ? U + 'RNP05.pdf' : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartUrl = async (p, q) => { const u = p.id === rec.id ? U + rec.id + '.pdf' : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
   A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', pages,
     procedures: { [rec.id]: { pages: [1, 2, 2].map(page => ({ sha256: v, page, by: ['pdf'] })), overlay: o.overlay ? { sha256: v, page: 2 } : null } } };
   A.procedures = async icao => icao === 'LFXC' ? [{ ...rec }] : [];
