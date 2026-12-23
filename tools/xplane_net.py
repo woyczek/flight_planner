@@ -37,23 +37,32 @@ def _link(path):
     return bool(junction and junction(path))
 
 
-def path_problem(path):
-    """La raison pour laquelle le chemin tapé n'est pas un dossier acceptable ('' s'il l'est) : 'not-text', 'long', 'control', 'unc', 'relative', 'dotdot', 'drive', 'missing', 'link'. Aucun fichier n'est lu : la forme du chemin et un test
-    d'existence du dossier. Jamais le chemin dans la raison."""
+def path_shape(path, limit=None):
+    """La raison pour laquelle la FORME du chemin n'est pas acceptable ('' si elle l'est) : 'not-text', 'long' (au-delà de `limit`, s'il est donné), 'control', 'unc', 'relative', 'dotdot', 'drive'. Rien n'est testé sur le disque : c'est ce qui se
+    demande AVANT tout isdir, stat ou open sur un chemin venu d'une page ou d'un réglage (un chemin UNC, ou à préfixe \\\\?\\ ou \\\\.\\, ouvre une session SMB sortante). Jamais le chemin dans la raison."""
     if not isinstance(path, str) or not path:
         return 'not-text'
-    if len(path) > MAX_PATH:
+    if limit and len(path) > limit:
         return 'long'
     if any(ord(c) < 32 or ord(c) == 127 for c in path):
         return 'control'
-    if path.startswith(('\\\\', '//')):
-        return 'unc'      # un chemin UNC ferait envoyer le hachage d'identification de l'utilisateur à une autre machine
+    if re.match(r'[\\/]{2}', path):
+        return 'unc'      # un chemin UNC (ou \\\\?\\, \\\\.\\, barres mêlées) ferait envoyer le hachage d'identification de l'utilisateur à une autre machine
     if not DRIVE.match(path) and not (os.name != 'nt' and path.startswith('/')):
         return 'relative'
     if any(part == '..' for part in re.split(r'[\\/]+', path)):
         return 'dotdot'
     if os.name == 'nt' and not re.match(r'[A-Za-z]:[\\/]', path):
         return 'drive'
+    return ''
+
+
+def path_problem(path):
+    """La raison pour laquelle le chemin tapé n'est pas un dossier acceptable ('' s'il l'est) : celles de path_shape (avec 'long' au-delà de MAX_PATH), 'missing', 'link'. Aucun fichier n'est lu : la forme du chemin, puis un test d'existence du dossier
+    (jamais avant que la forme soit acceptée). Jamais le chemin dans la raison."""
+    why = path_shape(path, MAX_PATH)
+    if why:
+        return why
     if not os.path.isdir(path):
         return 'missing'
     if _link(path):
@@ -324,7 +333,7 @@ def own_output(data):
     import safe_json
     v, why = safe_json.read(os.path.join(data, *OUTPUT_SETTING), 4096, encoding='utf-8')
     p = v.get('folder') if not why and isinstance(v, dict) else ''
-    return p if isinstance(p, str) and p and os.path.isdir(p) else ''
+    return p if isinstance(p, str) and p and not path_shape(p) and os.path.isdir(p) else ''
 
 
 def _same(a, b):

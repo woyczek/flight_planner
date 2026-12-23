@@ -6273,3 +6273,95 @@ def k2579(c):
     c.eq({k: (v[0], (v[1] or {}).get('code'), (v[1] or {}).get('error')) for k, v in got.items()}, {k: (403, 'denied', L.FAULTS['denied']) for k in got},
          'every answer is 403 with the code `denied` and the constant sentence', what='closed code')
     c.ok(len(said) == 4 and all('192.168.7.7' in m and 'bob' not in m for m in said), said, 'the console says the address, the account of the workstation cleaned out')
+
+
+UNC_FORMS = ['\\\\h\\s', '//h/s', '\\\\?\\UNC\\h\\s', '\\\\.\\pipe\\x', '\\\\?\\C:\\x', '/\\h/s', '\\/h\\s']      # a UNC path, its device prefixes, and the mixed-slash forms that Windows reads as UNC too
+
+
+class _UncTrap:
+    """Counts every call that would TOUCH a UNC path (a stat, an open, a listing, a real path: each one opens an outgoing SMB session on Windows, so the NTLM hash leaves the workstation): the call is recorded, then fails like a host that does not answer. No network is ever used."""
+
+    NAMES = (('os.path', 'isdir'), ('os.path', 'isfile'), ('os.path', 'exists'), ('os.path', 'islink'), ('os.path', 'realpath'), ('os.path', 'getsize'), ('os', 'stat'), ('os', 'lstat'), ('os', 'listdir'), ('os', 'scandir'), ('os', 'makedirs'), ('builtins', 'open'))
+
+    def __init__(self):
+        self.calls, self.saved = [], []
+
+    @staticmethod
+    def _unc(a):
+        s = os.fspath(a) if isinstance(a, (str, bytes, os.PathLike)) else ''
+        s = s.decode('utf-8', 'replace') if isinstance(s, bytes) else s
+        return s.replace('\\', '/').startswith('//')
+
+    def __enter__(self):
+        import builtins
+        for mod, name in self.NAMES:
+            m = {'os.path': os.path, 'os': os, 'builtins': builtins}[mod]
+            real = getattr(m, name)
+            self.saved.append((m, name, real))
+
+            def wrap(*a, _real=real, _name=name, **k):
+                if a and self._unc(a[0]):
+                    self.calls.append(_name)
+                    if _name in ('isdir', 'isfile', 'exists', 'islink'):
+                        return False      # what the real test answers for a host that does not answer
+                    raise OSError('simulated: the host does not answer')
+                return _real(*a, **k)
+            setattr(m, name, wrap)
+        return self
+
+    def __exit__(self, *e):
+        for m, name, real in reversed(self.saved):
+            setattr(m, name, real)
+
+
+@case('K2565', 'Securisation audit of launch.py (23 Dec 2026, no. 15): the own Output folder kept in data/local/xp_output.json is read back through the SAME refusal of the shape of a path as the X-Plane folder (a UNC path, \\\\?\\ and \\\\.\\ prefixes, a relative path, « .. », a control character): a value of that shape is never tested with isdir (a UNC test opens an outgoing SMB session and gives the NTLM hash away), the answer is « not set »; a local folder is read as before',
+      'K', static=True, tags=('launcher',),
+      rule='Securisation 23 Dec 2026: « un chemin UNC choisi par une page ouvre une session SMB sortante » ; BUGS: one function (xplane_net.path_shape) serves every place that takes a folder from a page or from a setting')
+def k2565(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    XN = importlib.import_module('xplane_net')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        data, good = os.path.join(td, 'data'), os.path.join(td, 'Sim', 'Output')
+        os.makedirs(os.path.join(data, 'local'))
+        os.makedirs(good)
+
+        def keep(name, folder):
+            with open(os.path.join(data, 'local', name), 'w', encoding='utf-8') as f:
+                json.dump({'folder': folder}, f)
+        bad = UNC_FORMS + ['Sim/Output', 'Sim\\Output', os.path.join(td, 'a', '..', 'Sim'), good + '\x07']
+        got = {}
+        keep('xp_output.json', good)
+        got['local'] = XN.own_output(data)
+        for form in bad:
+            keep('xp_output.json', form)
+            with _UncTrap() as t:
+                got[form] = (XN.own_output(data), t.calls)
+        c.eq({k: v for k, v in got.items() if k != 'local'}, {f: ('', []) for f in bad},
+             'a setting of the shape of a UNC path (or relative, with « .. », with a control character) is « not set » and nothing is tested on it: no isdir, no stat, no open', what='setting read back')
+        c.eq(got['local'], good, 'a local folder, kept by the setting, is read as before', what='local folder')
+        XN.config_write(data, os.path.join(td, 'Sim'))      # the X-Plane folder is the local one; only its own-Output setting is of the bad shape
+        keep('xp_output.json', UNC_FORMS[0])
+        with _UncTrap() as t:
+            st = XN.status(data)
+        c.eq((t.calls, st.get('state'), st.get('output')), ([], 'ok', 'found'), 'the status of the X-Plane folder, with an own-Output setting of that shape: nothing touched, the Output of the X-Plane folder is the one found', what='status')
+
+
+@case('K2568', 'Securisation audit of launch.py (23 Dec 2026, no. 15): the X-Plane folder (xplane_net.set_path, check_folder, status) keeps refusing a UNC path, the \\\\?\\ and \\\\.\\ prefixes and the mixed-slash forms BEFORE any test on them (nothing is written, no isdir / stat / open), and a local folder is still accepted: the same shape function serves the three places that take a folder from a page',
+      'K', static=True, tags=('launcher',),
+      rule='Securisation 23 Dec 2026: « un chemin UNC choisi par une page ouvre une session SMB sortante » ; BUGS: xplane_net.path_shape is the one function')
+def k2568(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    XN = importlib.import_module('xplane_net')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        data, good = os.path.join(td, 'data'), os.path.join(td, 'Sim')
+        os.makedirs(os.path.join(data, 'local'))
+        os.makedirs(os.path.join(good, 'Output'))
+        got = {}
+        for form in UNC_FORMS:
+            with _UncTrap() as t:
+                got[form] = (XN.set_path(data, form), XN.check_folder(form), XN.path_shape(form) != '', t.calls, os.path.exists(XN.config_path(data)))
+        c.eq(got, {f: ((400, {'ok': False, 'reason': 'refused'}), (False, got[f][1][1]), True, [], False) for f in UNC_FORMS}, 'a UNC form is refused by set_path and check_folder, nothing is tested on it, nothing is written', what='refused')
+        c.ok(all(got[f][1][1] in ('unc', 'relative') for f in UNC_FORMS), str({f: got[f][1][1] for f in UNC_FORMS}), 'the reason is `unc` (or `relative` for a mixed-slash form on a system that reads it so), never a test on the disk')
+        c.eq((XN.set_path(data, good)[0], XN.path_shape(good), XN.path_problem(good)), (200, '', ''), 'a local folder is accepted as before', what='accepted')
