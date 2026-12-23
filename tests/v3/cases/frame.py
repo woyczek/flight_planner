@@ -4559,6 +4559,12 @@ def _sync_item(path, at='2026-10-30T08:30:00.000Z', deletion=False, error=''):
     return {'path': path, 'module': '', 'at': at, 'deletion': deletion, 'error': error}
 
 
+# a device WITH a deposit and no launcher (a token and a repository): without one nothing is sent anywhere and the card offers no gesture (I142, 23 Dec 2026), so the cases of the
+# card on a device with no launcher seed this one
+_SYNC_DEPOSIT = [['device/keys.json', {'schema': 1, 'github': {'provider': 'gitlab', 'api': 'https://gitlab.test/api/v4', 'repo': 'grp/data', 'branch': 'main', 'token': 'glpat-test'}, 'avwx': '', 'ivao': None,
+                                       'updated_at': '2026-11-14T10:00:00Z'}, 'cache']]
+
+
 def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=None):
     """Opens the Synchronisation card at 390 with the device's cache seeded (the titles read it), pendingList answering `pend`, and a launcher stub answering sync-status with `status` (None: no launcher)."""
     c.page.add_init_script(_SYNC_STUB)
@@ -4568,7 +4574,7 @@ def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=No
     c.page.evaluate("(p) => sessionStorage.setItem('__pend', JSON.stringify(p))", pend)
     c.page.evaluate("(p) => sessionStorage.setItem('__pushed', JSON.stringify(p))", pushed or [])
     from lib import _seed
-    _seed(c.page, c.base, [['device/level.json', {'level': 3}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']] + _SYNC_DOCS + list(extra))
+    _seed(c.page, c.base, [['device/level.json', {'level': 3}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']] + _SYNC_DOCS + list(extra) + (_SYNC_DEPOSIT if status is None and not any(e[0] == 'device/keys.json' for e in extra) else []))
     c.page.evaluate(_RAW_SEED_JS, list(_SYNC_MISSION))
     if status is not None:
         full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
@@ -18329,9 +18335,21 @@ def a502(c):
     shot('sans_depot')
     # ---- J: no launcher (a token): one step; the head says « à envoyer au dépôt », the button sends, the table says « Dernier envoi au dépôt », no repository line
     c.context.route(re.compile(r'/__setup/'), lambda r: r.abort('failed'))   # the stubs of the cases above are still in this context: the launcher goes away
+    # a deposit (_SYNC_DEPOSIT: a token and a repository; I142 of 23 Dec 2026: without one nothing is sent anywhere and the card offers no gesture)
     _sync_open(c, [_sync_item('pilot/ABC/current_flight.json'), _sync_item('aircraft/sheets/DB_A320.json')], extra=ID)
     c.until("document.querySelector('[data-card=\"sync\"] [data-sync-head]').textContent.includes('1')", timeout=15000, what='head J')
-    c.eq([row(), btn(), labels(), norm(c.text('[data-card="sync"] [data-sync-head]'))], ['', S('sendAll'), S('lastSend'), _sync_head(lang, [('sheets', 1), ('flights', 1)])], 'without a launcher: the words follow the transport', what='J')
+    c.eq([row(), btn(), labels(), norm(c.text('[data-card="sync"] [data-sync-head]'))], ['', S('sendAll'), S('lastSend'), _sync_head(lang, [('sheets', 1), ('flights', 1)])], 'without a launcher but with a deposit: the words follow the transport', what='J')
+    # ---- J2: no launcher and NO deposit (I142): the form is `nodeposit`, no gesture, no « dernier envoi », the words of the state screen; only the pure reading here (the card is the case I142)
+    r = c.js("""() => { const L = window.FrameSyncLate, S = window.SogSyncSummary, env = { L: null, exchange: false, id: { trigram: 'ABC' } }, nd = S.labels(env, null, { transport: 'local', noRepo: false }), dep = S.labels(env, null, { transport: 'github', noRepo: false });
+      return [[L.noDeposit({ transport: 'local' }), L.noDeposit({ transport: 'none' }), L.noDeposit({ transport: 'launcher', noRepo: true }), L.noDeposit({ transport: 'github', noRepo: false }), L.noDeposit(null), L.noDeposit({})],
+        [L.form(false, false, null, true), L.form(false, false, null, false), L.form(false, false, null), L.form(true, true, { remote: true }, true), L.form(true, false, { remote: false }, true)],
+        [nd.form, nd.gesture, nd.btn, nd.hint, nd.last, nd.none, nd.some], [dep.form, dep.gesture]] }""")
+    c.eq(r[0], [True, True, True, False, False, False], 'no deposit: a local or absent transport, or a launcher whose data/ is not a repository; never from a token transport, an unknown or an empty state', what='noDeposit')
+    c.eq(r[1], ['nodeposit', 'direct', 'direct', 'exchange', 'none'], 'the form: no launcher AND no deposit is `nodeposit`; the forms of a launcher are unchanged by it', what='forms')
+    c.eq([r[2][0], r[2][1], r[3]], ['nodeposit', False, ['direct', True]], 'no deposit: no gesture; a deposit: the gesture as before', what='gesture')
+    c.eq([r[2][2], r[2][3], r[2][4]], [['', '', '', '']] * 3, 'no deposit: no button text, no line at the bottom, no « dernier envoi »', what='texts')
+    c.eq([r[2][5][idx], r[2][6][idx]], [S('deviceKeptNone'), S('deviceKeptSome')], 'no deposit: « rien à synchroniser », never « à envoyer au dépôt »', what='head words')
+    c.ok('envoyer' not in r[2][5][0].lower() and 'dépôt' not in r[2][6][0].lower() and 'dépôt' not in r[2][5][0].lower(), r[2][5][0], 'the words say neither « envoyer » nor « dépôt »')
     # ---- K: no trigram: the button is OFF and its cause is said beside it (a floating note alone is not enough)
     _sync_open(c, [], clean=True, extra=[['device/identity.json', {'trigram': ''}, 'cache']], status=_late_status(ahead=1, lastPush={'at': '2026-11-05T08:00:00Z', 'ok': True}))
     ready('line K')

@@ -46,6 +46,15 @@
       'Dieses Gerät, auf den Rechner zu schreiben',
       'Este dispositivo, por escribir en el equipo'
     ],
+    // I142 : un appareil sans lanceur ni dépôt (rien n'est envoyé nulle part) : les mots de l'écran d'état (« rien à synchroniser »), jamais « à envoyer au dépôt »
+    deviceKeptNone: ['Cet appareil : rien à synchroniser.', 'This device: nothing to synchronise.',
+      'Dieses Gerät: nichts zu synchronisieren.',
+      'Este dispositivo: nada que sincronizar.'
+    ],
+    deviceKeptSome: ['Sur cet appareil seulement', 'On this device only', 'Nur auf diesem Gerät', 'Solo en este dispositivo'],
+    noGesture: ['', '', '',
+      ''
+    ], // un appareil sans dépôt n'offre aucun geste d'envoi : ni bouton, ni phrase du bas, ni « dernier envoi »
     deviceSendNone: ['Cet appareil : rien à envoyer au dépôt.', 'This device: nothing to send to the repository.',
       'Dieses Gerät: nichts an das Repository zu senden.', 'Este dispositivo: nada que enviar al repositorio.'
     ],
@@ -497,12 +506,24 @@
     return t(T.exchFailed).replace('{c}', t(T.exchCause[cause])).replace('{s}', step);
   }
   /** Les mots de la carte selon sa forme (SOG-0911) : le bouton, la phrase du bas, le libellé de « Dernière … » du tableau, la tête « Cet appareil … », et si le bouton est éteint (sans trigramme, rien ne part). */
-  function labels(env, late) {
-    const form = window.FrameSyncLate.form(!!env.L?.data, !!env.exchange, late),
+  function labels(env, late, status) {
+    const form = window.FrameSyncLate.form(!!env.L?.data, !!env.exchange, late, window.FrameSyncLate.noDeposit(status)),
       send = form === 'direct' || form === 'exchange',
       id = env.c?.identity?.() || env.id;
+    // sans dépôt (I142) : aucun geste (`gesture` faux, les textes du geste vides), les comptes disent « sur cet appareil seulement »
+    if (form === 'nodeposit') return {
+      form,
+      gesture: false,
+      btn: T.noGesture,
+      hint: T.noGesture,
+      last: T.noGesture,
+      none: T.deviceKeptNone,
+      some: T.deviceKeptSome,
+      noTrigram: false
+    };
     return {
       form,
+      gesture: true,
       btn: send ? T.sendAll : T.writeAll,
       hint: send ? T.syncHint : T.hintLocal,
       last: form === 'direct' ? T.lastSend : T.lastWrite,
@@ -577,7 +598,7 @@
       }
     }
     // les mots de la carte suivent sa forme (le bouton, la phrase du bas, le libellé du tableau) ; sans trigramme le bouton est éteint et sa cause est dite à côté de lui
-    const lb = labels(env, late),
+    const lb = labels(env, late, s),
       btn = view.querySelector('[data-card="sync"] [data-act="sync"]'),
       hint = view.querySelector('[data-sync-hint]'),
       need = view.querySelector('[data-sync-need]');
@@ -585,8 +606,10 @@
       const label = t(lb.btn);
       if (btn.textContent !== label) btn.textContent = label;
       if (btn.disabled !== lb.noTrigram) btn.disabled = lb.noTrigram;
+      if (btn.hidden !== !lb.gesture) btn.hidden = !lb.gesture; // sans dépôt : pas de bouton (I142)
     }
     if (hint && hint.textContent !== t(lb.hint)) hint.textContent = t(lb.hint);
+    if (hint && hint.hidden !== !lb.gesture) hint.hidden = !lb.gesture;
     if (need) {
       put(need, lb.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : '');
       if (need.hidden !== !lb.noTrigram) need.hidden = !lb.noTrigram;

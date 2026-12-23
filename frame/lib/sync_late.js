@@ -155,10 +155,13 @@
   }
   /** Le lien de la ligne « Dépôt » quand l'envoi n'est pas activé : « Activer » (la case des usages) ; '' sinon. */
   const link = (late, t) => late?.off ? t(T.enable) : '';
-  /** La forme de la carte : 'direct' (jeton, sans lanceur : l'envoi au dépôt est le geste), 'exchange' (lanceur, échange coché), 'off' (lanceur, data/ est un dépôt avec un distant, échange non coché),
+  /** Cet appareil n'a AUCUN dépôt où envoyer (I142, 23 déc. 2026) : transport local ou absent, ou un lanceur dont data/ n'est pas un dépôt (`noRepo`) —
+   *  la même lecture que le « Données : sur cet appareil, rien à synchroniser » de l'écran d'état (app.js). `s` : FrameData.status() ; faux sans lui. */
+  const noDeposit = s => !!s && (s.transport === 'local' || s.transport === 'none' || s.noRepo === true);
+  /** La forme de la carte : 'nodeposit' (ni lanceur ni dépôt : rien n'est envoyé nulle part, aucun geste, aucun « dernier envoi », aucun compte « à envoyer au dépôt »), 'direct' (jeton, sans lanceur : l'envoi au dépôt est le geste), 'exchange' (lanceur, échange coché), 'off' (lanceur, data/ est un dépôt avec un distant, échange non coché),
    *  'none' (lanceur, pas de dépôt distant, ou pas encore lu). */
-  function form(launcher, exchange, late) {
-    if (!launcher) return 'direct';
+  function form(launcher, exchange, late, noDeposit = false) {
+    if (!launcher) return noDeposit ? 'nodeposit' : 'direct';
     if (late && !late.remote) return 'none';
     return exchange ? 'exchange' : late ? 'off' : 'none';
   }
@@ -192,6 +195,7 @@
     row,
     link,
     form,
+    noDeposit,
     behindLine,
     LATE_MS
   });
