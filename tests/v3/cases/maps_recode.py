@@ -17806,9 +17806,9 @@ def d417(c):
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Retirer', 'true'], [f'{a}:2', 'Superposer', 'false']], 'one chart laid at a time: laying one removes the other, with no question', what='replaced')
     c.tap(f'[data-ad-charts] [data-lay="{a}:1"]')
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], '« Retirer » takes the chart off', what='removed')
-    # 2. two calibrated sheets without a title in the index (the name of the file): « feuille 1 », « feuille 2 », only then
+    # 2. two calibrated sheets without a title in the index (the name of the file): « page 1 », « page 2 » (their pages in the PDF, K2715), only then
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'AD-2.LFXA', 'file', True], [a[0], 2, 'AD-2.LFXA', 'file', True]]})
-    c.eq([r[1] for r in sec['direct']], ['Approche à vue (VAC) · feuille 1', 'Approche à vue (VAC) · feuille 2'], 'no title in the index: the words of the chart and « feuille n »', what='no title')
+    c.eq([r[1] for r in sec['direct']], ['Approche à vue (VAC) · page 1', 'Approche à vue (VAC) · page 2'], 'no title in the index: the words of the chart and « page n », its page in the PDF (K2715)', what='no title')
     # 3. one calibrated sheet: the row as it was, one gesture; none: the cause, never « rien à superposer »
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True]]})
     c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
@@ -21402,7 +21402,7 @@ _K2112_LAID = "() => { const L = window.__mp.S.laid; return L ? [L.id.slice(-7),
 
 
 @case('K2112', 'The plan of a page has ITS row (the ergonomist, 19 Dec 2026, LFRN): a VAC whose page 2 also carries a plan calibrated on its runway thresholds gives THREE '
-      'rows — « feuille 1 », « feuille 2 » and « feuille 2 · plan du terrain » just under it —, each with its own key (file, page, drawing); laying one then the other lays two '
+      'rows — « page 1 », « page 2 » and « page 2 · plan du terrain » just under it (« feuille n » until K2715) —, each with its own key (file, page, drawing); laying one then the other lays two '
       'different drawings (the whole page, then the plan in its own frame)', 'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
       rule='The ergonomist, 19 Dec 2026 (after the diagnosis of LFRN): the whole page covers its plan with a white plate (georef.blank), so without its row the plan is '
            'nowhere; the key of a sheet is (sha256, page, drawing); the word « plan du terrain » has ONE source, frame/lib/kept_charts.js PLAN_WORD (Frame and Cartes agreed)')
@@ -21417,7 +21417,7 @@ def k2112(c):
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXA and its charts read')
     c.wait(300)
     rows = [r[1] for r in c.js(_D417_CARD)['direct']]
-    c.eq(rows, ['Approche à vue (VAC) · feuille 1', 'Approche à vue (VAC) · feuille 2', 'Approche à vue (VAC) · feuille 2 · plan du terrain'],
+    c.eq(rows, ['Approche à vue (VAC) · page 1', 'Approche à vue (VAC) · page 2', 'Approche à vue (VAC) · page 2 · plan du terrain'],
          'three rows: the two pages, then the plan of page 2 just under its page, named by the row of its page and « plan du terrain » (red before: the plan '
          'had no row, deduplicated by file and page)', what='rows')
     c.eq([k[0] for k in c.js(_D417_LAYS)], [f'{s}:1', f'{s}:2', f'{s}:2:plan'], 'the key of each row: the file, the page, and the drawing for the plan', what='keys')
@@ -21499,7 +21499,7 @@ def k2714(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    c.eq([[r[1], r[3]] for r in c.js(_D417_CARD)['direct']], [['Approche à vue (VAC) · feuille 1', 'Superposer'], ['Approche à vue (VAC) · feuille 2', 'Superposer']],
+    c.eq([[r[1], r[3]] for r in c.js(_D417_CARD)['direct']], [['Approche à vue (VAC) · page 1', 'Superposer'], ['Approche à vue (VAC) · page 2', 'Superposer']],
          'two sheets of the VAC: one row each, each with its « Superposer »', what='rows')
     c.tap(f'[data-ad-charts] [data-lay="{s}:2"]')
     c.until(f"() => ({_K2714_LAID})().on", timeout=20000, what='the second sheet drawn and laid')
@@ -21512,6 +21512,66 @@ def k2714(c):
     c.tap('.mp-lay-chip [data-lay-go]')       # « Voir »: the pilot's gesture frames the sheet laid, for the screen
     c.wait(1200)
     c.shot(f'K2714_second_sheet_{c.width}.png')
+    c.check_errors()
+
+
+# a VAC of LFXC on three pages of one invented PDF (no original needed: the chart stays « loading »); `cal`: the pages calibrated
+_K2715_SET = r"""([sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/VAC.pdf';
+  window.__k2715 = { cal: [2, 3], calls: [] };
+  const geo = n => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300],
+    corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
+    pages: [1, 2, 3].map(page => ({ sha256: sha, page, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
+      state: 'current', cycle: '2026-11-26', bytes: 1000, georef: window.__k2715.cal.includes(page) ? geo(page) : null })) };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async (s, page) => { window.__k2715.calls.push(page); return new Promise(() => {}) };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+# the rows of the chart section (title, key of its gesture, pressed), the chip of the chart laid (its name, its page)
+_K2715_SEEN = r"""() => ({ rows: [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.querySelector('.mp-fl-t')?.textContent.replace(/\s+/g, ' ').trim(),
+    li.querySelector('[data-lay]')?.dataset.lay.split(':').slice(1).join(':') || null, li.querySelector('[data-lay]')?.getAttribute('aria-pressed') || null]),
+  chip: document.querySelector('.mp-lay-chip .mp-lay-n')?.textContent.replace(/\s+/g, ' ').trim() || null, page: window.__mp.S.laid?.page ?? null })"""
+
+
+@case('K2715', 'A sheet of a VAC is named by its PAGE NUMBER in the PDF (« Approche à vue (VAC) · page 3 », the number of Maintenance › Cartes), never by its rank among '
+      'the calibrated sheets: pages 2 and 3 calibrated, page 3 laid, then page 1 calibrated — the laid chart stays page 3, its row and its chip keep their name; the chart laid '
+      'again at the next mount (layAgain) says its page too', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (lane C7): « la feuille s\'appelle « VAC · page 2 », par le numéro de page du PDF, le même que dans Cartes » ; everything that keeps a '
+           'sheet keeps it by its page number, never by its rank (before: « feuille 1 / feuille 2 », and page 3 became « feuille 3 » once page 1 was calibrated). Invented LFXC')
+def k2715(c):
+    import hashlib
+    s = hashlib.sha256(b'k2715').hexdigest()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S?.map", timeout=20000, what='the map')
+    c.js(_K2715_SET, [s])
+    c.js(_K2714_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+    c.wait(300)
+    v = 'Approche à vue (VAC)'
+    c.eq(c.js(_K2715_SEEN)['rows'], [[f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'false']],
+         'pages 2 and 3 calibrated: each row named by its page number in the PDF (red before: « feuille 1 », « feuille 2 »)', what='rows')
+    c.tap(f'[data-ad-charts] [data-lay="{s}:3"]')
+    c.until("() => window.__k2715.calls.length === 1 && !!document.querySelector('.mp-lay-chip .mp-lay-n')", timeout=8000, what='page 3 laid')
+    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__k2715.calls")], [f'{v} · page 3', [3]], 'the chip names the page laid; the original of page 3 asked', what='chip')
+    # page 1 is calibrated now: the index read again (the section's stamp, as watchIndex does)
+    c.js("() => { window.__k2715.cal = [1, 2, 3]; const S = window.__mp.S; S.chStamp = (S.chStamp || 0) + 1; S.adCharts?.done?.(); return true }")
+    c.until("() => document.querySelectorAll('[data-ad-charts] li[data-chart-kind]').length === 3", timeout=8000, what='three rows')
+    got = c.js(_K2715_SEEN)
+    c.eq(got, {'rows': [[f'{v} · page 1', '1', 'false'], [f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'true']], 'chip': f'{v} · page 3', 'page': 3},
+         'page 1 calibrated: the chart laid stays page 3, its row says « Retirer » and keeps its name, the chip too (red before: « feuille 3 » for the row, « feuille 2 » on the chip)',
+         what='after')
+    c.shot(f'K2715_page_numbers_{c.width}.png')
+    # the next mount lays it again by its key (view_state.js → layAgain): the chip says the page
+    c.js(f"""async () => {{ const O = await import('/modules/maps/chart_overlay.js'); O.unlay(); await O.layAgain({{ icao: 'LFXC', sha256: '{s}', page: 3, drawing: '' }}); return true }}""")
+    c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-n')", timeout=8000, what='laid again')
+    c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__mp.S.laid?.id")], [f'{v} · page 3', f'{s}:3'],
+         'laid again at the mount: the same sheet, the same name (red before: « Approche à vue (VAC) », no page)', what='layAgain')
     c.check_errors()
 
 

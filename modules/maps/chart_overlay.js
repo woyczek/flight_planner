@@ -39,6 +39,9 @@ import {
   MIN_PERCENT,
   MAX_PERCENT
 } from '../../frame/lib/opacity_slider.js'; // le curseur commun, celui du calage de Maintenance › Cartes : pas de jumeau ici
+import {
+  PLAN_WORD
+} from '../../frame/lib/kept_charts.js'; // « plan du terrain », le mot de Cartes (une seule source)
 
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
@@ -149,7 +152,11 @@ export function overlaysOf(read, kind, rec) {
   const first = new Map(),
     seen = new Set(),
     plan = p => p.drawing === 'plan' ? 1 : 0,
-    keyOf = p => `${p.sha256}:${p.page}${plan(p) ? ':plan' : ''}`;
+    keyOf = p => `${p.sha256}:${p.page}${plan(p) ? ':plan' : ''}`,
+    // les pages entières de son fichier qui sont des cartes (courantes, pas jugées « pas un plan »), calées ou non : le nom d'une feuille dit son numéro de page dès
+    // qu'il y en a plusieurs, quel que soit le nombre de feuilles calées (l'ergonome, 23 déc. 2026 : jamais un rang, qui changeait quand une autre page se calait)
+    sheetsOf = sha => new Set(read.pages.filter(p => p?.sha256 === sha && p.drawing !== 'plan' && p.state === 'current' && p.cause !==
+      'not-a-map' && Number.isInteger(p.page)).map(p => p.page)).size;
   pages.forEach(p => first.has(p.sha256) || first.set(p.sha256, first.size));
   pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page || plan(x) - plan(y));
   return pages.filter(p => !seen.has(keyOf(p)) && seen.add(keyOf(p))).map(page => {
@@ -161,6 +168,7 @@ export function overlaysOf(read, kind, rec) {
       sha256: page.sha256,
       page: page.page,
       drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
+      sheets: sheetsOf(page.sha256), // les pages-cartes de son fichier (sheetTitle)
       name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '', // jamais un nom de fichier (VAC, VACH)
       origin: ORIGINS.includes(g.origin) ? g.origin : '',
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
@@ -172,6 +180,19 @@ export function overlaysOf(read, kind, rec) {
         '' // l'état d'AeroDB (calageState) : la réserve de la bannière
     };
   });
+}
+
+/** Le nom d'une feuille à l'écran, le même sur sa ligne, sur la pastille de la carte posée et à son retour au montage (layAgain) : `title`, les mots de la carte ;
+ *  `l`, la feuille d'overlaysOf ; `alone`, la seule feuille calée de sa ligne ; `kind`, la sorte de la ligne. Plusieurs feuilles : son titre lu dans l'index, sinon
+ *  « {title} · page {n} » quand son fichier a plusieurs pages-cartes, n le NUMÉRO DE PAGE du PDF, celui de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant,
+ *  « feuille n », son rang parmi les feuilles calées) ; seule, les mots de la carte, avec « · page {n} » pour une VAC (VACH) dont le fichier a d'autres pages-cartes.
+ *  Le plan d'une page : le nom de sa page, puis « · plan du terrain ». */
+export function sheetTitle(title, l, alone, kind) {
+  const page = () => `${title} · ${tt(TX.flSheet, {
+      n: l.page
+    })}`,
+    base = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') ? page() : title : l.name || (l.sheets > 1 ? page() : title);
+  return l.drawing === 'plan' ? `${base} · ${tt(PLAN_WORD)}` : base;
 }
 
 /** Superposer est offert : AeroDB sait donner l'original (le poste, non appairé : chartPages l'a déjà dit en répondant « ok »). */
@@ -237,12 +258,17 @@ export async function layAgain(key) {
   const page = sheets[0],
     kind = ['VAC', 'VACH', 'ADC', 'GMC', 'APDC', 'IAC', 'SID', 'STAR'].find(g => Array.isArray(page?.genres) && page.genres.includes(
       g)) ||
-    '';
+    '',
+    words = TX.flChartKind[kind] ? tt(TX.flChartKind[kind]) : kind || key.icao,
+    // une carte de terrain (VAC, ADC…) : le nom de sa ligne (sheetTitle), sa page comprise — une pastille sans elle ne disait plus laquelle des feuilles était posée
+    proc = ['IAC', 'SID', 'STAR'].includes(kind) || !TX.flChartKind[kind],
+    // les feuilles de la sorte dans l'index ENTIER (one n'a vu que la sienne : ses pages-cartes, et si elle est seule)
+    all = proc ? [] : overlaysOf(read, kind, null);
   lay({
     lay: one,
     icao: key.icao,
     kind,
-    title: one.name || (TX.flChartKind[kind] ? tt(TX.flChartKind[kind]) : kind || key.icao)
+    title: proc ? one.name || words : sheetTitle(words, all.find(l => l.id === one.id) || one, all.length < 2, kind)
   }, () => {});
 }
 

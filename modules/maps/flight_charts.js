@@ -55,6 +55,7 @@ import {
 } from '../../frame/lib/procedures.js'; // SOG-0850 : les fiches listées, la règle partagée
 import {
   overlaysOf,
+  sheetTitle,
   canLay,
   whyNot
 } from './chart_overlay.js'; // SOG-0843 lot 4 : « Superposer » (la clé cherchée dans l'index lu sur ce poste)
@@ -67,8 +68,7 @@ import {
 import {
   keptState,
   calibrateGesture,
-  uncalCause,
-  PLAN_WORD
+  uncalCause
 } from '../../frame/lib/kept_charts.js'; // l'état d'une carte gardée non lue (lecture échouée, pas encore lue), les mots de Maintenance › Cartes
 import {
   isCode
@@ -123,29 +123,21 @@ function procLays(read, kind, rec, url, cycle) {
   }, GENRE[kind], null);
 }
 /** Les lignes d'une carte selon ses feuilles calées (SOG-0843, 14 déc., l'ergonome) : aucune ou une feuille, la ligne seule (avec son geste s'il y a une feuille) ; n feuilles, UNE LIGNE PAR FEUILLE, chacune
- *  avec son geste « Superposer » / « Retirer » à côté de son lien. Une feuille se nomme par son TITRE lu dans l'index, sinon par les mots de la carte et « feuille n » ; jamais un numéro de page. */
+ *  avec son geste « Superposer » / « Retirer » à côté de son lien. Le nom d'une feuille : sheetTitle (chart_overlay.js), le même sur la pastille de la carte posée — son TITRE lu
+ *  dans l'index, sinon les mots de la carte et « page n », le numéro de page du PDF (l'ergonome, 23 déc. 2026), jamais un rang ; le plan d'une page (l'ergonome, 19 déc.
+ *  2026, LFRN) : SA ligne, juste sous celle de sa page (overlaysOf les range ainsi), le nom de sa page suivi de « · plan du terrain ». */
 function sheetRows(row, lays) {
-  // le plan d'une page (l'ergonome, 19 déc. 2026, LFRN) : SA ligne, juste sous celle de sa page (overlaysOf les range ainsi), nommée par le titre de la ligne de sa
-  // page suivi de « · plan du terrain » (PLAN_WORD, le mot de Cartes, une seule source : kept_charts.js) ; « feuille n » ne compte que les pages entières
-  const whole = lays.filter(l => l.drawing !== 'plan'),
-    titleOf = l => l.name || (whole.length < 2 ? row.title : `${row.title} · ${tt(TX.flSheet, {
-      n: whole.indexOf(l) + 1
-    })}`),
-    planTitle = l => {
-      const mine = whole.find(w => w.sha256 === l.sha256 && w.page === l.page);
-      return `${mine ? titleOf(mine) : row.title} · ${tt(PLAN_WORD)}`;
-    };
   if (lays.length < 2) return [{
     ...row,
     lay: lays[0] || null,
-    ...(lays[0]?.drawing === 'plan' ? {
-      title: planTitle(lays[0])
+    ...(lays[0] ? {
+      title: sheetTitle(row.title, lays[0], true, row.kind)
     } : {})
   }];
   return lays.map(l => ({
     ...row,
     lay: l,
-    title: l.drawing === 'plan' ? planTitle(l) : titleOf(l)
+    title: sheetTitle(row.title, l, false, row.kind)
   }));
 }
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */

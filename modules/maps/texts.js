@@ -1235,8 +1235,9 @@ export const TX = {
     'Die Karten werden nur auf dem Rechner des Launchers überlagert.',
     'Las cartas se superponen solo en el equipo del lanzador.'
   ],
-  // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon « feuille n »
-  flSheet: ['feuille {n}', 'sheet {n}', 'Blatt {n}', 'hoja {n}'],
+  // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon
+  // « page n », le numéro de page du PDF, le mot de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant, « feuille n », un rang qui changeait)
+  flSheet: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
   // UNE phrase pour toute carte dont le calage automatique a échoué, le sigle en paramètre (l'ergonome, 14 déc. : pas de textes jumeaux) : VAC, VACH, IAC
   // le relais, 15 déc. (l'ergonome : une cause sans sortie est refusée) : la phrase mène à Maintenance › Cartes (#data?view=planches, l'entrée du cadre 2cd6ded40b) ;
   // elle n'est dite que sur le poste du lanceur (l'index des pages lu ici : `known`), là où l'entrée existe ; {link} : le lien (flNoCalWhere)
