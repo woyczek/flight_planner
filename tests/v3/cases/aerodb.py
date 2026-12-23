@@ -35652,7 +35652,7 @@ def _base_block_scene():
       const auto = () => ({ id: 'openaip', label: ['openAIP', 'openAIP', 'openAIP', 'openAIP'], regime: 'auto', zones: ['fr'], steps: { download: { state: 'late' } } });
       // o: { fr: cycle | null (published), coverage: [ids] | undefined, lan, items, hosts, onJob }
       const scene = o => {
-        const files = { ...(o.fr ? zone('fr', o.fr) : {}), ...(o.be ? zone('be', o.be) : {}), 'sia/base/index.json': index([...(o.fr ? [['fr', o.fr, 'LF']] : []), ...(o.be ? [['be', o.be, 'EB']] : [])]),
+        const files = { ...(o.fr ? zone('fr', o.fr) : {}), ...(o.be ? zone('be', o.be) : {}), ...(o.partial ? Object.fromEntries(Object.entries(zone('be', o.partial)).filter(([p]) => !p.endsWith('/meta.json'))) : {}), 'sia/base/index.json': index([...(o.fr ? [['fr', o.fr, 'LF']] : []), ...(o.be ? [['be', o.be, 'EB']] : [])]),
           ...(o.coverage ? { 'cache/data/coverage.json': { zones: o.coverage } } : {}) };
         const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
         const jobs = [];
@@ -37986,3 +37986,33 @@ def k2641(c):
     c.ok('ukmil_aip.convert(' not in body and 'ukmil_isolated.convert(' in body, 'call', 'aero_fetch.ukmil() reads through the isolated call, never through convert(raw) in the launcher')
     dist = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
     c.ok('ukmil_child.py' in dist and 'ukmil_isolated.py' in dist, 'dist', 'the child and its caller are delivered with the tools (publish_dist.TOOLS: I107)')
+
+
+@case('K2642', "A zone is BUILT when its base has at least one cycle: ONE shared function `AeroDB.zoneBuilt(entry)` (pure, synchronous: `publication().base[z]`, true if `Object.keys(entry.cycles).length > 0`) decides it for the coverage of the station (`stationCoverage`, no file), the state « stale » and the state « absent » of the base block, so « Mettre à jour ma base » never resumes in silence a zone whose build was INTERRUPTED (files without a cycle: no meta.json): that zone enters neither the coverage nor the update; a coverage file that lists it is never reduced",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist, 23 Dec 2026 (via BUGS and the Relay): « une zone interrompue entre dans la couverture ; « Mettre à jour ma base » la construirait alors en entier sans le dire » ; condition 1: ONE shared function, not two twin filters; BUGS' name `AeroDB.zoneBuilt(entry)`")
+def k2642(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const out = {}, say = a => a && { state: a.state, ids: a.ids, text: a.text && a.text[0] };
+      const cov = o => scene(o).db.stationCoverage();
+      out.pure = [AeroDB.zoneBuilt, AeroDB.zoneBuilt(undefined), AeroDB.zoneBuilt(null), AeroDB.zoneBuilt({}), AeroDB.zoneBuilt({ cycles: {} }), AeroDB.zoneBuilt({ cycles: 'x' }),
+        AeroDB.zoneBuilt({ cycles: ['a'] }), AeroDB.zoneBuilt({ cycles: { '2026-10-29': { format: 'split' } } })].map(v => typeof v === 'function' ? 'fn' : v);
+      const pub = await scene({ fr: old, partial: old }).db.publication();
+      out.pub = [Object.keys(pub.base.fr.cycles).length, Object.keys(pub.base.be.cycles).length];
+      out.covPartial = await cov({ fr: old, partial: old });
+      out.covOnlyPartial = await cov({ partial: old });
+      out.covFile = await cov({ fr: old, partial: old, coverage: ['fr', 'be'] });
+      out.stale = say(await scene({ fr: old, partial: old, items: [auto()] }).db.baseAbsent({ home: '' }));
+      out.onlyPartial = say(await scene({ partial: old }).db.baseAbsent({ home: '' }));
+      out.fileStale = say(await scene({ fr: old, partial: old, coverage: ['fr', 'be'], items: [auto()] }).db.baseAbsent({ home: '' }));
+      out.noFileStale = say(await scene({ fr: old, items: [auto()] }).db.baseAbsent({ home: '' }));
+      return out;
+    }""")
+    c.eq(r['pure'], ['fn', False, False, False, False, False, False, True], 'AeroDB.zoneBuilt: only an object of cycles that is not empty is a built zone (nothing, null, {}, a text, a list: not)', what='pure')
+    c.eq(r['pub'], [1, 0], 'the fixture: the zone without meta.json has NO cycle in publication(), the other has one', what='fixture')
+    c.eq((r['covPartial'], r['covOnlyPartial']), ({'ids': ['fr'], 'stored': False}, {'ids': [], 'stored': False}), 'no coverage file: only the BUILT zones are the coverage (the interrupted one is not)', what='coverage')
+    c.eq(r['covFile'], {'ids': ['fr', 'be'], 'stored': True}, 'a coverage file that lists the interrupted zone is NEVER reduced (it is the user\'s)', what='file')
+    c.eq(r['stale'], r['noFileStale'], 'the update of an old base is the same with or without the interrupted zone around (it does not join the update)', what='stale')
+    c.eq(r['onlyPartial']['state'], 'absent', 'only an interrupted zone: the base is « absent » (to build), not « stale »', what='absent')
+    c.ok('Belgique' in (r['fileStale']['text'] or ''), r['fileStale']['text'], 'listed in the coverage file, the interrupted zone is said (« Rien de construit pour : Belgique. »): the gesture to resume it stays')

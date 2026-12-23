@@ -344,11 +344,14 @@
     };
   }
 
+  /** Les zones CONSTRUITES de la publication (au moins un cycle : `AeroDB.zoneBuilt`) : une zone aux fichiers sans cycle (construction interrompue) n'en est pas, elle n'entre ni dans la couverture ni dans l'état « périmée ». */
+  const builtOf = pub => Object.keys(pub?.base || {}).filter(z => window.AeroDB.zoneBuilt(pub.base[z]));
+
   /** Le cycle (court) que tient la base construite pour les pays du poste, le plus ancien des pays ; '' quand elle n'en dit aucun. */
   async function builtCycle(api) {
     const pub = await api.publication().catch(() => null),
       cov = await api.stationCoverage?.().catch(() => null),
-      ids = (cov?.ids || Object.keys(pub?.base || {})).filter(z => z !== 'nat'),
+      ids = (cov?.ids || builtOf(pub)).filter(z => z !== 'nat'),
       held = ids.map(z => newest(pub?.base?.[z])).filter(Boolean).sort()[0];
     return held ? short(held) : '';
   }
@@ -357,7 +360,7 @@
   async function stale(api, launcher, pub, info) {
     const inForce = window.AeroDB.airacCycles(1)[0],
       cov = await api.stationCoverage?.().catch(() => null),
-      ids = (cov?.ids || Object.keys(pub.base || {}).filter(z => z !== 'nat')).filter(z => z !== 'nat'),
+      ids = (cov?.ids || builtOf(pub)).filter(z => z !== 'nat'),
       rows = ids.map(z => ({
         z,
         cycle: newest(pub.base?.[z])
@@ -405,7 +408,7 @@
     const pub = await api.publication().catch(() => null);
     if (!pub) return null;
     if (full && typeof opts.zone === 'string' && opts.zone) return one(api, launcher, pub, info, reader, opts);
-    if (Object.keys(pub.base || {}).some(z => z !== 'nat')) return full ? stale(api, launcher, pub, info) : null;
+    if (builtOf(pub).some(z => z !== 'nat')) return full ? stale(api, launcher, pub, info) : null;
     const here = !!info && !info.lan;
     if (!full) return {
       text: here ? TEXT.here : TEXT.elsewhere,
@@ -751,7 +754,7 @@
       built: true
     };
     return {
-      ids: Object.keys((await api.publication().catch(() => null))?.base || {}).filter(z => z !== 'nat'),
+      ids: builtOf(await api.publication().catch(() => null)).filter(z => z !== 'nat'),
       stored: false
     };
   };

@@ -436,6 +436,10 @@
       partial: groups > 1 || vi?.complete === false
     };
   }
+  /** Une zone est CONSTRUITE quand sa base a au moins un cycle (`publication().base[z]`, 23 déc. 2026) : des fichiers sans cycle sont une construction interrompue, pas une base. Pure, synchrone ; UNE définition
+   *  pour la couverture (`covered`), l'état périmé (`stale`) et le coverageIds de Données. */
+  const zoneBuilt = entry => !!entry?.cycles && typeof entry.cycles === 'object' && !Array.isArray(entry.cycles) && Object.keys(entry
+    .cycles).length > 0;
   /** Cycles AIRAC (dates de début « AAAA-MM-JJ ») : le cycle en vigueur à date puis les n - 1 précédents. */
   function airacCycles(n = 6, date = Date.now()) {
     const DAY = 864e5,
@@ -3963,6 +3967,7 @@
     create,
     fetchReader,
     airacCycles,
+    zoneBuilt,
     vfrParts,
     literal,
     zoneFrame,
