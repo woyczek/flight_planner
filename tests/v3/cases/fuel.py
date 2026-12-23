@@ -3189,7 +3189,8 @@ def _route_launcher(c, verbs):
             last = (st['posts'][-1].get('args') or {}) if st['posts'] else {}
             a = (polled().get('args') or {}) if 'levels' in last else last  # SOG-0529: a route/levels job posted after it never answers for it
             # lot (d) of alpha 7: st['answer'], the whole answer of a compute given by the case (a refusal with its code, an answer without a route)
-            res = dict(st['answer']) if a.get('action') == 'compute' and st.get('answer') is not None else \
+            # (a callable: the answer computed for the request posted — K2500 gives the REAL job route/compute of tools/regen/route.py)
+            res = dict(st['answer'](a) if callable(st['answer']) else st['answer']) if a.get('action') == 'compute' and st.get('answer') is not None else \
                 {'ok': False, 'reason': 'failed', 'message': 'search stopped'} if a.get('action') == 'compute' and a.get('alternatives') and st.get('fail_alt') else \
                 dict(dict(common, ok=True, alternatives=phase(st.get('alts') or alts, a), segments=alts[0]['segments'], issues=[], message='2 alternative(s).',
                      **({'cache': st['cache']} if st.get('cache') else {})), **(st.get('extra') or {})) if a.get('action') == 'compute' else \
@@ -18455,4 +18456,49 @@ def k2479(c):
     _k2476_compute(c, st)
     c.until(f"document.querySelectorAll('{FUEL} [data-alt]').length >= 1", timeout=8000, what='the route listed again')
     c.eq(c.count(V), 0, 'verifySegments 0: no line', what='silent')
+
+
+@case('K2500', 'Fuel, the step Route, LFXC → LFXD, against the REAL engine: the request the screen posts is computed by the job route/compute of tools/regen/route.py on a base whose '
+      'airways.json is empty — it answers the CODE no-airways, and the screen says « Pas de route trouvée : la base de ce poste ne contient pas de voies aériennes. … » in one place, '
+      'never « The request is not valid. »', 'K', tags=('fuel', 'aerodb', 'route'), designs=('standard',), night=False, langs4=False,
+      rule="Lot (d) of alpha 7 (the relay, 23 Dec 2026: « vérifie contre le vrai route.py »); BUGS's 76b8420205 (K2491) on the launcher side, K2476 on fake answers; red before on the screen "
+           "of 884ab53dfb (the orange « Pas de route calculée … » with the refusal under « Calculer »)")
+def k2500(c):
+    import shutil
+    import sys
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    if ('route', 'compute') not in J.REGISTRY:
+        J.load_verbs()
+    job = J.REGISTRY[('route', 'compute')][0]
+    td = tempfile.mkdtemp(prefix='k2500_')
+    try:
+        d = Path(td) / 'data' / 'sia' / 'base' / 'fr' / AERO_CYCLE
+        d.mkdir(parents=True)
+        rows = [[a['icao'], a['name'], a['lat'], a['lon'], a['elev'], 0, 0] for a in _K2476_AD]
+        files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': rows},
+                 'points': [{'id': 'ABCDE', 'type': 'ICAO', 'lat': 46.0, 'lon': -0.2}], 'navaids': [], 'airways': []}   # a new base: no airway read
+        for k, v in files.items():
+            (d / (k + '.json')).write_text(json.dumps({'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': k, 'data': v}), encoding='utf-8')
+        ctx = {'data': str(Path(td) / 'data'), 'secrets': td}
+        seen = []
+
+        def real(args):
+            r = job(J.Job('route', 'compute', {}, author='TST'), args, ctx)
+            seen.append(r)
+            return r
+        st = _k2476_open(c, real)
+        r = _k2476_compute(c, st)
+        c.ok(bool(seen) and seen[0].get('ok') is False and seen[0].get('code') == 'no-airways', json.dumps(seen[:1])[:300], 'the real route.py answered the CODE no-airways', what='engine')
+        c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'K2500_vrai_moteur_{c.width}.png')
+        c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : la base de ce poste ne contient pas de voies aériennes. Le vol est compté en ligne droite de LFXC à LFXD.'),
+             r['direct'], 'the line of the step, its cause by the code of the real engine', what='line')
+        c.eq([r['refused'], r['block'], r['engine'], r['straight']], [0, 0, False, 1], 'no refusal under « Calculer », no block, no text of the engine, « ligne droite » once', what='one place')
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
 
