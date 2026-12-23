@@ -159,9 +159,10 @@
       exchange,
       st
     } = env;
-    const lb = window.SogSyncSummary?.labels(env, st.late);
+    // le statut en 3e argument : sans lui, la carte se dessinerait en forme « direct » avant le premier `paint` (I142)
+    const lb = window.SogSyncSummary?.labels(env, st.late, st);
     return `<div class="f-card" data-card="sync"${exchange || st.pending || st.late?.remote ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><p class="f-muted" data-sync-last></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted" data-sync-hint>${esc(t(lb ? lb.hint : T.syncHint))}</p>
-        <div class="f-row"><button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p></div>`;
+        <div class="f-row">${lb?.gesture === false ? '' : `<button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>`}${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p></div>`;
   }
   /** Synchronisation vivante : chiffres et écritures en attente, redessinés à chaque changement d'état. */
   function live(env) {
@@ -197,13 +198,16 @@
     const paintSync = s => {
       const dl = view.querySelector('[data-sync]');
       if (!dl) return;
-      const lb = window.SogSyncSummary?.labels(env, s.late),
+      const lb = window.SogSyncSummary?.labels(env, s.late, s),
         err = s.lastError ? c.errText ? c.errText(s.lastError) : s.lastError : s.exchangeError ? window.SogSyncSummary.exchangeText(s
           .exchangeError, t) : ''; // un échange avec le dépôt qui a échoué se dit tout de suite ici, par sa cause (SOG-0911)
       const html = [
-        [lb ? lb.last : T.lastWrite, s.lastSync ? window.FrameDayText.moment(s.lastSync, t, {
-          glue: true
-        }) : t(T.never)],
+        // sans dépôt (forme `nodeposit`), « Dernier envoi » n'a pas de texte : la ligne n'est pas dessinée (I142)
+        ...(lb && t(lb.last) === '' ? [] : [
+          [lb ? lb.last : T.lastWrite, s.lastSync ? window.FrameDayText.moment(s.lastSync, t, {
+            glue: true
+          }) : t(T.never)]
+        ]),
         [T.network, t(s.online === false ? T.offline : T.online)],
         ...(err ? [
           [T.lastError, err]
