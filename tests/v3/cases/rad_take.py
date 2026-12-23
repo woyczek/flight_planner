@@ -342,13 +342,17 @@ def _cycles():
     return {'cur': cur, 'next': (d + datetime.timedelta(days=28)).isoformat(), 'beyond': (d + datetime.timedelta(days=56)).isoformat(), 'past': (d - datetime.timedelta(days=1)).isoformat()}
 
 
+KEEP = object()      # `_module(reader=KEEP)`: the reader that the file itself wires
+
+
 def _module(reader=None):
-    """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired)."""
+    """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired; KEEP: the one the file wires)."""
     _tools()
     spec = importlib.util.spec_from_file_location('regen_rad_case', ROOT / 'tools' / 'regen' / 'rad.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    mod.reader = reader
+    if reader is not KEEP:
+        mod.reader = reader
     return mod
 
 
@@ -521,6 +525,69 @@ def _kept(data, slot='current'):
     return f.read_bytes() if f.is_file() else None
 
 
+def _archive(cycle, code='2701'):
+    """The bytes of an INVENTED archive (a workbook whose cover says `cycle`, built by the helpers of the cases of AeroDB: the same ones that read it): nothing real."""
+    A = importlib.import_module('cases.aerodb')
+    return A._radz_zip([('AIRAC/RAD_%s_v1_0.xlsx' % code, A._radz_book(datetime.date.fromisoformat(cycle).strftime('%d/%m/%Y'), code))])
+
+
+def _held(data):
+    """The names in data/local/rad/, sorted."""
+    folder = Path(data) / 'local' / 'rad'
+    return sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
+
+
+def _wired(c, AF, cy):
+    """The reader that rad.py wires by itself (tools/rad_archive.py, imported on demand): an invented archive is READ and its book lands, the archive of the next cycle too (the cycle of the book is the one of the SLOT, not the cycle in force),
+    an unreadable archive is a closed failure and stays on the disk, a reader that raises is `child`; and the file never imports the reader at load."""
+    import ast
+    import gzip
+    out, texts = {}, []
+    good, nxt = _archive(cy['cur']), _archive(cy['next'], '2702')
+    with StandIn(AF) as net:
+        def run(what, script, extra, flights):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                mod = _module(reader=KEEP)
+                jobs = _jobs(td, mod)
+                net.script = {AF.RAD_URLS[0]: list(script), AF.RAD_URLS[1]: list(extra)}
+                res = []
+                for f in flights:
+                    r = _play(jobs, f, auto=True)
+                    texts.append((what, _closed(r, mod), td in json.dumps(r) or 'Traceback' in json.dumps(r)))
+                    res.append(((r.get('state'), r.get('reason'), r.get('status'), r.get('slot')), net.count()))
+                state = _play(jobs, {}, verb='rad-state')
+                books = {}
+                for n in _held(td):
+                    if n.startswith('rad_'):
+                        books[n] = [e['start'] for e in json.loads(gzip.decompress((Path(td) / 'local' / 'rad' / n).read_bytes()))]
+                out[what] = (res, _held(td), books, (state['cycle'], state['held']), _kept(td) == (script[0][1] if script else None), _kept(td, 'next') == (extra[0][1] if extra else None))
+        run('valid', [('ok', good, 'application/zip')], [], [_flight(), _flight()])
+        run('next cycle', [], [('ok', nxt, 'application/zip')], [_flight(date=cy['next'])])
+        run('unreadable', [('ok', ZIP, 'application/zip')], [], [_flight(), _flight()])
+        real = importlib.import_module('rad_archive')
+        keep = real.read_archive
+
+        def boom(*a, **k):
+            raise RuntimeError('C:\\Users\\secret')
+        real.read_archive = boom
+        try:
+            run('reader raises', [('ok', good, 'application/zip')], [], [_flight()])
+        finally:
+            real.read_archive = keep
+    names = ['.read.json', '.take.json', 'current.zip']
+    c.eq(out['valid'], ([(('read', None, None, 'current'), 1), (('held', None, None, None), 0)], sorted(names + [f"rad_{cy['cur']}.json.gz"]), {f"rad_{cy['cur']}.json.gz": [cy['cur']]}, (cy['cur'], [cy['cur']]), True, True),
+         'the wired reader reads an invented archive: `read`, ONE book of the cycle lands (a list of one entry whose start is the cycle), the archive is kept, the next flight is `held` with zero request, rad-state says the cycle', what='valid')
+    c.eq(out['next cycle'], ([(('read', None, None, 'next'), 1)], sorted(['.read.json', '.take.json', 'next.zip', f"rad_{cy['next']}.json.gz"]), {f"rad_{cy['next']}.json.gz": [cy['next']]}, (cy['next'], [cy['next']]), True, True),
+         'the archive of the NEXT cycle is read for the next cycle (the reader is given the cycle of the slot, not the cycle in force): its book is rad_<next>', what='next')
+    c.eq(out['unreadable'], ([(('failed', 'archive', None, 'current'), 1), (('failed', 'archive', None, 'current'), 0)], sorted(names), {}, (None, []), True, True),
+         'an archive that is not one: `failed` with the closed reason of the reader, NO book, the bytes stay on the disk, the next flight asks nothing (the memory) and says the same', what='unreadable')
+    c.eq(out['reader raises'][0], [(('failed', 'child', None, 'current'), 1)], 'a reader that raises is `child`, never an exception of the launcher', what='raises')
+    c.eq([(w, a, b) for w, a, b in texts if not a or b], [], 'every answer is closed codes only: no text, no path', what='closed')
+    src = ast.parse((ROOT / 'tools' / 'regen' / 'rad.py').read_text(encoding='utf-8'))
+    top = [a.name for n in src.body if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names] + [n.module for n in src.body if isinstance(n, ast.ImportFrom)]
+    c.ok('rad_archive' not in top, str(top), 'the reader is imported ON DEMAND, never at the load of the verb file (the launcher never imports a reader at start)', what='lazy')
+
+
 @case('K2625', 'RAD, what route/rad-take answers once the archive is asked: read (the injected reader said yes; the book then lands and the next flight is `held`, zero request), unchanged, refused with the HTTP status (a 403 then a new flight: zero request), failed (network; no reader wired: `reader`; a reader that refuses: its code; '
       'a reader that raises: `child`); the bytes received are KEPT whatever the reading says; only closed codes, never the text of an exception or a path; the next cycle asks only AIRAC+1',
       'K', static=True, tags=('launcher',),
@@ -576,6 +643,11 @@ def k2625(c):
     c.eq(seen, want, 'each outcome says its closed code; the next flight asks nothing; the archive stays on the disk when the reading fails; the log of the job holds no text of the exception', what='outcomes')
     c.eq([(w, a, b) for w, a, b in closed if not a or b], [], 'every answer is closed codes only: no text, no path, no exception', what='closed')
     c.eq(calls, ['current', 'next'], 'the reader is called once per archive taken, with the slot of that archive (and never for a refusal, a failure of the network or a page that is not an archive)', what='reader calls')
+    _wired(c, AF, cy)
+    pd = importlib.import_module('publish_dist')
+    named = pd.named_tools()
+    want = {f'tools/{n}' for n in ('rad_archive.py', 'rad_archive_book.py', 'rad_archive_child.py')}
+    c.eq(sorted(want - named), [], 'the delivery list carries the reader of the archive and its two files (the child is run by the launcher: without them the package would read nothing)', what='delivery')
 
 
 @case('K2626', 'RAD, route/rad-state is a READ (PARALLEL and READ_ONLY, the client of the launcher says so too; route/rad-take is neither): no request, no child, NOTHING written (the tree is the same before and after); it says the date of the latest book `rad_<cycle>.json.gz` as `cycle` (a date, never a path or a file name), the cycle in force as `current`, the books held (names that are cycle starts only), '
