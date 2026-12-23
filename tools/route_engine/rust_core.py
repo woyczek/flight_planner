@@ -17,18 +17,24 @@ Maintenir les deux : une règle de la recherche ou des routes de rechange chang�
 tools/route_core/src/core.rs, une règle du graphe de route libre changée dans fra.py l'est dans tools/route_core/src/fra.rs, dans le même commit (tools/route_engine/README.md, « Deux moteurs »).
 
 Le premier chargement (une fois par processus, dans active()) passe par une vérification d'intégrité, dans cet ordre :
-  · l'empreinte attendue : pour un module compilé sur ce poste (compiler_coeur, une commodité de développement qui ne sert que CE poste), le relevé
-    local `<dossier des données>/local/route_core/expected.json` (data_root, jamais `<suite>/data` composé ici), écrit par compiler_coeur après une
-    compilation réussie et un premier chargement accepté ; pour un module livré, le manifeste du paquet, lu par package_expected() seule. Les deux
-    chemins ne se croisent jamais : un module livré n'est jamais jugé sur le relevé local, un module de ce poste jamais sur le manifeste ;
+  · l'empreinte attendue : pour un module livré (que le lanceur connaît comme tel : le manifeste du paquet, lu par package_expected() seule), ce
+    manifeste ; pour tout autre module, compilé sur ce poste (compiler_coeur, une commodité de développement qui ne sert que CE poste, ou un cargo
+    lancé à la main), le relevé local `<dossier des données>/local/route_core/expected.json` (data_root, jamais `<suite>/data` composé ici), écrit
+    par compiler_coeur après une compilation réussie et un premier chargement accepté. Les deux chemins ne se croisent jamais : un module livré
+    n'est jamais jugé sur le relevé local, un module de ce poste jamais sur le manifeste. Un refus a sa cause selon la provenance : « hash » (un
+    module de ce poste non reconnu : relevé illisible ou autres octets), « unrecorded » (un module de ce poste sans relevé), « shipped » (un module
+    livré non reconnu) ;
   · l'empreinte SHA-256 des sources (SOURCES), celle du relevé ;
   · une COPIE du module dans un dossier temporaire créé pour lui seul (mkdtemp, puis 'xb') : les octets lus UNE fois sont hachés (SHA-256) et
-    écrits tels quels, comparés AVANT tout chargement ; seule la copie est chargée, par son chemin absolu (l'échange entre le hachage et le
-    chargement est fermé) ;
+    écrits tels quels, comparés AVANT tout chargement ; seule la copie est chargée, par son chemin absolu. Les dossiers de copie laissés par les
+    démarrages d'avant (Windows garde une copie chargée jusqu'à la fin du processus : atexit ne peut pas l'effacer) sont balayés au premier
+    chargement ; celui d'un lanceur encore en marche résiste (son module est chargé), ce qui ne gêne rien ;
   · un premier chargement dans un sous-processus borné (rust_core_child.py, par pdf_guard : python -I, environnement nettoyé, délai et mémoire
     bornés, tout l'arbre arrêté) : il charge la copie et compare UN calcul fixe de routes de rechange à celui de Python ; une panique, un abandon
     ou une erreur de segmentation arrêtent ce sous-processus, jamais le lanceur. Le module n'est chargé ici que si l'enfant est sorti avec 0 et
-    des réponses égales.
+    des réponses égales, et que la copie, hachée de nouveau juste avant le chargement, a toujours l'empreinte attendue.
+Pendant ce premier chargement (jusqu'à CHILD_TIMEOUT secondes), un autre fil n'attend pas : active() lui rend None et Python sert son calcul,
+sans cause ni repli noté ; le résultat du premier chargement sert les appels suivants.
 C'est une détection de corruption (fichier tronqué, remplacé par accident, module d'une autre compilation), pas une authentification : pour un
 module de ce poste, c'est une confiance au premier usage, pas une preuve ; elle n'arrête pas qui peut écrire à la fois le module et le relevé.
 """
@@ -56,9 +62,12 @@ FILE = {'win32': 'route_core_native.dll', 'darwin': 'libroute_core_native.dylib'
 CHEMIN = ROOT / 'py' / 'target' / 'release' / FILE      # là où `cargo build --release` (dans tools/route_core/py) pose le module
 ALGORITHM = 'A* / labels altitude non dominés'
 CHOICE = ROOT / 'py' / 'target' / 'engine-choice'      # le choix du moteur sur ce poste (tools/route_core/choisir_moteur) : « python », ou absent ; ignoré par git comme tout target/
-CAUSES = ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash')      # l'ergonome (18/12) : module absent de ce poste ; compilé sur d'autres sources (recompiler) ; erreur du module ; délai dépassé ;
-# (19/12) Python choisi sur ce poste alors qu'un module est compilé (le module n'est pas chargé) ; (23/12, Sécurisation) la vérification d'intégrité refuse le
-# module : pas d'empreinte attendue, relevé illisible, octets différents, autre chose qu'un fichier ordinaire, ou trop gros
+CAUSES = ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash', 'unrecorded', 'shipped')      # l'ergonome (18/12) : module absent de ce poste ; compilé sur
+# d'autres sources (recompiler) ; erreur du module ; délai dépassé ; (19/12) Python choisi sur ce poste alors qu'un module est compilé (le module n'est pas
+# chargé) ; (23/12, Sécurisation et l'ergonome) la vérification d'intégrité refuse le module, la cause selon sa provenance : « hash », un module de ce poste
+# non reconnu (relevé illisible ou mal formé, octets différents, autre chose qu'un fichier ordinaire, trop gros : le recompiler) ; « unrecorded », un module
+# de ce poste sans relevé (compilé à la main : l'enregistrer par compiler_coeur) ; « shipped », un module livré non reconnu (réinstaller la suite).
+# L'écran ne reçoit que ce code : ni chemin, ni nom de fichier.
 SUITE = ROOT.parent.parent      # le dossier de la suite (tools/..)
 DATA = None      # le dossier des données, quand le lanceur en donne un autre que celui par défaut (data_root.default) ; jamais une valeur venue d'une requête
 MODULE_MAX = 32 * 1024 ** 2      # le module lu au plus 32 Mio (le module compilé en fait moins de 1) : au-delà, refusé sans être lu
@@ -68,6 +77,9 @@ HEX64 = re.compile(r'[0-9a-f]{64}')
 CHILD = Path(__file__).resolve().with_name('rust_core_child.py')      # le premier chargement, dans un sous-processus borné
 CHILD_TIMEOUT = 60      # secondes : l'enfant démarre Python, charge la copie, fait un petit calcul en Python et en Rust
 CHILD_MEMORY = 1024 ** 3
+PREFIX = 'sog-route-core-'      # le préfixe des dossiers temporaires des copies (trial), balayés au premier chargement (_sweep)
+SCRIPTS = {'win32': 'tools\\route_core\\compiler_coeur.cmd'}      # le script de compilation que la console nomme, par système, relatif au dossier de la suite
+SCRIPT_OTHER = 'tools/route_core/compiler_coeur.sh'      # Linux, macOS et les autres : jamais un .cmd à barres inverses
 
 _lock = threading.Lock()
 _state = {'module': False, 'engine': 'python', 'cause': None, 'when': None, 'source': None, 'provenance': None}      # module : False pas encore cherché, None écarté, sinon le module ;
@@ -142,14 +154,41 @@ def regular(path, limit):
     return st.st_size if stat.S_ISREG(st.st_mode) and st.st_size <= limit else None
 
 
+def open_regular(path, limit):
+    """`path` ouvert en lecture binaire s'il est un fichier ordinaire d'au plus `limit` octets, None sinon (OSError passe à l'appelant). POSIX : ouvert
+    sans suivre un lien et sans bloquer (O_NOFOLLOW, O_NONBLOCK : un tube nommé posé là ne bloque pas), puis jugé sur le fichier ouvert (fstat) ;
+    Windows : regular() puis l'ouverture, jugée de même sur le fichier ouvert."""
+    if os.name == 'nt':
+        if regular(path, limit) is None:
+            return None
+        f = open(path, 'rb')
+    else:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        try:
+            f = os.fdopen(fd, 'rb')
+        except BaseException:
+            os.close(fd)
+            raise
+    try:
+        st = os.fstat(f.fileno())
+    except BaseException:
+        f.close()
+        raise
+    if not stat.S_ISREG(st.st_mode) or st.st_size > limit:
+        f.close()
+        return None
+    return f
+
+
 def read_record(path, source='local'):
     """Le relevé `path` (une entrée non fiable) : le dictionnaire des clés RECORD_KEYS s'il est lisible et bien formé (source attendue, empreintes de
     64 chiffres hexadécimaux, des chaînes courtes, provenance « poste » pour un module de ce poste), None sinon. Jamais une erreur."""
-    if regular(path, RECORD_MAX) is None:
-        return None
     import safe_json      # tools/ : l'UNE lecture stricte d'un JSON non fiable (K469) : trop gros, mal formé, clé répétée, trop profond : refusé
     try:
-        with open(path, 'rb') as f:
+        f = open_regular(path, RECORD_MAX)
+        if f is None:
+            return None
+        with f:
             raw = f.read(RECORD_MAX + 1)
     except OSError:
         return None
@@ -167,12 +206,11 @@ def read_record(path, source='local'):
 
 def module_bytes(path):
     """Les octets du module `path`, lus UNE fois (un fichier ordinaire, au plus MODULE_MAX octets), ou None."""
-    if regular(path, MODULE_MAX) is None:
-        return None
     try:
-        with open(path, 'rb') as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                return None
+        f = open_regular(path, MODULE_MAX)
+        if f is None:
+            return None
+        with f:
             data = f.read(MODULE_MAX + 1)
     except OSError:
         return None
@@ -184,6 +222,20 @@ def _forget(folder):
     shutil.rmtree(folder, ignore_errors=True)
 
 
+def _sweep():
+    """Les dossiers de copie de CE préfixe (PREFIX) laissés dans le dossier temporaire par les démarrages d'avant, effacés sans erreur : sous Windows,
+    la copie chargée tient son dossier jusqu'à la fin du processus, atexit n'y peut rien. Celui d'un lanceur encore en marche résiste (sa copie
+    est chargée) : sans danger. Un lien n'est jamais suivi."""
+    try:
+        names = os.listdir(tempfile.gettempdir())
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(tempfile.gettempdir(), name)
+        if name.startswith(PREFIX) and os.path.isdir(path) and not os.path.islink(path) and not getattr(os.path, 'isjunction', lambda p: False)(path):
+            _forget(path)
+
+
 def trial(path, expected):
     """La copie du module `path` et son premier chargement dans un sous-processus : (chemin absolu de la copie, None) si ses octets ont l'empreinte
     SHA-256 `expected` et que l'enfant l'a chargée et a rendu les réponses de Python, sinon (None, (cause, détail)). La copie est faite dans un dossier
@@ -193,16 +245,19 @@ def trial(path, expected):
         return None, ('hash', 'le module n’est pas un fichier ordinaire, ou dépasse la taille admise')
     if hashlib.sha256(data).hexdigest() != expected:
         return None, ('hash', 'le module n’a pas l’empreinte attendue (vérification d’intégrité)')
-    folder = tempfile.mkdtemp(prefix='sog-route-core-')
-    copy = os.path.join(folder, FILE)
-    with open(copy, 'xb') as f:
-        f.write(data)
     import pdf_guard      # tools/ : le sous-processus borné, le même que celui des lectures de PDF
-    try:
+    folder = tempfile.mkdtemp(prefix=PREFIX)
+    copy = os.path.join(folder, FILE)
+    try:      # la copie écrite puis essayée : un échec de l'une ou de l'autre efface le dossier
+        with open(copy, 'xb') as f:
+            f.write(data)
         res = pdf_guard._run_child(lambda out: [copy, out], CHILD_TIMEOUT, CHILD_MEMORY, child=str(CHILD))
     except pdf_guard.PdfError as x:      # arrêt, abandon, délai, réponse illisible : le sous-processus seul s'est arrêté
         _forget(folder)
         return None, ('error', f'premier chargement refusé ({x.reason})')
+    except BaseException:      # la copie impossible à écrire, ou le lancement en panne : le dossier ne reste pas
+        _forget(folder)
+        raise
     verdict = res.get('verdict') if isinstance(res, dict) and list(res) == ['verdict'] else None
     if verdict != 'ok':
         _forget(folder)
@@ -222,33 +277,47 @@ def load(copy):
 
 def _first_load():
     """Le module si la vérification d'intégrité et le premier chargement l'acceptent, sinon None (la cause notée, une ligne au journal)."""
+    _sweep()      # les dossiers de copie des démarrages d'avant (Windows les garde tant que leur copie est chargée)
     expected = package_expected()
     if expected is not None:
-        source = 'package'      # un module livré : son manifeste seul, jamais le relevé local
+        source = 'package'      # un module que le lanceur connaît comme livré : son manifeste seul, jamais le relevé local
     else:
+        source = 'local'      # sans manifeste, le module est de ce poste (compiler_coeur, ou un cargo lancé à la main) : son relevé seul
         record = local_record()
-        source = 'local' if os.path.lexists(record) else 'package'      # sans relevé de ce poste, le module n'a pas été compilé ici : c'est un module livré
-        expected = read_record(record) if source == 'local' else None
+        if not os.path.lexists(record):
+            _state.update(source=source, provenance=None)
+            _drop('unrecorded', 'module compilé sans relevé de ce poste : l’enregistrer (tools/route_core/compiler_coeur)')
+            return None
+        expected = read_record(record)
     _state.update(source=source, provenance=expected['provenance'] if expected else None)
+
+    def refuse(cause, detail):      # un module livré non reconnu a sa cause, « shipped » (le remède n'est pas de ce poste : réinstaller la suite)
+        _drop('shipped' if source == 'package' and cause in ('hash', 'sources') else cause, detail)
     if expected is None:
-        _drop('hash', 'aucune empreinte attendue lisible pour ce module : le recompiler (tools/route_core/compiler_coeur)' if source == 'local' else 'module livré sans empreinte attendue')
+        refuse('hash', 'relevé de ce poste illisible ou mal formé : le recompiler (tools/route_core/compiler_coeur)')
         return None
     if expected['sources_sha256'] != sources_digest():
-        _drop('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
+        refuse('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
         return None
     copy, refused = trial(CHEMIN, expected['sha256'])
     if refused:
-        _drop(*refused)
+        refuse(*refused)
+        return None
+    again = module_bytes(copy)      # la copie hachée de nouveau juste avant le chargement : rien ne l'a changée depuis l'essai de l'enfant
+    if again is None or hashlib.sha256(again).hexdigest() != expected['sha256']:
+        if os.path.basename(os.path.dirname(copy)).startswith(PREFIX):      # le dossier de la copie seulement, jamais un autre
+            _forget(os.path.dirname(copy))
+        refuse('hash', 'la copie du module a changé entre son premier chargement et son chargement (vérification d’intégrité)')
         return None
     try:
         module = load(copy)
     except BaseException as x:      # un module illisible ou d'une autre plateforme : le repli, jamais une erreur
         if isinstance(x, (KeyboardInterrupt, SystemExit)):
             raise
-        _drop('error', f'module illisible : {type(x).__name__}')
+        refuse('error', f'module illisible : {type(x).__name__}')
         return None
     if getattr(module, 'SOURCES', None) != fingerprint():
-        _drop('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
+        refuse('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
         return None
     return module
 
@@ -279,8 +348,15 @@ def python_chosen():
 
 
 def active():
-    """LA bascule : le module si les deux moteurs peuvent servir, sinon None (le moteur Python fait tout). Cherché une fois par processus."""
-    with _lock:
+    """LA bascule : le module si les deux moteurs peuvent servir, sinon None (le moteur Python fait tout). Cherché une fois par processus. Pendant le
+    premier chargement (jusqu'à CHILD_TIMEOUT secondes d'enfant), un autre fil n'attend pas : None tout de suite, Python sert cet appel, sans cause ni
+    repli noté ; le résultat du premier chargement sert ensuite chaque appel."""
+    module = _state['module']
+    if module is not False:      # déjà cherché (ou en train de l'être : None pendant le premier chargement)
+        return module
+    if not _lock.acquire(blocking=False):      # un autre fil fait le premier chargement : Python sert
+        return None
+    try:
         if _state['module'] is False:
             _state['module'] = None
             if not os.path.lexists(CHEMIN):
@@ -295,6 +371,8 @@ def active():
                         raise
                     _drop('error', f'premier chargement impossible : {type(x).__name__}')
         return _state['module']
+    finally:
+        _lock.release()
 
 
 def status():
@@ -302,47 +380,67 @@ def status():
     premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
     pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place ; module : cette place, un chemin du
     poste, jamais affiché ; source : 'local' (compilé sur ce poste), 'package' (livré) ou None (pas essayé) ; provenance : celle du relevé lu
-    ('poste'), ou None }."""
+    ('poste'), ou None }. Pendant le premier chargement d'un autre fil, il n'attend pas : l'état tel qu'il est (ready faux)."""
     try:      # la ligne du diagnostic ne casse jamais le reste de la réponse de /__setup/workstation (Sécurisation)
         ready = active() is not None
-        with _lock:
-            return dict(engine=_state['engine'], ready=ready, cause=_state['cause'], when=_state['when'], built=CHEMIN.is_file(), module=str(CHEMIN),
-                        source=_state['source'], provenance=_state['provenance'])
+        held = _lock.acquire(blocking=False)      # un autre fil fait le premier chargement : une copie de l'état, sans l'attendre
+        try:
+            s = dict(_state)
+        finally:
+            if held:
+                _lock.release()
+        return dict(engine=s['engine'], ready=ready, cause=s['cause'], when=s['when'], built=CHEMIN.is_file(), module=str(CHEMIN),
+                    source=s['source'], provenance=s['provenance'])
     except Exception:
         return dict(engine=_state.get('engine', 'python'), ready=False, cause='error', when=None, built=False, module=str(CHEMIN), source=None, provenance=None)
 
 
 # La ligne du moteur de route à la console du lanceur, une fois au démarrage (tools/launch.py) : les mots de l'ergonome (23/12), ICI seulement. Chacune
-# est « Moteur de route : » suivi de la phrase du diagnostic de la même cause (frame/settings/diagnostic.js), puis du remède (case K2656).
+# est « Moteur de route : » suivi de la phrase du diagnostic de la même cause (frame/settings/diagnostic.js), puis du remède (case K2656). {script} : le
+# script de compilation de ce système (script_for : SCRIPTS, relatif au dossier de la suite, jamais un chemin absolu), posé par line().
 LINES = {
     'rust': 'Moteur de route : module compilé (Rust).',
     'absent': 'Moteur de route : Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents. Pour le module compilé : '
-              'tools\\route_core\\compiler_coeur.cmd, lanceur arrêté, Rust installé.',
+              '{script}, lanceur arrêté, Rust installé.',
     'chosen': 'Moteur de route : Python, choisi sur ce poste (le module compilé n’est pas utilisé).',
-    'shipped': 'Moteur de route : Python (module compilé livré non reconnu, non chargé).',
-    'sources': 'Moteur de route : Python (module compilé plus ancien que la suite, non chargé). Pour le refaire : tools\\route_core\\compiler_coeur.cmd, '
-               'lanceur arrêté.',
+    'hash': 'Moteur de route : Python. Le module compilé de ce poste n’est pas reconnu : il n’est pas chargé. Pour le refaire, lanceur arrêté : {script}.',
+    'unrecorded': 'Moteur de route : Python. Un module compilé est présent sans relevé de ce poste : il n’est pas chargé. Pour l’enregistrer, lanceur '
+                  'arrêté : {script}.',
+    'shipped': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Réinstallez la suite pour le retrouver.',
+    'sources': 'Moteur de route : Python (module compilé plus ancien que la suite, non chargé). Pour le refaire : {script}, lanceur arrêté.',
     'error': 'Moteur de route : Python (module compilé écarté jusqu’au redémarrage). Le détail : Réglages › À propos, Diagnostic.',
     'unread': 'Moteur de route : état non lu, les calculs se font quand même. Voir Réglages › À propos, Diagnostic.',
 }
 
 
-def console_line(read=None):
-    """La ligne de la console pour l'état `read()` (status par défaut) : une phrase de LINES, jamais une erreur (un état illisible : « unread »)."""
+def script_for(system=None):
+    """Le script de compilation que la console nomme pour le système `system` (sys.platform par défaut), relatif au dossier de la suite : SCRIPTS,
+    sinon SCRIPT_OTHER (jamais un .cmd à barres inverses hors de Windows)."""
+    return SCRIPTS.get(system or sys.platform, SCRIPT_OTHER)
+
+
+def line(key, system=None):
+    """La phrase `key` de LINES, son {script} posé pour le système `system` (sys.platform par défaut)."""
+    return LINES[key].replace('{script}', script_for(system))
+
+
+def console_line(read=None, system=None):
+    """La ligne de la console pour l'état `read()` (status par défaut) : une phrase de LINES pour le système `system` (sys.platform par défaut),
+    jamais une erreur (un état illisible : « unread »). Un module livré refusé dit « shipped » : le remède n'est pas de ce poste."""
     try:
         s = (read or status)()
         cause = s['cause']
         if s['ready'] or s['engine'] == 'rust':
-            return LINES['rust']
-        if cause in ('absent', 'chosen'):
-            return LINES[cause]
-        if s.get('source') == 'package' and cause in ('hash', 'sources', 'error'):
-            return LINES['shipped']      # un module livré refusé : le remède n'est pas de ce poste
-        if cause == 'sources':
-            return LINES['sources']
-        if cause in ('error', 'timeout', 'hash'):
-            return LINES['error']
-        return LINES['unread']
+            return line('rust', system)
+        if cause in ('absent', 'chosen', 'shipped'):
+            return line(cause, system)
+        if s.get('source') == 'package' and cause in ('hash', 'unrecorded', 'sources', 'error'):
+            return line('shipped', system)
+        if cause in ('hash', 'unrecorded', 'sources'):
+            return line(cause, system)
+        if cause in ('error', 'timeout'):
+            return line('error', system)
+        return line('unread', system)
     except Exception:
         return LINES['unread']
 

@@ -32,15 +32,19 @@ Le lanceur ne charge le module qu'après une vérification d'intégrité, une fo
 
 - l'empreinte attendue vient du relevé local `<dossier des données>/local/route_core/expected.json` (ignoré par git, jamais réécrit par une mise
   à jour de `tools/`), écrit par `compiler_coeur` seulement après une compilation réussie et un premier chargement accepté : l'empreinte SHA-256
-  du module et celle de ses sources, les versions de rustc et de cargo, la date, la provenance `poste`. Un module livré dans un paquet est jugé
-  sur le manifeste du paquet seul (son lecteur viendra avec la ferme de compilation : d'ici là, un module sans relevé local n'est pas chargé),
-  jamais sur ce relevé ;
-- le module est COPIÉ dans un dossier temporaire créé pour lui : les octets lus une fois sont hachés et écrits, comparés avant tout chargement ;
-  seule la copie est chargée ;
+  du module et celle de ses sources, les versions de rustc et de cargo, la date, la provenance `poste`. Avant ce relevé, `compiler_coeur`
+  cherche dans les octets du module le dossier de l'utilisateur, le nom du compte et le chemin de la suite : un seul trouvé, pas de relevé. Un
+  module livré dans un paquet (que le lanceur connaît par le manifeste du paquet, dont le lecteur viendra avec la ferme de compilation) est jugé
+  sur ce manifeste seul, jamais sur le relevé ; tout autre module, un `cargo build` lancé à la main compris, est un module de ce poste ;
+- le module est COPIÉ dans un dossier temporaire créé pour lui : les octets lus une fois sont hachés et écrits, comparés avant tout chargement,
+  et la copie est hachée de nouveau juste avant d'être chargée ; seule la copie est chargée. Les dossiers de copie laissés par les démarrages
+  d'avant sont balayés au premier chargement ;
 - son premier chargement se fait dans un sous-processus borné qui compare un petit calcul de routes de rechange à celui de Python : une
   panique ou un abandon du module arrêtent ce sous-processus, jamais le lanceur.
 
-Un refus laisse le moteur en Python, avec sa cause au diagnostic (« hash » pour l'intégrité). C'est une détection de corruption ou d'un mélange de
+Un refus laisse le moteur en Python, avec sa cause au diagnostic, selon la provenance : « hash » (un module de ce poste non reconnu : le
+recompiler), « unrecorded » (un module de ce poste sans relevé : l'enregistrer par `compiler_coeur`), « shipped » (un module livré non reconnu :
+réinstaller la suite). C'est une détection de corruption ou d'un mélange de
 versions, pas une authentification : pour un module de ce poste, une confiance au premier usage, pas une preuve. Elle détecte un module remplacé par
 accident, tronqué ou d'une autre compilation ; elle n'arrête pas quelqu'un qui peut écrire à la fois le module et le relevé.
 

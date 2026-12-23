@@ -19,6 +19,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
 - The forced exit of the stop of the suite stays armed until the process dies (a `main()` that does not return is still stopped); only a case cancels it, through `suite_stop.disarm()` (K3213 left the 120 s timer of its synchronisation armed: it fired in the next case), and `mark`/`unmark` with no suite root write and remove nothing (K3230).
+- The first load of the compiled route core no longer leaves a copy folder at each start, hashes the copy again just before loading it, never makes another thread wait, records only the bytes the child tried and only a module that carries no path or account of the workstation, and names a refused module by its provenance (« hash », « unrecorded », « shipped ») with the script of the system (K2682–K2684).
 - The launcher says once at startup, on its console, which route engine serves, in the words of the Diagnostic (K2655, K2656).
 - The compiled Rust core of the route engine is loaded only after an integrity check, its first load in a bounded child process, and Python serves when it is refused (K2650–K2654).
 

@@ -106,11 +106,11 @@ def k1951(c):
         rust_core._journal = real
     c.eq((broken[:3], broken[3]['engine'], broken[3]['cause'], len(lines), 'panne simulée' in ''.join(lines)), (python[:3], 'python', 'error', 1, True),
          'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served with the closed code « error », the detail goes to the journal only', what='fallback')
-    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash'), 'the causes are six closed codes: four of a fallback, « chosen » (Python chosen on this workstation, K2020) and « hash » (the integrity check, K2650); the ergonomist\'s words are the screen\'s', what='codes')
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash', 'unrecorded', 'shipped'), 'the causes are eight closed codes: four of a fallback, « chosen » (Python chosen on this workstation, K2020) and the three of the integrity check by provenance, « hash », « unrecorded », « shipped » (K2650, K2683); the ergonomist\'s words are the screen\'s', what='codes')
 
     module = rust_core.active()
     if module is None:
-        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash'), True, 'no module compiled here (or another build): the cause is a closed code, the answers are Python\'s', what='absent')
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash', 'unrecorded', 'shipped'), True, 'no module compiled here (or another build): the cause is a closed code, the answers are Python\'s', what='absent')
         return
     rust = _run(engine, rust_core, module)
     c.eq(rust[3]['engine'], 'rust', 'the compiled module served the trial loop', what='rust used')
@@ -394,7 +394,7 @@ def k1995(c):
 
     module = rust_core.active()
     if module is None:
-        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash'), True, 'no module compiled here (or another build): the graph is Python\'s', what='absent')
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash', 'unrecorded', 'shipped'), True, 'no module compiled here (or another build): the graph is Python\'s', what='absent')
         return
     rust, state = _fra_run(fra, rust_core, module)
     c.eq((state['cause'], state['module'] is module), (None, True), 'the compiled module served, without a fallback', what='rust used')
@@ -607,11 +607,11 @@ def k2020(c):
     try:
         with tempfile.TemporaryDirectory() as td:
             rust_core.CHEMIN, rust_core.CHOICE = Path(td) / 'release' / 'not_a_module.bin', Path(td) / 'engine-choice'
-            rust_core.DATA = str(Path(td) / 'data')      # no local record: a module tried is refused by the integrity check (« hash », K2650)
+            rust_core.DATA = str(Path(td) / 'data')      # no local record: a module tried is refused by the integrity check (« unrecorded », K2683)
             rust_core.CHOICE.write_text('python\n', encoding='utf-8')
             no_module = fresh()
             rust_core.CHEMIN.parent.mkdir()
-            rust_core.CHEMIN.write_bytes(b'not a library')      # a « module » never loaded: trying it gives « hash » (no record of this workstation)
+            rust_core.CHEMIN.write_bytes(b'not a library')      # a « module » never loaded: trying it gives « unrecorded » (no record of this workstation)
             chosen = fresh()
             reads = {}
             for name, body in (('none', None), ('rust', b'rust\n'), ('upper', b'PYTHON\n'), ('long', b'python' + b' ' * 100), ('python', b' python \r\n')):
@@ -632,8 +632,8 @@ def k2020(c):
         rust_core._state.clear(); rust_core._state.update(saved[0])
         rust_core.CHEMIN, rust_core.CHOICE, rust_core.DATA = saved[1], saved[2], saved[3]
     c.eq((no_module, chosen), ((None, 'absent'), (None, 'chosen')), 'python chosen: « absent » without a compiled module, « chosen » with one (the module is not tried)', what='chosen')
-    c.eq(reads, {'none': (False, 'hash'), 'rust': (False, 'hash'), 'upper': (False, 'hash'), 'long': (False, 'hash'), 'python': (True, 'chosen'),
-                 'folder': (False, 'hash')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
+    c.eq(reads, {'none': (False, 'unrecorded'), 'rust': (False, 'unrecorded'), 'upper': (False, 'unrecorded'), 'long': (False, 'unrecorded'), 'python': (True, 'chosen'),
+                 'folder': (False, 'unrecorded')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
     c.eq(said, [0, 'python\n', 0, 1, False, 2], 'the script writes the choice, says the state, removes it for « rust » (no module here: it sends to '
          'compiler_coeur, exit 1), refuses another word', what='script')
 
@@ -1942,8 +1942,8 @@ def _fixture_child(td):
 
 @case('K2650', 'Route engine, the integrity check of the compiled module (rust_core.active, 23 Dec 2026): the module is loaded only when its bytes have the '
       'SHA-256 of the local record of this workstation (data/local/route_core/expected.json, found through data_root) and its sources the SHA-256 of the '
-      'record — no module: « absent »; no record and no package manifest: « hash » (a module not compiled here is a shipped one, and no manifest reader '
-      'exists yet); a malformed record (a key missing or added, a wrong type, a digest that is not 64 hex digits, another provenance, too big): « hash »; '
+      'record — no module: « absent »; no record and no package manifest: « unrecorded » (a module the launcher does not know as shipped is one of this '
+      'workstation, built by hand: the ergonomist, 23 Dec 2026, K2683); a malformed record (a key missing or added, a wrong type, a digest that is not 64 hex digits, another provenance, too big): « hash »; '
       'one byte changed: « hash »; a link instead of a file: « hash »; other sources: « sources »; each time Python serves and the journal says why',
       'K', static=True, tags=('route-core',),
       rule='Sécurisation (23 Dec 2026), conditions A (2) and (3), and the settled point of the local record: data/local/route_core/expected.json through '
@@ -1951,7 +1951,7 @@ def _fixture_child(td):
 def k2650(c):
     import tempfile
     engine, rust_core = _engine()
-    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash'), 'six closed codes: « hash » added for the integrity check', what='codes')
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen', 'hash', 'unrecorded', 'shipped'), 'eight closed codes: « hash », « unrecorded » and « shipped » added for the integrity check', what='codes')
     body = b'not a library, never loaded: the check refuses it first'
     results, lines = {}, []
     with tempfile.TemporaryDirectory() as td:
@@ -1985,12 +1985,12 @@ def k2650(c):
                 results['link'] = (None, 'hash', 'local') if 'stat.S_ISREG(st.st_mode)' in (ROOT / 'tools' / 'route_engine' / 'rust_core.py').read_text(encoding='utf-8') else 'no lstat'
         finally:
             _restore(rust_core, saved)
-    want = {'absent': (None, 'absent', None), 'no record': (None, 'hash', 'package'), 'not json': (None, 'hash', 'local'), 'one byte': (None, 'hash', 'local'),
+    want = {'absent': (None, 'absent', None), 'no record': (None, 'unrecorded', 'local'), 'not json': (None, 'hash', 'local'), 'one byte': (None, 'hash', 'local'),
             'sources': (None, 'sources', 'local'), 'link': (None, 'hash', 'local')}
     want.update({k: (None, 'hash', 'local') for k in ('key missing', 'key added', 'wrong type', 'short digest', 'upper digest', 'provenance', 'source', 'too big')})
     c.eq(results, want, 'only a regular file with the digests of a well-formed record of this workstation goes on; the module is never loaded otherwise', what='refusals')
     c.eq((state['source'], state['provenance'], state['ready'], state['cause']), ('local', 'poste', False, 'hash'), 'status() says the source tried, the provenance of its record, the closed code', what='status')
-    c.eq(line, rust_core.LINES['error'], 'the console line of a refused module of this workstation', what='line')
+    c.eq(line, rust_core.line('hash'), 'the console line of a refused module of this workstation: « n’est pas reconnu », the script to rebuild it', what='line')
     c.eq(len(lines), len(results) - 1, 'every refusal writes ONE line to the journal (« absent » is the ordinary case, no line)', what='journal')
     c.ok(all(line.startswith('module compilé écarté') for line in lines), lines[:2], 'the journal says « module compilé écarté »', what='journal words')
 
@@ -2033,8 +2033,8 @@ def k2651(c):
     c.eq(served, {k: (python[0], 'python') for k in fakes}, 'the launcher (this process) stays alive and the alternate routes are Python\'s', what='python serves')
     c.eq(left, [], 'the folder of a refused copy is removed', what='copies')
     text = (ROOT / 'tools' / 'route_engine' / 'rust_core.py').read_text(encoding='utf-8')
-    static = {'one read of the module, hashed then written': "hashlib.sha256(data).hexdigest() != expected" in text and "with open(copy, 'xb') as f:\n        f.write(data)" in text,
-              'a folder of its own': "tempfile.mkdtemp(prefix='sog-route-core-')" in text,
+    static = {'one read of the module, hashed then written': "hashlib.sha256(data).hexdigest() != expected" in text and "with open(copy, 'xb') as f:\n            f.write(data)" in text,
+              'a folder of its own': "tempfile.mkdtemp(prefix=PREFIX)" in text and "PREFIX = 'sog-route-core-'" in text,
               'the bounded child of pdf_guard': 'pdf_guard._run_child(' in text,
               'the copy is loaded, by its path': 'module = load(copy)' in text and 'load(CHEMIN)' not in text}
     c.eq([k for k, v in static.items() if not v], [], 'the module is read once, its copy checked then loaded, the first load in the bounded child', what='static')
@@ -2062,19 +2062,19 @@ def k2652(c):
             results['package, local record right'] = _first(rust_core, lines)
             manifest['sources_sha256'] = rust_core.sources_digest()
             results['package, manifest digest wrong'] = _first(rust_core, lines)
+            state = rust_core.status()
+            line = rust_core.console_line()
             rust_core.package_expected = lambda: None
             _record(rust_core, b'the bytes of a module compiled here before')
             results['local record of another module'] = _first(rust_core, lines)
             rust_core.local_record().unlink()
-            results['package source, no manifest'] = _first(rust_core, lines)
-            state = rust_core.status()
-            line = rust_core.console_line()
+            results['no manifest, no record'] = _first(rust_core, lines)
         finally:
             _restore(rust_core, saved)
-    c.eq(results, {'package, local record right': (None, 'sources', 'package'), 'package, manifest digest wrong': (None, 'hash', 'package'),
-                   'local record of another module': (None, 'hash', 'local'), 'package source, no manifest': (None, 'hash', 'package')},
-         'a shipped module is judged on its manifest alone (here its sources, then its digest, refuse it), a module of this workstation on its record alone', what='paths')
-    c.eq((state['source'], state['provenance'], line), ('package', None, rust_core.LINES['shipped']), 'a shipped module refused: source « package », the console says « livré non reconnu »', what='shipped')
+    c.eq(results, {'package, local record right': (None, 'shipped', 'package'), 'package, manifest digest wrong': (None, 'shipped', 'package'),
+                   'local record of another module': (None, 'hash', 'local'), 'no manifest, no record': (None, 'unrecorded', 'local')},
+         'a shipped module is judged on its manifest alone (here its sources, then its digest, refuse it: « shipped »), a module of this workstation on its record alone', what='paths')
+    c.eq((state['source'], state['provenance'], line), ('package', 'ferme', rust_core.line('shipped')), 'a shipped module refused: source « package », the console says « livré n’est pas reconnu »', what='shipped')
     c.eq(hashlib.sha256(body).hexdigest() != manifest['sha256'], True, 'the fixture: the manifest digest is not the one of the bytes', what='fixture')
 
 
@@ -2130,7 +2130,7 @@ def k2653(c):
             cc_version = cc.version_of
             cc.version_of = lambda exe: 'essai'
             try:
-                rec = cc.write_record(rust_core, 'cargo')
+                rec = cc.write_record(rust_core, 'cargo', __import__('hashlib').sha256(rust_core.CHEMIN.read_bytes()).hexdigest())
             finally:
                 cc.version_of = cc_version
             folder = rust_core.local_record().parent
@@ -2202,8 +2202,8 @@ def k2654(c):
 
 
 @case('K2655', 'Route engine, the line of the launcher\'s console at startup (launch.engine_line, 23 Dec 2026): ONE line, said once in its own thread, read '
-      'from rust_core.status() only — the Rust core in service, Python for lack of a module (with the steps: tools\\route_core\\compiler_coeur.cmd, '
-      'no path of a workstation), Python chosen, a shipped module not recognised, a module older than the suite, a module dropped, and a status that '
+      'from rust_core.status() only — the Rust core in service, Python for lack of a module (with the steps: the script of the system, relative '
+      'to the suite, K2683; no path of a workstation), Python chosen, a shipped module not recognised, a module older than the suite, a module dropped, and a status that '
       'raises (« état non lu »: the startup never depends on it); no import that compiles or builds, no request', 'K', static=True, tags=('route-core',),
       rule='BUGS\'s accord (23 Dec 2026, launch.py): one console line through say(), read only rust_core.status(), try/except Exception, French, the command '
            'written as is, once per startup, the ceiling of I65 kept; the ergonomist\'s final words (23 Dec 2026)')
@@ -2214,7 +2214,7 @@ def k2655(c):
         sys.path.insert(0, tools)
     import launch as L
     from route_engine import rust_core
-    W = rust_core.LINES
+    W = {k: rust_core.line(k) for k in rust_core.LINES}      # the sentences of this system ({script}: K2683)
 
     def state(**k):
         return dict(dict(engine='python', ready=False, cause=None, when=None, built=True, module='x', source=None, provenance=None), **k)
@@ -2227,6 +2227,9 @@ def k2655(c):
         'absent': L.engine_line(lambda: state(cause='absent', built=False)),
         'chosen': L.engine_line(lambda: state(cause='chosen')),
         'shipped hash': L.engine_line(lambda: state(cause='hash', source='package')),
+        'shipped': L.engine_line(lambda: state(cause='shipped', source='package')),
+        'local hash': L.engine_line(lambda: state(cause='hash', source='local', provenance='poste')),
+        'unrecorded': L.engine_line(lambda: state(cause='unrecorded', source='local')),
         'shipped refused first load': L.engine_line(lambda: state(cause='error', source='package')),
         'local sources': L.engine_line(lambda: state(cause='sources', source='local', provenance='poste')),
         'local error': L.engine_line(lambda: state(cause='error', source='local', provenance='poste')),
@@ -2241,9 +2244,10 @@ def k2655(c):
     finally:
         rust_core.console_line = saved
     c.eq(seen, {'rust': W['rust'], 'rust after a computation': W['rust'], 'absent': W['absent'], 'chosen': W['chosen'], 'shipped hash': W['shipped'],
+                'shipped': W['shipped'], 'local hash': W['hash'], 'unrecorded': W['unrecorded'],
                 'shipped refused first load': W['shipped'], 'local sources': W['sources'], 'local error': W['error'], 'timeout': W['error'],
                 'raises': W['unread'], 'not a dict': W['unread'], 'the line itself raises': W['unread']}, 'each state its sentence; an error says only « état non lu »', what='lines')
-    c.eq(W['absent'].count('tools\\route_core\\compiler_coeur.cmd'), 1, 'the steps name the command as is', what='command')
+    c.eq(W['absent'].count(rust_core.script_for()), 1, 'the steps name the command as is (the script of this system, K2683)', what='command')
     c.eq([k for k, v in W.items() if re.search(r'[A-Za-z]:[\\/]|Users|SynologyDrive', v) or not v.startswith('Moteur de route : ')], [], 'every sentence begins with « Moteur de route : », no path of a workstation', what='words')
     src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
@@ -2285,10 +2289,305 @@ def k2656(c):
     c.ok(all(same.values()) and _diag_fr(diag, 'engNone') and _diag_fr(diag, 'engPython'), same, 'the sentences of the Diagnostic are found', what='read')
     c.eq({k: W[k] for k in same}, {k: head + v for k, v in same.items()}, 'the Rust core and Python chosen: the Diagnostic\'s sentence itself', what='same')
     c.ok(W['absent'].startswith(head + _diag_fr(diag, 'engNone') + ' '), W['absent'], '« Moteur de route : » + engNone, then the remedy', what='absent')
-    # waiting for Réglages (the new 'hash' code and the ergonomist's sentences of 23 Dec): only the beginning shared with engPython is compared
-    waiting = {'shipped': 'hash', 'sources': 'sources', 'error': 'error'}
+    # waiting for Réglages (the new codes and the ergonomist's sentences of 23 Dec): only the beginning shared with engPython is compared; the
+    # templates of LINES are compared, their {script} (the part that depends on the system, K2683) left out
+    waiting = ('sources', 'error')
     shared = head + _diag_fr(diag, 'engPython').rstrip('.')
     c.eq([k for k in waiting if not W[k].startswith(shared + ' (')], [], 'the sentences the Diagnostic does not have yet begin as its Python sentence', what='waiting')
+    recognised = ('hash', 'unrecorded', 'shipped')      # the three of the integrity check: « Python. » then the sentence of the ergonomist
+    c.eq([k for k in recognised if not W[k].startswith(head + _diag_fr(diag, 'engPython') + ' ')], [], 'the three refusals of the check begin with the Diagnostic\'s Python sentence itself', what='refusals')
     words = {'Réglages': "device: ['Réglages'" in app, 'À propos': "about: ['À propos'" in diag, 'Diagnostic': "diag: ['Diagnostic'" in diag}
     c.eq([k for k, v in words.items() if not v], [], 'the place named is made of the words of the screens (frame/app.js device, diagnostic.js about and diag)', what='place')
     c.eq([k for k in ('error', 'unread') if 'Réglages › À propos, Diagnostic' not in W[k]], [], 'the place is written the same way in each sentence', what='place words')
+
+
+# ---- the retouches of the integrity check (K2682-K2684, Sécurisation and the ergonomist, 23 Dec 2026)
+def _cc_main(cc, rust_core, **patch):
+    """compile_core.main(['--oui']) with the functions of `patch` replaced (on compile_core, or on rust_core for a key 'rc_<name>'), a build that
+    succeeds without cargo; (exit code, what it said)."""
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.ExitStack() as stack:
+        for k, v in dict(patch, call=lambda *a, **k: 0).items():
+            owner, name = (rust_core, k[3:]) if k.startswith('rc_') else (cc.subprocess, k) if k == 'call' else (cc, k)
+            if hasattr(owner, name):
+                stack.callback(setattr, owner, name, getattr(owner, name))
+            else:      # a function the code does not have (yet): removed after
+                stack.callback(delattr, owner, name)
+            setattr(owner, name, v)
+        with contextlib.redirect_stdout(out):
+            code = cc.main(['--oui'])
+    return code, out.getvalue()
+
+
+def _ok_child(td):
+    """A child that accepts any copy (verdict « ok »): the parent's side of the first load is tested alone."""
+    from pathlib import Path
+    path = Path(td) / 'ok_child.py'
+    path.write_text('import json, sys\nwith open(sys.argv[2], "w", encoding="utf-8") as f:\n    json.dump({"verdict": "ok"}, f)\n', encoding='utf-8')
+    return path
+
+
+def _compile_core():
+    sys.path.insert(0, str(ROOT / 'tools' / 'route_core'))
+    import compile_core as cc
+    return cc
+
+
+@case('K2682', 'Route engine, the developers\' build refuses to record a module that carries the workstation (compile_core.leaks, 23 Dec 2026): before the record, '
+      'the bytes of the module are searched, case-insensitively, in UTF-8 and UTF-16LE, with \\ and / separators, for the home folder, the account name and '
+      'the path of the suite, computed at that moment (workstation_values), never written nor said; one found: no record, ONE French sentence that quotes '
+      'no path, no first load, the engine stays in Python; a module without them is recorded. A FAKE home and account are injected, never the real ones',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), retouch R4: a guard, not a one-off measure; --remap-path-prefix rewrites the paths, the guard proves it on the bytes')
+def k2682(c):
+    import hashlib
+    import tempfile
+    engine, rust_core = _engine()
+    cc = _compile_core()
+    fake = {'home': 'C:\\Users\\Zorglub-Essai', 'account': 'zorglub-essai', 'suite': 'Q:\\Bancs\\Suite-Essai'}
+    body = b'\x7fELF a fake module, its strings: home/.cargo/registry suite/tools/route_core '
+    forms = {
+        'clean': body,
+        'home, utf-8, backslashes': body + b'C:\\Users\\Zorglub-Essai\\.cargo\\registry',
+        'home, utf-8, slashes, upper case': body + b'C:/USERS/ZORGLUB-ESSAI/.cargo',
+        'home, utf-16le, slashes, lower case': body + 'c:/users/zorglub-essai/src'.encode('utf-16-le'),
+        'account alone': body + b'built by ZORGLUB-essai',
+        'suite, utf-16le, backslashes': body + 'Q:\\Bancs\\Suite-Essai\\tools'.encode('utf-16-le'),
+        'suite, utf-8, slashes': body + b'q:/bancs/suite-essai/tools/route_core/src/core.rs',
+    }
+    found = {k: cc.leaks(v, fake) for k, v in forms.items()}
+    c.eq(found, {'clean': [], 'home, utf-8, backslashes': ['account', 'home'], 'home, utf-8, slashes, upper case': ['account', 'home'],
+                 'home, utf-16le, slashes, lower case': ['account', 'home'], 'account alone': ['account'], 'suite, utf-16le, backslashes': ['suite'],
+                 'suite, utf-8, slashes': ['suite']}, 'each value found in either encoding, either separator, any case; a clean module: nothing', what='search')
+    said, tried, results = {}, [], {}
+    real_trial = rust_core.trial
+    with tempfile.TemporaryDirectory() as td:
+        loaded = __import__('types').SimpleNamespace(SOURCES=rust_core.fingerprint())      # the child accepts any copy, load() stands in for the module
+        saved = _integrity(rust_core, td, CHILD=_ok_child(td), load=lambda copy: loaded)
+        try:
+            for name in ('home, utf-16le, slashes, lower case', 'account alone', 'clean'):
+                data = forms[name]
+                rust_core.CHEMIN.write_bytes(data)
+                with __import__('contextlib').suppress(FileNotFoundError):
+                    rust_core.local_record().unlink()
+                code, text = _cc_main(cc, rust_core, cargo=lambda: 'cargo', launcher_running=lambda: False, accepted=lambda digest, auto: True,
+                                      version_of=lambda exe: 'essai', workstation_values=lambda: dict(fake),
+                                      rc_trial=lambda path, digest: (tried.append(name), real_trial(path, digest))[1])
+                rec = rust_core.read_record(rust_core.local_record())
+                said[name] = text.strip().splitlines()[-1]
+                results[name] = (code, rec is not None and rec['sha256'] == hashlib.sha256(data).hexdigest(), name in tried, _first(rust_core, [])[0] is None)
+        finally:
+            _restore(rust_core, saved)
+    refusal = 'Le module compilé contient un chemin ou le nom du compte de ce poste : aucun relevé n’est écrit, le moteur continue en Python.'
+    c.eq(results, {'home, utf-16le, slashes, lower case': (1, False, False, True), 'account alone': (1, False, False, True), 'clean': (0, True, True, False)},
+         'a module that carries the workstation: no record, no first load, Python serves; a clean one: recorded after its first load, and it serves', what='refused')
+    c.eq({k: v for k, v in said.items() if k != 'clean'}, {k: refusal for k in said if k != 'clean'}, 'one French sentence', what='sentence')
+    c.eq([v for v in fake.values() if v.lower() in refusal.lower()] + re.findall(r'[A-Za-z]:[\\/]|/[a-z]+/', refusal), [], 'the sentence quotes no path, no account', what='no path')
+    src = (ROOT / 'tools' / 'route_core' / 'compile_core.py').read_text(encoding='utf-8')
+    real = cc.workstation_values()      # computed here, compared, never printed: only the names of the kinds may appear in a result
+    c.eq((sorted(real), [k for k, v in real.items() if v and v.lower() in src.lower()]), (['account', 'home', 'suite'], []),
+         'the three values are computed at that moment, none is written in the code', what='not hard-coded')
+    main = src[src.index('def main('):]
+    c.ok(main.index('if leaks(data):') < main.index('rust_core.trial(') < main.index('write_record(rust_core, exe, digest)'), 'order', 'the guard before the first load and the record', what='order')
+
+
+@case('K2683', 'Route engine, where the record is and what a refused module is called (23 Dec 2026): compile_core and rust_core read the SAME default record, '
+      'both through data_root.default on the same root (the suite); a module with no manifest is one of this workstation (source « local », a cargo built by '
+      'hand included), only a module the manifest names is « package »; three closed causes by provenance — « hash » (a record, but not this module, or a '
+      'malformed record), « unrecorded » (no record), « shipped » (a shipped module not recognised) — and their exact sentences; the console names the '
+      'script RELATIVE to the suite and for the system (Windows tools\\route_core\\compiler_coeur.cmd, others tools/route_core/compiler_coeur.sh, both '
+      'present), the screen gets the closed code only', 'K', static=True, tags=('route-core',),
+      rule='Sécurisation, open point (3) (23 Dec 2026): the record written by the build is the one the launcher reads; the ergonomist (23 Dec 2026): provenance, '
+           'three causes, the words, a table system → script read by the console line, never a backslashed .cmd on Linux or macOS')
+def k2683(c):
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    cc = _compile_core()
+    import data_root
+    roots = []
+    real_default = data_root.default
+    with tempfile.TemporaryDirectory() as td:
+        saved = dict(state=dict(rust_core._state), SUITE=rust_core.SUITE, DATA=rust_core.DATA, version_of=cc.version_of)
+        try:
+            data_root.default = lambda root: (roots.append(root), real_default(root))[1]
+            rust_core.SUITE, rust_core.DATA, cc.version_of = Path(td), None, lambda exe: 'essai'      # a throw-away suite: the real data folder is never touched
+            rec = cc.write_record(rust_core, 'cargo', '0' * 64)      # the build's side
+            read = rust_core.read_record(rust_core.local_record())      # the launcher's side (_first_load)
+            data_root.default = real_default
+            where = rust_core.local_record()
+        finally:
+            data_root.default = real_default
+            for k in ('SUITE', 'DATA'):
+                setattr(rust_core, k, saved[k])
+            cc.version_of = saved['version_of']
+    c.eq((roots, where == Path(td) / 'data' / 'local' / 'route_core' / 'expected.json', read == rec),
+         ([str(Path(td))] * 2, True, True), 'the build writes and the launcher reads ONE path: data_root.default of the suite, twice', what='same record')
+    c.eq(Path(cc.HERE).parent.parent == rust_core.SUITE, True, 'the two modules see the same suite', what='same root')
+    src = (ROOT / 'tools' / 'route_core' / 'compile_core.py').read_text(encoding='utf-8')
+    c.eq(('expected.json' in src.split('"""', 2)[2], 'rust_core.DATA' in src, src.count('rust_core.local_record()')), (False, False, 1),
+         'compile_core composes no record path and never moves the data folder: it asks rust_core.local_record()', what='one function')
+
+    lines, results, said = [], {}, {}
+    body = b'a module built by hand (cargo build --release), never loaded'
+    with tempfile.TemporaryDirectory() as td:
+        manifest = dict(source='package', provenance='ferme', sha256='0' * 64, sources_sha256=rust_core.sources_digest(), rustc='r', cargo='c', date='d')
+        saved = _integrity(rust_core, td)
+        try:
+            rust_core.CHEMIN.write_bytes(body)
+            for name, setup in (('no record, no manifest', lambda: None),
+                                ('malformed record', lambda: (rust_core.local_record().parent.mkdir(parents=True), rust_core.local_record().write_bytes(b'{"source": "local"}'))),
+                                ('record of other bytes', lambda: _record(rust_core, b'another build')),
+                                ('shipped, not recognised', lambda: setattr(rust_core, 'package_expected', lambda: dict(manifest)))):
+                setup()
+                results[name] = _first(rust_core, lines)
+                state = rust_core.status()
+                said[name] = (state['cause'] in rust_core.CAUSES, rust_core.console_line(lambda: state, 'win32'), rust_core.console_line(lambda: state, 'linux'))
+        finally:
+            _restore(rust_core, saved)
+    c.eq(results, {'no record, no manifest': (None, 'unrecorded', 'local'), 'malformed record': (None, 'hash', 'local'),
+                   'record of other bytes': (None, 'hash', 'local'), 'shipped, not recognised': (None, 'shipped', 'package')},
+         'no manifest: a module of this workstation; the cause by provenance', what='provenance')
+    win, nix = 'tools\\route_core\\compiler_coeur.cmd', 'tools/route_core/compiler_coeur.sh'
+    words = {
+        'hash': 'Moteur de route : Python. Le module compilé de ce poste n’est pas reconnu : il n’est pas chargé. Pour le refaire, lanceur arrêté : {script}.',
+        'unrecorded': 'Moteur de route : Python. Un module compilé est présent sans relevé de ce poste : il n’est pas chargé. Pour l’enregistrer, lanceur arrêté : {script}.',
+        'shipped': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Réinstallez la suite pour le retrouver.',
+    }
+    exact = lambda k, s: words[k].replace('{script}', s)
+    c.eq(said, {'no record, no manifest': (True, exact('unrecorded', win), exact('unrecorded', nix)), 'malformed record': (True, exact('hash', win), exact('hash', nix)),
+                'record of other bytes': (True, exact('hash', win), exact('hash', nix)), 'shipped, not recognised': (True, exact('shipped', win), exact('shipped', nix))},
+         'the ergonomist\'s exact words, the script of each system; status() carries a closed code', what='words')
+    systems = ('win32', 'linux', 'darwin', 'freebsd')
+    scripts = {s: rust_core.script_for(s) for s in systems}
+    c.eq(scripts, {'win32': win, 'linux': nix, 'darwin': nix, 'freebsd': nix}, 'the table system → script', what='table')
+    c.eq([s for s in set(scripts.values()) if not (ROOT / s.replace('\\', '/')).is_file()], [], 'each script named exists in the suite', what='scripts exist')
+    bad = []
+    for s in systems:
+        for k in rust_core.LINES:
+            text = rust_core.line(k, s)
+            if '{script}' in text or re.search(r'[A-Za-z]:[\\/]|(^|\s)/', text) or str(ROOT) in text or (s != 'win32' and ('\\' in text or '.cmd' in text)) or (s == 'win32' and '.sh' in text):
+                bad.append((s, k))
+    c.eq(bad, [], 'every sentence names its system\'s script, relative to the suite: never absolute, never a backslashed .cmd on Linux or macOS', what='relative')
+    c.eq([k for k in ('absent', 'sources', 'hash', 'unrecorded') if '{script}' not in rust_core.LINES[k]], [], 'the sentences that name the script take it from the table', what='one table')
+
+
+@case('K2684', 'Route engine, the retouches of the first load (23 Dec 2026): the copy folders left by earlier starts (this prefix only) are swept at the first '
+      'load; a copy that cannot be written leaves no folder; the copy is hashed again just before it is loaded (changed after the child\'s trial: « hash »); '
+      'the record carries the digest of the bytes the child tried, never a later read; while one thread does the first load (up to 60 s of child), another '
+      'does not wait — active() gives None at once (Python serves, no cause, no fallback noted), status() does not wait either — and the first loader\'s '
+      'module serves the calls after it; on POSIX the record and the module are opened without following a link and without blocking (O_NOFOLLOW, O_NONBLOCK)',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (23 Dec 2026), retouches R1, R2, R3, R5 and R6 of the commits e382beaf06 and c91bc3db94')
+def k2684(c):
+    import hashlib
+    import tempfile
+    import threading
+    import time
+    import types
+    from pathlib import Path
+    engine, rust_core = _engine()
+    cc = _compile_core()
+    prefix = 'sog-route-core-'
+    tmp = Path(tempfile.gettempdir())
+    copies = lambda: {p.name for p in tmp.glob(prefix + '*')}
+    real_trial = rust_core.trial
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        loaded = types.SimpleNamespace(SOURCES=rust_core.fingerprint())
+        saved = _integrity(rust_core, td, CHILD=_ok_child(td), load=lambda copy: loaded, FILE=rust_core.FILE, trial=rust_core.trial)
+        lines = []
+        try:
+            body = b'a module that the child accepts and that load() stands in for'
+            rust_core.CHEMIN.write_bytes(body)
+            _record(rust_core, body)
+            # R1: the folders of this prefix are swept at the first load, another prefix is left
+            left = [Path(tempfile.mkdtemp(prefix=prefix + 'k2684-')) for _ in range(2)]
+            other = Path(tempfile.mkdtemp(prefix='k2684-other-'))
+            for p in left + [other]:
+                (p / rust_core.FILE).write_bytes(b'left by an earlier start')
+            out['accepted'] = _first(rust_core, lines)[0] is loaded
+            out['swept'] = ([p.exists() for p in left], other.exists())
+            __import__('shutil').rmtree(other, ignore_errors=True)
+            # R1: the copy cannot be written: no folder stays
+            before = copies()
+            rust_core.FILE = os.path.join('no-such-folder', saved['FILE'])
+            try:
+                real_trial(rust_core.CHEMIN, hashlib.sha256(body).hexdigest())
+                out['unwritable'] = 'no error'
+            except OSError:
+                out['unwritable'] = sorted(copies() - before)
+            rust_core.FILE = saved['FILE']
+            # R2: the copy changed between the child's trial and the load
+            def changed(path, digest):
+                copy, refused = real_trial(path, digest)
+                if copy:
+                    Path(copy).write_bytes(b'changed after the trial')
+                return copy, refused
+            rust_core.trial = changed
+            out['changed'] = _first(rust_core, lines)
+            rust_core.trial = real_trial
+            # R3: the record carries the digest of the bytes tried, even when the module changes after the trial
+            def rebuilt(path, digest):
+                path.write_bytes(b'rebuilt after the trial')
+                return str(Path(td) / 'not-loaded'), None
+            code, text = _cc_main(cc, rust_core, cargo=lambda: 'cargo', launcher_running=lambda: False, accepted=lambda digest, auto: True,
+                                  version_of=lambda exe: 'essai', workstation_values=lambda: {}, rc_trial=rebuilt)
+            rust_core.CHEMIN.write_bytes(body)
+            rec = rust_core.read_record(rust_core.local_record())
+            out['record'] = rec is not None and rec['sha256'] == hashlib.sha256(body).hexdigest()
+            # R5: another thread holds the lock (a first load in progress): no wait, no cause, no line; the first loader's module serves after
+            rust_core._state.update(module=False, engine='python', cause=None, when=None, source=None, provenance=None)
+            lines.clear()
+            got = {}
+
+            def call(key, fn):
+                begun = time.perf_counter()
+                got[key] = fn()
+                got[key + ' s'] = time.perf_counter() - begun
+            rust_core._lock.acquire()
+            try:
+                threads = [threading.Thread(target=call, args=('active', rust_core.active), daemon=True),
+                           threading.Thread(target=call, args=('status', rust_core.status), daemon=True)]
+                for th in threads:
+                    th.start()
+                    th.join(5)
+                waited = [th.is_alive() for th in threads]
+                busy = (got.get('active'), rust_core._state['cause'], rust_core._state['when'], list(lines), (got.get('status') or {}).get('ready'))
+                rust_core._state['module'] = loaded      # the first loader has finished (its result kept), the lock not yet released
+                th = threading.Thread(target=call, args=('later', rust_core.active), daemon=True)
+                th.start()
+                th.join(5)
+                waited.append(th.is_alive())
+            finally:
+                rust_core._lock.release()
+            for th in threads:
+                th.join(5)
+            out['busy'] = (waited, busy, got.get('later') is loaded, all(got.get(k + ' s', 99) < 2 for k in ('active', 'status', 'later')))
+        finally:
+            _restore(rust_core, saved)
+    c.eq(out['accepted'], True, 'the fixture: the child accepts, load() stands in for the module, the module serves', what='fixture')
+    c.eq(out['swept'], ([False, False], True), 'the copy folders of this prefix left by earlier starts are swept at the first load; another prefix is left', what='sweep')
+    c.eq(out['unwritable'], [], 'a copy that cannot be written: the error passes and the folder is removed', what='unwritable copy')
+    c.eq(out['changed'], (None, 'hash', 'local'), 'the copy changed after the child\'s trial: hashed again before loading, refused « hash »', what='re-hash')
+    c.eq(out['record'], True, 'the record carries the digest of the bytes the child tried, not of a later read', what='record digest')
+    c.eq(out['busy'], ([False, False, False], (None, None, None, [], False), True, True),
+         'during another thread\'s first load: active() None at once (no cause, no time, no line), status() at once; the first loader\'s module serves after', what='no wait')
+    src = (ROOT / 'tools' / 'route_engine' / 'rust_core.py').read_text(encoding='utf-8')
+    fn = lambda name: src[src.index(f'def {name}('):src.index('\ndef ', src.index(f'def {name}(') + 1)]
+    static = {'POSIX opens without following a link and without blocking': 'os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)' in fn('open_regular'),
+              'a regular file judged on the opened file': 'stat.S_ISREG(st.st_mode)' in fn('open_regular') and 'os.fstat(f.fileno())' in fn('open_regular'),
+              'Windows keeps regular() then open()': "if regular(path, limit) is None" in fn('open_regular') and "open(path, 'rb')" in fn('open_regular'),
+              'the record and the module are opened through it': 'open_regular(path, RECORD_MAX)' in fn('read_record') and 'open_regular(path, MODULE_MAX)' in fn('module_bytes')}
+    c.eq([k for k, v in static.items() if not v], [], 'R6: on POSIX, os.open with O_NOFOLLOW and O_NONBLOCK then fstat; the Windows path as it was', what='posix open')
+    if os.name != 'nt':      # where a named pipe and a link can be made: neither blocks nor is followed
+        with tempfile.TemporaryDirectory() as td:
+            pipe, link, real = Path(td) / 'pipe', Path(td) / 'link', Path(td) / 'real'
+            os.mkfifo(pipe)
+            real.write_bytes(b'x')
+            os.symlink(real, link)
+            begun = time.perf_counter()
+            c.eq((rust_core.module_bytes(pipe), rust_core.module_bytes(link), rust_core.module_bytes(real), time.perf_counter() - begun < 2), (None, None, b'x', True),
+                 'a named pipe and a link: refused at once; a regular file read', what='posix')

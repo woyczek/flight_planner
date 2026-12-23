@@ -13,6 +13,9 @@ Bornes, toutes avant de compiler :
     gardé pour CE fichier de verrou (target/deps-accepted : son empreinte), une liste changée est redemandée. `--oui` le donne d'avance ;
   · cargo compile les versions du verrou exactement (--locked), les chemins du poste réécrits dans le module (--remap-path-prefix : la suite,
     le dossier de cargo, le dossier de l'utilisateur) et ses symboles retirés (-C strip=symbols).
+Avant le relevé, une garde : les octets du module ne doivent contenir ni le dossier de l'utilisateur, ni le nom du compte, ni le chemin de la
+suite (leaks : sans casse, en UTF-8 et en UTF-16LE, avec \\ et / ; les valeurs calculées à ce moment, jamais écrites ni dites). Sinon, pas de
+relevé, une phrase qui ne cite aucun chemin, et le moteur reste en Python.
 Après une compilation réussie ET un premier chargement accepté (rust_core.trial : la copie hachée, chargée dans un sous-processus borné qui
 compare un calcul à celui de Python), le relevé local `<dossier des données>/local/route_core/expected.json` est écrit (un fichier temporaire, puis
 os.replace) : l'empreinte SHA-256 du module et celle de ses sources, les versions de rustc et de cargo, la date. Le lanceur ne charge le module que
@@ -21,6 +24,7 @@ accident, tronqué ou d'une autre compilation, pas quelqu'un qui peut écrire à
 Bibliothèque standard seulement.
 """
 import datetime
+import getpass
 import json
 import hashlib
 import os
@@ -111,7 +115,8 @@ def accepted(digest, auto):
 def build_env(exe):
     """L'environnement de cargo : le Python du lanceur pour PyO3, les chemins du poste réécrits dans le module et ses symboles retirés (en plus des
     options que l'utilisateur a déjà posées). Les options passent par CARGO_ENCODED_RUSTFLAGS (séparées par 0x1F) : un chemin avec une espace reste
-    une seule option."""
+    une seule option. Poser CARGO_ENCODED_RUSTFLAGS fait ignorer à cargo les rustflags de [build] du config.toml de l'utilisateur (seules les options
+    reprises ici de son environnement valent)."""
     env = dict(os.environ, PYO3_PYTHON=sys.executable)      # le Python qui lance ce script : celui du lanceur (même recherche)
     old = env.pop('CARGO_ENCODED_RUSTFLAGS', None)
     flags = old.split('\x1f') if old else env.get('RUSTFLAGS', '').split()
@@ -136,11 +141,43 @@ def version_of(exe):
         return 'inconnue'
 
 
-def write_record(rust_core, exe):
-    """Le relevé local du module compilé (rust_core.local_record), écrit par un fichier temporaire puis os.replace : jamais à moitié écrit."""
-    data = rust_core.module_bytes(rust_core.CHEMIN)
+def workstation_values():
+    """Les valeurs de ce poste que le module ne doit pas porter, calculées à l'appel, jamais écrites ni dites : {'home' : le dossier de
+    l'utilisateur, 'account' : le nom du compte, 'suite' : le dossier de la suite} ; une valeur introuvable est omise."""
+    out = {}
+    try:
+        out['home'] = str(Path.home())
+    except (RuntimeError, KeyError, OSError):
+        pass
+    try:
+        out['account'] = getpass.getuser()
+    except (ImportError, KeyError, OSError):
+        pass
+    out['suite'] = str(HERE.parent.parent)
+    return out
+
+
+def leaks(data, values=None):
+    """Les sortes de valeurs de ce poste (clés de workstation_values, ou de `values` donné par un cas) trouvées dans les octets `data` du module, triées :
+    chaque valeur cherchée sans casse, en UTF-8 et en UTF-16LE, avec ses séparateurs \\ et / (les deux formes) ; [] si aucune. Les valeurs ne sont
+    jamais rendues ni écrites."""
+    values = workstation_values() if values is None else values
+    hay = data.lower()
+    found = []
+    for kind, value in values.items():
+        if not isinstance(value, str) or not value.strip('\\/'):
+            continue
+        forms = {f for v in (value, value.lower(), value.upper()) for f in (v.replace('\\', '/'), v.replace('/', '\\'))}
+        if any(f.encode(enc, 'surrogatepass').lower() in hay for f in forms for enc in ('utf-8', 'utf-16-le')):
+            found.append(kind)
+    return sorted(found)
+
+
+def write_record(rust_core, exe, digest):
+    """Le relevé local du module compilé (rust_core.local_record), écrit par un fichier temporaire puis os.replace : jamais à moitié écrit. `digest` :
+    l'empreinte SHA-256 des octets que l'enfant a essayés (calculée avant rust_core.trial), jamais une relecture du module."""
     rustc = str(Path(exe).with_name('rustc' + Path(exe).suffix))
-    record = dict(source='local', provenance='poste', sha256=hashlib.sha256(data).hexdigest(), sources_sha256=rust_core.sources_digest(),
+    record = dict(source='local', provenance='poste', sha256=digest, sources_sha256=rust_core.sources_digest(),
                   rustc=version_of(rustc), cargo=version_of(exe), date=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
     path = rust_core.local_record()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -191,11 +228,15 @@ def main(argv):
     if data is None:
         say('Le module compilé est introuvable ou trop gros : le moteur continue en Python.')
         return 1
-    copy, refused = rust_core.trial(rust_core.CHEMIN, hashlib.sha256(data).hexdigest())      # le premier chargement, dans un sous-processus borné
+    if leaks(data):      # le module porte un chemin ou le nom du compte de ce poste : pas de relevé (les valeurs ne sont jamais dites)
+        say('Le module compilé contient un chemin ou le nom du compte de ce poste : aucun relevé n’est écrit, le moteur continue en Python.')
+        return 1
+    digest = hashlib.sha256(data).hexdigest()      # les octets que l'enfant va essayer : le relevé porte cette empreinte, jamais une relecture
+    copy, refused = rust_core.trial(rust_core.CHEMIN, digest)      # le premier chargement, dans un sous-processus borné
     if refused:
         say('Le module est compilé mais son premier chargement est refusé (' + refused[0] + ') : le moteur continue en Python.')
         return 1
-    write_record(rust_core, exe)      # SEULEMENT après la compilation réussie et le premier chargement accepté
+    write_record(rust_core, exe, digest)      # SEULEMENT après la compilation réussie et le premier chargement accepté
     rust_core._state.update(module=False, cause=None, source=None, provenance=None)
     if rust_core.active() is None:
         say('Le module est compilé mais ne sert pas : ' + str(rust_core.status()['cause']))
