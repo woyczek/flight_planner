@@ -8099,7 +8099,7 @@ def k132(c):
       return { five: five.map(a => [a.icao, a.type, a.hardLen ?? null]), fields: idx.fields, rows: idx.rows.map(x => [x[0], x[7], x[8]]) };
     }""")
     c.eq(r['five'], [['EGLL', 'AD', 3902], ['EGXX', 'AD', 1200], ['EGYY', 'AH', None]], 'AIXM 5.1: the longest HARD runway of each aerodrome (3 902 m, not 3 658), a grass and a gravel runway (even in feet) count for nothing, an aerodrome with no runway has none', what='hardlen')
-    c.eq((r['fields'][-2:], r['rows']), (['hardLen', 'type'], [['LFPG', 4215, 'AD'], ['LFYY', None, 'HP'], ['LFZZ', None, 'AD'], ['LFMM', None, 'AD']]), 'aeroindex carries hardLen and type (a missing or unknown type is AD, a heliport stays HP)', what='aeroindex')
+    c.eq((r['fields'][-3:], r['rows']), (['hardLen', 'type', 'nature'], [['LFPG', 4215, 'AD'], ['LFYY', None, 'HP'], ['LFZZ', None, 'AD'], ['LFMM', None, 'AD']]), 'aeroindex carries hardLen and type (a missing or unknown type is AD, a heliport stays HP)', what='aeroindex')
     sb = (ROOT / 'shared' / 'sia_base.js').read_text(encoding='utf-8')
     c.ok(int(re.search(r'const VERSION =\s*(\d+)', sb).group(1)) >= 27, 'sia_base.js', 'parser version 27 or more: the zones built before have no `type` in their index and are rebuilt (parser-old)')
 

@@ -834,6 +834,13 @@
       capped: 'classA'
     } : {};
   };
+  // Nature d'un terrain openAIP (`type` du terrain) : LISTE FERMÉE, une seule table, écrite par ce lecteur seul. Un code absent de la table n'a pas de nature
+  // (champ absent) : les terrains ordinaires (0, 2, 3, 9), les hélistations (HP) et le militaire (MIL) gardent leur `type` commun et rien de plus ; jamais une nature devinée.
+  const AERO_NATURE = Object.freeze({
+    8: 'ferme'
+  });
+  /** Nature d'un terrain openAIP d'après son type : un entier de la table, sinon '' (type inconnu, texte, nombre à virgule, absent). */
+  const natureOfType = t => Number.isInteger(t) && Object.hasOwn(AERO_NATURE, t) ? AERO_NATURE[t] : '';
   const OA_NAV = {
     0: 'DME',
     1: 'TACAN',
@@ -1087,6 +1094,9 @@
             icao: p.icaoCode || '',
             name: p.name,
             type: [4, 7].includes(p.type) ? 'HP' : p.type === 5 ? 'MIL' : 'AD',
+            ...(natureOfType(p.type) ? {
+              nature: natureOfType(p.type)
+            } : {}),
             lat,
             lon,
             elev: p.elevation ? Math.round(toFt(p.elevation.value, p.elevation.unit === 0 ? 'M' : 'FT')) : null,
@@ -1799,6 +1809,7 @@
     limit,
     corridor,
     normType,
-    activable
+    activable,
+    AERO_NATURE
   };
 })();

@@ -2561,21 +2561,24 @@
    *  compactes { fields, rows } — code, nom, position, altitude, axe de piste, déclinaison —, lu par l'appli Pilote
    *  pour trouver un terrain ou ceux d'une route sans lire aerodromes.json (dix fois plus lourd). */
   const AEROINDEX_FIELDS = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar',
-    'hardLen', 'type'
-  ]; // hardLen : la plus longue piste en dur en mètres (SOG-0158 : les terrains principaux d'un pays), null si la source ne la dit pas ; type : AD, AH, HP (hélistation) ou MIL, pour mettre les civils d'abord
+    'hardLen', 'type', 'nature'
+  ]; // hardLen : la plus longue piste en dur en mètres (SOG-0158 : les terrains principaux d'un pays), null si la source ne la dit pas ; type : AD, AH, HP (hélistation) ou MIL, pour mettre les civils d'abord ; nature : le code de la liste fermée d'AeroSources.AERO_NATURE (« ferme »…), null pour un terrain ordinaire ; colonne ajoutée à la fin, un index d'avant elle ne l'a pas : aucun lecteur ne l'exige
 
   function aeroIndex(list) {
     const n = (v, d) => {
       const x = parseFloat(v);
       return Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 ** d : null;
     };
+    const natures = Object.values(window.AeroSources?.AERO_NATURE ||
+    {}); // la liste fermée du lecteur ; un enregistrement hors liste (donnée non fiable) n'a pas de nature
     return {
       fields: AEROINDEX_FIELDS,
       // SOG-0466 : une hélistation du SIA sans code OACI entre sous son CODE DE LISTE (« LF418 ») : la complétion des champs de terrain la propose par ce code et par son nom ; la fiche garde `icao` vide (« OACI ou rien »)
       rows: (list || []).filter(a => /^[A-Z]{4}$/.test(String(a?.icao || '').toUpperCase()) || a?.type === 'HP' && /^[A-Z]{2}\d{3}$/.test(
         String(a?.id || ''))).map(a => [String(a.icao || a.id).toUpperCase(),
         String(a.name || ''), n(a.lat, 5), n(a.lon, 5), n(a.elev, 0), n(a.bearing, 0), n(a.magVar, 2), n(a.hardLen, 0),
-        /^(AD|AH|HP|MIL)$/.test(String(a.type || '').toUpperCase()) ? String(a.type).toUpperCase() : 'AD'
+        /^(AD|AH|HP|MIL)$/.test(String(a.type || '').toUpperCase()) ? String(a.type).toUpperCase() : 'AD',
+        natures.includes(a.nature) ? a.nature : null
       ])
     };
   }

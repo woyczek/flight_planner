@@ -7460,3 +7460,52 @@ def k2736(c):
     c.ok(len(found) >= 1 and 'config.header' in src, len(found), 'the sending of the report (headers from config.header) is found: the check is not empty')
     c.eq(unsafe(src), [], 'every fetch that carries a header of the pilot refuses a redirection (redirect: \'error\')', what='fetch without redirect: error')
     c.ok(unsafe(src.replace("redirect: 'error'", '')) != [], 'the same check on a copy without the line is RED', 'the check holds the line')
+
+
+def _nature_run(c):
+    """The nature of an aerodrome, by the real entries: `AeroSources.geojson` reads an invented openAIP layer (one airport per type 0..13 and five odd ones), `SiaBase.zoneBodies` writes `aerodromes.json` and `aeroindex.json` of the zone, `SiaBase.aeroIndex` meets records that carry a nature that is not of the list. Run in Node on the real files; None where Node is not here."""
+    from cases.aerodb import _magvar_run
+    return _magvar_run(c, r"""
+const W = load(['shared/carto/aero_zones_geo.js', 'shared/aero_zones.js', 'shared/carto/aero_symbols.js', 'shared/aero_sources.js', 'shared/sia_base.js']);
+const L = 'ABCDEFGHIJKLMN';
+const feat = (icao, type) => ({ type: 'Feature', properties: { _id: icao.toLowerCase(), icaoCode: icao, name: 'INVENTED ' + icao, type, trafficType: 0, private: false, elevation: { value: 100, unit: 0 } }, geometry: { type: 'Point', coordinates: [7.5, 46.5] } });
+const rows = []; for (let t = 0; t <= 13; t++) rows.push(['XXT' + L[t], t]);
+rows.push(['XXQS', '8'], ['XXQN', null], ['XXQU', 99], ['XXQF', 8.5], ['XXQM', -1]);
+const ads = W.AeroSources.geojson({ type: 'FeatureCollection', features: rows.map(r => feat(...r)) }, 'xx_apt.geojson').aero.aerodromes;
+const bodies = W.SiaBase.zoneBodies('xx', { airspaces: [], aero: { aerodromes: ads, navaids: [], points: [], vrp: [], airways: [], obstacles: [] }, obstacleMax: {}, moraCells: [] }, { cycle: '2026-10-29', cities: [] });
+const doc = x => JSON.parse(JSON.stringify(x)).data;
+const stored = Object.fromEntries(doc(bodies.aerodromes).map(a => [a.icao, 'nature' in a ? a.nature : '(absent)']));
+const idx = doc(bodies.aeroindex), col = idx.fields.indexOf('nature');
+const bad = W.SiaBase.aeroIndex(['ferme', 'bogus', 'constructor', {}, 8, 'FERME', ''].map((nature, i) => ({ icao: 'XXZ' + L[i], name: 'A', lat: 1, lon: 1, type: 'AD', nature }))
+  .concat([{ icao: 'XXZN', name: 'A', lat: 1, lon: 1, type: 'AD' }]));
+console.log(JSON.stringify({
+  table: W.AeroSources.AERO_NATURE, fields: idx.fields,
+  type: Object.fromEntries(ads.map(a => [a.icao, a.type])), nature: Object.fromEntries(ads.map(a => [a.icao, 'nature' in a ? a.nature : '(absent)'])), stored,
+  index: Object.fromEntries(idx.rows.map(r => [r[0], r[col]])), hostile: Object.fromEntries(bad.rows.map(r => [r[0], r[bad.fields.indexOf('nature')]]))
+}));
+""")
+
+
+@case('K2737', 'The nature of an aerodrome, the closed one (the ergonomist, 23 Dec 2026): an openAIP airport of type 8 (closed) is written `nature: ferme` by the reader of the page (`AeroSources.geojson`), from the ONE closed table `AeroSources.AERO_NATURE` (openAIP code → nature); the ordinary types (0, 2, 3, 9) carry NO `nature` (the field is absent), the heliports (4, 7 → HP) and the military (5 → MIL) are unchanged, an unknown or non-integer type (99, -1, 8.5, the text « 8 », null) gives no nature, never a guessed one; the field reaches `aerodromes.json` AND, as the LAST column of `aeroindex.json`, the index; a record whose nature is not of the table is written `null` in the index',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 23 Dec 2026 (arbitration of BUGS): `type` stays AD / HP / MIL, one more attribute `nature` is written by the reader alone, a closed list; AeroDB serves `natureOf` / `natureWord` from the constant `AeroSources.AERO_NATURE` and reads the column of the light index; a base built before the field reads « without nature », no reader requires it. Reader entered by `AeroSources.geojson`, writers by `SiaBase.zoneBodies` / `SiaBase.aeroIndex`, in Node on the real files (invented airports XX*, no network): skipped when Node is not here.')
+def k2737(c):
+    out = _nature_run(c)
+    if out is None:
+        return
+    L = 'ABCDEFGHIJKLMN'
+    absent = '(absent)'
+    c.eq(out.get('table', {}).get('8'), 'ferme', 'the table of the closed list has the entry 8 → ferme', what='table')
+    plain = {str(t): out.get('table', {}).get(str(t)) for t in (0, 2, 3, 9, 4, 5, 7)}
+    c.eq(plain, {k: None for k in plain}, 'the ordinary aerodromes (0, 2, 3, 9), the heliports (4, 7) and the military (5) are not in the table', what='plain')
+    ids = {t: 'XXT' + L[t] for t in (0, 2, 3, 9, 4, 5, 7, 8)}
+    odd = ['XXQS', 'XXQN', 'XXQU', 'XXQF', 'XXQM']
+    want = {ids[8]: 'ferme', **{ids[t]: absent for t in (0, 2, 3, 9, 4, 5, 7)}, **{k: absent for k in odd}}
+    pick = lambda d: {k: d.get(k) for k in want}
+    c.eq(pick(out.get('nature', {})), want, 'the reader writes `nature: ferme` for the type 8 and nothing for the others (field absent): the ordinary, the heliports, the military, and the unknown or odd types (99, -1, 8.5, « 8 », null)', what='reader')
+    c.eq(pick(out.get('type', {})), {**{ids[t]: 'AD' for t in (0, 2, 3, 9, 8)}, ids[4]: 'HP', ids[7]: 'HP', ids[5]: 'MIL', **{k: 'AD' for k in odd}}, 'the common `type` is unchanged: AD, HP for 4 and 7, MIL for 5', what='type')
+    c.eq(pick(out.get('stored', {})), want, 'aerodromes.json of the zone keeps the field as the reader wrote it', what='stored')
+    c.eq(out.get('fields', [])[-1:], ['nature'], 'the light index has `nature` as its LAST column (after `type`)', what='column')
+    c.eq(pick(out.get('index', {})), {k: (v if v != absent else None) for k, v in want.items()}, 'aeroindex.json: the code of the table for the closed aerodrome, null for every other', what='index')
+    c.eq(out.get('hostile'), {'XXZA': 'ferme', 'XXZB': None, 'XXZC': None, 'XXZD': None, 'XXZE': None, 'XXZF': None, 'XXZG': None, 'XXZN': None},
+         'a record that carries a nature outside the table (« bogus », « constructor », an object, a number, « FERME », empty) is written null in the index; the code of the table is kept; a record with none gets null', what='hostile')

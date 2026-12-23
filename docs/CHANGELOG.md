@@ -23,6 +23,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Settings › « Données hors ligne » is drawn at EVERY level, Discovery included (the ergonomist, 23 Dec 2026: « Libérez de la place dans Réglages › Données hors ligne » is a need of every pilot, and a note never sends a pilot to a card he cannot see); the manuals, `frame/settings/SPEC.md` and case A27 follow, case K2780 added.
 - `capture.py` judges the extra arguments of its Chrome with the bench's `BB.undoes` (by the NAME of the switch, case and dashes ignored) instead of an exact comparison on the list, so `--Proxy-Server=…` and `-proxy-server=…` are refused too (Security R1; case K2348).
 
+- An openAIP aerodrome of type 8 (closed) now carries `nature: ferme`, written by the reader of the page from the closed table `AeroSources.AERO_NATURE` and kept in `aerodromes.json` and as the last column of the light index `aeroindex.json` (`type` stays AD, HP or MIL; ordinary aerodromes have no `nature`).
+
 ## [6.0.0-alpha.7] — 2026-12-24
 
 Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is
