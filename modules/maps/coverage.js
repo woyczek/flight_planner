@@ -149,6 +149,9 @@ export function covTouchRead(icao) {
   if (!e || (c.read ||= new Set()).has(k) || ![fr.dep, fr.arr, fr.altn].some(v => up(v) === k)) return;
   if (e.level !== 'orange' || !Object.hasOwn(TX.covOnDemand, e.reason) || PRD.launcherState(S.ctx) !== 'ok' || navigator.onLine === false)
     return;
+  // une lecture court déjà (une à la fois sur l'appareil) : rien, pas même « une lecture est en cours » pour un geste que le pilote n'a pas fait —
+  // le prochain toucher redemandera ; un terrain refusé par le site n'est jamais relu de lui-même (décision 43 : la fiche dit le refus)
+  if (PRD.procReading() || PRD.wasRefused(k)) return;
   c.read.add(k);
   const ctx = S.ctx;
   void PRD.readProcedures(ctx, k, {

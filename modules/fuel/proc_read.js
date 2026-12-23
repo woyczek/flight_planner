@@ -18,6 +18,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 let reading = null;
 /** Les terrains dont le site de l'éditeur a refusé la lecture (4xx) depuis le chargement de la page : { t (le traducteur du moment, la langue se lit au dessin), r (le code) }. */
 const refused = new Map();
+/** B2 (b) : le site de l'éditeur a-t-il refusé ce terrain depuis le chargement ? (la Carte ne relit pas d'elle-même un terrain refusé, décision 43) */
+export const wasRefused = icao => refused.has(icao);
 /** La lecture en cours, ou null. */
 export const procReading = () => reading;
 
