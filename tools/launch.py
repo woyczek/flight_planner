@@ -1880,7 +1880,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if self._lan():
             return self._json({'error': 'refusé'}, 403)
         out = xplane_net.status(DATA, personal_use.certified(DATA))
-        # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste (la porte `_lan()` ci-dessus refuse tout appareil appairé, le relais compris : il contient le nom du compte du poste)
+        # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste : la route est du poste, donc `_lan_gate` (réseau local) et `_relay_gate` (relais) refusent tout appareil appairé avant ce gestionnaire (le `_lan()` ci-dessus double la première) ; il contient le nom du compte du poste
         return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else ''})
 
     @route('POST', '/__setup/xplane', public='poste')
