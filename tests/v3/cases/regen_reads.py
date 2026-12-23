@@ -7709,3 +7709,32 @@ def k2919(c):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
             reached, _ = _nn_queues(td, ('base', 'charts-build'), mod)
         c.ok(other in reached and other != ('vfr', 'build'), sorted(reached), f'RED: a hook that queues {other[0]}/{other[1]} is found in the closure of what the reading queues', what='hook ' + other[0] + '/' + other[1])
+
+
+@case('K2946', 'Launcher ground/fetch through the jobs: a read where no packet left for Overpass (no route, DNS) gives back BOTH paces — the floor of 30 s between two starts and the 10 s between two requests (net_last) — while every failure that sent a packet (503, a REFUSED connection, a connect timeout) keeps them', 'K', static=True, tags=('launcher',),
+      rule='The ergonomist (23 Dec 2026) and Sécurisation: no packet left, so no pace is consumed: the next need or gesture starts at once; the pace stays for a request that left, a failed one included (a refused connection is the answer of the remote stack, a connect timeout sent SYNs)')
+def k2946(c):
+    import errno
+    import socket
+    import urllib.error
+    key = ('ground', 'fetch')
+    for name, exc, reached in (('no route', OSError(errno.ENETUNREACH, 'unreachable'), False), ('DNS', socket.gaierror(socket.EAI_NONAME, 'no name'), False), ('HTTP 503', None, True), ('connection refused', ConnectionRefusedError(errno.ECONNREFUSED, 'refused'), True), ('connect timeout', urllib.error.URLError(socket.timeout('timed out')), True)):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            J, G, net, jobs, clk, data = _world(td, min_gap={key: 30})
+
+            def get(url, timeout=120):
+                if exc is not None:
+                    raise exc
+                return 503, b''
+            G.GET = get
+            clk[0] = 5.0
+            r = jobs.start('ground', 'fetch', {'icao': 'LFPO'}, author='TST', page_auto=True)
+            c.ok(r.get('ok') is True, str(r), f'{name}: the read starts')
+            jobs.cur.thread.join(10)
+            res = jobs.cur.data['result']
+            c.eq((name, res.get('ok'), res.get('reached')), (name, False, None if reached else False), f'{name}: the read failed ' + ('after a contact' if reached else 'without contact (reached false)'), what=f'{name} result')
+            c.eq((name, jobs.net_last.get(key), key in jobs.last), (name, 5.0 if reached else None, reached), f'{name}: the pace of 10 s between two requests and the floor of 30 s are ' + ('kept' if reached else 'given back'), what=f'{name} paces')
+            again = jobs.start('ground', 'fetch', {'icao': 'LFPG'}, author='TST', page_auto=True)
+            c.eq((name, again.get('ok'), again.get('reason')), (name, not reached, 'too-soon' if reached else None), f'{name}: the next start ' + ('is too soon' if reached else 'is accepted at once'), what=f'{name} next')
+            if jobs.cur and jobs.cur.thread:
+                jobs.cur.thread.join(10)

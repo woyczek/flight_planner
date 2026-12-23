@@ -236,6 +236,7 @@ class Job:
         self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '', 'step_code': '',
                      'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None,
                      'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
+        self.net_was = None      # (départ d'avant, départ posé) du pas d'Overpass, pour ground/fetch (Jobs.start, _give_back_net)
         self._cancel, self.ran = threading.Event(), False      # ran : posé par le fil du travail à son premier pas (_run, _run_read) ; un fil créé mais pas encore parti n'est jamais « parti » (vitals)
         # jeton du travail : sa page sans fenêtre le réclame une seule fois (claim, après offer du verbe) ; jamais dans
         # view(), le fichier du dernier travail, un journal, une ligne de commande ni une adresse
@@ -753,7 +754,8 @@ class Jobs:
                 self._absorb(key, a, job.id)      # la même demande attendait en file : ce travail la remplit
             self.activity = self.clock()
             if key == ('ground', 'fetch'):
-                self.net_last[key] = self.clock()
+                job.net_was = (self.net_last.get(key), self.clock())      # le départ d'avant, rendu (_give_back_net) si ce travail n'a envoyé aucune demande
+                self.net_last[key] = job.net_was[1]
             job.gap = None if free else (key, prev, now)      # le départ rendu si le travail dit qu'il n'a pas atteint le réseau (_run)
             old = self.side if side else self.cur
             if old:
@@ -818,6 +820,8 @@ class Jobs:
             res = job.data['result']
             if isinstance(res, dict) and res.get('reached') is False and job.gap:
                 self._give_back(job)
+            if isinstance(res, dict) and res.get('reached') is False and job.net_was:
+                self._give_back_net(job)
         finally:
             job.drop()  # sorties de zones non reprises : oubliées avec le travail, quoi qu'il arrive (même une BaseException)
             if job.data['state'] == 'running':  # BaseException (arrêt du fil) : jamais un travail qui « tourne » pour toujours
@@ -1048,6 +1052,16 @@ class Jobs:
                 else:
                     self.last[key] = prev
                 self._save()
+
+    def _give_back_net(self, job):
+        """Le pas d'Overpass (OVERPASS_GAP_S) ne compte que les demandes parties : un ground/fetch qui n'a rien envoyé (rien touché, ou tenu sans demande) rend le départ qu'il avait posé."""
+        prev, at = job.net_was
+        with self.lock:
+            if self.net_last.get(('ground', 'fetch')) == at:
+                if prev is None:
+                    self.net_last.pop(('ground', 'fetch'), None)
+                else:
+                    self.net_last[('ground', 'fetch')] = prev
 
     def gap_started(self, key):
         """SOG-0666 : l'heure (time.time) du dernier départ de ce verbe compté pour l'attente minimale (MIN_GAP), ou None : la page dit l'heure d'une nouvelle demande SANS tenter un départ que le lanceur refuserait (« too-soon »)."""

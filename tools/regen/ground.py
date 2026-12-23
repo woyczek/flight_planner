@@ -8,7 +8,8 @@ met ~30 s et le serveur est public : un appel par terrain, MIN_GAP 30 s entre de
     items: [{ id, kind: 'twy' | 'park' | 'hold' | 'apron', name, rwy? (un point d'arrêt : la piste de son repère, « 02/20 »), gate?: vrai (une porte), line: [[lon, lat]…] (twy, apron) | point: [lon, lat] (park, hold, apron : son centre) }] } et le manifeste proc/ground/index.json ({ aerodromes: { <OACI>: { cycle, twy, park, hold, bytes } } }),
     UN commit (regen_jobs.commit_outputs, au nom de l'auteur, sans push). Noms bornés à 16 signes (sans signe de commande), éléments bornés à 5 000, coordonnées arrondies à 1e-6 ; rien n'est écrit
     sans un seul élément (« no-data »). Licence : base dérivée sous ODbL, dépôt privé de la compagnie (décision de l'utilisateur du 6 nov. 2026) ; l'attribution est dans le fichier.
-Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan } ; ou, pour un travail `auto` (sans geste du pilote) que le dépôt tient déjà pour le cycle AIRAC en vigueur, SANS aucune demande : { ok: true, held: true, why: 'file', icao, file, cycle, reached: false } (le fichier est du cycle) ou { ok: false, reason: 'no-data', held: true, why: 'no-data', cycle, reached: false } (l'éditeur n'avait rien ce cycle) ou { ok: false, reason: 'failed', held: true, why: 'host-429', until, message, reached: false } (Overpass a refusé en 429 il y a moins d'une heure : aucune demande d'office, pour aucun terrain) ; un geste du pilote redemande toujours."""
+Résultat : { ok, icao, items: { twy, park, hold }, bytes, truncated, commit, warnings, file } ou { ok: False, reason: 'no-data' | 'failed' | 'cancelled', message? } ; ou, à blanc, { ok, dry, plan } ; ou, pour un travail `auto` (sans geste du pilote) que le dépôt tient déjà pour le cycle AIRAC en vigueur, SANS aucune demande : { ok: true, held: true, why: 'file', icao, file, cycle, reached: false } (le fichier est du cycle) ou { ok: false, reason: 'no-data', held: true, why: 'no-data', cycle, reached: false } (l'éditeur n'avait rien ce cycle) ou { ok: false, reason: 'failed', held: true, why: 'host-429', until, message, reached: false } (Overpass a refusé en 429 il y a moins d'une heure : aucune demande d'office, pour aucun terrain) ou { ok: false, reason: 'failed', held: true, why: 'retry-wait', until, message, reached: false } (la lecture de CE terrain a échoué : attente de RETRY_STEPS, voir plus bas) ; un geste du pilote redemande toujours."""
+import errno
 import json
 import os
 import re
@@ -49,6 +50,13 @@ _REAL_SLEEP = time.sleep
 SLEEP = _REAL_SLEEP   # idem : les essais ne dorment pas ; tel quel, le travail attend par job.pause (que l'arrêt d'une cession interrompt)
 RETRY_WAITS = (8, 20)   # SOG-0135 : un Overpass INJOIGNABLE (aucune réponse : OSError, URLError) est réessayé deux fois (8 s puis 20 s) avant de dire l'échec ; une RÉPONSE de l'éditeur (429, 502, 503, 504 compris) n'est jamais redemandée (23 déc. 2026, l'ergonome)
 HOST_PAUSE = 3600       # après un 429 (le mot de l'HÔTE, pas du terrain), aucune demande d'office (job.auto) à Overpass pendant une heure, pour aucun terrain ; l'heure du refus est dans data/local/ground_state.json, champ de tête `host` : { refused429: epoch }
+RETRY_STEPS = ((1, 600), (3, 3600), (6, 21600))   # l'attente avant la prochaine demande d'office pour UN terrain dont la lecture a échoué (rien livré : réponse illisible, 5xx, aucune réponse) : nombre d'échecs DE SUITE → secondes ; le palier le plus haut atteint compte (1-2 échecs : 10 min, 3-5 : 1 h, 6 et plus : 6 h) ; un succès remet le compte à zéro ; un geste du pilote n'attend jamais (un geste qui échoue compte comme un échec de plus)
+RETRY_MAX = 50          # terrains dont le compte d'échecs est gardé (data/local/ground_state.json, `failed`, jamais commité) ; le plus ancien part d'abord
+RETRY_COUNT_MAX = 99    # le compte lui-même est borné
+RETRY_SKEW = 300        # une heure d'échec du futur au-delà de 5 minutes (horloge reculée ou fichier forgé) n'est pas crue
+NO_CONTACT = {getattr(errno, n) for n in ('ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EADDRNOTAVAIL') if hasattr(errno, n)} | {10050, 10051, 10065, 11001}      # errno / WinError d'une panne SANS aucun paquet parti vers Overpass : réseau coupé ou injoignable, hôte sans route, adresse indisponible, nom inconnu (11001) ; une connexion REFUSÉE (ECONNREFUSED, 10061) est la réponse de la pile distante ou de son pare-feu : elle compte
+GUARD_WORDS = 'réseau coupé'      # le début du message de la garde de sortie (net_guard.refused) : sa seule marque quand elle ne lève ni gaierror ni un errno
+CLOCK = time.time       # l'horloge du lanceur pour ces attentes ; remplacée par les essais
 STATE_FILE = ('local', 'ground_state.json')   # le dernier résultat par terrain (data/local/ : jamais commité) : la page le relit pour dire « Sol non lu : <raison> », même après un rechargement
 STATE_MAX = 300
 HELD_MAX = 8 * 1024 * 1024    # un fichier de terrain ou l'état du sol lu pour le « tenu » : au-delà, illisible, rien n'est tenu
@@ -69,12 +77,30 @@ def _pause(job, seconds):
         SLEEP(seconds)
 
 
-def _get(job, url):
+def _no_contact(e):
+    """Vrai si l'exception dit qu'AUCUN paquet n'est parti vers Overpass : nom inconnu (gaierror, la garde de sortie aussi), réseau, hôte ou adresse injoignable, refus de la garde de sortie (GUARD_WORDS). Tout le reste COMPTE, le serveur a pu être touché : une connexion refusée (la réponse de la pile distante), un délai de connexion (des SYN sont partis), un délai de lecture, une coupure, TLS, une réponse illisible, une erreur inconnue. Un travail sans paquet parti rend `reached: False` et ne compte pas."""
+    if isinstance(e, urllib.error.URLError) and not isinstance(e, urllib.error.HTTPError):
+        r = e.reason
+        if isinstance(r, str):
+            return GUARD_WORDS in r
+        if not isinstance(r, BaseException):
+            return False
+        return _no_contact(r)
+    if type(e).__name__ == 'gaierror':      # socket.gaierror par son nom : ce module n'importe pas socket (la liste fermée de K2414)
+        return True
+    if isinstance(e, TimeoutError) or not isinstance(e, OSError):
+        return False
+    return e.errno in NO_CONTACT or getattr(e, 'winerror', None) in NO_CONTACT or (e.errno is None and GUARD_WORDS in str(e))
+
+
+def _get(job, url, touched=None):
     """(statut, octets) d'Overpass. Réessayé (8 s, puis 20 s) SEULEMENT quand la requête n'a reçu aucune réponse (panne de réseau : OSError, URLError ; l'exception du dernier essai est relevée telle quelle) ; une réponse du serveur, 429, 502, 503 ou 504 compris, est LA réponse : jamais redemandée (le 429 est dit à l'hôte par _note_refusal)."""
     for n in range(len(RETRY_WAITS) + 1):
         try:
             return _call(job, url)
         except (OSError, urllib.error.URLError) as e:
+            if touched is not None and not _no_contact(e):
+                touched.append(1)      # un essai a pu toucher le serveur : l'échec final compte, même si le dernier essai n'a plus de réseau
             if n >= len(RETRY_WAITS) or job.cancelled():
                 raise
             why = type(e).__name__
@@ -108,8 +134,18 @@ def _held(data, icao):
 _STATE_LOCK = threading.Lock()      # « lire, modifier, écrire » du fichier d'état d'un bloc (_remember, _note_refusal) : un travail libéré dont le fil court encore et le suivant sont dans le MÊME processus
 
 
+def _failed_of(v):
+    """Le compte d'échecs de suite par terrain, RAMENÉ À SA FORME : { <OACI>: { n: entier de 1 à RETRY_COUNT_MAX, at: epoch entier } }, au plus RETRY_MAX terrains (les plus récents) ; une entrée d'une autre forme est ignorée (aucun échec connu pour ce terrain)."""
+    out = {}
+    for k, e in (v.items() if isinstance(v, dict) else ()):
+        n, at = (e.get('n'), e.get('at')) if isinstance(e, dict) else (None, None)
+        if isinstance(k, str) and ICAO.fullmatch(k) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (n, at)) and n == n // 1 and 1 <= n and 0 <= at < 1e12:
+            out[k] = {'n': min(int(n), RETRY_COUNT_MAX), 'at': int(at)}
+    return dict(sorted(out.items(), key=lambda kv: kv[1]['at'])[-RETRY_MAX:])
+
+
 def _load_state(path):
-    """Le document de data/local/ground_state.json (lecteur borné), RAMENÉ À SA FORME : { schema: 1, aerodromes: { <OACI>: { at, ok, reason?, message? } }, host?: { refused429: entier } } et rien d'autre (une clé étrangère, grosse ou non, n'est pas reportée d'une écriture à la suivante) ; un fichier absent, illisible ou d'une autre forme : un document neuf."""
+    """Le document de data/local/ground_state.json (lecteur borné), RAMENÉ À SA FORME : { schema: 1, aerodromes: { <OACI>: { at, ok, reason?, message? } }, failed?: { <OACI>: { n, at } } (_failed_of), host?: { refused429: entier } } et rien d'autre (une clé étrangère, grosse ou non, n'est pas reportée d'une écriture à la suivante) ; un fichier absent, illisible ou d'une autre forme : un document neuf."""
     v, why = safe_json.read(path, HELD_MAX)
     out = {'schema': 1, 'aerodromes': {}}
     if why or not isinstance(v, dict) or not isinstance(v.get('aerodromes'), dict):
@@ -117,6 +153,9 @@ def _load_state(path):
     for k, e in v['aerodromes'].items():
         if isinstance(k, str) and ICAO.fullmatch(k) and isinstance(e, dict) and isinstance(e.get('at'), str):
             out['aerodromes'][k] = {'at': e['at'][:20], 'ok': e.get('ok') is True, **({} if e.get('ok') is True else {'reason': str(e.get('reason') or 'failed')[:20], 'message': str(e.get('message') or '')[:300]})}
+    failed = _failed_of(v.get('failed'))
+    if failed:
+        out['failed'] = failed
     host = v.get('host')
     at = host.get('refused429') if isinstance(host, dict) else None
     if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 <= at < 1e12:
@@ -152,6 +191,14 @@ def _blocked(data):
     return int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at <= now + HOST_PAUSE and now < at + HOST_PAUSE else None
 
 
+def _cooling(data, icao):
+    """L'heure (epoch) avant laquelle un travail d'office ne redemande pas CE terrain à Overpass (heure du dernier échec + l'attente du palier de RETRY_STEPS pour son compte d'échecs de suite), None si rien ne l'en empêche : aucun échec connu, attente passée, fichier d'état illisible ou altéré (aucun échec connu : jamais une exception), heure du futur au-delà de RETRY_SKEW."""
+    e = _load_state(os.path.join(data, *STATE_FILE)).get('failed', {}).get(icao)      # le même lecteur que l'écriture : un fichier d'une autre forme est un document neuf
+    now = CLOCK()
+    until = e['at'] + max((s for k, s in RETRY_STEPS if e['n'] >= k), default=0) if e else None
+    return until if until and e['at'] <= now + RETRY_SKEW and now < until else None
+
+
 def _remember(data, icao, result):
     """Garde le résultat d'un terrain dans data/local/ground_state.json : { at, ok, reason?, message? } ; ne lève jamais."""
     path = os.path.join(data, *STATE_FILE)
@@ -164,6 +211,13 @@ def _remember(data, icao, result):
                 entry['message'] = str(result.get('message') or '')[:300]
             state['aerodromes'].pop(icao, None)
             state['aerodromes'][icao] = entry
+            if entry['ok'] or result.get('reason') == 'no-data':      # l'éditeur a répondu : le compte d'échecs repart de zéro
+                state.get('failed', {}).pop(icao, None)
+            elif result.get('reason') == 'failed' and result.get('reached') is not False:      # rien livré ET une demande partie (une fusion en attente n'en est pas une) ; « cancelled » n'est pas un échec de l'éditeur
+                n = state.get('failed', {}).pop(icao, {}).get('n', 0)
+                state['failed'] = _failed_of({**state.get('failed', {}), icao: {'n': n + 1, 'at': CLOCK()}})
+            if not state.get('failed'):
+                state.pop('failed', None)
             while len(state['aerodromes']) > STATE_MAX:
                 state['aerodromes'].pop(next(iter(state['aerodromes'])))
             _store_state(path, state)
@@ -177,6 +231,9 @@ def state(job, args, ctx):
     out = {'ok': True, 'aerodromes': _load_state(os.path.join(ctx['data'], *STATE_FILE))['aerodromes']}      # le même lecteur que l'écriture : une forme, jamais un champ étranger
     if args and args.get('icaos'):
         out['held'] = {k: _held(ctx['data'], k) is not None for k in args['icaos']}
+        retry = {k: _cooling(ctx['data'], k) for k in args['icaos']}      # `retry` : { <OACI>: epoch } des terrains en attente après un échec (un travail d'office n'en demanderait rien avant) ; absent sans attente
+        if any(retry.values()):
+            out['retry'] = {k: v for k, v in retry.items() if v}
     return out
 
 
@@ -350,7 +407,7 @@ def fetch(job, args, ctx):
 def _fetch(job, args, ctx):
     icao, data = args['icao'], ctx['data']
     if regen_jobs.merge_pending(ctx):
-        return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing installed; "Synchronise" settles it'}
+        return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing installed; "Synchronise" settles it', 'reached': False}
     if args.get('dry'):
         return {'ok': True, 'dry': True, 'icao': icao, 'plan': {'host': HOST, 'calls': 1, 'file': f'proc/ground/{icao}.json'}}
     if getattr(job, 'auto', False) is True:      # sans geste du pilote : ce que le dépôt tient pour ce cycle n'est pas redemandé ; un GESTE (« Lire le sol ») redemande toujours
@@ -366,10 +423,14 @@ def _fetch(job, args, ctx):
             job.log(f'{icao}: Overpass a refusé (429) il y a moins d\'une heure, aucune demande d\'office')
             return {'ok': False, 'reason': 'failed', 'message': 'Overpass refused a request (HTTP 429) less than an hour ago: no automatic read before ' + datetime.fromtimestamp(until + HOST_PAUSE, timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
                     'held': True, 'why': 'host-429', 'until': until + HOST_PAUSE, 'reached': False}
-    warnings = []
+        until = _cooling(data, icao)
+        if until:      # la lecture de CE terrain a échoué : pas de nouvelle demande d'office avant l'attente de RETRY_STEPS (un geste du pilote garde son droit, et un autre terrain n'est pas touché)
+            job.log(f'{icao}: la dernière lecture a échoué, aucune demande d\'office avant la fin de l\'attente')
+            return {'ok': False, 'reason': 'failed', 'message': 'A read of this aerodrome failed lately: no automatic read before ' + datetime.fromtimestamp(until, timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'held': True, 'why': 'retry-wait', 'until': int(until), 'reached': False}
+    warnings, touched = [], []
     try:
         job.step(f'{icao}: Overpass ({HOST}), une requête', 0, 1, 'requête')
-        status, body = _get(job, URL + urllib.parse.quote(query(icao)))
+        status, body = _get(job, URL + urllib.parse.quote(query(icao)), touched)
         if status == 429:      # le mot de l'hôte, pour un geste comme pour un travail d'office : les travaux d'office s'arrêtent une heure (le geste lui-même n'est pas bloqué)
             _note_refusal(data)
         if job.cancelled():
@@ -402,7 +463,7 @@ def _fetch(job, args, ctx):
     except regen_jobs.Cancelled:      # cédé pendant la requête ou avant le bouclier : rien n'a été écrit
         return {'ok': False, 'reason': 'cancelled'}
     except (OSError, urllib.error.URLError, regen_jobs.TooLarge) as e:
-        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
+        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(str(e), ctx)[:300], **({'reached': False} if not touched and _no_contact(e) else {})}      # sans paquet parti : aucune demande n'est partie (les rythmes sont rendus, le compte d'échecs ne bouge pas)
     if done.get('warning'):
         warnings.append('git: ' + done['warning'])
     job.log(f'{icao}: {counts["twy"]} voie(s), {counts["park"]} poste(s), {counts["hold"]} point(s) d\'attente, {len(text.encode("utf-8"))} octets')

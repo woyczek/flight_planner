@@ -37185,6 +37185,358 @@ def k2663(c):
     finally:
         RJ.commit_outputs = real_commit
 
+@case('K2941', 'Launcher ground/fetch: a FAILURE of Overpass for an aerodrome (nothing delivered) makes the jobs WITHOUT a gesture wait for THAT aerodrome only: 10 minutes after one or two failures in a row, 1 hour from three, 6 hours from six; zero request meanwhile (ten needs of the map), the pilot\'s gesture always passes (and a failed gesture counts), a success starts the count again', 'K', static=True, tags=('launcher',),
+      rule='Owner order, 23 Dec 2026 (« on limite au maximum les impacts sur les serveurs upstream. Bloquant. » then « 10mn me semble correct. 3 échecs, 1h. 3 échecs, 6h. », read by the ergonomist): per aerodrome, local to the workstation (data/local/ground_state.json, `failed`, K2942), the steps are the closed table ground.RETRY_STEPS (failures in a row -> seconds); the refused need answers the closed form of the host rest (held, why retry-wait, until, reached false), the gesture keeps its right under the 10 s pace of Jobs')
+def k2916(c):
+    import os
+    import tempfile
+    import urllib.error
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
+    t0 = 1_800_000_000.0
+    clock = [t0]
+    G.CLOCK = lambda: clock[0]
+    WAIT = {1: 600, 2: 600, 3: 3600, 4: 3600, 5: 3600, 6: 21600, 7: 21600, 12: 21600}
+    c.eq((tuple(getattr(G, 'RETRY_STEPS', ())), getattr(G, 'RETRY_MAX', None)), (((1, 600), (3, 3600), (6, 21600)), 50), 'the steps are one closed table (failures in a row -> seconds), 50 aerodromes are kept at most', what='constants')
+    held = lambda r: (r.get('ok'), r.get('reason'), r.get('held'), r.get('why'), r.get('reached'), r.get('until'))
+    failed = lambda td: __import__('json').loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read()).get('failed')
+    try:
+        for name, replies in (('unreadable answer', [(200, b'<html>busy</html>')]), ('HTTP 503', [(503, b'')]), ('HTTP 504', [(504, b'')]), ('no answer', [urllib.error.URLError('down')])):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                clock[0] = t0
+                seen['replies'] = list(replies)
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r['reason']), (name, False, 'failed'), f'{name}: the read fails', what=f'{name} fails')
+                seen['replies'] = [(200, answer)]      # a request that left would succeed: it is counted
+                reset()
+                clock[0] = t0 + 599
+                c.eq((name, ask(td, 'LFPO', True).get('why'), len(seen['calls'])), (name, 'retry-wait', 0), f'{name}: 599 s after the first failure, no request', what=f'{name} before')
+                clock[0] = t0 + 600
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r.get('held'), len(seen['calls'])), (name, True, None, 1), f'{name}: after 10 minutes the need asks again (ONE request), the read is done', what=f'{name} after')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the chain: seven failures in a row, each waited for, by the real path
+            t = t0
+            for n in range(1, 8):
+                clock[0] = t
+                seen['replies'] = [(503, b'')]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((n, r['ok'], len(seen['calls']), failed(td)['LFPO']), (n, False, 1, {'n': n, 'at': int(t)}), f'failure {n}: ONE request, the count and the hour are kept', what=f'failure {n}')
+                seen['replies'] = [(200, answer)]
+                reset()
+                before = tree(td)
+                got = []
+                for k in range(11):      # ten needs of the map and one more, from the failure to the second before the end of the wait
+                    clock[0] = t + (WAIT[n] - 1) * k // 10
+                    got.append(held(ask(td, 'LFPO', True)))
+                c.eq((n, got, len(seen['calls']), seen['slept'], tree(td) == before), (n, [(False, 'failed', True, 'retry-wait', False, int(t) + WAIT[n])] * 11, 0, [], True),
+                     f'after {n} failure(s) in a row: {WAIT[n]} s, ZERO request in the wait, the closed answer (held, retry-wait, until, reached false), nothing written or touched', what=f'wait {n}')
+                t += WAIT[n]
+            clock[0] = t
+            seen['replies'] = [(200, answer)]
+            reset()
+            r = ask(td, 'LFPO', False)      # a success of the gesture, even at the top step
+            c.eq((r['ok'], failed(td)), (True, None), 'a success erases the count of the aerodrome', what='success')
+            os.remove(os.path.join(td, 'proc', 'ground', 'LFPO.json'))      # the file of the cycle would hold the job by itself: only the count is looked at
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPO', True)
+            seen['replies'] = [(200, answer)]
+            reset()
+            clock[0] = t + 599
+            c.eq((ask(td, 'LFPO', True).get('why'), len(seen['calls'])), ('retry-wait', 0), 'after the success, the next failure is the FIRST again: 10 minutes (blocked at 599 s)', what='restart')
+            clock[0] = t + 600
+            c.eq((ask(td, 'LFPO', True).get('ok'), len(seen['calls'])), (True, 1), 'and asks at 600 s', what='restart after')
+        for n in (1, 3, 6, 12):      # the gesture passes at every step, another aerodrome is not touched
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                clock[0] = t0
+                put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}, 'failed': {'LFPO': {'n': n, 'at': int(t0)}}})
+                clock[0] = t0 + 30
+                seen['replies'] = [(200, answer)]
+                reset()
+                c.eq((n, ask(td, 'LFPO', True).get('why'), len(seen['calls'])), (n, 'retry-wait', 0), f'step {n}: the need is held', what=f'held {n}')
+                r = ask(td, 'LFPG', True)
+                c.eq((n, r['ok'], len(seen['calls']), sorted(failed(td))), (n, True, 1, ['LFPO']), f'step {n}: ANOTHER aerodrome is asked as before (ONE request), the count of the first is untouched', what=f'other {n}')
+                reset()
+                seen['replies'] = [(200, answer)]
+                r = ask(td, 'LFPO', False)
+                c.eq((n, r['ok'], r.get('held'), len(seen['calls']), seen['slept'], failed(td)), (n, True, None, 1, [], None), f'step {n}: the pilot\'s gesture passes (ONE request, no wait of ours) and its success erases the count', what=f'gesture {n}')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # a failed gesture is one failure more
+            clock[0] = t0
+            put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}, 'failed': {'LFPO': {'n': 2, 'at': int(t0)}}})
+            clock[0] = t0 + 10
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPO', False)
+            seen['replies'] = [(200, answer)]
+            reset()
+            clock[0] = t0 + 10 + 3599
+            c.eq((failed(td)['LFPO']['n'], ask(td, 'LFPO', True).get('why'), len(seen['calls'])), (3, 'retry-wait', 0), 'a failed gesture is a failure more (2 -> 3): one hour from there, blocked at 3 599 s', what='gesture counts')
+            clock[0] = t0 + 10 + 3600
+            c.eq((ask(td, 'LFPO', True).get('ok'), len(seen['calls'])), (True, 1), 'and asks at 3 600 s', what='gesture counts after')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # what is not a failure of Overpass
+            clock[0] = t0
+            real_get = G.GET
+
+            def cut(url, timeout=120):
+                raise RJ.Cancelled()
+            G.GET = cut
+            r = ask(td, 'LFPO', True)
+            G.GET = real_get
+            seen['replies'] = [(200, answer)]
+            reset()
+            c.eq((r.get('reason'), ask(td, 'LFPO', True).get('ok'), len(seen['calls'])), ('cancelled', True, 1), 'a cancelled read is not a failure: the next need asks (ONE request)', what='cancelled')
+            os.remove(os.path.join(td, 'proc', 'ground', 'LFPO.json'))
+            real_merge = RJ.merge_pending
+            RJ.merge_pending = lambda ctx: True
+            try:
+                r = ask(td, 'LFPO', True)
+            finally:
+                RJ.merge_pending = real_merge
+            reset()
+            seen['replies'] = [(200, answer)]
+            c.eq((r['ok'], r.get('reached'), ask(td, 'LFPO', True).get('ok'), len(seen['calls'])), (False, False, True, 1), 'a read that did not leave (a merge is pending in data/) reached nothing and is not a failure of Overpass: the next need asks (ONE request)', what='merge pending')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2942', 'Launcher ground/fetch: the count of failures is LOCAL to the workstation (data/local/ground_state.json, never in the pool of the synchronisation: a pass of data_sync.run on a throwaway repository with a bare remote does not carry it), bounded (50 aerodromes, the oldest first, the count itself at 99) and robust: a file altered, huge or of another shape knows no failure and breaks nothing', 'K', static=True, tags=('launcher',),
+      rule='Owner order, 23 Dec 2026 (K2941): the failures of an aerodrome are a state of THIS workstation; data_sync commits only its POOL and `local/` is not in it (it is not even listed among the changes outside the pool); the file is read by the bounded reader and rewritten to its own shape; whatever it holds, the job asks as before')
+def k2917(c):
+    import importlib
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    DS = importlib.import_module('data_sync')
+    t0 = 1_800_000_000.0
+    clock = [t0]
+    G.CLOCK = lambda: clock[0]
+    st = lambda td: json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
+    try:
+        c.ok(G.STATE_FILE[0] == 'local' and not any(p == 'local' or p.startswith('local/') or 'local'.startswith(p + '/') for p in DS.POOL), str((G.STATE_FILE, DS.POOL)), 'by the code: the state of the ground is under data/local/, and `local` is not in the pool of data_sync')
+        tmp = tempfile.mkdtemp(prefix='sog-ground-')
+        try:
+            remote, a = os.path.join(tmp, 'remote.git'), os.path.join(tmp, 'A')
+            sh = lambda *args, cwd=tmp: subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+            sh('init', '--bare', '-b', 'main', remote)
+            sh('clone', '-q', remote, a)
+            sh('config', 'user.name', 'essai', cwd=a)
+            sh('config', 'user.email', 'essai@example.invalid', cwd=a)
+            pool = os.path.join(a, 'disponibilites', 'AAA', '2026-W44.json')
+            os.makedirs(os.path.dirname(pool))
+            with open(pool, 'w', encoding='utf-8') as f:
+                json.dump({'updated_at': '2026-10-29T10:00:00Z', 'dispos': {'lun': 'x'}}, f)
+            seen['replies'] = [(503, b'')]
+            ask(a, 'LFPO', True)      # a failure kept in the data folder of the throwaway repository
+            has = (st(a).get('failed') or {}).get('LFPO')
+            r1 = DS.run(a, 'AAA')
+            with open(pool, 'w', encoding='utf-8') as f:
+                json.dump({'updated_at': '2026-10-30T10:00:00Z', 'dispos': {'lun': 'y'}}, f)
+            r2 = DS.run(a, 'AAA', '', True, None, False)
+            tracked = sh('ls-files', cwd=a).split()
+            sent = sh('ls-tree', '-r', '--name-only', 'main', cwd=remote).split()
+            listed = [p for p in DS.outside_changes(a) if p.startswith('local')]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        c.eq((has, r1.get('ok'), r2.get('ok')), ({'n': 1, 'at': int(t0)}, True, True), 'the failure is kept in data/local/ground_state.json (`failed`), and the passes of the synchronisation (without and with the gesture) are made', what='kept and passes')
+        c.eq((sent, [p for p in tracked if p.startswith('local')], listed), (['disponibilites/AAA/2026-W44.json'], [], []), 'the pool is sent; nothing of data/local/ is committed, pushed or even listed among the changes outside the pool', what='not carried')
+        # bounded: the oldest first
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            for n in range(55):
+                clock[0] = t0 + n
+                seen['replies'] = [(503, b'')]
+                ask(td, f'LF{n:02d}', False)
+            kept = st(td)['failed']
+            c.eq((len(kept), min(e['at'] for e in kept.values()), max(e['at'] for e in kept.values()), 'LF00' in kept, 'LF54' in kept), (50, int(t0) + 5, int(t0) + 54, False, True), '55 failures: 50 aerodromes kept, the five oldest gone, the newest kept', what='bound')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # a file forged with 400 entries: rewritten within the bound
+            clock[0] = t0 + 1000
+            put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}, 'failed': {f'L{n:03d}': {'n': 1, 'at': int(t0) + 900} for n in range(400)}})
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPO', False)
+            kept = st(td)['failed']
+            c.eq((len(kept), 'LFPO' in kept), (50, True), 'a file forged with 400 entries: rewritten within the bound, the new failure among them', what='forged many')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the count outlives its wait, and is bounded itself
+            clock[0] = t0
+            put(td, 'local/ground_state.json', {'schema': 1, 'aerodromes': {}, 'failed': {'LFPO': {'n': 6, 'at': int(t0) - 100000}, 'LFPG': {'n': 500, 'at': int(t0) - 100}}})
+            seen['replies'] = [(503, b'')]
+            reset()
+            ask(td, 'LFPO', True)      # its wait is long over: the need asks, fails: seven in a row
+            seen['replies'] = [(200, answer)]
+            reset()
+            c.eq((st(td)['failed']['LFPO'], st(td)['failed']['LFPG'], ask(td, 'LFPG', True).get('why'), len(seen['calls'])), ({'n': 7, 'at': int(t0)}, {'n': 99, 'at': int(t0) - 100}, 'retry-wait', 0), 'the count outlives its wait (6 -> 7 at the next failure) and is read bounded (500 -> 99, still six hours)', what='outlives')
+        # robust: whatever the file holds, a need asks as before (ONE request) and nothing raises
+        good = {'n': 1, 'at': int(t0) - 60}
+        shapes = {'absent': None, 'unreadable': b'{nope', 'too big': b'{"schema": 1, "pad": "' + b'x' * (8 * 1024 * 1024 + 10) + b'"}', 'not an object': [1], 'failed is a list': {'failed': [['LFPO', good]]}, 'failed is a string': {'failed': 'LFPO'},
+                  'entry is a number': {'failed': {'LFPO': 5}}, 'entry is a list': {'failed': {'LFPO': [1, 2]}}, 'n missing': {'failed': {'LFPO': {'at': good['at']}}}, 'at missing': {'failed': {'LFPO': {'n': 1}}},
+                  'n is a string': {'failed': {'LFPO': {**good, 'n': '1'}}}, 'n is true': {'failed': {'LFPO': {**good, 'n': True}}}, 'n is zero': {'failed': {'LFPO': {**good, 'n': 0}}}, 'n is negative': {'failed': {'LFPO': {**good, 'n': -3}}},
+                  'n is a fraction': {'failed': {'LFPO': {**good, 'n': 1.5}}}, 'n is null': {'failed': {'LFPO': {**good, 'n': None}}},
+                  'at is a string': {'failed': {'LFPO': {**good, 'at': 'now'}}}, 'at is true': {'failed': {'LFPO': {**good, 'at': True}}}, 'at is huge': {'failed': {'LFPO': {**good, 'at': 1e308}}}, 'at is negative': {'failed': {'LFPO': {**good, 'at': -5}}},
+                  'at is null': {'failed': {'LFPO': {**good, 'at': None}}}, 'at from the far future': {'failed': {'LFPO': {**good, 'at': int(t0) + 10 * 24 * 3600}}}, 'wait over': {'failed': {'LFPO': {'n': 1, 'at': int(t0) - 601}}},
+                  'code in lower case': {'failed': {'lfpo': good}}, 'another aerodrome': {'failed': {'LFPG': good}}, 'NaN': b'{"aerodromes": {}, "failed": {"LFPO": {"n": NaN, "at": NaN}}}', 'no aerodromes field (another shape)': {'aerodromes': 'x', 'failed': {'LFPO': good}}}
+        for name, v in shapes.items():
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                clock[0] = t0
+                if v is not None:
+                    put(td, 'local/ground_state.json', {'aerodromes': {}, **v} if isinstance(v, dict) else v)      # the form the launcher writes, with the one field altered
+                seen['replies'] = [(200, answer)]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r.get('held'), len(seen['calls'])), (name, None, 1), f'{name}: no failure known, ONE request, nothing broken', what=name)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the same file with a good entry DOES hold, and is rewritten to its own shape
+            clock[0] = t0
+            put(td, 'local/ground_state.json', {'aerodromes': {}, 'failed': {'LFPO': {**good, 'junk': 'x'}, 'junk': 'x'}, 'junk': 'y' * 5000})
+            seen['replies'] = [(200, answer)]
+            reset()
+            c.eq((ask(td, 'LFPO', True).get('why'), len(seen['calls'])), ('retry-wait', 0), 'a good entry in a file with foreign keys holds: ZERO request', what='good entry')
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPG', False)
+            c.eq((sorted(st(td)), st(td)['failed']), (['aerodromes', 'failed', 'schema'], {'LFPO': good, 'LFPG': {'n': 1, 'at': int(t0)}}), 'rewritten to its own shape (no foreign key, at any level), the good entry kept beside the new one', what='reshaped')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2944', 'Launcher ground/fetch: a failure where NO PACKET left for Overpass (offline, DNS, no route to the network or the host, refusal of the outbound guard) does not count: ten of them leave the state as it was and the next need asks at once; every other failure counts, a REFUSED connection and a connect timeout included (ten refusals in a row climb the steps, no read without a wait); two real failures then ten without a packet keep the wait of two failures', 'K', static=True, tags=('launcher',),
+      rule='The ergonomist (23 Dec 2026), on the owner\'s word aimed at the LOAD on the upstream server, and Sécurisation: only a failure where no packet left for the server (no DNS, no route, refused by the outbound guard) is `reached: false`, is not counted, resets nothing and advances nothing; a refused connection is the answer of the remote stack or of its firewall, a connect timeout sent SYNs: both count, like a read timeout, a reset, an unreadable answer or a 5xx; if an earlier try of the same read had a packet out, the failure counts')
+def k2944(c):
+    import errno
+    import os
+    import socket
+    import ssl
+    import tempfile
+    import urllib.error
+    RJ, G, seen, ask, tree, put, doc, reset, real_commit, answer = _ground_held_kit()
+    t0 = 1_800_000_000.0
+    clock = [t0]
+    G.CLOCK = lambda: clock[0]
+    guard = 'réseau coupé (lanceur d’essai) : overpass-api.de'
+    st = lambda td: json.loads(open(os.path.join(td, 'local', 'ground_state.json'), encoding='utf-8').read())
+    none = (
+        ('DNS', socket.gaierror(socket.EAI_NONAME, 'no name')), ('no route to the network', OSError(errno.ENETUNREACH, 'unreachable')),
+        ('no route to the host', OSError(errno.EHOSTUNREACH, 'unreachable')), ('network down', OSError(errno.ENETDOWN, 'down')), ('Windows: network unreachable', OSError(10051, 'WSAENETUNREACH')),
+        ('Windows: no DNS', OSError(11001, 'WSAHOST_NOT_FOUND')), ('Windows: network down', OSError(10050, 'WSAENETDOWN')), ('Windows: host unreachable', OSError(10065, 'WSAEHOSTUNREACH')), ('address not available', OSError(errno.EADDRNOTAVAIL, 'unavailable')),
+        ('URLError(DNS)', urllib.error.URLError(socket.gaierror(socket.EAI_NONAME, 'no name'))), ('URLError(no route)', urllib.error.URLError(OSError(errno.ENETUNREACH, 'unreachable'))),
+        ('outbound guard, name', socket.gaierror(socket.EAI_NONAME, guard)), ('outbound guard, connection', OSError(guard)), ('outbound guard, tunnel', urllib.error.URLError(guard)))
+    contact = (
+        ('connection refused (the answer of the remote stack)', ConnectionRefusedError(errno.ECONNREFUSED, 'refused')), ('Windows: refused', OSError(10061, 'WSAECONNREFUSED')), ('URLError(refused)', urllib.error.URLError(ConnectionRefusedError(errno.ECONNREFUSED, 'refused'))),
+        ('connect timeout (urllib wraps it in a URLError; SYNs left)', urllib.error.URLError(socket.timeout('timed out'))), ('read timeout (bare, urllib does not wrap it)', TimeoutError('timed out')), ('connection reset', ConnectionResetError(errno.ECONNRESET, 'reset')), ('broken pipe', BrokenPipeError(errno.EPIPE, 'pipe')),
+        ('TLS failure', ssl.SSLError('handshake failure')), ('URLError, a bare word', urllib.error.URLError('down')), ('OSError of no known kind', OSError('reset')))
+    try:
+        for name, exc in none:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                clock[0] = t0
+                seen['replies'] = [exc]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r['reason'], r.get('reached'), 'failed' in st(td)), (name, False, 'failed', False, False), f'{name}: the read fails, no packet left (reached false), the count of failures is not touched', what=f'{name} no count')
+                seen['replies'] = [(200, answer)]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r.get('held'), len(seen['calls'])), (name, True, None, 1), f'{name}: the network is back, the next need asks at once (ONE request, no wait)', what=f'{name} back')
+        for name, exc in contact:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                clock[0] = t0
+                seen['replies'] = [exc]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((name, r['ok'], r.get('reached'), st(td).get('failed')), (name, False, None, {'LFPO': {'n': 1, 'at': int(t0)}}), f'{name}: counts (one failure, the hour kept)', what=f'{name} counts')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the first try had contact, the next ones did not: the read counts
+            clock[0] = t0
+            seen['replies'] = [TimeoutError('timed out'), socket.gaierror(socket.EAI_NONAME, 'no name')]
+            reset()
+            r = ask(td, 'LFPO', True)
+            c.eq((r.get('reached'), len(seen['calls']), st(td).get('failed')), (None, 3, {'LFPO': {'n': 1, 'at': int(t0)}}), 'a read timeout, then the network lost on the next tries: the first try touched the server, the failure counts', what='touched then lost')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # the burst: ten refused connections in a row climb the steps, no read without its wait
+            t = t0
+            wait = {1: 600, 2: 600, 3: 3600, 4: 3600, 5: 3600, 6: 21600, 7: 21600, 8: 21600, 9: 21600, 10: 21600}
+            for n in range(1, 11):
+                clock[0] = t
+                seen['replies'] = [ConnectionRefusedError(errno.ECONNREFUSED, 'refused')]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((n, r.get('reached'), len(seen['calls']), st(td)['failed']), (n, None, 3, {'LFPO': {'n': n, 'at': int(t)}}), f'refusal {n}: counted', what=f'refusal {n}')
+                seen['replies'] = [(200, answer)]
+                reset()
+                got = [ask(td, 'LFPO', True).get('why') for _k in range(3)]      # three more needs at once: no read
+                clock[0] = t + wait[n] - 1
+                got.append(ask(td, 'LFPO', True).get('why'))
+                c.eq((n, got, len(seen['calls'])), (n, ['retry-wait'] * 4, 0), f'after {n} refusal(s) in a row: ZERO read during {wait[n]} s', what=f'burst wait {n}')
+                t += wait[n]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # ten offline failures, then the network comes back
+            clock[0] = t0
+            for n in range(10):
+                seen['replies'] = [socket.gaierror(socket.EAI_NONAME, 'no name')]
+                reset()
+                r = ask(td, 'LFPO', True)
+                c.eq((n, r.get('reached'), r.get('held')), (n, False, None), f'offline failure {n + 1}: the need asks (no wait is installed)', what=f'offline {n}')
+            c.eq('failed' in st(td), False, 'ten offline failures: no count kept', what='no count')
+            seen['replies'] = [(200, answer)]
+            reset()
+            c.eq((ask(td, 'LFPO', True)['ok'], len(seen['calls'])), (True, 1), 'the network is back: a read of the aerodrome starts at once (ONE request)', what='back')
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # two real failures, then ten without contact: the wait stays that of two failures
+            clock[0] = t0
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPO', True)
+            clock[0] = t0 + 600
+            seen['replies'] = [(503, b'')]
+            ask(td, 'LFPO', True)
+            kept = {'LFPO': {'n': 2, 'at': int(t0) + 600}}
+            c.eq(st(td)['failed'], kept, 'two real failures: the count is 2', what='two real')
+            for n in range(10):      # the gesture passes during the wait: ten tries without contact
+                clock[0] = t0 + 700 + n
+                seen['replies'] = [OSError(errno.ENETUNREACH, 'unreachable')]
+                ask(td, 'LFPO', False)
+            c.eq(st(td)['failed'], kept, 'ten failures without contact: the count AND the hour are exactly as they were', what='unchanged')
+            seen['replies'] = [(200, answer)]
+            reset()
+            clock[0] = t0 + 600 + 599
+            c.eq((ask(td, 'LFPO', True).get('why'), len(seen['calls'])), ('retry-wait', 0), 'the wait is still that of two failures: blocked 599 s after the second', what='still blocked')
+            clock[0] = t0 + 600 + 600
+            seen['replies'] = [socket.gaierror(socket.EAI_NONAME, 'no name')]
+            reset()
+            ask(td, 'LFPO', True)      # the wait is over: the need asks, the network is lost: nothing changes
+            c.eq((st(td)['failed'], len(seen['calls'])), (kept, 3), 'after the wait, a need without contact changes nothing either', what='after the wait')
+            seen['replies'] = [(200, answer)]
+            reset()
+            c.eq((ask(td, 'LFPO', True)['ok'], len(seen['calls'])), (True, 1), 'and the next need asks at once (the wait is over, nothing was advanced)', what='asks')
+    finally:
+        RJ.commit_outputs = real_commit
+
+
+@case('K2945', 'Launcher ground/fetch: what the REAL outbound guard (net_guard.cut, in a child process with the network cut) raises for a refused host — a name, its resolution, a literal address — is read as « no contact » by ground._no_contact', 'K', static=True, tags=('launcher',),
+      rule='The ergonomist (23 Dec 2026): the refusal of the outbound guard is before any contact and does not count; the classification is checked against the exceptions the guard really raises, not against copies; names under .invalid and a documentation address are asked, nothing leaves the workstation')
+def k2945(c):
+    import subprocess
+    script = (
+        "import sys, socket, urllib.request, importlib.util, json\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import net_guard\n"
+        "net_guard.cut(())\n"
+        "spec = importlib.util.spec_from_file_location('ground_guard', sys.argv[2])\n"
+        "G = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(G)\n"
+        "socket.setdefaulttimeout(2)\n"
+        "out = {}\n"
+        "def probe(name, fn):\n"
+        "    try:\n"
+        "        fn()\n"
+        "        out[name] = 'no error'\n"
+        "    except BaseException as e:\n"
+        "        out[name] = [type(e).__name__, G._no_contact(e)]\n"
+        "probe('name, without proxy', lambda: urllib.request.build_opener(urllib.request.ProxyHandler({})).open('https://blocked.invalid/api', timeout=2))\n"
+        "probe('resolution', lambda: socket.getaddrinfo('blocked.invalid', 443))\n"
+        "probe('literal address', lambda: socket.create_connection(('192.0.2.1', 443), 2))\n"
+        "print(json.dumps(out))\n")
+    run = subprocess.run([sys.executable, '-I', '-c', script, str(ROOT / 'tools'), str(ROOT / 'tools' / 'regen' / 'ground.py')], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
+    c.eq(run.returncode, 0, run.stderr[-500:], what='child runs')
+    if run.returncode != 0:
+        return
+    got = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq({k: v[1] if isinstance(v, list) else v for k, v in got.items()}, {'name, without proxy': True, 'resolution': True, 'literal address': True}, 'every refusal of the real guard is « no contact » (kinds: ' + str({k: v[0] for k, v in got.items() if isinstance(v, list)}) + ')', what='guard')
+
+
 @case('K2644', 'The online version (no launcher, no access) says what WORKS and what needs the computer (the ergonomist, 23 Dec 2026, a first complete quote was made behind the wall: example sheet C172, LFBO to LFBD, the block, the level decision; the old sentence « pour regarder / pour préparer un vol, installez la suite » was false): `AeroDB.baseAbsent()` in the state `noaccess` writes, in the four languages, that the QUOTE is made here along a straight line and that calculating a route, with the airways, the departures and the arrivals, needs the suite installed on a computer; the words of the old sentence (« pour regarder », « to prepare a flight ») are gone; the gesture « Comment installer la suite » stays, unchanged',
       'K', tags=('aerodb', 'base-absent'), static=True,
       rule="the ergonomist, 23 Dec 2026: « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur » (the first proposal « le devis marche ici… la base aéronautique et vos données » was refused: a workshop word for a newcomer, « vos données » is vague), adjusted to the exact fact of what is missing online (Features' reading: 7 example sheets and the aerodromes shipped with the suite work; the route engine, the base by zone, the procedures do not)")
