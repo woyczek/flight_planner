@@ -36,8 +36,9 @@ outils à mesure que vous en avez besoin. Vous changez de niveau quand vous voul
 
 ## Vos données restent chez vous
 
-- Tout est gardé sur votre appareil et sur votre ordinateur. Rien ne part vers nous : il n’y a pas de « nous » au bout
-  du fil, pas de serveur de la suite, pas de compte de la suite.
+- Seul, tout reste sur votre appareil et sur votre ordinateur. Il n’y a ni serveur de la suite, ni compte de la suite.
+- Dans une compagnie virtuelle, ce que vous partagez avec elle — vos comptes rendus, vos carnets de mission, vos réglages de carburant, votre flotte personnelle et vos signalements — est synchronisé avec le dépôt de cette compagnie, tenu par elle, et nulle part ailleurs. Votre vol en cours n’y part que si vous le demandez.
+- Un signalement fait sans compagnie ouvre une page préremplie du projet sur GitHub : rien ne part tant que vous ne l’avez pas envoyée vous-même.
 - Les données aéronautiques viennent des sources officielles (les publications d’information aéronautique des pays,
   par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo). L’application les
   télécharge elle-même, pour votre pays d’abord, et dit toujours d’où vient ce qu’elle montre.

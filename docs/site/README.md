@@ -24,9 +24,10 @@ deployment: a repository has one Pages site and each deployment replaces it whol
 (`build.py --check --pointers`): it deploys nothing and pulls no Git LFS object, a pointer in place of an image being
 accepted there only; the build that publishes refuses one.
 
-Root of the published site (`--root`): a first visit shows the leaflet in the language of the browser; once the visitor
-has opened the application from it, the browser remembers (`localStorage`, key `asr.pilote.presentation`, nothing is
-sent anywhere) and the root goes straight to the application; an address with an anchor or a query always goes to the
+Root of the published site (`--root`): a first visit shows the leaflet in the language of the browser; once the application
+is set up on the device (a trigram or a home airfield: the frame then keeps the mark `sogFrame:configured` in `localStorage`,
+`frame/lib/first_start.js`), the root goes straight to the application; this site writes no mark, it only reads that one, and
+« Tout réinitialiser » gives the leaflet back; an address with an anchor or a query always goes to the
 application; `?presentation`, or the address `/site/`, shows the leaflet again (the way back from the suite).
 
 In the repository, `index.<lang>.html` links to `../tutorial/` and `../../frame/` so that it opens as is from the launcher

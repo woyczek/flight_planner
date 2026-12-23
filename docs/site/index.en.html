@@ -110,7 +110,7 @@
     <h1>Prepare, fly, debrief.</h1>
     <p class="lead">Pilot brings together in one application what you need for a virtual flight: fuel and level, the map, the weather, the report and the log of your flights.</p>
     <div class="cta">
-      <a class="btn main" href="../../frame/" data-app>Try it in the browser</a>
+      <a class="btn main" href="../../frame/">Try it in the browser</a>
       <a class="btn" href="../tutorial/installation.en.html">Install</a>
       <a class="btn" href="../tutorial/premiers_pas.en.html">See the first steps</a>
     </div>
@@ -167,7 +167,9 @@
     <div>
       <h2>Your data stays with you</h2>
       <ul class="plain">
-        <li>Everything is kept on your device and on your computer. There is no server for the suite and no account for the suite.</li>
+        <li>On your own, everything stays on your device and on your computer. There is no server for the suite and no account for the suite.</li>
+        <li>In a virtual airline, what you share with it — your mission reports, your mission logs, your fuel settings, your personal fleet and your problem reports — is synchronised with that airline’s repository, kept by the airline, and nowhere else. Your current flight goes there only if you ask for it.</li>
+        <li>A problem report made without an airline opens a pre-filled page of the project on GitHub: nothing is sent until you send it yourself.</li>
         <li>Aeronautical data comes from official sources (countries’ publications, for example the SIA in France) and from open sources (OpenStreetMap, openAIP, Open-Meteo). The application always says where what it shows comes from.</li>
         <li>An account with a third party (IVAO, VATSIM, SimBrief, a country’s service) is asked for only for what it brings, when you need it, never at first start.</li>
       </ul>
@@ -203,13 +205,5 @@
 </footer>
 
 </div>
-<script>
-// Whoever opens the app from this page has seen the presentation: the site root will now take them straight to the app.
-// The memory stays in this browser (localStorage), nothing is sent. Back here from the app: the /site/ address.
-document.addEventListener('click', function (e) {
-  var a = e.target.closest ? e.target.closest('a[data-app]') : null;
-  if (a) { try { localStorage.setItem('asr.pilote.presentation', 'seen'); } catch (err) {} }
-});
-</script>
 </body>
 </html>

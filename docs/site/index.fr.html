@@ -110,7 +110,7 @@
     <h1>Préparez, volez, racontez.</h1>
     <p class="lead">Pilote rassemble dans une seule application ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte, la météo, le compte rendu et le carnet de vos vols.</p>
     <div class="cta">
-      <a class="btn main" href="../../frame/" data-app>Essayer dans le navigateur</a>
+      <a class="btn main" href="../../frame/">Essayer dans le navigateur</a>
       <a class="btn" href="../tutorial/installation.fr.html">Installer</a>
       <a class="btn" href="../tutorial/premiers_pas.fr.html">Voir les premiers pas</a>
     </div>
@@ -167,7 +167,9 @@
     <div>
       <h2>Vos données restent chez vous</h2>
       <ul class="plain">
-        <li>Tout est gardé sur votre appareil et sur votre ordinateur. Il n’y a pas de serveur de la suite, pas de compte de la suite.</li>
+        <li>Seul, tout reste sur votre appareil et sur votre ordinateur. Il n’y a ni serveur de la suite, ni compte de la suite.</li>
+        <li>Dans une compagnie virtuelle, ce que vous partagez avec elle — vos comptes rendus, vos carnets de mission, vos réglages de carburant, votre flotte personnelle et vos signalements — est synchronisé avec le dépôt de cette compagnie, tenu par elle, et nulle part ailleurs. Votre vol en cours n’y part que si vous le demandez.</li>
+        <li>Un signalement fait sans compagnie ouvre une page préremplie du projet sur GitHub : rien ne part tant que vous ne l’avez pas envoyée vous-même.</li>
         <li>Les données aéronautiques viennent des sources officielles (les publications des pays, par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo). L’application dit toujours d’où vient ce qu’elle montre.</li>
         <li>Un compte chez un tiers (IVAO, VATSIM, SimBrief, le service d’un pays) ne se demande que pour ce qu’il apporte, au moment du besoin, jamais au premier démarrage.</li>
       </ul>
@@ -203,13 +205,5 @@
 </footer>
 
 </div>
-<script>
-// Qui ouvre l’application depuis cette page a vu la présentation : la racine du site le mènera désormais droit à l’application.
-// La mémoire reste dans ce navigateur (localStorage), rien n'est envoyé. Retour ici depuis la suite : l'adresse /site/.
-document.addEventListener('click', function (e) {
-  var a = e.target.closest ? e.target.closest('a[data-app]') : null;
-  if (a) { try { localStorage.setItem('asr.pilote.presentation', 'seen'); } catch (err) {} }
-});
-</script>
 </body>
 </html>

@@ -149,11 +149,11 @@ en-têtes et les rôles ; le Relais tranche.
   (`#fuel`, `?join=…`) va toujours à l’appli, adresse gardée (SOG-0278, les liens déjà donnés ne bougent pas) ;
   `?presentation` ou `/site/` montrent la présentation même à qui l’a déjà vue. Vérifié sur sept cas, sur ce poste,
   avec une appli factice.
-  - *Condition 1, « un cookie qui désactive la première présentation » :* tenue par `localStorage` (clé
-    `asr.pilote.presentation`) plutôt que par un cookie. Même durée de vie dans un navigateur, mais rien n’est envoyé
-    au serveur à chaque requête, et aucune question de bandeau de consentement. La mémoire se pose au clic sur
-    « Essayer dans le navigateur », pas à la simple vue : qui lit la page et revient le lendemain pour installer la
-    retrouve.
+  - *Condition 1, « un cookie qui désactive la première présentation » :* précisée par l’utilisateur le 23/12 (« site à
+    la première visite, puis cookie, une fois l’appli installée, c’est-à-dire configurée »). La racine ne pose aucune
+    marque : elle lit celle que le cadre tient dans `localStorage` (`sogFrame:configured`, `frame/lib/first_start.js`),
+    posée dès que le poste a un trigramme ou un terrain habituel et retirée par « Tout réinitialiser ». Qui essaie et
+    repart sans rien régler retrouve la présentation. Rien n’est envoyé à un serveur.
   - *Condition 2, « y revenir depuis la suite » :* l’adresse existe (`/site/`), le lien dans l’appli **n’existe pas
     encore** : un lien « Présentation » dans l’aide ou dans ⚙ Réglages › À propos, fichiers d’Aide et de Réglages. Tant
     qu’il manque, `--root` ne doit pas être activé dans `pages.yml` : la condition ne serait pas tenue. Sous le

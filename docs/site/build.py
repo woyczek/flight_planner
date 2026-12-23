@@ -19,11 +19,12 @@ sous /v3/, ce site sous /site/).
 
 Racine du site publié (--root DOSSIER, le dossier qui contient site/ et v3/) : DOSSIER/index.html devient une page d'aiguillage.
   · un visiteur qui arrive pour la première fois voit la plaquette, dans sa langue ;
-  · dès qu'il a ouvert l'appli depuis la plaquette, son navigateur s'en souvient (localStorage, clé `asr.pilote.presentation` :
-    rien n'est envoyé à aucun serveur) et la racine le mène droit à l'appli ;
+  · dès que l'appli est RÉGLÉE sur cet appareil (un trigramme ou un terrain habituel : le cadre pose alors la marque
+    `sogFrame:configured` dans localStorage, frame/lib/first_start.js), la racine le mène droit à l'appli ; qui essaie et repart
+    sans rien régler retrouve la plaquette, et « Tout réinitialiser » la rend. Ce site ne pose aucune marque : il LIT celle du cadre ;
   · une adresse qui porte une ancre ou une requête (#fuel, ?join=…) va toujours à l'appli, adresse et ancre gardées
     (SOG-0278 : les liens déjà donnés ne bougent pas) ;
-  · `?presentation` à la racine, ou l'adresse /site/, montrent la plaquette même à qui l'a déjà vue.
+  · `?presentation` à la racine, ou l'adresse /site/, montrent la plaquette même sur un appareil réglé.
 Sans --root, la racine n'est pas touchée (elle reste le renvoi vers l'appli écrit par tools/build_pages.py --root-only).
 
 Contrôles, qui arrêtent la construction (code de sortie 1) : aucun caractère de contrôle dans une page (le gabarit en a
@@ -44,7 +45,9 @@ TUTORIAL = os.path.join(DOCS, 'tutorial')
 STEMS = ('premiers_pas', 'installation', 'installation.mac-linux', 'update')
 LANGS = ('fr', 'en', 'de', 'es')
 NAMES = {'fr': 'Français', 'en': 'English', 'de': 'Deutsch', 'es': 'Español'}
-KEY = 'asr.pilote.presentation'           # la mémoire « présentation déjà vue » du navigateur (index.<langue>.html l'écrit)
+KEY = 'sogFrame:configured'               # la marque « appli réglée » du cadre (CONFIGURED_KEY de frame/lib/first_start.js), LUE seulement
+VALUE = '1'                               # sa valeur (CONFIGURED_VALUE), écrite en clair dans le script de SWITCH
+KEY_SOURCE = os.path.join(os.path.dirname(DOCS), 'frame', 'lib', 'first_start.js')   # d'où elle est recopiée (contrôlé par key_faults)
 APP = '../v3/frame/'                       # l'appli publiée, vue depuis /site/
 REPO = 'https://framagit.org/asr/flight_planner/-/blob/v3/docs/'   # un document du dépôt qui n'est pas dans le site
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
@@ -62,14 +65,17 @@ SWITCH = """<!DOCTYPE html>
 <title>Pilote — ASR</title>
 <meta name="author" content="ASR — Aeronautics Software Resources">
 <script>
-// Aiguillage (docs/site/build.py). Rien ne quitte le navigateur : la mémoire « présentation déjà vue » est dans localStorage.
+// Aiguillage (docs/site/build.py). Cette page ne pose aucune marque et n'envoie rien : elle LIT la marque « appli réglée » que le cadre
+// de la suite tient dans localStorage, et la compare à une constante. Deux destinations, deux adresses constantes ; la requête et
+// l'ancre de l'adresse suivent telles quelles derrière celle de l'appli. Stockage illisible : la plaquette.
+// La V2 du dépôt est servie sur la même origine : une de ses pages pourrait poser cette marque ; au pire, la destination change.
 (function () {
   var langs = @langs@, fallback = '@default@', site = '@site@', app = '@app@';
-  var q = location.search, h = location.hash, seen = false;
-  try { seen = localStorage.getItem('@key@') === 'seen'; } catch (e) {}
+  var q = location.search, h = location.hash, set = false;
+  try { set = localStorage.getItem('@key@') === '@value@'; } catch (e) {}
   var ask = /[?&]presentation(=|&|$)/.test(q);
   var deep = (h && h.length > 1) || (q && q.length > 1 && !ask);
-  if (app && !ask && (deep || seen)) { location.replace(app + q + h); return; }
+  if (app && !ask && (deep || set)) { location.replace(app + q + h); return; }
   var want = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''], lang = fallback;
   for (var i = 0; i < want.length; i++) {
     var c = String(want[i]).slice(0, 2).toLowerCase();
@@ -104,7 +110,7 @@ def site_langs():
 
 def switch(root):
     """La page d'aiguillage : celle de /site/ (root faux : la langue seule, jamais l'appli) ou celle de la racine du site
-    publié (root vrai : l'appli pour qui a déjà vu la plaquette ou suit un lien profond, la plaquette sinon)."""
+    publié (root vrai : l'appli sur un appareil où elle est réglée ou pour un lien profond, la plaquette sinon)."""
     langs = site_langs()
     site = 'site/' if root else ''
     app = APP[3:] if root else ''
@@ -113,7 +119,7 @@ def switch(root):
         links.append(f'<a href="{app}">Pilote (application)</a>')
     page = SWITCH
     for mark, value in (('default', 'en' if 'en' in langs else langs[0]), ('langs', repr(langs)), ('site', site), ('app', app),
-                        ('key', KEY), ('links', ' · '.join(links))):
+                        ('key', KEY), ('value', VALUE), ('links', ' · '.join(links))):
         page = page.replace(f'@{mark}@', value)
     return with_csp(page)
 
@@ -123,14 +129,32 @@ def switch(root):
 # site demande de changer son empreinte ICI (le défaut de --check donne la nouvelle), et de la faire relire.
 ALLOWED = {
     # l'aiguillage : exactement un script, celui de SWITCH (racine du site publié ; /site/), aucun gestionnaire
-    'switch': {'scripts': ("'sha256-2eD0wvEFDe1aYt80ZlO334XTh+GTReSGbaSBPlLpAgo='", "'sha256-mcQnEUM1NcCsYxJBBTrRO4/sVe6ggC5zg7Fl+vca2LY='"), 'count': 1,
+    'switch': {'scripts': ("'sha256-PUmEOXp2b8iAnDTKKzEEpsKX+ntRydfVAb9W76bFGmg='", "'sha256-Nl7dZ99ljgbUZWS2E4Yc/otURxn3iYZPuU4hY03fggg='"), 'count': 1,
                'handlers': ()},
-    # la plaquette : exactement un script, le clic qui retient « présentation vue » (index.fr.html ; index.en.html), aucun gestionnaire
-    'page': {'scripts': ("'sha256-ti5sEA9+NUTqnaH0xoxsrU37SkjWK+dAp79YlOTsQ8E='", "'sha256-H2T+bqTW+SIXVeN0KpeXJTmehOAnMqFnjRaMf7Q8IL8='"), 'count': 1,
-             'handlers': ()},
+    # la plaquette : aucun script, aucun gestionnaire (elle ne pose plus de marque : la racine lit celle du cadre)
+    'page': {'scripts': (), 'count': 0, 'handlers': ()},
     # un tutoriel : aucun script ; au plus un gestionnaire, `location.href=this.value` du choix de langue (docs/tutorial/build_html.py)
     'tutorial': {'scripts': (), 'count': 0, 'handlers': ("'sha256-ttDBKOzA7yyY60ZoSyD/O3IQD3C0cFpPtVHqkEMvNAs='",)},
 }
+
+
+def key_faults():
+    """Le nom et la valeur de la marque lue par l'aiguillage sont ceux du cadre : `CONFIGURED_KEY = '…'` et `CONFIGURED_VALUE = '…'` de
+    frame/lib/first_start.js. Absente ou différente = défaut (la racine lirait une marque que personne n'écrit, et ne mènerait plus
+    jamais à l'appli)."""
+    try:
+        with open(KEY_SOURCE, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        text = ''
+    out = []
+    for name, ours in (('CONFIGURED_KEY', KEY), ('CONFIGURED_VALUE', VALUE)):
+        found = re.search(rf"""\b{name}\s*=\s*['"]([^'"]+)['"]""", text)
+        if not found:
+            out.append(f'frame/lib/first_start.js : pas de constante {name} (la marque « appli réglée » que la racine lit)')
+        elif found.group(1) != ours:
+            out.append(f'la racine attend « {ours} », le cadre écrit « {found.group(1)} » ({name})')
+    return out
 
 
 def page_class(name):
@@ -245,7 +269,7 @@ def refs(page):
     return out
 
 
-def build(out, root=None, pointers=False):
+def build(out, root=None, pointers=False, key=False):
     """Écrit le site dans `out` (créé au besoin ; les fichiers du site y sont remplacés) et, si `root` est donné, la page
     d'aiguillage de la racine du site publié dans `root`/index.html ; rend les pages, les images et la liste des défauts."""
     faults = []
@@ -304,6 +328,10 @@ def build(out, root=None, pointers=False):
             faults += csp_faults(f.read(), name, None if name in pages else 'switch')
     if not root:
         faults += csp_faults(switch(True), 'racine index.html (non écrite)', 'switch')
+    # le nom de la marque : contrôlé quand la page de la RACINE est écrite (elle seule la lit) et par --check ; jamais pour /site/ seul,
+    # dont les pages ne lisent aucune clé (un écart de nom ne doit pas retirer la plaquette de /site/)
+    if root or key:
+        faults += key_faults()
     return pages, images, faults
 
 
@@ -323,7 +351,7 @@ def main(argv):
         return 2
     if argv[0] == '--check':
         with tempfile.TemporaryDirectory() as out:
-            pages, images, faults = build(out, pointers=pointers)
+            pages, images, faults = build(out, pointers=pointers, key=True)
     else:
         out = os.path.abspath(argv[0])
         if root and os.path.dirname(out) != root:
