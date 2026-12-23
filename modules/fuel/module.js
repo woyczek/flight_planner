@@ -4553,8 +4553,9 @@ function netDraw(C, F) {
  *  sinon sa longueur seulement (« un direct de … NM ; les directs sont limités par Eurocontrol selon la région »), jamais une prédiction.
  *  [] pour une vraie route. */
 const distOk = RN.distOk; // la distance se résout : deux points lus, ou saisie à la main (route_none.js)
-function fplDirectNotes(m) {
-  if (!m?.notes?.direct || S.noBase) return []; // sans base : la ligne de l'étape Route (no_base.js) la dit seule
+function fplDirectNotes(m, copy = false) {
+  if (!m?.notes?.direct || S.noBase && !copy)
+    return []; // sans base : la ligne de l'étape Route (no_base.js) seule ; la note de longueur ne vit que dans la copie
   const r = S.flight.route || {},
     nm = +S.C?.nm,
     rc = S.rcheck && S.rcheck.text === String(r.text || '') ? S.rcheck : null,
@@ -4562,7 +4563,7 @@ function fplDirectNotes(m) {
       segments: rc.segments,
       errors: rc.errors
     }).slice(0, 3).map(l => [l.seg, l.text].filter(Boolean).join(' : ')).filter(Boolean) : [];
-  return RN.stepNotes(r, nm, judged, noneNow(), tt); // la ligne de l'étape, puis ce qu'on sait du direct (route_none.js)
+  return RN.stepNotes(r, nm, judged, noneNow(), tt, !S.noBase); // la ligne de l'étape, puis ce qu'on sait du direct (route_none.js)
 }
 /** SOG-0402 : les règles de forme qui échouent, dites ; SOG-0422 : l'élément de route hors forme cité (un tiret, une ponctuation). */
 function fplErrs(m) {
@@ -4602,7 +4603,7 @@ async function fplCopy(net = '') {
   // (une seconde note attendrait derrière la première sur un téléphone et ne serait pas lue) ; l'équipement n'est jamais inventé
   // SOG-0529 (2) : une route qui n'est qu'un direct : la même notification dit quoi faire, et prévient d'un direct long
   // SOG-0572 : une route périmée n'est jamais copiée (plus de rappel ici) ; les règles enfreintes restent dites
-  const direct = fplDirectNotes(F.m).join(' '),
+  const direct = fplDirectNotes(F.m, true).join(' '),
     nv = routeViolations(),
     stale = [nv ? tt(TX.fplViolations, {
       n: nv

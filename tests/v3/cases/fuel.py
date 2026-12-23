@@ -21257,3 +21257,21 @@ def k2429(c):
       return { map: shown(m), hash: location.hash, started: !!document.querySelector('[data-module="fuel"] [data-do="cancelstart"]') } }""")
     c.ok(r['map'], str(r), 'after « Démarrer le vol » the Map of the flight is on screen, whatever the width')
     c.check_errors()
+
+
+@case('K2469', 'Fuel, no base, LFRN → LFRS, a direct route: the note « Un direct de {d} NM ; les directs sont limités par Eurocontrol selon la région. » lives in the notification of « Copier pour Eurocontrol » '
+      '(with or without a base) and nowhere else without a base — no line of it in the step Route', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026: the note on the length of a direct is kept, but not as a line under « Sans base, … en ligne droite »; it is said when the pilot copies the plan")
+def k2469(c):
+    _k2466_open(c, 'LFRN', 'LFRS', True)
+    r = c.js(_K2466_READ)
+    c.eq(c.js(f"() => /Eurocontrol selon la région/.test(document.querySelector('{FUEL} .fu-step[data-s=\"1\"]').textContent)"), False,
+         'no line of the note in the step Route without a base', what='no line')
+    c.js("window.__n0 = (window.__notes || []).length")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until("(window.__notes || []).length > window.__n0", timeout=15000, what='the copy said')
+    c.wait(800)
+    said = ' '.join(c.js("() => (window.__notes || []).slice(window.__n0)") or [])
+    c.shot(f'K2469_copie_sans_base_{c.width}.png')
+    c.ok(re.search(r'Un direct de \d+ NM ; les directs sont limités par Eurocontrol selon la région\.', norm(said)) is not None, said, 'the notification of the copy carries the note on the length of a direct')
+    c.eq(r['nb'], 'Sans base, le vol est compté en ligne droite de LFRN à LFRS.', 'the line of the base alone stays in the step Route', what='line 1')

@@ -22,7 +22,7 @@
 //   verifyOf(a) → vrai d'une route du moteur dont `verifySegments` est un entier > 0 (une entrée non fiable, bornée).
 //   noneOf(cause, fl, r) → l'état gardé d'un calcul qui ne rend rien : { cause, fl, dep, arr } (le départ et l'arrivée de CE calcul).
 //   noneLine(st, r, tt) → la ligne « Pas de route trouvée : … », '' quand l'état n'est pas celui du vol (départ ou arrivée changés).
-//   distOk(r), stepNotes(r, nm, judged, st, tt) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
+//   distOk(r), stepNotes(r, nm, judged, st, tt, line) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
 //   verifyText(tt) → la ligne « Route à vérifier : … » ; verifyHtml(list, tt) → son paragraphe au-dessus des itinéraires, '' sans route marquée.
 
 import {
@@ -109,9 +109,10 @@ export const distOk = r => ((r?.points || []).length >= 2 || !!r?.manual) && r.d
 
 /** Les notes d'une route qui n'est qu'un direct (la ligne orange du plan de vol) : la ligne de l'étape — « compté en ligne droite » seulement
  *  quand la distance se résout (l'ergonome, 23 déc. 2026), « trouvée » et sa cause après un calcul qui n'a rien rendu (st), « calculée »
- *  sinon — puis les écarts jugés du contrôle (judged), ou à défaut la longueur du direct (nm). */
-export function stepNotes(r, nm, judged, st, tt) {
-  const one = distOk(r) ? noneLine(st, r, tt) || tt(TX.straight, {
+ *  sinon — puis les écarts jugés du contrôle (judged), ou à défaut la longueur du direct (nm). `line` faux : sans la ligne de l'étape (la copie sans base,
+ *  où la ligne de la base est seule sous la route : l'ergonome, 23 déc. 2026, K2469). */
+export function stepNotes(r, nm, judged, st, tt, line = true) {
+  const one = line && distOk(r) ? noneLine(st, r, tt) || tt(TX.straight, {
     dep: up(r.dep),
     arr: up(r.arr)
   }) : '';
