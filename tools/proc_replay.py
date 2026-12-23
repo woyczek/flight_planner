@@ -9,7 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-from zipfile import ZipFile
+
+import zip_guard
 
 
 def sha(path):
@@ -94,7 +95,7 @@ def prepare(config_path, source_output, local_root):
         copy_file(source_path(foreign['sweden']), 'sources/sweden/AIP_OFFLINE.zip')
         foreign['sweden'] = 'sources/sweden/AIP_OFFLINE.zip'
         total = 0
-        with ZipFile(local_root/foreign['sweden']) as archive:
+        with zip_guard.open_zip(local_root/foreign['sweden']) as archive:      # l'annuaire est contrôlé AVANT d'être construit (zip_guard : BadZipFile = refus fermé)
             for entry in archive.infolist():
                 if not entry.filename.lower().endswith('.pdf'):
                     continue

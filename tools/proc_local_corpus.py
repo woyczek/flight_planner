@@ -9,7 +9,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from zipfile import ZipFile
 
 import proc_pdf as P
 import proc_records as R
@@ -17,6 +16,7 @@ import proc_manual as M
 import proc_uk_iac as I
 import proc_uk_sid as SID
 import uk_package as U
+import zip_guard
 from proc_national import digest, write_json
 
 
@@ -80,7 +80,7 @@ def uk_one(root, icao, out):
 
 def sweden_groups(archive, out):
     groups = {}
-    with ZipFile(archive) as source:
+    with zip_guard.open_zip(archive) as source:      # l'archive de l'utilisateur : une entrée non fiable, l'annuaire est contrôlé AVANT d'être construit (zip_guard : BadZipFile = refus)
         for entry in source.infolist():
             if not entry.filename.lower().endswith('.pdf'):
                 continue

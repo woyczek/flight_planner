@@ -42671,3 +42671,92 @@ setTimeout(() => { console.log(JSON.stringify({ timeout: true })); process.exit(
     c.eq(o['later'], [2, 2], 'a read more than an hour old is made again by the flight path, routes valid or expired: the 30 and 60 minutes end before the hour', what='later')
     c.eq(o['reset'], ['fail', 'ok', 'fail', 'fail'], 'a read that succeeds resets the count: after fail, ok, fail the next try goes 31 minutes later (30 minutes, not two hours)', what='reset')
     c.eq(o['otherPaths'], ['fail', 'ok'], 'the screen that opens is not held by the 30 minutes of the flight path (its own 5 minutes rule)', what='other paths')
+
+def _guarded_zip(c, tmp, members=5):
+    """A test zip (never the user's archive): `members` small PDF members under the names the Swedish package uses; returns its path."""
+    import zipfile
+    path = tmp / 'AIP_OFFLINE.zip'
+    with zipfile.ZipFile(path, 'w') as z:
+        for i in range(members):
+            z.writestr(f'documents/Root/SWEDEN/Charts/AD/ESXA/6.{i} Test.pdf', b'%PDF-1.4 test ' + bytes([65 + i]))
+    return path
+
+
+@case('K2973', "The Swedish archive of `proc_local_corpus.py` (the user's own local archive, an untrusted input) is opened by `zip_guard.open_zip`: the directory is checked BEFORE it is built (Sécurisation, 23 Dec 2026: `ZipFile` builds the whole directory first); a directory that announces more entries than the bound (lowered here to 3) is a closed refusal (`BadZipFile`, no text for a screen) and nothing is written; a normal archive is read as before; the file calls no `ZipFile` of its own",
+      'K', static=True, tags=('aerodb', 'launcher', 'security'),
+      rule="Sécurisation through the relay, 23 Dec 2026: « tout fichier tiers est une entrée non fiable : l'ouvrir par zip_guard.open_zip(path) (BadZipFile = refus fermé), un cas statique par fichier (annuaire annonçant trop d'entrées, bornes abaissées dans l'enfant) » ; a test zip, never the archive of the user")
+def k2833(c):
+    import re
+    import sys
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import proc_local_corpus as PC
+    import zip_guard
+    src = (ROOT / 'tools' / 'proc_local_corpus.py').read_text(encoding='utf-8')
+    c.ok(not re.search(r'\bZipFile\(', src.replace('zip_guard.open_zip(', '')) and 'zip_guard.open_zip(archive)' in src, 'source', 'the file opens its archive by zip_guard.open_zip and calls no ZipFile of its own', what='source')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        tmp = Path(td)
+        path = _guarded_zip(c, tmp, 5)
+        saved = zip_guard.MAX_MEMBERS
+        try:
+            zip_guard.MAX_MEMBERS = 3
+            try:
+                PC.sweden_groups(path, tmp / 'out')
+                refused = None
+            except zipfile.BadZipFile as e:
+                refused = str(e)
+            written = list((tmp / 'out').rglob('*.pdf')) if (tmp / 'out').exists() else []
+        finally:
+            zip_guard.MAX_MEMBERS = saved
+        c.eq((refused, written), ('trop de membres', []), 'a directory that announces more entries than the bound: BadZipFile, a closed phrase, and nothing written', what='refused')
+        groups = PC.sweden_groups(path, tmp / 'out')
+        c.eq([len(v) for v in groups.values()], [5], 'the same archive within the bound is read as before: five charts of the aerodrome', what='read')
+        notzip = tmp / 'bad.zip'
+        notzip.write_bytes(b'this is not a zip file at all')
+        try:
+            PC.sweden_groups(notzip, tmp / 'out2')
+            bad = None
+        except zipfile.BadZipFile:
+            bad = 'refused'
+        c.eq(bad, 'refused', 'a file that is not a zip: BadZipFile, as before', what='not a zip')
+
+
+@case('K2974', "The Swedish archive of `proc_replay.py` (`prepare`: the snapshot of the inputs, the user's own archive) is opened by `zip_guard.open_zip`: a directory that announces more entries than the bound (lowered here to 3) is a closed refusal (`BadZipFile`) before the directory is built and before any PDF is extracted; a normal archive is snapshotted as before; the file calls no `ZipFile` of its own",
+      'K', static=True, tags=('aerodb', 'launcher', 'security'),
+      rule="Sécurisation through the relay, 23 Dec 2026 (same rule as K2973, the second opener of the user's local archive); a test zip, never the archive of the user")
+def k2834(c):
+    import json
+    import re
+    import sys
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import proc_replay as PR
+    import zip_guard
+    src = (ROOT / 'tools' / 'proc_replay.py').read_text(encoding='utf-8')
+    c.ok(not re.search(r'\bZipFile\(', src.replace('zip_guard.open_zip(', '')) and "zip_guard.open_zip(local_root/foreign['sweden'])" in src, 'source', 'the file opens its archive by zip_guard.open_zip and calls no ZipFile of its own', what='source')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        tmp = Path(td)
+        path = _guarded_zip(c, tmp, 5)
+        (tmp / 'out').mkdir()
+        (tmp / 'out' / 'note.txt').write_text('x', encoding='utf-8')      # the snapshot copies the output folder: it must hold a file for `work/` to exist
+        config = tmp / 'config.json'
+        config.write_text(json.dumps({'cycle': '2026-12-24', 'france_regions': [], 'foreign': {'sweden': str(path)}}), encoding='utf-8')
+        saved = zip_guard.MAX_MEMBERS
+        try:
+            zip_guard.MAX_MEMBERS = 3
+            try:
+                PR.prepare(config, tmp / 'out', tmp / 'snap1')
+                refused = None
+            except zipfile.BadZipFile as e:
+                refused = str(e)
+        finally:
+            zip_guard.MAX_MEMBERS = saved
+        pdfs = list((tmp / 'snap1' / 'sources' / 'sweden' / 'pdfs').glob('*.pdf')) if (tmp / 'snap1' / 'sources' / 'sweden' / 'pdfs').exists() else []
+        c.eq((refused, pdfs), ('trop de membres', []), 'a directory that announces more entries than the bound: BadZipFile and no PDF extracted', what='refused')
+        manifest = PR.prepare(config, tmp / 'out', tmp / 'snap2')
+        members = [r['archive_member'] for r in manifest['files'].values() if 'archive_member' in r]
+        c.eq(len(members), 5, 'the same archive within the bound is snapshotted as before: five PDF members', what='read')
