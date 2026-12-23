@@ -346,14 +346,16 @@ def _cycles():
 KEEP = object()      # `_module(reader=KEEP)`: the reader that the file itself wires
 
 
-def _module(reader=None):
-    """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired; KEEP: the one the file wires)."""
+def _module(reader=None, on=True):
+    """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired; KEEP: the one the file wires). `on` switches the constant `AUTO_TAKE` of THIS copy of the file (the cases of the automatic take play it on; None leaves it as shipped)."""
     _tools()
     spec = importlib.util.spec_from_file_location('regen_rad_case', ROOT / 'tools' / 'regen' / 'rad.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     if reader is not KEEP:
         mod.reader = reader
+    if on is not None:
+        mod.AUTO_TAKE = on
     return mod
 
 
@@ -695,7 +697,7 @@ def k2626(c):
             gate.set()
             jobs.cur.thread.join(15)
             seen['after'] = _play(jobs, {}, verb='rad-state')['state']
-    base = {'ok': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    base = {'ok': True, 'auto': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
     want = {
         'empty': (base, 0),
         'after a 403': ({**base, 'cycle': cy['next'], 'held': [cy['cur'], cy['next']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
@@ -1142,7 +1144,7 @@ def _tree_of(root):
 
 @case('K2831', 'RAD automatique, from the screen to the disk (BUGS, 23 Dec 2026; the request of the ergonomist, launcher side): the body that `radEnsure` posts — POST /__setup/regen/job { set: route, verb: rad-take, args: { dep, arr, fl, rules, date }, auto: true, why: flight-plan } — goes through the REAL handler of the launcher, '
       'with a throwaway data folder and no RAD file at the start, a stand-in opener that COUNTS and every real network door trapped (counting and raising). The launcher judges the trigger BEFORE any network (a VFR flight, FL190, outside the RAD States, outside the cycles: a closed word, ZERO request, no job, nothing written); '
-      'a flight that needs the RAD asks ONE archive of the cycle of its date and keeps it; THE STATE FOUND: the take is switched ON (nothing in the launcher declines it: no setting, no constant) but the READING of the archive is not wired on this base (`rad.reader` is None: AeroDB\'s reader is on another branch), so the answer is `failed` / `reader`, '
+      'a flight that needs the RAD asks ONE archive of the cycle of its date and keeps it; THE STATE: the case switches the constant `AUTO_TAKE` ON in its own copy of the file (as shipped it is off: K2837), and the READING of the archive is not wired on this base (`rad.reader` is None: AeroDB\'s reader is on another branch), so the answer is `failed` / `reader`, '
       'the archive is kept as data/local/rad/current.zip with the memory of the cycle and NO book (rad_<cycle>, fra_<cycle>) is written; a second need for the same cycle asks NOTHING (the memory); a need of the next cycle asks ONE more (AIRAC+1). '
       'A second world injects an INVENTED reader at the seam: `read`, both books under data/local/rad/, and the next need of the same cycle is `held` by the NAMES of the files, zero request, no job. In both worlds nothing is read or written outside the throwaway folder, '
       'a fake Downloads folder stays byte for byte, and every answer holds closed codes only (no text of the launcher, no path)',
@@ -1280,3 +1282,159 @@ def k2831(c):
     for name in ('as is', 'wired'):
         c.eq(got[name + ' doors'], doors, f'{name}: no real network door opened, the Downloads of the pilot untouched byte for byte and never listed, nothing of data/ of the repo or of the pilot\'s own Downloads touched, nothing outside the throwaway folder', what=f'{name}: doors')
         c.eq(got[name + ' texts'], [], f'{name}: no answer carries a path of the workstation, a word of the stand-in or of a trace', what=f'{name}: texts')
+
+
+class _NoImport:
+    """Every import of the named modules is refused and RECORDED (they are taken out of `sys.modules` meanwhile and put back): proves what a code path never reached."""
+
+    def __init__(self, *names):
+        self.names, self.hits, self.saved = names, [], {}
+
+    def find_spec(self, name, path=None, target=None):
+        if name in self.names:
+            self.hits.append(name)
+            raise ImportError('trap: ' + name)
+        return None
+
+    def __enter__(self):
+        self.saved = {n: sys.modules.pop(n) for n in self.names if n in sys.modules}
+        sys.meta_path.insert(0, self)
+        return self
+
+    def __exit__(self, *a):
+        sys.meta_path.remove(self)
+        sys.modules.update(self.saved)
+
+
+@case('K2837', 'RAD automatique, the switch (BUGS, 23 Dec 2026; Sécurisation: « the first real request of the RAD is the user\'s word »): `AUTO_TAKE = False` is a CONSTANT of tools/regen/rad.py (one place, no setting of the station); as shipped, EVERY `auto: true` post of `route/rad-take` through the real handler of the launcher '
+      'is declined with the closed word `off` FIRST, before the facts of the flight are judged (a VFR flight gets `off`, not `not-needed`), before `aero_cycles`, `rad_archive` or `aero_fetch` are imported, before any request, any job, any queue entry, any file (a busy place and a resumed entry included): zero request '
+      '(counting opener, every real network door trapped), the same closed shape as `not-needed` (`{ ok, state, reason: null, status: null }`). THE STONE: a case that says `rad.AUTO_TAKE is False` in the code as shipped, one assignment in the whole of tools/: the commit that switches it on edits this case. '
+      'The GESTURE (no `auto`) is untouched in both states (one archive, a job, the facts still judged), reachable by the workstation only (the route is `poste`, not for the relay; a paired device of the local network or of the relay gets no job and no request); `route/rad-state` says `auto` (false as shipped, true when the case switches it on), '
+      'and with the constant on the case plays the behaviour of K2831 again (one request, one archive, a job)',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 23 Dec 2026 (the switch: a constant of the code, `off` first, before any import or request, the gesture untouched and for the workstation only, a stone case that the switching commit must edit); the user (« the first real request of the RAD is MY word »); alpha 7: closed codes only; the case makes NO real request')
+def k2837(c):
+    import re
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    from cases.base_sources import _caps_request
+    import regen_jobs as J
+    AF = _tools()
+    cy = _cycles()
+    zip_cur = _invented_zip()
+    cur_url = [AF.RAD_URLS[0]]
+    got = {}
+
+    # ---- the stone: the constant as shipped, by the file the launcher really loads, and its only assignment in tools/
+    if ('route', 'rad-take') not in J.REGISTRY:
+        J.load_verbs()
+    shipped = J.REGISTRY[('route', 'rad-take')][0].__globals__
+    sites = sorted(p.relative_to(c.root).as_posix() for p in (c.root / 'tools').rglob('*.py') if re.search(r'^\s*AUTO_TAKE\s*=', p.read_text(encoding='utf-8'), re.M))
+    got['stone'] = (shipped.get('AUTO_TAKE'), sites)
+
+    def post(jobs, args, verb='rad-take', auto=False, **gate):
+        """What the page posts, by the real handler (the gate of the request: workstation, `lan`, `relay`); a job that was made is waited for: (status, answer, result of the job)."""
+        body = json.dumps({'set': 'route', 'verb': verb, 'args': args, 'author': 'TST', **({'auto': True, 'why': 'flight-plan', 'screen': 'fuel'} if auto else {})}).encode()
+        st, out = _caps_request(L, 'POST', '/__setup/regen/job', body, **gate)
+        if not isinstance(out, dict) or not out.get('job'):
+            return st, out, None
+        j = next(x for x in (jobs.cur, jobs.side, jobs.reads.get(out['job'])) if x is not None and x.id == out['job'])
+        j.thread.join(15)
+        return st, out, j.data['result']
+
+    def run(name, on, play):
+        mod = _module(reader=None, on=on)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, StandIn(AF) as net, _NoNet() as trap:
+            data = Path(td) / 'data'
+            data.mkdir()
+            net.script = {AF.RAD_URLS[0]: [('ok', zip_cur, 'application/zip')] * 3, AF.RAD_URLS[1]: [('ok', zip_cur + b'next', 'application/zip')] * 3}
+            jobs, clk, gates = _world(data, mod)
+            kept = L.REGEN, L.DATA
+            L.REGEN, L.DATA = jobs, str(data)
+            try:
+                got[name] = play(data, jobs, net, gates)
+            finally:
+                L.REGEN, L.DATA = kept
+                for g in gates.values():
+                    g.set()
+            got[name + ' trap'] = list(trap.hits)
+
+    idle = lambda jobs: jobs.cur is None and jobs.side is None and not jobs.queue
+    flight = _flight
+
+    def state_of(jobs):
+        return post(jobs, {}, verb='rad-state')[2].get('auto')
+
+    def declined(jobs, net, data, args, **gate):
+        tree = _tree_of(data)
+        st, out, res = post(jobs, args, auto=True, **gate)
+        return st, out, net.count(), _tree_of(data) == tree, idle(jobs)
+
+    # ---- as shipped (the constant untouched)
+    def play_off(data, jobs, net, gates):
+        s = {'state': state_of(jobs)}
+        s['need (FL200 IFR in the cycle)'] = declined(jobs, net, data, flight())
+        s['need of the next cycle'] = declined(jobs, net, data, flight(date=cy['next']))
+        facts = {'VFR: off, not not-needed, and nothing imported': flight(rules='V'), 'FL190: off first too': flight(fl=190), 'beyond the cycles: off first too': flight(date=cy['beyond'])}      # built BEFORE the block: `_cycles` imports aero_cycles
+        with _NoImport('aero_cycles', 'rad_archive', 'aero_fetch') as block:
+            for what, args in facts.items():
+                s[what] = declined(jobs, net, data, args) + (list(block.hits),)
+        _book(data, cy['cur'])
+        s['a book is held: off, not held'] = declined(jobs, net, data, flight())
+        busy = jobs.start('route', 'compute', {}, author='TST').get('ok')
+        tree = _tree_of(data)
+        st, out, res = post(jobs, flight(), auto=True)
+        s['the place is busy: off, nothing queued'] = (busy, st, out, net.count(), _tree_of(data) == tree, jobs.queue, jobs.cur.data['verb'])
+        gates['compute'].set()
+        _wait(lambda: jobs.cur is None or jobs.cur.data['state'] != 'running', 'the route calculation ends')
+        s['resumed entry'] = (jobs.start('route', 'rad-take', flight(), author='TST', page_auto=True, _resume={'tries': 0, 'born': 0.0, 'origin': ''}), net.count(), jobs.queue)
+        (data / 'local' / 'rad' / f'rad_{cy["cur"]}.json.gz').unlink()
+        # the gesture: no `auto`
+        g = post(jobs, flight())
+        s['gesture, a need'] = (g[0], net.urls(), g[2])
+        g = post(jobs, flight(rules='V'))
+        s['gesture, VFR: a job, the facts judged'] = (g[0], sorted(g[1]), g[2])
+        # who may post it
+        s['lan'] = post(jobs, flight(), **{'lan': True})[:2] + (net.count(),)
+        s['relay'] = post(jobs, flight(), **{'relay': True})[:2] + (net.count(),)
+        return s
+
+    run('off', None, play_off)
+
+    # ---- the case switches the constant on IN ITS OWN WORLD: the behaviour of K2831
+    def play_on(data, jobs, net, gates):
+        s = {'state': state_of(jobs)}
+        n = post(jobs, flight(), auto=True)
+        s['need'] = (n[0], net.urls(), n[2])
+        s['VFR'] = post(jobs, flight(rules='V'), auto=True)
+        g = post(jobs, flight(date=cy['next']))
+        s['gesture, next cycle'] = (g[0], net.urls())
+        return s
+
+    run('on', True, play_on)
+
+    row = {'ok': True, 'state': 'off', 'reason': None, 'status': None}
+    off = lambda *extra: (200, row, 0, True, True, *extra)
+    result = {'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'current', 'cycle': cy['cur']}
+    c.eq(got['stone'], (False, ['tools/regen/rad.py']), 'THE STONE: `AUTO_TAKE` is False in the code as shipped (the file the launcher loads), and tools/ assigns it in ONE place; the commit that switches the take on must edit this case', what='stone')
+    c.eq(got['off'], {
+        'state': False,
+        'need (FL200 IFR in the cycle)': off(),
+        'need of the next cycle': off(),
+        'VFR: off, not not-needed, and nothing imported': off([]),
+        'FL190: off first too': off([]),
+        'beyond the cycles: off first too': off([]),
+        'a book is held: off, not held': off(),
+        'the place is busy: off, nothing queued': (True, 200, row, 0, True, [], 'compute'),
+        'resumed entry': ({'ok': False, 'status': 409, 'reason': 'auto-refused', 'state': 'off', 'message': 'nothing to take'}, 0, []),
+        'gesture, a need': (200, cur_url, result),
+        'gesture, VFR: a job, the facts judged': (200, ['job', 'ok'], {'ok': True, 'state': 'not-needed', 'reason': None, 'status': None}),
+        'lan': (403, {'error': 'réservé au poste'}, 0),
+        'relay': (403, {'error': 'réservé au poste'}, 0)}, 'AS SHIPPED: every `auto: true` is `off` first (the facts, the imports, the request, the job, the queue and the disk are never reached; a busy place and a resumed entry included), the gesture is untouched, nobody but the workstation may post it, `route/rad-state` says auto: false', what='off')
+    c.eq(got['on'], {
+        'state': True,
+        'need': (200, cur_url, result),
+        'VFR': (200, {'ok': True, 'state': 'not-needed', 'reason': None, 'status': None}, None),
+        'gesture, next cycle': (200, [AF.RAD_URLS[1]])}, 'SWITCHED ON by the case: the behaviour of K2831 (one request, one archive of the cycle, a job; the facts are judged again), the gesture as before, `route/rad-state` says auto: true', what='on')
+    c.eq((got['off trap'], got['on trap']), ([], []), 'no real network door opened in either world', what='doors')
+    c.eq(L.ROUTES[('POST', '/__setup/regen/job')][1:], ('poste', False), 'the route of the verb is the workstation\'s (public poste, not open to the relay)', what='route')

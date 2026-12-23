@@ -55,7 +55,7 @@ def _rad_claim(jobs, a, resume):
     if judge is None or not rad_allowed(a):
         return None
     try:
-        said = judge(a, jobs.ctx.get('data'))
+        said = judge(a, jobs.ctx.get('data'), auto=True)
     except Exception:  # noqa: BLE001  (un jugement qui échoue ne refuse pas : le verbe juge de nouveau et dit son échec)
         return None
     if said is None:

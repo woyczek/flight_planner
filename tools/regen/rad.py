@@ -5,10 +5,11 @@
     Sinon UNE archive (tools/aero_fetch.py rad_archive : mémoire du cycle, jamais plus d'une requête par adresse et par cycle), puis sa lecture par le lecteur (`reader`, plus bas : `read_book`, qui appelle tools/rad_archive.py ; faute de lecteur : le code `reader`).
     Le transfert tient sous `job.shield()` : une cession (un geste du pilote) ne jette pas les octets en vol, elle attend la fin de l'écriture.
     Le résultat ne porte que des CODES FERMÉS (aucune phrase : les mots sont ceux de l'écran) : { ok: True, state, reason, status, slot?, cycle? } avec
-    state ∈ held | read | unchanged | queued | running | refused | failed | not-needed | out-of-range ;
+    state ∈ held | read | unchanged | queued | running | refused | failed | not-needed | out-of-range | off ;
     reason ∈ http (et alors `status`, un entier de 100 à 599) | network | too-large | too-slow | format | archive | no-book | cycle | shape | write | child | reader (ou None).
     Un texte d'exception ou un chemin n'arrive jamais à la page : le détail va au journal du travail (nettoyé).
-  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait : { ok, cycle (la date AAAA-MM-JJ du plus récent classeur `rad_*.json.gz`, jamais un chemin ni un nom de fichier ; None sans classeur), current (le cycle en vigueur), held: [dates des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
+  · L'INTERRUPTEUR (`AUTO_TAKE`, plus bas) : éteint, TOUT `auto: true` est décliné par le mot `off`, AVANT tout (les faits du vol, l'import d'un module, le réseau, un travail, un fichier) ; le geste du pilote (sans `auto`) n'en dépend pas.
+  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait : { ok, auto (l'interrupteur : false | true), cycle (la date AAAA-MM-JJ du plus récent classeur `rad_*.json.gz`, jamais un chemin ni un nom de fichier ; None sans classeur), current (le cycle en vigueur), held: [dates des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
     `state` : running quand `route/rad-take` tient la place, sinon le code de l'emplacement du cycle en vigueur d'après la mémoire de la prise (None : rien demandé ce cycle).
 
 Le lecteur (tools/rad_archive.py, à AeroDB) n'est PAS importé au chargement de ce fichier : `reader` est un point d'injection, branché sur `read_book`, qui l'importe À LA DEMANDE (le lanceur n'importe jamais un lecteur au démarrage) ; un cas ou l'appelant le remplace par une fonction
@@ -26,8 +27,11 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import regen_jobs  # noqa: E402  (le bouclier du travail, la garde de la file)
 
-STATES = ('held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range')
+STATES = ('held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range', 'off')
 REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child', 'reader')
+# L'INTERRUPTEUR de la prise AUTOMATIQUE (`auto: true`, sans geste) : une CONSTANTE DU CODE, jamais un réglage du poste (un fichier lu au poste n'est pas fiable). ÉTEINT : « la première requête réelle du RAD est le mot de l'utilisateur ».
+# L'allumer = changer CETTE ligne, au mot de l'utilisateur, et le cas K2837 (qui affirme `False`) dans le même commit. Le geste manuel (le bouton du pilote) ne dépend pas de cette ligne.
+AUTO_TAKE = False
 FL_MIN = 195      # le seuil du lanceur : en dessous, le RAD ne s'applique pas à ce vol
 ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
@@ -92,8 +96,11 @@ def zone_prefixes():
     return {p for v in rad_flight.ZONE_PREFIXES.values() for p in v}
 
 
-def judge(a, data, today=None):
-    """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que les noms du dossier des classeurs, n'écrit rien."""
+def judge(a, data, today=None, auto=False):
+    """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que les noms du dossier des classeurs, n'écrit rien.
+    `auto` (la demande est sans geste) : tant que `AUTO_TAKE` est faux, le mot `off`, TOUT D'ABORD (avant les faits, avant le moindre import)."""
+    if auto and not AUTO_TAKE:
+        return answer('off')
     import aero_cycles
     import rad_archive      # à la demande : le lanceur n'importe jamais le lecteur au démarrage ; `held_cycles` est le sien (une seule règle pour les classeurs tenus)
     if a['rules'] == 'V' or a['fl'] < FL_MIN:
@@ -112,11 +119,11 @@ def judge(a, data, today=None):
 
 def take(job, a, ctx):
     """route/rad-take : voir l'en-tête. Le jugement d'abord (aucun réseau), puis UNE archive sous le bouclier, puis le lecteur."""
-    import aero_fetch
     data = ctx['data']
-    said = judge(a, data)
+    said = judge(a, data, auto=getattr(job, 'auto', False) is True)      # une demande `auto` qui aurait passé le jugement d'avant la place (il a échoué) est déclinée ici, avant l'import du transfert
     if said is not None:
         return said
+    import aero_fetch
     job.step('rad', 0, 2, 'steps')
     with regen_jobs.shielded(job):      # une cession n'interrompt pas le transfert ni l'écriture : elle attend leur fin
         got = aero_fetch.rad_archive(data, a['date'])
@@ -156,7 +163,7 @@ def state(job, a, ctx):
     busy = running() if callable(running) else None
     here = {s: os.path.isfile(os.path.join(data, *rel.split('/'))) for s, rel in zip(aero_fetch.RAD_SLOTS, aero_fetch.RAD_RELS)}
     now = slots.get('current')
-    return {'ok': True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'archive': here, 'slots': slots,
+    return {'ok': True, 'auto': AUTO_TAKE is True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'archive': here, 'slots': slots,
             'state': 'running' if isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) == ('route', 'rad-take') else (now or {}).get('state')}
 
 
