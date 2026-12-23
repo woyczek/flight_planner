@@ -25,6 +25,7 @@ import * as STS from './fpl_sts.js'; // SOG-0483 : le motif de traitement spéci
 import * as AC from './altn_check.js'; // SOG-0398 : la vérification du terrain de dégagement (piste, moyens, météo)
 import *
 as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (Auto, devis), le champ nommé et « Compléter la fiche »
+import * as RD from './rad_need.js'; // alpha 7, RAD automatique : les faits du vol dits à AeroDB (la prise du RAD)
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
@@ -1040,6 +1041,7 @@ async function flightSheet() {
  *  ses seules clés : progress.actual appartient au cadre), le reste gardé tel qu'il est (frame/lib/current_flight.js). */
 function saveFlight() {
   if (S.flightPending) return; // vol courant pas encore lu : l'écrire effacerait le vrai
+  RD.need(S, routeFl()); // le RAD : les faits du vol (une fois par jeu de faits)
   clearTimeout(S.flightTimer);
   const s = S; // gardé : l'écriture part même si le module est démonté entre-temps
   // les écritures de Carburant à la file : une écriture relit l'enregistrement après la fin de la précédente (deux écritures qui se
@@ -6443,6 +6445,7 @@ function autoJudge(cands, blind, trackDeg) {
   } = RE.levelsArgs(routeArgs('compute'), []),
     key = JSON.stringify([argsKey(base), pool.map(flOf).sort((x, y) => x - y)]);
   // SOG-0563 : annulée par « Calculer » pour ce vol — rien n'est relancé ni dit (un vol changé ou « Auto » touché la relancent)
+  RD.need(S, Math.max(routeFl() || 0, ...pool.map(flOf))); // le RAD demandé AVANT la recherche du niveau
   if (S.autoHeld === key && !S.autoLv) return {
     held: true
   };
@@ -9166,6 +9169,7 @@ export async function mount(el, ctx) {
       waitLine();
     }
     if (S.flightPending) S.flightSeen = true; // arrivé avant la fin de l'attente : flightArrives le garde
+    else RD.need(S, routeFl()); // le vol repris (un autre écran, un autre appareil) : le RAD, s'il y a lieu
     if (S.flightPending || S.refsPending) return; // montage pas fini : completeMount dessine et reprend ce vol
     if ((S.flight.planned_at ?? null) !==
       oldPlanned) { // date du vol changée ailleurs (autre appareil) : champ, météo et vents relus
@@ -9252,6 +9256,7 @@ function flightDefaults(kept) {
  *  registre d'aerodb (elle chiffre le devis). */
 function flightReady() {
   S.body.inert = false;
+  RD.need(S, routeFl()); // le vol lu : le RAD, s'il y a lieu
   markEnds();
   if (S.focus === 'route') {
     const ta = S.body.querySelector('[data-k="rtext"]');
