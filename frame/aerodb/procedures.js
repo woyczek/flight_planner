@@ -506,6 +506,7 @@
     landingRefs,
     markMissed,
     filter,
-    mergeSeen
+    mergeSeen,
+    runwayTable
   };
 })();

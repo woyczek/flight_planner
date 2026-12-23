@@ -39521,3 +39521,34 @@ def k2975(c):
     c.eq(o.get('Plaine Ulm'), [{'code': 'ZZ-2', 'nature': 'ulm', 'hasKey': True}], 'an ULM site without a code: `nature: ulm` (its word)', what='ulm no code')
     c.eq((o.get('Plainville'), o.get('Valmort'), o.get('Plaine Ordinaire')), ([{'code': 'LFXF', 'nature': None, 'hasKey': False}], [{'code': 'LFXG', 'nature': None, 'hasKey': False}], [{'code': 'ZZ-3', 'nature': None, 'hasKey': False}]),
          'an ordinary terrain and a word outside the closed list: no `nature` key at all', what='ordinary')
+
+
+@case('K2976', "`aerodb.js` calls `P.runwayTable` on the procedures module (`AeroDBProcedures`), so that module EXPORTS it (the move bdf5c5a20e took the function out of aerodb.js and forgot the export: every line of procedures broke with « P.runwayTable is not a function », Features through the relay, 23 Dec 2026): the module loaded under node gives a function, and called with the shape aerodb.js gives it (`valueOf`, the three file sources, the placed records, `adOf`) it builds the runway table: the thresholds of the records (`RW27`, approximate, the elevation of the aerodrome), the runways that the sheets name (`09`, `16B` cut in `16L` and `16R`), never `ALL`",
+      'K', tags=('aerodb',), static=True,
+      rule="Features through the relay, 23 Dec 2026: « aerodb.js appelle P.runwayTable, mais procedures.js ne l'ajoute pas à window.AeroDBProcedures … un cas qui appelle une ligne de procédure par aerodb.js après le déplacement »")
+def k2976(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    aero = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('P.runwayTable(valueOf, src, P.filter(placed), adOf)' in aero, 'call', 'aerodb.js calls P.runwayTable with the shape this case gives it', what='caller')
+    script = r"""
+global.window = {}; require(process.argv[1]); const P = window.AeroDBProcedures;
+(async () => {
+  const out = { type: typeof P.runwayTable };
+  if (typeof P.runwayTable === 'function') {
+    const recs = [{ points: [{ id: 'RW27', lat: 45, lon: 2 }, { id: 'ABCDE', lat: 45.1, lon: 2.1 }], runways: ['09', '16B', 'ALL'], source: { kind: 'pub' } }];
+    const t = await P.runwayTable(() => null, { pub: null, man: null, loc: null }, recs, async () => ({ elev: 100 }));
+    out.table = (Array.isArray(t) ? t : [...(t.values ? t.values() : Object.values(t))]).map(r => [r.id, r.approx, r.elev, r.lat == null ? null : r.lat]).sort();
+  }
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'procedures.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-600:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['type'], 'function', 'procedures.js exports runwayTable: aerodb.js calls it', what='export')
+    c.eq(o['table'], [['09', True, None, None], ['16L', True, None, None], ['16R', True, None, None], ['27', True, 100, 45]], 'the table: the threshold of RW27 (approximate, with the elevation of the aerodrome) and the runways that the sheets name (approximate, without a position); never ALL', what='table')

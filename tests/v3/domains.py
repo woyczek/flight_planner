@@ -667,6 +667,7 @@ RULES = [
     ('frame/aerodb/demo_flight.js', ['K2821'], 'the closed reader of the shipped demo flight (4 KB, closed shape, an example sheet of the same type).'),
     ('frame/sw.js', ['K2821'], 'the demo flight and its reader are in the offline list (Frame granted the two lines).'),
     ('frame/aerodb/procedures.js', ['K357'], 'runwayTable moved here from aerodb.js (I65 ceiling): the table of the runways of an aerodrome from the files and the placed list, the same body.'),
+    ('frame/aerodb/procedures.js', ['K2976'], 'the module exports runwayTable, which aerodb.js calls (the move forgot the export).'),
     ('frame/aerodb/aerodb.js', ['K2648', 'K2824'], 'AeroDB.surfaceWord (the words of a runway surface) and AeroDB.natureOf / natureWord (the nature of an openAIP aerodrome, the words in four languages, parity with the closed table of the reader).'),
     ('frame/aerodb/suggest.js', ['K2649'], 'the suggestion keeps a closed terrain out of its proposals (full code or full name finds it) and carries the nature of a proposal.'),
     ('frame/aerodb/aerodb.js', ['K2970'], 'AeroDB.proposal(ad, how): the rule of the closed terrains at one place, shared by the suggestion and the Map lens.'),
