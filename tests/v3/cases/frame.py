@@ -31333,3 +31333,39 @@ def k3695(c):
         r = subprocess.run([node, str(Path(tmp) / 'k3695.mjs'), (ROOT / 'frame/lib/weather_store.js').as_uri()], capture_output=True, text=True, timeout=60)
     c.ok(r.returncode == 0, r.stderr[-300:], 'the frame\'s module is readable by Settings')
     c.eq(json.loads(r.stdout.strip().splitlines()[-1]), [1800000, 'aviationweather.gov'], 'the frame says 30 min and aviationweather.gov (the mention reads them)', what='frame constants')
+
+
+@case('K2535', 'Settings › About: « Présentation de Pilote » — the card shows the label as ONE link in the same tab, only where the frame says the presentation is reachable (frame/lib/presentation_link.js); under a launcher nothing is drawn, not even a greyed line; no address is written in the card',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'help'),
+      rule='The ergonomist, 23 Dec 2026 (the user: « revenir au site principal… quelque chose de clair »): two entries with the same words, the menu « ? » (Frame) and the card « À propos » (here); the logo is suspended (the author: « les logos, pour le footer. pas pour l\'appli ! »); the function and the constant are Frame\'s, nothing is copied')
+def k2535(c):
+    label = {'fr': 'Présentation de Pilote', 'en': 'Presentation of Pilote', 'de': 'Präsentation von Pilote', 'es': 'Presentación de Pilote'}[c.lang]
+    state = {'on': True}
+    # the frame's own constant, replaced by one that answers by the state of the case: the test origin is http, never the published site (its own logic is the case of the frame)
+    stub = ("window.FramePresentation = Object.freeze({ PATH: '../site/?presentation', LABEL: ['Présentation de Pilote', 'Presentation of Pilote', 'Präsentation von Pilote', 'Presentación de Pilote'],"
+            " href: w => (%s && !(w && w.launcher)) ? new URL('../site/?presentation', new URL('v3/', location.origin + '/')).href : '', reachable: function (w) { return this.href(w) !== '' } });")
+    c.context.route(re.compile(r'/frame/lib/presentation_link\.js'), lambda r: r.fulfill(status=200, content_type='application/javascript', body=stub % ('true' if state['on'] else 'false')))
+    # 1. reachable: the label as ONE link, same tab
+    c.open('settings?card=about', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"about\"]')", timeout=20000, what='the About card')
+    got = c.js("""() => { const l = [...document.querySelectorAll('[data-card="about"] a[data-presentation]')], a = l[0];
+      return { n: l.length, href: a?.getAttribute('href') || '', target: a?.getAttribute('target') || '', rel: a?.getAttribute('rel') || '', text: (a?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+        imgs: document.querySelectorAll('[data-card="about"] img').length } }""")
+    c.eq(got['n'], 1, 'ONE link « Présentation de Pilote » on the card', what='one link')
+    c.eq(norm(got['text']), norm(label), 'the label is written in the language of the page (no logo in the app: « les logos, pour le footer », the author)', what='label')
+    c.eq(got['imgs'], 0, 'NO image on the card: no logo, no path to site/img (the author: « les logos, pour le footer. pas pour l\'appli ! »)', what='no image')
+    c.eq([got['target'], got['rel']], ['', ''], 'the link opens in the SAME tab (no target, nothing to protect)', what='same tab')
+    c.ok(got['href'].endswith('/site/?presentation') and got['href'] == got['href'].strip(), got['href'], 'the address is the one the frame gives (href of the constant), not written in the card')
+    c.shot(f'K2535_{c.width}_{c.lang}_a_propos_presentation.png')
+    # 2. not reachable (a launcher, or not the published site): nothing is drawn, not even a greyed line
+    state['on'] = False
+    c.open('settings?card=about', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"about\"]')", timeout=20000, what='the About card again')
+    none = c.js("""() => ({ link: document.querySelectorAll('[data-card="about"] a[data-presentation]').length, img: document.querySelectorAll('[data-card="about"] img').length,
+      text: /Présentation de Pilote|Presentation of Pilote|Präsentation von Pilote|Presentación de Pilote|ASR/.test(document.querySelector('[data-card="about"]').textContent) })""")
+    c.eq([none['link'], none['img'], none['text']], [0, 0, False], 'where the presentation is not reachable the entry does NOT EXIST (no link, no greyed line, no « soon »)', what='absent')
+    # 3. no address in the card's code: it reads the constant of the frame
+    src = (ROOT / 'frame' / 'settings' / 'diagnostic.js').read_text(encoding='utf-8')
+    body = re.sub(r"/\*.*?\*/|//[^\n]*", '', src, flags=re.S)
+    c.ok('FramePresentation' in body and not re.search(r'\.\./site/|site/\?presentation|github\.io', body), 'diagnostic.js', 'the card reads window.FramePresentation and copies no address')
+    c.check_errors()
