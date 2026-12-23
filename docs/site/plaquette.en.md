@@ -10,8 +10,8 @@ a sentence changed here is changed there too.*
 Pilot brings together, in a single application, what you need for a virtual flight: fuel and level, the map,
 the weather, the report and the log of your flights. It works on a phone as well as on a computer.
 
-<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
-Online, the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.
+<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête, sans « ici » / « here » : si elle change là-bas, elle change ici. -->
+Online, the quote works, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.
 
 ## A first quote in three entries
 

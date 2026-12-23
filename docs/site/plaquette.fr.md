@@ -10,7 +10,7 @@ une phrase changée ici se change aussi là-bas.*
 Pilote rassemble, dans une seule application, ce qu’il faut pour un vol virtuel : le carburant et le niveau, la carte,
 la météo, le compte rendu et le carnet de vos vols. Elle marche sur un téléphone comme sur un ordinateur.
 
-<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête : si elle change là-bas, elle change ici. -->
+<!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête, sans « ici » / « here » : si elle change là-bas, elle change ici. -->
 En ligne, le devis marche, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur.
 
 ## Un premier devis en trois saisies
