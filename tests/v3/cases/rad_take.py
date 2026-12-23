@@ -8,7 +8,7 @@ Rules covered
   * K2621 the same bytes after a change of cycle make exactly ONE request (the validators of the memory are sent, 304 or the same bytes again) and no more for the whole cycle: no test by file date.
   * K2622 the slot follows the date of the flight (CURRENT for the cycle in force, AIRAC+1 only for the next one, nothing beyond), the holds (404 of the next cycle and 429: 24 h; a network failure: 10 minutes,
     three at most per cycle), and a memory file that is garbage is an empty memory.
-  * K2623 the host is in the closed table of the launcher (net_hosts.BASE_SOURCES) and in no other.
+  * K2623 the host is in a closed table of its own (net_hosts.RAD_HOST), listed as an automatic read, and not in BASE_FETCH; the door refuses an address of another table.
   * K2624 the verb `route/rad-take` judges the facts of a flight BEFORE any network, in order (not VFR, FL195 or more, an RAD State at departure or arrival, a date in the cycle in force or the next, then the index: a held,
     verified book = zero request): a table of facts gives the expected code, the stand-in records ZERO request for held, VFR, FL190, out of the area, out of the cycles; the arguments are closed.
   * K2625 what the verb answers after the asked archive: read, unchanged, refused (with the HTTP status), failed (network, reader absent, reader refusing, reader raising), only closed codes, no text or path of an exception,
@@ -299,10 +299,10 @@ def k2622(c):
     c.eq(seen, want, 'the slot follows the date, the holds are the ones decided, and a bad memory file is an empty memory (rewritten whole)', what='slots and holds')
 
 
-@case('K2623', 'RAD, the host is in the closed table of the launcher: `net_hosts.BASE_SOURCES` says www.nm.eurocontrol.int once (the key `rad`, which is not a source of base/fetch: base/hosts never names it), `allowed` accepts it, the two addresses of the archives are on it under the path of the decision, '
-      'and no other host of the table is EUROCONTROL',
+@case('K2623', 'RAD, the host is in a closed table of its OWN in the launcher: `net_hosts.RAD_HOST` says www.nm.eurocontrol.int with its usage (an automatic read, no gesture), `USAGE` and the computed `listing` give it once with that usage, `BASE_SOURCES` and `BASE_FETCH` (the hosts of base/fetch, labelled « Base aéronautique du pays ») '
+      'do NOT hold it and no source of base/fetch is named `rad`, `allowed` accepts the two addresses of the archives only against `RAD_HOST`, and `rad_archive` makes NO request when an address is not of that table',
       'K', static=True, tags=('launcher',),
-      rule='host decision A-bis (23 Dec 2026): « l\'hôte www.nm.eurocontrol.int entre dans la table fermée du lanceur » ; K2284 : BASE_FETCH est dérivée, jamais écrite deux fois')
+      rule='host decision A-bis (23 Dec 2026): « l\'hôte www.nm.eurocontrol.int entre dans la table fermée du lanceur » ; Sécurisation C4: pas dans BASE_FETCH (mauvais libellé, et l\'ouvreur de la prise de la base) mais dans la liste des sites contactés, en lecture automatique ; K2284 : BASE_FETCH est dérivée de BASE_SOURCES')
 def k2623(c):
     AF = _tools()
     import importlib
@@ -314,11 +314,23 @@ def k2623(c):
         RJ.load_verbs()
     BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
     host = 'www.nm.eurocontrol.int'
-    c.eq(N.BASE_SOURCES.get('rad'), (host,), 'the table names the host under `rad`', what='table')
-    c.eq(sorted(h for h in N.BASE_FETCH if 'eurocontrol' in h), [host], 'the only EUROCONTROL host of the launcher is the one of the decision', what='only')
-    c.ok(all(N.allowed(N.BASE_FETCH, u) and N.host_of(u) == host and u.startswith(f'https://{host}/RAD/assets/AIRAC-RAD_DATA/') for u in AF.RAD_URLS), '', 'both addresses are accepted by `allowed`, on that host, under the path of the decision')
-    c.eq(sorted({k for k, v in N.BASE_SOURCES.items() if host in v}), ['rad'], 'no source of base/fetch names the host (the take of the RAD is not a « Mettre à jour » source)', what='sources')
-    c.ok('rad' not in BS.SOURCES, '', 'the key `rad` is not the id of a source of base/fetch')
+    usage = N.RAD_HOST.get(host)
+    c.ok(list(N.RAD_HOST) == [host] and isinstance(usage, str) and 'RAD' in usage and N.USAGE.get(host) == usage, '', 'the table of its own holds the host alone, with a RAD usage, and USAGE gives the same words')
+    c.eq(sorted(h for h in N.BASE_FETCH if 'eurocontrol' in h), [], 'BASE_FETCH (the hosts of base/fetch, « Base aéronautique du pays ») holds no EUROCONTROL host', what='base fetch')
+    c.eq(sorted({k for k, v in N.BASE_SOURCES.items() if host in v}), [], 'no source of BASE_SOURCES names the host', what='sources')
+    c.ok('rad' not in N.BASE_SOURCES and 'rad' not in BS.SOURCES, '', 'the key `rad` is neither a row of BASE_SOURCES nor the id of a source of base/fetch')
+    c.eq([row for row in N.listing([N.BASE_FETCH, N.RAD_HOST]) if row[0] == host], [(host, usage)], 'the computed list of the contacted sites gives the host ONCE, with its RAD usage', what='listing')
+    c.eq([row for row in N.listing([N.BASE_FETCH]) if row[0] == host], [], 'the list of base/fetch alone does not', what='listing base')
+    c.ok(all(N.allowed(N.RAD_HOST, u) and not N.allowed(N.BASE_FETCH, u) and N.host_of(u) == host and u.startswith(f'https://{host}/RAD/assets/AIRAC-RAD_DATA/') for u in AF.RAD_URLS), '', 'both addresses are accepted by `allowed` against RAD_HOST (not against BASE_FETCH), on that host, under the path of the decision')
+    with StandIn(AF) as net:      # the door: an address that is not of the table is not asked
+        keep = AF.RAD_URLS
+        try:
+            AF.RAD_URLS = ('https://www.evil.example/RAD/a.zip', 'http://www.nm.eurocontrol.int/RAD/b.zip')
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                got = [AF.rad_archive(td, d, today=TODAY, now=EPOCH) for d in (IN_CYCLE, IN_NEXT)]
+        finally:
+            AF.RAD_URLS = keep
+        c.eq(([_brief(r) for r in got], net.count()), ([('current', 'refused', 'format', None, 0), ('next', 'refused', 'format', None, 0)], 0), 'a foreign host and an http address are refused before any request', what='door')
 
 
 # ---------------------------------------------------------------------------------------------------------------------- the verbs, played through the real Jobs

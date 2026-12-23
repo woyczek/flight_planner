@@ -44,6 +44,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 import outbound  # noqa: E402 (le User-Agent du lanceur, chaque échec dit en console)
 import safe_json  # noqa: E402 (la lecture bornée d'un JSON non fiable : une seule garde pour tout le dépôt)
 import data_root  # noqa: E402 (où est le dossier des données : UNE fonction)
+import net_hosts  # noqa: E402 (les tables fermées des hôtes : l'adresse du RAD est vérifiée contre `RAD_HOST` avant la requête)
 
 UA = {'User-Agent': outbound.UA}
 TIMEOUT = 120          # secondes : le temps d'une requête (chaque lecture de la socket une fois connecté)
@@ -831,11 +832,15 @@ def rad_archive(data, date=None, today=None, now=None):
         cond = {**({'If-None-Match': prior['etag']} if prior and prior['etag'] else {}), **({'If-Modified-Since': prior['lm']} if prior and prior['lm'] else {})}
         rec = {'out': 'ok', 'status': None, 'at': int(now), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
         changed, body = False, None
-        out['requests'] = 1
+        url = RAD_URLS[RAD_SLOTS.index(slot)]
+        known = net_hosts.allowed(net_hosts.RAD_HOST, url)      # l'adresse est de l'hôte de la table fermée, en https : sinon aucune requête
+        out['requests'] = 1 if known else 0
         try:
-            with _open(urllib.request.Request(RAD_URLS[RAD_SLOTS.index(slot)], headers={**UA, **cond}), TIMEOUT, (304,)) as r:
+            if not known:
+                raise PageRefused('hôte')
+            with _open(urllib.request.Request(url, headers={**UA, **cond}), TIMEOUT, (304,)) as r:
                 rec['status'] = getattr(r, 'status', None) or 200
-                if r.geturl() != RAD_URLS[RAD_SLOTS.index(slot)]:
+                if r.geturl() != url:
                     raise PageRefused('redirection')      # aucune redirection suivie
                 if r.headers.get_content_type() not in ZIP_TYPES:
                     raise PageRefused('type')
@@ -877,7 +882,7 @@ def rad_archive(data, date=None, today=None, now=None):
         except OSError:
             pass      # la mémoire ne s'écrit pas : la prochaine demande redemandera ; rien d'autre n'est perdu
         said = _rad_said(out, rec, entry(changed) if rec['out'] == 'ok' else None)
-        return {**said, 'state': 'taken' if changed else said['state'], 'requests': 1}
+        return {**said, 'state': 'taken' if changed else said['state'], 'requests': out['requests']}
 
 
 # the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen
