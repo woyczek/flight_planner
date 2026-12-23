@@ -13225,3 +13225,98 @@ def k2401(c):
     o2 = json.loads(run2.stdout)
     c.eq((o2['calls'], o2['pending']), (1, 'pending'), 'a launcher that says `busy` while a read of the page is in flight: the request STAYS (not answered `busy`, not lost)', what='busy kept')
     c.eq((o2['end'], o2['callsEnd'], o2['slept']), ({'state': 'ok', 'added': 1, 'failed': 0}, 2, 0), 'it is asked again when that read ENDS, and answers: no wait, no timer (the event)', what='asked at the end')
+
+
+@case('K2512', "A change of a BYTE of a file of the readers (`TOOL_FILES`: the files this lot changes, `low_priority.py` and `pdf_guard.py`, are in it) makes the next launch read every chart again, and what the owner decided stays where it was (the relay and the ergonomist, 23 Dec 2026, condition before the lot of the priority of the click): the print is the REAL `tool_print` of a copy of the files of the readers one byte of which is changed — not a print forced in the manifest — the whole pass of the real `aero_charts.build` reads every chart again with ANOTHER calage, and the verdicts file, the file of the calages judged (a « good » verdict) and the file of the verdicts of the tracks are the same bytes; the card of a page judged « good » keeps the calage that was JUDGED, the card of a page with a calage laid BY HAND (verdict « manual ») keeps its hand calage, the verdict of the tracks still marks the page; the reviewed tracks of the author are untouched; invented charts",
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the relay (23 Dec 2026, order of the ergonomist): « donne le chemin du code qui garde les calages à la main et les verdicts quand tool_print change, et un cas qui le montre sur des données inventées : calage à la main + verdict posés, TOOL_FILES modifié, relecture, les deux intacts » — the path is `charts_verdict.keep_judged` (called by `aero_charts.build` and `chart_commit`); K2185 and K1846 cover it with a print forced in the manifest, this one with the print that a byte of a file of the readers really gives")
+def k2512(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as CT
+    import charts_verdict as CV
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    import shutil
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    tools_copy, real_tools = tempfile.mkdtemp(), L.TOOLS
+    for p in L.TOOL_FILES:
+        (Path(tools_copy).joinpath(*p)).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / 'tools' / Path(*p), Path(tools_copy).joinpath(*p))
+    L.TOOLS = tools_copy      # the print of the readers is the one of this copy: a byte changed there changes `tool_print()` as it does in the suite
+    d = Data()
+    cal1 = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cal2 = {'lon': [100.0, -1.4, 300.0, -0.9], 'lat': [100.0, 48.4, 500.0, 47.9], 'residual': 0.6}
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    names = {'LFZZ': 'AD-2.LFZZ.pdf', 'LFXC': 'AD-2.LFXC.pdf'}
+    read = {'cal': cal1}
+
+    def reader(originals, cancelled, save=None):
+        return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}
+
+    def auto(vacs, cancelled, save=None):
+        out = {}
+        for s, p in vacs.items():
+            icao = 'LFXC' if Path(p).name == names['LFXC'] else 'LFZZ'
+            r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', 1, s, id=f'{icao}:05:MG:auto-p1')]}, 1)
+            r['rows'] = [{**x, 'sha256': s, 'page': 1} for x in r['rows']]
+            out[s] = [{'page': 1, 'size': [420.0, 595.0], 'cal': read['cal'], 'circuits': r}]
+        return out, []
+    try:
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        K._WANT.clear()
+        folder = Path(d.root) / 'local' / 'vac' / '2026-11-26'
+        folder.mkdir(parents=True, exist_ok=True)
+        for n in names.values():
+            (folder / n).write_bytes(b'%PDF-1.4 invented ' + n.encode())
+        base = Path(d.root) / Path(*A.REVIEW) / 'base'
+        base.mkdir(parents=True, exist_ok=True)
+        (base / 'LFZZ.json').write_bytes(b'{"invented": "the reviewed tracks of the author"}')
+        c.eq(K.add(d.root, reader, auto, again=True).get('ok'), True, 'the chart of the workstation is read', what='first read')
+        chart = os.path.join(d.root, *A.FOLDER)
+        page = lambda icao='LFZZ': [e for e in A.parse(open(os.path.join(chart, A.NAME), 'rb').read())['pages'] if e['aerodrome'] == icao and e['page'] == 1][0]
+        corners = lambda e: (e['georef'] or {}).get('corners')
+        first, first_other = corners(page()), corners(page('LFXC'))
+        card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
+        sha_ = page()['sha256']
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'print': card['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the calage is judged « good »', what='verdict')
+        c.eq(CV.run(_Job(), CV.check({'action': 'tracks-set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the tracks of the page are judged « good »', what='tracks verdict')
+        hand = {'frame': 'bl', 'box': box['media'], 'corners': [[-1.0, 48.3], [-0.8, 48.3], [-0.8, 48.1], [-1.0, 48.1]]}
+        sha_x = page('LFXC')['sha256']
+        card_x = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFXC')
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': sha_x, 'page': 1, 'icao': 'LFXC', 'print': card_x['print'], 'verdict': 'manual', 'georef': hand}), {'data': d.root}).get('ok'), True, 'a calage is laid BY HAND on the other chart', what='hand gesture')
+        hand_corners = corners(next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFXC'))
+        c.eq(hand_corners, hand['corners'], 'the card of that page shows the calage laid by hand (the premise)', what='hand premise')
+        owner = [CV.NAME, CV.CALAGES, CT.NAME]
+        before = {n: open(os.path.join(chart, n), 'rb').read() for n in owner}
+        c.eq([len(b) > 2 for b in before.values()], [True] * 3, 'the three files of the owner exist (the premise)', what='premise')
+        reviewed = (base / 'LFZZ.json').read_bytes()
+        # a general reread: the readers changed, and the new reading says ANOTHER calage
+        printed = L.tool_print()
+        c.eq(L.read_manifest(d.root)['tool'], printed, 'the readers of the first reading are the ones of the copy (the premise)', what='print first')
+        for name in ('low_priority.py', 'pdf_guard.py'):      # the two files of the readers that the lot of the priority of the click changes
+            with open(os.path.join(tools_copy, name), 'ab') as f:
+                f.write(b'\n# one byte more\n')
+        c.ok(L.tool_print() != printed and L.read_manifest(d.root)['tool'] == printed, '', 'the print of the readers moved with the bytes, the manifest still says the old one: the next pass reads every chart again', what='print moved')
+        read['cal'] = cal2
+        built = A.build(d.root, cancelled=lambda: False, reader=reader, auto=auto)
+        c.eq((bool(built and built.get('ok')), L.read_manifest(d.root)['tool']), (True, L.tool_print()), 'the whole pass ran to its end under the print of today', what='ran')
+        c.eq([x['cal']['lon'][1] for r in L.read_manifest(d.root)['read'].values() for x in r['auto']], [-1.4, -1.4], 'the reread happened: both charts are read again, with the NEW calage, in the file of local sources (the premise)', what='reread')
+        c.eq({n: open(os.path.join(chart, n), 'rb').read() == before[n] for n in owner}, {n: True for n in owner}, 'the verdicts, the calages judged and the verdicts of the tracks are the same bytes', what='files')
+        card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
+        c.eq((card['status'], corners(card)), ('verified', first), 'the card is still judged with the calage that was JUDGED, not the new one', what='card')
+        c.eq(corners(next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFXC')), hand_corners, 'the page whose calage was laid BY HAND keeps that calage, not the one the new reading computes', what='hand kept')
+        rows = CV.overlay_pages(A.pages(d.root, 'LFZZ'), d.root)['pages']
+        c.eq([(r['page'], r.get('tracks'), r['georef']['corners'] == first) for r in rows if r['page'] == 1], [(1, 'good', True)], 'the page served marks its tracks judged « good » and carries the calage judged', what='served')
+        c.eq((base / 'LFZZ.json').read_bytes(), reviewed, 'the reviewed tracks of the author are untouched', what='reviewed')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        D.ROOT, D.position, L.TOOLS = saved, real_position, real_tools
+        d.close()
