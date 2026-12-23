@@ -3,7 +3,7 @@
   // Disponibilités en catégories configurables (docs/technique/DISPOS_ET_REORGANISATION.md § 1), chargé sur chaque page par
   // repository_nav.js.
   //   · configuration partagée data/config/disponibilites.json (synchronisée, datée, va) : groupes (affichés dans l'ODV :
-  //     Disponible, Exercice SOG, Occupé, Indisponible), catégories (libellés [fr, en, de, es], couleur, thèmes ouverts,
+  //     Disponible, Exercice, Occupé, Indisponible), catégories (libellés [fr, en, de, es], couleur, thèmes ouverts,
   //     codes ODV, type : dispo | atc | occupe | indispo, retirée), domaines et leurs thèmes (familles de mission),
   //     alias de familles ; sans fichier : DEFAULT ci-dessous ;
   //   · thèmes ouverts d'une catégorie : « all » (tous), « domain:<d> » (ceux du domaine), « prefs:<d> » (ceux du
@@ -55,7 +55,7 @@
       couleur: '#00B050'
     }, {
       id: 'exercice',
-      label: L4('Exercice {SOG}', '{SOG} exercise', '{SOG}-Übung', 'Ejercicio {SOG}'),
+      label: L4('Exercice', 'Exercise', 'Übung', 'Ejercicio'),
       court: 'E',
       couleur: '#E03C31'
     }, {
@@ -93,7 +93,7 @@
       AIRBORNE: L4('Largage', 'Airdrop', 'Absetzen', 'Lanzamiento'),
       MARITIME: L4('Marine', 'Maritime', 'Marine', 'Marítimo'),
       SPECIAL: L4('Spécial', 'Special', 'Spezial', 'Especial'),
-      EXERCICE: L4('Exercice {SOG}', '{SOG} exercise', '{SOG}-Übung', 'Ejercicio {SOG}'),
+      EXERCICE: L4('Exercice', 'Exercise', 'Übung', 'Ejercicio'),
       CONTROLE: L4('Contrôleur d’exercice', 'Exercise controller', 'Übungslotse', 'Controlador de ejercicio')
     },
     // familles de mission sans thème propre → thème (TRAINING : ouvert à toute catégorie de type « dispo »)
@@ -148,7 +148,7 @@
       id: 'exercice_vol',
       groupe: 'exercice',
       type: 'dispo',
-      label: L4('Vol en exercice {SOG}', '{SOG} exercise flight', 'Flug in {SOG}-Übung', 'Vuelo en ejercicio {SOG}'),
+      label: L4('Vol en exercice', 'Exercise flight', 'Flug in Übung', 'Vuelo en ejercicio'),
       couleur: '#FF0000',
       ouverts: ['EXERCICE'],
       odv: ['S']
@@ -156,7 +156,7 @@
       id: 'exercice_ctrl',
       groupe: 'exercice',
       type: 'atc',
-      label: L4('Contrôle {SOG}', '{SOG} control', '{SOG}-Lotsendienst', 'Control {SOG}'),
+      label: L4('Contrôle de la compagnie', 'Company control', 'Lotsendienst der Gesellschaft', 'Control de la compañía'),
       couleur: '#C4BD97',
       ouverts: ['CONTROLE'],
       odv: ['AM']
@@ -164,8 +164,9 @@
       id: 'vol_hors',
       groupe: 'occupe',
       type: 'occupe',
-      label: L4('Vol hors {SOG} (IVAO / VATSIM)', 'Flight outside {SOG} (IVAO / VATSIM)', 'Flug außerhalb {SOG} (IVAO / VATSIM)',
-        'Vuelo fuera de {SOG} (IVAO / VATSIM)'),
+      label: L4('Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the company (IVAO / VATSIM)',
+        'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
+        'Vuelo fuera de la compañía (IVAO / VATSIM)'),
       couleur: '#FFD966',
       ouverts: 'none',
       odv: ['G']
@@ -191,8 +192,8 @@
       id: 'ctrl_hors',
       groupe: 'occupe',
       type: 'atc',
-      label: L4('Contrôle hors {SOG} (IVAO / VATSIM)', 'Control outside {SOG} (IVAO / VATSIM)',
-        'Lotsendienst außerhalb {SOG} (IVAO / VATSIM)', 'Control fuera de {SOG} (IVAO / VATSIM)'),
+      label: L4('Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the company (IVAO / VATSIM)',
+        'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)', 'Control fuera de la compañía (IVAO / VATSIM)'),
       couleur: '#7030A0',
       ouverts: 'none',
       odv: ['AT']

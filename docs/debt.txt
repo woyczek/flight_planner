@@ -81,3 +81,4 @@
 
 tutorial | docs/tutorial/installation.en.md | changed | Windows installer (.msi) of the installed suite: the one window, Python by winget or python.org, the three Start menu entries, removing; to write when an installer is delivered (BUILD_FARM § 13) |
 tutorial | docs/tutorial/installation.mac-linux.en.md | changed | macOS installer (.pkg) of the installed suite: allowing an unsigned package, Python from python.org or Homebrew, the three applications, removing; to write when an installer is delivered (BUILD_FARM § 14) |
+documentation | shared/dispos.js | changed | Default availability categories without the company acronym (« Exercice », « Vol en exercice », « Contrôle de la compagnie », « Vol hors compagnie », « Contrôle hors compagnie »): MANUEL_UTILISATEUR, MANUEL_PLANIFICATEUR and MANUEL_ADMINISTRATEUR (fr, en, de, es) still say « Exercice SOG », « Contrôle SOG », « Vol hors SOG »
