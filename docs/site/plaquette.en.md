@@ -39,6 +39,7 @@ tools as you need them. You change level whenever you want, in Settings.
 - On your own, everything stays on your device and on your computer. There is no server for the suite and no account for the suite.
 - In a virtual airline, what you share with it — your mission reports, your mission logs, your fuel settings, your personal fleet and your problem reports — is synchronised with that airline’s repository, kept by the airline, and nowhere else. Your current flight goes there only if you ask for it.
 - A problem report made without an airline opens a pre-filled page of the project on GitHub: nothing is sent until you send it yourself.
+- For the weather, the charts and the flight networks, the application reads public sites.
 - Aeronautical data comes from official sources (countries’ aeronautical information publications,
   for example the SIA in France) and from open sources (OpenStreetMap, openAIP, Open-Meteo). The application
   downloads it by itself, for your country first, and always says where what it shows comes from.
