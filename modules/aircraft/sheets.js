@@ -1233,7 +1233,7 @@ export function createSheetsView(host) {
           rows = all.filter(x => !freshRows.includes(x)),
           keys = [...new Set(rows.map(x => x.h))].sort((a, b) => a === null ? -1 : b === null ? 1 : a - b),
           edit = rpmEditable(),
-          head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">ft</th><th class="f-num">${esc(FLOW[vu])} min</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">${esc(FLOW[vu])} max</th><th class="f-num">TAS kt</th><th></th></tr>` :
+          head = edit ? `<tr><th class="f-num">RPM</th><th class="f-num">${esc(tt(TX.rpmAltHead))}</th><th class="f-num">${esc(FLOW[vu])} min</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">${esc(FLOW[vu])} max</th><th class="f-num">TAS kt</th><th></th></tr>` :
           `<tr><th class="f-num">RPM</th><th class="f-num">${esc(FLOW[vu])}</th><th class="f-num">TAS kt</th></tr>`, // lue : sans « ft », le groupe la dit
           line = ({
             r,

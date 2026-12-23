@@ -1926,6 +1926,12 @@ _RPM_ROWS = (f"[...document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-
       'altitude: a row without group, the altitude to type). Before: one « + Ligne » at the bottom, a row without altitude, retyped « ft » each time')
 def k2710(c):
     _open_xrpm(c)
+    # the head of the computer table: « Altitude ft », like « TAS kt » (the ergonomist, 23 Dec 2026: « ft » alone said nothing)
+    c.eq(c.js(f"[...document.querySelectorAll('{M} {SHEETS} details[data-rpmgroup=\"4000\"] thead th')].map(h => h.textContent.trim())"),
+         ['RPM', 'Altitude ft', 'kg/h min', 'kg/h', 'kg/h max', 'TAS kt', ''], 'the head of the table', what='head at 1280')
+    c.js(f"document.querySelector('{M} {SHEETS} details[data-rpmgroup]').scrollIntoView({{block: 'start'}}); scrollBy(0, -80)")
+    c.settle(quiet=300)
+    c.shot('K2710_head_1280_fr.png')
     c.until(f"!!document.querySelector('{M} {SHEETS} details[data-rpmgroup=\"8000\"] [data-do=rpmadd]')", timeout=3000,
             what='a « + Ligne » under the 8000 ft group')
     c.eq(c.text(f'{M} {SHEETS} details[data-rpmgroup="8000"] [data-do=rpmadd]').strip(), '+ Ligne', 'the word that exists', what='the button of the group')

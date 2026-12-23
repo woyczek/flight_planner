@@ -119,6 +119,8 @@ export const TX = {
   rpmAddAlt: ['+ Altitude', '+ Altitude', '+ Höhe', '+ Altitud'],
   // la boîte d'une ligne de la table au téléphone (l'ergonome, 23 déc. 2026) : ses champs étiquetés, le débit dans l'unité de la fiche
   rpmAlt: ['Altitude (ft)', 'Altitude (ft)', 'Höhe (ft)', 'Altitud (ft)'],
+  // l'en-tête de la colonne d'altitude de la table de l'ordinateur, comme « TAS kt » (« ft » seul ne disait rien)
+  rpmAltHead: ['Altitude ft', 'Altitude ft', 'Höhe ft', 'Altitud ft'],
   rpmFlow: ['Débit ({u})', 'Fuel flow ({u})', 'Verbrauch ({u})', 'Consumo ({u})'],
   rpmFlowMin: ['Débit min (facultatif)', 'Min fuel flow (optional)', 'Min. Verbrauch (optional)', 'Consumo mín. (opcional)'],
   rpmFlowMax: ['Débit max (facultatif)', 'Max fuel flow (optional)', 'Max. Verbrauch (optional)', 'Consumo máx. (opcional)'],
