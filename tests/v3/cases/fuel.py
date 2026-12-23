@@ -23501,3 +23501,26 @@ def k2756(c):
     k8_type(c, 'fl', '240')
     c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=10000, what='under the ceiling, the quote is figured again')
     c.check_errors()
+
+
+@case('K2757', 'Fuel, the level decision: « Prendre FL… » is absent when the plan is already at that level (as « Plus rapide » is when it is the same level as « Le moins '
+      'de carburant »); taken, its button goes, the other one stays', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026), point d: a gesture without effect — « Prendre FL… » offered the level the plan already had; '
+           'an invented sheet, LFXC → LFXD')
+def k2757(c):
+    k8_open(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] button[data-do=level]')", timeout=15000, what='the level decision drawn')
+    take = "() => [...document.querySelectorAll('[data-module=fuel] [data-dec] button[data-do=level]')].map(b => +b.dataset.ft)"
+    before = c.js(take)
+    h = before[0]
+    c.ok(h != 6000, before, 'the plan at FL060 is not the proposed level')
+    c.tap(f'{FUEL} [data-dec] button[data-do=level][data-ft="{h}"]')
+    cf_doc(c, lambda d: d['level']['ft'] == h, f'the level {h} taken')
+    c.until(f"() => !document.querySelector('[data-module=fuel] [data-dec] button[data-do=level][data-ft=\"{h}\"]')", timeout=10000,
+            what='« Prendre » of the level the plan has is absent (red before: still offered)')
+    after = c.js(take)
+    c.eq(after, [x for x in before if x != h], 'the other proposal keeps its button', what='buttons left')
+    c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2757_{c.design}_{c.width}_{c.lang}_prendre.png')
+    c.check_errors()

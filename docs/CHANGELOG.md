@@ -820,6 +820,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - **NAV Portugal's eAIP host `ais.nav.pt` is now declared by its source profile (fetch, with the deposit of the package as a fallback), so the closed list of the hosts says every site the code asks** (AeroDB, 23 Dec 2026).
 - Fuel, a refused route: a cause of route (no base included) is said as its cause, a launcher fault by faultWords, any other code as « cause non reconnue », never the code nor « erreur du lanceur » (K2690-K2692).
 - Fuel, a refused route computation: the launcher's fault code is kept to the screen, so `missing`, `denied` and `network` say their own faultWords sentence; case K2017 awaits that sentence, never the launcher's text.
+- **Fuel: « Prendre FL… » of the level decision is absent when the plan is already at that level**, as « Plus rapide » is when it is the level of « Le moins de carburant » (K2757).
 - **Fuel: a level above the aircraft's ceiling is said and never figured** — the result bar says « Pas de devis : au-dessus du plafond du … (FL…) », the level decision stays drawn without its curves beyond the ceiling (the red line, `ceilOf`), so a level under it can be picked (K2756).
 - **Fuel: the title « Réglages du devis · … » follows the chosen unit** (lb/h beside a banner in lb/h; it said kg/h), written by the same function as the banner and redrawn with it (K2599).
 - **Fuel: the marks of the proposed routes (`figCmp`, `figMarks`) move out of `module.js` into `fig_marks.js`** (ceiling I65, no change of behaviour).

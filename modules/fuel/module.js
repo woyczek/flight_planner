@@ -8483,7 +8483,7 @@ function refresh(now = false) {
   setLine('src', said('fact', C.source && tt(TX.source, {
     s: `${TX.kinds[C.source.kind] ? tt(TX.kinds[C.source.kind]) : C.source.kind || '—'}${C.source.approx ? ` (${tt(TX.approx)})` : ''}${usedText(C.source.used)}`
   })));
-  // décision du niveau
+  // décision du niveau ; « Prendre FL… » absent quand le plan est à ce niveau, comme « Plus rapide » au niveau du moins de carburant (l'ergonome, 23/12)
   const dec = $('[data-dec]');
   // l'ergonome, 22 déc. 2026 : la phrase du devis est dite UNE fois, dans la barre du résultat ; ici rien (ni phrase, ni bouton) tant que le devis manque
   if (!sheet || !q && !C.overCeil) dec.innerHTML = ''; // au-dessus du plafond : la décision reste, pour choisir un niveau dessous
@@ -8494,7 +8494,7 @@ function refresh(now = false) {
       ${D.plan ? `<span title="${esc(tt(TX.planPtHint))}"><span class="fu-dia"></span>${esc(tt(TX.planPt, { fl: flTxt(D.plan.h), f: fuelTxt(D.plan.fuel, unit), t: hmm(D.plan.minutes) }))}</span>` : ''}
     </div>
     ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}
-    <div class="f-row">${D.best ? `<button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
+    <div class="f-row">${[...new Set([D.best?.h, D.fast?.h])].filter(h => h && h !== +S.flight.level?.ft).map(h => `<button type="button" data-do="level" data-ft="${h}">${esc(tt(TX.use, { fl: flTxt(h) }))}</button>`).join('')}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
   const LD = S.loadView = LOAD.draw(
