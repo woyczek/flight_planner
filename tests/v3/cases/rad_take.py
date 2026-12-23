@@ -358,9 +358,10 @@ def _jobs(data, mod, extra=None, **kw):
 
 
 def _book(data, *cycles):
-    """The index of the books held (the file that the manual import writes): `route/index.json`."""
-    (Path(data) / 'route').mkdir(parents=True, exist_ok=True)
-    (Path(data) / 'route' / 'index.json').write_text(json.dumps({'rad': list(cycles), 'fra': [], 'at': '2026-12-01T00:00:00Z'}), encoding='utf-8')
+    """The books held: ONE file per cycle, `data/local/rad/rad_<cycle>.json.gz` (read by its NAME, never opened: the stand-in holds a few bytes). No index."""
+    (Path(data) / 'local' / 'rad').mkdir(parents=True, exist_ok=True)
+    for cycle in cycles:
+        (Path(data) / 'local' / 'rad' / f'rad_{cycle}.json.gz').write_bytes(b'stand-in book')
 
 
 def _play(jobs, args, auto=False, verb='rad-take'):
@@ -383,7 +384,7 @@ def _closed(res, mod):
             and (res.get('status') is None or (res.get('reason') == 'http' and type(res['status']) is int and 100 <= res['status'] <= 599)))
 
 
-@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the index (a held, verified book in force: ZERO request); '
+@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the books by the NAMES of the files of data/local/rad (rad_<cycle>.json.gz, a cycle start: ZERO request; no index is read; a liar name, another kind or another suffix, a folder, a link, a book of another cycle: ignored; the scan is bounded); '
       'a table of facts gives the expected code and the stand-in opener records zero request for held, VFR, FL190, out of the area and out of the cycles; the arguments are closed (types and bounds)',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and D2 of the ergonomist: « jugé par le lanceur avant tout réseau » ; « le calendrier d\'abord : un classeur tenu, vérifié et en vigueur = zéro requête » ; le lanceur ne rend que des codes')
@@ -420,6 +421,85 @@ def k2624(c):
                 closed.append((what, _closed(res, mod)))
     c.eq(seen, want, 'the code of each row of the table of facts, and the number of requests it made (zero before the archive is needed)', what='facts')
     c.eq([w for w, ok in closed if not ok], [], 'every answer holds closed codes only', what='closed')
+    cur = cy['cur']
+    arabic = '\u0662\u0660\u0662\u0666-\u0661\u0661-\u0662\u0666'
+
+    def trap(td):      # an index that says « held » and nothing else: no index is read
+        for rel in ('route/index.json', 'local/rad/index.json'):
+            f = Path(td) / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({'rad': [cur], 'fra': [cur], 'at': '2026-12-01T00:00:00Z'}), encoding='utf-8')
+
+    def put(*names, folder=False, legacy=False):
+        def build(td):
+            base = Path(td) / 'local' / 'rad'
+            base.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                (base / n).mkdir() if folder else (base / n).write_bytes(b'')
+            if legacy:
+                (Path(td) / 'route').mkdir(parents=True, exist_ok=True)
+                (Path(td) / 'route' / 'rad.json.gz').write_bytes(b'')
+        return build
+    names = [      # (what, how the files are laid, expected state, requests)
+        ('name only, an empty file', put(f'rad_{cur}.json.gz'), 'held', 0),
+        ('a trapped index only', trap, 'read', 1),
+        ('the book of the FRA only', put(f'fra_{cur}.json.gz'), 'read', 1),
+        ('another suffix', put(f'rad_{cur}.json', f'rad_{cur}.json.gz.bak', f'rad_{cur}.gz'), 'read', 1),
+        ('another case', put(f'RAD_{cur}.json.gz', f'Rad_{cur}.JSON.GZ'), 'read', 1),
+        ('a folder of that name', put(f'rad_{cur}.json.gz', folder=True), 'read', 1),
+        ('digits of another script', put(f'rad_{arabic}.json.gz'), 'read', 1),
+        ('not a cycle start', put('rad_2026-12-02.json.gz', 'rad_1999-01-01.json.gz', 'rad_x.json.gz'), 'read', 1),
+        ('the old data/route/rad.json.gz is not read', put(legacy=True), 'read', 1),
+    ]
+    got, wantn = {}, {}
+    with StandIn(AF) as net:
+        for what, build, state, requests in names:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                build(td)
+                net.script = {u: [('ok', ZIP, 'application/zip')] for u in AF.RAD_URLS}
+                res = _play(_jobs(td, mod), _flight(), auto=True)
+                got[what] = (res.get('state'), net.count())
+                wantn[what] = (state, requests)
+        class Entry:
+            def __init__(self, name, link=False):
+                self.name, self.path, self.link = name, name, link
+
+            def is_file(self, follow_symlinks=True):
+                return not self.link
+
+            def is_symlink(self):
+                return self.link
+
+        class Scan:      # a folder of a thousand entries, the book LAST: the scan stops at its bound; a link of the right name is not a book
+            def __init__(self, entries):
+                self.entries, self.read = entries, 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def __iter__(self):      # `read`: the most entries ONE scan took (the judging is made more than once)
+                n = 0
+                for e in self.entries:
+                    n += 1
+                    self.read = max(self.read, n)
+                    yield e
+        for what, entries in (('a link', [Entry(f'rad_{cur}.json.gz', link=True)]), ('past the bound', [Entry(f'x{i}') for i in range(1000)] + [Entry(f'rad_{cur}.json.gz')])):
+            scan = Scan(entries)
+            real = mod.os.scandir
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                jobs = _jobs(td, mod)
+                net.script = {u: [('ok', ZIP, 'application/zip')] for u in AF.RAD_URLS}
+                mod.os.scandir = lambda path: scan      # only for the judging of this one request (the folder is cleaned with the real one)
+                try:
+                    res = _play(jobs, _flight(), auto=True)
+                finally:
+                    mod.os.scandir = real
+            got[what] = (res.get('state'), net.count(), scan.read <= mod.MAX_BOOK_FILES + 1)
+            wantn[what] = ('read', 1, True)
+    c.eq(got, wantn, 'a book is held by the NAME of its file alone; an index, a trap, another kind or suffix or case, a folder, a link, digits of another script, a name that is not a cycle start, the old file of data/route and a book past the bound of the scan are not', what='names')
     bad = [{**_flight(), k: v} for k, v in (('dep', 'lfpg'), ('arr', 'LFPGX'), ('dep', ''), ('arr', 7), ('fl', 601), ('fl', -1), ('fl', True), ('fl', 200.0), ('fl', '200'), ('rules', 'X'), ('rules', 'i'), ('date', '2026-13-01'), ('date', '26-12-01'), ('date', 5), ('date', '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0660\u0661'), ('date', '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff10\uff11'))]
     bad += [{**_flight(), 'extra': 1}, {k: v for k, v in _flight().items() if k != 'rules'}, {}, [], None]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -494,7 +574,7 @@ def k2625(c):
     c.eq(calls, ['current', 'next'], 'the reader is called once per archive taken, with the slot of that archive (and never for a refusal, a failure of the network or a page that is not an archive)', what='reader calls')
 
 
-@case('K2626', 'RAD, route/rad-state is a READ (PARALLEL and READ_ONLY, the client of the launcher says so too; route/rad-take is neither): no request, no child, NOTHING written (the tree is the same before and after); it says the cycle in force, the books held (verified cycles only), '
+@case('K2626', 'RAD, route/rad-state is a READ (PARALLEL and READ_ONLY, the client of the launcher says so too; route/rad-take is neither): no request, no child, NOTHING written (the tree is the same before and after); it says the date of the latest book `rad_<cycle>.json.gz` as `cycle` (a date, never a path or a file name), the cycle in force as `current`, the books held (names that are cycle starts only), '
       'the archives present, what the memory of the take says per slot, and `running` while route/rad-take holds the place',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (1): « rad-state : lecture (PARALLEL), sans réseau ni enfant » ; une lecture n\'écrit RIEN, pas même un cache (K1461, K1462)')
@@ -521,7 +601,7 @@ def k2626(c):
             net.script = {AF.RAD_URLS[0]: [('http', 403)]}
             _play(jobs, _flight(), auto=True)
             net.count()
-            _book(td, cy['cur'], '1999-01-01', 'not a date')      # only a cycle start counts as a verified book
+            _book(td, cy['cur'], cy['next'], '1999-01-01', 'not a date')      # only a name that is a cycle start counts as a book
             before = tree(td)
             second = _play(jobs, {}, verb='rad-state')
             seen['after a 403'] = (second, net.count(), tree(td) == before)
@@ -538,10 +618,10 @@ def k2626(c):
             gate.set()
             jobs.cur.thread.join(15)
             seen['after'] = _play(jobs, {}, verb='rad-state')['state']
-    base = {'ok': True, 'cycle': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    base = {'ok': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
     want = {
         'empty': (base, 0),
-        'after a 403': ({**base, 'held': [cy['cur']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
+        'after a 403': ({**base, 'cycle': cy['next'], 'held': [cy['cur'], cy['next']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
         'bad args': 400, 'running': 'running', 'after': 'unchanged',
     }
     c.eq(seen, want, 'rad-state: nothing known at first, then the 403 of the memory and the verified book, no request, the tree untouched; `running` during the take, then the archive is held (the memory says it answered)', what='state')

@@ -1,14 +1,14 @@
 """Le RAD d'EUROCONTROL pris SANS geste, au besoin d'un vol (décision d'hôte A-bis, 23 déc. 2026) — chargé par regen_jobs.load_verbs().
 
   · `route/rad-take` { dep, arr, fl, rules, date } (arguments FERMÉS) : le lanceur juge les faits du vol AVANT tout réseau, DANS CET ORDRE : rules != 'V' (pas un vol à vue) ; fl >= 195 ; le départ ou l'arrivée dans les États du RAD (les préfixes de
-    `route_engine.rad_flight.ZONE_PREFIXES`, lus là, jamais recopiés) ; la date dans le cycle en vigueur ou le suivant ; puis l'index : un classeur tenu, vérifié (sa date « Valid From » est le début de son cycle) et en vigueur = ZÉRO requête.
+    `route_engine.rad_flight.ZONE_PREFIXES`, lus là, jamais recopiés) ; la date dans le cycle en vigueur ou le suivant ; puis les classeurs : un fichier `data/local/rad/rad_<cycle>.json.gz` du cycle de la date (lu au NOM, un début de cycle) = ZÉRO requête.
     Sinon UNE archive (tools/aero_fetch.py rad_archive : mémoire du cycle, jamais plus d'une requête par adresse et par cycle), puis sa lecture par le lecteur INJECTÉ (`reader`, plus bas ; faute de lecteur : le code `reader`).
     Le transfert tient sous `job.shield()` : une cession (un geste du pilote) ne jette pas les octets en vol, elle attend la fin de l'écriture.
     Le résultat ne porte que des CODES FERMÉS (aucune phrase : les mots sont ceux de l'écran) : { ok: True, state, reason, status, slot?, cycle? } avec
     state ∈ held | read | unchanged | queued | running | refused | failed | not-needed | out-of-range ;
     reason ∈ http (et alors `status`, un entier de 100 à 599) | network | too-large | too-slow | format | archive | no-book | cycle | shape | write | child | reader (ou None).
     Un texte d'exception ou un chemin n'arrive jamais à la page : le détail va au journal du travail (nettoyé).
-  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait du cycle en vigueur : { ok, cycle, held: [cycles des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
+  · `route/rad-state` { } (LECTURE, PARALLEL : ni réseau, ni enfant, rien d'écrit) : ce que le poste sait : { ok, cycle (la date AAAA-MM-JJ du plus récent classeur `rad_*.json.gz`, jamais un chemin ni un nom de fichier ; None sans classeur), current (le cycle en vigueur), held: [dates des classeurs tenus], archive: { current, next }, slots: { current | next: { state, reason, status } }, state }.
     `state` : running quand `route/rad-take` tient la place, sinon le code de l'emplacement du cycle en vigueur d'après la mémoire de la prise (None : rien demandé ce cycle).
 
 Le lecteur (tools/aero_rad_zip*.py, à AeroDB) n'est PAS importé ici : `reader` est un point d'injection (None tant que rien n'y est branché) ; l'appelant le remplace par une fonction `reader(data, slot) -> { ok: bool, reason?: code, read?: True }`.
@@ -27,8 +27,9 @@ import regen_jobs  # noqa: E402  (le bouclier du travail, la garde de la file)
 STATES = ('held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range')
 REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child', 'reader')
 FL_MIN = 195      # le seuil du lanceur : en dessous, le RAD ne s'applique pas à ce vol
-INDEXES = ('local/rad/index.json', 'route/index.json')      # les index des classeurs tenus : { rad: [cycles], … } ; le second est celui que l'import à la main écrit (tools/regen/route.py write_index)
-INDEX_BYTES = 64 * 1024
+BOOKS = ('local', 'rad')      # le dossier des classeurs du poste (data/local/rad/) : UN fichier par cycle, `rad_<AAAA-MM-JJ du cycle>.json.gz`, lu au NOM (rien n'est ouvert, aucun index n'est lu) ; même règle que le lot route (route.py `_cycle_files`)
+BOOK_FILE = re.compile(r'rad_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')
+MAX_BOOK_FILES = 256      # le dossier est celui d'un poste : jamais parcouru au-delà de ce nombre d'entrées
 ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
 reader = None      # le point d'injection du lecteur : reader(data, slot) -> { ok: bool, reason?: un code de REASONS }
@@ -70,20 +71,25 @@ def zone_prefixes():
 
 
 def held_cycles(data):
-    """Les cycles dont un classeur est TENU et VÉRIFIÉ : ceux des index (INDEXES, lus par safe_json, bornés) dont la date est bien le début d'un cycle AIRAC (la date « Valid From » de la couverture est le début de son cycle)."""
+    """Les cycles dont un classeur est TENU, lus aux NOMS des fichiers de data/local/rad/ (balayage borné à MAX_BOOK_FILES entrées) : un fichier ordinaire (ni lien ni dossier) nommé `rad_<AAAA-MM-JJ>.json.gz` dont la date est bien le début d'un cycle AIRAC ;
+    un nom qui ment (une date qui n'est pas un début de cycle, des chiffres d'une autre écriture), un autre sorte (`fra_…`), un autre suffixe : ignorés. Aucun index n'est lu, aucun fichier ouvert (l'ancien data/route/rad.json.gz non plus : il faudrait l'ouvrir pour savoir ce qu'il couvre, c'est la lecture du lot route)."""
     import aero_cycles
-    import safe_json
     out = set()
-    for rel in INDEXES:
-        held, why = safe_json.read(os.path.join(data, *rel.split('/')), INDEX_BYTES)
-        for c in (held.get('rad') if not why and isinstance(held, dict) and isinstance(held.get('rad'), list) else [])[:64]:
-            if _day(c) is not None and aero_cycles.airac_start(c) == c:
-                out.add(c)
+    try:
+        with os.scandir(os.path.join(data, *BOOKS)) as it:
+            for n, e in enumerate(it):
+                if n >= MAX_BOOK_FILES:
+                    break
+                m = BOOK_FILE.fullmatch(e.name)
+                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink():
+                    out.add(m.group(1))
+    except OSError:
+        pass
     return out
 
 
 def judge(a, data, today=None):
-    """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que l'index, n'écrit rien."""
+    """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que les noms du dossier des classeurs, n'écrit rien."""
     import aero_cycles
     if a['rules'] == 'V' or a['fl'] < FL_MIN:
         return answer('not-needed')
@@ -132,17 +138,18 @@ def take(job, a, ctx):
 
 
 def state(job, a, ctx):
-    """route/rad-state : ce que le poste sait, par la mémoire de la prise et les index ; aucune requête, aucun enfant, rien d'écrit."""
+    """route/rad-state : ce que le poste sait, par la mémoire de la prise et les noms des classeurs ; aucune requête, aucun enfant, rien d'écrit."""
     import aero_cycles
     import aero_fetch
     data = ctx['data']
-    cycle = aero_cycles.airac_start()
+    current = aero_cycles.airac_start()
+    held = sorted(held_cycles(data))
     slots = aero_fetch.rad_remembered(data)
     running = ctx.get('running')
     busy = running() if callable(running) else None
     here = {s: os.path.isfile(os.path.join(data, *rel.split('/'))) for s, rel in zip(aero_fetch.RAD_SLOTS, aero_fetch.RAD_RELS)}
     now = slots.get('current')
-    return {'ok': True, 'cycle': cycle, 'held': sorted(held_cycles(data)), 'archive': here, 'slots': slots,
+    return {'ok': True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'archive': here, 'slots': slots,
             'state': 'running' if isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) == ('route', 'rad-take') else (now or {}).get('state')}
 
 
