@@ -95,16 +95,16 @@ function metaText() {
   }));
   return parts.join(' · ');
 }
-/** SOG-0525 : la cause de la dernière lecture ratée que le lanceur a gardée : « Dernière lecture ratée il y a 7 min : Aucun run publié… (lecture impossible : HTTP 503) » ; rien si elle a réussi ou si le lanceur n'en dit rien. */
+/** SOG-0525 : la cause de la dernière lecture ratée que le lanceur a gardée : « Dernière lecture ratée il y a 7 min : La construction a échoué… (code 503) Adresse essayée : nomads.ncep.noaa.gov » (ALPHA 7 : le motif fermé, le code et l'hôte de la table fermée, jamais le texte de l'outil) ; rien si elle a réussi ou si le lanceur n'en dit rien. */
 function lastHtml() {
   const l = S.world.status?.last;
-  if (!l || l.ok || (!l.reason && !l.message)) return '';
+  if (!l || l.ok || !l.reason) return '';
   const a = M.ago(l.at, S.now ?? Date.now()),
     when = a ? tt(a.unit === 'h' ? TX.world.agoH : TX.world.agoMin, {
       n: a.n
     }) : '',
     why = tt(M.own(TX.world.why, l.reason) || TX.world.why.failed);
-  return `<p class="f-warn" data-world-last>${esc(tt(TX.world.last, { when, why }))}${l.message ? ` <span class="f-muted">(${esc(l.message)})</span>` : ''}</p>`;
+  return `<p class="f-warn" data-world-last>${esc(tt(TX.world.last, { when, why }))}${l.http ? ` ${esc(tt(TX.world.lastCode, { s: l.http }))}` : ''}${l.host ? ` <span class="f-muted">${esc(tt(TX.world.lastAddr, { a: l.host }))}</span>` : ''}</p>`;
 }
 /** SOG-0525 (3) : ce que le lanceur fait lui-même : tenir le synoptique à jour ; l'heure de sa prochaine tentative (publication en retard) ou de son prochain regard (à jour) ; rien si le lanceur ne le dit pas. */
 /** SOG-0666 : pendant l'attente de dix minutes entre deux lectures, PAS de bouton (il serait refusé) et UNE ligne : « Lecture lancée à 14:02. Nouvelle demande possible à 14:12. » ; l'écran se redessine à l'heure dite. */

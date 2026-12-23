@@ -1037,6 +1037,11 @@ class Jobs:
                    'ok': res.get('ok') if isinstance(res, dict) and isinstance(res.get('ok'), bool) else None,
                    'reason': self._trim(res.get('reason')) if isinstance(res, dict) and isinstance(res.get('reason'), str) else None,
                    'message': self._trim(res.get('message')) if isinstance(res, dict) and isinstance(res.get('message'), str) else None}
+            if isinstance(res, dict):      # ALPHA 7 : le code HTTP (un nombre) et l'hôte (une constante de la suite, jamais un mot reçu) d'un échec de lecture, que l'écran dit à la place de la phrase de l'outil
+                if isinstance(res.get('http'), int) and not isinstance(res.get('http'), bool) and 100 <= res['http'] <= 599:
+                    rec['http'] = res['http']
+                if isinstance(res.get('host'), str) and re.fullmatch(r'[a-z0-9.-]{1,80}', res['host']):
+                    rec['host'] = res['host']
             if key in self.LAST_VERBS:
                 rec.update({'args': self._trim(job.data.get('args')), 'result': self._trim(res)})
             doc[f'{key[0]}/{key[1]}'] = rec

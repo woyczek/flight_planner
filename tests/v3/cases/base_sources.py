@@ -10885,3 +10885,48 @@ def k2841(c):
             'on': [('need', 'per-cycle')], 'on text': {lang: [(True, False)] for lang in saying},
             'on, not in AUTO_OK': [('gesture', None)], 'truthy but not True': [('gesture', None)]}
     c.eq(seen, want, 'the row of the RAD follows the constant and the table: gesture while the take is off (as shipped), `need` with its bound when it is on and in AUTO_OK, gesture again without AUTO_OK or with a value that is not True; the generated text of the four languages follows', what='RAD row deduced')
+
+
+
+@case('K2497', 'ALPHA 7 (the ergonomist, 23 Dec 2026, « info retirée : la remettre ailleurs »): the last failed read of the world forecast says a CLOSED reason, the HTTP status (a number) and the NOAA host (a constant of the suite) — never the output or the exception of the reader; the text goes to the console of the launcher; the screen has the words in four languages and draws the host only when it is in its closed table',
+      'K', static=True, tags=('launcher',),
+      rule='V3 relay, 23 Dec 2026 (the ergonomist): « le statut reste, la phrase sort, l\'adresse reste si son hôte est dans la table fermée » ; k2497 is the world read (weather/world)')
+def k2497(c):
+    import shutil
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
+    W = importlib.import_module('regen.weather') if (ROOT / 'tools' / 'regen' / '__init__.py').exists() else importlib.import_module('weather')
+    src = (ROOT / 'tools' / 'regen' / 'weather.py').read_text(encoding='utf-8')
+    c.eq(re.findall(r"'message'", src), [], 'weather.py returns no `message` of the reader any more (the closed reason, the status and the host say it)', what='no message key')
+    said_text = 'lecture impossible : HTTP Error 503: Service Unavailable C:\\Users\\pilot\\secret\\run.grib'
+    seen_lines = []
+    job = types.SimpleNamespace(detail=lambda line: seen_lines.append(line))
+    r = W._failed(job, 'failed', said_text, 0.0, [1])
+    c.eq((r['ok'], r['reason'], r.get('http'), r.get('host'), 'message' in r), (False, 'failed', 503, 'nomads.ncep.noaa.gov', False), 'a failed read: the reason, the status 503, the NOAA host, and no message', what='failed')
+    c.eq(seen_lines, [said_text], 'the text of the reader goes to the console of the launcher, whole (the screen does not draw it)', what='console')
+    r2 = W._failed(types.SimpleNamespace(detail=lambda line: None), 'no-run', 'nothing written', 0.0, [])
+    c.eq((r2['reason'], r2.get('status'), r2.get('host'), r2.get('reached')), ('no-run', None, 'nomads.ncep.noaa.gov', False), 'no status without an HTTP code in the text; the read that reached no forecast time says it did not reach the NOAA', what='no status')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.makedirs(Path(td) / 'local')
+        (Path(td) / 'local' / 'last_results.json').write_text(json.dumps({'weather/world': {'ended': 1760000000, 'ok': False, 'reason': 'failed', 'http': 503, 'host': 'nomads.ncep.noaa.gov', 'message': 'C:\\Users\\pilot\\secret'}}), encoding='utf-8')
+        last = W._last(td)
+    c.eq((last['reason'], last.get('http'), last.get('host'), 'message' in last), ('failed', 503, 'nomads.ncep.noaa.gov', False), 'the last result kept by the launcher is served without any `message` (an old entry that has one is not served)', what='last')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (ROOT / 'modules' / 'data').as_uri()
+    script = ("Promise.all([import(process.argv[2]+'/model_world.js'),import(process.argv[2]+'/texts.js')]).then(([M,T])=>{const o={};"
+              "o.ok=M.worldLast({ended:1760000000,ok:false,reason:'failed',http:503,host:'nomads.ncep.noaa.gov',message:'C:/secret'});"
+              "o.alien=M.worldLast({ended:1760000000,ok:false,reason:'failed',http:503,host:'evil.example',message:'x'});"
+              "o.odd=M.worldLast({ended:1760000000,ok:false,reason:'failed',http:'503; drop',host:'nomads.ncep.noaa.gov'});o.big=M.worldLast({ended:1760000000,ok:false,reason:'failed',http:99999});"
+              "const W=T.TX.world;o.rows=[W.lastCode,W.lastAddr];process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'w.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the model runs in node', what='node')
+    got = json.loads(out.stdout)
+    c.eq((got['ok'].get('http'), got['ok'].get('host'), 'message' in got['ok']), (503, 'nomads.ncep.noaa.gov', False), 'the screen model keeps the status and the host of the closed table, and no message', what='model')
+    c.eq((got['alien'].get('host', ''), got['odd'].get('http'), got['big'].get('http')), ('', None, None), 'a host that is not in the closed table is dropped; a status that is not a number of three digits is dropped', what='model guards')
+    c.ok(all(isinstance(r, list) and len(r) == 4 and all(isinstance(x, str) and x for x in r) for r in got['rows']), str(got['rows']), 'the status and the address have a sentence in each of the four languages')
+    c.eq(re.findall(r'l\.message|\.message\b', (ROOT / 'modules' / 'data' / 'world.js').read_text(encoding='utf-8')), [], 'world.js draws no message', what='world.js')

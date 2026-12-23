@@ -9365,7 +9365,7 @@ def k404(c):
         c.eq((s.get('ok'), (v['result'] or {}).get('reason')), (True, 'no-run'), 'a read that finds no run', what='no-run')
         doc = journal('weather/world')
         w = doc.get('weather/world') or {}
-        c.ok(w.get('reason') == 'no-run' and w.get('ok') is False and isinstance(w.get('ended'), int) and 'HTTP 503' in str(w.get('message') or w.get('result')), str(w)[:300], 'its cause, its message and its hour are kept under weather/world')
+        c.ok(w.get('reason') == 'no-run' and w.get('ok') is False and isinstance(w.get('ended'), int) and w.get('http') == 503 and w.get('host') == 'nomads.ncep.noaa.gov' and 'message' not in (w.get('result') or {}), str(w)[:300], 'its cause, its HTTP code and its hour are kept under weather/world')
         s = jobs.start('weather', 'world', {'action': 'status'})
         v = wait(jobs)
         last = (v['result'] or {}).get('last') or {}

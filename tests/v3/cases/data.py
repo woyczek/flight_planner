@@ -5037,14 +5037,15 @@ def l175(c):
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     old = (now - datetime.timedelta(days=2)).isoformat().replace('+00:00', 'Z')
     status = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                     'last': {'ended': int(now.timestamp()) - 420, 'ok': False, 'reason': 'no-run', 'message': 'lecture impossible : HTTP 503'}})
+                                                     'last': {'ended': int(now.timestamp()) - 420, 'ok': False, 'reason': 'no-run', 'http': 503, 'host': 'nomads.ncep.noaa.gov', 'message': 'C:\\Users\\pilot\\secret\\run.grib'}})
     st = _launcher(c, [status], verbs=_VERBS + ['weather/world'])
     cfg, _ = _fixture()
     _open(c, cfg)
     _all_open(c)
     c.until("!!document.querySelector('[data-set=world] [data-world-last]')", timeout=12000, what='the cause of the last failed read is said')
     t = norm(c.text('[data-world-last]'))
-    c.ok(norm(WT('no-run')) in t and 'HTTP 503' in t and '7' in t, t, 'the last failed read: the reason in words, the message of the NOAA, and how long ago (7 min)')
+    c.ok(norm(WT('no-run')) in t and norm(WT('lastCode')).replace('{s}', '503') in t and norm(WT('lastAddr')).replace('{a}', 'nomads.ncep.noaa.gov') in t and 'secret' not in t and '7' in t,
+         t, 'the last failed read: the reason in words, the HTTP code (503) and the address tried (the host of the closed table), how long ago (7 min); never a text of the reader (ALPHA 7)')
     c.until("!!document.querySelector('[data-set=world][data-phase=\"\"]')", timeout=8000, what='the row is idle')
     c.js("document.querySelector('[data-set=world]').open = true")
     c.js("document.querySelector('[data-verb=world-build]').scrollIntoView({block:'center'})")
@@ -5066,7 +5067,7 @@ def l176(c):
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     old = (now - datetime.timedelta(days=2)).isoformat().replace('+00:00', 'Z')
     status = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                        'last': {'ended': int(now.timestamp()) - 420, 'ok': False, 'reason': 'no-run', 'message': 'lecture impossible : HTTP 503'}})
+                                                        'last': {'ended': int(now.timestamp()) - 420, 'ok': False, 'reason': 'no-run', 'http': 503, 'host': 'nomads.ncep.noaa.gov'}})
     st = _launcher(c, [status], verbs=_VERBS + ['weather/world'])
     cfg, _ = _fixture()
     _open(c, cfg)
@@ -5126,7 +5127,7 @@ def l178(c):
     cur = now.isoformat().replace('+00:00', 'Z')
     t0 = int(now.timestamp())
     late = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                   'last': {'ended': t0 - 1200, 'ok': False, 'reason': 'no-run', 'message': 'lecture impossible : HTTP 503'}})
+                                                   'last': {'ended': t0 - 1200, 'ok': False, 'reason': 'no-run', 'http': 503, 'host': 'nomads.ncep.noaa.gov'}})
     fresh = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': cur, 'built': cur, 'steps': 25, 'files': 51, 'bytes': 17100000})
     for name, status in (('en_retard', late), ('a_jour', fresh)):
         _launcher(c, [status], verbs=_VERBS + ['weather/world'])

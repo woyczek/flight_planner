@@ -2047,6 +2047,9 @@ export const TX = {
     last: ['Dernière lecture ratée {when} : {why}', 'Last read failed {when}: {why}', 'Letzter Lesevorgang {when} fehlgeschlagen: {why}',
       'Última lectura fallida {when}: {why}'
     ],
+    // ALPHA 7 : le code HTTP (un nombre) et l'adresse (l'hôte de la table fermée) restent à l'écran ; la phrase de l'outil va à la console du lanceur
+    lastCode: ['(code {s})', '(code {s})', '(Code {s})', '(código {s})'],
+    lastAddr: ['Adresse essayée : {a}', 'Address tried: {a}', 'Versuchte Adresse: {a}', 'Dirección probada: {a}'],
     agoMin: ['il y a {n} min', '{n} min ago', 'vor {n} Min.', 'hace {n} min'],
     agoH: ['il y a {n} h', '{n} h ago', 'vor {n} Std.', 'hace {n} h'],
     // 24 déc. 2026 (l'utilisateur : « au plus toutes les 6 h ») : la météo du monde est prise À LA DEMANDE, quand l'écran Météo s'ouvre ; {screen} = le nom du groupe Météo de cette page

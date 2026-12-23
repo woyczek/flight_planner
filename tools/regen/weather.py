@@ -38,6 +38,8 @@ MAX_FILES = 2 * 25 + 1             # un index, deux fichiers par échéance, 25 
 MAX_BYTES = 40 * 1024 * 1024       # la publication fait quelques Mo : au-delà, refusée
 FILE = re.compile(r'^(?:index|\d{4}-\d{2}-\d{2}T\d{2}(?:-alt)?)\.json\Z', re.A)
 MIN_GAP = {('weather', 'world'): 600}
+NOAA_HOST = 'nomads.ncep.noaa.gov'      # l'hôte de la lecture (tools/build_world_weather.py FILTER) : une constante de la suite, que l'écran peut dire (sa table fermée) ; jamais un mot de la sortie de l'outil
+HTTP_RE = re.compile(r'\bHTTP(?: Error)? (\d{3})\b')
 
 
 def check(a):
@@ -225,11 +227,20 @@ def _last(data):
         return None
     if not isinstance(r, dict):
         return None
-    ended, ok, reason, msg = r.get('ended'), r.get('ok'), r.get('reason'), r.get('message')
+    ended, ok, reason, http, host = r.get('ended'), r.get('ok'), r.get('reason'), r.get('http'), r.get('host')
     return {'ended': ended if isinstance(ended, int) and not isinstance(ended, bool) and 0 < ended < 4e9 else None,
             'ok': ok if isinstance(ok, bool) else None,
             'reason': reason[:30] if isinstance(reason, str) and re.fullmatch(r'[\w-]{1,30}', reason) else None,
-            'message': ' '.join(msg.split())[:300] if isinstance(msg, str) else None}
+            'http': http if isinstance(http, int) and not isinstance(http, bool) and 100 <= http <= 599 else None,
+            'host': NOAA_HOST if host == NOAA_HOST else None}      # ALPHA 7 : ni sortie d'outil ni texte d'exception, le motif fermé, le statut (un nombre) et l'hôte de la table fermée
+
+
+def _failed(job, reason, said, t0, seen):
+    """La fin d'une lecture ratée (ALPHA 7, l'ergonome, 23 déc. 2026) : le motif FERMÉ (`reason`), le code HTTP (`http`) quand la sortie de l'outil en dit un (un nombre), l'hôte de la NOAA (constante) ; la sortie de l'outil, qui peut porter un chemin du poste ou un texte d'exception, va TOUTE à la console du lanceur et n'est plus dans la réponse."""
+    if said:
+        job.detail(said)
+    m = HTTP_RE.search(said or '')
+    return {'ok': False, 'reason': reason, **({'http': int(m.group(1))} if m else {}), 'host': NOAA_HOST, 'seconds': round(time.time() - t0, 1), **({} if seen else {'reached': False})}
 
 
 def _run(job, args, ctx):
@@ -246,7 +257,7 @@ def _run(job, args, ctx):
     base = os.path.realpath(data)
     parent = os.path.dirname(dest)
     if not regen_jobs.inside(parent, base):
-        return {'ok': False, 'reason': 'failed', 'message': 'unsafe path', 'reached': False}
+        return {'ok': False, 'reason': 'failed', 'reached': False}
     os.makedirs(parent, exist_ok=True)
     _clean_stale(parent)
     work_root = os.path.join(data, *WORK)
@@ -279,11 +290,11 @@ def _run(job, args, ctx):
             job.log(line[:300])
         said = ' '.join(lines)
         if proc.returncode != 0:
-            return {'ok': False, 'reason': 'failed', 'message': said[:300], 'seconds': round(time.time() - t0, 1), **({} if seen else {'reached': False})}      # sorti en erreur sans avoir lu une échéance : la NOAA n'a pas été lue, le délai ne compte pas
+            return _failed(job, 'failed', said, t0, seen)      # sorti en erreur sans avoir lu une échéance : la NOAA n'a pas été lue, le délai ne compte pas
         if not os.path.isdir(out):
-            return {'ok': False, 'reason': 'no-run', 'message': said[:300], 'seconds': round(time.time() - t0, 1), **({} if seen else {'reached': False})}      # aucune publication écrite : l'ancienne reste ; le départ n'est rendu que si aucune échéance n'a été lue (sondes légères) : sinon la NOAA a été lue, l'attente tient
+            return _failed(job, 'no-run', said, t0, seen)      # aucune publication écrite : l'ancienne reste ; le départ n'est rendu que si aucune échéance n'a été lue (sondes légères) : sinon la NOAA a été lue, l'attente tient
         if not _valid(out):
-            return {'ok': False, 'reason': 'invalid', 'message': 'the folder written is not a valid world forecast: nothing replaced', 'seconds': round(time.time() - t0, 1), **({} if seen else {'reached': False})}
+            return {'ok': False, 'reason': 'invalid', 'seconds': round(time.time() - t0, 1), **({} if seen else {'reached': False})}
         old = dest + '.old'
         shutil.rmtree(old, ignore_errors=True)
         if os.path.isdir(dest):
@@ -294,7 +305,8 @@ def _run(job, args, ctx):
             shutil.rmtree(work_root, ignore_errors=True)      # publiée : ce qui était gardé n'a plus d'objet
         return {'ok': True, 'kept': any('publication reprise' in x for x in lines), **({'resumed': resumed[0][0], 'of': resumed[0][1]} if resumed else {}), **_summary(dest), 'gitignore': ignored, **({'migrated': True} if moved else {}), 'seconds': round(time.time() - t0, 1)}
     except OSError as e:
-        return {'ok': False, 'reason': 'failed', 'message': str(e)[:200], 'seconds': round(time.time() - t0, 1), 'reached': False}
+        job.detail(str(e)[:200])      # ALPHA 7 : le texte d'une exception va à la console du lanceur, jamais à la réponse
+        return {'ok': False, 'reason': 'failed', 'seconds': round(time.time() - t0, 1), 'reached': False}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -63,17 +63,26 @@ export function clockOf(at) {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
-/** SOG-0525 : la dernière lecture de la NOAA que le lanceur a gardée (data/local/last_results.json, par verbe) : { at (ms), ok, reason, message } ou null ; une entrée d'une autre forme : rien (entrée non fiable). */
+/** La table fermée des hôtes que l'écran dit pour la lecture du synoptique (tools/regen/weather.py NOAA_HOST). */
+export const WORLD_HOSTS = Object.freeze(['nomads.ncep.noaa.gov']);
+/** SOG-0525 : la dernière lecture de la NOAA que le lanceur a gardée (data/local/last_results.json, par verbe) : { at (ms), ok, reason, http?, host? } ou null ; une entrée d'une autre forme : rien (entrée non fiable). */
 export function worldLast(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const at = Number.isFinite(v.ended) && v.ended > 0 && v.ended < 4e9 ? v.ended * 1000 : null,
     reason = typeof v.reason === 'string' && /^[\w-]{1,30}$/.test(v.reason) ? v.reason : '',
-    message = typeof v.message === 'string' ? v.message.replace(/[\p{Cc}<>]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-  return at === null && !reason && !message ? null : {
+    // ALPHA 7 : jamais le texte de l'outil ou d'une exception ; le code HTTP (un nombre de trois chiffres) et l'hôte de la TABLE FERMÉE (un hôte reçu qui n'y est pas n'est pas dessiné)
+    http = Number.isInteger(v.http) && v.http >= 100 && v.http <= 599 ? v.http : null,
+    host = WORLD_HOSTS.includes(v.host) ? v.host : '';
+  return at === null && !reason ? null : {
     at,
     ok: v.ok === true,
     reason,
-    message
+    ...(http === null ? {} : {
+      http
+    }),
+    ...(host ? {
+      host
+    } : {})
   };
 }
 /** L'attente que le lanceur tient entre deux departs de la lecture (tools/regen/weather.py MIN_GAP : 600 s) : l'heure du dernier depart se deduit de ce qu'il reste a attendre. */
