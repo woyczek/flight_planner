@@ -58,10 +58,16 @@ const TX = {
   ],
   // des missions modifiées que le navigateur tient seul (defaLocalStore:pending) : la confirmation les NOMME, avec les brouillons, et donne la sortie (« Enregistrer d'abord ») ;
   // ce n'est pas un refus : le geste sert à tout effacer
-  unsaved: ['{n} mission(s) modifiée(s) et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
-    '{n} changed mission(s) and your drafts are saved only in this browser: they will be lost.',
-    '{n} geänderte Mission(en) und Ihre Entwürfe sind nur in diesem Browser gespeichert: Sie gehen verloren.',
-    '{n} misión(es) modificada(s) y sus borradores solo están guardados en este navegador: se perderán.'
+  // deux phrases sans marque d'accord : le pluriel espagnol de « misión » perd son accent (« misiones »), ce que « (es) » ne sait pas faire (K2331)
+  unsavedOne: ['1 mission modifiée et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
+    '1 changed mission and your drafts are saved only in this browser: they will be lost.',
+    '1 geänderte Mission und Ihre Entwürfe sind nur in diesem Browser gespeichert: Sie gehen verloren.',
+    '1 misión modificada y sus borradores solo están guardados en este navegador: se perderán.'
+  ],
+  unsaved: ['{n} missions modifiées et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
+    '{n} changed missions and your drafts are saved only in this browser: they will be lost.',
+    '{n} geänderte Missionen und Ihre Entwürfe sind nur in diesem Browser gespeichert: Sie gehen verloren.',
+    '{n} misiones modificadas y sus borradores solo están guardados en este navegador: se perderán.'
   ],
   unsavedSome: ['Des missions modifiées et vos brouillons ne sont enregistrés que dans ce navigateur : ils seront perdus.',
     'Changed missions and your drafts are saved only in this browser: they will be lost.',
@@ -148,7 +154,7 @@ export async function openReset(c) {
       // la sauvegarde existante est la « Sauvegarde totale » de Paramètres › Maintenance (page V2, ?m=backup) : « Enregistrer d'abord » y mène (même onglet), il ne réinitialise rien
       canSave = !!un;
 
-    body(`${un ? `<p class="f-msg" data-kind="warn" data-unsaved>${esc(un.n ? t(TX.unsaved, {
+    body(`${un ? `<p class="f-msg" data-kind="warn" data-unsaved>${esc(un.n ? t(un.n === 1 ? TX.unsavedOne : TX.unsaved, {
       n: un.n
     }) : t(TX.unsavedSome))}</p>` : ''}<p><b>${esc(t(TX.leaves))}</b></p><ul>
       <li>${esc(inv.tri ? t(TX.profile, {
