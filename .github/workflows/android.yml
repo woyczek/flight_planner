@@ -3,12 +3,19 @@
 #  - what the shell carries is the include list of desktop/stage_web.py, and nothing else: no data, no launcher;
 #  - the APK is signed with the throw-away debug key Gradle makes on the runner (no keystore is stored anywhere):
 #    it installs on a device in developer mode, and a later build cannot update it (another key each run);
+#  - Git LFS: the objects of the carried files come from a cache; a download happens only when it is asked at a
+#    manual start, never on a push; a carried file left as a pointer fails the job;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
 # Runs on demand (Actions > Android (appli) > Run workflow) and on a push to the farm's own branch that touches
 # the shell. Never on v3, essai, develop or a tag.
 name: Android (appli)
 on:
   workflow_dispatch:
+    inputs:
+      lfs_download:
+        description: 'Cold cache only: download the Git LFS objects of the carried files (counts against the LFS quota)'
+        type: boolean
+        default: false
   push:
     branches: ['claude/ferme-builds-82648c']
     paths:
@@ -28,12 +35,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      # first the shells and the four scripts that build the site, nothing else of the repository
+      # first the shells and the scripts that build the site, nothing else of the repository, and no Git LFS object
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.gitattributes
             /desktop/
             /mobile/
             /tools/build_pages.py
@@ -47,14 +55,50 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      # Git LFS (docs/technique/BUILD_FARM.md, section 3). The objects of the carried files, and only those, come from a
+      # cache shared by the three systems; its key is a hash of their pointers. Warm cache: no download is possible.
+      # Cold cache: the job fails, unless the run was started by hand with « lfs_download » ticked.
+      - name: Key of the Git LFS objects a shell carries
+        id: carried
+        run: python desktop/stage_web.py lfs-key >> "$GITHUB_OUTPUT"
+      - name: Git LFS objects from the cache
+        id: lfs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
       # then exactly the files a shell carries (desktop/stage_web.py: its scope, filtered by the delivery white list),
-      # their Git LFS objects with them, same line endings on every system; the rest never reaches the runner
+      # same line endings on every system; the rest of the repository never reaches the runner
       - name: Check out what a shell carries, and only that
+        env:
+          CACHE_HIT: ${{ steps.lfs.outputs.cache-hit }}
+          LFS_DOWNLOAD: ${{ inputs.lfs_download }}
+          LFS_FILES: ${{ steps.carried.outputs.files }}
         run: |
           git config core.autocrlf false
           git lfs install --local
+          if [ "$CACHE_HIT" = true ]; then
+            # Git LFS gets an address that answers nothing: an object the cache lacks fails the checkout, it is not fetched
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=lfs.url GIT_CONFIG_VALUE_0=http://127.0.0.1:9/no-lfs-download
+            echo "Git LFS: $LFS_FILES objects from the cache, no download."
+          elif [ "$LFS_DOWNLOAD" = true ]; then
+            echo "::notice::Git LFS: cold cache, downloading the objects of the $LFS_FILES carried files (asked at dispatch)."
+          else
+            echo "::error::Git LFS: the cache of the $LFS_FILES carried objects is cold and nothing is downloaded without being asked. Start ONE workflow by hand with « lfs_download » ticked (it counts against the LFS quota), then run the others."
+            exit 1
+          fi
           python desktop/stage_web.py sparse | git sparse-checkout add --stdin
           echo "files on the runner: $(find . -path ./.git -prune -o -type f -print | wc -l) of $(git ls-files | wc -l) tracked"
+      - name: No Git LFS pointer among the carried files (a missing object fails here)
+        run: python desktop/stage_web.py check-pointers
+      - name: Keep the Git LFS objects for the next runs
+        if: steps.lfs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
       - name: Stage the application (two lists, then the delivery control) and check it
         run: |
           python desktop/stage_web.py check-conf
@@ -72,8 +116,9 @@ jobs:
       - name: Portrait only (frame/SPEC.md, section 3.6)
         working-directory: mobile/android
         run: |
-          sed -i 's/<activity$/<activity android:screenOrientation="portrait"/; s/<activity /<activity android:screenOrientation="portrait" /' app/src/main/AndroidManifest.xml
-          test "$(grep -c 'android:screenOrientation="portrait"' app/src/main/AndroidManifest.xml)" = 1
+          sed -i -E '0,/<activity/s//<activity android:screenOrientation="portrait"/' app/src/main/AndroidManifest.xml
+          test "$(grep -o 'android:screenOrientation="portrait"' app/src/main/AndroidManifest.xml | wc -l)" -eq 1
+          test "$(grep -o '<activity' app/src/main/AndroidManifest.xml | wc -l)" -eq 1
       - name: Debug APK
         working-directory: mobile/android
         run: |
