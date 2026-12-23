@@ -12,14 +12,14 @@ import {
   HOME_TX
 } from '../../frame/lib/home_field.js'; // la phrase qui existe déjà pour un terrain inconnu : « Terrain inconnu : choisissez-le dans la liste. »
 export const ENTRY_TX = {
-  fl: ['Niveau invalide : entrez un niveau de vol (FL) de 1 à 600.', 'Invalid level: enter a flight level (FL) from 1 to 600.',
+  fl: ['Niveau invalide : entrez un niveau de vol (FL) de 1 à 600.', 'Invalid level: enter a flight level (FL) from 1 to 600.',
     'Ungültige Flugfläche: Geben Sie eine Flugfläche (FL) von 1 bis 600 ein.',
     'Nivel no válido: introduzca un nivel de vuelo (FL) de 1 a 600.'
   ],
-  wdir: ['Direction du vent invalide : entrez des degrés de 0 à 360.', 'Invalid wind direction: enter degrees from 0 to 360.',
+  wdir: ['Direction du vent invalide : entrez des degrés de 0 à 360.', 'Invalid wind direction: enter degrees from 0 to 360.',
     'Ungültige Windrichtung: Geben Sie Grad von 0 bis 360 ein.', 'Dirección del viento no válida: introduzca grados de 0 a 360.'
   ],
-  wkt: ['Vitesse du vent invalide : entrez une vitesse de 0 à 250 kt.', 'Invalid wind speed: enter a speed from 0 to 250 kt.',
+  wkt: ['Vitesse du vent invalide : entrez une vitesse de 0 à 250 kt.', 'Invalid wind speed: enter a speed from 0 to 250 kt.',
     'Ungültige Windgeschwindigkeit: Geben Sie 0 bis 250 kt ein.', 'Velocidad del viento no válida: introduzca de 0 a 250 kt.'
   ],
   ad: HOME_TX.unknown
@@ -82,4 +82,26 @@ export function judgeMark(el, k, type, tt, say, o) {
   marquer(el, j.ok ? '' : j.why, tt);
   if (!j.ok && type === 'change') say(tt(ENTRY_TX[j.why]));
   return j;
+}
+// « Démarrer le vol » : éteint avec sa raison tant que le départ, l'arrivée ou une route de deux points manque. `short` : les mots de la Carte (modules/maps/texts.js followWhyOf.short),
+// mot pour mot dans les quatre langues (K2599).
+export const START_TX = {
+  head: ['Démarrage impossible\u202f: {why}.', 'Cannot start: {why}.', 'Start nicht möglich: {why}.', 'No se puede iniciar: {why}.'],
+  dep: ['le départ n’est pas choisi', 'the departure is not chosen', 'der Abflug ist nicht gewählt', 'no se ha elegido la salida'],
+  arr: ['l’arrivée n’est pas choisie', 'the arrival is not chosen', 'die Ankunft ist nicht gewählt', 'no se ha elegido la llegada'],
+  short: ['la route a moins de deux points', 'the route has fewer than two points', 'die Route hat weniger als zwei Punkte',
+    'la ruta tiene menos de dos puntos'
+  ]
+};
+/** Ce qui empêche de démarrer : 'dep', 'arr', 'short' (moins de deux points placés), ou '' quand le vol peut démarrer. */
+export function startBlock(r) {
+  const placed = (r?.points || []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)).length;
+  return !String(r?.dep || '').trim() ? 'dep' : !String(r?.arr || '').trim() ? 'arr' : placed < 2 ? 'short' : '';
+}
+/** La phrase de la raison (tt : la traduction de l'écran), '' sans raison. */
+export function startWhy(r, tt) {
+  const k = startBlock(r);
+  return k ? tt(START_TX.head, {
+    why: tt(START_TX[k])
+  }) : '';
 }

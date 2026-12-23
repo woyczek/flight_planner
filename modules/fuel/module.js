@@ -7678,7 +7678,7 @@ async function startFlight() {
   // SOG-0088 (refus du 13 nov., « il faut démarrer plusieurs fois ») : la relecture de la météo peut durer ; la ligne du départ, redessinée
   // par setPlanned et refresh pendant ce temps, redonnait un « Démarrer » libre — le premier geste semblait perdu. Le départ en cours
   // est tenu (S.starting) : le bouton reste occupé, un second geste ne fait rien
-  if (S.starting) return;
+  if (S.starting || EC.startBlock(f.route)) return; // jamais sans départ, sans arrivée ni route de deux points
   S.starting = true;
   // audit 197 : rendu à faux quoi qu'il arrive (une exception entre les deux laisserait le bouton occupé jusqu'au rechargement)
   try {
@@ -8075,13 +8075,15 @@ function renderSummary(C) {
     <dt>${esc(tt(TX.sumWind))}</dt><dd>${esc(wind)}${windShort() ? ` <span class="f-muted">(${esc(windShort())})</span>` : ''}</dd>
     <dt>${esc(tt(TX.sumBlock))}</dt><dd><b>${esc(block)}</b></dd></dl>`;
   const row = S.body.querySelector('[data-startrow]');
+  const why = f.started?.at ? '' : EC.startWhy(r,
+    tt); // éteint avec sa raison tant que le départ, l'arrivée ou une route de deux points manque (l'ergonome 23/12)
   if (row) {
     const on = !!f.started?.at; // un vol démarré s'arrête par son compte rendu (report remet started à null) ou s'annule
-    row.innerHTML = on ? `<button type="button" data-do="cancelstart">${esc(tt(TX.cancelStart))}</button>` : `<button type="button" class="primary" data-do="start"${S.starting ? ' disabled aria-busy="true"' : ''}>${esc(tt(TX.start))}</button>`;
+    row.innerHTML = on ? `<button type="button" data-do="cancelstart">${esc(tt(TX.cancelStart))}</button>` : `<button type="button" class="primary" data-do="start"${S.starting ? ' disabled aria-busy="true"' : why ? ` disabled title="${esc(why)}"` : ''}>${esc(tt(TX.start))}</button>`;
   }
   const sn = S.body.querySelector('[data-startnote]');
   // ce que la relecture au départ a changé ; pendant le départ, « Démarrage… » reste dit (SOG-0088)
-  if (sn) sn.textContent = S.starting ? S.startNote || '' : f.started?.at && startNote?.at === f.started.at ? startNote.text : '';
+  if (sn) sn.textContent = S.starting ? S.startNote || '' : why || (f.started?.at && startNote?.at === f.started.at ? startNote.text : '');
   renderProgress(C);
   S.AD.paint(); // les noms des terrains du récapitulatif et des horaires
 }

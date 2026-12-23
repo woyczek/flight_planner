@@ -243,7 +243,7 @@ Reserve, Zusatzmenge, Wetterkorridor, Einheiten, Verbrauch dieses Flugs) sind de
 
 **Funknavigationshilfen.** Unter der Zusammenfassung zeigt „Funknavigationshilfen“ auf einen Blick das ILS des gewählten Anflugs (Piste, Kennung, Frequenz, Kurs, DME), dann, eingeklappt, die VOR / DME der Route in der Reihenfolge des Flugs, jedes mit seiner Frequenz und dem Abschnitt, auf dem es dient. Nichts wird erfunden: ohne Hilfe in der Basis sagt es die Karte.
 (und ihre Stufen), der Wind und seine Quelle, der Blockkraftstoff. „Flug starten“ startet den Flugplan (Anlassen,
-Zurückstoßen, Rollen…). Die Vorbereitung kann mehrere Tage alt sein: Deshalb wird zuerst alles auf die tatsächliche
+Zurückstoßen, Rollen…). Er bleibt ausgeschaltet, mit Begründung, solange der Abflug, die Ankunft oder eine Route mit zwei Punkten fehlt. Die Vorbereitung kann mehrere Tage alt sein: Deshalb wird zuerst alles auf die tatsächliche
 Uhrzeit gebracht — das Flugdatum springt auf jetzt zurück, Flugplatzwetter und Höhenwinde werden neu gelesen, die
 Berechnung wird neu erstellt — und in einer Zeile gesagt, was sich geändert hat („Wind 273°/35 kt → 284°/44 kt · Block
 684 → 644 kg · geplante Ankunft 15:03Z (17:03)“); offline wird das gesagt und mit der letzten Berechnung gestartet. Danach wird

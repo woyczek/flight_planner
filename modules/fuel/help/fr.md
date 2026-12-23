@@ -170,7 +170,7 @@ qui lui manque (terrain, type d’aéronef). Rien n’est envoyé qui ne soit d�
 
 **Aides radio.** Sous le résumé, « Aides radio » donne d’un coup d’œil l’ILS de l’approche choisie (piste, indicatif, fréquence, axe, DME), puis, replié, les VOR / DME de la route dans l’ordre du vol, chacun avec sa fréquence et le tronçon où il sert. Rien n’est inventé : sans aide dans la base, la carte le dit.
 paliers), le vent et sa source, le carburant bloc. « Démarrer le vol » lance le plan de vol (mise en route,
-repoussage, roulage…). La préparation peut dater de plusieurs jours : il commence donc par tout refaire à l’heure
+repoussage, roulage…). Il reste éteint, avec sa raison, tant que le départ, l’arrivée ou une route de deux points manque. La préparation peut dater de plusieurs jours : il commence donc par tout refaire à l’heure
 réelle — la date du vol revient à maintenant, la météo des terrains et les vents en altitude sont relus, le devis
 refait — et dit en une ligne ce qui a changé (« vent 273°/35 kt → 284°/44 kt · bloc 684 → 644 kg · arrivée prévue
 15:03Z (17:03) ») ; hors ligne, il le dit et démarre avec le dernier devis. Il note ensuite l’heure de départ, qui devient la

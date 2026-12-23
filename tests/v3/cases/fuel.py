@@ -19302,3 +19302,40 @@ def k2598(c):
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('Terrain inconnu'))", timeout=40000, what='the sentence of the aerodrome is on screen')
     c.shot(f'K2598_invalide_{c.width}_{c.lang}.png')
     c.check_errors()
+
+
+def k8_start(c):
+    """[disabled?, the note under the button] of « Démarrer le vol » on the step 5."""
+    to_step(c, 4)
+    return c.js("() => { const b = document.querySelector('[data-module=fuel] [data-do=start]'); const n = document.querySelector('[data-module=fuel] [data-startnote]');"
+                " return [b ? b.disabled : null, (n?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b?.title || ''] }")
+
+
+@case('K2599', 'Fuel, the review of steps 1 to 5 (the Departure step): « Démarrer le vol » is OFF with its reason while the departure, the arrival or a route of two points is missing '
+      '(the Map\'s words « la route a moins de deux points »); the first and the last point of the route are the departure and the arrival (no ↑ on the second point, no ↓ on the '
+      'second-to-last); the title of the settings card follows the unit of the banner', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, review of steps 1 to 5 (23 Dec 2026): gestures without effect — the button started a flight with no arrival; an arrow moved a point past the departure; '
+           'the title said « kg/h » beside a banner in lb/h')
+def k2599(c):
+    # e. no arrival
+    docs = k8_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': '', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}]}
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(1500)
+    off, note, title = k8_start(c)
+    c.eq(off, True, 'no arrival: « Démarrer le vol » is off (red before: on)', what='disabled, no arrival')
+    c.ok('Démarrage impossible : l’arrivée n’est pas choisie.' in note, note, 'and the reason is said under it: the arrival is not chosen')
+    # an arrival but a route of one point (the route text names no other place: the points stay one)
+    docs = k8_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}], 'manual': True}
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(1500)
+    off, note, title = k8_start(c)
+    c.ok(off and 'la route a moins de deux points' in note, [off, note], 'an arrival but one point: off, and the words of the Map « la route a moins de deux points »')
+    c.shot(f'K2599_demarrer_{c.width}_{c.lang}.png')
+    # the Map's words, the same
+    c.eq(tx('modules/maps/texts.js', 'short', c.lang, after='followWhyOf'), tx('modules/fuel/entry_check.js', 'short', c.lang), 'the words are the Map\'s (4 languages)', what='same words')

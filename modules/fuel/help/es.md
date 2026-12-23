@@ -177,7 +177,7 @@ meteorológico, unidades, consumo de este vuelo) son el primer desplegable del p
 
 **Radioayudas.** Bajo el resumen, «Radioayudas» da de un vistazo el ILS de la aproximación elegida (pista, indicativo, frecuencia, eje, DME) y luego, plegados, los VOR / DME de la ruta en el orden del vuelo, cada uno con su frecuencia y el tramo donde sirve. Nada se inventa: sin ayuda en la base, la tarjeta lo dice.
 viento y su fuente, el combustible de bloque. «Iniciar el vuelo» lanza el plan de vuelo (puesta en marcha, retroceso,
-rodaje…). La preparación puede tener varios días: por eso empieza rehaciéndolo todo a la hora real — la fecha del vuelo
+rodaje…). Queda apagado, con su razón, mientras falte la salida, la llegada o una ruta de dos puntos. La preparación puede tener varios días: por eso empieza rehaciéndolo todo a la hora real — la fecha del vuelo
 vuelve a ahora, la meteorología de los aeródromos y los vientos en altura se vuelven a leer, el cálculo se rehace — y
 dice en una línea lo que ha cambiado («viento 273°/35 kt → 284°/44 kt · bloque 684 → 644 kg · llegada prevista 15:03Z (17:03)»);
 sin conexión, lo dice y arranca con el último cálculo. Después anota la hora de salida, que pasa a ser la puesta en
