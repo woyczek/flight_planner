@@ -1582,7 +1582,9 @@ function decisionSvg(C, box) {
   } = C, [W, H] = svgSize(box), pl = 48, pr = 44, pt = 24, pb = 30,
     to = fuelUnitOf(sheet.unit),
     cf = v => sheet.unit && to !== sheet.unit ? window.FuelModel.convertFuel(v, sheet.unit, to) : v,
-    rows = D.rows.filter(r => r && Number.isFinite(r.fuel) && Number.isFinite(r.minutes)),
+    // K2859 (l'ergonome, 23 déc. 2026) : la courbe existe partout où le devis existe — jusqu'au plafond DÉCLARÉ, jamais au-dessus (quote_calc.js : pas de devis)
+    top = CEIL.ceilingsOf(C).declared || Infinity,
+    rows = D.rows.filter(r => r && Number.isFinite(r.fuel) && Number.isFinite(r.minutes) && r.h <= top),
     fuels = [...rows.map(r => cf(r.fuel)), ...(D.plan ? [cf(D.plan.fuel)] : [])],
     mins = [...rows.map(r => r.minutes), ...(D.plan ? [D.plan.minutes] : [])],
     fMin = Math.min(...fuels) * .97,
@@ -1592,15 +1594,20 @@ function decisionSvg(C, box) {
     x = h => pl + h / D.xmax * (W - pl - pr),
     yf = v => pt + (1 - (v - fMin) / ((fMax - fMin) || 1)) * (H - pt - pb),
     yt = v => pt + (1 - (v - tMin) / ((tMax - tMin) || 1)) * (H - pt - pb),
-    ceil = CEIL.ceilOf(C); // le trait rouge : le plafond de l'aéronef (ceiling.js), celui au-dessus duquel rien n'est chiffré
-  /** Tracé d'une série (morceaux continus), réelle ou extrapolée. */
+    ceil = CEIL.ceilOf(C); // le trait rouge : la limite de montée calculée, ou le plafond déclaré s'il est plus bas (ceiling.js)
+  /** Tracé d'une série (morceaux continus) : en trait jusqu'au trait rouge, en pointillé au-delà (ext : extrapolé ou au-dessus du trait rouge,
+   *  le devis y est chiffré), le pointillé partant du dernier point en trait ; rien au-dessus du plafond déclaré. */
   const path = (y, k, ext) => {
     let d = '',
-      on = false;
+      on = false,
+      last = null;
+    const at = r => `${x(r.h).toFixed(1)},${y(k === 'fuel' ? cf(r[k]) : r[k]).toFixed(1)}`;
     for (const r of D.rows) {
-      const ok = r && Number.isFinite(r[k]) && !!r.extrap === ext;
-      if (ok) d += `${on ? 'L' : 'M'}${x(r.h).toFixed(1)},${y(k === 'fuel' ? cf(r[k]) : r[k]).toFixed(1)}`;
+      const fin = r && Number.isFinite(r[k]) && r.h <= top,
+        ok = fin && (!!r.extrap || ceil > 0 && r.h > ceil) === ext;
+      if (ok) d += on ? `L${at(r)}` : ext && last ? `M${at(last)}L${at(r)}` : `M${at(r)}`;
       on = ok;
+      last = fin && !ok ? r : null;
     }
     return d;
   };
@@ -1619,8 +1626,8 @@ function decisionSvg(C, box) {
     ${tm.map(v => `<text x="${W - pr + 6}" y="${yt(v) + 4}" class="fu-time">${hmm(v)}</text>`).join('')}
     <text x="${pl - 6}" y="12" text-anchor="end" class="fu-fuel fu-unit">${esc(to)}</text>
     ${ceil < D.xmax ? `<line x1="${x(ceil)}" x2="${x(ceil)}" y1="${pt}" y2="${H - pb}" class="fu-ceil"/>` : ''}${AL.floorSvg(D, x, pt, H - pb, tt)}
-    <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/>
-    <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/>
+    <path d="${path(yt, 'minutes', false)}" class="fu-line-t"/><path d="${path(yt, 'minutes', true)}" class="fu-line-t fu-ext"/>
+    <path d="${path(yf, 'fuel', false)}" class="fu-line-f"/><path d="${path(yf, 'fuel', true)}" class="fu-line-f fu-ext"/>
     ${levelFt > 0 && levelFt <= D.xmax ? `<line x1="${x(levelFt)}" x2="${x(levelFt)}" y1="${pt}" y2="${H - pb}" class="fu-plan"/>` : ''}
     ${mk(D.best, 'fu-best')}${mk(D.fast, 'fu-fast', true)}
     ${prad ? `${dia(x(D.plan.h), yf(cf(D.plan.fuel)), prad)}${dia(x(D.plan.h), yt(D.plan.minutes), prad)}` : ''}
@@ -1836,6 +1843,7 @@ const STYLE = `
 [data-module="fuel"] .fu-plan{stroke:var(--sog-fg);stroke-width:2;stroke-dasharray:6 4}
 [data-module="fuel"] .fu-line-f{fill:none;stroke:var(--sog-chart-1);stroke-width:2.2}
 [data-module="fuel"] .fu-line-t{fill:none;stroke:var(--sog-chart-2);stroke-width:1.6;stroke-dasharray:5 4}
+[data-module="fuel"] .fu-ext{stroke-dasharray:1 4;opacity:.7}
 [data-module="fuel"] .fu-da{fill:none;stroke:var(--sog-chart-6);stroke-width:1;opacity:.7}
 [data-module="fuel"] .fu-step[hidden]{display:none}
 [data-module="fuel"] .fu-startnote:empty{display:none}

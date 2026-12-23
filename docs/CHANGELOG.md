@@ -787,6 +787,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Map on a phone: the « no base » note steps aside when another note with an action is asked, so « Ouvrir » of a mission message is the one shown (N271).
 - Map, sheet expanded on a phone: the notes grow to 14 em only when they hold the « no base » block, so the touch under « Caler à la main » opens again (K2420).
 - Map: the note « no aeronautical base » on a phone is said once per mount again, so coming back to the Map says it (D5b).
+- **Fuel: the level decision curve goes on past the calculated climb limit (the red line), dotted and in the quote's figures, up to the declared ceiling, never above it** (K2859).
 - **Fuel: a level above the declared ceiling is said once, in the result bar**; the Level field carries the common mark (aria-invalid) with no sentence under it (K2858).
 - **Fuel: an example flight always takes the shipped example sheet it names, even when the pilot has his own sheet of the type**, read once from AeroDB's sheets.get(id, { example }) (K2862).
 - **Fuel: the example flight says so under the step bar at the five steps, with « Revoir le tutoriel »**, and Fuel writes example: false at « Nouveau vol », a mission or the pilot's first change of the flight (K2794).

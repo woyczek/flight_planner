@@ -23747,3 +23747,56 @@ def k2858(c):
     c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=10000, what='under the ceiling, the quote again')
     c.eq(c.js("document.querySelector('[data-module=fuel] input[data-k=fl]').getAttribute('aria-invalid')"), None, 'under the ceiling: the mark goes', what='mark gone')
     c.check_errors()
+
+
+_K2859_READ = """() => { const M = document.querySelector('[data-module=fuel]'), d = M.querySelector('[data-dec]'), pick = d?.querySelector('[data-pick]'), ceil = d?.querySelector('line.fu-ceil');
+  if (!pick) return null;
+  const x0 = +pick.dataset.x0, x1 = +pick.dataset.x1, max = +pick.dataset.max, hOf = x => (x - x0) / (x1 - x0) * max;
+  const xs = cls => [...d.querySelectorAll(cls)].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || []).map(s => +s.split(',')[0]);
+  const all = xs('path.fu-line-f, path.fu-line-t'), ext = xs('path.fu-ext');
+  return { red: ceil ? Math.round(hOf(+ceil.getAttribute('x1'))) : null, top: all.length ? Math.round(hOf(Math.max(...all))) : null,
+    ext: ext.length, step: max > 22000 ? 1000 : 500, tiles: M.querySelectorAll('.fu-result .f-tiles b').length,
+    // the plan's diamonds (fuel, time) and the nearest dotted point at their level: the dotted curve is the quote's, never the model's alone
+    off: (() => { const pts = [...d.querySelectorAll('path.fu-ext')].flatMap(p => (p.getAttribute('d') || '').match(/-?[\\d.]+,-?[\\d.]+/g) || []).map(s => s.split(',').map(Number));
+      const dia = [...d.querySelectorAll('path.fu-planpt')].map(p => (p.getAttribute('d') || '').match(/^M(-?[\\d.]+),-?[\\d.]+L-?[\\d.]+,(-?[\\d.]+)/)).filter(Boolean).map(m => [+m[1], +m[2]]);
+      return dia.length && pts.length ? Math.max(...dia.map(([x, y]) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))))) : null })() } }"""
+
+
+# a long invented route (about 720 NM): long enough to climb to the limit and come down again (62 NM is not: the curve stops at the last level held)
+_K2859_SHEET = {'id': 'XT03', 'name': 'Invented piston', 'icao': 'C172', 'unit': 'kg', 'usableFuel': 200,
+                'climb': {'tasKt': 76, 'rateFpm': 600, 'fuelFlowPerHour': 36}, 'cruise': {'tasKt': 115, 'fuelFlowPerHour': 26}}
+_K2859_PTS = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XTM1', 'lat': 49.0, 'lon': -4.0}, {'id': 'XTM2', 'lat': 49.0, 'lon': 3.0}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+
+
+@case('K2859', 'Fuel, the level decision of a flight taken between the calculated climb limit (the red line) and the DECLARED ceiling: the quote is figured, so the curve '
+      'goes on past the red line, dotted, and ends at the declared ceiling; the red line stays where it is', 'K', tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist (23 Dec 2026), retouch c2 of the ceiling: the curve exists wherever the quote exists and stops where it is refused; an invented sheet whose '
+           'declared ceiling is set 1 000 to 1 500 ft above the climb limit the model calculates for it (read on the red line of a first opening), LFXC → LFXD')
+def k2859(c):
+    def open_at(ceiling, level):
+        sheet = dict(_K2859_SHEET, cruise=dict(_K2859_SHEET['cruise'], ceilingFt=ceiling))
+        docs = [d if not d[0].startswith('aircraft/sheets/') else ['aircraft/sheets/XT03.json', sheet, 'document'] for d in k8_docs(level, points=_K2859_PTS)]
+        for d in docs:
+            if d[0].endswith('current_flight.json'):
+                d[1]['aircraft'] = {'type': 'C172', 'registration': 'F-GXXX', 'sheetId': 'XT03'}
+                d[1]['route']['distanceNm'] = 705     # k8_docs writes 62 NM whatever the points
+        c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+        wait_quote(c)
+        to_step(c, 3)
+        c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='the level decision drawn')
+        return c.js(_K2859_READ)
+    # the climb limit the model calculates for this sheet: the red line, with a declared ceiling far above it
+    g = open_at(30000, 6000)
+    calc = g['red']
+    c.ok(calc and 5000 < calc < 29000 and g['top'] >= calc - g['step'], g, 'the red line is the calculated climb limit, under a declared ceiling of 30 000 ft, and the curve reaches it')
+    declared = (calc // 500 + 3) * 500
+    level = declared - 500 if declared - 500 > calc + 100 else declared
+    g = open_at(declared, level)
+    c.ok(g['tiles'] > 0, g, f'a flight at {level} ft, between the red line ({calc} ft) and the declared ceiling ({declared} ft): the quote is figured')
+    c.ok(abs(g['red'] - calc) <= 200, g, 'the red line stays at the calculated climb limit')
+    c.ok(g['ext'] > 0 and g['top'] > g['red'] + 200, g, 'the curve goes on past the red line, dotted (red before: it stops at the red line)')
+    c.ok(declared - g['step'] - 50 <= g['top'] <= declared + 50, g, f'and ends at the declared ceiling, {declared} ft, never beyond')
+    c.ok(g['off'] is not None and g['off'] < 3, g, 'the plan\'s diamonds lie on the dotted curve: past the red line it is the quote\'s figures')
+    c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
+    c.shot(f'K2859_{c.design}_{c.width}_{c.lang}_courbe.png')
+    c.check_errors()

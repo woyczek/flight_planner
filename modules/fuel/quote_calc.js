@@ -49,7 +49,10 @@ export function quoteCalc(a, memo) {
     D = perf && qw ? L.requoteSeries(L.decisionSeries(perf, {
       distanceNm,
       wc: qw.windKnown ? qw.wc : 0
-    }, goal, o), h => M.quote({
+    }, goal, cap > 0 ? {
+      ...o,
+      topFt: cap
+    } : o), h => M.quote({ // K2859 : la série va jusqu'au plafond déclaré
       ...qIn,
       levelFt: h,
       // une seule base pour tous les points de la courbe, le niveau du plan compris : vol à plat à ce niveau, avec le vent

@@ -202,13 +202,14 @@
    *  au-delà de 20 000 ft de plafond) avec la loi de montée de l'objectif, prolongé au-delà du plafond. Sortie : { step,
    *  xmax, law, rows (tracé), real (tenables), all (niveaux ≤ plafond, résultats de m.trip), gap ({ from, reason } :
    *  niveaux non tenables sous le plafond), lo, hi, floor, best (le moins de carburant), fast (le plus court) } ou null. o.floorFt : le
-   *  plancher des propositions (celui d'« Auto » : auto_limits.js) — best et fast jamais dessous (floorPicks), la série reste entière. */
+   *  plancher des propositions (celui d'« Auto » : auto_limits.js) — best et fast jamais dessous (floorPicks), la série reste entière.
+   *  o.topFt (K2859) : le plafond DÉCLARÉ ; le devis y est chiffré, la série prolongée va jusqu'à lui (au moins 1,1 × le plafond du modèle). */
   function decisionSeries(m, {
     distanceNm,
     wc = 0
   }, goal, o = {}) {
     const step = m.ceiling > 20000 ? 1000 : 500,
-      xmax = Math.max(step * 2, Math.ceil(m.ceiling * 1.1 / step) * step),
+      xmax = Math.max(step * 2, Math.ceil(Math.max(m.ceiling * 1.1, +o.topFt || 0) / step) * step),
       law = tripLaw(m, goal, o),
       raw = [];
     for (let h = step; h <= xmax; h += step) raw.push(h > m.ceiling ? m.unbounded(() => m.trip(h, distanceNm, wc, 'normal', law)) : m
@@ -235,6 +236,7 @@
       } : null,
       lo: real[0].h,
       hi: all.at(-1).h,
+      top: +o.topFt > 0 ? +o.topFt : null, // K2859 : le plafond déclaré (requoteSeries chiffre la série jusqu'à lui)
       floor: Math.max(0, +o.floorFt || 0)
     });
   }
@@ -261,7 +263,8 @@
     const memo = new Map(),
       ok = x => x?.hasFuel && Number.isFinite(x.trip) && Number.isFinite(x.minutes),
       fix = r => {
-        if (!r || !r.ok || r.extrap || r.h > D.hi) return r;
+        // K2859 : jusqu'au plafond déclaré (D.top), le devis est chiffré — un niveau au-dessus de la limite du modèle aussi
+        if (!r || !r.ok || r.h > Math.max(D.hi, D.top || 0) || r.extrap && !(r.h <= D.top)) return r;
         if (!memo.has(r.h)) memo.set(r.h, quoteAt(r.h));
         const x = memo.get(r.h);
         return ok(x) ? {
