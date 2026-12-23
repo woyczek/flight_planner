@@ -7752,7 +7752,7 @@ def i104(c):
     from unittest.mock import patch
     sys.path.insert(0, str(c.root / 'tools'))
     sources = importlib.import_module('aip.sources')
-    c.eq(dict(sources.HOSTS), {'aim.eans.ee': 'EANS', 'aim-prod.avinor.no': 'Avinor', 'aip.enaire.es': 'ENAIRE', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'eaip.avians.is': 'Avians', 'eaip.eans.ee': 'EANS', 'eaip.isavia.is': 'Avians',
+    c.eq(dict(sources.HOSTS), {'aim.eans.ee': 'EANS', 'aim-prod.avinor.no': 'Avinor', 'aip.enaire.es': 'ENAIRE', 'ais.lgs.lv': 'Latvijas Gaisa Satiksme', 'ais.nav.pt': 'NAV Portugal', 'eaip.avians.is': 'Avians', 'eaip.eans.ee': 'EANS', 'eaip.isavia.is': 'Avians',
                               'eaip.lvnl.nl': 'LVNL', 'www.airnav.ie': 'AirNav Ireland', 'www.ais.fi': 'FINTRAFFIC ANS', 'www.lvnl.nl': 'LVNL'}, 'the list of the hosts that the profiles give is exactly the list that was written by hand (the second hosts of Avians, EANS and LVNL are in their profiles)', what='today')
     tmp = Path(tempfile.mkdtemp(prefix='sog-hosts-'))
     try:
