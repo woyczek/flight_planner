@@ -5969,10 +5969,11 @@ def k2578(c):
 
 
 # ---- BUGS, audit of tools/launch.py of 23 Dec 2026 (items 4, 5, 8, 11, 13): the cases below drive the real handler with a fake request
-def _caps_request(L, command, path, body=b'', *, lan=False, relay=False, length=None, forbid_read=False):
+def _caps_request(L, command, path, body=b'', *, lan=False, relay=False, length=None, forbid_read=False, cookie=None):
     """Drives the REAL do_GET / do_POST of the launcher (its gates, its limits, its route table) with a fake request object, no socket:
     returns (status, answer decoded from JSON or None). `lan`: the request comes from a paired device of the local network; `relay`: from a
-    paired device of the pilots' relay; neither: the workstation itself. `forbid_read`: the body must not be read at all (a refusal on the announced length)."""
+    paired device of the pilots' relay; neither: the workstation itself. `forbid_read`: the body must not be read at all (a refusal on the announced length).
+    `cookie`: the token of a device paired by the REAL device_access (the relay's cookie is sent and `paired` is not replaced)."""
     import io
 
     class NoRead:
@@ -5986,7 +5987,7 @@ def _caps_request(L, command, path, body=b'', *, lan=False, relay=False, length=
             self.server = types.SimpleNamespace(lan=lan, relay=relay)
             host = 'relay.example.test' if relay else '192.168.1.10:8000' if lan else '127.0.0.1:8000'
             self.headers = {'Host': host, 'Sec-Fetch-Site': 'same-origin', 'X-SOG-Setup': '1', 'Origin': f'http://{host}',
-                            'Content-Length': str(len(body) if length is None else length), **({'X-Forwarded-Proto': 'https'} if relay else {})}
+                            'Content-Length': str(len(body) if length is None else length), **({'X-Forwarded-Proto': 'https'} if relay else {}), **({'Cookie': 'sog_relay=' + cookie} if cookie else {})}
             self.rfile, self.wfile, self.status = (NoRead() if forbid_read else io.BytesIO(body)), io.BytesIO(), None
 
         def send_response(self, code, message=None):
@@ -6000,7 +6001,8 @@ def _caps_request(L, command, path, body=b'', *, lan=False, relay=False, length=
     f = Fake()
     kept = (L.device_access.paired, dict(L.LAN), L.RELAY.host)
     try:
-        L.device_access.paired = lambda token, channel: {'id': 'dev1', 'trigram': 'ABC', 'name': 'Invented phone'}
+        if not cookie:
+            L.device_access.paired = lambda token, channel: {'id': 'dev1', 'trigram': 'ABC', 'name': 'Invented phone'}
         L.LAN['hosts'] = {'192.168.1.10:8000'}
         L.RELAY.host = 'relay.example.test' if relay else ''
         getattr(f, 'do_' + command)()
@@ -6696,6 +6698,7 @@ def k2800(c):
     import io
     import socket
     import threading
+    import time
     sys.path.insert(0, str(c.root / 'tools'))
     L = importlib.import_module('launch')
     reached = []
@@ -6810,3 +6813,35 @@ def k2800(c):
     c.eq((sts, ran), ([200, 200, 200], [('ABC', True), ('Z9', False), ('ABC', False)]),
          'a valid trigram (lower case is put in capitals) reaches the synchronisation, from the workstation and from a device of the network; a relayed device signs with its own trigram, never the page\'s', what='valid author')
     c.ok(extra <= set(L.ROUTE_OBJ), sorted(L.ROUTE_OBJ), 'the table ROUTE_OBJ holds the routes of the audit, /__setup/sync and /__setup/gitlab/admin')
+    # the trigram of a paired device: the form the pairing imposes, and the real pairing (device_access, a folder thrown away, no network) through the guard of /__setup/sync
+    D = L.device_access
+    kept = (D.FILE, dict(D._devices), D.state, L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA, D.OLD)
+    ran, signed, made = [], {}, {}
+    try:
+        L.data_sync.run = lambda data, author, name='', gesture=False, decision=None, build=False: (ran.append(author) or {'ok': True})
+        L.registry_bridge, L.sync_status_reset = (lambda: None), (lambda: None)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            L.DATA = td
+            D.FILE = os.path.join(td, 'devices.json')
+            D.OLD = {ch: os.path.join(td, ch + '.old.json') for ch in D.CHANNELS}      # the old files of the launcher are never read nor removed
+            D._devices.update(mtime=None, list=[])
+            D.state = {'codes': {}, 'fails': {}, 'wrong': {ch: [] for ch in D.CHANNELS}, 'closed': {ch: False for ch in D.CHANNELS}}
+            for tri in ('abc', 'A1', 'Z9Z9Z', 'ANON'):      # what the pairing accepts: 2 to 5 letters or digits, put in capitals
+                code = D.new_code(tri, ('relay',))
+                res = D.attempt('192.168.1.5', code, 'Invented phone', 'relay')
+                made[tri] = res[0] + ' ' + res[2]
+                del ran[:]
+                st = _caps_request(L, 'POST', '/__setup/sync', json.dumps({'author': 'SPOOF', 'gesture': True}).encode(), relay=True, cookie=res[1])
+                signed[tri] = (st[0], list(ran))
+            refused = {tri: D.new_code(tri, ('relay',)) for tri in ('', 'A', 'ABCDEF', 'A B', '+++', '\u0661\u0662')}      # what it refuses: nothing, one letter, six, a space, a sign, Arabic-Indic digits
+            D._save([{'id': 'x', 'hash': 'h', 'channel': 'relay', 'trigram': 'abcdef', 'label': '', 'at': D._iso(), 'last': '', 'expires': D._iso(time.time() + 3600)}])
+            D._devices.update(mtime=None, list=[])
+            hand = D.devices()      # a line written by hand with a trigram out of the form is dropped at the reading: such a device is never paired
+    finally:
+        D.FILE, D.state, L.data_sync.run, L.registry_bridge, L.sync_status_reset, L.DATA, D.OLD = kept[0], kept[2], kept[3], kept[4], kept[5], kept[6], kept[7]
+        D._devices.update(kept[1])
+    c.eq(made, {'abc': 'ok ABC', 'A1': 'ok A1', 'Z9Z9Z': 'ok Z9Z9Z', 'ANON': 'ok ANON'}, 'the real pairing makes a device of each trigram of the form, in capitals', what='paired')
+    c.eq(signed, {'abc': (200, ['ABC']), 'A1': (200, ['A1']), 'Z9Z9Z': (200, ['Z9Z9Z']), 'ANON': (400, [])},
+         'a relayed device signs the synchronisation with its own trigram, never the page\'s: it passes the guard; the one trigram of the form that the guard refuses is ANON (as frame_batch refuses it: a pilot « ANON » writes nothing)', what='relay signs')
+    c.eq(refused, {k: None for k in refused}, 'the pairing refuses a trigram out of the form (none, one letter, six, a space, a sign, non-ASCII digits): no such device exists', what='out of form')
+    c.eq(hand, [], 'a line of the file of devices with a trigram out of the form is dropped at the reading', what='hand-written line')
