@@ -3385,3 +3385,17 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
 - No « FIRs crossed by a route » exists in aerodb: an undrawn SIGMET is listed, folded, when it is valid during the flight and overlaps
   its altitudes — worldwide, so possibly many. A `firsAlong(points)` of aerodb would narrow it (asked of its owner).
 - Known gap: the card is reclassified through the aloft rendering; with a failed aloft read a level change waits for the next read.
+
+## 23 December 2026 — The flight brief (cases F480 to F485; mock-up `maquette/brief.html`, validated by the user)
+
+- The brief GATHERS: every figure is the quote's, the weather card's, the procedures card's or the navigation plan's. It cannot disagree
+  with the Result step and costs no request. A mock-up line without a source is left out, not invented: icing (Atmosphere publishes
+  nothing to the other modules), endurance (`autonomy.js` has no duration), per-aerodrome chart links (no such route to the Map).
+- What is not read comes first, a closed list: NOTAM, SIGMET, the zones' real activity. SIGMET leaves it only when its source, plugged
+  into the brief's registry (`setBriefSource`), says it has read; a SIGMET on the route is then a point of attention, in the card's words.
+- The points of attention are a closed, ordered list of pure rules, red before amber, each with its source and a word (« À corriger »,
+  « À surveiller »): never colour alone.
+- The user did not see the METAR in the mock-up: the raw METAR and TAF are in ink and monospace, one line each.
+- The button is on the Departure step only (no measured room in the result bar at 390); the panel takes the Plan's place in the module's
+  column, so the Map is never covered; no hash for it.
+- Known gap: the navigation rows are the flight record's and may be one quote late while procedures or a load slider are being changed.

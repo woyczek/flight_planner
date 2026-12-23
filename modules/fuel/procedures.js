@@ -2194,8 +2194,73 @@ export function createProcedures(host) {
       render();
     }
   }
+  /** Le choix d'un côté tel que la carte le montre, pour le brief du vol (brief_ctl.js) : { icao, rwy, main (le nom de la SID ou de la STAR),
+   *  app (le nom de l'approche), wind, charts } ; un champ non choisi ou non lu est absent (rien d'inventé). wind : le vent du METAR connu
+   *  sur la piste choisie, calculé par runwayWind (la règle de la carte : { rwy, text, level, why, better }) ; better : la piste probable
+   *  quand elle n'est pas la choisie et a le vent de face. charts : les liens que la carte affiche déjà, [{ kind, url, name }] (adresses
+   *  données par aerodb, jamais composées ici). Lecture seule : aucune demande n'est lancée (les liens manquants ne sont pas attendus). */
+  function viewOf(side) {
+    const icao = icaoOfSide(side);
+    if (!icao) return null;
+    const o = CF.proceduresOf(host.flight())[side] || {},
+      name = (v, k) => typeof v === 'string' && v ? nameOfId(v, k) : '',
+      m = {
+        wind: host.wind?.(icao) || null,
+        rwys: ads.get(icao)?.rwys || []
+      },
+      lim = +host.crossLimit?.() || 0,
+      chosen = o.rwy && m.wind ? m.rwys.find(r => PR.rwNum(r.id) === PR.rwNum(o.rwy)) : null,
+      w = chosen ? runwayWind(m, chosen, lim) : null,
+      best = w ? probableRwy(m) : null,
+      https = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '',
+      links = [],
+      ac = side === 'arr' ? appChartOf(o) : null;
+    if (ac && o.app === undefined) {
+      const u = https(chartOfChoice({
+        chartOnly: adOf(icao).chartOnly || []
+      }, ac)?.url);
+      if (u) links.push({
+        kind: 'APP',
+        url: u,
+        name: ac.name
+      });
+    }
+    for (const it of chosenOf(icao, side)) {
+      const u = https(chartOfProc.get(`${icao}|${it.proc.kind}|${it.proc.id}`)); // la réponse déjà gardée : chartOf en demanderait une
+      if (u && !links.some(x => x.url === u)) links.push({
+        kind: it.proc.kind,
+        url: u,
+        name: String(it.proc.name || it.label || '').slice(0, 40)
+      });
+    }
+    const all = https(charts.get(icao));
+    if (all) links.push({
+      kind: 'ALL',
+      url: all
+    });
+    return {
+      icao,
+      rwy: typeof o.rwy === 'string' ? o.rwy : '',
+      main: name(side === 'dep' ? o.sid : o.star, side === 'dep' ? 'sid' : 'star'),
+      app: side === 'arr' ? name(o.app, 'app') || ac?.name || '' : '',
+      wind: w ? {
+        rwy: String(chosen.id),
+        text: w.text,
+        level: w.level,
+        why: w.why,
+        src: m.wind.src,
+        at: m.wind.at,
+        better: best && best.r.id !== chosen.id ? {
+          rwy: PR.rwNum(best.r.id),
+          text: best.w.text
+        } : null
+      } : null,
+      charts: links
+    };
+  }
   const api = {
     approachAid,
+    viewOf,
     readUk,
     readLnm,
     sync,

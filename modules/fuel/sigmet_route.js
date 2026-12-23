@@ -305,22 +305,30 @@ export function levelsOf(s) {
   return `${s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt)}–${s.topFt == null ? '' : f(s.topFt)}`;
 }
 
+/** La ligne d'un SIGMET du vol (it : un élément de classify) : aléa, qualificatif, niveaux, « de a à b après le départ, vers hh:mmZ ».
+ *  La carte et le brief du vol disent la même. h : { tt, distTxt }. */
+export function headOf(h, it) {
+  const s = it.s,
+    tt = h.tt,
+    hz = hazardWord(s.hazardClass),
+    ql = s.qualifier && TX.ql[s.qualifier.toUpperCase()] ? tt(TX.ql[s.qualifier.toUpperCase()]) : s.qualifier,
+    lv = levelsOf(s);
+  return [tt(hz) + (s.hazardClass === 'other' && s.hazard ? ` (${s.hazard})` : ''), ql, s.severity != null ? tt(TX.severity, {
+      n: s.severity
+    }) : '', lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
+      a: h.distTxt(it.fromNm),
+      b: h.distTxt(it.toNm),
+      t: hhmmZ(it.whenS)
+    }) : ''].filter(Boolean).join(' · ');
+}
+
 /** Le HTML d'un SIGMET : la ligne, la ligne discrète (FIR, validité, mouvement), la raison ou la phrase, le message brut replié. */
 function itemHtml(h, it, mode) {
   const {
     tt,
     esc
   } = h, s = it.s,
-    hz = hazardWord(s.hazardClass),
-    ql = s.qualifier && TX.ql[s.qualifier.toUpperCase()] ? tt(TX.ql[s.qualifier.toUpperCase()]) : s.qualifier,
-    lv = levelsOf(s),
-    head = [tt(hz) + (s.hazardClass === 'other' && s.hazard ? ` (${s.hazard})` : ''), ql, s.severity != null ? tt(TX.severity, {
-      n: s.severity
-    }) : '', lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
-      a: h.distTxt(it.fromNm),
-      b: h.distTxt(it.toNm),
-      t: hhmmZ(it.whenS)
-    }) : ''].filter(Boolean).join(' · '),
+    head = headOf(h, it),
     move = s.moveSpd === 0 ? tt(TX.still) : s.moveSpd > 0 && s.moveDir != null ? tt(TX.moves, {
       d: String(Math.round(s.moveDir)).padStart(3, '0'),
       s: Math.round(s.moveSpd)

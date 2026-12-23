@@ -88,6 +88,13 @@ as PV from './policy_view.js'; // les règles du carburant du devis dites à l'�
 import * as MV from './mass_view.js'; // les masses à l'écran : le bloc du détail, les limites dépassées (mass.js calcule)
 import * as LV from './load_view.js';
 import {
+  createBriefCtl,
+  CSS as BRIEF_CSS
+} from './brief_ctl.js'; // le brief du vol (SPEC § 9.9) : rassemble ce que l'écran sait, ne calcule rien
+import {
+  setBriefSource
+} from './brief.js'; // le registre des sources du brief : les SIGMET du vol s'y branchent
+import {
   createLoadCtl
 } from './load_ctl.js'; // les gestes des curseurs Passagers et Emport, l'état gardé du vol
 // le chargement à l'écran : les curseurs Passagers et Emport, la barre rouge (load.js calcule)
@@ -1409,6 +1416,7 @@ async function writeFlight(s) {
 }
 /** SOG-0282 : les actions qui ne changent pas le vol (voir, copier, ouvrir, déplier) ; tout autre bouton d'action touché est un geste. */
 const VIEW_DO = new Set(['showmap', 'onmap', 'wx', 'rtimecopy', 'fplcopy', 'fplivao', 'fplvatsim', 'fms', 'holdopen', 'procfold', 'mpane',
+  'brief',
   'mclose', 'rreview', 'rclose', 'rwyprob', 'natread', 'natreread', 'groundretry', 'procfetch', 'proclnm', 'procukpkg'
 ]);
 /** SOG-0282 : un geste du pilote dans l'écran (un évènement de confiance : jamais un évènement que la page envoie elle-même). */
@@ -2230,6 +2238,7 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
 ${LV.CSS}
+${BRIEF_CSS}
 ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instruments.js) */
 [data-module="fuel"] .fu-big{font-size:var(--sog-h1);font-weight:700;line-height:1.2}
 @container (max-width: 759px){
@@ -2342,7 +2351,7 @@ function renderPlanBody() {
   ${fold({ cls: 'f-card', key: 'details', open: !!S.ui.open?.details, title: tt(TX.details), body: '<div data-details></div>' })}
   ${fold({ cls: 'f-card', key: 'climb', open: !!S.ui.open?.climb, title: tt(TX.climbGuide), body: '<div data-climb></div>' })}
 `)}
-  ${sec(4, `<div class="f-card" data-block="summary"><h2>${esc(tt(TX.stepNames[4]))}</h2><div data-sum></div>
+  ${sec(4, `<div class="f-card" data-block="summary"><h2>${esc(tt(TX.stepNames[4]))}</h2><div class="f-row" data-briefslot hidden></div><div data-sum></div>
       <div class="f-row" data-startrow></div>
       <p class="fu-startnote" data-startnote aria-live="polite"></p>
       <p class="f-muted">${esc(tt(TX.startHint))}</p>
@@ -2804,6 +2813,8 @@ function onPlanClick(e) {
   const st = e.target.closest('[data-step]');
   if (st) return goStep(+st.dataset.step);
   if (e.target.closest('[data-do="showmap"]')) return showMap();
+  const br = e.target.closest('[data-do="brief"]');
+  if (br) return BRIEF.open(br);
   const pf = e.target.closest('[data-do="procfetch"]');
   if (pf) { // « Lire » et « Relire » : un seul geste ; SOG-0325
     const k = String(pf.dataset.icao || '').toUpperCase(),
@@ -3051,6 +3062,32 @@ function wxMarkAsked() {
 const WX_METAR_OLD_S = 3600,
   WX_TAF_OLD_S = 7 * 3600,
   WX_RETRY_MS = 60e3; // après une lecture en ÉCHEC, l'automatique attend une minute (jamais en boucle) ; elle ne compte pas pour l'heure
+/** Le brief du vol (brief_ctl.js) : il lit ce que l'écran a déjà (devis, météo, procédures, plan de navigation), ne calcule ni ne demande rien. */
+const BRIEF = createBriefCtl({
+  S: () => S,
+  tt,
+  esc,
+  TX,
+  lang: () => S.ctx.lang(),
+  kgTxt: sheet => mvH(sheet).kgTxt,
+  fuelTxt: (v, unit) => fuelTxt(v, unit),
+  fuelUnitOf: unit => fuelUnitOf(unit),
+  hmm: m => hmm(m),
+  distTxt: v => distTxt(v),
+  distNum: v => unitHelpers('dist').num(v),
+  flTxt: ft => flTxt(ft),
+  tripTxt: (q, unit) => tripTile(q, unit),
+  isaSpanTxt: sp => isaSpanTxt(sp),
+  windShort: () => windShort(),
+  wxStations: () => wxStations(),
+  wxWhen: () => wxWhen(),
+  flightClock: t0 => flightClock(t0),
+  pastDateText: () => pastDateText(),
+  wxOld: {
+    metar: WX_METAR_OLD_S,
+    taf: WX_TAF_OLD_S
+  }
+});
 /** L'ergonome (7 déc.) : {why} ne reçoit qu'une cause de cette liste close, toute autre erreur (e.store compris) wxFailedPlain ; wxUnmark rend why. */
 const wxCause = e => e?.offline || e?.unreachable ? tt(TX.altnWhy.wxUnreachable) : true,
   wxUnmark = (s, why) => {
@@ -3314,6 +3351,24 @@ function sigRender() {
     nowMs: Date.now()
   });
 }
+/** Le brief du vol lit les SIGMET du vol par son registre : lus (la liste « Non lus » les quitte) dès que la lecture a répondu, et chaque
+ *  SIGMET « sur la route » y devient un point d'attention, de la même ligne que la carte. */
+setBriefSource('sigmet', () => {
+  const st = sigmetOf();
+  if (st.state !== 'ok' || st.fail) return {
+    read: false
+  };
+  return {
+    read: true,
+    on: (st.res?.items || []).filter(x => x.cls === 'on').map(x => ({
+      text: `SIGMET : ${SR.headOf({ tt, distTxt }, x)}`,
+      source: [x.s.firName || x.s.icaoId, tt(SR.TX.valid, {
+        a: new Date(x.s.fromS * 1000).toISOString().slice(11, 16) + 'Z',
+        b: new Date(x.s.toS * 1000).toISOString().slice(11, 16) + 'Z'
+      })].filter(Boolean).join(' · ')
+    }))
+  };
+});
 /** Vents et températures à l'altitude prévue (profil : montée, paliers, descente) : aux lieux de lecture et aux points de la route ;
  *  null sans prévision pour cette route. */
 function aloftCalc() {
@@ -5026,6 +5081,11 @@ async function altnChkDraw(C) {
     wxLine = wxC?.state === 'grey' ? altnWxLine(wxC, id) : '',
     whyOf = c => c.k === 'wx' && wxLine ? tt(TX.altnWxRule) : why(c),
     ck = `altn-crit:${id}`;
+  S.altnSay = {
+    id,
+    state: J.state,
+    text: `${tt(TX.altnHead, { id })} ${AWX.chosenSay(crits, RLH)}`
+  }; // la phrase du juge, que le brief reprend
   AWX.patchInto(box, `<p class="fu-altnline" data-state="${J.state}"><span class="fu-altnsign" aria-hidden="true">${AWX.pastille(J.state)}</span><span data-altnhead>${esc(tt(TX.altnHead, { id }))} ${esc(AWX.chosenSay(crits, RLH))}</span></p>${wxLine}${fold({ cls: 'fu-altnfold', attrs: { 'data-altnfold': true }, key: ck, open: !!S.altnFolds.get(ck), title: tt(TX.altnFold), sumCls: 'f-muted', body: AWX.critsHtml(crits, id, { why: whyOf, read: altnReadHtml, note: tt(TX.altnWxNote), esc }) })}${altnPropHtml()}`);
 }
 /** La phrase d'un critère du dégagement (« Critères du dégagement », et SOG-0690 (b) le « Détail » d'une ligne proposée) : une lecture
@@ -8770,7 +8830,8 @@ function refresh(now = false) {
     <div class="f-row"><button type="button" data-do="level" data-ft="${D.best.h}">${esc(tt(TX.use, { fl: flTxt(D.best.h) }))}</button>${D.fast.h !== D.best.h ? `<button type="button" data-do="level" data-ft="${D.fast.h}">${esc(tt(TX.use, { fl: flTxt(D.fast.h) }))}</button>` : ''}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));
-  const LD = LOAD.draw(C), // les curseurs Passagers et Emport (sur place) ; le modèle dit aussi si la barre du résultat est rouge
+  const LD = S.loadView = LOAD.draw(
+      C), // les curseurs Passagers et Emport (sur place) ; le modèle dit aussi si la barre du résultat est rouge (gardé : le brief le lit)
     res = $('[data-block="result"] > [data-res]');
   res.parentElement.toggleAttribute('data-overcap', !!LD?.v.result?.overCap);
   // résultat collant (SOG-0048) ; sans base, pas de barre (lot B) ; sans aéronef non plus (le champ le dit)
@@ -8832,6 +8893,7 @@ function refresh(now = false) {
   }
   PV.footDraw($, eb, q, tt, fuelTxt,
     unit); // policy_view.js : la valeur prise par « Réserve » et « Contingence » vides, la source du supplément
+  BRIEF.sync(); // le bouton « Brief » de l'étape Départ, et le brief ouvert
   // SOG-0400 : le premier résultat dessiné après le montage : son repère, puis les repères écrits
   if (S.mtime && S.mtime.result == null) {
     mtMark('result');

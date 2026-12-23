@@ -217,21 +217,29 @@ export function draw(root, h, v, force) {
   }
   setBox(fr.querySelector('[data-k="ldfueln"]'), shown.toLocaleString(h.lang), force === 'fuel');
   const back = f.auto ? '' : ` <button type="button" class="fu-linkbtn" data-do="ldback">${h.esc(tt(TX.back))}</button>`,
-    said = f.overCap ? tt(TX.full, {
-      kg: h.kgTxt(f.requiredKg - (cap ?? 0))
-    }) : f.short ? tt(TX.below, {
-      kg: h.kgTxt(f.missingKg)
-    }) : f.heavy ? tt(f.heavy === 'tow' ? TX.heavyTow : TX.heavyLdw, {
-      kg: h.kgTxt(f.heavyKg)
-    }) : f.auto ? tt(TX.follows, {
-      kg: h.kgTxt(f.requiredKg)
-    }) : Math.round(f.moreKg) > 0 ? tt(TX.more, {
-      kg: h.kgTxt(f.moreKg)
-    }) : tt(TX.equal);
+    said = fuelSaid(h, f);
   setHtml(fr.querySelector('[data-say]'), `${h.esc(said)}${back}`);
   setText(fr.querySelector('[data-max]'), cap != null ? tt(TX.max, {
     kg: h.kgTxt(cap)
   }) : tt(TX.capUnknown));
+}
+
+/** La phrase sous l'emport (le bloc « Chargement » et le brief du vol la disent mot pour mot) : f = v.fuel de FuelLoad.view. */
+export function fuelSaid(h, f) {
+  const {
+    tt
+  } = h;
+  return f.overCap ? tt(TX.full, {
+    kg: h.kgTxt(f.requiredKg - (f.capKg ?? 0))
+  }) : f.short ? tt(TX.below, {
+    kg: h.kgTxt(f.missingKg)
+  }) : f.heavy ? tt(f.heavy === 'tow' ? TX.heavyTow : TX.heavyLdw, {
+    kg: h.kgTxt(f.heavyKg)
+  }) : f.auto ? tt(TX.follows, {
+    kg: h.kgTxt(f.requiredKg)
+  }) : Math.round(f.moreKg) > 0 ? tt(TX.more, {
+    kg: h.kgTxt(f.moreKg)
+  }) : tt(TX.equal);
 }
 
 /** La phrase de la barre du résultat rouge : « Le devis dépasse la capacité : 9 400 kg pour 9 000 kg utilisables. » ; '' sinon. */

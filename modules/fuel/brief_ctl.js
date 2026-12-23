@@ -1,0 +1,244 @@
+// V3 fuel — le contrôleur du brief du vol (SPEC § 9.9) : il rassemble ce que l'écran sait déjà du vol (rien n'est calculé ni lu en plus),
+// pose le bouton « Brief », ouvre et ferme le panneau (focus, Échap) et l'imprime. Le modèle et ses règles sont brief.js, les phrases et le
+// dessin brief_view.js. Le brief n'écrit nulle part.
+//
+// api = { S: () => la page, tt, esc, TX (les textes de module.js), lang(), kgTxt(sheet) → (kg → texte), fuelTxt(v, unit), fuelUnitOf(unit), hmm,
+//   distTxt, distNum, flTxt, tripTxt(q, unit), isaSpanTxt(sp), windShort(), wxStations(), wxWhen(), flightClock(t0), pastDateText(),
+//   wxOld : { metar, taf } (les bornes de la lecture automatique, en secondes) }.
+// Ce que module.js pose dans la page pour le brief : S.loadView (la sortie du bloc « Chargement » au dernier dessin), S.altnSay (le juge du
+// dégagement au dernier dessin : { id, state, text }), S.P.viewOf (la carte des procédures), S.flight.quote.nav (le plan de navigation).
+
+import * as BR from './brief.js';
+import * as BV from './brief_view.js';
+import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
+import {
+  hhmmZ
+} from './wx_hours.js';
+
+/** Le style du brief, posé dans celui du module (un seul <style>). */
+export const CSS = BV.CSS;
+
+export function createBriefCtl(api) {
+  const S = () => api.S();
+
+  /** Le brief n'existe que pour un vol chiffré : sans devis, pas de bouton (jamais un bouton mort). */
+  const available = () => !!S()?.C?.q?.hasFuel;
+
+  /** Ce que le brief lit, rassemblé depuis l'écran (voir brief.js pour la forme) ; une valeur inconnue est null. */
+  function gather() {
+    const s = S(),
+      C = s.C,
+      q = C.q,
+      f = s.flight,
+      r = f.route || {},
+      sheet = C.sheet,
+      FM = window.FuelMass,
+      mi = C.qIn?.mass,
+      t0 = api.wxWhen() ?? Math.round(Date.now() / 1000),
+      ck = api.flightClock(t0),
+      planned = Date.parse(f.planned_at || ''),
+      w = f.wind && Number.isFinite(+f.wind.speedKt) && Number.isFinite(+f.wind.dirDeg) ? {
+        dirDeg: +f.wind.dirDeg,
+        speedKt: +f.wind.speedKt
+      } : null,
+      whens = Array.isArray(s.aloft?.whens) ? s.aloft.whens.filter(Number.isFinite) : [],
+      aloft = f.windSource?.kind === 'aloft';
+    return {
+      now: Date.now(),
+      flight: {
+        dep: r.dep || '',
+        arr: r.arr || '',
+        altn: r.altn || '',
+        text: r.text || '',
+        distanceNm: Number.isFinite(+C.nm) && +C.nm > 0 ? +C.nm : +r.distanceNm || null,
+        plannedMs: Number.isFinite(planned) ? planned : null,
+        levelFt: q.levelFt || +f.level?.ft || null,
+        type: f.aircraft?.type || sheet?.icao || '',
+        registration: f.aircraft?.registration || ''
+      },
+      q,
+      unit: sheet?.unit || 'kg',
+      taxiMin: Number.isFinite(+s.settings.taxiMin) ? +s.settings.taxiMin : null,
+      load: s.loadView?.v || null,
+      mass: {
+        status: FM && mi ? FM.status(mi) : null,
+        sources: FM && mi ? FM.sourcesOf(mi.limits) : [],
+        fromMission: !!s.mload?.id && s.mload.id === f.mission
+      },
+      altnJudge: s.altnSay?.id === String(r.altn || '').toUpperCase() ? s.altnSay : null,
+      wx: {
+        read: !!s.wx,
+        at: s.wx?.at || null,
+        oldS: api.wxOld,
+        stations: api.wxStations().filter(x => x.role === 'dep' || x.role === 'arr' || x.role === 'altn').map(x => ({
+          id: x.id,
+          role: x.role,
+          when: x.when,
+          st: x.st,
+          metar: s.wx?.metar?.[x.id] || null,
+          taf: s.wx?.taf?.[x.id] || null
+        }))
+      },
+      enroute: {
+        windSrc: api.windShort(),
+        runSec: aloft ? +s.aloft?.run || null : null,
+        wind: w,
+        comp: w && Number.isFinite(+r.trackDeg) ? WIND.components(+r.trackDeg, w.dirDeg, w.speedKt) : null,
+        isaSpan: q.cruise?.isaSpan || null,
+        isaDev: Number.isFinite(+f.isaDev) ? +f.isaDev : null,
+        passing: aloft && whens.length ? [Math.min(...whens), Math.max(...whens)] : null
+      },
+      procs: {
+        dep: s.P?.viewOf?.('dep') || null,
+        arr: s.P?.viewOf?.('arr') || null
+      },
+      ils: s.P?.approachAid?.() || '',
+      clock: ck?.basis ? {
+        blockOff: t0,
+        takeoff: ck.at(0),
+        landing: ck.at(1)
+      } : null,
+      nav: Array.isArray(f.quote?.nav?.rows) ? f.quote.nav : null,
+      aids: s.aidsRoute?.(r.points) || null,
+      pastDate: api.pastDateText()
+    };
+  }
+
+  /** Les aides de langue et d'unités du modèle (voir brief.js). */
+  function helpers(d) {
+    const s = S(),
+      lang = api.lang(),
+      u = d.unit;
+    return {
+      tt: api.tt,
+      esc: api.esc,
+      TX: api.TX,
+      lang,
+      paxKg: window.FuelMass?.PAX_KG,
+      kgTxt: api.kgTxt(s.C.sheet),
+      fuelTxt: api.fuelTxt,
+      fuelNum: (v, unit) => api.fuelTxt(v, unit).replace(/\s(kg|lb)$/, ''),
+      hmm: api.hmm,
+      distTxt: api.distTxt,
+      distNum: api.distNum,
+      flTxt: api.flTxt,
+      tripTxt: q => api.tripTxt(q, u),
+      hhmmZ,
+      isaSpanTxt: api.isaSpanTxt,
+      fuelUnit: api.fuelUnitOf(u)
+    };
+  }
+
+  const panelOf = () => S()?.el?.querySelector(':scope > [data-brief]');
+
+  /** Le bouton « Brief » en tête de la carte de l'étape Départ : posé quand un devis existe, retiré sinon ; le panneau ouvert sans devis se ferme. */
+  function sync() {
+    const s = S(),
+      slot = s?.body?.querySelector('[data-briefslot]');
+    if (slot) {
+      const html = available() ? `<button type="button" data-do="brief" aria-haspopup="dialog">${api.esc(api.tt(BV.TX.open))}</button>` : '';
+      if (slot.dataset.h !== html) {
+        slot.dataset.h = html;
+        slot.innerHTML = html;
+        slot.hidden = !html;
+      }
+    }
+    if (s?.brief) available() ? draw() : close(false);
+  }
+
+  /** Reconstruit le panneau (à l'ouverture, et quand le devis change tant qu'il est ouvert) : rien n'est réécrit si le HTML ne change pas ; un
+   *  pli ouvert par le pilote le reste. */
+  function draw() {
+    const s = S(),
+      panel = panelOf();
+    if (!panel || !available()) return;
+    const d = gather(),
+      h = helpers(d);
+    let html;
+    try {
+      html = BV.html(BR.buildBrief(d, h), h);
+    } catch (e) {
+      console.warn('fuel: the brief could not be built', e);
+      return;
+    }
+    if (panel.__html === html) return;
+    const open = [...panel.querySelectorAll('details')].map(x => x.open),
+      top = panel.scrollTop,
+      had = panel.contains(document.activeElement) ? document.activeElement.dataset?.do : null;
+    panel.__html = html;
+    panel.innerHTML = html;
+    panel.querySelectorAll('details').forEach((x, i) => x.open = !!open[i]);
+    panel.scrollTop = top;
+    if (had) panel.querySelector(`[data-do="${had}"]`)?.focus();
+    s.brief.rebuilt = (s.brief.rebuilt || 0) + 1;
+  }
+
+  /** Ouvre le brief : le panneau pris sur le Plan, le focus sur sa croix ; fermer rend le focus au bouton qui l'a ouvert. */
+  function open(from) {
+    const s = S();
+    if (!s || !available()) return;
+    let panel = panelOf();
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.className = 'fu-brief';
+      panel.dataset.brief = '';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', api.tt(BV.TX.title));
+      panel.tabIndex = -1;
+      panel.onkeydown = e => e.key === 'Escape' && (e.stopPropagation(), close(true));
+      panel.onclick = e => {
+        const b = e.target.closest('[data-do]');
+        if (b?.dataset.do === 'brclose') close(true);
+        else if (b?.dataset.do === 'brprint') window.print();
+      };
+      s.el.append(panel);
+    }
+    s.brief = {
+      from: from || document.activeElement
+    };
+    panel.__html = '';
+    panel.hidden = false;
+    draw();
+    // l'impression déplie les parties repliées (le plan de navigation), puis les replie
+    s.brief.before = () => {
+      s.brief.folded = [...panel.querySelectorAll('details:not([open])')];
+      s.brief.folded.forEach(x => x.open = true);
+    };
+    s.brief.after = () => (s.brief.folded || []).forEach(x => x.open = false);
+    window.addEventListener('beforeprint', s.brief.before);
+    window.addEventListener('afterprint', s.brief.after);
+    s.stops?.push(() => close(false)); // le module démonté : les écouteurs d'impression sont retirés
+    s.el.scrollIntoView?.({
+      block: 'start'
+    });
+    panel.scrollTop = 0;
+    panel.querySelector('[data-do="brclose"]')?.focus();
+  }
+
+  /** Ferme le brief ; refocus : le bouton qui l'a ouvert reprend le focus (le bouton de la carte, s'il a été redessiné). */
+  function close(refocus) {
+    const s = S(),
+      panel = panelOf();
+    if (!s?.brief) return;
+    const from = s.brief.from;
+    window.removeEventListener('beforeprint', s.brief.before);
+    window.removeEventListener('afterprint', s.brief.after);
+    s.brief = null;
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      panel.__html = '';
+    }
+    if (refocus)(from?.isConnected ? from : s.body?.querySelector('[data-do="brief"]'))?.focus();
+  }
+
+  return {
+    available,
+    sync,
+    open,
+    close,
+    gather,
+    helpers
+  };
+}

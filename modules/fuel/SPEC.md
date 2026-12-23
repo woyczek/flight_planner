@@ -913,6 +913,60 @@ Maintenance » are plain links to `?app=maintenance#aircraft?sheet=<id>`, same t
 « Créer dans Maintenance ». A row gives its text the width, the name on one line; under 480 px of module its actions go under the text.
 No field, import, preview or removal here (F79).
 
+### 9.9 The flight brief (`brief.js`, `brief_view.js`, `brief_ctl.js`; 23 Dec 2026, cases F480 to F485)
+
+The user's need (« un vrai brief pré-vol »), from the mock-up he validated the same day (`maquette/brief.html`, states `#normal`, `#alerte`,
+`#print`): ONE page that gathers what Fuel already knows of the flight. It **computes nothing new and reads nothing new** (no request, no
+await): every figure is read from the quote in memory, the weather card, the procedures card (`P.viewOf`), the nav plan written in the
+flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js`. What has no source today is left out, never guessed.
+
+- **Where it opens.** A « Brief » button at the top of the summary card of step 5, present only while a quote exists (`quote.hasFuel`:
+  no dead button). Not in the sticky result bar: its context line is one ellipsised line (the quote's route, level, wind) and no room was
+  measured at 390. It opens as a panel that takes the place of the Plan in the module's column (the Plan keeps its width, loses its height
+  and its focus; no overlay on the Map), focus moved to its ✕, Escape closes, focus goes back to the button. No address hash: `?view=` only
+  names the screens of the module (Plan, Sheets). The brief is rebuilt when opened and each time the screen refreshes while it is open
+  (nothing is rewritten when the HTML does not change; an unfolded fold stays unfolded). It writes nothing anywhere.
+- **Parts, in the mock-up's order.** Head (`DEP → ARR`, date, block-off and arrival hours Z, type and registration, level, alternate);
+  « Non lus pour ce vol »; « Points d'attention »; « Carburant »; « Masses »; « Météo »; « Route »; « Heures »; « Plan de navigation »;
+  « Cartes et aides »; foot. A part with nothing to say is absent (masses not computed say why in one sentence; weather not read says so).
+- **« Non lus pour ce vol »** (always first, in the warning style): the closed list of what the brief does not read — NOTAM, SIGMET, real
+  activity of the zones. SIGMET leaves the list only when a source named `sigmet` has been registered (`setBriefSource('sigmet', fn)`,
+  `brief.js`) AND its answer says `read: true`; its `on` items then become points of attention. Nothing else is registered today.
+- **« Points d'attention ».** A closed, ordered list of rules (`RULES`), each a pure function of the gathered data returning
+  `{ level, text, source }`, red first: (1) fuel carried under the quote (the sentence of the « Chargement » block, `load_view.js`
+  `fuelSaid`); (2) the quote over the tanks' capacity (`capLine`); (3) a mass limit exceeded (the sentences of `mass_view.js`, the
+  passengers' own sentence when they are the cause); (4) the alternate refused by the existing check (`altn_check.js`, the sentence of the
+  alternate's line, kept in `S.altnSay`). Then amber: (5) arrival or alternate IFR / LIFR at its hour — the weather card's category, ceiling
+  and visibility in words, a TEMPO group « par moments », a PROB group « probable »; (6) tailwind or crosswind beyond the thresholds on the
+  runway chosen in the procedures card (its reasons, and « Prendre la 31L (vent de face) » when another runway has the headwind); (7) the
+  registered sources (SIGMET); (8) a METAR older than one hour or a TAF older than seven (the bounds of the automatic reading); (9) the
+  flight date in the past (the sentence of step 1); (10) no weather read (« Météo non lue. »). Nothing to say: ONE sentence, « Rien à
+  signaler dans ce que le brief lit. ». Never colour alone: each point carries its word (« À corriger », « À surveiller »). The icing line of
+  the mock-up has no source (Atmosphere publishes nothing to other modules) and is not there. A rule that throws is dropped, the others stay.
+- **« Carburant »**: the lines of the Result step with its words (taxi, trip with its time, contingency and final reserve with their rule,
+  alternate with its distance, supplement when not zero), « Devis » (a wind RANGE quote shows its range and says « vent inconnu : fourchette »),
+  « Emport » (follows the quote or the pilot's value, red with its sentence under the quote), then the three « Repères » (`policy_view.js`
+  `reperesOf`, shared with the block of the Result step).
+- **« Masses »**: load (passengers × the flat 100 kg, mission cargo), zero-fuel / take-off / landing against their limits, the source of the
+  limits and the unknown ones, as the block of the detail says them (`mass_view.js`).
+- **« Météo »**: one block per aerodrome (departure, arrival, alternate): category chip with its word, « METAR hh:mmZ » or « TAF pour hh:mmZ »
+  (the card's own phrase), then **the raw message of the METAR and of the TAF**, one line each, in full ink and fixed pitch (never the small
+  muted line), the runway wind components when a runway is chosen. Then « En route »: mean wind and its head / tail component, the ISA
+  deviation, the source and the run of the forecast, the hours of passage.
+- **« Route »**: the route text, the distance, departure runway + SID, STAR + approach, the ILS line (`P.approachAid`), TOC / TOD
+  (`quote.climb.nm`, `quote.descent.nm`). **« Heures »** (UTC): block-off (the flight date, else now), take-off (+ the taxi minutes),
+  landing (`flightClock`); **no « Autonomie » line**: `autonomy.js` compares quantities and gives no duration. **« Plan de navigation »**:
+  the rows of `nav_plan.js` (point, magnetic track, NM of the leg, hour, fuel, fuel on board); folded under « Voir les n lignes », open when
+  printed. **« Cartes et aides »**: the chart links the procedures card already shows (`P.viewOf(side).charts`, the answers of aerodb already
+  kept: nothing is asked), the aids of the route (`aids.js` `routeReader`). Foot: « Brief établi à hh:mmZ par Carburant. Ce n’est pas un
+  dossier météo officiel. … ».
+- **Print** (« Imprimer » → `window.print()`): the mechanism of the report's sheet (`modules/report`): while the brief is open it alone prints
+  (everything else is `display:none`, its ancestors lose any height and scroll), black on white, A4 portrait, the buttons hidden, the folds
+  opened (`beforeprint`) and folded again (`afterprint`), two columns for the short parts, `break-inside: avoid` per part, no fixed height.
+- **Files.** `brief.js` (pure: the model, the rules, the registry; testable in node from a hand-made input), `brief_view.js` (texts in four
+  languages, CSS including print, HTML), `brief_ctl.js` (gathers from the screen, button, panel, focus, print). The procedures card gained
+  `viewOf(side)` (read-only: the chosen runway's wind by its own `runwayWind`, the chart links already kept).
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

@@ -118,13 +118,36 @@ export function rowsHtml(q, tt, esc, fuelTxt, unit, lang) {
   };
 }
 
+/** Les trois repères en données (le bloc « Repères » et le brief du vol les disent de la même façon) : [{ k ('takeoff' | 'landing' | 'diversion'),
+ *  label (la phrase), fuel (la quantité, unité du devis), why (ce qui la qualifie : « vent inconnu : borne haute », le dégagement…) }] ; [] sans devis. */
+export function reperesOf(q, tt) {
+  const R = window.FuelPolicy?.reperes(q);
+  if (!R) return [];
+  const div = R.diversionKind === 'ok' ? tt(TEXTS.repAltn, {
+    id: R.altnId
+  }) : tt(R.diversionKind === 'none' ? TEXTS.repNoAltn : TEXTS.repAltnOff);
+  return [{
+    k: 'takeoff',
+    label: tt(TEXTS.repTakeoff),
+    fuel: R.takeoff,
+    why: R.range ? tt(TEXTS.repHigh) : ''
+  }, {
+    k: 'landing',
+    label: tt(TEXTS.repLanding),
+    fuel: R.landing,
+    why: R.range ? tt(TEXTS.repLow) : ''
+  }, {
+    k: 'diversion',
+    label: tt(TEXTS.repDiversion),
+    fuel: R.diversion,
+    why: div
+  }];
+}
+
 /** Le bloc « Repères » du pied du devis (voir l'en-tête) ; vide sans devis. */
 export function reperesHtml(q, tt, esc, fuelTxt, unit) {
-  const R = window.FuelPolicy?.reperes(q);
-  if (!R) return '';
-  const line = (k, label, fuel, why) => `<div data-rep="${k}"><span>${esc(tt(label))}</span> <b>${esc(fuelTxt(fuel, unit))}</b>${why ? ` <span class="f-muted">(${esc(why)})</span>` : ''}</div>`,
-    div = R.diversionKind === 'ok' ? tt(TEXTS.repAltn, {
-      id: R.altnId
-    }) : tt(R.diversionKind === 'none' ? TEXTS.repNoAltn : TEXTS.repAltnOff);
-  return `<div class="fu-reperes" data-reperes><h3>${esc(tt(TEXTS.reperes))}</h3>${line('takeoff', TEXTS.repTakeoff, R.takeoff, R.range ? tt(TEXTS.repHigh) : '')}${line('landing', TEXTS.repLanding, R.landing, R.range ? tt(TEXTS.repLow) : '')}${line('diversion', TEXTS.repDiversion, R.diversion, div)}</div>`;
+  const rows = reperesOf(q, tt);
+  if (!rows.length) return '';
+  const line = r => `<div data-rep="${r.k}"><span>${esc(r.label)}</span> <b>${esc(fuelTxt(r.fuel, unit))}</b>${r.why ? ` <span class="f-muted">(${esc(r.why)})</span>` : ''}</div>`;
+  return `<div class="fu-reperes" data-reperes><h3>${esc(tt(TEXTS.reperes))}</h3>${rows.map(line).join('')}</div>`;
 }

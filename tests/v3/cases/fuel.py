@@ -19150,3 +19150,221 @@ def f459(c):
     c.until_doc('pilot/ABC/fuel.json', lambda d: d and 'load' not in d, 'both values cleared', timeout=8000)
     c.until(f"document.querySelector('{FUEL} input[data-k=\"ldpaxn\"]')?.value === '0'", timeout=6000, what='the passengers back to 0')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- The flight brief (lot « brief du vol », 23 Dec 2026): F480 to F485
+# The panel opened by the « Brief » button of step 5 (brief.js, brief_view.js, brief_ctl.js), from the mock-up the user validated (maquette/brief.html).
+# It reads what the screen already knows; the cases write their expectations from the rules. Invented aerodromes LFXC → LFXD (never a real code), the
+# invented turboprop ZZT4 of the load block (SimBrief limits: empty 5 000, MZFW 6 500, MTOW 9 000, MLW 8 500, maximum fuel 4 000 kg).
+_BR_PANEL = f'{FUEL} [data-brief]:not([hidden])'
+_BR_BTN = f'{FUEL} [data-do="brief"]'
+
+
+def _br_taf(now, ifr):
+    """An invented TAF of LFXD (aviationweather's JSON), valid from an hour ago for a day: one base group, IFR (800 ft overcast, 2 SM) or VFR."""
+    lo, hi = now - 3600, now + 30 * 3600
+    g = ({'visib': '2', 'clouds': [{'cover': 'OVC', 'base': 800}]} if ifr else {'visib': '6+', 'clouds': [{'cover': 'FEW', 'base': 4000}]})
+    return {'icaoId': 'LFXD', 'validTimeFrom': lo, 'validTimeTo': hi, 'rawTAF': 'TAF LFXD TEST 25014KT ' + ('2000 OVC008' if ifr else '9999 FEW040'),
+            'fcsts': [{'timeFrom': lo, 'timeTo': hi, 'fcstChange': None, 'wdir': 250, 'wspd': 14, **g}]}
+
+
+def _br_open(c, ifr=False, load_fuel=None):
+    """The bench flight turned into LFXC → LFXD with ZZT4 (its quote, its masses), flown in two hours; the METARs of both aerodromes and the TAF of LFXD
+    (IFR when `ifr`) answered by the case; the brief's step 5 shown once the weather card has read both aerodromes. `load_fuel`: the fuel carried (kg)
+    typed in the box of the « Chargement » block first (a pilot's value, below the quote when small)."""
+    import time as _t
+    now = int(_t.time())
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            f = d[1]
+            f['aircraft'] = {'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-ZZZZ'}
+            f['route'].pop('altn', None)
+            f['route'].update({'dep': 'LFXC', 'arr': 'LFXD', 'text': 'LFXC LUGEN NEPIX LFXD'})
+            f['route']['points'][0]['id'] = 'LFXC'
+            f['route']['points'][-1]['id'] = 'LFXD'
+            f['planned_at'] = _t.strftime('%Y-%m-%dT%H:00:00Z', _t.gmtime(now + 2 * 3600))
+    docs += [['aircraft/sheets/ZZT4.json', _LD_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T', 'model': 'Inventé ZZT4'}}, 'document'],
+             ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': _LD_LIMITS}}, 'document'],
+             ['cache/weather/taf/LFXD.json', {'at': 4102444800000, 'source': 'launcher', 'data': _br_taf(now, ifr)}, 'cache']]
+    route_metar(c, {'LFXC': (240, 12), 'LFXD': (250, 14)})
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 47.1569, 'lon': -1.6078, 'elev': 50, 'hardLen': 2000},
+                                                         {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 43.4367, 'lon': 5.215, 'elev': 50, 'hardLen': 2000}]})
+    wait_quote(c)
+    if load_fuel is not None:
+        to_step(c, 0)
+        c.until(f"!!document.querySelector('{FUEL} [data-sl=\"fuel\"]:not([hidden]) [data-say]')?.textContent", timeout=15000, what='the block « Chargement »')
+        _ld_box(c, 'ldfueln', load_fuel)
+    # the weather card reads both aerodromes by itself (the automatic reading): the brief then has something to say about them
+    to_step(c, 2)
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].map(b => b.textContent.trim()).filter(x => ['LFXC', 'LFXD'].includes(x)).length === 2",
+            timeout=25000, what='the weather card has read LFXC and LFXD')
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{_BR_BTN}')", timeout=10000, what='the button « Brief » of step 5')
+
+
+_BR_PARTS = f"""() => [...document.querySelector('{_BR_PANEL}').querySelectorAll('[data-brpart]')].map(e => e.dataset.brpart)"""
+_BR_TEXT = """(sel) => (document.querySelector(sel)?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"""
+
+
+@case('F480', 'Flight brief, the button and the panel: « Brief » is on step 5 only while a quote exists (no dead button); it opens a full panel with the focus on its ✕, '
+      'Escape or ✕ closes it and the focus goes back to the button; the Plan keeps no focus while it is open', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule="The user's need of 23 Dec 2026 (« un vrai brief pré-vol », the mock-up he validated): a « Brief » button at the top of the summary of step 5, absent without a quote; "
+      'the brief opens over the Plan inside the module, focus moved in, Escape closes, focus returned to the button. Red before: no button, no panel')
+def f480(c):
+    # no flight, no quote: no button at all (not even a hidden or greyed one)
+    c.open('fuel')
+    c.settle()
+    c.eq(c.count(_BR_BTN), 0, 'no quote: no « Brief » button anywhere (no dead button)', what='no quote')
+    _br_open(c)
+    c.eq(c.js(_BR_TEXT, _BR_BTN), 'Brief', 'the button says « Brief »', what='button words')
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens')
+    c.eq(c.js(f"document.activeElement?.dataset?.do + '|' + !!document.activeElement.closest('[data-brief]')"), 'brclose|true', 'the focus is moved into the panel, on its ✕', what='focus in')
+    c.ok(c.js(f"getComputedStyle(document.querySelector('{FUEL} [data-body]')).visibility === 'hidden'"), 'the Plan is still reachable', 'the Plan underneath is hidden (no focus, no tab stop)', what='plan hidden')
+    c.page.keyboard.press('Escape')
+    c.until(f"!document.querySelector('{_BR_PANEL}')", timeout=4000, what='Escape closes the brief')
+    c.eq(c.js(f"document.activeElement === document.querySelector('{_BR_BTN}')"), True, 'the focus is back on the « Brief » button', what='focus back (Escape)')
+    # the ✕ does the same
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens again')
+    c.tap(f'{_BR_PANEL} [data-do="brclose"]')
+    c.until(f"!document.querySelector('{_BR_PANEL}')", timeout=4000, what='✕ closes the brief')
+    c.eq(c.js(f"document.activeElement === document.querySelector('{_BR_BTN}')"), True, 'the focus is back on the button (✕)', what='focus back (✕)')
+    c.check_errors()
+
+
+@case('F481', 'Flight brief, the head and what is not read come first: « LFXC → LFXD », then « Non lus pour ce vol » (NOTAM, SIGMET, activité réelle des zones), then the points '
+      'of attention; with nothing to say, ONE sentence « Rien à signaler dans ce que le brief lit. »; every part the flight has is there, in the mock-up\'s order', 'F', tags=('fuel',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='The mock-up\'s order (head, unread, points, fuel, masses, weather, route, hours, navigation plan, charts, foot) and the closed list of what the brief does not read: '
+      'NOTAM, SIGMET (until a source named « sigmet » says it has read: none is registered on this branch), the real activity of the zones. Red before: no brief')
+def f481(c):
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens')
+    parts = c.js(_BR_PARTS)
+    c.eq(parts[:3], ['head', 'unread', 'points'], 'the head, what is not read, then the points of attention: in that order, first', what='order of the first parts')
+    c.eq([p for p in parts if p in ('fuel', 'mass', 'wx', 'route', 'hours', 'nav', 'charts', 'foot')], ['fuel', 'mass', 'wx', 'route', 'hours', 'nav', 'charts', 'foot'],
+         'the other parts follow the mock-up\'s order (masses present: ZZT4 has its limits; the plan of navigation has its rows)', what='order of the parts')
+    head = c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="head"]')
+    c.ok(head.startswith('LFXC → LFXD') and 'ZZT4' in head and 'F-ZZZZ' in head, head, 'the head names the leg, the type and the registration', what='head')
+    unread = c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="unread"]')
+    c.ok(all(w in unread for w in ('NOTAM', 'SIGMET', 'activité réelle des zones')) and unread.startswith('Non lus pour ce vol'), unread,
+         'the closed list: NOTAM, SIGMET, activité réelle des zones', what='unread')
+    c.eq(c.count(f'{_BR_PANEL} [data-brnone]'), 1, 'nothing red or amber to say (the quote is followed, VFR weather, a future date): ONE sentence', what='nothing to report')
+    c.eq(c.js(_BR_TEXT, f'{_BR_PANEL} [data-brnone]'), 'Rien à signaler dans ce que le brief lit.', 'the sentence', what='sentence')
+    c.eq(c.count(f'{_BR_PANEL} li[data-level]'), 0, 'no point of attention', what='no point')
+    c.check_errors()
+
+
+@case('F482', 'Flight brief, the points of attention: a RED point when the fuel carried (the load slider\'s box) is under the quote — « Sous le devis : il manque … » — and an AMBER one '
+      'for an IFR arrival TAF at its hour — ceiling and visibility in words —; red first, each with its word and its source, never colour alone', 'F', tags=('fuel', 'weather'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='The closed ordered rules of the brief: red (fuel carried under the quote, the sentence of the « Chargement » block) before amber (arrival IFR/LIFR at its hour, the weather '
+      'card\'s category, « plafond 800 ft »); each point carries « À corriger » / « À surveiller » and its source. The TAF of LFXD is stubbed (800 ft overcast, 2 SM). Red before: no brief')
+def f482(c):
+    _br_open(c, ifr=True, load_fuel=100)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens')
+    pts = c.js(f"""() => [...document.querySelectorAll('{_BR_PANEL} li[data-level]')].map(li => ({{ level: li.dataset.level, word: li.querySelector('.fu-brlv')?.textContent.trim(),
+        text: li.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() }}))""")
+    levels = [p['level'] for p in pts]
+    c.ok(levels and levels[0] == 'red' and 'amber' in levels and levels == sorted(levels, key=lambda x: x != 'red'), levels, 'red points first, then amber', what='order')
+    red = pts[0]
+    c.ok(re.search(r'Sous le devis : il manque [\d ]+ kg\.', red['text']) and 'Carburant · emport 100 kg' in red['text'], red['text'],
+         'red: the fuel carried (100 kg, the pilot\'s value) is under the quote, with the sentence of the « Chargement » block and its source', what='red point')
+    amb = [p for p in pts if p['level'] == 'amber' and 'LFXD' in p['text'] and 'IFR' in p['text']]
+    c.ok(amb and 'à l’arrivée' in amb[0]['text'] and 'plafond 800 ft' in amb[0]['text'] and 'TAF pour' in amb[0]['text'], amb or pts,
+         'amber: LFXD at arrival is IFR at its hour, the ceiling in words (800 ft), the TAF named with its hour', what='amber point')
+    c.eq([p['word'] for p in pts if p['level'] == 'red'][:1] + [p['word'] for p in pts if p['level'] == 'amber'][:1], ['À corriger', 'À surveiller'],
+         'each level carries its word: never colour alone', what='words')
+    c.check_errors()
+
+
+@case('F483', 'Flight brief, the weather says METAR / TAF and the RAW message: the departure shows « METAR hh:mmZ » and its raw text in full ink and fixed pitch (not the small muted line); '
+      'an aerodrome with both a METAR and a TAF read has one line each, the used one flagged « pour hh:mmZ »', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=True, langs4=False,
+      rule='The user did not see the METAR in the mock-up: the words METAR and TAF and the raw message are clearly readable — ink colour, the frame\'s monospace, a line per message. '
+      'LFXC has a stubbed METAR, LFXD a METAR and a TAF. Red before: no brief')
+def f483(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brwx=\"LFXC\"]')", timeout=6000, what='the brief opens with the weather of LFXC')
+    m = c.js(f"""() => {{ const P = document.querySelector('{_BR_PANEL}'), raw = P.querySelector('[data-brwx="LFXC"] [data-brraw="metar"]'), cs = raw && getComputedStyle(raw);
+      return {{ text: raw ? raw.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '', ink: cs && cs.color, headInk: getComputedStyle(P.querySelector('.fu-brhead h2')).color,
+        family: cs && cs.fontFamily, size: cs && parseFloat(cs.fontSize), shown: !!raw && raw.getBoundingClientRect().height > 0,
+        lfxd: [...P.querySelectorAll('[data-brwx="LFXD"] [data-brraw]')].map(x => x.dataset.brraw),
+        line: (P.querySelector('[data-brwx="LFXC"] > div')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+        lfxdLine: (P.querySelector('[data-brwx="LFXD"] > div')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() }} }}""")
+    c.ok(m['shown'] and m['text'].startswith('METAR ') and 'LFXC' in m['text'] and '24012KT' in m['text'], m['text'], 'the departure\'s raw METAR is shown, labelled « METAR hh:mmZ »', what='raw METAR')
+    c.eq(m['ink'], m['headInk'], 'the raw text is in the ink colour of the title, not the muted grey', what='ink')
+    c.ok('monospace' in (m['family'] or '').lower() and m['size'] >= 12, f"{m['family']} {m['size']}", 'fixed pitch (the frame\'s token), at least 12 px', what='monospace')
+    c.eq(m['lfxd'], ['metar', 'taf'], 'LFXD: a METAR line and a TAF line, one each', what='two lines')
+    c.ok(re.search(r'^LFXC .*· (METAR \d\d:\d\dZ|TAF pour \d\d:\d\dZ)', m['line']) or 'METAR' in m['line'], m['line'], 'the aerodrome\'s line names its source and hour', what='source')
+    c.ok('TAF pour' in m['lfxdLine'], m['lfxdLine'], 'LFXD is read from its TAF at its hour: « TAF pour hh:mmZ »', what='used source flagged')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"wx\"]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F483_{c.design}_{c.width}_{c.lang}_wx.png')
+    c.check_errors()
+
+
+@case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='The mock-up: the long parts are folded on a phone (a <details>, « Voir les n lignes »), open in print; the page never scrolls sideways at 375 px (the table scrolls inside its own box). '
+      'Red before: no brief')
+def f484(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c)
+    n = len(((c.doc('pilot/ABC/current_flight.json') or {}).get('quote') or {}).get('nav', {}).get('rows') or [])
+    c.ok(n >= 2, n, 'the flight carries its navigation plan (rows of nav_plan.js)', what='plan rows')
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brnav]')", timeout=6000, what='the brief opens with its navigation plan')
+    c.eq(c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').open"), False, 'folded at 390', what='folded')
+    c.eq(c.js(_BR_TEXT, f'{_BR_PANEL} [data-brnav] summary'), f'Voir les {n} lignes', 'the summary says how many lines', what='summary')
+    c.ok(not c.shown(f'{_BR_PANEL} [data-brnav] table'), 'the table is shown', 'the rows are not drawn while folded', what='table hidden')
+    c.tap(f'{_BR_PANEL} [data-brnav] summary')
+    c.until(f"document.querySelector('{_BR_PANEL} [data-brnav]').open", timeout=3000, what='the fold opens')
+    c.eq(c.js(f"document.querySelectorAll('{_BR_PANEL} [data-brnav] table tr').length"), n + 1, 'the header and one row per line of the plan', what='rows')
+    c.page.set_viewport_size({'width': 375, 'height': 812})
+    c.settle()
+    g = c.js(f"() => {{ const P = document.querySelector('{_BR_PANEL}'); return {{ doc: document.documentElement.scrollWidth - window.innerWidth, panel: P.scrollWidth - P.clientWidth }} }}")
+    c.ok(g['doc'] <= 1 and g['panel'] <= 1, g, 'no horizontal scroll at 375 px (the page and the panel)', what='no sideways scroll')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F484_{c.design}_375_{c.lang}_nav.png')
+    c.check_errors()
+
+
+@case('F485', 'Flight brief, print: in print media ONLY the brief is drawn (the Plan, the bars and the buttons are not), black on white, two columns for the short parts, a part never cut, '
+      'the folds opened; « Imprimer » asks the browser to print once', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='The mechanism of the report\'s sheet (modules/report): while the brief is open it alone prints; A4 portrait; buttons hidden; the folds opened at « beforeprint »; '
+      'break-inside: avoid per part; no fixed height. Red before: no brief')
+def f485(c):
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=6000, what='the brief opens')
+    c.js("() => { window.__prints = 0; window.print = () => { window.__prints++ } }")
+    c.tap(f'{_BR_PANEL} [data-do="brprint"]')
+    c.until("window.__prints === 1", what='the browser\'s print asked once')
+    c.page.emulate_media(media='print')
+    try:
+        c.js("() => window.dispatchEvent(new Event('beforeprint'))")
+        c.wait(200)
+        m = c.js(f"""() => {{ const M = document.querySelector('{FUEL}'), P = M.querySelector('[data-brief]'), cs = e => getComputedStyle(e),
+          vis = e => !!e && cs(e).display !== 'none' && e.getBoundingClientRect().height > 0, sec = [...P.querySelectorAll('.fu-brsec')];
+          return {{ brief: vis(P), plan: vis(M.querySelector('[data-body]')), bar: vis(P.querySelector('.fu-brbar')), buttons: [...P.querySelectorAll('button')].filter(vis).length,
+            ink: [...new Set(sec.map(s => cs(s).color))], paper: [...new Set(sec.map(s => cs(s).backgroundColor))], avoid: [...new Set(sec.map(s => cs(s).breakInside))],
+            cols: cs(P.querySelector('.fu-brpage')).gridTemplateColumns.split(' ').length, navOpen: P.querySelector('[data-brnav]').open, navTable: vis(P.querySelector('[data-brnav] table')),
+            fixed: sec.filter(s => cs(s).height.endsWith('px') && cs(s).overflow !== 'visible' && cs(s).position === 'fixed').length,
+            parts: sec.filter(vis).map(s => s.dataset.brpart) }} }}""")
+        c.ok(m['brief'] and not m['plan'], m, 'the brief is drawn and the Plan is not', what='only the brief')
+        c.ok(not m['bar'] and m['buttons'] == 0, m, 'no bar and no button on the sheet', what='no buttons')
+        c.eq([m['ink'], m['paper']], [['rgb(0, 0, 0)'], ['rgb(255, 255, 255)']], 'black ink on white paper whatever the design', what='ink and paper')
+        c.eq(m['avoid'], ['avoid'], 'a part is never cut between two pages', what='break-inside')
+        c.eq(m['cols'], 2, 'two columns for the short parts', what='columns')
+        c.ok(m['navOpen'] and m['navTable'], m, 'the navigation plan is unfolded when printed', what='nav unfolded')
+        c.eq(m['fixed'], 0, 'no fixed-height scrolling box on the sheet', what='no fixed height')
+    finally:
+        c.page.emulate_media(media='screen')
+    c.js("() => window.dispatchEvent(new Event('afterprint'))")
+    c.eq(c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').open"), False, 'folded again after the print', what='refolded')
+    c.check_errors()

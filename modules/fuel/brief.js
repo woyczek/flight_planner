@@ -1,0 +1,645 @@
+// V3 fuel — le brief du vol (SPEC § 9.9) : UNE page qui rassemble ce que Carburant sait déjà du vol. Calcul pur (ni page, ni stockage, ni
+// réseau) : le brief ne calcule RIEN de neuf et ne lit RIEN de neuf — chaque chiffre vient du devis en mémoire, de la carte météo, de la
+// carte des procédures, du plan de navigation, des aides ; ce fichier les met en ordre et dit ce qui mérite l'attention. brief_ctl.js
+// rassemble les données de l'écran, brief_view.js dit les phrases et dessine.
+//
+// API :
+//   buildBrief(d, h) → le modèle du brief (voir plus bas) ; d : les données rassemblées, h : les aides de langue et d'unités.
+//   pointsOf(d, h) → les points d'attention : [{ level ('red' | 'amber'), text, source }], les rouges d'abord, dans l'ordre FERMÉ des règles ;
+//     vide : rien à signaler (le brief dit alors UNE phrase).
+//   RULES → la liste fermée des règles, dans l'ordre ; chacune est une fonction PURE (d, h) → [point].
+//   setBriefSource(name, fn) / briefSource(name) : le registre des sources que d'autres lots branchent (« sigmet » : fn(d) → { read, on: [{ text,
+//     source }] } ; non branchée ou ne disant pas qu'elle a lu : SIGMET reste dans la liste « Non lus »). Aucun import d'un fichier qui n'existe pas.
+//
+// d (rassemblé par brief_ctl.js ; une valeur inconnue est null, jamais une valeur par défaut qui aurait l'air mesurée) :
+//   now (ms), flight { dep, arr, altn, text, distanceNm, plannedMs (null : part maintenant), levelFt, type, registration },
+//   q (le devis, FuelModel.quote + q.mass), unit (l'unité de la fiche), taxiMin, load (FuelLoad.view : { pax, fuel, result } ou null),
+//   mass { status ('ok' | 'noEmpty' | 'noLoad' | null), sources, fromMission }, altnJudge { id, state, text } (le juge du dégagement, altn_check),
+//   wx { read, at, oldS { metar, taf }, stations [{ id, role ('dep' | 'arr' | 'altn'), when (s), st (weather.js station), metar, taf, windOn }] },
+//   enroute { windSrc, runSec, wind { dirDeg, speedKt }, comp ({ head } : la composante sur la route, frame/lib/wind.js ; head < 0 : arrière), isaSpan, isaDev, passing [s, s] }, procs { dep, arr } (procedures.js viewOf), ils (HTML
+//   sûr de la ligne de l'ILS), clock { blockOff, takeoff, landing } (s), nav { rows } (nav_plan.js), aids [..] | null, pastDate (la phrase du cadre).
+//
+// h : { tt, TX (les textes de module.js : taxi, trip, block, altnLine, altnNone, altnPending, altnUnread, altnUnknown, wxFor, wxRwy, windRange),
+//   lang, paxKg (le forfait par passager), kgTxt (kg → texte), fuelTxt (v, unit), fuelNum (v, unit : le nombre seul), hmm (min → h:mm), distTxt, distNum, flTxt, tripTxt (q),
+//   hhmmZ (s → « 14:20Z »), isaSpanTxt, fuelUnit }.
+
+import {
+  TX
+} from './brief_view.js';
+import * as MV from './mass_view.js';
+import * as LV from './load_view.js';
+import * as PVT from './policy_view.js';
+import * as PT from './procedures_texts.js';
+
+// ---------------------------------------------------------------- le registre des sources branchées par d'autres lots
+const SOURCES = new Map();
+
+/** Branche (ou débranche, fn absente) une source du brief par son nom ; seule « sigmet » est lue aujourd'hui. */
+export function setBriefSource(name, fn) {
+  if (typeof fn === 'function') SOURCES.set(String(name), fn);
+  else SOURCES.delete(String(name));
+}
+
+/** La source branchée sous ce nom, ou null. */
+export const briefSource = name => SOURCES.get(String(name)) || null;
+
+/** Ce que dit la source SIGMET pour ce vol : { read: false } tant qu'elle n'est pas branchée, qu'elle plante ou qu'elle ne dit pas avoir lu. */
+function sigmetOf(d) {
+  const fn = briefSource('sigmet');
+  if (!fn) return {
+    read: false,
+    on: []
+  };
+  try {
+    const r = fn(d);
+    return r && r.read === true ? {
+      read: true,
+      on: Array.isArray(r.on) ? r.on.filter(x => x && x.text) : []
+    } : {
+      read: false,
+      on: []
+    };
+  } catch {
+    return {
+      read: false,
+      on: []
+    };
+  }
+}
+
+// ---------------------------------------------------------------- petites aides
+const RED = 'red',
+  AMBER = 'amber',
+  isNum = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v),
+  pt = (level, text, source) => ({
+    level,
+    text,
+    source
+  }),
+  // un pourcentage ou des minutes sans zéro inutile (5, 7,5), comme la ligne du devis
+  nTxt = (n, lang) => (Math.round((+n || 0) * 10) / 10).toLocaleString(lang || undefined);
+
+/** « 800 ft » ou « aucun » : le plafond d'un groupe météo. */
+const ceilWords = (h, ft) => isNum(ft) ? h.tt(TX.ceilFt, {
+  n: Math.round(+ft).toLocaleString(h.lang)
+}) : h.tt(TX.ceilNone);
+
+/** La visibilité d'un groupe météo en mots, comme la carte météo (km ; ≥ 10 km pour 6+ SM). */
+function visWords(h, v) {
+  if (!v || !isNum(v.sm)) return h.tt(TX.visNone);
+  return v.plus && v.sm >= 6 ? h.tt(TX.visFar) : h.tt(TX.visKm, {
+    v: (v.sm * 1.609).toLocaleString(h.lang, {
+      maximumFractionDigits: v.sm < 3 ? 1 : 0,
+      minimumFractionDigits: v.sm < 3 ? 1 : 0
+    })
+  });
+}
+
+const BAD = c => c === 'IFR' || c === 'LIFR';
+
+/** L'heure pour laquelle une ligne météo se lit : « TAF pour 12:27Z » ou « METAR 10:30Z · pour 12:27Z » (la phrase de la carte météo) ;
+ *  sans date de vol (when null), la source et l'heure du message. */
+function forTxt(h, s) {
+  const st = s.st;
+  if (!st) return '';
+  if (s.when == null) return `${st.source} ${h.hhmmZ(st.at)}`;
+  return st.source === 'TAF' ? `TAF ${h.tt(h.TX.wxFor, {
+    t: h.hhmmZ(s.when)
+  })}` : `METAR ${h.hhmmZ(st.at)} · ${h.tt(h.TX.wxFor, {
+    t: h.hhmmZ(s.when)
+  })}`;
+}
+
+// ---------------------------------------------------------------- les règles des points d'attention (la liste fermée, dans l'ordre)
+
+/** ROUGE 1 : le carburant emporté est sous le devis (la phrase du bloc « Chargement »). */
+function ruleFuelShort(d, h) {
+  const f = d.load?.fuel;
+  if (!f || !f.short || f.overCap) return [];
+  return [pt(RED, LV.fuelSaid(h, f), h.tt(TX.srcFuelCarried, {
+    kg: h.kgTxt(f.valueKg)
+  }))];
+}
+
+/** ROUGE 2 : le devis dépasse la capacité des réservoirs (la phrase de la barre du résultat). */
+function ruleOverCap(d, h) {
+  const text = LV.capLine(h, d.load);
+  return text ? [pt(RED, text, h.tt(TX.srcFuelQuote, {
+    kg: h.kgTxt(d.load.result.requiredKg)
+  }))] : [];
+}
+
+/** ROUGE 3 : une limite de masse dépassée (les phrases de mass_view.js ; la masse sans carburant dite par les passagers quand ce sont eux). */
+function ruleMass(d, h) {
+  const over = (d.q?.mass?.kg?.checks || []).filter(c => c.over),
+    rows = {
+      zfm: MV.TX.overZfm,
+      tow: MV.TX.overTow,
+      ldw: MV.TX.overLdw,
+      fuel: MV.TX.overFuel
+    },
+    src = d.mass?.sources?.length ? h.tt(TX.srcMasses, {
+      s: d.mass.sources.join(', ')
+    }) : h.tt(TX.srcMassesNoSrc);
+  return over.map(c => pt(RED, c.k === 'zfm' && d.load?.pax?.bad ? h.tt(LV.TX.paxOver, {
+    v: h.kgTxt(d.load.pax.overKg),
+    n: d.load.pax.fits
+  }) : h.tt(rows[c.k], {
+    v: h.kgTxt(c.kg),
+    l: h.kgTxt(c.limit)
+  }), src));
+}
+
+/** ROUGE 4 : le dégagement refusé par la vérification existante (altn_check.js : la phrase de la ligne du dégagement). */
+function ruleAltnRefused(d, h) {
+  const a = d.altnJudge;
+  return a && a.state === 'err' && a.text ? [pt(RED, a.text, h.tt(TX.srcAltn, {
+    id: a.id
+  }))] : [];
+}
+
+/** ORANGE : l'arrivée ou le dégagement en IFR ou LIFR à son heure — la catégorie de la carte météo, plafond et visibilité en mots ; un
+ *  groupe TEMPO dit « par moments », un PROB « probable » (le groupe de base d'abord, puis chaque groupe temporaire qui l'est). */
+function ruleWxCategory(d, h) {
+  const out = [];
+  for (const s of d.wx?.stations || []) {
+    if ((s.role !== 'arr' && s.role !== 'altn') || !s.st) continue;
+    const where = h.tt(s.role === 'arr' ? TX.whereArr : TX.whereAlt),
+      src = forTxt(h, s),
+      say = (cat, mode, ceil, vis) => h.tt(TX.ptCat, {
+        id: s.id,
+        where,
+        cat,
+        mode,
+        c: ceilWords(h, ceil),
+        v: visWords(h, vis)
+      });
+    if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
+    for (const g of s.st.tempo || []) {
+      if (!BAD(g.cat)) continue;
+      const mode = /^PROB/.test(g.change || '') ? TX.modeProb : TX.modeTempo;
+      out.push(pt(AMBER, say(g.cat, h.tt(mode), g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
+    }
+  }
+  return out;
+}
+
+/** ORANGE : un vent arrière ou de travers au-delà des seuils sur la piste choisie (la carte des procédures : ses raisons, sa piste la mieux
+ *  orientée quand elle existe, « Prendre la 31L (vent de face) »). */
+function ruleRunwayWind(d, h) {
+  const out = [];
+  for (const side of ['dep', 'arr']) {
+    const p = d.procs?.[side],
+      w = p?.wind;
+    if (!w || !w.why?.length) continue;
+    const take = w.better ? ` ${h.tt(PT.TX.procRwyTakeHead, {
+      rwy: w.better.rwy
+    })}` : '',
+      src = w.src && w.at ? `${w.src} ${w.at.slice(0, 2)}:${w.at.slice(2)}Z` : w.src || '';
+    out.push(pt(AMBER, h.tt(TX.ptRwy, {
+      id: p.icao,
+      r: w.rwy,
+      why: w.why.join(' · ')
+    }) + take, h.tt(TX.srcRwy, {
+      id: p.icao,
+      r: w.rwy,
+      src
+    })));
+  }
+  return out;
+}
+
+/** ORANGE : les points que d'autres lots branchent (SIGMET en vigueur sur le vol) ; rien tant que la source n'a pas lu. */
+function ruleRegistered(d) {
+  return sigmetOf(d).on.map(x => pt(AMBER, String(x.text), String(x.source || 'SIGMET')));
+}
+
+/** ORANGE : une météo plus ancienne que sa validité (un METAR d'une heure, un TAF de sept heures : les bornes de la lecture automatique). */
+function ruleWxOld(d, h) {
+  const out = [],
+    now = d.now,
+    old = d.wx?.oldS || {};
+  for (const s of d.wx?.stations || []) {
+    const m = +s.metar?.obsTime,
+      tf = +s.taf?.validTimeFrom;
+    if (m > 0 && old.metar > 0 && now - m * 1000 > old.metar * 1000) out.push(pt(AMBER, h.tt(TX.ptOldMetar, {
+      id: s.id,
+      t: h.hhmmZ(m)
+    }), `METAR ${h.hhmmZ(m)}`));
+    else if (tf > 0 && old.taf > 0 && now - tf * 1000 > old.taf * 1000) out.push(pt(AMBER, h.tt(TX.ptOldTaf, {
+      id: s.id,
+      t: h.hhmmZ(tf)
+    }), `TAF ${h.hhmmZ(tf)}`));
+  }
+  return out;
+}
+
+/** ORANGE : la date du vol est dans le passé (la phrase du cadre, celle de l'étape Vol). */
+const rulePast = d => d.pastDate ? [pt(AMBER, d.pastDate, '')] : [];
+
+/** ORANGE : aucune météo lue du tout (« Météo non lue »). */
+const ruleNoWx = (d, h) => (d.wx?.stations || []).some(s => s.st) ? [] : [pt(AMBER, h.tt(TX.ptNoWx), '')];
+
+/** La liste fermée des règles, dans l'ordre : les rouges, puis les oranges. */
+export const RULES = [ruleFuelShort, ruleOverCap, ruleMass, ruleAltnRefused, ruleWxCategory, ruleRunwayWind, ruleRegistered, ruleWxOld,
+  rulePast, ruleNoWx
+];
+
+/** Les points d'attention (voir l'en-tête) : chaque règle est lue ; une règle qui plante est écartée (jamais un brief qui ne s'ouvre pas). */
+export function pointsOf(d, h) {
+  const all = [];
+  for (const r of RULES) {
+    try {
+      all.push(...r(d, h));
+    } catch {
+      /* une règle illisible ne retire pas les autres */
+    }
+  }
+  return [...all.filter(p => p.level === RED), ...all.filter(p => p.level === AMBER)];
+}
+
+// ---------------------------------------------------------------- les parties
+
+/** La liste « Non lus pour ce vol » : NOTAM, SIGMET (tant que sa source n'a pas lu), activité réelle des zones. */
+function unreadOf(d, h) {
+  const names = ['notam', ...(sigmetOf(d).read ? [] : ['sigmet']), 'zones'];
+  return {
+    names,
+    text: h.tt(TX.unread, {
+      l: names.map(n => h.tt(TX.unreadNames[n])).join(', ')
+    })
+  };
+}
+
+/** La tête : « LFXC → LFXD », la date, le bloc, l'arrivée, le type et l'immatriculation, le niveau, le dégagement. */
+function headOf(d, h) {
+  const f = d.flight || {},
+    c = d.clock,
+    date = f.plannedMs ? new Date(f.plannedMs).toLocaleDateString(h.lang, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC'
+    }) : h.tt(TX.noDate),
+    bits = [date, c ? h.tt(TX.blockOff, {
+        t: h.hhmmZ(c.blockOff)
+      }) : '', c ? h.tt(TX.arrives, {
+        t: h.hhmmZ(c.landing)
+      }) : '', [f.type, f.registration].filter(Boolean).join(' '), isNum(f.levelFt) && +f.levelFt > 0 ? h.flTxt(+f.levelFt) : '',
+      f.altn ? h.tt(TX.altnOf, {
+        id: f.altn
+      }) : ''
+    ].filter(Boolean);
+  return {
+    title: [f.dep, f.arr].filter(Boolean).join(' → ') || '—',
+    line: bits.join(' · ')
+  };
+}
+
+/** Le carburant : les lignes du devis comme l'étape Résultat les nomme, le total, l'emport, les trois repères. Une quantité inconnue n'a pas de ligne. */
+function fuelOf(d, h) {
+  const q = d.q,
+    u = d.unit;
+  if (!q?.hasFuel) return null;
+  const range = !q.windKnown && isNum(q.blockLow) && isNum(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q.blockHigh),
+    F = v => h.fuelTxt(v, u),
+    rows = [],
+    add = (k, label, note, value) => rows.push({
+      k,
+      label,
+      note,
+      value
+    });
+  add('taxi', h.tt(h.TX.taxi), isNum(d.taxiMin) ? `${nTxt(d.taxiMin, h.lang)} min` : '', F(q.taxi?.fuel ?? q.taxi));
+  add('trip', h.tt(h.TX.trip), isNum(q.minutes) ? h.hmm(q.minutes) : '', h.tripTxt(q));
+  // la réserve de route et la réserve finale : les phrases de policy_view.js, qui disent leur règle
+  const hold = q.contingencyRule === 'hold',
+    cont = hold ? h.tt(PVT.TEXTS.contHold, {
+      m: nTxt(q.contingencyHoldMin, h.lang),
+      p: nTxt(q.contingencyPct, h.lang),
+      f: F(q.contingencyPctFuel)
+    }) : h.tt(q.contingencySrc === 'sheet' ? PVT.TEXTS.contPctSheet : PVT.TEXTS.contPct, {
+      p: nTxt(q.contingencyPct, h.lang)
+    });
+  add('cont', cont, '', F(q.contingency));
+  const a = q.alternate || {
+    state: 'none'
+  };
+  if (a.state === 'ok') add('altn', h.tt(h.TX.altnLine, {
+    id: a.id
+  }), isNum(a.nm) ? h.distTxt(a.nm) : '', F(a.fuel));
+  else add('altn', h.tt(a.state === 'none' ? h.TX.altnNone : a.state === 'pending' ? h.TX.altnPending : a.state === 'unread' ? h.TX
+    .altnUnread : h.TX
+    .altnUnknown, {
+      id: a.id
+    }), '', '');
+  const res = h.tt({
+    setting: PVT.TEXTS.resSetting,
+    piston: PVT.TEXTS.resPiston,
+    turbine: PVT.TEXTS.resTurbine
+  } [q.reserveSrc] || PVT.TEXTS.resUnknown, {
+    m: nTxt(q.reserveMin, h.lang)
+  });
+  add('reserve', res, '', F(q.reserve));
+  if (q.extra > 0) add('extra', h.tt(q.extraSrc === 'sheet' ? PVT.TEXTS.extraRowSheet : PVT.TEXTS.extraRowEntry), '', F(q.extra));
+  // l'emport : suit le devis, ou celui du pilote ; rouge sous le devis (sa phrase, jamais la couleur seule)
+  const f = d.load?.fuel,
+    carried = f ? {
+      k: 'carried',
+      label: h.tt(TX.carried),
+      note: '',
+      value: h.kgTxt(f.valueKg),
+      say: LV.fuelSaid(h, f),
+      bad: !!f.bad
+    } : {
+      k: 'carried',
+      label: h.tt(TX.carried),
+      note: '',
+      value: '',
+      say: '',
+      bad: false
+    };
+  return {
+    unit: h.fuelUnit,
+    rows,
+    total: {
+      label: h.tt(TX.quote),
+      note: range ? h.tt(h.TX.windRange) : '',
+      value: range ? `${F(q.blockLow)} – ${F(q.blockHigh)}` : F(q.block)
+    },
+    carried,
+    reperes: PVT.reperesOf(q, h.tt).map(r => ({
+      k: r.k,
+      label: r.label,
+      value: F(r.fuel),
+      why: r.why
+    }))
+  };
+}
+
+/** Les masses : la charge, sans carburant, décollage, atterrissage contre leurs limites ; absente quand rien n'est calculé, avec la phrase qui dit pourquoi. */
+function massOf(d, h) {
+  const st = d.mass?.status,
+    q = d.q;
+  if (!st || !q?.hasFuel) return null;
+  if (st !== 'ok' || !q.mass) return {
+    side: '',
+    absent: h.tt(st === 'noLoad' ? MV.TX.noLoad : MV.TX.noEmpty),
+    rows: [],
+    notes: []
+  };
+  const kg = q.mass.kg,
+    by = Object.fromEntries(kg.checks.map(c => [c.k, c])),
+    line = (k, label, v, c, note) => ({
+      k,
+      label: h.tt(label),
+      note: note || '',
+      value: c?.limit ? h.tt(MV.TX.withMax, {
+        v: h.kgTxt(v),
+        l: h.kgTxt(c.limit)
+      }) : h.kgTxt(v),
+      bad: !!c?.over
+    }),
+    ld = q.mass.load,
+    pax = d.load?.pax,
+    // la charge : les passagers au forfait et le fret de la mission, dits comme le bloc « Chargement »
+    loadNote = pax && pax.value > 0 ? h.tt(LV.TX.paxKg, {
+      kg: h.kgTxt(pax.loadKg - pax.cargoKg),
+      p: h.kgTxt(h.paxKg)
+    }) : '',
+    unknown = kg.checks.filter(c => c.limit === null).map(c => h.tt(MV.TX.limitNames[c.k])).join(', '),
+    notes = [];
+  if (pax?.cargoKg > 0) notes.push(h.tt(LV.TX.cargo, {
+    kg: h.kgTxt(pax.cargoKg)
+  }));
+  if (d.mass.sources?.length) notes.push(h.tt(MV.TX.limits, {
+    s: d.mass.sources.join(', ')
+  }));
+  if (unknown) notes.push(h.tt(MV.TX.unknownLimits, {
+    l: unknown
+  }));
+  return {
+    side: '',
+    absent: '',
+    rows: [line('load', MV.TX.loadLine, kg.load ?? ld?.kg, null, loadNote), line('zfm', MV.TX.zfm, kg.zfm, by.zfm), line('tow', MV.TX.tow,
+      kg.tow, by.tow), line('ldw',
+      MV.TX.ldw, kg.ldw, by.ldw)],
+    notes
+  };
+}
+
+/** La météo : un bloc par terrain (départ, arrivée, dégagement) — la catégorie, la source et l'heure, le message brut de chaque METAR et TAF lu,
+ *  le vent sur la piste choisie — puis « En route ». */
+function wxOf(d, h) {
+  const order = {
+      dep: 0,
+      arr: 1,
+      altn: 2
+    },
+    roleTx = {
+      dep: TX.roleDep,
+      arr: TX.roleArr,
+      altn: TX.roleAlt
+    },
+    kinds = {
+      VFR: 'ok',
+      MVFR: 'accent',
+      IFR: 'warn',
+      LIFR: 'err'
+    },
+    stations = (d.wx?.stations || []).filter(s => s.role in order).sort((a, b) => order[a.role] - order[b.role]).map(s => {
+      const lines = [];
+      if (s.metar?.rawOb) lines.push({
+        k: 'metar',
+        label: h.tt(TX.metar, {
+          t: h.hhmmZ(+s.metar.obsTime)
+        }),
+        raw: String(s.metar.rawOb)
+      });
+      if (s.taf?.rawTAF) lines.push({
+        k: 'taf',
+        label: h.tt(TX.tafValid, {
+          a: h.hhmmZ(+s.taf.validTimeFrom),
+          b: h.hhmmZ(+s.taf.validTimeTo)
+        }),
+        raw: String(s.taf.rawTAF)
+      });
+      const p = d.procs?.[s.role === 'dep' ? 'dep' : s.role === 'arr' ? 'arr' : ''],
+        w = p?.wind;
+      return {
+        id: s.id,
+        role: h.tt(roleTx[s.role]),
+        cat: s.st?.cat || '',
+        kind: kinds[s.st?.cat] || 'accent',
+        forText: forTxt(h, s),
+        lines,
+        say: w ? h.tt(TX.rwyWind, {
+          r: w.rwy,
+          t: w.text
+        }) : s.st || lines.length ? '' : h.tt(TX.wxNoData)
+      };
+    }),
+    e = d.enroute,
+    enroute = e ? enrouteOf(d, h) : null;
+  return {
+    side: d.wx?.at ? h.tt(TX.wxRead, {
+      t: h.hhmmZ(Date.parse(d.wx.at) / 1000)
+    }) : '',
+    stations,
+    none: stations.length ? '' : h.tt(TX.ptNoWx), // rien de lu : la partie le dit, au lieu de rester vide
+    enroute
+  };
+}
+
+/** « En route » : le vent moyen et sa composante sur la route, l'écart ISA, la source et le calcul de la prévision, les heures de passage. */
+function enrouteOf(d, h) {
+  const e = d.enroute,
+    lines = [],
+    w = e.wind;
+  let head = '';
+  if (w && isNum(w.speedKt) && isNum(w.dirDeg)) {
+    // la composante de face (positive) ou arrière sur la route : la règle de frame/lib/wind.js, le mot de la carte des procédures
+    const c = e.comp ?? null;
+    head = h.tt(TX.meanWind, {
+      d: String(Math.round(+w.dirDeg)).padStart(3, '0'),
+      kt: Math.round(+w.speedKt),
+      c: c === null || c === undefined ? '' : h.tt(c.head >= 0 ? PT.TX.windHead : PT.TX.windTail, {
+        kt: Math.abs(c.head)
+      })
+    }).replace(/,\s*$/, '');
+  } else head = h.tt(TX.windUnknown);
+  const isa = e.isaSpan ? h.isaSpanTxt(e.isaSpan) : isNum(e.isaDev) ? h.tt(TX.isaOne, {
+    a: (e.isaDev > 0 ? '+' : e.isaDev < 0 ? '\u2212' : '') + Math.abs(Math.round(e.isaDev))
+  }) : '';
+  if (isa) lines.push(isa);
+  const src = [e.windSrc, isNum(e.runSec) ? h.tt(TX.windRun, {
+    t: h.hhmmZ(e.runSec)
+  }) : ''].filter(Boolean).join(', ');
+  if (src) lines.push(src);
+  if (e.passing) lines.push(h.tt(TX.passing, {
+    a: h.hhmmZ(e.passing[0]),
+    b: h.hhmmZ(e.passing[1])
+  }));
+  return {
+    head,
+    lines
+  };
+}
+
+/** La route : le texte, la distance, la piste et la SID, la STAR et l'approche, l'ILS, TOC et TOD. */
+function routeOf(d, h) {
+  const f = d.flight || {},
+    q = d.q,
+    dep = d.procs?.dep,
+    arr = d.procs?.arr,
+    rows = [];
+  const depTxt = dep ? [dep.rwy ? h.tt(TX.rwyOf, {
+      r: dep.rwy
+    }) : '', dep.main].filter(Boolean).join(' · ') : '',
+    arrTxt = arr ? [arr.main, arr.app, arr.rwy && !arr.app ? h.tt(TX.rwyOf, {
+      r: arr.rwy
+    }) : ''].filter(Boolean).join(' · ') : '';
+  rows.push({
+    k: h.tt(TX.dep),
+    v: depTxt || h.tt(TX.noProc)
+  });
+  rows.push({
+    k: h.tt(TX.arr),
+    v: arrTxt || h.tt(TX.noProc)
+  });
+  if (d.ils) rows.push({
+    k: h.tt(TX.ils),
+    html: d.ils
+  });
+  if (isNum(q?.climb?.nm) && isNum(q?.descent?.nm)) rows.push({
+    k: h.tt(TX.tocTod),
+    v: h.tt(TX.tocTodVal, {
+      a: h.distTxt(q.climb.nm),
+      b: h.distTxt(q.descent.nm)
+    })
+  });
+  return {
+    side: isNum(f.distanceNm) && +f.distanceNm > 0 ? h.distTxt(+f.distanceNm) : '',
+    text: f.text || [f.dep, f.arr].filter(Boolean).join(' '),
+    rows
+  };
+}
+
+/** Les heures (UTC) : le bloc, le décollage (bloc + roulage), l'atterrissage. L'autonomie n'a pas de source (autonomy.js compare des quantités,
+ *  il ne donne aucune durée) : elle n'est pas dite. */
+function hoursOf(d, h) {
+  const c = d.clock;
+  if (!c) return null;
+  return {
+    rows: [{
+      k: h.tt(TX.hBlock),
+      v: h.hhmmZ(c.blockOff).replace('Z', '')
+    }, {
+      k: h.tt(TX.hTakeoff),
+      v: h.hhmmZ(c.takeoff).replace('Z', '')
+    }, {
+      k: h.tt(TX.hLanding),
+      v: h.hhmmZ(c.landing).replace('Z', '')
+    }]
+  };
+}
+
+/** Le plan de navigation : les lignes de nav_plan.js (point, route magnétique, NM, heure, carburant, à bord) ; absent sans lignes. */
+function navOf(d, h) {
+  const rows = d.nav?.rows;
+  if (!Array.isArray(rows) || !rows.length || !d.clock) return null;
+  const u = d.unit,
+    t0 = d.clock.takeoff;
+  return {
+    rows: rows.map(r => ({
+      to: r.to,
+      cells: [isNum(r.magDeg) ? `${String(Math.round(r.magDeg) % 360).padStart(3, '0')}°` : '—', isNum(r.legNm) ? h.distNum(r.legNm) : '—',
+        isNum(r.cum) ? h.hhmmZ(t0 + r.cum * 60).replace('Z', '') : '—', isNum(r.fuel) ? h.fuelNum(r.fuel, u) : '—', isNum(r
+          .remaining) ? h.fuelNum(r.remaining,
+          u) : '—'
+      ]
+    }))
+  };
+}
+
+/** Cartes et aides : les liens que la carte des procédures affiche déjà (rien de composé ici), les aides de la route (aids.js). */
+function chartsOf(d, h) {
+  const links = [];
+  for (const side of ['dep', 'arr']) {
+    const p = d.procs?.[side];
+    for (const c of p?.charts || []) links.push({
+      url: c.url,
+      label: `${p.icao} ${h.tt(TX.chartKinds[c.kind] || TX.chartKinds.ALL)}${c.name && c.kind !== 'ALL' && c.kind !== 'RWY' ? ` ${c.name}` : ''}`
+    });
+  }
+  const aids = (d.aids || []).map(a => `${a.id} ${a.kind} ${a.freq}`).join(' · ');
+  return {
+    links,
+    aids: aids ? h.tt(TX.aids, {
+      l: aids
+    }) : ''
+  };
+}
+
+/** Le brief entier (voir l'en-tête). parts : les noms des parties présentes, dans l'ordre de la maquette. */
+export function buildBrief(d, h) {
+  const m = {
+    at: d.now,
+    head: headOf(d, h),
+    unread: unreadOf(d, h),
+    points: pointsOf(d, h),
+    fuel: fuelOf(d, h),
+    mass: massOf(d, h),
+    wx: wxOf(d, h),
+    route: routeOf(d, h),
+    hours: hoursOf(d, h),
+    nav: navOf(d, h),
+    charts: chartsOf(d, h),
+    foot: h.tt(TX.foot, {
+      t: h.hhmmZ(d.now / 1000)
+    })
+  };
+  m.parts = ['head', 'unread', 'points', ...['fuel', 'mass', 'wx', 'route', 'hours', 'nav'].filter(k => m[k]), 'charts', 'foot'];
+  return m;
+}
