@@ -2980,6 +2980,103 @@ def i121(c):
     c.eq(r.get('walled_udp'), 0, 'the UDP counter received NOTHING (no STUN datagram) from the walled browser', what='datagrams received')
 
 
+# Every host written in a literal of tools/ is either in a CLOSED table of the launcher (net_hosts, aip.sources, launch, chart_cache, proc_sia, vatspy: read at run time, never copied here) or in
+# this closed list of exemptions, one line per host with its CLASS: ns (a namespace of a format), doc (a page of documentation), link (an address given to the page, in a header or a source name, nothing is
+# requested by tools/), csp (the policy of a page), build (an offline tool of construction that the launcher never calls), test (a host of an essay).  Sécurisation's sweep of 23 Dec 2026 (tools/**/*.py at 5b771fa370).
+HOSTS_EXEMPT = {
+    'www.w3.org': 'ns', 'www.opengis.net': 'ns', 'www.aixm.aero': 'ns', 'schemas.openxmlformats.org': 'ns',
+    'creativecommons.org': 'doc', 'git-lfs.com': 'doc', 'git-lfs.github.com': 'doc', 'git-scm.com': 'doc', 'www.python.org': 'doc', 'rustup.rs': 'doc',
+    'aro.lfv.se': 'link', 'nats-uk.ead-it.com': 'link', 'www.dircam.dsae.defense.gouv.fr': 'link', 'www.openaip.net': 'link', 'basulm.ffplum.fr': 'link', 'tracker.ivao.aero': 'link',
+    'unpkg.com': 'link', 'ais.nav.pt': 'link', 'flotte.defa-virtual.fr': 'link',
+    'framagit.org': 'link',                      # tools/outbound.py PROJECT: the address in the User-Agent of the launcher, nothing is requested from it
+    'server.arcgisonline.com': 'csp',            # tools/satview_page.py SCOPE: the policy of the page of the satellite view (connect-src, img-src), not a request of tools/
+    'davidmegginson.github.io': 'build', 'download.geonames.org': 'build', 'cdn.jsdelivr.net': 'build', 'github.com': 'build', 'raw.githubusercontent.com': 'build',
+    'example.org': 'test', 'evil.example': 'test',
+}
+
+
+def _hosts_written(root):
+    """{host: ['file:line', ...]} of the string CONSTANTS of tools/**/*.py (by ast, docstrings out, test files out) that BEGIN with http:// or https://: the host is taken by urlsplit."""
+    import ast
+    import urllib.parse
+    out = {}
+    for f in sorted((root / 'tools').rglob('*.py')):
+        rel = f.relative_to(root).as_posix()
+        if f.name.startswith('test_') or 'tests' in f.relative_to(root / 'tools').parts:
+            continue
+        try:
+            tree = ast.parse(f.read_text(encoding='utf-8', errors='replace'))
+        except (SyntaxError, ValueError):
+            continue
+        docs = set()
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr) \
+                    and isinstance(n.body[0].value, ast.Constant) and isinstance(n.body[0].value.value, str):
+                docs.add(id(n.body[0].value))
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and re.match(r'https?://', n.value):
+                try:
+                    host = urllib.parse.urlsplit(n.value.strip().split()[0]).hostname
+                except ValueError:
+                    continue
+                if host and re.match(r'^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$', host, re.I) and rel != 'tools/csp_policy.py':
+                    out.setdefault(host.lower(), []).append(f'{rel}:{n.lineno}')       # an address written in digits is the loopback or a test; csp_policy is the table of the PAGES, not of the launcher
+    return out
+
+
+def _hosts_of_tables(tables):
+    """The set of host names written in a table (keys and values, lists, with or without a scheme and a path)."""
+    names = set()
+    pat = re.compile(r'^(?:https?://)?([a-z0-9][a-z0-9.-]*\.[a-z]{2,})(?::\d+)?(?:[/?#].*)?$', re.I)
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                walk(k)
+                walk(v)
+        elif isinstance(o, (list, tuple, set, frozenset)):
+            for x in o:
+                walk(x)
+        elif isinstance(o, str):
+            m = pat.match(o.strip())
+            if m:
+                names.add(m.group(1).lower())
+    for t in tables:
+        walk(t)
+    return names
+
+
+@case('I123', 'Every host written in a literal of tools/ is in a CLOSED table of the launcher or in the closed list of exemptions of this case (a host that is contacted but in no table has no line of usage, no limit on its redirections)', 'I', static=True, tags=('launcher',),
+      rule="the ergonomist and Securisation, 23 Dec 2026 (two hosts, nomads.ncep.noaa.gov and atc-bookings.vatsim.net, were contacted and in no table): « tout hote ecrit dans tools/ est dans la table fermee »")
+def i123(c):
+    # LIMITS, said here: tools/ only (not frame/, modules/, shared/, AircraftDB/); only hosts written in full in a literal that BEGINS with http(s):// (a host built by an f-string, a variable or the
+    # environment is not seen); the tables are read at run time (none is copied here), the test files are out.
+    import importlib
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    tables, names = [], {}
+    for mod, attr in (('net_hosts', 'BASE_SOURCES'), ('net_hosts', 'AIRCRAFT_DB'), ('net_hosts', 'USAGE'), ('aip.sources', 'HOSTS'), ('launch', 'NET_HOSTS'), ('chart_cache', 'HOSTS'),
+                      ('proc_sia', 'SIA_HOSTS'), ('vatspy', 'HOSTS')):
+        names[f'{mod}.{attr}'] = getattr(importlib.import_module(mod), attr)
+    # the tables that BUGS adds beside them (a host of the world weather, of the bookings, of the EAD account, of the pip index): by name, when they exist
+    for mod in ('net_hosts',):
+        m = importlib.import_module(mod)
+        for attr in ('WORLD_WEATHER', 'VATSIM_BOOKINGS', 'EAD_ACCOUNT', 'PYTHON_LIBS'):
+            if hasattr(m, attr):
+                names[f'{mod}.{attr}'] = getattr(m, attr)
+    known = _hosts_of_tables(names.values())
+    c.ok(len(known) >= 20 and all(k for k in names), f'{len(known)} hosts in {sorted(names)}', 'the tables are read and are not empty (a table that was moved would make every host look unknown)')
+    written = _hosts_written(c.root)
+    c.ok(len(written) >= 30, f'{len(written)} hosts written', 'the sweep reads the literals of tools/ (it saw a few dozens of hosts)')
+    exempt_classes = {'ns', 'doc', 'link', 'csp', 'build', 'test'}
+    c.ok(set(HOSTS_EXEMPT.values()) <= exempt_classes, str(set(HOSTS_EXEMPT.values()) - exempt_classes), 'every exemption has a class of the closed set')
+    unknown = {h: v[:2] for h, v in sorted(written.items()) if h not in known and h not in HOSTS_EXEMPT}
+    c.eq(unknown, {}, 'every host written in tools/ is in a table of the launcher or exempt with its class (a new host needs a line of usage and its table, or an exemption with its reason)', what='hosts in no table')
+    stale = sorted(h for h in HOSTS_EXEMPT if h not in written or h in known)
+    c.eq(stale, [], 'an exemption that no longer matches a written host, or that has entered a table, LEAVES the list', what='stale exemptions')
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):
