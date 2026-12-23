@@ -1118,8 +1118,11 @@
     ctx.lineWidth = Math.max(1, s / 5);
     ctx.strokeStyle = main;
     ctx.fillStyle = main;
+    // the four marks of an aerodrome open to the public: of the colour of the stroke of its sign, whatever was filled before (the ergonomist, 23 Dec 2026, K2936:
+    // white marks, after the white of a circle or of a bar, were not read on the light map)
     const ticks = () => {
       if (!open) return;
+      ctx.fillStyle = main;
       for (let k = 0; k < 4; k++) {
         ctx.save();
         ctx.rotate(k * Math.PI / 2);

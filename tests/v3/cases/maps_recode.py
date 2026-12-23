@@ -25292,6 +25292,44 @@ def k2863(c):
     c.check_errors()
 
 
+
+# K2936: the marks (crans) of an aerodrome symbol, each with the fill it is painted in and the stroke of the sign at that moment, on any canvas
+_K2936_SPY = r"""() => { const P = CanvasRenderingContext2D.prototype; if (!P.__k2936) { const o = P.fillRect; P.__k2936 = 1;
+  P.fillRect = function (x, y, w, h) { if (window.__k2936 && w > 0 && Math.abs(h / w - .5 / .24) < .02 && Math.abs(y / w + 1.45 / .24) < .02) {
+    const m = this.getTransform(); window.__k2936.push([this.canvas === window.__mp.S.canvas ? 'map' : this.canvas.dataset.k2936 || '?', String(this.fillStyle), String(this.strokeStyle), m.e, m.f]) }
+    return o.call(this, x, y, w, h) } } window.__k2936 = []; return true }"""
+# one sign of each nature painted by the Map's painter on a canvas of its own (the natures the dense bench does not hold: heliport, water, a short hard runway,
+# the colour of the layer « Procédures »; a State aerodrome has no marks), the bench's own drawn at zoom 10 by the Map
+_K2936_OWN = r"""() => { const A = window.SiaAero, out = {}; for (const [k, ad] of Object.entries({ heli: { type: 'HP' }, water: { water: true }, hard1200: { hardLen: 1200 },
+    hard500: { hardLen: 500 }, none: { hardLen: 0 }, cov: { hardLen: 0, cov: { main: '#2e7d32', pale: '#c8e6c9' } } })) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 40; cv.dataset.k2936 = k; A.drawAerodrome(cv.getContext('2d'), { public: true, bearing: 30, ...ad }, { x: 20, y: 20 }, 8, 0) }
+  return true }"""
+
+
+@case('K2936', 'The marks of an open aerodrome take the colour of the stroke of its sign, for every nature (before: white on a field with no hard runway and on '
+      'a runway of 1000 to 2300 m, the white of the circle or of the bar)', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 23 Dec 2026 (K2857): the four marks of an aerodrome open to the public are of the colour of its sign; white marks on the light map '
+           'were not read, and « sans piste revêtue connue » looked like « militaire ou privé »')
+def k2936(c):
+    _bench_dense(c, ads=_K2857_ADS, code='LFXC')
+    c.js(_K2936_SPY)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.70, 46.41], zoom: 10 }); return true }")
+    c.until("() => ['XXHB', 'XXH1', 'XXH2'].every(k => (window.__mp.S.adHits || []).some(h => h.a.icao === k))", timeout=10000, what='the bench aerodromes drawn at zoom 10')
+    c.wait(1500)
+    c.js(_K2936_OWN)
+    got = c.js("() => window.__k2936")
+    own = {}
+    for k, fill, stroke, _, _ in got:
+        own.setdefault(k, []).append([fill, stroke])
+    # by hand: every nature that has marks (heliport, water, a hard runway under 2300 m, a short one, none, in the colour of « Procédures ») has its four, each of
+    # the stroke of its sign
+    for k in ('heli', 'water', 'hard1200', 'hard500', 'none', 'cov'):
+        m = own.get(k, [])
+        c.ok(len(m) == 4 and all(f == s for f, s in m), m, f'{k}: four marks, each of the colour of the stroke of the sign', what=f'{k}: marks')
+    m = own.get('map', [])
+    c.ok(len(m) >= 12 and all(f == s for f, s in m), m[:12], 'the Map: the marks of the bench aerodromes, each of the colour of the stroke of its sign', what='the Map: marks')
+    c.check_errors()
+
 # K2857: the five invented aerodromes of K2697 laid on THE dense bench (V1, K2193), each by a neighbour of the bench — a reporting point, a beacon, an itinerary —
 # where a new code could walk on another text. Codes en X : aucune région OACI, donc jamais un terrain réel.
 _K2857_ADS = [
