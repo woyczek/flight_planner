@@ -84,3 +84,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   pilot without a free piece sends the day only. Under the line of the day, the state lines of `pilotStateOn` (Création,
   `modules/missions/pilot_state.js`) for the hour chosen, in ordinary ink — no orange, no note, no question: the sentences of the
   sheet, escaped and written as given. The Semaine passes its week's documents, not the week before (its limit at the day, above).
+- **24 Dec 2026 — L4b point 3, (b): no state line in the Semaine** (the ergonomist). On GHI's side panel the same fact showed three
+  times: in the cell of the grid, in the line of the panel and in the sentence under the button. One fact, one place: the Semaine
+  already shows the pilot's day. The call to `pilotStateOn` is gone, with no filter kept « for later »; its place is the sheet of
+  Missions (Création). What stays: the button for every pilot of the day, « Pour JKL, lun. 21 déc. » as the title of the list, the
+  day only without a free piece, the buttons of the pieces.

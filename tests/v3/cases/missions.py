@@ -19522,8 +19522,7 @@ def n370(c):
       'narrows it (« patrouille » → X-907A; « zzz » → « Aucune mission ne correspond. »); a mission leads to '
       '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z; STU, occupied until 21:00Z, at 21:00Z; PQR, two free pieces '
       '(8–12Z, 18–22Z): « Pour PQR, lun. 21 déc. : » and one button per piece, the first taken, the other moves the links to 18:00Z; '
-      'point 3: JKL, GHI, MNO (not free) have the button, the day only, and under it the state lines of pilotStateOn (« JKL a déclaré : '
-      'Congés, journée. », GHI on standby for X-901A; MNO none)', 'N', tags=('missions',),
+      'point 3: JKL, GHI, MNO (not free) have the button and the day only; (b): no state line under the button', 'N', tags=('missions',),
       designs=('standard',), screens=True, phone=True, langs4=False,
       rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning; the hour = the start of an uncovered piece of two hours '
       'at least (free.js freePiecesOn, the first taken: firstFreeAt), a choice only when there are several; the register read as Missions '
@@ -19582,9 +19581,8 @@ def n371(c):
          ['Pour STU, lun. 21 déc. à 21:00Z', '#missions?open=X-905A&assign=STU&at=2026-12-21T21%3A00%3A00Z'],
          'STU: the first uncovered piece of two hours starts at 21:00Z', what='STU')
     # L4b point 3 (the ergonomist: OUI; Création: the form, 24/12): EVERY pilot of the day has the button; without a free piece, the
-    # day only; under the line of the day, the state lines of pilotStateOn (Création), the sentences of the sheet, in ordinary ink
-    for p, said in (('JKL', ['JKL a déclaré : Congés, journée.']), ('GHI', ['GHI est en astreinte pour X-901A de 19:00Z à 23:00Z.']),
-                    ('MNO', [])):
+    # day only. (b), 24/12: NO state line under the button — one fact, one place, the Semaine already shows the pilot's day
+    for p in ('JKL', 'GHI', 'MNO'):
         d = _aw_det(c, p)
         c.eq(norm(c.text(f'{d} [data-do=assign]')), 'Affecter à une mission…', f'{p}, not free on Monday: the button all the same',
              what=f'{p} button')
@@ -19594,14 +19592,11 @@ def n371(c):
               c.js(f"document.querySelector('{d} [data-mission=\"X-910A\"]').getAttribute('href')")],
              [f'Pour {p}, lun. 21 déc.', 0, f'#missions?open=X-910A&assign={p}&at=2026-12-21'], f'{p}: no free piece, the day only',
              what=f'{p} day')
-        c.eq([norm(x) for x in c.js(f"[...document.querySelectorAll('{d} [data-pilot-state] p')].map(e => e.textContent)")], said,
-             f'{p}: the state lines of pilotStateOn under the line of the day, the words of the sheet' + ('' if said else ' (none)'),
-             what=f'{p} state')
-        if said:
-            c.ok(c.js(f"(() => {{ const p = document.querySelector('{d} [data-pilot-state] p'), h = document.querySelector('{d} [data-assign-when]'); "
-                      "return getComputedStyle(p).color === getComputedStyle(p.closest('.cw-det')).color && "
-                      "!!(h.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) })()"),
-                 'ordinary ink, just under the line of the day', f'{p}: a fact, not a warning')
+        # under the button, only the title of the list, the search and the missions: no sentence of pilotStateOn (« a déclaré »,
+        # « en astreinte », « déjà affecté », « en convoyage »)
+        under = norm(c.text(f'{d} .cw-asw'))
+        c.eq([c.count(f'{d} .cw-asw [data-pilot-state]'), [w for w in ('a déclaré', 'en astreinte', 'déjà affecté', 'en convoyage') if w in under]],
+             [0, []], f'{p}: no state line under the button (b)', what=f'{p} no state')
     # L4b point 2 (coordinator, 24/12): PQR has TWO free pieces on Monday (8–12Z, 18–22Z) — the line becomes the choice, one button per
     # piece in the short hours of the Week, the first taken (aria-pressed); touching another changes the `at` of the mission links
     d = _aw_det(c, 'PQR')
