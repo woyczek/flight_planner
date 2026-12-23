@@ -6587,3 +6587,95 @@ def k2589(c):
         p = SU.plan(root, 'stable', fetch=False)
         c.eq(p['current']['version'], f'9.9.9-test+{sha}', 'plan(): the current version, the suite\'s + the short SHA', what='plan version')
         c.ok(_VER_TAG not in json.dumps(p), json.dumps(p)[:200], 'no tag name in the plan')
+
+
+
+def _suite_host_tables(N, root):
+    """The closed tables of the suite that the list of the contacted sites reads: those of net_hosts (a table that does not exist yet is empty: the case is red, not an error) and the four of the launcher's other modules."""
+    sys.path.insert(0, str(root / 'tools'))
+    import chart_cache
+    import launch
+    import proc_sia
+    import vatspy
+    own = [getattr(N, name, {}) for name in ('BASE_FETCH', 'AIRCRAFT_DB', 'WORLD_WEATHER', 'VATSIM_BOOKINGS', 'EAD_ACCOUNT', 'PYTHON_LIBS')]
+    return [*own, N.publishers(), launch.NET_HOSTS, chart_cache.HOSTS, dict.fromkeys(proc_sia.SIA_HOSTS), vatspy.HOSTS]
+
+
+@case('K2664', 'The closed table of the hosts says the sites that the suite contacts BY ITSELF (the ergonomist, 23 Dec 2026, decisions D to H): the list computed from the real tables (`net_hosts.listing`) holds nomads.ncep.noaa.gov (« Météo »), '
+      'atc-bookings.vatsim.net (« Réseaux de vol (VATSIM) »), aeronav.faa.gov (with the sources of the base), www.ead.eurocontrol.int (« Base aéronautique (EAD, avec votre compte) »), pypi.org and files.pythonhosted.org (« Bibliothèques Python »); '
+      'and no host written in the code of those readers is missing from it (an address that is read from the source files, nothing is opened)', 'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation / the ergonomist, 23 Dec 2026: a site contacted that is absent from the list of the contacted sites is a false declaration of the screen; every host written by a reader is in the list')
+def k2664(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('net_hosts')
+    tables = _suite_host_tables(N, c.root)
+    rows = dict(N.listing(tables))
+    want = {'nomads.ncep.noaa.gov': 'Météo', 'atc-bookings.vatsim.net': 'Réseaux de vol (VATSIM)', 'aeronav.faa.gov': N.BASE_USAGE, 'www.ead.eurocontrol.int': 'Base aéronautique (EAD, avec votre compte)',
+            'pypi.org': 'Bibliothèques Python', 'files.pythonhosted.org': 'Bibliothèques Python'}
+    c.eq({h: rows.get(h) for h in want}, want, 'the six hosts are in the list computed from the real tables, each with its usage (the words of the ergonomist)', what='listing')
+    c.eq({h: N.USAGE.get(h) for h in want}, want, 'and each has its line in USAGE (the table of the words), derived from its table, never written twice', what='usage')
+    c.ok('aeronav.faa.gov' in N.BASE_SOURCES['faa'], N.BASE_SOURCES['faa'], 'the CIFP host is with the sources of the base, so the sentence of the gesture (base/hosts, derived from BASE_SOURCES) names the FAA')
+
+    import aip.sources as S
+    c.eq(sorted(h for h in S.HOSTS if not rows.get(h)), [], 'every host of the profiles (`aip.sources.HOSTS`, a publisher that a profile adds included) is in the list with a usage: READ from there (`net_hosts.publishers()`), never copied', what='publishers read')
+
+    def written(rel, pattern=r'https://([A-Za-z0-9.-]+)'):
+        return sorted({h.lower() for h in re.findall(pattern, (c.root / rel).read_text(encoding='utf-8')) if '.' in h})
+    missing = {rel: [h for h in written(rel) if h not in rows] for rel in ('tools/build_world_weather.py', 'tools/install_libs.py', 'tools/regen/proc.py', 'tools/proc_ead.py')}
+    c.eq({k: v for k, v in missing.items() if v}, {}, 'every https host written in build_world_weather.py (FILTER), install_libs.py (INDEX), regen/proc.py (CIFP_URL) and proc_ead.py (HOST) is in the list of the contacted sites', what='anti-drift')
+    c.ok('nomads.ncep.noaa.gov' in written('tools/build_world_weather.py'), 'FILTER', 'the guard reads the file: the host of FILTER is one of those it looked at (the case does not pass on an empty read)')
+
+
+@case('K2665', '`net_hosts.opener(tables, what, quiet)` passes `quiet` to the opener of the launcher: a 404 asked under `quiet=(404,)` is not written in the failure journal, without `quiet` it is (no network: the transport is replaced by one that answers 404)', 'K', static=True, tags=('launcher',),
+      rule='Optimisation asks the door of the table for the expected absence of a forecast edition (23 Dec 2026): the 404 of an edition not yet published is not a failure to journal')
+def k2665(c):
+    import io
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('net_hosts')
+    O = importlib.import_module('outbound')
+    table = {'nomads.example': 'Météo'}
+    journal = []
+    saved = (urllib.request.OpenerDirector.open, O.log)
+
+    def down(self, fullurl, data=None, timeout=None):
+        raise urllib.error.HTTPError(fullurl, 404, 'Not Found', {}, io.BytesIO(b''))
+    out = {}
+    try:
+        urllib.request.OpenerDirector.open = down
+        O.log = lambda url, e, what='': journal.append((str(url), getattr(e, 'code', None), what))
+        for name, kw in (('quiet', {'quiet': (404,)}), ('loud', {})):
+            journal.clear()
+            try:
+                N.opener((table,), what='forecast', **kw).open('https://nomads.example/x')
+            except urllib.error.HTTPError as e:
+                out[name] = (e.code, len(journal))
+    finally:
+        urllib.request.OpenerDirector.open, O.log = saved
+    c.eq(out, {'quiet': (404, 0), 'loud': (404, 1)}, 'a 404 under quiet=(404,) is raised and not journalled; without quiet it is journalled once', what='quiet')
+
+
+@case('K2666', 'The text `origins` of tools/install_libs.py (the sites that the installation of the Python libraries contacts) is DERIVED from the closed table `net_hosts.PYTHON_LIBS`, in the four languages: the hosts of the text are exactly those of the table (not one more, not one less), '
+      'a host added to the table changes the text without touching the sentence, and `INDEX` cites no other host than the table\'s', 'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 23 Dec 2026 (H): « le texte `origins` existe ; il devient DÉRIVÉ de la table (cas d\'égalité), pas écrit à la main »; « aucun autre index »')
+def k2666(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    N = importlib.import_module('net_hosts')
+    IL = importlib.import_module('install_libs')
+    table = getattr(N, 'PYTHON_LIBS', {})
+    name = re.compile(r'[a-z0-9-]+(?:\.[a-z0-9-]+)+')
+    for i, lang in enumerate(IL.LANGS):
+        text = IL.origins(lang) if hasattr(IL, 'origins') else IL.M['origins'][i]
+        c.eq(sorted(set(name.findall(text))), sorted(table), f'{lang}: the hosts of the text are those of PYTHON_LIBS, no more, no less', what=f'equal {lang}')
+    saved = dict(table)
+    try:
+        table['added.example'] = 'Bibliothèques Python'
+        grown = [IL.origins(lang) if hasattr(IL, 'origins') else IL.M['origins'][i] for i, lang in enumerate(IL.LANGS)]
+    finally:
+        table.clear()
+        table.update(saved)
+    c.ok(all('added.example' in t for t in grown), grown, 'a host added to the table is in the four texts (the sentence is not touched)')
+    c.ok(N.host_of(IL.INDEX) in table, N.host_of(IL.INDEX), 'the host of INDEX is in the table')
+    src = (c.root / 'tools' / 'install_libs.py').read_text(encoding='utf-8')
+    c.eq(sorted({h.lower() for h in re.findall(r'https://([A-Za-z0-9.-]+)', src) if h.lower() not in table}), [], 'install_libs.py cites no other index: every https address it writes is on a host of the table', what='no other index')

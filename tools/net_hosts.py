@@ -5,6 +5,7 @@ test launcher and the pilot can read. This module holds the tables of what a scr
 
   · `BASE_FETCH`: the hosts that `base/fetch` (tools/aero_fetch.py and the fetchers it calls) contacts, with their usage in a few words;
   · `AIRCRAFT_DB`: the hosts that AircraftDB/update_aircraft_db.py contacts (types, performance, aliases);
+  · `WORLD_WEATHER`, `VATSIM_BOOKINGS`, `EAD_ACCOUNT`, `PYTHON_LIBS`: the hosts of the readers that are not base/fetch (host -> usage), one table each (decisions of 23 Dec 2026);
   · `USAGE`: the usage of a host as the pilot reads it (« Base aéronautique du pays », « Cartes et procédures », « Météo »...), for the launcher's own tables too;
   · `allowed(tables, url)`: https, the EXACT host (lowercase, no trailing dot, parsed by urllib.parse, never cut by hand), no port (443 written is accepted), no credentials, no
     fragment, no backslash, no internationalised name; anything else is refused. Default: refuse. An empty or unknown table allows nothing;
@@ -12,7 +13,7 @@ test launcher and the pilot can read. This module holds the tables of what a scr
   · `publishers()`: the hosts of the publisher sites (eAIP), READ from `aip.sources.HOSTS` and never copied here: one line per host, `PUBLISHER` as their usage;
   · `redirects(tables)`: a redirection handler that follows a redirection only to a host of the same tables, in https, three hops at most (the guard `outbound.SameHost` stays
     in front of the others: this handler is what an opener built here uses in its place);
-  · `opener(tables, what)`: an opener of the launcher (`outbound.opener`: the honest User-Agent, the failure journal) that cannot leave the tables.
+  · `opener(tables, what, quiet)`: an opener of the launcher (`outbound.opener`: the honest User-Agent, the failure journal; `quiet`: the codes of an expected absence) that cannot leave the tables.
 
 A table only ever REFUSES: it never opens a host that the code did not already contact. A host is added here by a decision (frame/aerodb/DECISIONS.md) and, when it is a
 new one, with the word of the user. Standard library only; nothing here touches the network.
@@ -34,7 +35,7 @@ BASE_SOURCES = {
     'openaip': ('s3.openaip.net',),
     'enaire': ('aip.enaire.es',),
     'airnav': ('www.airnav.ie',),
-    'faa': ('services6.arcgis.com', 'nfdc.faa.gov', 'www.faa.gov'),
+    'faa': ('services6.arcgis.com', 'nfdc.faa.gov', 'www.faa.gov', 'aeronav.faa.gov'),      # aeronav.faa.gov: the CIFP archive (tools/regen/proc.py CIFP_URL), decision F of 23 Dec 2026
     'faaclass': ('services6.arcgis.com',),
     'avians': ('eaip.avians.is', 'eaip.isavia.is'),
     'ukmil': ('www.aidu.mod.uk',),
@@ -60,9 +61,19 @@ AIRCRAFT_DB = {
     'www.aviationfanatic.com': 'Types d’aéronefs (Aviation Fanatic)',
 }
 
+# the hosts that the suite's scripts contact outside base/fetch, one closed table each, host -> usage (decisions D to H of the ergonomist, 23 Dec 2026): what an opener of the table may open, and the list of the contacted sites
+WORLD_WEATHER = {'nomads.ncep.noaa.gov': 'Météo'}      # the world forecast (NOAA GFS) read by tools/build_world_weather.py
+VATSIM_BOOKINGS = {'atc-bookings.vatsim.net': 'Réseaux de vol (VATSIM)'}      # the ATC bookings of VATSIM, by the route /__setup/vatsim-bookings of the launcher (never by a page: it is not in launch.NET_HOSTS)
+EAD_ACCOUNT = {'www.ead.eurocontrol.int': 'Base aéronautique (EAD, avec votre compte)'}      # the EAD Basic of EUROCONTROL, with the account of the pilot (tools/proc_ead.py HOST, which keeps its own door)
+PYTHON_LIBS = {'pypi.org': 'Bibliothèques Python', 'files.pythonhosted.org': 'Bibliothèques Python'}      # the registry of the optional libraries, by pip in a child (tools/install_libs.py)
+
 # the usage of the hosts of the launcher's other tables (launch.NET_HOSTS, chart_cache.HOSTS, proc_sia.SIA_HOSTS, vatspy.HOSTS), host -> usage: one place for the words
 USAGE = {
     **BASE_FETCH,
+    **WORLD_WEATHER,
+    **VATSIM_BOOKINGS,
+    **EAD_ACCOUNT,
+    **PYTHON_LIBS,
     'www.aurora.nats.co.uk': 'Cartes et procédures',
     'api.open-meteo.com': 'Météo',
     'aviationweather.gov': 'Météo',
@@ -144,9 +155,10 @@ def redirects(tables):
     return type('Redirects', (Redirects,), {'tables': tuple(tables)})
 
 
-def opener(tables, what=''):
-    """An opener of the launcher that cannot leave the tables: the honest User-Agent and the failure journal of `outbound`, the redirections of `redirects`."""
+def opener(tables, what='', quiet=()):
+    """An opener of the launcher that cannot leave the tables: the honest User-Agent and the failure journal of `outbound`, the redirections of `redirects`; `quiet`: the HTTP codes
+    of an expected absence, not written in the journal (`outbound.opener`)."""
     if TOOLS not in sys.path:
         sys.path.insert(0, TOOLS)
     import outbound
-    return outbound.opener(redirects(tables), what=what)
+    return outbound.opener(redirects(tables), what=what, quiet=quiet)

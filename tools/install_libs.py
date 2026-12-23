@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import net_hosts  # noqa: E402  (les hôtes dits dans `origins` : la table fermée PYTHON_LIBS)
 import optional_libs  # noqa: E402
 import pdf_guard  # noqa: E402
 import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
@@ -116,10 +117,10 @@ M = {      # [fr, en, de, es]
                   'Sie würden nur für Ihr Konto abgelegt (--user), ohne Administratorrechte.', 'Se pondrían solo para su cuenta (--user), sin derechos de administrador.'),
     'dest_venv': ('Elles seraient posées dans l’environnement virtuel actif.', 'They would be put in place in the active virtual environment.',
                   'Sie würden in der aktiven virtuellen Umgebung abgelegt.', 'Se pondrían en el entorno virtual activo.'),
-    'origins': ('Elles viennent des DEUX origines de PyPI : pypi.org (https://pypi.org/simple) et files.pythonhosted.org ; roues précompilées seulement : aucun code de construction n’est exécuté.',
-                'They come from the TWO origins of PyPI: pypi.org (https://pypi.org/simple) and files.pythonhosted.org; prebuilt wheels only: no build code is run.',
-                'Sie kommen von den ZWEI Herkunftsorten von PyPI: pypi.org (https://pypi.org/simple) und files.pythonhosted.org; nur fertige Wheels: kein Build-Code wird ausgeführt.',
-                'Vienen de los DOS orígenes de PyPI: pypi.org (https://pypi.org/simple) y files.pythonhosted.org; solo ruedas precompiladas: no se ejecuta ningún código de construcción.'),
+    'origins': ('Elles viennent des origines de PyPI : {hosts} (index : {index}) ; roues précompilées seulement : aucun code de construction n’est exécuté.',
+                'They come from the origins of PyPI: {hosts} (index: {index}); prebuilt wheels only: no build code is run.',
+                'Sie kommen von den Herkunftsorten von PyPI: {hosts} (Index: {index}); nur fertige Wheels: kein Build-Code wird ausgeführt.',
+                'Vienen de los orígenes de PyPI: {hosts} (índice: {index}); solo ruedas precompiladas: no se ejecuta ningún código de construcción.'),
     'prop_ask': ('Vous seul répondez, dans cette fenêtre. Installer la lecture des PDF maintenant ? Tapez « o » puis Entrée ; toute autre réponse, une ligne vide ou {wait} secondes sans réponse la refuse. [o/N] ',
                  'Only you answer, in this window. Install PDF reading now? Type “y” then Enter; any other answer, an empty line or {wait} seconds without an answer refuses it. [y/N] ',
                  'Nur Sie antworten, in diesem Fenster. PDF-Lesen jetzt installieren? Tippen Sie „j“ und Enter; jede andere Antwort, eine leere Zeile oder {wait} Sekunden ohne Antwort lehnen es ab. [j/N] ',
@@ -133,6 +134,11 @@ M = {      # [fr, en, de, es]
                     'PDF-Lesen ist nicht bereit: der Starter startet trotzdem. Der nächste Start bietet es erneut an; oder starten Sie installer_bibliotheques.',
                     'La lectura de PDF no está lista: el lanzador arranca igualmente. El próximo arranque lo volverá a proponer; o lance installer_bibliotheques.'),
 }
+
+
+def origins(lang):
+    """La phrase des origines (`origins`) dans une langue : les hôtes viennent de la table fermée `net_hosts.PYTHON_LIBS`, l'index de INDEX ; jamais écrits dans la phrase."""
+    return M['origins'][LANGS.index(lang) if lang in LANGS else 0].format(hosts=', '.join(sorted(net_hosts.PYTHON_LIBS)), index=INDEX)
 
 
 def language(forced=None, env=None):
@@ -290,7 +296,7 @@ def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, 
         say('managed', target=target)
     else:
         say('dest_venv' if in_venv() else 'dest_user')
-    say('origins')
+    out(origins(LANGS[L]))
     answer = ask_within(M['prop_ask'][L].format(wait=wait), wait, ask).strip().lower()      # b : la question et la réponse vivent ICI ; seule la lettre exacte accepte
     if answer != YES_ONE[lang if lang in LANGS else 'fr']:
         decline_once(path)
