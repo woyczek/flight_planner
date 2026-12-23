@@ -401,6 +401,7 @@ RULES = [
     ('frame/lib/level_block.js', FRAME_ALL + ['K2302', 'K2312'], 'the Level block: one control, three lines, the chosen one open (Settings and the first-start tutorial)'),
     ('frame/lib/demo_flight.js', ['K2786', 'K2787', 'K2789', 'I'], 'the gesture « Voir la démo »: the example flight written as the flight in progress, the question over a flight in progress'),
     ('frame/lib/current_flight.js', ['K2787'], 'example is a field of the flight in progress'),
+    ('frame/store/transport_launcher.js', ['K2784', 'A113', 'I'], 'a batch refused 409 makes the transport forget the head it kept: the next read is the new head'),
     ('frame/lib/first_start.js', FRAME_ALL + ['K2134', 'K2324', 'K2740', 'K2741'], 'first start of a device (alpha 7): a NEW device starts at the Discovery level and carries device/tutorial.json; a used one keeps its level, written once'),
     ('frame/lib/theme.js', ['A409', 'I'], 'the theme of the frame, resolved once (SOG-0720): design, tone, auto, and the event when it changes'),
     ('frame/lib/busy.js', ['A404', 'A29', 'K1751', 'K2133', 'I', 'K2785'], 'the station is busy (SOG-0658): the sentence of a refusal and the request that waits'),

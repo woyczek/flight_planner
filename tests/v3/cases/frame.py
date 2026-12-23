@@ -25290,3 +25290,39 @@ def k2344(c):
     c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'a double press on « Préparer un vol »: the tutorial ends and is marked done', what='done')
     c.eq(c.js("location.hash"), '#fuel', 'and the flight preparation opens, once', what='hash')
     c.check_errors()
+
+@case('K2784', 'A batch refused 409 (« data/ a changé » : another writer, e.g. the company-site verb, moved the head between the read and the send) makes the launcher transport FORGET the head it kept: the next read asks the launcher again and gets the NEW head, so the sync pass pulls and sends once more with it (it no longer pushes three times with the same stale parent)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule='BUGS, 23 Dec 2026 (verb company-site, n° 8): a batch sent between the commit of the verb and the next read is refused 409 { conflict: true, head }; the store must read again and send once more; the head was kept for 3 s (HEAD_FRESH) and survived the refusal.')
+def k2784(c):
+    state = {'head': 'h1', 'posts': [], 'asks': 0}
+
+    def on_changes(route):
+        state['asks'] += 1
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({'head': state['head'], 'tree': {}}))
+
+    def on_batch(route):
+        body = json.loads(route.request.post_data or '{}')
+        state['posts'].append(body.get('parent'))
+        if body.get('parent') != state['head']:
+            route.fulfill(status=409, content_type='application/json', body=json.dumps({'ok': False, 'conflict': True, 'head': state['head'], 'message': 'data/ a changé depuis la dernière lecture'}))
+        else:
+            state['head'] = 'h3'
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'head': 'h3'}))
+    c.context.route(re.compile(r'/__setup/changes'), on_changes)
+    c.context.route(re.compile(r'/__setup/batch'), on_batch)
+    c.open('settings')
+    c.until("!!(window.FrameData && FrameData.launcher)", timeout=15000, what='the launcher transport')
+    # one transport: it reads h1 (kept for 3 s); another writer (the verb) then commits h2; the send with h1 is refused 409
+    steps = c.js("() => { window.__t = FrameData.launcher({}); return window.__t.head('') }")
+    c.eq(steps, 'h1', 'the first read gives the head the launcher has', what='first head')
+    state['head'] = 'h2'
+    r = c.js("""async () => { const t = window.__t, out = {};
+      out.kept = await t.head('');
+      try { await t.commit([{ path: 'x.json', text: '{}' }], 'm', out.kept); out.first = 'ok' } catch (e) { out.first = e.conflict === true ? 'conflict' : String(e.message) }
+      out.again = await t.head('');
+      out.second = await t.commit([{ path: 'x.json', text: '{}' }], 'm', out.again);
+      return out }""")
+    c.eq([r['kept'], r['first'], r['again'], r['second']], ['h1', 'conflict', 'h2', 'h3'], 'after the 409 the next read is the NEW head (not the one kept for 3 s) and the batch sent with it is taken', what='adopted')
+    c.eq(state['posts'], ['h1', 'h2'], 'two sends only: the stale parent once, the new head once', what='posts')
+    c.check_errors()

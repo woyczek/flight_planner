@@ -34,6 +34,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Installation tutorial, step 10 (fr, en, de, es): a first paragraph says that nothing has to be built before a flight is prepared, and that the aeronautical base fills in as the suite is used.
 
 - First-start tutorial (the ergonomist, 23 Dec 2026; case K2344): one press is one step — a double press on « Next » no longer skips « Your trigram », the engine of the cards lets one gesture act at a time for every button (Next, Back, Skip, Prepare a flight) and the card that has just come answers no press for 300 ms.
+- The launcher transport forgets the head it kept when a batch is refused 409 (data/ moved: another writer such as the company-site verb), so the sync pass reads the new head and sends once more with it instead of sending three times with the same stale parent (case K2784).
 
 ## [6.0.0-alpha.8] — 2026-12-25
 

@@ -149,15 +149,20 @@
         return FD.git.bounded(await fileOf(path), o.max);
       },
       async commit(changes, message, parent) {
-        const j = await call('__setup/batch', {
-          parent,
-          message,
-          author: o.author?.() || '',
-          changes
-        });
-        shared.seen = null;
-        shared.last = null; // l'arbre lu n'est plus celui de data/ : la prochaine lecture le relit (SOG-0063 l'a rangé dans `shared`)
-        return j.head;
+        try {
+          const j = await call('__setup/batch', {
+            parent,
+            message,
+            author: o.author?.() || '',
+            changes
+          });
+          return j.head;
+        } finally {
+          // l'arbre lu n'est plus celui de data/ : la prochaine lecture le relit (SOG-0063 l'a rangé dans `shared`) — AUSSI sur un refus 409 (« data/ a changé » : un autre écrivain, le verbe
+          // company-site) : sans cela la boucle de la couche redemandait la même tête gardée (HEAD_FRESH) et repoussait avec le même parent, trois fois, jusqu'à « repository kept moving »
+          shared.seen = null;
+          shared.last = null;
+        }
       },
       /** La demande en attente d'une réponse (tools/data_sync.status) : { ask } ; ask nul quand rien ne retient le passage. */
       askState: () => call('__setup/sync-status?fresh=1'),
