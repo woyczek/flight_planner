@@ -302,7 +302,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K2208'], 'status().outdated: the publication of the cycle in force is missing (most recent published cycle over all the zones older than the cycle in force); null when unknown'),
     ('frame/aerodb/airac.js', ['K2208'], 'AeroAirac.outdated: the one rule of the frame for « the publication of the cycle in force is missing »'),
     ('frame/aerodb/reads.json', ['I80'], 'tools/aero_eaip_html.py declared (reads nothing of the base, writes sia_zones).'),
-    ('tools/aero_eaip_html.py', ['K2408'], 'Reads the five pages of the eAIP of France kept by the launcher (bounded child, untrusted answer, one writer, once per set of pages, no network).'),
+    ('tools/aero_eaip_html.py', ['K2408', 'K2484'], 'Reads the five pages of the eAIP of France kept by the launcher (bounded child, untrusted answer, one writer, once per set of pages, no network).'),
     ('tools/aero_eaip_html_child.py', ['K2408'], 'The bounded child that reads the five pages of the eAIP of France.'),
     ('frame/aerodb/sources/sia_eaip_html.json', ['K2408', 'K760', 'K2041'], 'The profile of the routes of the eAIP of France (licence personal), Codex\'s candidate registered.'),
     ('tools/aero_cycles.py', ['K2407'], 'ZONE_SOURCE keeps the primary source of a zone with two profiles (BUGS accord, 22 Dec 2026).'),

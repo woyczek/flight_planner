@@ -37577,3 +37577,67 @@ def k2435(c):
     label = SOURCES['enr51']['label']
     c.eq([w in lab for w, lab in zip(words, label)], [True] * 4, 'the label of the mirror (the launcher) names the list, in fr, en, de, es', what='mirror label')
     c.eq([block.count(w) for w in words], [2] * 4, 'the page says it twice per language (the label and the « how » sentence)', what='page label and how')
+
+
+@case('K2484', "A base for France built from the five public pages ALONE gives a route (the critical path of alpha 7, the ergonomist, 23 Dec 2026: « il semble qu'on ne puisse pas calculer de plan de vol auto sur base neuve »; invented pages, invented aerodromes LFXC and LFXD, no deposited package): the five pages are read (`aero_eaip_html.take`), the file of the zone is read by the builder of the base (`AeroSources.geojson` then `merge`, source `sia_eaip_html`), the airways of the zone are written the way the builder writes them (the two ends always objects with an `id`, the `route` always there, a `verify` mark on every segment read from the pages alone), and the route engine (`route/compute`, the job of the launcher) joins LFXC to LFXD by that airway, with no deposited package and no XML source",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist, 23 Dec 2026: « il semble qu'on ne puisse pas calculer de plan de vol auto sur base neuve » (the user's words relayed); end criterion given by AeroDB's plan: a base built without a deposited package, « Calculer A → B » returns a route by the airways read from the pages, with the segments marked « à vérifier »")
+def k2484(c):
+    import datetime
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the builder of the base was not run')
+        return
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    import aero_cycles
+    import aero_eaip_html as E
+    RJ = _regen()
+    day = datetime.date(2032, 1, 25)
+    cycle = aero_cycles.airac_start(day)
+    script = r"""
+const fs = require('fs'), vm = require('vm');
+const code = fs.readFileSync('shared/aero_sources.js', 'utf8');
+const window = {}; window.window = window;
+const ctx = vm.createContext({ window, document: { currentScript: null, createElement: () => ({}), head: { append() {} } }, console, location: { href: 'http://x/' }, TextDecoder, URL, navigator: {}, localStorage: {} });
+vm.runInContext(code, ctx);
+const A = window.AeroSources;
+const part = A.geojson(JSON.parse(fs.readFileSync(process.argv[1], 'utf8')), 'sia_eaip_html_x.geojson');
+const base = { airspaces: [], aero: { aerodromes: [], navaids: [], points: [], vrp: [], airways: [], obstacles: [] }, obstacleMax: {}, moraCells: {} };
+A.merge(base, part, { src: 'sia_eaip_html' });
+console.log(JSON.stringify({ points: base.aero.points, airways: base.aero.airways }));
+"""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'local' / 'sia-pages' / cycle
+        folder.mkdir(parents=True)
+        _eaip_html_pages(folder)
+        files, errors = E.take(str(data), day)
+        got = sorted((data / 'sia' / 'zones' / 'fr').iterdir()) if (data / 'sia' / 'zones' / 'fr').is_dir() else []
+        c.eq((errors, len(files), len(got)), ([], 1, 1), 'the five invented pages are read and the file of the zone fr is written (no deposited package anywhere: data/sia/ holds that file alone)', what='read')
+        c.eq(sorted(p.name for p in (data / 'sia').iterdir()), ['zones'], 'nothing else is in data/sia: no package, no XML source', what='alone')
+        r = subprocess.run([node, '-e', script, str(got[0])], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+        built = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:300]}
+        ways = built.get('airways') or []
+        c.eq(sorted((w['route'], w['a']['id'], w['b']['id']) for w in ways), [('Z901', 'ZAAAB', 'ZAAAC'), ('Z901', 'ZAAAC', 'ZAAAD')], 'the builder keeps the two legs of the airway Z901 read from the pages', what='airways')
+        forms = [(isinstance(w.get('route'), str) and bool(w['route']), all(isinstance(w.get(e), dict) and isinstance(w[e].get('id'), str) and isinstance(w[e].get('lat'), (int, float)) and isinstance(w[e].get('lon'), (int, float)) for e in ('a', 'b')), w.get('verify') is True, w.get('src')) for w in ways]
+        c.eq(forms, [(True, True, True, 'sia_eaip_html')] * 2, 'every segment: a route, two ends that are objects with an id and a position (never null: the route engine breaks on one), and the mark `verify` (« en cours – à vérifier ») with its source', what='forms')
+        # the base of the zone, as the builder writes it, then the route engine on it
+        d = data / 'sia' / 'base' / 'fr' / cycle
+        d.mkdir(parents=True)
+        pos = {p['id']: p for p in built['points']}
+        kinds = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [['LFXC', 'RENNEVILLE TEST', 41.99, 3.0, 300, 0, 0], ['LFXD', 'BASSEVILLE TEST', 42.05, 3.0, 310, 0, 0]]},
+                 'points': built['points'], 'navaids': [], 'airways': ways}
+        for k, v in kinds.items():
+            (d / (k + '.json')).write_text(json.dumps({'schema': 2, 'zone': 'fr', 'cycle': cycle, 'kind': k, 'data': v}), encoding='utf-8')
+        fn = RJ.REGISTRY[('route', 'compute')][0]      # FL 80: the pages give the even levels for the printed direction (the engine keeps the direction), the first leg is flown in it
+        res = fn(RJ.Job('route', 'compute', {}, author='TST'), {'dep': 'LFXC', 'arr': 'LFXD', 'route': 'LFXC ZAAAB ZAAAD LFXD', 'fl': 80, 'date': '2032-01-26T12:00', 'enable_fra': False}, {'data': str(data), 'secrets': td})
+        primary = (res.get('plan') or {}).get('primary') or {}
+        c.eq((res.get('ok'), primary.get('ok'), 'Z901' in (primary.get('route') or '')), (True, True, True), 'the route engine joins LFXC to LFXD through the airway Z901 between the two points that the pilot imposes, on this base (no deposited package, no XML source): the route is CALCULATED', what='route')
