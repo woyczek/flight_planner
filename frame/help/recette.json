@@ -7984,7 +7984,7 @@
    "fiche": "",
    "app": "",
    "question": "À faire par toi : copier ici la ligne du Journal de ton lanceur pour la lecture des procédures de LFPO qui a dit « the request is not valid ».",
-   "context": "La cause est chez nous : une demande que le site du SIA dit invalide. Aucune session ne lit ton poste, et aucune n'essaie contre le vrai site. Sans cette ligne, BUGS cherche au code seul. Ne relance pas la lecture d'un terrain français d'ici le correctif. Mets la ligne dans ta réponse (Autre).",
+   "context": "Correction du 23/12 : cette phrase est de chez nous, pas du SIA. C'est le message fermé du lanceur quand une de ses passes bute sur une valeur inattendue. Rien de ce que la lecture avait pris n'a été jeté ; les fichiers sont sur ton poste, et une nouvelle lecture les reprend du disque. La ligne du Journal (elle commence par le nom de la passe, par exemple « synchronisation ») dit laquelle a buté. Aucune session ne lit ton poste. Mets la ligne dans ta réponse (Autre).",
    "options": [
     "Copiée (dans ma réponse)",
     "Pas encore"
@@ -8005,6 +8005,19 @@
    "since": "2026-12-23",
    "state": "todo",
    "recommended": 0
+  },
+  {
+   "id": "Q-0445",
+   "fiche": "",
+   "app": "",
+   "question": "Pas de calcul de route sur base neuve : de quel vol parles-tu ? Départ, arrivée, règles de vol (VFR ou IFR) et niveau, en une ligne dans ta réponse (Autre).",
+   "context": "Features et AeroDB cherchent la cause au code. Quatre branches sont décidées d'avance : boutons restés éteints après la construction (défaut, α7) ; refus faute de RAD (le calcul part sans RAD et l'écran le dit, α7) ; routes de ta lecture HTML pas encore dans le calcul (intégration de tes commits, α7) ; ou rien trouvé sous les voies (l'écran dit pourquoi, vol compté en ligne droite). Ton vol dit laquelle.",
+   "options": [
+    "Répondu (dans ma réponse)",
+    "Pas encore"
+   ],
+   "since": "2026-12-23",
+   "state": "todo"
   }
  ],
  "readers": [
