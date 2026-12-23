@@ -18793,3 +18793,102 @@ def k2503(c):
     notes = ' | '.join(norm(n) for n in c.note_log())
     c.ok('geometry' not in notes, notes, 'never the launcher\'s text')
 
+
+
+# « Voir la démo » (Frame, frame/lib/demo_flight.js): the example flight written as the current flight while Fuel is mounted
+def k10_example(trigram='ABC'):
+    """The example flight as the frame writes it (exampleDoc: Fuel's empty shape, the route and the aircraft of the example, no registration,
+    no level, example: true), on the invented LFXC → LFXD and the invented sheet."""
+    return {'schema': 1, 'aircraft': {'type': 'C30J', 'sheetId': 'XT01'},
+            'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': '',
+                      'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}], 'distanceNm': 62, 'trackDeg': 134},
+            'level': {'ft': None}, 'wind': None, 'isaDev': 0, 'planned_at': None, 'ofp': None, 'theme': '', 'series': '', 'example': True}
+
+
+# The invented flight LFXC → LFXD of the review of steps 1 to 5 (fe05cb8fa7, after the tag), its helpers taken here for the example flight of « Voir la démo »
+_K8_ADS = [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100}, {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 100}]
+_K8_SHEET = {'id': 'XT01', 'name': 'Invented craft', 'icao': 'C30J', 'unit': 'lb', 'usableFuel': 40000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 7300}}
+
+
+def k8_docs(level_ft=6000, points=None):
+    """The planned flight LFXC → LFXD (invented) at `level_ft`, F-GXXX, the invented sheet."""
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            f = d[1]
+            f['aircraft'] = {'type': 'C30J', 'registration': 'F-GXXX', 'sheetId': 'XT01'}
+            pts = points or [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+            f['route'] = {'text': ' '.join(p['id'] for p in pts), 'dep': 'LFXC', 'arr': 'LFXD', 'points': pts, 'distanceNm': 62, 'trackDeg': 134}
+            f['level'] = {'ft': level_ft}
+            f.pop('profile', None)
+    return docs + [['aircraft/sheets/XT01.json', _K8_SHEET, 'document']]
+
+
+def k8_open(c, forecast=False, level_ft=6000, points=None):
+    """Opens the screen on the invented flight; `forecast`: a forecast wind written on the points of the route."""
+    docs = k8_docs(level_ft, points)
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    if forecast:    # a forecast wind written on the points (the Map's arrows, Fuel's own winds aloft), 224° 10 kt: a crosswind, as the winds aloft write it
+        c.js("""async () => { const d = FrameData.adapter({ id: 'maps', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+          const cur = (await d.get('pilot/ABC/current_flight.json')) || {};
+          const pts = cur.route.points.map(p => ({ ...p, wind: { dirDeg: 224, kt: 10, tempC: 5, levelFt: 6000, at: '2026-12-23T10:00:00Z' } }));
+          await d.put('pilot/ABC/current_flight.json', { ...cur, route: { ...cur.route, points: pts }, by: 'maps', updated_at: new Date().toISOString() }); return true }""")
+        c.wait(1500)
+        wait_quote(c)
+
+
+def k8_type(c, k, v):
+    """A value typed in the field data-k=`k`, as typed: input, then change, then blur (the field may sit in another step)."""
+    c.js("([k, v]) => { const i = document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`); i.focus(); i.value = v; "
+         "i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); i.blur() }", [k, v])
+    c.wait(600)
+
+
+def k8_tiles(c):
+    return c.js("() => [...document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b')].map(b => b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+
+
+def k8_num(t):
+    m = re.search(r'[\d][\d  .,]*', t or '')
+    return float(re.sub(r'[^\d.]', '', m.group(0).replace(',', '.'))) if m else None
+
+
+def k8_flight(c):
+    return c.doc('pilot/ABC/current_flight.json') or {}
+
+
+def k8_invalid(c, k):
+    return c.js("(k) => document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`)?.getAttribute('aria-invalid')", k)
+
+
+
+_K10_SHEET = dict(_K8_SHEET, cruise=dict(_K8_SHEET['cruise'], refAltFt=6000))     # a reference level: the example flight has none, the quote takes it
+_K10_PUT = """async ([doc, by, tri = 'ABC']) => { const d = FrameData.adapter({ id: 'frame', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+  await d.put(`pilot/${tri}/current_flight.json`, { ...doc, by, updated_at: new Date().toISOString() }); return true }"""
+
+
+@case('K2798', 'Fuel, « Voir la démo »: the example flight written as the current flight while Fuel is ALREADY mounted on an empty flight (the first start lands on #fuel) is '
+      'taken WHOLE — route, aircraft, level — and computed: the quote has its figures, and the record keeps the example\'s route (never Fuel\'s empty route written back over it)',
+      'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='Frame measured it (23 Dec 2026): Fuel mounted, the write was not taken — the final record had an EMPTY route, Fuel re-applying its own empty flight '
+           '(changesOf against no base) over it; the fix: a record arriving with example: true, while Fuel\'s flight is not one, is taken whole; invented LFXC → LFXD, sheet XT01')
+def k2798(c):
+    for by, tri in (('demo', 'ABC'), ('fuel', 'ABD')):     # a trigram each: a device with no current flight yet, both times (the first start)
+        c.open('fuel', trigram=tri, docs=[['aircraft/sheets/XT01.json', _K10_SHEET, 'document']], airfields=True, aero_extra={'aerodromes': _K8_ADS})
+        c.wait(2500)
+        c.eq(k8_tiles(c), [], f'[{by}] an empty flight: no quote yet', what='no quote')
+        c.js(_K10_PUT, [k10_example(), by, tri])
+        c.until("document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0", timeout=15000,
+                what=f'[{by}] the example flight is computed: the quote has its figures (red before: never)')
+        c.wait(2500)    # Fuel's own writes after the take (the profile, the quote): none of them empties the route
+        d = c.doc(f'pilot/{tri}/current_flight.json') or {}
+        r = d.get('route') or {}
+        c.eq([r.get('dep'), r.get('arr'), [p.get('id') for p in r.get('points') or []]], ['LFXC', 'LFXD', ['LFXC', 'LFXD']],
+             f'[{by}] the record keeps the example\'s route (red before: an empty route written back by Fuel)', what='route of the record')
+        c.eq((d.get('aircraft') or {}).get('sheetId'), 'XT01', f'[{by}] and its aircraft', what='aircraft')
+        c.eq(d.get('example'), True, f'[{by}] and stays the example: computing alone does not clear the mark', what='example')
+        c.ok(isinstance(d.get('quote'), dict) and d.get('profile'), [d.get('quote'), bool(d.get('profile'))], f'[{by}] the quote and the profile are written with it')
+        dep = c.js("document.querySelector('[data-module=fuel] input[data-k=dep]')?.value")
+        c.eq(dep, 'LFXC', f'[{by}] the screen shows the example\'s departure', what='departure field')
+    c.check_errors()

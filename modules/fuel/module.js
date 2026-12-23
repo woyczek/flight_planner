@@ -2047,6 +2047,8 @@ function saveFlight() {
 async function writeFlight(s) {
   const path = `pilot/${s.ctx.identity.trigram || 'ANON'}/current_flight.json`,
     cur = (await s.ctx.data.get(path)) || {};
+  // K2798 : le vol d'exemple écrit depuis la dernière lecture n'est jamais recouvert par le vol d'avant (le suivi du vol courant le prend)
+  if (cur.example === true && s.flight.example !== true) return;
   normProcedures(s.flight); // route.procedures au schéma v2 (un ancien { sid, star } migré, un côté d'un autre terrain retiré)
   // route et niveau : seulement ce que Carburant a changé depuis sa dernière lecture (R-F4) ; un geste de la Carte écrit entre-temps
   // reste (SOG-0013) ; le reste des champs de Carburant comme avant
@@ -9800,17 +9802,21 @@ export async function mount(el, ctx) {
     const f = xpRestore(await ctx.data.get(pilotPath(
       'current_flight.json'))); // SOG-0375 : positions d'X-Plane gardées sur ce poste
     if (gone(self) || !f || f.updated_at === S.writing || f.updated_at === S.flight.updated_at) return;
+    // K2798 : le vol d'exemple de « Voir la démo » (frame/lib/demo_flight.js) arrivé sur un vol qui n'en est pas un est pris EN ENTIER
+    // (route, aéronef, niveau, vents), quel que soit son écrivain, puis calculé : jamais mêlé au vol de l'écran (ses changements non
+    // écrits, remis par-dessus, vidaient la route quand Carburant était monté sur un vol vide)
+    const example = f.example === true && S.flight.example !== true;
     // écho d'une de nos écritures, arrivé après une plus récente : ignoré (il ramènerait un texte plus ancien)
-    if (f.by === 'fuel' && S.writing && String(f.updated_at) < String(S.writing)) return;
+    if (!example && f.by === 'fuel' && S.writing && String(f.updated_at) < String(S.writing)) return;
     const typing = S.body?.querySelector('[data-k="rtext"]'),
-      keepText = typing && document.activeElement === typing ? typing.value : null,
+      keepText = typing && document.activeElement === typing && !example ? typing.value : null,
       // ce qui fait le devis : une écriture d'ailleurs qui n'y touche pas (la position réelle du cadre, une vue de la
       // carte) est relue sans être refaite ni réécrite
       plan = x => JSON.stringify([x?.route?.points, x?.route?.distanceNm, x?.level, x?.aircraft, x?.started?.at ?? null]),
       planChanged = plan(f) !== plan(S.flight);
     // une écriture du cadre (progress seul, R-F4) : sa progression est reprise, jamais une route ni un niveau qu'il aurait relus avant
     // une écriture de Carburant
-    if (f.by === 'frame') {
+    if (f.by === 'frame' && !example) {
       S.flight.progress = f.progress ?? null;
       // SOG-0435 : le devis ne dépend que de la route, du niveau, de l'aéronef et du départ — une écriture de progression seule (toutes
       // les 5 s pour un vol démarré) ne recalcule rien : la carte « Progression prévue » seule, d'après le devis déjà fait (refresh
@@ -9819,7 +9825,8 @@ export async function mount(el, ctx) {
     }
     const oldPlanned = S.flight.planned_at ?? null,
       // ce que Carburant a changé et pas encore écrit (un niveau tapé dans les 300 ms) : remis par-dessus le vol repris (R-F4, F88)
-      pend = CF.changesOf(S.base, S.flight);
+      pend = example ? null : CF.changesOf(S.base, S.flight);
+    if (example) clearTimeout(S.flightTimer); // l'écriture en attente du vol d'avant : plus à faire
     S.flight = flightOf(pend ? CF.applyChanges(f, pend) : f);
     S.base = CF.routeBase(f);
     if (!S.flightPending)
@@ -9844,7 +9851,7 @@ export async function mount(el, ctx) {
     };
     if (!planChanged && f.by !== 'fuel') return S.view === 'plan' ? refresh() : undefined; // progression seulement
     if (S.view === 'plan') S.body.contains(document.activeElement) ? refresh() : renderPlan();
-    if (f.by && f.by !== 'fuel') adoptForeignFlight();
+    if (example || f.by && f.by !== 'fuel') adoptForeignFlight();
   }));
   // vue double : « Afficher la carte » masqué tant que la carte est à côté (ctx.layout du cadre, suivi par frame-layout)
   const onLayout = () => S?.body?.querySelector('[data-do="showmap"]')?.classList.toggle('fu-hide', S.ctx.layout?.with === 'maps');
