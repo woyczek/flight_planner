@@ -69,7 +69,9 @@ jobs:
             /.github/farm/
       - name: The module's folder, as git's own bytes
         run: |
+          # .gitattributes says « text=auto »: without core.eol, a Windows checkout still writes CRLF
           git config core.autocrlf false
+          git config core.eol lf
           # through the standard input: Git Bash on Windows would turn a « /path » argument into a Windows path
           printf '/tools/route_core/\n' | git sparse-checkout add --stdin
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
