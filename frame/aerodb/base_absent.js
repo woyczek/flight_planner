@@ -75,6 +75,7 @@
     failed: ['La mise à jour de la base n’a pas abouti.', 'The base update did not complete.',
       'Die Aktualisierung der Basis ist nicht abgeschlossen.', 'La actualización de la base no se completó.'
     ],
+    pollMs: 1500, // le pas du suivi d'un travail lancé par un autre geste (le lanceur n'envoie rien tout seul)
     // la cause d'un échec de téléchargement (l'ergonome, 23 déc. 2026), seulement quand le lanceur la donne par un code de sa liste fermée (`offline`, `network`, `http` d'une source de `fetched.failed`) ; jamais un texte du lanceur
     failedNever: [`La base n’a pas été construite${NB}: pas de réseau.`, 'The base was not built: no network.', 'Die Basis wurde nicht aufgebaut: kein Netz.',
       'La base no se construyó: no hay red.'
@@ -500,6 +501,8 @@
         view();
       };
     let ctl = null,
+      following = false,
+      stopper = null,
       lost = false,
       note = null,
       doneCycle = '',
@@ -548,6 +551,10 @@
       } catch {
         end = null;
       }
+      return finish(end, verb, hand);
+    };
+    /** La fin d'un travail de la base (le sien, ou celui d'un autre geste suivi par `adopt`) : l'état VRAI relu, dit, annoncé. */
+    const finish = async (end, verb, hand) => {
       if (lost && end?.state !== 'done') return; // l'écran d'échec est déjà dit
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
       if (end?.cancelled || end?.state === 'cancelled')
@@ -575,6 +582,54 @@
       a = again;
       idle();
     };
+    /** Un travail de la base qui tourne, quel que soit le geste qui l'a lancé (l'ergonome et le Relais, 23 déc. 2026, étape 16 du tutoriel : le terrain habituel construit son pays sans bouton, le bloc doit le dire) : lu au dessin,
+     *  et quand le terrain habituel démarre (`aerodb:building`) ; dit « en construction… » et « Arrêter » (qui annule CE travail), suivi jusqu'à sa fin, puis l'état VRAI relu. Un travail d'un autre jeu est ignoré. */
+    const current = async () => {
+      const s = launcher?.call ? await Promise.resolve(launcher.call('regen/job')).catch(() => null) : (await Promise.resolve(
+          launcher?.request?.('regen/job')).catch(() => null))?.body,
+        j = s && typeof s.job === 'object' && s.job ? s.job : s;
+      return j && typeof j === 'object' && typeof j.id === 'string' && j.set === 'base' ? j : null;
+    };
+    const adopt = async () => {
+      if (following || ctl) return;
+      let j = await current();
+      if (!j || !box.isConnected || following || ctl) return;
+      // le DERNIER travail de la base a échoué (la page s'est ouverte après sa fin) : la même phrase, avec sa cause, que si le bloc l'avait lancé ; la mise à jour d'après (« Réessayer ») la remplace
+      if (j.state !== 'running') return j.verb === 'update' && (j.state === 'error' || j.state === 'done' && j.result?.ok ===
+        false) ? failed(j) : undefined;
+      following = true;
+      let end = null;
+      try {
+        for (;;) {
+          const p = Number.isInteger(j.done) && Number.isInteger(j.total) && j.total > 0 && j.done > 0 && j.done <= j.total && j
+            .unit === 'zones' ? [j.done, j.total] : null,
+            id = j.id;
+          stopper = () => Promise.resolve(launcher.call ? launcher.call('regen/job/cancel', {
+            id
+          }) : launcher.request?.('regen/job/cancel', {
+            json: {
+              id
+            }
+          })).catch(() => {});
+          draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
+          await new Promise(res => setTimeout(res, W.pollMs));
+          if (!box.isConnected) return;
+          const n = await current();
+          if (n && n.state === 'running') {
+            j = n;
+            continue;
+          }
+          end = n && n.id === j.id ? n : null;
+          break;
+        }
+      } finally {
+        following = false;
+        stopper = null;
+      }
+      await finish(end, 'update', '');
+    };
+    const onBuilding = () => box.isConnected ? adopt() : window.removeEventListener?.('aerodb:building', onBuilding);
+    window.addEventListener?.('aerodb:building', onBuilding);
     box.onclick = e => {
       if (e.target.closest('[data-update]')) Promise.resolve(a.before?.()).catch(() => {}).then(() => run('update', {
         zones: a.ids,
@@ -604,9 +659,15 @@
         b.disabled = true;
         b.textContent = tt(W.stopping);
         ctl.abort();
+      } else if (e.target.closest('[data-stop]') && stopper) {
+        const b = e.target.closest('[data-stop]');
+        b.disabled = true;
+        b.textContent = tt(W.stopping);
+        stopper();
       }
     };
     idle();
+    adopt();
   };
 
   /** Les pays que le poste définit pour sa base : { ids, stored } (`aerodb.stationCoverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026 ; le corps est inchangé). */
@@ -717,6 +778,7 @@
         state: 'busy'
       };
       await cover(api, reader, h.zone);
+      let told = false;
       return await new Promise(res => {
         // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
         Promise.resolve(launcher.job('regen/job', {
@@ -729,9 +791,9 @@
           },
           why: 'update-data'
         }, {
-          onProgress: () => res({
+          onProgress: () => (told || (told = true, window.dispatchEvent?.(new CustomEvent('aerodb:building'))), res({
             state: 'started'
-          })
+          }))
         })).then(end => res({
           state: end?.status === 409 ? 'busy' : end?.offline || end?.refused ? 'launcher' : end?.ok === false && !end
             .cancelled ? 'error' : 'started'

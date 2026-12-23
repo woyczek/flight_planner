@@ -36630,3 +36630,58 @@ def k2437(c):
     c.eq((r['before'], r['add'], r['after']), ('[]', 'started', '{"ids":["fr"],"stored":true}'), 'the usual aerodrome starts its country: `started`, the station coverage holds `fr` (written by aerodb, declared)', what='add LFRN')
     mine = [p for p in posts if p.get('why') == 'update-data']      # the frame's own update of the screen (« screen-open », the zone nat) is another job
     c.eq([(p.get('verb'), p.get('args')) for p in mine], [('update', {'zones': ['fr'], 'fetch': True, 'ead': False})], 'ONE job was POSTed by the gesture: the update of the country of the aerodrome only, without the EAD', what='one job')
+
+
+@case('K2438', "The block of the base follows the update that is RUNNING, whoever started it (an alpha 7 defect of the first user, 23 Dec 2026, step 16 of the tutorial: the usual aerodrome is given, its country builds without a button, and the Map kept saying « Base aéronautique pas encore construite sur ce poste. » with no button, even after a reload): when the block is drawn it asks the launcher for the job in progress (`regen/job` without an id) and, if it is a job of the base (`set: base`), says « Base aéronautique en construction… » (with « 1 pays sur 3 » when the launcher gives it) and « Arrêter » (which cancels THAT job: `regen/job/cancel`), follows it, and when it ends says the true state read again, announced as `aerodb:basestate`; a block already drawn takes up a job that starts afterwards (the event `aerodb:building`, sent when the usual aerodrome starts its country); a job that is not of the base is ignored; no launcher answer: the block stays as it was",
+      'K', tags=('aerodb',), phone=False,
+      rule='The ergonomist and the relay, 23 Dec 2026: « le bloc lit le travail EN COURS du lanceur, quel que soit le geste qui l\'a lancé, à l\'ouverture et à chaque changement d\'état : en construction… avec Arrêter, puis le résultat »')
+def k2438(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/[ \\t\\r\\n]+/g, ' ').trim()).join(' ');
+      let view = null; const posts = [], seen = [];
+      window.addEventListener('aerodb:basestate', e => seen.push(e.detail.state));
+      const mount = async () => { const s = scene({}); await s.db.baseAbsent(); const a = await s.db.baseAbsent({ home: 'LFXC' }), box = document.createElement('div'); document.body.append(box);
+        const ask = s.launcher.request; s.launcher.request = async (route, o) => { if (route === 'regen/job') return view === null ? { body: { job: null } } : { body: view }; if (route === 'regen/job/cancel') { posts.push(o); return { body: { ok: true } }; } return ask(route, o); };
+        window.AeroDBBaseAbsent.W.pollMs = 25; window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); return { s, a, box }; };
+      const job = (o = {}) => ({ id: 'j1', state: 'running', set: 'base', verb: 'update', args: { zones: ['fr'] }, step: 'x', done: 0, total: 1, unit: 'zones', started: 1, ...o });
+      const out = {};
+      // a job started elsewhere BEFORE the block is drawn (reference.add, or the page reloaded)
+      view = job(); let x = await mount(); await wait(60);
+      out.before = txt(x.box); out.beforeStop = [...x.box.querySelectorAll('[data-stop]')].length; out.beforeUpdate = x.box.querySelectorAll('[data-update]').length;
+      // its progress
+      view = job({ done: 1, total: 3 }); await wait(80); out.progress = txt(x.box);
+      // « Arrêter » cancels THAT job
+      x.box.querySelector('[data-stop]').click(); await wait(40); out.cancel = JSON.stringify(posts.map(p => p?.json));
+      // it ends: the block says the true state read again, and announces it
+      seen.length = 0; view = job({ state: 'done', result: { ok: true } }); await wait(120);
+      out.after = txt(x.box); out.afterBuilding = x.box.querySelectorAll('[data-state=building]').length; out.event = seen.length > 0;
+      // a job that is not of the base: ignored
+      view = job({ set: 'procedures', id: 'j2' }); x = await mount(); await wait(60); out.other = txt(x.box);
+      // no job in progress: as before; then a job that STARTS afterwards (the usual aerodrome starts its country): taken up on the event
+      view = null; x = await mount(); await wait(60); out.none = txt(x.box);
+      view = job({ id: 'j3' }); window.dispatchEvent(new CustomEvent('aerodb:building')); await wait(80); out.late = txt(x.box);
+      view = null; await wait(120);      // the blocks that followed the job j3 end first
+      // the LAST job of the base failed (the block is drawn after its end): the same sentence, with its cause, as if the block had started it; the block read again says it too
+      view = job({ id: 'j4', state: 'done', result: { ok: false, fetched: { ok: false, failed: [{ zone: 'fr', source: 'sia', error: 'offline' }] } } });
+      x = await mount(); await wait(80); out.lastFail = txt(x.box); out.lastFailBtn = x.box.querySelectorAll('[data-update]').length; const ag = await x.s.db.baseAbsent({ home: 'LFXC' }); out.lastFailAgain = tt(ag.text);
+      view = job({ id: 'j5', state: 'done', result: { ok: false } }); x = await mount(); await wait(80); out.lastFailNoCause = txt(x.box);
+      view = job({ id: 'j6', state: 'done', result: { ok: true } }); x = await mount(); await wait(80); out.lastOk = txt(x.box);
+      // the launcher does not answer: the block stays as it was
+      view = null; const y = await mount(); y.s.launcher.request = async () => { throw new Error('down'); }; await wait(60); out.down = txt(y.box);
+      return out;
+    }""")
+    NB = '\u202f'
+    c.eq(r['before'], f'Base aéronautique en construction… Arrêter', 'a job of the base running when the block is drawn: « en construction… » and « Arrêter », whoever started it', what='adopted')
+    c.eq((r['beforeStop'], r['beforeUpdate']), (1, 0), 'the stop button, no update button while it builds', what='buttons')
+    c.eq(r['progress'], f'Base aéronautique en construction{NB}: 1 pays sur 3… Arrêter', 'its progress, as the launcher gives it', what='progress')
+    c.eq(r['cancel'], '[{"id":"j1"}]', '« Arrêter » cancels that job (regen/job/cancel with its id)', what='cancel')
+    c.ok(r['afterBuilding'] == 0 and r['event'], (r['after'], r['event']), 'when the job ends the block no longer builds, says the state read again and announces it')
+    c.ok('construction' not in r['other'] and 'pas encore construite' in r['other'], r['other'], 'a job that is not of the base is ignored: the block is as before')
+    c.ok('pas encore construite' in r['none'] and 'construction…' not in r['none'], r['none'], 'no job in progress: as before')
+    c.eq(r['late'], 'Base aéronautique en construction… Arrêter', 'a job that starts after the block was drawn (the usual aerodrome starts its country) is taken up on the event `aerodb:building`', what='late job')
+    c.eq((r['lastFail'], r['lastFailBtn']), (f'La base n’a pas été construite{NB}: pas de réseau. Réessayer', 1), 'the last job of the base failed, the block drawn after its end: the cause is said, « Réessayer » is there', what='last failure')
+    c.eq(r['lastFailAgain'], f'La base n’a pas été construite{NB}: pas de réseau.', 'the block read again says the same sentence (the Map and Fuel: one state)', what='last failure again')
+    c.eq(r['lastFailNoCause'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a failure whose cause the launcher does not give: the sentence as before, never a guessed cause', what='no cause')
+    c.ok('pas encore construite' in r['lastOk'] and 'n’a pas abouti' not in r['lastOk'], r['lastOk'], 'the last job succeeded: nothing said about it')
+    c.ok('pas encore construite' in r['down'], r['down'], 'the launcher does not answer: the block stays as it was')

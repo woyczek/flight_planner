@@ -580,7 +580,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K1550', 'K1551', 'K1558', 'K1561', 'K1565'], 'SOG-0843: the cycle of a chart and « périmé » (older than the cycle in force), in chartPages and in chartUrl(proc, { detail: true }) for every form'),
     ('frame/aerodb/chart_pages.js', ['K1550', 'K1558', 'K1560', 'K1561', 'K1565', 'K1584', 'K1610'], 'SOG-0843: the cycle of an entry revalidated; each page and the page to superpose say cycle and outdated'),
     ('frame/aerodb/packs.js', ['K112'], 'the country packs and thematic filters: the file read and the outlines of the zones in, the frozen packs out (moved out of aerodb.js, I65)'),
-    ('frame/aerodb/base_absent.js', ['K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
+    ('frame/aerodb/base_absent.js', ['K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
     ('frame/aerodb/aerodb.js', ['K2295', 'K2293', 'K2289'], 'AeroDB.stationCoverage(): the zones the station defines, read-only, untrusted'),
     ('frame/aerodb/suggest.js', ['K2288', 'K2264', 'K126', 'K1568'], 'the shipped list of aerodromes answers the search too: code, name, city, seven at most, the base wins by code, `origin`'),
