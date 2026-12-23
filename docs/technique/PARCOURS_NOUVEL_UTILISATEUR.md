@@ -161,8 +161,10 @@ en-têtes et les rôles ; le Relais tranche.
     une fois, un clic les ramène à l’appli pour de bon. K231 lit le renvoi écrit par `build_pages.py --root-only` :
     ce renvoi reste écrit, puis remplacé ; le cas est à récrire par son propriétaire pour lire la page finale.
 - **Langues.** Le tutoriel à l’écran (les trois cartes) est en quatre langues. « Premiers pas », la plaquette et le
-  site sont écrits en français, et en anglais (en cours le 23/12) ; allemand et espagnol : pas écrits, inscrits au
-  registre de dette. Le site s’aiguille sur la langue du navigateur parmi celles qui existent, l’anglais par défaut.
+  site sont écrits en français et en anglais (texte et quinze captures refaites en anglais le 23/12) ; allemand et
+  espagnol : pas écrits, inscrits au registre de dette. L’appli s’appelle « Pilot » en anglais et « Pilote » en
+  français : les deux pages suivent l’écran. Trois mots français vus sur l’écran anglais, à leurs propriétaires :
+  « Base · Update (fr) » (bandeau de la base), « → Vol » (aide), « Plafond : FL121 » (profil de la Carte). Le site s’aiguille sur la langue du navigateur parmi celles qui existent, l’anglais par défaut.
 - **ASR.** « ASR — Aviate, Source, Release » est posé sur le site, les README (racine, `docs/`, `docs/en|de|es/`),
   `LICENSE.md`, le tutoriel et cette note. Non fait, et pourquoi : `LICENSES/*.txt` sont les textes des licences de
   tiers, à ne pas modifier ; les manuels et l’aide de la suite sont générés depuis des chapitres d’autres sessions

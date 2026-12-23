@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First steps</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="premiers_pas.fr.html">Français</option><option value="premiers_pas.en.html" selected>English</option></select></div>
+<h1>First steps</h1>
+<p><em>Ten minutes, from the welcome screen to your first fuel quote and your flight on the map. No account, no password.</em></p>
+<p><strong>Before you start.</strong> The suite is installed and open. If not, follow <a href="installation.en.html">the installation tutorial</a> first, up to its step 6 (on Mac or Linux: <a href="installation.mac-linux.en.html">this page</a>). Nothing else is needed. The screenshots are taken on a phone; on a computer, the same screens are wider and the same buttons have the same names.</p>
+<p>Pilot is for flight simulation only: nothing here prepares a real flight.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#1-welcome">1. Welcome</a></li><li><a href="#2-your-trigram">2. Your trigram</a></li><li><a href="#3-your-home-airfield">3. Your home airfield</a></li><li><a href="#4-the-fuel-screen">4. The Fuel screen</a></li><li><a href="#5-choose-an-aircraft">5. Choose an aircraft</a></li><li><a href="#6-your-first-quote">6. Your first quote</a></li><li><a href="#7-the-route">7. The route</a></li><li><a href="#8-the-level-then-the-flight-on-the-map">8. The level, then the flight on the map</a></li><li><a href="#9-settings-and-finding-help">9. Settings, and finding help</a></li><li><a href="#10-on-a-computer">10. On a computer</a></li><li><a href="#what-next">What next</a></li></ul></nav>
+<h2 id="1-welcome">1. Welcome</h2>
+<figure><a href="img/premiers_pas_01_bienvenue.en.png"><img src="img/premiers_pas_01_bienvenue.en.png" alt="The first card: the language and three sentences" loading="lazy"></a><figcaption>The first card: the language and three sentences</figcaption></figure>
+<p><strong>What you see.</strong> The first time you start, a card opens at the bottom of the screen. It is part of a short tutorial of three cards. The application is already there behind it.</p>
+<p><strong>The language.</strong> The “Language” list is set to “Automatic”: it uses the language of your device. Choose “English” if the screen is not in the right language.</p>
+<p><strong>Nothing is required.</strong> “Next” goes to the next card. “Skip” closes the tutorial right away: you will find it again in step 9. The fold “Set the suite up my way” is for people who already know the suite: leave it closed.</p>
+<h2 id="2-your-trigram">2. Your trigram</h2>
+<figure><a href="img/premiers_pas_02_trigramme.en.png"><img src="img/premiers_pas_02_trigramme.en.png" alt="The second card: the trigram" loading="lazy"></a><figcaption>The second card: the trigram</figcaption></figure>
+<p><strong>What it is.</strong> A trigram is three letters that identify you, like initials: they sign your reports. In a virtual airline, you are given one.</p>
+<p><strong>If you do not have one.</strong> Leave the field empty and tap “Next”. Everything works without it; you can set it later in ⚙ Settings › Identity.</p>
+<h2 id="3-your-home-airfield">3. Your home airfield</h2>
+<figure><a href="img/premiers_pas_03_terrain.en.png"><img src="img/premiers_pas_03_terrain.en.png" alt="The third card: “toulouse” typed, the list suggests airfields" loading="lazy"></a><figcaption>The third card: “toulouse” typed, the list suggests airfields</figcaption></figure>
+<p><strong>Type a name or a code.</strong> In “Home airfield”, type the start of a city or airfield name, for example “toulouse”, or its four-letter code if you know it (LFBO). A list opens: tap your airfield.</p>
+<p><strong>What it is for.</strong> This is the airfield you leave from most often. It stays on your device. It tells the application which country to prepare aeronautical data for: it does this by itself, in the background, while you carry on.</p>
+<p><strong>Finish.</strong> Tap “Prepare a flight”. The tutorial closes and the “Fuel and level” screen opens.</p>
+<h2 id="4-the-fuel-screen">4. The Fuel screen</h2>
+<figure><a href="img/premiers_pas_04_vol.en.png"><img src="img/premiers_pas_04_vol.en.png" alt="The Flight step, empty" loading="lazy"></a><figcaption>The Flight step, empty</figcaption></figure>
+<p><strong>Five steps.</strong> At the top, five numbered buttons: Flight, Route, Weather, Result, Departure. You are on step 1. You can follow them in order with the “Next” button, or tap a number.</p>
+<p><strong>The aeronautical base.</strong> A block at the top of the screen talks about the “aeronautical base”: this is the data for your country (airspaces, airways, beacons). If you gave a home airfield, it builds itself and the block says so; this needs an Internet connection. You have nothing to do and nothing to wait for: the quote works without it.</p>
+<p><strong>At the bottom of the screen</strong>, on a phone, five entries: Prepare, Map, Weather, Report, Flights. On a computer, these are the lines in the left-hand column.</p>
+<h2 id="5-choose-an-aircraft">5. Choose an aircraft</h2>
+<figure><a href="img/premiers_pas_05_aeronef.en.png"><img src="img/premiers_pas_05_aeronef.en.png" alt="“c172” typed: the list suggests the example sheet" loading="lazy"></a><figcaption>“c172” typed: the list suggests the example sheet</figcaption></figure>
+<p><strong>Type “c172”</strong> in the “Aircraft” field. The list offers two lines. Tap the one that ends with “example”: it is a complete performance sheet, supplied with the application for you to try.</p>
+<p><strong>The other lines.</strong> “published type” is an aircraft type known only by its name: the quote then gives an estimate, less precise than with a sheet. Seven example sheets are supplied: C172, DR400, A319, H145, Caravelle, DC-3 and Rafale.</p>
+<h2 id="6-your-first-quote">6. Your first quote</h2>
+<figure><a href="img/premiers_pas_06_devis.en.png"><img src="img/premiers_pas_06_devis.en.png" alt="Aircraft, departure and arrival filled in: the quote is in the bottom bar" loading="lazy"></a><figcaption>Aircraft, departure and arrival filled in: the quote is in the bottom bar</figcaption></figure>
+<p><strong>Departure and arrival.</strong> In “Departure”, type LFBO (or the start of a name, as in step 3) and choose from the list. Do the same in “Arrival” with LFBD (Bordeaux).</p>
+<p><strong>You should see</strong>, in the bottom bar, the quote: the fuel to carry (a range, in kilograms), the trip fuel (what the flight burns), the flight time and the top of descent. This bar stays visible at every step and follows each of your changes.</p>
+<p><strong>That is all.</strong> Three entries, one quote. The alternate, the level and the date are optional: the application takes the level recommended by the sheet.</p>
+<h2 id="7-the-route">7. The route</h2>
+<figure><a href="img/premiers_pas_07_route.en.png"><img src="img/premiers_pas_07_route.en.png" alt="The Route step: the route as a straight line" loading="lazy"></a><figcaption>The Route step: the route as a straight line</figcaption></figure>
+<p><strong>“Next · Route”</strong> opens step 2. The field contains “LFBO LFBD”: a straight line from departure to arrival, with its distance just below.</p>
+<p><strong>Without a base</strong>, the screen says so: “Without a base, the flight is counted on the straight line”. When the data for your country is ready, “Compute A → B” suggests a route along the airways. You can also type your own, as in a flight plan.</p>
+<h2 id="8-the-level-then-the-flight-on-the-map">8. The level, then the flight on the map</h2>
+<figure><a href="img/premiers_pas_08_resultat.en.png"><img src="img/premiers_pas_08_resultat.en.png" alt="The Result step: fuel and time for each level" loading="lazy"></a><figcaption>The Result step: fuel and time for each level</figcaption></figure>
+<p><strong>Tap “4 Result”.</strong> The chart compares flight levels: the solid line is fuel, the dashes are time. The green dot is the most economical level, the orange square the fastest. “Use FL…” adopts one of them; tapping the curve picks another.</p>
+<figure><a href="img/premiers_pas_10_carte.en.png"><img src="img/premiers_pas_10_carte.en.png" alt="The Map: the route and its profile" loading="lazy"></a><figcaption>The Map: the route and its profile</figcaption></figure>
+<p><strong>Tap “Map”</strong> in the bottom bar. Your flight is drawn there; below it, its profile shows the climb, the cruise, the descent and the terrain below. The base map and the aeronautical layers need an Internet connection.</p>
+<figure><a href="img/premiers_pas_09_depart.en.png"><img src="img/premiers_pas_09_depart.en.png" alt="The Departure step" loading="lazy"></a><figcaption>The Departure step</figcaption></figure>
+<p><strong>To fly.</strong> Go back to “Prepare” and tap “5 Departure”: the screen summarises the flight. “Start the flight” opens the map on this flight, and the report will pick it up afterwards. Further down, the flight plan is exported for the simulator (“.fms” for X-Plane, “.pln” for MSFS).</p>
+<h2 id="9-settings-and-finding-help">9. Settings, and finding help</h2>
+<figure><a href="img/premiers_pas_11_reglages.en.png"><img src="img/premiers_pas_11_reglages.en.png" alt="Settings" loading="lazy"></a><figcaption>Settings</figcaption></figure>
+<p><strong>Settings</strong> is the ⚙ button at the top right. The “Status” block tells you what is waiting for you. “Identity” holds the trigram and the home airfield from steps 2 and 3, and your IVAO, VATSIM and SimBrief identifiers if you have them.</p>
+<figure><a href="img/premiers_pas_12_niveau.en.png"><img src="img/premiers_pas_12_niveau.en.png" alt="The “Level” setting" loading="lazy"></a><figcaption>The “Level” setting</figcaption></figure>
+<p><strong>The level.</strong> Under “Display”, “Level” chooses what the application shows: “Discovery” (the setting of a new device), “Everyday”, “Full”. Go up one level when you miss a tool: the level only changes what the menu shows.</p>
+<figure><a href="img/premiers_pas_13_aide.en.png"><img src="img/premiers_pas_13_aide.en.png" alt="Help" loading="lazy"></a><figcaption>Help</figcaption></figure>
+<p><strong>Help</strong> is the “?” button. It opens at the chapter of the screen you are on. “Watch the tutorial again” reopens the three cards from the start, without changing your settings. Under each screen, the “How to use” panel gives the essentials in a few lines.</p>
+<h2 id="10-on-a-computer">10. On a computer</h2>
+<figure><a href="img/premiers_pas_14_bureau_devis.en.png"><img src="img/premiers_pas_14_bureau_devis.en.png" alt="On a computer: the quote on the left, the map and profile on the right" loading="lazy"></a><figcaption>On a computer: the quote on the left, the map and profile on the right</figcaption></figure>
+<p>On a wide screen, the Map stays open next to the quote: every change of level or route shows up there at once.</p>
+<h2 id="what-next">What next</h2>
+<p>In Help (“?” button), under “Start with…”:</p>
+<ul><li><strong>Prepare a flight</strong>: the five steps in detail, with real weather and a check of the route on the map.</li><li><strong>Write a report</strong>: tell the story of the finished flight.</li><li><strong>Join an airline</strong>, filed under the level above: if a virtual airline gave you a link or a code.</li></ul>
+<p>To use the suite on a phone connected to your computer, read “Tablet or phone on the local network” in <a href="https://framagit.org/asr/flight_planner/-/blob/v3/docs/INSTALL.md" rel="noopener">the installation guide</a>: this is not yet in Pilot’s Settings.</p>
+<p><em>Pilot is published by ASR — “Aviate, Source, Release”.</em></p>
+</main>
+</body>
+</html>

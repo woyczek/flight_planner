@@ -42,7 +42,7 @@ NAMES = {'fr': 'Français', 'en': 'English', 'de': 'Deutsch', 'es': 'Español'}
 KEY = 'asr.pilote.presentation'           # la mémoire « présentation déjà vue » du navigateur (index.<langue>.html l'écrit)
 APP = '../v3/frame/'                       # l'appli publiée, vue depuis /site/
 REPO = 'https://framagit.org/asr/flight_planner/-/blob/v3/docs/'   # un document du dépôt qui n'est pas dans le site
-BACK = {'fr': 'Pilote, présentation', 'en': 'Pilote, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
+BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
 PHONE_CSS = 'figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}'
 

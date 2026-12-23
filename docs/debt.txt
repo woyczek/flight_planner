@@ -375,4 +375,6 @@ documentation | frame/aerodb/base_absent.js | changed | Aide de Carburant, de Do
 tutorial | docs/tutorial/installation.fr.md | changed | Étapes 9, 10 et 16 : rien à construire ni à lancer, le terrain habituel prépare son pays seul (fr et en écrits ; de, es à reprendre) | 
 tutorial | docs/tutorial/premiers_pas.fr.md | new | Tutoriel « Premiers pas » : du premier démarrage au premier devis (français seul ; en, de, es à écrire) | 
 documentation | docs/site/plaquette.fr.md | new | Site de présentation (docs/site/) : plaquette en Markdown et page d’accueil, en français seul | 
+tutorial | docs/tutorial/premiers_pas.fr.md | new | Tutoriel « Premiers pas » : du premier démarrage au premier devis (français et anglais ; de, es à écrire) | 
+documentation | docs/site/plaquette.fr.md | new | Site de présentation (docs/site/) : plaquette en Markdown et page d’accueil, en français et en anglais ; de, es à écrire | 
 documentation | docs/technique/PARCOURS_NOUVEL_UTILISATEUR.md | new | Note de cadrage du parcours du nouvel utilisateur, écrite en français (à traduire en anglais si elle reste) | 

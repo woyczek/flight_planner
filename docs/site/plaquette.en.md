@@ -1,0 +1,66 @@
+# Pilot — prepare, fly, debrief
+
+*Presentation leaflet for Pilot, published by ASR (“Aviate, Source, Release”). Source of the text of the page `index.en.html` in the same folder:
+a sentence changed here is changed there too.*
+
+> **For flight simulation only.** Nothing here is for preparing or conducting a real flight.
+
+## In one sentence
+
+Pilot brings together, in a single application, what you need for a virtual flight: fuel and level, the map,
+the weather, the report and the log of your flights. It works on a phone as well as on a computer.
+
+## A first quote in three entries
+
+An aircraft, a departure, an arrival: fuel and flight time appear straight away, at the bottom of the screen. No
+account to open, no password, no command to type. The world’s airfields and a list of aircraft come with the
+application; example sheets let you try it at once.
+
+![The quote on a computer: the level decision on the left, the flight on the map on the right](../tutorial/img/premiers_pas_14_bureau_devis.en.png)
+
+## What you do with it
+
+| | |
+| --- | --- |
+| **Prepare** | Block fuel, trip fuel, flight time, top of descent. A chart compares each flight level: the most economical, the fastest, your own. |
+| **Map** | Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways as soon as your country’s base is built. |
+| **Weather** | The weather at the airfields on your trip and the forecast wind along the route, at your level. |
+| **Report** | The finished flight is told in a few fields, prefilled from your preparation and, if you fly online, from IVAO or VATSIM. |
+| **My flights** | Your log: every flight prepared, flown, reported. |
+| **Airline website** | For a virtual airline: missions, fleet, assignments. Many families of missions, from medical evacuation to air-to-air refuelling. |
+
+## Three levels, one screen
+
+The application opens at the **Discovery** level: five entries, nothing more. **Everyday** then **Full** add the
+tools as you need them. You change level whenever you want, in Settings.
+
+## Your data stays with you
+
+- Everything is kept on your device and on your computer. Nothing is sent to us: there is no “us” at the other end
+  of the line, no server for the suite, no account for the suite.
+- Aeronautical data comes from official sources (countries’ aeronautical information publications,
+  for example the SIA in France) and from open sources (OpenStreetMap, openAIP, Open-Meteo). The application
+  downloads it by itself, for your country first, and always says where what it shows comes from.
+- An account with a third party (IVAO, VATSIM, SimBrief, a country’s service) is asked for only for what it brings, when
+  you need it, never at first start.
+
+## On which device
+
+| Device | Today (alpha 7) | Being prepared |
+| --- | --- | --- |
+| Windows computer | An archive to unzip, a double-click on “lancer”. | A one-step installer, no black window. |
+| macOS or Linux computer | The same archive; path not yet confirmed by a tester. | The same installer. |
+| Phone, tablet | In the browser, linked to your computer by a code. | An iPhone and Android app. |
+
+## Open source
+
+Pilot is published by **ASR — Aviate, Source, Release**. The code is under the MPL 2.0 licence, the documentation and images under CC BY-SA 4.0. The project lives at
+[framagit.org/asr/flight_planner](https://framagit.org/asr/flight_planner). Four languages: French, English,
+German, Spanish.
+
+## Get started
+
+1. **Install**: [the installation tutorial](../tutorial/installation.en.md), step by step.
+2. **Take your first steps**: [from the welcome screen to the first quote](../tutorial/premiers_pas.en.md), ten minutes.
+3. **Go further**: the “?” button in the application opens the tutorials “Prepare a flight”, “Write a report”
+   and “Join an airline”.
