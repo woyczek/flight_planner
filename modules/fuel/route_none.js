@@ -1,5 +1,5 @@
 // V3 fuel — « Pas de route trouvée » et « Route à vérifier » (l'ergonome, 23 déc. 2026, lot (d) de l'alpha 7 ; sa capture : Carburant › Route,
-// « LFPO LFBD », A319 FL260, « The request is not valid. » sous « Calculer A → B », puis « Pas de route calculée : … ligne droite »).
+// « LFPO LFBD », A319 FL260, la phrase anglaise du lanceur sous « Calculer A → B », puis « Pas de route calculée : … ligne droite »).
 // UNE place pour le calcul qui ne rend rien : la ligne de l'étape Route (TX.straight, stepNotes) change de mot — « calculée » veut dire pas
 // encore essayé, « trouvée » essayé sans résultat — et dit la cause ; le bloc « Pas de route calculée » + « Aucun itinéraire proposé. » et
 // la phrase sous « Calculer » s'en vont (ils diraient la même chose deux fois). La sortie (le champ Route se saisit à la main) n'est pas écrite.

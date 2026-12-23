@@ -47,7 +47,8 @@ export const meta = {
     '../data/meta.js', // SOG-0948 : la phrase de Données d'un avis de lecture (proc_read.js, import à la demande)
     'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js', 'routecomplete.js',
     'suggest.js', 'keep.js',
-    '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_wait.js', 'route_reasons.js',
+    '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
+    'route_reasons.js',
     'zone_gap.js', 'in_place.js', 'fpl.js',
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     'altn_check.js', 'altn_nolen.js', 'sheet_gaps.js', '../aircraft/sheets_texts.js', 'mission_chip.js', 'proc_text.js',
