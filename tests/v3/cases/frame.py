@@ -24121,6 +24121,7 @@ def k2878(c):
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
     remote = {'repo': True, 'remote': 'origin', 'url': 'https://framagit.org/ardonia/donnees.git', 'branch': 'main', 'state': 'repo', 'default': '', 'rewritten': True}
     rem = {'post': {'saved': {'ok': False, 'message': leak}, 'check': {'ok': False, 'message': leak}}}
+    git = {'reply': {'ok': False, 'message': leak}}
 
     def launcher(route):
         u = urllib.parse.urlparse(route.request.url)
@@ -24132,6 +24133,8 @@ def k2878(c):
             body = rem['post'] if post else remote
         elif path.endswith('/__setup/sync-rewritten'):
             body = {'ok': False, 'message': leak}
+        elif path.endswith('/__setup/clone') or path.endswith('/__setup/adopt'):
+            body = git['reply']
         elif path.endswith('/__setup/update') and not post:
             body = {'ok': True, 'target': 'v6.0.0-beta.1', 'sha': 'b' * 40, 'commits': 5, 'current': {'version': 'v6.0.0-alpha.2'}, 'channel': 'early', 'channels': ['stable', 'early', 'suivi'], 'devBranch': 'v3'}
         elif path.endswith('/__setup/update'):
@@ -24201,11 +24204,37 @@ def k2878(c):
     c.eq([norm(pair['where']), norm(pair['alone'])], [['sur le poste du lanceur', 'on the launcher’s workstation', 'auf dem Rechner des Starters', 'en el equipo del lanzador'][i], ['dans la fenêtre noire du lanceur', 'in the launcher’s black window', 'im schwarzen Fenster des Starters', 'en la ventana negra del lanzador'][i]],
          'one function says where the detail is: the black window, or the launcher’s workstation for a paired device', what='blackWhere')
     c.ok(norm(pair['where']) in norm(pair['line']), pair['line'], 'and the refusal line uses it')
+    # the clone and the take-up of data/: the CLOSED `reason` of the launcher said by the screen (one sentence per code), an unknown code or none: the sentence with the detail in the black window; never the text received
+    REASON = {
+        'access': ['Accès refusé : identifiant, mot de passe, jeton ou clé incorrect, ou accès au dépôt pas encore donné.', 'Access refused: wrong user name, password, token or key, or access to the repository not granted yet.',
+                   'Zugriff verweigert: Benutzername, Passwort, Token oder Schlüssel falsch, oder der Zugriff auf das Repository wurde noch nicht erteilt.', 'Acceso denegado: identificador, contraseña, token o clave incorrectos, o acceso al repositorio aún no concedido.'],
+        'not-found': ['Dépôt introuvable à cette adresse.', 'Repository not found at this address.', 'Unter dieser Adresse wurde kein Repository gefunden.', 'No se encuentra ningún repositorio en esta dirección.'],
+        'not-empty': ['Le dossier data/ existe déjà et n’est pas vide : il est laissé tel quel.', 'The data/ folder already exists and is not empty: it is left as it is.', 'Der Ordner data/ existiert bereits und ist nicht leer: Er bleibt unverändert.', 'La carpeta data/ ya existe y no está vacía: se deja tal cual.'],
+        'no-git': ['Git n’est pas installé sur cet ordinateur : utilisez l’archive des données.', 'Git is not installed on this computer: use the data archive.', 'Git ist auf diesem Rechner nicht installiert: Verwenden Sie das Datenarchiv.', 'Git no está instalado en este equipo: use el archivo de datos.'],
+        'url': ['L’adresse du dépôt manque ou n’est pas valide (elle ne doit contenir ni mot de passe ni jeton).', 'The repository address is missing or not valid (it must not contain a password or a token).', 'Die Adresse des Repositorys fehlt oder ist ungültig (sie darf weder Passwort noch Token enthalten).', 'Falta la dirección del repositorio o no es válida (no debe contener contraseña ni token).']}
+    act_name = {'gitClone': ['La récupération des données', 'Fetching the data', 'Das Abholen der Daten', 'La obtención de los datos'],
+                'gitAdopt': ['La reprise des données de ce poste', 'Taking over this computer’s data', 'Das Übernehmen der Daten dieses Rechners', 'La toma de los datos de este equipo']}
+    for state, act, reasons in (('absent', 'gitClone', ['access', 'not-found', 'not-empty', 'no-git', 'url', 'zz-new', None]), ('plain', 'gitAdopt', ['access', 'url', 'zz-new', None])):
+        remote['state'] = state
+        remote['repo'] = False
+        c.open('settings?card=access', docs=LEVEL3, trigram='ABC')
+        c.until(f"!!document.querySelector('[data-act={act}]')", timeout=10000, what=f'the door of {act}')
+        for rs in reasons:
+            git['reply'] = {'ok': False, 'message': leak, 'log': leak, **({'reason': rs} if rs else {})}
+            c.js("() => { document.querySelector('[data-card=access] [data-msg]').textContent = '' }")
+            c.tap(f'[data-act={act}]')
+            c.until("document.querySelector('[data-card=access] [data-msg]').textContent.trim() !== '' && !/En cours|In progress|Wird|En curso|…/.test(document.querySelector('[data-card=access] [data-msg]').textContent)", timeout=8000, what=f'{act}: the refusal {rs} is said')
+            want = REASON[rs][i] if rs in REASON else f"{act_name[act][i]} {ok_[i]}. {detail}"
+            c.eq(norm(c.text('[data-card=access] [data-msg]')), norm(want), f'{act}, reason {rs}: the sentence of the screen, never the text received', what=f'{act} {rs}')
+            c.eq('LANCEUR-TEXTE' in c.text('body') or 'secret.txt' in c.text('body'), False, 'and the path of the workstation is nowhere on the screen', what=f'no leak {act} {rs}')
     src = (ROOT / 'frame' / 'settings' / 'launcher.js').read_text(encoding='utf-8')
     gone = [x for x in ('plan?.message', 'r?.saved?.message', 'ck.message', 'r.sync.message', "(r?.message || '')") if x in src]
     c.eq(gone, [], 'the five sites no longer read the text of the launcher', what='sources')
-    left = len(re.findall(r'\.message\b', src))
-    c.ok(left <= 6, str(left), 'the sites of launcher.js that still read `.message` are a closed table (6: upCheck, the keys, the folder, the access clone and adopt ×3): it only shrinks')
+    # the table of the sites that still read `.message`, CLOSED (it only shrinks): upCheck, the keys, the folder, and the SUCCESS of the clone and the take-up (a constant sentence of the launcher; never on failure)
+    allowed = ("p.message || ''", 'r?.message || o.fail', "r?.message || ''", 'r.ok ? r.message ||', 'c.notify(r.message ||', "say('access', r.message ||")
+    sites = [ln.strip() for ln in src.split('\n') if re.search(r'\.message\b', ln)]
+    stray = [ln[:90] for ln in sites if not any(a in ln for a in allowed)]
+    c.eq((stray, len(sites) <= 6), ([], True), 'the sites of launcher.js that still read `.message` are a closed table (6: upCheck, the keys, the folder, the success of the clone and of the take-up ×3): it only shrinks', what='.message table')
     c.check_errors()
 
 

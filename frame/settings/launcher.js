@@ -133,6 +133,32 @@
       'Das Repository antwortet: {n} Branches.',
       'El repositorio responde: {n} ramas.'
     ],
+    // l'échec d'une récupération ou d'une reprise de data/ : le `reason` FERMÉ du lanceur (access, not-found, not-empty, no-git, url), dit par l'écran ; jamais son `message` ni le journal de git
+    gitReason: {
+      access: ['Accès refusé : identifiant, mot de passe, jeton ou clé incorrect, ou accès au dépôt pas encore donné.',
+        'Access refused: wrong user name, password, token or key, or access to the repository not granted yet.',
+        'Zugriff verweigert: Benutzername, Passwort, Token oder Schlüssel falsch, oder der Zugriff auf das Repository wurde noch nicht erteilt.',
+        'Acceso denegado: identificador, contraseña, token o clave incorrectos, o acceso al repositorio aún no concedido.'
+      ],
+      'not-found': ['Dépôt introuvable à cette adresse.', 'Repository not found at this address.',
+        'Unter dieser Adresse wurde kein Repository gefunden.', 'No se encuentra ningún repositorio en esta dirección.'
+      ],
+      'not-empty': ['Le dossier data/ existe déjà et n’est pas vide : il est laissé tel quel.',
+        'The data/ folder already exists and is not empty: it is left as it is.',
+        'Der Ordner data/ existiert bereits und ist nicht leer: Er bleibt unverändert.',
+        'La carpeta data/ ya existe y no está vacía: se deja tal cual.'
+      ],
+      'no-git': ['Git n’est pas installé sur cet ordinateur : utilisez l’archive des données.',
+        'Git is not installed on this computer: use the data archive.',
+        'Git ist auf diesem Rechner nicht installiert: Verwenden Sie das Datenarchiv.',
+        'Git no está instalado en este equipo: use el archivo de datos.'
+      ],
+      url: ['L’adresse du dépôt manque ou n’est pas valide (elle ne doit contenir ni mot de passe ni jeton).',
+        'The repository address is missing or not valid (it must not contain a password or a token).',
+        'Die Adresse des Repositorys fehlt oder ist ungültig (sie darf weder Passwort noch Token enthalten).',
+        'Falta la dirección del repositorio o no es válida (no debe contener contraseña ni token).'
+      ]
+    },
     // un autre dépôt que celui des données : la confirmation se fait là où le lanceur la pose (blackWhere : la fenêtre noire du lanceur, ou le poste du lanceur pour un appareil relié)
     remoteOther: ['Autre dépôt que celui des données : le changement se confirme {w}.',
       'Another repository than the data one: the change is confirmed {w}.',
@@ -1102,6 +1128,9 @@
   const remoteSay = (t, n) => n === 0 ? t(T.remoteEmpty) : n === 1 ? t(T.remoteOne) : t(T.remoteMany, {
     n
   });
+  /** L'échec d'un « Récupérer » ou d'un « Reprendre » : la phrase du `reason` fermé du lanceur, sinon « … n’a pas abouti. Le détail est … » ; jamais son texte. */
+  const gitRefused = (c, t, r, act) => typeof r?.reason === 'string' && Object.hasOwn(T.gitReason, r.reason) ? t(T.gitReason[r.reason]) :
+    refusalLine(c, t, r, act === 'gitClone' ? 'clone' : 'adopt');
   const refused = (c, t, r, act, cause) => !r || r.status === 404 ? t(T.launcherOld) : refusalLine(c, t, r, act, cause);
   /** Actions des cartes du lanceur. */
   async function run(env, act, b, e) {
@@ -1323,7 +1352,9 @@
       say('access', t(act === 'gitAdopt' && needsConfirm(body.url, 'adopt') ? T.confirmWait : T.gitWorking), 'warn');
       const r = await setup(act === 'gitClone' ? 'clone' : 'adopt', body);
       r0.querySelectorAll('button').forEach(x => x.disabled = false);
-      say('access', [r?.message || t(T.launcherOld), confirmOpen(r) ? t(T.confirmOpen) : ''].filter(Boolean).join(' '), r?.ok ?
+      // réussi : la phrase constante du lanceur ; échoué : jamais son texte (message, journal de git) mais le `reason` fermé, dit par l'écran
+      say('access', [!r || r.status === 404 ? t(T.launcherOld) : r.ok ? r.message || t(T.saved) : gitRefused(c, t, r, act), confirmOpen(
+          r) ? t(T.confirmOpen) : ''].filter(Boolean).join(' '), r?.ok ?
         'ok' : 'err');
       if (r?.ok) {
         await c.redetect?.();

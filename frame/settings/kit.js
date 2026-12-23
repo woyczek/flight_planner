@@ -268,6 +268,10 @@
         'La búsqueda de actualización'
       ],
       upGo: ['La mise à jour de la suite', 'Updating the suite', 'Die Aktualisierung der Suite', 'La actualización de la suite'],
+      clone: ['La récupération des données', 'Fetching the data', 'Das Abholen der Daten', 'La obtención de los datos'],
+      adopt: ['La reprise des données de ce poste', 'Taking over this computer’s data', 'Das Übernehmen der Daten dieses Rechners',
+        'La toma de los datos de este equipo'
+      ],
       sync: ['La synchronisation', 'Synchronisation', 'Die Synchronisierung', 'La sincronización'],
       remote: ['La lecture du dépôt distant', 'Reading the remote repository', 'Das Lesen des entfernten Repositorys',
         'La lectura del repositorio remoto'
