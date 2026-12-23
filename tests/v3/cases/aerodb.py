@@ -37650,7 +37650,16 @@ def k2489(c):
     if ('base', 'fetch') not in RJ.REGISTRY:
         RJ.load_verbs()
     fetch = RJ.REGISTRY[('base', 'fetch')][0]
-    BS = types.SimpleNamespace(**fetch.__globals__)
+    class Live:  # the REAL globals of the verb: a COPY of them (the old SimpleNamespace) did not change what `fetch` calls, so `sources_of` stayed real and the verb asked OpenAIP and the other hosts
+        def __init__(self, g):
+            object.__setattr__(self, 'g', g)
+
+        def __getattr__(self, k):
+            return self.g[k]
+
+        def __setattr__(self, k, v):
+            self.g[k] = v
+    BS = Live(fetch.__globals__)
     AF = importlib.import_module('aero_fetch')
     day = datetime.date(2032, 1, 25)
     cycle = aero_cycles.airac_start(day)
