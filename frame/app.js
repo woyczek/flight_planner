@@ -3562,18 +3562,20 @@
     } else if (hint) hint.remove();
     if (bar.dataset.level !== (expired ? 'expired' : '')) expired ? bar.dataset.level = 'expired' : delete bar.dataset.level;
     if (bar.hidden !== !shown) bar.hidden = !shown;
-    // la vue est poussée de la hauteur de la bande (jamais recouverte) : la hauteur change avec la langue et la largeur (une ou deux lignes)
-    const h = shown ? `${bar.offsetHeight}px` : '0px',
+    // la vue est poussée de la hauteur de la bande (jamais recouverte) : la hauteur change avec la langue et la largeur (une ou deux lignes) ; sauf la bande qui ne porte que la pastille d'un
+    // travail (data-work, sans échec) : elle se dessine PAR-DESSUS le haut de la vue, collée sous l'en-tête, et ne la pousse pas (§ 3.14 : rien ne bouge sans un geste, K2332)
+    const now = shown && (bar.dataset.work === undefined || bar.dataset.fail !== undefined) ? bar.offsetHeight : 0,
+      h = `${now}px`,
       root = document.documentElement;
     if (root.style.getPropertyValue('--f-limit-h') !== h) {
-      const was = parseFloat(root.style.getPropertyValue('--f-limit-h')) || 0,
-        now = shown ? bar.offsetHeight : 0;
+      const was = parseFloat(root.style.getPropertyValue('--f-limit-h')) || 0;
+
       root.style.setProperty('--f-limit-h', h);
       // la bande qui paraît, disparaît ou GRANDIT (la piste d'une limite qui dure : SOG-0360) pousse la vue de la différence : sur un navigateur sans ancrage du défilement (Safari sur téléphone, SOG-0342) ce qu'on lit glisse
       // sous le doigt ; le défilement est ajusté de la même quantité. Là où le navigateur ancre lui-même, il ne l'est pas (il compterait deux fois).
       if (now !== was && window.scrollY > 0 && scrollAnchoringOff()) scrollBy(0, now - was);
     }
-    if (root.classList.contains('f-limited') !== shown) root.classList.toggle('f-limited', shown);
+    if (root.classList.contains('f-limited') !== now > 0) root.classList.toggle('f-limited', now > 0);
   }
   let rewrittenSaid = false,
     limitTick = 0,

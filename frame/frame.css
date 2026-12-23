@@ -3305,6 +3305,33 @@ html.f-limited .f-view {
   width: 30%;
   animation: f-slide 1.4s linear infinite
 }
+/* 23 déc. 2026 (l'ergonome, § 3.14 et « un état bon se tait ») : au téléphone, un travail qui TOURNE (la bande de travail sans échec) n'est que sa ligne de progression : 4 px collés au bas de l'en-tête,
+   par-dessus la vue, sans texte et sans toucher (pointer-events: none) ; elle ne cache aucun bouton et ne pousse rien (frame/app.js paintLimit). Le texte reste dans l'arbre, hors de la vue, pour les lecteurs d'écran ;
+   le nom du travail se lit dans Maintenance › Travaux du lanceur. La bande qui avertit (data-fail, jeton, limite) ne change pas. */
+.f-limit[data-work]:not([data-fail]) {
+  display: block;
+  height: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  cursor: default
+}
+.f-limit[data-work]:not([data-fail])> :not(.f-fil) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap
+}
+.f-limit[data-work]:not([data-fail]) .f-fil {
+  display: block;
+  width: 100%;
+  height: 4px
+}
 /* la ligne d'un travail qui court (carte « Travaux du lanceur » et bloc d'état) : compte, élément, barre, « Arrêter » et sa conséquence */
 .f-job-prog {
   display: flex;

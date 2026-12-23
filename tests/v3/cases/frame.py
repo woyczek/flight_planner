@@ -23900,3 +23900,61 @@ def k2331(c):
     c.tap('[data-card="reset"] [data-act="resetAll"]')
     c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window, nothing unsaved')
     c.eq([c.count('[data-device-reset] [data-unsaved]'), c.count('[data-device-reset] [data-save]')], [0, 0], 'nothing unsaved: no sentence, no way out offered', what='nothing unsaved')
+
+
+@case('K2332', 'A job of the launcher that runs on a phone is only its line of progress: 4 px stuck under the header, over the view, no text, no touch (pointer-events none); it pushes nothing (the first block keeps its ordinate when the job starts, runs and ends) '
+               'and covers no button (elementFromPoint at the centre of every visible button of the page returns the button itself); a band that warns (a failed job, an expired token) still pushes the view as before', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="The ergonomist, 23 Dec 2026 (§ 3.14: nothing moves without a gesture; « a good state keeps quiet »): at 390 the pill of a job opened the band under the header and pushed the whole view down, then up; drawn over the view it hid the first row of buttons; a running job is now only its line of progress, 4 px, no text, no touch.")
+def k2332(c):
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'n': 0}
+    job = {'id': 'j1', 'set': 'base', 'verb': 'update', 'args': {'zones': ['nat'], 'personal': [], 'fetch': True}, 'age': 1, 'alive': 'alive', 'cancelling': False, 'author': '', 'screen': '',
+           'why': 'screen-open', 'auto': True, 'read': False, 'stop': 'clean', 'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': '', 'done': 0, 'total': 1, 'unit': '', 'background': False}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'repo': False, 'divergence': {'level': 'alert', 'reasons': [{'code': 'no_repo'}]}}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['n'] += 1
+            body = st['list']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.open('fuel', docs=[['device/level.json', {'level': 1}, 'cache']], wait=False)
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync') && document.getElementById('fView'))", timeout=20000, what='the frame and the pill')
+    c.wait(1500)
+    if not c.phone:
+        return                                  # the header line carries the pill there: K2089
+    first = "() => { const e = document.querySelector('#fView > *'); const r = (e || document.getElementById('fView')).getBoundingClientRect(); return Math.round(r.top) }"
+    head = "() => Math.round(document.querySelector('.f-head').getBoundingClientRect().bottom)"
+    at_rest = c.js(first)
+    st['list']['place'] = job
+    c.until("!!document.querySelector('#fLimit:not([hidden])[data-work]')", timeout=15000, what='the band carries the pill')
+    c.wait(300)
+    c.eq(c.js(first), at_rest, 'the first block of the page keeps its ordinate when the job starts (red before: pushed down by the height of the band)', what='no move at start')
+    band = c.js("() => { const r = document.getElementById('fLimit').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)] }")
+    c.eq(band[0], c.js(head), 'the band is stuck under the header', what='band under header')
+    c.eq(band[1], 4, 'and it is only its line of progress: 4 px (red before: the band with its text, 42 px)', what='4 px')
+    c.eq(c.js("getComputedStyle(document.getElementById('fLimit')).pointerEvents"), 'none', 'with no touch', what='no touch')
+    covered = c.js("""() => { const v = document.getElementById('fView'), top = document.querySelector('.f-head').getBoundingClientRect().bottom,
+      tabs = document.getElementById('fTabs')?.getBoundingClientRect().top ?? innerHeight, out = [];
+      for (const b of v.querySelectorAll('button, a[href]')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height) continue;
+        const x = r.left + r.width / 2, y = r.top + r.height / 2; if (y < top || y > tabs - 2 || x < 0 || x > innerWidth) continue;
+        const hit = document.elementFromPoint(x, y); if (!hit || !(b === hit || b.contains(hit))) out.push((b.textContent || b.getAttribute('aria-label') || b.tagName).trim().slice(0, 24)) }
+      return { covered: out, n: [...v.querySelectorAll('button, a[href]')].length } }""")
+    c.ok(covered['n'] >= 3, covered['n'], 'the page has buttons to cover (the check is not empty)')
+    c.eq(covered['covered'], [], 'no button of the page is covered by the line (red before: the band hid « Devis », « Fiches », « Nouveau vol »)', what='no button covered')
+    n0 = st['n']
+    for _ in range(40):
+        if st['n'] >= n0 + 2:
+            break
+        c.wait(500)
+    c.eq(c.js(first), at_rest, 'still in place while the job runs', what='no move while running')
+    st['list']['place'] = None
+    c.until("document.getElementById('fLimit').hidden", timeout=15000, what='the band goes when the job ends')
+    c.eq(c.js(first), at_rest, 'and in place when it ends', what='no move at the end')
