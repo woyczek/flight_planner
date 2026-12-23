@@ -2330,3 +2330,28 @@ def k2927(c):
         c.wait(300)                                              # the button brought into view above (reach): the sentence above it
         c.page.screenshot(path=str(SHOTS / f'K2994_390_{c.lang}.png'))
     c.check_errors()
+
+
+
+# the files the Site writes, and some it must never write (the frame's guard, with the patterns of Frame 2d6ee1fea7)
+_K2995_MINE = ['airline/settings.json', 'airline/fleet.json', 'airline/xa/settings.json', 'airline/xa/fleet.json', 'pilot/XXX/site_log.json',
+               'pilot/XXX/airline/perso/settings.json', 'pilot/XXX/airline/perso/fleet.json']
+_K2995_NOT = ['airline/index.json', 'airline/xa/logo.png', 'airline/xa/other.json', 'airline/xa/sub/settings.json', 'airline/../x/settings.json',
+              'pilot/XXX/current_flight.json', 'pilot/XXX/airline/xa/settings.json', 'cache/x.json']
+
+
+@case('K2995', 'Site, least privilege: the frame\'s guard takes, from the module\'s meta.writes, its own files only — the settings and the fleet of each airline '
+      '(airline/ for the default one, airline/<code>/), my log and the two files of « Personnel » — and refuses any other path (the index of the airlines, a logo, '
+      'another file, another pilot file)', 'G',
+      tags=('website',), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation and the coordinator (24 Dec 2026): Frame 2d6ee1fea7 takes a pattern with a star (one path segment) in meta.writes; the module declares its '
+      'files, never a folder; the guard of a FrameData adapter built from the module\'s own meta')
+def k2995(c):
+    c.open('website', trigram='XXX', docs=[['device/level.json', {'level': 3}, 'cache']])
+    c.until("!!window.FrameData && !!FrameData.adapter", timeout=20000, what='the data layer')
+    got = c.js("""async ([mine, not]) => { const { meta } = await import(new URL('../modules/website/meta.js', location.href).href),
+        a = FrameData.adapter({ id: 'website-probe', reads: meta.reads, writes: meta.writes }), out = {};
+      for (const p of [...mine, ...not]) { try { await a.put(p, { schema: 1, probe: true }); out[p] = 'taken' } catch (e) { out[p] = /may not write/.test(String(e?.message)) ? 'refused' : 'other: ' + e?.message } }
+      return out }""", [_K2995_MINE, _K2995_NOT])
+    c.eq({p: got.get(p) for p in _K2995_MINE}, {p: 'taken' for p in _K2995_MINE}, 'the module\'s own files are taken', what='mine')
+    c.eq({p: got.get(p) for p in _K2995_NOT}, {p: 'refused' for p in _K2995_NOT}, 'every other path is refused by the guard (red before: the whole of airline/ and pilot/)', what='not')

@@ -7,14 +7,29 @@ export const meta = {
   apps: ['pilot'],
   level: 2,
   reads: ['airline/', 'pilot/'],
-  // le rangement par compagnie (ctx.airline.root) : settings.json et fleet.json sous airline/ (default), airline/<code>/ ou pilot/<TRI>/airline/perso/ ; le garde du cadre
-  // n'a que des préfixes (frame_data.js adapter) : « airline/ » est le plus étroit qui couvre airline/<code>/ (le module n'y écrit que ces deux fichiers) ;
-  // pilot/ : le dossier de « Personnel » et mon journal (pilot/<TRI>/site_log.json)
+  // le moindre privilège (Sécurisation, 24 déc. 2026) : les seuls fichiers que le module écrit, jamais un dossier. Le rangement par compagnie (ctx.airline.root) met
+  // settings.json et fleet.json sous airline/ (default : chemins exacts, l'étoile exige un segment), airline/<code>/ (l'étoile du cadre : UN segment, Frame 2d6ee1fea7) ou
+  // pilot/<TRI>/airline/perso/ ; et mon journal (pilot/<TRI>/site_log.json). Tout autre chemin est refusé par le garde (K2995)
   writes: [{
-    prefix: 'airline/',
+    prefix: 'airline/settings.json',
     merge: 'record'
   }, {
-    prefix: 'pilot/',
+    prefix: 'airline/fleet.json',
+    merge: 'record'
+  }, {
+    prefix: 'airline/*/settings.json',
+    merge: 'record'
+  }, {
+    prefix: 'airline/*/fleet.json',
+    merge: 'record'
+  }, {
+    prefix: 'pilot/*/site_log.json',
+    merge: 'record'
+  }, {
+    prefix: 'pilot/*/airline/perso/settings.json',
+    merge: 'record'
+  }, {
+    prefix: 'pilot/*/airline/perso/fleet.json',
     merge: 'record'
   }],
   // BUGS n° 8 : le site de la compagnie s'écrit par le verbe du lanceur (tools/company_site.py), appelé par « Enregistrer la compagnie »

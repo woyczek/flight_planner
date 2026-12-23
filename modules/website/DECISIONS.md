@@ -106,6 +106,10 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   frame). « Personnel »: a third cause of `siteCause`, first (never a site, with or without a launcher), new words of the module (the frame
   names « Personnel » — Settings `persoNote` — but never says it has no site). `meta.writes` widened to `airline/`: the frame's guard has
   no pattern; the module writes only `settings.json` and `fleet.json` there.
+- **24 Dec 2026 — `meta.writes` names files** (Sécurisation and the coordinator; Frame 2d6ee1fea7, a star for one path segment): the seven
+  files the module writes, never `airline/` nor `pilot/`. The default airline's folder is `airline/` itself (frame_data.js), and a star
+  needs a segment: its two files stay exact paths. Case K2995: the guard of an adapter built from the module's meta takes these files and
+  refuses the index of the airlines, a logo, another file, a sub-folder, `..`, another pilot file.
 - **24 Dec 2026 — the causes read the frame's words** (the coordinator; Frame baa3e92d58): `siteCause` reads `ctx.needLauncherText()` and
   `ctx.needTrigram()`; the module's two copies (of `T.need` and of `syncNeedTrigram`) are gone — one source. K2880 runs in the four languages
   and checks that the module holds none of these words.

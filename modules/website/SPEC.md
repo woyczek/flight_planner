@@ -31,8 +31,10 @@ for `default`, `airline/<code>/`, `pilot/<TRI>/airline/perso/` for « Personnel 
 path; my log stays `pilot/<TRI>/site_log.json`, per pilot. Switching airline re-reads the three cards; a read, a preview or the typed Airline
 card of the other airline is dropped and said (« La compagnie a changé… », the module's words: the frame has none). « Personnel » has no
 site (`tools/company_site.code_fault` refuses `perso`): its site field is off, « « Personnel » n’a pas de site de compagnie. » under it
-(the module's words: the frame names « Personnel » in Settings, never its site). `meta.writes`: `airline/` and `pilot/` (the frame's guard
-takes prefixes only: `airline/` is the narrowest that covers `airline/<code>/`). K2884.
+(the module's words: the frame names « Personnel » in Settings, never its site). `meta.writes` names its files, never a folder (least
+privilege): `airline/settings.json` and `airline/fleet.json` (`default`: exact paths, a star needs a segment), `airline/*/settings.json` and
+`airline/*/fleet.json` (the frame's star is ONE path segment), `pilot/*/site_log.json`, `pilot/*/airline/perso/settings.json` and
+`pilot/*/airline/perso/fleet.json`; the frame's guard refuses any other path. K2884, K2995.
 
 ## 3. Airline fleet (`fleet.json` of the airline's folder)
 
