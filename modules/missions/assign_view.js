@@ -12,6 +12,8 @@
 //     téléphone, le détail à côté d'elle sur un module large) : en tête les affectations NON annulées de cette mission (« Retirer »),
 //     puis les pilotes libres ce jour-là, puis Pilote, Indicatif, Décollage (UTC), Aéronef, « Affecter » — sept éléments au plus ;
 //     « ← Fiche », à toute largeur, le referme : la seule sortie (l'ergonome, 23/12 : « Annuler » ne veut plus dire que défaire) ;
+//   · l'adresse #missions?open=<id>&assign=<TRI>&at=<ISO> (« Affecter à une mission… » de la Semaine de Coordination) ouvre ce formulaire
+//     pré-rempli, une fois par montage (assign.js askedOf : un champ refusé reste vide, sans avertissement) ; rien n'est écrit ;
 //   · les pilotes libres (SOG-0826 L3, la lecture de l'ergonome du 23/12) : au-dessus du champ Pilote, la règle de « libre » de la
 //     Semaine de Coordination (modules/cpco/free.js freeOn, un contrat : N320 et les cas d'« Affecter »), au jour ET à l'heure lus aux
 //     champs Décollage (UTC), redessinés quand ils changent. « Disponibles à {heure} » d'abord, puis, plus discret, « Libres à d'autres
@@ -345,6 +347,10 @@ export function show(host, {
   W.mission = vis;
   W.sheet = sheet;
   W.tt = (row, v) => ctx.t(row, v);
+  // L4 : l'adresse demande le formulaire pré-rempli (la Semaine de Coordination, #missions?…&assign=<TRI>&at=<ISO>) : une fois par
+  // montage du module (un nouveau dessin de la fiche, ou un retour sur elle après « ← Fiche », ne le rouvre pas) ; rien n'est écrit
+  const asked = ASKED.has(ctx) ? null : A.askedOf(ctx.query, vis.id);
+  if (asked) ASKED.add(ctx);
   if (!document.getElementById('asStyle')) {
     const st = document.createElement('style');
     st.id = 'asStyle';
@@ -363,8 +369,11 @@ export function show(host, {
   b.textContent = W.tt(TX.open);
   b.onclick = onOpen;
   b.setAttribute('aria-expanded', W.open ? 'true' : 'false');
+  if (asked) return openWith(W, asked);
   if (W.open) paint(true);
 }
+
+const ASKED = new WeakSet(); // les montages (ctx) dont l'adresse a déjà ouvert le formulaire
 
 /** Les valeurs des champs du formulaire posé (un formulaire déjà retiré de la page se lit encore). */
 function readForm(box) {
@@ -428,12 +437,18 @@ const wingman = (form, v) => ({
 
 /** « Affecter… » touché : le formulaire prend la place de la fiche ; les affectations de la mission et les trigrammes sont lus. */
 function onOpen(e) {
-  const w = W;
   e?.stopPropagation?.();
-  if (!w) return;
+  if (W) openWith(W, null);
+}
+
+/** Ouvre le formulaire : les champs frais, ou ceux que l'adresse demande (askedOf : un champ refusé reste vide, sans avertissement). */
+function openWith(w, asked) {
   Object.assign(w, {
     open: true,
-    vals: fresh(w),
+    vals: asked ? {
+      ...fresh(w),
+      ...asked
+    } : fresh(w),
     free: null // relue à chaque ouverture : un pilote a pu déclarer une plage depuis
   });
   w.btn?.setAttribute('aria-expanded', 'true');

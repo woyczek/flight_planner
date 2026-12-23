@@ -54,6 +54,9 @@
 //     mission, bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
 //   trigramsOf(paths) → ['ABC', …] : les trigrammes qui ont un dossier de pilote (pilot/<TRI>/…), triés, bornés.
 //   defaultTakeoff(now) → { date: 'AAAA-MM-JJ', time: 'HH:MM' } : aujourd'hui, l'heure ronde suivante, en UTC.
+//   askedOf(query, id) → { pilot, date, time } : le pré-remplissage d'« Affecter » que l'adresse demande (#missions?open=<id>&assign=<TRI>
+//     &at=<ISO>, la Semaine de Coordination), pour la mission id seulement ; null si l'adresse ne nomme pas cette mission ou ne demande rien.
+//     Tout est non fiable : un champ refusé reste vide ('').
 //   meOf(trigram) → le trigramme de l'auteur validé comme drawers_view.js le fait (bookPath : rogné, trois lettres), '' sinon.
 
 import {
@@ -714,6 +717,45 @@ export function trigramsOf(paths) {
     if (seen.size >= TRIGRAMS_MAX) break;
   }
   return [...seen].sort();
+}
+
+const ASK_MAX = 40; // signes d'une valeur de l'adresse, au plus (un instant ISO avec décalage en fait 25)
+
+/** Le pré-remplissage demandé par l'adresse (voir l'en-tête). Le geste de la V2 (odv_assign.js) : un pilote libre de la Semaine ouvre la
+ *  fiche de la mission avec « Affecter cette mission » ouvert ; rien n'est écrit, « Affecter » reste le geste de l'utilisateur.
+ *  assign : la règle du lecteur (TRI, trois lettres) après rognage et majuscules. at : un instant UTC complet (Z ou décalage, les
+ *  secondes coupées) donne la date et l'heure UTC ; un jour seul (AAAA-MM-JJ) la date sans l'heure ; une date qui n'existe pas, une
+ *  heure sans fuseau (locale : ambiguë), autre chose : rien. */
+export function askedOf(query, id) {
+  const q = query && typeof query === 'object' ? query : {},
+    str = k => typeof q[k] === 'string' && q[k].length <= ASK_MAX ? q[k].trim() : '';
+  if (!id || str('open').toUpperCase() !== String(id).toUpperCase()) return null;
+  if (!own(q, 'assign') && !own(q, 'at')) return null;
+  const tri = str('assign').toUpperCase(),
+    at = str('at'),
+    out = {
+      pilot: TRI.test(tri) ? tri : '',
+      date: '',
+      time: ''
+    };
+
+  // un jour seul : il doit exister (le 31 février n'est pas reporté au mois suivant)
+  if (/^20\d{2}-\d{2}-\d{2}$/.test(at)) {
+    const d = Date.parse(`${at}T00:00:00Z`);
+    if (Number.isFinite(d) && new Date(d).toISOString().slice(0, 10) === at) out.date = at;
+    return out;
+  }
+
+  // un instant : le fuseau est exigé ; la date et l'heure écrites doivent exister, puis l'instant est dit en UTC
+  const m = /^(20\d{2}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.exec(at),
+    t = m ? Date.parse(at) : NaN,
+    plain = m ? Date.parse(`${m[1]}T${m[2]}:00Z`) : NaN;
+  if (Number.isFinite(t) && Number.isFinite(plain) && new Date(plain).toISOString().slice(0, 16) === `${m[1]}T${m[2]}`) {
+    const iso = new Date(t).toISOString();
+    out.date = iso.slice(0, 10);
+    out.time = iso.slice(11, 16);
+  }
+  return out;
 }
 
 /** Aujourd'hui, l'heure ronde suivante, en UTC (les valeurs des champs date et heure ; le procédé de depField, screen_flight.js). */

@@ -19463,3 +19463,54 @@ def n320(c):
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
     c.ok(r['fail'] == 0 and r['pass'] >= 57, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
          'every check of the bench passes (57 at least)')
+
+
+# ---- Couloir E (23/12) : « Affecter » après L4, la session Création.
+@case('N356', 'Missions › « Affecter » pre-filled by the address — #missions?open=<id>&assign=<TRI>&at=<ISO> (« Affecter à une mission… » of the '
+      'Week of Coordination) opens the sheet with « Affecter cette mission » open, Pilote and Décollage filled; nothing is written; a refused value '
+      'leaves its field empty without a word; once per mount (back to the sheet, it stays closed)', 'N', tags=('missions', 'security'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='Coordination, 23/12 (the gesture of the V2 planning, odv_assign.js): the address is NOT trusted — the trigram by the reader\'s rule '
+           '(three letters), the instant read in UTC (a time zone required), a day alone gives the date without the time; « Affecter » stays '
+           'the user\'s gesture (assign.js askedOf, assign_view.js show)')
+def n356(c):
+    P = 'missions/affectations.json'
+    val = lambda k: c.js(f"document.querySelector('{_AS_BOX} [data-as=\"{k}\"]')?.value ?? null")
+    form = lambda: [val('pilot'), val('date'), val('time')]
+
+    def go(query):
+        """The application of the device QRS at the Current level, opened by the address; the sheet of X-905A."""
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open(f'missions?{query}', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-905A' && !!document.querySelector('{_AS_OPEN}')", timeout=20000,
+                what='the sheet of X-905A and « Affecter… »')
+        c.settle()
+
+    try:
+        # (a) a trigram and an instant with an offset: the form open, ABC, the day and the hour in UTC; no note, nothing written
+        go('open=x-905a&assign=abc&at=2026-12-24T23:30:00%2B02:00')
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='« Affecter cette mission » open by the address')
+        c.eq(form(), ['ABC', '2026-12-24', '21:30'], 'Pilote ABC (« abc » read by the rule), Décollage 24/12 21:30 UTC (23:30+02:00)', what='filled')
+        c.eq(len(c.note_log()), 0, 'no notification: nothing is written, « Affecter » stays the user\'s gesture', what='notes')
+        c.eq(c.doc(P), None, f'{P} is not written (the form is only filled)', what='file')
+        # back to the sheet: the address does not reopen the form on the next drawing
+        c.tap(f'{_AS_BOX} [data-as-back]')
+        c.settle()
+        c.eq(c.count(_AS_BOX), 0, 'after « ← Fiche » the sheet stays the sheet (the address opens the form once per mount)', what='once')
+        # (b) refused values: four letters, a day that does not exist; the form open, the fields empty, no word
+        go('open=X-905A&assign=ABCD&at=2026-02-31')
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='the form open even when every value is refused')
+        c.eq(form(), ['', '', ''], 'a refused value leaves its field empty (no default take-off put in its place)', what='refused')
+        c.eq(len(c.note_log()), 0, 'no warning for a refused value', what='silent')
+        # (c) a day alone: the date without the time
+        go('open=X-905A&assign=XYZ&at=2026-12-24')
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='the form open by a day alone')
+        c.eq(form(), ['XYZ', '2026-12-24', ''], 'a day alone gives the date without the hour', what='day')
+        # (d) the address names the mission and asks nothing: the form stays closed, as before
+        go('open=X-905A')
+        c.eq(c.count(_AS_BOX), 0, 'an address without assign or at does not open the form', what='plain')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

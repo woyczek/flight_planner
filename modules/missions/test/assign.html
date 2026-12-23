@@ -1108,6 +1108,64 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       assignments: 'x'
     }].every(d => dayKeys(d, DAY0).length === 0) && !('busyOn' in A));
 
+  // ---- L4 : « Affecter » pré-rempli depuis l'adresse (#missions?open=<id>&assign=<TRI>&at=<ISO>, la Semaine de Coordination) ; tout est
+  // non fiable : un trigramme de trois lettres, une heure UTC lue, un jour seul ; une valeur refusée laisse son champ vide
+  const asked = q => typeof A.askedOf === 'function' ? A.askedOf(q, 'X-901A') : 'absent';
+  ck('askedOf : TRI et instant UTC (Z ou décalage), la mission de l\'adresse seulement, « abc » est ABC, les secondes coupées', J(asked({
+    open: 'x-901a',
+    assign: ' abc ',
+    at: '2026-12-24T09:30:45Z'
+  })) === J({
+    pilot: 'ABC',
+    date: '2026-12-24',
+    time: '09:30'
+  }) && J(asked({
+    open: 'X-901A',
+    at: '2026-12-24T23:30:00+02:00'
+  })) === J({
+    pilot: '',
+    date: '2026-12-24',
+    time: '21:30'
+  }) && asked({
+    open: 'X-902A',
+    assign: 'ABC'
+  }) === null && asked({
+    open: 'X-901A'
+  }) === null, asked({
+    open: 'x-901a',
+    assign: ' abc ',
+    at: '2026-12-24T09:30:45Z'
+  }));
+  ck('askedOf : un jour seul donne la date sans l\'heure ; une valeur refusée laisse son champ vide (4 lettres, chiffres, un jour qui n\'existe pas, une heure locale, un texte trop long, un tableau)',
+    J(asked({
+      open: 'X-901A',
+      assign: 'ABC',
+      at: '2026-12-24'
+    })) === J({
+      pilot: 'ABC',
+      date: '2026-12-24',
+      time: ''
+    }) && [{
+      assign: 'ABCD',
+      at: '2026-02-31'
+    }, {
+      assign: 'A1C',
+      at: '2026-12-24T09:30'
+    }, {
+      assign: ['ABC'],
+      at: '2026-12-24T09:30:00Z'.padEnd(80, '0')
+    }, {
+      assign: '../',
+      at: 'demain'
+    }].every(q => J(asked({
+      open: 'X-901A',
+      ...q
+    })) === J({
+      pilot: '',
+      date: '',
+      time: ''
+    })));
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,
