@@ -2008,7 +2008,8 @@
       name: f.name,
       bytes: Number.isInteger(f.bytes) && f.bytes >= 0 ? Math.min(f.bytes, 1e9) : 0
     })),
-    reason: typeof r?.reason === 'string' && Object.hasOwn(TA.migWhy, r.reason) ? r.reason : r ? '' : 'none'
+    reason: typeof r?.reason === 'string' && Object.hasOwn(TA.migWhy, r.reason) ? r.reason : r ? '' : 'none',
+    site: r?.site === 'confirmed' ? 'confirmed' : 'none' // fermé : 'confirmed' | 'none' (tout autre mot est 'none')
   });
   /** Le bloc de migration (compagnie encore à la racine de data/airline/ : « default » dans la liste du cadre) : un code facultatif, « Voir ce qui serait fait », puis « Migrer ». */
   function migHtml(env) {
@@ -2180,6 +2181,16 @@
         c.notify(t(TA.migDone, {
           c: res.code
         }), 'ok');
+        // l'hôte confirmé n'a pas suivi et la compagnie a un site : il reste à confirmer (rien à dire sans site, ni pour un simple plan)
+        if (res.site === 'none') {
+          const set = await airlineData(FD).get(`airline/${res.code}/settings.json`, {
+            wait: true
+          }).catch(() => null);
+          // la phrase est celle du cadre (UNE source, frame/lib/need_words.js, avec le geste qui confirme) ; aucune copie ici ; Réglages n'a pas le ctx des modules (`needSiteConfirm`), il lit la fonction comme la synthèse (sync_summary.js)
+          const need = typeof set?.site === 'string' && set.site ? window.FrameNeedWords?.siteConfirmFor(t, !!c.launcher?.()?.lan) :
+            null;
+          if (need?.text) c.notify(need.text, 'info');
+        }
         return again();
       }
       if (out) out.innerHTML = '';
