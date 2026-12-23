@@ -9,7 +9,13 @@
 //   montré au pilote quand la raison a sa phrase. waitFree(launcher, refus, libellé, relance) → la phrase du poste occupé (SOG-0658),
 //   la demande mise en attente. noRadHtml(n, tt) → la ligne d'une réponse noRad (« » sinon) ; noRadSpan(tt) → la même phrase, pour une
 //   ligne typée (sous la route prise, au niveau « Auto »).
+//   Alpha 7 (l'ergonome par le relais, 23 déc. 2026) : une FAUTE DU LANCEUR (invalid, failed, toute raison sans phrase) est dite par faultWords
+//   (frame/lib/fault_text.js, Frame), avec l'action que l'écran nomme (ACTION) ; le message du lanceur ne va jamais à l'écran. refusedText(n,
+//   act, tt, launcher) → la phrase seule (la notification de la copie). Les causes de ROUTE (no-airways…) ont leur ligne : route_none.js.
 
+import {
+  faultWords
+} from '../../frame/lib/fault_text.js'; // la phrase d'une faute du lanceur, par son code (alpha 7)
 import {
   levelReason
 } from '../../frame/lib/aircraft_field.js'; // la raison d'un geste fermé par le niveau : un motif, un texte (l'ergonome, 21 déc. 2026)
@@ -36,9 +42,13 @@ export const TX = {
     'Ruta calculada sin control RAD: el libro RAD no está importado. El validador de EUROCONTROL puede rechazarla. [Impórtelo en Datos] para controlarla.'
   ],
   // SOG-0206 : la cause quand le travail n'a rien rendu (jamais « n'a pas répondu » sans raison), avec « Réessayer »
+  // alpha 7 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords)
+  action: {
+    compute: ['Le calcul de la route', 'The route computation', 'Die Routenberechnung', 'El cálculo de la ruta'],
+    check: ['Le contrôle de la route', 'The route check', 'Die Routenprüfung', 'El control de la ruta']
+  },
+  // les raisons qui ne sont pas des fautes du lanceur : le poste occupé, le lanceur absent, le travail arrêté
   rWhy: {
-    // SOG-0688 (le fait d'AeroDB) : les arguments refusés à la porte du lanceur (400) — la phrase de l'ergonome (27/11), français seul (SOG-0680)
-    invalid: ['Le calcul de route a refusé la demande : une valeur du vol ou de la fiche de l’aéronef sort de ses bornes.'],
     busy: ['Le poste termine une autre opération (lecture du sol, mise à jour des données…) : réessayez dans un instant.',
       'The workstation is finishing another operation (ground reading, data update…): try again in a moment.',
       'Der Rechner beendet gerade einen anderen Vorgang (Bodenlesung, Datenaktualisierung…): gleich noch einmal versuchen.',
@@ -53,14 +63,24 @@ export const TX = {
       'The computation was stopped before the end (launcher restarted or job cancelled): try again.',
       'Die Berechnung wurde vor dem Ende abgebrochen (Launcher neu gestartet oder Job abgebrochen): erneut versuchen.',
       'El cálculo se detuvo antes del final (lanzador reiniciado o trabajo cancelado): inténtelo de nuevo.'
-    ],
-    failed: ['Le calcul a échoué sans donner de résultat (le journal du lanceur en dit la cause) : réessayez.',
-      'The computation failed without a result (the launcher log says why): try again.',
-      'Die Berechnung ist ohne Ergebnis fehlgeschlagen (das Launcher-Protokoll nennt die Ursache): erneut versuchen.',
-      'El cálculo falló sin resultado (el registro del lanzador dice por qué): inténtelo de nuevo.'
     ]
   }
 };
+
+/** Un appareil relié à un lanceur (ctx.launcher.info().lan) : le détail d'une faute est « sur le poste du lanceur » (faultWords). */
+const pairedOf = launcher => {
+  try {
+    return !!launcher?.info?.()?.lan;
+  } catch {
+    return false;
+  }
+};
+/** La phrase d'un refus (voir l'en-tête) : une raison qui n'est pas une faute du lanceur a la sienne ; sinon faultWords, par le CODE (n.code,
+ *  sinon la raison), jamais le message. */
+export const refusedText = (n, act, tt, launcher = null) => TX.rWhy[n?.reason] ? tt(TX.rWhy[n.reason]) : tt(faultWords(n?.code || n
+  ?.reason, TX.action[act === 'check' ? 'check' : 'compute'], {
+    paired: pairedOf(launcher)
+  }));
 
 /** La ligne du RAD dans Données (application Maintenance, source eurocontrol_rad du catalogue d'AeroDB) : le lien de la ligne noRad. */
 export const RAD_DATA_HREF = '?app=maintenance#data?source=eurocontrol_rad';
@@ -98,10 +118,11 @@ export const linkOf = launcher => {
 };
 
 /** La ligne d'un calcul refusé : le poste occupé (SOG-0658) : `said`, la phrase du cadre, sans « Réessayer » (la demande partira seule) ; sinon la phrase de la raison
- *  (ou le message du lanceur sans phrase connue, ou « n'a pas répondu »), et « Réessayer » pour une raison passagère. */
-export function refusedHtml(n, act, h, said = '', link = null) {
+ *  (refusedText : une faute du lanceur par faultWords, jamais son message), et « Réessayer » pour une raison passagère. */
+export function refusedHtml(n, act, h, said = '', link = null, launcher = null) {
   const tt = h.tt,
     esc = h.esc;
   if (n.reason === 'busy' && said) return `<p class="f-warn" data-rrefused="busy" data-rwait>${esc(said)}${link ? ` <a href="${esc(link.href)}" data-jobslink>${esc(link.label)}</a>` : ''}</p>`;
-  return `<p class="f-warn" data-rrefused="${esc(n.reason)}">${esc(!n.message && TX.rWhy[n.reason] ? tt(TX.rWhy[n.reason]) : n.message || tt(h.TX.rFail))}${!n.message && ['busy', 'offline', 'stopped', 'failed'].includes(n.reason) ? ` <button type="button" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(h.TX.rRetry))}</button>` : ''}</p>`;
+  // « Réessayer » pour une raison passagère ; jamais pour des arguments refusés (invalid : la même demande serait refusée)
+  return `<p class="f-warn" data-rrefused="${esc(n.reason)}">${esc(refusedText(n, act, tt, launcher))}${['busy', 'offline', 'stopped', 'failed'].includes(n.reason) ? ` <button type="button" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(h.TX.rRetry))}</button>` : ''}</p>`;
 }

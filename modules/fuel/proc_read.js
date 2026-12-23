@@ -7,6 +7,9 @@ import {
 } from './procedures_texts.js';
 // SOG-0825 : le motif d'un refus de la porte EAD et la fin d'une suspension (avec Données)
 import * as EAD from '../../frame/lib/ead_reasons.js';
+import {
+  faultWords
+} from '../../frame/lib/fault_text.js'; // alpha 7 : la phrase d'une faute du lanceur
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -170,7 +173,11 @@ export async function readProcedures(ctx, icao, o = {}) {
     const ua = res?.reason === 'unknown-aerodrome' ? adState?.(icao) : null,
       ead = EAD.reasonText(res?.reason, ctx.t),
       until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '',
-      row = res?.reason === 'site-refused' ? TX.procReasons['site-refused'] : ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ?
+      // alpha 7 (l'ergonome par le relais, 23 déc. 2026) : une lecture en faute sans comptes est une faute du lanceur, dite par faultWords
+      fault = res?.reason === 'failed' && !noneReadOld(res) && !(+res?.stats?.pages > 0),
+      row = fault ? faultWords('failed', TX.procReadAction.map(a => a.replace('{icao}', icao)), {
+        paired: !!ctx.launcher?.info?.()?.lan
+      }) : res?.reason === 'site-refused' ? TX.procReasons['site-refused'] : ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ?
       TX.procAdPending : noneReadOld(res) ? TX.procReasons[
         'none-read'] : until ? TX.procReasons.refusedUntil : ead ? TX.procReasons.other :
       TX.procReasons[res?.reason] || TX.procReasons.other,
@@ -178,7 +185,7 @@ export async function readProcedures(ctx, icao, o = {}) {
     say(row, {
       icao,
       r: res?.reason === 'site-refused' ? refused.get(icao).r : ead || res?.reason || '?',
-      m: res?.message && !(st && +st.pages > 0) ? ` (${res.message})` : '', // la cause du poste, seulement sans comptes traduits
+      m: '', // alpha 7 (l'ergonome par le relais, 23 déc. 2026) : le texte du lanceur ne va jamais à l'écran (faultWords, frame/lib/fault_text.js)
       c: (st && +st.pages > 0 ? ctx.t(+st.read > 1 ? TX.procCountRead : TX
         .procCountRead1, { // les comptes de la lecture, après la raison
           read: +st.read || 0,

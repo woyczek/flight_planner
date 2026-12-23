@@ -48,12 +48,17 @@ export const TX = {
     'Kein eAIP-Paket des Vereinigten Königreichs in Downloads: bei NATS herunterladen und entpacken',
     'Ningún paquete eAIP del Reino Unido en Descargas: descárguelo de NATS y descomprímalo'
   ],
-  procUkFail: ['Lecture impossible : {m}', 'Could not read: {m}', 'Lesen nicht möglich: {m}', 'Lectura imposible: {m}'],
+  // alpha 7 : une lecture du paquet en faute est une faute du lanceur (faultWords), l'action nommée ainsi ; {icao} posé par procedures.js
+  procReadAction: ['La lecture des procédures de {icao}', 'The procedure reading of {icao}', 'Das Lesen der Verfahren von {icao}',
+    'La lectura de los procedimientos de {icao}'
+  ],
+  procUkAction: ['La lecture du paquet pour {icao}', 'The package reading for {icao}', 'Das Lesen des Pakets für {icao}',
+    'La lectura del paquete para {icao}'
+  ],
   // SOG-0438 : la lecture du paquet arrêtée par le lanceur (libérée) : rien n'est relancé
   procUkReleased: ['Lecture arrêtée par le lanceur : à relire', 'Reading stopped by the launcher: read it again',
     'Lesen vom Starter beendet: erneut lesen', 'Lectura detenida por el lanzador: vuelva a leer'
   ],
-  procUkFail0: ['Lecture impossible', 'Could not read', 'Lesen nicht möglich', 'Lectura imposible'],
   procPartial: ['lue en partie : point de sortie et niveaux ; tracé non lu, voir la carte',
     'read in part: exit point and levels; path not read, see the chart',
     'teilweise gelesen: Ausflugpunkt und Höhen; Verlauf nicht gelesen, siehe Karte',
@@ -293,6 +298,10 @@ export const TX = {
   groundOk: ['Sol lu', 'Ground read', 'Boden gelesen', 'Suelo leído'],
   groundFailed: ['Sol non lu : {r}', 'Ground not read: {r}', 'Boden nicht gelesen: {r}', 'Suelo no leído: {r}'],
   groundRetry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+  // alpha 7 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords) — les mots de la Carte (maps/texts.js gAction)
+  groundAction: ['La lecture du sol de {icao}', 'The ground reading of {icao}', 'Das Lesen des Bodens von {icao}',
+    'La lectura del suelo de {icao}'
+  ],
   // SOG-0841 (2a, l'ergonome) : les procédures du terrain lues, son sol jamais tenté (groundStatus { state: none, procs: true }) ; le
   // bouton lit le sol par un geste exprès (fetchGround, jamais la lecture sans geste)
   groundNotYet: ['Sol pas encore lu', 'Ground not read yet', 'Boden noch nicht gelesen', 'Suelo aún no leído'],

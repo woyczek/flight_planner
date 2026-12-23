@@ -73,6 +73,7 @@ export const meta = {
     'nav_plan.js', '../../frame/lib/mag_course.js', // SOG-0928 : le plan de navigation (quote.nav) et la déclinaison du cadre
     '../../frame/lib/chart_notes.js', '../../frame/lib/routing.js',
     '../../frame/lib/ead_reasons.js', // SOG-0825 : importé par procedures.js
+    '../../frame/lib/fault_text.js', // alpha 7 : la phrase d'une faute du lanceur (route_refused, procedures, proc_read)
     '../../frame/lib/fms.js',
     '../../frame/lib/route_alts.js',
     '../../frame/lib/external_links.js', '../../frame/lib/icons.js', '../../frame/lib/dom.js', '../../frame/lib/clipboard.js',

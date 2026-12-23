@@ -3839,16 +3839,17 @@ def f124(c):
     # the two tables say the same words (BUGS SOG changes a word → this case is red, and Fuel follows)
     same = c.js("""async () => { const M = (await import('/modules/maps/texts.js')).TX, P = (await import('/modules/fuel/procedures_texts.js')).TX;
       const j = JSON.stringify; return [j(M.gReading) === j(P.groundReading), j(M.gFailed) === j(P.groundFailed), j(M.gRetry) === j(P.groundRetry),
-        j(M.gWhy) === j(P.groundWhy), j(M.gNotYet) === j(P.groundNotYet), j(M.gRead) === j(P.groundRead)] }""")
-    c.eq(same, [True] * 6, 'the same sentences as the Map\'s Ground panel (SOG-0841 (2a): « Sol pas encore lu », « Lire le sol »)', what='texts')
+        j(M.gWhy) === j(P.groundWhy), j(M.gNotYet) === j(P.groundNotYet), j(M.gRead) === j(P.groundRead), j(M.gAction) === j(P.groundAction)] }""")
+    c.eq(same, [True] * 7, 'the same sentences as the Map\'s Ground panel (SOG-0841 (2a): « Sol pas encore lu », « Lire le sol »; alpha 7: the action of faultWords)', what='texts')
     wait_rows(c, 'arr')
     arr = f'{FUEL} [data-proc="arr"] .fu-procmeta'
     c.until(f"!!document.querySelector('{arr} [data-ground=\"failed\"]')", timeout=8000, what='the failed ground reading is said on the line')
     why = tx(PT, "too-soon'", c.lang, after='groundWhy')
     want = norm(tx(PT, 'groundFailed', c.lang).replace('{r}', why))
     c.eq(norm(c.text(f'{arr} [data-ground="failed"]')), want, '« Sol non lu : <raison> », the reason in words', what='failure')
+    # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): the launcher's text never reaches the screen, not even in a title
     title = c.js(f"document.querySelector('{arr} [data-ground=\"failed\"]').title")
-    c.ok('429' in title and '<' not in title and '\n' not in title, title, 'the launcher\'s own words in its title, without < > nor line breaks')
+    c.eq(title, '', 'no title with the launcher\'s text (it was « Overpass answered HTTP 429 … »)', what='title')
     c.eq(norm(c.text(f'{arr} [data-do="groundretry"]') or ''), norm(tx(PT, 'groundRetry', c.lang)), 'and « Réessayer »', what='retry')
     open_foot(c, 'arr')
     c.js(f"document.querySelector('{arr}').scrollIntoView({{block: 'center'}})")
@@ -3864,8 +3865,12 @@ def f124(c):
     # aerodb announces a failure (on('change', { ground, groundFailed })): the line says it without another gesture
     c.js("() => { window.__gst.LFML = { state: 'failed', reason: 'mystery', message: '' }; for (const f of window.__gon) f({ ground: 'LFML', groundFailed: true }); return true }")
     c.until(f"!!document.querySelector('{arr} [data-ground=\"failed\"]')", timeout=6000, what='the announced failure is said')
-    c.eq(norm(c.text(f'{arr} [data-ground="failed"]')), norm(tx(PT, 'groundFailed', c.lang).replace('{r}', tx(PT, 'failed', c.lang, after='groundWhy'))),
-         'an unknown reason is said « la lecture a échoué »', what='failure')
+    # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): an unknown reason is a fault of the launcher, said by faultWords
+    c.eq(norm(c.text(f'{arr} [data-ground="failed"]')), norm(c.pick({'fr': 'La lecture du sol de LFML n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+         'en': 'The ground reading of LFML did not complete: launcher error. The detail is in the launcher’s black window.',
+         'de': 'Das Lesen des Bodens von LFML ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+         'es': 'La lectura del suelo de LFML no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'})),
+         'an unknown reason is a fault of the launcher: the sentence of faultWords', what='failure')
 
 
 
@@ -6969,7 +6974,12 @@ def f231(c):
     c.eq(got, norm(tx(T, 'procUkNoPkg', c.lang)), '« Aucun paquet eAIP du Royaume-Uni dans Téléchargements… »', what='no-package')
     # audit 219: the format marks (Cf: U+202E reverses the text, U+200B hides itself) taken out like the control characters
     got = answer("{ ok: false, reason: 'failed', message: '<b>pypdf\\u202e 6.21.3</b> trop ancienne : pip\\u200b install -U pypdf\\u2066' }", 'failure')
-    c.ok('pypdf 6.21.3' in got and 'pip install' in got, got, 'the launcher\'s sentence said')
+    # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): a fault of the launcher by faultWords, never its text
+    c.eq(got, norm(c.pick({'fr': 'La lecture du paquet pour EGLL n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+                           'en': 'The package reading for EGLL did not complete: launcher error. The detail is in the launcher’s black window.',
+                           'de': 'Das Lesen des Pakets für EGLL ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                           'es': 'La lectura del paquete para EGLL no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'})),
+         'the sentence of faultWords (it was the launcher\'s « pypdf … pip install »)', what='failure')
     c.eq(c.count(f'{L} [data-ukres] b'), 0, 'escaped, never markup', what='escaped')
     c.eq(c.js(f"[...document.querySelector('{L} [data-ukres]').textContent].filter(ch => /\\p{{Cf}}/u.test(ch)).length"), 0,
          'no format mark (U+202E, U+200B, U+2066) in the line', what='format marks')
@@ -13181,8 +13191,10 @@ def f347(c):
     c.eq(c.js(f"document.querySelector('{B}').dataset.rrefused"), 'invalid', 'a refusal of the arguments: « invalid » (red before: « failed »)',
          what='reason')
     said = norm(c.text(B) or '')
-    c.eq(said, norm('Le calcul de route a refusé la demande : une valeur du vol ou de la fiche de l’aéronef sort de ses bornes.'), 'the cause in French (red before: '
-         '« Le calcul a échoué sans donner de résultat … : réessayez. »)', what='sentence')
+    # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): a fault of the launcher is said by faultWords (frame/lib/fault_text.js)
+    c.eq(said, norm('Le calcul de la route n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'), 'the sentence of faultWords, the action named',
+         what='sentence')
+    c.eq(c.count(f'{B} [data-rretry]'), 0, 'no « Réessayer » for arguments refused (the same request would be refused again)', what='retry')
     c.ok('invalid' not in said.lower(), said, 'never the English message of the launcher')
 
 
@@ -18581,4 +18593,54 @@ def k2501(c):
     c.wait(300)
     c.shot(f'K2501_base_construite_{c.width}.png')
     c.check_errors()
+
+
+
+@case('K2502', 'Fuel, the step Route: a computation the launcher\'s job ends in fault (`failed`, its English text « search stopped ») says the sentence of faultWords — « Le calcul de la route n’a pas '
+      'abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur. » — with « Réessayer », never the launcher\'s text (the ground reading: D135 and F124)', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=True,
+      rule="Alpha 7 (the ergonomist through the relay, 23 Dec 2026: « toute faute du lanceur sur tes écrans passe par faultWords, Carburant compris, hors les causes de route ») — Frame's "
+           "frame/lib/fault_text.js (836f4910d7, 8841556ca1); red before: « search stopped » under « Calculer », and « Sol non lu : la lecture a échoué (Overpass answered HTTP 429) »")
+def k2502(c):
+    st = _route_launcher(c, ['route/compute'])
+    st['extra'] = {'ok': False, 'reason': 'failed', 'message': 'search stopped'}   # the job ends, its result a fault with the launcher's English text
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    B = f'{FUEL} [data-routealts] [data-rrefused]'
+    c.until(f"!!document.querySelector('{B}')", timeout=10000, what='the refusal said')
+    want = c.pick({'fr': 'Le calcul de la route n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+                   'en': 'The route computation did not complete: launcher error. The detail is in the launcher’s black window.',
+                   'de': 'Die Routenberechnung ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                   'es': 'El cálculo de la ruta no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'})
+    said = norm(c.js(f"document.querySelector('{B}').firstChild.textContent") or '')
+    c.eq(said, norm(want), 'the sentence of faultWords, the action named', what='sentence')
+    c.ok('search stopped' not in norm(c.text(f'{FUEL}') or ''), said, 'never the launcher\'s text, anywhere on the screen')
+    c.eq(c.count(f'{B} [data-rretry]'), 1, '« Réessayer » (a passing fault)', what='retry')
+    c.js(f"document.querySelector('{B}').scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2502_calcul_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K2503', 'Fuel, Procedures: a procedure reading in fault without counts (`failed`, its launcher text « geometry check failed: … ») says the sentence of faultWords — « La lecture des '
+      'procédures de LFML n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur. » —, never the launcher\'s text', 'K', tags=('fuel', 'aerodb'),
+      designs=('standard',), screens=False, langs4=True,
+      rule="Alpha 7 (the ergonomist through the relay, 23 Dec 2026: « toute faute du lanceur sur tes écrans passe par faultWords ») — Frame's frame/lib/fault_text.js; red before: "
+           "« La lecture de LFML a échoué (geometry check failed: …). »")
+def k2503(c):
+    c.page.add_init_script("""(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+        real = v && { ...v, create: (...a) => { const db = v.create(...a);
+          try { db.fetchProcedures = async () => ({ ok: false, reason: 'failed', message: 'geometry check failed: LFML.SID.ZKA1A.RW13L: x' }) } catch (e) {}
+          return db } } } }) })()""")
+    open_proc(c)
+    wait_rows(c, 'arr')
+    open_foot(c, 'arr')
+    c.tap(f'{FUEL} [data-proc="arr"] [data-do="procfetch"][data-again]')
+    want = norm(c.pick({'fr': 'La lecture des procédures de LFML n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+                        'en': 'The procedure reading of LFML did not complete: launcher error. The detail is in the launcher’s black window.',
+                        'de': 'Das Lesen der Verfahren von LFML ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                        'es': 'La lectura de los procedimientos de LFML no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'}))
+    c.until("(w) => (window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w))", want, timeout=8000, what=f'the failure notification says "{want}"')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok('geometry' not in notes, notes, 'never the launcher\'s text')
 

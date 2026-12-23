@@ -794,6 +794,10 @@ export const TX = {
   gReading: ['Lecture du sol en cours…', 'Reading the ground…', 'Boden wird gelesen…', 'Leyendo el suelo…'],
   gFailed: ['Sol non lu : {r}', 'Ground not read: {r}', 'Boden nicht gelesen: {r}', 'Suelo no leído: {r}'],
   gRetry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+  // alpha 7 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords) ; {icao} posé par ground.js
+  gAction: ['La lecture du sol de {icao}', 'The ground reading of {icao}', 'Das Lesen des Bodens von {icao}',
+    'La lectura del suelo de {icao}'
+  ],
   // SOG-0841 (2a, l'ergonome) : les procédures du terrain lues, son sol jamais tenté (groundStatus { state: none, procs: true }) ; le
   // bouton lit le sol par un geste exprès (fetchGround, jamais la lecture sans geste)
   gNotYet: ['Sol pas encore lu', 'Ground not read yet', 'Boden noch nicht gelesen', 'Suelo aún no leído'],

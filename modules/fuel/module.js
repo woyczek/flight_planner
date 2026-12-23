@@ -4604,8 +4604,8 @@ async function routeAskRun(s, act, r, o, box, retry) {
     // la ligne d'un calcul refusé (SOG-0206 ; SOG-0954 : jamais faute de RAD, calculé sans lui) : modules/fuel/route_refused.js
     if (box) box.innerHTML = RF.refusedHtml(n, act, RLH, n.reason === 'busy' ? RF.waitFree(S.ctx.launcher, n, tt(act === 'compute' ?
         RF.TX.waitCompute : RF.TX.waitCheck), () => routeAsk(act)) : '', n.reason === 'busy' ? RF.linkOf(S.ctx.launcher) :
-      null); // SOG-0658 : le poste occupé, la demande attend et part seule
-    return noCheck(n.message || (RF.TX.rWhy[n.reason] ? tt(RF.TX.rWhy[n.reason]) : tt(TX.rFail)));
+      null, S.ctx.launcher); // SOG-0658 : le poste occupé, la demande attend et part seule ; le lanceur : un appareil relié (faultWords)
+    return noCheck(RF.refusedText(n, act, tt, S.ctx.launcher)); // alpha 7 : une faute du lanceur par faultWords, jamais son message
   }
   S.radNow = CS.nowOf(n), staleDraw(S.C); // SOG-0771 : les règles en vigueur d'après cette réponse ; le verdict gardé redit
   if (act === 'check') {

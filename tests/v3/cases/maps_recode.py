@@ -5237,7 +5237,10 @@ def d135(c):
     c.tap('.mp-ad-ground')
     c.until("() => !!document.querySelector('.mp-gd-fail')", timeout=8000, what='a failed reading is said')
     t = c.js("() => document.querySelector('.mp-gd-fail').textContent")
-    c.ok('429' in t, t, 'with the launcher’s own words')
+    # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): a fault of the launcher by faultWords, never its own words
+    c.ok('429' not in t and 'Overpass' not in t and c.pick({'fr': 'La lecture du sol de LFPO n’a pas abouti : erreur du lanceur.', 'en': 'The ground reading of LFPO did not complete: launcher error.',
+         'de': 'Das Lesen des Bodens von LFPO ist nicht gelungen: Fehler des Starters.', 'es': 'La lectura del suelo de LFPO no se completó: error del lanzador.'}) in t.replace('\u202f', ' '), t,
+         'the sentence of faultWords, the action named with the aerodrome; never the launcher’s text')
     c.eq(c.js("() => !!document.querySelector('.mp-gd-retry')"), True, 'and a « Try again » button', what='retry')
     c.eq(c.js("() => !!document.querySelector('.mp-gd-procs')"), False, 'no link to the procedures while the ground failed (the procedures are not the problem)', what='procedures link')
     c.tap('.mp-gd-retry')

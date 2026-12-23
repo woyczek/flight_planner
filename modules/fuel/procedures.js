@@ -42,6 +42,9 @@ import {
 } from '../../frame/lib/ad_field.js'; // SOG-0468 (2) : les règles nommées du code de terrain
 import * as CF from '../../frame/lib/current_flight.js';
 import {
+  faultWords
+} from '../../frame/lib/fault_text.js'; // alpha 7 : la phrase d'une faute du lanceur (la lecture du sol)
+import {
   svg
 } from '../../frame/lib/icons.js'; // SOG-0906 : « Choisir sur la carte » en symbole au téléphone
 import {
@@ -865,9 +868,9 @@ export function createProcedures(host) {
         m: '',
         c: '',
         wn: ''
-      }) : d.m ? tt(TX.procUkFail, {
-        m: d.m
-      }) : tt(TX.procUkFail0);
+      }) : tt(faultWords('failed', TX.procUkAction.map(a => a.replace('{icao}', k)), { // alpha 7 : jamais le texte du lanceur
+        paired: !!ctx.launcher?.info?.()?.lan
+      }));
     return `<span class="fu-ukline" data-ukline><button type="button" class="fu-linkbtn" data-do="procukpkg" data-icao="${esc(k)}"${busy ? ' disabled aria-busy="true"' : ''}>${esc(tt(busy ? TX.procUkReading : held || d?.k === 'ok' ? TX.procUkReread : TX.procUkRead))}</button>${said ? ` <span class="${!d || d.k === 'ok' ? 'f-muted' : 'f-warn'}" data-ukres="${esc(d ? d.k : 'held')}">${esc(said)}</span>` : ''}</span>`;
   }
   /** Ce poste peut lire Little Navmap (AeroDb.lnmAvailable : un booléen, ni chemin ni nom de base) ; faux en cas de doute. */
@@ -970,9 +973,8 @@ export function createProcedures(host) {
         procs: st?.procs === true, // SOG-0841 (2a) : les procédures lues, le sol jamais tenté
         running: st?.running && typeof st.running === 'object' ? st.running :
         null, // lu par busy.text du cadre seulement (champs bornés)
-        reason: GROUND_WHY.includes(st?.reason) ? st.reason : 'failed',
-        message: typeof st?.message === 'string' ? st.message.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(
-          0, 160) : ''
+        reason: GROUND_WHY.includes(st?.reason) ? st.reason :
+          'failed' // alpha 7 : le message du lanceur n'est plus gardé (faultWords)
       });
       refillGround(k);
       if (state === 'reading') groundTimers.set(k, setTimeout(() => askGround(k), 3000));
@@ -1001,7 +1003,11 @@ export function createProcedures(host) {
     if (g.state === 'reading') return `${sep}<span class="fu-procground" data-ground="reading" aria-live="polite">${esc(tt(TX.groundReading))}</span>`;
     if (g.state === 'ok') return `${sep}<span class="fu-procground" data-ground="ok">${esc(tt(TX.groundOk))}</span>`;
     // l'échec et « Réessayer » dans un seul élément de la ligne : sur un téléphone, « Réessayer » suit la phrase au lieu d'aller seul à la ligne
-    return `${brk}<span class="fu-procgroundline"><span class="fu-procground fu-procgroundfail" data-ground="failed"${g.message ? ` title="${esc(g.message)}"` : ''}>${esc(tt(TX.groundFailed, {
+    // alpha 7 (l'ergonome par le relais) : `failed` est une faute du lanceur, dite par faultWords comme sur la Carte ; jamais son message
+    return `${brk}<span class="fu-procgroundline"><span class="fu-procground fu-procgroundfail" data-ground="failed">${esc(g.reason === 'failed' ? tt(
+      faultWords('failed', TX.groundAction.map(a => a.replace('{icao}', k)), {
+        paired: !!ctx.launcher?.info?.()?.lan
+      })) : tt(TX.groundFailed, {
       r: tt(TX.groundWhy[g.reason] || TX.groundWhy.failed)
     }))}</span>${read ? `${sep}<button type="button" class="fu-linkbtn" data-do="groundretry" data-icao="${esc(k)}">${esc(tt(TX.groundRetry))}</button>` : ''}</span>`;
   }
@@ -2163,7 +2169,6 @@ export function createProcedures(host) {
     }
     ukReading = null;
     const list = Array.isArray(res?.procedures) ? res.procedures : [],
-      msg = String(res?.message ?? '').replace(/[\u0000-\u001f\u007f\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 200),
       // « rien de lu » : la phrase de Carburant (procNoneRead, ses comptes), jamais la phrase anglaise du lanceur (le relais, 18/11, EGGW)
       none = !res?.ok ? PRD.noneReadParams(res, await PRD.readWhy(ctx)) : null;
     ukDone.set(k, res?.ok ? {
@@ -2177,8 +2182,7 @@ export function createProcedures(host) {
     } : PRD.noneReadOld(res) ? {
       k: 'none'
     } : {
-      k: 'fail',
-      m: msg
+      k: 'fail' // alpha 7 : la phrase de faultWords, le message du lanceur n'est plus gardé
     });
     if (res?.ok) {
       // SOG-0374 lot C : la page en ligne du terrain (chartsUrl, null avant la lecture : le cycle vient du fichier) et la carte de chaque

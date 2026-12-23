@@ -6,7 +6,11 @@
 // de la feuille (copiée de choose.js) : un champ de filtre (sous-chaîne sans casse ni accent), des puces par nature, une ligne par
 // élément ; le survol ou le focus d'une ligne la surligne sur la carte (setGroundHl), un toucher la cadre ; de la carte vers la liste,
 // un toucher à moins de 6 px d'un trait ou d'un point (groundAt). Le fichier est une entrée non fiable (§ 10.36) : nombres bornés, noms
-// tronqués et échappés, effectifs plafonnés.
+// tronqués et échappés, effectifs plafonnés. Alpha 7 (l'ergonome par le relais, 23 déc. 2026) : une lecture du sol qui a échoué (`failed`) est une
+// faute du lanceur, dite par faultWords (frame/lib/fault_text.js) ; le message du lanceur ne va jamais à l'écran (il n'est plus gardé).
+import {
+  faultWords
+} from '../../frame/lib/fault_text.js';
 
 import {
   S,
@@ -196,9 +200,7 @@ async function status(icao) {
     state: ['reading', 'failed', 'ok', 'none', 'busy'].includes(st.state) ? st.state : 'none',
     procs: st.procs === true, // SOG-0841 (2a) : les procédures du terrain lues, son sol jamais tenté
     running: st.running && typeof st.running === 'object' ? st.running : null, // lu par busy.text du cadre seulement (champs bornés)
-    reason: ['busy', 'too-soon', 'failed', 'no-data'].includes(st.reason) ? st.reason : 'failed',
-    message: typeof st.message === 'string' ? st.message.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0,
-      160) : ''
+    reason: ['busy', 'too-soon', 'failed', 'no-data'].includes(st.reason) ? st.reason : 'failed'
   });
   if (st.state === 'ok' && !recOf(icao)?.items) { // le fichier est arrivé sans qu'on l'attende
     G().cache.delete(icao);
@@ -495,9 +497,13 @@ const noneHtml = icao => {
   if (busy) return `<p class="mp-gd-msg mp-gd-none" data-gbusy aria-live="polite">${esc(busy)}</p>`;
   if (st?.state === 'none' && st.procs && typeof S.ctx?.aerodb?.fetchGround === 'function') return `<p class="mp-gd-msg mp-gd-none" data-gnotyet>${esc(tt(TX.gNotYet))} <button type="button" class="f-btn mp-gd-retry" data-gretry="${esc(icao)}" data-gread>${esc(tt(TX.gRead))}</button></p>`;
   if (st?.state === 'reading') return `<p class="mp-gd-msg mp-gd-none" aria-live="polite">${esc(tt(TX.gReading))}</p>`;
-  if (st?.state === 'failed') return `<p class="mp-gd-msg mp-gd-none mp-gd-fail" role="alert">${esc(tt(TX.gFailed, {
+  // alpha 7 : `failed` est une faute du lanceur (faultWords, l'action nommée avec le terrain) ; les autres raisons gardent leur phrase
+  if (st?.state === 'failed') return `<p class="mp-gd-msg mp-gd-none mp-gd-fail" role="alert">${esc(st.reason === 'failed' ? tt(faultWords('failed',
+    TX.gAction.map(a => a.replace('{icao}', icao)), {
+      paired: !!S.ctx?.launcher?.info?.()?.lan
+    })) : tt(TX.gFailed, {
     r: tt(TX.gWhy[st.reason] || TX.gWhy.failed)
-  }))}${st.message ? ` <span class="f-muted">(${esc(st.message)})</span>` : ''} <button type="button" class="f-btn mp-gd-retry" data-gretry="${esc(icao)}">${esc(tt(TX.gRetry))}</button></p>`;
+  }))} <button type="button" class="f-btn mp-gd-retry" data-gretry="${esc(icao)}">${esc(tt(TX.gRetry))}</button></p>`;
   const side = String(S.route?.flight?.route?.dep || S.route?.points?.[0]?.id || '').toUpperCase() === icao ? 'dep' : 'arr';
   return `<p class="mp-gd-msg mp-gd-none">${esc(tt(TX.gNone))} <button type="button" class="f-btn mp-gd-procs" data-go="fuel?focus=${side}">${esc(tt(TX.gToProcs))}</button></p>`;
 };
