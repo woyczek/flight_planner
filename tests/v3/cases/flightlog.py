@@ -2338,6 +2338,8 @@ _K2995_MINE = ['airline/settings.json', 'airline/fleet.json', 'airline/xa/settin
                'pilot/XXX/airline/perso/settings.json', 'pilot/XXX/airline/perso/fleet.json']
 _K2995_NOT = ['airline/index.json', 'airline/xa/logo.png', 'airline/xa/other.json', 'airline/xa/sub/settings.json', 'airline/../x/settings.json',
               'pilot/XXX/current_flight.json', 'pilot/XXX/airline/xa/settings.json', 'cache/x.json']
+# an exact path is that path only (Frame 859876d809): neither a longer name nor a path below it
+_K2995_LONGER = ['airline/settings.json.bak', 'airline/settings.jsonx', 'airline/fleet.json/x']
 
 
 @case('K2995', 'Site, least privilege: the frame\'s guard takes, from the module\'s meta.writes, its own files only — the settings and the fleet of each airline '
@@ -2349,9 +2351,11 @@ _K2995_NOT = ['airline/index.json', 'airline/xa/logo.png', 'airline/xa/other.jso
 def k2995(c):
     c.open('website', trigram='XXX', docs=[['device/level.json', {'level': 3}, 'cache']])
     c.until("!!window.FrameData && !!FrameData.adapter", timeout=20000, what='the data layer')
-    got = c.js("""async ([mine, not]) => { const { meta } = await import(new URL('../modules/website/meta.js', location.href).href),
+    got = c.js("""async ([mine, not, longer]) => { const { meta } = await import(new URL('../modules/website/meta.js', location.href).href),
         a = FrameData.adapter({ id: 'website-probe', reads: meta.reads, writes: meta.writes }), out = {};
-      for (const p of [...mine, ...not]) { try { await a.put(p, { schema: 1, probe: true }); out[p] = 'taken' } catch (e) { out[p] = /may not write/.test(String(e?.message)) ? 'refused' : 'other: ' + e?.message } }
-      return out }""", [_K2995_MINE, _K2995_NOT])
+      for (const p of [...mine, ...not, ...longer]) { try { await a.put(p, { schema: 1, probe: true }); out[p] = 'taken' } catch (e) { out[p] = /may not write/.test(String(e?.message)) ? 'refused' : 'other: ' + e?.message } }
+      return out }""", [_K2995_MINE, _K2995_NOT, _K2995_LONGER])
     c.eq({p: got.get(p) for p in _K2995_MINE}, {p: 'taken' for p in _K2995_MINE}, 'the module\'s own files are taken', what='mine')
     c.eq({p: got.get(p) for p in _K2995_NOT}, {p: 'refused' for p in _K2995_NOT}, 'every other path is refused by the guard (red before: the whole of airline/ and pilot/)', what='not')
+    c.eq({p: got.get(p) for p in _K2995_LONGER}, {p: 'refused' for p in _K2995_LONGER},
+         'an exact path is that file only: a longer name or a path below it is refused (red before Frame 859876d809: a prefix by its letters)', what='longer')
