@@ -28845,3 +28845,22 @@ def _k3385(c, tone):
     c.eq([r['pos'], r['more']], ['expanded', cut(r)], 'the sheet expanded: the hint follows what remains below', what=f'expanded: {r}')
     c.shot(f'K3385_expanded_{c.width}_{tone}.png')
     c.check_errors()
+
+@case('K2530', 'Settings › Backup: the V3 FULL backup of the device (Q-0450, beta 1) — the Backup card offers « Back up this device » (data-act=backupAll) at EVERY level when alone on the device, and the registry of what it takes classifies each key of the reset (frame/settings/backup_registry.js); RED until the build',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (Q-0450): « Enregistrer d\'abord » of « Tout réinitialiser » must stop leaving for the V2 page Maintenance › Sauvegarde totale; the V3 backup takes the work and the preferences the browser holds, never a secret, a path or the workstation\'s data/')
+def k2530(c):
+    reg = ROOT / 'frame' / 'settings' / 'backup_registry.js'
+    c.ok(reg.exists(), str(reg), 'frame/settings/backup_registry.js exists (the list of classes: work, preference, derived, secret, session, place)')
+    if reg.exists():
+        src = reg.read_text(encoding='utf-8')
+        for cls in ('work', 'preference', 'derived', 'secret', 'session', 'place'):
+            c.ok(f"'{cls}'" in src or f'"{cls}"' in src, cls, f'the registry names the class « {cls} »')
+        for key in ('defaLocalStore:pending', 'missionEditDraft:v1'):
+            c.ok(key in src, key, f'« {key} » (a draft or a change only this browser holds) is classified')
+    for lv in (1, 2, 3):
+        c.open('settings', docs=[['device/level.json', {'level': lv}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"backup\"]')", timeout=20000, what=f'the Backup card (level {lv})')
+        acts = c.js("() => [...document.querySelectorAll('[data-card=backup] button[data-act]')].map(b => b.dataset.act)")
+        c.ok('backupAll' in acts, acts, f'level {lv}: the card offers « Back up this device » (data-act=backupAll)')
+    c.check_errors()
