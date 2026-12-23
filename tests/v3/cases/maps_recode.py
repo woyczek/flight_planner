@@ -13141,7 +13141,7 @@ _NF_JS = """() => { const S = window.__mp.S, e = document.querySelector('[data-m
 
 
 @case('K2817', 'Fuel with the Map in the pane (double view): a complete flight, its points written by Fuel — the Map shows the route, never « No planned flight »', 'D',
-      tags=('maps',), designs=('standard',), night=False, phone=False, screens=False, langs4=False,
+      tags=('maps',), designs=('standard',), night=False, phone=False, screens=True, langs4=False,
       rule='Features SOG (the ergonomist, capture of the site): Fuel shows a quote and the Map pane said « Aucun vol prévu ». Scene (a): a flight with its points (dep, arr, points written by Fuel) in the double view: the pane draws the route, no empty card')
 def k2817(c):
     c.open('fuel?with=maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
