@@ -29,9 +29,6 @@ import regen_jobs  # noqa: E402  (le bouclier du travail, la garde de la file)
 STATES = ('held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range')
 REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child', 'reader')
 FL_MIN = 195      # le seuil du lanceur : en dessous, le RAD ne s'applique pas à ce vol
-BOOKS = ('local', 'rad')      # le dossier des classeurs du poste (data/local/rad/) : UN fichier par cycle, `rad_<AAAA-MM-JJ du cycle>.json.gz`, lu au NOM (rien n'est ouvert, aucun index n'est lu) ; même règle que le lot route (route.py `_cycle_files`)
-BOOK_FILE = re.compile(r'rad_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')
-MAX_BOOK_FILES = 256      # le dossier est celui d'un poste : jamais parcouru au-delà de ce nombre d'entrées
 ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
 
@@ -95,27 +92,10 @@ def zone_prefixes():
     return {p for v in rad_flight.ZONE_PREFIXES.values() for p in v}
 
 
-def held_cycles(data):
-    """Les cycles dont un classeur est TENU, lus aux NOMS des fichiers de data/local/rad/ (balayage borné à MAX_BOOK_FILES entrées) : un fichier ordinaire (ni lien ni dossier) nommé `rad_<AAAA-MM-JJ>.json.gz` dont la date est bien le début d'un cycle AIRAC et dont la taille n'est pas nulle (une taille, rien d'ouvert : un fichier vide est une écriture interrompue) ;
-    un nom qui ment (une date qui n'est pas un début de cycle, des chiffres d'une autre écriture), un autre sorte (`fra_…`), un autre suffixe : ignorés. Aucun index n'est lu, aucun fichier ouvert (l'ancien data/route/rad.json.gz non plus : il faudrait l'ouvrir pour savoir ce qu'il couvre, c'est la lecture du lot route)."""
-    import aero_cycles
-    out = set()
-    try:
-        with os.scandir(os.path.join(data, *BOOKS)) as it:
-            for n, e in enumerate(it):
-                if n >= MAX_BOOK_FILES:
-                    break
-                m = BOOK_FILE.fullmatch(e.name)
-                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink() and regen_jobs.entry_size(e) > 0:      # une taille nulle : une écriture interrompue, pas un classeur
-                    out.add(m.group(1))
-    except OSError:
-        pass
-    return out
-
-
 def judge(a, data, today=None):
     """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que les noms du dossier des classeurs, n'écrit rien."""
     import aero_cycles
+    import rad_archive      # à la demande : le lanceur n'importe jamais le lecteur au démarrage ; `held_cycles` est le sien (une seule règle pour les classeurs tenus)
     if a['rules'] == 'V' or a['fl'] < FL_MIN:
         return answer('not-needed')
     prefixes = zone_prefixes()
@@ -125,7 +105,7 @@ def judge(a, data, today=None):
     want = aero_cycles.airac_start(a['date'])
     if want not in (cycle, aero_cycles.airac_start(datetime.date.fromisoformat(cycle) + datetime.timedelta(days=28))):
         return answer('out-of-range')
-    if want in held_cycles(data):
+    if want in rad_archive.held_cycles(data):
         return answer('held', cycle=want)
     return None
 
@@ -167,9 +147,10 @@ def state(job, a, ctx):
     """route/rad-state : ce que le poste sait, par la mémoire de la prise et les noms des classeurs ; aucune requête, aucun enfant, rien d'écrit."""
     import aero_cycles
     import aero_fetch
+    import rad_archive
     data = ctx['data']
     current = aero_cycles.airac_start()
-    held = sorted(held_cycles(data))
+    held = rad_archive.held_cycles(data)
     slots = aero_fetch.rad_remembered(data)
     running = ctx.get('running')
     busy = running() if callable(running) else None

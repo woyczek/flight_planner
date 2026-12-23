@@ -1361,7 +1361,7 @@ def inside(path, base):
 
 
 def entry_size(entry):
-    """La taille d'une entrée de dossier (os.scandir), lue sans rien ouvrir ni suivre de lien ; 0 si elle ne se lit pas. Une taille nulle sur un nom de classeur (`rad_…`, `fra_…`) : une écriture interrompue, pas un classeur (règle commune de rad.held_cycles et de route._cycle_files)."""
+    """La taille d'une entrée de dossier (os.scandir), lue sans rien ouvrir ni suivre de lien ; 0 si elle ne se lit pas. Une taille nulle sur un nom de classeur (`rad_…`, `fra_…`) : une écriture interrompue, pas un classeur (la règle de rad_archive.held_cycles, reprise pour les classeurs FRA par route._cycle_files)."""
     try:
         return entry.stat(follow_symlinks=False).st_size
     except OSError:

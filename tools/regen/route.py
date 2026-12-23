@@ -74,7 +74,10 @@ def flight_date(args):
 
 
 def _cycle_files(data, kind):
-    """{ début du cycle (AAAA-MM-JJ) : chemin } des fichiers `kind` de data/local/rad/, lus au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, de taille non nulle, au plus MAX_CYCLE_FILES entrées."""
+    """{ début du cycle (AAAA-MM-JJ) : chemin } des fichiers `kind` de data/local/rad/, lus au NOM (le cycle d'un fichier est dans son nom, rien n'est ouvert), ni lien ni dossier, de taille non nulle, au plus MAX_CYCLE_FILES entrées. Les classeurs du RAD sont jugés par `rad_archive.held_cycles` (UNE règle, la plus stricte : la date est un début de cycle AIRAC) ; seul le FRA est balayé ici."""
+    if kind == 'rad':
+        import rad_archive      # à la demande : le lanceur n'importe jamais le lecteur au démarrage
+        return {c: cycle_file(data, 'rad', c) for c in rad_archive.held_cycles(data)}
     found = {}
     try:
         with os.scandir(os.path.join(data, *RAD_REL)) as it:
@@ -82,7 +85,7 @@ def _cycle_files(data, kind):
                 if n >= MAX_CYCLE_FILES:
                     break
                 m = CYCLE_FILE.fullmatch(e.name)
-                if m and m.group(1) == kind and e.is_file(follow_symlinks=False) and not e.is_symlink() and regen_jobs.entry_size(e) > 0:      # a zero size: an interrupted write, not a book (the rule of rad.held_cycles)
+                if m and m.group(1) == kind and e.is_file(follow_symlinks=False) and not e.is_symlink() and regen_jobs.entry_size(e) > 0:      # a zero size: an interrupted write, not a book (the rule of rad_archive.held_cycles)
                     try:
                         datetime.date.fromisoformat(m.group(2))
                     except ValueError:      # a date that does not exist: this name lies, the others are still read (the walk never stops on it)

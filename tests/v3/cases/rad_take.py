@@ -505,7 +505,7 @@ def k2624(c):
                     res = _play(jobs, _flight(), auto=True)
                 finally:
                     mod.os.scandir = real
-            got[what] = (res.get('state'), net.count(), scan.read <= mod.MAX_BOOK_FILES + 1)
+            got[what] = (res.get('state'), net.count(), scan.read <= importlib.import_module('rad_archive').MAX_BOOK_FILES + 1)      # the bound of the scan is the one of rad_archive.held_cycles
             wantn[what] = ('read', 1, True)
     c.eq(got, wantn, 'a book is held by the NAME of its file alone; an index, a trap, another kind or suffix or case, a folder, a link, digits of another script, a name that is not a cycle start, the old file of data/route and a book past the bound of the scan are not', what='names')
     bad = [{**_flight(), k: v} for k, v in (('dep', 'lfpg'), ('arr', 'LFPGX'), ('dep', ''), ('arr', 7), ('fl', 601), ('fl', -1), ('fl', True), ('fl', 200.0), ('fl', '200'), ('rules', 'X'), ('rules', 'i'), ('date', '2026-13-01'), ('date', '26-12-01'), ('date', 5), ('date', '\u0662\u0660\u0662\u0666-\u0661\u0662-\u0660\u0661'), ('date', '\uff12\uff10\uff12\uff16-\uff11\uff12-\uff10\uff11'))]
