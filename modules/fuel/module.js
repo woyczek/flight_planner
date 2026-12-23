@@ -5250,7 +5250,8 @@ const fplOf = (C, any = false) => FPL.ofFlight({
   C,
   id: S.fplId,
   A: S.A,
-  nameKnown: code => S.AD?.nameKnown?.(code)
+  nameKnown: code => S.AD?.nameKnown?.(code),
+  geo: S.altnGeo // SOG-0483 : la position du dégagement (et de l'arrivée) pour ALTN/ et DEST/
 }, any);
 /** SOG-0402 : « Copier pour Eurocontrol » et son pli : le texte à relire, l'identifiant à changer, ce qui est supposé (équipement,
  *  identifiant, heure), ce qui n'est pas contrôlé (procédures absentes, routes océaniques), et les règles de forme qui échouent.
@@ -10658,14 +10659,11 @@ function altnGeo(r) {
   if (g?.key === key) return g;
   const s = S,
     last = (r.points || []).at(-1),
-    arrHere = last && last.id === r.arr && Number.isFinite(+last.lat) && Number.isFinite(+last.lon) ? {
-      lat: +last.lat,
-      lon: +last.lon
-    } : null,
     ok = c => c && Number.isFinite(+c.lat) && Number.isFinite(+c.lon) ? {
       lat: +c.lat,
       lon: +c.lon
     } : null,
+    arrHere = last && last.id === r.arr ? ok(last) : null,
     at = id => id && S.ctx.aerodb?.coords ? Promise.resolve(S.ctx.aerodb.coords(id)).then(ok, () => null) : Promise.resolve(null);
   S.altnGeo = {
     key,

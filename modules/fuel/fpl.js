@@ -18,8 +18,9 @@
 //   message(o) → { text, errors: [codes], notes: { oceanic, sid, star, now, wake, bad, joined, hf, regNeutral, rounded } } : le message
 //     « (FPL-…) », une case par ligne ; l'immatriculation en case 18 (REG/, exigée par Eurocontrol), neutre (NEUTRAL_ID) quand la fiche
 //     n'en donne pas (regNeutral) ; hf : route océanique sans HF dans l'équipement. SOG-0483 : o.places { dep, arr, altn } = { name,
-//     lat, lon } — un départ, une arrivée ou un dégagement au code de liste d'une hélistation (« LF418 », pas d'indicateur OACI) s'écrit
-//     ZZZZ en case 13 / 16 et DEP/, DEST/, ALTN/ en case 18 (placeWord) ; sans position ni nom, le code est refusé (dep, arr, altn).
+//     lat, lon } — un départ, une arrivée ou un dégagement sans indicateur OACI de quatre lettres (le code de liste d'une hélistation
+//     « LF418 », un code à chiffre « EG74 ») s'écrit ZZZZ en case 13 / 16 et DEP/, DEST/, ALTN/ en case 18 (placeWord), une seule règle
+//     pour les trois ; sans position ni nom, le code est refusé (dep, arr, altn).
 //   SOG-0733 : o.typeOfficial === false (l'appelant : le type n'est pas un désignateur de la liste OACI, Doc 8643) — le type s'écrit
 //     ZZZZ en case 9 et TYP/<type> en case 18 (après REG/, avant ALTN/) ; notes.typ : ce type ; sans la valeur, le type tel quel.
 //   typeFor(code, cat) → { type, official } : le type de la case 9 d'après le catalogue des types d'aerodb (SOG-0733, voir la fonction).
@@ -37,6 +38,7 @@ import {
   stripMarks
 } from '../../frame/lib/text.js'; // SOG-0468 (2) : sans marques de combinaison, le cadre
 import {
+  isCode,
   isIcaoAlpha
 } from '../../frame/lib/ad_field.js'; // SOG-0468 (2) : les règles nommées du code de terrain
 import {
@@ -115,8 +117,6 @@ const OCEANIC = /^(?:NAT[A-Z]{1,2}|[A-Z]{1,2}\d{1,4}[A-Z]?(?:-[A-Z]{1,2}\d{1,4}[
  *  quand deux voies ont exactement les mêmes segments : AeroDB, parseAixm). Le tiret ouvre une nouvelle case du message : jamais écrit ;
  *  chaque indicatif désigne le même tracé, le premier est écrit et le choix dit. */
 const JOINED = /^[A-Z]{1,2}\d{1,4}[A-Z]?(?:-[A-Z]{1,2}\d{1,4}[A-Z]?)+$/;
-/** SOG-0483 : le code de liste d'une hélistation du SIA (deux lettres, trois chiffres : « LF418 ») — pas d'indicateur OACI. */
-const HELI = /^[A-Z]{2}[0-9]{3}$/;
 /** Un nom de procédure (SID, STAR) : finit par un chiffre et une lettre (« OPAL2E »). */
 const PROC = /\d[A-Z]$/;
 /** SOG-0422 : un nom de procédure sans lettre de route (indicateur de base, chiffre de validité : « ROBUC3 », annexe 11, appendice 3),
@@ -302,9 +302,10 @@ export function message(o = {}) {
   const typ = o.typeOfficial === false && type ? type.replace(/[^A-Z0-9 ]+/g, ' ').replace(/ +/g, ' ').trim().slice(0, 40) : '',
     t9 = typ ? 'ZZZZ' : type;
   if (!typ && !/^[A-Z][A-Z0-9]{1,3}$/.test(type)) errors.push('type');
-  // SOG-0483 : un indicateur OACI (quatre lettres) d'abord ; sinon le code de liste d'une hélistation, écrit ZZZZ, son lieu en case 18
+  // SOG-0483 : un indicateur OACI (quatre lettres) d'abord ; sinon tout code de terrain (hélistation « LF418 », code à chiffre « EG74 »),
+  // écrit ZZZZ, son lieu en case 18 — la même règle au départ, à l'arrivée et au dégagement
   const places = o.places && typeof o.places === 'object' ? o.places : {},
-    at13 = (k, key) => isIcaoAlpha(k) ? [k, ''] : HELI.test(k) && placeWord(places[key]) ? ['ZZZZ', placeWord(places[key])] : null,
+    at13 = (k, key) => isIcaoAlpha(k) ? [k, ''] : isCode(k) && placeWord(places[key]) ? ['ZZZZ', placeWord(places[key])] : null,
     d13 = at13(dep, 'dep'),
     a13 = at13(arr, 'arr'),
     l13 = altn ? at13(altn, 'altn') : ['', ''];
@@ -372,32 +373,40 @@ export function message(o = {}) {
 }
 
 /** SOG-0483 : les lieux en clair du départ, de l'arrivée et du dégagement pour la case 18 (DEP/, DEST/, ALTN/) : le nom gardé par le
- *  champ de terrain (nameKnown), la position du premier ou du dernier point de la route quand il porte ce code. */
-function placesOf(r, nameKnown) {
+ *  champ de terrain (nameKnown), la position du premier ou du dernier point de la route quand il porte ce code ; à défaut, pour
+ *  l'arrivée et le dégagement, celle que Carburant a lue pour chiffrer le dégagement (`geo` : S.altnGeo { key « ARR>ALTN », state,
+ *  arr, alt }, gardée seulement pour ce couple). */
+function placesOf(r, nameKnown, geo) {
   const pts = Array.isArray(r.points) ? r.points : [],
-    at = (code, p) => ({
-      name: (code && nameKnown?.(code)) || '',
-      lat: p && String(p.id || '').toUpperCase() === code ? +p.lat : NaN,
-      lon: p && String(p.id || '').toUpperCase() === code ? +p.lon : NaN
-    }),
-    up = v => String(v || '').toUpperCase();
+    up = v => String(v || '').toUpperCase(),
+    read = geo?.state === 'ok' && geo.key === `${r.arr || ''}>${r.altn || ''}` ? geo : null,
+    at = (code, p, g) => {
+      const on = p && up(p.id) === code ? p : g;
+      return {
+        name: (code && nameKnown?.(code)) || '',
+        lat: on ? +on.lat : NaN,
+        lon: on ? +on.lon : NaN
+      };
+    };
   return {
-    dep: at(up(r.dep), pts[0]),
-    arr: at(up(r.arr), pts.at(-1)),
-    altn: at(up(r.altn), null)
+    dep: at(up(r.dep), pts[0], null),
+    arr: at(up(r.arr), pts.at(-1), read?.arr),
+    altn: at(up(r.altn), null, read?.alt)
   };
 }
 
 /** SOG-0402 : le message de plan de vol d'un vol (extrait de module.js, I65) — identifiant de la page (neutre par défaut), type OACI et
  *  sillage (catalogue d'aerodb `A`), départ à l'heure du vol (sinon maintenant, arrondi), vitesse vraie et niveau du devis (`C`), route
  *  du vol, durée estimée (en vol), dégagement ; null sans départ, arrivée ni route, sauf `any` (le plan même incomplet : le lien
- *  d'IVAO, SOG-0752). `nameKnown(code)` : le nom gardé d'un terrain (SOG-0483). */
+ *  d'IVAO, SOG-0752). `nameKnown(code)` : le nom gardé d'un terrain (SOG-0483) ; `geo` : les positions lues de l'arrivée et du dégagement
+ *  (S.altnGeo, placesOf). */
 export function ofFlight({
   flight: f,
   C,
   id,
   A,
-  nameKnown
+  nameKnown,
+  geo
 }, any = false) {
   const r = f.route || {},
     q = C?.q;
@@ -416,7 +425,7 @@ export function ofFlight({
       arr: r.arr,
       altn: r.altn,
       // SOG-0483 : le lieu d'une hélistation (pas d'indicateur OACI) — le nom que la base donne, la position du point de la route
-      places: placesOf(r, nameKnown),
+      places: placesOf(r, nameKnown, geo),
       reg: f.aircraft?.registration || '',
       eobt,
       speedKt: planTasKt(C),

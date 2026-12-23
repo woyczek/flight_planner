@@ -19367,3 +19367,37 @@ def k2599(c):
     c.wait(300)
     c.shot(f'K2599_unite_{c.width}_{c.lang}.png')
     c.check_errors()
+
+@case('K2505', 'SOG-0483 (b): the ICAO flight plan of a flight whose alternate is a heliport (an invented list code « XH419 ») carries ZZZZ in item 16 and '
+      'ALTN/ with its POSITION and its name in item 18 — the position Fuel read to cost the alternate reaches the message; a position read for another '
+      'pair never; a code with a digit (« XC12 ») takes the same rule as a heliport, at the arrival as at the alternate', 'K', tags=('fuel',),
+      designs=('standard',), screens=False,
+      rule='The ergonomist through the relay, 23 Dec 2026 (SOG-0483 (b), after B2): « un terrain sans indicateur OACI de quatre lettres à l\'arrivée ou au '
+           'dégagement : ZZZZ et DEST/ ou ALTN/ en case 18, par la même fonction que DEP/ ; la position du dégagement doit arriver à fpl.js »; LFXC, LFXD '
+           'and the heliport invented')
+def k2505(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure module
+    got = c.js("""() => import('/modules/fuel/fpl.js').then(F => {
+      const names = { XH419: 'Hélistation Test (XH)', LFXD: 'Lfxd Test', XC12: 'Terrain Test Chiffre' },
+        C = { levelFt: 3000, q: { minutes: 90, cruise: { tas: 110 } } },
+        fl = (arr, altn) => ({ planned_at: '2026-12-31T23:55:00Z', aircraft: { type: 'C172', registration: 'F-ZZHH' },
+          route: { dep: 'LFXC', arr, altn, text: `LFXC ZZPTA ZZPTB ${arr}`, points: [{ id: 'LFXC', lat: 46.40, lon: -0.70 }, { id: arr, lat: 45.60, lon: 0.40 }] } }),
+        run = (arr, altn, geo) => {
+          const m = F.ofFlight({ flight: fl(arr, altn), C, nameKnown: k => names[k] || '', geo }).m;
+          return [m.fields.altn, m.fields.item18.filter(x => /^(DEST|ALTN)\//.test(x)), m.errors];
+        };
+      return {
+        heli: run('LFXD', 'XH419', { key: 'LFXD>XH419', state: 'ok', arr: { lat: 45.60, lon: 0.40 }, alt: { lat: 45.75, lon: 0.25 } }),
+        other: run('LFXD', 'XH419', { key: 'LFXD>XH418', state: 'ok', arr: { lat: 45.60, lon: 0.40 }, alt: { lat: 10, lon: 10 } }),
+        digit: run('XC12', 'XC12', { key: 'XC12>XC12', state: 'ok', arr: { lat: 45.60, lon: 0.40 }, alt: { lat: 45.60, lon: 0.40 } })
+      };
+    })""")
+    c.eq(got['heli'], ['ZZZZ', ['ALTN/4545N00015E HELISTATION TEST XH'], []],
+         'a heliport alternate: ZZZZ in item 16, ALTN/ with the position read for the alternate, then its name (red before: ALTN/ the name alone, no position)',
+         what='heliport alternate')
+    c.eq(got['other'], ['ZZZZ', ['ALTN/HELISTATION TEST XH'], []],
+         'a position read for another pair (LFXD>XH418) never reaches this flight: the name alone', what='other pair')
+    c.eq(got['digit'], ['ZZZZ', ['DEST/4536N00024E TERRAIN TEST CHIFFRE', 'ALTN/4536N00024E TERRAIN TEST CHIFFRE'], []],
+         'a code with a digit, at the arrival and at the alternate: ZZZZ, DEST/ and ALTN/ — one rule with the heliport (red before: refused, arr and altn)',
+         what='digit code')
+
