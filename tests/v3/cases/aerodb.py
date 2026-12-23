@@ -7530,7 +7530,8 @@ def k67(c):
     c.eq(r['src'], {'fr': 'sia', 'de': None, 'gb': 'nats', 'es': 'enaire', 'us': None}, 'fr, gb and es name their dated source; de and us (openAIP, FAA: no AIRAC) have none', what='cycleSource')
     c.eq((r['none'], r['withRoute'], r['bad']), (None, {'rad': ['2026-10-29', '2026-11-26'], 'fra': ['2026-10-29'], 'at': '2026-11-09T14:00:00Z'}, {'rad': [], 'fra': [], 'at': None}),
          'publication().route (SOG-0125): the cycles of the RAD and of the FRA points present in data/route/index.json (dates only, sorted, no duplicate), the time of the import; null without the file; a damaged file gives empty lists', what='route')
-    c.eq(r['table'], {z: s for s, z in aero_cycles.CYCLED.items()}, "the launcher's table (tools/aero_cycles.py CYCLED) and aerodb's are the same", what='mirror')
+    # the zone → its PRIMARY source is `ZONE_SOURCE` (K2407: the first source of the zone by id); inverting `CYCLED` (source → zone) kept the LAST of two sources of one zone, and fr has two since `sia_eaip_html` (a02a10298b)
+    c.eq(r['table'], dict(aero_cycles.ZONE_SOURCE), "the launcher's table (tools/aero_cycles.py ZONE_SOURCE: the primary source of each zone) and aerodb's are the same", what='mirror')
     c.eq(r['inForce']['de'], '2026-10-01', 'the folder cycle stays as written (a build date for de), the module decides what it says', what='folder')
 
 

@@ -6768,7 +6768,8 @@ def l87(c):
         return _status(zs)
     WAIT = {'gb': _ZDL(_zst('stale', {'code': 'pickup-waiting', 'source': 'nats', 'set': 'AIP', 'cycle': '2026-11-26', 'zip': 'x.zip'}, buildable=False), True),
             'us': _ZDL(_zst('stale', {'code': 'source-missing', 'source': 'faa'}, buildable=False), True)}
-    PERS = {'pt': _ZDL(_zst('stale', undeclared('navpt'), unread('navpt'), buildable=False), True), 'ie': _ZDL(_zst('stale', undeclared('airnav'), buildable=False), True),
+    # NAV Portugal is a `package` source since 435a0cb424: the launcher says `awaitsTick` for a zone that waits for nothing but the tick (SOG-0834), and the page ranks that BEFORE the package; without it the zone would be counted « paquet à prendre »
+    PERS = {'pt': {**_ZDL(_zst('stale', undeclared('navpt'), unread('navpt'), buildable=False), True), 'awaitsTick': ['navpt']}, 'ie': _ZDL(_zst('stale', undeclared('airnav'), buildable=False), True),
             'se': _ZDL(_zst('stale', undeclared('lfv'), unread('lfv'), buildable=False), True)}
     REBUILD = {**{zid: _ZDL(_zst('stale', old), True) for zid in extra[56:63]}, 'q63': _ZDL(_zst('stale', {'code': 'zz-new_code'}), True), 'q64': _ZDL(_zst('stale', {'code': HOSTILE}), True)}
     mixed = full(es=_ZDL(_zst('failed', {'code': 'failed', 'error': 'invalid-output'}), True), **WAIT, **PERS, **REBUILD)
@@ -9929,6 +9930,7 @@ def _l129_open(c, drop=()):
     zs = {zid: {**_ZDL(_zst('up-to-date'), True), 'notices': [notice] if i < 73 else [], 'publish': {'state': 'published'}} for i, zid in enumerate(rest)}
     for zid, src in (('es', 'enaire'), ('gb', 'nats'), ('ie', 'airnav'), ('pt', 'navpt'), ('se', 'lfv')):
         zs[zid] = _ZDL(_zst('stale', {'code': 'personal-undeclared', 'source': src}, buildable=False), True)
+    zs['pt'] = {**zs['pt'], 'awaitsTick': ['navpt']}      # NAV Portugal is a `package` source since 435a0cb424: the launcher says `awaitsTick` for a zone that waits for nothing but the tick (SOG-0834) and the page ranks that before the package
     for zid in ('il', 'ps', 'sy'):
         zs[zid] = {**_ZDL(_zst('stale', {'code': 'parser-old', 'built': 23, 'current': 28}), True), 'notices': [notice]}
     dropped = [rest[k] for k in drop]
@@ -20446,7 +20448,7 @@ def k1828(c):
     c.eq([c.count('[data-state-names=waiting]'), c.count('[data-update-notes]')], [1, 0], 'a zone waits for a file: named by the line of the names, no second note under the button', what='no note')
     # ---- 2. eight zones wait: the line names six, the note stays for the others
     def many(world):
-        for z in _l102_world()[2]:   # every country of the coverage but the ones the bench already tells (France, the United Kingdom, Germany, Italy): the ones the launcher reads another way (the EAD, a complete package) do not wait for a file, the others do: more than six remain
+        for z in _l102_world()[2]:   # every country of the coverage but the ones the bench already tells (France, the United Kingdom, Germany, Italy): the zones the launcher reads with the EAD do not wait for a file (a complete-package zone waits for one only when its file is SEEN in Downloads, `pickup-waiting`, which every zone of this loop says), the others do: more than six remain
             if z in ('pt', 'fr', 'gb', 'de', 'it'):
                 continue
             world['zs'][z] = {**_zst('stale', {'code': 'pickup-waiting', 'source': 'navpt', 'cycle': '2026-11-26', 'zip': 'EAIP ISO.zip'}, buildable=False), 'builtAt': '2026-10-05T10:00:00Z', 'builtCycle': '2026-10-01'}
