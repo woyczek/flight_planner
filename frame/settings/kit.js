@@ -305,6 +305,8 @@
       'en el equipo del lanzador'
     ]
   });
+  // OÙ se lit le détail : « dans la fenêtre noire du lanceur », ou « sur le poste du lanceur » pour un appareil relié — UNE fonction, pour toutes les phrases qui renvoient à cette fenêtre
+  const blackWhere = (c, t) => t(c?.launcher?.()?.lan ? T.refusedPaired : T.refusedBlack);
   const refusalLine = (c, t, r, act, cause) => {
     const f = faultLine(c, t, r, act);
 
@@ -317,7 +319,7 @@
       c: t(T.exchCause[k])
     }) : t(T.refusedDetail, {
       a,
-      w: t(c?.launcher?.()?.lan ? T.refusedPaired : T.refusedBlack)
+      w: blackWhere(c, t)
     });
   };
 
@@ -325,6 +327,7 @@
     ftReady,
     faultLine,
     refusalLine,
+    blackWhere,
     teReady,
     recordOwn,
     expiry: () => TE,

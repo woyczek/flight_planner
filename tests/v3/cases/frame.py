@@ -24120,6 +24120,7 @@ def k2878(c):
     leak = 'LANCEUR-TEXTE C:\\Users\\pilot\\secret.txt ' + 'x' * 800
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
     remote = {'repo': True, 'remote': 'origin', 'url': 'https://framagit.org/ardonia/donnees.git', 'branch': 'main', 'state': 'repo', 'default': '', 'rewritten': True}
+    rem = {'post': {'saved': {'ok': False, 'message': leak}, 'check': {'ok': False, 'message': leak}}}
 
     def launcher(route):
         u = urllib.parse.urlparse(route.request.url)
@@ -24128,7 +24129,7 @@ def k2878(c):
         if path.endswith('/__setup/status'):
             body = status
         elif path.endswith('/__setup/sync-remote'):
-            body = {'saved': {'ok': False, 'message': leak}, 'check': {'ok': False, 'message': leak}} if post else remote
+            body = rem['post'] if post else remote
         elif path.endswith('/__setup/sync-rewritten'):
             body = {'ok': False, 'message': leak}
         elif path.endswith('/__setup/update') and not post:
@@ -24154,6 +24155,24 @@ def k2878(c):
     c.tap('[data-act=remoteSave]')
     c.wait(800)
     c.eq(norm(c.text('[data-card=remote] [data-msg]')), norm(remote_say), 'saving and checking say the same sentence once, not twice', what='remote save')
+    # the repository answers: three forms by the number of branches (no plural in brackets), and another repository than the data one
+    OK = [{'fr': 'Le dépôt répond, mais il est vide.', 'en': 'The repository answers, but it is empty.', 'de': 'Das Repository antwortet, ist aber leer.', 'es': 'El repositorio responde, pero está vacío.'},
+          {'fr': 'Le dépôt répond : 1 branche.', 'en': 'The repository answers: 1 branch.', 'de': 'Das Repository antwortet: 1 Branch.', 'es': 'El repositorio responde: 1 rama.'},
+          {'fr': 'Le dépôt répond : 3 branches.', 'en': 'The repository answers: 3 branches.', 'de': 'Das Repository antwortet: 3 Branches.', 'es': 'El repositorio responde: 3 ramas.'}]
+    for n, want in zip((0, 1, 3), OK):
+        rem['post'] = {'saved': None, 'check': {'ok': True, 'branches': ['b%d' % k for k in range(n)]}}
+        c.js("() => { document.querySelector('[data-card=remote] [data-msg]').textContent = '' }")
+        c.tap('[data-act=remoteCheck]')
+        c.until("document.querySelector('[data-card=remote] [data-msg]').textContent.trim() !== ''", timeout=8000, what=f'the check answers with {n} branch(es)')
+        c.eq(norm(c.text('[data-card=remote] [data-msg]')), norm(want[c.lang]), f'{n} branch(es): its own form, no « (s) » nor « (es) »', what=f'remote ok {n}')
+    rem['post'] = {'saved': {'ok': False, 'refused': True}, 'check': {}}
+    c.js("() => { document.querySelector('[data-card=remote] [data-msg]').textContent = '' }")
+    c.tap('[data-act=remoteSave]')
+    c.until("document.querySelector('[data-card=remote] [data-msg]').textContent.trim() !== ''", timeout=8000, what='another repository')
+    other = {'fr': 'Autre dépôt que celui des données : le changement se confirme dans la fenêtre noire du lanceur.', 'en': 'Another repository than the data one: the change is confirmed in the launcher’s black window.',
+             'de': 'Anderes Repository als das der Daten: Die Änderung wird im schwarzen Fenster des Starters bestätigt.', 'es': 'Otro repositorio que el de los datos: el cambio se confirma en la ventana negra del lanzador.'}
+    c.eq(norm(c.text('[data-card=remote] [data-msg]')), norm(other[c.lang]), 'another repository: the window has ONE name on the screen, « la fenêtre noire du lanceur »', what='remote other')
+    rem['post'] = {'saved': {'ok': False, 'message': leak}, 'check': {'ok': False, 'message': leak}}
     c.tap('[data-act=histResume]')
     c.until("document.querySelector('[data-card=hist] [data-msg]').textContent.trim() !== '' && !/Lecture|Reading|Lesen|Leyendo|…/.test(document.querySelector('[data-card=hist] [data-msg]').textContent)", timeout=8000, what='the plan is refused')
     c.eq(norm(c.text('[data-card=hist] [data-msg]')), norm(hist_say), 'the take-up of the history: the constant sentence', what='hist')
@@ -24176,6 +24195,12 @@ def k2878(c):
       return { cause: K.refusalLine({}, t, { ok: false }, 'sync', 'lfs-hook'), other: K.refusalLine({}, t, { ok: false }, 'sync', 'other'), unknown: K.refusalLine({}, t, { ok: false }, 'sync', 'zz-new') } }""", c.lang)
     c.ok(norm(got['cause']).startswith(norm(['La synchronisation n’a pas abouti' + NB + ': Git LFS', 'Synchronisation did not complete: Git LFS', 'Die Synchronisierung ist nicht gelungen: Git LFS', 'La sincronización no se completó: Git LFS'][i])), got['cause'], 'a known cause is said after the sentence')
     c.eq([got['other'], got['unknown']], [norm(f"{['La synchronisation', 'Synchronisation', 'Die Synchronisierung', 'La sincronización'][i]} {ok_[i]}. {detail}")] * 2, 'the cause « other » and an unknown one say the sentence with the detail in the black window', what='no cause')
+    # a paired device (the launcher is on another computer): the same function says « sur le poste du lanceur » in the refusals and in the confirmation of another repository
+    pair = c.js("""lang => { const K = window.SogSettingsKit, L = ['fr','en','de','es'], t = (v, k) => { let s = Array.isArray(v) ? v[L.indexOf(lang)] : String(v); for (const x in (k || {})) s = s.split('{' + x + '}').join(k[x]); return s }, c = { launcher: () => ({ lan: true }) }
+      return { where: K.blackWhere(c, t), alone: K.blackWhere({ launcher: () => ({ lan: false }) }, t), line: K.refusalLine(c, t, { ok: false }, 'sync', 'other') } }""", c.lang)
+    c.eq([norm(pair['where']), norm(pair['alone'])], [['sur le poste du lanceur', 'on the launcher’s workstation', 'auf dem Rechner des Starters', 'en el equipo del lanzador'][i], ['dans la fenêtre noire du lanceur', 'in the launcher’s black window', 'im schwarzen Fenster des Starters', 'en la ventana negra del lanzador'][i]],
+         'one function says where the detail is: the black window, or the launcher’s workstation for a paired device', what='blackWhere')
+    c.ok(norm(pair['where']) in norm(pair['line']), pair['line'], 'and the refusal line uses it')
     src = (ROOT / 'frame' / 'settings' / 'launcher.js').read_text(encoding='utf-8')
     gone = [x for x in ('plan?.message', 'r?.saved?.message', 'ck.message', 'r.sync.message', "(r?.message || '')") if x in src]
     c.eq(gone, [], 'the five sites no longer read the text of the launcher', what='sources')

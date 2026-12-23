@@ -19,7 +19,8 @@
     howtoHtml,
     link,
     faultLine,
-    refusalLine
+    refusalLine,
+    blackWhere
   } = window.SogSettingsKit;
   // textes de ce fichier, ajoutés aux textes communs des Réglages (window.SogSettingsT)
   Object.assign(T, {
@@ -120,13 +121,23 @@
       'Nichts zu übernehmen: Der Verlauf des Repositorys wurde nicht neu geschrieben.',
       'Nada que retomar: el historial del repositorio no se ha reescrito.'
     ],
-    remoteOk: ['Le dépôt répond : {n} branche(s).', 'The repository answers: {n} branch(es).',
-      'Das Repository antwortet: {n} Branch(es).', 'El repositorio responde: {n} rama(s).'
+    // la réponse du dépôt distant : trois formes (aucune, une, plusieurs branches), jamais de pluriel entre parenthèses
+    remoteEmpty: ['Le dépôt répond, mais il est vide.', 'The repository answers, but it is empty.',
+      'Das Repository antwortet, ist aber leer.',
+      'El repositorio responde, pero está vacío.'
     ],
-    remoteOther: ['Autre dépôt que celui des données : le changement se confirme dans la fenêtre du lanceur.',
-      'Another repository than the data one: the change is confirmed in the launcher’s window.',
-      'Anderes Repository als das der Daten: Die Änderung wird im Fenster des Starters bestätigt.',
-      'Otro repositorio que el de los datos: el cambio se confirma en la ventana del lanzador.'
+    remoteOne: ['Le dépôt répond : 1 branche.', 'The repository answers: 1 branch.', 'Das Repository antwortet: 1 Branch.',
+      'El repositorio responde: 1 rama.'
+    ],
+    remoteMany: ['Le dépôt répond : {n} branches.', 'The repository answers: {n} branches.',
+      'Das Repository antwortet: {n} Branches.',
+      'El repositorio responde: {n} ramas.'
+    ],
+    // un autre dépôt que celui des données : la confirmation se fait là où le lanceur la pose (blackWhere : la fenêtre noire du lanceur, ou le poste du lanceur pour un appareil relié)
+    remoteOther: ['Autre dépôt que celui des données : le changement se confirme {w}.',
+      'Another repository than the data one: the change is confirmed {w}.',
+      'Anderes Repository als das der Daten: Die Änderung wird {w} bestätigt.',
+      'Otro repositorio que el de los datos: el cambio se confirma {w}.'
     ],
     confirmHint: ['Une fenêtre Oui / Non s’ouvrira sur ce poste (pas dans cette page) : répondez-lui avant de revenir ici.',
       'A Yes / No window will open on this workstation (not in this page): answer it before coming back here.',
@@ -1087,6 +1098,10 @@
     return false;
   }
   /** Un refus du lanceur dit par l'écran : sans réponse ou route inconnue (un lanceur plus ancien) « relancez-le à jour », sinon la phrase constante de kit.js refusalLine (jamais le texte reçu). */
+  /** La réponse d'un dépôt distant qui répond : aucune branche (« il est vide »), une, ou {n}. */
+  const remoteSay = (t, n) => n === 0 ? t(T.remoteEmpty) : n === 1 ? t(T.remoteOne) : t(T.remoteMany, {
+    n
+  });
   const refused = (c, t, r, act, cause) => !r || r.status === 404 ? t(T.launcherOld) : refusalLine(c, t, r, act, cause);
   /** Actions des cartes du lanceur. */
   async function run(env, act, b, e) {
@@ -1270,11 +1285,12 @@
       });
       const sv = r?.saved,
         ck = r?.check || {},
-        text = !r || r.status === 404 ? t(T.launcherOld) : [sv ? sv.ok ? t(T.saved) : sv.refused ? t(T.remoteOther) : refusalLine(c, t,
+        text = !r || r.status === 404 ? t(T.launcherOld) : [sv ? sv.ok ? t(T.saved) : sv.refused ? t(T.remoteOther, {
+            w: blackWhere(c, t)
+          }) : refusalLine(c, t,
             sv, 'remote', sv.cause) : '', confirmOpen(sv) ? t(T.confirmOpen) : '',
-          ck.ok ? t(T.remoteOk, {
-            n: Array.isArray(ck.branches) ? ck.branches.length : 0
-          }) : 'ok' in ck ? refusalLine(c, t, ck, 'remote', ck.cause) : ''
+          ck.ok ? remoteSay(t, Array.isArray(ck.branches) ? ck.branches.length : 0) : 'ok' in ck ? refusalLine(c, t, ck, 'remote', ck
+            .cause) : ''
         ].filter((x, i, all) => x && all.indexOf(x) === i).join(' — ') || refusalLine(c, t, r, 'remote', r
           .cause); // une phrase une seule fois (l'enregistrement et la vérification disent la même)
       say('remote', text, r?.saved && !r.saved.ok ? 'err' : ck.ok ? 'ok' : 'warn');
