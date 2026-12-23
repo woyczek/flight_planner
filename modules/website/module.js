@@ -229,6 +229,10 @@ const TX = {
     ]
   },
   saveAirline: ['Enregistrer la compagnie', 'Save the airline', 'Fluggesellschaft speichern', 'Guardar la aerolínea'],
+  // BUGS n° 8 : le champ du site vidé par le pilote, le verbe l'a retiré (`site: ''` → host '')
+  siteRemoved: ['Site de la compagnie retiré.', 'Airline website removed.', 'Website der Fluggesellschaft entfernt.',
+    'Sitio de la aerolínea retirado.'
+  ],
   savedAirline: ['Compagnie enregistrée : elle partira à la prochaine synchronisation.',
     'Airline saved: it will leave at the next synchronisation.',
     'Fluggesellschaft gespeichert: sie geht bei der nächsten Synchronisation hinaus.',
@@ -675,7 +679,8 @@ async function saveAirline(s) {
   s.airline = waits ? airline : saved;
   s.base = JSON.stringify(saved);
   s.shownSite = saved.site;
-  s.ctx.notify(s.ctx.t(TX.savedAirline), 'ok');
+  // un champ vidé (un site était montré : `touched`) est le RETRAIT, `site: ''` — host '' : aucun site ; sa phrase, une fois, à la place de « Compagnie enregistrée »
+  s.ctx.notify(s.ctx.t(r !== true && !airline.site && r.host === '' ? TX.siteRemoved : TX.savedAirline), 'ok');
   // un avertissement d'une réponse réussie (`warning: 'merge-pending'`) : les mots du cadre (warningWords), une note d'information, une fois ; aucun code inconnu n'est dit
   const warn = r !== true && warningWords(r);
   if (warn) s.ctx.notify(s.ctx.t(warn), 'info');

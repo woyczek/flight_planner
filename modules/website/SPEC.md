@@ -58,6 +58,10 @@ from the stored site AND from the one the card showed (both normalised): a site 
 is not a typed one, it stays as stored and the card shows it —, it calls `POST /__setup/company-site` through `ctx.launcher` (`meta.launcher.routes: ['company-site']`) with the closed
 body `{ site, author, code }` — `author` the pilot's trigram, `code` `default` (the company of `airline/settings.json`) — and the
 launcher writes the site where it reads it and confirms its host; answer `{ ok, host, head, warning? }`. Site unchanged: no call.
+**Removing the site** (BUGS 9f018ece37; K2881): the pilot empties the field of a site shown → `site: ''` (the empty string, never null nor
+left out); the launcher takes the field out of the setting and forgets the confirmed host; `host: ''` → the field stays empty, the pages
+of the site are no longer read or linked, and « Site de la compagnie retiré. » is said once instead of the save. An empty field with no
+site shown sends nothing. Same conditions as a new site (a launcher, a trigram).
 **Why the site cannot be saved here is said BEFORE any gesture** (the ergonomist, 24 Dec 2026; K2880): one function, two causes, the
 launcher first — no launcher serving the page (`ctx.launcherState()` `none`, `lan` or `down`: the words of `ctx.needLauncher`), then no
 trigram (empty or ANON: the words of the Synchronisation card, « Indiquez votre trigramme : Réglages › Identité », a link to

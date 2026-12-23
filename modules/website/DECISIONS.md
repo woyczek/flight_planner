@@ -93,6 +93,10 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
+- **24 Dec 2026 — removing the site** (BUGS 9f018ece37, the coordinator, Sécurisation; case K2881): the field emptied (blanks only count as
+  empty) where a site was shown sends `site: ''`; the answer `host: ''` says « Site de la compagnie retiré. » (the module's words, four
+  languages) once, without « Compagnie enregistrée »; the card then has no reading through the launcher nor a link to the old site. An empty
+  field with no site shown is not a removal. Until the head is adopted (Frame, next commit), the copy of the store keeps the old `site`.
 - **24 Dec 2026 — the cause is said before the gesture** (the ergonomist on BUGS n° 8; case K2880, K2813 changed on purpose): the missing
   trigram is not a refusal of the launcher (no more faultWords for it), and the missing launcher was found only at the click
   (`ctx.needLauncher`'s note after typing an address). Now `siteCause` gives the reason, the launcher first: the site field is off and the

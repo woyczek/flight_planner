@@ -1727,9 +1727,9 @@ _K281_FAILED = 'L’enregistrement du site de la compagnie n’a pas abouti : er
 _K281_GONE = 'Le lanceur du poste ne répond pas : relancez-le, puis réessayez.Réessayer'
 
 
-def _k281_open(c, answers, trigram='XXX'):
+def _k281_open(c, answers, trigram='XXX', settings=_K281_SETTINGS, shown='https://ancien.example.test'):
     """Opens the Site at 1280 (the Airline card is a form there) behind the fake launcher; `answers`: the fixtures of the verb, one per call, in order
-    ((status, body) or 'abort': no answer). Returns the list of the calls of the verb (method, body)."""
+    ((status, body) or 'abort': no answer); `settings`: the stored airline, `shown`: its site as the card shows it. Returns the list of the calls of the verb (method, body)."""
     from urllib.parse import urlparse
     calls, queue = [], list(answers)
 
@@ -1747,8 +1747,8 @@ def _k281_open(c, answers, trigram='XXX'):
         return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
     c.context.route(re.compile(r'/__setup/'), launcher)
     c.page.set_viewport_size({'width': 1280, 'height': 900})
-    c.open('website', trigram=trigram, docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', _K281_SETTINGS, 'document']])
-    c.until("document.querySelector('[data-a=\"site\"]')?.value === 'https://ancien.example.test'", timeout=20000, what='the Airline card, its site shown')
+    c.open('website', trigram=trigram, docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', settings, 'document']])
+    c.until("s => document.querySelector('[data-a=\"site\"]')?.value === s", shown, timeout=20000, what='the Airline card, its site shown')
     return calls
 
 
@@ -1931,4 +1931,55 @@ def k2880(c):
     c.until("document.querySelector('[data-a=\"site\"]')?.disabled === false", timeout=10000, what='the field comes back with the trigram')
     c.eq(form()['why'], '', 'nothing under the field', what='trigram set')
     c.eq(calls, [], 'no call of the verb at any moment', what='calls')
+    c.check_errors()
+
+
+_K2881_REMOVED = 'Site de la compagnie retiré.'
+
+
+@case('K2881', 'Site, the pilot EMPTIES the field of a site shown: « Enregistrer la compagnie » sends `site: \'\'` (never null, never left out) to POST /__setup/company-site, '
+      'says « Site de la compagnie retiré. » once (no « Compagnie enregistrée »), the field stays empty, and no request goes to the old host any more; an empty field '
+      'with no site stored sends nothing', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='BUGS n° 8, the removal (BUGS 9f018ece37, the coordinator and Sécurisation, 24 Dec 2026): `{ site: \'\', author, code }` → 200 { ok: true, host: \'\', head }; '
+      'offered only when a site is shown; the same conditions as a new site (a launcher, a trigram); a fake launcher (after the removal its list of sites has no '
+      'company any more), invented company; French only; the capture of the card at 1280, taken in the 390 run')
+def k2881(c):
+    old = []                                                     # every request that names the old host (its address or its body), from the removal on
+    watch = {'on': False}
+
+    def seen(req):
+        if watch['on'] and ('ancien.example.test' in req.url or 'ancien.example.test' in (req.post_data or '')):
+            old.append(req.url)
+    c.context.on('request', seen)
+    calls = _k281_open(c, [(200, {'ok': True, 'host': '', 'head': 'abcdef0123456789'})])
+    removed = {'done': False}
+    c.context.route(re.compile(r'/__setup/sites'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(
+        {} if removed['done'] else {'company': {'host': 'ancien.example.test', 'name': ['Le site de votre compagnie'] * 4, 'confirmed': True}})))
+    c.ok(c.count('[data-kind="log"] [data-do="fetch"]') == 1, c.count('[data-kind="log"] [data-do="fetch"]'), 'before: « Lire depuis le lanceur » reads the old site')
+    # scene 1: the field of the site shown is emptied
+    c.page.fill('[data-a="site"]', '   ')                       # blanks only: empty once trimmed
+    watch['on'] = True
+    c.js("() => { window.__notes.length = 0 }")
+    c.js("() => document.querySelector('[data-do=\"airline\"]').click()")
+    c.until("window.__notes.length > 0", timeout=10000, what='the save says something')
+    removed['done'] = True
+    if c.width == 390:
+        c.wait(500)
+        c.shot('K2881_retire_fr.png')                          # the page with its note (the form of the card exists from 980 px: the window is 1280 here)
+    c.wait(2500)
+    said = [norm(x) for x in c.js('window.__notes')]
+    c.eq(calls, [{'method': 'POST', 'body': {'site': '', 'author': 'XXX', 'code': 'default'}}], 'one call, `site: \'\'` (red before: …)', what='calls')
+    c.eq(said, [norm(_K2881_REMOVED)], '« Site de la compagnie retiré. » once, nothing else (red before: « Compagnie enregistrée »)', what='notes')
+    c.eq(c.js("document.querySelector('[data-a=\"site\"]').value"), '', 'the field stays empty', what='field')
+    c.eq([c.count('[data-kind="log"] [data-do="fetch"]'), c.count('[data-kind="fleet"] [data-do="fetch"]'),
+          c.js("[...document.querySelectorAll('[data-module=website] a[href]')].filter(a => a.href.includes('ancien.example.test')).length")], [0, 0, 0],
+         'no « Lire depuis le lanceur » and no link to the old site any more', what='the page')
+    c.wait(3000)
+    c.eq(old, [], 'no request to the old host from the removal on', what='requests to the old host')
+    # scene 2: an empty field with no site stored sends nothing
+    calls2 = _k281_open(c, [], settings={k: v for k, v in _K281_SETTINGS.items() if k != 'site'}, shown='')
+    said = _k281_save(c, name='Compagnie renommée')
+    c.eq(calls2, [], 'an empty field with no site stored: no call', what='empty, nothing stored')
+    c.eq(said, [norm(_K281_SAVED)], 'the save of the other fields, once', what='notes 2')
     c.check_errors()
