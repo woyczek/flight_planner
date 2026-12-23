@@ -10388,3 +10388,154 @@ def k3112(c):
             c.eq((r['ok'], r['file']['name'], r.get('counted')), (False, 'ONO_FDF_2026.pdf', None), 'the more recent of the two folders is read (here the copy in the folder of the files chosen): the reader is asked, not a plan of Downloads', what='newest of two')
         finally:
             SC.read_pdf = real_read
+
+
+# SOG-0935 follow-up (23 Dec 2026): the field `site` of the company is written by ONE verb of the launcher (POST /__setup/company-site) and by no generic batch. The writers of
+# airline[/<code>]/settings.json that still put `site` through the generic path, as « file:function »: the list only shrinks. The three sessions that own them (Features: the website
+# module; Settings: the airline wizard; Frame: the import of a configuration) empty it as each one migrates; the case is red for a NEW writer outside the list and for an entry that has migrated (stale)
+COMPANY_SITE_MIGRATION = ['frame/settings/access.js:joinGo', 'frame/settings/join.js:render', 'modules/website/module.js:saveAirline']
+COMPANY_SITE_PATH = re.compile(r"airline/(?:\$\{[^}]+\}/)?settings\.json|\$\{airlineBase\([^)]*\)\}settings\.json|\b(?:SETTINGS|AIRLINE)\b")
+COMPANY_SITE_FN = re.compile(r'(?:\basync\s+)?\bfunction\s*\*?\s*(\w+)\s*\(|\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:\([^()]*\)|\w+)\s*=>')
+
+
+def _site_scrub(src):
+    """(the text without its comments, the text without its comments, strings, templates and regular expressions): same length, newlines kept (a reading by shape, not a parser)."""
+    plain, code, n, i, prev = list(src), list(src), len(src), 0, ''
+
+    def blank(a, b, both):
+        for k in range(a, min(b, n)):
+            if src[k] not in '\r\n':
+                code[k] = ' '
+                if both:
+                    plain[k] = ' '
+    while i < n:
+        ch = src[i]
+        if src.startswith('//', i):
+            j = src.find('\n', i)
+            j = n if j < 0 else j
+            blank(i, j, True)
+            i = j
+            continue
+        if src.startswith('/*', i):
+            j = src.find('*/', i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j, True)
+            i = j
+            continue
+        if ch in '\'"':
+            j = i + 1
+            while j < n and src[j] != ch and src[j] != '\n':
+                j += 2 if src[j] == '\\' else 1
+            blank(i, j + 1, False)
+            i, prev = j + 1, ')'
+            continue
+        if ch == '`':
+            j = i + 1
+            while j < n and src[j] != '`':
+                if src[j] == '\\':
+                    j += 2
+                elif src.startswith('${', j):
+                    d, j = 1, j + 2
+                    while j < n and d:
+                        d += (src[j] == '{') - (src[j] == '}')
+                        j += 1
+                else:
+                    j += 1
+            blank(i, j + 1, False)
+            i, prev = j + 1, ')'
+            continue
+        if ch == '/' and (prev == '' or prev in '(,=:[!&|?{};'):
+            j, cls = i + 1, False
+            while j < n and src[j] != '\n':
+                if src[j] == '\\':
+                    j += 2
+                    continue
+                cls = True if src[j] == '[' else False if src[j] == ']' else cls
+                if src[j] == '/' and not cls:
+                    break
+                j += 1
+            blank(i, j + 1, False)
+            i, prev = j + 1, ')'
+            continue
+        prev = ch if not ch.isspace() else prev
+        i += 1
+    return ''.join(plain), ''.join(code)
+
+
+def _site_close(code, i, o='{', c='}'):
+    d = 0
+    for k in range(i, len(code)):
+        d += (code[k] == o) - (code[k] == c)
+        if d == 0 and code[k] == c:
+            return k
+    return -1
+
+
+def _site_writers(src):
+    """The names of the functions of a script that WRITE `site` into the file of a company through the generic path: they name that file (a path, or the constants SETTINGS and AIRLINE), they write
+    (put, batch, writes), they carry `site` (the word, or a spread of an `airline` object), and they do NOT call the verb (the word company-site or companySite). A function is read WITHOUT the
+    named functions nested in it (the nested one is judged on its own)."""
+    plain, code = _site_scrub(src)
+    spans = []
+    for m in COMPANY_SITE_FN.finditer(code):
+        if m.group(1):
+            p = code.find('(', m.end() - 1)
+            q = _site_close(code, p, '(', ')')
+            b = code.find('{', q)
+            e = _site_close(code, b) if q > 0 and b > 0 else -1
+        else:
+            k = m.end()
+            while k < len(code) and code[k].isspace():
+                k += 1
+            if code.startswith('{', k):
+                e = _site_close(code, k)
+            else:
+                d, e = 0, k
+                while e < len(code):
+                    d += (code[e] in '([{') - (code[e] in ')]}')
+                    if d < 0 or (code[e] == ';' and d == 0):
+                        break
+                    e += 1
+        if e > 0:
+            spans.append((m.group(1) or m.group(2), m.start(), e + 1))
+    found = []
+    for name, a, b in spans:
+        own, own_code = list(plain[a:b]), list(code[a:b])
+        for _, a2, b2 in spans:
+            if (a2, b2) != (a, b) and a <= a2 and b2 <= b:
+                for k in range(a2 - a, b2 - a):
+                    own[k] = own_code[k] = ' ' if own[k] not in '\r\n' else own[k]
+        own, own_code = ''.join(own), ''.join(own_code)
+        if COMPANY_SITE_PATH.search(own) and re.search(r'\.put\s*\(|\.batch\s*\(|\bwrites\s*:', own_code) and re.search(r'\bsite\b|\.\.\.\s*[\w.]*airline\b', own_code) and not re.search(r'company-site|companySite', own):
+            found.append(name)
+    return found
+
+
+@case('K2804', 'The field `site` of a company is written by NO generic batch: every function of the screens that puts `site` into airline[/<code>]/settings.json goes through the verb of the launcher (POST /__setup/company-site), but those of the MIGRATION LIST (the website module, the airline wizard, the import of a configuration), which the launcher refuses until they migrate; a new writer outside the list, and an entry that has migrated, both turn the case red',
+      'K', static=True, tags=('launcher',),
+      rule='decision J of 23 Dec 2026 and the guard of the launcher (company_site.site_moved: the generic batch refuses, whole, a change of `site`, 400 `invalid` + `path`): « confirmé = écrit » holds only if no screen can produce such a batch. The case reads the SOURCES of every writer of the company file; red first with the three writers that have not migrated, green once the list is empty')
+def k2804(c):
+    fx = {
+        'writer': "async function save(s) { const f = await s.ctx.data.get(SETTINGS); await s.ctx.data.put(SETTINGS, { ...f, site: s.site }); }",
+        'spread': "async function save2(s) { await d.put('airline/settings.json', { ...f, ...airline, by }); }",
+        'template': "async function go(v, site) { const todo = [['settings', `airline/${v.code}/settings.json`, { name: v.name, site }]]; for (const [p, path, body] of todo) await ad.put(path, body); }",
+        'migrated': "async function save(s) { await fetch('/__setup/company-site', { method: 'POST', body: JSON.stringify({ site: s.site, author }) }); await s.ctx.data.put(SETTINGS, { ...f, name }); }",
+        'migrated by name': "async function save(s) { await companySite(s.site); await s.ctx.data.put(SETTINGS, { ...f, site: s.site }); }",
+        'no site': "async function kind(s) { await ad.put(SETTINGS, { ...f, kind: 'x' }); }",
+        'other file': "async function dev(s) { await own.put('device/settings.json', { site: 1 }); }",
+        'comment only': "// airline/settings.json put( site )\nasync function read(s) { return s.ctx.data.get(SETTINGS); }",
+        'string only': "async function say(s) { const t = 'put( site ) airline/settings.json'; return t; }",
+        'nested': "async function outer(s) { const inner = async () => { await ad.put(SETTINGS, { site }); }; return inner; }",
+    }
+    seen = {k: _site_writers(v) for k, v in fx.items()}
+    c.eq(seen, {'writer': ['save'], 'spread': ['save2'], 'template': ['go'], 'migrated': [], 'migrated by name': [], 'no site': [], 'other file': [], 'comment only': [], 'string only': [], 'nested': ['inner']},
+         'the reading finds a put of `site` into the file of a company (by a constant, a path, a template, a spread of the airline object), and passes the function that calls the verb, a write with no `site`, another file, a comment, a string; a nested function is judged on its own', what='fixtures')
+    names = ['frame/settings/*.js', 'modules/website/*.js', 'frame/lib/*.js', 'frame/store/*.js']
+    files = sorted({p for g in names for p in ROOT.glob(g)})
+    c.ok(len(files) > 20 and ROOT / 'frame' / 'settings' / 'access.js' in files and ROOT / 'modules' / 'website' / 'module.js' in files, [p.name for p in files][:6], 'the writers are read where they are: the screens of the settings, the website module, the library and the store of the frame')
+    found = {f'{p.relative_to(ROOT).as_posix()}:{n}' for p in files for n in _site_writers(p.read_text(encoding='utf-8', errors='replace'))}
+    page = ROOT / 'apps' / 'settings' / 'premier_lancement.html'
+    for block in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page.read_text(encoding='utf-8'), re.S):
+        found |= {f'apps/settings/premier_lancement.html:{n}' for n in _site_writers(block)}
+    c.eq(sorted(found - set(COMPANY_SITE_MIGRATION)), [], 'no NEW writer of `site` through the generic path: a screen writes the field by POST /__setup/company-site (author = the trigram) and by nothing else', what='new writers')
+    c.eq(sorted(set(COMPANY_SITE_MIGRATION) - found), [], 'every entry of the migration list is still a writer (one that has migrated leaves the list: the list only shrinks)', what='stale entries')
