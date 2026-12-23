@@ -5,5 +5,9 @@
   "langs": ["fr", "en", "de", "es"],
   "shots": [
     {"id": "fuel-quote", "manual": "pilot", "chapter": "fuel", "screen": "#fuel", "state": "quote", "crop": {"from": ".fu-steps"}}
+  ],
+  "plain_doc": "Images SANS TEXTE (aucun mot dessiné) : UN seul fichier img/<id>.png pour les quatre langues, posé tel quel par son lot (pas pris par capture.py). Chaque chapitre le cite dans chaque langue, avec un texte de remplacement de sa langue (cas K2073).",
+  "plain": [
+    {"id": "atc-pastilles", "manual": "pilot", "chapter": "maps", "why": "les pastilles des contrôleurs en ligne, de nuit puis de jour : des couleurs et une lettre, aucun mot (P3, cas K2425)"}
   ]
 }

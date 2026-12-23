@@ -3523,6 +3523,30 @@ def k2073(c):
     c.ok(not tall, str(tall), 'an image of zone « body » is no taller than the body of the screen (head and tab bar not in it)')
     c.ok(not uncited, str(uncited), 'every image of the manifest is cited by its own chapter, in each language')
     c.ok(not empty and not same, str((empty, same)), 'each citation has an alternative text of its own language (not empty, not the same in two languages)')
+    # les images SANS TEXTE (« plain » du manifeste, 23/12 : atc-pastilles de P3) : un seul fichier img/<id>.png pour les quatre langues, cité par son
+    # chapitre dans chaque langue avec un texte de remplacement de cette langue ; jamais une image qui porte des mots (celles-là sont une par langue)
+    plain = man.get('plain', [])
+    c.ok(isinstance(plain, list) and all(isinstance(s, dict) and set(s) == {'id', 'manual', 'chapter', 'why'} and re.fullmatch(r'[a-z0-9-]+', str(s.get('id', ''))) and isinstance(s.get('why'), str) and len(s['why']) >= 15 for s in plain)
+         and not ({s['id'] for s in plain} & {s['id'] for s in shots}), str(plain[:2]), 'a « plain » image has id, manual, chapter and the reason it carries no text, and is not also a per-language image')
+    cite_plain = re.compile(r'!\[([^\]]*)\]\(manual/img/([a-z0-9-]+)\.png\)')
+    p_missing, p_uncited, p_alts = [], [], []
+    for s in plain:
+        f = f"{s['id']}.png"
+        expected.add(f)
+        png = help_dir / 'manual' / 'img' / f
+        if not (png.is_file() and png.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'):
+            p_missing.append(f)
+        alts = {}
+        for lang in langs:
+            src = source(s['chapter'], lang)
+            mine = [m for m in cite_plain.finditer(src.read_text(encoding='utf-8')) if m.group(2) == s['id']] if src else []
+            if not mine:
+                p_uncited.append(f'{f} in {s["chapter"]}/{lang}')
+                continue
+            alts[lang] = mine[0].group(1).strip()
+        if any(len(v) < 15 for v in alts.values()) or len(set(alts.values())) != len(alts):
+            p_alts.append(s['id'])
+    c.ok(not p_missing and not p_uncited and not p_alts, str((p_missing, p_uncited, p_alts)), 'every « plain » image exists, is cited by its chapter in each language, with an alternative text of that language')
     on_disk = {p.name for p in (help_dir / 'manual' / 'img').glob('*.png')}
     c.ok(on_disk == expected, str(sorted(on_disk ^ expected)), 'no orphan image: the folder holds exactly the images of the manifest')
     foreign = []
@@ -3530,6 +3554,9 @@ def k2073(c):
         for m in cite.finditer(p.read_text(encoding='utf-8')):
             if f'{m.group(2)}.{m.group(3)}.png' not in expected:
                 foreign.append(f'{p.relative_to(c.root)}: {m.group(2)}.{m.group(3)}')
+        for m in cite_plain.finditer(p.read_text(encoding='utf-8')):
+            if f'{m.group(2)}.png' not in expected:
+                foreign.append(f'{p.relative_to(c.root)}: {m.group(2)}')
     c.ok(not foreign, str(foreign[:3]), 'every image a manual cites is in the manifest')
 
 
