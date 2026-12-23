@@ -23249,3 +23249,82 @@ def k2379(c):
          'LFXA is a heliport on this bench', what='heliport')
     c.eq(kinds, ['found', 'alt'], 'a circuit read on its VAC keeps its lines (never a read track hidden)', what='read kept')
     c.check_errors()
+
+
+# K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
+# (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
+_K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}
+_K2475_URLS = {'LFXC|SID': 'https://charts.example.test/eAIP/Cartes/LFXC/AD_2_LFXC_SID_RWY27_XRAY.pdf',
+               'LFXD|STAR': 'https://charts.example.test/eAIP/Cartes/LFXD/AD_2_LFXD_STAR_RWY09_YANKI.pdf'}
+_K2475_RECS = {'sid': {'id': 'LFXC.SID.XRAY1A.27', 'icao': 'LFXC', 'kind': 'SID', 'name': 'XRAY 1A', 'runways': ['27']},
+               'star': {'id': 'LFXD.STAR.YANKI1B.09', 'icao': 'LFXD', 'kind': 'STAR', 'name': 'YANKI 1B', 'runways': ['09']}}
+
+
+def _k2475_pages(icao, sha, genre, title, rid, size):
+    geo = {'origin': 'automatic', 'method': 'graticule', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300], 'corners': _K2475_CORNERS[icao]}
+    return {'state': 'ok', 'built': '2026-12-23T08:00:00Z',
+            'pages': [{'sha256': sha, 'page': 1, 'aerodrome': icao, 'genres': [genre], 'title': title, 'titleFrom': 'page', 'state': 'current', 'georef': geo,
+                       'bytes': size, 'cycle': '2026-11-26', 'outdated': False}],
+            'procedures': {rid: {'pages': [{'sha256': sha, 'page': 1, 'by': ['name']}],
+                                 'overlay': {'sha256': sha, 'page': 1, 'origin': 'automatic', 'cycle': '2026-11-26', 'outdated': False}}}}
+
+
+_K2475_SET = """([urls, recs, pages, b64]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => pages[icao] || { state: 'paired' };
+  A.chartOnly = async () => [];
+  A.chartOriginal = async () => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return { ok: true, bytes: u.buffer } };
+  S.procs = recs; S.flCharts = null; S.flChartsOpen = null; S.laid = null;
+  return true }"""
+_K2475_ROW = r"""(fold) => { const d = document.querySelector(`.mp-follow details[data-fold=${fold}]`); if (!d) return null; d.open = true;
+  const li = [...d.querySelectorAll('li')].find(l => l.dataset.chartKind === (fold === 'dep' ? 'SID' : 'STAR')), b = li?.querySelector('[data-lay]');
+  return li ? [li.dataset.chartKind, b?.getAttribute('aria-label') || null, b?.getAttribute('aria-pressed') || null] : null }"""
+
+
+@case('K2475', 'A SID and a STAR calibrated by themselves (origin automatic) lay over the Map by « Superposer », as a VAC does: the chip says the chart and « calage '
+      'automatique, à vérifier », « × » takes it away', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026, relayed: « si calage auto dispo, on inclus » — SID, STAR, IAC, VAC and VACH calibrate themselves since 16 Dec 2026 (AeroDB); the "
+           "pilot's side (modules/maps) lays a SID or a STAR by the path of the VAC (overlaysOf, lay, reserveOf on AeroDB's calageState), with the reserve of an automatic "
+           "calage. Invented LFXC and LFXD, invented charts, an invented PDF")
+def k2475(c):
+    import base64
+    pdf = _d384_pdf()
+    f = flight()
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132,
+                  'procedures': {'dep': {'rwy': '27', 'sid': 'LFXC.SID.XRAY1A.27'}, 'arr': {'rwy': '09', 'star': 'LFXD.STAR.YANKI1B.09'}}}
+    f['started'] = {'at': iso(now() - datetime.timedelta(minutes=6))}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 46.10, 'lon': -0.20, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    ads = [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True},
+           {'icao': 'LFXD', 'name': 'TERRAIN INVENTÉ D', 'lat': 45.60, 'lon': 0.60, 'elev': 150, 'hardLen': 1600, 'public': True}]
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, aero_extra={'aerodromes': ads}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    pages = {'LFXC': _k2475_pages('LFXC', 'e' * 64, 'SID', 'SID RWY 27 — XRAY 1A, carte inventée', 'LFXC.SID.XRAY1A.27', len(pdf)),
+             'LFXD': _k2475_pages('LFXD', 'f' * 64, 'STAR', 'STAR RWY 09 — YANKI 1B, carte inventée', 'LFXD.STAR.YANKI1B.09', len(pdf))}
+    c.js(_K2475_SET, [_K2475_URLS, _K2475_RECS, pages, base64.b64encode(pdf).decode()])
+    if c.width >= 1000:   # the column is open: folded and opened again, it is drawn again with the charts of the case
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until(f"() => !!({_K2475_ROW})('dep') && !!({_K2475_ROW})('arr')", timeout=8000, what='the rows of the SID and of the STAR')
+    c.eq([c.js(_K2475_ROW, 'dep'), c.js(_K2475_ROW, 'arr')], [['SID', 'Superposer', 'false'], ['STAR', 'Superposer', 'false']],
+         '« Superposer » on the SID and on the STAR calibrated by themselves (red with the mutant: no button)', what='offered')
+    for fold, kind, icao, title in (('dep', 'SID', 'LFXC', 'SID RWY 27 — XRAY 1A, carte inventée'), ('arr', 'STAR', 'LFXD', 'STAR RWY 09 — YANKI 1B, carte inventée')):
+        c.js(_K2475_ROW, fold)
+        c.tap(f'.mp-follow details[data-fold={fold}] li[data-chart-kind={kind}] [data-lay]')
+        c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && (m.chip || [''])[0].startsWith('{icao} · {kind}') }}", timeout=20000, what=f'the {kind} laid')
+        m = c.js(_D384_LAID)
+        c.eq([m['chip'], m['state'], m['n']], [[f'{icao} · {kind} {title}', 'calage automatique, à vérifier', '×'], 'on', 1],
+             f'the {kind} laid: the chip says it, then « calage automatique, à vérifier » (red with the mutant: no reserve), « × »; one chart drawn', what=f'{kind} chip')
+        c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _K2475_CORNERS[icao])), f'the {kind} on the four corners of its index', what=f'{kind} corners')
+        c.eq(c.js(_K2475_ROW, fold), [kind, 'Retirer', 'true'], f'its row says « Retirer »', what=f'{kind} row laid')
+        c.js(f"() => {{ window.__mp.S.map.fitBounds([[{_K2475_CORNERS[icao][0][0] - 0.3}, {_K2475_CORNERS[icao][0][1] - 0.2}], "
+             f"[{_K2475_CORNERS[icao][2][0] + 0.3}, {_K2475_CORNERS[icao][2][1] + 0.2}]], {{ animate: false }}); return true }}")
+        c.wait(600)
+        c.shot(f'K2475_{c.design}_{c.width}_{c.lang}_{kind.lower()}.png')
+        c.tap('.mp-lay-chip [data-lay-off]')
+        c.until(f"() => !({_D384_LAID})().on && !document.querySelector('.mp-lay-chip')", timeout=5000, what=f'« × » takes the {kind} away')
+    c.check_errors()
