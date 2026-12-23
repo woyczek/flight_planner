@@ -1106,6 +1106,8 @@ function draw() {
     onRoute: [...route.map(p => p.id), altn?.id],
     // les terrains gardés : dessinés et prenables quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
     kept: mission ? null : keptAds(route, S.route.altn),
+    // un terrain fermé (la nature « ferme » d'AeroDB) n'est pas dessiné, sur toute carte (l'ergonome, 23 déc. 2026)
+    closed: a => S.ctx.aerodb?.natureOf?.(a) === 'ferme',
     gc: gcScreen(mission, pick, toC),
     // un vol qui nomme une mission : la vue vol, la mission en surimpression (zones en aplat léger, points à rôle ; SOG-0193 L1)
     aside: !mission && S.missionAside && S.mission ? {

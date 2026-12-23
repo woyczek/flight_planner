@@ -352,6 +352,10 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   open (`S.vfrPin`, a search's « Fiche du terrain » included) and the consulted one (`S.consult`) are drawn whatever their kind and the layers, before the
   others and outside the cap of their number (`end: true`, `lib/aero_symbols.js` `drawPoints`: a V3 divergence); their record is the one read for the view,
   otherwise the base's (`aerodb.aerodromes({ icao })`, `S.adRecs`), otherwise `{ icao, lat, lon, name }`. Not on a mission map.
+- **A closed aerodrome is not drawn** (the ergonomist, 23 Dec 2026; case K2860): an aerodrome whose nature AeroDB says `ferme` (`aerodb.natureOf`, the openAIP
+  nature) has no symbol, no code, no label, at any zoom, in every mode and on a mission map, and nothing takes it at a touch. One place: render.js `byZoom`, by
+  the `drawFrame` option `closed` that draw.js gives; the light drawing of a gesture and the touch list (`S.adHits`) follow what is drawn. A kept aerodrome
+  (above: the flight's ends, the alternate, the sheet open) is still drawn: the pilot's own point is never hidden.
 
 ## 4. The screen
 

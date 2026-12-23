@@ -24586,6 +24586,92 @@ def k2379(c):
     c.check_errors()
 
 
+# K2860, K2861: the nature of an openAIP terrain on the Map (AeroDB natureOf / natureWord, 23 Dec 2026). Codes in X: no ICAO region, never a real terrain.
+# XXFE: an invented CLOSED terrain (nature 'ferme'); XXFO beside it, the same row with no nature (null): an ordinary open terrain. Both paved, public: drawn by
+# every kind and every tier when open. The flight LFXC -> LFXD (invented) passes south-west of them.
+_K2860_ADS = [{'icao': 'LFXC', 'name': 'TERRAIN INVENTE C', 'type': 'AD', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1900, 'public': True},
+              {'icao': 'LFXD', 'name': 'TERRAIN INVENTE D', 'type': 'AD', 'lat': 45.60, 'lon': 0.40, 'elev': 150, 'hardLen': 1900, 'public': True},
+              {'icao': 'XXFE', 'name': 'TERRAIN INVENTE OUEST', 'type': 'AD', 'lat': 46.25, 'lon': 0.05, 'elev': 200, 'hardLen': 1900, 'public': True,
+               'nature': 'ferme'},
+              {'icao': 'XXFO', 'name': 'TERRAIN INVENTE EST', 'type': 'AD', 'lat': 46.25, 'lon': 0.20, 'elev': 200, 'hardLen': 1900, 'public': True,
+               'nature': None}]
+_K2860_EXTRA = {'aerodromes': _K2860_ADS, 'cells': {'45': [[-2, 2]], '46': [[-2, 2]]}}
+_K2860_AT = {'XXFE': (46.25, 0.05), 'XXFO': (46.25, 0.20)}
+_K2860_DAY = datetime.datetime(2027, 6, 12, 9, 30, 0)   # the invented date of the captures (the brief): the page clock RUNS from it, never frozen
+
+
+def _k2860_flight(arr='LFXD'):
+    at = {'LFXD': (45.60, 0.40), 'XXFE': (46.25, 0.05)}[arr]
+    return flight(route={'text': f'LFXC {arr}', 'dep': 'LFXC', 'arr': arr, 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70},
+                                                                                    {'id': arr, 'lat': at[0], 'lon': at[1]}],
+                         'distanceNm': 59 if arr == 'LFXD' else 35, 'trackDeg': 135 if arr == 'LFXD' else 107})
+
+
+def _k2860_open(c, preset, arr='LFXD'):
+    c.page.clock.install(time=_K2860_DAY)
+    c.page.clock.resume()
+    ui = {'preset': preset, 'layers': {}}
+    c.open('maps', docs=fdocs(_k2860_flight(arr)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2860_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && !!window.__mp.S.map && window.__mp.S.route.points.length === 2 && !!window.__mp.S.mapEl?.dataset.zoomEff", timeout=15000,
+            what=f'the flight LFXC → {arr} is drawn ({preset})')
+
+
+_K2860_SEEN = r"""(at) => { const S = window.__mp.S, A = S.ctx.aerodb, codes = (S.adHits || []).map(h => h.a.icao || h.a.id), r = S.box.getBoundingClientRect(),
+    rec = k => (S.data?.data?.aerodromes || []).find(a => a.icao === k),
+    inView = k => { const p = S.map.project([at[k][1], at[k][0]]); return p.x > 12 && p.y > 12 && p.x < r.width - 12 && p.y < r.height - 12 };
+  return { eff: +S.mapEl.dataset.zoomEff, ads: Object.keys(at).filter(k => codes.includes(k)), view: Object.keys(at).filter(inView),
+           read: Object.keys(at).filter(k => !!rec(k)), nature: Object.keys(at).map(k => A.natureOf(rec(k) || {})),
+           light: (S.lightSrc?.aerodromes || []).map(a => a.icao).filter(k => k in at) } }"""
+
+
+@case('K2860', 'A CLOSED aerodrome (openAIP nature « ferme », AeroDB natureOf) is not drawn on the Map — no symbol, no code, no label — at any zoom, in the VFR view '
+      'and in an IFR one, and a touch on its place takes nothing; the open aerodrome beside it (no nature) is drawn and taken; a flight whose arrival is the closed '
+      'aerodrome still draws its route point and the aerodrome (the pilot\'s own point is never hidden)', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=True,
+      rule="The ergonomist, 23 Dec 2026 (relayed by Features): a terrain that openAIP says closed is not drawn on the Map — one place, where the Map chooses the aerodromes "
+           "it draws (render.js byZoom), read through AeroDB's natureOf; the kept terrains (the flight's, the pinned) stay drawn: the pilot's own point is never hidden")
+def k2860(c):
+    for preset in ('vfr', 'low'):
+        _k2860_open(c, preset)
+        for z in (8.5, 9.5, 10.5):
+            c.js("([z, at]) => { window.__mp.S.map.jumpTo({ center: at, zoom: z }); return true }", [z, [0.125, 46.25]])
+            c.until(f"() => Math.abs(window.__mp.S.map.getZoom() - {z}) < 0.01 && !!window.__mp.S.mapEl.dataset.zoomEff", timeout=10000, what=f'{preset}: zoom {z}')
+            c.wait(2500)
+            g = c.js(_K2860_SEEN, _K2860_AT)
+            c.eq([g['view'], g['read'], g['nature']], [['XXFE', 'XXFO'], ['XXFE', 'XXFO'], ['ferme', None]],
+                 f'{preset} zoom {z}: both in the view, both read for the view, AeroDB says XXFE closed and XXFO nothing (the fixture is valid)', what=f'{preset} {z} fixture')
+            c.eq(g['ads'], ['XXFO'], f'{preset} zoom {z} (effective {g["eff"]}): the open aerodrome drawn, the closed one not (red before: both drawn)',
+                 what=f'{preset} {z} drawn')
+            if z == 10.5:
+                c.eq(g['light'], ['XXFO'], f'{preset}: the light drawing of a gesture takes what was drawn, never the closed one', what=f'{preset} light')
+            if z == 9.5:   # both clear of the buttons, even at 390
+                c.shot(f'K2860_closed_{preset}_{c.width}.png')
+        # a touch on the open aerodrome opens its sheet; on the place of the closed one, nothing (each touch on a map without card nor sheet)
+        for k, want in (('XXFO', 'XXFO'), ('XXFE', None)):
+            c.js("(p) => { window.__mp.S.map.jumpTo({ center: [p[1], p[0]], zoom: 10.5 }); return true }", list(_K2860_AT[k]))   # in the middle, clear of the buttons
+            c.wait(1500)
+            p = c.js("([lat, lon]) => { const S = window.__mp.S, q = S.map.project([lon, lat]), b = S.box.getBoundingClientRect(); return [b.left + q.x, b.top + q.y] }",
+                     list(_K2860_AT[k]))
+            c.js("() => { window.__vf.unpinAd(); window.__tp.hideTips(); return true }")
+            c.wait(300)
+            c.page.touchscreen.tap(p[0], p[1]) if c.phone else c.page.mouse.click(p[0], p[1])
+            c.wait(900)
+            c.eq(c.js("() => window.__mp.S.vfrPin || null"), want, f'{preset}: a touch on {k} ' + ('opens its sheet' if want else 'takes nothing (red before: its sheet)'),
+                 what=f'{preset} tap {k}')
+    # the flight names the closed aerodrome (its arrival): its route point and the aerodrome stay drawn
+    _k2860_open(c, 'vfr', arr='XXFE')
+    c.js("([z, at]) => { window.__mp.S.map.jumpTo({ center: at, zoom: z }); return true }", [10.5, [0.125, 46.25]])
+    c.until("() => Math.abs(window.__mp.S.map.getZoom() - 10.5) < 0.01", timeout=10000, what='flight to XXFE: zoom 10.5')
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.icao === 'XXFE')", timeout=10000, what='the closed arrival of the flight is drawn (kept)')
+    g = c.js(_K2860_SEEN, _K2860_AT)
+    c.eq([c.js("() => window.__mp.S.route.points.map(p => p.id)"), g['ads']], [['LFXC', 'XXFE'], ['XXFE', 'XXFO']],
+         'a flight to the closed aerodrome: its route point and the aerodrome drawn (the pilot\'s own point is never hidden)', what='flight kept')
+    c.shot(f'K2860_closed_flight_{c.width}.png')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}

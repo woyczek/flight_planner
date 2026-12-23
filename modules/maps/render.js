@@ -1428,15 +1428,17 @@
     };
   }
   /** Données de la vue gardées par les seuils (familles d'espaces, balises, points de report, obstacles, MORA, villes) ;
-   *  de loin (tier far), les grands terrains seulement. */
-  function byZoom(data, profile, z, tier) {
+   *  de loin (tier far), les grands terrains seulement ; jamais un terrain fermé (closed(a) vrai : la nature « ferme » d'AeroDB, l'ergonome, 23 déc. 2026). */
+  function byZoom(data, profile, z, tier, closed = null) {
     const v = k => visibleAt(profile, k, z),
-      big = a => (+a.hardLen || 0) >= 1800 || (a.controlled && (+a.hardLen || 0) >= 1200);
+      big = a => (+a.hardLen || 0) >= 1800 || (a.controlled && (+a.hardLen || 0) >= 1200),
+      // la même liste quand rien n'est fermé (le dessin léger compare les listes, light.js sameSrc)
+      open = l => closed && l?.some(closed) ? l.filter(a => !closed(a)) : l;
     return {
       ...data,
       // SOG-0797 : le seuil de la famille (un espace contrôlé sans type, celui d'une CTA)
       airspaces: (data.airspaces || []).filter(a => v(zoneKey(window.MapsRender.familyType(a)))),
-      aerodromes: tier === 'far' ? (data.aerodromes || []).filter(big) : data.aerodromes,
+      aerodromes: open(tier === 'far' ? (data.aerodromes || []).filter(big) : data.aerodromes),
       navaids: v('navaids') ? data.navaids : [],
       vrp: v('vrp') ? data.vrp : [],
       obstacles: v('obstacles') ? data.obstacles : [],
@@ -1598,6 +1600,9 @@
     // kept : les terrains GARDÉS, [{ icao | id, lat, lon, name, type… }] — le départ, l'arrivée, le dégagement, l'épinglé, le consulté : dessinés et prenables
     // quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
     kept = null,
+    // closed(a) : vrai pour un terrain fermé (la nature « ferme » lue par AeroDB, natureOf) — ni symbole, ni code, ni nom, à aucun zoom ; un terrain gardé reste
+    // dessiné (le point du pilote n'est jamais caché) ; null : aucun
+    closed = null,
     // view : { W, H } la taille de la vue quand le canevas déborde (10 % de chaque côté) : le zoom effectif est celui de
     // la vue ; null : W × H (SPEC § 5)
     view = null,
@@ -1624,7 +1629,7 @@
       tier = tierOf(pxOfZoom(zv));
     profile = migrated(profile); // l'ancien airwayLabels lu comme awLabels (§ 10.29 g)
     profile = atZoom(profile, zv);
-    const shown = byZoom(data, profile, zv, tier);
+    const shown = byZoom(data, profile, zv, tier, closed);
     // une seule passe de collision (SiaAero.pass, SPEC § 3) : les couches sont jouées deux fois, un tour muet qui recense les
     // étiquettes, puis le dessin, chaque étiquette à la place que la liste fermée des priorités (RANK) lui a donnée
     // le canvas déborde de la vue (view) : les traits et les symboles y sont dessinés (pas de « mur » au déplacement), les étiquettes
