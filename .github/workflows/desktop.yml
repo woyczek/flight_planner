@@ -49,34 +49,18 @@ jobs:
       TARGET_DIR: ${{ matrix.target_dir }}
       SHELL_OS: ${{ matrix.os }}
     steps:
-      # only what the shell carries and what builds it (the scope of desktop/stage_web.py, which refuses a carried
-      # file absent from this list): the rest of the repository is not even on the runner
+      # first the shells and the four scripts that build the site, nothing else of the repository
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /frame/
-            /modules/
-            /assets/
-            /config/
-            /docs/tutorial/
-            /docs/VERSION.md
-            /LICENSE.md
-            /LICENSES/
-            /mobile/
             /desktop/
-            /shared/airac.js
-            /shared/carto/aero_symbols.js
-            /shared/sia_base.js
+            /mobile/
             /tools/build_pages.py
             /tools/version_stamps.py
             /tools/csp_policy.py
             /tools/publish_dist.py
-      - name: Git LFS files of the carried folders only
-        run: |
-          git lfs install --local
-          git lfs pull --include="frame/**,modules/**,assets/**,docs/tutorial/**"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -84,7 +68,15 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Stage the application (include list) and check it
+      # then exactly the files a shell carries (desktop/stage_web.py: its scope, filtered by the delivery white list),
+      # their Git LFS objects with them, same line endings on every system; the rest never reaches the runner
+      - name: Check out what a shell carries, and only that
+        run: |
+          git config core.autocrlf false
+          git lfs install --local
+          python desktop/stage_web.py sparse | git sparse-checkout add --stdin
+          echo "files on the runner: $(find . -path ./.git -prune -o -type f -print | wc -l) of $(git ls-files | wc -l) tracked"
+      - name: Stage the application (two lists, then the delivery control) and check it
         run: |
           python desktop/stage_web.py check-conf
           python desktop/stage_web.py stage desktop/web
