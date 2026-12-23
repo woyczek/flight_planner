@@ -4542,6 +4542,9 @@ async function routeAsk(action) {
   // SOG-0134 : un second appui pendant un calcul ne lance rien ; le temps de chaque étape est gardé (routeTiming)
   // SOG-0736 (3) : rend { n } (contrôle fait, n écarts sous la route) ou { cause } (pas de contrôle : la phrase de l'écran)
   if (S.routeBusy) return noCheck(tt(TX.rBusy));
+  // sans base, rien ne part (« Calculer » et « Contrôler » éteints, no_base.js) : le moteur lit la base, il ne jugerait rien — aucun « Calcul en
+  // cours… » ; la cause est la ligne de l'étape (l'ergonome, 23 déc. 2026, K2471)
+  if (S.noBase) return noCheck(S.body?.querySelector('[data-nobaseline]')?.textContent || tt(TX.rFail));
   pageTables(); // les noms des États et des zones lus pendant le travail du moteur : la réponse les dit, jamais leurs codes
   const s = S,
     r = S.flight.route || {},
@@ -5482,6 +5485,7 @@ async function fplCopy(net = '') {
 /** SOG-0736 (3) : le contrôle de la route copiée, lancé aussitôt après la copie ; son résultat est dessiné sous la route (routeAsk) et
  *  dit par une notification — sauf quand le texte n'a été que montré (rien n'est « copié ») ; rien ne bloque. */
 async function copyCheck(say, rows, more = '') {
+  if (S.noBase && !rows) return; // sans base, aucun contrôle : la notification de la copie est la seule (K2471)
   const s = S,
     out = await routeAsk('check');
   if (gone(s) || !out || !say) return;

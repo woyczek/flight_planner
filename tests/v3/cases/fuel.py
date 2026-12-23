@@ -7619,7 +7619,7 @@ def f226(c):
         if d[0].endswith('current_flight.json'):
             d[1]['route'] = {'text': 'EIDW KBOS', 'dep': 'EIDW', 'arr': 'KBOS', 'manual': True,
                              'points': [{'id': 'EIDW', 'lat': 53.42, 'lon': -6.27}, {'id': 'KBOS', 'lat': 42.36, 'lon': -71.0}]}
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: without one « Calculer A → B » is off by rule (no_base.js draw, 5f12f99d41)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
     c.tap(f'{FUEL} [data-do="rcompute"]')
@@ -9886,7 +9886,7 @@ def f288(c):
             d[1]['route']['text'] = 'LFRS LFML'
             d[1]['route']['points'] = [pts[0], pts[-1]]
     c.page.set_viewport_size({'width': 390, 'height': c.height})
-    c.open('fuel', docs=docs)
+    c.open('fuel', docs=docs, airfields=True)   # a published base: the orange line « Pas de route calculée … » is said with a base only (the rule (C), K2467)
     wait_quote(c)
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=10000, what='« Copier pour Eurocontrol »')
@@ -18283,6 +18283,27 @@ def _k2466_open(c, dep, arr, absent):
     c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']])
     to_step(c, 1)
     c.wait(2500)
+
+
+@case('K2471', 'Fuel, no base, LFRN → LFRS: « Copier pour Eurocontrol » asks NO check of the route (« Contrôler » is off without a base: the engine reads the base) — '
+      'no job route/compute posted, no « Calcul en cours… » under the greyed buttons, the copy said once', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (board K2469): « Calcul en cours… » under « Calculer » and « Contrôler » off, on a workstation without a base — if nothing runs it is not written; "
+           "the rule (3): without a base nothing is checked")
+def k2471(c):
+    _k2466_open(c, 'LFRN', 'LFRS', True)
+    posts = []
+    c.page.on('request', lambda q: posts.append(q.url.split('/__setup/')[-1]) if q.method == 'POST' and '/__setup/regen/job' in q.url else None)
+    # every « Calcul en cours… » written while the copy is said, even for a moment
+    c.js(f"""() => {{ window.__n0 = (window.__notes || []).length; window.__busy = 0; const b = document.querySelector('{FUEL}');
+      new MutationObserver(() => {{ if (b.querySelector('[data-rbusy]')) window.__busy++ }}).observe(b, {{ childList: true, subtree: true }}) }}""")
+    c.tap(f'{FUEL} [data-fpl] [data-do="fplcopy"]')
+    c.until("(window.__notes || []).length > window.__n0", timeout=15000, what='the copy said')
+    c.wait(3000)
+    said = c.js("() => (window.__notes || []).slice(window.__n0)") or []
+    c.eq([len(posts), c.js("window.__busy")], [0, 0], 'no check asked without a base, no « Calcul en cours… » written (red before: one job posted, the busy line under the '
+         'greyed buttons, then « Le contrôle y trouve 2 écarts » from an engine that cannot read the base)', what='no check')
+    c.eq(len(said), 1, 'the copy said once (no second notification of a check)', what='notes')
+    c.check_errors()
 
 
 @case('K2466', 'Fuel, the step Route without a base, LFXC → LFXD (unknown here, the distance does not resolve): « Distance et route vraie : la route ne se résout pas encore. » with « Saisir à la main » ALONE — '
