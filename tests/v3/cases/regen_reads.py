@@ -8460,3 +8460,122 @@ def k2982(c):
         with _zip_watch() as (built, judged):
             plain, asked = check(notzip, work['notzip'])
         c.eq((plain, asked, judged), (('refused', 'python', 'archive'), [], []), 'a file that is not a zip is still refused (python, archive)', what='not a zip')
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# B7 (the ergonomist, 20 Dec 2026): ONE function says where the folder of the data is (tools/data_root.py)
+_B7_ROOT_NAMES = ('ROOT', 'root')
+_B7_PERIMETER = ('tools/launch.py', 'tools/instance_mark.py', 'tools/aero_fetch.py', 'tools/convert_dispos.py', 'tools/regen_jobs.py', 'tools/data_sync.py', 'tools/base_upload.py',
+                 'tools/xplane_net.py', 'tools/net_hosts.py', 'tools/publish_dist.py', 'tools/personal_use.py', 'tools/data_inventory.py', 'tools/data_guard.py',
+                 'tools/tree_memo.py', 'tools/weather_keep.py', 'tools/chart_cache.py', 'tools/device_access.py', 'tools/device_forget.py')
+
+
+def _b7_files():
+    """The files of the launcher side of tools/ (the ones of the session of the launcher and of the data), as relative paths."""
+    rels = list(_B7_PERIMETER) + sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'tools' / 'regen').glob('*.py') if p.name != 'proc.py')
+    return [r for r in rels if (ROOT / r).is_file()]
+
+
+def _b7_composers(tree):
+    """The lines where a CODE composes the folder of the data from a root: `os.path.join(ROOT, 'data'…)`, `ROOT / 'data'`, `os.path.join('data', …)` (a name `ROOT` or `root`, or a literal first part)."""
+    def leftmost(node):
+        while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            node = node.left
+        return node
+    found = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'join' and n.args:
+            a0, a1 = n.args[0], (n.args[1] if len(n.args) > 1 else None)
+            lit = lambda x: isinstance(x, ast.Constant) and x.value == 'data'
+            if lit(a0) or (isinstance(a0, ast.Name) and a0.id in _B7_ROOT_NAMES and a1 is not None and lit(a1)):
+                found.append(n.lineno)
+        elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div) and isinstance(n.right, ast.Constant) and n.right.value == 'data':
+            base = leftmost(n.left)
+            if isinstance(base, ast.Name) and base.id in _B7_ROOT_NAMES or 'parents' in ast.dump(n.left):
+                found.append(n.lineno)
+    return found
+
+
+@case('K2570', 'B7 (the ergonomist, 20 Dec 2026, « une seule fonction qui dit où est le dossier de données »): ONE place of the launcher side composes `<suite>/data` (tools/data_root.py); the launcher takes its folder from it, `--data` is the ONLY override (given to the same function in main(), never set from a request), and nothing else of the files of the launcher side composes the path again',
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (20 Dec 2026, package and code principles): « one function that says where the folder of the data is »; the override is the option `--data` of the launcher, never the entry of a page (the launcher decides, the page does not)")
+def k2540(c):
+    import importlib.util
+    mod = ROOT / 'tools' / 'data_root.py'
+    c.ok(mod.is_file(), 'tools/data_root.py', 'the module of the one function exists')
+    where = {}
+    for rel in _b7_files():
+        tree = ast.parse((ROOT / rel).read_text(encoding='utf-8'))
+        lines = _b7_composers(tree)
+        if lines:
+            where[rel] = lines
+    others = {k: v for k, v in where.items() if k != 'tools/data_root.py'}
+    c.eq(others, {}, 'no file of the launcher side composes `<root>/data` itself: they ask tools/data_root.py (the lines that still do are listed)', what='files that compose the folder of the data')
+    if mod.is_file():
+        c.ok(bool(_b7_composers(ast.parse(mod.read_text(encoding='utf-8')))), 'data_root', 'and the one place that composes it is tools/data_root.py')
+    # the launcher: DATA is assigned twice, both by data_root.resolve(ROOT[, a.data]), the second one in main() ONLY (never in a handler: a page cannot move the folder)
+    tree = ast.parse((ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'))
+    spots = []
+
+    def visit(node, fn):
+        for ch in ast.iter_child_nodes(node):
+            inner = ch.name if isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef)) else fn
+            if isinstance(ch, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+                targets = ch.targets if isinstance(ch, ast.Assign) else [ch.target]
+                if any(isinstance(t, ast.Name) and t.id == 'DATA' for t in targets):
+                    spots.append((fn, ch))
+            visit(ch, inner)
+    visit(tree, None)
+
+    def resolver(stmt):
+        v = stmt.value
+        return isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and v.func.attr == 'resolve' and isinstance(v.func.value, ast.Name) and v.func.value.id == 'data_root'
+    c.ok(len(spots) == 2 and all(resolver(s) for _, s in spots), [(f, ast.unparse(s)) for f, s in spots], 'DATA of the launcher is assigned in two places only, both by data_root.resolve')
+    c.ok(sorted(str(f) for f, _ in spots) == ['None', 'main'], [f for f, _ in spots], 'one at module level (the default), one in main() (the option --data): no handler, no route, no verb assigns it')
+    over = [s for f, s in spots if f == 'main']
+    c.ok(bool(over) and ast.unparse(over[0].value) == 'data_root.resolve(ROOT, a.data)', [ast.unparse(s) for s in over], 'the override of main() is the option of the command line `a.data`, nothing else')
+
+
+@case('K2571', 'B7 (the ergonomist, 20 Dec 2026): with `--data` (or the override given to the one function) every module of the launcher side reads and writes under THAT folder and not under `<suite>/data` — the function itself, the mark of the installation (instance_mark), the command line of aero_fetch, and the default of the launcher; without the override, `<suite>/data`',
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (20 Dec 2026): « one function that says where the folder of the data is »; a launcher of an essay (--data) writes nothing in the folder of the data of the user")
+def k2541(c):
+    import importlib
+    import io
+    DR = importlib.import_module('data_root')
+    IM, AF, L = importlib.import_module('instance_mark'), importlib.import_module('aero_fetch'), importlib.import_module('launch')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        suite, other = Path(td) / 'suite', Path(td) / 'other'
+        (suite / 'data').mkdir(parents=True)
+        other.mkdir()
+        c.eq(DR.resolve(str(suite)), str(suite / 'data'), 'without an override: `<suite>/data`', what='default')
+        c.eq(DR.resolve(str(suite), ''), str(suite / 'data'), 'an empty override is no override', what='empty')
+        c.eq(DR.resolve(str(suite), str(other)), str(other), 'the override is the folder, as given', what='override')
+        c.ok(os.path.isabs(DR.resolve(str(suite), 'rel_data')), DR.resolve(str(suite), 'rel_data'), 'a relative override becomes absolute (the launcher keeps working when its folder changes)')
+        c.ok(DR.is_default(str(suite), str(suite / 'data')) and not DR.is_default(str(suite), str(other)), 'is_default', 'is_default tells the two apart')
+        # the mark of the installation: with the override, in the served folder ONLY
+        for sub in ('missions', 'cr', 'sia', 'planner'):
+            (other / sub).mkdir()
+            (suite / 'data' / sub).mkdir()
+        IM.write(str(suite), DR.resolve(str(suite), str(other)), 'TOKEN')
+        marked = sorted(p.relative_to(td).as_posix() for p in Path(td).rglob(IM.FILE))
+        c.eq(marked, sorted(f'other/{s}'.rstrip('/') + f'/{IM.FILE}' if s else f'other/{IM.FILE}' for s in ('', 'missions', 'cr', 'sia', 'planner')), 'the mark is written under the override and nowhere else (not in the suite, not in its data/)', what='marks')
+        for p in Path(td).rglob(IM.FILE):
+            p.unlink()
+        IM.write(str(suite), DR.resolve(str(suite)), 'TOKEN')
+        marked = sorted(p.relative_to(td).as_posix() for p in Path(td).rglob(IM.FILE))
+        c.ok(f'suite/{IM.FILE}' in marked and f'suite/data/{IM.FILE}' in marked and not any(m.startswith('other/') for m in marked), marked, 'without the override: the suite and its data/, nothing elsewhere')
+        # the command line of aero_fetch: --data, else the same default
+        asked = []
+        real_fetch, real_argv, real_out = AF.fetch, sys.argv, sys.stdout
+        AF.fetch = lambda data, provider, args: asked.append((data, provider)) or {'files': [], 'errors': []}
+        try:
+            sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
+            sys.argv = ['aero_fetch.py', '--data', str(other), 'nat']
+            AF.main()
+            sys.argv = ['aero_fetch.py', 'nat']
+            AF.main()
+        finally:
+            AF.fetch, sys.argv, sys.stdout = real_fetch, real_argv, real_out
+        c.eq(asked, [(str(other), 'nat'), (DR.resolve(AF.ROOT), 'nat')], 'aero_fetch: the folder of --data, else the default of the suite', what='aero_fetch')
+    c.eq(L.DATA, DR.resolve(L.ROOT), 'the launcher imported without --data serves `<suite>/data`', what='launcher default')

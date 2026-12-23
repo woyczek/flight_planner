@@ -43,6 +43,7 @@ import contextlib, datetime, email.utils, http.client, json, os, re, ssl, sys, t
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import outbound  # noqa: E402 (le User-Agent du lanceur, chaque échec dit en console)
 import safe_json  # noqa: E402 (la lecture bornée d'un JSON non fiable : une seule garde pour tout le dépôt)
+import data_root  # noqa: E402 (où est le dossier des données : UNE fonction)
 
 UA = {'User-Agent': outbound.UA}
 TIMEOUT = 120          # secondes : le temps d'une requête (chaque lecture de la socket une fois connecté)
@@ -1319,11 +1320,12 @@ def fetch(data, provider, args=()):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     argv = sys.argv[1:]
-    data = os.path.join(ROOT, 'data')
+    over = None
     if '--data' in argv:
         i = argv.index('--data')
-        data = os.path.abspath(argv[i + 1])
+        over = argv[i + 1]
         del argv[i:i + 2]
+    data = data_root.resolve(ROOT, over)
     if not argv:
         print(__doc__)
         return 1

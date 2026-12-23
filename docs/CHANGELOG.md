@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- B7: ONE function says where the folder of the data is (`tools/data_root.py`): the launcher, the mark of the installation, `aero_fetch` and `convert_dispos` take it from there, and `--data` is the only override. K2570, K2571.
 - Launcher: the VATSIM bookings read goes through the bounded JSON reader of the repository (`safe_json.loads`) instead of its own guard against `RecursionError`, so K469 (no new guard of its own around a `json.load`) is green again; the answer is the same (an unreadable body is `invalid`).
 - Fuel, the ATIS of the flight's networks: read through the frame's one feed reader (ctx.feeds.read), never fetched by Fuel itself; a second read within the publisher's period asks nothing (K2693).
 - Release workflow: the two pages and the service worker that the packaging tool edits are now compared exactly with the tag (the tag file with its one fixed edit), instead of being listed as generated.

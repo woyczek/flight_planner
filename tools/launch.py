@@ -31,6 +31,7 @@ import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Main
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
 import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
+import data_root  # où est le dossier des données : UNE fonction (B7), --data est la seule surcharge
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
 import device_forget  # « cet appareil s'oublie » : la route forget-me (sortie du lanceur pour son plafond)
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
@@ -53,7 +54,7 @@ import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par
 from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-DATA = os.path.join(ROOT, 'data')
+DATA = data_root.resolve(ROOT)
 TRIAL_DATA = False  # vrai quand le lanceur tourne sur une copie d'essai (--data) : posé par main(), jamais par une page ; la météo du monde y est refusée (tools/weather_keep.py)
 
 
@@ -859,7 +860,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if not f.lower().rstrip('. ').endswith(kinds):
             return ''
         # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/ — celui qu'on a choisi (--data) ou celui de la suite (une ancienne copie, où « /DATA/ » retombe sous Windows)
-        return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)), (f, os.path.join(ROOT, 'data')), (os.path.realpath(f), os.path.realpath(os.path.join(ROOT, 'data'))))) else ''
+        return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)), (f, data_root.in_suite(ROOT)), (os.path.realpath(f), os.path.realpath(data_root.in_suite(ROOT))))) else ''
 
     def _data_script(self):
         """Chemin d'un .js du dossier de données, '' sinon."""
@@ -869,7 +870,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         """/data/… : dossier de données choisi (--data), s'il n'est pas celui de la suite."""
         p = super().translate_path(path)
-        if os.path.normcase(DATA) == os.path.normcase(os.path.join(ROOT, 'data')):
+        if data_root.is_default(ROOT, DATA):
             return p
         rel = urllib.parse.unquote(path.split('?', 1)[0].split('#', 1)[0])
         if rel == '/data' or rel.startswith('/data/'):
@@ -4530,7 +4531,7 @@ def main():
         ap.error('--lan et --relay ne vont pas ensemble : le relais n’écoute que sur 127.0.0.1')
     global DATA, TRIAL_DATA
     if a.data:  # autre dossier de données (copie d'essai) : servi sous /data/, ni clone ni mise à jour au démarrage
-        DATA = os.path.abspath(a.data)
+        DATA = data_root.resolve(ROOT, a.data)
         TRIAL_DATA = True
         a.no_data = True
     say('X-Plane Web Suite — lanceur')

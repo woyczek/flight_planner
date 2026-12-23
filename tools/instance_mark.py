@@ -5,17 +5,17 @@ dans le dossier autorisé du navigateur (FileAccess) : jetons différents = le d
 (ex. « DEFA - Copy »), signalée. Fichier ignoré par git. Bibliothèque standard seulement."""
 import os
 
+import data_root
+
 FILE = '.defa_instance'
-DIRS = ('', 'data', os.path.join('data', 'missions'), os.path.join('data', 'cr'), os.path.join('data', 'sia'),
-        os.path.join('data', 'planner'))
+SUBS = ('', 'missions', 'cr', 'sia', 'planner')      # the folders of the data that carry the mark ('' : the folder itself)
 
 
 def dirs(root, data):
     """Les dossiers qui portent le repère : la racine de la suite et son data/ ; sous --data, le dossier de données servi SEUL
     (jamais la racine ni son data/ : un lanceur d'essai n'écrit rien dans le dossier de données de l'utilisateur)."""
-    if os.path.normcase(os.path.normpath(data)) == os.path.normcase(os.path.normpath(os.path.join(root, 'data'))):
-        return [os.path.join(root, d) for d in DIRS]
-    return [os.path.join(data, *d.split(os.sep)[1:]) for d in DIRS if d]
+    here = [os.path.join(data, s) if s else data for s in SUBS]
+    return [root] + here if data_root.is_default(root, data) else here
 
 
 def write(root, data, token):

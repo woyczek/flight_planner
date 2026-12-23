@@ -26,6 +26,7 @@ import argparse, datetime, json, os, re, sys
 
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import data_root  # noqa: E402 (où est le dossier des données : UNE fonction)
 
 # code de l'ODV → catégorie (défaut, si data/config/disponibilites.json est absent)
 DEFAULT_CODES = {'O': 'tout', 'SC': 'secu', 'C': 'defense_perso', 'T': 'defense_perso', 'N': 'defense_perso',
@@ -111,7 +112,7 @@ def main():
     """Convertit les grilles de chaque pilote (aperçu, ou écriture avec --write) et refait les index.
     Retourne le code de sortie (1 : dossier des disponibilités absent)."""
     ap = argparse.ArgumentParser(description='Conversion des disponibilités en grille vers le format par plages.')
-    ap.add_argument('--data', default=os.path.join(ROOT, 'data'), help='dossier des données (défaut : data/ de la suite)')
+    ap.add_argument('--data', default=data_root.default(ROOT), help='dossier des données (défaut : data/ de la suite)')
     ap.add_argument('--write', action='store_true', help='écrire les fichiers (sinon : aperçu)')
     ap.add_argument('--pilote', default='', help='un seul pilote (trigramme)')
     ap.add_argument('--no-prefs', action='store_true', help='ne pas créer de préférences de thèmes')
