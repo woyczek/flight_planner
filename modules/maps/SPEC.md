@@ -359,6 +359,11 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
 - **A kept closed aerodrome says so on its label** (the ergonomist, 24 Dec 2026; case K2893): while a closed aerodrome is drawn because it is kept (its sheet
   open, the flight naming it), its label on the map is its code followed by the word of `aerodb.natureWord('ferme')` in the language of the screen, « XXFE
   fermé »; no new sign. draw.js `keptAds` sets that `label` (nature.js `closedText`, the one reader of the nature on the Map); the sheet closed, it is gone.
+- **The word follows a closed aerodrome into the flight** (the ergonomist, 24 Dec 2026; case K2894): « Ajouter à la route » stays lit for it, never an alert nor
+  a question. Wherever the Map names it in the flight, its code is followed by the same word (nature.js `withClosed`): the card of its point in Édition
+  (edit.js), its line in the navigation plan (nav_view.js), the departure, arrival and alternate in the title of the flight (screen.js `header`, the tooltip)
+  and the folds of « Cartes du vol » (flight_charts.js). The records of the route's middle aerodromes are asked too (draw.js `wantAdRecs`, not drawn); their
+  arrival rewrites the title and the open plan.
 
 ## 4. The screen
 

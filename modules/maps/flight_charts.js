@@ -30,6 +30,9 @@ import {
   TX
 } from './texts.js';
 import {
+  withClosed
+} from './nature.js'; // « fermé » à côté du code d'un terrain fermé (l'ergonome, 24 déc. 2026)
+import {
   stayUnder,
   dropUnder,
   paintUnder
@@ -1196,7 +1199,7 @@ export function chartsHtml(phase, done) {
         cls: 'mp-fl-fold',
         key: k,
         open: k === open,
-        head: `${esc(tt(label[k]))} <span class="mp-fl-n">${esc(f.icao)} · ${termRows(f).length}</span>`,
+        head: `${esc(tt(label[k]))} <span class="mp-fl-n">${esc(withClosed(f.icao))} · ${termRows(f).length}</span>`,
         sumAttrs: {
           'data-fold-tap': k
         },

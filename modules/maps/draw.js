@@ -74,7 +74,8 @@ import {
 } from './data.js';
 import {
   status,
-  noteOnce
+  noteOnce,
+  header
 } from './screen.js';
 import {
   withEta,
@@ -468,7 +469,8 @@ function keptAds(route, altn) {
   if (!route.length && S.home) add(S.home.icao, S.home); // sans vol, le terrain habituel (homeDraw)
   if (S.vfrPin) add(S.vfrPin, S.vfrCard);
   if (S.consult?.icao) add(S.consult.icao, null);
-  wantAdRecs([...codes.keys()]);
+  // les terrains du milieu de la route : leur fiche aussi (pas dessinés pour autant), pour dire « fermé » sur leur ligne (nature.js)
+  wantAdRecs([...codes.keys(), ...route.slice(1, -1).map(p => String(p.id || '').trim().toUpperCase()).filter(isCode)]);
   // un terrain fermé gardé (sa fiche ouverte, le vol qui le nomme) : son étiquette porte le mot, « XXFE fermé » (l'ergonome, 24 déc. 2026 ; nature.js)
   return [...codes].map(([k, f]) => (a => a && closedText(k) ? {
     ...a,
@@ -490,7 +492,10 @@ function wantAdRecs(codes) {
   ]))).then(got => {
     if (!S || S.adRecs !== M) return;
     for (const [k, a] of got) M.set(k, a);
-    if (got.some(([, a]) => a)) schedule();
+    if (!got.some(([, a]) => a)) return;
+    schedule();
+    header(); // le titre de la feuille nomme les terrains du vol (« fermé », nature.js)
+    if (S.dpanel === 'nav' && S.dkey === 'nav') S.navRedraw?.(); // le plan ouvert : la ligne d'un terrain fermé
   });
 }
 

@@ -24786,6 +24786,62 @@ def k2893(c):
     c.check_errors()
 
 
+def _k2894_flight():
+    f = _k2860_flight('XXFE')
+    row = lambda to, nm, deg: {'to': to, 'kind': 'point', 'nm': nm, 'legNm': nm, 'phase': 'cruise', 'ft': 3000, 'trueDeg': deg, 'magDeg': deg - 1, 'magVar': -1,
+                               'wind': None, 'tasKt': 100, 'iasKt': 95, 'iasWhy': None, 'wcaDeg': 0, 'headingTrueDeg': deg, 'headingMagDeg': deg - 1,
+                               'gsKt': 100, 'min': 21, 'cum': 21}
+    f['quote'] = {'block': None, 'trip': None, 'unit': 'kg', 'minutes': 21, 'levelFt': 3000, 'approx': False, 'taxiMin': 0, 'distanceNm': 35, 'legs': None,
+                  'nav': {'rows': [row('XXFE', 35, 107)], 'windKnown': False, 'magKnown': True, 'tasKt': 100, 'missing': None}}
+    return f
+
+
+@case('K2894', 'A CLOSED aerodrome that enters the flight carries the word « fermé » (natureWord) next to its code wherever the Map names it, never an alert nor a '
+      'question: « Ajouter à la route » stays lit for it; the card of its point in the route says « XXFE fermé »; as the arrival, the title of the flight says '
+      '« LFXC → XXFE fermé » and its line in the navigation plan « XXFE fermé »', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 24 Dec 2026 (relayed by Features): « « Ajouter à la route » reste ALLUMÉ. Mais le mot suit ce terrain partout où il entre dans le vol : sur la "
+           "ligne du point dans la route ; s'il devient départ, arrivée ou dégagement, « fermé » à côté de son code, là où la fiche du vol le nomme. Jamais une alerte, "
+           "jamais une question : un mot. »")
+def k2894(c):
+    closed = {'fr': 'fermé', 'en': 'closed', 'de': 'geschlossen', 'es': 'cerrado'}[c.lang]   # by hand, NATURE.ferme of frame/aerodb/aerodb.js
+    _k2860_open(c, 'vfr')
+    # « Ajouter à la route » from the loupe: lit, it inserts the closed aerodrome, no question
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens')
+    c.page.keyboard.type('XXFE')
+    c.until("() => [...document.querySelectorAll('.mp-find-sug [role=option]')].some(o => o.dataset.code === 'XXFE')", timeout=8000, what='XXFE proposed')
+    c.page.keyboard.press('ArrowDown')
+    c.page.keyboard.press('Enter')
+    c.until("() => !!document.querySelector('.mp-find [data-find=\"add\"]')", timeout=6000, what='« Ajouter à la route »')
+    c.eq(c.js("() => document.querySelector('.mp-find [data-find=\"add\"]').disabled"), False, '« Ajouter à la route » stays lit for a closed aerodrome', what='add lit')
+    c.tap('.mp-find [data-find="add"]')
+    c.until("() => window.__mp.S.route.points.map(p => p.id).join(' ') === 'LFXC XXFE LFXD'", timeout=8000, what='XXFE inserted in the route, no question')
+    c.js("() => { const x = document.querySelector('.mp-find-x'); x && x.click(); return true }")
+    # the card of its point in the route (Édition: a touch on the point)
+    c.js("async () => { const E = await import('/modules/maps/edit.js'); E.setEdit(true); window.__mp.S.map.jumpTo({ center: [0.05, 46.25], zoom: 9.5 }); return true }")
+    c.wait(1500)
+    c.js("async () => { const E = await import('/modules/maps/edit.js'), S = window.__mp.S, q = S.toC(46.25, 0.05); E.editTap(q.x, q.y); return true }")
+    c.until("() => !window.__mp.S.cardEl.hidden", timeout=5000, what='the card of the point XXFE')
+    card = c.js(r"() => window.__mp.S.cardEl.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim()")
+    c.ok(card.startswith(f'XXFE {closed}'), card, f'the card of its point says « XXFE {closed} » (red before: the code alone)', what='point card')
+    c.shot(f'K2894_closed_point_{c.width}_{c.lang}.png')
+    # the arrival of the flight: the title of the flight and the navigation plan name it with the word
+    c.page.clock.install(time=_K2860_DAY)
+    c.page.clock.resume()
+    c.open('maps', docs=fdocs(_k2894_flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, aero_extra=_K2860_EXTRA, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => !!window.__mp.S && window.__mp.S.route.points.length === 2", timeout=15000, what='the flight LFXC → XXFE')
+    c.until(f"() => (window.__mp.S.sumTip || '').replace(/[\\u00a0\\u202f]/g, ' ').includes('XXFE {closed}')", timeout=10000,
+            what=f'the title of the flight says « LFXC → XXFE {closed} » (red before: the code alone)')
+    c.js("async () => { (await import('/modules/maps/nav_view.js')).showNav(); return true }")
+    c.until("() => !!document.querySelector('.mp-nav-pt')", timeout=6000, what='the navigation plan')
+    row = c.js(r"() => document.querySelector('.mp-nav-pt').textContent.replace(/[\u00a0\u202f]/g, ' ')")
+    c.eq(row, f'XXFE {closed}', f'its line in the navigation plan says « XXFE {closed} »', what='nav row')
+    c.shot(f'K2894_closed_nav_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
 # K2475 — a SID and a STAR whose pages calibrated THEMSELVES (origin automatic, the graticule: AeroDB since 16 Dec 2026), on the invented LFXC and LFXD
 # (never LFXA nor LFXB, real codes). Each chart: one page, current, its frame and its size; the record of the flight points at it (procedures[id].overlay).
 _K2475_CORNERS = {'LFXC': [[-1.20, 46.10], [-0.20, 46.10], [-0.20, 46.70], [-1.20, 46.70]], 'LFXD': [[0.10, 45.30], [1.10, 45.30], [1.10, 45.90], [0.10, 45.90]]}

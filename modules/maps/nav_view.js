@@ -28,6 +28,9 @@ import {
   TX
 } from './texts.js';
 import {
+  withClosed
+} from './nature.js'; // « fermé » à côté du code d'un terrain fermé (l'ergonome, 24 déc. 2026)
+import {
   openData
 } from './sheet_view.js';
 import * as SG from '../fuel/sheet_gaps.js'; // la phrase commune d'une fiche incomplète (Carburant)
@@ -93,7 +96,7 @@ export function navHtml(nav, t, {
     body = rows.map((r, i) => {
       // le TOC et le TOD : leur niveau sur la ligne de leur nom (« TOC · FL270 »), écrit par level(), celle du titre de la feuille et du
       // profil — le niveau s'écrit une seule fois par écran, d'une seule façon (l'ergonome, 14 déc. 2026)
-      const name = r.kind === 'point' ? `<span class="mp-nav-pt">${esc(r.to)}</span>` :
+      const name = r.kind === 'point' ? `<span class="mp-nav-pt">${esc(withClosed(r.to))}</span>` :
         `<span class="f-muted mp-nav-mark">${esc(r.ft != null ? `${r.to} · ${level(r.ft)}` : r.to)}</span>`,
         cap = mag ? r.headingMagDeg : r.headingTrueDeg,
         capCell = noSpeed ? `<span class="mp-nav-narrow">${deg(mag ? r.magDeg : r.trueDeg)}</span><span class="mp-nav-wide">${deg(cap)}</span>` : deg(cap),

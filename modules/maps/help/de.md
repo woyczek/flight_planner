@@ -10,7 +10,7 @@ Ausweichflugplatz grau gestrichelt. Die in Kraftstoff gewählten Piste, SID, STA
 
 **Die Karte und was sie zeigt.** Rund um die Route: die Lufträume, die sie durchquert oder streift (Flugbeschränkungs-,
 Gefahren- und Sperrgebiete, kontrollierte Lufträume), die unteren oder oberen Luftstraßen je nach Ihrer Flugfläche, die
-Flugplätze (kein geschlossener, außer er gehört zu Ihrem Flug oder sein Blatt ist offen: seine Beschriftung sagt dann „geschlossen“) und die Funkfeuer, und in jedem Ein-Grad-Feld die Mindestsicherheitshöhe (die braune Zahl, in Tausenden und
+Flugplätze (kein geschlossener, außer er gehört zu Ihrem Flug oder sein Blatt ist offen: seine Beschriftung sagt dann „geschlossen“, ebenso seine Zeile in der Route, der Navigationsplan und der Titel des Flugs; „Zur Route hinzufügen“ bleibt angeboten) und die Funkfeuer, und in jedem Ein-Grad-Feld die Mindestsicherheitshöhe (die braune Zahl, in Tausenden und
 Hunderten Fuß: „3⁵“ bedeutet 3 500 ft). Die kleinen violetten Zahlen entlang der Route sind die Entfernungen ab dem
 Abflug, in nautischen Meilen. Verschieben Sie die Karte mit einem Finger, spreizen Sie zwei Finger zum Zoomen (während der Geste behält die Karte nur ihre Linien — Lufträume,
 Luftstraßen, Route mit der gewählten SID und STAR, Flugplätze und Funkfeuer als kleine Ringe, dieselben wie im Stillstand — und ihre Namen kommen zurück, sobald sie stillsteht);

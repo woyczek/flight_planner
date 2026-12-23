@@ -25,6 +25,9 @@ import {
   TX
 } from './texts.js';
 import {
+  withClosed
+} from './nature.js'; // « fermé » à côté du code d'un terrain fermé (l'ergonome, 24 déc. 2026)
+import {
   startTiles as baseTiles,
   styleFor as baseStyle,
   isOwnResize
@@ -613,9 +616,10 @@ export function header() {
       // la distance du chemin volé (route et procédures choisies), la même que celle du profil
       d = S.route.flown?.length > 1 ? S.route.flown.at(-1).nm : S.route.points.length >= 2 ? MapsRender.distances(S.route.points).pop() : 0,
       state = S.route.points.length ? tt(isStarted(f) ? TX.stFlying : TX.stPlanned) : '',
+      // un terrain fermé du vol : « fermé » à côté de son code (nature.js)
       ends = r.dep || r.arr ? tt(TX.summary, {
-        dep: r.dep || '?',
-        arr: r.arr || '?'
+        dep: r.dep ? withClosed(r.dep) : '?',
+        arr: r.arr ? withClosed(r.arr) : '?'
       }) : '',
       dist = d ? tt(TX.dist, {
         d: Math.round(d)
@@ -623,7 +627,7 @@ export function header() {
     // une ligne de téléphone : niveau, distance, état ; départ → arrivée, dégagement et appareil en infobulle
     text = [lvl, dist, state].filter(Boolean).join(' · ');
     tip = [ends, r.altn ? tt(TX.altn, {
-      a: r.altn
+      a: withClosed(r.altn)
     }) : '', lvl, dist, f?.aircraft?.type || '', state].filter(Boolean).join(' · ');
   }
   if (S.sum === text && S.sumTip === tip) return;

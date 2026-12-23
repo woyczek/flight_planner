@@ -7,6 +7,7 @@
 //   natureOfCode(code) → 'ulm' | 'planeur' | 'piste' | 'altiport' | 'hydro' | 'ferme' | null
 //   natureText(nature) → le mot de cette nature dans la langue de l'écran, '' sans nature
 //   closedText(code) → « fermé » (le mot de natureWord('ferme')) si AeroDB dit ce terrain fermé, '' sinon
+//   withClosed(code) → le code, suivi de « fermé » pour un terrain fermé (« XXFE fermé ») : partout où le vol nomme un terrain
 import {
   S,
   tt
@@ -29,3 +30,5 @@ export function natureText(nature) {
 }
 /** « fermé » à côté du code d'un terrain qu'AeroDB dit fermé, '' sinon. */
 export const closedText = code => natureOfCode(code) === 'ferme' ? natureText('ferme') : '';
+/** Le code tel que le vol le nomme : suivi de « fermé » pour un terrain fermé, jamais une alerte ni une question (l'ergonome, 24 déc. 2026). */
+export const withClosed = code => [code, closedText(code)].filter(Boolean).join(' ');
