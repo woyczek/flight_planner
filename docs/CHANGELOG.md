@@ -18,6 +18,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Security (BUGS SOG, 23 Dec 2026): the report sending of the mission core (`shared/mission_core/core.js`) now refuses a redirection (`redirect: 'error'`), so an `X-API-Key` set by the pilot can no longer follow a redirection to another host (case K2736).
 - Security (BUGS SOG, 23 Dec 2026): the IVAO sign-in follows the discovery document only to IVAO's own hosts — the authorization, token and revocation points must be https on `ivao.aero` or `*.ivao.aero` (`net_hosts.ivao_endpoint`), otherwise the launcher refuses before the client secret or the code is sent anywhere (case K2735).
 
+- The return of the IVAO sign-in no longer leaves its tokens in the address bar when `sessionStorage` throws (strict private browsing): the mark of the request is read and spent by `frame/lib/ivao_mark.js` (never throws; no storage means no request in progress), and the address is replaced in every case (Security, 23 Dec 2026; case K2781).
+
 ## [6.0.0-alpha.7] — 2026-12-24
 
 Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is

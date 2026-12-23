@@ -25171,3 +25171,37 @@ def k3073(c):
     c.js("new Promise(r => setTimeout(r, 800))")
     c.eq(c.js("window.__idn"), 1, 'the identity changed: ONE event', what='identity')
     c.check_errors()
+
+
+@case('K2781', 'The return of the IVAO sign-in when sessionStorage THROWS (strict private browsing): the address is replaced all the same, no token stays in the bar, none is kept, the plain sentence « no request in progress » is said', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security, 23 Dec 2026 (the follow-up of K2338): if sessionStorage throws, takeIvaoReturn stopped before replaceState and the tokens of the return stayed in the address.")
+def k2781(c):
+    import time as _t
+    exp = int(_t.time()) + 3600
+    read = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').get('device/keys.json');
+      q.onsuccess = () => res(q.result ? (JSON.parse(q.result.text).ivao || null) : null) } })"""
+    c.open('fuel', wait=False)
+    c.until("!!window.FrameData", timeout=15000, what='the frame')
+    c.page.add_init_script("Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('denied', 'SecurityError') } })")
+    c.page.goto(f'{c.base}/frame/index.html#ivao-return?access_token=AT-forged&refresh_token=RT&expires_at={exp}&scope=tracker', wait_until='load')
+    c.until("location.hash === '#settings?card=ivao'", timeout=15000, what='the address replaced although sessionStorage throws')
+    c.eq(c.js("() => location.href.includes('access_token') || location.href.includes('refresh_token')"), False, 'no token stays in the address bar', what='address')
+    c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.trim())", what='a notification')
+    note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
+    c.ok(norm(tx('frame/app.js', 'ivaoFailState', c.lang)) in note, note[:200], 'the plain sentence of a return without a request in progress')
+    c.wait(400)
+    c.eq(c.js(read), None, 'no token is kept', what='nothing kept')
+
+
+@case('K2782', 'The mark of the IVAO request lives in ONE file that never throws: frame/lib/ivao_mark.js wraps its two storage accesses in try, app.js does not touch the key any more, and the file is loaded by index.html and kept by the SHELL of sw.js', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule="Security, 23 Dec 2026: a read that throws before the address is replaced leaves the tokens in the bar.")
+def k2782(c):
+    lib = (ROOT / 'frame' / 'lib' / 'ivao_mark.js').read_text(encoding='utf-8')
+    code = re.sub(r'/\*.*?\*/|//[^\n]*', '', lib, flags=re.S)
+    c.eq(len(re.findall(r'try\s*\{', code)), 2, 'the two accesses (write, read and spend) are each in a try', what='try')
+    c.ok(len(re.findall(r'sessionStorage\.', code)) == 3, 'accesses', 'three accesses to sessionStorage, all inside the two try')
+    app = re.sub(r'/\*.*?\*/|//[^\n]*', '', (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8'), flags=re.S)
+    c.ok('sogIvao' not in app and 'FrameIvaoMark.spent(' in app and 'FrameIvaoMark.note(' in app, 'app.js', 'app.js reads the mark through the file, never by its key')
+    c.ok('lib/ivao_mark.js' in (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8') and "'lib/ivao_mark.js'" in (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8'), 'shell', 'loaded by the page, kept by the SHELL')
