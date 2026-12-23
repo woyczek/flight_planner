@@ -6080,7 +6080,7 @@ def k2442(c):
     finally:
         plan.compute = saved
     want = {'old engine': (False, 'no_base', 'invalid', False, False), 'new engine': (False, 'no_base', 'invalid', False, False), 'os error': (False, 'failed', 'failed', False, False),
-            'value error': (False, 'invalid', 'invalid', False, False), 'other': (False, 'failed', 'failed', False, False)}
+            'value error': (False, 'failed', 'invalid', False, False), 'other': (False, 'failed', 'failed', False, False)}
     c.eq(seen, want, 'a refused or failed computation answers a code of the closed list and a constant sentence: no drive letter, no « Users », no file name, no folder of the data in the body or in the journal of the job', what='answers')
 
 
@@ -6435,3 +6435,52 @@ console.log(JSON.stringify({
          'mount() guards its view with ctx.level in its first statements, before anything else is read or drawn', what='guard')
     texts = (ROOT / 'modules/data/texts.js').read_text(encoding='utf-8')
     c.ok('locked: [' in texts and 'levelNames: [' in texts, None, 'the sentence of the closed card is written in the four languages, with the names of the levels')
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+@case('K2491', 'ALPHA 7 (the user\'s capture, 23 Dec 2026, Carburant › Route, LFPO → LFBD on a new base): « Calculer A → B » on a base WITHOUT airways never answers « The request is not valid »: the engine\'s refusal of a base with no airway is the CODE `no-airways` (a base condition, not a fault of the request), an unexpected ValueError is the code `failed`, never `invalid`; no text of the exception in the answer',
+      'K', static=True, tags=('launcher', 'route'),
+      rule="the ergonomist (23 Dec 2026): « Ce qu'il VOIT comme bloquant, c'est « Calculer A → B » qui lève une exception sur une base sans voies. Le moteur rend le code no-airways, jamais une exception » ; « le lanceur donne le CODE, l'écran a les MOTS » (frame/lib/fault_text.js)")
+def k2491(c):
+    import importlib
+    J, _ = _imports()
+    if ('route', 'compute') not in J.REGISTRY:
+        J.load_verbs()
+    fn = J.REGISTRY[('route', 'compute')][0]
+    plan = importlib.import_module('route_engine.plan')
+
+    def scene(td, airways):
+        d = Path(td) / 'data' / 'sia' / 'base' / 'fr' / '2026-11-26'
+        d.mkdir(parents=True)
+        rows = [['LFXC', 'TEST C', 48.0, 2.0, 300, 0, 0], ['LFXD', 'TEST D', 45.0, 3.0, 300, 0, 0]]
+        files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': rows}, 'points': [{'id': 'ABCDE', 'type': 'ICAO', 'lat': 47.0, 'lon': 2.5}], 'navaids': []}
+        if airways is not None:
+            files['airways'] = airways
+        for k, v in files.items():
+            (d / (k + '.json')).write_text(json.dumps({'schema': 2, 'zone': 'fr', 'cycle': '2026-11-26', 'kind': k, 'data': v}), encoding='utf-8')
+        return {'data': str(Path(td) / 'data'), 'secrets': td}
+    engine_form = {'dep': 'LFXC', 'arr': 'LFXD', 'fl': 300, 'date': '2026-12-23T12:00', 'enable_fra': False}
+    screen_form = {'action': 'compute', 'adep': 'LFXC', 'adest': 'LFXD', 'fl': 300, 'date': '2026-12-23T12:00'}
+    for label, airways in (('an empty list of airways', []), ('no file of airways', None)):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            ctx = scene(td, airways)
+            for form, args in (('the engine\'s form', engine_form), ('the form of the Fuel screen', screen_form)):
+                r = fn(J.Job('route', 'compute', {}, author='TST'), args, ctx)
+                c.ok(r.get('ok') is False and r.get('code') == 'no-airways', f'{label}, {form}: ' + json.dumps(r)[:240], f'{label}, {form}: the answer says the CODE no-airways (never `invalid`)')
+                c.ok('Aucun segment' not in json.dumps(r) and 'ValueError' not in json.dumps(r) and 'is not valid' not in json.dumps(r), json.dumps(r)[:240], f'{label}, {form}: nothing of the exception, nor the sentence of the request, in the answer')
+    # an unexpected ValueError of the engine is the code `failed`: the request was checked before the job, the fault is not the pilot's
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        ctx = scene(td, [{'route': 'A1', 'a': {'id': 'ABCDE', 'lat': 47.0, 'lon': 2.5}, 'b': {'id': 'ABCDE', 'lat': 47.0, 'lon': 2.5}, 'lower': 6500, 'upper': 66000}])
+        real = plan.compute
+
+        def boom(*a, **k):
+            raise ValueError('boom in C:\\Users\\someone\\data\\x.json')
+        plan.compute = boom
+        try:
+            r = fn(J.Job('route', 'compute', {}, author='TST'), engine_form, ctx)
+        finally:
+            plan.compute = real
+        c.ok(r.get('ok') is False and r.get('code') == 'failed' and 'boom' not in json.dumps(r) and 'someone' not in json.dumps(r), json.dumps(r)[:240],
+             'an unexpected ValueError: the code `failed`, never `invalid`, no text of it')
+        r = fn(J.Job('route', 'compute', {}, author='TST'), engine_form, ctx)
+        c.ok(r.get('code') != 'invalid', json.dumps(r)[:200], 'a base with an airway is not refused as invalid')

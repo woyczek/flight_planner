@@ -32,13 +32,16 @@ DATA_REL = ('route',)
 # ALPHA 7 (the ergonomist, 22 Dec 2026): the answer of a route computation that is refused or fails carries ONE code of this closed list and a constant sentence, NEVER the text of the exception (it may name a file or a path of the workstation:
 # « Base introuvable : C:\\Users\\<account>\\… »). The detail goes to the console of the launcher (job.log, cleaned), nowhere else. The code is the one the engine gives (`code` of its exception), or the one that the launcher recognises
 # by itself (the engine of an older head says « Base introuvable » in a ValueError: recognised, never copied).
-FAULTS = {'no_base': 'No aeronautical base on this workstation.', 'invalid': 'The request is not valid.', 'failed': 'The calculation failed.'}
+FAULTS = {'no_base': 'No aeronautical base on this workstation.', 'no-airways': 'No airway in the navigation base of this workstation.', 'invalid': 'The request is not valid.', 'failed': 'The calculation failed.'}
+# A base condition is not a fault of the request (23 Dec 2026, the capture of the user: « The request is not valid. » under « Calculer A → B » on a new base): the engine of this head refuses a base with no airway segment by a plain ValueError whose text
+# is recognised here, never copied (the engine of Optimisation may carry the code itself, `code = 'no-airways'`: it is taken first). The request was CHECKED before the job (check_compute): a ValueError that is not coded is the engine's, never `invalid`.
+LEGACY_TEXTS = (('Base introuvable', 'no_base'), ('Aucun segment airway', 'no-airways'))
 
 
 def _fault(e, reason, job, ctx):
     code = getattr(e, 'code', None)
     if not isinstance(code, str) or code not in FAULTS:
-        code = 'no_base' if isinstance(e, ValueError) and str(e).startswith('Base introuvable') else reason
+        code = next((k for text, k in LEGACY_TEXTS if isinstance(e, ValueError) and str(e).startswith(text)), 'failed')
     try:
         job.log(f'route : {regen_jobs.clean_error(f"{type(e).__name__}: {e}", ctx)[:300]}')
     except Exception:  # noqa: BLE001 — the journal never changes the answer
