@@ -20,6 +20,7 @@ import os
 import re
 import time
 
+import aero_cycles
 import pdf_guard
 import rad_archive_book as B
 
@@ -32,12 +33,14 @@ FOLDER = os.path.join('local', 'rad')
 MARK = '.read.json'
 MAX_MARK = 256 * 1024
 MAX_MARKED = 32                       # cycles that the marker remembers
-BOOK_NAME = re.compile(r'rad_(\d{4}-\d{2}-\d{2})\.json\.gz\Z', re.A)
+BOOKS = ('local', 'rad')      # the folder of the books of the station: ONE file per cycle, `rad_<AAAA-MM-JJ of the cycle start>.json.gz`, judged on its NAME
+BOOK_FILE = re.compile(r'rad_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')      # ASCII digits only (`\d` accepts the digits of other scripts)
+MAX_BOOK_FILES = 256      # the folder is the one of a station: never scanned beyond this number of entries
 SHA = re.compile(r'[0-9a-f]{64}\Z')
 STAMP = re.compile(r'[0-9a-f]{16}\Z')
 FAILURES = ('too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child')
 RECORDED = tuple(r for r in FAILURES if r != 'write')      # a write that failed is the station's, not the archive's: the next call tries again
-READER_FILES = ('rad_archive.py', 'rad_archive_book.py', 'rad_archive_child.py', os.path.join('route_engine', 'xlsx.py'), os.path.join('route_engine', 'import_books.py'))
+READER_FILES = ('rad_archive.py', 'rad_archive_book.py', 'rad_archive_child.py', os.path.join('route_engine', 'xlsx.py'))
 ENTRY_KEYS = {'file', 'title', 'start', 'end_exclusive', 'sha256', 'sheets', 'headers'}
 RECORD_KEYS = {'row', 'v', 'strike_removed'}
 SHEET_NAMES = frozenset(n for n in B.SHEETS.values() if n != 'Cover')
@@ -117,19 +120,29 @@ def book_name(cycle):
     return f'rad_{cycle}.json.gz'
 
 
-def held_cycles(data_root):
-    """The cycles that the station holds, read from the FILE NAMES `rad_AAAA-MM-JJ.json.gz` of data/local/rad/ (a regular file, never a link, not empty), sorted; [] when none."""
-    folder = os.path.join(data_root, FOLDER)
+def _size(entry):
+    """The size of a file of the folder (nothing is opened, a link is not followed); 0 when it cannot be read."""
     try:
-        names = os.listdir(folder)
+        return entry.stat(follow_symlinks=False).st_size
     except OSError:
-        return []
-    out = []
-    for n in names:
-        m = BOOK_NAME.fullmatch(n)
-        p = os.path.join(folder, n)
-        if m and _day(m.group(1)) is not None and os.path.isfile(p) and not os.path.islink(p) and os.path.getsize(p) > 0:
-            out.append(m.group(1))
+        return 0
+
+
+def held_cycles(data_root):
+    """The cycles whose book the station HOLDS, read from the NAMES of the files of data/local/rad/ (a scan bounded to MAX_BOOK_FILES entries; the same rule as the one of the launcher, the strictest): a regular file (neither a
+    link nor a folder: `is_file` and `stat` do not follow links) named `rad_<AAAA-MM-JJ>.json.gz` whose date is really the START of an AIRAC cycle (`aero_cycles.airac_start`) and whose size is not zero (an interrupted
+    write); a name that lies, another kind (`fra_…`), another suffix: ignored. No index is read, no file is opened. A sorted list; [] when the folder is not there."""
+    out = set()
+    try:
+        with os.scandir(os.path.join(data_root, *BOOKS)) as it:
+            for n, e in enumerate(it):
+                if n >= MAX_BOOK_FILES:
+                    break
+                m = BOOK_FILE.fullmatch(e.name)
+                if m and _day(m.group(1)) is not None and aero_cycles.airac_start(m.group(1)) == m.group(1) and e.is_file(follow_symlinks=False) and not e.is_symlink() and _size(e) > 0:
+                    out.add(m.group(1))
+    except OSError:
+        pass
     return sorted(out)
 
 
@@ -211,6 +224,8 @@ def read_archive(archive_path, cycle, data_root):
     cyc = _cycle(cycle)
     if cyc is None:
         return _result('failed', '', 'cycle')
+    if aero_cycles.airac_start(cyc) != cyc:
+        return _result('failed', cyc, 'cycle')      # what is written is what held_cycles lists: the book of a cycle START
     try:
         if not isinstance(archive_path, (str, os.PathLike)) or os.path.islink(archive_path) or not os.path.isfile(archive_path):
             return _result('failed', cyc, 'archive')

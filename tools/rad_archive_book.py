@@ -8,7 +8,8 @@ with a CLOSED reason: too-large | format | archive | no-book | cycle.
   · the bounds are taken from the central directory BEFORE any inflation (members, sum of the declared sizes, size of a member, compression ratio), and every member is then read in blocks by a
     COUNTING reader that stops at the bound (a header that lies about the size gives `archive`, never an inflation without end); the workbook inside is bounded the same way (parts, sizes, ratio);
   · ONLY the sheets that the engine reads (SHEETS) are opened: a sheet that is not in the list is never inflated nor parsed; the rows and the cells of a sheet are counted (a huge declared grid gives `too-large`);
-  · the XML of a part is read by the reader of the workbooks (tools/route_engine/xlsx.py: DOCTYPE and ENTITY refused, UTF-8 only), whose helpers are reused here.
+  · the workbook is read by `xlsx.sheets_of_zip` (tools/route_engine/xlsx.py), its one public entry: its budgets (cells, rows, XML bytes, texts, depth) and its refusals (DOCTYPE, ENTITY, encodings) are the reader's own; its closed
+    codes are translated into ours in ONE place (`_refusal`). Nothing else of xlsx.py is used here.
 Nothing that comes from the archive is ever put into an exception text: the reasons are the closed words above. Standard library only."""
 import datetime as dt
 import hashlib
@@ -29,13 +30,12 @@ MAX_CANDIDATES = 6                    # workbooks named RAD_AAAA_v….xlsx that 
 MAX_PARTS = 200                       # parts of the workbook
 MAX_INNER = 256 * 1024 * 1024         # what the parts of the workbook declare together
 MAX_PART = 64 * 1024 * 1024           # one XML part
-MAX_SHEET_ROWS = 100_000
-MAX_COLS = 200                        # columns that are kept (the bound of xlsx.MAX_COLS)
-MAX_CELLS = 3_000_000                 # cells of the kept sheets together, the empty ones that complete a row included
+MAX_COLS = 200                        # the width that a record may have (the width that xlsx.py keeps: a case compares them)
 MAX_TEXT = 32767                      # the length of a cell of Excel
 MAX_RECORDS = 300_000
 RAD_NAME = re.compile(r'RAD_\d{4}_v[\d_]+\.xlsx', re.I | re.A)
 SHEETS = {' '.join(n.split()).casefold(): n for n in ('Cover', 'Annex 1', 'Annex 2A', 'Annex 2B', 'Annex 2C', 'Annex 3A Conditions', 'Annex 3A ARR', 'Annex 3A DEP', 'Annex 3B DCT', 'Annex 3B FRA LIM')}
+ONLY = frozenset(SHEETS.values()) | {'COVER'}      # the names asked of the reader of the workbooks (exact: a sheet that is not named so is not read)
 REQUIRED = ('Annex 1', 'Annex 2B', 'Annex 3B DCT')      # the sheets that the engine indexes without a default
 REASONS = ('too-large', 'format', 'archive', 'no-book', 'cycle')
 _ZIP_HEADS = (b'PK\x03\x04', b'PK\x05\x06')
@@ -100,114 +100,36 @@ def read_member(zf, info, cap):
     return bytes(out)
 
 
-class Package:
-    """A workbook (a ZIP in bytes) with the three calls that the helpers of xlsx.py make (namelist, getinfo, read), every read counted and bounded."""
-
-    def __init__(self, data):
-        if data[:4] not in _ZIP_HEADS:
-            raise Refused('format')
-        try:
-            self.zf = zipfile.ZipFile(io.BytesIO(data))
-            infos = self.zf.infolist()
-        except Exception:      # noqa: BLE001
-            raise Refused('format') from None
-        check_directory(infos, MAX_PARTS, MAX_INNER, MAX_PART, 'format')
-        self.by = {i.filename: i for i in infos}
-        self.left = MAX_INNER      # the bytes that the parts may still give, together
-
-    def namelist(self):
-        return list(self.by)
-
-    def getinfo(self, name):
-        return self.by[name]
-
-    def read(self, name):
-        data = read_member(self.zf, self.by[name], min(MAX_PART, self.left))
-        self.left -= len(data)
-        return data
+def _refusal(error):
+    """THE translation of the closed codes of the reader of the workbooks (xlsx.XlsxError.code) into ours: a budget passed is `too-large`, everything else (not a workbook, XML refused, an encoding refused) is `format`."""
+    return Refused('too-large' if error.code == 'too-large' else 'format')
 
 
-def _wanted(name):
-    return SHEETS.get(' '.join(str(name).split()).casefold())
-
-
-def sheets_of(pkg):
-    """([every sheet name of the workbook], [(canonical name, [(row number, [(text, struck)…])…])…] of the sheets of SHEETS only), the rows completed to the last column as xlsx.sheets does.
-    The reading of a cell is that of xlsx.sheets (same rules for text, dates, numbers, strikes); the difference is what is bounded and what is not opened."""
-    names = pkg.namelist()
-    if 'xl/workbook.xml' not in names:
+def read_sheets(raw):
+    """[(sheet name, rows)] of the workbook `raw` (bytes), the sheets of ONLY alone, read in memory by `xlsx.sheets_of_zip` (the one entry of the reader of the workbooks: its budgets of cells, rows, XML bytes, texts and depth,
+    its refusals of DOCTYPE, ENTITY and encodings). What is mine is the ZIP of the workbook: the directory is judged before any part is read (count, sizes, ratio) and only the plain methods are inflated."""
+    if raw[:4] not in _ZIP_HEADS:
         raise Refused('format')
-    rels = {r.get('Id'): r.get('Target') for r in X._parse(pkg, 'xl/_rels/workbook.xml.rels').findall(X.PKG_REL + 'Relationship')}
-    listed = X._parse(pkg, 'xl/workbook.xml').find(X.NS + 'sheets')
-    listed = list(listed if listed is not None else [])[:X.MAX_SHEETS]
-    todo = []
-    for sh in listed:
-        canon = _wanted(sh.get('name'))
-        target = rels.get(sh.get(X.REL + 'id'), '')
-        part = target.lstrip('/') if target.startswith('/') else 'xl/' + target
-        if canon and part in names:
-            todo.append((canon, part))
-    if not todo:
-        return [str(s.get('name')) for s in listed], []
-    shared, styles = X._shared(pkg), X._styles(pkg)
-    out, cells_left = [], MAX_CELLS
-    for canon, part in todo:
-        rows, width, used, before = [], 0, 0, cells_left
-        root = X._parse(pkg, part)
-        for row in root.iter(X.NS + 'row'):
-            if len(rows) >= MAX_SHEET_ROWS:
-                raise Refused('too-large')
-            cells = {}
-            for c in row.findall(X.NS + 'c'):
-                n = X._col(c.get('r'))
-                t, v = c.get('t'), c.find(X.NS + 'v')
-                text = ''
-                struck = False
-                sid = int(c.get('s') or 0)
-                style_struck, is_date = styles[sid] if styles and sid < len(styles) else (False, False)
-                struck = style_struck
-                if t == 's' and v is not None:
-                    full, kept, any_strike = shared[int(v.text)]
-                    text = kept if any_strike else full
-                    struck = struck or any_strike
-                elif t == 'inlineStr':
-                    text = ''.join(x.text or '' for x in c.iter(X.NS + 't'))
-                elif t == 'b' and v is not None:
-                    text = 'True' if v.text == '1' else 'False'
-                elif t in ('str', 'e') and v is not None:
-                    text = v.text or ''
-                elif v is not None and v.text not in (None, ''):
-                    num = X._number(v.text)
-                    text = str(X.EPOCH + dt.timedelta(days=num)) if is_date else str(num)
-                if style_struck:
-                    text = ''
-                if n > MAX_COLS:
-                    if text:
-                        raise Refused('too-large')      # a value beyond the last column that is kept: a grid that is not the one of a RAD
-                    continue
-                if len(text) > MAX_TEXT:
-                    raise Refused('too-large')
-                cells[n] = (text, struck)
-                width = max(width, n)
-            used += len(cells)
-            number = int(row.get('r'))
-            if used > before or not 0 < number <= 1_048_576:
-                raise Refused('too-large')
-            rows.append((number, cells))
-        del root
-        if len(rows) * width > before:      # the empty cells that complete the rows count too
-            raise Refused('too-large')
-        cells_left = before - len(rows) * width
-        out.append((canon, [(r, [cells.get(i, ('', False)) for i in range(1, width + 1)]) for r, cells in rows]))
-    return [str(s.get('name')) for s in listed], out
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+        infos = zf.infolist()
+    except Exception:      # noqa: BLE001
+        raise Refused('format') from None
+    check_directory(infos, MAX_PARTS, MAX_INNER, MAX_PART, 'format')
+    if any(i.compress_type not in PLAIN_METHODS for i in infos):
+        raise Refused('format')
+    try:
+        return X.sheets_of_zip(zf, ONLY)
+    except X.XlsxError as e:
+        raise _refusal(e) from None
 
 
 def compile_book(name, sha, book):
-    """The entry of the RAD of a workbook already read (the very rules of import_books.rad_book: the same title, date, headers, records and strikes); Refused('format') when it has no cover or no date."""
+    """The entry of the RAD of a workbook already read (the very rules of import_books.rad_book: the same title, date, headers, records and strikes); Refused('no-book') when it is not the RAD (no cover, no annex), 'format' when its cover has no date."""
     by = dict(book)
-    cover = by.get('Cover')
-    if cover is None:
-        raise Refused('format')
+    cover = by.get('Cover') or by.get('COVER')
+    if cover is None or not any(n.startswith('Annex') for n in by):
+        raise Refused('no-book')      # not the RAD (the FRA points have a cover and no annex)
     flat = [t for _, cells in cover for t, _s in cells if t]
     m = re.search(r'Valid From\s+(\d{2}/\d{2}/\d{4})', ' '.join(flat))
     if not m:
@@ -219,15 +141,19 @@ def compile_book(name, sha, book):
     out = {'file': name, 'title': flat[0] if flat else '', 'start': str(start), 'end_exclusive': str(start + dt.timedelta(days=28)), 'sha256': sha, 'sheets': {}, 'headers': {}}
     records_total = 0
     for sheet, rows in book:
-        if sheet == 'Cover':
+        if sheet.lower() == 'cover':
             continue
         header = next((cells for r, cells in rows if r == 1), [])
+        if any(len(t) > MAX_TEXT for t, _s in header):
+            raise Refused('too-large')
         out['headers'][sheet] = [t.replace('\n', ' ') for t, _s in header]
         records = []
         for r, cells in rows:
             if r < 2:
                 continue
-            values = IB._texts(cells)
+            values = [t.replace('_x000D_', '').strip() for t, _s in cells]
+            if any(len(t) > MAX_TEXT for t, _s in cells):
+                raise Refused('too-large')      # longer than a cell of Excel can hold: not the cell of a RAD
             if any(values):
                 records.append({'row': r, 'v': values, 'strike_removed': any(s for _t, s in cells)})
         records_total += len(records)
@@ -265,19 +191,7 @@ def read_archive(data, cycle):
         member = info.filename.rsplit('/', 1)[-1]
         try:
             raw = read_member(zf, info, MAX_MEMBER)
-            pkg = Package(raw)
-            try:
-                names, book = sheets_of(pkg)
-            except Refused:
-                raise
-            except MemoryError:
-                raise Refused('too-large') from None
-            except Exception:      # noqa: BLE001 — malformed XML, a refused DOCTYPE, a cell that is not one: `format`
-                raise Refused('format') from None
-            if IB.kind_of(names) != 'rad':
-                seen.add('no-book')
-                continue
-            entry = compile_book(member, hashlib.sha256(raw).hexdigest(), book)
+            entry = compile_book(member, hashlib.sha256(raw).hexdigest(), read_sheets(raw))
         except Refused as e:
             if e.reason in ('too-large', 'archive'):
                 raise

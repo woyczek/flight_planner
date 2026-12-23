@@ -41849,7 +41849,7 @@ def _radz_env():
     return importlib.import_module('rad_archive_book'), importlib.import_module('rad_archive'), importlib.import_module('route_fixture')
 
 
-def _radz_sheets(start='29/01/2027', code='2701', extra=()):
+def _radz_sheets(start='21/01/2027', code='2701', extra=()):
     """The ten sheets of an INVENTED RAD workbook (codes LFXC, LFXD, EGXX; no real content)."""
     _b, _z, RF = _radz_env()
     head = ['Change\nRecord'] + RF.RAD_HEAD[1:]
@@ -41863,7 +41863,7 @@ def _radz_sheets(start='29/01/2027', code='2701', extra=()):
             ('Annex 3B FRA LIM', [head]), *extra]
 
 
-def _radz_book(start='29/01/2027', code='2701', extra=(), path=None, sheets=None):
+def _radz_book(start='21/01/2027', code='2701', extra=(), path=None, sheets=None):
     """The bytes of an invented RAD workbook (a struck cell and a struck passage of a rich text in Annex 2B), written at `path` when given."""
     import os
     import tempfile
@@ -41908,7 +41908,7 @@ def _radz_zip(members):
     return out.getvalue()
 
 
-def _radz_verdict(B, blob, cycle='2027-01-29'):
+def _radz_verdict(B, blob, cycle='2027-01-21'):
     """'read' or the closed reason that the reader gives for the archive `blob`, in this process (the bounds and the validation are those of the child)."""
     try:
         B.read_archive(blob, cycle)
@@ -41988,11 +41988,11 @@ def k2770(c):
         def tree():
             return sorted(os.path.relpath(os.path.join(a, f), data).replace(os.sep, '/') for a, _d, fs in os.walk(data) for f in fs)
         with _radz_counted(Z) as calls:
-            r = Z.read_archive(arc, '2027-01-29', data)
-            c.eq(r, {'state': 'read', 'cycle': '2027-01-29'}, 'the archive is read: the closed answer, no path, no text of the archive', what='result')
-            c.eq(tree(), ['local/rad/.read.json', 'local/rad/index.json', 'local/rad/rad_2027-01-29.json.gz', 'route/index.json'], 'ONE file per cycle, the marker, and nothing else (no extraction, no temporary file)', what='tree')
+            r = Z.read_archive(arc, '2027-01-21', data)
+            c.eq(r, {'state': 'read', 'cycle': '2027-01-21'}, 'the archive is read: the closed answer, no path, no text of the archive', what='result')
+            c.eq(tree(), ['local/rad/.read.json', 'local/rad/index.json', 'local/rad/rad_2027-01-21.json.gz', 'route/index.json'], 'ONE file per cycle, the marker, and nothing else (no extraction, no temporary file)', what='tree')
             c.eq([open(os.path.join(data, *rel.split('/')), 'rb').read() == body for rel, body in hostile.items()], [True, True], 'index.json is not written, not read (a hostile one stays as it was), data/route/ is not touched', what='index')
-            got = I.load(os.path.join(rad, 'rad_2027-01-29.json.gz'))
+            got = I.load(os.path.join(rad, 'rad_2027-01-21.json.gz'))
             c.eq(len(got), 1, 'the file holds a list of ONE entry (the format of import_books: the engine reads a list of books)', what='one entry')
             kind, ref = I.read_book(wb_path)
             keep = set(B.SHEETS.values()) - {'Cover'}
@@ -42002,30 +42002,30 @@ def k2770(c):
             c.eq(({k: v for k, v in ref['sheets'].items() if k in keep}, {k: v for k, v in ref['headers'].items() if k in keep}), (got[0]['sheets'], got[0]['headers']), 'every record, header, strike and text equals what import_books gives for the same workbook (parity)', what='parity body')
             struck = [x for x in got[0]['sheets']['Annex 2B'] if x['strike_removed']]
             c.ok(len(struck) == 1 and struck[0]['v'][11] == 'kept' and struck[0]['v'][8] == '', str(struck), 'the struck cell and the struck passage are removed and said (`strike_removed`)', what='strikes')
-            c.eq(got[0]['start'] + ' ' + got[0]['end_exclusive'], '2027-01-29 2027-02-26', 'the cycle is the « Valid From » of the cover, its end 28 days later', what='dates')
-            before = open(os.path.join(rad, 'rad_2027-01-29.json.gz'), 'rb').read()
+            c.eq(got[0]['start'] + ' ' + got[0]['end_exclusive'], '2027-01-21 2027-02-18', 'the cycle is the « Valid From » of the cover, its end 28 days later', what='dates')
+            before = open(os.path.join(rad, 'rad_2027-01-21.json.gz'), 'rb').read()
             e_before = E.RAD_FILE
-            E.RAD_FILE = os.path.join(rad, 'rad_2027-01-29.json.gz')
+            E.RAD_FILE = os.path.join(rad, 'rad_2027-01-21.json.gz')
             try:
                 rd = E.Rad(datetime.date(2027, 2, 10))
-                c.eq((rd.book['start'], rd.groups), ('2027-01-29', {'XGRP': '(LFXC, LFXD, EGXX)'}), 'the engine opens the file as it opens rad.json.gz: the book of the date and its groups', what='engine')
-                c.eq(E.Rad(datetime.date(2027, 2, 26)).book, None, 'and the cycle ends at its end_exclusive', what='engine end')
+                c.eq((rd.book['start'], rd.groups), ('2027-01-21', {'XGRP': '(LFXC, LFXD, EGXX)'}), 'the engine opens the file as it opens rad.json.gz: the book of the date and its groups', what='engine')
+                c.eq(E.Rad(datetime.date(2027, 2, 18)).book, None, 'and the cycle ends at its end_exclusive', what='engine end')
             finally:
                 E.RAD_FILE = e_before
-            r = Z.read_archive(arc, '2027-01-29', data)
-            c.eq((r, len(calls), open(os.path.join(rad, 'rad_2027-01-29.json.gz'), 'rb').read() == before), ({'state': 'unchanged', 'cycle': '2027-01-29'}, 1, True), 'the same archive again: `unchanged`, the child is not started again, the file is not written again', what='unchanged')
+            r = Z.read_archive(arc, '2027-01-21', data)
+            c.eq((r, len(calls), open(os.path.join(rad, 'rad_2027-01-21.json.gz'), 'rb').read() == before), ({'state': 'unchanged', 'cycle': '2027-01-21'}, 1, True), 'the same archive again: `unchanged`, the child is not started again, the file is not written again', what='unchanged')
             arc2 = os.path.join(td, 'AIRAC2.zip')
             with open(arc2, 'wb') as f:
-                f.write(_radz_zip([('RAD_2702_v1_1.xlsx', _radz_book('26/02/2027', '2702'))]))
-            c.eq(Z.read_archive(arc2, '2027-03-26', data), {'state': 'failed', 'reason': 'cycle', 'cycle': '2027-03-26'}, 'an archive whose cover says another cycle than the one asked: `cycle`, nothing written for it', what='wrong cycle')
-            c.eq(Z.read_archive(arc2, '2027-02-26', data), {'state': 'read', 'cycle': '2027-02-26'}, 'the archive of the next cycle: a second file', what='second')
-            c.eq((Z.held_cycles(data), open(os.path.join(rad, 'rad_2027-01-29.json.gz'), 'rb').read() == before), (['2027-01-29', '2027-02-26'], True), 'the first book is not touched; the held cycles are the names of the files', what='held')
-        for name in ('rad.json.gz', 'rad_x.json.gz', 'rad_2027-13-45.json.gz', 'rad_20270326.json.gz'):
+                f.write(_radz_zip([('RAD_2702_v1_1.xlsx', _radz_book('18/02/2027', '2702'))]))
+            c.eq(Z.read_archive(arc2, '2027-03-18', data), {'state': 'failed', 'reason': 'cycle', 'cycle': '2027-03-18'}, 'an archive whose cover says another cycle than the one asked: `cycle`, nothing written for it', what='wrong cycle')
+            c.eq(Z.read_archive(arc2, '2027-02-18', data), {'state': 'read', 'cycle': '2027-02-18'}, 'the archive of the next cycle: a second file', what='second')
+            c.eq((Z.held_cycles(data), open(os.path.join(rad, 'rad_2027-01-21.json.gz'), 'rb').read() == before), (['2027-01-21', '2027-02-18'], True), 'the first book is not touched; the held cycles are the names of the files', what='held')
+        for name in ('rad.json.gz', 'rad_x.json.gz', 'rad_2027-13-45.json.gz', 'rad_20270318.json.gz'):
             with open(os.path.join(rad, name), 'wb') as f:
                 f.write(gzip.compress(b'[]'))
-        open(os.path.join(rad, 'rad_2027-03-26.json.gz'), 'wb').close()
-        c.eq(Z.held_cycles(data), ['2027-01-29', '2027-02-26'], 'the held cycles are judged on the names `rad_AAAA-MM-JJ.json.gz` of real dates and non-empty files, never on index.json nor on another name', what='names')
-        c.eq(json.loads(gzip.decompress(open(os.path.join(rad, 'rad_2027-02-26.json.gz'), 'rb').read()))[0]['file'], 'RAD_2702_v1_1.xlsx', 'the entry names the workbook itself', what='file name')
+        open(os.path.join(rad, 'rad_2027-03-18.json.gz'), 'wb').close()
+        c.eq(Z.held_cycles(data), ['2027-01-21', '2027-02-18'], 'the held cycles are judged on the names `rad_AAAA-MM-JJ.json.gz` of real dates and non-empty files, never on index.json nor on another name', what='names')
+        c.eq(json.loads(gzip.decompress(open(os.path.join(rad, 'rad_2027-02-18.json.gz'), 'rb').read()))[0]['file'], 'RAD_2702_v1_1.xlsx', 'the entry names the workbook itself', what='file name')
 
 
 @case('K2771', 'The archive that is not an archive, or that lies (security contract C5): a name that leaves its folder (`..`, absolute, drive letter, backslash), a name twice, a control character, are refused for the WHOLE archive with `archive` (the members are addressed by their directory entry, never by a path); a file that is not a ZIP, an empty one, a PDF: `format`; a truncated archive, a central directory that lies (a local header that names another file), a size that lies (smaller or larger than the data): `archive` or `too-large`, never a crash, never a path nor a name in the answer; through the real child the answer is the same closed dict',
@@ -42075,9 +42075,9 @@ def k2771(c):
             p = os.path.join(td, f'{k}.zip')
             with open(p, 'wb') as f:
                 f.write(blob)
-            out[k] = Z.read_archive(p, '2027-01-29', data)
-        c.eq(out, {'slip': {'state': 'failed', 'reason': 'archive', 'cycle': '2027-01-29'}, 'notzip': {'state': 'failed', 'reason': 'format', 'cycle': '2027-01-29'},
-                   'truncated': {'state': 'failed', 'reason': 'archive', 'cycle': '2027-01-29'}}, 'through the real child: the closed dict with the closed reason', what='child')
+            out[k] = Z.read_archive(p, '2027-01-21', data)
+        c.eq(out, {'slip': {'state': 'failed', 'reason': 'archive', 'cycle': '2027-01-21'}, 'notzip': {'state': 'failed', 'reason': 'format', 'cycle': '2027-01-21'},
+                   'truncated': {'state': 'failed', 'reason': 'archive', 'cycle': '2027-01-21'}}, 'through the real child: the closed dict with the closed reason', what='child')
         c.ok('evil_member' not in repr(out) and td not in repr(out), repr(out), 'no member name, no path in the answer', what='no leak')
         c.eq(sorted(os.listdir(os.path.join(data, 'local', 'rad'))), ['.read.json'], 'nothing extracted, no book written: only the marker of the failures', what='nothing written')
         c.eq(os.path.exists(os.path.join(td, 'evil_member.xlsx')) or os.path.exists(os.path.join(data, 'evil_member.xlsx')), False, 'a traversal name writes nothing outside', what='no traversal')
@@ -42091,6 +42091,7 @@ def k2772(c):
     import tempfile
     import tracemalloc
     B, Z, _RF = _radz_env()
+    from route_engine import xlsx as X
     wb = _radz_book()
     good = ('RAD_2701_v1_0.xlsx', wb)
     c.eq(_radz_verdict(B, _radz_zip([good])), 'read', 'the invented archive is read in this process', what='control')
@@ -42122,13 +42123,18 @@ def k2772(c):
     c.eq(_radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', bomb)])), 'too-large', 'a part of the workbook that is a ratio bomb (3 Mio of zeros in a few Ko): `too-large` before it is inflated', what='inner ratio')
     one = lambda r, ref, text: f'<row r="{r}"><c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c></row>'
     grid = lambda rows: _radz_zip([('RAD_2701_v1_0.xlsx', _radz_swap(wb, {'xl/worksheets/sheet4.xml': _radz_sheet_xml(rows)}))])
-    c.eq([_radz_verdict(B, grid(one(1, 'XFD1', 'x'))), _radz_verdict(B, grid(one(2000000, 'A2000000', 'x'))), _radz_verdict(B, grid(one(1048576, 'XFD1048576', 'x')))], ['too-large'] * 3, 'a value at column XFD, a row number of 2 000 000, the corner of the declared grid: `too-large` (the grid is not the one of a RAD)', what='grid')
-    c.eq(_radz_verdict(B, grid(one(1, 'A1', 'x' * 40000))), 'too-large', 'a text longer than a cell of Excel can hold: `too-large`', what='long text')
+    far = [one(1, 'XFD1', 'x'), one(2000000, 'A2000000', 'x'), one(1048576, 'XFD1048576', 'x')]
+    c.eq([[_radz_verdict(B, grid(g)), len(B.read_archive(grid(g), '2027-01-21')['sheets']['Annex 2B'])] for g in far], [['read', 0], ['read', 1], ['read', 0]],
+         'a value at column XFD, a row number of 2 000 000, the corner of the declared grid: nothing is built from the DECLARED numbers (a cell beyond the last column is ignored by the reader of the workbooks, the row 2 000 000 is ONE record, not two million rows): read', what='declared grid')
+    wide = ''.join(f'<row r="{n}"><c r="A{n}" t="inlineStr"><is><t>x</t></is></c><c r="GR{n}" t="inlineStr"><is><t>y</t></is></c></row>' for n in range(1, 15002))
+    c.eq(_radz_verdict(B, grid(wide)), 'too-large', 'the real grid bound is the budget of CELLS of the whole workbook, the empty cells that complete the rows counted: 15 001 rows over 200 columns (3 000 200 cells): `too-large`', what='grid budget')
+    c.eq([_radz_verdict(B, grid(one(r, f'A{r}', 'x' * 40000))) for r in (1, 2)], ['too-large'] * 2, 'a text longer than a cell of Excel can hold, in a header or in a record: `too-large`', what='long text')
     dim = _radz_swap(wb, {'xl/worksheets/sheet4.xml': _radz_sheet_xml(one(1, 'A1', 'x')).replace(b'<sheetData>', b'<dimension ref="A1:XFD1048576"/><sheetData>')})
     c.eq(_radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', dim)])), 'read', 'a DECLARED dimension of A1:XFD1048576 is not trusted nor counted: only the cells that are there are', what='dimension')
-    many = ''.join(f'<row r="{n}"><c r="A{n}" t="inlineStr"><is><t>x</t></is></c></row>' for n in range(1, B.MAX_SHEET_ROWS + 2))
-    c.eq(_radz_verdict(B, grid(many)), 'too-large', 'more rows in a sheet than the bound: `too-large`', what='rows')
-    with _radz_patch(B, MAX_CELLS=20):
+    many = ''.join(f'<row r="{n}"><c r="A{n}" t="inlineStr"><is><t>x</t></is></c></row>' for n in range(1, 11))
+    with _radz_patch(X, MAX_ROWS=5):
+        c.eq([_radz_verdict(B, grid(many)), _radz_verdict(B, _radz_zip([good]))], ['too-large', 'read'], 'more rows in a sheet than the bound of the reader of the workbooks (lowered here): `too-large`, and the workbook of 3 rows still read', what='rows')
+    with _radz_patch(X, MAX_CELLS=20):
         c.eq([_radz_verdict(B, _radz_zip([good])), _radz_verdict(B, grid(''.join(one(n, f'A{n}', 'x') for n in range(1, 30))))], ['too-large', 'too-large'], 'more cells than the bound, the empty cells that complete the rows counted too: `too-large`', what='cells')
     # the archive file above its bound: refused BEFORE the child starts
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -42136,8 +42142,8 @@ def k2772(c):
         with open(arc, 'wb') as f:
             f.truncate(B.MAX_ARCHIVE + 1)
         with _radz_counted(Z) as calls:
-            r = Z.read_archive(arc, '2027-01-29', os.path.join(td, 'data'))
-        c.eq((r, calls, os.path.exists(os.path.join(td, 'data'))), ({'state': 'failed', 'reason': 'too-large', 'cycle': '2027-01-29'}, [], False), 'an archive file above its bound: `too-large`, the child is not even started, nothing is written', what='archive size')
+            r = Z.read_archive(arc, '2027-01-21', os.path.join(td, 'data'))
+        c.eq((r, calls, os.path.exists(os.path.join(td, 'data'))), ({'state': 'failed', 'reason': 'too-large', 'cycle': '2027-01-21'}, [], False), 'an archive file above its bound: `too-large`, the child is not even started, nothing is written', what='archive size')
         with _radz_patch(B, MAX_ARCHIVE=500):
             c.eq(_radz_verdict(B, _radz_zip([good])), 'too-large', 'the reader itself checks the size of the archive again (the child does not trust its parent)', what='archive size in the reader')
 
@@ -42169,17 +42175,17 @@ def k2773(c):
     c.eq([_radz_verdict(B, _radz_zip([('readme.txt', b'x'), ('RAD_2701_v1_0.pdf', b'%PDF-'), ('RAD_27_v1.xlsx', wb), ('RAD_2701_final.xlsx', wb)])), _radz_verdict(B, _radz_zip([]))], ['no-book', 'no-book'],
          'an archive with no workbook named RAD_AAAA_v….xlsx (a PDF of the same name, other names): `no-book`; an empty archive too', what='no book')
     # the cover decides the cycle
-    other = _radz_book('26/02/2027', '2702')
-    c.eq([_radz_verdict(B, arc(other)), _radz_verdict(B, arc(other), '2027-02-26')], ['cycle', 'read'], 'the cover says 26/02/2027: `cycle` for the cycle of 29/01, read for the cycle of 26/02', what='cycle')
+    other = _radz_book('18/02/2027', '2702')
+    c.eq([_radz_verdict(B, arc(other)), _radz_verdict(B, arc(other), '2027-02-18')], ['cycle', 'read'], 'the cover says 18/02/2027: `cycle` for the cycle of 21/01, read for the cycle of 18/02', what='cycle')
     for what, text in (('an impossible date', 'Valid From 31/02/2027'), ('no date', 'no date here')):
         sh = _radz_sheets()
         sh[0] = ('Cover', [['RAD 2701 V1.0'], [text]])
         c.eq(_radz_verdict(B, arc(_radz_book(sheets=sh))), 'format', f'a cover with {what}: `format`', what=what)
     # several workbooks: the one of the cycle, the highest version
-    v9, v10, v12 = _radz_book(code='2701 v9'), _radz_book(code='2701 v10'), _radz_book('26/02/2027', '2702')
-    out = B.read_archive(_radz_zip([('a/RAD_2701_v1_9.xlsx', v9), ('a/RAD_2701_v1_10.xlsx', v10), ('a/RAD_2702_v1_0.xlsx', v12)]), '2027-01-29')
+    v9, v10, v12 = _radz_book(code='2701 v9'), _radz_book(code='2701 v10'), _radz_book('18/02/2027', '2702')
+    out = B.read_archive(_radz_zip([('a/RAD_2701_v1_9.xlsx', v9), ('a/RAD_2701_v1_10.xlsx', v10), ('a/RAD_2702_v1_0.xlsx', v12)]), '2027-01-21')
     c.eq((out['file'], out['title']), ('RAD_2701_v1_10.xlsx', 'RAD 2701 v10 V1.0 (Rolling RAD Document)'), 'several workbooks: the highest version (1.10 is above 1.9) of the cycle asked wins, a workbook of another cycle is passed over', what='versions')
-    out = B.read_archive(_radz_zip([('RAD_2701_v1_0.xlsx', b'broken'), ('RAD_2701_v1_1.xlsx', v9)]), '2027-01-29')
+    out = B.read_archive(_radz_zip([('RAD_2701_v1_0.xlsx', b'broken'), ('RAD_2701_v1_1.xlsx', v9)]), '2027-01-21')
     c.eq(out['file'], 'RAD_2701_v1_1.xlsx', 'a workbook that cannot be read does not stop the good one next to it', what='one broken')
     c.eq(_radz_verdict(B, _radz_zip([('RAD_2701_v1_0.xlsx', b'broken'), ('RAD_2702_v1_0.xlsx', v12)])), 'cycle', 'a broken one and one of another cycle: `cycle` (the cycle is what the caller needs to know first)', what='broken and other')
 
@@ -42192,10 +42198,10 @@ def k2774(c):
     import os
     import tempfile
     B, Z, _RF = _radz_env()
-    entry = B.read_archive(_radz_zip([('RAD_2701_v1_0.xlsx', _radz_book())]), '2027-01-29')
-    c.eq(Z.checked({'book': entry}, '2027-01-29'), (entry, None), 'an entry that the reader gives passes the check', what='fine')
-    c.eq([Z.checked({'refusal': w}, '2027-01-29') for w in B.REASONS], [(None, w) for w in B.REASONS], 'a refusal with one of the closed words passes as itself', what='refusals')
-    c.eq(Z.checked({'book': entry}, '2027-02-26'), (None, 'cycle'), 'a well-formed book of another cycle than the one asked: `cycle`', what='other cycle')
+    entry = B.read_archive(_radz_zip([('RAD_2701_v1_0.xlsx', _radz_book())]), '2027-01-21')
+    c.eq(Z.checked({'book': entry}, '2027-01-21'), (entry, None), 'an entry that the reader gives passes the check', what='fine')
+    c.eq([Z.checked({'refusal': w}, '2027-01-21') for w in B.REASONS], [(None, w) for w in B.REASONS], 'a refusal with one of the closed words passes as itself', what='refusals')
+    c.eq(Z.checked({'book': entry}, '2027-02-18'), (None, 'cycle'), 'a well-formed book of another cycle than the one asked: `cycle`', what='other cycle')
 
     def bad(fn):
         e = copy.deepcopy(entry)
@@ -42216,14 +42222,14 @@ def k2774(c):
         'row negative': bad(lambda e: first(e).update(row=-1)), 'row a text': bad(lambda e: first(e).update(row='2')), 'values not text': bad(lambda e: first(e).update(v=['a', 3])),
         'values too many': bad(lambda e: first(e).update(v=['a'] * 201)), 'a text too long': bad(lambda e: first(e).update(v=[huge])), 'strike not a bool': bad(lambda e: first(e).update(strike_removed=1)),
         'header not a list': bad(lambda e: e['headers'].update({'Annex 1': 'x'})), 'header too wide': bad(lambda e: e['headers'].update({'Annex 1': ['h'] * 201}))}
-    got = {k: Z.checked(v, '2027-01-29') for k, v in hostile.items()}
+    got = {k: Z.checked(v, '2027-01-21') for k, v in hostile.items()}
     c.eq({k: v for k, v in got.items() if v != (None, 'shape')}, {}, 'every hostile answer is refused with the closed word `shape` (a refusal with a free text, a path, a word that the child may not say, included)', what='hostile')
     many = copy.deepcopy(entry)
     many['sheets']['Annex 1'] = [{'row': 2, 'v': ['x'], 'strike_removed': False}] * (B.MAX_RECORDS + 1)
-    c.eq(Z.checked({'book': many}, '2027-01-29'), (None, 'shape'), 'more records than a RAD has: `shape`', what='records')
+    c.eq(Z.checked({'book': many}, '2027-01-21'), (None, 'shape'), 'more records than a RAD has: `shape`', what='records')
     c.eq(Z.MAX_OUT, 48 * 1024 * 1024, 'the answer of the child is read back as JSON in the launcher: its bound is 48 Mio (a real RAD is about 7 Mo decompressed per cycle)', what='MAX_OUT')
     # the child itself: fake children that fail in every way (the module constant CHILD names the script that is run)
-    closed = lambda r: set(r) <= {'state', 'reason', 'cycle'} and r['state'] in ('read', 'unchanged', 'failed') and (r['state'] != 'failed' or r['reason'] in Z.FAILURES) and r['cycle'] == '2027-01-29'
+    closed = lambda r: set(r) <= {'state', 'reason', 'cycle'} and r['state'] in ('read', 'unchanged', 'failed') and (r['state'] != 'failed' or r['reason'] in Z.FAILURES) and r['cycle'] == '2027-01-21'
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         arc = os.path.join(td, 'AIRAC.zip')
         with open(arc, 'wb') as f:
@@ -42241,7 +42247,7 @@ def k2774(c):
             with open(script, 'w', encoding='utf-8') as f:
                 f.write(code)
             with _radz_patch(Z, CHILD=script, TIMEOUT=4, MAX_OUT=1000):
-                r = Z.read_archive(arc, '2027-01-29', os.path.join(td, f'data_{tag}'))
+                r = Z.read_archive(arc, '2027-01-21', os.path.join(td, f'data_{tag}'))
             verdicts[name] = (r.get('reason'), closed(r), td not in repr(r) and 'secret' not in repr(r))
         c.eq(verdicts, {k: (want, True, True) for k, (_code, want) in kids.items()}, 'a child that sleeps: `too-slow` (the time ceiling stops it); that stops: `child`; that writes anything but the closed shape, or too much: `shape`; the answer is always the closed dict, with no path and no text of the child', what='children')
 
@@ -42258,7 +42264,7 @@ def k2775(c):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         rad = os.path.join(data, 'local', 'rad')
-        book = os.path.join(rad, 'rad_2027-01-29.json.gz')
+        book = os.path.join(rad, 'rad_2027-01-21.json.gz')
         arc = os.path.join(td, 'AIRAC.zip')
 
         def put(blob):
@@ -42267,32 +42273,32 @@ def k2775(c):
 
         def marks():
             return json.load(open(os.path.join(rad, '.read.json'), encoding='utf-8'))['cycles']
-        fail = {'state': 'failed', 'reason': 'format', 'cycle': '2027-01-29'}
+        fail = {'state': 'failed', 'reason': 'format', 'cycle': '2027-01-21'}
         put(b'not a zip at all')
         with _radz_counted(Z) as calls:
-            c.eq([Z.read_archive(arc, '2027-01-29', data) for _ in range(3)], [fail] * 3, 'a failure is answered again as the same failure', what='failed')
+            c.eq([Z.read_archive(arc, '2027-01-21', data) for _ in range(3)], [fail] * 3, 'a failure is answered again as the same failure', what='failed')
         put(b'not a zip at all')
-        m = marks()['2027-01-29']
+        m = marks()['2027-01-21']
         c.eq((m['state'], m['reason'], len(m['sha256']), len(m['reader'])), ('failed', 'format', 64, 16), 'the marker records the failure: the SHA-256 of the archive, the stamp of the reader, the reason', what='marker')
         c.eq(os.path.exists(book), False, 'no book for a failure', what='no book')
         with _radz_counted(Z) as calls:
-            Z.read_archive(arc, '2027-01-29', data)
+            Z.read_archive(arc, '2027-01-21', data)
             c.eq(calls, [], 'the same archive and the same reader: the failure is not parsed again (the child is not started)', what='no re-parse')
             real = Z.reader_stamp
             Z.reader_stamp = lambda: 'f' * 16
             try:
-                Z.read_archive(arc, '2027-01-29', data)
+                Z.read_archive(arc, '2027-01-21', data)
             finally:
                 Z.reader_stamp = real
             c.eq(len(calls), 1, 'a changed reader (another stamp) tries again what failed', what='new reader')
             put(b'another file that is not a zip')
-            Z.read_archive(arc, '2027-01-29', data)
+            Z.read_archive(arc, '2027-01-21', data)
             c.eq(len(calls), 2, 'a changed archive is read again', what='new archive')
             put(good)
-            c.eq(Z.read_archive(arc, '2027-01-29', data), {'state': 'read', 'cycle': '2027-01-29'}, 'the good archive of the same cycle replaces the failure', what='good')
-            c.eq(marks()['2027-01-29']['state'], 'read', 'and the marker says read', what='marker read')
+            c.eq(Z.read_archive(arc, '2027-01-21', data), {'state': 'read', 'cycle': '2027-01-21'}, 'the good archive of the same cycle replaces the failure', what='good')
+            c.eq(marks()['2027-01-21']['state'], 'read', 'and the marker says read', what='marker read')
             os.remove(book)
-            c.eq(Z.read_archive(arc, '2027-01-29', data), {'state': 'read', 'cycle': '2027-01-29'}, 'a book file that is gone is read again even if the marker says read (the judge is the file name)', what='file gone')
+            c.eq(Z.read_archive(arc, '2027-01-21', data), {'state': 'read', 'cycle': '2027-01-21'}, 'a book file that is gone is read again even if the marker says read (the judge is the file name)', what='file gone')
         first = open(book, 'rb').read()
         # a write that fails: Windows holds the file open (the engine reads it), os.replace is refused
         put(_radz_zip([('RAD_2701_v1_1.xlsx', _radz_book(code='2701 v11'))]))
@@ -42302,32 +42308,33 @@ def k2775(c):
             raise PermissionError(13, 'in use')
         os.replace, Z.time.sleep = refused, lambda s: None
         try:
-            r = Z.read_archive(arc, '2027-01-29', data)
+            r = Z.read_archive(arc, '2027-01-21', data)
         finally:
             os.replace, Z.time.sleep = real_replace, real_sleep
-        c.eq(r, {'state': 'failed', 'reason': 'write', 'cycle': '2027-01-29'}, 'a failed os.replace: `write`', what='write')
+        c.eq(r, {'state': 'failed', 'reason': 'write', 'cycle': '2027-01-21'}, 'a failed os.replace: `write`', what='write')
         c.eq((open(book, 'rb').read() == first, sorted(f for f in os.listdir(rad) if f.endswith('.part'))), (True, []), 'the book in place keeps its bytes and no temporary file is left', what='kept')
-        c.eq(marks()['2027-01-29']['state'], 'read', 'nothing is recorded for a write that failed: the marker still says what the file in place was read from', what='not recorded')
-        c.eq(Z.read_archive(arc, '2027-01-29', data), {'state': 'read', 'cycle': '2027-01-29'}, 'the next call tries again and writes', what='retry')
+        c.eq(marks()['2027-01-21']['state'], 'read', 'nothing is recorded for a write that failed: the marker still says what the file in place was read from', what='not recorded')
+        c.eq(Z.read_archive(arc, '2027-01-21', data), {'state': 'read', 'cycle': '2027-01-21'}, 'the next call tries again and writes', what='retry')
         c.ok(open(book, 'rb').read() != first, '', 'the new bytes are in place', what='new bytes')
         # a hostile marker is ignored
         for what, body in (('too big', b'{"v":1,"cycles":{}}' + b' ' * (Z.MAX_MARK + 1)), ('not json', b'{nope'), ('wrong shape', b'[1,2]'),
-                           ('a reason that is not one', json.dumps({'v': 1, 'cycles': {'2027-01-29': {'sha256': 'a' * 64, 'reader': 'b' * 16, 'state': 'failed', 'reason': 'C:\\secret'}}}).encode()),
+                           ('a reason that is not one', json.dumps({'v': 1, 'cycles': {'2027-01-21': {'sha256': 'a' * 64, 'reader': 'b' * 16, 'state': 'failed', 'reason': 'C:\\secret'}}}).encode()),
                            ('a cycle that is not a date', json.dumps({'v': 1, 'cycles': {'soon': {'sha256': 'a' * 64, 'reader': 'b' * 16, 'state': 'read', 'reason': None}}}).encode())):
             with open(os.path.join(rad, '.read.json'), 'wb') as f:
                 f.write(body)
             with _radz_counted(Z) as calls:
-                r = Z.read_archive(arc, '2027-01-29', data)
-            c.eq((r['state'], len(calls), sorted(marks())), ('read', 1, ['2027-01-29']), f'a hostile marker ({what}) is ignored: the archive is read and the marker is written again', what=what)
+                r = Z.read_archive(arc, '2027-01-21', data)
+            c.eq((r['state'], len(calls), sorted(marks())), ('read', 1, ['2027-01-21']), f'a hostile marker ({what}) is ignored: the archive is read and the marker is written again', what=what)
         # the closed failures of the call itself
         c.eq([Z.read_archive(arc, x, data) for x in ('2027-1-29', 'soon', None, '2027-02-30')], [{'state': 'failed', 'reason': 'cycle', 'cycle': ''}] * 4, 'a cycle that is not AAAA-MM-JJ: `cycle`, the cycle of the answer empty', what='bad cycle')
+        c.eq(Z.read_archive(arc, '2027-01-29', data), {'state': 'failed', 'reason': 'cycle', 'cycle': '2027-01-29'}, 'a real date that is not the START of an AIRAC cycle (aero_cycles.airac_start): `cycle`, the date kept; the file that the reader would write is one that held_cycles lists', what='not a start')
         os.makedirs(os.path.join(td, 'adir'))
         empty = os.path.join(td, 'empty.zip')
         open(empty, 'wb').close()
-        c.eq([Z.read_archive(p, '2027-01-29', data) for p in (os.path.join(td, 'absent.zip'), os.path.join(td, 'adir'), empty, None)], [{'state': 'failed', 'reason': r, 'cycle': '2027-01-29'} for r in ('archive', 'archive', 'format', 'archive')],
+        c.eq([Z.read_archive(p, '2027-01-21', data) for p in (os.path.join(td, 'absent.zip'), os.path.join(td, 'adir'), empty, None)], [{'state': 'failed', 'reason': r, 'cycle': '2027-01-21'} for r in ('archive', 'archive', 'format', 'archive')],
              'a missing archive, a folder, an empty file, no name: closed failures', what='no archive')
     # the stamp covers the files of the reader
-    c.eq(sorted(Z.READER_FILES), sorted(['rad_archive.py', 'rad_archive_book.py', 'rad_archive_child.py', os.path.join('route_engine', 'xlsx.py'), os.path.join('route_engine', 'import_books.py')]), 'the stamp of the reader covers the parent, the child, the in-memory reader and the two helpers of the workbooks', what='stamp files')
+    c.eq(sorted(Z.READER_FILES), sorted(['rad_archive.py', 'rad_archive_book.py', 'rad_archive_child.py', os.path.join('route_engine', 'xlsx.py')]), 'the stamp of the reader covers the parent, the child, the in-memory reader and the reader of the workbooks', what='stamp files')
     c.ok(all(os.path.isfile(os.path.join(Z.TOOLS, n)) for n in Z.READER_FILES) and len(Z.reader_stamp()) == 16, Z.reader_stamp(), 'every file of the stamp exists', what='stamp exists')
 
 
@@ -42355,7 +42362,11 @@ def k2776(c):
         return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
     banned = {'socket', 'urllib', 'http', 'ssl', 'subprocess', 'tempfile', 'shutil', 'ctypes', 'multiprocessing', 'pickle', 'marshal', 'importlib', 'glob'}
     c.eq({n: sorted(imports(s) & banned) for n, s in files.items()}, {n: [] for n in files}, 'no network, no subprocess, no temporary file, no pickle in the three files', what='banned imports')
-    c.eq(sorted(imports(files['rad_archive_book.py'])), ['datetime', 'hashlib', 'io', 're', 'route_engine', 'zipfile'], 'the in-memory reader imports the standard library and the helpers of the workbooks, nothing else', what='book imports')
+    c.eq(sorted(imports(files['rad_archive_book.py'])), ['datetime', 'hashlib', 'io', 're', 'route_engine', 'zipfile'], 'the in-memory reader imports the standard library and the reader of the workbooks, nothing else', what='book imports')
+    used = {n.attr for n in ast.walk(ast.parse(files['rad_archive_book.py'])) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'X'}
+    c.eq(sorted(used), ['XlsxError', 'sheets_of_zip'], 'the only things that the reader of the archive takes from xlsx.py are the public entry `sheets_of_zip` and the error `XlsxError` (no private function, no constant, no copy of the reading of the cells)', what='xlsx entry')
+    from route_engine import xlsx as X
+    c.eq(B.MAX_COLS, X.MAX_COLS, 'the width that the parent accepts for a record is the width that the reader of the workbooks keeps', what='columns')
     c.eq(sorted(imports(files['rad_archive_child.py'])), ['json', 'os', 'rad_archive_book', 'sys'], 'the child imports json, os, sys and the reader', what='child imports')
     c.ok('zipfile' not in imports(files['rad_archive.py']) and 'pdf_guard._run_child(' in files['rad_archive.py'], sorted(imports(files['rad_archive.py'])), 'the parent never opens an archive: no zipfile, the child runs through pdf_guard._run_child (python -I, bounded)', what='parent')
     c.eq({n: [x for x in ('.extract(', '.extractall(', '.extractfile(', 'os.makedirs', 'os.remove', 'os.replace', 'mkdtemp') if x in s] for n, s in files.items() if n != 'rad_archive.py'}, {'rad_archive_book.py': [], 'rad_archive_child.py': []},
@@ -42440,9 +42451,9 @@ def k2778(c):
             f.write(b'PK\x03\x04 the fake child never reads it')
         t0 = time.time()
         with _radz_patch(Z, CHILD=script, MEMORY=256 * 1024 ** 2, TIMEOUT=30):
-            r = Z.read_archive(arc, '2027-01-29', os.path.join(td, 'data'))
+            r = Z.read_archive(arc, '2027-01-21', os.path.join(td, 'data'))
         took = time.time() - t0
-        c.eq(r, {'state': 'failed', 'reason': 'child', 'cycle': '2027-01-29'}, 'a child that goes above the memory ceiling is stopped: `child` (if it was not stopped it would have answered `no-book`)', what='ceiling')
+        c.eq(r, {'state': 'failed', 'reason': 'child', 'cycle': '2027-01-21'}, 'a child that goes above the memory ceiling is stopped: `child` (if it was not stopped it would have answered `no-book`)', what='ceiling')
         c.ok(td not in repr(r), repr(r), 'no path in the answer', what='no leak')
         c.ok(took < 30, f'{took:.1f} s', 'the case is bounded in time: it came back before the ceiling of 30 s', what='time')
         pid = int(open(pidfile).read()) if os.path.isfile(pidfile) else 0
@@ -42451,3 +42462,76 @@ def k2778(c):
                 break
             time.sleep(0.1)
         c.ok(pid > 0 and not _radz_alive(pid), f'pid {pid}', 'the child ran (it wrote its pid) and no process of the case is left alive', what='no process left')
+
+
+@case('K2779', 'ONE `held_cycles(data_root)` for the RAD books of the station, the strictest of the three (the one of BUGS in tools/regen/rad.py): a scan of data/local/rad/ bounded to 256 entries, a name `rad_AAAA-MM-JJ.json.gz` with ASCII digits only, the date the START of an AIRAC cycle (`aero_cycles.airac_start`), a regular file that is neither a link nor a folder (`stat` and `is_file` WITHOUT following links), a size above zero, nothing opened; the list is sorted; the folder missing: []; and `read_archive` refuses a cycle that is not an AIRAC start (`cycle`), so what it writes is what `held_cycles` lists',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 23 Dec 2026 (one `held_cycles`, the strictest: BUGS\' version of tools/regen/rad.py); Sécurisation (a link or a lying name is not a book; the scan is bounded); the repository memory « no symlinks here »: a link is simulated by the entry of the scan, never made')
+def k2779(c):
+    import gzip
+    import os
+    import tempfile
+    B, Z, _RF = _radz_env()
+    body = gzip.compress(b'[]')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        rad = os.path.join(data, 'local', 'rad')
+        c.eq(Z.held_cycles(data), [], 'no folder: an empty list, no error', what='no folder')
+        os.makedirs(rad)
+        files = {'rad_2027-02-18.json.gz': body, 'rad_2027-01-21.json.gz': body, 'rad_2027-01-29.json.gz': body, 'rad_2027-13-45.json.gz': body, 'rad_2027-03-18.json.gz': b'', 'fra_2027-01-21.json.gz': body,
+                 'rad_2027-04-15.json.gz.part': body, 'rad_2027-04-15.json.gz.123.part': body, 'rad.json.gz': body, 'RAD_2027-05-13.json.gz': body, 'rad_\u0662\u0660\u0662\u0667-\u0660\u0661-\u0662\u0661.json.gz': body}
+        for n, d in files.items():
+            with open(os.path.join(rad, n), 'wb') as f:
+                f.write(d)
+        os.makedirs(os.path.join(rad, 'rad_2027-04-15.json.gz'))
+        got = Z.held_cycles(data)
+        c.eq(got, ['2027-01-21', '2027-02-18'], 'only the books of AIRAC starts that are regular, non-empty files with ASCII names: sorted; a date that is not a cycle start, an impossible date, an empty file, another kind, another suffix, a name in capitals, digits of another script and a FOLDER with the name of a book are ignored', what='names')
+        c.ok(type(got) is list, type(got).__name__, 'a sorted list', what='type')
+
+    class Entry:
+        """What `os.scandir` gives, simulated (no real link on this workstation): every question is recorded with its `follow_symlinks`."""
+
+        def __init__(self, name, link=False, size=10, log=None):
+            self.name, self.link, self.size, self.log = name, link, size, log
+
+        def is_file(self, *, follow_symlinks=True):
+            self.log.append(('is_file', follow_symlinks))
+            return follow_symlinks or not self.link      # a link to a file is a file only when it is followed
+
+        def is_symlink(self):
+            return self.link
+
+        def stat(self, *, follow_symlinks=True):
+            self.log.append(('stat', follow_symlinks))
+            return os.stat_result((0, 0, 0, 0, 0, 0, 0 if self.link and not follow_symlinks else self.size, 0, 0, 0))
+
+    class Scan:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def __enter__(self):
+            return iter(self.entries)
+
+        def __exit__(self, *a):
+            return False
+
+    def held(entries):
+        real = os.scandir
+        os.scandir = lambda path: Scan(entries)
+        try:
+            return Z.held_cycles('data')
+        finally:
+            os.scandir = real
+    log = []
+    ent = lambda n, **k: Entry(n, log=log, **k)
+    c.eq(held([ent('rad_2027-01-21.json.gz', link=True), ent('rad_2027-02-18.json.gz')]), ['2027-02-18'], 'a LINK with the name of a book is not a book (it is not followed: neither `is_file` nor `stat` follows links, `is_symlink` is asked)', what='link')
+    c.eq(sorted({f for _m, f in log}), [False], 'every `is_file` and `stat` is asked with follow_symlinks=False, never by default', what='no follow')
+    junk = [ent(f'x{i}.txt') for i in range(256)]
+    c.eq([held(junk + [ent('rad_2027-01-21.json.gz')]), held(junk[:255] + [ent('rad_2027-01-21.json.gz')])], [[], ['2027-01-21']], 'the scan stops at 256 entries: a book in the 257th place is not seen, one in the 256th is', what='bound')
+    c.eq(held([ent('rad_2027-01-21.json.gz', size=0), ent('rad_2027-02-18.json.gz', size=1)]), ['2027-02-18'], 'a size of zero (an interrupted write) is not a book', what='size')
+    # what read_archive writes is what held_cycles lists: a cycle that is not an AIRAC start is refused
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        arc = os.path.join(td, 'AIRAC.zip')
+        with open(arc, 'wb') as f:
+            f.write(_radz_zip([('RAD_2701_v1_0.xlsx', _radz_book())]))
+        c.eq([Z.read_archive(arc, '2027-01-21', os.path.join(td, 'data')), Z.held_cycles(os.path.join(td, 'data'))], [{'state': 'read', 'cycle': '2027-01-21'}, ['2027-01-21']], 'the book written for an AIRAC start is listed by held_cycles', what='written is held')
