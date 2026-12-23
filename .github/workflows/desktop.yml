@@ -3,6 +3,8 @@
 #  - what the shell carries is the include list of desktop/stage_web.py, embedded in the executable, and nothing
 #    else: no data, no launcher; the page gets no native access (no capability, no plugin, no updater);
 #  - the bundles are UNSIGNED: no certificate, no notarisation, and no step that touches the macOS quarantine;
+#  - Git LFS: the objects of the carried files come from a cache; a download happens only when it is asked at a
+#    manual start, never on a push; a carried file left as a pointer fails the job;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
 #    the Rust and npm dependencies are the locked ones (Cargo.lock, package-lock.json).
 # Runs on demand (Actions > Bureau (appli) > Run workflow) and on a push to the farm's own branch that touches the
@@ -10,6 +12,11 @@
 name: Bureau (appli)
 on:
   workflow_dispatch:
+    inputs:
+      lfs_download:
+        description: 'Cold cache only: download the Git LFS objects of the carried files (counts against the LFS quota)'
+        type: boolean
+        default: false
   push:
     branches: ['claude/ferme-builds-82648c']
     paths:
@@ -33,28 +40,29 @@ jobs:
           - os: windows
             runner: windows-2025
             args: ''
-            target_dir: desktop/src-tauri/target/release
+            target_dir: src-tauri/target/release
           - os: linux
             runner: ubuntu-22.04
             args: ''
-            target_dir: desktop/src-tauri/target/release
+            target_dir: src-tauri/target/release
           - os: macos
             runner: macos-15
             args: '--target universal-apple-darwin'
-            target_dir: desktop/src-tauri/target/universal-apple-darwin/release
+            target_dir: src-tauri/target/universal-apple-darwin/release
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       TAURI_ARGS: ${{ matrix.args }}
-      TARGET_DIR: ${{ matrix.target_dir }}
+      TARGET_REL: ${{ matrix.target_dir }}
       SHELL_OS: ${{ matrix.os }}
     steps:
-      # first the shells and the four scripts that build the site, nothing else of the repository
+      # first the shells and the scripts that build the site, nothing else of the repository, and no Git LFS object
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.gitattributes
             /desktop/
             /mobile/
             /tools/build_pages.py
@@ -68,14 +76,50 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      # Git LFS (docs/technique/BUILD_FARM.md, section 3). The objects of the carried files, and only those, come from a
+      # cache shared by the three systems; its key is a hash of their pointers. Warm cache: no download is possible.
+      # Cold cache: the job fails, unless the run was started by hand with « lfs_download » ticked.
+      - name: Key of the Git LFS objects a shell carries
+        id: carried
+        run: python desktop/stage_web.py lfs-key >> "$GITHUB_OUTPUT"
+      - name: Git LFS objects from the cache
+        id: lfs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
       # then exactly the files a shell carries (desktop/stage_web.py: its scope, filtered by the delivery white list),
-      # their Git LFS objects with them, same line endings on every system; the rest never reaches the runner
+      # same line endings on every system; the rest of the repository never reaches the runner
       - name: Check out what a shell carries, and only that
+        env:
+          CACHE_HIT: ${{ steps.lfs.outputs.cache-hit }}
+          LFS_DOWNLOAD: ${{ inputs.lfs_download }}
+          LFS_FILES: ${{ steps.carried.outputs.files }}
         run: |
           git config core.autocrlf false
           git lfs install --local
+          if [ "$CACHE_HIT" = true ]; then
+            # Git LFS gets an address that answers nothing: an object the cache lacks fails the checkout, it is not fetched
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=lfs.url GIT_CONFIG_VALUE_0=http://127.0.0.1:9/no-lfs-download
+            echo "Git LFS: $LFS_FILES objects from the cache, no download."
+          elif [ "$LFS_DOWNLOAD" = true ]; then
+            echo "::notice::Git LFS: cold cache, downloading the objects of the $LFS_FILES carried files (asked at dispatch)."
+          else
+            echo "::error::Git LFS: the cache of the $LFS_FILES carried objects is cold and nothing is downloaded without being asked. Start ONE workflow by hand with « lfs_download » ticked (it counts against the LFS quota), then run the others."
+            exit 1
+          fi
           python desktop/stage_web.py sparse | git sparse-checkout add --stdin
           echo "files on the runner: $(find . -path ./.git -prune -o -type f -print | wc -l) of $(git ls-files | wc -l) tracked"
+      - name: No Git LFS pointer among the carried files (a missing object fails here)
+        run: python desktop/stage_web.py check-pointers
+      - name: Keep the Git LFS objects for the next runs
+        if: steps.lfs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.carried.outputs.key }}
+          enableCrossOsArchive: true
       - name: Stage the application (two lists, then the delivery control) and check it
         run: |
           python desktop/stage_web.py check-conf
@@ -92,16 +136,25 @@ jobs:
           rustup default stable
           if [ "$SHELL_OS" = macos ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
           rustc --version && cargo --version
+      # cargo lists the files of a package through git, and cannot in a sparse checkout: the shell is built from a copy
+      # outside the repository (the staged folder goes with it, and is compared with its manifest after the build)
+      - name: A copy of the shell outside the repository
+        run: |
+          TEMP_DIR="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -u "$RUNNER_TEMP")"; fi
+          cp -R desktop "$TEMP_DIR/shell"
+          echo "SHELL_DIR=$TEMP_DIR/shell" >> "$GITHUB_ENV"
+          echo "TARGET_DIR=$TEMP_DIR/shell/$TARGET_REL" >> "$GITHUB_ENV"
       - name: Tauri CLI and icons (from assets/favicon-flight.svg)
-        working-directory: desktop
+        working-directory: ${{ runner.temp }}/shell
         run: |
           npm ci
-          npx --no-install tauri icon ../assets/favicon-flight.svg --output src-tauri/icons
+          npx --no-install tauri icon "$GITHUB_WORKSPACE/assets/favicon-flight.svg" --output src-tauri/icons
       - name: Build the bundles, unsigned, with the locked dependencies
-        working-directory: desktop
+        working-directory: ${{ runner.temp }}/shell
         run: npx --no-install tauri build $TAURI_ARGS -- --locked
-      - name: The staged folder is still the checked one
-        run: python desktop/stage_web.py check-dir desktop/web --manifest desktop/web.manifest.txt
+      - name: What was embedded is the staged folder, file for file, with no Git LFS pointer
+        run: python desktop/stage_web.py check-dir "$SHELL_DIR/web" --manifest desktop/web.manifest.txt
       - name: Collect, and nothing forbidden in the packages that can be listed
         run: |
           mkdir out
