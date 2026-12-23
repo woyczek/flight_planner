@@ -24468,3 +24468,70 @@ def k2538(c):
     c.until("!!document.querySelector('[data-card=\"about\"] [data-card-title], [data-card=\"about\"] h2')", timeout=15000, what='the About card')
     c.eq(c.count('[data-card="about"] [data-version]'), 0, 'a string with no version and no SHA shows no version line at all', what='no line')
     c.check_errors()
+
+@case('K2539', 'Join the airline, step 5 (GitHub): a failure of the test that has no name (a 500) says ONE constant sentence in the four languages, with the HTTP code as a bounded integer; the text of the answer (a third party\'s, with markup) is nowhere on the screen (audit of Sécurisation, alpha 7)',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('join', 'security'),
+      rule='the ergonomist, 23 Dec 2026: the launcher gives the CODE, the screen has the WORDS — no exception text and no third party\'s text is drawn; the detail goes to the console (join.js:479, Sécurisation)')
+def k2539(c):
+    leak = 'LEAK-DU-TIERS'
+    expected = {'fr': 'Le test a échoué (HTTP 500) : le service n’a pas répondu comme prévu.',
+                'en': 'The test failed (HTTP 500): the service did not answer as expected.',
+                'de': 'Der Test ist fehlgeschlagen (HTTP 500): Der Dienst hat nicht wie erwartet geantwortet.',
+                'es': 'La prueba ha fallado (HTTP 500): el servicio no respondió como se esperaba.'}
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.context.route(re.compile(r'https://api\.github\.com/'), lambda r: r.fulfill(
+        status=500, content_type='application/json', body=json.dumps({'message': f'{leak} <b>gras</b> <img src=x onerror=alert(1)>'})))
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.SogConfig && !!SogConfig.validate", what='the configuration helper is loaded')
+    cfg = c.js("() => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'github.com', repo: 'acme/data', branch: 'main', provider: 'github' } }).cfg")
+    c.open('settings', docs=LEVEL3 + [['device/join.json', {'cfg': cfg, 'step': 5, 'done': {}}, 'cache']], trigram='ZZZ')
+    c.page.evaluate("location.hash = '#settings?join=1'")
+    c.until("!!document.querySelector('[data-card=\"join\"][data-step=\"5\"]')", timeout=15000, what='the token step is offered')
+    c.page.fill('input[data-f="jToken"]', 'test-token')
+    c.tap('[data-jact="test"]')
+    said = _gl_said(c, expected[c.lang], 'the constant sentence of an unnamed failure, with the HTTP code')
+    c.eq(c.attr('[data-card="join"] [data-msg]', 'data-kind'), 'err', 'it is an error, not a warning', what='kind')
+    card = c.text('[data-card="join"]')
+    c.eq([leak in card, c.count('[data-card="join"] b, [data-card="join"] img[onerror]')], [False, 0], 'the text of the third party is nowhere on the card, and its markup draws nothing', what='no third-party text')
+    c.check_errors()
+
+
+@case('K2537', 'Join the airline, on a workstation (the launcher clones data/): an answer of the launcher WITHOUT a code never draws its own sentence — the screen says « erreur du lanceur » of the closed list, in the four languages (audit of Sécurisation, alpha 7)',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('join', 'security'),
+      rule='the ergonomist, 23 Dec 2026: the launcher gives the CODE, the screen has the WORDS; an old launcher that answers { ok: false, message } with no code is said by the code `failed`, never by its English sentence (V3 Frame: faultWords)')
+def k2537(c):
+    leak = 'LANCEUR-PHRASE-ANGLAISE'
+    expected = {'fr': 'La prise du dépôt des données n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.',
+                'en': 'Taking over the data repository did not complete: launcher error. The detail is in the launcher’s black window.',
+                'de': 'Das Übernehmen des Datenrepositorys ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                'es': 'La toma del repositorio de datos no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'}
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+    posted = []
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = status
+        elif path.endswith('/__setup/sync-remote') and route.request.method == 'GET':
+            body = {'repo': False, 'remote': '', 'url': '', 'branch': '', 'state': 'absent', 'default': ''}
+        elif path.endswith('/__setup/secrets'):
+            body = {'app': {'ivao': {'apiKey': {'set': False, 'hint': ''}}, 'ead': {'user': {'set': False, 'at': ''}, 'password': {'set': False, 'at': ''}}}, 'user': {}}
+        elif route.request.method == 'POST' and '/__setup/' in path:
+            posted.append(path)
+            body = {'ok': False, 'message': f'{leak} <b>gras</b>'}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.SogConfig && !!SogConfig.validate", what='the configuration helper is loaded')
+    cfg = c.js("() => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'github.com', repo: 'acme/data', branch: 'main', provider: 'github' } }).cfg")
+    c.open('settings', docs=LEVEL3 + [['device/join.json', {'cfg': cfg, 'step': 5, 'done': {}}, 'cache']], trigram='ZZZ')
+    c.page.evaluate("location.hash = '#settings?join=1'")
+    c.until("!!document.querySelector('[data-card=\"join\"][data-step=\"5\"]')", timeout=15000, what='the token step is offered')
+    c.page.fill('input[data-f="jToken"]', 'test-token')
+    c.tap('[data-jact="test"]')
+    _gl_said(c, expected[c.lang], 'the sentence of the code « failed » for the take-over of the repository')
+    c.ok(bool(posted), str(posted), 'the page asked the launcher (the case reached the launcher path)')
+    card = c.text('[data-card="join"]')
+    c.eq([leak in card, c.count('[data-card="join"] b')], [False, 0], 'the launcher\'s own sentence is nowhere on the card, and its markup draws nothing', what='no launcher sentence')
+    c.check_errors()

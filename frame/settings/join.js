@@ -230,6 +230,13 @@
       'Repository mit diesem Token nicht gefunden: Es deckt dieses Repository nicht ab, oder die Adresse in der Konfiguration ist falsch. Informieren Sie den Administrator.',
       'Repositorio no encontrado con este token: no cubre este repositorio, o la dirección de la configuración es incorrecta. Avise al administrador.'
     ),
+    // un échec que le test ne sait pas nommer (ni hors ligne, ni 401, 403, 404) : UNE phrase constante, sans le texte du transport (celui d'un tiers, à la console seulement) ; {s} = « (HTTP 500) » ou rien
+    eOther: L4(
+      'Le test a échoué{s} : le service n’a pas répondu comme prévu. Réessayez dans un moment, ou vérifiez l’adresse du dépôt.',
+      'The test failed{s}: the service did not answer as expected. Try again in a moment, or check the repository address.',
+      'Der Test ist fehlgeschlagen{s}: Der Dienst hat nicht wie erwartet geantwortet. Versuchen Sie es gleich noch einmal oder prüfen Sie die Adresse des Repositorys.',
+      'La prueba ha fallado{s}: el servicio no respondió como se esperaba. Inténtelo de nuevo dentro de un momento, o compruebe la dirección del repositorio.'
+    ),
     offline: L4('Hors ligne : reconnectez l’appareil, puis « Tester ».', 'Offline: reconnect the device, then “Test”.',
       'Offline: Verbinden Sie das Gerät wieder, dann „Testen“.',
       'Sin conexión: vuelva a conectar el dispositivo y luego «Probar».'),
@@ -254,10 +261,10 @@
       'This device is set up and has run its first synchronisation.',
       'Dieses Gerät ist eingerichtet und hat seine erste Synchronisation ausgeführt.',
       'Este dispositivo está configurado y ha hecho su primera sincronización.'),
-    syncErr: L4('Cet appareil est réglé ; la première synchronisation n’est pas encore faite ({e}) : elle reprendra seule.',
-      'This device is set up; the first synchronisation is not done yet ({e}): it will resume by itself.',
-      'Dieses Gerät ist eingerichtet; die erste Synchronisation ist noch nicht erfolgt ({e}): Sie wird von selbst fortgesetzt.',
-      'Este dispositivo está configurado; la primera sincronización aún no está hecha ({e}): se reanudará sola.'),
+    syncErr: L4('Cet appareil est réglé ; la première synchronisation n’est pas encore faite : elle reprendra seule.',
+      'This device is set up; the first synchronisation is not done yet: it will resume by itself.',
+      'Dieses Gerät ist eingerichtet; die erste Synchronisation ist noch nicht erfolgt: Sie wird von selbst fortgesetzt.',
+      'Este dispositivo está configurado; la primera sincronización aún no está hecha: se reanudará sola.'),
     idOnly: L4('Votre identité est réglée ; l’accès au dépôt reste à faire sur un poste avec le lanceur.',
       'Your identity is set; the repository access is still to be done on a workstation with the launcher.',
       'Ihre Identität ist eingerichtet; der Repository-Zugang steht noch aus, auf einem Rechner mit Starter.',
@@ -474,9 +481,18 @@
         say(t(T.testing), 'info');
         /** Le message d'un échec du test (hors ligne, 404, 401, 403, sinon le texte du transport) et sa gravité : celui de « Tester » depuis toujours ; pour un projet GitLab, les trois textes qui parlent de l'administrateur et du jeton de projet (SOG-0575). */
         const gl = kind === 'gitlab',
+          /** La phrase constante d'un échec sans nom : le texte du transport (un tiers) va à la console, jamais à l'écran ; seul un code HTTP entier de 100 à 599 est dit. */
+          otherFailure = err => {
+            console.warn('[join] test failed:', err?.message || String(err));
+            const st = Number.isInteger(err?.status) && err.status >= 100 && err.status <= 599 ? ` (HTTP ${err.status})` : '';
+
+            return t(T.eOther, {
+              s: st
+            });
+          },
           failure = err => [err?.offline ? t(T.offline) : err?.status === 404 ? t(gl ? T.e404Gl : T.e404) : err?.status === 401 ? t(
               gl ? T.e401Gl : T.e401) :
-            err?.status === 403 ? t(gl ? T.e403Gl : T.e403) : err?.message || String(err),
+            err?.status === 403 ? t(gl ? T.e403Gl : T.e403) : otherFailure(err),
             err?.offline ? 'warn' : 'err'
           ];
         // GitLab : l'API de l'instance de la configuration (le transport ne connaît que github.com et les instances GitLab ; le jeton ne part que vers cet hôte) ;
@@ -542,7 +558,11 @@
             author: cfg.identity.trigram
           });
           b.disabled = false;
-          if (!r?.ok) return say([window.SogSettingsKit.faultLine(h.c, t, r, 'repoTake') ?? (r?.message || '?'), h.confirmOpen(r) ?
+          await window.SogSettingsKit.ftReady; // les mots des fautes du lanceur : le module est lu avant la phrase
+          if (!r?.ok) return say([window.SogSettingsKit.faultLine(h.c, t, r, 'repoTake') ?? window.SogSettingsKit.faultLine(h.c,
+              t, {
+                code: 'failed'
+              }, 'repoTake') ?? '?', h.confirmOpen(r) ?
             t([
               'Cherchez la fenêtre de confirmation derrière les autres.',
               'Look for the confirmation window behind the others.',
@@ -598,9 +618,9 @@
           const r = await h.c.syncNow(true).catch(e => ({
             error: e?.message || String(e)
           }));
-          result = r?.error ? t(T.syncErr, {
-            e: r.error
-          }) : t(T.synced);
+          // la raison d'un échec (texte d'une exception ou du transport) est dite à la console seulement ; l'écran dit une phrase constante
+          if (r?.error) console.warn('[join] first sync failed:', r.error);
+          result = r?.error ? t(T.syncErr) : t(T.synced);
           // la compagnie : écrite seulement si le dépôt n'en a pas encore (celle du dépôt prime)
           if (!r?.error && cfg.airline?.name) {
             const A = h.airlineDoc(h.FD);
