@@ -8121,6 +8121,44 @@ def k2674(c):
         c.eq(seen['no folder'], (404, False, ''), 'a company that has no folder gets none from the verb (`missing`): nothing written, nothing confirmed', what='no folder')
 
 
+    # ONE writer of the field `site`: the generic batch of the frame (POST /__setup/frame, `frame_batch`) writes the whole TEXT of a file and could put an old `site` back over what the verb wrote and confirmed
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer())
+        _company_set(L, 'https://z.example.org/', 'aa')
+        seen = {}
+
+        def batch(rel, text):
+            head, _ = L.frame_tree()
+            return L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': rel, 'text': text if isinstance(text, str) else json.dumps(text)}]})
+        try:
+            for rel, code in (('airline/settings.json', 'default'), ('airline/aa/settings.json', 'aa')):
+                cur = _company_file(L, code)
+                st = Path(L.DEFA_STATE).read_bytes() if os.path.exists(L.DEFA_STATE) else b''
+                moved = batch(rel, {**cur, 'site': 'https://old.example.org/'})
+                seen[code + ' moved'] = (moved[1], moved[0].get('ok'), moved[0].get('code'), moved[0].get('path'), moved[0].get('message', '').startswith('The site of a company is written by its own verb'), _company_file(L, code) == cur, (Path(L.DEFA_STATE).read_bytes() if os.path.exists(L.DEFA_STATE) else b'') == st)
+                other = batch(rel, {**cur, 'name': 'Renamed'})
+                seen[code + ' other field'] = (other[1], other[0].get('ok'), _company_file(L, code))
+                dropped = batch(rel, {'name': 'No site'})
+                seen[code + ' dropped'] = (dropped[1], _company_file(L, code) == {**cur, 'name': 'Renamed'})
+            seen['absent with site'] = (batch('airline/bb/settings.json', {'site': 'https://b.example.org/'})[1], os.path.exists(Path(L.DATA, 'airline', 'bb')))
+            seen['absent without site'] = (batch('airline/bb/settings.json', {'name': 'Second'})[1], _company_file(L, 'bb'))
+            seen['not json'] = (batch('airline/cc/settings.json', 'not json')[1], Path(L.DATA, 'airline', 'cc', 'settings.json').read_text(encoding='utf-8'))
+            seen['elsewhere'] = batch('airline/other.json', {'site': 'https://old.example.org/'})[1]
+            head, _ = L.frame_tree()      # a valid change AND a change of the `site` in the same batch: refused as a WHOLE, nothing written at all
+            whole = L.frame_batch({'parent': head, 'author': 'ABC', 'message': 'invented', 'changes': [{'path': 'airline/aa/notes.json', 'text': '{}'}, {'path': 'airline/settings.json', 'text': json.dumps({**_company_file(L), 'site': 'https://old.example.org/'})}]})
+            seen['whole'] = (whole[1], os.path.exists(Path(L.DATA, 'airline', 'aa', 'notes.json')), _company_file(L)['site'], L.frame_tree()[0] == head)
+        finally:
+            _company_restore(L, CS, w)
+        c.eq({k: v for k, v in seen.items() if k.endswith(' moved')}, {'default moved': (400, False, 'invalid', 'airline/settings.json', True, True, True), 'aa moved': (400, False, 'invalid', 'airline/aa/settings.json', True, True, True)},
+             'a batch that changes the `site` of airline/settings.json or airline/<code>/settings.json is refused: 400 { ok: false, code: `invalid`, path, message } (a 400 that names a path is a refusal for good for the data layer of the frame), nothing written, the state of the launcher unchanged', what='site moved')
+        c.eq({k: v for k, v in seen.items() if k.endswith(' other field')}, {'default other field': (200, True, {'name': 'Renamed', 'site': 'https://a.example.org/'}), 'aa other field': (200, True, {'name': 'Renamed', 'site': 'https://z.example.org/'})},
+             'the other fields changed with the SAME `site`: the batch passes as before', what='other field')
+        c.eq({k: v for k, v in seen.items() if k.endswith(' dropped')}, {'default dropped': (400, True), 'aa dropped': (400, True)}, 'a text that drops the `site` of the file is a change of it: refused', what='dropped')
+        c.eq(seen['whole'], (400, False, 'https://a.example.org/', True), 'a batch with a valid change AND a change of the `site` is refused as a whole: the valid change is not written either, the head of the data is the same', what='whole')
+        c.eq((seen['absent with site'], seen['absent without site'], seen['not json'], seen['elsewhere']), ((400, False), (200, {'name': 'Second'}), (200, 'not json'), 200),
+             'a file that does not exist yet cannot get a `site` from the batch (the first setting is the verb\'s), one without `site` is written as before; a text that is not JSON and a file elsewhere are treated as before', what='others')
+
+
 @case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`) and says why (`unset`, no host); a company set but never confirmed by a gesture of this workstation is read by no read of its own accord (`unconfirmed`, with the host)',
       'K', static=True, tags=('launcher',),
       rule='decision J of 23 Dec 2026: « un poste sans compagnie ne contacte rien »; the launcher reads the setting, the page only says which pages')
@@ -8182,7 +8220,7 @@ def k2676(c):
             _company_restore(L, CS, w)
     c.eq({k: v for k, v in got.items() if v not in ('denied', 'invalid')}, {}, 'every form is refused with a code of the closed list (`denied` or `invalid`), none is read', what='refused')
     # a code of company that is not `default` or two to eight signs of [a-z0-9] (the expression of the frame) — and never `perso` — reads nothing and writes nothing, in either verb
-    bad = ['A_b', 'perso', 'abcdefghi', '..', 'a', 'AB', 'a-b', '', '../x', 'aa/bb', 7, None, ['aa']]
+    bad = ['A_b', 'perso', 'abcdefghi', '..', 'a', 'AB', 'a-b', '', '../x', 'aa/bb', 7, None, ['aa'], 'con', 'prn', 'aux', 'nul', 'com1', 'com9', 'lpt1', 'lpt9', 'com0']      # the last nine: the reserved names of Windows (a folder `airline/con`)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         L, CS, w = _company_world(td, SITE, lambda url, answer: answer())
         _company_set(L, 'https://flotte.example.org/', 'aa')
@@ -8191,7 +8229,7 @@ def k2676(c):
             reads = [_company_post(L, '_post_defa_site', {'force': True, 'code': k, 'pages': dict(PAGE)})[1]['pages']['flotte'].get('code') for k in bad]
             writes = [_company_post(L, '_post_company_site', {'site': SITE, 'code': k})[0] for k in bad]
             after = (sorted(str(p.relative_to(L.DATA)) for p in Path(L.DATA).rglob('*')), _company_state(L).get('confirmed_host') if os.path.exists(L.DEFA_STATE) else {})
-            ok_codes = [_company_post(L, '_post_defa_site', {'force': True, 'code': k, 'pages': dict(PAGE)})[1]['pages']['flotte'].get('code') for k in ('aa', 'a1b2c3d4', 'default')]
+            ok_codes = [_company_post(L, '_post_defa_site', {'force': True, 'code': k, 'pages': dict(PAGE)})[1]['pages']['flotte'].get('code') for k in ('aa', 'a1b2c3d4', 'default', 'conn', 'com', 'lpt10', 'nulls')]
         finally:
             _company_restore(L, CS, w)
         c.eq(([r for r in reads if r not in ('invalid', 'denied')], [x for x in writes if x not in (400, 403)], w['opens'][:0]), ([], [], []), 'an invalid code (a hyphen, an underscore, capitals, one or nine signs, a path, `perso`, not a text) is refused by the read and by the write', what='bad codes')

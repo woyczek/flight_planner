@@ -61,9 +61,12 @@ def public(host):
     return len(labels) >= 2 and all(labels) and (labels[-1].isalpha() or labels[-1].startswith('xn--')) and h != 'localhost' and not h.endswith(LOCAL_SUFFIXES)
 
 
+RESERVED = re.compile(r'(con|prn|aux|nul|com[0-9]|lpt[0-9])')      # les noms réservés de Windows (la liste de launch.WIN_RESERVED et de data_sync, restreinte à l'alphabet d'un code) : un dossier `airline/con`
+
+
 def code_fault(code):
-    """'' pour un code de compagnie permis (`default`, ou 2 à 8 signes [a-z0-9] : l'expression du cadre), `denied` pour `perso` (aucun site contacté), `invalid` pour tout autre."""
-    if not isinstance(code, str) or not (code == 'default' or re.fullmatch(r'[a-z0-9]{2,8}', code)):
+    """'' pour un code de compagnie permis (`default`, ou 2 à 8 signes [a-z0-9] : l'expression du cadre, sauf les noms réservés de Windows), `denied` pour `perso` (aucun site contacté), `invalid` pour tout autre."""
+    if not isinstance(code, str) or not (code == 'default' or re.fullmatch(r'[a-z0-9]{2,8}', code)) or RESERVED.fullmatch(code):
         return 'invalid'
     return 'denied' if code == 'perso' else ''
 
@@ -97,6 +100,19 @@ def gate(state, setting, force, code='default'):
         return None
     before = confirmed(state).get(code, '')
     return None if before == host else {'why': 'changed' if before else 'unconfirmed', 'host': host}
+
+
+def site_moved(rel, text, full):
+    """Vrai quand un changement du lot générique du cadre (POST /__setup/frame, `frame_batch`) changerait le champ `site` du réglage d'une compagnie (airline/settings.json, airline/<code>/settings.json, code permis) :
+    le lot réécrit le TEXTE entier du fichier et remettrait une ancienne valeur par-dessus celle que le verbe vient d'écrire et de confirmer (« confirmé = écrit »). `text` : le texte reçu (None : une suppression,
+    non gardée) ; `full` : le fichier actuel. Un texte qui n'est pas un objet JSON n'est pas jugé ici (le lot l'écrit comme avant) ; un fichier absent ou illisible n'a pas de `site`. C'est le garde d'un contrat :
+    aucun écran ne doit pouvoir produire un tel lot, ce n'est pas le refus d'un geste."""
+    m = re.fullmatch(r'airline/(?:([^/]+)/)?settings\.json', rel)
+    if not m or text is None or code_fault(m.group(1) or 'default'):
+        return False
+    new = safe_json.loads(text)[0]
+    old = safe_json.read(full, MAX_SETTINGS)[0]
+    return isinstance(new, dict) and new.get('site') != (old.get('site') if isinstance(old, dict) else None)
 
 
 def view(setting, state, code='default'):

@@ -3529,6 +3529,8 @@ def frame_batch(a):
                 return {'ok': False, 'message': f'{rel} : document sans trigramme, gardé sur l’appareil', 'path': rel}, 400
             if text is not None and (not isinstance(text, str) or not rel.lower().endswith(DATA_WRITE_EXT)):
                 return {'ok': False, 'message': f'type de fichier refusé : {rel} ({", ".join(DATA_WRITE_EXT)})', 'path': rel}, 400
+            if company_site.site_moved(rel, text, full):      # garde d'un contrat (jamais le refus d'un geste) : le champ `site` ne s'écrit que par son verbe ; 400 + `path` = refus définitif pour la couche du cadre
+                return {'ok': False, 'code': 'invalid', 'path': rel, 'message': 'The site of a company is written by its own verb (POST /__setup/company-site), not by a batch'}, 400
             fulls[rel] = full
             if text is not None and rel.lower().endswith('.js'):
                 with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
