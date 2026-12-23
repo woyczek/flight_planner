@@ -23984,3 +23984,24 @@ def k2332(c):
     st['list']['place'] = None
     c.until("document.getElementById('fLimit').hidden", timeout=15000, what='the band goes when the job ends')
     c.eq(c.js(first), at_rest, 'and in place when it ends', what='no move at the end')
+
+
+@case('K2335', 'The api of a GitLab instance is a host of letters, digits, dots and hyphens (and a port) followed by /api/v4: « https://gitlab.com@evil.example/api/v4 » and its full-width twin are refused, '
+               'so the token of the pilot never leaves for a host hidden behind an « @ »', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security audit of the browser, 23 Dec 2026 (minor): the form ^https://[^/\\s]+/api/v4$ accepted « @ » in the host: the URL then has a userinfo and the real host is the one after it.")
+def k2335(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    got = c.js("""async () => {
+      const FD = window.FrameData, tries = {};
+      const ok = api => { try { return !!FD.gitlab({ repo: 'a/b', token: 'x', api }) } catch { return false } };
+      for (const a of ['https://gitlab.com/api/v4', 'https://framagit.org/api/v4', 'https://git.example.org:8443/api/v4', 'https://a/api/v4',
+          'https://gitlab.com@evil.example/api/v4', 'https://gitlab.com\\uFF20evil.example/api/v4', 'https://gitlab.com:x@evil.example/api/v4', 'https://evil.example\\\\@gitlab.com/api/v4',
+          'https://gitlab.com /api/v4', 'https://-bad.example/api/v4', 'http://gitlab.com/api/v4', 'https://gitlab.com/api/v4/', 'https://gitlab.com/x/api/v4', 'https://gitlab.com?x=1/api/v4', 'https://gitlab.com#/api/v4']) tries[a] = ok(a);
+      return tries }""")
+    good = ['https://gitlab.com/api/v4', 'https://framagit.org/api/v4', 'https://git.example.org:8443/api/v4', 'https://a/api/v4']
+    c.eq([k for k, v in got.items() if v], good, 'only the plain form https://host[:port]/api/v4 is accepted (red before: the « @ » forms were)', what='accepted forms')
+    src = c.js("async () => await (await fetch('/frame/store/transport_github.js', { cache: 'no-store' })).text()")
+    c.ok('[^/\\s]+' not in src.split('GITLAB_API =')[1].split('\n')[0], src.split('GITLAB_API =')[1].split('\n')[0][:120], 'the settings cleaner (transport_github.js) uses the same closed host form')
+
+

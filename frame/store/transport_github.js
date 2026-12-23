@@ -54,7 +54,8 @@
       } : {})
     };
   };
-  const GITLAB_API = /^https:\/\/[^/\s]+\/api\/v4$/;
+  // un hôte de lettres, chiffres, points et tirets (et un port) : « https://gitlab.com@hote-attaquant/api/v4 » (ou son @ pleine chasse) est refusé
+  const GITLAB_API = /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?\/api\/v4$/;
   const GITHUB_API = 'https://api.github.com',
     LOCAL_API = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/[^\s@?#]*)?$/;
   let warned = false;

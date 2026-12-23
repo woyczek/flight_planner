@@ -28,7 +28,8 @@
   function gitlab(c) {
     if (!c?.repo || !c.token) throw new Error('gitlab transport: project and token required');
     // l'api de l'instance, de la seule forme https://hôte/api/v4 : jamais un jeton vers une autre forme d'adresse
-    if (!/^https:\/\/[^/\s]+\/api\/v4$/.test(String(c.api || ''))) throw new Error('gitlab transport: api must be https://<host>/api/v4');
+    if (!/^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?\/api\/v4$/.test(String(c.api || ''))) throw new Error(
+      'gitlab transport: api must be https://<host>/api/v4');
     const api = c.api,
       branch = c.branch || 'main',
       project = `${api}/projects/${encodeURIComponent(c.repo)}`,
