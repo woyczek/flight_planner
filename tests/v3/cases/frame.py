@@ -25204,4 +25204,5 @@ def k2782(c):
     c.ok(len(re.findall(r'sessionStorage\.', code)) == 3, 'accesses', 'three accesses to sessionStorage, all inside the two try')
     app = re.sub(r'/\*.*?\*/|//[^\n]*', '', (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8'), flags=re.S)
     c.ok('sogIvao' not in app and 'FrameIvaoMark.spent(' in app and 'FrameIvaoMark.note(' in app, 'app.js', 'app.js reads the mark through the file, never by its key')
+    c.ok('now - at >= 0' in code, 'future', 'a mark dated in the future is not a recent request')
     c.ok('lib/ivao_mark.js' in (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8') and "'lib/ivao_mark.js'" in (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8'), 'shell', 'loaded by the page, kept by the SHELL')
