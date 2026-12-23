@@ -287,10 +287,10 @@
    "groupe": "exercice",
    "type": "atc",
    "label": [
-    "Contrôle de la compagnie",
-    "Company control",
-    "Lotsendienst der Gesellschaft",
-    "Control de la compañía"
+    "Contrôle en exercice",
+    "Exercise control",
+    "Lotsendienst in Übung",
+    "Control en ejercicio"
    ],
    "couleur": "#c4bd97",
    "ouverts": [
@@ -306,9 +306,9 @@
    "type": "occupe",
    "label": [
     "Vol hors compagnie (IVAO / VATSIM)",
-    "Flight outside the company (IVAO / VATSIM)",
-    "Flug außerhalb der Gesellschaft (IVAO / VATSIM)",
-    "Vuelo fuera de la compañía (IVAO / VATSIM)"
+    "Flight outside the airline (IVAO / VATSIM)",
+    "Flug außerhalb der Fluggesellschaft (IVAO / VATSIM)",
+    "Vuelo fuera de la aerolínea (IVAO / VATSIM)"
    ],
    "couleur": "#ffd966",
    "ouverts": "none",
@@ -355,9 +355,9 @@
    "type": "atc",
    "label": [
     "Contrôle hors compagnie (IVAO / VATSIM)",
-    "Control outside the company (IVAO / VATSIM)",
-    "Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)",
-    "Control fuera de la compañía (IVAO / VATSIM)"
+    "Control outside the airline (IVAO / VATSIM)",
+    "Lotsendienst außerhalb der Fluggesellschaft (IVAO / VATSIM)",
+    "Control fuera de la aerolínea (IVAO / VATSIM)"
    ],
    "couleur": "#7030a0",
    "ouverts": "none",
