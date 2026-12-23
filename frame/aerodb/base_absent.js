@@ -688,8 +688,41 @@
     adopt();
   };
 
-  /** Les pays que le poste définit pour sa base : { ids, stored } (`aerodb.stationCoverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026 ; le corps est inchangé). */
-  window.AeroDBBaseAbsent.covered = async (api, reader, zones, valueOf) => {
+  /** Les pays CONSTRUITS sur ce poste, par le lanceur : UN `base/status` sans zones (lecture seule ; le lanceur répond pour les dossiers qu'il tient), les zones que la suite connaît dont l'état n'est pas
+   *  `never-built`, une fois chacune ; null quand le lanceur ne répond pas, est occupé (409) ou n'existe pas (l'appelant revient aux pays publiés). Gardé 15 s par lanceur (le bloc le demande à chaque dessin). */
+  const BUILT = new WeakMap();
+  const builtHere = (launcher, zones) => {
+    const info = launcher?.info?.();
+    if (!info || info.lan || typeof launcher.job !== 'function') return Promise.resolve(null);
+    const kept = BUILT.get(launcher);
+    if (kept && Date.now() - kept.at < 15000) return kept.p;
+    const zonesOf = res => res?.state === 'done' && res.result?.ok === true && res.result.zones && typeof res.result.zones ===
+      'object' ? [
+        ...new Set(Object.entries(res.result.zones).filter(([z, s]) => Object.hasOwn(zones, z) && s?.state !== 'never-built').map(([
+          z
+        ]) => z))
+      ].slice(0, 60) : null;
+    // bornée à 3 s : un lanceur qui ne répond pas ne suspend pas le bloc (les pays publiés, comme avant)
+    const p = new Promise(res => {
+      const timer = setTimeout(() => res(null), 3000);
+      Promise.resolve().then(() => launcher.job('regen/job', {
+        set: 'base',
+        verb: 'status',
+        args: {}
+      }, {
+        onProgress: () => {}
+      })).then(r => res(zonesOf(r)), () => res(null)).finally(() => clearTimeout(timer));
+    });
+    BUILT.set(launcher, {
+      at: Date.now(),
+      p
+    });
+    return p;
+  };
+
+  /** Les pays que le poste définit pour sa base : { ids, stored, built? } (`aerodb.stationCoverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026). Sans fichier : les pays CONSTRUITS sur le poste quand son lanceur les dit
+   *  (`built: true` ; 23 déc. 2026, la règle du besoin : le lanceur construit exactement les pays qu'il reçoit, « tous les pays publiés » élargissait la base à chaque « Mettre à jour »), sinon les pays publiés. */
+  window.AeroDBBaseAbsent.covered = async (api, reader, zones, valueOf, launcher) => {
     const v = valueOf(await reader.read('cache/data/coverage.json', {
       policy: 'cache',
       kept: true
@@ -697,6 +730,12 @@
     if (Array.isArray(v?.zones)) return {
       ids: [...new Set(v.zones.filter(z => typeof z === 'string' && Object.hasOwn(zones, z)))].slice(0, 60),
       stored: true
+    };
+    const built = await builtHere(launcher, zones);
+    if (built?.length) return {
+      ids: built,
+      stored: false,
+      built: true
     };
     return {
       ids: Object.keys((await api.publication().catch(() => null))?.base || {}).filter(z => z !== 'nat'),
@@ -747,7 +786,8 @@
         policy: 'cache',
         kept: true
       })).catch(() => null) : null,
-      had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.stored ? cov.ids : [];
+      had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.stored || cov?.built ?
+      cov.ids : [];
     if (cov && !had.includes(zone) && typeof reader?.put === 'function') await Promise.resolve().then(() => reader.put(
       'cache/data/coverage.json', {
         zones: [...had, zone],

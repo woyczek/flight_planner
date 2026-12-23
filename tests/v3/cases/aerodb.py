@@ -36064,7 +36064,7 @@ def k2297(c):
         return { db, puts };
       };
       const arg = x => x && Object.fromEntries(Object.entries({ verb: x.verb, zones: x.args?.zones, fetch: x.args?.fetch, ead: x.args?.ead, why: x.why }).filter(([, v]) => v !== undefined)); // only the keys the code sent (an undefined key reaches Python as None)
-      const run = async (files, o, code, verb = 'add') => { const calls = [], m = mk(files, o === null ? null : fake(calls, o)); const out = await m.db.reference[verb](code); return { out, calls: calls.map(arg), puts: m.puts.map(([p, v]) => [p, v.zones]) }; };
+      const run = async (files, o, code, verb = 'add') => { const calls = [], m = mk(files, o === null ? null : fake(calls, o)); const out = await m.db.reference[verb](code); return { out, calls: calls.filter(x => x.verb !== 'status').map(arg), puts: m.puts.map(([p, v]) => [p, v.zones]) }; };
       const o = {};
       o.started = await run({}, {}, 'LFXC');
       o.startedLower = (await run({}, {}, 'lfxc')).out;
@@ -36131,6 +36131,7 @@ def k2298(c):
         current: async () => null,
         job: async (route, body, opt) => {
           calls.push({ verb: body.verb, zones: body.args?.zones, fetch: body.args?.fetch, ead: body.args?.ead });
+          if (body.verb === 'status') return { state: 'done', result: { ok: true, zones: {} } }; // read-only, answered at once (the built countries: none here: the published ones)
           if (body.verb === 'hosts') return { state: 'done', result: { hosts: ['sia.test'] } };
           if (body.verb === 'cycle') return { state: 'done', result: { items: [] } };
           opt?.onProgress?.({ state: 'running', done: 0, total: 1, unit: 'zones' });
@@ -37290,3 +37291,43 @@ def k2483(c):
     c.eq(r['final'], 'ok', 'when the file is written the status is `ok`', what='final')
     c.eq(r['layer'], True, 'the layer is readable', what='layer')
     c.ok(len(r['events']) >= 1 and r['events'][-1] == ['ok', False], r['events'], 'the last announce of the ground (`change` with `ground`) finds the state `ok` (the page is told when it is there)')
+
+
+@case('K2486', "A station that holds NO coverage file defines its base by the countries BUILT on it, never by « every published country » (the ergonomist's relay, 23 Dec 2026, half 1a of the rule of need: « Mettre à jour ma base » widened because `covered()` returned the whole publication, and the launcher builds exactly the countries it is given): with a launcher, `stationCoverage()` asks `base/status` (read-only, no zones: the launcher answers for the folders it holds) and gives the countries that exist there (a zone in the state `never-built`, a zone this suite does not know: left out), `{ ids, stored: false, built: true }`; the block of the base (`ids`) follows; `reference.add` then writes the countries built PLUS the usual aerodrome's (nothing lost) and asks ONE update for that country; a launcher that does not answer, no launcher, or a file that exists: as before (published countries / the file); invented aerodrome EBXA",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist (relay), 23 Dec 2026: covered() returns EVERY published country when no coverage is recorded; that is the cause of the « Mettre à jour ma base » that widens; the launcher builds exactly the countries it receives; covered() must be the countries built")
+def k2486(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const clone = v => JSON.parse(JSON.stringify(v));
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+        : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), ...zone('gb', [['EGLL', 'LONDON HEATHROW', 51.47, -0.45, 83, 0, 0, 3900]]), ...zone('be', [['EBBR', 'BRUXELLES', 50.9, 4.5, 56, 0, 0, 3600]]),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: Object.fromEntries(['fr', 'gb', 'be'].map(z => [z, { cycle: '2026-10-29', prefixes: [z.toUpperCase()], kb: {}, cells: {}, parts: {} }])) } };
+      const mk = (files, status) => { const f = clone(files), puts = [], calls = [];
+        const launcher = { info: () => ({ host: '127.0.0.1', lan: false }), request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/status'] } } : null, current: async () => null,
+          job: async (route, body, opt) => { calls.push(clone(body)); if (body.verb === 'status') return status === 'down' ? null : status === 'busy' ? { state: 'failed', status: 409 } : { state: 'done', result: { ok: true, zones: status } };
+            if (body.verb === 'hosts') return { state: 'done', result: { hosts: ['sia.test'] } }; if (body.verb === 'cycle') return { state: 'done', result: { items: [] } }; opt?.onProgress?.({ state: 'running' }); return new Promise(() => {}); } };
+        const db = AeroDB.create({ reader: { read: async p => p in f ? { value: clone(f[p]), rev: 'r' } : null, list: async prefix => Object.keys(f).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { puts.push([p, v.zones]); f[p] = clone(v); return { rev: 'w' }; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: { schema: 2, source: { hosts: ['x.test'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } }, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows: [['EBXA', 'Bruxelles Essai', 'Bruxelles', 'BE', 50.9, 4.5, 'AD', 'M']] }, launcher });
+        return { db, puts, calls }; };
+      const o = {};
+      const built = { fr: { state: 'up-to-date' }, zz: { state: 'up-to-date' }, gb: { state: 'never-built' } };
+      const a = mk(held, built); o.cov = await a.db.stationCoverage(); o.statusArgs = a.calls.filter(b => b.verb === 'status').map(b => b.args);
+      const block = await a.db.baseAbsent({ home: '' }); o.ids = block?.ids ?? null;
+      const noBe = Object.fromEntries(Object.entries(held).filter(([p]) => !p.includes('/be/')));
+      noBe['sia/base/index.json'] = { schema: 2, kind: 'index', zones: Object.fromEntries(['fr', 'gb'].map(z => [z, { cycle: '2026-10-29', prefixes: [z.toUpperCase()], kb: {}, cells: {}, parts: {} }])) };
+      const b = mk(noBe, built); await b.db.reference.add('EBXA'); o.puts = b.puts; o.updates = b.calls.filter(x => x.verb === 'update').map(x => x.args.zones);
+      for (const [k, st] of [['down', 'down'], ['busy', 'busy']]) o[k] = await mk(held, st).db.stationCoverage();
+      o.file = await mk({ ...held, 'cache/data/coverage.json': { zones: ['gb'], updated_at: 'x' } }, built).db.stationCoverage();
+      o.none = await mk(held, {}).db.stationCoverage();
+      const bare = AeroDB.create({ reader: { read: async p => p in held ? { value: clone(held[p]), rev: 'r' } : null, list: async prefix => Object.keys(held).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, readWait: 200 }); o.nolauncher = await bare.stationCoverage();
+      return o;
+    }""")
+    c.eq(r['cov'], {'ids': ['fr'], 'stored': False, 'built': True}, 'no file, a launcher: the countries BUILT on the station (fr), not the three published ones; `never-built` (gb) and a zone the suite does not know (zz) left out (red before: [fr, gb, be])', what='built')
+    c.eq((r['statusArgs'], r['ids']), ([{}], ['fr']), 'one read-only `base/status` without zones (the launcher answers for the folders it holds), and the block of the base follows the built countries', what='status')
+    c.eq((r['puts'], r['updates']), ([['cache/data/coverage.json', ['fr', 'be']]], [['be']]), 'the usual aerodrome of Belgium (be not published here): the file gets the built countries PLUS be (nothing lost), ONE update asked, for be alone', what='add')
+    c.eq((r['down']['ids'], r['down']['stored'], r['busy']['ids']), (['fr', 'gb', 'be'], False, ['fr', 'gb', 'be']), 'a launcher that does not answer or is busy (409): the published countries, as before', what='down')
+    c.eq((r['file'], r['none']['ids'], r['nolauncher']), ({'ids': ['gb'], 'stored': True}, ['fr', 'gb', 'be'], {'ids': ['fr', 'gb', 'be'], 'stored': False}), 'a file that exists is read as before; a launcher that holds nothing, or no launcher: the published countries as before', what='as before')

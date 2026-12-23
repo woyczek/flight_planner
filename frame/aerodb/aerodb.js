@@ -2865,7 +2865,7 @@
        *  les zones que la suite connaît, une fois chacune, 60 au plus. Sans fichier, ou sans liste de zones : toutes les zones publiées (`stored: false`), jamais « aucune zone » ; une liste vide est une liste. */
       stationCoverage: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent.covered(api, reader,
         zones,
-        valueOf)),
+        valueOf, launcher)),
       zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
