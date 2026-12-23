@@ -28846,21 +28846,28 @@ def _k3385(c, tone):
     c.shot(f'K3385_expanded_{c.width}_{tone}.png')
     c.check_errors()
 
-@case('K2530', 'Settings › Backup: the V3 FULL backup of the device (Q-0450, beta 1) — the Backup card offers « Back up this device » (data-act=backupAll) at EVERY level when alone on the device, and the registry of what it takes classifies each key of the reset (frame/settings/backup_registry.js); RED until the build',
+@case('K2530', 'Settings › Backup: the registry of the FULL backup of the device (Q-0450, beta 1) classifies each key, base and prefix of the reset (frame/settings/backup_registry.js) — a key the reset wipes and the registry does not name is red; no saved key has the name of a secret; at most one unsorted entry',
       'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('backup',),
-      rule='SPEC § 9 of frame/settings (Q-0450): « Enregistrer d\'abord » of « Tout réinitialiser » must stop leaving for the V2 page Maintenance › Sauvegarde totale; the V3 backup takes the work and the preferences the browser holds, never a secret, a path or the workstation\'s data/')
+      rule='SPEC § 9 of frame/settings (Q-0450): the registry first (the button comes with its mockup); « Enregistrer d\'abord » of « Tout réinitialiser » must stop leaving for the V2 page Maintenance › Sauvegarde totale; the V3 backup takes the work and the preferences the browser holds, never a secret, a path or the workstation\'s data/')
 def k2530(c):
     reg = ROOT / 'frame' / 'settings' / 'backup_registry.js'
-    c.ok(reg.exists(), str(reg), 'frame/settings/backup_registry.js exists (the list of classes: work, preference, derived, secret, session, place)')
+    c.ok(reg.exists(), str(reg), 'frame/settings/backup_registry.js exists (one class for each key, base and prefix of the reset)')
     if reg.exists():
         src = reg.read_text(encoding='utf-8')
-        for cls in ('work', 'preference', 'derived', 'secret', 'session', 'place'):
-            c.ok(f"'{cls}'" in src or f'"{cls}"' in src, cls, f'the registry names the class « {cls} »')
-        for key in ('defaLocalStore:pending', 'missionEditDraft:v1'):
-            c.ok(key in src, key, f'« {key} » (a draft or a change only this browser holds) is classified')
-    for lv in (1, 2, 3):
-        c.open('settings', docs=[['device/level.json', {'level': lv}, 'cache']])
-        c.until("!!document.querySelector('[data-card=\"backup\"]')", timeout=20000, what=f'the Backup card (level {lv})')
-        acts = c.js("() => [...document.querySelectorAll('[data-card=backup] button[data-act]')].map(b => b.dataset.act)")
-        c.ok('backupAll' in acts, acts, f'level {lv}: the card offers « Back up this device » (data-act=backupAll)')
+        classes = ('work', 'preference', 'derived', 'secret', 'session', 'place', 'unsorted')
+        keys_block = src[src.index('const KEYS'):src.index('const STRIP')]
+        keys = dict(re.findall(r"^\s*'([^']+)': '(%s)',?\s*(?://.*)?$" % '|'.join(classes), keys_block, re.M))
+        c.ok(len(keys) >= 102, len(keys), 'the registry names the 102 keys of the reset (and the two settings of a prefix)')
+        c.eq(keys.get('missionSendKey:v1'), 'secret', 'the send key is a secret', what='send key')
+        c.eq([k for k, v in keys.items() if v in ('work', 'preference') and re.search(r'token|secret|password|credential', k, re.I)], [], 'no saved key has the name of a secret', what='secret names')
+        c.ok("'githubData:': 'secret'" in src and "sogFrame: 'secret'" in src, 'prefix and base', 'the GitHub copies and the frame database are secrets (the frame goes through FrameData.dump())')
+        unsorted = re.findall(r"^\s*'?[\w:.-]+'?: 'unsorted',?", src, re.M)
+        c.ok(len(unsorted) <= 1, len(unsorted), 'at most ONE unsorted entry (the ceiling: the list cannot grow)')
+        reset = ROOT / 'frame' / 'lib' / 'device_reset.js'
+        if reset.exists():
+            rs = reset.read_text(encoding='utf-8')
+            reset_keys = re.findall(r"'([^']+)'", rs[rs.index('export const KEYS'):rs.index('export const PREFIXES')])
+            reset_dbs = re.findall(r"'([^']+)'", rs[rs.index('export const DATABASES'):rs.index('export const CACHE_PREFIX')])
+            c.eq([k for k in reset_keys if k not in keys], [], 'every key of « Tout réinitialiser » has a class in the registry', what='reset keys')
+            c.eq([d for d in reset_dbs if d not in src], [], 'every database of « Tout réinitialiser » is named in the registry', what='reset databases')
     c.check_errors()
