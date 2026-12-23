@@ -71,8 +71,9 @@
 //   Pas de `busy` : il est remplacé par `occupied` (L4 ; α, pas de compatibilité ascendante).
 // ------------------------------------------------------------------------------------------------------------------------------
 //
-// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, isFreeDay, firstFreeAt, hoursOf,
-// sharesTheme. firstFreeAt(pieces, spans, cats) → l'heure que « Affecter à une mission… » de la Semaine pré-remplit (L4b).
+// Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, spansOf, gapsOf, freePiecesOn, isFreeDay,
+// firstFreeAt, hoursOf, sharesTheme. freePiecesOn(pieces, spans, cats) → les morceaux libres du jour [{ a, b, at }], que « Affecter à une
+// mission… » de la Semaine offre au choix quand il y en a plusieurs ; isFreeDay : au moins un ; firstFreeAt : le at du premier (L4b).
 import * as D from './dispos.js'; // la relecture bornée d'une semaine, les catégories, « ouvre un thème » (opensMission), les semaines ISO
 import {
   OCCUPY_MS
@@ -90,6 +91,9 @@ export const MAX_PILOTS = 200;
 
 /** Les intervalles d'occupation lus au plus pour UN pilote : cinq mille (occupationsOf en rend quelques-uns par jour). */
 export const OCC_MAX = 5000;
+
+/** Les morceaux libres d'un jour rendus au plus (freePiecesOn) : douze morceaux de deux heures remplissent un jour. */
+export const FREE_PIECES_MAX = 12;
 
 /** Les domaines et leurs thèmes (familles de mission), ceux de la V2 (shared/dispos.js) : ce que « domain:d » et « prefs:d » ouvrent
  *  (sans les préférences d'un pilote, « prefs:d » ouvre tout le domaine, comme la V2 sans préférence). */
@@ -266,20 +270,42 @@ export function gapsOf(ranges, spans, cats, domains = DOMAINS) {
   return out;
 }
 
-/** LA règle (ergonome, 23/12, avec sa mesure) : libre = dans les plages du jour (pieces : piecesOfDay), un morceau découvert d'au moins
- *  OCCUPY_MS. spans : les occupations du pilote, triées par from (spansOf) ; domains : voir sharesTheme. */
-export function isFreeDay(pieces, spans, cats, domains = DOMAINS) {
-  return gapsOf(pieces, Array.isArray(spans) ? spans : [], cats, domains).some(g => g.b - g.a >= OCCUPY_MS);
+/** LA règle (ergonome, 23/12, avec sa mesure), en morceaux : les morceaux découverts d'au moins OCCUPY_MS dans les plages du jour
+ *  (pieces : piecesOfDay ; spans : les occupations du pilote, triées par from, spansOf ; domains : voir sharesTheme), dans l'ordre des
+ *  heures — [{ a, b, at }]. Deux morceaux qui se recoupent (deux suites de thèmes qui se chevauchent, gapsOf) n'en font qu'un : le choix
+ *  d'une heure, pas d'un thème. at : le début du morceau, l'heure qu'« Affecter à une mission… » pré-remplit (L4b) ; null quand il
+ *  commence au début d'une journée entière (« journée » ne fixe pas d'heure : le jour seul). FREE_PIECES_MAX au plus ; [] pour ce qui ne
+ *  se lit pas. Pur. */
+export function freePiecesOn(pieces, spans, cats, domains = DOMAINS) {
+  const list = Array.isArray(pieces) ? pieces : [],
+    gaps = gapsOf(list, Array.isArray(spans) ? spans : [], cats, domains).filter(g => g.b - g.a >= OCCUPY_MS).sort((x, y) => x.a - y.a ||
+      x.b - y.b),
+    out = [];
+  for (const g of gaps) {
+    const last = out[out.length - 1];
+    if (last && g.a < last.b) last.b = Math.max(last.b, g.b); // recoupe le précédent : le même morceau, allongé
+    else out.push({
+      a: g.a,
+      b: g.b
+    });
+  }
+  return out.slice(0, FREE_PIECES_MAX).map(g => ({
+    a: g.a,
+    b: g.b,
+    at: list.some(x => x.whole && x.a === g.a) ? null : g.a
+  }));
 }
 
-/** L'heure qu'une plage FIXE pour affecter (L4b, « Affecter à une mission… » de la Semaine) : le début du premier morceau découvert
- *  d'au moins OCCUPY_MS dans les plages du jour (pieces : piecesOfDay ; spans : spansOf) ; null quand le pilote n'est pas libre ce
- *  jour-là, ou quand ce morceau commence au début d'une journée entière (« journée » ne fixe pas d'heure : le jour seul). Pur. */
+/** Libre ce jour-là : au moins un morceau libre (freePiecesOn). */
+export function isFreeDay(pieces, spans, cats, domains = DOMAINS) {
+  return freePiecesOn(pieces, spans, cats, domains).length > 0;
+}
+
+/** L'heure qu'une plage FIXE pour affecter (L4b) : le at du premier morceau libre (freePiecesOn) ; null quand le pilote n'est pas libre
+ *  ce jour-là, ou quand ce morceau commence au début d'une journée entière (le jour seul). Pur. */
 export function firstFreeAt(pieces, spans, cats, domains = DOMAINS) {
-  const list = Array.isArray(pieces) ? pieces : [],
-    g = gapsOf(list, Array.isArray(spans) ? spans : [], cats, domains).filter(x => x.b - x.a >= OCCUPY_MS).sort((x, y) => x.a - y.a)[0];
-  if (!g) return null;
-  return list.some(x => x.whole && x.a === g.a) ? null : g.a;
+  const first = freePiecesOn(pieces, spans, cats, domains)[0];
+  return first ? first.at : null;
 }
 
 /** Disponible à l'heure at (dans le jour day), en temps réel : [at, at + OCCUPY_MS[ entier dans un morceau découvert. */

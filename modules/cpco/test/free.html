@@ -650,6 +650,83 @@
     .pilot ===
     'AAZ' && crowded[199].pilot === 'HRZ', [crowded.length, crowded[0]?.pilot, crowded[199]?.pilot]);
 
+  // ---- L4b point 2 (coordinateur, 24/12) : les morceaux libres d'un jour (freePiecesOn) ; firstFreeAt en est le premier, isFreeDay
+  // « au moins un » : une seule règle
+  const cats = D.categoriesOf(null),
+    pc = (a, b, cat = 'tout', whole = false) => ({
+      a: H(a),
+      b: H(b),
+      cat,
+      day: MON,
+      whole
+    }),
+    ov = (a, b) => ({
+      from: H(a),
+      to: H(b)
+    }),
+    fp = (pieces, spans = []) => safe(() => F.freePiecesOn(pieces, spans, cats)),
+    hh = ms => ms === null ? null : (ms - MON) / 36e5,
+    shape = r => r.ok ? JSON.stringify(r.v.map(x => [hh(x.a), hh(x.b), hh(x.at)])) : r;
+  const twoP = fp([pc(18, 22), pc(8, 12, 'defense_perso')]);
+  ck('freePiecesOn : deux morceaux (8–12Z « Défense perso. », 18–22Z « Pour tout ») — dans l\'ordre des heures, at au début de chacun ; la forme { a, b, at }',
+    shape(twoP) === '[[8,12,8],[18,22,18]]' && twoP.v.every(x => JSON.stringify(Object.keys(x)) === '["a","b","at"]'), [shape(twoP), twoP]
+  );
+  ck('freePiecesOn : un seul morceau — 18–22Z avec une astreinte 21–23Z : 18–21Z ; 18–22Z avec une mission 19–21Z (deux fois une heure) : aucun',
+    shape(fp([pc(18, 22)], [ov(21, 23)])) === '[[18,21,18]]' && shape(fp([pc(18, 22)], [ov(19, 21)])) === '[]', [shape(fp([pc(18, 22)], [
+      ov(21, 23)
+    ])), shape(fp([pc(18, 22)], [ov(19, 21)]))]);
+  ck('freePiecesOn : une journée entière — un morceau 0–24Z sans heure (at null : le jour seul) ; occupée 10–12Z : 0–10Z sans heure, puis 12–24Z à 12:00Z',
+    shape(fp([pc(0, 24, 'tout', true)])) === '[[0,24,null]]' && shape(fp([pc(0, 24, 'tout', true)], [ov(10, 12)])) ===
+    '[[0,10,null],[12,24,12]]', [shape(fp([pc(0, 24, 'tout', true)])), shape(fp([pc(0, 24, 'tout', true)], [ov(10, 12)]))]);
+  ck('freePiecesOn : des suites qui se recoupent (18–20Z EXERCICE, 19–21Z CONTROLE) font UN morceau 18–21Z ; bout à bout sans thème commun (8–10Z, 10–12Z) : deux',
+    shape(fp([pc(18, 19, 'exercice_vol'), pc(19, 20, 'tout'), pc(20, 21, 'exercice_ctrl')])) === '[[18,21,18]]' && shape(fp([pc(8, 10,
+      'exercice_vol'), pc(10, 12, 'exercice_ctrl')])) === '[[8,10,8],[10,12,10]]', [shape(fp([pc(18, 19, 'exercice_vol'), pc(19, 20,
+        'tout'),
+      pc(20, 21, 'exercice_ctrl')
+    ])), shape(fp([pc(8, 10, 'exercice_vol'), pc(10, 12, 'exercice_ctrl')]))]);
+  const rule = safe(() => [
+    [
+      [pc(18, 22), pc(8, 12, 'defense_perso')],
+      []
+    ],
+    [
+      [pc(18, 22)],
+      [ov(21, 23)]
+    ],
+    [
+      [pc(18, 22)],
+      [ov(19, 21)]
+    ],
+    [
+      [pc(0, 24, 'tout', true)],
+      [ov(10, 12)]
+    ],
+    [
+      [pc(0, 24, 'tout', true)],
+      []
+    ],
+    [
+      [pc(18, 23, 'vol_hors')],
+      []
+    ]
+  ].map(([p, s]) => {
+    const l = F.freePiecesOn(p, s, cats);
+    return F.firstFreeAt(p, s, cats) === (l.length ? l[0].at : null) && F.isFreeDay(p, s, cats) === l.length > 0;
+  }));
+  ck('une seule règle : firstFreeAt est le at du premier morceau, isFreeDay « au moins un morceau » (six journées)', rule.ok && rule.v
+    .every(Boolean), rule);
+  const manyP = fp(Array.from({
+    length: 40
+  }, (_, k) => pc(3 * k, 3 * k + 2)));
+  const odd = safe(() => [F.freePiecesOn(null, null, cats), F.freePiecesOn('x', 'y', cats), F.freePiecesOn([{
+    a: 'x',
+    b: 9
+  }], [], cats)]);
+  ck('freePiecesOn : FREE_PIECES_MAX (12, deux heures dans un jour) morceaux au plus ; des entrées qui ne se lisent pas : [], jamais une exception',
+    F.FREE_PIECES_MAX === 12 && manyP.ok && manyP.v.length === 12 && odd.ok && odd.v.every(x => Array.isArray(x) && !x.length), [F
+      .FREE_PIECES_MAX, manyP.ok && manyP.v.length, odd
+    ]);
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,

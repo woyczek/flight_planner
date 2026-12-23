@@ -100,7 +100,10 @@ list of the missions of the register (eight at most, a search field, the others 
 - The reading, Missions' (Création, case N356): `assign` matches `/^[A-Z]{3}$/` after trim and upper case; `at` a full ISO UTC hour
   fills the date AND the hour of the take-off, a day alone (YYYY-MM-DD) the date only, anything else is dropped without a word; an
   unknown mission: the sheet says « introuvable » and the form does not open.
-- The hour: the start of the first uncovered piece of at least `OCCUPY_MS` in the slots of the day that open a theme (`free.js
-  firstFreeAt`, `dayOf(...).at`); none for a whole day (« journée » fixes no hour) — then the day only. Example: ABC « Pour tout
+- The hour: the start of an uncovered piece of at least `OCCUPY_MS` in the slots of the day that open a theme (`free.js
+  freePiecesOn(pieces, spans, cats)` → `[{ a, b, at }]` by the hour, pieces that overlap made one, `FREE_PIECES_MAX` = 12;
+  `firstFreeAt` is the `at` of the first, `isFreeDay` « at least one »; `dayOf(...).slots` adds `hours`, « 8–12Z »); none for a whole
+  day (« journée » fixes no hour) — then the day only. ONE piece: the line says its hour. SEVERAL: « Pour PQR, lun. 21 déc. : » and
+  one button per piece, the first taken (`aria-pressed`), another moves the `at` of the mission links. Example: ABC « Pour tout
   18–22Z » → `at=2026-12-21T18%3A00%3A00Z`; STU « Vol exercice 20–23:30Z » occupied by X-905A until 21:00Z →
-  `at=2026-12-21T21%3A00%3A00Z`.
+  `at=2026-12-21T21%3A00%3A00Z`; PQR 8–12Z and 18–22Z → 08:00Z, or 18:00Z when « 18–22Z » is touched.

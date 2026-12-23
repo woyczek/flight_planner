@@ -24,13 +24,15 @@
 //   occupationsOfWeek(doc, week)  → { TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] } : les
 //                                   entrées qui touchent la semaine (occupationsOf de Missions : une mission dont le pilote convoie
 //                                   lui-même l'appareil en a deux, sauf si elles se touchent) ; {} sans index lisible.
-//   dayOf(p, model, missions, day, cats, occupied) → { p, pieces, missions, occ, free, at, rank } : un pilote un jour (weekRows y ajoute
+//   dayOf(p, model, missions, day, cats, occupied) → { p, pieces, missions, occ, free, at, slots, rank } : un pilote un jour (weekRows y ajoute
 //                                   weekNone : rien déclaré de la semaine — « rien de déclaré » sous son nom, une fois). occ : UNE par
 //                                   mission dont une entrée touche le jour (ses entrées regroupées : from le plus tôt, to le plus tard,
 //                                   les champs absents à null), par heure ; free.js lit, lui, chaque entrée telle quelle ; free : la règle de free.js (isFreeDay : un morceau
 //                                   découvert d'au moins deux heures des plages qui ouvrent un thème) ; rank : 0 libre, 1 occupé (une
 //                                   occupation ce jour-là), 2 a déclaré autre chose, 3 rien de déclaré ; at : l'heure
-//                                   qu'« Affecter à une mission… » pré-remplit (free.js firstFreeAt), null : le jour seul (L4b).
+//                                   qu'« Affecter à une mission… » pré-remplit (free.js firstFreeAt), null : le jour seul (L4b) ;
+//                                   slots : ses morceaux libres du jour [{ a, b, at, hours }] (free.js freePiecesOn, hours : « 8–12Z »),
+//                                   le choix de l'heure quand il y en a plusieurs ; at est celui du premier ; [] s'il n'est pas libre.
 //   weekRows({ week, models, missions, occupied, cats }) → [{ p, days, none, free }] : les pilotes de la semaine (ceux qui ont déclaré
 //                                   une plage, plus ceux qui ont une mission ou une occupation), chacun ses sept jours ; none : rien
 //                                   déclaré de la semaine ; free : libre au moins un jour. Ceux qui ont déclaré d'abord, puis par
@@ -61,8 +63,7 @@ import {
   weekFilesFor,
   piecesOfDay,
   spansOf,
-  isFreeDay,
-  firstFreeAt,
+  freePiecesOn,
   hoursOf
 } from './free.js'; // « libre » un jour donné : la règle, une fois, pour la Semaine et pour « Affecter » de Missions
 import {
@@ -191,14 +192,20 @@ export function dayOf(p, model, missions, day, cats, occupied) {
     mine = (missions || []).filter(m => m.pilot === p && m.role !== 'convoyage' && m.at >= day && m.at < day + DAY),
     occ = occOfDay(occupied, p, day),
     spans = spansOf(occupied, p),
-    free = isFreeDay(pieces, spans, cats); // L4 : deux heures découvertes dans les plages du jour (free.js)
+    // L4 : deux heures découvertes dans les plages du jour (free.js) ; L4b : chacun de ces morceaux, son heure et ses mots
+    slots = freePiecesOn(pieces, spans, cats).map(g => ({
+      ...g,
+      hours: hoursOf(g, day)
+    })),
+    free = slots.length > 0;
   return {
     p,
     pieces,
     missions: mine,
     occ,
     free,
-    at: free ? firstFreeAt(pieces, spans, cats) : null, // L4b : l'heure pré-remplie pour affecter, null : le jour seul
+    at: free ? slots[0].at : null, // L4b : l'heure pré-remplie pour affecter (free.js firstFreeAt), null : le jour seul
+    slots,
     rank: free ? 0 : occ.length || mine.length ? 1 : pieces.length ? 2 : 3
   };
 }

@@ -206,9 +206,28 @@
       mon.at, tue.at, wed.at, busy.at
     ]);
 
+  // L4b point 2 (coordinateur, 24/12) : les morceaux libres du jour, l'heure de chacun et ses mots (dayOf slots)
+  const pqr = K.dayOf('PQR', D.readWeek(doc('PQR', [
+      ['2026-12-21T08:00', '2026-12-21T12:00', 'defense_perso'],
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+    ]), {
+      tri: 'PQR',
+      week: W,
+      cats
+    }), [], MON, cats, {}),
+    sl = i => JSON.stringify((i.slots || []).map(x => [x.hours, x.at === null ? null : (x.at - MON) / H]));
+  ck('dayOf slots : deux morceaux (PQR 8–12Z et 18–22Z) — deux choix « 8–12Z », « 18–22Z », at le premier ; le second mène à 18:00Z',
+    sl(pqr) === '[["8–12Z",8],["18–22Z",18]]' && pqr.at === MON + 8 * H && K.assignHref('X-901A', 'PQR', MON, pqr.slots[1].at) ===
+    '#missions?open=X-901A&assign=PQR&at=2026-12-21T18%3A00%3A00Z', [sl(pqr), pqr.at]);
+  ck('dayOf slots : un seul morceau (lundi 18–22Z) : un ; une journée entière (mercredi) : un, sans heure ; pas libre (mardi IVAO, mission 18–20:30Z) : aucun',
+    sl(mon) === '[["18–22Z",18]]' && wed.slots?.length === 1 && wed.slots[0].at === null && sl(tue) === '[]' && sl(busy) === '[]', [sl(
+      mon), sl(wed), sl(tue), sl(busy)]);
+  ck('« Pour PQR, lun. 21 déc. : » — le mot qui précède les choix, dans les quatre langues', TX.assignPick?.[0] === 'Pour {p}, {d} :' && TX
+    .assignPick.every(x => x.includes('{p}') && x.includes('{d}')), TX.assignPick);
+
   // ---- les mots, dans les quatre langues
   const words = ['assign', 'assignAt', 'assignDay', 'findMission', 'regWait', 'regNone', 'regNoMatch', 'regMore', 'regUnreadable',
-    'assignTo'
+    'assignTo', 'assignPick'
   ];
   ck('les mots de L4b dans les quatre langues, aucun vide', words.every(k => Array.isArray(TX[k]) && TX[k].length === 4 && TX[k].every(
     x => typeof x === 'string' && x.trim())), words.filter(k => !(Array.isArray(TX[k]) && TX[k].length === 4)));

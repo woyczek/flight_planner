@@ -75,3 +75,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   mission leads to `#missions?open=<id>&assign=<TRI>&at=<day | hour>` (INTEGRATION § 6); the hour is the start of the first free piece
   of two hours, none for a whole day. An unreadable register is said in a floating notification and the list closes; no register:
   « Aucune mission dans le registre. » under the button (an empty state, not a warning). Reading `assign` and `at` is Missions'.
+- **24 Dec 2026 — L4b point 2: the hour, a choice of pieces** (the coordinator's brief; mine: the details). Pieces that overlap (two
+  runs of themes, `gapsOf`) make ONE piece: the choice is of an hour, not of a theme; end to end they stay two. A piece that starts
+  at the start of a whole day keeps `at` null (the day only), its button says its hours. Twelve pieces at most: two hours each fill a
+  day.

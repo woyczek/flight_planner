@@ -90,6 +90,7 @@ export const TX = {
   assign: ['Affecter à une mission…', 'Assign to a mission…', 'Einer Mission zuweisen…', 'Asignar a una misión…'],
   assignAt: ['Pour {p}, {d} à {h}', 'For {p}, {d} at {h}', 'Für {p}, {d} um {h}', 'Para {p}, {d} a las {h}'],
   assignDay: ['Pour {p}, {d}', 'For {p}, {d}', 'Für {p}, {d}', 'Para {p}, {d}'],
+  assignPick: ['Pour {p}, {d} :', 'For {p}, {d}:', 'Für {p}, {d}:', 'Para {p}, {d}:'], // puis un bouton par morceau libre du jour
   findMission: ['Chercher une mission', 'Find a mission', 'Mission suchen', 'Buscar una misión'],
   regWait: ['Lecture du registre…', 'Reading the register…', 'Register wird gelesen…', 'Leyendo el registro…'],
   regNone: ['Aucune mission dans le registre.', 'No mission in the register.', 'Keine Mission im Register.',
@@ -248,6 +249,10 @@ a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 
 .cw-asl a{display:block;min-height:44px;box-sizing:border-box;padding:8px 10px;color:inherit;text-decoration:none}
 .cw-asl a b{margin-right:6px}
 .cw-ash{margin:0;font-size:.85em;color:var(--sog-muted)}
+.cw-asp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cw-asp>span{flex-basis:100%}
+.cw-asp button{min-height:44px;min-width:44px;font-size:1.15em}
+.cw-asp button[aria-pressed=true]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff);font-weight:700}
 `;
 
 /** La vue « Semaine » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête les observateurs et les écouteurs.
@@ -267,7 +272,8 @@ export function createWeekView(el, ctx, {
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
       occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
-      pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d } (d : le jour, minuit UTC en ms)
+      pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d, k } (d : le jour, minuit UTC en ms ;
+      // k : le morceau libre choisi, le premier d'office)
       q: '', // L4b : ce qui est cherché dans cette liste
       wantFocus: false, // L4b : le champ de recherche prend le focus au prochain dessin où il paraît
       reg: {
@@ -508,18 +514,20 @@ export function createWeekView(el, ctx, {
     let body;
     if (s.reg.state !== 'ok' && s.reg.state !== 'missing') body = `<p class="cw-msg" data-reg-wait>${esc(t(TX.regWait))}</p>`;
     else {
-      const all = K.missionChoices(s.reg.doc, s.q),
-        when = info.at !== null ? t(TX.assignAt, {
-          p: info.p,
-          d: dayText(d, true),
-          h: fmtZ(info.at)
-        }) : t(TX.assignDay, {
+      // plusieurs morceaux libres ce jour-là : la ligne devient le choix, un bouton par morceau, le premier d'office (point 2, 24/12) ;
+      // un seul : la ligne dit son heure. at : le début du morceau choisi, null pour le jour seul (une journée entière)
+      const slots = info.slots || [],
+        k = Math.min(Math.max(0, s.pick.k | 0), Math.max(0, slots.length - 1)),
+        at = slots.length ? slots[k].at : info.at,
+        all = K.missionChoices(s.reg.doc, s.q),
+        words = {
           p: info.p,
           d: dayText(d, true)
-        });
-      body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `<p class="cw-ash" data-assign-when>${esc(when)}</p>
+        },
+        when = slots.length > 1 ? `<div class="cw-ash cw-asp" data-assign-when role="group"><span>${esc(t(TX.assignPick, words))}</span>${slots.map((x, i) => `<button type="button" data-do="slot" data-slot="${i}" data-k="aw-slot-${i}" data-i="${where}" aria-pressed="${i === k}">${esc(x.hours)}</button>`).join('')}</div>` : `<p class="cw-ash" data-assign-when>${esc(at !== null ? t(TX.assignAt, { ...words, h: fmtZ(at) }) : t(TX.assignDay, words))}</p>`;
+      body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `${when}
         <input type="search" class="cw-asq" data-do="q" data-k="aw-q" data-i="${where}" value="${esc(s.q)}" placeholder="${esc(t(TX.findMission))}" aria-label="${esc(t(TX.findMission))}" maxlength="40">
-        ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, info.at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
+        ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
         ${all.more ? `<p class="cw-msg" data-reg-more>${esc(t(TX.regMore, { n: all.more }))}</p>` : ''}`;
     }
     return `<div class="cw-asw" data-assign="${esc(info.p)}">${btn}${body}</div>`;
@@ -664,13 +672,18 @@ export function createWeekView(el, ctx, {
         d = +b.dataset.day;
       s.pick = s.pick?.p === p && s.pick.d === d ? null : {
         p,
-        d
+        d,
+        k: 0
       };
       s.q = '';
       s.wantFocus = !!s.pick; // le champ prendra le focus dès qu'il paraît (draw), le registre lu
       draw();
       if (s.pick) void readRegistry();
       return;
+    }
+    if (what === 'slot') { // L4b point 2 : un autre morceau libre — l'heure des liens de mission change
+      if (s.pick) s.pick.k = Math.max(0, +b.dataset.slot || 0);
+      return draw();
     }
     if (what === 'pilot' || what === 'cell') {
       const p = b.dataset.p,

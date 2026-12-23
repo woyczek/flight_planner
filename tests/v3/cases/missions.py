@@ -19188,7 +19188,7 @@ def _cw_docs():
     the week and one of the next; every category of the list appears at least once (the longest short words of the four languages). L4: GHI's
     X-901A on Monday 21 at 19:00Z has a standby from 19:00Z to 23:00Z, and DEF ferries its aircraft LFXD → LFXC, take-off 15:00Z; STU ferries
     the aircraft of X-905A HIMSELF, LFXD → LFXC at 15:00Z, take-off 19:00Z (the mission taken from JKL, whose line is cancelled) — airfields
-    LFXC and LFXD only."""
+    LFXC and LFXD only. L4b point 2: PQR has TWO free pieces on Monday 21 (8–12Z, 18–22Z), the choice of the hour."""
     d = '2026-12-'
     weeks = {
         'ABC': [(d + '21T18:00', d + '21T22:00', 'tout'), (d + '25T18:00', d + '25T22:00', 'vol_hors'), (d + '26T00:00', d + '27T00:00', 'dcs')],
@@ -19196,7 +19196,8 @@ def _cw_docs():
                 (d + '22T21:00', d + '22T23:00', 'secu_perso')],
         'GHI': [(d + '21T18:00', d + '21T23:00', 'tout'), (d + '23T19:00', d + '23T22:00', 'vol_hors')],
         'JKL': [(d + '21T00:00', d + '22T00:00', 'conges'), (d + '22T18:00', d + '22T23:00', 'irl')],
-        'PQR': [(d + '21T08:00', d + '21T12:00', 'defense_perso'), (d + '22T19:00', d + '22T22:00', 'exercice_ctrl'),
+        'PQR': [(d + '21T08:00', d + '21T12:00', 'defense_perso'), (d + '21T18:00', d + '21T22:00', 'tout'),
+                (d + '22T19:00', d + '22T22:00', 'exercice_ctrl'),
                 (d + '23T19:00', d + '23T22:00', 'ctrl_hors'), (d + '24T18:30', d + '24T22:00', 'secu_perso'), (d + '25T18:00', d + '25T23:00', 'irl'),
                 (d + '26T14:00', d + '26T18:00', 'sol'), (d + '27T00:00', d + '28T00:00', 'indispo')],
         'STU': [(d + '21T20:00', d + '21T23:30', 'exercice_vol'), (d + '22T22:00', d + '23T01:00', 'tout'), (d + '23T09:00', d + '23T12:00', 'recup'),
@@ -19516,10 +19517,12 @@ def n370(c):
       'in the side panel at 1280, an occupied or unavailable one has none; the button opens below the missions of the register (eight, '
       'recent first, « Et 2 autres : précisez la recherche. »), the line « Pour ABC, lun. 21 déc. à 18:00Z », a title escaped; the search '
       'narrows it (« patrouille » → X-907A; « zzz » → « Aucune mission ne correspond. »); a mission leads to '
-      '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z; STU, occupied until 21:00Z, at 21:00Z', 'N', tags=('missions',),
+      '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z; STU, occupied until 21:00Z, at 21:00Z; PQR, two free pieces '
+      '(8–12Z, 18–22Z): « Pour PQR, lun. 21 déc. : » and one button per piece, the first taken, the other moves the links to 18:00Z', 'N', tags=('missions',),
       designs=('standard',), screens=True, phone=True, langs4=False,
-      rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning; the hour = the start of the first uncovered piece of two hours '
-      'at least (free.js firstFreeAt); the register read as Missions reads it; no inline warning')
+      rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning; the hour = the start of an uncovered piece of two hours '
+      'at least (free.js freePiecesOn, the first taken: firstFreeAt), a choice only when there are several; the register read as Missions '
+      'reads it; no inline warning')
 def n371(c):
     _aw_open(c)
     det = _aw_det(c, 'ABC')
@@ -19539,6 +19542,7 @@ def n371(c):
     c.eq(norm(c.text(f'{det} [data-reg-more]')), 'Et 2 autres : précisez la recherche.', 'the two others are said', what='more')
     c.eq(norm(c.text(f'{det} [data-assign-when]')), 'Pour ABC, lun. 21 déc. à 18:00Z', 'the pilot, the day and the hour his slot fixes',
          what='when')
+    c.eq(c.count(f'{det} [data-do=slot]'), 0, 'ONE free piece: no choice shown, the line says its hour', what='one piece')
     c.eq([c.js(f"document.querySelector('{det} [data-mission=\"X-904A\"]').textContent"), c.count(f'{det} [data-mission="X-904A"] b')],
          ['X-904A<b>Titre</b> piégé', 1], 'a title from the register is text, never markup', what='escaped')
     c.eq(c.js(f"document.querySelector('{det} [data-mission=\"X-910A\"]').getAttribute('href')"),
@@ -19574,7 +19578,27 @@ def n371(c):
     for p in ('DEF', 'GHI', 'JKL'):
         d = _aw_det(c, p)
         c.eq(c.count(f'{d} [data-do=assign]'), 0, f'{p}, not free on Monday: no « Affecter à une mission… »', what=f'{p} none')
+    # L4b point 2 (coordinator, 24/12): PQR has TWO free pieces on Monday (8–12Z, 18–22Z) — the line becomes the choice, one button per
+    # piece in the short hours of the Week, the first taken (aria-pressed); touching another changes the `at` of the mission links
+    d = _aw_det(c, 'PQR')
+    c.tap(f'{d} [data-do=assign]')
+    c.until(f"!!document.querySelector('{d} [data-missions]')", timeout=15000, what='PQR: the list')
+    slots = f"[...document.querySelectorAll('{d} [data-assign-when] [data-do=slot]')].map(b => b.textContent + ':' + b.getAttribute('aria-pressed'))"
+    href = f"document.querySelector('{d} [data-mission=\"X-910A\"]').getAttribute('href')"
+    c.eq([norm(c.text(f'{d} [data-assign-when] > span')), c.js(slots), c.js(href)],
+         ['Pour PQR, lun. 21 déc. :', ['8–12Z:true', '18–22Z:false'], '#missions?open=X-910A&assign=PQR&at=2026-12-21T08%3A00%3A00Z'],
+         'two pieces: « Pour PQR, lun. 21 déc. : », one button per piece, the first taken and its hour in the links', what='PQR choice')
+    c.shot(f'N371_{c.design}_{c.width}_fr_choix.png')
+    c.tap(f'{d} [data-assign-when] [data-slot="1"]')
+    c.until(f"document.querySelector('{d} [data-assign-when] [data-slot=\"1\"]')?.getAttribute('aria-pressed') === 'true'", what='18–22Z chosen')
+    c.eq([c.js(slots), c.js(href)], [['8–12Z:false', '18–22Z:true'], '#missions?open=X-910A&assign=PQR&at=2026-12-21T18%3A00%3A00Z'],
+         'another piece touched: it is the one chosen, and the mission links take its hour (18:00Z)', what='PQR 18')
+    c.tap(f'{d} [data-mission="X-907A"]')
+    c.until("location.hash.startsWith('#missions')", timeout=15000, what='Missions opened (PQR)')
+    c.eq(c.js('location.hash'), '#missions?open=X-907A&assign=PQR&at=2026-12-21T18%3A00%3A00Z', 'the mission leads to « Affecter cette mission » '
+         'at the hour chosen', what='PQR hash')
     if c.width >= 760:
+        _aw_open(c)
         d = _aw_det(c, 'ABC')
         c.tap(f'{d} [data-do=assign]')
         c.until(f"!!document.querySelector('{CP} .cw-desk [data-side] [data-missions]')", timeout=15000, what='the list in the side panel')
