@@ -12954,7 +12954,7 @@ def f335(c):
 
 # SOG-0658: the operation a busy station runs, as the launcher's 409 says it (invented: the base of two zones fetched since 26 Nov 16:30Z)
 _BUSY_RUNNING = {'id': 'g1', 'set': 'base', 'verb': 'fetch', 'args': {'zones': ['fr', 'gb']}, 'started': 1795710600, 'alive': 'alive'}
-_BUSY_SAID = 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis plus de 24 h. Votre demande partira dès qu’il aura fini.'
+_BUSY_SAID = 'Le lanceur est pris : Base · Télécharger (France, Royaume-Uni), depuis plus de 24 h. Votre demande partira dès qu’il aura fini.'
 
 
 @case('F336', 'A route computation, and a reading of the NAT tracks, refused because the station is busy: the ONE sentence of the frame '
@@ -16528,7 +16528,7 @@ def f428(c):
 
 
 @case('F427', '« Auto » level, SOG-0916: the launcher refuses the check of the route (409 « busy », another operation runs) — the line of the '
-      'level says it durably, « Route non vérifiée : le lanceur est pris — Base · Construire (fr, gb). », the operation by its one name (the '
+      'level says it durably, « Route non vérifiée : le lanceur est pris — Base · Construire (France, Royaume-Uni). », the operation by its one name (the '
       'frame\'s words: the verb, then the zones); the '
       'level written at once stays; without a readable operation, the same sentence without the parenthesis',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
@@ -16536,10 +16536,10 @@ def f428(c):
       'delivers the panel, not before); a fake launcher refusing every job with a 409 (frame/lib/busy.js names the operation)')
 def f427(c):
     st = _route_launcher(c, ['route/compute', 'route/levels'])
-    W = {'fr': ('Route non vérifiée : le lanceur est pris — Base · Construire (fr, gb).', 'Route non vérifiée : le lanceur est pris.'),
-         'en': ('Route not checked: the launcher is busy — Base · Construire (fr, gb).', 'Route not checked: the launcher is busy.'),
-         'de': ('Route nicht geprüft: der Launcher ist belegt — Base · Construire (fr, gb).', 'Route nicht geprüft: der Launcher ist belegt.'),
-         'es': ('Ruta no comprobada: el lanzador está ocupado — Base · Construire (fr, gb).', 'Ruta no comprobada: el lanzador está ocupado.')}[c.lang]
+    W = {'fr': ('Route non vérifiée : le lanceur est pris — Base · Construire (France, Royaume-Uni).', 'Route non vérifiée : le lanceur est pris.'),
+         'en': ('Route not checked: the launcher is busy — Base · Construire (France, Royaume-Uni).', 'Route not checked: the launcher is busy.'),
+         'de': ('Route nicht geprüft: der Launcher ist belegt — Base · Construire (France, Royaume-Uni).', 'Route nicht geprüft: der Launcher ist belegt.'),
+         'es': ('Ruta no comprobada: el lanzador está ocupado — Base · Construire (France, Royaume-Uni).', 'Ruta no comprobada: el lanzador está ocupado.')}[c.lang]
     M = f'{FUEL} [data-lvlwhy] [data-lvlmain]'
     fl = f'{FUEL} input[data-k="fl"]'
     c.page.set_viewport_size({'width': 390, 'height': c.height})

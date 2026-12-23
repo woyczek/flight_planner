@@ -90,6 +90,8 @@
     at: row('à {level}', 'at {level}', 'bei {level}', 'a {level}'),
     // la liste des niveaux ne s'écrit pas dans le titre (l'ergonome, 11 déc. 2026) : « Route · Chercher le niveau »
     among: row('Chercher le niveau', 'Find the level', 'Ebene suchen', 'Buscar el nivel'),
+    // la fin d'une liste de zones trop longue pour la ligne : « France, Royaume-Uni et 3 autres » (toujours deux restants au moins : un seul reste se dit par son nom)
+    more: row('et {n} autres', 'and {n} more', 'und {n} weitere', 'y {n} más'),
     overDay: row('plus de 24 h', 'more than 24 h', 'mehr als 24 h', 'más de 24 h'),
     // le lanceur ne donne pas la liste (plus ancien que la liste, ou 404) : jamais « aucun travail en cours », et la carte ne s'ouvre pas
     noList: row('Travaux du lanceur : liste non disponible avec ce lanceur.', 'Launcher jobs: list not available with this launcher.',
@@ -380,6 +382,31 @@
     return s >= 86400 ? t(T.overDay) : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
   }
   const fl = n => `FL${String(n).padStart(3, '0')}`;
+  // le nombre de noms de zones dits dans le nom d'un travail avant « et n autres » : MESURÉ à 390 (ligne du panneau, noms les plus longs des quatre langues : deux noms tiennent sur deux lignes, trois en font trois)
+  const ZONES_SAID = 2;
+  /** Les zones d'un travail, DITES, pour la parenthèse de son nom : « France », « France, Royaume-Uni », « France, Royaume-Uni et 3 autres » ; la CHAÎNE FINALE, la même sur la pastille, le panneau, la phrase d'un refus et l'écran Données.
+   *  Chaque nom est le nom COURT que l'AeroDB du cadre donne (aerodb.zoneName(id, langue) : quatre langues, null pour une zone inconnue), jamais le code d'une zone : une zone sans nom connu n'est pas dite ; sans doublon ;
+   *  deux noms (ZONES_SAID), puis « et n autres » (n ≥ 2 : un seul reste se dit par son nom, donc jusqu'à trois noms tels quels) ; ce qui est coupé se lit en entier, une zone par ligne, sous le travail (zoneList, lineHtml) ; '' sans nom connu ou sans AeroDB (l'appelant se passe alors de parenthèse). */
+  function zoneList(ids, t, l) {
+    const A = window.SogFrame?.aerodb,
+      L = lang(t, l),
+      names = [];
+    for (const z of Array.isArray(ids) ? ids : []) {
+      let n = null;
+      try {
+        n = A?.zoneName?.(z, L);
+      } catch {
+        n = null;
+      }
+      if (typeof n === 'string' && n && !names.includes(n)) names.push(n);
+    }
+    return names;
+  }
+  /** La chaîne dite des zones : voir ci-dessus. */
+  function zoneWords(ids, t, l) {
+    const names = zoneList(ids, t, l);
+    return names.length > ZONES_SAID + 1 ? `${names.slice(0, ZONES_SAID).join(', ')} ${t(T.more, { n: names.length - ZONES_SAID })}` : names.join(', ');
+  }
   /** Le nom d'un travail : « Base · Mettre à jour (fr, gb) », « Route (RAD, FRA) · Calculer la route à FL090 », « Route (RAD, FRA) · Chercher le niveau parmi FL090, FL100… ». */
   function nameOf(j, o) {
     const t = o.t,
@@ -394,7 +421,7 @@
     let verb = verbRow;
     if (j.args.levels.length > 1) verb = t(T.among);
     else if (j.args.level) verb = `${verbRow} ${t(T.at, { level: fl(j.args.level) })}`;
-    const parts = [j.args.icao, ...j.args.zones].filter(Boolean),
+    const parts = [j.args.icao, zoneWords(j.args.zones, t, o.lang)].filter(Boolean),
       what = parts.length && !route ? ` (${parts.join(', ')})` : '';
     return `${[set, verb].filter(Boolean).join(' · ')}${what}`;
   }
@@ -439,6 +466,7 @@
         n: j.queued
       });
       return {
+        zones: [],
         id: `lock:${j.lock}:${j.state}`,
         kind: 'lock',
         name,
@@ -483,6 +511,7 @@
       asked: j.cancelling,
       waiting: queue,
       effect,
+      zones: !has(COUNTED, j.why) && zoneList(j.args.zones, t, o.lang).length > ZONES_SAID + 1 ? zoneList(j.args.zones, t, o.lang) : [],
       ...progress(j, o)
     };
   }
@@ -557,7 +586,7 @@
       prog = l.fil !== undefined && (l.count || l.el) ? `<div class="f-job-prog">${l.count ? `<b>${esc(l.count)}</b>` : ''}${l.el ? `<span>${esc(l.el)}</span>` : ''}</div>` : '',
       bar = run ? `<div class="f-pbar" role="progressbar"${l.fil === null ? ' data-none' : ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${l.fil}"`}><i style="--w:${l.fil || 0}%"></i></div>` : '',
       btn = !cancel ? '' : o.stop ? `<div class="f-job-stop"><button type="button" data-jobs-act="one" data-job="${esc(l.id)}"${l.asked ? ' disabled' : ''}>${esc(t(T.stop))}</button>${l.effect && !l.asked ? `<small>${esc(l.effect)}</small>` : ''}</div>` : '';
-    return `<li class="f-job" data-id="${esc(l.id)}" data-cancel="${l.cancel}"><div class="f-job-txt"><span>${esc(l.name)}<span class="f-job-dur"> — ${esc(l.dur)}</span></span>${l.by ? `<small>${esc(l.by)}</small>` : ''}${l.warn ? `<small class="f-job-warn">${esc(l.warn)}</small>` : ''}${l.note ? `<small>${esc(l.note)}</small>` : ''}${prog}${bar}${btn}</div>${cancel && !o.stop ? `<button type="button" class="f-job-x" data-jobs-act="one" data-job="${esc(l.id)}" aria-label="${esc(label)}" title="${esc(label)}"${l.asked ? ' disabled' : ''}>${o.x || ''}</button>` : ''}</li>`;
+    return `<li class="f-job" data-id="${esc(l.id)}" data-cancel="${l.cancel}"><div class="f-job-txt"><span>${esc(l.name)}<span class="f-job-dur"> — ${esc(l.dur)}</span></span>${l.zones?.length ? `<small class="f-job-zones">${l.zones.map(esc).join('<br>')}</small>` : ''}${l.by ? `<small>${esc(l.by)}</small>` : ''}${l.warn ? `<small class="f-job-warn">${esc(l.warn)}</small>` : ''}${l.note ? `<small>${esc(l.note)}</small>` : ''}${prog}${bar}${btn}</div>${cancel && !o.stop ? `<button type="button" class="f-job-x" data-jobs-act="one" data-job="${esc(l.id)}" aria-label="${esc(label)}" title="${esc(label)}"${l.asked ? ' disabled' : ''}>${o.x || ''}</button>` : ''}</li>`;
   }
   /** La pastille de l'en-tête (maquette BON de l'ergonome, 15 déc. 2026) : { label, fil, more, again, id } pour le premier travail qui court (celui qui tient la place, puis les autres), null sans travail ; `o.again` : l'identifiant d'un travail
    *  dont le compte n'a pas encore avancé depuis sa reprise (le mot « reprise » s'efface dès que le compte avance). « Procédures · Construire — 117 sur 141 », « … — 4 min » sans total (jamais de « temps restant »), « Cartes VAC · 120 sur 420 (2 sur 3) »,
@@ -669,6 +698,7 @@
     endSay,
     lineHtml,
     nameOf,
+    zoneWords,
     dur,
     lower,
     T,

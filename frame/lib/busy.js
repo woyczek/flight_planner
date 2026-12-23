@@ -125,7 +125,9 @@ export function opName(running, t) {
   // `t` (la traduction du cadre) : les mots sont ceux du panneau des travaux (FrameJobsView.SETS / VERBS, quatre langues) ; sans `t` ou sans le panneau, la table d'ici (français)
   const V = typeof t === 'function' ? globalThis.FrameJobsView : null,
     said = (rows, k) => Array.isArray(V?.[rows]?.[k]) ? t(V[rows][k]).replace(/\s*\([^)]*\)\s*$/, '') : '',
-    zones = Array.isArray(r.args?.zones) && r.args.zones.length ? ` (${r.args.zones.slice(0, 12).join(', ')})` : '',
+    names = globalThis.FrameJobsView?.zoneWords?.(Array.isArray(r.args?.zones) ? r.args.zones.slice(0, 12) : [], t) ||
+    '', // les zones dites, jamais leur code (aerodb.zoneName)
+    zones = names ? ` (${names})` : '',
     set = said('SETS', r.set) || word(SETS, r.set) || (typeof r.set === 'string' ? r.set : ''),
     verb = said('VERBS', r.verb) || word(VERBS, r.verb) || r.verb;
   return `${[set, verb].filter(Boolean).join(' · ')}${zones}`;

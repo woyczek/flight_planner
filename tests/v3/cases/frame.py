@@ -14569,7 +14569,7 @@ def a402(c):
     c.check_errors()
 
 
-@case('A404', 'The station is busy (SOG-0658): ONE sentence from the `running` of a refusal — « Le poste est occupé : Base · Télécharger (fr, gb), depuis 16:30Z. Votre demande partira dès qu\'il aura fini. » — and ONE pending request per screen: « En attente : … » with « Annuler », polled every few seconds, started alone when the station is free (and still waiting when it is refused again), dropped by « Annuler » or by the unmount; ctx.launcher.busy', 'A',
+@case('A404', 'The station is busy (SOG-0658): ONE sentence from the `running` of a refusal — « Le poste est occupé : Base · Télécharger (France, Royaume-Uni), depuis 16:30Z. Votre demande partira dès qu\'il aura fini. » — and ONE pending request per screen: « En attente : … » with « Annuler », polled every few seconds, started alone when the station is free (and still waiting when it is refused again), dropped by « Annuler » or by the unmount; ctx.launcher.busy', 'A',
       designs=('standard',), screens=True, night=False, langs4=False,
       rule="SOG-0658 (the ergonomist, from BUGS' fact: the launcher knows the operation that runs — a 409 carries `running`, relayed by launcher.js runningOf — but Fuel and the Weather threw it away): one function of the frame says it and holds the request, French only (translation debt SOG-0680)")
 def a404(c):
@@ -14632,9 +14632,9 @@ def a404(c):
       out.unmounted = [ran, l2.busy.pending(), gone.length];
       return out; }""")
     c.eq(r['refused'], [409, 'busy', 'fetch'], 'the refusal of a busy station carries the operation that runs', what='refusal')
-    c.eq(r['sentence'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min.', 'the sentence, with the name of the job as the panel writes it (one name everywhere) and a DURATION, never a time', what='sentence')
-    c.eq(r['waits'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min. Votre demande partira dès qu’il aura fini.', 'the promise only for a caller that starts its request again by itself (waits)', what='waits')
-    c.eq(r['long'], 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis plus de 24 h.', 'a duration over a day reads « plus de 24 h »', what='long')
+    c.eq(r['sentence'], 'Le lanceur est pris : Base · Télécharger (France, Royaume-Uni), depuis 2 min.', 'the sentence, with the name of the job as the panel writes it (one name everywhere) and a DURATION, never a time', what='sentence')
+    c.eq(r['waits'], 'Le lanceur est pris : Base · Télécharger (France, Royaume-Uni), depuis 2 min. Votre demande partira dès qu’il aura fini.', 'the promise only for a caller that starts its request again by itself (waits)', what='waits')
+    c.eq(r['long'], 'Le lanceur est pris : Base · Télécharger (France, Royaume-Uni), depuis plus de 24 h.', 'a duration over a day reads « plus de 24 h »', what='long')
     c.eq(r['noTime'], 'Le lanceur est pris : Météo · Prévision mondiale.', 'no start said by the launcher: no « depuis »', what='no time')
     c.eq(r['unknown'], 'Le lanceur est pris par une autre opération.', 'no readable operation: said so, never an empty or broken sentence', what='unknown')
     c.eq(r['odd'], 'Le lanceur est pris : zz · qq.', 'a set and a verb the table does not know are said as the launcher names them', what='unknown words')
@@ -14661,7 +14661,7 @@ def a404(c):
     }""")
     c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='the sentence is shown')
     c.wait(500)
-    c.eq(norm(c.text('#fNotes .f-note')).replace('✕', '').strip(), 'Le lanceur est pris : Base · Télécharger (fr, gb), depuis 2 min.Travaux du lanceur (2)', 'the note says the sentence and carries the link « Launcher jobs (2) » (running + waiting), under the text', what='scene sentence')
+    c.eq(norm(c.text('#fNotes .f-note')).replace('✕', '').strip(), 'Le lanceur est pris : Base · Télécharger (France, Royaume-Uni), depuis 2 min.Travaux du lanceur (2)', 'the note says the sentence and carries the link « Launcher jobs (2) » (running + waiting), under the text', what='scene sentence')
     c.shot(f'A404_busy_{c.width}_{c.lang}_delivered.png')
     c.js("() => { window.SogFrame.dismissNote('a404-busy'); window.__a404.busy.later('Calcul de la route', async () => ({})); }")
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('En attente'))", timeout=8000, what='the pending note is shown')
@@ -14777,7 +14777,7 @@ def a406(c):
         c.until("window.__nl.some(n => n[0].includes('est pris'))", timeout=15000, what='the busy sentence')
         nl = c.js('window.__nl')
         busy = next(n for n in nl if 'est pris' in n[0])
-        c.ok(re.fullmatch(r'Le lanceur est pris : Base · Télécharger \(fr\), depuis 1 min\. Votre demande partira dès qu’il aura fini\.', re.sub('[  ]', ' ', busy[0])) is not None, busy, 'the sentence says what runs, for how long, and that the request will go by itself')
+        c.ok(re.fullmatch(r'Le lanceur est pris : Base · Télécharger \(France\), depuis 1 min\. Votre demande partira dès qu’il aura fini\.', re.sub('[  ]', ' ', busy[0])) is not None, busy, 'the sentence says what runs, for how long, and that the request will go by itself')
         c.until("window.__nl.some(n => n[0].startsWith('En attente') && n[1] === 'Annuler')", timeout=8000, what='the pending note with « Annuler »')
         c.eq(c.js("document.querySelector('[data-cm-text]').value"), 'Mon commentaire', 'the text stays in the field while it waits', what='text kept')
         c.eq(c.count('[data-cmlist] li'), 0, 'nothing listed yet', what='nothing yet')
@@ -18969,25 +18969,25 @@ _JOBS_FIX = {
 }
 # what the pilot reads for the fixture above, in clear, in each language: [name, who · why, third line] of a few lines, the sum
 _JOBS_SAY = {
-    'fr': {'sum': '4 en cours · 2 en attente', 'j1': ['Base · Mettre à jour (fr) — 2 min', 'XYZ, Données · à sa demande', ''],
+    'fr': {'sum': '4 en cours · 2 en attente', 'j1': ['Base · Mettre à jour (France) — 2 min', 'XYZ, Données · à sa demande', ''],
            'j2': ['Route · Calculer la route à FL090 — 12 s', 'Vous (ABC), Carburant · pour le niveau Auto', ''],
            'j3': ['Route · Chercher le niveau — 30 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Arrêt demandé : la recherche s’arrête entre deux niveaux.'],
            'sync': ['Synchronisation — 4 s', 'Vous (ABC), Réglages', 'Ne se coupe pas : une coupure laisserait le dépôt de données à réparer.'],
            'wait': ['Synchronisation — en attente, 40 s', 'XYZ, depuis un autre appareil · en attente de la synchronisation en cours, partira ensuite', ''],
            'q1': ['Plan de sol · Télécharger (LFRS) — en attente, 40 s', 'Vous (ABC), Carte · pour votre plan de vol', 'Mis de côté : il repartira dès que la place est libre.']},
-    'en': {'sum': '4 running · 2 waiting', 'j1': ['Base · Update (fr) — 2 min', 'XYZ, Data · at their request', ''],
+    'en': {'sum': '4 running · 2 waiting', 'j1': ['Base · Update (France) — 2 min', 'XYZ, Data · at their request', ''],
            'j2': ['Route · Compute the route at FL090 — 12 s', 'You (ABC), Fuel · for the Auto level', ''],
            'j3': ['Route · Find the level — 30 s', 'You (ABC), Map · for your flight plan', 'Stop requested: the search stops between two levels.'],
            'sync': ['Synchronisation — 4 s', 'You (ABC), Settings', 'Cannot be cut: a cut would leave the data repository to repair.'],
            'wait': ['Synchronisation — waiting, 40 s', 'XYZ, from another device · waiting for the synchronisation in progress, will go next', ''],
            'q1': ['Ground plan · Download (LFRS) — waiting, 40 s', 'You (ABC), Map · for your flight plan', 'Set aside: it will restart as soon as the place is free.']},
-    'de': {'sum': '4 laufen · 2 wartend', 'j1': ['Basis · Aktualisieren (fr) — 2 min', 'XYZ, Daten · auf dessen Anfrage', ''],
+    'de': {'sum': '4 laufen · 2 wartend', 'j1': ['Basis · Aktualisieren (Frankreich) — 2 min', 'XYZ, Daten · auf dessen Anfrage', ''],
            'j2': ['Route · Route berechnen bei FL090 — 12 s', 'Sie (ABC), Kraftstoff · für die Ebene Auto', ''],
            'j3': ['Route · Ebene suchen — 30 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Stopp angefordert: die Suche hält zwischen zwei Ebenen an.'],
            'sync': ['Synchronisierung — 4 s', 'Sie (ABC), Einstellungen', 'Lässt sich nicht abbrechen: ein Abbruch ließe das Datenrepository reparaturbedürftig zurück.'],
            'wait': ['Synchronisierung — wartet, 40 s', 'XYZ, von einem anderen Gerät · wartet auf die laufende Synchronisierung, startet danach', ''],
            'q1': ['Bodenplan · Herunterladen (LFRS) — wartet, 40 s', 'Sie (ABC), Karte · für Ihren Flugplan', 'Zurückgestellt: er startet neu, sobald der Platz frei ist.']},
-    'es': {'sum': '4 en curso · 2 en espera', 'j1': ['Base · Actualizar (fr) — 2 min', 'XYZ, Datos · a petición de esa persona', ''],
+    'es': {'sum': '4 en curso · 2 en espera', 'j1': ['Base · Actualizar (Francia) — 2 min', 'XYZ, Datos · a petición de esa persona', ''],
            'j2': ['Ruta · Calcular la ruta a FL090 — 12 s', 'Usted (ABC), Combustible · para el nivel Auto', ''],
            'j3': ['Ruta · Buscar el nivel — 30 s', 'Usted (ABC), Mapa · para su plan de vuelo', 'Parada solicitada: la búsqueda se detiene entre dos niveles.'],
            'sync': ['Sincronización — 4 s', 'Usted (ABC), Ajustes', 'No se puede cortar: un corte dejaría el repositorio de datos por reparar.'],
@@ -21443,13 +21443,13 @@ def k1752(c):
 
 
 _K1751 = {
-    'fr': {'down': 'Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'busy': 'Reporté : le lanceur travaille (Base · Télécharger (fr, gb)).', 'busyAny': 'Reporté : le lanceur travaille.',
+    'fr': {'down': 'Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'busy': 'Reporté : le lanceur travaille (Base · Télécharger (France, Royaume-Uni)).', 'busyAny': 'Reporté : le lanceur travaille.',
            'unread': 'Le lanceur a répondu, mais sa réponse n’a pas pu être lue.', 'refused': 'Le lanceur n’accepte pas cette opération.', 'lan': 'Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.'},
-    'en': {'down': 'The launcher does not answer: check that it is running.', 'busy': 'Postponed: the launcher is working (Base · Download (fr, gb)).', 'busyAny': 'Postponed: the launcher is working.',
+    'en': {'down': 'The launcher does not answer: check that it is running.', 'busy': 'Postponed: the launcher is working (Base · Download (France, United Kingdom)).', 'busyAny': 'Postponed: the launcher is working.',
            'unread': 'The launcher answered, but its answer could not be read.', 'refused': 'The launcher does not accept this operation.', 'lan': 'This function is offered only on the computer that runs the launcher, not on a paired device.'},
-    'de': {'down': 'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'busy': 'Verschoben: Der Starter arbeitet (Basis · Herunterladen (fr, gb)).', 'busyAny': 'Verschoben: Der Starter arbeitet.',
+    'de': {'down': 'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'busy': 'Verschoben: Der Starter arbeitet (Basis · Herunterladen (Frankreich, Vereinigtes Königreich)).', 'busyAny': 'Verschoben: Der Starter arbeitet.',
            'unread': 'Der Starter hat geantwortet, aber seine Antwort konnte nicht gelesen werden.', 'refused': 'Der Starter akzeptiert diesen Vorgang nicht.', 'lan': 'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.'},
-    'es': {'down': 'El lanzador no responde: compruebe que está en marcha.', 'busy': 'Aplazado: el lanzador está trabajando (Base · Descargar (fr, gb)).', 'busyAny': 'Aplazado: el lanzador está trabajando.',
+    'es': {'down': 'El lanzador no responde: compruebe que está en marcha.', 'busy': 'Aplazado: el lanzador está trabajando (Base · Descargar (Francia, Reino Unido)).', 'busyAny': 'Aplazado: el lanzador está trabajando.',
            'unread': 'El lanzador respondió, pero no se pudo leer su respuesta.', 'refused': 'El lanzador no acepta esta operación.', 'lan': 'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'},
 }
 
@@ -24622,7 +24622,7 @@ def k2340(c):
     c.eq([norm(got['name']), norm(got['by'])], [norm(x) for x in want], 'the name and the reason of the job in the language of the page (red before: the raw verb « rad-take »)', what='the line')
     c.eq((got['fr'], got['one']), ('Télécharger le RAD', True), 'the French word is the one of busy.js and of the panel', what='one set')
     # opName(running, t): the name of the table of busy.js in the language of the page (the screens that name a job by their own table read it): same words as the panel; without `t`, the French table
-    base = {'fr': 'Base · Mettre à jour (fr)', 'en': 'Base · Update (fr)', 'de': 'Basis · Aktualisieren (fr)', 'es': 'Base · Actualizar (fr)'}[c.lang]
+    base = {'fr': 'Base · Mettre à jour (France)', 'en': 'Base · Update (France)', 'de': 'Basis · Aktualisieren (Frankreich)', 'es': 'Base · Actualizar (Francia)'}[c.lang]
     c.eq([norm(got['op']), got['opFr']], [norm(want[0]), 'Route (RAD, FRA) · Télécharger le RAD'], 'opName(running, t) says the verb in the language of the page (red before: the French verb of the table whatever the language); without `t` the French table, unchanged', what='opName')
     c.eq(norm(got['opZ']), norm(base), 'a job with zones keeps its zones after the words in the language of the page', what='opName zones')
 
@@ -25085,4 +25085,61 @@ def k2789(c):
     c.wait(600)
     f = c.doc('pilot/ANON/current_flight.json') or {}
     c.eq([f.get('example'), (f.get('route') or {}).get('dep'), (f.get('route') or {}).get('arr')], [True, 'LFBO', 'LFBD'], 'the example is the flight in progress', what='replaced')
+    c.check_errors()
+
+@case('K2785', 'The status line of the base says its zones in WORDS: « Base · Mettre à jour (France) », a zone with no known name drops its bracket (« Base · Mettre à jour »), and NO line carries the identifier of a zone (fr, nat, zz), known or unknown, in the pill/panel name nor in the sentence of a busy refusal', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule="The ergonomist, 23 Dec 2026 (the captures of the site): the zone name is `aerodb.zoneName(id, lang)` (AeroDB), nothing is written here; a zone with no known name is not said, NEVER its code; the words around do not change.")
+def k2785(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    c.open('hello', wait=False)
+    c.until('!!window.FrameJobsView && !!window.SogFrame && !!window.SogFrame.aerodb', timeout=20000, what='the frame, its jobs view and AeroDB')
+    got = c.js("""async () => { const V = window.FrameJobsView, busy = await import('/frame/lib/busy.js'), o = { t: window.SogFrame.t, me: 'ABC' },
+      name = zones => V.view(V.accept({ ok: true, held: '', place: { id: 'k1', set: 'base', verb: 'update', args: { zones }, age: 12, alive: 'alive', cancelling: false, author: 'ABC', screen: '', why: '', stop: 'forbidden',
+        cause: '', effect: '', also: '' }, side: null, reads: [], queue: [], locks: [] }), o).lines[0]?.name || '',
+      op = zones => busy.opName({ set: 'base', verb: 'update', args: { zones } }, window.SogFrame.t),
+      said = zones => busy.busyText({ id: 'k2', set: 'base', verb: 'update', args: { zones }, started: Math.floor(Date.now() / 1000) - 120 }, window.SogFrame.t, { view: V, now: Date.now() });
+      const full = zones => { const l = V.view(V.accept({ ok: true, held: '', place: { id: 'k3', set: 'base', verb: 'update', args: { zones }, age: 12, alive: 'alive', cancelling: false, author: 'ABC', screen: '', why: '', stop: 'forbidden',
+        cause: '', effect: '', also: '' }, side: null, reads: [], queue: [], locks: [] }), o).lines[0]; return { zones: l.zones, html: V.lineHtml(l, window.SogFrame.t, s => String(s), {}) } };
+      return { cut: full(['fr', 'gb', 'es', 'us', 'de']), whole: full(['fr', 'gb', 'es']), known: name(['fr']), unknown: name(['zz']), mixed: name(['zz', 'fr']), many: name(['fr', 'gb', 'es', 'us', 'de']), four: name(['fr', 'gb', 'es', 'us']), three: name(['fr', 'gb', 'es']), twice: name(['fr', 'fr']), none: name([]),
+        opKnown: op(['fr']), opUnknown: op(['zz']), saidKnown: said(['fr']), saidUnknown: said(['nat', 'zz']) } }""")
+    names = [['France', 'France', 'Frankreich', 'Francia'][i], ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'][i], ['Espagne', 'Spain', 'Spanien', 'España'][i]]
+    base = ['Base · Mettre à jour', 'Base · Update', 'Basis · Aktualisieren', 'Base · Actualizar'][i]
+    nm = lambda x: re.sub('[  ]', ' ', x)
+    c.eq([nm(got['known']), nm(got['unknown']), nm(got['mixed']), nm(got['twice']), nm(got['none'])], [f'{base} ({names[0]})', base, f'{base} ({names[0]})', f'{base} ({names[0]})', base],
+         'a known zone is said by its name, an unknown one is not said, twice the same name once', what='panel name')
+    more = ['et 3 autres', 'and 3 more', 'und 3 weitere', 'y 3 más'][i]
+    c.eq(nm(got['many']), f'{base} ({names[0]}, {names[1]} {more})', 'five zones: two names then « et 3 autres » (one string, said alike by every line)', what='many')
+    c.eq(nm(got['four']), f'{base} ({names[0]}, {names[1]} {more.replace("3", "2")})', 'four zones: two names then « et 2 autres »', what='four')
+    c.eq(nm(got['three']), f'{base} ({", ".join(names)})', 'three zones: all three names', what='three')
+    c.eq([nm(got['opKnown']), nm(got['opUnknown'])], [f'{base} ({names[0]})', base], 'opName (the name of the screens that name a job by the table of busy.js) says the same', what='opName')
+    c.ok(names[0] in nm(got['saidKnown']), got['saidKnown'], 'the sentence of a busy refusal carries the name of the zone')
+    c.ok(not re.search(r'[(,]\s*(fr|gb|es|us|de|nat|zz)(?!\w)', ' '.join(nm(got[k]) for k in ('known', 'unknown', 'mixed', 'many', 'four', 'three', 'twice', 'none', 'opKnown', 'opUnknown', 'saidKnown', 'saidUnknown'))), str(got)[:400], 'no line carries the identifier of a zone, known or unknown')
+    # what is cut is read elsewhere: the line of the panel lists EVERY zone, one per line, only when the name is cut
+    allz = [['France', 'France', 'Frankreich', 'Francia'][i], names[1], names[2], ['États-Unis', 'United States of America', 'Vereinigte Staaten', 'Estados Unidos'][i], ['Allemagne', 'Germany', 'Deutschland', 'Alemania'][i]]
+    c.eq([[nm(x) for x in got['cut']['zones']], got['cut']['html'].count('<br>'), 'f-job-zones' in got['cut']['html']], [allz, 4, True], 'the name is cut (two names, then the count of the others): the line of the panel lists the five zones, one per line', what='all zones')
+    c.eq([got['whole']['zones'], 'f-job-zones' in got['whole']['html']], [[], False], 'three zones are all said in the name: no second list', what='no list when whole')
+    if i:  # no French word in the line of a screen in en, de, es (SETS and VERBS included)
+        c.ok(not re.search(r'Mettre|Construire|Télécharger|autres|depuis|Royaume|Espagne|lanceur', ' '.join(nm(got[k]) for k in ('known', 'many', 'opKnown', 'saidKnown'))), str(got)[:400], 'a screen in en, de or es says the line of the base without a French word')
+    c.check_errors()
+
+
+@case('K2874', 'On a phone the line of a base job in the panel stays within two lines at 390 with the longest zone names of the four languages (two names, then « et n autres »)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, phone=True, tags=('frame', 'launcher'),
+      rule="The ergonomist (relay), 23 Dec 2026: the number of zone names said is measured at 390 with the longest names, one rule for every width; measured: two names fit in two lines, three make three.")
+def k2874(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    c.open('hello', wait=False)
+    c.until('!!window.FrameJobsView && !!window.SogFrame && !!window.SogFrame.aerodb', timeout=20000, what='the frame, its jobs view and AeroDB')
+    c.wait(1500)
+    got = c.js("""(i) => { const V = window.FrameJobsView, t = window.SogFrame.t, Z = window.SogFrame.aerodb, L = ['fr', 'en', 'de', 'es'][i], o = { t, me: 'ABC' },
+      ids = ['fr', 'gb', 'es', 'de', 'it', 'ch', 'be', 'nl', 'pt', 'ie', 'at', 'us', 'ca', 'dk', 'no', 'se', 'pl', 'cz', 'lu', 'mc'].map(z => [z, Z.zoneName(z, L)]).filter(x => x[1]).sort((a, b) => b[1].length - a[1].length).slice(0, 5).map(x => x[0]),
+      line = V.view(V.accept({ ok: true, held: '', place: { id: 'k1', set: 'base', verb: 'update', args: { zones: ids }, age: 12, alive: 'alive', cancelling: false, author: 'ABC', screen: '', why: '', stop: 'forbidden', cause: '', effect: '', also: '' }, side: null, reads: [], queue: [], locks: [] }), o).lines[0],
+      card = document.createElement('div'); card.className = 'f-card'; card.style.cssText = 'position:fixed;left:0;right:0;top:80px;z-index:99999;background:#fff'; document.body.appendChild(card);
+      card.innerHTML = '<ul class="f-jobs">' + V.lineHtml(line, t, s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), { x: 'x' }) + '</ul>';
+      const sp = card.querySelector('.f-job-txt > span'), lh = parseFloat(getComputedStyle(sp).lineHeight) || parseFloat(getComputedStyle(sp).fontSize) * 1.3, lines = Math.round(sp.getBoundingClientRect().height / lh), w = innerWidth, text = sp.textContent;
+      card.remove(); return { lines, w, text, zones: line.zones.length } }""", i)
+    c.ok(got['w'] <= 400, str(got), 'the run is at the width of a phone')
+    c.ok(got['lines'] <= 2, str(got), 'the name of the job (two zone names, then the count of the others) and its duration stay within two lines')
+    c.eq(got['zones'], 5, 'the five zones are listed whole under the name', what='zones listed')
     c.check_errors()
