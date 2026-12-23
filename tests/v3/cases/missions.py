@@ -20096,6 +20096,13 @@ def _mdb_paste(c, text, width=1280, files=None):
       rule='the V2 knew it (mission_store.js parseMarkdown, modernMdMetadata, extractMdMetadata; mission_editor.html importMissionFiles): the pilot of the CPCO drops the summaryNN.md '
       'the generator wrote; modules/missions/mdread.js; an invented mission, XTST')
 def n344(c):
+    # I28: the pure bench of the Markdown reader (mdread.js) opened by its path, every check passed
+    path = 'modules/missions/test/mdread.html'
+    c.page.goto(f'{c.base}/{path}', wait_until='load')
+    c.page.wait_for_function('window.__bench && window.__bench.done', timeout=60000)
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 19, f"{path}: {r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (19 at least)')
     a = _mdb_paste(c, _MDB_MD)
     c.eq([a['items'], a['refused']], [['X-961A'], []], 'the Markdown pasted alone: one mission read', what='pasted')
     c.tap(f'{M} [data-do="addwrite"]')
