@@ -119,8 +119,10 @@ export const STYLE = `
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
 /* le titre (un bouton : il amène la vue sur la carte) : le libellé de la feuille en deux morceaux (.mp-sn) — le terrain et le genre en gras, le nom en maigre ; les marques sur une ligne quand elles tiennent */
 [data-module="maps"] .mp-lay-t{display:flex;align-items:baseline;gap:0 6px;max-width:100%;min-width:0;min-height:var(--sog-touch,44px);padding:0;font:inherit;font-weight:600;color:inherit;background:none;border:0;text-align:left;cursor:pointer}
-[data-module="maps"] .mp-lay-k{white-space:nowrap}
-[data-module="maps"] .mp-lay-n{font-weight:400}
+/* ce que c'est, sur la pastille : quand la place manque, le terrain et le genre (mp-lay-k) cèdent d'abord, la désignation (mp-lay-n) en dernier — la piste ne se perd pas */
+[data-module="maps"] .mp-lay-t .mp-sn-a{display:flex;gap:0 .3em}
+[data-module="maps"] .mp-lay-k{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-module="maps"] .mp-lay-n{flex:0 .001 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 [data-module="maps"] .mp-lay-t>span{align-self:center}
 [data-module="maps"] .mp-lay-m{display:flex;flex-wrap:wrap;gap:4px 8px;min-width:0}
 [data-module="maps"] a.mp-lay-auto{position:relative;text-decoration:underline;text-underline-offset:2px}

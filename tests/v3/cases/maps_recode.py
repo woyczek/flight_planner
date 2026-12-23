@@ -21677,6 +21677,7 @@ _K2753_LABEL = r"""([sel, tail, name]) => { const root = document.querySelector(
   return { text: root.textContent.replace(/\s+/g, ' ').trim(), lines: rows([...all.getClientRects()].filter(r => r.width > 2 && r.right > L + 2 && r.left < R - 2)),
     tail: seen(tail), name: seen(name), h: Math.round(top.getBoundingClientRect().height) } }"""
 _K2753_WORDS = {'fr': ('page', 'plan du terrain'), 'en': ('page', 'aerodrome plan'), 'de': ('Seite', 'Flugplatzplan'), 'es': ('página', 'plano del aeródromo')}
+_K2753_APP = {'fr': 'Approche', 'en': 'Approach', 'de': 'Anflug', 'es': 'Aproximación'}  # the word of an approach before its designation, in the list
 
 
 @case('K2753', 'The chip of a laid VAC says the aerodrome, the kind, then what tells the sheet apart: « LFXC · VAC · page 2 » (the words « Approche à vue (VAC) » repeat the '
@@ -21704,7 +21705,7 @@ def k2753(c):
     got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2', 'LFXC · VAC'])
     c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · VAC · {pg} 2', 1, 'whole', 'whole'],
          'page 2 of a VAC: the aerodrome, the kind, the page, on ONE line (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
-    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v2.png')
+    c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v3.png')
     c.tap(f'[data-ad-charts] [data-lay="{b}:1:plan"]')
     c.until("() => window.__k2753.length === 2", timeout=8000, what='the plan laid')
     c.wait(300)
@@ -21721,21 +21722,23 @@ def k2753(c):
     c.wait(300)
     row = lambda k, t: c.js(_K2753_LABEL, [f'[data-ad-charts] .mp-fl-row:has([data-lay="{v}:{k}"]) .mp-fl-open', t, 'RNP RWY 05'])
     got = [row('2', f'{pg} 2'), row('2:plan', f'{pg} 2 · {plan}')]
-    c.eq([[g['text'].endswith(t), g['lines'] <= 2, g['tail'], g['name']] for g, t in zip(got, (f' · {pg} 2', f' · {pg} 2 · {plan}'))],
-         [[True, True, 'whole', 'whole']] * 2, 'the two rows: the name of the approach, then « page 2 · plan du terrain » WHOLE, on the next line when it must (red before: '
+    c.eq([[g['text'], g['lines'] <= 2, g['tail'], g['name']] for g in got],
+         [[f'{_K2753_APP[c.lang]} RNP RWY 05 · {pg} 2', True, 'whole', 'whole'], [f'{_K2753_APP[c.lang]} RNP RWY 05 · {pg} 2 · {plan}', True, 'whole', 'whole']], 'the two rows: the name of the approach, then « page 2 · plan du terrain » WHOLE, on the next line when it must (red before: '
          '« … · plan du terr… »)', what=str(got))
     c.tap(f'[data-ad-charts] [data-lay="{v}:2:plan"]')
     c.until(f"() => window.__mp.S.laid?.id === '{v}:2:plan' && !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='the plan of the approach laid')
     c.wait(300)
-    # the name read whole at 390 in fr, en, de; in es « Aproximación RNP RWY 05 » is 6 px too long: the last resort of the rule, the ellipsis at the END of the name
-    # (« … RNP RWY… »), never the second part — said to the ergonomist (23 Dec 2026)
-    nm = 'RNP RWY' if c.lang == 'es' and c.width < 1000 else 'RNP RWY 05'
-    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2 · {plan}', nm])
-    c.eq([got['text'].startswith('LFXC · IAC · '), got['text'].endswith(f'RNP RWY 05 · {pg} 2 · {plan}'), got['lines'], got['tail'], got['name']],
-         [True, True, 2 if c.width < 1000 else 1, 'whole', 'whole'], 'the chip: « LFXC · IAC · <its name> », then « page 2 · plan du terrain » under it (one line '
-         'when they fit, at 1280), nothing cut (red before: the name reduced to '
-         '« A »)', what=str(got))
-    c.shot(f'K2753_chip_approach_plan_{c.lang}_{c.width}_v2.png')
+    # the chip says the aerodrome, the kind, the DESIGNATION of the procedure (its field, AeroDB's record name): « Approche » after « IAC » repeats the kind
+    # (the ergonomist, 23 Dec 2026, third round) — in the four languages the same words
+    got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2 · {plan}', 'RNP RWY 05'])
+    c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · IAC · RNP RWY 05 · {pg} 2 · {plan}', 2 if c.width < 1000 else 1, 'whole', 'whole'],
+         'the chip: « LFXC · IAC · RNP RWY 05 », then « page 2 · plan du terrain » under it (one line when they fit, at 1280), nothing cut (red before: « LFXC · IAC · '
+         'Approche RNP RWY 05 », in es « RWY 05 » eaten by the ellipsis)', what=str(got))
+    c.shot(f'K2753_chip_approach_plan_{c.lang}_{c.width}_v3.png')
+    # a chip too narrow one day: the aerodrome yields first, the designation last — the runway is never lost
+    got = c.js("([f]) => { document.querySelector('.mp-lay-chip').style.maxWidth = '200px'; return f() }".replace('f()', '(' + _K2753_LABEL + ')' + "(['.mp-lay-chip .mp-lay-t', 'LFXC · IAC', 'RNP RWY 05'])"), [0])
+    c.eq([got['name'], got['tail']], ['whole', 'cut'], 'a chip of 200 px: « RNP RWY 05 » whole, « LFXC · IAC » eaten first', what=str(got))
+    c.js("async () => { (await import('/modules/maps/chart_overlay.js')).chipFit(); return true }")
     c.check_errors()
 
 
@@ -21805,7 +21808,7 @@ def k2752(c):
     c.js("() => { const d = document.querySelector('[data-ad-charts] details:has([data-lay])'); if (d && !d.open) d.querySelector(':scope > summary').click(); d?.scrollIntoView({ block: 'center' }); return true }")
     c.until("() => document.querySelectorAll('[data-ad-charts] details[open] [data-lay]').length === 2", timeout=5000, what='the two rows shown')
     c.wait(300)
-    c.shot(f'K2752_proc_fiche_{c.width}_v2.png')
+    c.shot(f'K2752_proc_fiche_{c.width}_v3.png')
     hh = "() => Math.round(document.querySelector('.mp-lay-chip')?.getBoundingClientRect().height || 0)"
     for n, key in ((1, f'{v}:2'), (2, f'{v}:2:plan')):
         c.tap(f'[data-ad-charts] [data-lay="{key}"]')
@@ -21818,7 +21821,7 @@ def k2752(c):
         c.wait(1000)
         h.append(c.js(hh))
         c.eq(len(set(h)), 1, f'sheet {n}: the height of the chip is set at the gesture, nothing jumps after (the ergonomist, 23 Dec 2026)', what=str(h))
-        c.shot(f'K2752_proc_pose{n}_{c.width}_v2.png')
+        c.shot(f'K2752_proc_pose{n}_{c.width}_v3.png')
     c.check_errors()
 
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)

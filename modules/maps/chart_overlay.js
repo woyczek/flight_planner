@@ -188,14 +188,16 @@ export function overlaysOf(read, kind, rec) {
  *  « {title} · page {n} » quand son fichier a plusieurs pages-cartes, n le NUMÉRO DE PAGE du PDF, celui de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant,
  *  « feuille n », son rang parmi les feuilles calées) ; seule, les mots de la carte, avec « · page {n} » pour une VAC (VACH) dont le fichier a d'autres pages-cartes.
  *  Le plan d'une page : le nom de sa page, puis « · plan du terrain ». */
-export function sheetTitle(title, l, alone, kind) {
-  const p = sheetParts(title, l, alone, kind);
+export function sheetTitle(title, l, alone, kind, desig) {
+  const p = sheetParts(title, l, alone, kind, desig);
   return [p.lead, p.tail].filter(Boolean).join(' · ');
 }
 /** Les deux parts du nom d'une feuille (sheetTitle les joint) : `lead`, son titre lu dans l'index ou les mots de la carte ; `tail`, ce qui la distingue de ses
  *  sœurs — « page {n} », « plan du terrain » — que la pastille ne coupe jamais ; `generic`, vrai quand `lead` n'est que les mots de la carte (la pastille d'une VAC
- *  les tait : son genre est déjà dit, l'ergonome, 23 déc. 2026). */
-export function sheetParts(title, l, alone, kind) {
+ *  les tait : son genre est déjà dit, l'ergonome, 23 déc. 2026) ; `short`, le nom de la pastille, qui suit le genre : la DÉSIGNATION de la procédure (`desig`, le
+ *  champ de sa fiche : « RNP RWY 05 ») quand `lead` n'est que nos mots autour d'elle (« Approche RNP RWY 05 » : « Approche » après « IAC » redit le genre,
+ *  l'ergonome, 23 déc. 2026) ; un titre lu dans l'index (un titre d'éditeur) reste entier, on n'y retire jamais un mot. */
+export function sheetParts(title, l, alone, kind, desig = '') {
   const page = tt(TX.flSheet, {
       n: l.page
     }),
@@ -204,7 +206,8 @@ export function sheetParts(title, l, alone, kind) {
   return {
     lead,
     tail: [num ? page : '', l.drawing === 'plan' ? tt(PLAN_WORD) : ''].filter(Boolean).join(' · '),
-    generic: lead === title
+    generic: lead === title,
+    short: lead === title && desig ? desig : lead
   };
 }
 
@@ -566,7 +569,7 @@ export function chipDraw() {
     // feuille (« page 2 · plan du terrain »), entière, à la ligne si elle ne tient pas (sheetLabelHtml, l'ergonome, 23 déc. 2026)
     P = L.parts,
     bare = !!P && P.generic && (L.kind === 'VAC' || L.kind === 'VACH'),
-    name = bare ? '' : P ? P.lead : L.title,
+    name = bare ? '' : P ? P.short || P.lead : L.title,
     what = [L.head ? `<span class="mp-lay-k">${esc(L.head)}</span>` : '', name ? `<span class="mp-lay-n">${esc(name)}</span>` : ''].filter(Boolean).join(' · '),
     html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${sheetLabelHtml(what, P?.tail || '')}</button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;

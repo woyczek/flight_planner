@@ -137,16 +137,19 @@ function sheetRows(row, lays) {
     lay: lays[0] || null,
     ...(lays[0] ? {
       title: sheetTitle(row.title, lays[0], true, row.kind),
-      parts: sheetParts(row.title, lays[0], true, row.kind) // la pastille de la carte posée (chart_overlay.js chipDraw)
+      parts: sheetParts(row.title, lays[0], true, row.kind, row.desig) // la pastille de la carte posée (chart_overlay.js chipDraw)
     } : {})
   }];
   return lays.map(l => ({
     ...row,
     lay: l,
     title: sheetTitle(row.title, l, false, row.kind),
-    parts: sheetParts(row.title, l, false, row.kind)
+    parts: sheetParts(row.title, l, false, row.kind, row.desig)
   }));
 }
+/** La désignation d'une approche (le champ `name` de sa fiche, ou de la carte que l'AIP seule donne), quand le titre de sa ligne n'est que nos mots autour d'elle
+ *  (wordsOf) : la pastille la dit après « IAC » (sheetParts short) ; un titre lu dans l'index : aucune (on ne retire jamais un mot d'un titre d'éditeur). */
+const desigOf = (kind, fromIndex, name) => kind === 'APP' && !fromIndex ? String(name || '').trim() : '';
 /** Les autres pages d'une VAC dont au moins une feuille est calée (l'ergonome, 23 déc. 2026) : ni silence, ni une ligne par page (une VAC a des pages de texte
  *  qui ne se caleront jamais). Les pages entières courantes de la VAC lues sur ce poste, SANS calage, sauf celles jugées « pas un plan » dans Cartes (cause
  *  not-a-map : le lecteur seul ne distingue pas une page de texte) : leur nombre sur la DERNIÈRE ligne VAC calée (`more` : { n, at }, la ligne groupée de rowHtml,
@@ -336,16 +339,18 @@ async function procRows(A, icao, kind, recs, pages, seen, asked = ask) {
     }] of by) {
     seen.add(url);
     const first = list[0],
-      names = [...new Set(list.map(r => String(r?.name || '').trim()).filter(Boolean))];
+      names = [...new Set(list.map(r => String(r?.name || '').trim()).filter(Boolean))],
+      fromIndex = indexTitle(pages, kind, first);
     rows.push(...sheetRows({
       kind,
       icao,
       url,
       rwy: rwyOf(first),
-      title: indexTitle(pages, kind, first) || wordsOf(kind, names.length > 1 ? {
+      title: fromIndex || wordsOf(kind, names.length > 1 ? {
         ...first,
         name: names.join(', ')
       } : first),
+      desig: desigOf(kind, fromIndex, names.join(', ')),
       cycle: d.cycle,
       outdated: d.outdated,
       ids: list.map(r => r?.id).filter(Boolean) // les fiches de la ligne : la cause d'une approche qui ne se superpose pas (whyNot)
@@ -375,6 +380,7 @@ async function chartOnlyRows(A, icao, seen, pages, listP = null) {
         name: String(x.name || '').trim().slice(0, 80),
         runway: x.runway
       }),
+      desig: desigOf('APP', null, String(x.name || '').slice(0, 80)),
       cycle: null,
       outdated: false,
       ids: []
@@ -477,16 +483,18 @@ export async function foldData(A, side, icao, p, localP) {
       url = got?.chart === false ? null : got?.url; // the chosen record whose chart is not named: no chart row either (procRows)
     if (!url || seen.has(url)) continue;
     seen.add(url);
-    const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null;
+    const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null,
+      fromIndex = kind === 'VACH' || TX.flChartKind[kind] ? null : indexTitle(pages, kind, rec);
     rows.push(...sheetRows({
       kind,
       icao,
       url,
       // SOG-0850 (l'ergonome, 09/12) : une carte dont le GENRE est connu (VAC, ADC, GMC, APDC) garde les mots de la suite ; le titre de l'index ne
       // sert que pour ce qui distingue une procédure
-      title: (kind === 'VACH' ? vachTitle(pages, icao) : TX.flChartKind[kind] ? '' : indexTitle(pages, kind, rec)) || wordsOf(kind,
+      title: (kind === 'VACH' ? vachTitle(pages, icao) : fromIndex) || wordsOf(kind,
         rec, kind ===
         'APP' ? p.appChart : null),
+      desig: desigOf(kind, fromIndex, rec?.name || (kind === 'APP' ? p.appChart?.name : '')),
       cycle: got.cycle,
       outdated: got.outdated,
       ids: rec?.id ? [rec.id] : []
