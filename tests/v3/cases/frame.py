@@ -23405,7 +23405,7 @@ def k2328(c):
               "for(const k of ['nope','',null,undefined,'__proto__','constructor','toString',7,{}]) o.odd[String(k)]=m.faultWords(k,A);"
               "o.obj.code=m.faultWords({code:'denied',message:'Access was refused.'},A);o.obj.bare=m.faultWords({message:'The request is not valid.'},A);"
               "o.tricky=m.faultWords('missing',['$&{action}','$&{action}','$&{action}','$&{action}']);"
-              "o.str=m.faultWords('failed','Saving');o.none=m.faultWords('failed');"
+              "o.str=m.faultWords('failed','Saving');o.paired=m.faultWords('failed',A,{paired:true});o.pairedNet=m.faultWords('network',A,{paired:true,site:'GitLab'});o.pairedDenied=m.faultWords('denied',A,{paired:true});o.none=m.faultWords('failed');"
               "process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
     with tempfile.TemporaryDirectory() as td:
         js = Path(td) / 'run.mjs'
@@ -23416,7 +23416,7 @@ def k2328(c):
     A = ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave']
     c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed'], 'the closed list of codes, in the launcher\'s order', what='codes')
     fr = {'denied': f'L’enregistrement de la clé{NB}: accès refusé à un fichier de ce poste.', 'missing': f'L’enregistrement de la clé{NB}: un fichier ou un dossier manque.',
-          'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est au Journal.'}
+          'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'}
     fr['failed'] = fr['invalid']
     for code, row in got['rows'].items():
         c.eq(len(row), 4, f'{code}: one sentence per language', what=f'{code} rank')
@@ -23424,7 +23424,11 @@ def k2328(c):
         c.ok(all(a in r for a, r in zip(A, row)), str(row), f'{code}: every language names the action of the screen')
         c.eq([b for b in banned for r in row if b.lower() in r.lower()], [], f'{code}: none of the launcher\'s English sentences, in any language', what=f'{code} no launcher text')
     c.ok(got['rows']['invalid'] == got['rows']['failed'], str(got['rows']['invalid']), 'invalid and failed say the same: an error of the launcher, the detail is in the Journal')
-    c.ok(all('Journal' in got['rows']['failed'][0] and w in r for w, r in zip(['Journal', 'Journal', 'Protokoll', 'Diario'], got['rows']['failed'])), str(got['rows']['failed']), 'the Journal is called by its word in each language')
+    c.eq(got['rows']['failed'][1:], [A[1] + ' did not complete: launcher error. The detail is in the launcher’s black window.', A[2] + ' ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im schwarzen Fenster des Starters.',
+                                    A[3] + ' no se completó: error del lanzador. El detalle está en la ventana negra del lanzador.'], 'invalid and failed: the detail is in the launcher\'s window — « la fenêtre noire », the word of the installation tutorial — in each language', what='window')
+    c.eq(got['paired'][0], f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est sur le poste du lanceur.', 'a paired device has no launcher window: the detail is on the launcher\'s workstation', what='paired fr')
+    c.ok(all(a in r for a, r in zip(A, got['paired'])) and 'workstation' in got['paired'][1] and 'Rechner' in got['paired'][2] and 'equipo' in got['paired'][3] and not any('Fenster' in r or 'window' in r or 'ventana' in r for r in got['paired'][1:]), str(got['paired']), 'paired: the workstation, in each language, no window')
+    c.ok(got['pairedNet'][0] == 'GitLab ne répond pas.' and got['pairedDenied'] == got['rows']['denied'], str((got['pairedNet'], got['pairedDenied'])), 'paired changes only the sentence that points to the detail')
     c.eq(len({tuple(v) for v in got['rows'].values()}), 4, 'denied, missing, network and « error of the launcher » are four different sentences', what='distinct')
     c.eq(got['site'][0], 'GitLab ne répond pas.', 'network with the site named: « {site} ne répond pas. »', what='site fr')
     c.ok(len(got['site']) == 4 and all('GitLab' in r for r in got['site']) and not any(a in r for a, r in zip(A, got['site'])), str(got['site']), 'network with the site named: the site, in each language, and no action')

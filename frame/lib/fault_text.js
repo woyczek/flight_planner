@@ -12,8 +12,11 @@ const NB = '\u202f'; // l'espace fine insécable du français avant les deux-poi
  *  - `code` : un code de FAULT_CODES, ou la réponse du lanceur ({ code, message } : seul le code est lu, jamais le message) ; tout autre (inconnu, absent, une réponse sans code) dit
  *    « erreur du lanceur » comme `failed` — jamais un texte recopié.
  *  - `action` : ce que l'écran appelant faisait, UN groupe nominal à majuscule (« L’enregistrement de la clé »), en rang [fr, en, de, es] ; une chaîne seule sert aux quatre langues.
- *  - `site` : pour `network`, le site qui ne répond pas (« GitLab ne répond pas. ») ; sans lui, « {action} : pas de réseau. ». Le nom est posé tel quel (aucun motif de remplacement). */
-export function faultWords(code, action, site) {
+ *  - `opts` : un nom de site (chaîne) ou { site, paired }. `site` : pour `network`, le site qui ne répond pas (« GitLab ne répond pas. ») ; sans lui, « {action} : pas de réseau. ». `paired` : vrai sur un appareil
+ *    relié (sans fenêtre du lanceur) : le détail est « sur le poste du lanceur » au lieu de « dans la fenêtre noire du lanceur » (le mot du tutoriel d'installation). Les noms sont posés tels quels (aucun motif de remplacement). */
+export function faultWords(code, action, opts) {
+  const site = typeof opts === 'string' ? opts : opts?.site,
+    paired = !!(opts && typeof opts === 'object' && opts.paired);
   const c = code && typeof code === 'object' ? code.code : code;
   const k = FAULT_CODES.includes(c) ? c : 'failed';
   const a = i => Array.isArray(action) ? String(action[i] ?? '') : String(action ?? '');
@@ -25,7 +28,13 @@ export function faultWords(code, action, site) {
     `${a(2)}: Eine Datei oder ein Ordner fehlt.`, `${a(3)}: falta un archivo o una carpeta.`
   ];
   if (k === 'network') return [`${a(0)}${NB}: pas de réseau.`, `${a(1)}: no network.`, `${a(2)}: kein Netz.`, `${a(3)}: sin red.`];
-  return [`${a(0)} n’a pas abouti${NB}: erreur du lanceur. Le détail est au Journal.`, `${a(1)} did not complete: launcher error. The detail is in the Journal.`,
-    `${a(2)} ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen im Protokoll.`, `${a(3)} no se completó: error del lanzador. El detalle está en el Diario.`
+  // le détail n'est qu'à la console du lanceur : sa fenêtre noire (le mot du tutoriel d'installation) ; un appareil relié n'en a pas : le poste du lanceur
+  const where = paired ? ['sur le poste du lanceur', 'on the launcher’s workstation', 'auf dem Rechner des Starters',
+    'en el equipo del lanzador'
+  ] : ['dans la fenêtre noire du lanceur', 'in the launcher’s black window', 'im schwarzen Fenster des Starters',
+    'en la ventana negra del lanzador'
+  ];
+  return [`${a(0)} n’a pas abouti${NB}: erreur du lanceur. Le détail est ${where[0]}.`, `${a(1)} did not complete: launcher error. The detail is ${where[1]}.`,
+    `${a(2)} ist nicht gelungen: Fehler des Starters. Die Einzelheiten stehen ${where[2]}.`, `${a(3)} no se completó: error del lanzador. El detalle está ${where[3]}.`
   ];
 }
