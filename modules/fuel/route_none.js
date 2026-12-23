@@ -4,10 +4,13 @@
 // encore essayé, « trouvée » essayé sans résultat — et dit la cause ; le bloc « Pas de route calculée » + « Aucun itinéraire proposé. » et
 // la phrase sous « Calculer » s'en vont (ils diraient la même chose deux fois). La sortie (le champ Route se saisit à la main) n'est pas écrite.
 // Les causes sont une liste FERMÉE venue du CODE de la réponse (tools/regen/route.py, contrat de BUGS du 23 déc. 2026, K2491 : `code` à la racine
-// d'un échec, jamais `message`, constante anglaise de repli, ni `reason`). Dans l'alpha 7, DEUX causes (l'ergonome, 23 déc. 2026) : `no-airways`
-// (la base n'a aucun segment de voie) ; le reste — `no_route_at_level` du moteur, quel que soit `level_free`, ou une réponse sans itinéraire —
-// vaut « aucun itinéraire par les voies de la base » (un vol sous les voies y tombe : « sous les voies » attend un plancher rendu par le moteur,
-// après le tag). Tout autre code (`no_base`, `failed`) est une faute du lanceur, pas une cause de route.
+// d'un échec, jamais `message`, constante anglaise de repli, ni `reason`). TROIS classes (l'ergonome, 23 déc. 2026, sur la lecture de Frame) :
+// 1. une CAUSE DE ROUTE (CAUSES) : `no-airways` (la base n'a aucun segment de voie) ; `no_base` (aucune base sur ce poste : les mots du bloc de la
+//    base absente, frame/aerodb/base_absent.js) ; `no_route_at_level` du moteur, quel que soit `level_free`, ou une réponse sans itinéraire, vaut
+//    « aucun itinéraire par les voies de la base » (« sous les voies » attend un plancher rendu par le moteur, après le tag) ;
+// 2. une FAUTE DU LANCEUR (isFault : un code de FAULT_CODES, frame/lib/fault_text.js) : faultWords, ses mots (route_refused.js) ;
+// 3. tout autre code n'est PAS une faute (le lanceur a répondu) : « cause non reconnue », jamais le code recopié, jamais « erreur du lanceur ».
+// Un code qu'un échec de tools/regen/route.py peut rendre (FAULTS) est dans l'une des deux listes : le cas garde le vérifie.
 // La marque d'Optimisation (00211b6156), sous la forme de l'écran (view.py) : `verifySegments` (un entier ≥ 0 sur CHAQUE entrée de `alternatives` : le nombre de ses tronçons venus de voies lues dans les pages
 // HTML du SIA, pas encore recoupées) ; la ligne « Route à vérifier » se dit où se dit déjà le RAD (au-dessus des itinéraires, sous la route
 // prise), aucun autre marquage dans l'alpha 7.
@@ -22,6 +25,10 @@
 //   distOk(r), stepNotes(r, nm, judged, st, tt) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
 //   verifyText(tt) → la ligne « Route à vérifier : … » ; verifyHtml(list, tt) → son paragraphe au-dessus des itinéraires, '' sans route marquée.
 
+import {
+  isFault
+} from '../../frame/lib/fault_text.js'; // une faute du lanceur : un code de sa liste fermée (classe 2)
+
 export const TX = {
   none: ['Pas de route trouvée\u202f: {cause}. Le vol est compté en ligne droite de {dep} à {arr}.',
     'No route found: {cause}. The flight is counted on the straight line from {dep} to {arr}.',
@@ -34,7 +41,13 @@ export const TX = {
     ],
     'no-route': ['aucun itinéraire par les voies de la base', 'no itinerary along the airways of the base',
       'keine Strecke über die Luftstraßen der Basis', 'ningún itinerario por las aerovías de la base'
-    ]
+    ],
+    // les mots du bloc de la base absente (base_absent.js TEXT.here), sans leur point
+    'no-base': ['base aéronautique pas encore construite sur ce poste', 'aeronautical base not built yet on this computer',
+      'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut', 'base aeronáutica aún no construida en este equipo'
+    ],
+    // un code du lanceur qui n'est ni une cause connue ni une faute : jamais recopié
+    unknown: ['cause non reconnue', 'unrecognised cause', 'nicht erkannte Ursache', 'causa no reconocida']
   },
   // la ligne de l'étape avant tout calcul (sortie de module.js, I65), et la note d'un direct
   straight: ['Pas de route calculée\u202f: le vol est compté en ligne droite de {dep} à {arr}.',
@@ -56,12 +69,14 @@ export const TX = {
 
 export const CAUSES = Object.freeze(Object.keys(TX.cause));
 
-/** La cause d'une réponse du lanceur, par son seul code (voir l'en-tête). */
+/** La cause d'une réponse du lanceur, par son seul code (voir l'en-tête) : une cause de route, 'unknown' pour un code hors des deux listes,
+ *  null sans code ou pour une faute du lanceur (isFault). */
 export function causeOf(res) {
   const c = res?.code;
   if (c === 'no-airways') return 'no-airways';
   if (c === 'no_route_at_level') return 'no-route';
-  return null;
+  if (c === 'no_base') return 'no-base';
+  return typeof c === 'string' && c && !isFault(res) ? 'unknown' : null;
 }
 
 /** Une route du moteur marquée par Optimisation (voir l'en-tête) : un entier, borné ; toute autre valeur se tait. */

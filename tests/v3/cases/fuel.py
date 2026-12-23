@@ -18438,6 +18438,66 @@ def k2477(c):
          what='level free')
 
 
+@case('K2690', 'Fuel, the step Route, LFXC → LFXD: « Calculer » answered with the code no_base — a cause of route, not a fault: « Pas de route trouvée : base aéronautique pas '
+      'encore construite sur ce poste. Le vol est compté en ligne droite de LFXC à LFXD. », in the words of the block of the absent base; never « erreur du lanceur », never the '
+      'launcher\'s text', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="The ergonomist, 23 Dec 2026 (three classes, on Frame's reading): no_base enters CAUSES with the words already on screen for an absent base (base_absent.js); "
+           "red before: « Le calcul de la route n’a pas abouti : erreur du lanceur. … » under « Calculer »")
+def k2690(c):
+    st = _k2476_open(c, {'ok': False, 'reason': 'failed', 'code': 'no_base', 'message': 'No aeronautical base on this workstation.'})
+    r = _k2476_compute(c, st)
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : base aéronautique pas encore construite sur ce poste. Le vol est compté en ligne droite '
+                                                            'de LFXC à LFXD.'), r, 'the line of the step, the cause no_base in the words of the absent base', what='line')
+    said = norm(c.text(f'{FUEL}') or '')
+    c.eq([r['refused'], r['block'], 'erreur du lanceur' in said, 'No aeronautical base' in said], [0, 0, False, False],
+         'in one place: no refusal under « Calculer », never « erreur du lanceur », never the launcher\'s text', what='one place')
+    c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+    c.wait(300)
+    c.shot(f'K2690_sans_base_{c.width}.png')
+    c.check_errors()
+
+
+@case('K2691', 'Fuel, the step Route, LFXC → LFXD: « Calculer » answered with a code that is neither a cause of route nor a fault of the launcher (invented: zz_new_reason) — the launcher '
+      'answered: « Pas de route trouvée : cause non reconnue. Le vol est compté en ligne droite de LFXC à LFXD. »; the code is never copied, never « erreur du lanceur »', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="The ergonomist, 23 Dec 2026 (three classes: a code in neither list is not a fault); red before: « … erreur du lanceur … » under « Calculer »")
+def k2691(c):
+    st = _k2476_open(c, {'ok': False, 'reason': 'failed', 'code': 'zz_new_reason', 'message': 'Some new English reason.'})
+    r = _k2476_compute(c, st)
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : cause non reconnue. Le vol est compté en ligne droite de LFXC à LFXD.'), r,
+         'the line of the step: « cause non reconnue »', what='line')
+    said = norm(c.text(f'{FUEL}') or '')
+    c.eq([r['refused'], 'erreur du lanceur' in said, 'zz_new_reason' in said, 'Some new' in said], [0, False, False, False],
+         'never « erreur du lanceur », never the code nor the launcher\'s text', what='never')
+    c.check_errors()
+
+
+@case('K2692', 'Guard: every code a failure of tools/regen/route.py can give at its root (FAULTS) is a cause of route of Fuel (route_none.js causeOf, CAUSES) or a fault of the launcher '
+      '(frame/lib/fault_text.js FAULT_CODES) — a new code of the launcher without words on screen is a red of the bench; and the three classes said by refusedText (a check: its cause, '
+      'never « erreur du lanceur »; missing: its words)', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule="The ergonomist, 23 Dec 2026 (three classes, the static guard asked with them)")
+def k2692(c):
+    import ast
+    src = (ROOT / 'tools' / 'regen' / 'route.py').read_text(encoding='utf-8')
+    m = re.search(r'^FAULTS = (\{.*?\})$', src, re.M)
+    c.ok(m, '', 'route.py holds its closed list FAULTS', what='FAULTS')
+    codes = sorted(ast.literal_eval(m.group(1)))
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async (codes) => {
+      const [N, F, R] = await Promise.all([import('/modules/fuel/route_none.js'), import('/frame/lib/fault_text.js'), import('/modules/fuel/route_refused.js')]);
+      const tt = (row, v) => String(Array.isArray(row) ? row[0] : row).replace(/\\{(\\w+)\\}/g, (m, k) => v?.[k] ?? m);
+      const known = ['no-airways', 'no-route', 'no-base'];
+      return { lost: codes.filter(k => !known.includes(N.causeOf({ code: k })) && !F.FAULT_CODES.includes(k)),
+        check: R.refusedText({ ok: false, reason: 'failed', cause: 'unknown' }, 'check', tt),
+        missing: R.refusedText({ ok: false, reason: 'failed', code: 'missing' }, 'compute', tt),
+        unknownCause: N.causeOf({ code: 'zz_new_reason' }), faultCause: N.causeOf({ code: 'failed' }) };
+    }""", codes)
+    c.eq(got['lost'], [], f'every code of route.py FAULTS {codes} has its words: a cause of route or a fault (red before: no_base said as a fault)', what='lost')
+    c.eq([norm(got['check']), norm(got['missing']), got['unknownCause'], got['faultCause']],
+         ['Le contrôle de la route : cause non reconnue.', 'Le calcul de la route : un fichier ou un dossier manque.', 'unknown', None],
+         'a check with an unknown code says its cause, never the fault; missing says its words; a fault is never a cause', what='classes')
+
+
 @case('K2478', 'Fuel, the step Route, LFXC → LFXD: « Calculer » answered ok with NO itinerary — the line « Pas de route trouvée : aucun itinéraire par les voies de la base. … » alone; the block '
       '« Pas de route calculée / Aucun itinéraire proposé. » is gone, the engine\'s message never drawn', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
       rule="Lot (d) of alpha 7 (the ergonomist, 23 Dec 2026: « retire la phrase orange et le bloc »): red before — the block under « Calculer » and the orange line beside it")

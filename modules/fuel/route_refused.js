@@ -17,11 +17,14 @@ import {
   faultWords,
   isFault
 } from '../../frame/lib/fault_text.js'; // la phrase d'une faute du lanceur, par son code (alpha 7)
+import * as RN from './route_none.js'; // une cause de route (classes 1 et 3) : ses mots, jamais « erreur du lanceur »
 import {
   levelReason
 } from '../../frame/lib/aircraft_field.js'; // la raison d'un geste fermé par le niveau : un motif, un texte (l'ergonome, 21 déc. 2026)
 
 export const TX = {
+  // une cause de route d'un contrôle ou d'un calcul refusé (l'ergonome, 23 déc. 2026, les trois classes) : l'action, puis la cause de route_none.js
+  causeLine: ['{a}\u202f: {c}.', '{a}: {c}.', '{a}: {c}.', '{a}: {c}.'],
   // SOG-0833 : un lanceur plus ancien que ses fichiers sur le disque (409 « code-changed ») — la phrase de Données (TX.refused['code-changed'],
   // 182de1f0b), mot pour mot dans les quatre langues
   codeChanged: ['Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.',
@@ -78,11 +81,18 @@ const pairedOf = launcher => {
 };
 /** La phrase d'un refus (voir l'en-tête) : une raison qui n'est pas une faute du lanceur a la sienne ; sinon faultWords, par le CODE de la
  *  faute (isFault : n.code, gardé par route_engine.js run et normalize), sinon la raison (invalid, failed), jamais le message. */
-export const refusedText = (n, act, tt, launcher = null) => TX.rWhy[n?.reason] ? tt(TX.rWhy[n.reason]) : tt(faultWords(isFault(n) ? n.code :
-  n
-  ?.reason, TX.action[act === 'check' ? 'check' : 'compute'], {
+export function refusedText(n, act, tt, launcher = null) {
+  const action = TX.action[act === 'check' ? 'check' : 'compute'];
+  if (TX.rWhy[n?.reason]) return tt(TX.rWhy[n.reason]);
+  // une cause de route (route_none.js : connue, ou « cause non reconnue ») n'est jamais une faute du lanceur
+  if (!isFault(n) && RN.TX.cause[n?.cause]) return tt(TX.causeLine, {
+    a: tt(action),
+    c: tt(RN.TX.cause[n.cause])
+  });
+  return tt(faultWords(isFault(n) ? n.code : n?.reason, action, {
     paired: pairedOf(launcher)
   }));
+}
 
 /** La ligne du RAD dans Données (application Maintenance, source eurocontrol_rad du catalogue d'AeroDB) : le lien de la ligne noRad. */
 export const RAD_DATA_HREF = '?app=maintenance#data?source=eurocontrol_rad';
