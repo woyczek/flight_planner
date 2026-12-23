@@ -89,7 +89,7 @@ SWITCH = """<!DOCTYPE html>
 <body>
 <main>
 <h1>Pilote</h1>
-<p><small>ASR — <span lang="en">Aeronautics Software Resources · Aviate, Source, Release</span></small></p>
+<p><small>ASR — <span lang="en">Aeronautics Software Resources · Aviate · Source · Release</span></small></p>
 <p>@links@</p>
 </main>
 </body>
