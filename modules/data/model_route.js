@@ -19,6 +19,8 @@ export const ROUTE_JOB = Object.freeze({
 const MAX_FILES = 12;
 const BOOK = /^[A-Za-z0-9][A-Za-z0-9._ ()+-]{0,118}\.xlsx$/i;
 const CODE = /^[\w-]{1,40}$/;
+/** Les motifs de fin de l'import que l'écran dit avec ses mots (TX.route.failWhy) ; tout autre mot du lanceur n'est pas un motif. */
+export const ROUTE_WHY = Object.freeze(['no-fra']);
 /** Une taille en octets : un entier fini, 0 ou plus ; null sinon. */
 const bytes = v => Number.isSafeInteger(v) && v >= 0 ? v : null;
 /** Un texte court sans caractère de commande ; '' sinon. */
@@ -78,7 +80,7 @@ export function importOutcome(final, shown) {
     rad: [],
     fra: [],
     commit: null,
-    message: ''
+    why: ''
   };
   const r = final?.result !== null && typeof final?.result === 'object' ? final.result : null,
     names = new Set((shown || []).map(f => f.name)),
@@ -93,7 +95,7 @@ export function importOutcome(final, shown) {
     rad: days(r?.rad),
     fra: days(r?.fra),
     commit: typeof r?.commit === 'string' && /^[0-9a-f]{7,40}$/.test(r.commit) ? r.commit : null,
-    message: short(r?.message, 160)
+    why: ROUTE_WHY.includes(reason) ? reason : '' // le motif FERMÉ que le lanceur donne ; son texte reste à sa console, jamais à l'écran
   };
 }
 /** Le travail du lanceur qui dit ce que ce poste tient : `route/rad-state` (lecture seule, aucun réseau, rien d'écrit ; tools/regen/rad.py). L'état de la ligne se lit de SA réponse seule : les noms des fichiers de data/local/rad/. */

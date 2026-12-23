@@ -288,8 +288,7 @@ function publishResultHtml() {
   if (!r) return '';
   if (r.unread) return `<div data-publish-result data-result="unread"><p class="f-warn">${esc(unreadText())}</p></div>`;
   const o = r.out;
-  return `<div data-publish-result data-result="${o.kind}">${publishLines(o).map((l, i) => `<p data-line="${l.key}"${i === 0 && o.kind !== 'done' ? ' class="f-warn"' : ''}>${i === 0 ? `<b>${esc(l.text)}</b>` : esc(l.text)}</p>`).join('')}
-    ${o.kind === 'failed' && o.message ? `<p class="f-muted" data-publish-message>${esc(tt(TX.pubLauncherSays, { m: o.message }))}</p>` : ''}</div>`;
+  return `<div data-publish-result data-result="${o.kind}">${publishLines(o).map((l, i) => `<p data-line="${l.key}"${i === 0 && o.kind !== 'done' ? ' class="f-warn"' : ''}>${i === 0 ? `<b>${esc(l.text)}</b>` : esc(l.text)}</p>`).join('')}</div>`;
 }
 /** La marche : la barre indéterminée et son texte, tant que le lanceur publie. */
 function publishingHtml() {

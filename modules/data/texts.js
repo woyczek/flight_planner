@@ -2193,7 +2193,14 @@ export const TX = {
     presentRad: ['RAD : {d}', 'RAD: {d}', 'RAD: {d}', 'RAD: {d}'],
     presentFra: ['points FRA : {d}', 'FRA points: {d}', 'FRA-Punkte: {d}', 'puntos FRA: {d}'],
     commit: ['commit {c}', 'commit {c}', 'Commit {c}', 'commit {c}'],
-    launcherSays: ['Le lanceur dit : {m}', 'The launcher says: {m}', 'Der Starter meldet: {m}', 'El lanzador dice: {m}'],
+    // le motif FERMÉ de la fin d'un import (le lanceur donne le code, l'écran a les mots ; jamais son texte)
+    failWhy: {
+      'no-fra': ['Aucun point FRA d’EUROCONTROL n’est importé sur ce poste : importer d’abord les points FRA.',
+        'No EUROCONTROL FRA points are imported on this workstation: import the FRA points first.',
+        'Auf diesem Rechner sind keine FRA-Punkte von EUROCONTROL importiert: zuerst die FRA-Punkte importieren.',
+        'No hay puntos FRA de EUROCONTROL importados en este equipo: importe primero los puntos FRA.'
+      ]
+    },
     failedBook: ['{n} : {w}', '{n}: {w}', '{n}: {w}', '{n}: {w}'],
     why: {
       changed: ['le fichier a changé depuis la recherche', 'the file changed since the search',
@@ -2969,7 +2976,6 @@ export const TX = {
     untrack: ['index', 'index', 'Index', 'índice'],
     push: ['envoi', 'push', 'Senden', 'envío']
   },
-  pubLauncherSays: ['Le lanceur dit : {m}', 'The launcher says: {m}', 'Der Starter meldet: {m}', 'El lanzador dice: {m}'],
   // les panneaux des autres groupes (V3 § 10.34, lot A1) : procédures par État, points VFR par cycle, appareils par type, fiches publiées
   setTitle: {
     proc: ['Procédures : télécharger, construire, purger', 'Procedures: download, build, purge',
@@ -4096,6 +4102,11 @@ export const TX = {
     ],
     publishDots: ['Publier…', 'Publish…', 'Veröffentlichen…', 'Publicar…'],
     planReason: {
+      'merge-pending': ['Une synchronisation interrompue attend dans le dépôt des données : « Synchroniser » la règle, puis publier.',
+        'An interrupted synchronisation is waiting in the data repository: “Synchronise” settles it, then publish.',
+        'Im Datenrepository wartet eine unterbrochene Synchronisierung: „Synchronisieren“ erledigt sie, danach veröffentlichen.',
+        'Una sincronización interrumpida espera en el repositorio de datos: «Sincronizar» la resuelve, luego publique.'
+      ],
       'bad-zone': ['Le plan de l’envoi ne peut pas être établi pour cette zone.', 'The plan of the upload cannot be made for this zone.',
         'Der Versandplan kann für diese Zone nicht erstellt werden.', 'No se puede preparar el plan del envío para esta zona.'
       ],

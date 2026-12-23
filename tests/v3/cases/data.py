@@ -1394,7 +1394,7 @@ _L11_JS = r"""async () => {
     cnt({ repo: true, changes: 0, ahead: 0, merging: true }), cnt({ repo: true, changes: 0, ahead: 4 }), cnt({ repo: true, changes: '3', ahead: null, last: { at: '', pushed: 1 } }),
     cnt(null), cnt({ ok: false, status: 403 }), cnt({ repo: false }), cnt({ repo: true, changes: 1, last: { at: '2026-10-29T10:00:00Z', pushed: false } })];
   const x = (c, h, r, p, k, f, extra = {}) => ({ ok: true, exchange: { committed: c, held: h, received: r, pushed: p, conflicts: k, refused: f, message: 'm', ...extra } });
-  const oc = r => { const o = M.publishOutcome(r); return [o.kind, o.committed, o.held, o.received, o.conflicts, o.refused, o.message] };
+  const oc = r => { const o = M.publishOutcome(r); return [o.kind, o.committed, o.held, o.received, o.conflicts, o.refused] };
   out.outcome = [oc(x(3, 0, 1, true, 0, 0)), oc(x(1, 2, 0, true, 3, 1)), oc(x(0, 0, 0, false, 0, 0)), oc({ ok: true }), oc({ ok: false, error: 'frame says', exchange: { message: 'launcher says' } }),
     oc({ ok: false, error: 'frame says' }), oc(null), oc({ ok: true, exchange: { ok: false, message: 'refused' } }), oc(x('3', null, NaN, true, '1', undefined)), oc({ ok: true, warning: 'w', exchange: { pushed: true } })];
   const ent = M.publishEntry(Date.UTC(2026, 9, 29, 10, 0, 0), M.publishOutcome(x(3, 2, 1, true, 1, 0)));
@@ -1420,10 +1420,10 @@ def l11(c):
                        [True, 0, 4, False, False, None], [True, 0, 0, False, True, None], [False, None, None, False, False, None], [False, None, None, False, False, None],
                        [False, None, None, False, False, None], [True, 1, 0, False, False, {'at': '2026-10-29T10:00:00Z', 'pushed': False}]],
          'sync-status: the counts, « nothing » only when read and 0 / 0 without a pending merge; an unreadable answer (null, refusal, no repository) is never « nothing »; last needs its date', what='publishCounts')
-    c.eq(r['outcome'], [['done', 3, 0, 1, 0, 0, 'm'], ['done', 1, 2, 0, 3, 1, 'm'], ['local', 0, 0, 0, 0, 0, 'm'], ['no-exchange', 0, 0, 0, 0, 0, ''],
-                        ['failed', 0, 0, 0, 0, 0, 'launcher says'], ['failed', 0, 0, 0, 0, 0, 'frame says'], ['failed', 0, 0, 0, 0, 0, ''], ['failed', 0, 0, 0, 0, 0, 'refused'],
-                        ['done', 0, 0, 0, 0, 0, 'm'], ['done', 0, 0, 0, 0, 0, 'w']],
-         'the end of a publication: pushed is « done », not pushed « local », no exchange « no-exchange », ok false a failure (the launcher\'s message before the frame\'s); every count is a number (a string or NaN becomes 0)', what='publishOutcome')
+    c.eq(r['outcome'], [['done', 3, 0, 1, 0, 0], ['done', 1, 2, 0, 3, 1], ['local', 0, 0, 0, 0, 0], ['no-exchange', 0, 0, 0, 0, 0],
+                        ['failed', 0, 0, 0, 0, 0], ['failed', 0, 0, 0, 0, 0], ['failed', 0, 0, 0, 0, 0], ['failed', 0, 0, 0, 0, 0],
+                        ['done', 0, 0, 0, 0, 0], ['done', 0, 0, 0, 0, 0]],
+         'the end of a publication: pushed is « done », not pushed « local », no exchange « no-exchange », ok false a failure (no message of the launcher or of the frame: the outcome carries none); every count is a number (a string or NaN becomes 0)', what='publishOutcome')
     c.eq(r['entry'], {'at': '2026-10-29T10:00:00.000Z', 'set': 'base', 'verb': 'publish', 'result': 'done', 'committed': 3, 'received': 1, 'held': 2, 'conflicts': 1},
          'the journal entry: UTC time, set, verb, result, committed, received, held, conflicts', what='publishEntry')
     c.eq([r['entryFailed'], r['add']], ['failed', '1:2'], 'a failure is journaled as failed; two publications without a job id are two entries', what='publishEntry failed / journalAdd')
@@ -1486,7 +1486,7 @@ def _publish_state(c):
       return { disabled: b.querySelector('[data-verb=publish]')?.disabled ?? null, reason: b.querySelector('[data-reason]')?.dataset.reason || null, reasonText: t(b.querySelector('[data-reason]')),
         reasons: b.querySelectorAll('[data-reason]').length, state: t(b.querySelector('[data-publish-state]')), merge: t(b.querySelector('[data-publish-merge]')), last: t(b.querySelector('[data-publish-last]')),
         running: !!b.querySelector('[data-publishing]'), result: b.querySelector('[data-publish-result]')?.dataset.result || null,
-        lines: [...b.querySelectorAll('[data-publish-result] [data-line]')].map(p => [p.dataset.line, t(p)]), message: t(b.querySelector('[data-publish-message]')),
+        lines: [...b.querySelectorAll('[data-publish-result] [data-line]')].map(p => [p.dataset.line, t(p)]), message: b.querySelectorAll('[data-publish-message]').length,
         buildDisabled: document.querySelector('[data-verb=build]').disabled, buildReason: document.querySelector('[data-build] [data-reason]')?.dataset.reason || null,
         first: b === document.querySelector('[data-build]').nextElementSibling } }""")
 
@@ -1591,7 +1591,7 @@ def l12(c):
     c.eq([e['committed'], e['held'], e['received'], e['conflicts']], [1, 2, 0, 1], 'the journal keeps the counts', what='journal entry')
     _pub_ok(c, 'held')
 
-    # ---- C: a failure; the launcher's message is text, never HTML
+    # ---- C: a failure; the launcher's message is never drawn (alpha 7: the screen has the words, the launcher the code)
     msg = '<b id="boom">boom</b> & "no"'
     res = {'ok': False, 'error': 'frame says', 'exchange': {'committed': 0, 'held': 0, 'received': 0, 'pushed': False, 'conflicts': 0, 'refused': 0, 'message': msg}}
     st = _pub_open(c, {'changes': 3, 'ahead': 2, 'merging': False, 'last': None}, result=res, launcher=st)
@@ -1600,9 +1600,9 @@ def l12(c):
     c.tap('.f-modal [data-ok]')
     c.until("!!document.querySelector('[data-publish-result]')", timeout=8000, what='the failure is drawn')
     s = _publish_state(c)
-    c.eq([s['result'], s['lines'], s['message']], ['failed', [['failed', norm(_trow('pubFailed', lang))]], norm(_trow('pubLauncherSays', lang).replace('{m}', msg))],
-         'a failure: the sentence (nothing is lost) and what the launcher says, as text', what='failure')
-    c.eq(c.count('[data-publish-message] b, #boom'), 0, 'the launcher\'s message is escaped: no element comes out of it', what='escaped')
+    c.eq([s['result'], s['lines'], s['message']], ['failed', [['failed', norm(_trow('pubFailed', lang))]], 0],
+         'a failure: the sentence (nothing is lost) and nothing the launcher says: its message stays in its console', what='failure')
+    c.eq(c.count('#boom') + c.count('[data-publish-result] b#boom'), 0, 'the launcher\'s message is not on the screen at all (not even escaped)', what='no message')
     c.eq(len(_notes_with(c, _trow('pubFailed', lang))), 1, 'one notification', what='notifications')
     c.eq(s['disabled'], False, 'the button is live again: nothing was lost, the user may try again', what='button')
     doc = c.until_doc('cache/data/journal.json', lambda d: bool(d and any(o.get('verb') == 'publish' and o.get('result') == 'failed' for o in d.get('ops', []))), what='the failure is journaled')

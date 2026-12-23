@@ -55,9 +55,8 @@ export const PUBLISH_CAUSES = Object.freeze(['remote-refused', 'push-rejected', 
 ]);
 export const PUBLISH_STEPS = Object.freeze(['settle', 'commit', 'prepare', 'receive', 'untrack', 'push']);
 /** La fin d'une publication, d'après le résultat de ctx.data.sync({ gesture: true }) : { kind, committed, held, received, conflicts,
- *  refused, message } ; kind : 'done' (envoyé), 'local' (ok, mais rien n'est parti : pas de dépôt distant), 'no-exchange' (le cadre
- *  n'a fait aucun échange avec le lanceur : trigramme non réglé…), 'failed' (échec : message = ce que dit le lanceur, à défaut le
- *  cadre). Les nombres sont tous des nombres (0 sans valeur). C'est le seul endroit qui connaît la forme du résultat du cadre. */
+ *  refused } ; kind : 'done' (envoyé), 'local' (ok, mais rien n'est parti : pas de dépôt distant), 'no-exchange' (le cadre
+ *  n'a fait aucun échange avec le lanceur : trigramme non réglé…), 'failed' (échec : jamais le texte du lanceur ou du cadre à l'écran, seulement son `reason` fermé ; le message reste à la console du lanceur). Les nombres sont tous des nombres (0 sans valeur). C'est le seul endroit qui connaît la forme du résultat du cadre. */
 export function publishOutcome(r) {
   const x = r && typeof r.exchange === 'object' && r.exchange ? r.exchange : null,
     out = {
@@ -67,8 +66,7 @@ export function publishOutcome(r) {
       conflicts: Array.isArray(x?.conflicts) ? x.conflicts.length : num(x?.conflicts) ?? 0, // le cadre rend un nombre, le lanceur une liste
       refused: Array.isArray(x?.refused) ? x.refused.length : num(x?.refused) ?? 0,
       cause: PUBLISH_CAUSES.includes(x?.cause) ? x.cause : '',
-      step: PUBLISH_STEPS.includes(x?.step) ? x.step : '',
-      message: String(x?.message || r?.error || r?.warning || '')
+      step: PUBLISH_STEPS.includes(x?.step) ? x.step : ''
     };
   const failed = !r || r.ok === false || x?.ok === false;
   return {
@@ -96,7 +94,7 @@ export function publishEntry(at, out) {
 // ------------------------------------------------------------------------------------------------ le plan de « Publier » (base/publish à blanc, K178)
 const ZONE = /^[a-z0-9_-]{2,12}$/;
 /** Les refus du plan que le lanceur sait dire : une liste fermée, tout autre code devient 'other'. */
-export const PLAN_REASONS = Object.freeze(['bad-zone', 'no-repo', 'no-remote', 'not-built', 'no-sync', 'no-author']);
+export const PLAN_REASONS = Object.freeze(['bad-zone', 'no-repo', 'no-remote', 'not-built', 'no-sync', 'no-author', 'merge-pending']);
 /** La zone sur laquelle le plan est demandé (le lanceur veut une zone) : d'après l'état du lanceur (`status.zones[id].publish`), la première zone de la couverture construite et pas encore envoyée, à défaut la première construite (le plan dit alors « rien à publier » ou ce qui attend) ; '' quand aucune
  *  zone n'a de construction sur ce poste. */
 export function planZone(status, covIds) {
@@ -153,8 +151,7 @@ export function verbOutcome(final) {
     } : null);
   if (!r) return {
     ...base,
-    kind: 'failed',
-    message: typeof final?.error === 'string' ? final.error.slice(0, 300) : ''
+    kind: 'failed'
   };
   if (r.reason === 'no-author') return {
     ...base,
@@ -163,8 +160,7 @@ export function verbOutcome(final) {
   if (r.ok === false && !(r.sync && typeof r.sync === 'object')) return {
     ...base,
     kind: 'failed',
-    reason: PLAN_REASONS.includes(r.reason) ? r.reason : 'other',
-    message: typeof r.message === 'string' ? r.message.slice(0, 300) : ''
+    reason: PLAN_REASONS.includes(r.reason) ? r.reason : 'other'
   };
   return base;
 }

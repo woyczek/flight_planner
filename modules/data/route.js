@@ -137,7 +137,7 @@ function resultHtml() {
       .notShown) : r.kind === 'refused' ? refusedText(r) : tt(TX.route.failed);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
     ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
-    ${r.message ? `<p class="f-muted" data-route-message>${esc(tt(TX.route.launcherSays, { m: r.message }))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
+    ${r.why && M.own(TX.route.failWhy, r.why) ? `<p class="f-muted" data-route-why="${esc(r.why)}">${esc(tt(M.own(TX.route.failWhy, r.why)))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
 }
 /** Les cycles présents après un import : « RAD : …, … · points FRA : … » ; ceux que la vue du lanceur a dits, plus ceux que cet import vient de poser (la vue se relit à la suite de l'import). */
 function presentText(r) {

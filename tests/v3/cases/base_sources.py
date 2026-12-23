@@ -11691,3 +11691,36 @@ def k2734(c):
     out = mine(pd.check_package({**ship, f'{d}/one.webp': b'<svg onload="x()"/>'}, set(ship)))
     c.ok(any('contenu qui n\'est pas une image' in x and 'one.webp' in x for x in out), out, 'the same rule reads the bytes of the archive: a cited image that is a text or an svg renamed is refused (and, not delivered, it is off the list too)')
     c.ok(any(x == 'hors liste : frame/design/other.webp' for x in pd.check_package({**ship, 'frame/design/other.webp': b'x'}, set(ship))), '', 'an image beside the sheets, in no design folder, is off the list')
+
+
+
+@case('K2495', 'ALPHA 7 (the ergonomist, 23 Dec 2026, « le lanceur dit : {m} » disparaît): the Data module draws NO free text of the launcher on the end of a route import or of a publication — the outcome carries a CLOSED reason (no-fra for the route, the plan reasons plus merge-pending for the publication), the screen says its words in four languages, and the message stays in the console of the launcher',
+      'K', static=True, tags=('launcher',),
+      rule='V3 relay, 23 Dec 2026 (the ergonomist): same rule as faultWords — no free text of the launcher on the screen; the results of the jobs of regen/* carry a closed code (the reason that exists)')
+def k2495(c):
+    import shutil
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (ROOT / 'modules' / 'data')
+    script = ("Promise.all([import(process.argv[2]+'/model_route.js'),import(process.argv[2]+'/model_publish.js'),import(process.argv[2]+'/texts.js')]).then(([R,P,T])=>{const o={},X='SECRET-TEXT-OF-THE-LAUNCHER';"
+              "const imp=(r)=>R.importOutcome({state:'done',result:r},[]);"
+              "o.fail=imp({ok:false,reason:'failed',message:X});o.nofra=imp({ok:false,reason:'no-fra',message:X});o.odd=imp({ok:false,reason:'x y',message:X});o.cancel=imp({ok:false,reason:'cancelled',message:X});"
+              "o.merge=P.verbOutcome({state:'done',result:{ok:false,reason:'merge-pending',message:X}});o.other=P.verbOutcome({state:'done',result:{ok:false,reason:'whatever',message:X}});o.dead=P.verbOutcome({state:'failed',error:X});"
+              "o.reasons=P.PLAN_REASONS;const TX=T.TX||T.default||T;o.words={route:TX.route.failWhy,plan:TX.lc.planReason,says:[TX.route.launcherSays,TX.pubLauncherSays]};"
+              "process.stdout.write(JSON.stringify(o));}).catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod.as_uri()], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the models run in node', what='node')
+    got = json.loads(out.stdout)
+    X = 'SECRET-TEXT-OF-THE-LAUNCHER'
+    c.eq([k for k, v in got.items() if k in ('fail', 'nofra', 'odd', 'cancel', 'merge', 'other', 'dead') and (X in json.dumps(v) or 'message' in v)], [], 'no outcome carries the message of the launcher (neither the key nor the text)', what='no message')
+    c.eq((got['nofra'].get('why'), got['fail'].get('why'), got['odd'].get('why'), got['cancel']['kind']), ('no-fra', '', '', 'cancelled'), 'a route import that ends on the closed reason no-fra says so; any other word of the launcher is no reason', what='route why')
+    c.eq((got['merge'].get('reason'), got['other'].get('reason'), 'merge-pending' in got['reasons']), ('merge-pending', 'other', True), 'a publication refused for a merge that waits says it; an unknown reason is « other »', what='plan reason')
+    rows = [got['words']['route'].get('no-fra'), got['words']['plan'].get('merge-pending')]
+    c.ok(all(isinstance(r, list) and len(r) == 4 and all(isinstance(x, str) and x for x in r) for r in rows), str(rows), 'the two new reasons have a sentence in each of the four languages')
+    c.eq(got['words']['says'], [None, None], 'the sentences « The launcher says: {m} » are gone', what='launcherSays')
+    src = {rel: (ROOT / rel).read_text(encoding='utf-8') for rel in ('modules/data/route.js', 'modules/data/publish.js', 'modules/data/screen.js')}
+    c.eq([rel for rel, t in src.items() if re.search(r'launcherSays|LauncherSays|data-route-message|data-publish-message', t)], [], 'no screen of the module draws a message of the launcher', what='screens')
