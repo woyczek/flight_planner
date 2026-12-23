@@ -185,13 +185,15 @@ def fetch(url, setting, refusal=None):
 
 
 def accept(a):
-    """(url, hôte, compagnie, code, raison) du corps { site, code } du verbe qui écrit le site (`code` : la compagnie que la page envoie, `default` sans lui) : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
+    """(url, hôte, compagnie, code, raison) du corps { site, code } du verbe qui écrit le site (`code` : la compagnie que la page envoie, `default` sans lui ; `author` : le trigramme du commit, obligatoire, les règles de frame_batch) : l'adresse NORMALISÉE (l'hôte en minuscules, un nom à caractères spéciaux converti UNE fois en sa forme ASCII
     `xn--…`, jamais décodée ensuite) et son hôte, ou un code : `denied` (un corps qui dit `auto`, ou une adresse locale ou privée), `invalid` (tout autre corps, une adresse qui n'est pas en
     https d'un hôte exact). Rien n'est lu au réseau."""
     if isinstance(a, dict) and 'auto' in a:
         return '', '', '', 'denied', 'of its own accord'
-    if not isinstance(a, dict) or not {'site'} <= set(a) <= {'site', 'code'} or not isinstance(a['site'], str):
+    if not isinstance(a, dict) or not {'site', 'author'} <= set(a) <= {'site', 'code', 'author'} or not isinstance(a['site'], str) or not isinstance(a['author'], str):
         return '', '', '', 'invalid', 'body'
+    if not re.fullmatch(r'[A-Z0-9]{2,5}', a['author'].upper()) or a['author'].upper() == 'ANON':      # les règles de frame_batch : jamais un nom d'auteur libre
+        return '', '', '', 'invalid', 'author'
     company = a.get('code', 'default')
     if code_fault(company):
         return '', '', '', code_fault(company), 'company code'
@@ -218,9 +220,11 @@ def accept(a):
 def write(body, L):
     """(réponse, statut) de POST /__setup/company-site : le LANCEUR écrit le champ `site` du réglage de la compagnie (airline/settings.json pour `default`, airline/<code>/settings.json sinon :
     l'endroit où il le lit, `launch.airline_host`) et confirme dans le MÊME appel, POUR CE CODE, l'hôte qu'il vient d'écrire (celui de la valeur reçue normalisée, jamais celui relu du fichier).
-    Corps : { site, code } (`code` : la compagnie que la page envoie ; `default` sans lui ; rien d'autre). Réponse : { ok, host } (l'hôte retenu, sa forme ASCII telle quelle) ou
-    { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est pas créé, 500 `failed`). Une écriture sans `site` ne confirme
-    rien. L : le module du lanceur
+    Corps : { site, author, code } (`author` : le trigramme au nom duquel le fichier est commité, les règles de frame_batch ; `code` : la compagnie que la page envoie ; `default` sans lui ; rien d'autre).
+    Le fichier est écrit ET commité par `launch.frame_batch` (`site_ok=True` : il passe SEUL son propre garde du champ `site`), le même chemin que les autres réglages : un fichier écrit sans commit
+    resterait « modifié » dans l'arbre de data/ ; si data/ n'est pas un dépôt git, il est écrit sans commit, comme frame_batch. Réponse : { ok, host, head } (l'hôte retenu, sa forme ASCII telle quelle ;
+    head : la tête de l'arbre après le commit, celle de frame_batch) ou { ok: false, code, message } (400 `invalid`, 403 `denied`, 404 `missing` : le dossier d'une compagnie qui n'existe pas n'est
+    pas créé, 500 `failed`). Une écriture refusée ne commite rien ni ne confirme rien. L : le module du lanceur
     (DATA, data_file, FRAME_LOCK, _tree_forget, DEFA_LOCK, defa_state, _defa_save, say, FAULTS)."""
     a = safe_json.loads(body.decode('utf-8', 'replace'))[0] if isinstance(body, bytes) and len(body) <= MAX_BODY else None
     url, host, company, code, why = accept(a)
@@ -231,23 +235,20 @@ def write(body, L):
             code, why, full = 'missing', 'no folder for this company', ''
         if full and L.DEFA_LOCK.acquire(timeout=5):
             try:
-                with L.FRAME_LOCK:
+                with L.FRAME_LOCK:      # la tête et le réglage lus ensemble ; frame_batch reprend le verrou : sa tête `parent` garde l'écriture contre un lot arrivé entre-temps
+                    L._tree_forget()
+                    head = L.frame_tree()[0]
                     doc, reason = safe_json.read(full, MAX_SETTINGS)
-                    doc = {} if reason == 'missing' else doc
-                    if (not reason or reason == 'missing') and isinstance(doc, dict):
-                        os.makedirs(os.path.dirname(full), exist_ok=True)
-                        with tempfile.NamedTemporaryFile('w', dir=os.path.dirname(full), suffix='.tmp', delete=False, encoding='utf-8', newline='') as f:
-                            f.write(json.dumps({**doc, 'site': url}, ensure_ascii=False, indent=2) + '\n')
-                        try:
-                            os.replace(f.name, full)
-                        except OSError:
-                            os.remove(f.name)      # rien n'est laissé à côté du réglage
-                            raise
-                        L._tree_forget()
+                doc = {} if reason == 'missing' else doc
+                if (not reason or reason == 'missing') and isinstance(doc, dict):
+                    text = json.dumps({**doc, 'site': url}, ensure_ascii=False, indent=2) + '\n'
+                    r, st = L.frame_batch({'parent': head, 'author': a['author'], 'message': f'{a["author"].upper()} : site de la compagnie', 'changes': [{'path': rel(company), 'text': text}]}, site_ok=True)
+                    if r.get('ok'):
                         s = L.defa_state()
                         s['confirmed_host'] = {**confirmed(s), company: host}
                         L._defa_save(s)
-                        return {'ok': True, 'host': host}, 200
+                        return {'ok': True, 'host': host, 'head': r['head']}, 200
+                    why = f'not written ({st})'
             except OSError:
                 pass
             finally:

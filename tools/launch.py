@@ -3501,10 +3501,10 @@ def data_file(rel):
     return full if os.path.normcase(os.path.realpath(full)).startswith(base + os.sep) else ''
 
 
-def frame_batch(a):
+def frame_batch(a, site_ok=False):
     """Lot d'écritures du frame { parent, message, author, changes: [{ path, text | null }] } : refusé si la tête a changé
     depuis parent (conflict) ou si un chemin sort de data/ ou est exclu ; .js au format des données seulement
-    (tools/data_guard.py) ; écrit, puis commit local au nom de l'auteur si data/ est un dépôt git. Rend { ok, head }."""
+    (tools/data_guard.py) ; écrit, puis commit local au nom de l'auteur si data/ est un dépôt git. Rend { ok, head }. `site_ok` : le verbe du site (company_site.write) passe SEUL le garde du champ `site`."""
     changes = a.get('changes') if isinstance(a.get('changes'), list) else []
     author = str(a.get('author') or '').upper()
     if len(changes) > BATCH_MAX:
@@ -3529,7 +3529,7 @@ def frame_batch(a):
                 return {'ok': False, 'message': f'{rel} : document sans trigramme, gardé sur l’appareil', 'path': rel}, 400
             if text is not None and (not isinstance(text, str) or not rel.lower().endswith(DATA_WRITE_EXT)):
                 return {'ok': False, 'message': f'type de fichier refusé : {rel} ({", ".join(DATA_WRITE_EXT)})', 'path': rel}, 400
-            if company_site.site_moved(rel, text, full):      # garde d'un contrat (jamais le refus d'un geste) : le champ `site` ne s'écrit que par son verbe ; 400 + `path` = refus définitif pour la couche du cadre
+            if not site_ok and company_site.site_moved(rel, text, full):      # garde d'un contrat (jamais le refus d'un geste) : le champ `site` ne s'écrit que par son verbe ; 400 + `path` = refus définitif pour la couche du cadre
                 return {'ok': False, 'code': 'invalid', 'path': rel, 'message': 'The site of a company is written by its own verb (POST /__setup/company-site), not by a batch'}, 400
             fulls[rel] = full
             if text is not None and rel.lower().endswith('.js'):

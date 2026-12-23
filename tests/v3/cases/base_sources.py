@@ -7960,7 +7960,7 @@ def _company_new_day(L):
     Path(L.DEFA_STATE).write_text(json.dumps(s), encoding='utf-8')
 
 
-def _company_post(L, name, body):
+def _company_post(L, name, body, keep_head=False):
     """The REAL route function of the launcher called with a fake request: (status, answer)."""
     class Fake:
         def __init__(self):
@@ -7972,8 +7972,13 @@ def _company_post(L, name, body):
         def _json(self, out, code=200):
             self.out.append((code, out))
     f = Fake()
+    if name == '_post_company_site' and isinstance(body, dict) and 'auto' not in body:
+        body = {'author': 'ABC', **body}      # the verb commits in the name of an author (a trigram): the cases that are not about it send one
     getattr(L.Setup, name)(f, '/__setup/x', body if isinstance(body, bytes) else json.dumps(body).encode())
-    return f.out[-1]
+    code, out = f.out[-1]
+    if name == '_post_company_site' and not keep_head and isinstance(out, dict) and re.fullmatch(r'[0-9a-f]{40}', str(out.get('head'))):
+        out = {k: v for k, v in out.items() if k != 'head'}      # the head of the tree after the commit: read by the case that is about the commit
+    return code, out
 
 
 def _company_path(L, code='default'):
@@ -8157,6 +8162,40 @@ def k2674(c):
         c.eq(seen['whole'], (400, False, 'https://a.example.org/', True), 'a batch with a valid change AND a change of the `site` is refused as a whole: the valid change is not written either, the head of the data is the same', what='whole')
         c.eq((seen['absent with site'], seen['absent without site'], seen['not json'], seen['elsewhere']), ((400, False), (200, {'name': 'Second'}), (200, 'not json'), 200),
              'a file that does not exist yet cannot get a `site` from the batch (the first setting is the verb\'s), one without `site` is written as before; a text that is not JSON and a file elsewhere are treated as before', what='others')
+
+
+    # the verb COMMITS itself, by the path of `frame_batch` (the file written and committed in the name of the author, never left « modified » in the tree of data/)
+    DS = importlib.import_module('data_sync')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L, CS, w = _company_world(td, 'https://a.example.org/', lambda url, answer: answer())
+        _company_set(L, 'https://z.example.org/', 'aa')
+        g = lambda *a: _git(DS, L.DATA, *a).stdout.strip()
+        g('init', '-q')
+        g('add', '-A')
+        g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+        seen = {}
+        try:
+            n0 = g('rev-list', '--count', 'HEAD')
+            seen['ok'] = _company_post(L, '_post_company_site', {'site': 'https://b.example.org', 'code': 'aa', 'author': 'xyz'}, keep_head=True)
+            seen['after'] = (g('log', '-1', '--format=%an|%ae'), g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), _company_file(L, 'aa')['site'], _company_confirmed(L, 'aa'), L.frame_tree()[0], g('rev-parse', 'HEAD'))
+            n1 = g('rev-list', '--count', 'HEAD')
+            refused = {}
+            for label, body in (('no author', json.dumps({'site': 'https://c.example.org', 'code': 'aa'}).encode()), ('empty', {'site': 'https://c.example.org', 'code': 'aa', 'author': ''}), ('one sign', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'A'}),
+                                ('six signs', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'ABCDEF'}), ('anon', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'anon'}), ('free name', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'a b'}),
+                                ('not text', {'site': 'https://c.example.org', 'code': 'aa', 'author': 7}), ('extra key', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'ABC', 'parent': 'x'}),
+                                ('local address', {'site': 'https://192.168.1.5/', 'code': 'aa', 'author': 'ABC'}), ('auto', {'site': 'https://c.example.org', 'code': 'aa', 'author': 'ABC', 'auto': True}), ('no folder', {'site': 'https://c.example.org', 'code': 'zz', 'author': 'ABC'})):
+                got = _company_post(L, '_post_company_site', body)
+                refused[label] = (got[0], got[1].get('ok'), got[1].get('code'))
+            seen['refused'] = (refused, g('rev-list', '--count', 'HEAD'), g('status', '--porcelain'), _company_file(L, 'aa')['site'], _company_confirmed(L, 'aa'), (n0, n1))
+        finally:
+            _company_restore(L, CS, w)
+        c.eq((seen['ok'][0], seen['ok'][1].get('ok'), seen['ok'][1].get('host'), list(seen['ok'][1])), (200, True, 'b.example.org', ['ok', 'host', 'head']), 'the answer of the verb: { ok, host, head }', what='answer')
+        c.eq(seen['after'][:5], ('XYZ|xyz@defa.local', str(int(n0) + 1), '', 'https://b.example.org', 'b.example.org'), 'one local commit in the name of the author (upper case, as frame_batch), the file clean in the git tree, the host confirmed', what='commit')
+        c.ok(seen['ok'][1].get('head') == seen['after'][5], seen['ok'][1], 'the head that the verb returns is the head of the tree after the commit (the one the frame reads again)')
+        c.eq(seen['refused'][0], {'no author': (400, False, 'invalid'), 'empty': (400, False, 'invalid'), 'one sign': (400, False, 'invalid'), 'six signs': (400, False, 'invalid'), 'anon': (400, False, 'invalid'), 'free name': (400, False, 'invalid'),
+                                  'not text': (400, False, 'invalid'), 'extra key': (400, False, 'invalid'), 'local address': (403, False, 'denied'), 'auto': (403, False, 'denied'), 'no folder': (404, False, 'missing')},
+             'an author that is not a trigram (as frame_batch counts it), a key that is not closed, a local address, `auto`, a company without folder: refused', what='refusals')
+        c.eq(seen['refused'][1:5], (str(int(n0) + 1), '', 'https://b.example.org', 'b.example.org'), 'a refused write commits nothing, writes nothing, confirms nothing (the commit count, the git tree, the file and the confirmed host are those of the last good write)', what='nothing')
 
 
 @case('K2675', 'The site of the company: with no airline set on the workstation (no setting file, no `site`, a site that is not a public one) NOTHING is contacted, whatever the page sends — also from an older page that sends no addresses; the answer is closed (`denied`) and says why (`unset`, no host); a company set but never confirmed by a gesture of this workstation is read by no read of its own accord (`unconfirmed`, with the host)',
