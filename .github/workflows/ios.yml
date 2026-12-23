@@ -26,7 +26,7 @@ defaults:
     shell: bash
 jobs:
   simulator:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       # only what the shell carries and what builds it (the scope of desktop/stage_web.py, which refuses a carried
