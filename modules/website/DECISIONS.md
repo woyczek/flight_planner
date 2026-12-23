@@ -93,6 +93,11 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   black window » is not true there: left to the ergonomist. `warning` → `warningWords` (Frame, 48fabb3a4d), an information note.
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
+- **24 Dec 2026 — « to confirm »** (the coordinator, the ergonomist's words, Sécurisation's OUI with (d), (f), (g); cases K2991-K2994): the click
+  confirms only a state the pilot SEES — the name read from the launcher, never the field's text —; a click made for something else does
+  not confirm a host that is not shown so. No `aria-invalid` (the ergonomist: a state, not a wrong entry): the sentence describes the field
+  (`aria-describedby`) and is in ordinary ink, not `.f-muted` nor `.f-field-say`. The paired device's sentence is the frame's (`ctx.needSiteConfirm`), never the module's. Before n° 8, a click on an
+  unchanged card confirms without rewriting the setting (no `updated_at`).
 - **24 Dec 2026 — the Airline card is a form at every width** (the ergonomist's OUI; case K2990): one path, the frame's grid gives one column
   at 390; the list and the sentence « Se modifie sur un écran d’ordinateur » are gone (the 980 px switch of 23 Oct 2026 with them).
 - **24 Dec 2026 — one folder per airline** (the coordinator; BUGS cc7376220d and 15c08f0b74, Frame 5c9a908fd9; case K2884): the files under

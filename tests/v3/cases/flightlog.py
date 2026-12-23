@@ -2160,3 +2160,173 @@ def k2923(c):
     said = _k281_save(c, name='Compagnie renommée')
     c.eq([said, calls], [[norm(_K281_SAVED)], []], 'saved as on a computer, the site untouched: no call', what='save')
     c.check_errors()
+
+
+
+# the state « to confirm » (decision J; Sécurisation and the ergonomist, 24 Dec 2026): the words, written here by hand
+_K292_ASK = {'fr': 'À confirmer, vérifiez l’adresse : {site}', 'en': 'To be confirmed, check the address: {site}', 'de': 'Zu bestätigen, prüfen Sie die Adresse: {site}',
+             'es': 'Pendiente de confirmar, compruebe la dirección: {site}'}
+_K292_CONFIRM = {'fr': 'Enregistrer et confirmer le site', 'en': 'Save and confirm the website', 'de': 'Speichern und Website bestätigen', 'es': 'Guardar y confirmar el sitio'}
+_K292_SAVE = {'fr': 'Enregistrer la compagnie', 'en': 'Save the airline', 'de': 'Fluggesellschaft speichern', 'es': 'Guardar la aerolínea'}
+# the frame's sentence for a paired device (Frame d5252ea65e, need_words.js), written here by hand
+_K292_PAIRED = 'Le site de la compagnie est à confirmer : faites-le sur l’ordinateur (Site › Site de la compagnie).'
+
+
+def _k292_open(c, company, settings=_K281_SETTINGS, shown='https://ancien.example.test', lan=False, viewport=None):
+    """Opens the Site behind a fake launcher that answers GET /__setup/sites?code= with `company` (a dict { host, confirmed } read at each call, None: no site,
+    'abort': no answer) and POST /__setup/company-site with { ok, host, head }, the host then confirmed. Returns (calls of the verb, codes asked to `sites`)."""
+    from urllib.parse import urlparse, parse_qs
+    calls, asked = [], []
+
+    def launcher(route):
+        req = route.request
+        u = urlparse(req.url)
+        ok = lambda b: route.fulfill(status=200, content_type='application/json', body=json.dumps(b, ensure_ascii=False))
+        if u.path.endswith('/__setup/status'):
+            return ok(dict(_K281_STATUS, lan=lan))
+        if u.path.endswith('/__setup/sites'):
+            asked.append(parse_qs(u.query).get('code', [''])[0])
+            if company.get('abort'):
+                return route.abort()
+            # the whole view of the launcher: the module reads its `company` line only
+            return ok({'fixed': ['a.example.test'], 'user': ['mine.example.test'], **({'company': {'host': company['host'], 'name': ['x'] * 4, 'confirmed': company['confirmed']}} if company.get('host') else {})})
+        if u.path.endswith('/__setup/company-site'):
+            b = json.loads(req.post_data or 'null')
+            calls.append(b)
+            company['confirmed'] = True
+            return ok({'ok': True, 'host': company.get('host', ''), 'head': 'abcdef0123456789'})
+        return route.fulfill(status=404, content_type='application/json', body=json.dumps({'ok': False, 'message': 'unknown route'}))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    if viewport:
+        c.page.set_viewport_size({'width': viewport, 'height': 900})
+    c.open('website', trigram='XXX', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', settings, 'document']])
+    c.until("s => document.querySelector('[data-a=\"site\"]')?.value === s", shown, timeout=20000, what='the Airline card, its site shown')
+    c.wait(800)
+    return calls, asked
+
+
+def _k292_state(c):
+    """What the card says about the confirmation: the mark of the field, the sentence under it, the label of the button."""
+    return c.js("""(() => { const i = document.querySelector('[data-a="site"]'), p = document.querySelector('[data-site-confirm]');
+      const lab = document.querySelector('[data-module=website] label.f-field:has([data-a="name"]) > span');
+      return { mark: i?.getAttribute('aria-invalid') || '', by: i?.getAttribute('aria-describedby') || '', byIs: !!p && document.getElementById(i?.getAttribute('aria-describedby') || '-') === p,
+        ink: p ? getComputedStyle(p).color : '', label: lab ? getComputedStyle(lab).color : '', said: (p?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+        button: (document.querySelector('[data-do="airline"]')?.textContent || '').trim(), off: !!i?.disabled,
+        need: document.querySelector('[data-site-need]')?.dataset.siteNeed || '', needText: (document.querySelector('[data-site-need]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() } })()""")
+
+
+def _k292_doc(c, path='airline/settings.json'):
+    return c.js("async p => await FrameData.adapter({ id: 'case-read', reads: ['airline/'] }).get(p)", path)
+
+
+@case('K2991', 'Site, « to confirm »: a site shown whose host the launcher has not confirmed for this code is marked, the name the launcher will read said under it, the '
+      'button « Enregistrer et confirmer le site »; the click sends the exact field even unchanged (a change of the name alone too), then « Enregistrer la '
+      'compagnie »; confirmed, a click without change sends nothing; a station from before n° 8: the click confirms and no other byte of the setting changes', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='Decision J (the ergonomist), the rule of confirmation of the coordinator with Sécurisation\'s OUI and its additions (d, f, g), 24 Dec 2026; GET /__setup/sites '
+      '(public poste) read for its `company` line only; a fake launcher, invented company; French only; the same path at 390 and 1280')
+def k2924(c):
+    from lib import SHOTS
+    co = {'host': 'ancien.example.test', 'confirmed': False}
+    calls, asked = _k292_open(c, co)
+    st = _k292_state(c)
+    c.eq([st['mark'], st['byIs'], norm(st['said']), st['button']], ['', True, norm(_K292_ASK['fr'].format(site='ancien.example.test')), _K292_CONFIRM['fr']],
+         'to confirm: a state, not a wrong entry — no aria-invalid, the field described by the sentence under it (the name of the site); the button says the effect',
+         what='to confirm')
+    c.eq(st['ink'], st['label'], 'the sentence in ordinary ink: the colour of a label of the form, not the grey of the helps (the ergonomist)', what='ink')
+    c.eq(asked[:1], ['default'], 'the state read from the launcher for the code of the airline', what='sites')
+    SHOTS.mkdir(exist_ok=True)
+    c.page.locator('[data-module=website] .f-card:has([data-a="site"])').screenshot(path=str(SHOTS / f'K2991_a_confirmer_{c.width}_fr.png'))
+    # (3) the name alone changed, to confirm: the click confirms with the exact field
+    said = _k281_save(c, name='Compagnie renommée')
+    c.eq(calls, [{'site': 'https://ancien.example.test', 'author': 'XXX', 'code': 'default'}], 'the click confirms: the exact field, unchanged', what='confirm')
+    c.eq(said, [norm(_K281_SAVED)], 'one note, no double', what='notes 1')
+    st = _k292_state(c)
+    c.eq([st['by'], st['said'], st['button']], ['', '', _K292_SAVE['fr']], 'confirmed, on the answer of the launcher: nothing said nor linked, « Enregistrer la compagnie »', what='confirmed')
+    c.eq((_k292_doc(c) or {}).get('name'), 'Compagnie renommée', 'the name written', what='name')
+    # (2) confirmed: a click without change sends nothing
+    _k281_save(c)
+    c.eq(len(calls), 1, 'confirmed, a click without change: no call (decision J)', what='no call')
+    # a station from before n° 8: to confirm, a click without any change: confirmed, and no other byte of the setting written
+    co.update(confirmed=False)
+    calls2, _ = _k292_open(c, co)
+    before = _k292_doc(c)
+    said = _k281_save(c)
+    c.eq([calls2, said], [[{'site': 'https://ancien.example.test', 'author': 'XXX', 'code': 'default'}], [norm(_K281_SAVED)]], 'before n° 8: the click confirms', what='before 8')
+    c.eq(_k292_doc(c), before, 'no other byte of the setting written by the page (no updated_at, no by)', what='bytes')
+    c.check_errors()
+
+
+@case('K2992', 'Site, « to confirm » is said only from what the LAUNCHER will read: an internationalised name is said with its ASCII form, the click sends the field as it '
+      'is; a host of the launcher that is not the one of the field, or no answer: nothing to confirm (decision J); a site rewritten by the synchronisation after '
+      'confirmation: to confirm again', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='Sécurisation (d) and (g), 24 Dec 2026: the pilot never confirms a host he has not seen; a fake launcher, invented names; French only')
+def k2925(c):
+    idn = {'host': 'café.example.test', 'confirmed': False}
+    site = 'https://café.example.test'
+    calls, _ = _k292_open(c, idn, settings=dict(_K281_SETTINGS, site=site), shown=site)
+    st = _k292_state(c)
+    c.eq([st['byIs'], norm(st['said'])], [True, norm(_K292_ASK['fr'].format(site='café.example.test (xn--caf-dma.example.test)'))],
+         'an IDN: its name and its ASCII form (red before: nothing)', what='idn')
+    _k281_save(c)
+    c.eq(calls, [{'site': site, 'author': 'XXX', 'code': 'default'}], 'the field sent as it is', what='idn sent')
+    # the launcher reads another host than the field's: nothing to confirm
+    calls, _ = _k292_open(c, {'host': 'autre.example.test', 'confirmed': False})
+    st = _k292_state(c)
+    c.eq([st['mark'], st['said'], st['button']], ['', '', _K292_SAVE['fr']], 'another host at the launcher: nothing to confirm', what='other')
+    _k281_save(c)
+    c.eq(calls, [], 'and decision J: the site untouched is not sent', what='other calls')
+    # no answer of the launcher about the sites
+    calls, _ = _k292_open(c, {'abort': True})
+    st = _k292_state(c)
+    c.eq([st['mark'], st['said'], st['button']], ['', '', _K292_SAVE['fr']], 'no answer: nothing to confirm', what='no answer')
+    # confirmed, then rewritten by the synchronisation: to confirm again
+    co = {'host': 'ancien.example.test', 'confirmed': True}
+    calls, _ = _k292_open(c, co)
+    c.eq(_k292_state(c)['said'], '', 'confirmed: nothing said', what='confirmed')
+    co.update(host='neuf.example.test', confirmed=False)
+    c.js("""async () => { await FrameData.adapter({ id: 'case-sync', reads: ['airline/'], writes: [{ prefix: 'airline/', merge: 'record' }] })
+      .put('airline/settings.json', { schema: 1, name: 'Compagnie inventée', site: 'https://neuf.example.test', pages: {} }) }""")
+    c.until("document.querySelector('[data-site-confirm]')?.textContent.includes('neuf.example.test')", timeout=15000, what='the rewritten site: to confirm again')
+    c.check_errors()
+
+
+@case('K2993', 'Site, a paired device (local network or relay: ctx.needSiteConfirm().here false) never confirms a site: a site shown, its field is off with the '
+      'frame\'s sentence that sends to the computer; no state asked to the launcher, no call of the verb', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=False,
+      rule='The ergonomist (b) and Sécurisation (g), 24 Dec 2026; the sentence is a constant of the frame (need_words.js, Frame d5252ea65e), never copied; a fake launcher '
+      'that says `lan`; French only')
+def k2926(c):
+    calls, asked = _k292_open(c, {'host': 'ancien.example.test', 'confirmed': False}, lan=True)
+    st = _k292_state(c)
+    c.eq([st['off'], st['need'], norm(st['needText']), st['said']], [True, 'elsewhere', norm(_K292_PAIRED), ''],
+         'a paired device: the field off, the frame\'s sentence under it (red before: the launcher\'s « lan » sentence)', what='paired')
+    _k281_save(c, name='Compagnie renommée')
+    c.eq([calls, asked], [[], []], 'nothing asked to the launcher, no call of the verb', what='calls')
+    c.check_errors()
+
+
+@case('K2994', 'Site, « to confirm » at 390 in the four languages: the button « Enregistrer et confirmer le site » (its exact label, the key saveConfirm that the frame cites) '
+      'and the sentence under the field fit in the card, nothing cut', 'G',
+      tags=('website',), designs=('standard',), screens=True, langs4=True,
+      rule='The relay (24 Dec 2026): the button and the sentence must fit at 390 in the four languages; captures fr and es; a fake launcher, invented company')
+def k2927(c):
+    from lib import SHOTS
+    _k292_open(c, {'host': 'ancien.example.test', 'confirmed': False}, viewport=390)
+    st = _k292_state(c)
+    c.eq([st['button'], norm(st['said'])], [_K292_CONFIRM[c.lang], norm(_K292_ASK[c.lang].format(site='ancien.example.test'))], 'the exact label and sentence', what='words')
+    fit = c.js("""(() => { const card = document.querySelector('[data-module=website] .f-card:has([data-a="site"])').getBoundingClientRect(),
+      b = document.querySelector('[data-do="airline"]'), p = document.querySelector('[data-site-confirm]'), rb = b.getBoundingClientRect(), rp = p.getBoundingClientRect();
+      return { button: rb.left >= card.left && rb.right <= card.right + 0.5 && b.scrollWidth <= b.clientWidth + 1,
+        said: rp.left >= card.left && rp.right <= card.right + 0.5 && p.scrollWidth <= p.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth + 1 } })()""")
+    c.eq(fit, {'button': True, 'said': True, 'page': True}, 'the button and the sentence fit at 390', what='fit')
+    reach = c.js("""(() => { const b = document.querySelector('[data-do="airline"]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(),
+      hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, hit: hit === b || b.contains(hit),
+        on: hit ? hit.tagName + '.' + hit.className : '' } })()""")
+    c.ok(reach['hit'], reach, 'the button can be brought into view and touched (nothing over it)', what='reach')
+    if c.lang in ('fr', 'es'):
+        SHOTS.mkdir(exist_ok=True)
+        c.wait(300)                                              # the button brought into view above (reach): the sentence above it
+        c.page.screenshot(path=str(SHOTS / f'K2994_390_{c.lang}.png'))
+    c.check_errors()

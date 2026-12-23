@@ -68,6 +68,20 @@ from the stored site AND from the one the card showed (both normalised): a site 
 is not a typed one, it stays as stored and the card shows it —, it calls `POST /__setup/company-site` through `ctx.launcher` (`meta.launcher.routes: ['company-site']`) with the closed
 body `{ site, author, code }` — `author` the pilot's trigram, `code` the current airline's (`ctx.airline.code`, taken at the click) — and the
 launcher writes the site where it reads it and confirms its host; answer `{ ok, host, head, warning? }`. Site unchanged: no call.
+**To confirm** (decision J; the coordinator with Sécurisation's OUI and its additions, 24 Dec 2026; K2991-K2994): the card reads
+`GET /__setup/sites?code=<code>` (public `poste`; `meta.launcher.routes` `sites`) and keeps its `company` line only — `{ host, confirmed }`,
+nothing of the rest of the view (the sites allowed on this workstation), not even in memory. A site shown whose host the launcher has
+not confirmed for this code, and whose ASCII form is the field's, is « to confirm » — a state, not a wrong entry: no `aria-invalid`, the
+field described by the sentence (`aria-describedby`) —, « À confirmer, vérifiez l’adresse : {site} » under it in ordinary ink (the colour of
+the form's labels, not the grey of the helps) — {site} the name as the LAUNCHER will read it, with its ASCII
+form when they differ (an IDN) —, and the button says « Enregistrer et confirmer le site » (`TX.saveConfirm`, cited by the frame's sentence,
+compared by its case A129). In that state the click sends `company-site { site: the field exactly, author, code }`, even unchanged, and
+writes no other byte when the other fields are unchanged; the label and the state follow the launcher's answer (read again), never the
+typing. A site IDENTICAL to the file writes no byte (the verb rewrites the same text; Sécurisation); a Unicode site already stored is
+normalised ONCE, to its `xn--` form, by the first click that sends it. Confirmed, or another host at the launcher, or no answer: decision J
+(an unchanged site is not sent). A paired device (local network,
+relay: `ctx.needSiteConfirm().here` false, Frame d5252ea65e) never confirms: a site shown, its field is off with the frame's sentence.
+
 **Removing the site** (BUGS 9f018ece37; K2881): the pilot empties the field of a site shown → `site: ''` (the empty string, never null nor
 left out); the launcher takes the field out of the setting and forgets the confirmed host; `host: ''` → the field stays empty, the pages
 of the site are no longer read or linked, and « Site de la compagnie retiré. » is said once instead of the save. An empty field with no

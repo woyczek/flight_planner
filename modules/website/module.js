@@ -222,6 +222,14 @@ const TX = {
     'El guardado del sitio de la aerolínea'
   ],
   saveAirline: ['Enregistrer la compagnie', 'Save the airline', 'Fluggesellschaft speichern', 'Guardar la aerolínea'],
+  saveConfirm: ['Enregistrer et confirmer le site', 'Save and confirm the website', 'Speichern und Website bestätigen',
+    'Guardar y confirmar el sitio'
+  ],
+  // l'état « à confirmer » (décision J ; Sécurisation et l'ergonome, 24 déc. 2026) : sous le champ du site, le nom du site tel que le lanceur le lira (company.host, et sa forme ASCII pour un IDN)
+  toConfirm: ['À confirmer, vérifiez l’adresse : {site}', 'To be confirmed, check the address: {site}',
+    'Zu bestätigen, prüfen Sie die Adresse: {site}',
+    'Pendiente de confirmar, compruebe la dirección: {site}'
+  ],
   // BUGS n° 8 : le champ du site vidé par le pilote, le verbe l'a retiré (`site: ''` → host '')
   siteRemoved: ['Site de la compagnie retiré.', 'Airline website removed.', 'Website der Fluggesellschaft entfernt.',
     'Sitio de la aerolínea retirado.'
@@ -252,6 +260,13 @@ const siteCause = s => {
     why: 'perso',
     text: s.ctx.t(TX.persoSite)
   };
+  // un appareil relié ou du réseau local (Frame d5252ea65e : ctx.needSiteConfirm().here faux) ne confirme jamais un site (décision J : un geste de CE poste) : un site montré, le champ
+  // est éteint avec la phrase du cadre, qui renvoie à l'ordinateur ; sans site, la cause du lanceur ci-dessous
+  const where = s.ctx.needSiteConfirm();
+  if (!where.here && s.shownSite) return {
+    why: 'elsewhere',
+    text: where.text
+  };
   const need = s.ctx.needLauncherText(),
     st = s.ctx.launcherState?.() || 'none',
     tri = s.ctx.needTrigram();
@@ -263,6 +278,37 @@ const siteCause = s => {
     ...tri
   } : null;
 };
+/** La forme ASCII d'un nom de site (le punycode d'un IDN, en minuscules), par l'analyseur d'adresses du navigateur ; '' si ce n'en est pas un. */
+const asciiHost = h => {
+  try {
+    return new URL(`https://${h}/`).hostname;
+  } catch {
+    return '';
+  }
+};
+/** Le nom de site (forme ASCII) d'une adresse https ; '' sinon. */
+const httpsHost = v => {
+  try {
+    const u = new URL(String(v || '').trim());
+    return u.protocol === 'https:' ? u.hostname : '';
+  } catch {
+    return '';
+  }
+};
+/** L'état « à confirmer » (décision J ; Sécurisation, 24 déc. 2026) : la ligne `company` de GET /__setup/sites?code= (tools/company_site.view), { host, confirmed } SEULS — le reste
+ *  de la vue (les sites autorisés sur ce poste) n'est ni lu ni gardé. null : une cause du champ (siteCause), pas de réponse, pas de site réglé, ou un site montré qui n'est pas celui
+ *  que le lanceur lira (formes ASCII comparées) ; sinon { confirmed, name } — name : le nom du site tel que le lanceur le lira, « unicode (ascii) » quand les deux formes diffèrent. */
+async function readConfirm(s) {
+  const L = !siteCause(s) && s.ctx.launcher;
+  if (!L) return null;
+  const c = (await L.call(`sites?code=${encodeURIComponent(codeOf(s))}`))?.company,
+    host = typeof c?.host === 'string' ? c.host.toLowerCase() : '',
+    ascii = host && asciiHost(host);
+  return ascii && typeof c.confirmed === 'boolean' && ascii === httpsHost(s.shownSite) ? {
+    confirmed: c.confirmed,
+    name: ascii === host ? ascii : `${host} (${ascii})`
+  } : null;
+}
 /** Chemin de mon journal du site. */
 const logPath = () => `pilot/${tri()}/site_log.json`;
 /** Pour qui, pour quel dépôt et pour quelle compagnie l'écran travaille : le trigramme, le rang du lieu des données (ctx.dataPlace, SOG-0828) et le dossier de la
@@ -325,12 +371,16 @@ function airlineCard() {
     // le site : une borne de longueur contre un corps absurde (le module ne coupe jamais le texte, le lanceur valide) ; s'il ne peut pas s'enregistrer ici, le champ est
     // éteint et sa cause dite dessous, avant tout geste (le trigramme : un lien vers la carte Identité)
     why = siteCause(S),
-    need = !why ? '' : `<p class="f-muted" data-site-need="${why.why}">${why.href ? `<a href="${esc(why.href)}">${esc(why.text)}</a>` : esc(why.text)}</p>`;
+    // à confirmer : un ÉTAT, pas une saisie fautive (l'ergonome) — le champ est décrit par la phrase dessous (aria-describedby), jamais marqué aria-invalid ; la phrase à l'encre
+    // ordinaire (celle du formulaire, pas le gris des aides) ; le libellé du bouton dit l'effet du clic. Il ne change qu'au dessin (une réponse du lanceur, un geste), jamais à la frappe
+    ask = !why && S.confirm?.confirmed === false,
+    need = !why ? '' : `<p class="f-muted" data-site-need="${why.why}">${why.href ? `<a href="${esc(why.href)}">${esc(why.text)}</a>` : esc(why.text)}</p>`,
+    confirm = ask ? `<p id="website-site-confirm" data-site-confirm>${esc(tt(TX.toConfirm, { site: S.confirm.name }))}</p>` : '';
   return `<div class="f-card"><h2>${esc(tt(TX.airline))}</h2><div class="f-grid" style="--f-min:220px">
-      ${fld('name', tt(TX.name), a.name)}<div>${fld('site', tt(TX.site), a.site, 'https://…', ` maxlength="2048"${why ? ' disabled' : ''}`)}${need}</div>
+      ${fld('name', tt(TX.name), a.name)}<div>${fld('site', tt(TX.site), a.site, 'https://…', ` maxlength="2048"${why ? ' disabled' : ''}${ask ? ' aria-describedby="website-site-confirm"' : ''}`)}${need}${confirm}</div>
       ${keys.map(k => fld(`pages.${k}`, tt(TX.pages[k], { id: '{id}' }), a.pages[k], '/…')).join('')}</div>
       <p class="f-muted">${esc(tt(TX.pathHint))}</p>
-      <button type="button" class="primary" data-do="airline">${esc(tt(TX.saveAirline))}</button></div>`;
+      <button type="button" class="primary" data-do="airline">${esc(tt(ask ? TX.saveConfirm : TX.saveAirline))}</button></div>`;
 }
 /** Dessine les trois cartes. */
 function render() {
@@ -626,9 +676,11 @@ async function saveAirline(s) {
   const airline = typed(s),
     at = s.at,
     by = tri(),
-    where = settingsOf(
-      s), // le dossier et le code de la compagnie de la carte, pris au clic : une compagnie changée pendant l'écriture ne la reçoit pas
-    code = codeOf(s);
+    where = settingsOf(s), // le dossier et le code de la compagnie de la carte, pris au clic
+    code = codeOf(s),
+    // l'état « à confirmer » MONTRÉ au clic : le clic confirme, avec la valeur du champ telle qu'elle est (Sécurisation (d)), même inchangée
+    ask = !siteCause(s) && s.confirm?.confirmed === false,
+    raw = s.body?.querySelector('[data-a="site"]')?.value ?? '';
   if (!airline) return;
   s.airline = airline;
   let stored;
@@ -647,7 +699,14 @@ async function saveAirline(s) {
       site: _typed, // le site tapé : au verbe seul, plus bas
       ...rest
     } = airline;
-    await s.ctx.data.put(where, {
+    // confirmer seul (les autres champs tels qu'enregistrés) : aucun autre octet du réglage n'est écrit
+    if (!ask || JSON.stringify({
+        ...was,
+        site: ''
+      }) !== JSON.stringify({
+        ...airline,
+        site: ''
+      })) await s.ctx.data.put(where, {
       ...(file || {}), // `site` du fichier gardé tel quel, sa forme écrite comprise
       ...rest,
       schema: 1,
@@ -663,7 +722,8 @@ async function saveAirline(s) {
   const touched = airline.site !== stored && airline.site !== s.shownSite,
     // le trigramme ôté depuis le dessin de la carte : le site tapé n'est pas envoyé, il reste dans son champ, la cause est redessinée sous lui
     waits = touched && siteCause(s)?.why === 'trigram',
-    r = touched && !waits ? await companySite(s, airline.site, by, code) : true;
+    // à confirmer : le clic envoie toujours (la valeur exacte du champ) ; sinon la règle J : seulement un site tapé ou changé
+    r = ask && !waits ? await companySite(s, raw, by, code) : touched && !waits ? await companySite(s, airline.site, by, code) : true;
   if (!r) {
     s.base = JSON.stringify({ // les autres champs sont écrits ; le site tapé reste dans son champ, le prochain « Enregistrer » le renvoie
       ...airline,
@@ -682,6 +742,7 @@ async function saveAirline(s) {
   s.airline = waits ? airline : saved;
   s.base = JSON.stringify(saved);
   s.shownSite = saved.site;
+  if (r !== true) s.confirm = await readConfirm(s); // la réponse du lanceur : l'état se relit chez lui (confirmé, ou un autre site)
   // un champ vidé (un site était montré : `touched`) est le RETRAIT, `site: ''` — host '' : aucun site ; sa phrase, une fois, à la place de « Compagnie enregistrée »
   s.ctx.notify(s.ctx.t(r !== true && !airline.site && r.host === '' ? TX.siteRemoved : TX.savedAirline), 'ok');
   // un avertissement d'une réponse réussie (`warning: 'merge-pending'`) : les mots du cadre (warningWords), une note d'information, une fois ; aucun code inconnu n'est dit
@@ -705,6 +766,8 @@ async function load(s) {
   s.at = at;
   s.airline = held?.work || fromFile(s, settings);
   s.shownSite = fromFile(s, settings).site; // le site enregistré quand la carte se remplit : un site tapé en diffère
+  s.confirm = await readConfirm(s);
+  if (S !== s) return false;
   s.base = held ? held.base : JSON.stringify(s.airline);
   s.logDoc = logDoc;
   s.fleetDoc = fleetDoc;
@@ -768,12 +831,19 @@ export async function mount(el, ctx) {
     if (S !== self || !S.body || moved(S) || S.body.contains(document.activeElement)) return;
     S.airline = fromFile(S, v);
     S.shownSite = S.airline.site;
+    S.confirm = await readConfirm(S); // un site réécrit (la synchronisation) : à confirmer de nouveau, le lanceur le dit
+    if (S !== self) return;
     S.base = JSON.stringify(S.airline);
     render();
   };
   window.addEventListener('frame-airline', S.onAirline);
   // le lanceur arrive, part ou revient : la cause sous le champ du site suit (siteCause), sans attendre un geste ; pas pendant une saisie dans le module
-  S.onLauncher = () => S?.body && !S.body.contains(document.activeElement) && render();
+  S.onLauncher = async () => {
+    const self = S;
+    if (!self?.body || self.body.contains(document.activeElement)) return;
+    self.confirm = await readConfirm(self);
+    if (S === self) render();
+  };
   window.addEventListener('frame-launcher', S.onLauncher);
   await load(s);
 }

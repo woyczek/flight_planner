@@ -18,8 +18,10 @@ export const meta = {
     merge: 'record'
   }],
   // BUGS n° 8 : le site de la compagnie s'écrit par le verbe du lanceur (tools/company_site.py), appelé par « Enregistrer la compagnie »
+  // GET /__setup/sites?code= (public poste) : l'état « à confirmer » ; le module n'en lit que la ligne `company` (le client du cadre prend les routes GET dans `routes` ; `read` est
+  // pour les fichiers de data/)
   launcher: {
-    routes: ['company-site'],
+    routes: ['company-site', 'sites'],
     read: []
   },
   files: ['meta.js', 'model.js', '../../frame/lib/clipboard.js', '../../frame/lib/time.js',
