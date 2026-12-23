@@ -13,6 +13,7 @@ La page est une entrée EXTERNE : taille bornée, nombre de lignes borné, rien 
 """
 import re
 
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831) : une balise jamais fermée est refusée (ValueError)
 from sia_enr51 import _Rows      # les lignes d'un tableau en texte (même lecteur que l'ENR 5.1 : le texte seul, aucune balise interprétée)
 
 MAX_PAGE = 4 * 1024 * 1024
@@ -49,7 +50,7 @@ def parse(page):
     if not isinstance(page, (bytes, bytearray)) or len(page) > MAX_PAGE:
         raise ValueError('page ENR 1.7 trop grande ou illisible')
     p = _Rows()
-    p.feed(bytes(page).decode('utf-8', 'replace'))
+    feed_bounded(p, bytes(page).decode('utf-8', 'replace'))
     p.close()
     rows = p.rows
     start_low = [n for n, r in enumerate(rows) if any(c.startswith(MARK_LOWER) for c in r)]

@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 
 import uk_package as U
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831) : une balise jamais fermée est refusée (Refusal, une ValueError)
 from proc_replay import contained, write
 
 
@@ -68,7 +69,7 @@ def irish_charts(markup, icao, page_url):
     from urllib.parse import unquote, urlsplit
     approved = chart_links(markup, icao, page_url)
     parser = ChartRows()
-    parser.feed(markup)
+    feed_bounded(parser, markup)
     result = {}
     for title, links in parser.rows:
         for href in links:
@@ -82,7 +83,7 @@ def irish_charts(markup, icao, page_url):
 def build(root):
     root = Path(root).resolve()
     manifest = json.loads((root/'inputs-manifest.json').read_text(encoding='utf-8'))
-    charts = []
+    charts, refused = [], {}
     def add(country, icao, path, title, cycle, **context):
         kinds = families(title)
         if not kinds:
@@ -105,7 +106,12 @@ def build(root):
         markup = page.read_text(encoding='utf-8-sig')
         cycle = U.page_date(markup) or 'unknown'
         url = f'https://www.airnav.ie/AIRAC/{cycle}-AIRAC/html/eAIP/{page.name}'
-        for name, chart in irish_charts(markup, icao, url).items():
+        try:
+            irish = irish_charts(markup, icao, url)
+        except ValueError as error:      # une page dont une balise n'est jamais fermée : pas lue, son motif est dit dans le rapport
+            refused[icao] = str(error)[:300]
+            continue
+        for name, chart in irish.items():
             add('Ireland', icao, (page.parent/name).relative_to(root), chart['title'], cycle, source_url=chart['source_url'])
     for path, entry in manifest['files'].items():
         member = entry.get('archive_member', '')
@@ -120,6 +126,7 @@ def build(root):
                                'surface_charts': sum(any(k != 'visual' for k in c['families']) for c in rows)}
     return {'schema': 1, 'scope': 'selected local packages/index titles; not national VFR completeness or geometry',
             'countries': by_country, 'charts': charts,
+            **({'refused_pages': refused} if refused else {}),
             'remaining_country_acquisition': ['Spain / ENAIRE', 'Italy / ENAV', 'Germany / DFS AIP and AIP VFR'],
             'ground_existing': 'tools/regen/ground.py: OpenStreetMap twy/park/hold/apron, separate source from AIP chart geometry'}
 

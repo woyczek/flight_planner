@@ -572,6 +572,8 @@ RULES = [
     ('tools/ground_pdf.py', ['K', 'I'], 'the native surface-chart candidates and their aerodb cases'),
     ('tools/ground_positions.py', ['K', 'I'], 'the printed stand and holding coordinates of the surface charts and their aerodb cases'),
     ('tools/aip_ground_names.py', ['K', 'I'], 'the named ground facts of the AD 2.8 pages and their aerodb cases'),
+    ('tools/sia_enr51.py', ['K352', 'K2978', 'I'], 'AIP of France ENR 5.1: the page goes to the parser in blocks, a tag never closed is refused'),
+    ('tools/sia_enr17.py', ['K494', 'K2978', 'I'], 'AIP of France ENR 1.7.5: the page goes to the parser in blocks, a tag never closed is refused'),
     ('tools/chart_catalogue.py', ['K', 'I'], 'the catalogue of the visual and surface charts and its aerodb cases'),
     ('tools/helistations.py', ['K1607', 'K2431'], 'SOG-0844: the reader of the SIA list of heliports (a PDF read in the bounded child) and the derived file of ALL the heliports (version 2, each with its closed `hospital` fact)'),
     ('tools/aero_charts.py', ['K2185', 'K2186', 'K2187'], 'The analysis of the file of pages is kept by the fingerprint of its content (one document, dropped by the writer)'),

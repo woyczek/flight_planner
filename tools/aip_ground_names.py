@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831) : une balise jamais fermée est refusée (Refusal, une ValueError)
 from proc_replay import sha, write
 
 PAIR = re.compile(r'(?=<span\b([^>]{0,400})>([^<]{1,200})</span>\s*<span\b([^>]{0,400})>([^<]{1,120})</span>)', re.I)
@@ -82,7 +83,7 @@ def read(markup, icao):
         if field:
             add('twy' if field[1].startswith('TTWY;') else 'apron', value, '2.8', field[0], field[0])
     parser = Cells()
-    parser.feed(body)
+    feed_bounded(parser, body)
     for row in parser.rows:
         while row and not row[0]:
             row = row[1:]
@@ -97,7 +98,7 @@ def read(markup, icao):
         add('apron', match[1], '2.8', match[0])
     for sec in ('2.9', '2.20'):
         parser = Cells()
-        parser.feed(section(markup, icao, sec))
+        feed_bounded(parser, section(markup, icao, sec))
         flat = ' '.join(' '.join(parser.text).split())
         # Prose must say singular holding point/position or stop-bar followed
         # by a printed identifier containing a digit. Lists and single-letter
@@ -114,6 +115,7 @@ def build(root, out):
     root, out = Path(root).resolve(), Path(out)
     manifest = json.loads((root/'inputs-manifest.json').read_text(encoding='utf-8'))
     report = {'scope': 'named AIP facts, no inferred/installed ground geometry', 'countries': {}, 'airports': {}}
+    refused = {}
     patterns = [('UK', root/'sources/uk', 'EG-AD-2.*-en-GB.html'),
                 ('Ireland', root/'work', 'EI-AD-2.*-en-IE.html'),
                 ('France', root/'work', 'FR-AD-2.*-fr-FR.html')]
@@ -128,7 +130,11 @@ def build(root, out):
             if sha(page) != source['sha256']:
                 raise ValueError('changed AIP source: '+relative)
             markup = page.read_text(encoding='utf-8-sig')
-            doc = read(markup, icao)
+            try:
+                doc = read(markup, icao)
+            except ValueError as error:      # une page dont une balise n'est jamais fermée (ou trop grande) : pas lue, son motif est dit dans le rapport
+                refused[icao] = str(error)[:300]
+                continue
             cycle = re.search(r'name="EM.effectiveDateStart"\s+content="(\d{4}-\d{2}-\d{2})"', markup)
             doc['source'] = {'file': relative, 'sha256': source['sha256'], 'cycle': cycle[1] if cycle else 'unknown', 'authority': country}
             write(out/country/(icao+'.json'), doc)
@@ -136,6 +142,8 @@ def build(root, out):
             report['airports'][icao] = {'country': country, 'counts': dict(Counter(f['kind'] for f in doc['items'])), 'source': doc['source']}
             total += 1
         report['countries'][country] = {'ad_inputs': total, 'facts': dict(counts)}
+    if refused:
+        report['refused'] = refused
     write(out/'report.json', report)
     return report
 

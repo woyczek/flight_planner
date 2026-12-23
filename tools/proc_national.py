@@ -18,6 +18,8 @@ from urllib.parse import quote
 from html.parser import HTMLParser
 import re
 
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs (SOG-0831) : une balise jamais fermée est refusée (Refusal, une ValueError)
+
 import outbound
 import proc_sia as S
 from proc_pdf import all_pages_rows, iac_pages_rows, PdfTimeout
@@ -74,11 +76,17 @@ class EnrRows(HTMLParser):
             self.row = None
 
 
-def enr_coordinates(points_html, navaids_html):
+def enr_coordinates(points_html, navaids_html, errors=None):
+    """Les positions des points et des aides de la page ENR ; une page refusée (balise jamais fermée) ne donne rien et son motif est écrit dans `errors` (clé « 4.4 » ou « 4.1 ») quand on en passe un."""
     positions, conflicts = {}, set()
     for body, is_navaid in [(points_html, False), (navaids_html, True)]:
         parser = EnrRows()
-        parser.feed(body)
+        try:
+            feed_bounded(parser, body)
+        except ValueError as error:
+            if errors is not None:
+                errors['4.1' if is_navaid else '4.4'] = str(error)[:300]
+            continue
         for row in parser.rows:
             name_col, coord_col = (2, 5) if is_navaid else (0, 1)
             if len(row) <= coord_col or not re.fullmatch(r'[A-Z0-9]{2,5}' if is_navaid else r'[A-Z]{5}', row[name_col]):
@@ -213,7 +221,7 @@ def run(cycle, out, workers=4, codes=None, get=None, resolve=None, region='FRANC
                 enr_sources[section] = path.read_text(encoding='utf-8')
             except (OSError, ValueError) as error:
                 enr_errors[section] = str(error)[:300]
-        positions, conflicts = enr_coordinates(enr_sources.get('4.4', ''), enr_sources.get('4.1', ''))
+        positions, conflicts = enr_coordinates(enr_sources.get('4.4', ''), enr_sources.get('4.1', ''), enr_errors)
         resolve = positions.get
     else:
         positions, conflicts = {}, []

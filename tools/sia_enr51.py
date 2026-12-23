@@ -15,6 +15,8 @@ balise n'est interprétée (le texte seul). Bibliothèque standard seulement.
 import html.parser
 import re
 
+from aip.package import feed_bounded  # la page est donnée à l'analyseur par blocs : une balise jamais fermée est refusée (Refusal, une ValueError), pas lue en entier (SOG-0831)
+
 MAX_PAGE = 16 * 1024 * 1024          # la page fait 6,7 Mo
 MAX_ROWS = 20000
 MAX_ZONES = 6000
@@ -62,7 +64,7 @@ def parse(page):
     if not isinstance(page, (bytes, bytearray)) or len(page) > MAX_PAGE:
         raise ValueError('page ENR 5.1 trop grande ou illisible')
     p = _Rows()
-    p.feed(bytes(page).decode('utf-8', 'replace'))
+    feed_bounded(p, bytes(page).decode('utf-8', 'replace'))
     p.close()
     out = {}
     rows = p.rows

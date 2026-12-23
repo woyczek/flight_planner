@@ -44265,3 +44265,61 @@ const drawn = async (r, lang) => {
     c.eq([w['0'][2], w['1'][2], w['2'][2], w['3'][2]], [f'Code LF901 dans la liste du SIA, sous le nom «\u202f{name}\u202f».', f'Code LF901 in the SIA list, under the name \u201c{name}\u201d.',
          f'Code LF901 in der SIA-Liste, unter dem Namen \u201e{name}\u201c.', f'Código LF901 en la lista del SIA, con el nombre «{name}».'], 'a link by the beginning says the code and the FULL name of the line, in four languages, the third-party name escaped', what='prefix words')
     c.eq([[w[k][3] for k in '0123'], [w[k][4] for k in '0123'], [w[k][5] for k in '0123']], [[False] * 4, ['LF901'] * 4, [''] * 4], 'the name never becomes markup; the code still reaches the sheet; an equal link writes nothing', what='safe')
+
+@case('K2978', "The six readers of an HTML page of the web (`sia_enr17`, `sia_enr51`, `proc_national.enr_coordinates`, `chart_catalogue.irish_charts`, `aip_ground_names.read`; the sixth, `aip/site_fetch.discover`, bounds the part it reads and cuts at the first unfinished tag: K765 replays it) never read an unfinished tag to the end: the page goes to the parser in blocks (`aip.package.feed_bounded`) and a tag never closed in a page of 4 to 8 MB is REFUSED in a blink (a `Refusal`, a `ValueError`, the reader's own refusal path), not read in full; the builders say it in their report (`refused`, `refused_pages`, `enr_errors`) and carry on with the other pages; a good page is read as before",
+      'K', tags=('procedure-readers', 'aip-ground', 'security'), static=True,
+      rule="the relay, 23 Dec 2026 (the list of the HTML readers after the tag): « passe le texte par aip/package.feed_bounded ou un contrôle préalable à l'appel, cas « balise jamais fermée, 8 Mo » » ; invented pages only, nothing read from a station, no network")
+def k2978(c):
+    import tempfile
+    import time
+    from pathlib import Path
+    _reader_modules()
+    from aip.common import Refusal
+    import aip_ground_names as G
+    import chart_catalogue as CC
+    import proc_national as PN
+    import sia_enr17
+    import sia_enr51
+    from proc_replay import sha, write
+    big = '<a ' * 1_300_000      # 3.9 MB of start tags that never end: the parser would look at the rest of the page again and again
+    huge = '<a ' * 2_600_000     # 7.8 MB, under the 8 MB of the ground reader
+    def refusal(call):
+        started = time.monotonic()
+        try:
+            call()
+            kind = None
+        except Refusal:
+            kind = 'refusal'
+        except ValueError as error:
+            kind = 'ValueError: ' + str(error)[:40]
+        return kind, time.monotonic() - started < 2.0
+    c.eq(refusal(lambda: sia_enr17.parse(big.encode())), ('refusal', True), 'ENR 1.7.5: a tag never closed in a page of 3.9 MB is refused at once (red before: the tables are not found after the page was read in full)', what='enr17')
+    c.eq(refusal(lambda: sia_enr51.parse(huge.encode())), ('refusal', True), 'ENR 5.1: a tag never closed in a page of 7.8 MB is refused at once', what='enr51')
+    errors = {}
+    positions, conflicts = PN.enr_coordinates(huge, '<table><tr><td>NAME</td><td>VOR-DME</td><td>AAA</td><td>110 MHz</td><td>H24</td><td>50°00\'00.0"N 001°00\'00.0"E</td></tr></table>', errors)
+    c.eq((positions, conflicts, sorted(errors), errors.get('4.4', '').startswith('a tag of the page')), ({'AAA': (50.0, 1.0)}, [], ['4.4'], True), 'ENR 4.4 refused: no point from it, its reason in `errors`, the page of the aids (4.1) is read as before', what='national')
+    c.eq(PN.enr_coordinates(huge, huge), ({}, []), 'without `errors` a refused page is only left out', what='national alone')
+    c.eq(refusal(lambda: CC.irish_charts(huge, 'EIDW', 'https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/html/eAIP/EI-AD-2.EIDW-en-IE.html')), ('refusal', True), 'the index of charts of Ireland: refused at once', what='charts')
+    section = '<div id="EGYA-AD-2.8">'
+    c.eq(refusal(lambda: G.read(section + huge, 'EGYA')), ('refusal', True), 'the ground names of an AD 2.8: refused at once', what='ground')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        root = Path(folder)
+        def pair(name, key):
+            return '<span class="SD">' + name + '</span><span class="sdParams">' + key + '</span>'
+        good = '<div id="EGYB-AD-2.8">' + pair('A', 'TTWY;TXT_DESIG;1') + '</div>'
+        files = {}
+        for icao, markup in (('EGYA', section + huge), ('EGYB', good)):
+            page = root / 'sources' / 'uk' / 'html' / 'eAIP' / f'EG-AD-2.{icao}-en-GB.html'
+            page.parent.mkdir(parents=True, exist_ok=True)
+            page.write_text(markup, encoding='utf-8')
+            files[page.relative_to(root).as_posix()] = {'sha256': sha(page)}
+        write(root / 'inputs-manifest.json', {'files': files})
+        report = G.build(root, root / 'output')
+        c.eq((sorted(report['airports']), list(report['refused']), report['refused']['EGYA'].startswith('a tag of the page')), (['EGYB'], ['EGYA'], True), 'the builder of the ground names: the refused page is said in the report (`refused`), the good one is read', what='ground build')
+        c.eq(report['countries']['UK']['ad_inputs'], 1, 'and only the page that was read is counted', what='ground count')
+        ie = root / 'work' / 'ireland-x' / 'raw' / 'y' / 'EI-AD-2.EIDW-en-IE.html'
+        ie.parent.mkdir(parents=True)
+        ie.write_text(huge, encoding='utf-8')
+        write(root / 'inputs-manifest.json', {'files': {}})
+        built = CC.build(root)
+        c.eq((list(built['refused_pages']), built['charts']), (['EIDW'], []), 'the catalogue of charts: the refused page is said in the report (`refused_pages`), no chart is taken from it', what='charts build')
