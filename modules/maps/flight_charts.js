@@ -682,7 +682,7 @@ function oldCycle(rows) {
  *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). at : la carte que le lien ouvre dans Cartes (charts_link.js chartsHref) ; many : la phrase
  *  au pluriel du pied d'un groupe (flCauseMany.failed, le lien sur le terrain seul). */
 export function noCalHtml(s, at = null, many = false, why = 'failed') {
-  // why : 'failed' (le calage automatique a échoué, toute cause), 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR ; la cause de la table commune,
+  // why : 'failed' (le calage automatique a échoué, toute cause), 'noauto' (pas de calage automatique pour ce genre de carte, la cause no-auto d'AeroDB ; plus les SID ni les STAR depuis dcad890aac ; la cause de la table commune,
   // frame/lib/kept_charts.js), 'bad' (son calage jugé faux, sans dire qui l'a jugé ; l'ergonome, 17/12) — la phrase de la cause, puis le geste « Caler à la main »
   const key = many ? TX.flCauseMany[why] || TX.flCauseMany.failed : why === 'noauto' ? TX.flCauseNoAuto : why === 'bad' ? TX.flCauseBad : TX
     .flCauseNoCal,
@@ -768,7 +768,7 @@ export function dataTap(e) {
 
 /** La cause VRAIE d'une carte de procédure qui ne se superpose pas (la phrase a), UN seul mécanisme pour tous les genres (l'ergonome, 16/12 : une SID ou une STAR
  *  absente dit sa cause comme une IAC) : { why, at? }. Lue sur ce poste (une page de l'index est elle, par une fiche ou par son fichier) et pas calée : 'failed' pour
- *  une approche (son calage automatique a échoué), 'noauto' pour une SID ou une STAR (AeroDB : aucune n'est calée, le lecteur n'en tente aucune — K1787), le lien sur
+ *  une approche (son calage automatique a échoué), 'noauto' pour un genre que le lecteur ne tente pas (la cause no-auto d'AeroDB, K1787 ; les SID et STAR sont tentées depuis dcad890aac et disent l'échec comme une approche, K2997), le lien sur
  *  SA page ; absente : 'old' (cycle passé : le lanceur ne garde pas une carte d'un cycle purgé), sinon 'absent' (l'ouvrir suffit : le lanceur la garde et la lit,
  *  toujours tout de suite : AeroDB e7245973e0). « reliée à aucune procédure » ne se dit sur aucune ligne. */
 function chartCause(r, pages, local, icao) {

@@ -1273,7 +1273,7 @@ export const TX = {
     '{s}-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
     'Carta {s} aún no en este equipo: ábrala y el lanzador la guarda y la lee.'
   ],
-  // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). {cause} : la cause de la table commune
+  // K1787 (l'ergonome, 15/12) : une carte lue sur ce poste et pas calée, d'un genre que le lecteur ne tente pas (cause no-auto ; les SID et STAR sont tentées depuis AeroDB dcad890aac, K2997). {cause} : la cause de la table commune
   // (frame/lib/kept_charts.js, no-auto ; l'ergonome, 22 déc. 2026 : plus de phrase jumelle ici), suivie du geste « Caler à la main » (flight_charts.js noAutoHtml)
   flCauseNoAuto: ['{s} non superposable : {cause}.', '{s} chart cannot be overlaid: {cause}.', '{s}-Karte nicht überlagerbar: {cause}.',
     '{s} no superponible: {cause}.'
@@ -1472,7 +1472,7 @@ export const TX = {
   flReadAll: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
   // SOG-0903 : l'onglet vide qu'ouvre le clic sur une carte pendant que le lanceur la garde, et la ligne d'une carte gardée par le lanceur mais pas encore calée
   flChartWait: ['Préparation de la carte…', 'Preparing the chart…', 'Karte wird vorbereitet…', 'Preparando la carta…'],
-  // une SID ou une STAR que le lanceur lit : jamais « calage en cours » (aucune n'est calée automatiquement, AeroDB)
+  // une SID ou une STAR que le lanceur lit : « lecture en cours » (le mot de K1787 ; son calage par graduations se fait dans la même lecture, AeroDB dcad890aac)
   flChartReadingRead: ['gardée sur ce poste, lecture en cours', 'kept on this workstation, being read',
     'auf diesem Rechner gespeichert, wird gelesen',
     'guardada en este equipo, leyéndose'

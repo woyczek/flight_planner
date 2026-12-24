@@ -24445,3 +24445,36 @@ def k2939(c):
     got = c.js(_K2939_READ, one)
     c.eq([[x[0], round(x[2])] for x in got], [['D1', 0]], 'a departure whose ends are not twice nearer one than the other: upright', what=str(got))
     c.check_errors()
+
+
+# The manual of the Map says what the reader of AeroDB really tries: the SID and the STAR are calibrated by the graduations of their plan since dcad890aac
+# (tools/aero_chart_local.py AUTO_KINDS), so the sentence « pas de calage automatique pour ce genre de carte » (the cause `no-auto`) is never served for them.
+@case('K2997', 'The manual of the Map follows the reader: a SID or a STAR in AUTO_KINDS (tools/aero_chart_local.py) is never said « no automatic calage for this kind '
+      'of chart » in the four manuals (module and pilot), and its sentence when it does not overlay is the screen\'s own (flCauseNoCal with « SID »); a kind out of '
+      'AUTO_KINDS keeps the no-auto sentence', 'K', tags=('maps',), screens=False, static=True,
+      rule='The relay and the ergonomist, 24 Dec 2026 (alpha 7: « aucun écran ne promet un manque »): AeroDB dcad890aac (16 Dec 2026) put SID and STAR in AUTO_KINDS; '
+           'the manual still said they had no automatic calage. Read from the files of the repository, nothing measured')
+def k2997(c):
+    import ast
+    tree = ast.parse((ROOT / 'tools' / 'aero_chart_local.py').read_text(encoding='utf-8'))
+    auto = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == 'AUTO_KINDS' for t in n.targets))
+    kept = (ROOT / 'frame' / 'lib' / 'kept_charts.js').read_text(encoding='utf-8')
+    rows = [m.end() for m in re.finditer(r"'no-auto'\s*:\s*\[", kept)]
+    c.eq(len(rows), 2, 'kept_charts.js has the short and the long « no-auto » cause', what='no-auto rows')
+    noauto = re.findall(r"'((?:[^'\\]|\\.)*)'", kept[rows[1]:rows[1] + 800])[:4]
+    langs = ('fr', 'en', 'de', 'es')
+    bad, missing = [], []
+    for i, lang in enumerate(langs):
+        nocal = tx('modules/maps/texts.js', 'flCauseNoCal', lang).replace('{s}', 'SID')
+        for path in (f'modules/maps/help/{lang}.md', f'frame/help/pilot.{lang}.md'):
+            text = norm((ROOT / path).read_text(encoding='utf-8'))
+            for kind in ('SID', 'STAR'):
+                says = norm(noauto[i]) in text
+                if kind in auto and says:
+                    bad.append(f'{path}: {kind}')
+                if kind not in auto and not says:
+                    missing.append(f'{path}: {kind}')
+            if 'SID' in auto and norm(nocal) not in text:
+                missing.append(f'{path}: « {nocal} »')
+    c.eq(bad, [], 'a SID or a STAR that the reader tries (AUTO_KINDS) is never said « no automatic calage for this kind of chart » in a manual', what='no-auto said')
+    c.eq(missing, [], 'the manual says the sentence the screen says: the no-auto cause for a kind the reader does not try, « SID … son calage automatique a échoué » otherwise', what='sentence of the screen')
