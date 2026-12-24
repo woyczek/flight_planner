@@ -2963,7 +2963,7 @@ function renderPlanBody() {
   import('./no_base.js').then(m => S && (S.NB = m, m.home(S.body, S.step), m.card(S.ctx, S.body, tt, esc))).then(a => a && S && (S.noBase =
     true, refresh())); // S nul : quitté
   // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
-  import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()))));
+  import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()), baseAgain)));
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
     e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {

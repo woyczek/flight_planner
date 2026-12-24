@@ -15,11 +15,15 @@ export const TX = {
     'Sin base, el vuelo se cuenta en línea recta de {dep} a {arr}.'
   ]
 };
-/** La réponse d'AeroDB pour ce poste : baseAbsent({ home }), home = le terrain habituel de l'Identité ('' sans). */
-function ask(ctx) {
+/** Le terrain habituel de l'Identité ('' sans), lu à chaque fois (ctx.identity suit le cadre). */
+function homeOf(ctx) {
   const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
+  return typeof id?.home === 'string' ? id.home : '';
+}
+/** La réponse d'AeroDB pour ce poste : baseAbsent({ home }). */
+function ask(ctx) {
   return Promise.resolve(ctx.aerodb?.baseAbsent?.({
-    home: typeof id?.home === 'string' ? id.home : ''
+    home: homeOf(ctx)
   }));
 }
 
@@ -48,12 +52,22 @@ export function card(ctx, body, tt, esc) {
 
 /** Le travail lancé depuis le bloc est fini (`aerodb:basestate` d'AeroDB, sur window : 'ok', 'stale' ou 'absent') : la base est relue
  *  (baseAbsent({ home }), comme card, sans redessiner le bloc : il garde ce qu'AeroDB y a écrit) et `onState(réponse ou null)` la rend à
- *  Carburant, qui lâche « pas de base » sans quitter l'écran (l'ergonome, 21 déc. 2026). Rend la fonction qui retire l'écouteur. */
-export function watch(ctx, onState) {
+ *  Carburant, qui lâche « pas de base » sans quitter l'écran (l'ergonome, 21 déc. 2026). Une construction qui DÉMARRE (`aerodb:building`, le
+ *  terrain habituel de la carte 3 du tutoriel, posé quand Carburant était déjà monté derrière elle) : `repaint()` redessine le bloc, qui la suit
+ *  (« en construction… », « Arrêter ») au lieu de garder la réponse d'avant le terrain (K3006) ; de même quand le cadre relit une Identité dont le terrain
+ *  habituel a changé (`frame-identity`). Rend la fonction qui retire les écouteurs. */
+export function watch(ctx, onState, repaint) {
+  let home = homeOf(ctx);
   const h = () => ask(ctx).then(a => onState(a && a.state !== 'stale' ? a : null), () => {}),
+    b = () => repaint?.(),
+    // l'Identité relue par le cadre (`frame-identity`) : seul un terrain habituel CHANGÉ redessine le bloc (un appareil appairé, un poste sans lanceur : aucun travail ne part)
+    i = () => homeOf(ctx) !== home && (home = homeOf(ctx), repaint?.()),
     off = ctx.aerodb?.on?.('state', h) || (() => {}); // l'état d'AeroDB (on('state')) : l'écran le suit sans rechargement
   window.addEventListener('aerodb:basestate', h);
-  return () => (window.removeEventListener('aerodb:basestate', h), off());
+  window.addEventListener('aerodb:building', b);
+  window.addEventListener('frame-identity', i);
+  return () => (window.removeEventListener('aerodb:basestate', h), window.removeEventListener('aerodb:building', b), window.removeEventListener(
+    'frame-identity', i), off());
 }
 /** Le bloc de la base est UN seul : à l'étape Route d'un module étroit (une étape à la fois) il passe en tête de cette étape, sinon il reste en tête du Vol
  *  (le même nœud : ses gestes et son avancement le suivent). step : l'étape montrée. */

@@ -19027,3 +19027,80 @@ def k2862(c):
     c.ok(trip2 is not None and 25 <= trip2 <= 45, k8_tiles(c), 'his sheet: about 32 kg at 60 kg/h')
     cf_doc(c, lambda d: d.get('example') is False and (d.get('aircraft') or {}).get('sheetId') == 'XT72', 'and the flight is his now: his sheet, example false written')
     c.check_errors()
+
+
+def _k3006_launcher(c):
+    """A FAKE launcher (c.context.route on /__setup/, never a real one) for a NEW workstation: regen/verbs lists base/update and base/hosts; a `hosts` job answers
+    an invented site (sia.test); an `update` job runs and never ends, and the job route WITHOUT an id says it (the job of the base in progress, as the launcher does);
+    the posted bodies are kept."""
+    import urllib.parse
+    st = {'posts': []}
+
+    def job(i):
+        n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else 0
+        p = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
+        if p.get('verb') == 'hosts':
+            return {'id': i, 'set': 'base', 'verb': 'hosts', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True, 'hosts': ['sia.test']}}
+        if p.get('verb') == 'update':
+            return {'id': i, 'set': 'base', 'verb': 'update', 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'log': []}
+        return {'id': i, 'set': p.get('set', 'base'), 'verb': p.get('verb', ''), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True}}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = _LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/verbs'):
+            body = {'verbs': ['base/update', 'base/hosts']}
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': 'j' + str(len(st['posts']))}
+        elif u.path.endswith('/__setup/regen/job'):
+            i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+            if i:
+                body = job(i)
+            else:   # the job of the base in progress, if any
+                run = [k for k, p in enumerate(st['posts'], 1) if p.get('verb') == 'update']
+                body = {'job': job('j' + str(run[-1]))} if run else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    return st
+
+
+@case('K3006', 'First start on a NEW workstation (no base): the home airfield of card 3 starts its country with « Préparer un vol », and the base block of Fuel, mounted BEHIND the '
+      'tutorial, follows that build (« Base aéronautique en construction… », « Arrêter »), never « pas encore construite » with « Indiquer mon terrain habituel » once the airfield is given',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist and the Relay, 24 Dec 2026 (the installation tutorial, steps 9 and 10, written on what is SEEN): the proof on the bench showed ONE base/update of the country "
+           "after the card, while Fuel kept « Base aéronautique pas encore construite sur ce poste. » and « Indiquer mon terrain habituel »: modules/fuel/no_base.js asked "
+           "baseAbsent({ home }) once, at the mount, with no airfield yet, and its watch read the state again without drawing the block; it now draws the block again when "
+           "AeroDB says a build started (`aerodb:building`); a fake launcher, an invented site; LFBO of the demo pair, because a new workstation knows only the DELIVERED list (the real airfields), where LFXC and LFXD are not (the ergonomist's exception, 24 Dec 2026)")
+def k3006(c):
+    st = _k3006_launcher(c)
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home] input[data-k=\"home\"]')", timeout=15000, what='card 3: the home airfield block')
+    inp = c.page.locator('[data-home] input[data-k="home"]')
+    inp.fill('LFBO')
+    c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the delivered list knows LFBO')
+    inp.press('Tab')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the airfield is kept', timeout=8000)
+    c.page.locator('[data-next]').click()
+    c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed on Fuel')
+    blk = f"{FUEL} [data-nobase]"
+    try:
+        c.until(f"!!document.querySelector('{blk} [data-state=\"building\"]')", timeout=10000, what='the block follows the build')
+    except Exception:
+        pass
+    upd = [((p.get('args') or {}).get('zones'), (p.get('args') or {}).get('ead')) for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base' and not p.get('auto')]   # the NAT read of the screen (auto: true) is another job
+    c.eq(upd[:1] + [len(upd) == 1], [(['fr'], False), True], 'ONE base/update of the country of LFBO, with no other gesture', what='build started')
+    text = norm(c.text(blk))
+    c.ok(c.count(f'{blk} [data-state="building"]') == 1 and c.count(f'{blk} [data-stop]') == 1, text,
+         'the block says the build and offers « Arrêter » (red before: « Base aéronautique pas encore construite sur ce poste. Indiquer mon terrain habituel », the block drawn before the airfield)', what='block follows')
+    c.ok('Indiquer mon terrain habituel' not in text and 'Set my home' not in text, text, 'never « Indiquer mon terrain habituel » once the airfield is given', what='no stale gesture')
+    c.shot(f'K3006_fuel_{c.width}.png')
+    c.check_errors()
