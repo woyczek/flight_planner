@@ -34,9 +34,9 @@ export const TX = {
   ],
   // SOG-0658 (l'ergonome) : la demande qu'un poste occupé met en attente, son libellé dans « En attente : {libellé} » (le cadre) ; français
   // seul (SOG-0680)
-  waitCompute: ['Calcul de la route'],
-  waitCheck: ['Contrôle de la route'],
-  waitNat: ['Relecture des routes NAT'],
+  waitCompute: ['Calcul de la route', 'Route computation', 'Routenberechnung', 'Cálculo de la ruta'],
+  waitCheck: ['Contrôle de la route', 'Route check', 'Routenprüfung', 'Control de la ruta'],
+  waitNat: ['Relecture des routes NAT', 'Reading the NAT tracks again', 'NAT-Tracks erneut lesen', 'Releer las rutas NAT'],
   // SOG-0954 (l'ergonome, 18/12, ses mots dans les quatre langues) : une route calculée sans classeur RAD ; entre crochets, le lien vers la
   // ligne du RAD dans Données (SOG-0125)
   noRad: [

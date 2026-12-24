@@ -78,7 +78,11 @@ export function jumpLines(jumps, text, h) {
 
 export const TX = {
   // SOG-0735 (c) (le relais, choix (A) : SOG-0532, SOG-0529) : un saut de plus de JUMP_NM rend la route « à examiner », dit par la copie
-  jumpReview: ['Route à examiner : {a} → {b}, {nm} NM d’un point au suivant.'],
+  jumpReview: ['Route à examiner : {a} → {b}, {nm} NM d’un point au suivant.',
+    'Route to review: {a} → {b}, {nm} NM from one point to the next.',
+    'Route zu prüfen: {a} → {b}, {nm} NM von einem Punkt zum nächsten.',
+    'Ruta por revisar: {a} → {b}, {nm} NM de un punto al siguiente.'
+  ],
   // SOG-0679 (l'ergonome, 26/11) : la lecture en clair de la route, sous son champ ; chaque ligne quand elle a lieu d'être
   rules: ['Règles de vol : {l} — {s}.', 'Flight rules: {l} — {s}.', 'Flugregeln: {l} — {s}.', 'Reglas de vuelo: {l} — {s}.'],
   ruleUntil: ['{r} jusqu’à {p}', '{r} up to {p}', '{r} bis {p}', '{r} hasta {p}'],
@@ -98,12 +102,32 @@ export const TX = {
   ],
   // SOG-0679 (l'ergonome, 27/11) : la ligne des vitesses se compose avec les montées en croisière « C/… » (une forme valide, non
   // appliquée) ; le pluriel écrit en clair ; français seul (SOG-0680)
-  climbOne: ['Non appliqué au devis : la montée en croisière écrite dans la route.'],
-  climbMany: ['Non appliqué au devis : les montées en croisière écrites dans la route.'],
-  speedsClimbOne: ['Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.'],
-  speedsClimbMany: ['Non appliqué au devis : les vitesses et les montées en croisière écrites dans la route.'],
+  climbOne: ['Non appliqué au devis : la montée en croisière écrite dans la route.',
+    'Not applied to the quote: the cruise climb written in the route.',
+    'Nicht in die Berechnung übernommen: der in der Route eingetragene Steigflug im Reiseflug.',
+    'No aplicado al cálculo: el ascenso en crucero escrito en la ruta.'
+  ],
+  climbMany: ['Non appliqué au devis : les montées en croisière écrites dans la route.',
+    'Not applied to the quote: the cruise climbs written in the route.',
+    'Nicht in die Berechnung übernommen: die in der Route eingetragenen Steigflüge im Reiseflug.',
+    'No aplicado al cálculo: los ascensos en crucero escritos en la ruta.'
+  ],
+  speedsClimbOne: ['Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.',
+    'Not applied to the quote: the speeds and the cruise climb written in the route.',
+    'Nicht in die Berechnung übernommen: die in der Route eingetragenen Geschwindigkeiten und der Steigflug im Reiseflug.',
+    'No aplicado al cálculo: las velocidades y el ascenso en crucero escritos en la ruta.'
+  ],
+  speedsClimbMany: ['Non appliqué au devis : les vitesses et les montées en croisière écrites dans la route.',
+    'Not applied to the quote: the speeds and the cruise climbs written in the route.',
+    'Nicht in die Berechnung übernommen: die in der Route eingetragenen Geschwindigkeiten und Steigflüge im Reiseflug.',
+    'No aplicado al cálculo: las velocidades y los ascensos en crucero escritos en la ruta.'
+  ],
   // SOG-0679 (addendum, le relais) : un arrêt écrit dans la route n'est pas compté dans le temps du devis ; français seul (SOG-0680)
-  stays: ['Non appliqué au devis : la durée des arrêts écrits dans la route (STAY).'],
+  stays: ['Non appliqué au devis : la durée des arrêts écrits dans la route (STAY).',
+    'Not applied to the quote: the duration of the stops written in the route (STAY).',
+    'Nicht in die Berechnung übernommen: die in der Route eingetragene Dauer der Aufenthalte (STAY).',
+    'No aplicado al cálculo: la duración de las paradas escritas en la ruta (STAY).'
+  ],
   notUnderstood: ['Non compris : {l}.', 'Not understood: {l}.', 'Nicht verstanden: {l}.', 'No comprendido: {l}.'],
   unplaced: ['Point non situé : {w} (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.',
     'Point not located: {w} (bearing and distance): it is neither in the track nor in the quote.',

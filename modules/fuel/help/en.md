@@ -214,7 +214,18 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
 
 ## Special cases
 
-- Without an aeronautical base on this computer, the screen says so and offers “Build a base”, which opens Data.
+- **Without an aeronautical base, or with an outdated one**: a block at the top of the quote says so, and offers what
+  this computer allows.
+  - On the computer that runs the launcher, without a home aerodrome: “Set my home aerodrome”, which opens Settings › Identity.
+  - With a home aerodrome, or a base of a past cycle: “Update my base”, the same update as in Maintenance › Data, for
+    the country of that aerodrome; the line below names the sites contacted. If you gave your home aerodrome at the
+    first start, this build starts on its own when you click “Prepare a flight”.
+  - While it works, the block says “Aeronautical base being built…” and offers “Stop”. After a failure, it gives the
+    cause and offers “Try again”.
+  - The sources you take by hand are listed under the button, with the page where to get them.
+  - On a device without the launcher (a paired phone, for example), the block only says “No aeronautical base: it is
+    built on a computer with the launcher.”
+  - As long as the base is missing, the Route step counts the flight in a straight line, from departure to arrival.
 - On the online version (no launcher, no data access), the screen says “Online version: the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
 - **No sheet**: the quote rests on an estimate of the type, marked “approximate”; import or create a sheet as soon as
   you can.

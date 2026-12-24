@@ -42,4 +42,4 @@ informe.
 - **Dirección sin ajustar**: los enlaces a las páginas y el registro del vuelo esperan a la tarjeta Aerolínea.
 - **Sin conexión**: pegar siempre funciona; lo guardado sale en la próxima sincronización.
 
-<!-- fr: cfdf162727aa -->
+<!-- fr: 34561ef000c6 -->

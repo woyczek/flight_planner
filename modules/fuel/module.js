@@ -879,8 +879,8 @@ const TX = {
   altnPropOld: ['Périmé (calculé à {t})', 'Stale (computed at {t})', 'Veraltet (berechnet um {t})', 'Caducado (calculado a las {t})'],
   // SOG-0858 (2)+(b) (l'ergonome, 09/12) : un avion sans longueur de piste mini — les dégagements proposés quand même, la cause et le geste
   // en tête, dans l'écran (l'état dure) ; français seul, dette de traduction
-  altnNoLen: ['Longueur de piste minimale absente de la fiche {type} : dégagements proposés sans vérifier la piste.'],
-  altnFillSheet: ['Compléter la fiche'],
+  altnNoLen: ['Longueur de piste minimale absente de la fiche {type} : dégagements proposés sans vérifier la piste.', 'Minimum runway length missing from the {type} sheet: alternates suggested without checking the runway.', 'Mindestpistenlänge fehlt im Datenblatt {type}: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.', 'Longitud mínima de pista ausente de la ficha {type}: alternativos propuestos sin comprobar la pista.'],
+  altnFillSheet: ['Compléter la fiche', 'Complete the sheet', 'Datenblatt ergänzen', 'Completar la ficha'],
   altnPropBusy: ['Recherche des terrains de dégagement…', 'Looking for alternates…', 'Suche nach Ausweichflugplätzen…',
     'Buscando aeródromos alternativos…'
   ],
@@ -1466,7 +1466,7 @@ const TX = {
   ],
   windRange: ['vent inconnu : fourchette', 'unknown wind: range', 'Wind unbekannt: Spanne', 'viento desconocido: horquilla'],
   // SOG-0737 (l'ergonome, train 24) : le bloc au-dessus du carburant utilisable de la fiche ; français seul (dette SOG-0680)
-  overUsable: ['Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : étape hors d’autonomie.'],
+  overUsable: ['Carburant au bloc ({b}) au-dessus du carburant utilisable de la fiche ({u}) : étape hors d’autonomie.', 'Block fuel ({b}) above the sheet’s usable fuel ({u}): leg beyond endurance.', 'Blockkraftstoff ({b}) über dem nutzbaren Kraftstoff des Datenblatts ({u}): Etappe außerhalb der Reichweite.', 'Combustible bloque ({b}) por encima del combustible utilizable de la ficha ({u}): tramo fuera de autonomía.'],
   overMtow: ['Masse à l’atterrissage au-dessus de la MTOW.', 'Landing mass above MTOW.', 'Landemasse über MTOW.',
     'Masa al aterrizaje por encima de la MTOW.'
   ],

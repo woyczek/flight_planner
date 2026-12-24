@@ -21,7 +21,11 @@
 export const TX = {
   // un type sans fiche enregistrée (l'ergonome, 09/12 : « absente de la fiche » disait une fiche qui n'existe pas) ; français seul comme la phrase
   // voisine (altnNoLen), dette de traduction
-  noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.'],
+  noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.',
+    'No sheet for {type}: alternates suggested without checking the runway.',
+    'Kein Datenblatt für {type}: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.',
+    'Sin ficha para {type}: alternativos propuestos sin comprobar la pista.'
+  ],
   // sans nom à dire (aucun aéronef, ou un type sans code) : la phrase sans son trou (l'ergonome, 21 déc. 2026 : « une phrase à trou ne
   // s'affiche jamais »)
   noSheetBare: ['Pas de fiche : dégagements proposés sans vérifier la piste.',

@@ -227,7 +227,19 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
 
 ## Sonderfälle
 
-- Ohne Luftfahrtbasis auf diesem Rechner kündigt der Bildschirm es an und bietet „Eine Basis aufbauen“ an, das Daten öffnet.
+- **Ohne Luftfahrtbasis oder mit einer veralteten**: Ein Block oben in der Berechnung sagt es und bietet an, was
+  dieser Rechner erlaubt.
+  - Auf dem Rechner mit dem Starter, ohne Heimatflugplatz: „Meinen Heimatflugplatz angeben“, das Einstellungen › Identität öffnet.
+  - Mit einem Heimatflugplatz oder einer Basis eines abgelaufenen Zyklus: „Meine Basis aktualisieren“, dieselbe
+    Aktualisierung wie unter Wartung › Daten, für das Land dieses Flugplatzes; die Zeile darunter nennt die
+    kontaktierten Websites. Wenn Sie Ihren Heimatflugplatz beim ersten Start angegeben haben, beginnt dieser Aufbau
+    von selbst, sobald Sie auf „Einen Flug vorbereiten“ klicken.
+  - Während der Arbeit sagt der Block „Luftfahrtbasis wird aufgebaut…“ und bietet „Anhalten“ an. Nach einem Fehler
+    nennt er die Ursache und bietet „Erneut versuchen“ an.
+  - Die Quellen, die Sie von Hand holen, stehen unter der Schaltfläche, mit der Seite, auf der Sie sie finden.
+  - Auf einem Gerät ohne Starter (etwa einem gekoppelten Telefon) sagt der Block nur „Keine Luftfahrtbasis: Sie wird
+    auf einem Rechner mit Starter erstellt.“
+  - Solange die Basis fehlt, rechnet der Schritt Route den Flug auf der Geraden, vom Abflug bis zur Ankunft.
 - In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: Die Berechnung funktioniert hier als Luftlinie. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
 - **Ohne Datenblatt**: Die Berechnung beruht auf einer Schätzung des Typs, markiert „ungefähr“; importieren oder
   erstellen Sie so bald wie möglich ein Datenblatt.

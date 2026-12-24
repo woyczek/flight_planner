@@ -85,4 +85,4 @@ flight’s line on the clipboard.
   flight’s page (IVAO tracker, StatSim) into “Other sources”.
 - **Without a trigram**: the report is written all the same; set your trigram (⚙) so that it is in your name.
 
-<!-- fr: c7defe7f33ab -->
+<!-- fr: 50ded63b1de9 -->

@@ -28,7 +28,11 @@ export function autoLimits(constraints, ceilFt, terrainFt = 0) {
 
 export const TX = {
   // SOG-0653 : le relief de la route au-dessus du plafond — aucun niveau n'est proposé, et c'est dit (français seul, SOG-0680)
-  overCeil: ['Relief de la route (MORA {m} ft) au-dessus du plafond (FL{c}) : aucun niveau proposé.'],
+  overCeil: ['Relief de la route (MORA {m} ft) au-dessus du plafond (FL{c}) : aucun niveau proposé.',
+    'Terrain along the route (MORA {m} ft) above the ceiling (FL{c}): no level suggested.',
+    'Gelände der Route (MORA {m} ft) über der Obergrenze (FL{c}): keine Flugfläche vorgeschlagen.',
+    'Relieve de la ruta (MORA {m} ft) por encima del techo (FL{c}): ningún nivel propuesto.'
+  ],
   // l'ergonome, 23 déc. 2026 : le plancher dit sur la courbe et sous le champ Niveau, aucun autre mot
   min: ['Minimum : {fl}', 'Minimum: {fl}', 'Minimum: {fl}', 'Mínimo: {fl}']
 };

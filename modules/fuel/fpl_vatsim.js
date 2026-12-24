@@ -54,7 +54,11 @@ export const TX = {
     'Zu lang für die Adresse: Der Plan ist kopiert, fügen Sie ihn auf der Seite ein.',
     'Demasiado largo para la dirección: el plan se ha copiado, péguelo en la página.'
   ],
-  offline: ['Hors connexion : la page de VATSIM ne peut pas s’ouvrir.'],
+  offline: ['Hors connexion : la page de VATSIM ne peut pas s’ouvrir.',
+    'Offline: the VATSIM page cannot open.',
+    'Offline: Die VATSIM-Seite lässt sich nicht öffnen.',
+    'Sin conexión: la página de VATSIM no se puede abrir.'
+  ],
   // SOG-0752 (l'ergonome, 07/12) : à l'étape Départ, sans identifiant de réseau ; {link} : le lien, au titre de la carte des réglages
   // (les mots du cadre : « Réglages » et « Identité » dans chaque langue) ; quatre langues depuis K1749 (Essais, alpha.6, 15/12)
   noId: ['Pour déposer le plan sur IVAO ou VATSIM, renseignez votre identifiant dans {link}.',
@@ -66,19 +70,45 @@ export const TX = {
   // SOG-0752 (l'ergonome, 07/12) : les causes du bouton VATSIM éteint à l'étape Départ (aucun plan ; un champ refusé, et l'étape où
   // il se corrige) ; la route périmée : la ligne commune d'IVAO (fpl_ivao.js TX.doubt). {s}, {a}, {b} : les noms des étapes, ceux de
   // la barre des étapes (TX.stepNames du module), jamais retapés ici
-  noPlan: ['Pas encore de plan de vol : choisissez une route à l’étape {s}.'],
-  bad: ['Le plan ne peut pas être copié pour VATSIM : {l}. À corriger {s}.'],
-  at: ['à l’étape {a}'],
-  atBoth: ['aux étapes {a} et {b}'],
+  noPlan: ['Pas encore de plan de vol : choisissez une route à l’étape {s}.',
+    'No flight plan yet: choose a route at the {s} step.',
+    'Noch kein Flugplan: Wählen Sie eine Route im Schritt {s}.',
+    'Aún no hay plan de vuelo: elija una ruta en el paso {s}.'
+  ],
+  bad: ['Le plan ne peut pas être copié pour VATSIM : {l}. À corriger {s}.',
+    'The plan cannot be copied for VATSIM: {l}. To fix {s}.',
+    'Der Plan kann für VATSIM nicht kopiert werden: {l}. Zu korrigieren {s}.',
+    'El plan no se puede copiar para VATSIM: {l}. A corregir {s}.'
+  ],
+  at: ['à l’étape {a}', 'at the {a} step', 'im Schritt {a}', 'en el paso {a}'],
+  atBoth: ['aux étapes {a} et {b}', 'at the {a} and {b} steps', 'in den Schritten {a} und {b}', 'en los pasos {a} y {b}'],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol copié, page de VATSIM ouverte » à la place de « Route copiée »
   said: {
-    copied: ['Plan de vol copié, page de VATSIM ouverte.'], // SOG-0771 : la tête d'un verdict gardé redit daté
-    copyChecked: [
-      'Plan de vol copié, page de VATSIM ouverte. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.'
+    copied: ['Plan de vol copié, page de VATSIM ouverte.',
+      'Flight plan copied, VATSIM page opened.',
+      'Flugplan kopiert, VATSIM-Seite geöffnet.',
+      'Plan de vuelo copiado, página de VATSIM abierta.'
+    ], // SOG-0771 : la tête d'un verdict gardé redit daté
+    copyChecked: ['Plan de vol copié, page de VATSIM ouverte. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.',
+      'Flight plan copied, VATSIM page opened. The check finds {n} deviation(s) there: see the {s} step.',
+      'Flugplan kopiert, VATSIM-Seite geöffnet. Die Prüfung findet dort {n} Abweichung(en): siehe Schritt {s}.',
+      'Plan de vuelo copiado, página de VATSIM abierta. La comprobación encuentra allí {n} desviación(es): véase el paso {s}.'
     ], // SOG-0752 (07/12)
-    copyCheckOk: ['Plan de vol copié, page de VATSIM ouverte. Contrôle : aucun écart détecté.'],
-    copyIncomplete: ['Plan de vol copié, page de VATSIM ouverte. Contrôle incomplet faute de données : à vérifier à l’étape {s}.'],
-    copyNoCheck: ['Plan de vol copié, page de VATSIM ouverte, sans contrôle : {cause}.']
+    copyCheckOk: ['Plan de vol copié, page de VATSIM ouverte. Contrôle : aucun écart détecté.',
+      'Flight plan copied, VATSIM page opened. Check: no deviation found.',
+      'Flugplan kopiert, VATSIM-Seite geöffnet. Prüfung: keine Abweichung gefunden.',
+      'Plan de vuelo copiado, página de VATSIM abierta. Comprobación: ninguna desviación detectada.'
+    ],
+    copyIncomplete: ['Plan de vol copié, page de VATSIM ouverte. Contrôle incomplet faute de données : à vérifier à l’étape {s}.',
+      'Flight plan copied, VATSIM page opened. Check incomplete for lack of data: to check at the {s} step.',
+      'Flugplan kopiert, VATSIM-Seite geöffnet. Prüfung unvollständig wegen fehlender Daten: im Schritt {s} zu prüfen.',
+      'Plan de vuelo copiado, página de VATSIM abierta. Comprobación incompleta por falta de datos: a comprobar en el paso {s}.'
+    ],
+    copyNoCheck: ['Plan de vol copié, page de VATSIM ouverte, sans contrôle : {cause}.',
+      'Flight plan copied, VATSIM page opened, without a check: {cause}.',
+      'Flugplan kopiert, VATSIM-Seite geöffnet, ohne Prüfung: {cause}.',
+      'Plan de vuelo copiado, página de VATSIM abierta, sin comprobación: {cause}.'
+    ]
   }
 };
 

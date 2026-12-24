@@ -43,11 +43,15 @@ export const TX = {
   ],
   // SOG-0748 (l'ergonome) : un État dont le sens vient du réseau X-Plane local n'est JAMAIS dit « vérifié » — « Sens des voies vérifié :
   // {k}. Repris d’X-Plane : {x}. Inconnu : {u} ; une voie peut y être prise à contresens. », chaque partie seulement si sa liste n'est pas
-  // vide ; français seul (dette SOG-0680) : la phrase entière, les noms d'État compris, en français (une langue par phrase)
-  dirHead: ['Sens des voies'],
-  dirK: ['vérifié : {l}'],
-  dirX: ['repris d’X-Plane : {l}'],
-  dirU: ['inconnu : {l} ; une voie peut y être prise à contresens']
+  // vide ; la phrase entière, les noms d'État compris, dans la langue de l'écran (une langue par phrase)
+  dirHead: ['Sens des voies', 'Airway direction', 'Richtung der Luftstraßen', 'Sentido de las aerovías'],
+  dirK: ['vérifié : {l}', 'verified: {l}', 'geprüft: {l}', 'verificado: {l}'],
+  dirX: ['repris d’X-Plane : {l}', 'taken from X-Plane: {l}', 'aus X-Plane übernommen: {l}', 'tomado de X-Plane: {l}'],
+  dirU: ['inconnu : {l} ; une voie peut y être prise à contresens',
+    'unknown: {l}; an airway may be flown the wrong way there',
+    'unbekannt: {l}; eine Luftstraße kann dort entgegen ihrer Richtung beflogen werden',
+    'desconocido: {l}; una aerovía puede recorrerse allí en sentido contrario'
+  ]
 };
 
 /** SOG-0669 : des États (préfixes OACI) relus — deux à quatre signes, chacun une fois, quarante au plus (la copie gardée sur l'appareil
@@ -65,8 +69,8 @@ function gapHtml(g, h) {
       names = typeof h.states === 'function' ? h.states() : null,
       say = (l, t = h.tt) => l.map(p => stateName(p, t, names)).join(', ');
     if (!k.length && !x.length && !u.length) return '';
-    if (x.length) { // SOG-0748 : un sens repris d'X-Plane — la phrase par parties, en français (ses noms d'État aussi)
-      const fr = (row, v) => h.tt([row[0]], v),
+    if (x.length) { // SOG-0748 : un sens repris d'X-Plane — la phrase par parties, dans la langue de l'écran (ses noms d'État aussi)
+      const fr = (row, v) => h.tt(row, v), // la dette SOG-0680 soldée : la langue de l'écran, noms d'État compris
         parts = [
           [TX.dirK, k],
           [TX.dirX, x],

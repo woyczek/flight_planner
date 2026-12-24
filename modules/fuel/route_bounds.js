@@ -13,20 +13,34 @@
 //   « Ouvrir la fiche » (href : la fiche dans Maintenance) ; '' sans rien à dire.
 
 export const TX = {
-  bound: ['{g} de la fiche ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.'],
-  boundAt: ['{g} au FL{n} d’après la fiche ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.'],
-  boundApd: [
-    'Vitesse terminale du type {t} d’après Eurocontrol ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.'
+  bound: ['{g} de la fiche ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.',
+    '{g} of the sheet ({v} {u}) outside what the route computation accepts ({min} to {max} {u}): it uses {b} {u}.',
+    '{g} des Datenblatts ({v} {u}) außerhalb dessen, was die Routenberechnung akzeptiert ({min} bis {max} {u}): Es wird mit {b} {u} gerechnet.',
+    '{g} de la ficha ({v} {u}) fuera de lo que acepta el cálculo de ruta ({min} a {max} {u}): se usa {b} {u}.'
+  ],
+  boundAt: ['{g} au FL{n} d’après la fiche ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.',
+    '{g} at FL{n} according to the sheet ({v} {u}) outside what the route computation accepts ({min} to {max} {u}): it uses {b} {u}.',
+    '{g} auf FL{n} laut Datenblatt ({v} {u}) außerhalb dessen, was die Routenberechnung akzeptiert ({min} bis {max} {u}): Es wird mit {b} {u} gerechnet.',
+    '{g} en el FL{n} según la ficha ({v} {u}) fuera de lo que acepta el cálculo de ruta ({min} a {max} {u}): se usa {b} {u}.'
+  ],
+  boundApd: ['Vitesse terminale du type {t} d’après Eurocontrol ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.',
+    'Terminal speed of type {t} according to Eurocontrol ({v} {u}) outside what the route computation accepts ({min} to {max} {u}): it uses {b} {u}.',
+    'Endgeschwindigkeit des Musters {t} laut Eurocontrol ({v} {u}) außerhalb dessen, was die Routenberechnung akzeptiert ({min} bis {max} {u}): Es wird mit {b} {u} gerechnet.',
+    'Velocidad terminal del tipo {t} según Eurocontrol ({v} {u}) fuera de lo que acepta el cálculo de ruta ({min} a {max} {u}): se usa {b} {u}.'
   ],
   // la liste fermée des grandeurs (l'ergonome)
   names: {
-    speed_kt: ['Vitesse de croisière'],
-    climb_fpm: ['Taux de montée'],
-    descent_fpm: ['Taux de descente'],
-    terminal_speed_kt: ['Vitesse terminale']
+    speed_kt: ['Vitesse de croisière', 'Cruise speed', 'Reisegeschwindigkeit', 'Velocidad de crucero'],
+    climb_fpm: ['Taux de montée', 'Climb rate', 'Steigrate', 'Tasa de ascenso'],
+    descent_fpm: ['Taux de descente', 'Descent rate', 'Sinkrate', 'Tasa de descenso'],
+    terminal_speed_kt: ['Vitesse terminale', 'Terminal speed', 'Endgeschwindigkeit', 'Velocidad terminal']
   },
-  openSheet: ['Ouvrir la fiche'],
-  levelBad: ['Niveau hors de FL010 à FL660.']
+  openSheet: ['Ouvrir la fiche', 'Open the sheet', 'Datenblatt öffnen', 'Abrir la ficha'],
+  levelBad: ['Niveau hors de FL010 à FL660.',
+    'Level outside FL010 to FL660.',
+    'Flugfläche außerhalb von FL010 bis FL660.',
+    'Nivel fuera del FL010 al FL660.'
+  ]
 };
 
 const ORDER = ['speed_kt', 'climb_fpm', 'descent_fpm', 'terminal_speed_kt'],

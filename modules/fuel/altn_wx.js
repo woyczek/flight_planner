@@ -30,31 +30,43 @@ import * as AS from '../../frame/lib/altn_sign.js'; // SOG-0690 (b) point 1 : la
 
 export const TX = {
   // SOG-0690 (l'ergonome, 27/11) : chaque signe a ses mots, juste après le code du terrain, une seule fois ; le pluriel en clair
-  sayOk: ['Possible.'],
-  sayWarn: ['Possible avec réserve : {r}.'],
-  sayWarns: ['Possible avec réserves : {r}.'],
-  sayGrey: ['Non jugé : {r}.'],
-  sayGrey0: ['Non jugé.'],
+  sayOk: ['Possible.', 'Possible.', 'Möglich.', 'Posible.'],
+  sayWarn: ['Possible avec réserve : {r}.', 'Possible with a caveat: {r}.', 'Möglich mit Vorbehalt: {r}.', 'Posible con reserva: {r}.'],
+  sayWarns: ['Possible avec réserves : {r}.', 'Possible with caveats: {r}.', 'Möglich mit Vorbehalten: {r}.', 'Posible con reservas: {r}.'],
+  sayGrey: ['Non jugé : {r}.', 'Not assessed: {r}.', 'Nicht bewertet: {r}.', 'Sin evaluar: {r}.'],
+  sayGrey0: ['Non jugé.', 'Not assessed.', 'Nicht bewertet.', 'Sin evaluar.'],
   // SOG-0702 (l'ergonome, 28/11) : « ✕ » par la même règle — sa cause seule, jamais une réserve d'un terrain possible
-  sayErr: ['Impossible : {r}.'],
-  sayErr0: ['Impossible.'],
+  sayErr: ['Impossible : {r}.', 'Not possible: {r}.', 'Nicht möglich: {r}.', 'Imposible: {r}.'],
+  sayErr0: ['Impossible.', 'Not possible.', 'Nicht möglich.', 'Imposible.'],
   // SOG-0690 (b) (l'ergonome, 28/11) : la météo prévue dite une fois par ligne — après le verdict, ou dans la réserve et la cause
-  sayWx: ['Météo prévue : {c}.'],
-  cIfr: ['météo prévue IFR'],
-  cLifr: ['météo prévue LIFR'],
-  detail: ['Détail'],
+  sayWx: ['Météo prévue : {c}.', 'Forecast weather: {c}.', 'Vorhergesagtes Wetter: {c}.', 'Meteorología prevista: {c}.'],
+  cIfr: ['météo prévue IFR', 'forecast IFR weather', 'vorhergesagtes IFR-Wetter', 'meteorología prevista IFR'],
+  cLifr: ['météo prévue LIFR', 'forecast LIFR weather', 'vorhergesagtes LIFR-Wetter', 'meteorología prevista LIFR'],
+  detail: ['Détail', 'Details', 'Einzelheiten', 'Detalle'],
   // SOG-0690 (b) point 5 (l'ergonome, 28/11) : la LISTE FERMÉE des causes courtes d'un dégagement choisi — une cause sans mots courts
   // donne « Impossible. » seul (signalée au relais, jamais inventée) ; les chiffres restent dans « Détail »
-  cRwyShort: ['piste trop courte'],
-  cRwyNoHard: ['pas de piste en dur'],
-  cDistFar: ['trop loin de l’arrivée'],
-  cDistNear: ['trop près de l’arrivée'],
+  cRwyShort: ['piste trop courte', 'runway too short', 'Piste zu kurz', 'pista demasiado corta'],
+  cRwyNoHard: ['pas de piste en dur', 'no hard runway', 'keine befestigte Piste', 'sin pista pavimentada'],
+  cDistFar: ['trop loin de l’arrivée', 'too far from the arrival', 'zu weit vom Ziel', 'demasiado lejos del destino'],
+  cDistNear: ['trop près de l’arrivée', 'too close to the arrival', 'zu nah am Ziel', 'demasiado cerca del destino'],
   // les causes de SOG-0559 (la ligne du dégagement choisi), sans le code du terrain
-  cNoTaf: ['pas de TAF'],
-  cNoTime: ['la durée du vol est inconnue'],
-  cOutside: ['l’arrivée ({at}) est hors de la validité du TAF'],
-  cNoCat: ['le TAF ne donne pas de catégorie à l’heure d’arrivée'],
-  cNoKey: ['TAF indisponible sur cet appareil']
+  cNoTaf: ['pas de TAF', 'no TAF', 'kein TAF', 'sin TAF'],
+  cNoTime: ['la durée du vol est inconnue', 'the flight time is unknown', 'die Flugdauer ist unbekannt', 'se desconoce la duración del vuelo'],
+  cOutside: ['l’arrivée ({at}) est hors de la validité du TAF',
+    'the arrival ({at}) is outside the TAF validity',
+    'die Ankunft ({at}) liegt außerhalb der TAF-Gültigkeit',
+    'la llegada ({at}) está fuera de la validez del TAF'
+  ],
+  cNoCat: ['le TAF ne donne pas de catégorie à l’heure d’arrivée',
+    'the TAF gives no category at the arrival time',
+    'das TAF gibt für die Ankunftszeit keine Kategorie an',
+    'el TAF no da categoría a la hora de llegada'
+  ],
+  cNoKey: ['TAF indisponible sur cet appareil',
+    'TAF unavailable on this device',
+    'TAF auf diesem Gerät nicht verfügbar',
+    'TAF no disponible en este dispositivo'
+  ]
 };
 
 /** SOG-0559 (l'ergonome, choix a) : la ligne d'une météo de dégagement non jugée — sa cause (pas de TAF ; sans date de vol ; arrivée

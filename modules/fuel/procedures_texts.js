@@ -364,8 +364,16 @@ export const TX = {
     'No sirve a ninguna pista de {app}'
   ],
   // SOG-0688 (l'ergonome, 27/11) : une lecture refusée « unknown-aerodrome », la phrase choisie par la page ; français seul (SOG-0680)
-  procAdNotInBase: ['{icao} n’est pas dans la base : aucune procédure à lire.'],
-  procAdPending: ['La base n’a pas encore répondu pour {icao}. Réessayez dans un instant.'],
+  procAdNotInBase: ['{icao} n’est pas dans la base : aucune procédure à lire.',
+    '{icao} is not in the database: no procedure to read.',
+    '{icao} ist nicht in der Datenbank: kein Verfahren zu lesen.',
+    '{icao} no está en la base de datos: ningún procedimiento que leer.'
+  ],
+  procAdPending: ['La base n’a pas encore répondu pour {icao}. Réessayez dans un instant.',
+    'The database has not answered yet for {icao}. Try again in a moment.',
+    'Die Datenbank hat für {icao} noch nicht geantwortet. Versuchen Sie es gleich noch einmal.',
+    'La base de datos aún no ha respondido para {icao}. Inténtelo de nuevo en un momento.'
+  ],
   procReasons: {
     // SOG-0438 : un travail arrêté par le lanceur (libéré) ou fini sans que sa fin puisse être lue : rien n'est relancé
     released: ['{icao} : la lecture a été arrêtée par le lanceur ; à relire.',

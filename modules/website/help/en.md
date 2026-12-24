@@ -38,4 +38,4 @@ shared by the whole airline; it is what turns on “Save and record on the websi
 - **Address not set**: the links to the pages and the recording of the flight wait for the Airline card.
 - **Offline**: pasting always works; what is saved goes out at the next synchronisation.
 
-<!-- fr: cfdf162727aa -->
+<!-- fr: 34561ef000c6 -->

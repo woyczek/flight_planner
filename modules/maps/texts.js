@@ -285,8 +285,12 @@ export const TX = {
   altnOk: ['Adapté', 'Suitable', 'Geeignet', 'Adecuado'],
   altnWarn: ['À vérifier', 'To check', 'Zu prüfen', 'A comprobar'],
   // SOG-0702 : le « ? » de la liste de Carburant (un terrain, un juge) ; français seul (dette de traduction SOG-0680)
-  altnGrey: ['Non jugé'],
-  altnLgGrey: ['Dégagement proposé : non jugé'],
+  altnGrey: ['Non jugé', 'Not assessed', 'Nicht bewertet', 'Sin evaluar'],
+  altnLgGrey: ['Dégagement proposé : non jugé',
+    'Suggested alternate: not assessed',
+    'Vorgeschlagener Ausweichflugplatz: nicht bewertet',
+    'Alternativo propuesto: sin evaluar'
+  ],
   altnDist: ['à {n} NM de l’arrivée', '{n} NM from the arrival', '{n} NM vom Ziel', 'a {n} NM del destino'],
   altnWhy: {
     'rwy-unread': ['piste non vérifiée', 'runway not checked', 'Piste nicht geprüft', 'pista no comprobada'],
@@ -771,12 +775,18 @@ export const TX = {
     appTrans: ['Transition de l’approche', 'Approach transition', 'Anflugübergang', 'Transición de la aproximación']
   },
   // SOG-0654 (troisième version) : un toucher choisit ; français seul (dette de traduction SOG-0680 : chHint, chRwyBy, chDropped)
-  chHint: [
-    'Touchez une procédure, sur la carte ou dans la liste : elle est choisie pour le vol. Une piste choisie ne laisse que les procédures qui la desservent. « Terminer » rend le choix à Carburant.'
+  chHint: ['Touchez une procédure, sur la carte ou dans la liste : elle est choisie pour le vol. Une piste choisie ne laisse que les procédures qui la desservent. « Terminer » rend le choix à Carburant.',
+    'Tap a procedure, on the map or in the list: it is chosen for the flight. A chosen runway leaves only the procedures that serve it. “Done” hands the choice back to Fuel.',
+    'Tippen Sie auf ein Verfahren, auf der Karte oder in der Liste: es wird für den Flug gewählt. Eine gewählte Piste lässt nur die Verfahren übrig, die sie bedienen. „Fertig“ gibt die Wahl an Kraftstoff zurück.',
+    'Toque un procedimiento, en el mapa o en la lista: se elige para el vuelo. Una pista elegida solo deja los procedimientos que la sirven. «Terminar» devuelve la elección a Combustible.'
   ],
   chAll: ['Toutes', 'All', 'Alle', 'Todas'],
-  chRwyBy: ['celle de {p}'],
-  chDropped: ['{p} ne dessert pas la piste {r} : choix retiré.'],
+  chRwyBy: ['celle de {p}', 'that of {p}', 'die von {p}', 'la de {p}'],
+  chDropped: ['{p} ne dessert pas la piste {r} : choix retiré.',
+    '{p} does not serve runway {r}: choice removed.',
+    '{p} bedient die Piste {r} nicht: Wahl entfernt.',
+    '{p} no sirve a la pista {r}: elección retirada.'
+  ],
   // titres de groupe, état de la ligne choisie
   chGrp: {
     sid: ['Départs', 'Departures', 'Abflüge', 'Salidas'],
@@ -1219,7 +1229,11 @@ export const TX = {
     'No hay lanzador en este dispositivo.'
   ],
   // un appareil sur le lanceur d'un autre poste (`paired`) : il y a un lanceur, ailleurs (l'ergonome, 09/12) ; français seul, dette SOG-0680
-  adChPaired: ['Les cartes se superposent seulement sur le poste du lanceur.'],
+  adChPaired: ['Les cartes se superposent seulement sur le poste du lanceur.',
+    'The charts overlay only on the launcher’s workstation.',
+    'Die Karten werden nur auf dem Rechner des Launchers überlagert.',
+    'Las cartas se superponen solo en el equipo del lanzador.'
+  ],
   // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon « feuille n »
   flSheet: ['feuille {n}', 'sheet {n}', 'Blatt {n}', 'hoja {n}'],
   // UNE phrase pour toute carte dont le calage automatique a échoué, le sigle en paramètre (l'ergonome, 14 déc. : pas de textes jumeaux) : VAC, VACH, IAC
@@ -1419,10 +1433,14 @@ export const TX = {
   flChartCycle: ['{w} · cycle du {c}', '{w} · cycle of {c}', '{w} · Zyklus vom {c}', '{w} · ciclo del {c}'],
   // SOG-0850 (l'ergonome, 09/12) : « périmé » dit une fois au niveau le plus haut entièrement périmé d'un même cycle ({c} : la date du cycle) ;
   // français seul, dette de traduction
-  flOldAll: ['Cartes périmées : cycle du {c}.'],
-  flOldAll0: ['Cartes périmées.'],
-  flOldSub: ['périmées'],
-  flOldCyc: ['cycle du {c}'],
+  flOldAll: ['Cartes périmées : cycle du {c}.',
+    'Charts out of date: cycle of {c}.',
+    'Karten veraltet: Zyklus vom {c}.',
+    'Cartas desactualizadas: ciclo del {c}.'
+  ],
+  flOldAll0: ['Cartes périmées.', 'Charts out of date.', 'Karten veraltet.', 'Cartas desactualizadas.'],
+  flOldSub: ['périmées', 'out of date', 'veraltet', 'desactualizadas'],
+  flOldCyc: ['cycle du {c}', 'cycle of {c}', 'Zyklus vom {c}', 'ciclo del {c}'],
   flChartOld: ['Carte d’un cycle antérieur au cycle en vigueur', 'Chart of a cycle earlier than the current one',
     'Karte eines früheren Zyklus als des gültigen', 'Carta de un ciclo anterior al vigente'
   ],

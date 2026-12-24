@@ -44,4 +44,4 @@ Bericht „Speichern und auf der Website eintragen“ frei.
   Fluggesellschaft.
 - **Offline**: Das Einfügen funktioniert immer; was gespeichert ist, geht bei der nächsten Synchronisierung hinaus.
 
-<!-- fr: cfdf162727aa -->
+<!-- fr: 34561ef000c6 -->

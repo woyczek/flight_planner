@@ -9,10 +9,26 @@
 
 export const TX = {
   // SOG-0677 (l'ergonome, 26/11) : SimBrief a répondu, par une erreur ; sa cause dite, jamais « n'a pas répondu »
-  sbNoPlan: ['SimBrief n’a aucun plan pour l’utilisateur {id} : générez un plan sur SimBrief, puis recommencez.'],
-  sbUnknownUser: ['SimBrief ne connaît pas l’utilisateur {id} : vérifiez votre identifiant SimBrief dans les Réglages.'],
-  sbRefused: ['SimBrief a refusé la demande (HTTP {code}) : {s}.'],
-  sbHttp: ['SimBrief a répondu par une erreur (HTTP {code}).']
+  sbNoPlan: ['SimBrief n’a aucun plan pour l’utilisateur {id} : générez un plan sur SimBrief, puis recommencez.',
+    'SimBrief has no plan for user {id}: generate a plan on SimBrief, then try again.',
+    'SimBrief hat keinen Plan für den Benutzer {id}: Erstellen Sie einen Plan auf SimBrief und versuchen Sie es dann erneut.',
+    'SimBrief no tiene ningún plan para el usuario {id}: genere un plan en SimBrief y vuelva a intentarlo.'
+  ],
+  sbUnknownUser: ['SimBrief ne connaît pas l’utilisateur {id} : vérifiez votre identifiant SimBrief dans les Réglages.',
+    'SimBrief does not know user {id}: check your SimBrief identifier in Settings.',
+    'SimBrief kennt den Benutzer {id} nicht: Prüfen Sie Ihre SimBrief-Kennung in den Einstellungen.',
+    'SimBrief no conoce al usuario {id}: compruebe su identificador de SimBrief en Ajustes.'
+  ],
+  sbRefused: ['SimBrief a refusé la demande (HTTP {code}) : {s}.',
+    'SimBrief refused the request (HTTP {code}): {s}.',
+    'SimBrief hat die Anfrage abgelehnt (HTTP {code}): {s}.',
+    'SimBrief ha rechazado la solicitud (HTTP {code}): {s}.'
+  ],
+  sbHttp: ['SimBrief a répondu par une erreur (HTTP {code}).',
+    'SimBrief answered with an error (HTTP {code}).',
+    'SimBrief hat mit einem Fehler geantwortet (HTTP {code}).',
+    'SimBrief ha respondido con un error (HTTP {code}).'
+  ]
 };
 
 /** SOG-0677 : le statut d'une réponse de SimBrief (fetch.status, une entrée non fiable) — une ligne, sans signe de contrôle, 120 signes

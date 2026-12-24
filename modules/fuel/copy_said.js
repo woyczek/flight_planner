@@ -53,10 +53,26 @@ import {
 
 export const TX = {
   // l'ergonome (30/11, à la lecture du diff) : l'écran dit « écart », pas « erreur » ; un contrôle incomplet ne dit jamais « aucun écart »
-  copyChecked: ['Route copiée. Le contrôle y trouve {n} écart(s) : voir sous la route.'],
-  copyCheckOk: ['Route copiée. Contrôle : aucun écart détecté.'],
-  copyIncomplete: ['Route copiée. Contrôle incomplet faute de données : à vérifier sous la route.'],
-  copyNoCheck: ['Route copiée sans contrôle : {cause}.']
+  copyChecked: ['Route copiée. Le contrôle y trouve {n} écart(s) : voir sous la route.',
+    'Route copied. The check finds {n} deviation(s) there: see under the route.',
+    'Route kopiert. Die Prüfung findet dort {n} Abweichung(en): siehe unter der Route.',
+    'Ruta copiada. La comprobación encuentra allí {n} desviación(es): véase bajo la ruta.'
+  ],
+  copyCheckOk: ['Route copiée. Contrôle : aucun écart détecté.',
+    'Route copied. Check: no deviation found.',
+    'Route kopiert. Prüfung: keine Abweichung gefunden.',
+    'Ruta copiada. Comprobación: ninguna desviación detectada.'
+  ],
+  copyIncomplete: ['Route copiée. Contrôle incomplet faute de données : à vérifier sous la route.',
+    'Route copied. Check incomplete for lack of data: to check under the route.',
+    'Route kopiert. Prüfung unvollständig wegen fehlender Daten: unter der Route zu prüfen.',
+    'Ruta copiada. Comprobación incompleta por falta de datos: a comprobar bajo la ruta.'
+  ],
+  copyNoCheck: ['Route copiée sans contrôle : {cause}.',
+    'Route copied without a check: {cause}.',
+    'Route kopiert ohne Prüfung: {cause}.',
+    'Ruta copiada sin comprobación: {cause}.'
+  ]
 };
 
 /** SOG-0771 : les phrases du verdict gardé (voir l'en-tête), quatre langues. */

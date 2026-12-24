@@ -220,7 +220,18 @@ altitudes y las distancias en pantalla; los niveles siguen siendo niveles de vue
 
 ## Casos particulares
 
-- Sin base aeronáutica en este equipo, la pantalla lo anuncia y propone «Construir una base», que abre Datos.
+- **Sin base aeronáutica, o con una base caducada**: un bloque arriba del cálculo lo dice y propone lo que este
+  equipo permite.
+  - En el equipo que lleva el lanzador, sin aeródromo habitual: «Indicar mi aeródromo habitual», que abre Ajustes › Identidad.
+  - Con un aeródromo habitual, o una base de un ciclo pasado: «Actualizar mi base», la misma actualización que en
+    Mantenimiento › Datos, para el país de ese aeródromo; la línea de abajo nombra los sitios consultados. Si indicó
+    su aeródromo habitual en el primer arranque, esta construcción empieza sola cuando hace clic en «Preparar un vuelo».
+  - Mientras trabaja, el bloque dice «Base aeronáutica en construcción…» y propone «Detener». Tras un fallo, indica la
+    causa y propone «Reintentar».
+  - Las fuentes que se toman a mano aparecen bajo el botón, con la página donde obtenerlas.
+  - En un dispositivo sin lanzador (un teléfono emparejado, por ejemplo), el bloque solo dice «Ninguna base aeronáutica:
+    se construye en un equipo con el lanzador.»
+  - Mientras falte la base, el paso Ruta cuenta el vuelo en línea recta, de la salida a la llegada.
 - En la versión en línea (sin lanzador ni acceso configurado), la pantalla dice «Versión en línea: el cálculo funciona aquí, en línea recta. Para calcular una ruta, con las aerovías, las salidas y las llegadas, instale la suite en un ordenador.» y propone «Cómo instalar la suite (en inglés)», la guía de instalación, en una pestaña nueva.
 - **Sin ficha**: el cálculo se basa en una estimación del tipo, marcada «aproximado»; importe o cree una ficha en
   cuanto pueda.

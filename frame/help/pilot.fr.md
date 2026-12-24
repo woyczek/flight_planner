@@ -275,7 +275,17 @@ altitudes et les distances à l’écran ; les niveaux restent des niveaux de vo
 
 ## Cas particuliers
 
-- Sans base aéronautique sur ce poste, l’écran l’annonce et propose « Construire une base », qui ouvre Données.
+- **Sans base aéronautique, ou avec une base périmée** : un bloc en tête du devis le dit, et propose ce que ce poste permet.
+  - Sur le poste qui porte le lanceur, sans terrain habituel : « Indiquer mon terrain habituel », qui ouvre Réglages › Identité.
+  - Avec un terrain habituel, ou une base d’un cycle dépassé : « Mettre à jour ma base », la même mise à jour que dans
+    Maintenance › Données, pour le pays de ce terrain ; la ligne du dessous nomme les sites contactés. Si vous avez donné
+    votre terrain habituel au premier démarrage, cette construction part seule quand vous cliquez sur « Préparer un vol ».
+  - Pendant le travail, le bloc dit « Base aéronautique en construction… » et propose « Arrêter ». Après un échec, il
+    en dit la cause et propose « Réessayer ».
+  - Les sources qui se prennent à la main sont listées sous le bouton, avec la page où les prendre.
+  - Sur un appareil sans lanceur (un téléphone appairé, par exemple), le bloc dit seulement « Aucune base aéronautique :
+    elle se construit sur un poste avec le lanceur. »
+  - Tant que la base manque, l’étape Route compte le vol en ligne droite, du départ à l’arrivée.
 - Sur la version en ligne (ni lanceur ni accès réglé), l’écran dit « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d’installation, dans un nouvel onglet.
 - **Sans fiche** : le devis repose sur une estimation du type, marquée « approché » ; importez ou créez une fiche dès
   que possible.

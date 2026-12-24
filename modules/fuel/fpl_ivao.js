@@ -53,10 +53,18 @@ export const TX = {
     'Neuer Tab: {r}-Anmeldung erforderlich, Flugplan vorausgefüllt. Ohne Ihre Bestätigung auf der {r}-Seite wird nichts aufgegeben.',
     'Pestaña nueva: inicio de sesión en {r} necesario, plan de vuelo prerrellenado. Nada se presenta sin su validación en la página de {r}.'
   ],
-  offline: ['Hors connexion : la page d’IVAO ne peut pas s’ouvrir.'],
+  offline: ['Hors connexion : la page d’IVAO ne peut pas s’ouvrir.',
+    'Offline: the IVAO page cannot open.',
+    'Offline: Die IVAO-Seite lässt sich nicht öffnen.',
+    'Sin conexión: la página de IVAO no se puede abrir.'
+  ],
   // SOG-0752 (l'ergonome, 07/12) : sous le bouton, deux lignes au plus (warnLine) ; la liste : listText
-  gone: ['Ne sera pas prérempli sur IVAO : {l}.'],
-  rest: ['Le reste du plan le sera.'],
+  gone: ['Ne sera pas prérempli sur IVAO : {l}.',
+    'Will not be prefilled on IVAO: {l}.',
+    'Wird bei IVAO nicht vorausgefüllt: {l}.',
+    'No se prerrellenará en IVAO: {l}.'
+  ],
+  rest: ['Le reste du plan le sera.', 'The rest of the plan will be.', 'Der Rest des Plans schon.', 'El resto del plan sí.'],
   // l'ergonome, 15/12/2026 : clé commune à IVAO et VATSIM (fpl_vatsim.js), {r} : le réseau
   doubt: ['Prérempli tel quel, à vérifier sur la page {r} : {l}.', 'Prefilled as it is, to check on the {r} page: {l}.',
     'Unverändert vorausgefüllt, auf der {r}-Seite zu prüfen: {l}.', 'Prerrellenado tal cual, a comprobar en la página de {r}: {l}.'
@@ -64,41 +72,79 @@ export const TX = {
   item: {
     // SOG-0752 (l'ergonome, 07/12) : un champ ABSENT n'est jamais « forme refusée » ; les champs groupés par cause, la plus en amont
     // emporte ceux qui en découlent ; « pas de devis » : le mot de l'écran (TX.noFuel du module)
-    noRoute: ['route et durée (pas encore de route)'],
-    noRouteSpeed: ['route, durée et vitesse de croisière (pas encore de route)'],
-    noQuote: ['durée et vitesse de croisière (pas de devis)'],
-    noQuoteEet: ['durée (pas de devis)'],
-    long: ['route (trop longue pour l’adresse)'],
+    noRoute: ['route et durée (pas encore de route)',
+      'route and time (no route yet)',
+      'Route und Dauer (noch keine Route)',
+      'ruta y duración (aún sin ruta)'
+    ],
+    noRouteSpeed: ['route, durée et vitesse de croisière (pas encore de route)',
+      'route, time and cruise speed (no route yet)',
+      'Route, Dauer und Reisegeschwindigkeit (noch keine Route)',
+      'ruta, duración y velocidad de crucero (aún sin ruta)'
+    ],
+    noQuote: ['durée et vitesse de croisière (pas de devis)',
+      'time and cruise speed (no quote)',
+      'Dauer und Reisegeschwindigkeit (keine Berechnung)',
+      'duración y velocidad de crucero (sin cálculo)'
+    ],
+    noQuoteEet: ['durée (pas de devis)', 'time (no quote)', 'Dauer (keine Berechnung)', 'duración (sin cálculo)'],
+    long: ['route (trop longue pour l’adresse)',
+      'route (too long for the address)',
+      'Route (zu lang für die Adresse)',
+      'ruta (demasiado larga para la dirección)'
+    ],
     stale: ['route (périmée)', 'route (stale)', 'Route (veraltet)', 'ruta (caducada)']
   },
-  refused: ['{n} (forme refusée)'],
+  refused: ['{n} (forme refusée)', '{n} (form refused)', '{n} (Form abgelehnt)', '{n} (forma rechazada)'],
   // le nom de chaque champ, tel que le contrôle le dit (fpl.js TX.err) ; « remarques » : aucun texte du contrôle ne les nomme
   name: {
-    id: ['identifiant'],
-    type: ['type OACI de l’aéronef'],
-    dep: ['départ'],
-    arr: ['arrivée'],
-    altn: ['dégagement'],
-    speed: ['vitesse de croisière'],
-    level: ['niveau de croisière'],
-    routeword: ['route'],
-    alphaRoute: ['route'],
-    reg: ['immatriculation'],
-    eet: ['durée estimée'],
-    alphaRemarks: ['remarques']
+    id: ['identifiant', 'identification', 'Kennung', 'identificación'],
+    type: ['type OACI de l’aéronef', 'ICAO aircraft type', 'ICAO-Luftfahrzeugmuster', 'tipo OACI de la aeronave'],
+    dep: ['départ', 'departure', 'Abflug', 'salida'],
+    arr: ['arrivée', 'arrival', 'Ankunft', 'llegada'],
+    altn: ['dégagement', 'alternate', 'Ausweich', 'alternativo'],
+    speed: ['vitesse de croisière', 'cruise speed', 'Reisegeschwindigkeit', 'velocidad de crucero'],
+    level: ['niveau de croisière', 'cruise level', 'Reiseflugfläche', 'nivel de crucero'],
+    routeword: ['route', 'route', 'Route', 'ruta'],
+    alphaRoute: ['route', 'route', 'Route', 'ruta'],
+    reg: ['immatriculation', 'registration', 'Kennzeichen', 'matrícula'],
+    eet: ['durée estimée', 'estimated time', 'geschätzte Dauer', 'duración estimada'],
+    alphaRemarks: ['remarques', 'remarks', 'Bemerkungen', 'observaciones']
   },
   // après le geste : un champ omis ; du douteux (rien d'omis) ; un plan sain : les phrases de la copie (said)
-  saidPartial: ['Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.'],
-  saidDoubt: ['Plan de vol ouvert sur IVAO : à vérifier avant de déposer.'],
+  saidPartial: ['Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.',
+    'Flight plan opened on IVAO, incomplete: complete it on the IVAO page.',
+    'Flugplan bei IVAO geöffnet, unvollständig: auf der IVAO-Seite zu ergänzen.',
+    'Plan de vuelo abierto en IVAO, incompleto: complételo en la página de IVAO.'
+  ],
+  saidDoubt: ['Plan de vol ouvert sur IVAO : à vérifier avant de déposer.',
+    'Flight plan opened on IVAO: check it before filing.',
+    'Flugplan bei IVAO geöffnet: vor der Aufgabe zu prüfen.',
+    'Plan de vuelo abierto en IVAO: compruébelo antes de presentarlo.'
+  ],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol ouvert sur IVAO » à la place de « Route copiée »
   said: {
-    copied: ['Plan de vol ouvert sur IVAO.'], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
-    copyChecked: [
-      'Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.'
+    copied: ['Plan de vol ouvert sur IVAO.', 'Flight plan opened on IVAO.', 'Flugplan bei IVAO geöffnet.', 'Plan de vuelo abierto en IVAO.'], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
+    copyChecked: ['Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.',
+      'Flight plan opened on IVAO. The check finds {n} deviation(s) there: see the {s} step.',
+      'Flugplan bei IVAO geöffnet. Die Prüfung findet dort {n} Abweichung(en): siehe Schritt {s}.',
+      'Plan de vuelo abierto en IVAO. La comprobación encuentra allí {n} desviación(es): véase el paso {s}.'
     ], // SOG-0752 (07/12) : {s}, TX.stepNames
-    copyCheckOk: ['Plan de vol ouvert sur IVAO. Contrôle : aucun écart détecté.'],
-    copyIncomplete: ['Plan de vol ouvert sur IVAO. Contrôle incomplet faute de données : à vérifier à l’étape {s}.'],
-    copyNoCheck: ['Plan de vol ouvert sur IVAO sans contrôle : {cause}.']
+    copyCheckOk: ['Plan de vol ouvert sur IVAO. Contrôle : aucun écart détecté.',
+      'Flight plan opened on IVAO. Check: no deviation found.',
+      'Flugplan bei IVAO geöffnet. Prüfung: keine Abweichung gefunden.',
+      'Plan de vuelo abierto en IVAO. Comprobación: ninguna desviación detectada.'
+    ],
+    copyIncomplete: ['Plan de vol ouvert sur IVAO. Contrôle incomplet faute de données : à vérifier à l’étape {s}.',
+      'Flight plan opened on IVAO. Check incomplete for lack of data: to check at the {s} step.',
+      'Flugplan bei IVAO geöffnet. Prüfung unvollständig wegen fehlender Daten: im Schritt {s} zu prüfen.',
+      'Plan de vuelo abierto en IVAO. Comprobación incompleta por falta de datos: a comprobar en el paso {s}.'
+    ],
+    copyNoCheck: ['Plan de vol ouvert sur IVAO sans contrôle : {cause}.',
+      'Flight plan opened on IVAO without a check: {cause}.',
+      'Flugplan bei IVAO ohne Prüfung geöffnet: {cause}.',
+      'Plan de vuelo abierto en IVAO sin comprobación: {cause}.'
+    ]
   }
 };
 

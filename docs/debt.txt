@@ -128,6 +128,12 @@ translation | modules/maps/texts.js | new | celle de {p} | SOG-0680
 translation | modules/maps/texts.js | new | cycle du {c} | SOG-0680
 translation | modules/maps/texts.js | new | périmées | SOG-0680
 translation | modules/maps/texts.js | new | {p} ne dessert pas la piste {r} : choix retiré. | SOG-0680
+translation | modules/data/texts.js | new | Base du cycle {c} absente : {n} point(s) en route non placé( | SOG-0680
+translation | modules/data/texts.js | new | Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en. | SOG-0680
+translation | modules/data/texts.js | new | La Carte ne les affiche pas encore. | SOG-0680
+translation | modules/data/texts.js | new | L’index des procédures du cycle {c} était illisible : il est | SOG-0680
+translation | modules/data/texts.js | new | Ouvrir l’ENR 3.2 de la Belgique (PDF) | SOG-0680
+translation | modules/data/texts.js | new | Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ». | SOG-0680
 translation | modules/missions/assign_view.js | new | Équipe | SOG-0680
 translation | modules/missions/editor_drawers.js | new | ${n + 1}.kind | SOG-0680
 translation | modules/missions/editor_flow_texts.js | new | 1 événement en dépend : il sera caché avec lui. | SOG-0680
@@ -165,12 +171,9 @@ documentation | docs/MANUEL_ADMINISTRATEUR.md | changed | en, de, es: retranslat
 tutorial | frame/help/tutorial/prepare-flight.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 tutorial | frame/help/tutorial/write-report.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/flightlog/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: « Théâtre », the map of the mission in the Brief | SOG-0457
-documentation | modules/report/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
-documentation | modules/website/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
-tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
-tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | SOG-0754
