@@ -25799,3 +25799,23 @@ def k3071(c):
     block = src[i: src.index('/** Vol démarré', i)] + c.js("fetch('/frame/lib/need_flight.js').then(r => r.text())")
     c.ok(not re.search(r'setTimeout|setInterval|MutationObserver|requestAnimationFrame', block) and 'needFeed(cur)' in src and 'identity.home' in src[i: src.index('/** Vol démarré', i)], block[:200], 'the frame feeds the watch at each read of the flight, with the usual aerodrome of the identity, and the wiring has no timer, no observer', what='wiring')
     c.check_errors()
+
+
+@case('K3054', 'The icon « note » of the suite (frame/lib/icons.js): a speech bubble with two lines, a WIDE silhouette (wider than tall) unlike the upright sheets `file`, `file-text`, `clipboard` that are twins at 18 px; one clean svg on the 24 grid in currentColor',
+      'K', tags=('icons',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026), the Notes button of the Map sheet: `clipboard` and `list` are taken on that screen, `file-text` is a twin of `clipboard` at 18 px; the bubble is drawn new, named `note`, and serves only the remarks of the suite to the pilot until a second use is shown to him.")
+def k3054(c):
+    c.open('hello')
+    r = c.js("""async () => { const IC = await import('/frame/lib/icons.js'); const s = IC.svg('note', { size: 18 });
+      const d = new DOMParser().parseFromString(s, 'text/html'), el = d.querySelector('svg');
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; host.innerHTML = s; document.body.append(host);
+      const b = host.querySelector('svg').getBBox(); const twins = ['file', 'file-text', 'clipboard'].map(n => IC.svg(n, { size: 18 }) === s);
+      const w = [...host.querySelectorAll('path')].map(p => p.getBBox()), bubble = w[0]; host.remove();
+      return { has: IC.has('note'), listed: IC.names().includes('note'), one: !!el && d.body.children.length === 1 && el.namespaceURI === 'http://www.w3.org/2000/svg',
+        attrs: [el.getAttribute('viewBox'), el.getAttribute('width'), el.getAttribute('stroke'), el.getAttribute('fill')], paths: d.querySelectorAll('path').length,
+        wide: bubble.width / bubble.height, inside: b.x >= 0 && b.y >= 0 && b.x + b.width <= 24 && b.y + b.height <= 24, twins, clean: /on[a-z]+=|<script/i.test(s) } }""")
+    c.eq([r['has'], r['listed'], r['one'], r['paths'], r['clean']], [True, True, True, 2, False], 'note exists, is listed, is ONE clean svg of two paths', what='exists')
+    c.eq(r['attrs'], ['0 0 24 24', '18', 'currentColor', 'none'], 'a 24 grid, the size asked, currentColor, no fill', what='attrs')
+    c.ok(r['wide'] >= 1.15 and r['inside'], r['wide'], 'the bubble, tail included, is wider than tall (>= 1.15: an upright sheet is 0.8) and inside the grid', what='silhouette')
+    c.eq(r['twins'], [False, False, False], 'its drawing is not the one of an upright sheet', what='no twin')
+    c.check_errors()
