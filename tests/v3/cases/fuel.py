@@ -18583,6 +18583,7 @@ def _sig_stub(c, mode='ok'):
     src = src.replace(bound, 'SIG_FIR_WAIT_MS = window.__firWait || 10e3,')
     patched = src.replace(head, head + "\n  if (window.__sigMode) ctx = Object.create(ctx, { weather: { value: Object.create(ctx.weather, { sigmet: { value: "
                          "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });"
+                         "\n  window.__hasFirs = typeof ctx.aerodb?.firsAlong === 'function';"   # the base of the bench knows the FIRs (aerodb-nature3)
                          # the FIRs of the route answered by the case (aerodb.firsAlong), the other methods of the base untouched and bound to it
                          "\n  if (window.__firStub) ctx = Object.create(ctx, { aerodb: { value: new Proxy(ctx.aerodb, { get: (t, k) => k === 'firsAlong' ? window.__firStub : "
                          "typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) } });")
@@ -18912,6 +18913,23 @@ def f493(c):
          'the one rule, `sigmetLines`, read by the card and by the brief: never the two American lines; the international family missing does not hide « pas encore lus »', what='one rule')
     c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
          'the three other languages', what='languages')
+
+
+@case('F494', 'Opening a flight asks the FIRs of its route to the base once, by itself — and never makes a request to VATSIM for their limits when no copy is kept', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): aerodb.firsAlong is read automatically, once per route and kept, from the pilot\'s data repository by '
+      'data.read (no other host); the VATSIM limits serve only when already kept on the device and never trigger a request to VATSIM. The REAL firsAlong of the bench is '
+      'used (no stub): the case needs the branch aerodb-nature3 on the line. Red before: none on the fuel side (a guard on AeroDB\'s promise)')
+def f494(c):
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url) if re.search(r'vatsim|vatspy', r.url, re.I) and 'metar.vatsim.net' not in r.url else None)
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c)
+    c.ok(c.js('window.__hasFirs') is True, str(c.js('window.__hasFirs')), 'the base of the bench has firsAlong (aerodb-nature3)', what='firsAlong there')
+    c.until(f"!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the FIRs answered or declared unknown: no « lecture en cours » left')
+    c.wait(2000)
+    c.eq(asked, [], 'no request to VATSIM at the opening of the flight (limits not kept: not fetched)', what='no VATSIM request')
+    c.eq(c.js('window.__sigCalls'), 0, 'and no SIGMET request without a gesture', what='no SIGMET request')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)

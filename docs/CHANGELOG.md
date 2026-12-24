@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: case F494 guards that opening a flight never makes a request to VATSIM for the FIR limits (needs AeroDB's `firsAlong`).
 - Fuel: the wait for the FIRs before a SIGMET read is bounded to 10 s (then the aerodromes alone decide); a flight that touches the United States without their SIGMET read shows « SIGMET des États-Unis : pas encore lus pour cette route. » instead of the sentence of absence, in the card and in the brief (cases F492, F493).
 - Fuel: a SIGMET read waits for the FIRs of the route before deciding the American family — the card says « lecture en cours » meanwhile, one request per gesture, and a route that now touches the United States without their family read says so (cases F490, F491).
 - Fuel: the SIGMET are asked for only when the departure is within 12 hours (`SIGMET_HORIZON_H`, `sigmetWindow` of `wx_hours.js`); a flight further away, or already past, makes no request and shows a neutral state instead of the green sentence, and the brief gets its own line (cases F488, F489).

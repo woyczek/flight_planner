@@ -1078,6 +1078,8 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   (route changed after the read, FIRs come after the bound), the sentence of absence is NEVER shown: « SIGMET des États-Unis : pas encore lus pour cette route. », ordinary
   ink, no notification, replaces it — or is added to the SIGMET listed — and the brief carries the same line in its own list (case F493); the button reads them.
   Two causes, two ways out, never both lines (the ONE rule is `sigmetLines(tt, st)` of `sigmet_route.js`, read by the card, the brief and the Map's section): asked for and not answered = the warning « SIGMET des États-Unis non lus. » alone (check elsewhere); not asked for = this line (the button).
+  `firsAlong` is read automatically (admitted by the ergonomist): from the pilot's data repository by `data.read`, no other host, once per route and kept; the VATSIM limits
+  serve only when already kept on the device, never by a request to VATSIM (AeroDB's promise, guarded by case F494, which needs `aerodb-nature3`).
   VATSIM limits are admitted for this one decision (asking or not for one more official feed), never for sorting or display. A FIR seen is crossed even when the list may be incomplete (`uncovered > 0`): it counts
   for this decision, not for the sorting of the SIGMET without a drawn area.
 - **Horizon** (ergonomist, 24 Dec 2026; cases F488, F489): the SIGMET are asked for only when the departure is within `SIGMET_HORIZON_H` = **12 hours** (`wx_hours.js`,

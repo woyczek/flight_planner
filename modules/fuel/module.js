@@ -3424,7 +3424,10 @@ function sigmetOf() {
     } : {})
   };
 }
-/** Les codes des FIR que la route traverse (aerodb.firsAlong), pour ne garder des SIGMET sans zone tracée que ceux de ces FIR ; null tant
+/** Lecture D'OFFICE admise par l'ergonome (24 déc. 2026) sous deux conditions : (1) firsAlong lit les espaces au dépôt des données du pilote par
+ *  data.read, aucun autre hôte, une fois par tracé, le résultat gardé (S.sigFir, clé sigFirKey) ; (2) les limites VATSIM ne servent que déjà
+ *  gardées sur le poste, jamais par une requête vers VATSIM (tenu par AeroDB ; cas F494).
+ *  Les codes des FIR que la route traverse (aerodb.firsAlong), pour ne garder des SIGMET sans zone tracée que ceux de ces FIR ; null tant
  *  que la base ne sait pas le dire, pendant la lecture, ou quand une partie de la route n'est dans aucune FIR connue (uncovered > 0 : la
  *  liste peut être incomplète, on ne trie alors pas). Demandée une fois par route ; sa réponse redessine la carte. */
 function sigFirs(pts) {
