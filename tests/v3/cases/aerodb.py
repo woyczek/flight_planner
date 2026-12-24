@@ -40382,6 +40382,8 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   const hm = async (fl, o = {}) => { const n = await N.need(fl, ctx({ scope: {}, ...o })); return [n.ok, n.needs.map(x => x.role ? [x.role, x.zone, x.icao].join(':') : [x.zone || '', x.layer, x.icao || ''].filter(Boolean).join(':')).filter(k => k.startsWith('home:') || k === 'fra-rad' || k.startsWith('xa:'))]; };
   const noXa = { base: Object.fromEntries(['xb', 'xc', 'xd', 'xe'].map(z => [z, cyc(NOW)])), scope: allCurrent };
   R.home = [await hm({ ...flight, home: 'LFXC' }, noXa), await hm({ ...flight, home: 'LFXC' }), await hm({ ...flight, home: 'LFXC', example: true }, noXa), await hm({ home: 'LFXC' }, noXa), await hm({ home: 'LFXC', example: true }), await hm({ ...flight, home: 'LFXD' }, { ...noXa, base: { ...noXa.base, xb: undefined } }), await hm({ ...flight, home: 'ZZXA' }, noXa), await hm({ ...flight, home: 'LFXC', example: true }, { scope: scopeWith('xa', { airways: L('not-done') }) })];
+  const hs = await N.need({ home: 'LFXC' }, ctx({ ...noXa, scope: scopeWith('xa', { airways: L('not-done', 'tick-personal'), spaces: L('redo', 'deposit-file'), procedures: L('current'), ground_vfr: L('not-done') }) }));
+  R.homeTick = [hs.needs, skip(hs)];
   R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
@@ -40416,5 +40418,6 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
         [True, ['home:xb:LFXD', 'fra-rad']],
         [True, ['fra-rad']],
         [True, []]], 'the usual aerodrome is an ENTRY of `need`, role `home` (the user, 21 Dec 2026: the whole country, the sources without an account): while its country is not on the station ONE line `{ zone, role: \'home\', icao }` for the whole country (the layers of the flight are part of it, no other line for that zone); built: nothing; the flight of the example keeps only it; a home alone (no flight) is a valid entry; an unknown code is not a line; nothing is kept in memory (the state is computed again at each call)', what='home')
+    c.eq(out['homeTick'], [[{'zone': 'xa', 'role': 'home', 'icao': 'LFXC'}], ['xa:spaces:manual', 'xa:airways:not-personal']], 'the usual aerodrome: the line for the whole country AND, from `base/scope` (the launcher), the layers that wait for the tick (`not-personal`) or a deposited file (`manual`), no source named, no `personal` list; the launcher widens to the licensed sources of the country and crosses them with the tick', what='home tick')
     c.eq(out['radHeld'], [True, False, None], 'the RAD held is read by `context` itself in `publication().route.rad` (the caller says nothing): files = held, an empty list = not held, nothing readable = neither', what='rad held')
     c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')

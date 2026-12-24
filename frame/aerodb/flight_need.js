@@ -410,6 +410,16 @@
         continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
       // le terrain habituel : le pays n'est pas encore sur le poste (à construire ou à mettre à jour) → UNE ligne pour le pays entier (rôle `home`), les couches du vol en font partie
       if (home && (z.state === 'missing' || z.state === 'stale')) {
+        // ce que le lanceur ne prendra pas sans le geste de l'utilisateur (la coche, un fichier déposé) : dit par `base/scope`, couche par couche, SANS nommer de source (le lanceur élargit lui-même aux sources sous licence, croisées avec la coche)
+        for (const layer of LAYERS.slice(0, 4)) {
+          const l = stateOf(z.zone, layer, z.state);
+          if (TAKE.includes(l.state) && (l.gesture === 'tick-personal' || l.gesture === 'deposit-file') && !skipped.some(s => s.zone ===
+              z.zone && s.layer === layer)) skipped.push({
+            zone: z.zone,
+            layer,
+            why: SKIPPED[l.gesture === 'tick-personal' ? 1 : 0]
+          });
+        }
         needs.push({
           zone: z.zone,
           role: 'home',
