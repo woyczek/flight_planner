@@ -55,7 +55,7 @@ export const TX = {
     type: ['type OACI de l’aéronef', 'ICAO aircraft type', 'ICAO-Luftfahrzeugmuster', 'tipo OACI de la aeronave'],
     dep: ['départ (quatre lettres)', 'departure (four letters)', 'Abflug (vier Buchstaben)', 'salida (cuatro letras)'],
     arr: ['arrivée (quatre lettres)', 'arrival (four letters)', 'Ankunft (vier Buchstaben)', 'llegada (cuatro letras)'],
-    altn: ['dégagement (quatre lettres)', 'alternate (four letters)', 'Ausweich (vier Buchstaben)', 'alternativo (cuatro letras)'],
+    altn: ['dégagement (quatre lettres)', 'alternate (four letters)', 'Ausweichflugplatz (vier Buchstaben)', 'alternativo (cuatro letras)'],
     speed: ['vitesse de croisière', 'cruise speed', 'Reisegeschwindigkeit', 'velocidad de crucero'],
     level: ['niveau de croisière (FL010 à FL660)', 'cruise level (FL010 to FL660)', 'Reiseflugfläche (FL010 bis FL660)',
       'nivel de crucero (FL010 a FL660)'

@@ -264,17 +264,17 @@ export const ROWS = {
   stale_cycle: ['{zone} : données périmées ({cycle}). Route calculée sur ces données. Voies concernées : {routes}.',
     '{zone}: out-of-date data ({cycle}). Route computed on this data. Airways concerned: {routes}.',
     '{zone}: veraltete Daten ({cycle}). Route auf diesen Daten berechnet. Betroffene Luftstraßen: {routes}.',
-    '{zone}: datos desactualizados ({cycle}). Ruta calculada con estos datos. Aerovías afectadas: {routes}.'
+    '{zone}: datos caducados ({cycle}). Ruta calculada con estos datos. Aerovías afectadas: {routes}.'
   ],
   staleMany: ['{zones} : données périmées. Route calculée sur ces données. Voies concernées : {routes}.',
     '{zones}: out-of-date data. Route computed on this data. Airways concerned: {routes}.',
     '{zones}: veraltete Daten. Route auf diesen Daten berechnet. Betroffene Luftstraßen: {routes}.',
-    '{zones}: datos desactualizados. Ruta calculada con estos datos. Aerovías afectadas: {routes}.'
+    '{zones}: datos caducados. Ruta calculada con estos datos. Aerovías afectadas: {routes}.'
   ],
   staleMany0: ['{zones} : données périmées. Route calculée sur ces données.',
     '{zones}: out-of-date data. Route computed on this data.',
     '{zones}: veraltete Daten. Route auf diesen Daten berechnet.',
-    '{zones}: datos desactualizados. Ruta calculada con estos datos.'
+    '{zones}: datos caducados. Ruta calculada con estos datos.'
   ],
   staleOne: ['{zone} ({cycle})', '{zone} ({cycle})', '{zone} ({cycle})', '{zone} ({cycle})'],
   staleNo: ['cycle {n}', 'cycle {n}', 'Zyklus {n}', 'ciclo {n}'],
@@ -286,7 +286,7 @@ export const ROWS = {
   stale_cycle0: ['{zone} : données périmées ({cycle}). Route calculée sur ces données.',
     '{zone}: out-of-date data ({cycle}). Route computed on this data.',
     '{zone}: veraltete Daten ({cycle}). Route auf diesen Daten berechnet.',
-    '{zone}: datos desactualizados ({cycle}). Ruta calculada con estos datos.'
+    '{zone}: datos caducados ({cycle}). Ruta calculada con estos datos.'
   ],
   // 9
   network_gap: ['Aucune voie dans la base entre {from} et {to} : direct de {nm} NM',

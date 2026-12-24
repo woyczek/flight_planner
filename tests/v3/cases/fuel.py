@@ -592,7 +592,7 @@ def f12(c):
 
 # SOG-0705 (the ergonomist, 28 Nov): a procedure of a past cycle ends with the word of the Map, in the language of the screen, never « ⌛ »
 # (which reads « calculation in progress », SOG-0602)
-STALE_WORD = {'fr': 'périmé', 'en': 'out of date', 'de': 'veraltet', 'es': 'desactualizado'}
+STALE_WORD = {'fr': 'périmé', 'en': 'out of date', 'de': 'veraltet', 'es': 'caducado'}
 
 
 def stale(c):
@@ -11279,7 +11279,7 @@ def f306(c):
     c.eq([lines.get('Via XQ2'), lines.get('Via XQ3')], ['', ''], 'without that day, or a day that cannot be read: not in the route\'s '
          'group any more (SOG-0735 (2): never both)', what='generic')
     title = {'fr': 'Ce que le contrôle ne couvre pas · données périmées', 'en': 'What the check does not cover · out-of-date data',
-             'de': 'Was die Prüfung nicht abdeckt · veraltete Daten', 'es': 'Lo que la comprobación no cubre · datos desactualizados'}[c.lang]
+             'de': 'Was die Prüfung nicht abdeckt · veraltete Daten', 'es': 'Lo que la comprobación no cubre · datos caducados'}[c.lang]
     c.eq(norm(c.text(f'{FUEL} [data-rlimits] > summary') or ''), title, 'the closed fold says the fact in its title (SOG-0735 (2) (c))',
          what='title')
     c.js(f"document.querySelector('{FUEL} [data-rlimits]').open = true")

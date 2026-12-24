@@ -138,7 +138,7 @@ export const TX = {
   procChartOnly: ['Carte seulement dans l’AIP', 'Chart only in the AIP', 'Nur als Karte im AIP', 'Solo carta en el AIP'],
   // SOG-0705 : procédure lue sous un cycle passé — le mot en fin de libellé (procOld de procedures.js, les mots de la Carte), ce texte en
   // infobulle
-  procStale: ['périmé', 'out of date', 'veraltet', 'desactualizado'],
+  procStale: ['périmé', 'out of date', 'veraltet', 'caducado'],
   procOutdatedTitle: ['Lue sous un cycle antérieur : à relire', 'Read under an earlier cycle: to read again',
     'Unter einem früheren Zyklus gelesen: neu lesen', 'Leído en un ciclo anterior: volver a leer'
   ],

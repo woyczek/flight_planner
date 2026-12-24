@@ -24,7 +24,7 @@ import {
 
 export const TX = {
   // SOG-0735 (2), choix (c) de l'ergonome : le pli reste fermé, son TITRE dit le fait quand il contient « Voies et points périmés »
-  staleTitle: ['{t} · données périmées', '{t} · out-of-date data', '{t} · veraltete Daten', '{t} · datos desactualizados'],
+  staleTitle: ['{t} · données périmées', '{t} · out-of-date data', '{t} · veraltete Daten', '{t} · datos caducados'],
   // SOG-0669 (l'ergonome, 26/11) : le sens des voies, par État — vérifié où la base l'a, inconnu ailleurs ; la partie « Inconnu » ne
   // s'écrit que s'il y en a ; les limites de vitesse ont leur propre ligne (celle du moteur)
   // les phrases arrêtées par l'ergonome (26/11) : sans préposition (les États en liste), un point-virgule avant la conséquence

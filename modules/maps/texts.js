@@ -68,7 +68,7 @@ export const TX = {
   stPlanned: ['vol prévu', 'planned flight', 'geplanter Flug', 'vuelo previsto'],
   stFlying: ['vol en cours', 'flight in progress', 'Flug läuft', 'vuelo en curso'],
   summary: ['{dep} → {arr}', '{dep} → {arr}', '{dep} → {arr}', '{dep} → {arr}'],
-  altn: ['dégagement {a}', 'alternate {a}', 'Ausweich {a}', 'alternativa {a}'],
+  altn: ['dégagement {a}', 'alternate {a}', 'Ausweichflugplatz {a}', 'alternativa {a}'],
   dist: ['{d} NM', '{d} NM', '{d} NM', '{d} NM'],
   // SOG-0928 : le plan de navigation sous le profil (nav_view.js) ; maquette 6 validée par l'utilisateur le 13 déc. 2026
   navTitle: ['Plan de navigation', 'Navigation log', 'Navigationsplan', 'Plan de navegación'],
@@ -325,10 +325,10 @@ export const TX = {
     'Combustible de alternativa: {a} {u} · {m} min'
   ],
   altnPick: ['Proposer à Carburant', 'Propose to Fuel', 'Kraftstoff vorschlagen', 'Proponer a Combustible'],
-  altnLgOk: ['Dégagement proposé : adapté', 'Proposed alternate: suitable', 'Vorgeschlagenes Ausweichziel: geeignet',
+  altnLgOk: ['Dégagement proposé : adapté', 'Proposed alternate: suitable', 'Vorgeschlagener Ausweichflugplatz: geeignet',
     'Alternativa propuesta: adecuada'
   ],
-  altnLgWarn: ['Dégagement proposé : à vérifier', 'Proposed alternate: to check', 'Vorgeschlagenes Ausweichziel: zu prüfen',
+  altnLgWarn: ['Dégagement proposé : à vérifier', 'Proposed alternate: to check', 'Vorgeschlagener Ausweichflugplatz: zu prüfen',
     'Alternativa propuesta: a comprobar'
   ],
   progFrom: ['source : {s}', 'source: {s}', 'Quelle: {s}', 'fuente: {s}'],
@@ -525,7 +525,7 @@ export const TX = {
     cities: ['Villes', 'Towns', 'Städte', 'Ciudades'],
     graticule: ['Canevas', 'Graticule', 'Gradnetz', 'Retícula'],
     altn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
-    altnProp: ['Terrains de dégagement proposés', 'Proposed alternates', 'Vorgeschlagene Ausweichziele', 'Alternativas propuestas'],
+    altnProp: ['Terrains de dégagement proposés', 'Proposed alternates', 'Vorgeschlagene Ausweichflugplätze', 'Alternativas propuestas'],
     aar: ['Axes de ravitaillement (AAR)', 'Air refuelling tracks (AAR)', 'Luftbetankungsstrecken (AAR)',
       'Pistas de reabastecimiento (AAR)'
     ],
@@ -665,7 +665,7 @@ export const TX = {
   procDoubt: ['à vérifier', 'to be checked', 'zu prüfen', 'por verificar'],
   // l'approche interrompue (le seul mot, partout : SOG-0569), écrite sur son tracé quand la carte est assez proche (avec les noms de points)
   // UN mot, pas un signe, pour une donnée gardée après son cycle (« ⌛ » se lit « calcul en cours ») : le mot de Données, REPRIS tel quel (modules/data/texts.js, dsWhyOld), pas retraduit (SOG-0569)
-  procStale: ['périmé', 'out of date', 'veraltet', 'desactualizado'],
+  procStale: ['périmé', 'out of date', 'veraltet', 'caducado'],
   procMissed: ['approche interrompue', 'missed approach', 'Fehlanflug', 'aproximación frustrada'],
   // la phrase du trou entre la fin d'une arrivée et le début d'une approche non rattachée ; la même, mot pour mot, que celle de Carburant et
   // du choix de l'approche (SOG-0569, arbitrage du 23 nov.) : {fin} et {debut} les points, {arrivee} le nom de l'arrivée
@@ -1436,10 +1436,10 @@ export const TX = {
   flOldAll: ['Cartes périmées : cycle du {c}.',
     'Charts out of date: cycle of {c}.',
     'Karten veraltet: Zyklus vom {c}.',
-    'Cartas desactualizadas: ciclo del {c}.'
+    'Cartas caducadas: ciclo del {c}.'
   ],
-  flOldAll0: ['Cartes périmées.', 'Charts out of date.', 'Karten veraltet.', 'Cartas desactualizadas.'],
-  flOldSub: ['périmées', 'out of date', 'veraltet', 'desactualizadas'],
+  flOldAll0: ['Cartes périmées.', 'Charts out of date.', 'Karten veraltet.', 'Cartas caducadas.'],
+  flOldSub: ['périmées', 'out of date', 'veraltet', 'caducadas'],
   flOldCyc: ['cycle du {c}', 'cycle of {c}', 'Zyklus vom {c}', 'ciclo del {c}'],
   flChartOld: ['Carte d’un cycle antérieur au cycle en vigueur', 'Chart of a cycle earlier than the current one',
     'Karte eines früheren Zyklus als des gültigen', 'Carta de un ciclo anterior al vigente'

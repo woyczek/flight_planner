@@ -271,7 +271,7 @@ export const TX = {
   descent: ['Descente', 'Descent', 'Sinkflug', 'Descenso'],
   reserve: ['Réserve', 'Reserve', 'Reserve', 'Reserva'],
   contPct: ['Contingence (%)', 'Contingency (%)', 'Zuschlag (%)', 'Contingencia (%)'],
-  altn: ['Dégagement', 'Alternate', 'Ausweich', 'Alternativo'],
+  altn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
   // ajouts de Maintenance
   noSheet: ['Aucune fiche pour l’instant : importez-en une ou créez-en une.', 'No sheet yet: import one or create one.',
     'Noch kein Datenblatt: eines importieren oder anlegen.', 'Ninguna ficha todavía: importe una o cree una.'

@@ -250,7 +250,7 @@ const TX = {
   route: ['Route', 'Route', 'Route', 'Ruta'],
   dep: ['Départ', 'Departure', 'Abflug', 'Salida'],
   arr: ['Arrivée', 'Arrival', 'Ankunft', 'Llegada'],
-  altn: ['Dégagement', 'Alternate', 'Ausweich', 'Alternativo'],
+  altn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
   routeText: ['Route (points, voies, niveaux : LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
     'Route (points, airways, levels: LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
     'Route (Punkte, Luftstraßen, Flugflächen: LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
@@ -474,7 +474,7 @@ const TX = {
   ],
   // le carburant de dégagement (SOG-0225)
   // SOG-0399 : le total du dégagement, puis ses trois parts au-dessus de lui (remise des gaz, trajet, approche)
-  altnLine: ['Dégagement {id}', 'Alternate {id}', 'Ausweich {id}', 'Alternativo {id}'],
+  altnLine: ['Dégagement {id}', 'Alternate {id}', 'Ausweichflugplatz {id}', 'Alternativo {id}'],
   altnLeg: ['Trajet {a} → {id} · {nm} NM{fl} · {src} · {w}', 'Leg {a} → {id} · {nm} NM{fl} · {src} · {w}',
     'Strecke {a} → {id} · {nm} NM{fl} · {src} · {w}', 'Trayecto {a} → {id} · {nm} NM{fl} · {src} · {w}'
   ],
@@ -486,15 +486,15 @@ const TX = {
   ],
   altnFlat: ['forfait', 'flat allowance', 'Pauschale', 'tanto alzado'],
   altnFlatSheet: ['forfait de la fiche', 'flat allowance of the sheet', 'Pauschale des Datenblatts', 'tanto alzado de la ficha'],
-  altnNone: ['Dégagement : aucun terrain saisi', 'Alternate: no aerodrome entered', 'Ausweich: kein Flugplatz eingegeben',
+  altnNone: ['Dégagement : aucun terrain saisi', 'Alternate: no aerodrome entered', 'Ausweichflugplatz: keiner eingegeben',
     'Alternativo: ningún aeródromo introducido'
   ],
   altnUnknown: ['Dégagement {id} : position inconnue, non compté', 'Alternate {id}: position unknown, not counted',
-    'Ausweich {id}: Position unbekannt, nicht gezählt',
+    'Ausweichflugplatz {id}: Position unbekannt, nicht gezählt',
     'Alternativo {id}: posición desconocida, no contado'
   ],
   altnPending: ['Dégagement {id} : position en lecture…', 'Alternate {id}: reading its position…',
-    'Ausweich {id}: Position wird gelesen…', 'Alternativo {id}: leyendo su posición…'
+    'Ausweichflugplatz {id}: Position wird gelesen…', 'Alternativo {id}: leyendo su posición…'
   ],
   altnSheet: ['moyenne de la fiche', 'average of the sheet', 'Mittelwert des Datenblatts', 'media de la ficha'],
   altnModel: ['montée, croisière, descente calculées', 'climb, cruise, descent computed', 'Steigflug, Reiseflug, Sinkflug berechnet',
@@ -1534,7 +1534,7 @@ const TX = {
     '{n} aeródromos a lo largo de la ruta'
   ],
   wxAlong: ['à {d} du départ', '{d} from departure', '{d} nach dem Abflug', 'a {d} de la salida'],
-  wxAltnAt: ['dégagement, à {d} de l’arrivée', 'alternate, {d} from arrival', 'Ausweich, {d} von der Ankunft',
+  wxAltnAt: ['dégagement, à {d} de l’arrivée', 'alternate, {d} from arrival', 'Ausweichflugplatz, {d} von der Ankunft',
     'alternativo, a {d} de la llegada'
   ],
   wxRadius: ['Couloir météo (NM de part et d’autre)', 'Weather corridor (NM each side)', 'Wetterkorridor (NM je Seite)',
