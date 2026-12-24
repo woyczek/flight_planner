@@ -40277,3 +40277,43 @@ def k2517(c):
     c.eq(r['busy'], [True, None, 'building'], 'a running job of the base: its country is `building`, no request', what='busy')
     c.eq(r['none'][0], None, 'a device with no launcher asks nothing', what='no launcher')
     c.ok(r['drift'] < 1e-9, r['drift'], 'the loxodrome of flight_need.js is the one of frame/lib/geo.js (rhumbAt, rhumbNm), across the date line too', what='geo')
+
+
+@case('K3063', "ONE sentence for « personal use not ticked » (the ergonomist, 24 Dec 2026: the closed reason `not-personal` has one sentence, read by the procedures of the United Kingdom and by the need of a flight, never copied): `AeroDBPersonalText.line(names, lang)` says « {a}, {b} et {c} : usage personnel non coché. » in four languages, with the words of `modules/fuel/procedures_texts.js` (`procLnmWhy['not-personal']`, the name in place of the aerodrome); up to three names all of them, beyond two names and « n autres »; an empty list or no text says nothing; `AeroDB.personalText()` hands the module over",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « La phrase est celle qui existe, avec le pays à la place du terrain : « {pays} : usage personnel non coché. » … Plusieurs pays font UNE ligne, « {a}, {b} et {c} : usage personnel non coché. » … Elle vit dans UNE constante, lue par les procédures et par le besoin du vol, sans copie. »")
+def k3063(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    c.ok("personalText: () => loadOwn('personal_text.js', 'AeroDBPersonalText')" in (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'aerodb.js hands personal_text.js over', what='wired')
+    existing = (ROOT / 'modules' / 'fuel' / 'procedures_texts.js').read_text(encoding='utf-8')
+    m = re.search(r"'not-personal': \[([^\]]*)\]", existing)
+    c.ok(bool(m), 'the existing sentence', 'procedures_texts.js has the sentence', what='existing')
+    old = [s.replace('{icao}', '{names}') for s in re.findall(r"'([^']*)'", m.group(1))] if m else []
+    script = r"""
+global.window = {}; require(process.argv[1]); const T = window.AeroDBPersonalText;
+const out = { frozen: Object.isFrozen(T), said: [...T.texts.said] };
+out.one = ['fr', 'en', 'de', 'es'].map(l => T.line(['EGLL'], l));
+out.two = T.line(['France', 'Belgique'], 'fr');
+out.three = ['fr', 'en', 'de', 'es'].map(l => T.line(['France', 'Belgique', 'Espagne'], l));
+out.five = ['fr', 'en', 'de', 'es'].map(l => T.line(['France', 'Belgique', 'Espagne', 'Italie', 'Norvège'], l));
+out.none = [T.line([]), T.line(null), T.line([1, '', '  ', null]), T.line('x'), T.line(['  Norvège  '], 'xx')];
+out.many = T.line(Array.from({ length: 50 }, (_, i) => 'P' + i), 'en');
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'personal_text.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-500:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['said'], old, 'the four sentences are the ones of procedures_texts.js, the name in place of the aerodrome (one source of the words)', what='same words')
+    c.eq(o['one'], ['EGLL : usage personnel non coché.', 'EGLL: personal use not ticked.', 'EGLL: persönliche Nutzung nicht angekreuzt.', 'EGLL: uso personal no marcado.'], 'one name, four languages', what='one')
+    c.eq(o['two'], 'France et Belgique : usage personnel non coché.', 'two names: « A et B »', what='two')
+    c.eq(o['three'], ['France, Belgique et Espagne : usage personnel non coché.', 'France, Belgique and Espagne: personal use not ticked.', 'France, Belgique und Espagne: persönliche Nutzung nicht angekreuzt.', 'France, Belgique y Espagne: uso personal no marcado.'], 'three names: « A, B et C »', what='three')
+    c.eq(o['five'], ['France, Belgique et 3 autres : usage personnel non coché.', 'France, Belgique and 3 others: personal use not ticked.', 'France, Belgique und 3 weitere: persönliche Nutzung nicht angekreuzt.', 'France, Belgique y 3 más: uso personal no marcado.'], 'beyond three, two names and « n autres »', what='five')
+    c.eq(o['none'], ['', '', '', '', 'Norvège : usage personnel non coché.'], 'no name says nothing; a name is trimmed; an unknown language is French', what='none')
+    c.ok(o['many'].startswith('P0, P1 and 18 others'), o['many'], 'the list is cut at 20 names', what='cut')
+    c.ok(o['frozen'], 'frozen', 'the object is frozen', what='frozen')
