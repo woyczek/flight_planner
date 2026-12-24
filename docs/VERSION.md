@@ -19,6 +19,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - **Demonstration**: the suite can be tried without any account.
 - **Map**: the tracks of the procedures are drawn, and the traffic circuit with its hands.
 - **Charts**: the charts of an aerodrome with a graduated frame are calibrated automatically.
+- **World weather**: taken only on demand (when the Weather screen opens), at most once per 6 hours.
 - **Fuel consumption recorder** for X-Plane (Fuel Phase Monitor), installed from Data.
 - **Presentation site** of the suite.
 
@@ -36,10 +37,10 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
   - All the traffic circuits of an aerodrome are drawn together, for every aircraft type (told apart by ink and sign);
     the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
   - A departure or arrival chart without a graduated frame is calibrated by hand.
-  - « Synchroniser » does not yet hold back a base built with sources reserved for personal use: synchronise only to a
-    repository that is your own. Fixed in the next version.
-  - The world weather is still taken by the launcher on its own, at most once every 6 hours; it will be taken only on
-    demand in the next version.
+  - Synchronisation (« Tout envoyer », or a touch on the « Données » pill) does not yet hold back a base built with
+    sources reserved for personal use: synchronise only to a repository that is your own. Fixed in the next version.
+  - On the Map, a note can still say that the aeronautical base is not built while it is being built: the block of the
+    Map tells the true state. Fixed in the next version.
 
 ## 6.0.0-alpha.6 — 15 December 2026
 
