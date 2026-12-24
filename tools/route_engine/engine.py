@@ -222,9 +222,8 @@ class Nav:
         self.ads={}; self.ad_zone={}; self.zone_prefix={}; self.edges=[]; self.skipped_segments=0; self.cycles={}; self.coverage=[];self.vrp_keys=set();self.navaid_keys=set();self.fir_keys=set()      # SOG-0417 : les points que la source dit à la limite d'une FIR (drapeau `lim: 'fir'` de la base : une donnée NON FIABLE, lue à la porte des portes seulement)
         base=self.data_dir/'sia/base'   # SOG-0081 : data_dir
         if not base.is_dir(): raise NoBase()
-        for zone in sorted(base.iterdir()):
-            if not zone.is_dir(): continue
-            datasets=nav_data.Zone(zone,date)
+        for datasets in nav_data.zones([z for z in sorted(base.iterdir()) if z.is_dir()],date):      # Optimisation (24 déc. 2026) : les fichiers des zones lus en avance par un groupe de fils
+            zone=datasets.folder
             if not datasets.folders and not datasets.flat:continue
             self.cycles[zone.name]=max([p.name for p in datasets.folders]+[p.stem for p in datasets.flat])
             index=datasets.dataset('aeroindex')

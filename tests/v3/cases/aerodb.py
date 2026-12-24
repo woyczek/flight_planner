@@ -11336,7 +11336,7 @@ def k238(c):
     fn = RJ.REGISTRY[('route', 'compute')][0]
     loads = []
     orig = nav_data.load
-    nav_data.load = lambda path: (loads.append(str(path)), orig(path))[1]
+    nav_data.load = lambda path, *raw: (loads.append(str(path)), orig(path, *raw))[1]      # the bytes read ahead by nav_data.zones (K2688) still count as a file read
     from route_engine import results_cache as RC
     RC.ENABLED = False                      # this case is about the CONTEXT: with the results kept, the second call would not even ask for it (K266 is the results)
     try:

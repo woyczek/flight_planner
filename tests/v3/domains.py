@@ -339,6 +339,8 @@ RULES = [
     ('tools/regen/route.py', ['I', 'K1642', 'K1997', 'K266', 'K2083'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
     ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993', 'K1997', 'K2090', 'K2091', 'K2092', 'K2093', 'K2094', 'K2095'], 'The route engine: the position of a point is judged by its bounds'),
     ('tools/route_engine/engine.py', ['K2610'], 'Third security audit, n° 7: the compiled RAD book read within bounds (import_books.read_books); a refused book is no book'),
+    ('tools/route_engine/nav_data.py', ['K2688', 'K238', 'K673', 'K2084'], 'The files of the zones read ahead by a group of threads (nav_data.zones): the same Nav, every file read once, nothing held past a zone'),
+    ('tools/route_engine/engine.py', ['K2688'], 'The Nav reads its zones through nav_data.zones (the read-ahead)'),
     ('tools/route_engine/fra.py', ['K2610'], 'Third security audit, n° 7: the compiled FRA book read within bounds (import_books.read_books); a refused book is no book'),
     ('tools/route_engine/import_books.py', ['K101', 'K102', 'K2610', 'K2613', 'K2614'], 'The compiled books read within bounds (read_books, load), the workbook read in a bounded child (read_book_bounded), the sheets read (used_sheets)'),
     ('tools/route_engine/xlsx.py', ['K101', 'K102', 'K2611', 'K2612', 'K2613', 'K2614', 'K2616', 'K2617', 'K2687'], 'Third security audit, n° 4: the .xlsx reader in a stream, with global budgets, closed codes and a sheet filter'),

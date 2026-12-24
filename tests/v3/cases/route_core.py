@@ -1764,3 +1764,106 @@ def k2687(c):
                'over the limit': (('refused', 'too-large'), ('refused', 'too-large'), []), 'guard refuses': (('refused', 'invalid'), ['plain.xlsx']),
                'no ZipFile of its own': False},
          'the workbook opens through zip_guard.open_zip; too many entries are refused from the end record, before the directory is built', what='zip guard')
+
+
+@case('K2688', 'Route engine, the files of the zones are read AHEAD by a group of threads (nav_data.zones): the Nav built with the read-ahead holds '
+      'exactly what the Nav built without it holds (two zones, a modern dataset that is empty and falls back to an older cycle, a legacy snapshot, a '
+      'cycle after the day); every file the build reads comes from the group, none is opened again; a file the group could not read is read in its '
+      'turn as before, and so is every file past the byte budget; nothing is held once a zone is passed; the names of a cycle folder are listed once '
+      '(no exists() per dataset)', 'K', static=True, tags=('route-core',),
+      rule='Optimisation, 24 Dec 2026: the first route of the day read about 700 small files of sia/base one after the other, 3 to 5 s when the system '
+      'no longer had them in cache, against a few tenths of a second for eight threads; the choice of the datasets must not change')
+def k2688(c):
+    import datetime as dt
+    import hashlib
+    import inspect
+    import json
+    import tempfile
+    import threading
+    engine, _rc = _engine()
+    _regen_path()
+    import route_fixture as RF
+    from route_engine import nav_data
+    zones = getattr(nav_data, 'zones', None)
+    day = dt.date(2026, 11, 10)
+
+    def write(path, doc):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f)
+
+    def digest(nav):
+        parts = {k: getattr(nav, k) for k in ('nodes', 'ids', 'ads', 'ad_zone', 'edges', 'cycles', 'vrp_keys', 'navaid_keys', 'fir_keys')}
+        return hashlib.sha1(json.dumps(parts, sort_keys=True, default=lambda o: sorted(o) if isinstance(o, set) else repr(o)).encode()).hexdigest()
+
+    def build(workers=None, budget=None, fail=None):
+        """(digest, {how a file was read: count}, zones still holding bytes) of a Nav built with these settings."""
+        how, held = {'group': 0, 'plain': 0, 'group thread': 0}, []
+        saved = (getattr(nav_data, 'PREFETCH_WORKERS', None), getattr(nav_data, 'PREFETCH_MAX', None), getattr(nav_data, '_bytes', None), nav_data.load, zones)
+        if workers is not None:
+            nav_data.PREFETCH_WORKERS = workers
+        if budget is not None:
+            nav_data.PREFETCH_MAX = budget
+
+        def bytes_(path):
+            if fail and path.name == fail:
+                raise OSError('refused for the case')
+            how['group thread'] += threading.current_thread().name.startswith('nav-prefetch')
+            return saved[2](path)
+
+        def load(path, raw=None):
+            how['plain' if raw is None else 'group'] += 1
+            return saved[3](path) if raw is None else saved[3](path, raw)
+
+        def walk(*a, **k):
+            for z in saved[4](*a, **k):
+                held.append(z)
+                yield z
+        if saved[2] is not None:
+            nav_data._bytes = bytes_
+        nav_data.load = load
+        if zones is not None:
+            nav_data.zones = walk
+        try:
+            nav = engine.Nav(ROOT, day)
+        finally:
+            nav_data.load = saved[3]
+            if saved[0] is not None:
+                nav_data.PREFETCH_WORKERS = saved[0]
+            if saved[1] is not None:
+                nav_data.PREFETCH_MAX = saved[1]
+            if saved[2] is not None:
+                nav_data._bytes = saved[2]
+            if zones is not None:
+                nav_data.zones = saved[4]
+        return digest(nav), how, sum(1 for z in held if getattr(z, 'raw', None))
+    got = {}
+    keep = engine.DATA_DIR
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        RF.make_base(data)
+        yy = os.path.join(data, 'sia', 'base', 'yy')
+        write(os.path.join(yy, '2026-10-01', 'points.json'), {'cycle': '2026-10-01', 'data': [{'id': 'OLDPT', 'type': 'ICAO', 'lat': 47.0, 'lon': 1.0}]})
+        write(os.path.join(yy, '2026-10-29', 'points.json'), {'cycle': '2026-10-29', 'data': []})
+        write(os.path.join(yy, '2026-10-29', 'navaids.json'), {'cycle': '2026-10-29', 'data': [{'id': 'NAV', 'type': 'VOR', 'lat': 46.5, 'lon': 1.5}]})
+        write(os.path.join(yy, '2026-12-24', 'points.json'), {'cycle': '2026-12-24', 'data': [{'id': 'LATER', 'type': 'ICAO', 'lat': 46.0, 'lon': 2.0}]})
+        write(os.path.join(yy, '2026-10-29.json'), {'cycle': '2026-10-29', 'aero': {'vrp': [{'id': 'VRPX', 'lat': 46.2, 'lon': 1.2}]}})
+        engine.DATA_DIR = data
+        try:
+            plain = build(workers=0)
+            ahead = build()
+            past = build(budget=0)
+            failed = build(fail='navaids.json')
+        finally:
+            engine.DATA_DIR = keep
+    got['fixture read'] = (plain[1]['plain'] > 0, plain[1]['group'], plain[2])
+    got['same Nav'] = [x[0] == plain[0] for x in (ahead, past, failed)]
+    got['ahead'] = (ahead[1]['plain'], ahead[1]['group'] == plain[1]['plain'], ahead[1]['group thread'] >= ahead[1]['group'], ahead[2])
+    got['past the budget'] = (past[1]['group'], past[1]['plain'] == plain[1]['plain'])
+    got['group failed'] = (failed[1]['plain'], failed[1]['group'] == plain[1]['plain'] - 2)
+    got['listed once'] = '.exists()' in inspect.getsource(nav_data.Zone.dataset)
+    got['engine reads ahead'] = 'nav_data.zones(' in inspect.getsource(engine.Nav.__init__)
+    c.eq(got, {'fixture read': (True, 0, 0), 'same Nav': [True, True, True], 'ahead': (0, True, True, 0), 'past the budget': (0, True),
+               'group failed': (2, True), 'listed once': False, 'engine reads ahead': True},
+         'the read-ahead changes nothing the Nav holds; it reads every file the build uses, off the thread of the build; a failed or over-budget read is '
+         'read in its turn; no bytes are held after a zone', what='read ahead')
