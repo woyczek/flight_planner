@@ -583,8 +583,8 @@ def msfs_b3(c):
     fake, t = _session(M)
     c.eq(_result(M, t), ('code', 'no-flight'), 'connected, nothing read yet: waiting', what='first call')
     n_core = sum(4 if idx else 1 for key, _n, _u, idx in M.simvars.SIMVARS if key != 'sim_time')
-    c.ok(_poll(lambda: len(fake.packets) >= n_core + 6), len(fake.packets), 'all setup packets received', 'the client writes its setup at once', what='setup')
-    c.eq([p['send_id'] for p in fake.packets], list(range(1, 1 + 1 + n_core + 1 + 1 + 1 + 2)), 'send ids 1, 2, 3 ... one per packet (Open, core, request, time, request, two events)', what='send ids')
+    c.ok(_poll(lambda: len(fake.packets) >= n_core + 8), len(fake.packets), 'all setup packets received', 'the client writes its setup at once', what='setup')
+    c.eq([p['send_id'] for p in fake.packets], list(range(1, 1 + n_core + 8)), 'send ids 1, 2, 3 ... one per packet (Open, core, request, time and rate definitions and requests, two events)', what='send ids')
     c.eq(fake.packets[0]['type'], 0x01, 'the first packet is Open', what='first')
     c.eq({p['protocol'] for p in fake.packets}, {5}, 'every packet carries the protocol asked', what='protocol')
     c.eq(fake.errors, [], 'the fake found nothing malformed in the client\'s bytes', what='client errors')
@@ -596,14 +596,16 @@ def msfs_b3(c):
     by = {d['name']: d for d in core}
     c.eq((by['VERTICAL SPEED']['unit'], by['PLANE LATITUDE']['unit'], by['PLANE LATITUDE']['datatype'], by['TITLE']['unit'], by['TITLE']['datatype']), ('feet/minute', 'degrees', 4, '', 9), 'units and types as defined', what='units')
     c.eq(fake.definitions[P.TIME_DEFINE_ID], [{'name': 'SIMULATION TIME', 'unit': 'seconds', 'datatype': 4}], 'SIMULATION TIME alone', what='time definition')
-    c.eq(fake.requests, {P.CORE_REQUEST_ID: P.CORE_DEFINE_ID, P.TIME_REQUEST_ID: P.TIME_DEFINE_ID}, 'one request per definition', what='requests')
+    c.eq(fake.definitions[P.RATE_DEFINE_ID], [{'name': 'SIMULATION RATE', 'unit': 'number', 'datatype': 4}], 'SIMULATION RATE alone', what='rate definition')
+    c.eq(fake.requests, {P.CORE_REQUEST_ID: P.CORE_DEFINE_ID, P.TIME_REQUEST_ID: P.TIME_DEFINE_ID, P.RATE_REQUEST_ID: P.RATE_DEFINE_ID}, 'one request per definition', what='requests')
     c.eq(sorted(fake.events.values()), ['Pause', 'Sim'], 'the two system events', what='events')
-    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    snap = dict(M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10], sim_rate=2.0)
     fake.tick(fake.values_from_snapshot(snap))
-    c.ok(_poll(lambda: t.time_alive is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'a tick gives a snapshot', what='snapshot')
+    c.ok(_poll(lambda: t.optional_alive('sim_time') is True and t.optional_alive('sim_rate') is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'a tick gives a snapshot', what='snapshot')
     got = _result(M, t)[1]
-    c.eq(set(got), {k for k, _n, _u, _i in M.simvars.SIMVARS} | {'paused', 'replay'}, 'the keys of the README', what='keys')
+    c.eq(set(got), {k for k, _n, _u, _i in M.simvars.SIMVARS} | {'paused', 'replay', 'sim_rate'}, 'the keys of the README plus sim_rate', what='keys')
     c.eq({k: got[k] for k in snap if k not in ('paused', 'replay')}, {k: v for k, v in snap.items() if k not in ('paused', 'replay')}, 'the values are those the fake flight had (numbers for booleans)', what='values')
+    c.eq(got['sim_rate'], 2.0, 'SIMULATION RATE served by the fake is in the snapshot (optional, not used by to_raw nor the recorder)', what='sim_rate')
     c.eq((got['paused'], got['replay'], len(got['ff_pph'])), (False, None, 1), 'not paused, replay unknown, engines trimmed to the count', what='flags')
     fake.event('Pause', 1)
     c.ok(_poll(lambda: _result(M, t)[0] == 'ok' and _result(M, t)[1]['paused'] is True), _result(M, t), 'paused True', 'the Pause event sets paused', what='pause')
@@ -618,7 +620,7 @@ def msfs_b3(c):
 
 @case('K3033', 'SimConnect pipe (4): SIMULATION TIME refused gives sim_time None and the core intact; an exception on a core packet is transport-refused',
       'K', static=True, tags=('msfs', 'pipe'),
-      rule='SIMULATION TIME is not in the 2020 documentation: it lives in its OWN definition and request. An EXCEPTION whose send id is one of THAT definition\'s packets marks it dead (sim_time None, time_alive False) '
+      rule='SIMULATION TIME is not in the 2020 documentation: it lives in its OWN definition and request. An EXCEPTION whose send id is one of THAT definition\'s packets marks it dead (sim_time None, time_alive False); the same for SIMULATION RATE (sim_rate), each killed alone: neither is verified in the documentation, and the rate is not used by to_raw nor the recorder '
            'and touches nothing else: the position and the other readings go on. An EXCEPTION on a core packet (here: PLANE LATITUDE refused) is a refusal of the whole session: transport-refused. The send id '
            'to packet map is the transport\'s: the fake answers with the send id of the offending packet. Red before: no pipe_transport / fake_simconnect module (the import fails)')
 def msfs_b4(c):
@@ -630,6 +632,23 @@ def msfs_b4(c):
     c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'the core still answers', what='core alive')
     got = _result(M, t)[1]
     c.eq((got['sim_time'], got['lat'], got['alt_ft'], t.time_alive), (None, snap['lat'], snap['alt_ft'], False), 'sim_time None, the rest intact, the time definition marked dead', what='time refused')
+    t.close()
+    snap = dict(snap, sim_rate=2.0)
+    fake, t = _session(M, refuse=('SIMULATION RATE',))
+    _result(M, t)
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: t.optional_alive('sim_time') is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'the rate alone refused', what='rate refused')
+    got = _result(M, t)[1]
+    c.eq((got['sim_rate'], got['sim_time'], got['lat'], t.optional_alive('sim_rate'), t.optional_alive('sim_time')), (None, snap['sim_time'], snap['lat'], False, True),
+         'sim_rate None, sim_time and the core intact', what='rate refused alone')
+    t.close()
+    fake, t = _session(M, refuse=('SIMULATION TIME',))
+    _result(M, t)
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: t.optional_alive('sim_rate') is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'the time alone refused', what='time refused alone')
+    got = _result(M, t)[1]
+    c.eq((got['sim_time'], got['sim_rate'], got['lat'], t.optional_alive('sim_time'), t.optional_alive('sim_rate')), (None, 2.0, snap['lat'], False, True),
+         'the converse: sim_time None, sim_rate and the core intact', what='time refused alone')
     t.close()
     fake, t = _session(M)
     _result(M, t)
@@ -747,7 +766,7 @@ def msfs_b8(c):
       'K', static=True, tags=('msfs', 'pipe'),
       rule='simulators/msfs/trial_read.py is run BY THE USER for the real trial, never by us. It must refuse (exit 2, one closed message, no transport created) an --out inside the repository or in a folder named '
            'data, and minutes that are not a number in (0, 600]; it imports nothing beyond argparse, os, sys, time, csv, io, pathlib, collections and the prototype\'s own modules (static scan); with a fake transport '
-           'it prints every 30 s one `progress` line and at the end ONE `summary` line of key=value tokens made of closed codes and counts (connected, protocol, positions, windows, phases, icao, sim_time, '
+           'it prints every 30 s one `progress` line and at the end ONE `summary` line of key=value tokens made of closed codes and counts (connected, protocol, positions, windows, journal, phases, icao, sim_time, sim_rate, sim_time_span, sim_rate_values, '
            'none_fields, status), never a path, falls back to protocol 4 when 5 is refused, and exits 0 only if it connected and read a position (else 1). Red before: no trial_read module (the import fails)')
 def msfs_b9(c):
     M = _simconnect()
@@ -797,6 +816,37 @@ def msfs_b9(c):
         tok = dict(x.split('=', 1) for x in summary[0].split()[1:])
         c.eq((tok['connected'], tok['protocol'], tok['icao'], tok['sim_time'], tok['none_fields']), ('yes', '4', 'C172', 'accepted', '-'), 'connected on 4, aircraft read, SIMULATION TIME accepted, no field None', what='tokens')
         c.ok(int(tok['positions']) >= 800 and int(tok['windows']) >= 40 and tok['phases'].startswith('STBY>TAXI>TAKEOFF>CLIMB>CRUISE'), tok, 'positions >= 800, windows >= 40, phases in order', 'counts and phases', what='counts')
+        c.eq((tok['sim_rate'], tok['sim_rate_values'], tok['journal']), ('unknown', '-', 'written'), 'a transport that says nothing of the rate: unknown, no values; the journal is written', what='rate unknown')
+
+        class Opt(M.transport.Transport):
+            """A transport of the synthetic flight that serves (or refuses) the two optional SimVars and says which."""
+            name = 'opt'
+
+            def __init__(self, snaps, alive):
+                self.snaps, self.alive, self.i = snaps, alive, 0
+
+            def snapshot(self):
+                self.i += 1
+                if self.i > len(self.snaps):
+                    raise M.transport.TransportError('sim-absent')
+                return dict(self.snaps[self.i - 1])
+
+            def optional_alive(self, key):
+                return self.alive.get(key)
+        flight = M.fake_sim.synthetic_flight()
+        served = [dict(sn, sim_rate=1.0 if i < 400 else 2.004) for i, sn in enumerate(flight)]
+        refused = [dict(sn, sim_time=None, sim_rate=None) for sn in flight]
+        for what, snaps, alive, want in (('both accepted', served, {'sim_time': True, 'sim_rate': True}, ('accepted', 'accepted', '829.0', '1.00,2.00', 'written')),
+                                         ('both refused', refused, {'sim_time': False, 'sim_rate': False}, ('refused', 'refused', '-', '-', 'none'))):
+            lines.clear()
+            n['t'] = 0
+            sub = str(Path(d) / what.replace(' ', '_'))
+            rc = T.main(['--minutes', '14', '--out', sub], make_transport=lambda p, snaps=snaps, alive=alive: Opt(snaps, alive), sleep=sleep, clock=lambda: float(n['t']),
+                        wall=lambda: WALL0 + n['t'], out=lines.append)
+            tok = dict(x.split('=', 1) for x in [x for x in lines if x.startswith('summary')][0].split()[1:])
+            c.eq((rc, tok['sim_time'], tok['sim_rate'], tok['sim_time_span'], tok['sim_rate_values'], tok['journal']), (0,) + want,
+                 f'{what}: sim_time, sim_rate, span of the sim_time read (last minus first, seconds), distinct rates rounded to 0.01, journal', what='tokens ' + what)
+            c.ok(not any(d in x or sub in x for x in lines), lines[-1], 'no path', 'closed tokens and numbers only', what='no path ' + what)
         lines.clear()
         n['t'] = 0
         rc = T.main(['--minutes', '1', '--out', str(Path(d) / 'second')], make_transport=lambda p: M.fake_sim.FakeTransport(['sim-absent'] * 100), sleep=sleep, clock=lambda: float(n['t']), wall=lambda: WALL0 + n['t'], out=lines.append)

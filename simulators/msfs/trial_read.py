@@ -3,9 +3,9 @@ r"""The real trial of the MSFS reading: a script the USER runs himself, never ru
     python simulators\msfs\trial_read.py --minutes 15 --out <a folder outside the repository>
 
 It opens the SimConnect pipe (protocol 5, then 4 if 5 is refused), feeds MsfsReader and the recorder once a second, prints a `progress` line every 30 s and ONE `summary`
-line at the end, made of key=value tokens that are CLOSED codes and counts only (connected, protocol, ticks, positions, windows, phases, icao, sim_time, none_fields,
-status), never a path nor a free text. Read-only towards the simulator: nothing but the setup requests of pipe_transport is ever sent (no SetData, no event). Refuses an
---out inside the repository or inside a folder named `data` (exit 2). Exit 0 if it connected and read at least one position, else 1.
+line at the end, made of key=value tokens that are CLOSED codes and counts only (connected, protocol, ticks, positions, windows, journal, phases, icao, sim_time and sim_rate
+(accepted|refused|unknown), sim_time_span, sim_rate_values, none_fields, status), never a path nor a free text. Read-only towards the simulator: nothing but the setup requests of pipe_transport is ever sent (no SetData, no event). Refuses an
+--out inside the repository or inside a folder named `data` (exit 2). The script DOES write the trial journal (the recorder's CSV, `journal=written|none`) into --out and nowhere else. Exit 0 if it connected and read at least one position, else 1.
 
 The pipe transport is NOT proven against the real simulator (see the caveats at the head of pipe_transport.py): this run is that proof."""
 import argparse
@@ -41,14 +41,18 @@ class _Tap(transport.Transport):
     """Wraps a transport and remembers what it gave (the last snapshot, whether SIMULATION TIME was ever read)."""
     name = 'tap'
 
-    def __init__(self, inner):
-        self.inner, self.last, self.time_seen = inner, None, False
+    def __init__(self, inner, seen=None):
+        self.inner, self.last = inner, None
+        self.seen = seen if seen is not None else {'times': [], 'rates': set()}      # shared across protocol switches: what was read, kept as numbers
 
     def snapshot(self):
         snap = self.inner.snapshot()
         self.last = snap
         if snap.get('sim_time') is not None:
-            self.time_seen = True
+            ts = self.seen['times']
+            self.seen['times'] = [snap['sim_time']] * 2 if not ts else [ts[0], snap['sim_time']]
+        if snap.get('sim_rate') is not None:
+            self.seen['rates'].add(round(snap['sim_rate'], 2))
         return snap
 
 
@@ -110,10 +114,15 @@ def main(argv=None, make_transport=None, sleep=time.sleep, clock=time.monotonic,
             if not phases or phases[-1] != r['phase']:
                 phases.append(r['phase'])
         icaos = sorted({r['aircraft_icao'] for r in rows}) or ['UNKNOWN']
-        time_state = 'accepted' if tap.time_seen else 'refused' if getattr(tap.inner, 'time_alive', None) is False else 'unknown'
+        alive = getattr(tap.inner, 'optional_alive', lambda key: None)
+        times, rates = tap.seen['times'], sorted(tap.seen['rates'])
+        time_state = 'accepted' if times else 'refused' if alive('sim_time') is False else 'unknown'
+        rate_state = 'accepted' if rates else 'refused' if alive('sim_rate') is False else 'unknown'
+        span = f'{times[-1] - times[0]:.1f}' if times else '-'
+        values = ','.join(f'{r:.2f}' for r in rates[:5]) or '-'
         statuses = ','.join(f'{k}:{v}' for k, v in sorted(status_counts.items()))
         return (f'{tag} connected={"yes" if connected else "no"} protocol={PROTOCOLS[proto_index]} ticks={done} positions={positions} windows={recorder.disk_rows} '
-                f'phases={">".join(phases) or "-"} icao={"+".join(icaos)} sim_time={time_state} none_fields={",".join(sorted(none_fields)) if none_fields else "-"} status={statuses or "-"}')
+                f'phases={">".join(phases) or "-"} icao={"+".join(icaos)} sim_time={time_state} sim_rate={rate_state} sim_time_span={span} sim_rate_values={values} journal={"written" if recorder.disk_rows else "none"} none_fields={",".join(sorted(none_fields)) if none_fields else "-"} status={statuses or "-"}')
     done = 0
     for done in range(1, ticks + 1):
         rd.tick()
@@ -125,7 +134,7 @@ def main(argv=None, make_transport=None, sleep=time.sleep, clock=time.monotonic,
             except (AttributeError, OSError):
                 pass
             proto_index += 1
-            tap = _Tap(make_transport(PROTOCOLS[proto_index]))
+            tap = _Tap(make_transport(PROTOCOLS[proto_index]), tap.seen)
             rd.transport = tap
         pos = rd.position()
         if pos is not None:

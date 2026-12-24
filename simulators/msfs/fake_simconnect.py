@@ -30,7 +30,7 @@ class _Stream:
 
 
 class FakeSimConnect:
-    """`refuse`: SimVar names the server answers with an EXCEPTION as soon as their AddToDataDefinition arrives. `answer_open`: False = never answers OPEN."""
+    """`refuse`: SimVar names (core or optional: SIMULATION TIME, SIMULATION RATE) the server answers with an EXCEPTION as soon as their AddToDataDefinition arrives. `answer_open`: False = never answers OPEN."""
 
     def __init__(self, refuse=(), answer_open=True):
         self.refuse = set(refuse)
@@ -170,6 +170,7 @@ class FakeSimConnect:
                     out[f'{name}:{i + 1}'] = (v[i] if isinstance(v, (list, tuple)) and i < len(v) else 0.0)
             else:
                 out[name] = v
+        out['SIMULATION RATE'] = snap.get('sim_rate', 1.0)       # an optional SimVar of the transport, not one of simvars.SIMVARS
         return out
 
     def tick(self, values):

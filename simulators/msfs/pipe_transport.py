@@ -4,13 +4,14 @@ CAVEATS, read them before trusting a byte:
   * the field order of the Open payload comes from a MODEL SUMMARY of a TRUNCATED page: it is NOT proven before the user's real trial. The protocol version table
     (FSX_SP2 4, KittyHawk 5, SunRise 6 with their numbers and aliases) was read verbatim;
   * the MSFS 2024 documentation answered 404 everywhere: NOTHING about 2024 is verified;
+  * SIMULATION TIME and SIMULATION RATE (unit `number`) are asked as OPTIONAL SimVars, each alone: neither was found in the 2020 documentation pages;
   * the pipe path, the packet ids and the layouts below are facts given to this prototype, checked only against our own fake server (fake_simconnect.py): encoder
     and decoder agree with each other, which proves nothing about the simulator.
 
 Design. `PipeTransport.snapshot()` connects at the first call (opening the pipe: no pipe is `sim-absent`), writes ALL the setup packets, THEN starts ONE daemon thread
 that only reads (a synchronous Windows pipe handle serialises reads and writes: nothing is ever written after the thread started). One core definition holds only
 the SimVars of the 2020 documentation (indexed ones asked for engines 1..4); SIMULATION TIME, not documented, has its own definition and request: an EXCEPTION on one
-of ITS packets marks it dead (sim_time None) and touches nothing else, an exception on any core packet is `transport-refused`. Everything read is bounded.
+of ITS packets marks it dead (sim_time None; the same for SIMULATION RATE, `sim_rate`, an OPTIONAL entry of its own: neither is verified in the documentation) and touches nothing else, an exception on any core packet is `transport-refused`. Everything read is bounded.
 
 What snapshot() answers when it has nothing to give (a closed code, never a text): `no-flight` = connected but waiting (no OPEN yet within the timeout, no data yet, the
 simulator said it is not in a flight, or the last data is older than 3 s while the simulator is not paused); a paused simulator keeps giving its last snapshot with
@@ -43,7 +44,8 @@ MAX_ENGINES = 4                         # NUMBER OF ENGINES is at most 4 in the 
 APP_NAME = 'SOG Suite'
 
 CORE_DEFINE_ID, CORE_REQUEST_ID = 1, 1
-TIME_DEFINE_ID, TIME_REQUEST_ID = 2, 2
+TIME_DEFINE_ID, TIME_REQUEST_ID = 2, 2          # SIMULATION TIME
+RATE_DEFINE_ID, RATE_REQUEST_ID = 3, 3          # SIMULATION RATE
 EVENT_PAUSE_ID, EVENT_SIM_ID = 1, 2
 
 
@@ -104,10 +106,12 @@ def core_entries():
     return out
 
 
-def time_entry():
-    """SIMULATION TIME, alone (not documented in 2020)."""
+def optional_entries():
+    """The OPTIONAL SimVars, each in its OWN definition and request, each killed alone by an exception on its packets: [(snapshot key, SimVar name, unit, data type,
+    define id, request id)]. Neither is verified in the documentation: SIMULATION TIME was not found in the 2020 pages, SIMULATION RATE (unit `number`) neither."""
     unit = next(u for k, _n, u, _i in SIMVARS if k == 'sim_time')
-    return ('sim_time', 'SIMULATION TIME', unit, DATATYPE_FLOAT64, None)
+    return [('sim_time', 'SIMULATION TIME', unit, DATATYPE_FLOAT64, TIME_DEFINE_ID, TIME_REQUEST_ID),
+            ('sim_rate', 'SIMULATION RATE', 'number', DATATYPE_FLOAT64, RATE_DEFINE_ID, RATE_REQUEST_ID)]
 
 
 def _layout_size(entries):
@@ -146,8 +150,8 @@ class PipeTransport(Transport):
         self._open_stream = open_stream or _default_open
         self.protocol, self._clock, self._open_timeout, self._stale_after, self._app_name = protocol, clock, open_timeout, stale_after, app_name
         self._core = core_entries()
-        self._time = time_entry()
-        self._core_size, self._time_size = _layout_size(self._core), _layout_size([self._time])
+        self._optional = optional_entries()
+        self._core_size, self._opt_size = _layout_size(self._core), 8
         self._lock = threading.Lock()
         self._refused = False
         self._stream = None
@@ -161,19 +165,23 @@ class PipeTransport(Transport):
         self._sends = {}                 # send id -> role: open | core | time | aux
         self._core_values = None
         self._core_at = None
-        self._time_value = None
-        self._time_dead = False
-        self._time_seen = False
+        self._opt_value = {}             # optional key -> last value
+        self._opt_dead = set()           # optional keys the simulator refused
+        self._opt_seen = set()           # optional keys read at least once
         self._paused = False
         self._sim_on = True
         self._t0 = None
 
     # -------------------------------------------------------------------------------------------------------------------- public
+    def optional_alive(self, key):
+        """For an optional SimVar ('sim_time', 'sim_rate'): None while unknown, True once it was read, False when the simulator refused it."""
+        with self._lock:
+            return False if key in self._opt_dead else True if key in self._opt_seen else None
+
     @property
     def time_alive(self):
-        """None while unknown, True once SIMULATION TIME data was read, False when the simulator refused it."""
-        with self._lock:
-            return False if self._time_dead else True if self._time_seen else None
+        """Kept for the first cases: optional_alive('sim_time')."""
+        return self.optional_alive('sim_time')
 
     def snapshot(self):
         if self._refused:
@@ -244,9 +252,9 @@ class PipeTransport(Transport):
         for _key, name, unit, datatype, _i in self._core:
             send('core', lambda s, name=name, unit=unit, datatype=datatype: encode_add_definition(p, s, CORE_DEFINE_ID, name, unit, datatype))
         send('core', lambda s: encode_request(p, s, CORE_REQUEST_ID, CORE_DEFINE_ID))
-        _k, name, unit, datatype, _i = self._time
-        send('time', lambda s: encode_add_definition(p, s, TIME_DEFINE_ID, name, unit, datatype))
-        send('time', lambda s: encode_request(p, s, TIME_REQUEST_ID, TIME_DEFINE_ID))
+        for key, name, unit, datatype, define_id, request_id in self._optional:
+            send('opt:' + key, lambda s, name=name, unit=unit, datatype=datatype, d=define_id: encode_add_definition(p, s, d, name, unit, datatype))
+            send('opt:' + key, lambda s, d=define_id, r=request_id: encode_request(p, s, r, d))
         send('aux', lambda s: encode_subscribe(p, s, EVENT_PAUSE_ID, 'Pause'))
         send('aux', lambda s: encode_subscribe(p, s, EVENT_SIM_ID, 'Sim'))
 
@@ -317,10 +325,10 @@ class PipeTransport(Transport):
                 raise _Malformed()
             _exc, send_id, _index = struct.unpack('<III', body[:12])
             role = self._sends.get(send_id)
-            if role == 'time':
+            if isinstance(role, str) and role.startswith('opt:'):
                 with self._lock:
-                    self._time_dead = True
-                    self._time_value = None
+                    self._opt_dead.add(role[4:])
+                    self._opt_value.pop(role[4:], None)
             elif role != 'aux':
                 self._fail('transport-refused')
                 return False
@@ -350,13 +358,16 @@ class PipeTransport(Transport):
                 values = _decode_values(self._core, data)
                 with self._lock:
                     self._core_values, self._core_at = values, self._clock()
-            elif request == TIME_REQUEST_ID:
-                if len(data) != self._time_size:
-                    raise _Malformed()
-                value = _decode_values([self._time], data)[0]
-                with self._lock:
-                    if not self._time_dead:
-                        self._time_value, self._time_seen = value, True
+            else:
+                for key, _name, _unit, _datatype, _define, request_id in self._optional:
+                    if request == request_id:
+                        if len(data) != self._opt_size:
+                            raise _Malformed()
+                        value = struct.unpack('<d', data)[0]
+                        with self._lock:
+                            if key not in self._opt_dead:
+                                self._opt_value[key] = value
+                                self._opt_seen.add(key)
         return True                         # an unknown id is skipped by its size
 
     # -------------------------------------------------------------------------------------------------------------------- snapshot
@@ -373,7 +384,8 @@ class PipeTransport(Transport):
         for key, lst in lists.items():
             snap[key] = lst[:n]
         with self._lock:
-            snap['sim_time'] = None if self._time_dead else self._time_value
+            for key, *_rest in self._optional:
+                snap[key] = None if key in self._opt_dead else self._opt_value.get(key)
             snap['paused'] = self._paused
         snap['replay'] = None
         return snap
