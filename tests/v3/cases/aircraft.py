@@ -1049,9 +1049,9 @@ def m25(c):
     c.until(f"document.querySelector('{ff}')?.value === '454'", what='read in kg/h: 1000 lb/h = 453.6 kg/h, shown « 454 » (SOG-0220: four significant digits, no decimal from three digits)')
     lab = c.js(f"document.querySelector('{ff}').closest('label').textContent")
     c.ok('(kg/h)' in lab, lab, 'the unit is written beside the field')
-    # the RPM table: inputs on a computer screen, its rows read only otherwise
+    # the RPM table: inputs on a computer screen, its rows read only otherwise (RPM, flow, TAS: no « ft » column since afa4bd409f)
     curve = c.js(f"""(() => {{ const i = [...document.querySelectorAll('{M} {SHEETS} input[data-rpm][data-rk=fuelFlowPerHour]')].map(i => i.value);
-        return i.length ? i : [...document.querySelectorAll('{M} {SHEETS} details.f-card table tbody tr td:nth-child(3)')].map(td => td.textContent.trim()) }})()""")
+        return i.length ? i : [...document.querySelectorAll('{M} {SHEETS} details.f-card table tbody tr td:nth-child(2)')].map(td => td.textContent.trim()) }})()""")
     c.eq(curve, ['363', '454'], 'the curve read in kg/h, by the rule of SOG-0220', what='curve kg/h')
     c.ok(c.count(f'{M} {SHEETS} [data-vunitnote]') == 1, 'no note', 'the conversion is said')
     # a value typed in kg/h is stored in lb/h; the untouched ones stay exactly as they were
