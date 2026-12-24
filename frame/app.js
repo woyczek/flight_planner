@@ -2560,13 +2560,14 @@
   });
   const weatherCall = name => (...a) => weatherStore().then(w => w[name](...a));
   /** ctx.weather : vents et températures en altitude d'une route (aloft), grille de prévisions (grid), METAR et TAF,
-   *  synoptique monde publié (world), modèle d'un lieu, appels du jour ; tout est asynchrone (INTEGRATION § 14). */
+   *  SIGMET (sigmet), synoptique monde publié (world), modèle d'un lieu, appels du jour ; tout est asynchrone (INTEGRATION § 14). */
   const weather = Object.freeze({
     aloft: weatherCall('aloft'),
     grid: weatherCall('grid'),
     cost: weatherCall('cost'),
     metar: weatherCall('metar'),
     taf: weatherCall('taf'),
+    sigmet: weatherCall('sigmet'),
     world: weatherCall('world'),
     run: weatherCall('run'),
     spentToday: weatherCall('spentToday'),

@@ -142,6 +142,44 @@
           stats.inflight--;
           return fakeForecast(u, opts.refuse || []);
         }
+        if (u.hostname === 'aviationweather.gov' && /\/api\/data\/(isigmet|airsigmet)$/.test(u
+            .pathname
+          )) { // le flux des SIGMET : opts.sig[famille] = tableau | code HTTP | 'text' (illisible) | 'nul' (JSON qui n'est pas un tableau)
+          if (!opts.launcher) return marked('x-sog-unreachable');
+          const fam = u.pathname.split('/').pop(),
+            v = (opts.sig || {})[fam];
+          if (opts.delay) await new Promise(r => setTimeout(r, opts.delay));
+          if (v === 'busy') return new Response(
+            null, { // le relais du lanceur sans place : 503, X-SOG-Reason: busy, Retry-After 2 (launch.py)
+              status: 503,
+              headers: {
+                'x-sog-reason': 'busy',
+                'retry-after': '2'
+              }
+            });
+          if (typeof v === 'number') return new Response(null, {
+            status: v,
+            headers: opts.retryAfter ? {
+              'retry-after': String(opts.retryAfter)
+            } : {}
+          });
+          if (v === 'text') return new Response('SECRET-FEED-TEXT <html>', {
+            status: 200
+          });
+          if (v === 'big') return json(Array.from({
+            length: 2001
+          }, (_, i) => ({
+            icaoId: 'XXXX',
+            validTimeFrom: 1,
+            validTimeTo: 2,
+            hazard: 'TS',
+            seriesId: String(i)
+          })));
+          if (v === 'nul') return json({
+            error: 'SECRET-FEED-TEXT'
+          });
+          return json(v ?? []);
+        }
         if (u.hostname === 'aviationweather.gov') {
           if (!opts.launcher) return marked('x-sog-unreachable');
           const ids = u.searchParams.get('ids').split(',');
@@ -173,6 +211,20 @@
       }
     };
   }
+  const BOTH = {
+      families: ['isigmet', 'airsigmet']
+    },
+    // « la page rechargée » : un NOUVEAU magasin sur le même dépôt de données et le même réseau (rien d'autre ne survit à un rechargement)
+    reload = S => ({
+      ...S,
+      w: W.weatherStore({
+        data: S.data,
+        net: S.net,
+        root: 'https://example.test/v3/',
+        now: () => clock.t,
+        onSpend: () => {}
+      })
+    });
   const mk = (netOpts = {}, extra = {}) => {
     const data = memData(),
       net = fakeNet(netOpts),
@@ -749,6 +801,354 @@
       clock.t = t0 + 121e3;
       const ok4 = await S4.w.aloft(shift(route, 21), when).then(r => r, () => null);
       ck('et repart après ce délai', !!ok4 && S4.net.forecasts().length === 2, S4.net.forecasts().length);
+      clock.t = t0;
+    }
+
+    // ---------------------------------------------------------------- SIGMET (ctx.weather.sigmet)
+    {
+      const t0 = Date.parse('2026-10-28T09:00:00Z'),
+        s0 = t0 / 1000,
+        ring = [{
+          lat: 40,
+          lon: 10
+        }, {
+          lat: 40,
+          lon: 12
+        }, {
+          lat: 42,
+          lon: 12
+        }, {
+          lat: 42,
+          lon: 10
+        }],
+        ISO = [{
+          icaoId: 'lfff',
+          firId: 'LFFF',
+          firName: 'LFFF PARIS',
+          validTimeFrom: s0 - 600,
+          validTimeTo: s0 + 7200,
+          seriesId: '3',
+          hazard: 'TS',
+          coords: ring,
+          rawSigmet: 'WSFR31 LFFF SIGMET 3 VALID EMBD TS'
+        }],
+        AIR = [{
+          icaoId: 'KKCI',
+          seriesId: '73C',
+          validTimeFrom: s0 - 600,
+          validTimeTo: s0 + 7200,
+          airSigmetType: 'SIGMET',
+          hazard: 'CONVECTIVE',
+          coords: ring
+        }],
+        sigCalls = S => S.net.calls.filter(u => /\/api\/data\/(isigmet|airsigmet)\?/.test(u)),
+        both = {
+          isigmet: ISO,
+          airsigmet: AIR
+        };
+      clock.t = t0;
+      S = mk({
+        sig: both
+      });
+      const n0 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet sans lanceur : lève « injoignable » (comme TAF et METAR), rien gardé', n0?.unreachable === true && ![...S.data.m.keys()]
+        .some(k => /sigmet/.test(k)), String(n0));
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      const g1 = await S.w.sigmet(BOTH);
+      ck('sigmet (lanceur) : les deux familles en une forme, une demande chacune, sans `missing`', g1.items.length === 2 && g1.items.map(
+          x => x.kind).sort().join() === 'airsigmet,isigmet' &&
+        g1.at === t0 && g1.source === 'aviationweather.gov' && g1.cacheOnly === false && !('missing' in g1) && sigCalls(S).length === 2,
+        JSON.stringify(g1).slice(0, 220));
+      const kept1 = await S.data.get('cache/weather/sigmet/isigmet.json');
+      ck('sigmet : la réserve garde la forme unifiée, jamais le flux brut (ni rawSigmet, ni la clé du flux)', kept1?.data?.[0]?.kind ===
+        'isigmet' && kept1.data[0].icaoId === 'LFFF' &&
+        !JSON.stringify(kept1).includes('rawSigmet') && !JSON.stringify(kept1).includes('validTimeFrom'), JSON.stringify(kept1).slice(0,
+          200));
+      await S.w.sigmet(BOTH);
+      ck('sigmet : gardé 30 min (aucune demande de plus)', sigCalls(S).length === 2);
+      clock.t = t0 + 31 * 60e3;
+      await S.w.sigmet(BOTH);
+      ck('sigmet : relu après 30 min (une demande par famille)', sigCalls(S).length === 4);
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: both,
+        delay: 20
+      });
+      await Promise.all([S.w.sigmet(BOTH), S.w.sigmet(BOTH), S.w.sigmet(BOTH)]);
+      ck('sigmet : trois appels ensemble = UNE demande par famille', sigCalls(S).length === 2, sigCalls(S).length);
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: ISO,
+          airsigmet: 500
+        }
+      });
+      const p1 = await S.w.sigmet(BOTH);
+      ck('sigmet : une famille sans réponse → les éléments de l\'autre ET `missing` (une lecture partielle ne passe pas pour « aucun SIGMET »)',
+        p1.items.length === 1 && p1.items[0].kind ===
+        'isigmet' && JSON.stringify(p1.missing) === '["airsigmet"]', JSON.stringify(p1).slice(0, 200));
+      clock.t = t0 + 5 * 60e3;
+      const p2 = await S.w.sigmet(BOTH);
+      ck('sigmet : une erreur de l\'hôte met CE flux au repos 30 min (« au plus une lecture par 30 min et par flux ») : aucune nouvelle demande, l\'autre flux sert sa réserve, `missing` reste',
+        sigCalls(S).length === 2 && p2.items.length === 1 && JSON.stringify(p2.missing) ===
+        '["airsigmet"]', sigCalls(S).length + JSON.stringify(p2.missing));
+      clock.t = t0 + 31 * 60e3;
+      S.net.opts.sig = both;
+      await new Promise(r => setTimeout(r, 3100)); // le partage d'un échec récent (SOG-0874) compte le temps vrai
+      const p3 = await S.w.sigmet(BOTH);
+      ck('sigmet : le repos fini (30 min), le flux est relu', p3.items.length === 2 && !('missing' in p3) && sigCalls(S).length === 4,
+        sigCalls(S).length + JSON.stringify(p3.missing));
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      await S.w.sigmet(BOTH);
+      S.net.opts.sig = {
+        isigmet: 500,
+        airsigmet: 500
+      };
+      clock.t = t0 + 31 * 60e3;
+      const k1 = await S.w.sigmet(BOTH);
+      ck('sigmet : lecture en échec, copie gardée de moins de 3 h → servie, `at` = son heure, sans `missing`', k1.items.length === 2 && k1
+        .at === t0 && !('missing' in k1), JSON.stringify(k1).slice(0, 160));
+      const nk = sigCalls(S).length;
+      clock.t = t0 + 33 * 60e3;
+      const k1b = await S.w.sigmet(BOTH);
+      ck('sigmet : la réponse gardée est réutilisée APRÈS une erreur : deux minutes plus tard, aucune demande, la même copie, la même heure',
+        sigCalls(S).length === nk && k1b.items.length === 2 && k1b.at === t0, sigCalls(S).length + ' ' + nk);
+      clock.t = t0 + 4 * 3600e3;
+      const k2 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : copie de plus de 3 h et lecture en échec → rien à montrer : lève (jamais « aucun SIGMET »)', k2 instanceof Error && k2
+        .status === 500, String(k2));
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 'text',
+          airsigmet: 'nul'
+        }
+      });
+      const b1 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : flux illisible ou pas un tableau = échec (jamais [] ), le texte du flux n\'est jamais rendu', b1?.badFeed === true && !
+        String(b1.message).includes('SECRET') && ![...S.data.m.keys()].some(k => /sigmet\/(isigmet|airsigmet)\.json/.test(k)), String(b1));
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 'big',
+          airsigmet: AIR
+        }
+      });
+      const z1 = await S.w.sigmet(BOTH);
+      const nz = sigCalls(S).length;
+      clock.t = t0 + 5 * 60e3;
+      const z2 = await S.w.sigmet(BOTH);
+      ck('sigmet : un flux démesuré (plus de 2000 éléments : le lecteur lève `badFeed`) est un flux illisible : `missing`, rien gardé pour lui, au repos 30 min (aucune demande de plus)',
+        z1.items.length === 1 && JSON.stringify(z1.missing) === '["isigmet"]' &&
+        !S.data.m.has('cache/weather/sigmet/isigmet.json') && S.data.m.has('cache/weather/sigmet/airsigmet.json') && sigCalls(S)
+        .length === nz && z2.items.length === 1, JSON.stringify([z1.missing, nz, sigCalls(S).length]));
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 204,
+          airsigmet: AIR
+        }
+      });
+      const e1 = await S.w.sigmet(BOTH);
+      ck('sigmet : 204 (rien d\'actif) = famille lue, vide : pas de `missing`', e1.items.length === 1 && !('missing' in e1), JSON.stringify(
+        e1).slice(-160));
+      S = mk({
+        launcher: true,
+        offline: true
+      });
+      const o1 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet hors ligne : lève « offline »', o1?.offline === true, String(o1));
+      // un 429 : les DEUX flux au repos jusqu'à la borne de 30 min (ou Retry-After s'il est plus long) ; la copie gardée sert d'ici là
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      await S.w.sigmet(BOTH);
+      S.net.opts.sig = {
+        isigmet: 429,
+        airsigmet: 429
+      };
+      clock.t = t0 + 31 * 60e3;
+      const r1 = await S.w.sigmet(BOTH);
+      const callsAfter429 = sigCalls(S).length;
+      clock.t = t0 + 33 * 60e3;
+      const r2 = await S.w.sigmet(BOTH);
+      ck('sigmet : un 429 met les DEUX flux au repos : la copie gardée (de moins de 3 h) sert avec son heure, et deux minutes plus tard aucune demande ne part',
+        r1.items.length === 2 && r1.at === t0 && callsAfter429 === 4 && sigCalls(S).length === 4 && r2.items.length === 2 && r2.at ===
+        t0 &&
+        !('missing' in r2), JSON.stringify([r1.items.length, callsAfter429, sigCalls(S).length, r2.at]));
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 429,
+          airsigmet: 429
+        }
+      });
+      clock.t = t0;
+      const r4 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      const n4 = sigCalls(S).length;
+      clock.t = t0 + 2 * 60e3;
+      S.net.opts.sig = both;
+      const r5 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : 429 puis geste à +2 min → aucune demande sortante, l\'erreur dit `paused`, `wait` et le code de l\'hôte', n4 === 2 &&
+        sigCalls(S).length === 2 && r5?.paused === true && r5.status === 429 && r5.wait > 1500 && r5.wait <= 1800 && r4?.status === 429,
+        JSON.stringify([n4, sigCalls(S).length, r5?.paused,
+          r5?.status, r5?.wait
+        ]));
+      clock.t = t0 + 31 * 60e3;
+      await new Promise(r => setTimeout(r, 3100)); // le partage d'un échec récent (SOG-0874) compte le temps vrai : 3 s
+      const r3 = await S.w.sigmet(BOTH).then(r => r, e => ({
+        err: String(e)
+      }));
+      ck('sigmet : et repart après le repos de 30 min', r3?.items?.length === 2 && sigCalls(S).length === 4, sigCalls(S).length + JSON
+        .stringify(r3).slice(0, 100));
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 429,
+          airsigmet: 429
+        },
+        retryAfter: 2400
+      });
+      clock.t = t0;
+      await S.w.sigmet(BOTH).then(() => null, e => e);
+      clock.t = t0 + 35 * 60e3;
+      const r6 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : un Retry-After de 40 min plus long que la borne est suivi : à +35 min, toujours au repos', r6?.paused === true &&
+        sigCalls(S).length === 2 && r6.wait >= 290 && r6.wait <= 310, JSON.stringify([r6?.paused, sigCalls(S).length, r6?.wait]));
+      // S1 : le repos SE GARDE (une page rechargée ne renvoie pas de demande)
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 429,
+          airsigmet: 429
+        }
+      });
+      clock.t = t0;
+      await S.w.sigmet(BOTH).then(() => null, e => e);
+      const restFile = await S.data.get('cache/weather/sigmet/rest.json');
+      ck('sigmet : un repos est écrit dans le magasin de données (jamais le texte du flux)', !!restFile?.isigmet?.until && restFile
+        .airsigmet.status === 429 && !JSON
+        .stringify(restFile).includes('SECRET'), JSON.stringify(restFile));
+      clock.t = t0 + 2 * 60e3;
+      S = reload(S);
+      S.net.opts.sig = both;
+      const h1 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : 429, rechargement, geste à +2 min → aucune demande de plus (le repos survit à la page)', h1?.paused === true && h1
+        .status === 429 && sigCalls(S).length === 2,
+        JSON.stringify([h1?.paused, sigCalls(S).length]));
+      clock.t = t0 + 31 * 60e3;
+      S = reload(S);
+      const h2 = await S.w.sigmet(BOTH).catch(e => e);
+      ck('sigmet : le repos fini, la page rechargée relit', h2?.items?.length === 2 && sigCalls(S).length === 4, JSON.stringify([h2?.items
+        ?.length, sigCalls(S).length, String(h2)
+      ]));
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      clock.t = t0;
+      await S.data.put('cache/weather/sigmet/rest.json', {
+        isigmet: {
+          until: t0 + 10 * 864e5,
+          status: 429
+        },
+        airsigmet: 'x'
+      });
+      S = reload(S);
+      const h3 = await S.w.sigmet(BOTH).catch(e => e);
+      ck('sigmet : un repos absurde du magasin (dix jours, ou pas un objet) est ignoré : la lecture part', h3?.items?.length === 2 &&
+        sigCalls(S).length === 2, JSON.stringify([h3?.items?.length, sigCalls(S).length, String(h3)]));
+      // S2 : un « occupé » du relais n'est pas l'hôte
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: 'busy',
+          airsigmet: 'busy'
+        }
+      });
+      clock.t = t0;
+      const y1 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      await new Promise(r => setTimeout(r, 3100)); // l'échec récent est partagé 3 s en temps réel (SOG-0874)
+      const y2 = await S.w.sigmet(BOTH).then(() => null, e => e);
+      ck('sigmet : relais occupé (503 busy) sans copie → lève « hors ligne » (`busy`), ni repos ni échec compté : la demande suivante repart',
+        y1?.offline === true && y1.busy === true && !y1.paused && y2?.busy === true && sigCalls(S).length >= 4 && !S.data.m.has(
+          'cache/weather/sigmet/rest.json'),
+        JSON.stringify([y1?.offline, y1?.busy, sigCalls(S).length]));
+      S.net.opts.sig = both;
+      await new Promise(r => setTimeout(r, 3100)); // l'échec récent est partagé 3 s en temps réel (SOG-0874)
+      const y3 = await S.w.sigmet(BOTH).catch(e => e);
+      ck('sigmet : le relais libre au geste suivant → lu, sans attendre', y3?.items?.length === 2, String(y3));
+      S.net.opts.sig = {
+        isigmet: 'busy',
+        airsigmet: 'busy'
+      };
+      clock.t = t0 + 31 * 60e3;
+      const y4 = await S.w.sigmet(BOTH);
+      ck('sigmet : relais occupé avec une copie gardée (de moins de 3 h) → servie avec son heure, sans `missing`, aucun repos', y4.items
+        .length === 2 && y4.at === t0 && !('missing' in y4) &&
+        !S.data.m.has('cache/weather/sigmet/rest.json'), JSON.stringify([y4.items.length, y4.at, y4.missing]));
+      // S3 : `families`, défaut isigmet SEUL
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      clock.t = t0;
+      const d1 = await S.w.sigmet();
+      ck('sigmet sans `families` : isigmet SEUL (une demande, aucune pour airsigmet), sans `missing`', d1.items.length === 1 && d1.items[0]
+        .kind === 'isigmet' && sigCalls(S).length === 1 &&
+        !sigCalls(S).some(u => /airsigmet/.test(u)) && !('missing' in d1), JSON.stringify([d1.items.map(x => x.kind), sigCalls(S).length])
+      );
+      const d2 = await S.w.sigmet({
+        families: ['airsigmet']
+      });
+      ck('sigmet { families: [\'airsigmet\'] } : airsigmet seul, demandé explicitement', d2.items.length === 1 && d2.items[0].kind ===
+        'airsigmet' && sigCalls(S).length === 2, JSON.stringify(d2.items.map(x => x.kind)));
+      const d3 = await S.w.sigmet({
+        families: ['zzz', 7, null]
+      });
+      ck('sigmet : des familles inconnues sont ignorées ; rien de connu → le défaut (isigmet seul)', d3.items.length === 1 && d3.items[0]
+        .kind === 'isigmet' && sigCalls(S).length === 2, JSON.stringify(d3.items.map(x => x.kind)));
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      const d4 = await S.w.sigmet({
+        cacheOnly: true
+      });
+      ck('sigmet cacheOnly sans `families` et sans rien de gardé : `missing` = [isigmet] seul', JSON.stringify(d4.missing) ===
+        '["isigmet"]' && d4.items.length === 0 && sigCalls(S).length === 0, JSON.stringify(d4));
+      // cacheOnly
+      clock.t = t0;
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      const c1 = await S.w.sigmet({
+        cacheOnly: true,
+        ...BOTH
+      });
+      ck('sigmet cacheOnly sans rien de gardé : items [], at 0, `missing` des deux familles, aucune demande, rien levé', c1.items.length ===
+        0 && c1.at === 0 && c1.cacheOnly === true && JSON.stringify(c1.missing) === '["isigmet","airsigmet"]' && sigCalls(S).length === 0,
+        JSON.stringify(c1));
+      await S.w.sigmet(BOTH);
+      const c2 = await S.w.sigmet({
+        cacheOnly: true,
+        ...BOTH
+      });
+      ck('sigmet cacheOnly avec la réserve : ses éléments, aucune demande de plus', c2.items.length === 2 && c2.cacheOnly === true &&
+        sigCalls(S).length === 2, JSON.stringify(c2).slice(0, 120));
       clock.t = t0;
     }
   } catch (e) {

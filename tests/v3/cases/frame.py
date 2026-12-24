@@ -25407,3 +25407,20 @@ def k3242(c):
     c.eq(norm(c.js(f"{line}.textContent")), unknown, 'ZZZZ: the line says it is unknown, never in silence', what='line ZZZZ')
     c.eq(c.doc('device/identity.json')['home'], 'LFXX', 'ZZZZ is not written: the former airfield stays', what='former stays')
     c.check_errors()
+
+
+@case('K3050', 'ctx.weather.sigmet: the two families of the SIGMET feed in one form from a 30-minute reserve per family, ONE request at a time per family, at rest after a 429; a partial read says `missing` and never passes for « no SIGMET »; the text of the feed is never rendered',
+      'K', designs=('standard',), screens=False, night=False, tags=('weather',),
+      rule='the ergonomist, 24 Dec 2026 (SIGMET to the beta, the reader in the weather layer): modules/fuel/SPEC § 11 bis, F465/F466 — frame/INTEGRATION § 14.1; the bench of the weather layer (A25) holds the assertions, this case names them')
+def k2960(c):
+    c.page.goto(f'{c.base}/frame/lib/test/weather_store.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__weatherBench && window.__weatherBench.done', timeout=60000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__weatherBench.done)', 'a finished bench', 'frame/lib/test/weather_store.html') from None
+    rows = [str(x) for x in (c.js('window.__weatherBench.rows') or [])]
+    sig = [x for x in rows if x.split(' ', 1)[-1].startswith('sigmet')]
+    bad = [x for x in sig if x.startswith('FAIL')][:3]
+    c.ok(len(sig) >= 15 and not bad, f'{len(sig)} SIGMET rows, failures: {bad}', 'every SIGMET assertion of the bench passes (at least fifteen)')
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok("sigmet: weatherCall('sigmet')" in app, 'not found', 'ctx.weather carries `sigmet`, through the same lazy store as `taf`')

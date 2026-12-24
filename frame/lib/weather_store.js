@@ -12,12 +12,15 @@
 //   · METAR et TAF gardés 30 min (cache/weather/metar|taf/<OACI>.json) : aviationweather.gov par le relais du lanceur,
 //     sinon metar.vatsim.net (METAR bruts décodés par frame/lib/metar.js) et avwx.rest (clé de l'appareil, ajoutée par le
 //     cadre) ;
+//   · SIGMET (ctx.weather.sigmet) : les deux familles du flux d'aviationweather.gov (isigmet, airsigmet), une réserve par famille
+//     (cache/weather/sigmet/<famille>.json, la forme unifiée de frame/lib/sigmet.js, jamais le flux brut), gardées 30 min ; lues à la
+//     demande d'un module seulement, par le relais du lanceur, une demande à la fois par famille, repos après un 429 ;
 //   · synoptique monde : la publication des pages (même origine, <racine>/weather/world/, sinon <racine>/data/weather/world/ que
 //     le lanceur sert de data/local/ : celles d'aerodb, jamais synchronisées), index gardé 6 h dans
 //     cache/weather/world/ ; l'appareil n'appelle jamais Open-Meteo hors de la grille du vol (aloft et grid seulement).
 // Ni page ni stockage propre : la couche de données (data : get, put, remove, cached) et les appels sortants (net.fetch,
 // qui ne lève jamais : 503 marqué x-sog-offline / x-sog-unreachable) sont donnés.
-// API : weatherStore({ data, net, root, now, onSpend }) → { aloft, grid, cost, metar, taf, world, run, spent, spentToday,
+// API : weatherStore({ data, net, root, now, onSpend }) → { aloft, grid, cost, metar, taf, sigmet, world, run, spent, spentToday,
 //   prune, modelFor, cellOf, QUOTA } ; fonctions pures exportées : modelFor, cellOf, cellSize, callWeight, aloftVars,
 //   profilesAt, LEVELS, paFt.
 
@@ -777,6 +780,169 @@ ${JSON.stringify(init?.headers || {})}`,
     return out;
   }
 
+  // ---------------------------------------------------------------- SIGMET
+  // Les deux familles du flux public d'aviationweather.gov, lues par le relais du lanceur (pas de CORS) : { items, at, source, cacheOnly, missing? }.
+  // Une famille lue dans les 30 min est servie de la réserve ; sinon elle est relue, UNE demande à la fois par famille ; un échec de lecture sert la copie gardée
+  // si elle a moins de SIG_KEEP_MAX_MS (au-delà, ce qu'un SIGMET dit n'est plus à montrer : la famille est « manquante »). La décision d'hôte (l'ergonome, 24 déc. 2026) :
+  // au plus une lecture par 30 min et par flux, la réponse gardée et réutilisée Y COMPRIS après une erreur : une erreur de l'hôte (un code HTTP, un flux illisible) met CE flux
+  // au repos 30 min, un 429 met les DEUX flux au repos (30 min, ou son Retry-After s'il est plus long, une heure au plus) ; pendant le repos AUCUNE demande ne part, la copie gardée
+  // sert selon la règle ci-dessus, et sans copie l'appel lève `paused` (+ `wait`, en secondes ; `status` : le code de l'hôte) : « le site demande d'attendre ». Un flux démesuré (le lecteur borne les éléments, anneaux et points : `badFeed`, S4) est un flux illisible : au repos, rien gardé. Ni hors ligne
+  // ni injoignable ne mettent au repos : aucune demande n'a atteint l'hôte ; un « occupé » du RELAIS (503, `X-SOG-Reason: busy`) n'est pas l'hôte : traité comme hors ligne (`offline`, `busy`), ni repos ni échec compté,
+  // la copie gardée sert et une nouvelle tentative part au geste suivant. Le repos SE GARDE (cache/weather/sigmet/rest.json, lu à la première lecture) : une page rechargée ne renvoie pas de demande pendant le repos. `families` (défaut ['isigmet'] SEUL :
+  // la décision de l'ergonome, 24 déc. 2026) nomme les familles voulues ; `airsigmet` ne se lit que si l'appelant le demande. Une lecture PARTIELLE ne passe jamais pour
+  // « aucun SIGMET » : `missing` nomme la famille sans réponse ni copie (absent quand toutes sont là). Ne lève que si aucune famille n'a rien donné, et sans jamais
+  // rendre le texte du flux. Le lecteur (sigmet.js) n'est chargé qu'à la première lecture : les modules qui n'ont pas besoin des SIGMET ne le portent pas.
+  const SIG_FAMILIES = ['isigmet', 'airsigmet'],
+    SIG_TTL_MS = OBS_TTL,
+    // 3 h : valeur de DÉPART (l'ergonome, 24 déc. 2026), à réviser. Au-delà, des SIGMET émis depuis cette lecture sont inconnus : servir la copie comme courante serait pire que dire « non lus ».
+    SIG_KEEP_MAX_MS = 3 * 3600e3,
+    SIG_REST_MS = SIG_TTL_MS, // le repos d'un flux après une erreur de l'hôte : sa borne de lecture
+    SIG_REST_MAX_MS = 3600e3, // un Retry-After plus long n'est pas suivi au-delà (callRun le borne déjà à 3600 s)
+    SIG_SOURCE = 'aviationweather.gov',
+    sigFlight = new Map(), // famille → lecture en cours
+    sigRest = new Map(), // famille → { until (ms), status } : avant `until`, aucune demande ne part pour ce flux
+    SIG_DEFAULT = ['isigmet'];
+  let sigLib = null,
+    sigRestLoaded = null;
+  const sigFile = fam => `${PREFIX}sigmet/${fam}.json`,
+    sigRestFile = `${PREFIX}sigmet/rest.json`,
+    /** Le repos gardé, lu UNE fois par instance (au premier besoin) : un repos fini, absurde (plus loin que la borne) ou d'une famille inconnue est ignoré. */
+    sigRestLoad = () => sigRestLoaded ||= data.get(sigRestFile).then(f => {
+      for (const fam of SIG_FAMILIES) {
+        const r = f && typeof f === 'object' ? f[fam] : null,
+          left = r && Number.isFinite(r.until) ? r.until - now() : 0;
+        if (left > 0 && left <= SIG_REST_MAX_MS && !sigRest.has(fam)) sigRest.set(fam, {
+          until: r.until,
+          status: Number.isInteger(r.status) && r.status >= 0 && r.status < 600 ? r.status : 0
+        });
+      }
+    }).catch(() => {}),
+    sigRestSave = () => data.put(sigRestFile, Object.fromEntries([...sigRest].filter(([, r]) => r.until > now()))).catch(() => {}),
+    sigReader = () => sigLib ||= import(new URL('./sigmet.js?v=0', import.meta.url).href).catch(e => {
+      sigLib = null;
+      throw e;
+    });
+  /** Lit une famille au flux, la garde et rend { items, at } ; lève (jamais le texte du flux) sur tout échec ; au repos : lève `paused` sans demande. */
+  async function sigmetRead(fam) {
+    await sigRestLoad();
+    const rest = sigRest.get(fam);
+    if (rest && now() < rest.until) throw fail('resting after an error of the host', {
+      paused: true,
+      wait: Math.max(1, Math.ceil((rest.until - now()) / 1e3)),
+      ...(rest.status ? {
+        status: rest.status
+      } : {})
+    });
+    try {
+      return await sigmetGet(fam);
+    } catch (e) {
+      if (e?.reason === 'busy') throw fail(
+        'launcher busy', { // le relais n'a pas de place : l'hôte n'a pas été interrogé (ni repos, ni échec compté), la prochaine tentative part au geste suivant
+          offline: true,
+          busy: true,
+          reason: 'busy',
+          ...(e.retryAfter ? {
+            retryAfter: e.retryAfter
+          } : {})
+        });
+      if (e?.status === 429) {
+        const until = now() + Math.min(SIG_REST_MAX_MS, Math.max(SIG_REST_MS, (e.retryAfter || 0) * 1e3));
+        for (const x of SIG_FAMILIES) sigRest.set(x, {
+          until,
+          status: 429
+        });
+      } else if (e?.status || e?.badFeed) sigRest.set(fam, {
+        until: now() + SIG_REST_MS,
+        status: e.status || 0
+      });
+      if (e?.status === 429 || e?.status || e?.badFeed) await sigRestSave();
+      throw e;
+    }
+  }
+  async function sigmetGet(fam) {
+    const r = await call(`https://aviationweather.gov/api/data/${fam}?format=json`);
+    let json;
+    try {
+      json = r.status === 204 ? [] : await r.json();
+    } catch {
+      throw fail('unreadable feed', {
+        badFeed: true
+      });
+    }
+    if (!Array.isArray(json)) throw fail('unreadable feed', {
+      badFeed: true
+    });
+    const items = (await sigReader()).readSigmets(json, fam),
+      at = now();
+    await data.put(sigFile(fam), {
+      at,
+      source: SIG_SOURCE,
+      data: items
+    }).catch(() => {});
+    return {
+      items,
+      at
+    };
+  }
+  /** Une famille : { fam, items | null, at, err? } ; items null = rien d'utilisable (ni lu ni gardé). */
+  async function sigmetFamily(fam, cacheOnly) {
+    const f = await data.get(sigFile(fam)).catch(() => null),
+      kept = f && Array.isArray(f.data) && Number.isFinite(f.at) && now() - f.at >= 0 && now() - f.at <= SIG_KEEP_MAX_MS ? f : null,
+      keep = err => ({
+        fam,
+        items: kept ? kept.data : null,
+        at: kept ? kept.at : 0,
+        ...(err ? {
+          err
+        } : {})
+      });
+    if (kept && now() - kept.at <= SIG_TTL_MS || cacheOnly) return keep();
+    let p = sigFlight.get(fam);
+    if (!p) {
+      p = sigmetRead(fam).finally(() => sigFlight.delete(fam));
+      sigFlight.set(fam, p);
+    }
+    try {
+      return {
+        fam,
+        ...(await p)
+      };
+    } catch (e) {
+      return keep(e);
+    }
+  }
+  /** Les SIGMET des familles voulues (`families`, défaut ['isigmet'] ; 'airsigmet' seulement si demandé), en une forme (frame/lib/sigmet.js) : { items, at (ms, la plus ancienne famille servie ; 0 sans rien), source, cacheOnly, missing? } ;
+   *  cacheOnly : seulement la réserve (rien de gardé : items [], at 0, sans lever). */
+  async function sigmet({
+    cacheOnly = false,
+    families
+  } = {}) {
+    const want = (Array.isArray(families) ? SIG_FAMILIES.filter(x => families.includes(x)) : []),
+      list = want.length ? want : SIG_DEFAULT,
+      res = await Promise.all(list.map(fam => sigmetFamily(fam, !!cacheOnly))),
+      got = res.filter(x => x.items),
+      missing = res.filter(x => !x.items).map(x => x.fam);
+    if (!got.length) {
+      if (cacheOnly) return {
+        items: [],
+        at: 0,
+        source: SIG_SOURCE,
+        cacheOnly: true,
+        missing
+      };
+      throw res.find(x => x.err?.offline)?.err || res.find(x => x.err)?.err || fail('sigmet unavailable', {});
+    }
+    return {
+      items: got.flatMap(x => x.items),
+      at: Math.min(...got.map(x => x.at)),
+      source: SIG_SOURCE,
+      cacheOnly: !!cacheOnly,
+      ...(missing.length ? {
+        missing
+      } : {})
+    };
+  }
+
   // ---------------------------------------------------------------- synoptique monde
   const WORLD_DIR = `${PREFIX}world/`,
     // où sont les pages : la publication (<racine>/weather/world/), sinon ce que le lanceur sert de data/local/ (aerodb les y écrit,
@@ -858,6 +1024,7 @@ ${JSON.stringify(init?.headers || {})}`,
     cost,
     metar: (ids, opts) => obs('metar', ids, opts),
     taf: (ids, opts) => obs('taf', ids, opts),
+    sigmet,
     world,
     run,
     spent,
