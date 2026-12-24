@@ -10,8 +10,7 @@ Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234
 Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is
 guided: three cards, the usual aerodrome, and the aeronautical data of its country prepared in the background; a demonstration runs
 without an account. The Map draws the procedures and the traffic circuit with its hands, and charts with a graduated
-frame are calibrated automatically. This is still an alpha: the screen texts are written in French only, and some gaps are known (see Notes ›
-Known gaps).
+frame are calibrated automatically. This is still an alpha: some gaps are known (see Notes › Known gaps).
 
 ### Summary
 
