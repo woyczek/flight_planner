@@ -3058,8 +3058,9 @@ function wxMarkAsked() {
  *  relu (sept heures : un TAF s'émet toutes les six heures). */
 const WX_METAR_OLD_S = 3600,
   WX_TAF_OLD_S = 7 * 3600,
-  // l'attente des FIR de la route avant une lecture des SIGMET (ergonome, 24 déc. 2026) : firsAlong lit la base du poste, pas le réseau ; au-delà,
-  // c'est un échec de firsAlong (décision sur les terrains seuls). AeroDB peut contredire cette valeur par un fait.
+  // l'attente des FIR de la route avant une lecture des SIGMET (ergonome, 24 déc. 2026, valeur gardée) : au-delà, c'est un échec de firsAlong
+  // (décision sur les terrains seuls). Le fait d'AeroDB : « non mesuré ; lecture locale avec lanceur, réseau sinon ». Le cas lent (un appareil sans
+  // base locale, un hôte qui limite) est déjà dit sans silence par la règle (« pas encore lus pour cette route » si les FIR arrivent après).
   SIG_FIR_WAIT_MS = 10e3,
   WX_RETRY_MS = 60e3; // après une lecture en ÉCHEC, l'automatique attend une minute (jamais en boucle) ; elle ne compte pas pour l'heure
 /** Le brief du vol (brief_ctl.js) : il lit ce que l'écran a déjà (devis, météo, procédures, plan de navigation), ne calcule ni ne demande rien. */

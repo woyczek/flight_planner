@@ -1073,7 +1073,7 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
 - **The read waits for the FIRs** (ergonomist, 24 Dec 2026; cases F490, F491): one path. A read (gesture or kept copy) first waits for `aerodb.firsAlong` on the
   route's positions — known, or declared unknown (no base, a failure) — then decides the American family with `touchesUs(ids, firs)` and makes ONE request. During the
   whole read, and as long as the FIRs of the route shown are not answered, the card says « SIGMET : lecture en cours… »: no verdict, no green sentence. The wait is bounded
-  by `SIG_FIR_WAIT_MS` = 10 s (`firsAlong` reads the base of the device, not the network; AeroDB may contradict the value by a fact): at its term, exactly as a failure
+  by `SIG_FIR_WAIT_MS` = 10 s (kept by the ergonomist; AeroDB's fact: not measured — a local read with the launcher, the network otherwise; the slow case is already said without silence by the rule): at its term, exactly as a failure
   of `firsAlong` — the aerodromes alone, the verdict shown, no new word (case F492). As long as the flight touches the United States and their SIGMET were not asked for
   (route changed after the read, FIRs come after the bound), the sentence of absence is NEVER shown: « SIGMET des États-Unis : pas encore lus pour cette route. », ordinary
   ink, no notification, replaces it — or is added to the SIGMET listed — and the brief carries the same line in its own list (case F493); the button reads them.
