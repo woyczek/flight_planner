@@ -408,7 +408,8 @@ export function phraseOf(tt, s) {
 }
 
 /** Faut-il lire le flux américain : le départ, l'arrivée ou le dégagement commence par K (États-Unis), PA (Alaska), PH (Hawaï) ou TJ (Porto
- *  Rico). Notre règle, à confirmer par le cadre (voir SPEC § 11 bis) ; ids : les identifiants OACI du vol. */
+ *  Rico). LE test « le vol touche les États-Unis » (ergonome, 24 déc. 2026) : le Carburant et la coupe de la Carte importent cette fonction,
+ *  personne n'en écrit une seconde ; le cadre ne lit airsigmet que demandé ({ us: true }). ids : les identifiants OACI du vol. */
 export const touchesUs = ids => (ids || []).some(id => /^(K|PA|PH|TJ)/i.test(String(id || '').trim()));
 
 /** Une lecture de SIGMET est due quand la dernière lecture réussie (ms, null : aucune) a plus de FRESH_MIN minutes : l'hôte n'est jamais

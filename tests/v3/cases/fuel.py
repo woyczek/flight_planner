@@ -18581,8 +18581,11 @@ def _sig_stub(c, mode='ok'):
                          "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });")
     c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
-      window.__sigmetStub = async () => {
-        window.__sigCalls++; window.__sigOpts = arguments[0];
+      window.__sigmetStub = async o => {
+        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, us: !!o?.us });
+        // cacheOnly: nothing is kept on the bench — not a read (items [], at 0), and not counted as a request
+        if (o?.cacheOnly) return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
+        window.__sigCalls++;
         if (window.__sigMode === 'down') throw Object.assign(new Error('SECRET boom'), { unreachable: true });
         if (window.__sigMode === 'boom') throw new Error('SECRET boom');
         if (window.__sigMode === 'nocopy') return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
@@ -18671,6 +18674,30 @@ def f469(c):
     got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
       return [b.querySelectorAll('[data-sigitem]').length, !!b.querySelector('[data-signone]')] }})()""")
     c.eq(got, [0, False], 'at 0 is never « aucun SIGMET »: no item, no sentence of absence', what='at 0')
+
+
+@case('F486', 'SIGMET are never read automatically: opening a flight LFXC → LFXD asks the kept copy only; the gesture « Lire la météo » makes the one request, and it '
+      'never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, on a gesture or by the brief, never automatically — the '
+      'automatic weather read passes `cacheOnly: true`. `airsigmet` is asked for ({ us: true }) only when the flight touches the United States, by the one exported test '
+      '`touchesUs` of sigmet_route.js. Red before: the automatic read made the request')
+def f486(c):
+    _sig_stub(c, 'ok')
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    to_step(c, 2)
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read automatically')
+    c.wait(1500)
+    got = c.js(f"[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')]")
+    c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the gesture reads the SIGMET')
+    got = c.js("[window.__sigCalls, window.__sigAll.some(x => x.us), window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, False, 1], 'the gesture: one request, and LFXC → LFXD never asks for the American family', what='gesture')
+    us = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      return [R.touchesUs(['LFXC', 'LFXD', '']), R.touchesUs(['LFXC', 'KZZZ']), R.touchesUs(['pazz']), R.touchesUs(['PHZZ']), R.touchesUs(['TJZZ']), R.touchesUs(['EKZZ', 'PTZZ']), R.touchesUs(null)] }""")
+    c.eq(us, [False, True, True, True, True, False, False], 'the one test « the flight touches the United States »: K, PA, PH, TJ at the head of an ident', what='touchesUs')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)

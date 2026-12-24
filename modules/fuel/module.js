@@ -2811,7 +2811,7 @@ function onPlanClick(e) {
   if (st) return goStep(+st.dataset.step);
   if (e.target.closest('[data-do="showmap"]')) return showMap();
   const br = e.target.closest('[data-do="brief"]');
-  if (br) return BRIEF.open(br);
+  if (br) return void(BRIEF.open(br), sigByBrief());
   const pf = e.target.closest('[data-do="procfetch"]');
   if (pf) { // « Lire » et « Relire » : un seul geste ; SOG-0325
     const k = String(pf.dataset.icao || '').toUpperCase(),
@@ -3158,7 +3158,7 @@ async function wxFetch(loud = false) {
     }).catch(() => null)) || [])[0] || null;
   if (gone(s)) return;
   await aloftFetch(loud);
-  await sigFetch(); // SPEC § 11 bis : les SIGMET lus avec la météo des terrains (même geste, même lecture automatique)
+  await sigFetch(loud); // SPEC § 11 bis : les SIGMET lus au geste seulement ; la lecture automatique ne montre que ce que le cadre a gardé
   if (gone(s) || !S.body) return;
   renderWx();
   altnChkDraw(S.C); // SOG-0398 : la météo lue : le critère météo du dégagement
@@ -3250,12 +3250,14 @@ async function aloftFetch(loud = false) {
 let sigLast = null;
 /** Lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet, attendue du cadre : sans elle, la carte n'existe pas et rien ne se passe) ;
  *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. Règle de l'hôte (aviationweather.gov) : seulement avec un
- *  vol (wxFetch), au même geste ou à la même lecture automatique que la météo des terrains, au plus une lecture réussie par 30 min (sigLast, gardé entre deux
- *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (options { us }). */
-async function sigFetch() {
+ *  vol, sur un geste (« Lire la météo », la date du vol) ou à l'ouverture du brief, JAMAIS d'office : la lecture automatique de la météo des terrains
+ *  ne demande que ce que le cadre a gardé (cacheOnly, aucune requête) ; au plus une lecture réussie par 30 min (sigLast, gardé entre deux
+ *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (options { us },
+ *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient d'un geste ou du brief. */
+async function sigFetch(gesture = false) {
   const s = S,
     W = s.ctx.weather,
-    offline = s.ctx.net?.online?.() === false;
+    offline = s.ctx.net?.online?.() === false || !gesture;
   if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
   const r0 = s.flight.route || {},
     us = SR.touchesUs([r0.dep, r0.arr, r0.altn]);
@@ -3293,6 +3295,20 @@ async function sigFetch() {
       head: tt(SR.TX.failedPlain)
     });
   }
+}
+/** Le brief ouvert lit les SIGMET (son ouverture est un geste) : sous la garde de 30 min, puis la carte et le brief sont redessinés. */
+async function sigByBrief() {
+  const s = S;
+  if (s.sigBusy || s.wxBusy) return; // une lecture de la météo est en cours : elle lit déjà ou relira au geste
+  s.sigBusy = true;
+  try {
+    await sigFetch(true);
+  } finally {
+    s.sigBusy = false;
+  }
+  if (gone(s)) return;
+  sigRender();
+  BRIEF.sync();
 }
 /** Les points du vol pour les SIGMET : position, altitude du profil (comme la lecture en altitude) et heure de passage (wx_hours.js). */
 function sigPoints() {
