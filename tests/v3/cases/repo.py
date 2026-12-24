@@ -4717,7 +4717,9 @@ def i47(c):
         script = os.path.join(td, 'fake_world.py')
         with open(script, 'w', encoding='utf-8') as f:
             f.write(fake)
-        ctx = {'data': data, 'script': script}
+        # the fake publishes the run of 15 Jan 2027: the job's clock stands a day later, so that the copy is OLD and a build goes (weather on demand: a build
+        # starts only when an edition newer than the copy exists, else `kept` and the tool is not run: the real date would make the link checks below play nothing)
+        ctx = {'data': data, 'script': script, 'weather_clock': lambda: 1_800_100_000}
         jobs = []
 
         def run(mode, **a):
@@ -4744,6 +4746,10 @@ def i47(c):
         # a data/local that is a link: the job does not use it
         with tempfile.TemporaryDirectory() as elsewhere:
             os.makedirs(os.path.join(data, 'local'), exist_ok=True)
+            # a real start now notes its take in data/local/weather_auto.json (weather on demand, 24 Dec 2026): the file the job itself made goes
+            # before the folder does (nothing else is there: the work folder was removed once published)
+            if os.path.exists(os.path.join(data, 'local', 'weather_auto.json')):
+                os.remove(os.path.join(data, 'local', 'weather_auto.json'))
             os.rmdir(os.path.join(data, 'local'))
             made = False
             try:
