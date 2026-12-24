@@ -980,8 +980,12 @@
       'Der Bildschirm „{m}“ konnte nicht geladen werden: keine Antwort aus dem Netz, und er ist nicht auf diesem Gerät gespeichert. Er lädt sich von selbst, sobald das Netz wieder da ist.',
       'No se pudo cargar la pantalla «{m}»: sin respuesta de la red y no está guardada en este dispositivo. Se cargará sola cuando vuelva la red.'
     ],
-    loadMetaDown: ['L’écran « {m} » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).'],
-    loadReload: ['Recharger la page'],
+    loadMetaDown: ['L’écran « {m} » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).',
+      'The “{m}” screen could not be loaded: one of its files was missing at startup (the browser keeps the failure).',
+      'Der Bildschirm „{m}“ konnte nicht geladen werden: Eine seiner Dateien fehlte beim Start (der Browser merkt sich den Fehler).',
+      'No se pudo cargar la pantalla «{m}»: faltó uno de sus archivos al arrancar (el navegador conserva el fallo).'
+    ],
+    loadReload: ['Recharger la page', 'Reload the page', 'Seite neu laden', 'Recargar la página'],
     loadDetails: ['Détails', 'Details', 'Details', 'Detalles'],
     loadCopy: ['Copier le diagnostic', 'Copy the diagnostic', 'Diagnose kopieren', 'Copiar el diagnóstico'],
     loadCopied: ['Diagnostic copié.', 'Diagnostic copied.', 'Diagnose kopiert.', 'Diagnóstico copiado.'],

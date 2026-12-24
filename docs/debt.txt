@@ -10,6 +10,12 @@ translation | frame/lib/busy.js | new | En attente : {label} | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé : {op}{since}. Votre demande partira dès | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé par une autre opération{since}. Votre de | SOG-0680
 translation | frame/lib/busy.js | new | depuis {t} | SOG-0680
+translation | modules/data/texts.js | new | Base du cycle {c} absente : {n} point(s) en route non placé( | SOG-0680
+translation | modules/data/texts.js | new | Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en. | SOG-0680
+translation | modules/data/texts.js | new | La Carte ne les affiche pas encore. | SOG-0680
+translation | modules/data/texts.js | new | L’index des procédures du cycle {c} était illisible : il est | SOG-0680
+translation | modules/data/texts.js | new | Ouvrir l’ENR 3.2 de la Belgique (PDF) | SOG-0680
+translation | modules/data/texts.js | new | Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ». | SOG-0680
 translation | modules/fuel/altn_nolen.js | new | Pas de fiche pour {type} : dégagements proposés sans vérifie | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Détail | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Impossible : {r}. | SOG-0680
@@ -167,6 +173,10 @@ translation | modules/missions/planned.js | new | {n} min de retard | SOG-0680
 translation | modules/missions/planned.js | new | Événement sans titre | SOG-0680
 tutorial | frame/help/tutorial/prepare-flight.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 tutorial | frame/help/tutorial/write-report.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
+documentation | docs/MANUEL_UTILISATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+documentation | docs/MANUEL_PLANIFICATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+documentation | docs/MANUEL_ADMINISTRATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
+documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/flightlog/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920

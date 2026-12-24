@@ -1,76 +1,35 @@
 # Der Fluggesellschaft beitreten
 
-*Zehn Minuten, einmal pro Gerät: von der Konfiguration, die Ihre Fluggesellschaft schickt, zu einem Gerät, das ihre
-Daten teilt, mit einem Assistenten, der sich merkt, wo Sie stehen, wenn Sie unterwegs aufhören.*
+*Fünf Minuten, einmal pro Gerät: von der Konfiguration, die Ihre Fluggesellschaft schickt, zu einem Gerät, das ihre Daten teilt. Drei Schritte, kein Konto anzulegen.*
 
-**Bevor Sie beginnen.** Der Administrator Ihrer Fluggesellschaft schickt Ihnen einen Link, eine sog-config-Datei oder
-einen QR-Code, den Sie mit der Kamera Ihres Telefons scannen. Öffnen Sie ihn: der Assistent „Der Fluggesellschaft
-beitreten“ startet. Er startet auch von der Willkommenskarte beim ersten Öffnen oder über ⚙ Einstellungen › „Der
-Fluggesellschaft beitreten…“.
+**Bevor Sie beginnen.** Der Administrator Ihrer Fluggesellschaft schickt Ihnen zwei Dinge, getrennt: einen Link, eine sog-config-Datei oder einen QR-Code, den Sie mit der Kamera Ihres Telefons scannen; und, gesondert, ein Token. Öffnen Sie den Link: der Assistent „Der Fluggesellschaft beitreten“ startet. Er startet auch von der Willkommenskarte beim ersten Öffnen oder über ⚙ Einstellungen › „Der Fluggesellschaft beitreten…“. Sie müssen kein Konto anlegen und keine Einladung annehmen.
 
-## 1. Die Konfiguration
+## 1. Die erhaltene Konfiguration
 
 ![Die erhaltene Konfiguration: Fluggesellschaft, Repository, Kürzel](img/join-airline-1.en.png)
 
-**Prüfen Sie sie.** Die Fluggesellschaft, ihr Daten-Repository und Ihr Kürzel. Sonst wird nichts am Gerät geändert.
-Dann „Weiter →“.
+**Prüfen Sie sie.** Die Fluggesellschaft, ihr Daten-Repository und Ihr Kürzel. Sonst wird nichts am Gerät geändert. Dann „Weiter →“.
 
-## 2. Ihr Konto
+## 2. Das Token einfügen
 
-![Das Konto anlegen, dann den Benutzernamen](img/join-airline-2.en.png)
+![Das eingefügte und getestete Token: Zugang geprüft](img/join-airline-2.en.png)
 
-**Ein Konto beim Anbieter des Repositorys.** Meist GitHub. Haben Sie schon eines? Wählen Sie „Ja“. Sonst wählen Sie
-„Nein, ich erstelle eines“ und folgen den drei Zeilen: registrieren, einen einfachen Benutzernamen wählen, die
-E-Mail-Adresse bestätigen. Gehört das Repository Ihrer Fluggesellschaft einem Benutzer, öffnet das Token alle
-Repositorys Ihres Kontos: haben Sie schon andere, legen Sie ein eigenes Konto für das Fliegen an.
+**Fügen Sie das Token ein, das Sie vom Administrator erhalten haben**, das Ihnen gesondert geschickt wurde: es steht nie im Link. Ihr Kürzel stammt aus der Konfiguration: es wird angezeigt, Sie tippen es nicht ein. Dann „Testen“.
 
-**Ihr Benutzername.** Tippen Sie ihn ein: der Administrator braucht ihn. Dann „Weiter →“.
+**Was der Assistent sagt.** Das Token bleibt nur auf diesem Gerät und wird nie wieder angezeigt; schicken Sie es nie in einer Nachricht. Sagt der Assistent „Persönliches Token: Es gilt für alle Ihre Projekte; bevorzugen Sie ein Projekt-Token vom Administrator. Trotzdem fortfahren?“, antworten Sie mit Nein und bitten Sie den Administrator um ein Projekt-Token. Ein fehlendes oder mehr als ein Jahr entferntes Ablaufdatum oder zu viele Rechte werden in einer Warnzeile gesagt: sie blockieren nicht, informieren Sie aber den Administrator.
 
-## 3. Die Einladung
+**Wenn der Test fehlschlägt.** Offline: verbinden Sie das Gerät wieder, dann „Testen“. Token falsch kopiert, abgelaufen oder ohne Recht auf dieses Repository: kopieren Sie es erneut oder bitten Sie den Administrator um ein anderes. Steht „Zugang geprüft: Das Repository antwortet… Auf diesem Gerät gespeichert.“ da, „Weiter →“.
 
-![Den Namen geben, die Einladung annehmen](img/join-airline-3.en.png)
+## 3. Fertig
 
-**Geben Sie Ihren Namen.** „Meinen Namen kopieren“, dann schicken Sie ihn dem Administrator: er lädt Sie in das
-Repository ein.
+![Das Gerät ist eingerichtet und synchronisiert](img/join-airline-3.en.png)
 
-**Nehmen Sie an.** GitHub schreibt Ihnen: öffnen Sie die E-Mail und nehmen Sie die Einladung an (der Link auf dem
-Bildschirm führt auch dorthin). Setzen Sie das Häkchen bei „Einladung angenommen“, dann „Weiter →“.
+**Schließen Sie ab.** Auf dem letzten Bildschirm richtet „Abschließen und synchronisieren“ alles ein und führt die erste Synchronisation durch; der Bildschirm sagt dann „Dieses Gerät ist eingerichtet und hat seine erste Synchronisation durchgeführt“ (das Bild). Laden Sie das Gebiet Ihrer Flüge herunter: Karte und Flugplätze sind dann auch ohne Netz da („Offline-Daten“). Weiter mit [Einen Flug vorbereiten](#help?t=prepare-flight). Der Assistent fragt nicht nach Ihren Kennungen für IVAO, VATSIM und SimBrief: sie werden in ⚙ Einstellungen eingestellt, Karte „Identität“ (in der Zeile „Einrichtung“ auf den Stufen Alltag und Vollständig).
 
-## 4. Das Token
+**Wenn Sie unterwegs aufhören.** Was erledigt ist, bleibt auf diesem Gerät: Einstellungen › „Der Fluggesellschaft beitreten“ macht hier weiter; „Abbrechen“ verlässt den Assistenten.
 
-![Das Token auf GitHub erstellen, Schritt für Schritt](img/join-airline-4.en.png)
+**Wenn Ihre Fluggesellschaft GitHub nutzt.** Der Assistent ist länger (sieben Schritte: ein Konto beim Anbieter des Repositorys, Benutzername, Einladung, ein Token, das Sie selbst erstellen, Einfügen, Netzwerkkennungen, Ende); jeder Schritt wird auf dem Bildschirm gesagt.
 
-**Erstellen Sie es auf GitHub.** Folgen Sie den Zeilen: der erste Link öffnet die schon ausgefüllte Seite — ein
-„klassisches“ Token mit dem Häkchen „repo“, dem Sie ein Jahr Gültigkeit geben. Gehört das Repository Ihrer
-Fluggesellschaft einer Organisation, zeigt der Assistent stattdessen ein feingranulares Token (nur dieses Repository,
-„Contents: Read and write“).
+**Weiterführend.** Das Kapitel Einstellungen des Handbuchs, Abschnitt „Einen Piloten einrichten“ ([Einstellungen](#help?m=settings)).
 
-**Kopieren Sie es sofort.** GitHub zeigt es nur einmal. Setzen Sie das Häkchen bei „Token kopiert“, dann „Weiter →“.
-
-## 5. Das Token einfügen
-
-![Das getestete Token: Zugang geprüft](img/join-airline-5.en.png)
-
-**Einfügen und testen.** Fügen Sie es ein, dann „Testen“. Ein klarer Satz sagt, was nicht stimmt: Einladung noch nicht
-angenommen, Token falsch kopiert oder abgelaufen, oder ohne Recht auf den Inhalt. Einmal geprüft, bleibt das Token nur
-auf diesem Gerät. Dann „Weiter →“.
-
-## 6. Ihre Netzkennungen
-
-![IVAO, VATSIM, SimBrief: freiwillig](img/join-airline-6.en.png)
-
-**Freiwillig.** Ihre IVAO-VID, Ihre VATSIM-CID und Ihre SimBrief-Kennung erlauben der App, Ihre Flüge und Ihren letzten
-Plan zu übernehmen. Dann „Weiter →“.
-
-## 7. Fertig
-
-![Das Gerät ist eingerichtet und synchronisiert](img/join-airline-7.en.png)
-
-**Schließen Sie ab.** „Abschließen und synchronisieren“ richtet alles ein und macht die erste Synchronisierung. Halten
-Sie danach das Gebiet Ihrer Flüge offline bereit („Offline-Daten“), und fahren Sie mit [Einen Flug
-vorbereiten](#help?t=prepare-flight) fort.
-
-**Weiterführend.** Das Kapitel Einstellungen des Handbuchs, Abschnitt „Einen Piloten einrichten“
-([Einstellungen](#help?m=settings)).
-
-<!-- en: c3a1f59e0eb3 -->
+<!-- en: 35e2d6b2a262 -->

@@ -24,7 +24,7 @@ Stufe oben und verschwinden, sobald sie erledigt sind. Eine über ihre Adresse g
 führt zur Liste zurück.
 
 **Ihre Identität.** Tippen Sie unter „Identität“ Ihr Kürzel und Ihre IVAO-VID, VATSIM-CID und SimBrief-ID, dann
-„Speichern“. Die Werkzeuge nutzen sie zum Vorausfüllen; mit mehreren Nutzern ist das Kürzel nötig. Der „Heimatflugplatz“ (der, von dem Sie meistens starten) bleibt auf diesem Gerät und wird nie synchronisiert: Wählen Sie ihn aus der Liste, nur ein bekannter Flugplatz wird behalten; seine einzige Wirkung ist, die Daten seines Landes im Hintergrund vorzubereiten (ohne Konto); ihn zu leeren entfernt keine Daten.
+„Speichern“. Die Werkzeuge nutzen sie zum Vorausfüllen; mit mehreren Nutzern ist das Kürzel nötig. Der „Heimatflugplatz“ (der, von dem Sie meistens starten) bleibt auf diesem Gerät und wird nie synchronisiert: Wählen Sie ihn aus der Liste, nur ein bekannter Flugplatz wird behalten; seine einzige Wirkung ist, die Daten seines Landes im Hintergrund vorzubereiten (ohne Konto); ihn zu leeren entfernt keine Daten. Die Liste der vorgeschlagenen Flugplätze ist die von OurAirports (gemeinfrei) und wird mit der Suite ausgeliefert; ein Code, der weder in dieser Liste noch in Ihrer Basis steht, wird nicht behalten; das Land wird nie aus den ersten Buchstaben des Codes erraten.
 
 **Die Stufe.** „Stufe“ wählt, was das Menü zeigt: Einstieg, Alltag oder Vollständig. Drei Zeilen: Die gewählte Stufe ist mit ihrem Satz geöffnet, die beiden anderen sind mit ihrem Satz eingeklappt (neben den Namen tippen, um ihn ohne Auswahl zu lesen); das runde Feld wählt. Am Satz der gewählten Stufe sagt der Tooltip „Menü:“, welche Werkzeuge sie zeigt; ein ausgeblendetes Werkzeug bleibt über seine Adresse erreichbar.
 

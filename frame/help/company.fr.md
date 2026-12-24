@@ -107,7 +107,7 @@ l’adhésion) viennent en tête, à tous les niveaux, et disparaissent une fois
 le niveau ; « ← Réglages » ramène à la liste.
 
 **Votre identité.** Dans « Identité », tapez votre trigramme et vos identifiants VID IVAO, CID VATSIM et SimBrief, puis
-« Enregistrer ». Les outils s’en servent pour préremplir ; à plusieurs, le trigramme est nécessaire. Le « Terrain habituel » (le terrain d’où vous partez le plus souvent) reste sur cet appareil, jamais synchronisé : choisissez-le dans la liste, seul un terrain connu est gardé ; il n’a qu’un effet, préparer en fond les données de son pays (sans compte) ; le vider ne retire aucune donnée.
+« Enregistrer ». Les outils s’en servent pour préremplir ; à plusieurs, le trigramme est nécessaire. Le « Terrain habituel » (le terrain d’où vous partez le plus souvent) reste sur cet appareil, jamais synchronisé : choisissez-le dans la liste, seul un terrain connu est gardé ; il n’a qu’un effet, préparer en fond les données de son pays (sans compte) ; le vider ne retire aucune donnée. La liste des aérodromes proposés est celle d’OurAirports (domaine public), livrée avec la suite ; un code qui n’est ni dans cette liste ni dans votre base n’est pas gardé ; le pays n’est jamais deviné d’après les premières lettres du code.
 
 **Le niveau.** « Niveau » choisit ce que le menu montre : Découverte, Courant ou Complet. Trois lignes : celle du niveau choisi est ouverte avec sa phrase, les deux autres sont repliées avec la leur (touchez à côté du nom pour la lire sans choisir) ; la case ronde choisit. Au toucher sur la phrase du niveau choisi, l’infobulle « Menu : » dit quels outils il montre ; un outil caché reste joignable par son adresse.
 

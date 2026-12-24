@@ -32,4 +32,4 @@
 
 **Pour aller plus loin.** Le chapitre Réglages du manuel, section « Configurer un pilote » ([Réglages](#help?m=settings)).
 
-<!-- en: ad0d9a29842e -->
+<!-- en: 35e2d6b2a262 -->

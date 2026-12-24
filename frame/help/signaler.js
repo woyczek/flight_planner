@@ -402,8 +402,10 @@
     mine: ['Mes signalements', 'My reports', 'Meine Meldungen', 'Mis informes'],
     mineNone: ['Aucun signalement pour l’instant.', 'No report yet.', 'Noch keine Meldung.', 'Ningún informe por ahora.'],
     // SOG-0717 (français seul, dette SOG-0680) : la ligne du bloc d'état ; l'accord est fait par le cadre (« 1 signalement non envoyé », « 3 signalements non envoyés »)
-    unsentLine: ['{n} signalement(s) non envoyé(s) depuis le {date}'],
-    unsentOpen: ['Ouvrir'],
+    unsentLine: ['{n} signalement(s) non envoyé(s) depuis le {date}', '{n} report(s) not sent since {date}',
+      '{n} Meldung(en) nicht gesendet seit dem {date}', '{n} informe(s) sin enviar desde el {date}'
+    ],
+    unsentOpen: ['Ouvrir', 'Open', 'Öffnen', 'Abrir'],
     state: {
       written: ['écrit', 'written', 'geschrieben', 'escrito'],
       read: ['lu par l’ergonome', 'read by the ergonomist', 'von der Ergonomie gelesen', 'leído por la ergonomía'],
@@ -555,7 +557,7 @@
       'Su comentario ({max} signos como máximo)'
     ],
     add: ['Ajouter', 'Add', 'Hinzufügen', 'Añadir'],
-    cmWait: ['Ajout du commentaire'], // français seul (dette SOG-0680)
+    cmWait: ['Ajout du commentaire', 'Adding the comment', 'Kommentar wird hinzugefügt', 'Añadiendo el comentario'],
     cmFail: ['Le commentaire n’a pas été ajouté : le lanceur ne l’a pas écrit. Votre texte reste dans le champ.',
       'The comment was not added: the launcher did not write it. Your text stays in the field.',
       'Der Kommentar wurde nicht hinzugefügt: Der Launcher hat ihn nicht geschrieben. Ihr Text bleibt im Feld.',
