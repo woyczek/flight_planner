@@ -1,6 +1,8 @@
 """Area K - the SIGMET reader (frame/lib/sigmet.js): the public feed of aviationweather.gov (no account, no key) read into ONE form.
 
 Rules covered
+  * K2386 an outsized feed (too many items, rings, points of a ring, or points in all) is an UNREADABLE feed: the reader throws a
+    `badFeed` error and never returns a cut list (the store then rests and keeps no copy); a feed at the limits is read whole.
   * K2385 the two families of the feed, international (isigmet) and American (airsigmet), read into one form; a malformed item is
     dropped, never half read; the text of a field is cut and cleaned (it reaches a screen); the point-in-area test follows the
     antimeridian and the levels; invented data only (LFXC and LFXD are not used: no airfield here).
@@ -93,3 +95,54 @@ def k2385(c):
          'a segment that enters and leaves a small area between two points (one third to two thirds), one that stays out, one inside from end to end, the levels filter it, across the antimeridian, no area, a bad segment', what='crossings')
     c.eq(got['nm'], [91, 0], 'the distances are in nautical miles from the start of the segment (2 degrees of longitude at 41 degrees north, about 91 NM); a segment that starts on the edge is inside from its start', what='nm')
     c.ok(got['hazardNoMutation'], got['hazardNoMutation'], 'the reader does not change what it is given', what='no mutation')
+
+
+SCRIPT_LIMITS = """import(process.argv[2]).then(S => {
+  const o = {};
+  const L = S.LIMITS;
+  const pts = n => Array.from({ length: n }, (_, i) => ({ lat: 40 + (i % 50) / 100, lon: 10 + Math.floor(i / 50) / 100 + (i % 2) / 1000 }));
+  const item = (coords, i = 0) => ({ icaoId: 'LFFF', seriesId: String(i), validTimeFrom: 1000, validTimeTo: 5000, hazard: 'TS', coords });
+  const kinds = { isigmet: S.readIsigmets, airsigmet: S.readAirSigmets };
+  /** What a read gives: the number of items read, or the error mark. */
+  const probe = (fn, json) => { try { return fn(json).length; } catch (e) { return [e.badFeed === true, e.message]; } };
+  o.limits = [L.items, L.rings, L.points, L.total];
+  o.items = [probe(S.readIsigmets, Array.from({ length: L.items }, (_, i) => item(pts(3), i))), probe(S.readIsigmets, Array.from({ length: L.items + 1 }, (_, i) => item(pts(3), i))),
+    probe(S.readAirSigmets, Array.from({ length: L.items + 1 }, (_, i) => item(pts(3), i)))];
+  o.points = [probe(S.readIsigmets, [item(pts(L.points))]), probe(S.readIsigmets, [item(pts(L.points + 1))]), probe(S.readAirSigmets, [item(pts(L.points + 1))])];
+  const ringsOf = n => Array.from({ length: n }, () => pts(4));
+  o.rings = [probe(S.readIsigmets, [item(ringsOf(L.rings))]), probe(S.readIsigmets, [item(ringsOf(L.rings + 1))])];
+  const per = 100, nItems = L.total / per / 2;
+  const total = extra => Array.from({ length: nItems + extra }, (_, i) => item([pts(per), pts(per)], i));
+  o.total = [probe(S.readIsigmets, total(0)), probe(S.readIsigmets, total(1))];
+  o.family = ['isigmet', 'airsigmet'].map(k => probe(j => S.readSigmets(j, k), Array.from({ length: L.items + 1 }, (_, i) => item(pts(3), i))));
+  o.single = probe(x => [S.readIsigmet(x)], item(pts(L.points + 1)));
+  o.wrapper = probe(S.readIsigmets, { data: Array.from({ length: L.items + 1 }, (_, i) => item(pts(3), i)) });
+  o.unknown = S.readSigmets(Array.from({ length: L.items + 1 }, (_, i) => item(pts(3), i)), 'nope').length;
+  process.stdout.write(JSON.stringify(o));
+}).catch(err => { console.error(String(err && err.stack || err)); process.exit(3) })"""
+
+
+@case('K2386', 'The SIGMET reader treats an outsized feed (too many items, rings, points of a ring, or points in all) as an unreadable feed: it throws a badFeed error and never returns a cut list',
+      'K', tags=('data', 'sigmet'), static=True,
+      rule='Securisation, 24 Dec 2026 (S4): the reader bounds the items, the rings and the points; an outsized feed is « unreadable », so the store rests and never keeps a copy of it')
+def k2386(c):
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    lib = (c.root / 'frame' / 'lib' / 'sigmet.js').as_uri()
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(SCRIPT_LIMITS, encoding='utf-8')
+        out = subprocess.run([node, str(js), lib], capture_output=True, encoding='utf-8', timeout=120)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    bad = [True, 'unreadable feed']
+    c.eq(got['limits'], [2000, 24, 400, 200000], 'the limits are published (items, rings of an item, points of a ring, points in all)', what='limits')
+    c.eq(got['items'], [2000, bad, bad], 'a feed of 2000 items is read whole, 2001 is an unreadable feed (both families), never the first 2000', what='items')
+    c.eq(got['points'], [1, bad, bad], 'a ring of 400 points is read, one of 401 makes the feed unreadable', what='points')
+    c.eq(got['rings'], [1, bad], 'an item of 24 rings is read, one of 25 makes the feed unreadable', what='rings')
+    c.eq(got['total'], [1000, bad], 'a feed at 200000 points in all is read, one point-bearing item more makes it unreadable (each item well inside its own limits)', what='total')
+    c.eq(got['family'], [bad, bad], 'readSigmets, by family, gives the same error', what='by family')
+    c.eq(got['single'], bad, 'a single item that is outsized throws too, it is never half read', what='single item')
+    c.eq(got['wrapper'], bad, 'a { data } wrapper is bounded like a bare array', what='wrapper')
+    c.eq(got['unknown'], 0, 'an unknown family still gives an empty list (nothing is read, nothing to bound)', what='unknown family')

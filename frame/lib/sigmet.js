@@ -7,6 +7,9 @@
 // API :
 //   readIsigmets(json) / readAirSigmets(json) → [SIGMET] ; readSigmets(json, kind) choisit par kind ('isigmet' | 'airsigmet').
 //     Un élément illisible (sans heures valables, sans aléa) est écarté ; un tableau absent donne [].
+//     BORNES (LIMITS) : un flux de plus de LIMITS.items éléments, un élément de plus de LIMITS.rings anneaux ou un anneau de plus de
+//     LIMITS.points points, ou plus de LIMITS.total points au total, N'EST PAS lu : la fonction LÈVE une erreur `badFeed`
+//     (message « unreadable feed ») : un flux démesuré est un flux illisible, jamais une liste rognée ni gardée.
 //     SIGMET = { kind, id, icaoId, firId, firName, series, hazard, hazardClass, qualifier, severity,
 //       fromS, toS (s, époque UTC), baseFt, topFt (ft ; le flux les donne en pieds, jamais en niveaux de vol), levelText,
 //       areas [[{ lat, lon }]] (anneaux, ≥ 3 points ; [] = « zone non tracée » : le SIGMET reste dans la liste avec son firId),
@@ -27,6 +30,17 @@
 
 const MAX_RAW = 4000,
   MAX_TEXT = 120;
+/** Bornes d'un flux lisible (le vrai flux du monde porte quelques centaines d'éléments, des anneaux de quelques dizaines de points). */
+export const LIMITS = {
+  items: 2000,
+  rings: 24,
+  points: 400,
+  total: 200000
+};
+/** Le flux est démesuré : erreur `badFeed`, que l'appelant traite comme un flux illisible (repos, jamais une copie). */
+const tooBig = () => Object.assign(new Error('unreadable feed'), {
+  badFeed: true
+});
 /** Aléas connus (champ hazard) vers une classe fermée ; le reste est 'other'. */
 const CLASSES = {
   TS: 'ts',
@@ -71,8 +85,22 @@ const ring = arr => {
 /** Les anneaux de coords : un anneau (tableau de points) ou plusieurs (tableau de tableaux, geom AREAS) ; [] sans géométrie. */
 const rings = coords => {
   if (!Array.isArray(coords) || !coords.length) return [];
-  const many = Array.isArray(coords[0]);
-  return (many ? coords : [coords]).map(ring).filter(Boolean);
+  const many = Array.isArray(coords[0]),
+    list = many ? coords : [coords];
+  if (list.length > LIMITS.rings || list.some(r => Array.isArray(r) && r.length > LIMITS.points)) throw tooBig();
+  return list.map(ring).filter(Boolean);
+};
+/** Le nombre de points des coords d'un élément (un anneau ou plusieurs), sans rien lire d'autre ; 0 sans tableau. */
+const pointsOf = coords => !Array.isArray(coords) ? 0 : Array.isArray(coords[0]) ? coords.reduce((n, r) => n + (Array.isArray(r) ? r
+  .length : 0), 0) : coords.length;
+/** La liste d'une réponse, bornée : trop d'éléments ou trop de points au total lève `badFeed` (avant toute lecture). */
+const boundedList = json => {
+  const list = listOf(json);
+  if (list.length > LIMITS.items) throw tooBig();
+  let total = 0;
+  for (const o of list)
+    if ((total += pointsOf(o?.coords)) > LIMITS.total) throw tooBig();
+  return list;
 };
 /** Le plus petit et le plus grand des nombres valables de la liste ; null s'il n'y en a aucun. */
 const lowOf = list => {
@@ -160,11 +188,11 @@ export function readAirSigmet(o) {
   };
 }
 
-/** Les SIGMET internationaux d'une réponse isigmet. */
-export const readIsigmets = json => listOf(json).map(readIsigmet).filter(Boolean);
-/** Les SIGMET américains d'une réponse airsigmet. */
-export const readAirSigmets = json => listOf(json).map(readAirSigmet).filter(Boolean);
-/** Les SIGMET d'une réponse selon sa famille ('isigmet' | 'airsigmet') ; [] pour une famille inconnue. */
+/** Les SIGMET internationaux d'une réponse isigmet ; lève `badFeed` pour un flux démesuré (LIMITS). */
+export const readIsigmets = json => boundedList(json).map(readIsigmet).filter(Boolean);
+/** Les SIGMET américains d'une réponse airsigmet ; lève `badFeed` pour un flux démesuré (LIMITS). */
+export const readAirSigmets = json => boundedList(json).map(readAirSigmet).filter(Boolean);
+/** Les SIGMET d'une réponse selon sa famille ('isigmet' | 'airsigmet') ; [] pour une famille inconnue ; lève `badFeed` pour un flux démesuré. */
 export const readSigmets = (json, kind) => kind === 'isigmet' ? readIsigmets(json) : kind === 'airsigmet' ? readAirSigmets(json) : [];
 
 /** Vrai si le SIGMET est valable à nowS (s, époque UTC). */
