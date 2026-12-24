@@ -13616,6 +13616,43 @@ def k2935(c):
 
 
 
+_K2750_FX = {'icao': 'LFXC', 'cycle': '2026-11-16', 'source': 'osm', 'attribution': 'invented fixture', 'items':
+    # an invented ground file of LFXC: three taxiways and one holding point, enough for the ground layer to draw (and so its OSM credit)
+    [{'id': f'w{i}', 'kind': 'twy', 'name': f'A{i}', 'line': [[-0.7020, 46.4000 + 0.0008 * i], [-0.6990, 46.4000 + 0.0008 * i]]} for i in range(1, 4)]
+    + [{'id': 'hd1', 'kind': 'hold', 'name': 'ALFA', 'point': [-0.6990, 46.4008]}]}
+
+
+@case('K2750', 'The OpenStreetMap credit of the ground layer is entirely visible: nothing is laid over it (not the « i » button of the Map\'s credits, not a name, not a button)', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Features SOG lane C8 (the ergonomist, capture D297 at 390): « © OpenStreetMap contributors, ODbL », drawn by the ground layer in the bottom-left corner, was half hidden by the « i » button of the credits of the base map (same corner) and ran under the aerodrome name; a licence notice cut in two is not a notice. Measured: the rectangle of the credit (client pixels) meets neither the button nor any other element drawn over the map canvas')
+def k2750(c):
+    f = flight()
+    f['route']['dep'] = 'LFXC'
+    f['route']['points'][0] = {'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}
+    c.open('maps', docs=fdocs(f) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100}], 'cells': {'46': [[-1, 0]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.js("([fx]) => { window.__mp.S.ctx.aerodb.ground = async icao => icao === 'LFXC' ? fx : null; return true }", [_K2750_FX])
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.6995, 46.4016], zoom: 15 }); return true }")
+    c.wait(2500)
+    c.until("() => !!window.__mp.S.drawn", timeout=8000, what='drawn')
+    r = c.js("""() => { const g = window.__mp.S.ground, cv = window.__mp.S.map.getCanvas(), cr = cv.getBoundingClientRect(), sx = cr.width / cv.clientWidth || 1, a = g.attr;
+      if (!a) return null;
+      const R = { l: cr.left + a.x, t: cr.top + a.y, r: cr.left + a.x + a.w, b: cr.top + a.y + a.h };
+      const over = [];
+      for (const el of document.querySelectorAll('#fView button, #fView [role=button], #fView summary, .maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib *, .maplibregl-marker, .mp-pt, [class*=mp-lbl]')) {
+        const b = el.getBoundingClientRect(); if (!b.width || !b.height || getComputedStyle(el).visibility === 'hidden') continue;
+        if (b.left < R.r && b.right > R.l && b.top < R.b && b.bottom > R.t) over.push((el.className && el.className.baseVal === undefined ? el.className : el.tagName) + '|' + Math.round(b.left) + ',' + Math.round(b.top) + ',' + Math.round(b.right) + ',' + Math.round(b.bottom));
+      }
+      const m = document.querySelector('#fView [data-module=maps]').getBoundingClientRect();
+      return { R, over, inMap: R.l >= m.left && R.r <= m.right && R.t >= m.top && R.b <= m.bottom } }""")
+    c.ok(r is not None, 'no rectangle', 'the credit is drawn with the ground layer')
+    c.ok(r['over'] == [] and r['inMap'], str(r), 'nothing is laid over the credit, and it is inside the Map')
+    c.shot(f'K2750_credit_{c.width}.png')
+
+
 _CLEAR_BENCH = """async () => { const P = window.__pe;
   const mk = (margin, names = ['A', 'B', 'C']) => ({ terrainOk: true, total: 100 * 1852,
     samples: Array.from({ length: 51 }, (_, i) => ({ s: i * 2 * 1852, terrain: i === 25 ? 5000 - margin : 0 })),

@@ -669,6 +669,7 @@ export function paintGround(c, pl, {
     stroke(c, [rw.a, rw.b], 3.5, accent);
   }
   // l'attribution (ODbL), tant que la couche est dessinée
+  let attr = null; // son cadre dans la vue (px) : les cas le mesurent
   if (shown.length) {
     c.font = '10px system-ui, sans-serif';
     c.textAlign = 'left';
@@ -676,9 +677,16 @@ export function paintGround(c, pl, {
     const t = ATTRIBUTION,
       w = c.measureText(t).width;
     c.fillStyle = halo;
-    c.fillRect(4, H - 34, w + 8, 14); // au-dessus de l'attribution du fond de carte (même coin)
+    // dans le coin du bas à gauche, À DROITE du bouton « i » des crédits du fond (24 px de large, à 10 px du bord, centré à 20 px du bas) : jamais dessous
+    attr = {
+      x: 38,
+      y: H - 27,
+      w: w + 8,
+      h: 14
+    };
+    c.fillRect(attr.x, attr.y, attr.w, attr.h);
     c.fillStyle = dark ? '#ddd' : '#333';
-    c.fillText(t, 8, H - 23);
+    c.fillText(t, attr.x + 4, attr.y + 10);
   }
   c.restore();
   return {
@@ -686,6 +694,7 @@ export function paintGround(c, pl, {
     holdBars, // les traits de points d'attente de ce dessin ([a, b] en px de la vue) : les cas les mesurent
     strips, // les bandes de piste de ce dessin ({ a, b, wpx } en px de la vue) : les cas les mesurent
     signs,
+    attr,
     holdMarks, // les traits rouges dessinés (un par point d'attente montré, nommé ou non)
     hits: shown.map(s => s.it.kind === 'twy' ? {
       id: s.it.id,
