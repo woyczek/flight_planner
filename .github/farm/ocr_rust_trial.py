@@ -200,12 +200,12 @@ def read_python(pixels, width, height):
 def read(engine, out, exe=None, no_network=False, threads=1, bands=1):
     size = json.loads((out / 'page.json').read_text(encoding='utf-8'))
     row = {'engine': engine, 'python': sys.version.split()[0]}
-    name = engine
+    tag = engine
     if engine == 'rust':
         if not (1 <= threads <= 16 and 1 <= bands <= 8):
             raise SystemExit('--threads is 1 to 16 (or all), --bands is 1 to 8')
         if (threads, bands) != (1, 1):
-            name = f'rust-t{threads}b{bands}'      # one more reading of the same page, beside the one on a single thread
+            tag = f'rust-t{threads}b{bands}'      # one more reading of the same page, beside the one on a single thread
         m = json.loads((out / 'models.json').read_text(encoding='utf-8'))['models']
         cmd = [exe, '--size', f"{size['width']}x{size['height']}", '--rgb', str(out / 'page.rgb'), '--out', str(out / 'rust-out.json')]
         for kind in ('det', 'cls', 'rec'):
@@ -227,8 +227,8 @@ def read(engine, out, exe=None, no_network=False, threads=1, bands=1):
     else:
         name, lines, ms = read_python((out / 'page.rgb').read_bytes(), size['width'], size['height'])
         row.update({'name': name, 'exit': 0, 'ms': ms, 'lines': lines})
-    (out / f'rows-{name}.json').write_text(json.dumps(row, indent=1) + '\n', encoding='utf-8')
-    print(f"{name} ({row['name']}): {len(row['lines'])} line(s) in {row['ms']} ms")
+    (out / f'rows-{tag}.json').write_text(json.dumps(row, indent=1) + '\n', encoding='utf-8')
+    print(f"{tag} ({row['name']}): {len(row['lines'])} line(s) in {row['ms']} ms")
     for l in row['lines']:
         print(f"   {l['score']:.3f}  {l['text']!r}")
 
@@ -284,6 +284,7 @@ def judge(out):
 
 
 def main(argv):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')      # a line that was read may hold any character; the console of Windows is not UTF-8
     if len(argv) >= 3 and argv[1] == 'page':
         page(Path(argv[2]))
     elif len(argv) >= 3 and argv[1] == 'render':
