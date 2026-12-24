@@ -10,6 +10,7 @@ hand-off to the airline website. It works on a phone as on a computer, with or w
   screen, each tool is a verb of the left column. A tool’s address (`#fuel`, `#report`…) is enough to come back to it.
   Settings are the ⚙ button of the header. The application’s name, top left, opens the list of applications: Pilot, Company (the airline’s missions) and, at the Full level, Maintenance (the same
   plane in red); a tap switches to it.
+- **See the demo.** On the first card of the tutorial, “See the demo” sets an example flight (from Toulouse to Bordeaux) as the flight in progress of this device and opens Fuel on it: the quote, the map and the profile, with no account and no setting. The flight stays on this device: it is never sent, and a flight that arrives from the repository replaces it. “New flight” clears it. The tutorial is not finished: it comes back at the next start.
 - **Your identity.** In ⚙ Settings, set your trigram and your IVAO, VATSIM and SimBrief IDs: the tools use them to
   prefill.
 - **The level.** Also in Settings, "Level" chooses what the menu shows: Discovery, Everyday or Full. A hidden tool stays
