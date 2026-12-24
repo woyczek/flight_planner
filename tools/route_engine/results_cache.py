@@ -65,16 +65,44 @@ def code_stamp():
     return _STAMP['v']
 
 
-def signature(data, rad_file, fra_file):
-    """L'empreinte de ce dont le résultat dépend : les fichiers de la base (plan.fingerprint, sur ces chemins) et le code du moteur."""
+def signature(data, rad_file, fra_file, args=None):
+    """L'empreinte de ce dont le résultat dépend : les fichiers de la base (plan.fingerprint, sur ces chemins) et le code du moteur.
+    Avec la demande (`args`, celle de route/compute ou de route/levels) : proc/ n'y entre que par les fichiers des terrains de CETTE demande
+    (proc_stamp) — le moteur ne lit les procédures que du départ et de l'arrivée (procedures.Catalog.prepare) ; la lecture des procédures
+    d'un autre terrain (une fiche ouverte, un clic) ne périme plus les routes gardées (le relais et l'ergonome, 23 déc. 2026 ; SOG-0524,
+    SOG-0475 : « la route est censée être en cache »). Sans `args` : tout proc/, comme avant."""
     from route_engine import plan, engine, fra
     with plan.SOLVER_LOCK:      # les fichiers du moteur posés et rendus sous le verrou des calculs : la préparation du contexte (plan.warm) lit à côté d'un travail
         old = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE
         engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
         try:
-            return plan.fingerprint() + code_stamp()
+            if args is None:
+                return plan.fingerprint() + code_stamp()
+            return plan.fingerprint(proc=False) + plan.proc_stamp(data, aerodromes(args)) + code_stamp()
         finally:
             engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = old
+
+
+AERODROME = re.compile(r'[A-Z0-9]{4}', re.A)      # un code OACI : quatre lettres ou chiffres ASCII, jamais un séparateur ni « .. » : le nom d'un fichier est construit ici, jamais pris de la demande
+
+
+def aerodromes(args):
+    """Les terrains dont le calcul peut lire les procédures (procedures.Catalog.prepare : le départ et l'arrivée, jamais un autre) : adep / adest
+    (la forme de l'écran), dep / arr (celle du moteur) et, d'un texte de route (`route`), les mots des deux bouts — le moteur prend pour départ et
+    arrivée les terrains des deux bouts du texte (plan.py), le second mot quand le premier est un groupe de vitesse et de niveau (N0450F350) ; un
+    mot « POINT/Fnnn » est le point POINT. Cinq au plus, chacun un code OACI ; jamais un chemin ni un nom de fichier pris de la demande."""
+    out = set()
+    if not isinstance(args, dict):
+        return []
+    picked = [args.get(k) for k in ('adep', 'adest', 'dep', 'arr')]
+    text = args.get('route')
+    if isinstance(text, str):
+        words = [w.split('/')[0] for w in text.upper().split()]
+        picked += words[:2] + words[-1:]
+    for v in picked:
+        if isinstance(v, str) and AERODROME.fullmatch(v.strip().upper()):
+            out.add(v.strip().upper())
+    return sorted(out)
 
 
 def key(args):

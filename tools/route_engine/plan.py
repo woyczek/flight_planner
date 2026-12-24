@@ -11,6 +11,7 @@ import datetime as dt
 import hashlib
 import os
 import re
+import stat
 import time
 
 import json
@@ -154,13 +155,13 @@ def _digest(items):
     return hashlib.sha1(repr(sorted(items)).encode('utf-8', 'replace')).hexdigest()
 
 
-def fingerprints():
+def fingerprints(proc=True):
     """Les deux empreintes du contexte : (celle du Nav, celle du RAD). Le Nav lit sia/base, proc (sans le sol), sia/zones/nat,
     local/xplane, les jeux d'un NIL et le livre FRA (engine.Nav construit fra.Fra) ; le RAD ne lit que son livre (engine.Rad)."""
     items = []
     data = engine.DATA_DIR
     if data:
-        for sub, skip in ((('sia', 'base'), ()), (('proc',), ('ground',)), (('sia', 'zones', 'nat'), ()), (('local', 'xplane'), ())):      # SOG-0474 suite : le réseau de repli X-Plane (data/local/xplane/) fait refaire le contexte quand il change
+        for sub, skip in ((('sia', 'base'), ()), *([(('proc',), ('ground',))] if proc else []), (('sia', 'zones', 'nat'), ()), (('local', 'xplane'), ())):      # SOG-0474 suite : le réseau de repli X-Plane (data/local/xplane/) fait refaire le contexte quand il change
             _walk(os.path.join(str(data), *sub), items, skip)
         items += official.nil_files(data)      # SOG-0745 : les jeux dont dépend la preuve d'un NIL (le réseau officiel vide d'une zone)
     if fra.FRA_FILE:
@@ -169,10 +170,33 @@ def fingerprints():
     return _digest(items), _digest(rad)
 
 
-def fingerprint():
+def fingerprint(proc=True):
     """L'empreinte de TOUT ce que le contexte lit (le Nav et le RAD) ; une chaîne courte. Le cache des résultats (results_cache) la garde : un RAD changé périme les résultats."""
-    nav, rad = fingerprints()
+    nav, rad = fingerprints(proc)
     return hashlib.sha1((nav + rad).encode()).hexdigest()
+
+
+CYCLE_DIR = re.compile(r'\d{4}-\d\d-\d\d', re.A)      # le dossier d'un cycle sous proc/ (celui que procedures.Catalog lit) : proc_stamp
+CYCLES_MAX = 64
+
+
+def proc_stamp(data, ads):
+    """L'empreinte des fichiers de procédures de ces terrains : proc/manual/<OACI>.json et proc/<cycle>/<OACI>.json de chaque cycle du disque,
+    ceux qui sont là (date, taille) ET ceux qui manquent (un fichier qui apparaît ou disparaît périme l'entrée). Aucun lien suivi ; borné."""
+    root = os.path.join(str(data), 'proc')
+    try:
+        cycles = sorted(e.name for e in os.scandir(root) if CYCLE_DIR.fullmatch(e.name) and e.is_dir(follow_symlinks=False))[-CYCLES_MAX:]
+    except OSError:
+        cycles = []
+    items = []
+    for ad in ads:
+        for sub in ('manual', *cycles):
+            try:
+                st = os.lstat(os.path.join(root, sub, ad + '.json'))      # aucun lien suivi : celui d'un lien est noté, jamais sa cible
+                items.append((sub, ad, st.st_mtime_ns, st.st_size, stat.S_IFMT(st.st_mode)))
+            except OSError:
+                items.append((sub, ad, 0, -1))
+    return hashlib.sha1(repr(items).encode()).hexdigest()
 
 
 def drop_contexts():

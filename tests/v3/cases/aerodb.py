@@ -11729,7 +11729,7 @@ def k266(c):
         state = {'sig': 'S1', 'res': {'ok': True, 'alternatives': [{'id': 1, 'name': 'A', 'nat': None}], 'segments': []}}
         was = (G['_compute_fresh'], RC.signature)
         G['_compute_fresh'] = lambda job, args, ctx, decided=None: (calls.append(dict(args)), state['res'])[1]
-        RC.signature = lambda d, r, f: state['sig']
+        RC.signature = lambda d, r, f, args=None: state['sig']
         try:
             job = lambda: RJ.Job('route', 'compute', {})
             req = {'action': 'compute', 'adep': 'LFOE', 'adest': 'KDEN', 'fl': 370, 'date': '2026-11-13T21:00', 'alternatives': True, 'proposals': True}

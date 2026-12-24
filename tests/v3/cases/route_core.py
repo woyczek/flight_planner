@@ -868,7 +868,7 @@ def k2083(c):
     # the real _compute_fresh: the answer goes through the screen's form (view.to_view) or the engine's ({ plan }), as on the launcher
     saved = (G['_compute_fresh'], G['_book'], RC.signature, plan.check_request, plan.plan, plan.bound_result)
     G['_book'] = lambda data, date: (str(data) + '/route/rad.json.gz', state['no_rad'])
-    RC.signature = lambda d, r, f: state['sig']
+    RC.signature = lambda d, r, f, args=None: state['sig']
     plan.check_request, plan.plan, plan.bound_result = (lambda r: r), judged, (lambda r: r)
     rad_flight._clock_memo.cache_clear()
     try:
@@ -934,6 +934,136 @@ def k2083(c):
             c.eq(past, ['computed', 'computed'], 'a window already over on this workstation\'s clock is never served', what='past')
     finally:
         G['_compute_fresh'], G['_book'], RC.signature, plan.check_request, plan.plan, plan.bound_result = saved
+
+
+
+@case('K2096', 'Route results cache, the procedures in its signature (results_cache.signature with the request, through route/compute and route/levels of the launcher): a file of procedures '
+      'of ANOTHER aerodrome rewritten keeps the kept route (served); the file of the departure or of the arrival rewritten, APPEARING (a first read, a manual file) or DISAPPEARING, or a new '
+      'cycle folder that carries one, gives it again (computed); the aerodromes at the two ends of a written route count as the departure and the arrival; the ground of an aerodrome never counts',
+      'K', static=True, tags=('route-core',),
+      rule='The relay and the ergonomist, 23 Dec 2026 (SOG-0524, SOG-0475: « au moins 15\" de calcul, alors que la route est censée être en cache »): plan.fingerprint walked the whole of proc/, '
+           'so the automatic read of a sheet (20 Dec) or a click threw away every kept route. Red before: another aerodrome rewritten → computed')
+def k2096(c):
+    import datetime
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    _engine()
+    import regen_jobs
+    if ('route', 'compute') not in regen_jobs.REGISTRY:
+        regen_jobs.load_verbs()
+    from route_engine import plan, results_cache as RC
+    compute = regen_jobs.REGISTRY[('route', 'compute')][0]
+    G = compute.__globals__
+    calls = []
+
+    def judged(request, root):      # the computation: nothing searched, an answer of the screen's form
+        calls.append(1)
+        return {'primary': {'ok': False, 'error': 'an invented computation'}, 'alternatives': []}      # the form of K2083: the answer of the verb is `ok`, it is kept
+    saved = (G['_book'], plan.check_request, plan.plan, plan.bound_result)
+    G['_book'] = lambda data, date: (str(data) + '/route/rad.json.gz', False)      # the real one takes (data, date) since the book is decided once (_decide)
+    plan.check_request, plan.plan, plan.bound_result = (lambda r: r), judged, (lambda r: r)
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            cycle = data / 'proc' / '2026-11-26'
+            cycle.mkdir(parents=True)
+            (data / 'proc' / 'ground').mkdir()
+            put = lambda path, n=0: (path.parent.mkdir(parents=True, exist_ok=True), path.write_text(json.dumps({'procedures': [], 'n': n}), encoding='utf-8'))
+            for ad in ('LFXC', 'LFXD', 'ZZAA', 'ZZAB', 'ZZAC'):
+                put(cycle / f'{ad}.json')
+            put(data / 'proc' / 'ground' / 'LFXC.json')
+            ctx = {'data': str(data)}
+            year = datetime.datetime.now(datetime.timezone.utc).year + 1
+            touch = [0]
+
+            def rewrite(path):      # a read that writes the file again: another size, another date
+                touch[0] += 1
+                put(path, touch[0])
+                os.utime(path, ns=(1_700_000_000_000_000_000 + touch[0] * 10**9,) * 2)
+
+            def ask(form=None):
+                n = len(calls)
+                r = compute(regen_jobs.Job('route', 'compute', {}), dict(form or {'action': 'compute', 'adep': 'LFXC', 'adest': 'LFXD', 'fl': 270, 'date': f'{year}-06-10'}), ctx)
+                return ('computed' if len(calls) > n else 'served') if r.get('ok') else r.get('reason')
+            first = [ask(), ask()]
+            rewrite(cycle / 'ZZAA.json')
+            other = ask()
+            rewrite(data / 'proc' / 'ground' / 'LFXC.json')
+            ground = ask()
+            c.eq((first, other, ground), (['computed', 'served'], 'served', 'served'), 'another aerodrome\'s procedures rewritten (a sheet read by itself, a click), or the ground of the '
+                 'departure: the kept route is served', what='other')
+            rewrite(cycle / 'LFXC.json')
+            dep = [ask(), ask()]
+            rewrite(cycle / 'LFXD.json')
+            arr = ask()
+            put(data / 'proc' / 'manual' / 'LFXD.json')
+            appears = [ask(), ask()]
+            (cycle / 'LFXC.json').unlink()
+            gone = ask()
+            put(data / 'proc' / '2026-12-24' / 'LFXD.json')
+            new_cycle = ask()
+            c.eq((dep, arr, appears, gone, new_cycle), (['computed', 'served'], 'computed', ['computed', 'served'], 'computed', 'computed'),
+                 'the departure\'s or the arrival\'s file rewritten, a manual file that appears, a file that disappears, a new cycle that carries one: computed again', what='own')
+            text = {'dep': 'LFXC', 'arr': 'LFXD', 'route': 'ZZAB DCT ABCDE ZZAC', 'fl': 270, 'date': f'{year}-06-10', 'mode': 'validate'}
+            written = [ask(text), ask(text)]
+            rewrite(cycle / 'ZZAC.json')
+            end = ask(text)
+            rewrite(cycle / 'ZZAA.json')
+            not_named = ask(text)
+            c.eq((written, end, not_named), (['computed', 'served'], 'computed', 'served'), 'a written route: the aerodromes at its ends count (the engine takes them for the departure and the '
+                 'arrival), an aerodrome it does not name does not', what='text')
+            rad, fra = str(data / 'route' / 'rad.json.gz'), None
+            levels = {'adep': 'LFXC', 'adest': 'LFXD', 'levels': [310, 330], 'date': f'{year}-06-10'}
+            before = RC.signature(str(data), rad, fra, levels)
+            rewrite(cycle / 'ZZAA.json')
+            kept = RC.signature(str(data), rad, fra, levels) == before
+            rewrite(data / 'proc' / 'manual' / 'LFXD.json')
+            changed = RC.signature(str(data), rad, fra, levels) != before
+            whole = RC.signature(str(data), rad, fra)
+            rewrite(cycle / 'ZZAA.json')
+            c.eq((kept, changed, RC.signature(str(data), rad, fra) != whole), (True, True, True), 'route/levels has the same signature (another aerodrome: kept; the arrival: changed); '
+                 'a signature without the request still walks the whole of proc/', what='levels')
+            from route_engine import engine, fra as FRA
+            with patch.object(engine, 'DATA_DIR', str(data)), patch.object(engine, 'RAD_FILE', rad), patch.object(FRA, 'FRA_FILE', fra):
+                before_fix = plan.fingerprint() + RC.code_stamp()
+            c.eq(RC.signature(str(data), rad, fra), before_fix, 'without the request the signature is strictly the one of before (BUGS, condition 1)', what='unchanged')
+            forms = [RC.aerodromes({'adep': 'lfxc', 'adest': 'LFXD'}), RC.aerodromes({'dep': 'LFXC', 'arr': 'LFXD', 'route': 'N0450F350 ZZAB DCT ABCDE ZZAC/F350'}),
+                     RC.aerodromes({'adep': '../LFXC', 'adest': 'LF/XD', 'route': '..\\.. LFXD/27 ' + 'ABCD ' * 50 + 'ZZAC'}), RC.aerodromes({'adep': 7, 'route': ['LFXC']}), RC.aerodromes(None)]
+            c.eq(forms, [['LFXC', 'LFXD'], ['LFXC', 'LFXD', 'ZZAB', 'ZZAC'], ['LFXD', 'ZZAC'], [], []], 'the aerodromes of a request: codes of four signs only, the two ends of a written '
+                 'text (its second word after a speed group, POINT/Fnnn read as POINT), five at most; never a path nor a name given by the request (BUGS, condition 2)', what='aerodromes')
+    finally:
+        G['_book'], plan.check_request, plan.plan, plan.bound_result = saved
+
+
+@case('K2097', 'Route results cache, the procedures in its signature (2): the engine reads the procedures of the departure and of the arrival ONLY — every call of procedures.Catalog.prepare '
+      'in the engine and the launcher is given the departure or the arrival, and the request has no field that names another aerodrome (an alternate, a via point, a variant are not read for '
+      'their procedures). A new call or a new field fails here: its aerodromes then enter results_cache.aerodromes',
+      'K', static=True, tags=('route-core',),
+      rule='The relay, 23 Dec 2026, point (2), and the ergonomist: « le DÉGAGEMENT entre-t-il dans le calcul mis en cache ? S\'il y entre, ses procédures entrent aussi dans l\'empreinte »')
+def k2097(c):
+    import ast
+    _engine()
+    from route_engine import plan
+    sites = []
+    for folder in ('tools/route_engine', 'tools/regen'):
+        for path in sorted((ROOT / folder).glob('*.py')):
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'prepare' and 'procedures' in ast.unparse(node.func.value):
+                    sites.append((path.name, ast.unparse(node.args[0]) if node.args else ''))
+    loops = {}
+    for path in (ROOT / 'tools/route_engine/engine.py', ROOT / 'tools/route_engine/plan.py'):
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if isinstance(node, ast.For) and isinstance(node.target, ast.Name) and node.target.id == 'ad' and 'procedures.prepare' in ast.unparse(node):
+                loops[path.name] = ast.unparse(node.iter)
+    c.eq((sorted(sites), loops), ([('engine.py', 'ad'), ('plan.py', 'ad')], {'engine.py': '[dep, arr]', 'plan.py': "[request.get('dep'), request.get('arr')]"}),
+         'two calls only, each in a loop over the departure and the arrival', what='calls')
+    named = sorted(k for k, t in plan.FIELDS.items() if t is str or t == (list, str))
+    c.eq(named, sorted(['fl_basis', 'dep', 'arr', 'route', 'via', 'date', 'mode', 'dep_runway', 'arr_runway', 'level_strategy', 'objective', 'traffic', 'aircraft', 'alternative_levels']),
+         'the text fields of a request: no alternate aerodrome; `via` names points the route passes, whose procedures are never read', what='fields')
 
 
 # K2084: every read of the date or the hour in the engine, and every cache kept in memory on the path of a computation, with its reason

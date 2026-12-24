@@ -230,7 +230,8 @@ def compute(job, args, ctx):
         decided = _decide(data, date)      # the book is decided HERE, once: the key, the signature and the calculation below all read it (a RAD that lands meanwhile is seen by the next calculation, never stored under the key of this one)
         book, no_rad, fra_book = decided      # sans livre RAD : un calcul NON contrôlé, gardé sous une autre clé (un livre importé ensuite ne le sert jamais)
         try:
-            asked, sig = ({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_book)
+            asked = {**args, 'noRad': True} if no_rad else args
+            sig = RC.signature(data, book, fra_book, asked)      # la demande : seules les procédures de SES terrains entrent dans l'empreinte (results_cache.signature)
         except (OSError, ValueError, TypeError):
             asked = sig = None
     if sig:
@@ -391,7 +392,7 @@ def levels(job, args, ctx):
     from route_engine import results_cache as RC
     k = sig = None
     try:      # SOG-0557 : une demande identique (même vol, même date, mêmes niveaux, même état des données) rend le résultat gardé ; il s'éteint à la fin du jour UTC (les routes NAT du jour), à un changement de la base ou du code du moteur (la signature de results_cache), et seuls les appels COMPLETS sont gardés
-        k, sig = RC.key({'verb': 'levels', **args, **({'noRad': True} if no_rad else {})}), RC.signature(data, rad_file, fra_book)
+        k, sig = RC.key({'verb': 'levels', **args, **({'noRad': True} if no_rad else {})}), RC.signature(data, rad_file, fra_book, args)
     except (OSError, ValueError, TypeError):
         k = sig = None
     if k:
