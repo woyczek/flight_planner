@@ -53,6 +53,16 @@
   };
   const FRAME_GAP = 10; // degrés : deux anneaux d'une zone plus proches que cela sont du même groupe (côtes, îles d'un archipel)
   const mod360 = x => (x % 360 + 360) % 360;
+  /** Ce que le module lit d'un relevé du lanceur : une cession (`state: 'waiting'`, V3 Frame) ne porte ni step, ni done, ni total — seul l'état est rendu, jamais trois champs vides (le « n/m » d'un écran ne se vide pas) ; sinon les trois champs d'avant. */
+  const progressOf = (st, more) => st?.state === 'waiting' ? {
+    state: 'waiting',
+    ...more
+  } : {
+    step: st?.step,
+    done: st?.done,
+    total: st?.total,
+    ...more
+  };
   const no = (reason, more = {}) => ({ // l'échec d'une lecture : { ok: false, reason, ... }
     ok: false,
     reason,
@@ -583,6 +593,8 @@
     // plus la page : au-delà, son suivi est arrêté (le lanceur est prié de l'annuler), lnmBusy est rendu et la raison est 'timeout'
     const LNM_MAX_MS = 120000;
     const eadBusy = new Map(); // OACI → lecture EAD Basic en cours (fetchProcedures : une seule à la fois par terrain)
+    const officeRuns =
+      new Map(); // OACI → { taken } la lecture D'OFFICE en cours (`auto`) : un geste pour le même terrain la prend (« taken »), jamais un « occupé »
     /** SOG-0438 : la fin d'une lecture de procédures (proc/eaip-fetch, ead-fetch, ukpkg-fetch), commune à fetchProcedures et à adoptProcRead :
      *  la réponse du travail suivi `r` lue, les fichiers du terrain revalidés, sa couverture et sa liste oubliées, le changement annoncé ;
      *  la même que celle d'une lecture lancée par la page. */
@@ -2365,7 +2377,7 @@
       },
       /** Lecture À LA DEMANDE des procédures d'un terrain (§ 10.20, contrat du 28 octobre 2026) : le travail du poste est lancé par le cadre sur le lanceur (route regen/job, jeu proc, tools/regen_jobs.py), choisi par l'ÉTAT du terrain : la France (LF) par l'eAIP du SIA (verbe eaip-fetch, sans compte), un État dont EAD Basic se lit
        *  (EAD_STATES, outcome 'read') par EAD Basic (verbe ead-fetch, un terrain par geste, EAD_BASIC.md § 1), tout autre État : rien à lire, 'no-tables'. Le poste installe le résultat dans proc/manual/ et le valide dans le dépôt des données (ces deux fichiers seulement, sans envoi), puis procedures() le sert. Rend { ok: true, icao,
-       *  procedures, warnings, commit, source: 'eaip' | 'ead' | 'ukpkg' } ou { ok: false, reason, message? } — raisons : bad-icao, unknown-aerodrome, no-launcher, paired, no-tables, no-credentials, no-package, too-soon, busy, cancelled, failed (leur sens : INTEGRATION.md). `onProgress({ step, done, total, source })`, `signal`. Jamais
+       *  procedures, warnings, commit, source: 'eaip' | 'ead' | 'ukpkg' } ou { ok: false, reason, message? } — raisons : bad-icao, unknown-aerodrome, no-launcher, paired, no-tables, no-credentials, no-package, too-soon, busy, taken, cancelled, failed (leur sens : INTEGRATION.md). `onProgress({ step, done, total, source })`, `signal`. Jamais
        *  silencieux, jamais deux fois à la fois. */
       async fetchProcedures(icao, {
         onProgress,
@@ -2380,33 +2392,43 @@
         if (await unknownAd(k)) return no('unknown-aerodrome'); // SOG-0688 : « EGGL » pour EGLL : aucune lecture, la cause d'emblée
         if (typeof launcher?.job !== 'function' || !launcher.info?.()) return no('no-launcher');
         if (launcher.info().lan) return no('paired');
-        if (eadBusy.has(k)) return no('busy');
+        const held = officeRuns.get(k),
+          office = auto === true ? {
+            taken: false
+          } : null;
+        if (eadBusy.has(k)) {
+          if (!held || office) return no(
+            'busy'); // seul un geste prend la place d'une lecture d'office : le reste attend, comme avant
+          held.taken =
+            true; // le lanceur cède l'office au geste (et le geste remplit sa demande) : l'appelant d'office reçoit « taken », jamais deux lectures
+          officeRuns.delete(k);
+        }
         // enregistrée avant le premier await : un second appel du même instant trouve la lecture en cours
         const run = (async () => {
           const P = await loadOwn('proc_source.js',
             'AeroDBProcSource'
           ); // le choix de la source et le corps de la demande : `auto` (la lecture d'office de l'ouverture d'une fiche) n'y vaut que pour l'eAIP du SIA
           const pick = await P.pick(k, want, auto, api, launcher, no);
-          if (pick.out) return pick.out;
+          if (pick.out) return office?.taken ? no('taken') : pick.out;
           const source = pick.source;
           const r = await launcher.job('regen/job', P.request(k, source, auto), {
             onProgress: st => {
+              if (office?.taken) return; // l'office pris ne dit plus rien : l'écran du geste parle
               try {
-                onProgress?.({
-                  step: st.step,
-                  done: st.done,
-                  total: st.total,
+                onProgress?.(progressOf(st, {
                   source
-                });
+                }));
               } catch {
                 /* écouteur du module en échec : la lecture continue */
               }
             },
             signal
           });
-          return procJobEnd(k, r, source);
+          return office?.taken ? no('taken') : procJobEnd(k, r,
+            source); // le résultat est celui du geste : lui seul revalide les fichiers
         })();
         eadBusy.set(k, run);
+        if (office) officeRuns.set(k, office);
         try {
           const out = await run;
           // SOG-0135 : si l'on décolle ou se pose, on doit rouler : le sol est lu à la suite des procédures (un seul geste), sans attendre pour rendre la réponse et sans qu'un échec la change
@@ -2414,7 +2436,9 @@
             k); // une lecture d'office ne lance pas la couche sol : un autre travail réseau sans geste
           return out;
         } finally {
-          eadBusy.delete(k);
+          if (eadBusy.get(k) === run) eadBusy.delete(
+            k); // la place d'un geste qui a pris celle de l'office n'est jamais rendue par l'office
+          if (office && officeRuns.get(k) === office) officeRuns.delete(k);
         }
       },
       /** SOG-0438 : une page rouverte retrouve la lecture de procédures que le lanceur fait encore pour `icao` (lancée par une page fermée
@@ -2443,12 +2467,9 @@
             const r = await launcher.resume('regen/job', {
               onProgress: st => {
                 try {
-                  onProgress?.({
-                    step: st.step,
-                    done: st.done,
-                    total: st.total,
+                  onProgress?.(progressOf(st, {
                     source
-                  });
+                  }));
                 } catch {
                   /* écouteur du module en échec : le suivi continue */
                 }
@@ -2526,11 +2547,7 @@
           }, {
             onProgress: st => {
               try {
-                onProgress?.({
-                  step: st.step,
-                  done: st.done,
-                  total: st.total
-                });
+                onProgress?.(progressOf(st));
               } catch {
                 /* écouteur du module en échec : la lecture continue */
               }

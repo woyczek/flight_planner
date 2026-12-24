@@ -560,6 +560,7 @@
             if (ctl.signal.aborted) return;
             // le travail n'existe plus (son processus a disparu) ou a fini en erreur : la phrase d'échec et « Réessayer », jamais l'écran de construction
             if (st?.alive === 'gone' || st?.state === 'error' || st?.state === 'failed') return lost = true, failed(st);
+            if (st?.state === 'waiting') return; // une cession (V3 Frame) : rien à redessiner, le compte déjà dit reste
             if (st?.alive === 'stuck') return draw(`<p data-state="stuck">${esc(tt(W.stuck(Math.round((st.silent || 0) / 60))))}</p>${outline('data-stop', W.stop)}`);
             // `done` du lanceur = les pays TERMINÉS (« 1 zones sur 3 ») : dit tel quel, jamais « le pays en cours » deviné ; rien de terminé : la phrase sans compte
             const p = Number.isInteger(st?.done) && Number.isInteger(st?.total) && st.total > 0 && st.done > 0 && st.done <=

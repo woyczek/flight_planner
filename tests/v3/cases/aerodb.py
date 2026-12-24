@@ -34941,7 +34941,8 @@ def k2163(c):
     c.ok(_re.search(r"async fetchProcedures\(icao, \{[^}]*\bauto,[^}]*\} = \{\}\)", js) is not None, 'fetchProcedures takes `auto`', 'the option of the opening of a card', what='option')
     c.ok("loadOwn('proc_source.js', 'AeroDBProcSource'" in js.replace('\n', ' ').replace('  ', ' ') or _re.search(r"loadOwn\(\s*'proc_source\.js',\s*'AeroDBProcSource'", js) is not None, 'aerodb.js loads proc_source.js', 'the choice of the source', what='loaded')
     c.ok('P.request(k, source, auto)' in js and 'P.pick(k, want, auto, api, launcher, no)' in js, 'the choice and the body come from proc_source.js, with `auto`', 'one place builds the body (K2162)', what='one place')
-    words_js = sorted(set(_re.findall(r"r\.reason === '(auto-[a-z]+)'", js)))
+    ps = (ROOT / 'frame' / 'aerodb' / 'proc_source.js').read_text(encoding='utf-8')      # the words of the refusal moved there with the failure (23 Dec 2026, the ceiling I65)
+    words_js = sorted(set(_re.findall(r"r\.reason === '(auto-[a-z]+)'", js + ps)))
     words_py = sorted(set(_re.findall(r"return '(auto-[a-z]+)'", py)))
     c.eq((words_js, words_py), (['auto-limit', 'auto-refused'], ['auto-limit', 'auto-refused']), 'the page maps the two words that `regen.proc.auto_reason` gives, no other', what='words')
     c.ok(_re.search(r"ground !== false && auto !== true\)\s*readGroundAfter", js) is not None, 'an automatic read launches no ground read after it', 'no other network job without a gesture', what='no ground')
@@ -39879,3 +39880,129 @@ console.log(JSON.stringify(out));
     c.eq((o['all']['code'], o['all'].get('counts'), o['all']['reasons']), ('all-refused', None, [['geometry', 20]]), '`all-refused` with a count out of range: the counts dropped as a whole, the rest kept', what='all-refused')
     c.eq(o['msg'], ['launcher unreachable', 'from the job'], 'the message of the failure', what='message')
     c.eq(o['notices'], [4, [{'code': 'vac-index-unread'}], [], []], 'at most four notices, the code in the closed list, only the code kept; an answer without them: none', what='notices')
+
+
+@case('K3060', "A gesture takes the place of a read of the procedures that the page started WITHOUT a gesture (`auto`, the opening of a card) for the SAME aerodrome (the rule of 20 Dec 2026, « le lanceur ne refuse jamais un geste », the ergonomist's lot « le geste reprend l'office », 24 Dec 2026): `AeroDB.fetchProcedures(X)` no longer answers `busy` while the read of X is an automatic one — it starts the gesture (the launcher cedes the automatic job and, since e5adb2b081, the gesture fills the request that waited), and the caller of the AUTOMATIC read is told the closed reason `taken` whatever its own job ends with (the result of the gesture, a 409, a cancel): the files are revalidated ONCE, by the gesture, never by the automatic read, and the automatic read says nothing more after it was taken (no progress); "
+      "everything else is as before: a gesture while a gesture runs, an automatic read while anything runs, another aerodrome are `busy` / unaffected; the end of the automatic read never frees the place of the gesture (a third call meanwhile is still `busy`); the field `state: 'waiting'` is NOT sent (the launcher exposes nothing of the kind: never guessed)", 'K', tags=('aerodb', 'procedure-readers'), static=True,
+      rule="the user's rule of 16 Dec 2026 (the launcher never refuses an individual gesture) and the ergonomist's order of 24 Dec 2026 (the Relay: « jamais deux lectures du SIA pour une reprise », « `taken` lu en silence », « `waiting` jamais deviné »); the fake launcher, invented aerodrome LFXC")
+def k2997(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+const vm = require('vm'), fs = require('fs'), path = require('path');
+const ROOT = process.argv[1];
+const ctx = { console, setTimeout, clearTimeout, setInterval, clearInterval, structuredClone, URL, AbortController, AbortSignal, queueMicrotask, Promise };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+ctx.location = { href: 'http://localhost:8001/frame/aerodb/aerodb.js', origin: 'http://localhost:8001' };
+ctx.document = { currentScript: { src: 'http://localhost:8001/frame/aerodb/aerodb.js' }, createElement: () => ({}),
+  head: { append(sc) { const f = new URL(sc.src).pathname.split('/').pop();
+    setTimeout(() => { try { vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb', f), 'utf8'), ctx, { filename: f }); sc.onload && sc.onload(); } catch (e) { sc.onerror && sc.onerror(e); } }, 0); } },
+  addEventListener() {}, querySelector() { return null; } };
+ctx.navigator = {}; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {}; ctx.dispatchEvent = () => {};
+ctx.fetch = async () => { throw new Error('no network'); };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/aerodb.js'), 'utf8'), ctx, { filename: 'aerodb.js' });
+const tick = (n = 25) => new Promise(r => setTimeout(r, n));
+const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(10); };
+const done = { job: 'j', state: 'done', ok: true, result: { ok: true, warnings: [], stats: { pages: 3, read: 3 } } };
+const mk = () => {
+  const seen = { jobs: [], revalidated: [] };
+  const launcher = { info: () => ({ lnm: [] }), job: (route, body, o = {}) => route !== 'regen/job' ? Promise.resolve({ ok: false, status: 409 })
+    : new Promise(res => { seen.jobs.push({ auto: body.auto === true, icao: body.args && body.args.icao, set: body.set, o, res }); }) };
+  launcher.current = async () => seen.cur || null;
+  launcher.resume = (route, o) => new Promise(res => { seen.resume = { o, res }; });
+  const reader = { read: async () => null, list: async () => [], watch: () => () => {}, revalidate: async p => { seen.revalidated.push(...p); } };
+  return { db: ctx.AeroDB.create({ reader, lnmperf: false, launcher }), seen };
+};
+const out = {};
+setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 6000);
+(async () => {
+  // 1. the gesture takes the place; the automatic caller is told `taken`
+  let m = mk(); const prog = [];
+  const office = m.db.fetchProcedures('LFXC', { auto: true, onProgress: p => prog.push(Object.keys(p).sort().join()) });
+  await until(() => m.seen.jobs.length > 0);
+  const waiting = { state: 'waiting', yielded: true, job: 'j' };
+  m.seen.jobs[0].o.onProgress({ state: 'running', step: 'pages', done: 1, total: 4 });
+  m.seen.jobs[0].o.onProgress(waiting);
+  const gprog = [];
+  const gesture = m.db.fetchProcedures('LFXC', { ground: false, onProgress: p => gprog.push(Object.keys(p).sort().join()) });
+  await until(() => m.seen.jobs.length > 1);
+  out.jobs = m.seen.jobs.map(j => [j.auto, j.icao]);
+  m.seen.jobs[0].o.onProgress && m.seen.jobs[0].o.onProgress({ step: 'late', done: 1, total: 2 });
+  m.seen.jobs[1] && m.seen.jobs[1].o.onProgress({ state: 'running', step: 'cartes', done: 1, total: 2 });
+  m.seen.jobs[1] && m.seen.jobs[1].o.onProgress(waiting);
+  // the automatic job ends FIRST (the launcher followed the request to the gesture), the gesture is still running
+  m.seen.jobs[0].res(done);
+  out.office = await office;
+  out.meanwhile = [(await m.db.fetchProcedures('LFXC', { ground: false })).reason, (await m.db.fetchProcedures('LFXC', { auto: true })).reason];
+  out.revalidatedBefore = m.seen.revalidated.length;
+  m.seen.jobs[1].res(done);
+  const g = await gesture;
+  out.gesture = [g.ok, g.icao];
+  out.revalidated = m.seen.revalidated.slice().sort();
+  out.progress = [prog, gprog];
+  // the place is free again after both
+  const again = m.db.fetchProcedures('LFXC', { ground: false }); await until(() => m.seen.jobs.length > 2);
+  out.again = m.seen.jobs.length; m.seen.jobs[2].res(done); out.againOk = (await again).ok;
+  // 2. the automatic job ends AFTER the gesture, with a refusal of the launcher: still `taken`, nothing revalidated by it
+  m = mk();
+  const o2 = m.db.fetchProcedures('LFXC', { auto: true }); await until(() => m.seen.jobs.length > 0);
+  const g2 = m.db.fetchProcedures('LFXC', { ground: false }); await until(() => m.seen.jobs.length > 1);
+  m.seen.jobs[1].res(done); out.g2 = (await g2).ok;
+  m.seen.jobs[0].res({ ok: false, status: 409, reason: 'busy', state: undefined });
+  out.o2 = (await o2).reason; out.rev2 = m.seen.revalidated.length;
+  // 3. nothing else changes: a gesture while a gesture runs, an automatic read while a gesture runs, another aerodrome, a gesture alone
+  m = mk();
+  const a = m.db.fetchProcedures('LFXC', { ground: false }); await until(() => m.seen.jobs.length > 0);
+  out.gg = (await m.db.fetchProcedures('LFXC', { ground: false })).reason;
+  out.ga = (await m.db.fetchProcedures('LFXC', { auto: true })).reason;
+  const other = m.db.fetchProcedures('LFXD', { auto: true }); await until(() => m.seen.jobs.length > 1);
+  out.other = m.seen.jobs.map(j => [j.auto, j.icao]);
+  const oo = await m.db.fetchProcedures('LFXC', { auto: true }); out.oneBusy = oo.reason;
+  m.seen.jobs[0].res(done); out.alone = (await a).ok;
+  m.seen.jobs[1].res(done); out.otherEnd = (await other).ok;
+  // 4. an automatic read while an automatic read runs stays `busy` (the same card opened twice)
+  m = mk();
+  const x = m.db.fetchProcedures('LFXE', { auto: true }); await until(() => m.seen.jobs.length > 0);
+  out.aa = (await m.db.fetchProcedures('LFXE', { auto: true })).reason;
+  m.seen.jobs[0].res(done); out.aaEnd = (await x).ok;
+  // 5. the waiting state of a cession reaches every caller as the state ALONE (no step, done, total: a screen keeps its « n/m »); the ordinary progress is as before
+  m = mk(); const p5 = [];
+  const gr = m.db.fetchGround('LFXC', { onProgress: p => p5.push(Object.keys(p).sort().join()) }); await until(() => m.seen.jobs.length > 0);
+  m.seen.jobs[0].o.onProgress({ state: 'running', step: 'x', done: 1, total: 2 }); m.seen.jobs[0].o.onProgress(waiting);
+  m.seen.jobs[0].res(done); await gr; out.ground = [m.seen.jobs[0].set, p5];
+  m = mk(); const p6 = [];
+  m.seen.cur = { id: 'j9', set: 'proc', verb: 'eaip-fetch', args: { icao: 'LFXC' }, step: 'a', done: 1, total: 2 };
+  const ad = await m.db.adoptProcRead('LFXC', { onProgress: p => p6.push(Object.keys(p).sort().join()) });
+  await until(() => m.seen.resume);
+  m.seen.resume.o.onProgress({ state: 'running', step: 'b', done: 2, total: 2 }); m.seen.resume.o.onProgress(waiting);
+  m.seen.resume.res({ id: 'j9', verb: 'eaip-fetch', state: 'done', ok: true, result: { ok: true, warnings: [], stats: { pages: 1, read: 1 } } }); await ad.result; out.adopt = p6;
+  m = mk(); const p7 = [];
+  const ln = m.db.fetchLnm('LFXC', { personal: true, onProgress: p => p7.push(Object.keys(p).sort().join()) }); await until(() => m.seen.jobs.length > 0);
+  m.seen.jobs[0].o.onProgress({ state: 'running', step: 'c', done: 1, total: 3 }); m.seen.jobs[0].o.onProgress(waiting);
+  m.seen.jobs[0].res({ ok: false, status: 409 }); await ln; out.lnm = p7;
+  console.log(JSON.stringify(out)); process.exit(0);
+})().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
+"""
+    r = subprocess.run([node, '-e', script, str(ROOT.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{') and '"timeout":true' not in r.stdout, (r.stdout + r.stderr)[-800:], 'node runs', 'the page code runs under node with a fake launcher', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o.get('jobs'), [[True, 'LFXC'], [False, 'LFXC']], 'the gesture STARTS its own job (the automatic one stays the launcher\'s to cede); no second automatic job', what='jobs')
+    c.eq(o.get('office'), {'ok': False, 'reason': 'taken'}, 'the caller of the automatic read is told `taken`, whatever its own job ended with', what='taken')
+    c.eq(o.get('meanwhile'), ['busy', 'busy'], 'the end of the automatic read does not free the place of the gesture still running', what='place kept')
+    c.eq(o.get('revalidatedBefore'), 0, 'the automatic read revalidated nothing', what='no revalidate by the office')
+    c.eq(o.get('gesture'), [True, 'LFXC'], 'the gesture ends as a read started here', what='gesture')
+    c.eq(o.get('revalidated'), ['proc/manual/LFXC.json', 'proc/manual/index.json'], 'the files are revalidated ONCE, by the gesture', what='once')
+    c.eq(o.get('progress'), [['done,source,step,total', 'source,state'], ['done,source,step,total', 'source,state']], 'the automatic caller hears its progress then the waiting state ALONE, and nothing after it was taken; the gesture\'s too; an ordinary progress carries no `state`', what='progress')
+    c.eq((o.get('ground'), o.get('adopt'), o.get('lnm')), ((['ground', ['done,step,total', 'state']]), ['done,source,step,total', 'source,state'], ['done,step,total', 'state']), 'the waiting state reaches the ground read, the adopted read and the Little Navmap read as the state alone (never step, done and total empty)', what='callers')
+    c.eq((o.get('again'), o.get('againOk')), (3, True), 'both ended: the place is free, a new gesture starts', what='free')
+    c.eq((o.get('g2'), o.get('o2'), o.get('rev2')), (True, 'taken', 2), 'the automatic job ending LATER, even with a refusal, is `taken`; only the gesture revalidated', what='late')
+    c.eq((o.get('gg'), o.get('ga'), o.get('oneBusy'), o.get('alone'), o.get('otherEnd')), ('busy', 'busy', 'busy', True, True), 'a gesture or an automatic read while a gesture runs is `busy`; another aerodrome is unaffected', what='unchanged')
+    c.eq(o.get('other'), [[False, 'LFXC'], [True, 'LFXD']], 'another aerodrome starts its own job', what='other')
+    c.eq((o.get('aa'), o.get('aaEnd')), ('busy', True), 'an automatic read while an automatic read runs stays `busy`', what='auto twice')
+    ba = (ROOT / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')
+    c.ok("if (st?.state === 'waiting') return;" in ba, 'the block of the absent base redraws nothing on a cession', 'the count already said stays (the state of the launcher, V3 Frame)', what='base_absent')

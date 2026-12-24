@@ -193,7 +193,7 @@ than `COMPAT` would be ignored; this one is not.
 - **The on-demand reading** (`fetchProcedures`, wired): Fuel's « Lire les procédures de LFXX » button (shown when an aerodrome has none) calls
   `aerodb.fetchProcedures(icao, { onProgress, signal })` and nothing else: no launcher route in Fuel's `meta`, the frame hands `launcher.job` to aerodb.
   One aerodrome per gesture, never a list; aerodb picks the source from the aerodrome's State (France: the SIA eAIP, no account; a State readable in EAD Basic: EAD Basic;
-  any other: `no-tables`) — the button is the same, and a module never branches on it. It takes minutes (about one request a second): show `onProgress({ step, done, total, source })` (`source`: `eaip` | `ead`), offer a cancel
+  any other: `no-tables`) — the button is the same, and a module never branches on it. It takes minutes (about one request a second): show `onProgress({ step, done, total, source })` (`source`: `eaip` | `ead`; **since 24 Dec 2026 a call may be `{ state: 'waiting', source }` alone**, aerodb handing on the contract of V3 Frame (`frame/INTEGRATION.md`, the `job(route, body, { onProgress, signal })` row of the launcher section: `state: 'waiting'`, one call at each cession) — what a call without `state` or with a `state` you do not know means is written THERE, not here), offer a cancel
   (`signal`). On success `procedures` is the merged list read again (the answer carries `source` too), the files are installed and committed in the data repository of the workstation
   (not pushed: the usual synchronisation carries them). A refusal is `{ ok: false, reason, message? }` and the module words it — never silent:
 
@@ -211,6 +211,7 @@ than `COMPAT` would be ignored; this one is not.
   | `credentials-refused` | (EAD Basic only) the EAD did not accept the credentials (a wrong password or a closed account, it does not say which); suspended for 24 hours |
   | `too-soon` | (EAD Basic only) a reading started less than 30 s ago: EAD Basic is read one aerodrome per gesture, never in bulk; `wait` gives the seconds left (« Patientez {n} s avant la lecture suivante ») |
   | `busy` | this aerodrome is already being read, or the workstation is busy with another job: wait |
+  | `taken` | (only the answer of a read started WITHOUT a gesture, `auto: true`, 24 Dec 2026) the pilot asked for the same aerodrome by a gesture while this read ran: the launcher gave the place to the gesture and the gesture answers; **say nothing** (this is not a failure, nothing was refused), the screen of the gesture speaks. Never the answer of a gesture: a gesture while another gesture runs is `busy` as before |
   | `cancelled` | the pilot cancelled |
   | `failed` | the reading failed; `message` has the cause (login refused, the eAIP folder of the cycle not published yet, nothing read, geometry check failed, another source's file, a launcher older than the page: restart it) |
 

@@ -554,6 +554,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- AeroDB: a gesture « Read the procedures » for an aerodrome whose automatic read is running takes its place instead of being refused (the automatic caller is told `taken`, to be read in silence), and the waiting state of a cession reaches every read as the state alone (K3060).
 - Fuel, Flight step: the departure, arrival, alternate, level and date fields act only on leaving the field or on Enter, never while typing; the date no longer waits 700 ms of rest (K3004).
 - Installation tutorial, four languages: « Going further » names the eight sites the aircraft-types script may reach, checked against its --hosts table (K3009).
 - Fuel: a case proves that the base block follows a usual aerodrome changed in another tab, through the frame-identity event (K3008).

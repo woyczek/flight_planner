@@ -186,7 +186,10 @@
           }, {
             onProgress: st => {
               try {
-                onProgress?.({
+                onProgress?.(st?.state === 'waiting' ?
+                { // une cession (V3 Frame) : l'état seul, jamais step, done et total vides
+                  state: 'waiting'
+                } : {
                   step: st.step,
                   done: st.done,
                   total: st.total
