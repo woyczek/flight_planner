@@ -432,6 +432,371 @@ def i8(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@case('K3081', 'Publication guard: a zone built with, or presumed under, a licensed source stays on the computer unless the launcher tick covers it at the moment of the sending; the published manifest is the computer\'s minus the guarded zones', 'K', static=True,
+      rule="A1d (Sécurisation, 24 Dec 2026, first reading + the ergonomist's decisions a and b): the tick guards the taking, the build and the EAD, and now the SENDING. A zone whose build record says `licensed` is held unless data/local/personal_use.json covers its sources NOW (absent, withdrawn, a list without one of them); a zone WITHOUT that field (no record, unreadable, from before the guard) of a country that has a licensed source in the catalogue is presumed licensed; a country without one is never presumed; no catalogue: everything is presumed. cities_major.json stays too. The manifest that goes is the computer's minus the guarded zones (a guarded zone already published keeps the entry of the repository, one never published is absent), put in the git index by hash-object and update-index; the file of the computer stays complete. The build does not commit such a zone, nor the full manifest")
+def k3081(c):
+    import importlib
+    import json
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import personal_use as PU
+    import regen_jobs as R
+    PG = importlib.import_module('publish_guard')
+    R.load_verbs()
+    tmp = Path(tempfile.mkdtemp(prefix='sog-pubguard-'))
+    try:
+        remote, a, b, d = (str(tmp / x) for x in ('remote.git', 'A', 'B', 'D'))
+        sh = lambda *args, cwd=str(tmp): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+        sh('init', '--bare', '-b', 'main', remote)
+        sh('clone', '-q', remote, a)
+
+        def put(root, rel, obj):
+            p = Path(root, *rel.split('/'))
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(obj, separators=(',', ':')), encoding='utf-8')
+        put(a, 'disponibilites/AAA/2026-W44.json', {'updated_at': '2026-10-29T10:00:00Z', 'dispos': {}})
+        c.ok(DS.run(a, 'AAA')['ok'], '', 'first pass of A')
+        sh('clone', '-q', remote, b)
+        for x in (a, b):
+            sh('config', 'user.name', 'essai', cwd=x)
+            sh('config', 'user.email', 'essai@example.invalid', cwd=x)
+        cy = '2026-10-29'
+        f = lambda z: f'sia/base/{z}/{cy}/airports.json'
+        idx, major = 'sia/base/index.json', 'sia/base/cities_major.json'
+        remote_has = lambda rel: subprocess.run(['git', '-C', remote, 'cat-file', '-e', f'main:{rel}'], capture_output=True).returncode == 0
+        remote_index = lambda: json.loads(subprocess.run(['git', '-C', remote, 'show', f'main:{idx}'], capture_output=True, text=True).stdout)['zones']
+        entry = lambda z, v: {'cycle': cy, 'v': v}
+        # a free zone (de: no licensed source in the catalogue) already published, with its manifest
+        put(b, f('de'), [0])
+        put(b, idx, {'zones': {'de': entry('de', 1)}})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and remote_has(f('de')) and set(remote_index()) == {'de'} and not r.get('guarded'), str(r)[:300], 'a country without a licensed source is never presumed: it goes, with its manifest')
+        # no (a record that says avinor), es (NO record: presumed, enaire), de again; the computer's manifest names all three
+        put(b, f('no'), [1])
+        put(b, f('es'), [2])
+        put(b, f('de'), [3])
+        put(b, idx, {'zones': {'de': entry('de', 2), 'no': entry('no', 1), 'es': entry('es', 1)}})
+        put(b, major, ['x'])
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': cy, 'personal': ['avinor'], 'licensed': ['avinor']})
+        before = Path(b, *idx.split('/')).read_bytes()
+        c.ok(PG.record_licensed(b, 'es') is None and PG.catalogue('es') and 'enaire' in PG.catalogue('es') and PG.catalogue('de') == [], str((PG.catalogue('es'), PG.catalogue('de'))), 'es has a licensed source in the catalogue, de has none')
+        r = DS.run(b, 'BBB', gesture=True)
+        gd = r.get('guarded') or {}
+        c.ok(r['ok'] and set(gd) == {'no', 'es'} and gd['no'] == ['avinor'] and 'enaire' in gd['es'], str(r)[:400], 'no tick: no (record) and es (presumed, no record) are guarded, de is not')
+        c.ok(remote_has(f('de')) and not remote_has(f('no')) and not remote_has(f('es')) and not remote_has(major), '', 'the free zone goes; the guarded zones and cities_major.json stay on the computer')
+        c.ok(set(remote_index()) == {'de'} and remote_index()['de'] == entry('de', 2), str(remote_index()), 'the published manifest names the free zone only (its new entry), never a guarded zone')
+        c.ok(Path(b, *idx.split('/')).read_bytes() == before and f('no') in DS.pool_changes(b) and 'gardé' not in r['message'], '', 'the file of the computer stays complete, and the launcher says it by codes, not by a sentence')
+        sh('clone', '-q', remote, d)
+        names = [z for z in remote_index()]
+        c.ok(all(Path(d, *f(z).split('/')).is_file() for z in names), str(names), 'a second device reads every zone the published manifest names')
+        # the tick covers everything (a list with both sources): all goes, the manifest in full
+        PU.write(b, True, False, sources=['avinor', 'enaire'])
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and not r.get('guarded') and set(remote_index()) == {'de', 'no', 'es'} and remote_has(f('no')) and remote_has(f('es')) and remote_has(major), str(r)[:300], 'the tick names the sources: the zones, cities_major.json and the full manifest go')
+        # the tick withdrawn: a changed guarded zone stays, the repository keeps its entry
+        PU.write(b, False, False)
+        put(b, f('no'), [9])
+        put(b, idx, {'zones': {'de': entry('de', 2), 'no': entry('no', 2), 'es': entry('es', 1)}})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(set(r.get('guarded') or {}) == {'no', 'es'} and remote_index()['no'] == entry('no', 1) and subprocess.run(['git', '-C', remote, 'show', f'main:{f("no")}'], capture_output=True, text=True).stdout == '[1]', str(r)[:300],
+             'a guarded zone already published keeps its published entry and its published file; the tick is read again at each sending')
+        # a list that lacks one source, a tick without a list
+        PU.write(b, True, False, sources=['enaire'])
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(set(r.get('guarded') or {}) == {'no'} and r['guarded']['no'] == ['avinor'], str(r)[:300], 'a list without avinor does not cover no, and covers es')
+        PU.write(b, True, False)
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and not r.get('guarded') and remote_index()['no'] == entry('no', 2), str(r)[:300], 'a tick without a list covers every source (SOG-0883)')
+        # an unreadable record: presumed
+        PU.write(b, False, False)
+        Path(b, 'local', 'build', 'no.json').write_text('{ not json', encoding='utf-8')
+        put(b, f('no'), [10])
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(set(r.get('guarded') or {}) == {'no', 'es'}, str(r)[:300], 'an unreadable record guards like an absent one (the country has a licensed source)')
+        # a record that says "none" frees a zone of a country that has a licensed source
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': cy, 'personal': [], 'licensed': []})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(set(r.get('guarded') or {}) == {'es'} and remote_has(f('no')), str(r)[:300], 'a record that says licensed [] frees the zone: the presumption is for a record that says nothing')
+        # Q1 (Sécurité): the record speaks for the cycle of the LAST build only; the folder of an older cycle stays presumed. Cycle N built with the licence and not sent, the tick withdrawn, cycle N+1 built clean
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': cy, 'personal': ['avinor'], 'licensed': ['avinor']})
+        put(b, f('no'), [11])
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(set(r.get('guarded') or {}) == {'no', 'es'} and f('no') in DS.pool_changes(b), str(r)[:300], 'cycle N built with the licence, the tick absent: the zone is kept')
+        cy2 = '2026-11-26'
+        put(b, f'sia/base/no/{cy2}/airports.json', [12])
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': cy2, 'personal': [], 'licensed': []})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(remote_has(f'sia/base/no/{cy2}/airports.json') and f('no') in DS.pool_changes(b) and subprocess.run(['git', '-C', remote, 'show', f'main:{f("no")}'], capture_output=True, text=True).stdout != '[11]', str(r)[:300],
+             'cycle N+1 built clean goes; the folder of cycle N, built with the licence, stays on the computer (the record is the last build\'s, not the old folder\'s)')
+        # the manifest entry is judged by ITS cycle (the ergonomist, 24 Dec): the old folder stays guarded, the new free cycle of the same country is announced
+        put(b, idx, {'zones': {'de': entry('de', 2), 'no': {'cycle': cy2, 'v': 3}, 'es': entry('es', 1)}})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(remote_index()['no'] == {'cycle': cy2, 'v': 3} and remote_index()['es'] == entry('es', 1) if 'es' in remote_index() else remote_index()['no'] == {'cycle': cy2, 'v': 3}, str(remote_index()), 'the entry of the new free cycle is announced although the old cycle of the same country stays guarded')
+        c.ok(not remote_has(f('no')) or subprocess.run(['git', '-C', remote, 'show', f'main:{f("no")}'], capture_output=True, text=True).stdout != '[11]', '', 'and the old cycle folder, built with the licence, is still not sent')
+        put(b, idx, {'zones': {'de': entry('de', 2), 'no': {'cycle': cy, 'v': 4}, 'es': entry('es', 1)}})
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(remote_index()['no'] == {'cycle': cy2, 'v': 3}, str(remote_index()), 'an entry that announces the old guarded cycle is not published: the repository keeps the entry it has')
+        # the verb registry is loaded at the first call of the Data module: a synchronisation right after the launch reads the catalogue itself, never `*` for that reason
+        entry = R.REGISTRY.pop(('base', 'fetch'))
+        try:
+            c.ok(PG.catalogue('es') and 'enaire' in PG.catalogue('es') and PG.catalogue('de') == [], str(PG.catalogue('es')), 'the catalogue is read even when the verbs are not loaded yet')
+        finally:
+            R.REGISTRY[('base', 'fetch')] = entry
+        # no catalogue: everything is presumed (`*`), covered by a tick without list only
+        kept = PG.catalogue
+        PG.catalogue = lambda z: None
+        try:
+            PU.write(b, False, False)
+            c.eq(PG.guarded(b, [f('de')]), {z: ['*'] for z in ('de', 'es')}, 'without a catalogue every zone without a record field is presumed (the record of no says nothing is licensed, and is believed)', what='no catalogue')
+            PU.write(b, True, False, sources=['avinor'])
+            c.ok(PG.guarded(b, [f('de')]), '', 'and a tick with a list does not cover the presumption `*`')
+            PU.write(b, True, False)
+            c.eq(PG.guarded(b, [f('de')]), {}, 'a tick without a list does', what='tick without list')
+        finally:
+            PG.catalogue = kept
+        bsrc = (c.root / 'tools' / 'regen' / 'base.py').read_text(encoding='utf-8')
+        ssrc = (c.root / 'tools' / 'regen' / 'base_state.py').read_text(encoding='utf-8')
+        c.ok("lic, done = commit_zone(" in bsrc and "licensed=lic" in bsrc, '',
+             'the build goes through commit_zone (played by K3083) and writes `licensed` in its record, even empty')
+        c.ok("return sorted(set(personal or ()))" in ssrc, '', 'without a catalogue every source declared counts (the guard fails closed)')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3083', 'Publication guard, the build PLAYED: the commit of a zone reads what the build read (`licensed`), the held count and the closed code of a refused merge', 'K', static=True,
+      rule="A1d (the ergonomist, 24 Dec 2026): a case that PLAYS the build (base.commit_zone, the function `finish` calls) and reads `licensed` in the record; the number of files kept on the computer counts the manifest and cities_major.json and is said BEFORE the gesture (status: guarded, guardedHeld); a merge that would overwrite a file the guard keeps answers the closed code `guard-held`")
+def k3083(c):
+    import importlib
+    import json
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import personal_use as PU
+    import regen_jobs as R
+    PG = importlib.import_module('publish_guard')
+    R.load_verbs()
+    base = R.REGISTRY[('base', 'build')][0].__globals__
+    state = types.SimpleNamespace(**R.REGISTRY[('base', 'status')][0].__globals__)
+    tmp = Path(tempfile.mkdtemp(prefix='sog-pubbuild-'))
+    try:
+        remote, a, b = (str(tmp / x) for x in ('remote.git', 'A', 'B'))
+        sh = lambda *args, cwd=str(tmp): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+        sh('init', '--bare', '-b', 'main', remote)
+        sh('clone', '-q', remote, a)
+
+        def put(root, rel, obj):
+            p = Path(root, *rel.split('/'))
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(obj, separators=(',', ':')), encoding='utf-8')
+        put(a, 'disponibilites/AAA/w.json', {'x': 1})
+        put(a, 'sia/base/index.json', {'zones': {'de': {'v': 1}}})
+        put(a, 'sia/base/de/c/airports.json', [0])
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'first pass of A')
+        sh('clone', '-q', remote, b)
+        for x in (a, b):
+            sh('config', 'user.name', 'essai', cwd=x)
+            sh('config', 'user.email', 'essai@example.invalid', cwd=x)
+        ctx = {'data': b, 'git_cmd': DS.git_cmd, 'git_env': DS.git_env}
+        head = lambda: subprocess.run(['git', '-C', b, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+        files = lambda: set(subprocess.run(['git', '-C', b, 'show', '--name-only', '--format=', 'HEAD'], capture_output=True, text=True).stdout.split())
+        f = lambda z: f'sia/base/{z}/c/airports.json'
+        idx, major = 'sia/base/index.json', 'sia/base/cities_major.json'
+        # the build of a zone fed by a licensed source: kept on the computer, `licensed` written in the record
+        put(b, f('no'), [1])
+        put(b, idx, {'zones': {'de': {'v': 1}, 'no': {'v': 1}}})
+        put(b, major, ['x'])
+        h0 = head()
+        lic, done = base['commit_zone'](ctx, 'BBB', b, 'no', 'c', [f('no'), idx, major], ['avinor'], state)
+        c.ok(lic == ['avinor'] and done['commit'] is None and head() == h0, str((lic, done)), 'the build of a zone fed by avinor commits nothing and says what it read')
+        state.write_record(b, 'no', cycle='c', personal=['avinor'], licensed=lic)
+        c.eq(PG.record_of(b, 'no'), (['avinor'], 'c'), 'the record carries `licensed` and the cycle the guard reads', what='record')
+        # a declared source that does not feed the zone is not read by it; the free zone commits, without the manifest and cities_major.json while another zone is guarded
+        put(b, f('de'), [7])
+        lic, done = base['commit_zone'](ctx, 'BBB', b, 'de', 'c', [f('de'), idx, major], ['avinor'], state)
+        c.ok(lic == [] and done['commit'] and files() == {f('de')}, str((lic, done, files())), 'the free zone is committed alone: neither the manifest nor cities_major.json while another zone is guarded')
+        state.write_record(b, 'de', cycle='c', personal=['avinor'], licensed=lic)
+        # said BEFORE the gesture: status counts the manifest and cities_major.json
+        st = DS.status(b)
+        c.ok(st['guarded'] == {'no': ['avinor']} and st['guardedHeld'] == 3, str((st['guarded'], st['guardedHeld'])), 'the card of the synchronisation is told, before the gesture, the zone and the number of files kept (the zone file, the manifest, cities_major.json)')
+        # THE COMMON CASE (the ergonomist, 24 Dec): another computer builds a zone and sends its manifest while this one keeps a guarded zone: the exchange goes through, flights and sheets included
+        put(a, idx, {'zones': {'de': {'v': 2}}})
+        put(a, 'sia/base/de/c/airports.json', [5])
+        put(a, 'disponibilites/AAA/w2.json', {'x': 2})
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends a new manifest, a zone and a sheet')
+        put(b, 'disponibilites/BBB/w1.json', {'y': 1})
+        put(b, idx, {'zones': {'de': {'v': 1}, 'no': {'cycle': 'c', 'v': 1}}})
+        mine, majors = Path(b, *idx.split('/')).read_bytes(), json.dumps(['mine'])
+        put(b, major, ['mine'])
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and r.get('pushed') and r.get('code') is None and r.get('guarded') == {'no': ['avinor']}, str({k: r.get(k) for k in ('ok', 'code', 'guarded', 'held', 'cause', 'message')}),
+             'the exchange goes through although the remote changed the manifest this computer keeps')
+        rem = lambda p: subprocess.run(['git', '-C', remote, 'show', f'main:{p}'], capture_output=True, text=True).stdout
+        c.ok(Path(b, 'disponibilites', 'AAA', 'w2.json').is_file() and 'BBB/w1.json' in subprocess.run(['git', '-C', remote, 'ls-tree', '-r', '--name-only', 'main'], capture_output=True, text=True).stdout, '', 'sheets arrive and leave')
+        mz = json.loads(Path(b, *idx.split('/')).read_text(encoding='utf-8'))['zones']
+        c.ok(mz.get('de') == {'v': 2} and mz.get('no') == {'cycle': 'c', 'v': 1}, str(mz), 'the manifest of this computer: the received entry and the entry of the guarded zone')
+        c.ok(json.loads(rem(idx))['zones'] == {'de': {'v': 2}} and subprocess.run(['git', '-C', remote, 'cat-file', '-e', f'main:{f("no")}'], capture_output=True).returncode != 0, rem(idx), 'the published manifest is right: the guarded zone is not announced, its files stay')
+        c.ok(Path(b, *major.split('/')).read_text(encoding='utf-8').strip() != '' and not Path(b, 'local', 'held').exists(), '', 'nothing is left aside')
+        # the file of the computer is complete to the byte, and a second pass loses nothing
+        want = json.dumps({'zones': {'de': {'v': 2}, 'no': {'cycle': 'c', 'v': 1}}}, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        c.ok(Path(b, *idx.split('/')).read_bytes() == want, Path(b, *idx.split('/')).read_text(encoding='utf-8'), 'the manifest of the computer is complete to the byte: the received entry and the guarded one')
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and Path(b, *idx.split('/')).read_bytes() == want and json.loads(rem(idx))['zones'] == {'de': {'v': 2}}, str(r.get('message')), 'a second pass loses nothing and publishes nothing more')
+        # the tick covers it: the next free build commits the manifest too
+        PU.write(b, True, False, sources=['avinor'])
+        put(b, f('de'), [8])
+        lic, done = base['commit_zone'](ctx, 'BBB', b, 'de', 'c', [f('de'), idx, major], ['avinor'], state)
+        c.ok(done['commit'] and files() == {f('de'), idx, major}, str(files()), 'with the tick naming the source nothing is guarded: the build commits the manifest and cities_major.json')
+        PU.write(b, False, False)
+        # no catalogue (state absent): every declared source counts
+        lic, done = base['commit_zone'](ctx, 'BBB', b, 'de', 'c', [f('de')], ['anything'], None)
+        c.ok(lic == ['anything'] and done['commit'] is None, str((lic, done)), 'without the status set every source declared counts: nothing is committed')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3084', 'Publication guard, the two files put aside during a merge: put back whatever happens, a closed list, cities_major from the repository, the residual refusal', 'K', static=True,
+      rule="A1d (the ergonomist, 24 Dec 2026): the full manifest and cities_major.json kept by the guard are put aside (data/local/held/, a CLOSED list of two files) and restored in every case: merge done (manifest = received + entries this computer changed; cities_major = the repository's), merge refused for another reason, stop in the middle (put back at the next pass); the code guard-held remains only when the repository also holds files of a zone this computer keeps, at the same paths")
+def k3084(c):
+    import json
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import publish_guard as PG
+    import personal_use as PU
+    tmp = Path(tempfile.mkdtemp(prefix='sog-shelf-'))
+    n = [0]
+
+    def put(root, rel, obj):
+        p = Path(root, *rel.split('/'))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj, separators=(',', ':')), encoding='utf-8')
+    idx, major, zf = 'sia/base/index.json', 'sia/base/cities_major.json', 'sia/base/no/c/airports.json'
+
+    def make():
+        n[0] += 1
+        base = tmp / str(n[0])
+        remote, a, b = (str(base / x) for x in ('remote.git', 'A', 'B'))
+        base.mkdir()
+        sh = lambda *args, cwd=str(base): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+        sh('init', '--bare', '-b', 'main', remote)
+        sh('clone', '-q', remote, a)
+        put(a, 'disponibilites/AAA/w.json', {'x': 1})
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 1}}})
+        put(a, major, ['base'])
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'first pass of A')
+        sh('clone', '-q', remote, b)
+        for x in (a, b):
+            sh('config', 'user.name', 'essai', cwd=x)
+            sh('config', 'user.email', 'essai@example.invalid', cwd=x)
+        # B keeps a guarded zone: the full manifest and its own cities_major stay modified on the computer
+        put(b, zf, [1])
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': 'c', 'personal': ['avinor'], 'licensed': ['avinor']})
+        put(b, idx, {'zones': {'de': {'cycle': 'c', 'v': 1}, 'no': {'cycle': 'c', 'v': 1}}})
+        put(b, major, ['mine'])
+        return remote, a, b
+    rd = lambda root, rel: Path(root, *rel.split('/')).read_bytes()
+    heads = lambda b: subprocess.run(['git', '-C', b, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    try:
+        aside = lambda: [x.name for x in Path(b, 'local', 'held').rglob('*') if x.is_file() and not x.name.endswith('.replaced')] if Path(b, 'local', 'held').exists() else []      # what a merge leaves put aside (the kept copy of cities_major, `.replaced`, is not a rangement)
+        # 1. the repository changed both files: the manifest keeps the entry of the guarded zone, cities_major is the repository's
+        remote, a, b = make()
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 2}}})
+        put(a, major, ['theirs'])
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends both files')
+        r = DS.run(b, 'BBB', gesture=True)
+        mz = json.loads(rd(b, idx))['zones']
+        c.ok(r['ok'] and mz == {'de': {'cycle': 'c', 'v': 2}, 'no': {'cycle': 'c', 'v': 1}}, str((r.get('message'), mz)), 'the manifest is the received one plus the entry this computer changed')
+        kept = sorted(x.name for x in Path(b, 'local', 'held').rglob('*') if x.is_file()) if Path(b, 'local', 'held').exists() else []
+        c.ok(json.loads(rd(b, major)) == ['theirs'] and kept == ['cities_major.json.replaced'] and json.loads(Path(b, 'local', 'held', 'cities_major.json.replaced').read_text(encoding='utf-8')) != ['theirs'], str(kept), 'cities_major is the repository\'s when it changed there, and the copy of this computer is KEPT in local/held (a compiled datum is never purged), nothing else is left aside')
+        # 2. a merge refused for another reason: both files are put back as they were
+        remote, a, b = make()
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 2}}})
+        put(a, major, ['theirs'])
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends both files')
+        mine = (rd(b, idx), rd(b, major))
+        real = DS.git
+        DS.git = lambda d, *a_, **k: (1, 'boom') if ('merge' in a_ and '--no-edit' in a_) else real(d, *a_, **k)
+        try:
+            r = DS.run(b, 'BBB', gesture=True)
+        finally:
+            DS.git = real
+        c.ok(r['ok'] is False and (rd(b, idx), rd(b, major)) == mine and not aside(), str(r.get('message'))[:200], 'a merge that fails: both files are as they were, nothing is left aside')
+        # 3. a stop in the middle of the merge (an exception that nothing catches): put back at once
+        class Stop(BaseException):
+            pass
+
+        def stop(d, *a_, **k):
+            if 'merge' in a_ and '--no-edit' in a_:
+                raise Stop()
+            return real(d, *a_, **k)
+        DS.git = stop
+        try:
+            try:
+                DS.run(b, 'BBB', gesture=True)
+            except Stop:
+                pass
+        finally:
+            DS.git = real
+        c.ok((rd(b, idx), rd(b, major)) == mine and not aside(), '', 'a stop in the middle: both files are put back before the exception leaves')
+        # 4. a stop the code did not see (the launcher killed): the leftovers are put back by the next pass, before anything
+        head = heads(b)
+        PG.shelve(b, [idx, major], head)
+        subprocess.run(['git', '-C', b, 'checkout', 'HEAD', '--', idx, major], capture_output=True, check=True)
+        c.ok(rd(b, major) != mine[1] and Path(b, 'local', 'held', 'index.json').is_file(), '', 'the state of a killed pass: files as in the repository, copies aside')
+        r = DS.run(b, 'BBB', gesture=True)
+        mz = json.loads(rd(b, idx))['zones']
+        c.ok(r['ok'] and mz.get('no') == {'cycle': 'c', 'v': 1} and mz.get('de') == {'cycle': 'c', 'v': 2} and not aside(), str((r.get('message'), mz)), 'the next pass puts them back, then goes through: no entry lost, nothing left aside')
+        # 5. the list is closed: two files, nothing else
+        remote, a, b = make()
+        try:
+            PG.shelve(b, [zf], heads(b))
+            c.ok(False, '', 'a path of a zone is refused by the shelf')
+        except ValueError:
+            c.ok(not aside(), '', 'a path outside the closed list is refused and nothing is written')
+        # 6. the repository holds files of the zone this computer keeps, at the same paths (the ergonomist, M5 b): the pass goes on WITHOUT these files and says so; nothing is overwritten or lost on either side
+        PU.write(a, True, False)      # the other computer has the tick: it may send the zone this one keeps
+        put(a, zf, [9])
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 3}}})
+        put(a, 'disponibilites/AAA/w3.json', {'x': 3})
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends the same zone and a sheet')
+        put(b, 'disponibilites/BBB/w4.json', {'y': 4})
+        mine = rd(b, zf)
+        r = DS.run(b, 'BBB', gesture=True)
+        lsr = subprocess.run(['git', '-C', remote, 'ls-tree', '-r', '--name-only', 'main'], capture_output=True, text=True).stdout
+        c.ok(r['ok'] and r.get('pushed') and r.get('code') == 'guard-held' and r.get('zones') == ['no'], str({k: r.get(k) for k in ('ok', 'code', 'zones', 'message')}), 'the pass goes on, and says the zone: closed code and the zones')
+        c.ok(rd(b, zf) == mine and subprocess.run(['git', '-C', remote, 'show', f'main:{zf}'], capture_output=True, text=True).stdout == '[9]' and not aside(), '',
+             'the file of this computer is kept, the repository keeps the other computer\'s; nothing is overwritten or lost, nothing is left aside')
+        c.ok(Path(b, 'disponibilites', 'AAA', 'w3.json').is_file() and 'disponibilites/BBB/w4.json' in lsr, lsr[-200:], 'the rest is really exchanged: the sheets of both sides')
+        # 7. a manifest of this computer that cannot be read: the received one stays, the copy is kept and said by a closed code
+        remote, a, b = make()
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 2}}})
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends the manifest')
+        Path(b, *idx.split('/')).write_bytes(b'{ not json')
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and r.get('shelf') == 'unreadable' and Path(b, 'local', 'held', 'index.json.unreadable').read_bytes() == b'{ not json' and json.loads(rd(b, idx))['zones'] == {'de': {'cycle': 'c', 'v': 2}}, str((r.get('shelf'), r.get('message'))),
+             'an unreadable manifest of the computer: nothing is rewritten, the received one stays, the copy is kept and a closed code says it')
+        # 8. S1 (Sécurité): a file of the computer that cannot be READ (busy, locked) is not touched: no merge, a closed code, nothing erased
+        remote, a, b = make()
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 2}}})
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'A sends the manifest')
+        mine = (rd(b, idx), rd(b, major))
+        realread = PG._read
+
+        def busy(path):
+            if path.replace('\\', '/').endswith(idx):
+                raise PermissionError('busy')
+            return realread(path)
+        PG._read = busy
+        try:
+            r = DS.run(b, 'BBB', gesture=True)
+        finally:
+            PG._read = realread
+        c.ok(r['ok'] is False and r.get('code') == 'shelf-failed' and (rd(b, idx), rd(b, major)) == mine, str((r.get('code'), r.get('message'))[:200]), 'a manifest that cannot be read is neither replaced nor erased: no merge, the closed code shelf-failed')
+        r = DS.run(b, 'BBB', gesture=True)
+        c.ok(r['ok'] and json.loads(rd(b, idx))['zones'].get('no') == {'cycle': 'c', 'v': 1}, str(r.get('message')), 'the next pass goes through and loses no entry')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 @case('I9', 'Data sync: git warnings, pending merge', 'I', static=True,
       rule="tools/data_sync.py: a git warning is never read as a path; a failed pass never leaves a merge pending; a pending merge is concluded or cancelled, never left to the user; a launcher commit checks it first; sia/base is committed by the user's gesture only")
 def i9(c):
@@ -528,8 +893,8 @@ def i9(c):
         r = DS.update(b, 'BBB')
         c.ok(r['ok'] and r['held'] == 1 and zone in DS.pool_changes(b), str(r)[:300], 'the update at start keeps sia/base on the computer')
         r = DS.run(b, 'BBB')
-        c.ok(r['ok'] and r['held'] == 1 and zone in DS.pool_changes(b) and 'sia/base' in r['message'], str(r)[:300],
-             'a background pass keeps sia/base on the computer and says so')
+        c.ok(r['ok'] and r['held'] == 1 and zone in DS.pool_changes(b) and 'sia/base' not in r['message'], str(r)[:300],
+             'a background pass keeps sia/base on the computer and says it by the number `held`, the sentence being the page\'s')
         r = DS.run(b, 'BBB', gesture=True)
         c.ok(r['ok'] and r['committed'] == 1 and not DS.pool_changes(b), str(r)[:300], 'the "Synchronise" gesture sends sia/base')
         c.ok('gesture: true' in (c.root / 'shared' / 'sync.js').read_text(encoding='utf-8'), '', 'the V2 button is a gesture')
@@ -10626,3 +10991,108 @@ def i150(c):
         scan(f.relative_to(c.root).as_posix(), tree.body, '')
     c.ok(found > 100, found, 'the Python files of tools/ are found')
     c.eq(dup, [], 'a function or a class defined twice at the same level of a file of tools/ (the first is replaced by the second for every caller)', what='duplicate definitions')
+
+
+@case('K3231', 'Publication guard, what is ALREADY committed (C1 of Sécurisation, 29 Dec 2026): a local commit that holds a file of a guarded zone is not sent (code guard-unpushed + the zones, nothing undone, the tick read again at every pass); a stop inside the merge preparation puts the two kept files back; the record loses `licensed` BEFORE the build installs its files', 'K', static=True,
+      rule='Sécurisation (29 Dec 2026), A1d condition C1: the guard judged the working tree only, never a commit made before (an old build not sent, a sending that failed and then the tick withdrawn); the checkout of the shelved files inside the try that cancels the merge; the record of the build is invalidated before `install`',
+      tags=('launcher',))
+def k3231(c):
+    import json
+    import types
+    from unittest import mock
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import publish_guard as PG
+    import personal_use as PU
+    tmp = Path(tempfile.mkdtemp(prefix='sog-unpushed-'))
+    n = [0]
+    idx, major, zf = 'sia/base/index.json', 'sia/base/cities_major.json', 'sia/base/no/c/airports.json'
+
+    def put(root, rel, obj):
+        p = Path(root, *rel.split('/'))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj, separators=(',', ':')), encoding='utf-8')
+
+    def make(local_commit):
+        n[0] += 1
+        base = tmp / str(n[0])
+        remote, a, b = (str(base / x) for x in ('remote.git', 'A', 'B'))
+        base.mkdir()
+        sh = lambda *args, cwd=str(base): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+        sh('init', '--bare', '-b', 'main', remote)
+        sh('clone', '-q', remote, a)
+        put(a, 'disponibilites/AAA/w.json', {'x': 1})
+        put(a, idx, {'zones': {'de': {'cycle': 'c', 'v': 1}}})
+        put(a, major, ['base'])
+        c.ok(DS.run(a, 'AAA', gesture=True)['ok'], '', 'first pass of A')
+        sh('clone', '-q', remote, b)
+        for x in (a, b):
+            sh('config', 'user.name', 'essai', cwd=x)
+            sh('config', 'user.email', 'essai@example.invalid', cwd=x)
+        put(b, 'local/build/no.json', {'zone': 'no', 'cycle': 'c', 'personal': ['avinor'], 'licensed': ['avinor']})
+        put(b, zf, [1])
+        if local_commit:      # a commit made BEFORE the guard knew (an old build) or while the tick covered it: not sent yet
+            sh('add', '-f', zf, cwd=b)
+            sh('commit', '-q', '-m', 'old build', cwd=b)
+        return remote, a, b
+    remote_has = lambda remote, rel: subprocess.run(['git', '-C', remote, 'cat-file', '-e', f'main:{rel}'], capture_output=True).returncode == 0
+    seen = {}
+    try:
+        # 1. the zone is committed on this computer, not sent, the tick is absent: nothing goes, nothing is undone, the code and the zone are said
+        remote, a, b = make(True)
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['stuck'] = (r.get('ok'), r.get('pushed'), r.get('code'), r.get('zones'), remote_has(remote, zf), Path(b, *zf.split('/')).is_file(),
+                         subprocess.run(['git', '-C', b, 'cat-file', '-e', f'HEAD:{zf}'], capture_output=True).returncode == 0)
+        # 2. the tick covers the source: the same commit goes (the tick is read again at this pass)
+        PU.write(b, True, False, sources=['avinor'])
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['covered'] = (r.get('ok'), r.get('pushed'), r.get('code'), remote_has(remote, zf))
+        # 3. the tick is withdrawn after a sending that failed: the next commit of the same zone stays
+        remote2, a2, b2 = make(False)
+        PU.write(b2, True, False, sources=['avinor'])
+        subprocess.run(['git', '-C', b2, 'add', '-f', zf], check=True, capture_output=True)
+        subprocess.run(['git', '-C', b2, 'commit', '-q', '-m', 'built while covered'], check=True, capture_output=True)
+        PU.write(b2, False, False)
+        r = DS.run(b2, 'BBB', gesture=True)
+        seen['withdrawn'] = (r.get('ok'), r.get('code'), r.get('zones'), remote_has(remote2, zf))
+        # 4. a stop in the preparation of the merge (the checkout of the kept files): both files are put back, the merge is cancelled
+        remote3, a3, b3 = make(False)
+        put(a3, idx, {'zones': {'de': {'cycle': 'c', 'v': 2}}})
+        put(a3, major, ['theirs'])
+        c.ok(DS.run(a3, 'AAA', gesture=True)['ok'], '', 'A sends both files')
+        put(b3, idx, {'zones': {'de': {'cycle': 'c', 'v': 1}, 'no': {'cycle': 'c', 'v': 1}}})
+        put(b3, major, ['mine'])
+        mine = (Path(b3, *idx.split('/')).read_bytes(), Path(b3, *major.split('/')).read_bytes())
+        real = DS.git
+
+        def failing(data, *args, **kw):
+            if args[:2] == ('checkout', 'HEAD'):
+                raise RuntimeError('a stop inside the preparation')
+            return real(data, *args, **kw)
+        with mock.patch.object(DS, 'git', failing):
+            r = DS.run(b3, 'BBB', gesture=True)
+        held = Path(b3, 'local', 'held')
+        seen['stopped'] = (r.get('ok'), (Path(b3, *idx.split('/')).read_bytes(), Path(b3, *major.split('/')).read_bytes()) == mine,
+                           Path(b3, '.git', 'MERGE_HEAD').exists(), sorted(x.name for x in held.rglob('*') if x.is_file()) if held.exists() else [])
+        # 5. the record of a zone loses `licensed` before the build installs: the guard presumes the zone licensed (fails closed) in the meantime
+        import regen_jobs as R
+        R.load_verbs()
+        state = types.SimpleNamespace(**R.REGISTRY[('base', 'status')][0].__globals__)
+        d5 = str(tmp / 'd5')
+        os.makedirs(d5)
+        ok0 = state.unlicense(d5, 'xx')      # no record: nothing to withdraw
+        state.write_record(d5, 'xx', cycle='c', personal=['avinor'], licensed=[], inputs={'a': 1})
+        before = PG.record_of(d5, 'xx')
+        ok1 = state.unlicense(d5, 'xx')
+        rec = json.loads(Path(d5, 'local', 'build', 'xx.json').read_text(encoding='utf-8'))
+        src = (c.root / 'tools' / 'regen' / 'base.py').read_text(encoding='utf-8')
+        a_, b_ = src.index('state.unlicense(data, zone)'), src.index('paths, written = install(data, zone')
+        seen['record'] = (ok0, before, ok1, 'licensed' not in rec, rec.get('cycle'), rec.get('inputs'), PG.record_of(d5, 'xx'), a_ < b_)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(seen, {'stuck': (False, False, 'guard-unpushed', ['no'], False, True, True),
+                'covered': (True, True, None, True),
+                'withdrawn': (False, 'guard-unpushed', ['no'], False),
+                'stopped': (False, True, False, []),
+                'record': (True, ([], 'c'), True, True, 'c', {'a': 1}, (None, None), True)},
+         'a commit already made with a guarded zone is not sent (code guard-unpushed, the zone, nothing undone; the tick read again), the same commit goes when the tick covers it, a stop in the preparation of the merge puts the files back, and the record loses `licensed` before install', what='already committed')

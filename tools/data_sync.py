@@ -21,6 +21,7 @@ import contextlib, datetime, functools, hashlib, json, os, re, shutil, subproces
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import console_log  # la console du lanceur : le détail d'un échec (journal_failure)
 import data_guard  # .js du pool : format des fichiers de données seulement (jamais de code commité)
+import publish_guard  # une zone construite avec une source sous licence personnelle ne part que si la coche la couvre
 
 # chemins synchronisés (relatifs à data/) ; index régénérés et repère du lanceur exclus ; sia/base : base aéronautique
 # publiée par zone par le poste qui la reconstruit (shared/sia_base.js, publish), lue par les téléphones (mode GitHub) —
@@ -552,6 +553,8 @@ def status(data, fetch=False):
           'lastPush': last_push(data, up),
           'rewritten': bool(up) and rewritten(data, up), 'ask': ask_of(entries, data=data)}  # SOG-0347 : ce qu'un passage de fond demanderait
     st['divergence'] = divergence(data, st)
+    kept, st['guarded'] = publish_guard.split(data, changes)      # A1d : ce que la garde tient sur le poste, dit AVANT le geste (la carte Synchronisation)
+    st['guardedHeld'] = len(changes) - len(kept) if st['guarded'] else 0
     return st
 
 
@@ -850,8 +853,6 @@ def refused_note(res):
     geste (GESTURE_ONLY), pour le compte rendu."""
     r = res.get('refused') or []
     note = f" {len(r)} fichier(s) .js refusé(s), pas au format des données : {', '.join(x['path'] for x in r)}." if r else ''
-    if res.get('held'):
-        note += f" {res['held']} fichier(s) de sia/base gardés sur ce poste : « Synchroniser » les envoie."
     return note
 
 
@@ -1002,6 +1003,11 @@ def _commit_local(data, who, env, res, label, gesture=False, decision=None, buil
         held = [c for c in changes if any(c.startswith(g) for g in GESTURE_ONLY)]
         changes = [c for c in changes if c not in held]
         res['held'] = len(held)
+    before = len(changes)
+    changes, guarded = publish_guard.split(data, changes)      # la coche du lanceur est relue ici, à chaque envoi (A1d)
+    if guarded:
+        res['guarded'] = guarded
+        res['held'] = res.get('held', 0) + before - len(changes)      # les fichiers gardés par la garde, le manifeste et cities_major compris, s'ajoutent à ceux que seul le geste commite
     # .js hors du format des fichiers de données (tools/data_guard.py) : jamais commités, jamais envoyés — un script
     # glissé dans data/ (page piégée, dossier autorisé) ne se propage pas aux autres postes
     for p in [c for c in changes if c.lower().endswith('.js') and os.path.isfile(os.path.join(data, *c.split('/')))]:
@@ -1019,12 +1025,34 @@ def _commit_local(data, who, env, res, label, gesture=False, decision=None, buil
             _put_back(data, changes, env, res)
             return
         res['sentAfterAsk'] = len(changes)
-    if changes:
-        git_paths(data, 'add', '-A', paths=changes, env=lit(env), check=True)  # fichiers modifiés seuls (dossier du pool absent : pas d'erreur)
+    staged = _stage_index(data, res['guarded'], env) if res.get('guarded') else 0      # A1d : le manifeste publié est celui du poste moins les zones gardées
+    if changes or staged:
+        if changes:
+            git_paths(data, 'add', '-A', paths=changes, env=lit(env), check=True)  # fichiers modifiés seuls (dossier du pool absent : pas d'erreur)
         code, _ = git(data, 'diff', '--cached', '--quiet')
         if code:
-            git(data, *who, 'commit', '-m', f'{label} : {len(changes)} fichier(s)', env=env, check=True)
-            res['committed'] = len(changes)
+            git(data, *who, 'commit', '-m', f'{label} : {len(changes) + staged} fichier(s)', env=env, check=True)
+            res['committed'] = len(changes) + staged
+
+
+def _stage_index(data, guarded, env):
+    """A1d (P3) : le manifeste de la base qui part au dépôt n'annonce aucune zone gardée : celui du poste moins elles, mis dans l'INDEX git (hash-object -w --stdin, puis update-index --cacheinfo : arguments fixes,
+    jamais de shell) SANS toucher le fichier du poste, qui reste complet. Une zone gardée déjà publiée garde l'entrée du dépôt. Rend 1 si l'index git a changé, 0 sinon (rien à publier, ou identique à HEAD)."""
+    try:
+        with open(os.path.join(data, *publish_guard.INDEX.split('/')), 'rb') as f:
+            local = f.read()
+    except OSError:
+        return 0
+    head = _at(data, 'HEAD', publish_guard.INDEX, env)
+    body = publish_guard.published_index(local, head, publish_guard.held_entries(data, local))      # l'entrée d'une zone se juge par son cycle : `guarded` dit seulement qu'il y a quelque chose à filtrer
+    if body is None or body == head:
+        return 0
+    r = subprocess.run(git_cmd('-C', data, 'hash-object', '-w', '--stdin'), input=body, capture_output=True, env=env or git_env(), timeout=TIMEOUT)
+    sha = r.stdout.decode('ascii', errors='replace').strip()
+    if r.returncode or not re.fullmatch(r'[0-9a-f]{40,64}', sha):
+        raise RuntimeError('git hash-object : index de la base non écrit')
+    git(data, 'update-index', '--add', '--cacheinfo', f'100644,{sha},{publish_guard.INDEX}', env=lit(env), check=True)
+    return 1
 
 
 def ask_what(ask):
@@ -1313,9 +1341,56 @@ def _receive(data, who, env, res, remote, up, br):
     # fusionné, le compte rendu les nomme (calculé, pas lu dans le message de git, qui dépend de sa langue)
     _, upstream = git(data, 'diff', '--name-only', f'HEAD...{target}')
     blocked = sorted({x for x in upstream.splitlines() if x.strip()} & set(pool_changes(data, ['.', *EXCLUDE])))
+    # A1d : le manifeste complet et cities_major.json, que la garde tient sur le poste, ne font pas refuser la fusion : rangés à part (liste FERMÉE, publish_guard.SHELVABLE), remis comme dans le dépôt le temps de la
+    # fusion, puis REMIS quoi qu'il arrive (_restore_shelf) ; les autres fichiers bloqués (une zone gardée que le dépôt a aussi) font refuser comme avant
+    guarded = res.get('guarded') or {}
+    shelf = [p for p in blocked if guarded and (p in publish_guard.SHELVABLE or publish_guard.zone_file(p, guarded))]
+    blocked = [p for p in blocked if p not in shelf]
     if blocked:
         res['blocked'] = blocked
         return
+    if shelf:
+        try:
+            done = publish_guard.shelve(data, shelf, before.strip(), guarded)      # copies relues avant que le fichier du poste soit touché
+        except (OSError, ValueError):
+            res['code'] = 'shelf-failed'
+            _restore_shelf(data)
+            raise RuntimeError('Copie de sauvegarde des fichiers de la base tenus sur ce poste impossible : rien n\'a été fusionné, rien n\'est modifié.')
+    try:
+        for p in (done if shelf else ()):      # seulement ce qui est rangé ET relu ; DANS le try qui annule : un échec ici remet les fichiers rangés comme un échec de la fusion (Sécurisation, A1d)
+            if git(data, 'ls-files', '--error-unmatch', '--', p, env=lit(env))[0] == 0:
+                git(data, 'checkout', 'HEAD', '--', p, env=lit(env), check=True)
+            else:
+                os.remove(os.path.join(data, *p.split('/')))
+        _merge(data, who, env, res, target, before)
+    except BaseException:
+        if shelf:
+            try:
+                _abort(data)      # la fusion commencée est annulée AVANT de remettre les fichiers (git refuserait d'annuler sur des fichiers modifiés)
+            finally:
+                _restore_shelf(data, res)
+        raise
+    if shelf:
+        _restore_shelf(data, res)
+        zones = sorted({k[0] for p in shelf if (k := publish_guard._key(p)) and p not in publish_guard.SHELVABLE})
+        if zones:      # les fichiers de ces zones sont aussi au dépôt : la fusion les a laissés au poste, le passage continue sans eux et le dit
+            res['code'], res['zones'] = 'guard-held', zones
+
+
+def _restore_shelf(data, res=None):
+    """Remet les fichiers rangés par une fusion (publish_guard.put_back) : fusion faite quand HEAD n'est plus celui d'avant. Appelé après la fusion, après son échec, et au début du passage suivant pour un arrêt au milieu."""
+    before, paths = publish_guard.shelved(data)
+    if not paths:
+        return
+    _, head = git(data, 'rev-parse', 'HEAD')
+    merged = bool(before) and head.strip() != before
+    _, kept = publish_guard.put_back(data, merged, _at(data, before, publish_guard.INDEX) if before else None)
+    if kept and res is not None:
+        res['shelf'] = 'unreadable'      # un manifeste du poste illisible : la copie est gardée dans data/local/held/, le manifeste reçu reste
+
+
+def _merge(data, who, env, res, target, before):
+    """La fusion de la branche distante et des conflits fiche par fiche (res['received'], res['conflicts'])."""
     # index suivis dans le dépôt distant : la copie locale non suivie (régénérée) bloquerait la fusion — retirée,
     # le lanceur la refait
     _, theirs = git(data, 'ls-tree', '-r', '--name-only', target)  # (ls-tree ne lit pas « :(glob) »)
@@ -1389,6 +1464,7 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
     try:
         # 0. fusion laissée en attente par un passage interrompu : conclue ou annulée
         res['settled'] = settle(data)
+        _restore_shelf(data)      # A1d : des fichiers rangés par une fusion interrompue (arrêt du lanceur au milieu) sont remis avant tout
         mark('settle')
         # 1. modifications de ce poste
         _commit_local(data, who, env, res, f'Synchronisation {author}', gesture, decision, build)
@@ -1413,6 +1489,12 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
         # index des dossiers reçus suivis : retirés du suivi avant l'envoi
         res['untracked'] += untrack_indexes(data, who, env)
         mark('untrack')
+        # 3b. (A1d, C1) ce qui est DÉJÀ commité sur ce poste et pas encore envoyé : la garde juge aussi les commits en avance, la coche relue maintenant ; une zone gardée : rien n'est envoyé, rien n'est défait
+        stuck = _guarded_unpushed(data, up or f'{remote}/{br}')
+        if stuck:
+            res.update(ok=False, pushed=False, code='guard-unpushed', zones=sorted(stuck), guarded=stuck)
+            res['message'] = 'Rien n\'a été envoyé : un commit de ce poste, pas encore envoyé, contient des fichiers de la zone ' + ', '.join(sorted(stuck)) + ' construite avec une source sous licence d\'usage personnel que la coche du lanceur ne couvre pas ; rien n\'est défait.' + refused_note(res)
+            return res
         # 4. envoi
         res['timings_bytes'] = _unsent_bytes(data, remote, br)
         git(data, 'push', *([] if up else ['-u']), remote, f'HEAD:{br}', env=env, check=True)
@@ -1437,6 +1519,27 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
         except Exception:
             pass  # fichier d'appoint : jamais la perte du résultat d'un passage ; lastPush se refera au passage suivant
     return res
+
+
+def _guarded_unpushed(data, target):
+    """A1d (C1, Sécurisation) : { zone: [sources non couvertes] } des zones sous licence d'usage personnel dont un fichier de sia/base/ est dans un commit de ce poste que `target` n'a pas (`target..HEAD`, ou tout HEAD si `target`
+    n'existe pas encore) ; {} s'il n'y en a pas. Jugé par publish_guard.split, la coche relue ICI : la garde de l'arbre de travail ne voit pas ce qui est déjà commité (une ancienne construction non envoyée, un envoi échoué
+    puis la coche retirée). cities_major.json commité tant qu'une zone est gardée compte aussi (il peut porter ce qu'elle a lu) ; le manifeste, publié filtré, jamais. Une lecture git qui échoue lève : jamais un envoi sans jugement."""
+    if git(data, 'rev-parse', '--verify', '--quiet', target)[0] == 0:
+        code, out = git(data, 'diff', '--name-only', '-z', f'{target}..HEAD', '--', publish_guard.BASE)
+    else:
+        code, out = git(data, 'ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', publish_guard.BASE)
+    if code:
+        raise RuntimeError('Lecture des commits de ce poste impossible : rien n\'a été envoyé.')
+    paths = [x for x in out.split('\0') if x]
+    if not paths:
+        return {}
+    kept, held = publish_guard.split(data, paths)
+    stay = [x for x in paths if x not in kept and x != publish_guard.INDEX]
+    zones = {k[0] for x in stay if (k := publish_guard._key(x))}
+    if publish_guard.MAJOR in stay:
+        zones |= set(held)
+    return {z: held[z] for z in sorted(zones) if z in held}
 
 
 def _unsent_bytes(data, remote, br):

@@ -9552,3 +9552,27 @@ def k2541(c):
             AF.fetch, sys.argv, sys.stdout = real_fetch, real_argv, real_out
         c.eq(asked, [(str(other), 'nat'), (DR.resolve(AF.ROOT), 'nat')], 'aero_fetch: the folder of --data, else the default of the suite', what='aero_fetch')
     c.eq(L.DATA, DR.resolve(L.ROOT), 'the launcher imported without --data serves `<suite>/data`', what='launcher default')
+
+
+@case('K3082', 'Hosts: every source `download` of the catalogue has its site named before the gesture (base/hosts), the four publishers of no, lv, fi and ee included', 'K', static=True,
+      rule="Relay 24 Dec 2026 (A5, one list of the sites of the launcher): a site contacted must be named before; the hosts of a source are in net_hosts.BASE_SOURCES or, for a publisher, in aip.sources.HOSTS (its profile); base/hosts reads both; no source of the catalogue has no host")
+def k3082(c):
+    import importlib
+    J, _ = _imports()
+    J.load_verbs()
+    B = importlib.import_module('regen.base_sources')
+    NH = importlib.import_module('net_hosts')
+    AS = importlib.import_module('aip.sources')
+    fn = J.REGISTRY[('base', 'hosts')][0]
+    named = set(NH.BASE_FETCH) | set(AS.HOSTS)
+    ac = importlib.import_module('aero_cycles')
+    nohost = sorted(s for s, v in B.SOURCES.items() if v['kind'] == 'download' and not ({*NH.BASE_SOURCES.get(s, ()), *[h for h in ((ac.PROFILES.get(s) or {}).get('host'), *((ac.PROFILES.get(s) or {}).get('hosts', []))) if h]}))
+    c.eq(nohost, [], 'every download source has at least one host, in the table or in its publisher profile', what='sources without host')
+    off = sorted(h for s, v in B.SOURCES.items() if v['kind'] == 'download' for h in {*NH.BASE_SOURCES.get(s, ()), *[x for x in ((ac.PROFILES.get(s) or {}).get('host'), *((ac.PROFILES.get(s) or {}).get('hosts', []))) if x]} if h not in named)
+    c.eq(off, [], 'and every such host is in the closed list of the sites of the launcher (BASE_FETCH or the publishers)', what='hosts out of the list')
+    want = {'no': ('avinor', 'aim-prod.avinor.no'), 'lv': ('lgs', 'ais.lgs.lv'), 'fi': ('fintraffic', 'www.ais.fi'), 'ee': ('eans', 'eaip.eans.ee')}
+    for z, (src, host) in want.items():
+        r = fn(None, {'zones': [z], 'personal': [src], 'ead': False}, {'secrets': None})
+        c.ok(host in r['zones'][z]['hosts'], str(r['zones'][z]['hosts']), f'{z}: base/hosts names {host} when the licensed source is ticked')
+        r0 = fn(None, {'zones': [z], 'personal': [], 'ead': False}, {'secrets': None})
+        c.ok(host not in r0['zones'][z]['hosts'], str(r0['zones'][z]['hosts']), f'{z}: and does not name it without the tick (it is not contacted)')

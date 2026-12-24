@@ -516,6 +516,15 @@
     "sia_root"
    ]
   },
+  "tools/publish_guard.py": {
+   "kind": "transport",
+   "when": "build",
+   "why": "keeps on the workstation the zones built with a licensed source until the launcher tick covers them: it reads the build records (local/build) and, for a merge, the bytes of the two files it keeps on the workstation and of a guarded zone (sia_base); it writes only aside copies under local/held (put aside for a merge, put back after: no family of the base)",
+   "reads": [
+    "sia_base"
+   ],
+   "writes": []
+  },
   "tools/aero_index.py": {
     "when": "screen",
     "why": "the published base indexed in memory for the page (where is an identifier, the light index of the aerodromes): it reads, writes nothing",

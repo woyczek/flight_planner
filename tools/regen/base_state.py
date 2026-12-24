@@ -168,6 +168,26 @@ def read_record(data, zone):
         return None
 
 
+def licensed_feed(zone, personal):
+    """Les sources sous licence d'usage personnel que cette construction a LUES pour la zone (A1d) : déclarées dans `personal` ET qui nourrissent la zone (`sources_of`), triées. Ce que la garde de
+    publication (tools/publish_guard.py) lit dans l'enregistrement, champ `licensed`. La garde ÉCHOUE FERMÉE : sans le catalogue (jeu non chargé), toutes les sources déclarées comptent."""
+    S = _ns(('base', 'fetch'))
+    if not S:
+        return sorted(set(personal or ()))
+    feeding = set(S.sources_of(zone))
+    return sorted({x for x in personal or () if x in feeding and S.SOURCES.get(x, {}).get('personal') and S.SOURCES[x].get('kind') != 'local'})
+
+
+def unlicense(data, zone):
+    """Retire le champ `licensed` de l'enregistrement de la zone AVANT qu'une construction installe ses fichiers (A1d, Sécurisation) : tant que les nouveaux fichiers ne sont pas tous là, la garde de publication ne
+    lit plus l'ancien dit (peut-être « libre ») et présume la zone sous licence (elle échoue fermée) ; la construction réécrit l'enregistrement complet quand elle a fini. Rend vrai si rien n'est à retirer ou si c'est fait,
+    faux si l'écriture échoue (la construction s'arrête alors : jamais des fichiers installés sous un dit périmé)."""
+    rec = read_record(data, zone)
+    if not isinstance(rec, dict) or 'licensed' not in rec:
+        return True
+    return write_record(data, zone, **{k: v for k, v in rec.items() if k not in ('zone', 'licensed')})
+
+
 def write_record(data, zone, **fields):
     """Garde ce que la construction de la zone a lu (ou son échec). Écrit d'un coup ; une erreur d'écriture n'arrête rien (l'état se jugera sans)."""
     path = _record_path(data, zone)

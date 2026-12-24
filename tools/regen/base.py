@@ -55,6 +55,7 @@ if TOOLS not in sys.path:
 import regen_jobs  # noqa: E402  (le socle : commit_outputs, Job)
 import low_priority  # noqa: E402  (la priorité BASSE des sous-processus lourds, décidée en un seul endroit : SOG-0437)
 import aero_cycles  # noqa: E402  (le cycle AIRAC de chaque source datée, et d'une zone par sa source)
+import publish_guard  # noqa: E402  (A1d : ce que la coche du lanceur ne couvre pas reste sur le poste)
 import upload_cleanup  # noqa: E402  (les dépôts à la main devenus inutiles, retirés à la fin d'une construction réussie de leur zone : SOG-0239)
 
 PAGE = 'frame/aerodb/build/headless.html'
@@ -656,6 +657,19 @@ def _sogb(line):
     return obj if isinstance(obj, dict) else None
 
 
+def commit_zone(ctx, author, data, zone, cycle, paths, personal, state):
+    """Le commit d'une zone construite, ou son maintien sur le poste (A1d) : rend (sources sous licence que la construction a lues, résultat de commit_outputs). Une zone construite avec une source sous licence
+    d'usage personnel n'est PAS commitée par la construction : elle part au dépôt par le geste « Synchroniser » seulement, si la coche du lanceur la couvre à cet instant (tools/publish_guard.py) ; sans catalogue
+    (state absent), toute source déclarée compte. Une zone libre ne commite NI le manifeste du poste (il nomme une AUTRE zone gardée) NI cities_major.json (il peut porter ce qu'elle a lu) tant qu'une autre est gardée ;
+    « Synchroniser » publie le manifeste filtré."""
+    lic = state.licensed_feed(zone, personal) if state else sorted(set(personal or ()))
+    if lic:
+        return lic, {'commit': None, 'warning': None}
+    if publish_guard.guarded(data, paths, exclude=(zone,)):
+        paths = [p for p in paths if p not in (publish_guard.INDEX, publish_guard.MAJOR)]
+    return lic, regen_jobs.commit_outputs(ctx, author, paths, f':card_file_box: Base aéronautique {zone} {cycle} construite sur le poste')
+
+
 def _state():
     """Les noms du jeu base_state (l'état par zone), chargé par le lanceur avec les autres jeux ; None s'il n'est pas chargé (un banc qui ne charge que ce fichier)."""
     import types
@@ -749,11 +763,13 @@ def build(job, args, ctx):
         except ValueError as e:
             return update(zone, state='failed', error='invalid-output', message=str(e)[:200], seconds=round(time.time() - z0, 1))
         try:
+            if state and not state.unlicense(data, zone):      # A1d : le `licensed` de la zone est retiré AVANT d'installer ses fichiers (la garde présume alors), réécrit plus bas
+                raise OSError('enregistrement de construction non invalidé')
             paths, written = install(data, zone, folder[zone], texts, entry)
-            done = regen_jobs.commit_outputs(ctx, job.author, paths, f':card_file_box: Base aéronautique {zone} {folder[zone]} construite sur le poste')
+            lic, done = commit_zone(ctx, job.author, data, zone, folder[zone], paths, personal, state)
         except (OSError, ValueError) as e:
             return update(zone, state='failed', error='write-failed', message=str(e)[:200], seconds=round(time.time() - z0, 1))
-        job.log(f'{zone}: construite, {written} fichier(s) écrit(s), commit {(done.get("commit") or "aucun")[:10]}')
+        job.log(f'{zone}: construite, {written} fichier(s) écrit(s), ' + (f'gardée sur ce poste (sources réservées à l\'usage personnel : {", ".join(lic)})' if lic else f'commit {(done.get("commit") or "aucun")[:10]}'))
         big = size_report(zone, texts, cap)         # SOG-0358 : un fichier au-delà de la moitié du plafond de lecture du cadre est dit (il sera illisible le jour où il le dépasse)
         for b in big:
             job.log(b['message'])
@@ -762,13 +778,13 @@ def build(job, args, ctx):
                 version = json.loads(texts['meta.json']).get('parserVersion')
             except (KeyError, ValueError, AttributeError):
                 version = None
-            state.write_record(data, zone, cycle=folder[zone], builtAt=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), parserVersion=version, personal=personal, inputs=sigs.get(zone, {}))
+            state.write_record(data, zone, cycle=folder[zone], builtAt=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), parserVersion=version, personal=personal, licensed=lic, inputs=sigs.get(zone, {}))
         try:
             cleaned = upload_cleanup.clean(data, zone, folder[zone], current, say=job.log)     # la zone est construite : ses dépôts à la main devenus inutiles partent (jamais celui que cette construction a lu)
         except Exception as e:  # un nettoyage qui échoue ne défait pas une construction réussie
             cleaned = []
             job.log(f'{zone}: nettoyage de data/local/upload/ non fait ({type(e).__name__})')
-        update(zone, state='built', commit=done.get('commit'), warning=done.get('warning'), files=written, seconds=round(time.time() - z0, 1), **({'cleaned': cleaned} if cleaned else {}), **({'big': big} if big else {}))
+        update(zone, state='built', commit=done.get('commit'), warning=done.get('warning'), **({'kept': lic} if lic else {}), files=written, seconds=round(time.time() - z0, 1), **({'cleaned': cleaned} if cleaned else {}), **({'big': big} if big else {}))
 
     z0 = time.time()
     profile = tempfile.mkdtemp(prefix='sog-base-')
