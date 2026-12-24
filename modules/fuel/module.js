@@ -3290,7 +3290,9 @@ async function sigRead(gesture) {
     });
     if (gone(s)) return;
     const missing = SR.missingOf(r?.missing);
-    // hors ligne et rien de gardé (items [], at 0) : pas une lecture, la carte dit « non lus », jamais « aucun SIGMET »
+    // hors ligne et rien de gardé (items [], at 0) : pas une lecture, la carte dit « non lus », jamais « aucun SIGMET » ; mais une copie
+    // gardée vide n'efface jamais une lecture déjà là (une lecture automatique qui finit après celle d'un geste)
+    if (!(+r?.at > 0) && offline && s.sigmet) return;
     s.sigmet = +r?.at > 0 ? {
       items: Array.isArray(r?.items) ? r.items : [],
       at: +r.at,

@@ -18822,8 +18822,8 @@ def f490(c):
     c.js('window.__firGo()')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs known: the read ends by itself, without a second gesture')
     c.wait(1500)
-    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => x.air).length, window.__sigAll.filter(x => !x.cacheOnly).length]")
-    c.eq(got, [1, 1, 1], 'one request in all, and it asks for the American family (the FIR KZZZ is crossed)', what='one request')
+    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => !x.cacheOnly && x.air).length, window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, 1, 1], 'one request in all (the kept copy apart), and it asks for the American family (the FIR KZZZ is crossed)', what='one request')
 
 
 @case('F491', 'The FIRs of the route in FAILURE: the SIGMET verdict is given on the aerodromes alone — LFXC → LFXD asks for no American family — and nothing of the '
@@ -18838,7 +18838,7 @@ def f491(c):
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
     c.js('window.__firGo()')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs unknown: the verdict is shown')
-    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), document.querySelector('{FUEL} [data-sigmet]').textContent.includes('SECRET')]")
+    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), document.querySelector('{FUEL}').textContent.includes('SECRET')]")
     c.eq(got, [1, False, False], 'one request, without the American family, and the error text never on screen', what='failure')
 
 
