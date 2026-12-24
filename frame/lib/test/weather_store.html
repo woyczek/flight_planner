@@ -137,6 +137,8 @@
               } : {}
             });
           }
+          if (opts.forecastDown && u.pathname.includes('/v1/forecast')) return marked(
+            'x-sog-unreachable'); // le réseau refuse la prévision : aucune réponse du fournisseur
           stats.max = Math.max(stats.max, ++stats.inflight);
           if (opts.delay) await new Promise(r => setTimeout(r, opts.delay));
           stats.inflight--;
@@ -344,7 +346,8 @@
     ck('fichier : schéma, case, jour, 24 heures, run, variables', f0?.schema === 1 && f0.cell === '47.05_-1.55' && f0.day ===
       '2026-10-28' && f0.times.length === 24 && f0.run === RUN && Object.keys(f0.vars).length === 42, JSON.stringify(f0)?.slice(0,
         200));
-    ck('décompte : écrit, onSpend avec le total du jour', (await S.w.spentToday()) === 21 && S.spend.at(-1) === 21, S.spend);
+    ck('décompte : écrit (l\'heure du run 1 + la prévision 21), onSpend avec le total du jour', (await S.w.spentToday()) === 22 && S.spend
+      .at(-1) === 22, S.spend);
 
     // ---------------------------------------------------------------- aloft à l\'heure de passage de chaque lieu (SOG-0928) : when peut être un tableau, un instant par lieu
     {
@@ -575,7 +578,8 @@
     }
     ck('jour : arrêt avant la limite (9 000 avec la marge), rien demandé', quota?.quota === true && S.net.forecasts().length === 0,
       quota?.message);
-    ck('décompte : 24 h glissantes (l\'entrée de 25 h ignorée)', (await S.w.spent()) === 8990, await S.w.spent());
+    ck('décompte : 24 h glissantes (l\'entrée de 25 h ignorée ; l\'heure du run, comptée, s\'y ajoute)', (await S.w.spent()) === 8991,
+      await S.w.spent());
     await S.data.put('cache/weather/ledger.json', {
       entries: Array.from({
         length: 54
@@ -1150,6 +1154,79 @@
       ck('sigmet cacheOnly avec la réserve : ses éléments, aucune demande de plus', c2.items.length === 2 && c2.cacheOnly === true &&
         sigCalls(S).length === 2, JSON.stringify(c2).slice(0, 120));
       clock.t = t0;
+    }
+
+    // ---------------------------------------------------------------- le compte : seule une réponse du fournisseur compte (24 déc. 2026, BUGS ; l'ergonome)
+    {
+      const g5 = Array.from({
+        length: 5
+      }, (_, i) => ({
+        lat: 40 + i * 2,
+        lon: 2
+      }));
+      // un appel que le réseau refuse n'est PAS compté : rendu à l'échec ; l'heure du run (meta.json), elle, a reçu une réponse : comptée (poids 1)
+      S = mk({
+        forecastDown: true
+      });
+      await S.w.aloft(route, when).catch(() => null);
+      ck('compte : la prévision refusée par le réseau n\'est pas comptée, l\'heure du run (réponse reçue) l\'est', S.net.forecasts()
+        .length >= 1 && (await S.w.spent()) === 1, JSON
+        .stringify([S.net.forecasts().length, await S.w.spent()]));
+      S = mk({
+        noMeta: true
+      });
+      await S.w.aloft(route, when);
+      ck('compte : l\'heure du run injoignable n\'est pas comptée (seule la prévision l\'est)', (await S.w.spent()) === 21, await S.w
+        .spent());
+      S = mk();
+      await S.w.aloft(route, when);
+      ck('compte : l\'heure du run (meta.json) est comptée, poids 1, avec la prévision', (await S.w.spent()) === 22 && S.spend.at(-1) ===
+        22, JSON.stringify([await S.w.spent(), S.spend.at(-1)]));
+      // le 400 relancé (variable refusée) compte UNE fois
+      S = mk({
+        refuse: ['cloud_cover_700hPa']
+      });
+      await S.w.grid(g5, when, ['temperature_2m', 'cloud_cover_700hPa']);
+      ck('compte : un 400 relancé sans la variable refusée compte une fois (5 lieux = 5, plus l\'heure du run)', S.net.forecasts()
+        .length === 2 && (await S.w.spent()) === W.callWeight(5, 2) + 1, JSON
+        .stringify([S.net.forecasts().length, await S.w.spent()]));
+      // le poids rendu à l'échec ne laisse rien dans la réserve : la limite du jour ne le voit pas
+      S = mk({
+        forecastDown: true
+      });
+      await S.data.put('cache/weather/ledger.json', {
+        entries: [
+          [clock.t - 3600e3, 8970]
+        ]
+      });
+      let e1 = null;
+      for (let i = 0; i < 3; i++) await S.w.aloft(route, when).catch(e => e1 = e);
+      ck('compte : trois prévisions refusées de suite ne remplissent pas la limite (rien d\'écrit pour elles)', (await S.w.spent()) ===
+        8971 && !e1?.quota, JSON
+        .stringify([await S.w.spent(), e1?.quota]));
+    }
+
+    // ---------------------------------------------------------------- la part du quota du jour (dayShare)
+    {
+      const cap = W.QUOTA.day * (1 - W.QUOTA.margin),
+        d = v => JSON.stringify(W.dayShare(v));
+      ck('dayShare : rien dépensé → zéro', d(0) === '{"pct":0,"kind":"zero"}', d(0));
+      ck('dayShare : sous 1 % → « moins de 1 % »', W.dayShare(cap * 0.004).kind === 'under' && W.dayShare(cap * 0.0099).kind === 'under' &&
+        W.dayShare(cap * 0.0099).pct === 0, d(cap * 0.0099));
+      ck('dayShare : 1 % et plus → la part arrondie à l\'entier', d(cap * 0.01) === '{"pct":1,"kind":"part"}' && d(cap * 0.376) ===
+        '{"pct":38,"kind":"part"}', d(cap * 0.376));
+      ck('dayShare : 100 % = DAY_CAP, marge comprise, jamais au-delà', d(cap) === '{"pct":100,"kind":"part"}' && d(cap * 2) ===
+        '{"pct":100,"kind":"part"}', d(cap));
+      ck('dayShare : valeur illisible ou négative → zéro', d(-3) === '{"pct":0,"kind":"zero"}' && d(NaN) === '{"pct":0,"kind":"zero"}' && d(
+        undefined) === '{"pct":0,"kind":"zero"}', d(NaN));
+      S = mk();
+      await S.data.put('cache/weather/ledger.json', {
+        entries: [
+          [clock.t - 36e5, cap / 2]
+        ]
+      });
+      ck('share() : la part des 24 h glissantes, la quantité que la limite teste', JSON.stringify(await S.w.share()) ===
+        '{"pct":50,"kind":"part"}', JSON.stringify(await S.w.share()));
     }
   } catch (e) {
     ck('exception', false, e.stack || e.message);

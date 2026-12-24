@@ -864,9 +864,14 @@
         'Datos: error de sincronización{e}'
       ],
       position: ['Position : {s}', 'Position: {s}', 'Position: {s}', 'Posición: {s}'],
-      // couche météo (ctx.weather) : appels pondérés à Open-Meteo du jour UTC, sur cet appareil
-      weather: ['Météo : {n} appels aujourd’hui', 'Weather: {n} calls today', 'Wetter: {n} Abrufe heute',
-        'Meteorología: {n} llamadas hoy'
+      // couche météo (ctx.weather) : la PART du quota du jour utilisée sur cet appareil (l'ergonome, 24 déc. 2026 : jamais un nombre d'appels) ; 100 % = la limite du jour d'Open-Meteo, marge comprise (weather_store.js `dayShare`)
+      weather: ['Météo : {p}\u202f% du quota du jour utilisé', 'Weather: {p}% of the daily quota used',
+        'Wetter: {p}\u00a0% des Tageskontingents verbraucht',
+        'Meteorología: {p}\u00a0% de la cuota del día utilizada'
+      ],
+      weatherUnder: ['Météo : moins de 1\u202f% du quota du jour utilisé', 'Weather: less than 1% of the daily quota used',
+        'Wetter: weniger als 1\u00a0% des Tageskontingents verbraucht',
+        'Meteorología: menos del 1\u00a0% de la cuota del día utilizada'
       ],
       // fin de cycle AIRAC de ce qui est publié (INTEGRATION § 15.3) : {s} la base ou les procédures, {c} cycle, {d} date,
       // {n} le cycle à construire ; « construire », jamais « publier » : rien n'est à envoyer tant que rien n'est construit ;
@@ -894,10 +899,7 @@
       ],
       cycleBase: ['Base aéronautique', 'Aeronautical database', 'Luftfahrtdatenbank', 'Base aeronáutica'],
       cycleProc: ['Procédures', 'Procedures', 'Verfahren', 'Procedimientos'],
-      weatherOne: ['Météo : 1 appel aujourd’hui', 'Weather: 1 call today', 'Wetter: 1 Abruf heute', 'Meteorología: 1 llamada hoy'],
-      weatherSub: ['Prévisions Open-Meteo, limite {max} par jour', 'Open-Meteo forecasts, limit {max} a day',
-        'Open-Meteo-Vorhersagen, Grenze {max} pro Tag', 'Previsiones Open-Meteo, límite {max} al día'
-      ]
+      weatherSub: ['Prévisions Open-Meteo', 'Open-Meteo forecasts', 'Open-Meteo-Vorhersagen', 'Previsiones Open-Meteo']
     },
     // plein écran d'un module fixe (bouton de la couche de superposition : il montre « quitter » une fois en plein écran)
     full: {
@@ -2573,16 +2575,17 @@
     spentToday: weatherCall('spentToday'),
     modelFor: weatherCall('modelFor')
   });
-  /** Appels pondérés du jour UTC (ligne « Météo » du bloc d'état), au moment du dessin. */
-  const weatherToday = () => {
-    const start = Date.parse(new Date().toISOString().slice(0, 10));
-    return Math.round(weatherSpent.filter(([t]) => t >= start).reduce((s, [, w]) => s + w, 0));
-  };
+  /** La part du quota du jour (ligne « Météo » du bloc d'état), au moment du dessin : les 24 h glissantes que la limite teste, lues par la fonction de weather_store.js (la même qu'Atmosphère) ; null tant que
+   *  le décompte est vide ou le module pas lu. */
+  let weatherMod = null;
+  const weatherShare = () => weatherSpent.length && weatherMod ? weatherMod.dayShare(weatherSpent.filter(([t]) => Date.now() - t < 864e5)
+    .reduce((s, [, w]) => s + w, 0)) : null;
   async function readWeather() {
     const e = (await infoData.get(WEATHER_LEDGER).catch(() => null))?.entries,
       v = Array.isArray(e) ? e.filter(x => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) : [];
     if (JSON.stringify(v) === JSON.stringify(weatherSpent)) return;
     weatherSpent = v;
+    if (v.length) weatherMod ||= await import(new URL('frame/lib/weather_store.js?v=0', ROOT).href).catch(() => null);
     paintStatus();
   }
 
@@ -2799,15 +2802,13 @@
       }),
       go: 'card:access'
     });
-    const calls = weatherToday();
-    if (calls > 0) items.push({
+    const share = weatherShare();
+    if (share) items.push({
       k: 'weather',
-      text: calls === 1 ? t(T.info.weatherOne) : t(T.info.weather, {
-        n: calls.toLocaleString(lang())
+      text: t(share.kind === 'under' ? T.info.weatherUnder : T.info.weather, {
+        p: share.pct
       }),
-      sub: t(T.info.weatherSub, {
-        max: (10000).toLocaleString(lang())
-      }),
+      sub: t(T.info.weatherSub),
       go: 'card:wx' // chaque ligne de ce bloc mène quelque part : ici, la clé météo de l'appareil (Réglages)
     });
     if (!net.online()) items.push({

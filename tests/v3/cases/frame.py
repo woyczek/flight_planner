@@ -25424,3 +25424,33 @@ def k2960(c):
     c.ok(len(sig) >= 15 and not bad, f'{len(sig)} SIGMET rows, failures: {bad}', 'every SIGMET assertion of the bench passes (at least fifteen)')
     app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
     c.ok("sigmet: weatherCall('sigmet')" in app, 'not found', 'ctx.weather carries `sigmet`, through the same lazy store as `taf`')
+
+
+# ------------------------------------------------------------------------------------------------------ K3077
+@case('K3077', 'The Status block says the SHARE of the daily weather quota used, never a number of calls (the ergonomist, 24 Dec 2026): « Météo : {p} % du quota du jour utilisé » (rounded to the unit), « moins de 1 % » under one percent, « 0 % » at zero (a ledger whose entries are all older than 24 h), sub-line « Prévisions Open-Meteo » without any limit; 100 % is the limit of the day with its margin (`dayShare` of frame/lib/weather_store.js, read over 24 sliding hours); no line while the ledger is empty',
+      'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'weather'),
+      rule="24 Dec 2026 (the ergonomist, after BUGS' count): the frame no longer writes 10 000 itself (`(10000)` of app.js is gone); one function of weather_store.js gives the share to the frame and to Atmosphère.")
+def k3077(c):
+    import time
+    now = int(time.time() * 1000)
+    cap = 10000 * 0.9
+    def line(entries, what):
+        docs = [['cache/weather/ledger.json', {'entries': entries}, 'cache']] if entries is not None else []
+        c.open('settings', docs=docs)
+        c.until("!!document.querySelector('[data-card=\"status\"]')", timeout=20000, what='the Status block')
+        c.wait(1200)
+        return c.js("() => { const li = document.querySelector('[data-card=\"status\"] li[data-k=\"weather\"]'); return li ? [li.querySelector('.f-status-text, span')?.textContent || li.textContent, li.textContent] : null }")
+    def phrase(key, **kw):
+        return norm(tx('frame/app.js', key, c.lang, after='info: {').replace('{p}', str(kw.get('p', ''))))
+    sub = norm(tx('frame/app.js', 'weatherSub', c.lang, after='info: {'))
+    c.eq(line(None, 'none'), None, 'no ledger on the device (the first thing read, before any entry): no line', what='no line')
+    got = line([[now - 3600e3, cap * 0.376]], 'part')
+    c.ok(got and phrase('weather', p=38) in norm(got[1]) and sub in norm(got[1]), got, 'a third of the day: « {p} % du quota du jour utilisé » (38) and the sub-line « Prévisions Open-Meteo »')
+    c.ok(got and not re.search(r'10\W?000|9\W?000', got[1]) and 'appel' not in got[1].lower() and 'call' not in got[1].lower(), got, 'no limit and no number of calls on the line')
+    got = line([[now - 3600e3, cap * 0.004]], 'under')
+    c.ok(got and phrase('weatherUnder') in norm(got[1]), got, 'under one percent: « moins de 1 % »')
+    got = line([[now - 30 * 3600e3, 800]], 'zero')
+    c.ok(got and phrase('weather', p=0) in norm(got[1]), got, 'a ledger whose entries are all older than 24 h: « 0 % » (the same phrase, 0)')
+    got = line([[now - 3600e3, cap * 3]], 'over')
+    c.ok(got and phrase('weather', p=100) in norm(got[1]), got, 'beyond the limit: 100 %, never more')
+    c.check_errors()

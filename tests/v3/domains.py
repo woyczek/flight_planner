@@ -590,6 +590,8 @@ RULES = [
     ('frame/aerodb/held.js', ['K1713', 'K2430'], 'Positions in three states, the previous cycle held on the device, the state of the base'),
     ('modules/fuel/unread.js', ['K1713', 'F'], 'Route names without a position: unknown zone or base not read'),
     ('frame/aerodb/aerodb.js', ['K1713'], 'Three states of a position (found / absent / not read), the kept copy and the previous cycle served while the new one is read'),
+    ('frame/lib/weather_store.js', ['A25', 'A470'], 'only an answer of the provider is counted; the run time counts 1; dayShare gives the share of the daily quota'),
+    ('frame/app.js', ['K3077'], 'the Status line says the share of the daily weather quota'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),
     ('frame/lib/ad_field.js', ['K1713', 'A368', 'K3240', 'K3241', 'K3242'], 'The aerodrome field: « not checked » is not « unknown »'),
     ('frame/lib/aircraft_field.js', ['K2246', 'K2366', 'K2367', 'K2368', 'K2369', 'J1'], 'The common aircraft field (Fuel, « Nouvelle fiche »): fleet, sheets, types by code and name; no free code; « Aucun aéronef ne correspond. » and « Créer la fiche ZZZC », greyed at Discovery'),

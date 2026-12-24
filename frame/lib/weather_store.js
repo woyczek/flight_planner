@@ -103,6 +103,22 @@ export function cellOf(lat, lon, size = 0.1) {
     lon: lo >= 180 ? +(lo - 360).toFixed(3) : lo
   };
 }
+/** La PART du quota du jour (24 déc. 2026, l'ergonome : les écrans disent la part, jamais un nombre d'appels) : `spent` est le poids dépensé sur 24 h glissantes (`spent()`, la quantité que la limite teste) ;
+ *  100 % = DAY_CAP, la marge comprise. → { pct, kind } : `kind` 'zero' (rien dépensé), 'under' (de zéro, exclu, à 1 %, exclu : « moins de 1 % ») ou 'part' ; `pct` entier de 0 à 100 (0 pour 'zero' et 'under'). Aucun texte : chaque écran a ses phrases. */
+export function dayShare(spent) {
+  const v = Number.isFinite(+spent) && +spent > 0 ? +spent : 0,
+    p = Math.min(100, v / DAY_CAP * 100);
+  return v === 0 ? {
+    pct: 0,
+    kind: 'zero'
+  } : p < 1 ? {
+    pct: 0,
+    kind: 'under'
+  } : {
+    pct: Math.round(p),
+    kind: 'part'
+  };
+}
 /** Poids d'une demande dans le décompte d'Open-Meteo : un appel par lieu et par tranche de 10 variables, au prorata. */
 export const callWeight = (nPlaces, nVars) => nPlaces * Math.max(1, nVars / 10);
 /** Variables des vents et températures en altitude : température, vent (force, direction) à chaque niveau. */
@@ -280,18 +296,22 @@ ${JSON.stringify(init?.headers || {})}`,
     const start = Date.parse(dayOf(now()));
     return Math.round((await ledger()).filter(([t]) => t >= start).reduce((s, [, w]) => s + w, 0) * 10) / 10;
   }
-  /** Réserve w appels : attend sous la limite par minute (onWait(secondes) à chaque attente), refuse au-delà de la limite
-   *  du jour (24 h glissantes), marges comprises. */
+  /** Admission d'un appel de poids w : attend sous la limite par minute (onWait(secondes) à chaque attente), refuse au-delà de la limite du jour (24 h glissantes), marges comprises ; les appels en vol (admis, sans réponse
+   *  encore) comptent dans les deux limites, en mémoire seulement. Rend `done(answered)` : seule une RÉPONSE du fournisseur (même un refus : 400, 429…) écrit le poids au décompte ; un appel sans réponse (réseau refusé,
+   *  hors ligne, injoignable, pause) ne laisse rien (24 déc. 2026, BUGS ; l'ergonome). `done` est appelé une fois, toujours (finally). */
+  const held = new Set(); // les appels admis et sans réponse encore : { t, w }
   async function spend(w, {
     stale = () => false,
     onWait = () => {}
   } = {}) {
-    if ((await spent()) + w > DAY_CAP) throw fail('day quota', {
+    const flying = ms => [...held].filter(h => now() - h.t < ms);
+    if ((await spent()) + flying(864e5).reduce((s, h) => s + h.w, 0) + w > DAY_CAP) throw fail('day quota', {
       quota: true,
       spent: await spent()
     });
     for (;;) {
-      const minute = (await ledger()).filter(([t]) => now() - t < 6e4),
+      const minute = [...(await ledger()).filter(([t]) => now() - t < 6e4), ...flying(6e4).map(h => [h.t, h.w])].sort((x, y) => x[0] - y[
+          0]),
         used = minute.reduce((s, [, x]) => s + x, 0);
       if (used + w <= MINUTE_CAP || w > MINUTE_CAP || !minute.length) break;
       if (stale()) throw fail('stale', {
@@ -300,15 +320,29 @@ ${JSON.stringify(init?.headers || {})}`,
       onWait(Math.max(1, Math.ceil((minute[0][0] + 6e4 - now()) / 1e3)));
       await new Promise(r => setTimeout(r, 2000));
     }
-    await data.put(LEDGER, {
-      entries: [...(await ledger()), [now(), Math.round(w * 10) / 10]]
-    });
-    try {
-      onSpend(await spentToday());
-    } catch {
-      /* lecteur du compteur en panne : le décompte, lui, est écrit */
-    }
+    const h = {
+      t: now(),
+      w: Math.round(w * 10) / 10
+    };
+    held.add(h);
+    let closed = false;
+    return async answered => {
+      if (closed) return;
+      closed = true;
+      held.delete(h);
+      if (!answered) return;
+      await data.put(LEDGER, {
+        entries: [...(await ledger()), [h.t, h.w]]
+      });
+      try {
+        onSpend(await spentToday());
+      } catch {
+        /* lecteur du compteur en panne : le décompte, lui, est écrit */
+      }
+    };
   }
+  /** Un appel sans réponse du fournisseur (aucun statut HTTP : réseau refusé, hors ligne, injoignable, ou la pause avant le départ). */
+  const unanswered = e => !(e?.status > 0) || e?.paused === true;
 
   // ---------------------------------------------------------------- jours passés
   let pruned = '';
@@ -337,7 +371,7 @@ ${JSON.stringify(init?.headers || {})}`,
   }
 
   // ---------------------------------------------------------------- run du modèle
-  /** Heure du dernier run d'un modèle (secondes Unix ; métadonnées statiques d'Open-Meteo, hors décompte), gardée 10 min ;
+  /** Heure du dernier run d'un modèle (secondes Unix ; métadonnées statiques d'Open-Meteo, comptée 1 quand le fournisseur répond), gardée 10 min ;
    *  null sans réponse. */
   async function run(model) {
     const k = MODELS[model]?.meta || model,
@@ -350,7 +384,21 @@ ${JSON.stringify(init?.headers || {})}`,
       return c.run;
     }
     try {
-      const j = await (await omCall(`https://api.open-meteo.com/data/${k}/static/meta.json`)).json(),
+      if (omPaused()) throw omPaused();
+      // l'heure du run est UN appel au fournisseur : comptée (poids 1), rendue si le réseau refuse
+      const done = await spend(1);
+      let answered = false,
+        r;
+      try {
+        r = await omCall(`https://api.open-meteo.com/data/${k}/static/meta.json`);
+        answered = true;
+      } catch (e) {
+        answered = !unanswered(e);
+        throw e;
+      } finally {
+        await done(answered);
+      }
+      const j = await r.json(),
         v = {
           at: now(),
           meta: k,
@@ -473,24 +521,38 @@ ${JSON.stringify(init?.headers || {})}`,
     }
 
     async function fetchGroup(g) {
-      const ask = async list => {
+      // `again` : la relance d'un 400 (sans la variable refusée) ne réserve PAS une seconde fois : la demande du groupe compte une fois
+      const ask = async (list, again = false) => {
         const w = callWeight(g.cells.length, list.length);
         if (omPaused()) throw omPaused(); // une pause ne dépense rien
-        await spend(w, {
+        const done = again ? async () => {}: await spend(w, {
           stale,
           onWait
         });
-        weight += w;
-        requests++;
         const f = v => (+v).toFixed(3);
-        return [].concat(await (await omCall('https://api.open-meteo.com/v1/forecast' +
-          `?latitude=${g.cells.map(c => f(c.lat)).join(',')}&longitude=${g.cells.map(c => f(c.lon)).join(',')}` +
-          `&hourly=${list.join(',')}&wind_speed_unit=kn&timeformat=unixtime&start_date=${g.from}&end_date=${g.to}` +
-          `&models=${encodeURIComponent(model)}`, {
-            headers: {
-              accept: 'application/json'
-            }
-          })).json());
+        let r,
+          answered = false;
+        try {
+          r = await omCall('https://api.open-meteo.com/v1/forecast' +
+            `?latitude=${g.cells.map(c => f(c.lat)).join(',')}&longitude=${g.cells.map(c => f(c.lon)).join(',')}` +
+            `&hourly=${list.join(',')}&wind_speed_unit=kn&timeformat=unixtime&start_date=${g.from}&end_date=${g.to}` +
+            `&models=${encodeURIComponent(model)}`, {
+              headers: {
+                accept: 'application/json'
+              }
+            });
+          answered = true;
+        } catch (e) {
+          answered = !unanswered(e);
+          throw e;
+        } finally {
+          await done(answered); // seule une réponse du fournisseur compte
+          if (answered && !again) {
+            weight += w;
+            requests++;
+          }
+        }
+        return [].concat(await r.json());
       };
       let list = g.vars,
         refused = [],
@@ -501,7 +563,7 @@ ${JSON.stringify(init?.headers || {})}`,
         if (e.status !== 400 || !list.some(optional)) throw e;
         refused = list.filter(optional);
         list = list.filter(v => !optional(v));
-        out = list.length ? await ask(list) : g.cells.map(() => ({
+        out = list.length ? await ask(list, true) : g.cells.map(() => ({
           hourly: {
             time: []
           }
@@ -1029,6 +1091,7 @@ ${JSON.stringify(init?.headers || {})}`,
     run,
     spent,
     spentToday,
+    share: async () => dayShare(await spent()),
     prune,
     modelFor,
     cellOf: (lat, lon, model) => cellOf(lat, lon, cellSize(model)),
