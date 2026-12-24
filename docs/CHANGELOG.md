@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Data manual: Maintenance › Charts now describes the «Planches» pane in four languages (the queue and its chips, the verdict gestures, delivering the verdicts and the export, withdrawing a verdict, the layers of the chart, the charts kept on the computer).
 - Six French-only screen texts of Data (the Belgian ENR 3.2 line, the Map note of the water areas, the procedures base and index notices) are now written in English, German and Spanish, and the nine debt lines of Data and Weather are settled (`debt.py --settle`).
 - Report a problem: the module Coordination (`cpco`) is a screen the verb `signalement/ajouter` knows (`SCREENS` of `tools/regen/signalement.py`, and the same closed list of the page, `frame/help/signaler.js`): a report written from it keeps its screen instead of `other`; case K262 was red since the module came in.
 - Help: the « See the demo » sentence of the Pilot manual now lives in its source (`frame/help/intro.<lang>.md`, four languages) instead of being written by hand into the built `pilot.<lang>.md`, which `build_help.py` rewrote (cases I4, A619).
