@@ -1347,6 +1347,15 @@
         '{"pct":100,"kind":"part"}', d(cap));
       ck('dayShare : valeur illisible ou négative → zéro', d(-3) === '{"pct":0,"kind":"zero"}' && d(NaN) === '{"pct":0,"kind":"zero"}' && d(
         undefined) === '{"pct":0,"kind":"zero"}', d(NaN));
+      // shareOf(poids) : la règle de dayShare pour un poids quelconque (le devis d'une demande), sans lire le registre
+      const so = async v => JSON.stringify(await mk().w.shareOf(v));
+      ck('shareOf : zéro → zero ; sous 1 % → under (un devis de 21 appels : 0,23 %)', (await so(0)) === '{"pct":0,"kind":"zero"}' && (
+        await so(W.callWeight(5, 42))) === '{"pct":0,"kind":"under"}', await so(W.callWeight(5, 42)));
+      ck('shareOf : 1 % exactement → part 1 ; la moitié du plafond → 50 ; au-delà → 100', (await so(cap * 0.01)) ===
+        '{"pct":1,"kind":"part"}' && (await so(cap / 2)) === '{"pct":50,"kind":"part"}' && (await so(cap * 3)) ===
+        '{"pct":100,"kind":"part"}', await so(cap * 0.01));
+      ck('shareOf : même réponse que dayShare, pour chaque poids', (await Promise.all([0.5, 21, 89.9, 90, 900, 4500, 9000].map(async v => (
+        await so(v)) === JSON.stringify(W.dayShare(v))))).every(Boolean));
       S = mk();
       await S.data.put('cache/weather/ledger.json', {
         entries: [

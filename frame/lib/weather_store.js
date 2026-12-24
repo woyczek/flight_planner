@@ -1131,6 +1131,9 @@ ${JSON.stringify(init?.headers || {})}`,
     spent,
     spentToday,
     share: async () => dayShare(await spent()),
+    shareOf: async weight => dayShare(
+      weight
+    ), // la même règle pour un poids quelconque (le devis d'une demande, un total) : « {p} % du quota de 24 h », affiché à partir de 1 % (kind 'part')
     resumeAt,
     prune,
     modelFor,

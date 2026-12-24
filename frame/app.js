@@ -2573,8 +2573,8 @@
     world: weatherCall('world'),
     run: weatherCall('run'),
     spentToday: weatherCall('spentToday'),
-    share: weatherCall('share'),
-    resumeAt: weatherCall('resumeAt'),
+    ...Object.fromEntries(['share', 'shareOf', 'resumeAt'].map(n => [n, weatherCall(
+      n)])), // la part du quota de 24 h, celle d'un poids, l'heure où une demande peut repartir
     modelFor: weatherCall('modelFor')
   });
   /** La part du quota de 24 h (ligne « Météo » du bloc d'état), au moment du dessin : les 24 h glissantes que la limite teste, lues par la fonction de weather_store.js (la même qu'Atmosphère) ; null tant que
