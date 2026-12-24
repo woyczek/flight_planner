@@ -15,8 +15,12 @@
 # `git lfs ls-files -l`) ; clé retrouvée : rien n'est demandé au serveur LFS (`git lfs checkout`, local) ; clé neuve :
 # le cache le plus proche est repris et `git lfs pull` ne prend que les objets qui manquent. Un fichier-pointeur resté
 # dans l'arbre ou dans le site ARRÊTE l'exécution avant la publication : jamais un site publié sans ses images.
-# Site de présentation (docs/site/build.py de v3, sous /site/) : construit dans un dossier à part (_pres) et copié dans
-# le site seulement s'il s'est construit sans faute ; absent de v3 ou en échec, le reste du site est publié sans lui.
+# Site de présentation (docs/site/build.py de v3) : la plaquette sous /site/ ET la page de la racine (son aiguillage :
+# plaquette à la première visite, l'appli ensuite ; une adresse avec ancre ou requête va toujours à l'appli). Les deux
+# sont construits chacun dans un dossier à part (_pres, puis _racine) et copiés seulement si LEUR construction n'a aucun
+# défaut : la plaquette d'abord, sans --root ; la racine ensuite (build.py écrit sa page même quand il sort en défaut :
+# c'est la copie conditionnelle qui protège la racine publiée). Un défaut de la racine seule (la marque du premier
+# démarrage absente du cadre, par exemple) laisse la plaquette publiée et la racine au renvoi vers l'appli (SOG-0278).
 # Droits : `contents: read` pour tout le workflow ; `pages: write` et `id-token: write` pour le seul job « deploy ».
 # Portée d'un cache des Actions : la branche qui l'a écrit, plus la branche par défaut du dépôt. Une poussée qui
 # apporte une image neuve la télécharge donc pour sa branche, et la planification (branche par défaut) une fois encore
@@ -119,16 +123,19 @@ jobs:
           python v3/tools/build_pages.py _site/v3
       - name: Racine du site → l'appli V3 (SOG-0278)
         run: python v3/tools/build_pages.py --root-only _site --start v3/frame/
-      - name: Site de présentation sous /site/ (la racine du site n'est pas touchée)
+      - name: Site de présentation sous /site/, puis page de la racine (chacun copié seulement si SA construction n'a aucun défaut)
         continue-on-error: true
         run: |
           set -euo pipefail
-          if [ -f v3/docs/site/build.py ]; then
-            python v3/docs/site/build.py _pres
+          if [ -f v3/docs/site/build.py ] && [ -d _site/v3/frame ]; then
+            python v3/docs/site/build.py _pres/site
             mkdir -p _site/site
-            cp -R _pres/. _site/site/
+            cp -R _pres/site/. _site/site/
+            mkdir -p _racine/v3/frame
+            python v3/docs/site/build.py _racine/site --root _racine
+            cp _racine/index.html _site/index.html
           else
-            echo "v3/docs/site/build.py absent de v3 : pas de site de présentation dans cette publication"
+            echo "v3/docs/site/build.py ou _site/v3/frame absent : pas de site de présentation, la racine reste le renvoi vers l'appli"
           fi
       - name: Synoptique monde (Atmosphère, V3)
         continue-on-error: true

@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Pages workflow: the root of the published site becomes the switch page of the presentation site (the brochure on a first visit, the app afterwards; an address with an anchor or a query always goes to the app), copied only when the build has no fault; otherwise the root stays the redirect to the app.
 - Pages workflow: the presentation site (`docs/site/build.py` of v3) is published under `/site/`, built apart and copied only when it built without a fault; absent or failing, the rest of the site is published without it.
 - Pages workflow: its five actions are pinned by commit SHA, at the versions it already ran (no major version changed).
 - Pages workflow: the Git LFS objects of develop and v3 are kept in the Actions cache, so a run with no new image asks nothing of the LFS server (228 MB a run before); a pointer file left in a tree or in the site stops the run before it publishes.
