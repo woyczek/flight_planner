@@ -52,6 +52,7 @@ from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OA
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 DATA = os.path.join(ROOT, 'data')
+TRIAL_DATA = False  # vrai quand le lanceur tourne sur une copie d'essai (--data) : posé par main(), jamais par une page ; la météo du monde y est refusée (tools/weather_keep.py)
 
 
 def _clean(text):
@@ -1846,7 +1847,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'refusé'}, 403)
         if (body or b'').strip() not in (b'', b'{}'):      # aucun argument : ni corps, ni objet vide qui en porte un (le client du cadre envoie `{}` pour un POST)
             return self._json({'ok': False, 'state': 'refused'}, 400)
-        return self._json(weather_keep.demand(lambda *x, **k: regen().start(*x, **k), DATA))
+        return self._json(weather_keep.demand(lambda *x, **k: regen().start(*x, **k), DATA, trial=TRIAL_DATA))
 
     @route('POST', '/__setup/regen/job', '/__setup/regen/job/cancel', '/__setup/regen/job/release', public='poste')
     def _post_regen_job(self, path, body):
@@ -4502,9 +4503,10 @@ def main():
     nosim_dirs.start(ap, a)  # --no-sim : le profil de l'utilisateur fermé avant toute lecture
     if a.relay and a.lan:
         ap.error('--lan et --relay ne vont pas ensemble : le relais n’écoute que sur 127.0.0.1')
-    global DATA
+    global DATA, TRIAL_DATA
     if a.data:  # autre dossier de données (copie d'essai) : servi sous /data/, ni clone ni mise à jour au démarrage
         DATA = os.path.abspath(a.data)
+        TRIAL_DATA = True
         a.no_data = True
     say('X-Plane Web Suite — lanceur')
     say(f'Dossier : {ROOT}')

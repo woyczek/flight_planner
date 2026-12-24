@@ -149,10 +149,10 @@ def note_end(data, result, now, pub_run):
     save(data, st)
 
 
-def demand(start, data, now=None, built=None, published=None):
+def demand(start, data, now=None, built=None, published=None, trial=False):
     """La demande d'un écran qui MONTRE la météo du monde : { ok: True, state, at? } avec state dans fresh | started | waiting | busy | refused (des mots fermés : ni adresse, ni hôte, ni texte d'exception).
     `start(set, verb, args, auto=True)` lance un travail (Jobs.start) ; `built`, `published` et `now` sont des crochets d'essai. Aucune requête ici : la lecture est celle du travail lancé."""
-    if not enabled():
+    if trial or not enabled():      # `trial` : le lanceur tourne sur une COPIE d'essai (--data), posé par main() et jamais par la page : aucune requête vers la NOAA depuis un essai ni un rejeu
         return {'ok': True, 'state': 'refused'}
     now = int(time.time()) if now is None else now
     b = published_built(data) if built is None else built()

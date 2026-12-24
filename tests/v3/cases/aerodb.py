@@ -38745,7 +38745,8 @@ def k3069(c):
     class Me:
         _allowed = lambda self: allowed[0]
         _json = lambda self, obj, code=200: sent.append((code, obj))
-    old_data, old_regen = L.DATA, L.regen
+    old_data, old_regen, old_trial = L.DATA, L.regen, L.TRIAL_DATA
+    trial = []      # W1 (Sécurisation, 24 Dec 2026): a launcher on a COPY for trials (--data, as the trials and the replays are) never reads the NOAA, whatever the page asks
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         L.DATA = td
         L.regen = lambda: type('J', (), {'start': staticmethod(lambda *a, **k: (started.append((a, k)), {'ok': True, 'job': 'j1'})[1])})()
@@ -38756,8 +38757,18 @@ def k3069(c):
             fn(Me(), key[1], b'{}')
             allowed[0] = False
             fn(Me(), key[1], b'')
+            allowed[0] = True
+            L.TRIAL_DATA = True
+            before = (len(sent), len(started))
+            fn(Me(), key[1], b'')
+            fn(Me(), key[1], b'{}')
+            trial = [sent[before[0]:], len(started) - before[1]]
         finally:
-            L.DATA, L.regen = old_data, old_regen
+            L.DATA, L.regen, L.TRIAL_DATA = old_data, old_regen, old_trial
+    c.eq(trial, [[(200, {'ok': True, 'state': 'refused'})] * 2, 0], 'W1: a launcher started with --data answers `refused` and starts NOTHING (the flag is set by main(), the page sends no value)', what='trial launcher')
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok(re.search(r"if a\.data:[^\n]*\n\s+DATA = os\.path\.abspath\(a\.data\)\n\s+TRIAL_DATA = True", src) and src.count('TRIAL_DATA = True') == 1, 'TRIAL_DATA', 'the flag is set in ONE place, by main(), from --data (never from a request)')
+    sent[:] = sent[:4]
     c.eq(sent, [(200, {'ok': True, 'state': 'started'}), (400, {'ok': False, 'state': 'refused'}), (200, {'ok': True, 'state': 'started'}), (403, {'error': 'refusé'})], 'an empty body: the closed word; a body that carries something: refused (400); `{}` (what the client of the frame sends for a POST) is no argument: it asks too; a device that is not allowed: 403', what='answers')
     c.eq([(a[0], a[1], a[2], k) for a, k in started], [('weather', 'world', {'action': 'build'}, {'auto': True})] * 2, 'one start for each empty request (the third has `{}`), none for the others: the closed verb with no value from the page, started by the launcher itself (auto)', what='start')
     c.ok(all(set(o) <= {'ok', 'state', 'at'} and (o.get('state') in ('fresh', 'started', 'waiting', 'busy', 'refused')) for _, o in sent[:2]), str(sent), 'the answer carries only closed words: no address, no host, no text')
