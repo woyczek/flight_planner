@@ -5,7 +5,7 @@
 // affiche le résultat.
 // IMPORTÉ AUSSI PAR LA CARTE (modules/maps/profile_view.js : les bandes des SIGMET dans les coupes, décision de Features du
 // 23 déc. 2026) : AUCUNE dépendance au module — ni module.js, ni l'état, ni le DOM de Carburant. Ses seuls imports, tous du code pur :
-// frame/lib/sigmet.js (les croisements), frame/lib/geo.js (gcNm) et ./wx_hours.js (hhmmZ). N'en ajouter aucun autre.
+// frame/lib/sigmet.js (les croisements), frame/lib/geo.js (gcNm) et ./wx_hours.js (hhmmZ, SIGMET_HORIZON_H). N'en ajouter aucun autre.
 //
 // La règle : un SIGMET CONCERNE le vol (« on ») quand un tronçon de la route traverse sa zone, que l'altitude du profil à cet endroit
 // est dans ses niveaux (une borne absente ne borne pas) et que l'heure de passage y est dans sa validité, avec une marge de
@@ -26,7 +26,7 @@
 //     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
-//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
+//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
@@ -37,7 +37,8 @@ import {
   gcNm
 } from '../../frame/lib/geo.js';
 import {
-  hhmmZ
+  hhmmZ,
+  SIGMET_HORIZON_H
 } from './wx_hours.js';
 
 export const SIGMET_MARGIN_MIN = 30,
@@ -57,6 +58,16 @@ export const TX = {
   unread: [`SIGMET${NN}: pas encore lus — « Lire la météo des terrains » les lit aussi.`, 'SIGMET: not read yet — “Read the aerodromes’ weather” reads them too.',
     'SIGMET: noch nicht gelesen — „Flugplatzwetter lesen“ liest sie mit.',
     'SIGMET: aún sin leer — «Leer la meteorología» también los lee.'
+  ],
+  // hors de l'horizon (wx_hours.js sigmetWindow) : un état en encre ordinaire, ni vert ni avertissement ; {h} vient de SIGMET_HORIZON_H
+  early: [`SIGMET${NN}: trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ.`, 'SIGMET: too early for this flight. They are read within {h} hours before departure.',
+    'SIGMET: zu früh für diesen Flug. Sie werden in den {h} Stunden vor dem Abflug gelesen.', 'SIGMET: demasiado pronto para este vuelo. Se leen en las {h} horas anteriores a la salida.'
+  ],
+  past: [`SIGMET${NN}: non lus, l’heure du vol est passée.`, 'SIGMET: not read, the time of the flight has passed.',
+    'SIGMET: nicht gelesen, die Flugzeit ist vorbei.', 'SIGMET: no leídos, la hora del vuelo ya pasó.'
+  ],
+  briefEarly: [`SIGMET${NN}: à lire dans les {h} heures avant le départ.`, 'SIGMET: to be read within {h} hours before departure.',
+    'SIGMET: in den {h} Stunden vor dem Abflug zu lesen.', 'SIGMET: léalos en las {h} horas anteriores a la salida.'
   ],
   failed: [`SIGMET${NN}: lecture impossible ({why}).`, 'SIGMET: could not be read ({why}).', 'SIGMET: Lesen nicht möglich ({why}).',
     'SIGMET: lectura imposible ({why}).'
@@ -466,6 +477,8 @@ export function cardHtml(h, st) {
   } = h, p = (cls, text, attrs = '') => `<p class="${cls}"${attrs}>${esc(text)}</p>`;
   if (st.state === 'absent') return ''; // la carte n'existe pas (module.js cache son conteneur)
   if (st.state === 'noroute') return p('f-muted', tt(TX.noRoute), ' data-sigstate="noroute"');
+  if (st.state === 'early') return `<p data-sigstate="early">${esc(tt(TX.early, { h: SIGMET_HORIZON_H }))}</p>`;
+  if (st.state === 'past') return `<p data-sigstate="past">${esc(tt(TX.past))}</p>`;
   if (st.state === 'unread') return p('f-muted', tt(TX.unread), ' data-sigstate="unread"');
   if (st.state === 'failed') return p('f-muted', st.fail === true || !st.fail ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail

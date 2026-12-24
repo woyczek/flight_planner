@@ -1070,6 +1070,13 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   throws like `ctx.weather.metar` when the source does not answer). It is awaited from the frame: where `ctx.weather.sigmet` is not a
   function **the card does not exist at all** (its container is hidden: no title, no sentence — the brief already says « Non lus pour ce vol : …
   SIGMET ») and nothing else happens; when the method exists the lot works without another change. Fuel calls no host.
+- **Horizon** (ergonomist, 24 Dec 2026; cases F488, F489): the SIGMET are asked for only when the departure is within `SIGMET_HORIZON_H` = **12 hours** (`wx_hours.js`,
+  `sigmetWindow(depS, arrS, nowS)`; the starting value and its reason: a SIGMET is valid 4 h, 6 h for volcanic ash and tropical cyclones, and may be issued a few hours
+  before it starts — beyond 12 h almost nothing in force now will still hold). Beyond (`'early'`), or once the arrival has passed (`'past'`): **no request at all**, by
+  the button or by the brief, and the kept copy is not shown as a verdict either. The card shows a neutral state in ordinary ink (no green, no notification): « SIGMET :
+  trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » / « SIGMET : non lus, l'heure du vol est passée. »; the brief, for a flight too far, has its
+  own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol ». `{h}` always comes from the constant. A flight without a date leaves
+  now. Inside the horizon nothing changes.
 - **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
   **or when the brief opens, never automatically nor when the date is typed** (24 Dec 2026: correcting the flight is not asking for the SIGMET; every other read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),
   the American family only on `{ families: ['isigmet', 'airsigmet'] }` (the frame's default is `['isigmet']`; no `families` option otherwise), decided by the ONE exported test `touchesUs(ids, firs)` of `sigmet_route.js` (the Map's section imports it): true when an aerodrome of the flight is American (heads K, PA, PH, TJ, PG, TI — a starting value, NOT checked against the feed's documentation) OR when an American FIR is crossed (an overflight counts; FIRs unknown: the aerodromes alone, nothing guessed; case F487), and at most once per 30 min: `sigFetch` keeps the last successful online read (`sigLast`, kept between two

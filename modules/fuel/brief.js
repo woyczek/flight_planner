@@ -57,7 +57,8 @@ function sigmetOf(d) {
       on: Array.isArray(r.on) ? r.on.filter(x => x && x.text) : []
     } : {
       read: false,
-      on: []
+      on: [],
+      later: r && typeof r.later === 'string' && r.later ? r.later : null // « à lire plus tard » : pas un manque, une ligne propre
     };
   } catch {
     return {
@@ -267,9 +268,11 @@ export function pointsOf(d, h) {
 
 /** La liste « Non lus pour ce vol » : NOTAM, SIGMET (tant que sa source n'a pas lu), activité réelle des zones. */
 function unreadOf(d, h) {
-  const names = ['notam', ...(sigmetOf(d).read ? [] : ['sigmet']), 'zones'];
+  const sg = sigmetOf(d),
+    names = ['notam', ...(sg.read || sg.later ? [] : ['sigmet']), 'zones'];
   return {
     names,
+    later: sg.later || null,
     text: h.tt(TX.unread, {
       l: names.map(n => h.tt(TX.unreadNames[n])).join(', ')
     })

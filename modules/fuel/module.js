@@ -3261,6 +3261,7 @@ async function sigFetch(gesture = false) {
     W = s.ctx.weather,
     offline = s.ctx.net?.online?.() === false || !gesture;
   if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
+  if (sigWindow() !== 'ok') return; // hors de l'horizon : aucune requête, ni par le bouton ni par le brief, pas même la copie gardée
   const r0 = s.flight.route || {},
     pts = sigPoints(),
     // un survol compte : les FIR de la route quand la base les connaît (sinon les terrains seuls)
@@ -3302,6 +3303,14 @@ async function sigFetch(gesture = false) {
     });
   }
 }
+/** Le vol est-il dans l'horizon des SIGMET (wx_hours.js sigmetWindow) : 'ok', 'early' (départ à plus de SIGMET_HORIZON_H heures) ou 'past'
+ *  (arrivée passée). Un vol sans date part maintenant : 'ok'. */
+function sigWindow() {
+  const pts = sigPoints(),
+    now = Date.now() / 1000,
+    t = wxWhen() ?? now;
+  return WH.sigmetWindow(pts[0]?.when ?? t, pts.at(-1)?.when ?? t, now);
+}
 /** Le brief ouvert lit les SIGMET (son ouverture est un geste) : sous la garde de 30 min, puis la carte et le brief sont redessinés. */
 async function sigByBrief() {
   const s = S;
@@ -3340,7 +3349,7 @@ function sigPoints() {
     };
   });
 }
-/** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
+/** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'early' | 'past' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
  *  concernent le vol : items { s, cls, reason, fromNm, toNm, whenS }, undrawn), n, at (ms), cached } ; le classement est gardé tant que
  *  la lecture et les points n'ont pas changé. */
 function sigmetOf() {
@@ -3348,6 +3357,11 @@ function sigmetOf() {
     typed = typeof S.ctx.weather?.sigmet === 'function';
   if (!typed) return {
     state: 'absent'
+  };
+  // hors de l'horizon : un état neutre, jamais le verdict d'une lecture gardée (un SIGMET d'aujourd'hui ne dit rien d'un vol de vendredi)
+  const win = sigWindow();
+  if (win !== 'ok') return {
+    state: win
   };
   if (!A) return S.sigFail ? {
     state: 'failed',
@@ -3423,6 +3437,13 @@ function sigRender() {
  *  SIGMET « sur la route » y devient un point d'attention, de la même ligne que la carte. */
 setBriefSource('sigmet', () => {
   const st = sigmetOf();
+  // vol trop loin : pas « non lus, à vérifier ailleurs », une ligne propre en encre ordinaire
+  if (st.state === 'early') return {
+    read: false,
+    later: tt(SR.TX.briefEarly, {
+      h: WH.SIGMET_HORIZON_H
+    })
+  };
   if (st.state !== 'ok' || st.fail) return {
     read: false
   };

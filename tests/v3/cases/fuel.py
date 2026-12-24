@@ -18696,8 +18696,10 @@ def f486(c):
     c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
     # typing the flight's date corrects the flight: the aerodromes' weather is read again, never the SIGMET
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
+    to_step(c, 0)  # the date is in the step Flight
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
     cf_doc(c, lambda d: bool(d.get('planned_at')), 'the date written')
+    to_step(c, 2)
     c.wait(2500)
     c.eq(c.js("[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly)]"), [0, True], 'the date typed: still no SIGMET request (the kept copy only)', what='date typed')
     c.tap(f'{FUEL} [data-do="wx"]')
@@ -18727,6 +18729,68 @@ def f487(c):
     c.eq(got['ad'], [True] * 6, 'an American aerodrome: K, PA, PH, TJ, PG, TI at the head of the ident, whatever the case', what='aerodromes')
     c.eq(got['fir'], [True, True], 'an American FIR alone is enough', what='FIR')
     c.eq(got['not'], [False, False, False], 'K, PA… elsewhere than at the head: not American', what='not American')
+
+
+@case('F488', 'The SIGMET horizon: asked only when the departure is within SIGMET_HORIZON_H hours; beyond, or once the arrival has passed, a neutral state in '
+      'ordinary ink — never the green sentence', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `sigmetWindow(depS, arrS, nowS)` of wx_hours.js says \'ok\', \'early\' (departure further than '
+      '`SIGMET_HORIZON_H` = 12 h: a SIGMET is valid 4 h, 6 h for ash and cyclones) or \'past\' (arrival passed). The switch: a departure at exactly the horizon is ok, one '
+      'second later early. The card then says « SIGMET : trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » or « SIGMET : non lus, l’heure du vol est '
+      'passée. », without class (ordinary ink, no badge); the brief\'s own line « SIGMET : à lire dans les {h} heures avant le départ. ». Red before: no `sigmetWindow`')
+def f488(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const W = await import('/modules/fuel/wx_hours.js?v=0'), R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const n = 1800000000, H = W.SIGMET_HORIZON_H * 3600, w = W.sigmetWindow;
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: x => x, ageHtml: () => '' };
+      const card = state => { const d = document.createElement('div'); d.innerHTML = R.cardHtml(h, { state });
+        const p = d.querySelector('[data-sigstate]'); return [d.children.length, p?.dataset.sigstate, p?.className, p?.textContent, !!d.querySelector('.f-badge, [data-signone], .f-warn')]; };
+      return { h: W.SIGMET_HORIZON_H, far: w(n + 3 * 86400, n + 3 * 86400 + 3600, n), soon: w(n + 7200, n + 10800, n), at: w(n + H, n + H + 60, n), after: w(n + H + 1, n + H + 60, n),
+        flying: w(n - 600, n + 3000, n), past: w(n - 7200, n - 1, n), landing: w(n - 7200, n, n), early: card('early'), gone: card('past'),
+        brief: [0, 1, 2, 3].map(i => String(R.TX.briefEarly[i]).replace('{h}', W.SIGMET_HORIZON_H)) };
+    }""")
+    c.eq(got['h'], 12, 'the horizon: 12 hours (the starting value)', what='constant')
+    c.eq([got['far'], got['soon'], got['flying']], ['early', 'ok', 'ok'], 'a flight in three days: early; in two hours, or already flying: ok', what='window')
+    c.eq([got['at'], got['after']], ['ok', 'early'], 'the exact switch: a departure at the horizon is ok, one second later early', what='switch')
+    c.eq([got['past'], got['landing']], ['past', 'ok'], 'the arrival passed: past; arriving now: still ok', what='past')
+    c.eq(got['early'], [1, 'early', '', 'SIGMET\u202f: trop tôt pour ce vol. Ils se lisent dans les 12 heures avant le départ.', False],
+         'too early: one sentence in ordinary ink ({h} from the constant), no badge, no sentence of absence, no warning', what='card early')
+    c.eq(got['gone'], [1, 'past', '', 'SIGMET\u202f: non lus, l’heure du vol est passée.', False], 'flight passed: its sentence in ordinary ink', what='card past')
+    c.eq(got['brief'][0], 'SIGMET\u202f: à lire dans les 12 heures avant le départ.', 'the brief\'s own line', what='brief line')
+    c.ok(all('12' in x for x in got['brief']), str(got['brief']), 'the four languages carry the figure of the constant', what='languages')
+
+
+@case('F489', 'A flight three days away asks NOTHING about the SIGMET — neither the button nor the brief, not even the kept copy — and the card says « trop tôt »; the same '
+      'flight brought back to two hours is read and sorted as before', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): beyond the horizon no request at all (ctx.weather.sigmet is not called, cacheOnly included), the card shows '
+      'the neutral state instead of the green sentence, and the brief has its own line « SIGMET : à lire dans les 12 heures avant le départ. » outside « Non lus pour ce '
+      'vol ». Inside the horizon nothing changes. Red before: the button made the request and the card said « Aucun SIGMET sur la route à l\'heure de passage »')
+def f489(c):
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c, ahead_h=72)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=25000, what='the neutral state of a flight too far')
+    c.wait(2500)
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [(window.__sigAll || []).length, window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim()] }})()""")
+    c.eq(got[:3], [0, 0, False], 'three days away: the button asks nothing (no call at all, the kept copy included), no green sentence, no SIGMET', what='far')
+    c.ok('trop tôt pour ce vol' in got[3] and '12 heures' in got[3], got[3], 'the card says it, with the hours of the constant', what='far words')
+    to_step(c, 3)
+    c.tap(_BR_LINK)  # « Voir le brief du vol », the link of the step Result
+    c.until(f"!!document.querySelector('{FUEL} [data-brief] [data-brpart=\"later\"]')", timeout=15000, what='the brief\'s own line')
+    br = c.js(f"""(() => {{ const p = document.querySelector('{FUEL} [data-brief]');
+      return [p.querySelector('[data-brpart="later"]').textContent.trim(), p.querySelector('[data-brpart="unread"]').textContent.includes('SIGMET'), (window.__sigAll || []).length] }})()""")
+    c.eq(br, ['SIGMET\u202f: à lire dans les 12 heures avant le départ.', False, 0],
+         'the brief: its own line, SIGMET out of « Non lus pour ce vol », and opening it asked nothing', what='brief')
+    c.tap(f'{FUEL} [data-brief] [data-do="brclose"]')
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 2)
+    to_step(c, 0)  # the date is in the step Flight
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    to_step(c, 2)
+    c.until(f"!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=15000, what='back inside the horizon: the neutral state leaves')
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='two hours away: the request and the sorting, as before')
+    c.eq(c.js("[window.__sigCalls, document.querySelector('%s [data-sigmet] [data-sigitem]').dataset.cls]" % FUEL), [1, 'on'], 'one request, the SIGMET of the route « on »', what='soon')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
