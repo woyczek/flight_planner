@@ -5092,47 +5092,44 @@ def l176(c):
     c.ok(len(t) > 10, t, 'the line of the Meteo screen, with its button « Relire »')
 
 
-@case('L177', 'Données: the synoptic row says that the launcher keeps it up to date by itself and WHEN the next attempt is (late: the next attempt; up to date: the next run expected) — the launcher says it in `auto` (SOG-0525 (3))', 'L', tags=('data',),
-      designs=('standard',), screens=False, night=False,
-      rule='SOG-0525 (3) (the user: need to be sure it ends up updating): the launcher now starts the read by itself (tools/weather_keep.py) and weather/world status says auto { next, due, fails }: the row says it, in the language of the suite, with the clock time (hh:mm, local) of the next attempt when the publication is late, of the next look when it is up to date; nothing when the launcher says nothing (an old launcher, or SOG_NO_WEATHER_AUTO).')
+@case('L177', 'Données: the synoptic row says that the world weather is taken ON DEMAND — « Téléchargée seule quand l\'écran Météo s\'ouvre, au plus une fois par 6 h. » — one fixed sentence, no clock time, whatever the launcher says (24 Dec 2026)', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='the user, 24 Dec 2026: « Météo à la demande, au plus toutes les 6h » — the launcher no longer reads the NOAA by itself: the Weather screen asks when it opens and the launcher bounds the reads. The row no longer says a « next attempt / next read » hour (the launcher has none to give: weather/world status has no `auto`); it says the rule, in the language of the suite, with the name of the Weather tab. Red before: the row said « Mise à jour automatique par le lanceur : prochaine tentative à hh:mm ».')
 def l177(c):
     lang = c.lang
     WT = lambda key: _trow(key, lang, after='  world: {')
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     old = (now - datetime.timedelta(days=2)).isoformat().replace('+00:00', 'Z')
-    nxt = int(now.timestamp()) + 1800
-    status = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                     'auto': {'next': nxt, 'due': True, 'fails': 2, 'reason': 'no-run', 'last_start': nxt - 3600}})
+    status = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000})
     st = _launcher(c, [status], verbs=_VERBS + ['weather/world'])
     cfg, _ = _fixture()
     _open(c, cfg)
     _all_open(c)
-    c.until("!!document.querySelector('[data-set=world] [data-world-auto]')", timeout=12000, what='the row says the launcher keeps it up to date')
-    hm = c.js("(s) => { const d = new Date(s * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }", nxt)
-    t = norm(c.text('[data-world-auto]'))
-    c.ok(hm in t and norm(WT('auto')).split('{t}')[0] in t, f'{t} {hm}', 'late: the launcher says the clock time of its next attempt')
+    c.until("!!document.querySelector('[data-set=world] [data-world-demand]')", timeout=12000, what='the row says the world weather is taken on demand')
+    t = norm(c.text('[data-world-demand]'))
+    c.eq(t, norm(WT('demand')).replace('{screen}', norm(WT('screenName'))), 'the fixed sentence, with the name of the Weather tab', what='demand line')
+    c.ok(not re.search(r'\d{1,2}[:h]\d{2}', t), t, 'no clock time: the launcher has no « next read » to say')
+    c.eq(c.count('[data-set=world] [data-world-auto]'), 0, 'the old line of the launcher\'s own attempts is gone', what='auto line')
     c.check_errors()
 
 
-@case('L178', 'SOG-0525 (3) (captures): the synoptic row says the launcher keeps it up to date by itself — late after two failures (next attempt) and up to date (next look) — the delivered state at 390 and 1280 (invented data)', 'L', tags=('data',),
+@case('L178', 'Données: the synoptic row on demand — the delivered state at 390 and 1280, a late publication and a fresh one (invented data)', 'L', tags=('data',),
       designs=('standard',), night=False,
-      rule='SOG-0525 (3): the delivered state, to be read by the relay before the push: the Données row, opened, says « Mise à jour automatique par le lanceur : prochaine tentative à hh:mm » under the cause of the last failed read when the publication is late, and « À jour. Le lanceur relira la NOAA à hh:mm, quand le run suivant sera publié » when it is up to date. Invented data.')
+      rule='24 Dec 2026: the delivered state, to be read by the relay before the push: the Données row, opened, says « Téléchargée seule quand l\'écran Météo s\'ouvre, au plus une fois par 6 h. » under the cause of the last failed read when the publication is late, and the same sentence when it is up to date. Invented data.')
 def l178(c):
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     old = (now - datetime.timedelta(days=2)).isoformat().replace('+00:00', 'Z')
     cur = now.isoformat().replace('+00:00', 'Z')
     t0 = int(now.timestamp())
     late = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                   'last': {'ended': t0 - 1200, 'ok': False, 'reason': 'no-run', 'message': 'lecture impossible : HTTP 503'},
-                                                   'auto': {'next': t0 + 1800, 'due': True, 'fails': 2, 'reason': 'no-run', 'last_start': t0 - 1200}})
-    fresh = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': cur, 'built': cur, 'steps': 25, 'files': 51, 'bytes': 17100000,
-                                                    'auto': {'next': t0 + 5 * 3600, 'due': False, 'fails': 0}})
+                                                   'last': {'ended': t0 - 1200, 'ok': False, 'reason': 'no-run', 'message': 'lecture impossible : HTTP 503'}})
+    fresh = _view('done', step='Terminé', result={'ok': True, 'exists': True, 'run': cur, 'built': cur, 'steps': 25, 'files': 51, 'bytes': 17100000})
     for name, status in (('en_retard', late), ('a_jour', fresh)):
         _launcher(c, [status], verbs=_VERBS + ['weather/world'])
         cfg, _ = _fixture()
         _open(c, cfg)
         _all_open(c)
-        c.until("!!document.querySelector('[data-set=world] [data-world-auto]')", timeout=12000, what='the row says the launcher keeps it up to date')
+        c.until("!!document.querySelector('[data-set=world] [data-world-demand]')", timeout=12000, what='the row says the world weather is taken on demand')
         c.until("!!document.querySelector('[data-set=world][data-phase=\"\"]')", timeout=8000, what='the row is idle')
         c.js("document.querySelector('[data-set=world]').open = true")
         c.page.locator('[data-set=world]').first.scroll_into_view_if_needed()      # the row is below the fold: the scrollIntoView of the page did not move (the first captures of L176 showed the top of the page)
@@ -12743,14 +12740,12 @@ def l184(c):
     c.check_errors()
 
 
-def _l185_open(c, started_ago_s, auto=None, built_ago_h=48):
+def _l185_open(c, started_ago_s, built_ago_h=48):
     """The synoptic row on a launcher whose `weather/world status` says the last start of a read `started_ago_s` seconds ago (the gap of ten minutes between two starts): returns (st, started epoch, now)."""
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     old = (now - datetime.timedelta(hours=built_ago_h)).isoformat().replace('+00:00', 'Z')
     started = int(now.timestamp()) - started_ago_s
     res = {'ok': True, 'exists': True, 'run': old, 'built': old, 'steps': 25, 'files': 51, 'bytes': 17100000, 'started': started}
-    if auto:
-        res['auto'] = auto
     status = _view('done', step='Terminé', result=res)
     st = _launcher(c, [status], verbs=_VERBS + ['weather/world'])
     cfg, _ = _fixture()
@@ -12777,7 +12772,7 @@ def l185(c):
     c.eq(t, norm(WT('gapLine')).replace('{t}', hs).replace('{u}', hu), 'ONE line: the hour of the start and the hour of a new request', what='gap line')
     c.eq(c.count('[data-set=world] [data-verb=world-build]'), 0, 'no « Construire » during the gap: a gesture that will be refused is not offered', what='button')
     c.ok(not re.search(r'\b\d+ ?(s|sec|secondes?|seconds?|Sek\.?|seg)\b', c.text('[data-set=world]'), re.I), c.text('[data-set=world]')[:200], 'no seconds anywhere in the row: an hour, never a countdown')
-    c.eq(c.count('[data-set=world] [data-world-auto]'), 0, 'one line only: the launcher\'s own next attempt is not said beside it', what='auto line')
+    c.eq(c.count('[data-set=world] [data-world-demand]'), 0, 'one line only: the rule of the demand is not said beside the gap line', what='demand line')
     if c.width in (390, 1280):
         c.page.locator('[data-set=world]').first.scroll_into_view_if_needed()
         c.wait(400)
@@ -12785,19 +12780,18 @@ def l185(c):
     c.check_errors()
 
 
-@case('L186', 'Données: once the ten minutes are over, or when the launcher does not say the start of a read, the synoptic row offers « Construire » again; up to date, it says « À jour. Prochaine lecture de la NOAA à hh:mm. » (SOG-0666)', 'L', tags=('data',), langs4=True,
+@case('L186', 'Données: once the ten minutes are over, or when the launcher does not say the start of a read, the synoptic row offers « Construire » again; up to date, it says the rule of the demand (SOG-0666, 24 Dec 2026)', 'L', tags=('data',), langs4=True,
       designs=('standard',), night=False,
       rule='SOG-0666: the line and the missing button are for the ten minutes only; a read started 15 minutes ago (or no start said) leaves the button; the up-to-date line says an hour: « À jour. Prochaine lecture de la NOAA à hh:mm. »; the gap line comes back, then goes at the hour it said (the row is drawn again by its own timer)')
 def l186(c):
     lang = c.lang
     WT = lambda key: _trow(key, lang, after='  world: {')
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    nxt = int(now.timestamp()) + 2400
-    st, started, now = _l185_open(c, 900, auto={'next': nxt, 'due': False, 'fails': 0}, built_ago_h=1)      # a synoptic built an hour ago: it IS up to date
-    c.until("!!document.querySelector('[data-set=world] [data-world-auto]')", timeout=8000, what='the row says the next read of the NOAA')
+    st, started, now = _l185_open(c, 900, built_ago_h=1)      # a synoptic built an hour ago: it IS up to date
+    c.until("!!document.querySelector('[data-set=world] [data-world-demand]')", timeout=8000, what='the row says the world weather is taken on demand')
     c.eq(c.count('[data-set=world] [data-world-gap]'), 0, 'fifteen minutes after the start: no gap line', what='gap line')
     c.eq(c.count('[data-set=world] [data-verb=world-build]'), 1, 'the button is back', what='button')
-    c.eq(norm(c.text('[data-world-auto]')), norm(WT('autoWait')).replace('{t}', c.js(_HM_JS, nxt)), 'up to date: « À jour. Prochaine lecture de la NOAA à hh:mm. » (an hour)', what='auto line')
+    c.eq(norm(c.text('[data-world-demand]')), norm(WT('demand')).replace('{screen}', norm(WT('screenName'))), 'up to date: the rule of the demand, no hour', what='demand line')
     if c.width in (390, 1280):
         c.page.locator('[data-set=world]').first.scroll_into_view_if_needed()
         c.wait(400)
@@ -12805,18 +12799,16 @@ def l186(c):
     c.check_errors()
 
 
-@case('L187', 'Données: a synoptic that is over 12 h old is never said « À jour »: the row keeps « Plus de 12 h » and the line of the next read gives only its hour (SOG-0666, the relay reading L186)', 'L',
+@case('L187', 'Données: a synoptic that is over 12 h old keeps « Plus de 12 h » on the row and the line of the demand never says « À jour » (SOG-0666, the relay reading L186; 24 Dec 2026)', 'L',
       designs=('standard',), night=False,
-      rule='SOG-0666 (the relay, reading the capture of L186: « À jour. Prochaine lecture de la NOAA à 20:29 » beside « Plus de 12 h » and « construit il y a 48 h »): the line of the next read of the launcher said « À jour » whatever the age of the data; it now says « À jour. » only for a synoptic that is (state ok), else « Prochaine lecture de la NOAA à hh:mm. »; red before: « À jour » on a synoptic built two days ago')
+      rule='SOG-0666 (the relay, reading the capture of L186: « À jour. Prochaine lecture de la NOAA à 20:29 » beside « Plus de 12 h » and « construit il y a 48 h »): a line must not say « À jour » of data that is over 12 h old; since 24 Dec 2026 the line is the fixed rule of the demand, which says nothing of the age')
 def l187(c):
     lang = c.lang
     WT = lambda key: _trow(key, lang, after='  world: {')
-    now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    nxt = int(now.timestamp()) + 2400
-    st, started, now = _l185_open(c, 900, auto={'next': nxt, 'due': False, 'fails': 0})      # built two days ago
-    c.until("!!document.querySelector('[data-set=world] [data-world-auto]')", timeout=8000, what='the row says the next read of the NOAA')
-    c.eq(norm(c.text('[data-world-auto]')), norm(WT('autoNext')).replace('{t}', c.js(_HM_JS, nxt)), 'a synoptic of two days: « Prochaine lecture de la NOAA à hh:mm. », never « À jour »', what='auto line')
-    c.ok('À jour' not in c.text('[data-world-auto]') and 'Up to date' not in c.text('[data-world-auto]'), c.text('[data-world-auto]'), 'the line of the next read does not say « À jour » of a synoptic that is over 12 h old')
+    st, started, now = _l185_open(c, 900)      # built two days ago
+    c.until("!!document.querySelector('[data-set=world] [data-world-demand]')", timeout=8000, what='the row says the world weather is taken on demand')
+    c.eq(norm(c.text('[data-world-demand]')), norm(WT('demand')).replace('{screen}', norm(WT('screenName'))), 'a synoptic of two days: the rule of the demand, nothing of its age', what='demand line')
+    c.ok('À jour' not in c.text('[data-world-demand]') and 'Up to date' not in c.text('[data-world-demand]'), c.text('[data-world-demand]'), 'the line of the demand does not say « À jour » of a synoptic that is over 12 h old')
     if c.width in (390, 1280):
         c.page.locator('[data-set=world]').first.scroll_into_view_if_needed()
         c.wait(400)
@@ -20733,3 +20725,14 @@ def k2212(c):
     now = c.js("(() => document.querySelector('[data-set-panel=proc] [data-charts-text]').textContent.replace(/\\s+/g, ' ').trim())()")
     c.ok(causes['disk'] not in now, now, 'a reading that runs says that it runs, never the failure of the one before')
     c.check_errors()
+
+
+@case('K3085', 'Données: the floor between two departs of the world weather is ONE value, in the launcher (MIN_GAP, tools/regen/weather.py) and in the page (WORLD_GAP_S, modules/data/model_world.js)', 'K',
+      static=True, rule="the ergonomist, 24 Dec 2026: the floor of the gesture stays 600 s; the two constants must not be able to diverge (the page deduces the hour of the last depart from the wait the launcher says)")
+def k3085(c):
+    py = (c.root / 'tools' / 'regen' / 'weather.py').read_text(encoding='utf-8')
+    js = (c.root / 'modules' / 'data' / 'model_world.js').read_text(encoding='utf-8')
+    a = re.findall(r"MIN_GAP\s*=\s*\{\s*\('weather',\s*'world'\)\s*:\s*(\d+)\s*\}", py)
+    b = re.findall(r"export\s+const\s+WORLD_GAP_S\s*=\s*(\d+)\s*;", js)
+    c.eq((len(a), len(b)), (1, 1), 'each constant is written once, in a form this case reads', what='found')
+    c.eq(a, b, 'the launcher and the page wait the same number of seconds between two departs of the world weather', what='MIN_GAP == WORLD_GAP_S')

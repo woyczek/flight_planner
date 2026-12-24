@@ -2049,20 +2049,14 @@ export const TX = {
     ],
     agoMin: ['il y a {n} min', '{n} min ago', 'vor {n} Min.', 'hace {n} min'],
     agoH: ['il y a {n} h', '{n} h ago', 'vor {n} Std.', 'hace {n} h'],
-    // SOG-0525 (3) : le lanceur tient lui-même le synoptique à jour ; il dit quand (publication en retard : la prochaine tentative ; à jour : le prochain regard)
-    auto: ['Mise à jour automatique par le lanceur : prochaine tentative à {t}.',
-      'Automatic update by the launcher: next attempt at {t}.',
-      'Automatische Aktualisierung durch den Launcher: nächster Versuch um {t}.',
-      'Actualización automática por el lanzador: próximo intento a las {t}.'
-    ],
-    // SOG-0666 : une heure, jamais des secondes ; à jour, la prochaine lecture de la NOAA ; pendant l'attente de dix minutes entre deux lectures, UNE ligne et pas de bouton
-    autoWait: ['À jour. Prochaine lecture de la NOAA à {t}.', 'Up to date. Next NOAA read at {t}.',
-      'Aktuell. Nächster NOAA-Lesevorgang um {t}.',
-      'Al día. Próxima lectura de la NOAA a las {t}.'
-    ],
-    // le synoptique a plus de 12 h ou manque : jamais « À jour », seulement l'heure de la prochaine lecture
-    autoNext: ['Prochaine lecture de la NOAA à {t}.', 'Next NOAA read at {t}.', 'Nächster NOAA-Lesevorgang um {t}.',
-      'Próxima lectura de la NOAA a las {t}.'
+    // 24 déc. 2026 (l'utilisateur : « au plus toutes les 6 h ») : la météo du monde est prise À LA DEMANDE, quand l'écran Météo s'ouvre ; {screen} = le nom du groupe Météo de cette page
+    screenName: ['Météo', 'Weather', 'Wetter',
+      'Meteo'
+    ], // le nom de l'onglet Météo (APP.tabs, frame/app.js) : le cadre n'en donne pas d'accesseur aux modules ; à lire de la navigation dès qu'il en offre un
+    demand: ['Téléchargée seule quand l\'écran {screen} s\'ouvre, au plus une fois par 6 h.',
+      'Downloaded on its own when the {screen} screen opens, at most once every 6 h.',
+      'Wird von selbst geladen, wenn der Bildschirm {screen} geöffnet wird, höchstens alle 6 Std.',
+      'Se descarga sola al abrir la pantalla {screen}, como máximo cada 6 h.'
     ],
     gapLine: ['Lecture lancée à {t}. Nouvelle demande possible à {u}.', 'Read started at {t}. A new request is possible at {u}.',
       'Lesevorgang um {t} gestartet. Neue Anfrage ab {u} möglich.', 'Lectura iniciada a las {t}. Nueva solicitud posible a las {u}.'

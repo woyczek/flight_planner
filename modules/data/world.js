@@ -116,12 +116,9 @@ function gapHtml() {
   return `<p class="f-muted" data-world-gap>${esc(tt(TX.world.gapLine, { t: M.clockOf(g.started), u: M.clockOf(g.until) }))}</p>`;
 }
 
-function autoHtml() {
-  const a = S.world.status?.auto;
-  if (!a) return '';
-  // « À jour » ne se dit que d'un synoptique qui l'est : plus de 12 h ou absent, la ligne ne donne que l'heure de la prochaine lecture (la ligne de l'état dit déjà « Plus de 12 h »)
-  const fresh = M.worldState(S.world.status, S.now ?? Date.now()).state === 'ok';
-  return `<p class="f-muted" data-world-auto data-due="${a.due ? 'yes' : 'no'}">${esc(tt(a.due ? TX.world.auto : fresh ? TX.world.autoWait : TX.world.autoNext, { t: M.clockOf(a.next) }))}</p>`;
+/** La météo du monde est prise À LA DEMANDE (l'utilisateur, 24 déc. 2026 : « au plus toutes les 6 h ») : l'écran Météo la demande à son affichage, le lanceur borne seul. La ligne le dit, une phrase fixe : plus d'heure de « prochaine lecture » (le lanceur ne lit plus jamais seul). Le mot de l'écran est celui de l'onglet Météo (TX.world.screenName). */
+function demandHtml() {
+  return `<p class="f-muted" data-world-demand>${esc(tt(TX.world.demand, { screen: tt(TX.world.screenName) }))}</p>`;
 }
 /** La fin d'une construction en phrases : ce qu'elle a publié, ou la raison de l'échec. */
 function resultHtml() {
@@ -147,7 +144,7 @@ function bodyHtml() {
     r = S.world;
   return `<p class="f-muted" data-world-hint>${esc(tt(TX.world.hint))}</p><p class="f-muted" data-world-local>${esc(tt(TX.world.local))}</p>
     ${lastHtml()}
-    ${gate.reason === 'gap' ? gapHtml() : autoHtml()}
+    ${gate.reason === 'gap' ? gapHtml() : demandHtml()}
     ${gate.reason === 'gap' ? '' : `<p><button type="button" data-verb="world-build"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.world.build))}</button></p>`}
     ${gate.reason && gate.reason !== 'gap' && !r.phase ? `<p class="f-muted" data-reason="${gate.reason}">${greyReasonHtml(gate.reason)}</p>` : ''}
     ${r.phase === 'running' ? `<div data-world-running><span>${esc(r.step || tt(TX.world.running))}</span>${r.resumedNow ? `<span class="f-muted" data-world-resumed>${esc(tt(TX.world.resumed, { k: r.resumedNow.have, n: r.resumedNow.of }))}</span>` : ''}<div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : resultHtml()}`;

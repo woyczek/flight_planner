@@ -26,7 +26,9 @@ export function createWorldBuild({
   F,
   reload,
   hold = null, // ctx.placeholder : la place de la bande tant que l'index n'est pas lu
-  alive = () => true
+  alive = () => true,
+  followMs =
+  10e3 // le pas de la lecture de l'index après une lecture que le lanceur vient de démarrer (la valeur d'essai est plus courte)
 }) {
   const T = F.T;
   const S = {
@@ -156,6 +158,41 @@ export function createWorldBuild({
     S.wait = Number.isFinite(+r?.wait) ? Math.ceil(+r.wait) : 0;
     paint();
   }
+  /** La météo du monde À LA DEMANDE (l'utilisateur, 24 déc. 2026 : « au plus toutes les 6 h ») : l'écran dit seulement « j'en ai besoin » à l'AFFICHAGE, au premier plan ; le lanceur décide et borne seul. Une fois par affichage : un
+   *  écran qui reste ouvert ne redemande pas ; aucun mot à montrer, quelle que soit la réponse (la copie gardée et son âge restent à l'écran). */
+  let asked = false;
+  async function demand() {
+    if (asked || !alive() || document.visibilityState !== 'visible' || typeof ctx.aerodb?.demandWorld !== 'function') return;
+    asked = true;
+    const r = await Promise.resolve(ctx.aerodb.demandWorld()).catch(() => null);
+    if (alive() && r?.state === 'started') follow();
+  }
+  const builtOf = () => Promise.resolve(ctx.weather?.world?.()).then(w => w && Number.isFinite(+w.built) ? +w.built : null, () => null);
+  /** Une lecture démarrée par le lanceur n'a pas de poignée côté page : la fin se lit à l'index publié, qui change (une lecture d'index par pas, six minutes au plus, arrêtée avec l'écran) ; la couche est relue à ce moment. */
+  async function follow() {
+    const was = await builtOf();
+    for (let i = 0; i < 36 && alive(); i++) {
+      await new Promise(r => setTimeout(r, followMs));
+      if (!alive() || S.phase === 'building') return; // un « Construire » de la page suit déjà son travail
+      if (await builtOf() !== was) {
+        await reload();
+        await read();
+        return;
+      }
+    }
+  }
+
+  function demandOnShow() {
+    if (document.visibilityState === 'visible') return demand();
+    const onVisible = () => {
+      if (!alive()) document.removeEventListener('visibilitychange', onVisible);
+      else if (document.visibilityState === 'visible') {
+        document.removeEventListener('visibilitychange', onVisible);
+        demand();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible); // l'onglet caché ne demande rien : la demande part quand il revient
+  }
   box.addEventListener('click', e => {
     if (e.target.closest('[data-at="wbBuild"]')) build();
     else if (e.target.closest('[data-at="wbReread"]')) Promise.resolve(reload()).then(() =>
@@ -163,9 +200,11 @@ export function createWorldBuild({
   });
   paint();
   read();
+  demandOnShow();
   return {
     state: S,
     build,
+    demand,
     refresh: read,
     paint
   };

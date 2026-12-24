@@ -12,6 +12,7 @@ Rules covered
 Cases: E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 E11.  The module is seeded with the planned flight of lib.FLIGHT; no forecast can be read without the
 network, so the cases that need data use the module's offline demonstration (`#atmosphere?donnees=demo`) and say so.
 """
+import json
 import re
 
 from lib import MAP_JS, ROOT, Fail, Skip, case, norm, tx
@@ -1045,3 +1046,53 @@ def k2577(c):
     # the allowed reads: the quota mark's test (wx.js), the module's own phrase said by wx.why (say)
     bad = [b for b in bad if 'limit exceeded' not in b and 'e.message : T(' not in b]
     c.eq(bad, [], 'no text of exception reaches a screen from the module (red before: module.js:314, wx.js:142)', what='guard')
+
+_K3086_NODE = r"""
+import { pathToFileURL } from 'node:url';
+const listeners = [];
+globalThis.window = globalThis;
+globalThis.document = { visibilityState: 'visible', addEventListener: (t, f) => listeners.push([t, f]), removeEventListener: (t, f) => { const i = listeners.findIndex(x => x[0] === t && x[1] === f); if (i >= 0) listeners.splice(i, 1) } };
+const { createWorldBuild } = await import(pathToFileURL('modules/atmosphere/world_build.js').href);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const out = {};
+const mk = (o = {}) => {
+  const log = { demand: 0, reload: 0, notes: 0 }, st = { built: o.built ?? 1000 };
+  const box = { hidden: true, innerHTML: '', addEventListener() {} };
+  const ctx = {
+    weather: { world: async () => ({ built: st.built }) },
+    launcher: null, notify: () => log.notes++,
+    aerodb: o.noApi ? {} : { demandWorld: async () => { log.demand++; if (o.throws) throw new Error('x'); return { state: o.state || 'fresh' } } }
+  };
+  const alive = { v: true };
+  const wb = createWorldBuild({ box, ctx, F: { T: k => k, fmtWhen: () => '' }, reload: async () => { log.reload++ }, alive: () => alive.v, followMs: 20 });
+  return { log, st, wb, alive };
+};
+let a = mk(); await wait(30); out.once = a.log.demand;            // asked once at display
+await a.wb.demand(); out.stays = a.log.demand;                   // a screen that stays does not ask again
+document.visibilityState = 'hidden'; a = mk(); await wait(30); out.hidden = [a.log.demand, listeners.length];
+document.visibilityState = 'visible'; listeners.forEach(([t, f]) => t === 'visibilitychange' && f()); await wait(30); out.shown = [a.log.demand, listeners.length];
+a = mk({ state: 'started' }); await wait(40); a.st.built = 2000; await wait(120); out.started = [a.log.demand, a.log.reload, a.log.notes];
+a = mk({ state: 'started' }); await wait(40); a.alive.v = false; a.st.built = 2000; await wait(120); out.gone = a.log.reload;   // the screen left: nothing read again
+for (const s of ['refused', 'launcher', 'busy', 'waiting', 'error']) { a = mk({ state: s }); await wait(80); out[s] = [a.log.demand, a.log.reload, a.log.notes]; }
+a = mk({ throws: true }); await wait(40); out.throws = [a.log.demand, a.log.reload, a.log.notes];
+a = mk({ noApi: true }); await wait(40); out.noApi = [a.log.demand, a.log.notes];
+console.log(JSON.stringify(out));
+"""
+
+
+@case('K3086', 'Atmosphere: the Weather screen asks for the world weather ONCE when it is shown in the foreground (ctx.aerodb.demandWorld), says nothing whatever the launcher answers, reads the layer again when a read it started has published, and never asks from a hidden tab or after the screen has gone',
+      'K', tags=('atmosphere', 'launcher'), static=True,
+      rule="the user, 24 Dec 2026: « Météo à la demande, au plus toutes les 6h » — the launcher no longer reads the NOAA by itself; AeroDB: the screen shown asks, the launcher decides and bounds; no word for « launcher » or « refused » (the kept copy and its age stay); after « started » the layer is read again when the work ends; a screen that stays does not ask again")
+def k3086(c):
+    import subprocess
+    r = subprocess.run(['node', '--input-type=module', '-e', _K3086_NODE], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(r.returncode, 0, 'the probe runs in node', what=r.stderr[-300:] or 'runs')
+    g = json.loads(r.stdout)
+    c.eq((g['once'], g['stays']), (1, 1), 'asked once when shown; a screen that stays does not ask again', what='once')
+    c.eq(g['hidden'], [0, 1], 'a hidden tab asks nothing and waits to be shown', what='hidden')
+    c.eq(g['shown'], [1, 0], 'shown at last: asks once and stops waiting', what='shown')
+    c.eq(g['started'], [1, 1, 0], 'after « started »: the layer is read again when the published index changes, no note', what='started')
+    c.eq(g['gone'], 0, 'a screen that has gone reads nothing again', what='gone')
+    c.eq([g[k] for k in ('refused', 'launcher', 'busy', 'waiting', 'error', 'throws')], [[1, 0, 0]] * 6, 'refused, launcher, busy, waiting, error or a throw: asked once, no reload, no note', what='silent')
+    c.eq(g['noApi'], [0, 0], 'without the API: nothing asked, nothing said', what='no api')
+
