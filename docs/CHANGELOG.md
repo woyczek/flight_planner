@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Published site: version.json carries the same version as the launcher (release version + short SHA, from the same function), no longer a git tag name.
 - Pages workflow: the root of the published site becomes the switch page of the presentation site (the brochure on a first visit, the app afterwards; an address with an anchor or a query always goes to the app), copied only when the build has no fault; otherwise the root stays the redirect to the app.
 - Pages workflow: the presentation site (`docs/site/build.py` of v3) is published under `/site/`, built apart and copied only when it built without a fault; absent or failing, the rest of the site is published without it.
 - Pages workflow: its five actions are pinned by commit SHA, at the versions it already ran (no major version changed).

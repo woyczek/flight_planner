@@ -48,6 +48,17 @@ def git(*args):
     return subprocess.run(['git', *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def version_doc():
+    """Le contenu de version.json : la version de la suite pour le cadre sans lanceur (le bloc d'état, le diagnostic, « À propos »,
+    « Vérifier maintenant »). La version est celle que le lanceur donne dans son statut, par la MÊME fonction (suite_update.current :
+    release.version de config/repository_tree, lue par outbound.release_version, + « + » + le SHA court ; jamais `git describe`, qui
+    rendait le nom d'une étiquette de sauvegarde) : une formule, un endroit. Importé ici seulement : ni le lanceur ni le réseau."""
+    import suite_update
+    web = re.search(r'repository:\{web:"(https://[^"\s<>]+)"', open(os.path.join(ROOT, 'config', 'repository_tree'), encoding='utf-8').read())
+    return {'version': suite_update.current(ROOT)['version'][:80], 'date': git('log', '-1', '--format=%cs')[:10],
+            'web': web.group(1)[:200] if web else None}
+
+
 def with_csp(body, meta):
     """Page avec la balise CSP juste après <meta charset> (sinon après <head>) ; page sans <head> : inchangée."""
     m = re.search(rb'<meta\s+charset=[^>]*>', body, re.I) or re.search(rb'<head[^>]*>', body, re.I)
@@ -134,12 +145,8 @@ def main(out, start=''):
     sha, branch = git('rev-parse', 'HEAD'), git('rev-parse', '--abbrev-ref', 'HEAD')
     with open(os.path.join(out, 'config', 'build.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(f'window.REPOSITORY_BUILD = {{ sha: "{sha}", branch: "{branch}", tag: "" }};\n')
-    # la version de la suite pour le cadre sans lanceur (le bloc d'état, le diagnostic, « À propos ») : git describe et la
-    # date du commit, comme le lanceur la donne dans son statut
     with open(os.path.join(out, 'version.json'), 'w', encoding='utf-8', newline='\n') as f:
-        web = re.search(r'repository:\{web:"(https://[^"\s<>]+)"', open(os.path.join(ROOT, 'config', 'repository_tree'), encoding='utf-8').read())
-        json.dump({'version': git('describe', '--tags', '--always')[:80], 'date': git('log', '-1', '--format=%cs')[:10],
-                   'web': web.group(1)[:200] if web else None}, f)
+        json.dump(version_doc(), f)
     open(os.path.join(out, '.nojekyll'), 'w').close()
     if start:
         start_page(out, start.strip('/'), meta)

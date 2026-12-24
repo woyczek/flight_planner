@@ -3459,7 +3459,11 @@ def i34(c):
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.ok("'version': suite_version()" in src, '', 'the status route serves it')
     b = (c.root / 'tools' / 'build_pages.py').read_text(encoding='utf-8')
-    c.ok("os.path.join(out, 'version.json')" in b and "'describe', '--tags', '--always'" in b and "'--format=%cs'" in b, '', 'build_pages writes version.json with git describe and the commit date')
+    c.ok("os.path.join(out, 'version.json')" in b and 'json.dump(version_doc(), f)' in b and "'--format=%cs'" in b and 'describe' not in b.replace('`git describe`', ''), '', 'build_pages writes version.json from version_doc(), with the commit date, and never runs git describe')
+    doc = importlib.import_module('build_pages').version_doc()
+    c.eq(doc['version'], v['version'], 'the published site shows the very version the launcher shows: one formula (suite_update.current), no copy', what='version.json')
+    c.eq([doc['date'], doc['web']], [v['date'], v['web']], 'and the same date and repository address', what='version.json')
+    c.ok('launch' not in b.split('def version_doc')[1].split('def with_csp')[0] and 'outbound.release_version(root)' in (c.root / 'tools' / 'suite_update.py').read_text(encoding='utf-8'), '', 'without the launcher (the Pages job has none), and release.version has its single reader')
 
 
 @case('I36', 'Launcher: GET /__setup/data/inventory on the workstation only, seven places, read only, no path or content', 'I', static=True,
