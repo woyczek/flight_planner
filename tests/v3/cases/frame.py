@@ -25485,3 +25485,16 @@ def k3055(c):
     c.eq(bool(r['exit']['line'].startswith('LFXC')), True, 'the name line is written at the exit of the field', what='exit line')
     c.eq([r['typing2'], [r['focusout'][0], r['focusout'][1].startswith('LFXD')]], [[0, ''], [1, True]], 'a screen that listens to `input` and `focusout` only: nothing while typing, the name line at the focus out', what='focusout')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3056
+@case('K3056', 'The rest of the draft of a LONG text is ONE value for the whole frame (frame/lib/typing.js, FrameTyping.DRAFT_REST_MS = 1000, frozen), loaded by the frame page; the report-a-problem form (frame/help/signaler.js) reads it and declares no delay of its own',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The user's rule (24 Dec 2026): « Oui, c'est une fonction légitime. Mais avec un délai d'une seconde. » — the second and last exception to « nothing while typing » (the draft of a long text, saved on the device one second after the last key, nothing shown, no network). The values were 600 ms, 800 ms and « at most once a second »: one constant, read by the modules.")
+def k3056(c):
+    c.open('hello')
+    r = c.js("() => { const T = globalThis.FrameTyping; let thrown = false; try { 'use strict'; T.DRAFT_REST_MS = 5 } catch (e) { thrown = true } return { v: T && T.DRAFT_REST_MS, frozen: Object.isFrozen(T), still: T.DRAFT_REST_MS, keys: Object.keys(T) } }")
+    c.eq([r['v'], r['frozen'], r['still'], r['keys']], [1000, True, 1000, ['DRAFT_REST_MS']], 'the frame page carries FrameTyping.DRAFT_REST_MS = 1000, frozen, and nothing else', what='constant')
+    src = (ROOT / 'frame/help/signaler.js').read_text(encoding='utf-8')
+    c.eq(['FrameTyping.DRAFT_REST_MS' in src, 'DRAFT_MS = 800' in src], [True, False], 'the report form takes the common rest (not its own 800 ms)', what='signaler')
+    c.check_errors()

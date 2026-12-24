@@ -742,7 +742,8 @@
   };
   let FLUSH =
     null; // SOG-0409 : écrit tout de suite le brouillon en attente du montage en cours (un nouveau montage, avant de lire le brouillon)
-  const DRAFT_MS = 800; // SOG-0409 : le brouillon s'écrit 800 ms après la dernière frappe, jamais à chaque signe
+  // SOG-0409 : le brouillon d'un texte long s'écrit UNE seconde après la dernière frappe (frame/lib/typing.js : la valeur commune, 24 déc. 2026), jamais à chaque signe
+  const DRAFT_MS = window.FrameTyping.DRAFT_REST_MS;
   let MOUNTED =
     null; // le montage en cours : un nouveau montage retire les écouteurs du précédent, quel que soit l'élément où il les avait posés
   let SENDING =
