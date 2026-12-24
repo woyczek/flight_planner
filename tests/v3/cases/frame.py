@@ -17389,6 +17389,7 @@ def a476(c):
     c.until("!!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='Carte shown')
     c.js("() => { location.hash = '#maps?with=keepdemo' }")
     c.until("!!document.querySelector('.f-pane [data-note]')", timeout=30000, what='the example page in the pane')
+    c.wait(1500)  # the page reads its note once at mount and puts it in the field: a draft typed before that read ends is replaced by it (a person types after; a script must wait)
     c.js("() => { const a = document.querySelector('.f-pane [data-note]'); window.__pane = a.closest('aside'); window.__area = a; a.value = 'brouillon du volet' }")
     c.js("() => document.querySelector('#fMenu a[data-id=fuel]').click()")
     c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__pane.isConnected", timeout=30000, what='the other page shown, the pane out of the view')
@@ -24994,10 +24995,12 @@ def k2786(c):
     c.ok('#fuel?step=result' in c.js("() => window.__hashes"), str(c.js("() => window.__hashes")), 'Carburant is opened at the step « 4 Résultat » (#fuel?step=result, read once by Carburant, K2799), after the example flight is written')
     c.wait(800)
     f = c.doc('pilot/ANON/current_flight.json') or {}
-    c.eq([f.get('example'), f.get('by'), sorted((f.get('aircraft') or {}).keys())], [True, 'demo', ['sheetId', 'type']], 'the flight is marked example, written by « demo » (Fuel takes it whole; never « maps »), the aircraft is the sheet and its type: NO registration', what='flight')
+    # « demo » is the mark of the gesture; Carburant, opened at the step « 4 Résultat » (K2799), adopts the flight and writes it again as « fuel » (still example: true): both are right, « maps » never (a stale profile)
+    c.eq([f.get('example'), f.get('by') in ('demo', 'fuel'), sorted((f.get('aircraft') or {}).keys())], [True, True, ['sheetId', 'type']], 'the flight is marked example, written by « demo » or, once Carburant has adopted it, by « fuel » (never « maps »), the aircraft is the sheet and its type: NO registration', what='flight')
     c.ok('registration' not in json.dumps(f).lower() and '"reg"' not in json.dumps(f), json.dumps(f)[:200], 'no registration anywhere in the example flight')
     r = f.get('route') or {}
-    c.eq([r.get('dep'), r.get('arr'), len(r.get('points') or []), (f.get('level') or {}).get('ft'), f.get('profile'), f.get('quote')], ['LFBO', 'LFBD', 2, None, None, None], 'LFBO → LFBD, the level left empty, no profile and no quote delivered (Carburant computes them)', what='route')
+    # what the gesture writes (no level, no profile, no quote) is read in K2787 (static); here, 800 ms later, Carburant has opened at « 4 Résultat », adopted the flight and computed them: only the route is the example's
+    c.eq([r.get('dep'), r.get('arr'), len(r.get('points') or [])], ['LFBO', 'LFBD', 2], 'LFBO → LFBD, two points (Carburant then computes the level, the profile and the quote)', what='route')
     t = c.doc('device/tutorial.json') or {}
     c.eq([bool(t.get('shown')), bool(t.get('done'))], [True, False], 'the tutorial is suspended: seen, NOT done', what='suspended')
     c.page.reload(wait_until='load')
@@ -25015,6 +25018,7 @@ def k2787(c):
     d = code('frame/lib/demo_flight.js')
     c.ok('example: true' in d and "by: 'demo'" in d and 'danger: true' in d, 'marks', 'the example is marked, written by « demo », and the question is a danger question')
     c.ok(not re.search(r'registration|\breg\b|F-G[A-Z]{3}|https?://', d), 'registration', 'no registration, no address in the file of the gesture')
+    c.ok(not re.search(r'\b(profile|quote|ofp)\s*:\s*[^n\s]', d) and re.search(r'level: \{\s*ft: null\s*\}', d), 'delivered', 'the document the gesture writes delivers no level, no profile and no quote (Carburant computes them)')
     rows = re.findall(r'^  (ask|go|keep|failed): \[', d, re.M)
     c.eq(sorted(rows), ['ask', 'failed', 'go', 'keep'], 'the four sentences of the gesture are written', what='sentences')
     blocks = dict(re.findall(r"^  (ask|go|keep|failed): \[(.*?)\](?:,)?\n(?=  \w+: \[|\};)", d, re.M | re.S))
@@ -25023,7 +25027,7 @@ def k2787(c):
     c.eq(len(re.findall(r'isExample\(', s)), 3, 'the data layer asks `isExample` at three places: status(), the selection for sending, the merge', what='isExample')
     c.ok("JSON.parse(p.text)?.example === true" in s, 'mark', 'a flight is an example only by `example === true` in a document that is the flight in progress')
     t = code('frame/help/tutorial_start.js')
-    c.ok("end('#fuel', true)" in t and 'if (keep) suspended = true' in t and re.search(r'else if \(!review\)\s*await window\.FrameFirstStart\.finish', t), 'suspend', 'the gesture suspends the tutorial: only the other ends mark it done')
+    c.ok(re.search(r"end\('#fuel\?step=result',\s*true\)", t) and 'if (keep) suspended = true' in t and re.search(r'else if \(!review\)\s*await window\.FrameFirstStart\.finish', t), 'suspend', 'the gesture suspends the tutorial: only the other ends mark it done')
     shell = (ROOT / 'frame/sw.js').read_text(encoding='utf-8')
     c.ok("'aerodb/demo_sheets.json'" in shell, 'sw', 'the example sheets are in the offline list of the service worker: a first start with no network opens the example up to the quote')
     c.ok('tutorial: () => startTutorial(true)' in code('frame/app.js'), 'api', 'SogFrame.tutorial exists (the same function as the first start)')
