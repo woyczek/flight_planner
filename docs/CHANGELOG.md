@@ -9,6 +9,15 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+### V3
+
+## [6.0.0-alpha.7] — 2026-12-24
+
+Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is
+guided: three cards, the usual aerodrome, and the aeronautical data of its country prepared in the background; a demonstration runs
+without an account. The Map draws the procedures and the traffic circuit with its hands, and charts with a graduated
+frame are calibrated automatically. This is still an alpha: some gaps are known (see Notes › Known gaps).
+
 - Data manual: Maintenance › Charts now describes the «Planches» pane in four languages (the queue and its chips, the verdict gestures, delivering the verdicts and the export, withdrawing a verdict, the layers of the chart, the charts kept on the computer).
 - Six French-only screen texts of Data (the Belgian ENR 3.2 line, the Map note of the water areas, the procedures base and index notices) are now written in English, German and Spanish, and the nine debt lines of Data and Weather are settled (`debt.py --settle`).
 - Frame: `frame-identity` — an event on `window`, emitted once when `loadDevice` reads an identity that differs from the one it had (the usual aerodrome, the trigram, a network id), never at the first read nor when another device document changes (the level); the block of Fuel that draws the usual aerodrome redraws on it (case K3073).
