@@ -18,7 +18,7 @@ Hors de tools/regen_jobs.py, qui est à son plafond (cas I65)."""
 import re
 
 KEY = ('proc', 'eaip-fetch')
-CLOSED = ('auto-limit', 'auto-refused', 'manual')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
+CLOSED = ('auto-limit', 'auto-refused', 'manual', 'not-personal')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
 
 
 def allowed(a):

@@ -707,19 +707,17 @@ def _catalogue():
 
 
 def _country_todo(data, zone, slices, cycle=None):
-    """(tranches à prendre, None) ou ([], mot fermé) pour une mise à jour d'office : `manual` (un paquet posé à la main, ou aucune source sans compte ne donne ces tranches : le pays reste proposé au geste), `auto-refused` (toutes les tranches
-    prenables sont publiées pour ce cycle ou ont déjà échoué deux fois). Mémoire seule."""
+    """(tranches à prendre, None) ou ([], mot fermé) pour une mise à jour d'office : `not-personal` (la source qui donne une tranche est sous licence, la coche d'usage personnel manque) ou `manual` (aucune source sans compte ne
+    la donne, ou un paquet posé à la main : le pays reste proposé au geste), `auto-refused` (toutes les tranches prenables sont prises pour ce cycle ou ont déjà échoué deux fois). Mémoire seule."""
     import importlib
     SL = importlib.import_module('regen.slices')
     cat = _catalogue()
     if cat is None:
         return [], 'auto-refused'
     ids = cat[0](zone)
-    if SL.manual(ids, cat[1]):
-        return [], 'manual'
     got = SL.takeable(ids, cat[1], slices)
     if not got:
-        return [], 'manual'
+        return [], 'not-personal' if 'not-personal' in SL.left(ids, cat[1], slices).values() else 'manual'
     todo = [t for t in got if not (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('held') and (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('fails', 0) < AUTO_FAILS]
     return (todo, None) if todo else ([], 'auto-refused')
 
@@ -767,7 +765,7 @@ def _country_note(data, zone, slices, given, res, auto, cancelled):
         st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
         mine = SL.sources_for(cat[0](zone), cat[1], t) if cat else set()
         if given and isinstance(f, dict) and not (mine & failed) and mine:
-            st['held'] = True
+            st['held'], st['fails'] = True, 0      # un succès (le geste aussi) lève l'arrêt d'office : la tranche est prise pour ce cycle
         elif not given and isinstance(after, dict) and after.get('state') == 'up-to-date':
             st['held'] = True
         elif auto and given and isinstance(f, dict) and mine & failed:
@@ -797,6 +795,7 @@ def country_noting(fn):
         given = bool(args.get('slices'))
         auto = getattr(job, 'auto', False) is True and regen_auto.country_form(args)
         slices = list(args['slices']) if given else list(SL.TAKEN)
+        given_slices = tuple(slices)
         if auto:
             with _LOCK:
                 todo, why = _country_todo(data, zones[0], slices)
@@ -807,9 +806,13 @@ def country_noting(fn):
                         _AUTO_RUN[0] = None
                 return {'ok': True, 'fetched': None, 'before': {}, 'built': [], 'failed': [], 'waiting': [], 'notBuildable': [], 'upToDate': [], 'after': {}, 'nothing': True}
             slices, args = todo, {**args, 'slices': todo}
+            cat = _catalogue()
+            left = SL.left(cat[0](zones[0]), cat[1], list(given_slices)) if cat else {}
         res = None
         try:
             res = fn(job, args, ctx)
+            if auto and isinstance(res, dict):
+                res = {**res, 'slices': {'taken': todo, 'left': left}}      # ce qui part et ce qui reste au geste, avec son motif fermé (`manual`, `not-personal`)
             return res
         finally:
             with _LOCK:      # l'état du pays est écrit AVANT que la marque « en cours » soit effacée, sous le même verrou

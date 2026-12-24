@@ -558,7 +558,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         call(aero_fetch.enaire, data)
         removed = [f"{FOLDERS['enaire']}/{n}" for n in sorted(before - _names(folder))]  # les amendements précédents que enaire() retire
     else:
-        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
+        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
     cancelled = cancelled or bool(stopped)
     if not files and not errors:
         if cancelled:

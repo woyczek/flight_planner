@@ -5356,7 +5356,7 @@ def k3042(c):
     import importlib
     J, _ = _imports()
     A = importlib.import_module('regen_auto')
-    ok = {'zones': ['nl'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['espaces', 'voies']}
+    ok = {'zones': ['nl'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces', 'airways']}
     c.eq(J.auto_allowed(('base', 'update'), ok), True, 'one country, no personal source, fetch, no EAD, two slices: allowed', what='country')
     c.eq(J.auto_allowed(('base', 'update'), {'zones': ['nat'], 'personal': [], 'fetch': True}), True, 'the zone nat keeps its own form', what='nat')
     refused = {
@@ -5364,17 +5364,17 @@ def k3042(c):
         'a personal source': {**ok, 'personal': ['faa']}, 'no download': {**ok, 'fetch': False}, 'EAD absent': {k: v for k, v in ok.items() if k != 'ead'},
         'EAD true': {**ok, 'ead': True}, 'an extra key': {**ok, 'x': 1}, 'zone not a list': {**ok, 'zones': 'nl'}, 'empty zones': {**ok, 'zones': []},
         'the whole country (no slices)': {k: v for k, v in ok.items() if k != 'slices'}, 'empty slices': {**ok, 'slices': []}, 'an unknown slice': {**ok, 'slices': ['tout']},
-        'a slice with its own verb': {**ok, 'slices': ['pelicandromes']}, 'a repeated slice': {**ok, 'slices': ['voies', 'voies']}, 'slices out of order': {**ok, 'slices': ['voies', 'espaces']},
-        'slices not a list': {**ok, 'slices': 'voies'}}
+        'a slice with its own verb': {**ok, 'slices': ['pelicandromes']}, 'a repeated slice': {**ok, 'slices': ['airways', 'airways']}, 'slices out of order': {**ok, 'slices': ['airways', 'spaces']},
+        'slices not a list': {**ok, 'slices': 'airways'}}
     c.eq({k: J.auto_allowed(('base', 'update'), v) for k, v in refused.items()}, {k: False for k in refused}, 'every other form is an ordinary job, never `auto`', what='refused forms')
     c.eq((A.country_form(ok), A.country_form(None), A.country_form({})), (True, False, False), 'the shape test is pure and answers false to what is not an object', what='shape')
     c.eq((J.auto_allowed(('base', 'build'), ok), J.auto_allowed(('base', 'fetch'), ok), J.auto_allowed(('proc', 'eaip-fetch'), {'icao': 'LFZZ'})), (False, False, True), 'the other verbs are unchanged', what='others')
     c.eq(J.RESUME_BOUNDS.get(('base', 'update')), (8, 3600), 'base/update has resume bounds of its own: a country starts again at each cession, five cessions in fifteen minutes would not do', what='bounds')
     J.load_verbs()
     cu, cf = J.REGISTRY[('base', 'update')][1], J.REGISTRY[('base', 'fetch')][1]
-    c.eq((cu({'zones': ['ee'], 'slices': ['voies', 'espaces']}), cf({'zones': ['ee'], 'slices': ['voies', 'espaces']})),
-         ({'zones': ['ee'], 'personal': [], 'fetch': True, 'slices': ['espaces', 'voies']}, {'zones': ['ee'], 'personal': [], 'slices': ['espaces', 'voies']}), 'update and fetch take `slices`, put in the order of the closed list', what='accepted')
-    c.eq((cu({'zones': ['ee'], 'slices': ['tout']}), cf({'zones': ['ee'], 'slices': []}), cf({'zones': ['ee'], 'slices': ['fra-rad']}), J.REGISTRY[('base', 'build')][1]({'zones': ['ee'], 'slices': ['voies']})),
+    c.eq((cu({'zones': ['ee'], 'slices': ['airways', 'spaces']}), cf({'zones': ['ee'], 'slices': ['airways', 'spaces']})),
+         ({'zones': ['ee'], 'personal': [], 'fetch': True, 'slices': ['spaces', 'airways']}, {'zones': ['ee'], 'personal': [], 'slices': ['spaces', 'airways']}), 'update and fetch take `slices`, put in the order of the closed list', what='accepted')
+    c.eq((cu({'zones': ['ee'], 'slices': ['tout']}), cf({'zones': ['ee'], 'slices': []}), cf({'zones': ['ee'], 'slices': ['fra-rad']}), J.REGISTRY[('base', 'build')][1]({'zones': ['ee'], 'slices': ['airways']})),
          (None, None, None, None), 'a slice outside the list is a 400; base/build takes none (the build is local, the whole zone from the files present)', what='closed')
 
 
@@ -5394,29 +5394,29 @@ def k3043(c):
         P._AUTO.clear()
         P._AUTO_REQ.clear()
         P._AUTO_RUN[0] = None
-        c.eq(P.country_claim(data, 'ee', ['espaces'], cy), None, 'a country not read yet: taken', what='first')
-        c.eq((P.country_claim(data, 'lv', ['espaces'], cy), P.auto_reason(data, 'LFZZ', cy)), ('auto-refused', 'auto-refused'), 'one automatic read at a time: while the country runs, another country and a read of procedures are refused', what='one at a time')
+        c.eq(P.country_claim(data, 'ee', ['spaces'], cy), None, 'a country not read yet: taken', what='first')
+        c.eq((P.country_claim(data, 'lv', ['spaces'], cy), P.auto_reason(data, 'LFZZ', cy)), ('auto-refused', 'auto-refused'), 'one automatic read at a time: while the country runs, another country and a read of procedures are refused', what='one at a time')
         c.eq(P._AUTO_RUN[0][0], P._zone_key(data, 'ee', cy), 'the mark « in progress » is the SAME one that the procedures use (a single table)', what='shared mark')
         P._AUTO_RUN[0] = None
-        P._country_note(data, 'ee', ['espaces'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
-        c.eq(P._country_todo(data, 'ee', ['espaces'], cy), (['espaces'], None), 'a read ceded to a gesture or cancelled is no failure: the slice can be asked again', what='cession')
-        P._country_note(data, 'ee', ['espaces', 'voies'], True, fail('ee'), True, False)
-        c.eq(P._country_todo(data, 'ee', ['espaces'], cy), (['espaces'], None), 'a first failure: replayed once', what='first failure')
-        P._country_note(data, 'ee', ['espaces'], True, fail('ee'), True, False)
-        c.eq((P._country_todo(data, 'ee', ['espaces'], cy), P._country_todo(data, 'ee', ['espaces', 'voies'], cy)), (([], 'auto-refused'), (['voies'], None)), 'a second failure closes THAT slice for the session of the launcher: the other slice of the same country stays open', what='second failure')
-        c.eq(P._country_todo(data, 'ee', ['espaces'], '2027-01-21'), (['espaces'], None), 'a new cycle is another key: asked again', what='new cycle')
-        P._country_note(data, 'lv', ['espaces', 'terrains'], True, done('lv'), True, False)
-        c.eq((P._country_todo(data, 'lv', ['espaces'], cy), P._country_todo(data, 'lv', ['terrains', 'voies'], cy)), (([], 'auto-refused'), (['voies'], None)), 'a slice taken is never asked again for the cycle; one that was not taken is', what='held')
-        P._country_note(data, 'is', ['voies'], True, done('is'), False, False)
-        c.eq(P._country_todo(data, 'is', ['voies'], cy), ([], 'auto-refused'), 'a GESTURE that took the slice fills the memory too: no second read of it', what='gesture fills')
-        P._country_note(data, 'pt', list(('terrains', 'espaces', 'voies', 'vfr-militaire')), False, {'ok': True, 'after': {'pt': {'state': 'up-to-date'}}}, False, False)
-        c.eq(P._country_todo(data, 'pt', ['espaces', 'voies'], cy), ([], 'auto-refused'), 'a gesture on the WHOLE country that leaves it up to date holds every slice', what='whole country')
-        c.eq(P._country_todo(data, 'nl', ['espaces'], cy), ([], 'manual'), 'a country whose package is put by hand (the NL one) never starts by itself: the closed word `manual`', what='manual')
-        c.eq(P.country_claim(data, 'nl', ['espaces'], cy), 'manual', 'and the claim says it', what='manual claim')
-        c.eq(sorted(k[2] for k in P._AUTO), ['zone:ee:espaces', 'zone:ee:voies', 'zone:is:voies', 'zone:lv:espaces', 'zone:lv:terrains', 'zone:pt:espaces', 'zone:pt:terrains', 'zone:pt:vfr-militaire', 'zone:pt:voies'],
+        P._country_note(data, 'ee', ['spaces'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
+        c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a read ceded to a gesture or cancelled is no failure: the slice can be asked again', what='cession')
+        P._country_note(data, 'ee', ['spaces', 'airways'], True, fail('ee'), True, False)
+        c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a first failure: replayed once', what='first failure')
+        P._country_note(data, 'ee', ['spaces'], True, fail('ee'), True, False)
+        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['spaces', 'airways'], cy)), (([], 'auto-refused'), (['airways'], None)), 'a second failure closes THAT slice for the session of the launcher: the other slice of the same country stays open', what='second failure')
+        c.eq(P._country_todo(data, 'ee', ['spaces'], '2027-01-21'), (['spaces'], None), 'a new cycle is another key: asked again', what='new cycle')
+        P._country_note(data, 'lv', ['spaces'], True, done('lv'), True, False)
+        c.eq((P._country_todo(data, 'lv', ['spaces'], cy), P._country_todo(data, 'lv', ['spaces', 'airways'], cy)), (([], 'auto-refused'), (['airways'], None)), 'a slice taken is never asked again for the cycle; one that was not taken is', what='held')
+        P._country_note(data, 'is', ['airways'], True, done('is'), False, False)
+        c.eq(P._country_todo(data, 'is', ['airways'], cy), ([], 'auto-refused'), 'a GESTURE that took the slice fills the memory too: no second read of it', what='gesture fills')
+        P._country_note(data, 'pt', ['spaces', 'airways'], False, {'ok': True, 'after': {'pt': {'state': 'up-to-date'}}}, False, False)
+        c.eq(P._country_todo(data, 'pt', ['spaces', 'airways'], cy), ([], 'auto-refused'), 'a gesture on the WHOLE country that leaves it up to date holds every slice', what='whole country')
+        c.eq(P._country_todo(data, 'nl', ['spaces'], cy), ([], 'manual'), 'a country whose package is put by hand (the NL one) never starts by itself: the closed word `manual`', what='manual')
+        c.eq(P.country_claim(data, 'nl', ['spaces'], cy), 'manual', 'and the claim says it', what='manual claim')
+        c.eq(sorted(k[2] for k in P._AUTO), ['zone:ee:airways', 'zone:ee:spaces', 'zone:is:airways', 'zone:lv:spaces', 'zone:pt:airways', 'zone:pt:spaces'],
              'the slices are in the table of the procedures, each under its own key (one memory)', what='one table')
         P._AUTO.clear()
-        c.eq(P._country_todo(data, 'lv', ['espaces'], cy), (['espaces'], None), 'clearing the table (a new session) opens everything', what='new session')
+        c.eq(P._country_todo(data, 'lv', ['spaces'], cy), (['spaces'], None), 'clearing the table (a new session) opens everything', what='new session')
     finally:
         P._AUTO.clear()
         P._AUTO_REQ.clear()
@@ -5437,12 +5437,13 @@ def k3045(c):
     import net_hosts
     cat = B.SOURCES
     ee = B.sources_of('ee')
-    c.eq(SL.plan(ee, cat, ['espaces']), {'openaip': ('asp',)}, 'a country of openAIP only: the slice « espaces » is ONE layer (asp), never the four', what='plan layer')
-    c.eq(SL.plan(ee, cat, ['voies', 'terrains']), {'openaip': ('apt', 'nav')}, 'two slices, two layers, in the order of the source', what='plan two')
-    c.eq(SL.plan(B.sources_of('us'), cat, ['vfr-militaire']), {'faa': ('sua', 'mtr'), 'openaip': ('rpp',)}, 'the FAA gives the military zones by its own layers (sua, mtr), openAIP the VFR points (rpp)', what='plan faa')
-    c.eq(SL.plan(B.sources_of('de'), cat, list(SL.TAKEN)), {'openaip': ('asp', 'apt', 'nav', 'rpp')}, 'a source that is not in the closed tables (dfs) is NEVER taken under `slices`, not even « for want of better »', what='plan closed')
-    c.eq((SL.manual(B.sources_of('fr'), cat), SL.manual(B.sources_of('nl'), cat), SL.manual(ee, cat)), (True, True, False), 'a package put by hand makes the country `manual`; openAIP alone does not', what='manual')
-    c.eq(SL.requests(ee, cat, net_hosts.BASE_SOURCES, ['espaces']), {('s3.openaip.net', 'espaces'): 1}, 'the plan counts one request for one site and one slice', what='requests')
+    c.eq(SL.plan(ee, cat, ['spaces']), {'openaip': ('asp',)}, 'a country of openAIP only: the slice « spaces » is ONE layer (asp), never the four', what='plan layer')
+    c.eq(SL.plan(ee, cat, ['spaces', 'airways']), {'openaip': ('asp', 'nav')}, 'two slices, two layers, in the order of the source (the airports and the VFR points of openAIP are no slice)', what='plan two')
+    c.eq(SL.plan(B.sources_of('us'), cat, ['spaces']), {'faa': ('sua', 'mtr'), 'faaclass': ('class',), 'openaip': ('asp',)}, 'the FAA gives the special-use and military airspace by its own layers (sua, mtr), the classes by faaclass', what='plan faa')
+    c.eq(SL.plan(B.sources_of('de'), cat, ['airways']), {'dfs': ('Routes', 'Waypoints', 'Navaids'), 'openaip': ('nav',)}, 'DFS is served by sets: the three of the routes are one slice, the airspace set is not taken for it', what='plan dfs')
+    c.eq(SL.plan(B.sources_of('de'), cat, ['spaces']), {'dfs': ('Airspace',), 'openaip': ('asp',)}, 'and the airspace set alone for the spaces', what='plan dfs spaces')
+    c.eq((SL.manual(B.sources_of('fr'), cat), SL.manual(B.sources_of('nl'), cat), SL.manual(ee, cat)), (True, True, False), 'a package put by hand is told by `manual`; openAIP alone does not', what='manual')
+    c.eq(SL.requests(ee, cat, net_hosts.BASE_SOURCES, ['spaces']), {('s3.openaip.net', 'spaces'): 1}, 'the plan counts one request for one site and one slice', what='requests')
     try:
         P._AUTO.clear()
         P._AUTO_REQ.clear()
@@ -5452,19 +5453,49 @@ def k3045(c):
         c.ok(len(zones) > SL.REQUEST_LIMIT + 5, f'{len(zones)} zones of openAIP only', 'enough countries to pass the limit with a loop')
         taken = []
         for z in zones:
-            why = P.country_claim(data, z, ['espaces'])
+            why = P.country_claim(data, z, ['spaces'])
             P._AUTO_RUN[0] = None
             if why is not None:
                 break
             taken.append(z)
-        c.eq((len(taken), why, P._AUTO_REQ), (SL.REQUEST_LIMIT, 'auto-limit', {('s3.openaip.net', 'espaces'): SL.REQUEST_LIMIT}), 'a loop over the known countries is stopped at the limit, and the refused start counts nothing', what='loop')
-        c.eq(P.country_claim(data, zones[-1], ['voies']), None, 'another slice has its own count: it is not stopped by the limit of the first', what='other slice')
+        c.eq((len(taken), why, P._AUTO_REQ), (SL.REQUEST_LIMIT, 'auto-limit', {('s3.openaip.net', 'spaces'): SL.REQUEST_LIMIT}), 'a loop over the known countries is stopped at the limit, and the refused start counts nothing', what='loop')
+        c.eq(P.country_claim(data, zones[-1], ['airways']), None, 'another slice has its own count: it is not stopped by the limit of the first', what='other slice')
         c.eq(SL.REQUEST_LIMIT, 40, 'the limit is the one written beside its reason (twelve countries of a long flight, three flights)', what='value')
     finally:
         P._AUTO.clear()
         P._AUTO_REQ.clear()
         P._AUTO_RUN[0] = None
         shutil.rmtree(data, ignore_errors=True)
+
+
+@case('K3047', "what a country gives to the automatic take, slice by slice (regen/slices.py, the table of AeroDB of 24 Dec 2026): a source served as ONE block (enr51, the five pages of routes of the SIA with ENR 5.1) is taken only when EVERYTHING it carries is wanted (France: both slices, never one alone), a country with a package put by hand takes only its own sources (never the generic openAIP layers: the Netherlands and the United Kingdom stay `manual`), a slice whose only source is under licence is told `not-personal` even when openAIP gives its beacons (the box of personal use is the pilot's: `personal` is NEVER an argument of the automatic form, the door), UK Mil is in no table, and the DFS fetch takes the sets asked (`kinds`) and no other",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, decisions 5 and 6, and the relay's correction: `not-personal`, the word that exists for the same cause in the procedures of the United Kingdom): « une couche ne part d'office que si la source la sert à part » ; « personal reste un argument REFUSÉ d'office, et UN CAS l'affirme »")
+def k3047(c):
+    import importlib
+    J, _ = _imports()
+    SL = importlib.import_module('regen.slices')
+    B = importlib.import_module('regen.base_sources')
+    A = importlib.import_module('regen_auto')
+    cat = B.SOURCES
+    fr, nl, gb, no, es, de = (B.sources_of(z) for z in ('fr', 'nl', 'gb', 'no', 'es', 'de'))
+    c.eq((SL.plan(fr, cat, ['spaces', 'airways']), SL.plan(fr, cat, ['airways']), SL.plan(fr, cat, ['spaces'])), ({'enr51': None}, {}, {}), 'France: the block of the SIA only when both slices are wanted (the spaces of France are not served apart: openAIP is not taken in a country with a package by hand)', what='block')
+    c.eq((SL.left(fr, cat, ['airways']), SL.left(nl, cat, ['spaces', 'airways']), SL.left(gb, cat, ['spaces'])), ({'airways': 'manual'}, {'spaces': 'manual', 'airways': 'manual'}, {'spaces': 'manual'}), 'what is left is told by the closed word `manual` (UK Mil is in no table: nothing by itself)', what='manual left')
+    c.eq((SL.takeable(no, cat, ['spaces', 'airways']), SL.left(no, cat, ['spaces', 'airways']), SL.left(es, cat, ['spaces', 'airways'])), (['spaces', 'airways'], {'airways': 'not-personal'}, {'airways': 'not-personal'}), 'Norway, Spain: the beacons and the airspace of openAIP are taken, the routes (a source under licence) are left with the word `not-personal`', what='not personal')
+    c.eq(SL.left(de, cat, ['spaces', 'airways']), {}, 'Germany needs no box: DFS is free and served by sets', what='dfs free')
+    form = {'zones': ['no'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces', 'airways']}
+    c.eq((A.country_form(form), A.country_form({**form, 'personal': ['avinor']}), J.auto_allowed(('base', 'update'), {**form, 'personal': ['avinor']})), (True, False, False), 'THE DOOR: `personal` is never part of the automatic form; opening it means changing this case, a review of Sécurisation and the word of the user', what='door')
+    c.eq(sorted(set(A.CLOSED)), ['auto-limit', 'auto-refused', 'manual', 'not-personal'], 'the closed words of the refusal', what='closed words')
+    import aero_fetch
+    seen = []
+    orig = aero_fetch.get
+    aero_fetch.get = lambda url, *a, **k: (seen.append(url), (_ for _ in ()).throw(OSError('simulated')))[1]
+    try:
+        files, errors = aero_fetch.dfs('/nonexistent-data-dir', kinds=('Airspace',))
+    finally:
+        aero_fetch.get = orig
+    c.eq((len(seen), files), (1, []), 'the DFS fetch goes to its metadata once and, with no metadata, takes no set', what='dfs kinds')
+    c.eq(aero_fetch.dfs.__code__.co_varnames[:2], ('data', 'kinds'), 'its `kinds` argument exists (the sets asked; without it, all)', what='dfs signature')
 
 
 @case('K3044', "the automatic update of ONE country gives way to the pilot's gesture and never stops it (Jobs.start, the cession that exists), and takes only what is left to take: an `auto` update of a country runs on the slices that are not yet taken (the verb sees the narrowed list), a gesture on another verb takes the place at once (the update is put back in the queue, ceded, not failed, its mark cleared and the memory untouched), a gesture update of the same country is never refused and fills the waiting entry, a slice taken is REFUSED to `auto` with `auto-refused`, a gesture on it is still never refused, an `auto` update of a country WITHOUT `slices` is refused (never turned into a gesture), a country of a package by hand gets `manual`",
@@ -5496,26 +5527,26 @@ def k3044(c):
         Path(data).mkdir(parents=True, exist_ok=True)
         jobs = J.Jobs({('base', 'update'): (B._country_noted(update), check), ('gesture', 'run'): (lambda job, a, ctx: {'ok': True}, lambda a: a if isinstance(a, dict) else None)},
                       ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, resume_quiet_s={('base', 'update'): 0.0})
-        body = {'zones': ['ee'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['espaces', 'voies']}
+        body = {'zones': ['ee'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces', 'airways']}
         try:
-            P._country_note(data, 'ee', ['voies'], True, {'ok': True, 'fetched': {'ok': True, 'failed': []}}, False, False)
+            P._country_note(data, 'ee', ['airways'], True, {'ok': True, 'fetched': {'ok': True, 'failed': []}}, False, False)
             first = jobs.start('base', 'update', body, author='TST', page_auto=True)
             c.eq(first.get('ok'), True, 'the automatic update of a country starts', what='starts')
             c.ok(started.wait(3), '', 'and runs')
-            c.eq((seen, jobs.cur.auto, P._AUTO_RUN[0] is not None), ([['espaces']], True, True), 'it takes only the slice not taken yet (the verb sees the narrowed list), is `auto` and marked « in progress »', what='narrowed')
+            c.eq((seen, jobs.cur.auto, P._AUTO_RUN[0] is not None), ([['spaces']], True, True), 'it takes only the slice not taken yet (the verb sees the narrowed list), is `auto` and marked « in progress »', what='narrowed')
             other = jobs.start('base', 'update', {**body, 'zones': ['lv']}, author='TST', page_auto=True)
             c.eq((other.get('ok'), other.get('status')), (False, 409), 'a second automatic country while one runs is refused (the place is taken)', what='second')
             gest = jobs.start('gesture', 'run', {}, author='TST')
             c.eq(gest.get('ok'), True, 'a gesture on another verb takes the place at once: never « busy » to a touch', what='gesture')
             view = jobs.view(first.get('job'))
             c.eq((view.get('state'), view.get('yielded'), len(jobs.queue), P._AUTO_RUN[0]), ('cancelled', True, 1, None), 'the update gave way: put back in the queue, ceded not failed, and its mark is cleared', what='ceded')
-            c.eq(P._country_todo(data, 'ee', ['espaces'], None), (['espaces'], None), 'a cession is no failure in the memory', what='cession not failure')
+            c.eq(P._country_todo(data, 'ee', ['spaces'], None), (['spaces'], None), 'a cession is no failure in the memory', what='cession not failure')
             jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
             gate.set()
             again = jobs.start('base', 'update', body, author='TST')
             c.eq((again.get('ok'), len(jobs.queue)), (True, 0), 'a gesture update of the same country is never refused and fills the waiting entry (one read for one resume)', what='gesture absorbs')
             jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
-            c.eq(P._country_todo(data, 'ee', ['espaces', 'voies'], None), ([], 'auto-refused'), 'the gesture took both slices: the memory holds them for the cycle', what='held')
+            c.eq(P._country_todo(data, 'ee', ['spaces', 'airways'], None), ([], 'auto-refused'), 'the gesture took both slices: the memory holds them for the cycle', what='held')
             refused = jobs.start('base', 'update', body, author='TST', page_auto=True)
             c.eq((refused.get('ok'), refused.get('status'), refused.get('reason')), (False, 409, 'auto-refused'), 'an automatic update of slices all taken is REFUSED with the closed word, never turned into a gesture', what='refused')
             gest2 = jobs.start('base', 'update', body, author='TST')

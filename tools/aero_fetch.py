@@ -424,7 +424,7 @@ def dfs_procedure(data):
     return {'path': path, 'effective': m.group(2), 'bytes': len(body), 'unchanged': not changed}
 
 
-def dfs(data):
+def dfs(data, kinds=None):
     """Les données ATS de l'Allemagne (DFS, jeux « ED Routes », « ED Waypoints », « ED Navaids » et « ED Airspace StrokedBorders », AIXM 5.1, licence CC BY 4.0, crédit DFS) : l'amendement en vigueur (n° 0 des métadonnées), chaque jeu vérifié par sa somme SHA-512, rangé sous un nom STABLE de zones/de/
     (dfs_ED_Routes.xml, dfs_ED_Waypoints.xml, dfs_ED_Navaids.xml, dfs_ED_Airspace.xml : un fichier par jeu, l'amendement suivant le remplace). Les routes n'ont pas de points (leurs extrémités sont nommées par la référence) : les deux autres jeux les donnent (SOG-0462 suite, DFS lot 1 ; Q-0111 : ni les aérodromes, ni les pistes,
     ni les SID/STAR d'ici la réponse de l'utilisateur). La somme du fichier présent est comparée à celle des métadonnées : identique, rien n'est téléchargé (15 Mo pour les routes, 10 pour les points, 4,5 pour les balises, 20 pour les espaces) ; un jeu qui échoue est dit et les autres sont tout de même pris. Un nom de fichier du serveur qui n'a pas la forme attendue pour SON jeu n'est jamais un chemin."""
@@ -451,6 +451,8 @@ def dfs(data):
                         found[kind] = next((r for r in leaf.get('releases') or [] if isinstance(r, dict) and r.get('type') == 'AIXM 5.1'), None)
     files, errors = [], []
     for kind in DFS_KINDS:
+        if kinds is not None and kind not in kinds:      # les jeux demandés seulement (regen/slices.py : un jeu est une couche) ; sans `kinds`, tous
+            continue
         release = found.get(kind)
         name = release.get('filename') if release else None
         check = ((release or {}).get('checksum') or {}).get('value')
