@@ -40141,8 +40141,8 @@ def k2516(c):
     src = (c.root / 'frame' / 'aerodb' / 'flight_need.js').read_text(encoding='utf-8')
     code = re.sub(r'//[^\n]*', '', src)
     c.ok(not re.search(r"""['"](LF|EG|EB|ED|LE|LI|EH|LS)['"]""", code) and not re.search(r'\b(fetch|XMLHttpRequest|setTimeout|setInterval|MutationObserver|localStorage|innerHTML)\b', code)
-         and '.job(' not in code.replace('typeof launcher.job', '') and 'verb:' not in code and code.count("'regen/") == 3 and "'regen/verbs'" in code and "'regen/job'" in code,
-         '', 'no table of countries or prefixes, no network, no timer, no observer, no write, no job started: the two reads `regen/verbs` and `regen/job` only', what='source')
+         and code.count('.job(') == 1 and code.count('verb:') == 1 and "verb: 'scope'" in code and code.count("'regen/") == 4 and "'regen/verbs'" in code and "'regen/job'" in code,
+         '', 'no table of countries or prefixes, no network, no timer, no observer, no write, no job started: the reads `regen/verbs` and `regen/job`, and the ONE read-only verb `base/scope` (the state of the layers) through the launcher job', what='source')
     out = _node_json(c, r"""
 const N = window.AeroDBFlightNeed;
 const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -40236,7 +40236,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'why': ['dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'], 'skipped': ['manual', 'not-personal'], 'why': ['dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40317,3 +40317,64 @@ console.log(JSON.stringify(out));
     c.eq(o['none'], ['', '', '', '', 'Norvège : usage personnel non coché.'], 'no name says nothing; a name is trimmed; an unknown language is French', what='none')
     c.ok(o['many'].startswith('P0, P1 and 18 others'), o['many'], 'the list is cut at 20 names', what='cut')
     c.ok(o['frozen'], 'frozen', 'the object is frozen', what='frozen')
+
+
+@case('K3064', "What a flight needs, by LAYER (the ergonomist, 24 Dec 2026: the unit is (country, layer), not the whole country; the rules are ONE closed table, pure, testable without a launcher; « déjà construit » is read in `base/scope` by (country, layer, cycle)): `AeroDBFlightNeed.need` answers `needs` = [{ zone, layer, icao? }] and `skipped` = [{ zone?, layer, why }]; IFR (or no rule): `spaces` and `airways` of EVERY country of the route, `procedures` of each aerodrome of the flight, `fra-rad` only when the band of the level is 'high' (nothing without a level); VFR: `spaces` and `ground_vfr`, no airways, no fra-rad; the level never changes spaces or airways; a layer already `current` in `base/scope` is not asked again (spaces held, airways asked = ONE take); a band that changes after the optimisation brings the complementary layer ONCE (fra-rad, then nothing when it is held); a layer whose way out is the tick or a deposited file is `skipped` with the closed words `not-personal` and `manual`, never `needs`; a departure from a pelican site says `manual`; the flight of the example asks nothing; no launcher, nothing to take",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « Un vol haut prend les espaces et voies HAUTES de chaque pays du tracé … le niveau ne change pas la prise des espaces ni des voies. Il ne décide que fra-rad … Un cas rouge : espaces tenus et voies demandées font une prise. »")
+def k3064(c):
+    out = _node_json(c, r"""
+const N = window.AeroDBFlightNeed;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const outlines = { xa: { rings: [sq(0, 0, 10, 10)] }, xb: { rings: [sq(10, 0, 20, 10)] }, xc: { rings: [sq(20, 0, 30, 10)] }, xd: { rings: [sq(10, 10, 20, 20)] }, xf: { rings: [sq(14, 2, 16, 4)] }, nat: { rings: [sq(0, 20, 30, 30)] } };
+const country = { LFXC: 'xa', EGXX: 'xc', LFXD: 'xb', LFXE: 'xe' }, at = { LFXC: { lat: 5, lon: 5 }, EGXX: { lat: 5, lon: 25 }, LFXD: { lat: 5, lon: 15 } };
+const zonesOfAerodromes = async codes => ({ zones: [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(), unknown: codes.filter(c => !country[c]) });
+const NOW = '2026-12-10', cyc = d => ({ cycles: { [d]: {} } });
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base: Object.fromEntries(['xa', 'xb', 'xc', 'xd', 'xe'].map(z => [z, cyc(NOW)])), ...o });
+const L = (state, gesture = 'none') => ({ state, gesture });
+const allCurrent = Object.fromEntries(['xa', 'xb', 'xc', 'xd', 'xe'].map(z => [z, { layers: { spaces: L('current'), airways: L('current'), procedures: L('current'), ground_vfr: L('current') } }]));
+const scopeWith = (zone, layers) => ({ ...allCurrent, [zone]: { layers: { ...allCurrent[zone].layers, ...layers } } });
+const flight = { dep: 'LFXC', arr: 'EGXX', altn: ['LFXD'], rules: 'IFR', band: 'high', route: { points: [{ id: 'LFXC', lat: 5, lon: 5 }, { id: 'WPT1', lat: 13, lon: 14 }, { id: 'EGXX', lat: 5, lon: 25 }] } };
+const key = n => n.needs.map(x => [x.zone || '', x.layer, x.icao || ''].filter(Boolean).join(':'));
+const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boolean).join(':'));
+(async () => {
+  const R = {};
+  const hi = await N.need(flight, ctx({ base: {}, scope: {} }));
+  R.zones = hi.zones.map(z => z.zone);
+  R.high = key(hi); R.highSkipped = skip(hi);
+  R.vfr = key(await N.need({ ...flight, rules: 'VFR', band: null }, ctx({ base: {}, scope: {} })));
+  R.low = key(await N.need({ ...flight, band: 'low' }, ctx({ base: {}, scope: {} })));
+  R.noBand = key(await N.need({ ...flight, band: null }, ctx({ base: {}, scope: {} })));
+  R.noRules = key(await N.need({ ...flight, rules: undefined, band: null }, ctx({ base: {}, scope: {} })));
+  const ex = await N.need({ ...flight, example: true }, ctx());
+  R.example = [ex.ok, ex.needs, ex.zones.length, ex.skipped];
+  R.heldSpaces = key(await N.need(flight, ctx({ scope: scopeWith('xc', { airways: L('not-done') }) })));
+  R.change = [key(await N.need(flight, ctx({ scope: allCurrent }))), key(await N.need({ ...flight, band: 'low' }, ctx({ scope: allCurrent }))), key(await N.need(flight, ctx({ scope: allCurrent, radHeld: true })))];
+  const tick = await N.need(flight, ctx({ scope: scopeWith('xb', { airways: L('not-done', 'tick-personal'), spaces: L('redo', 'deposit-file') }) }));
+  R.tick = [skip(tick), key(tick).filter(k => k.startsWith('xb'))];
+  R.pelican = await (async () => { const p = await N.need({ ...flight, pelican: true, band: null }, ctx({ scope: allCurrent })); return [key(p), skip(p)]; })();
+  const nl = await N.need(flight, ctx({ base: {}, scope: {}, can: false }));
+  R.noLauncher = [key(nl), nl.zones.map(z => z.state).filter((x, i, a) => a.indexOf(x) === i)];
+  R.table = [N.layersOf({ rules: 'IFR', band: 'high' }), N.layersOf({ rules: 'VFR', band: 'high' }), N.layersOf({ rules: 'IFR', band: 'low' }), N.layersOf(null)];
+  R.codes = [N.CODES.layers, N.CODES.skipped];
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    every = lambda zs, ls: [f'{z}:{l}' for z in zs for l in ls]
+    ifr = ['xa:spaces', 'xa:airways', 'xa:procedures:LFXC', 'xc:spaces', 'xc:airways', 'xc:procedures:EGXX', 'xb:spaces', 'xb:airways', 'xb:procedures:LFXD', 'xd:spaces', 'xd:airways']
+    c.eq(out['zones'], ['xa', 'xc', 'xb', 'xd'], 'the countries of the flight, in its order: departure, arrival, alternate, then the one only the route crosses', what='zones')
+    c.eq(out['high'], ifr + ['fra-rad'], 'IFR at a high level: spaces and airways of EVERY country of the route (the one only crossed too), procedures of the three aerodromes, then fra-rad', what='high')
+    c.eq(out['highSkipped'], [], 'nothing is skipped when nothing waits for the user', what='nothing skipped')
+    c.eq([out['low'], out['noBand'], out['noRules']], [ifr] * 3, 'a low band, no band, no rule: the same spaces and airways, no fra-rad (fra-rad waits for the level; the level never changes spaces or airways)', what='low, none')
+    c.eq(out['vfr'], ['xa:spaces', 'xa:ground_vfr', 'xa:procedures:LFXC', 'xc:spaces', 'xc:ground_vfr', 'xc:procedures:EGXX', 'xb:spaces', 'xb:ground_vfr', 'xb:procedures:LFXD', 'xd:spaces', 'xd:ground_vfr'], 'VFR: spaces and ground_vfr, no airways, no fra-rad', what='vfr')
+    c.eq(out['example'], [True, [], 0, []], 'the example flight asks nothing', what='example')
+    c.eq(out['heldSpaces'], ['xc:airways', 'fra-rad'], 'spaces held, airways asked: ONE take for the country (plus the flight\'s fra-rad)', what='spaces held')
+    c.eq(out['change'], [['fra-rad'], [], []], 'everything held: only fra-rad is left for a high level; a low band asks nothing; fra-rad held asks nothing: the complementary layer once', what='band change')
+    c.eq(out['tick'], [['xb:spaces:manual', 'xb:airways:not-personal'], []], 'a layer whose way out is a deposited file or the tick is skipped with its closed word, never asked', what='tick')
+    c.eq(out['pelican'], [[], ['pelicandromes:manual']], 'a departure from a pelican site: the layer is said, never taken', what='pelican')
+    c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
+    c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': ['fra-rad']}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}], 'the table alone, with no ctx and no launcher', what='table')
+    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'], ['manual', 'not-personal']], 'the closed lists', what='codes')
+    c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')

@@ -675,7 +675,7 @@ RULES = [
     ('frame/aerodb/base_absent.js', ['K2642', 'K2511', 'K2510', 'K2486', 'K2482', 'K2480', 'K2439', 'K2438', 'K2437', 'K2433', 'K2398', 'K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('frame/aerodb/personal_text.js', ['K3063'], 'the one sentence of « personal use not ticked » (a name, a list of names), four languages, the words of the procedures.'),
     ('frame/aerodb/aerodb.js', ['K3063'], 'AeroDB.personalText() hands the sentence over.'),
-    ('frame/aerodb/flight_need.js', ['K2516', 'K2517'], 'A7: the countries a flight has the use of (dep, arr, altn, route), closed states, one request at a time; zonesOfAerodromes, never a prefix'),
+    ('frame/aerodb/flight_need.js', ['K2516', 'K2517', 'K3064'], 'A7: the countries a flight has the use of (dep, arr, altn, route), closed states, one request at a time; zonesOfAerodromes, never a prefix'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
     ('frame/aerodb/aerodb.js', ['K2820', 'K2825'], 'AeroDB.zoneName (every zone of the closed tables has its names, K2825): the short name of a zone for a pilot screen, null when unknown, never the code.'),
     ('frame/aerodb/registry.js', ['K2823', 'K2296'], 'sheets.get(id, { example: true }): the shipped example sheet for a demo flight, even hidden by the sheet of the pilot of the same type.'),

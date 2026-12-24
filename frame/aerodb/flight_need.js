@@ -10,7 +10,15 @@
     STATE = Object.freeze(['built', 'stale', 'missing', 'building', 'unbuildable']),
     UNBUILDABLE = Object.freeze(['no-launcher', 'not-covered']),
     UNKNOWN = Object.freeze(['no-zone']),
-    ROUTE_REASONS = Object.freeze(['no-route', 'no-contours']);
+    ROUTE_REASONS = Object.freeze(['no-route', 'no-contours']),
+    // les COUCHES que le vol demande (l'ergonome, 24 déc. 2026 : les noms de LAYERS de tools/scope_rows.py, plus fra-rad et pelicandromes) ; la table de règles est `layersOf`
+    LAYERS = Object.freeze(['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes']),
+    TAKE = Object.freeze(['redo', 'not-done',
+      'fallback'
+    ]), // les états de base/scope qui demandent une prise (current : rien ; none : aucun lecteur, rien à prendre)
+    SKIPPED = Object.freeze(['manual',
+      'not-personal'
+    ]); // pourquoi une couche à prendre ne part pas d'office : un paquet posé à la main (geste `deposit-file`), la coche d'usage personnel (geste `tick-personal`)
   const CODE = /^[A-Z][A-Z0-9]{3}$/,
     ZONE = /^[a-z0-9][a-z0-9_-]{1,11}$/, // un identifiant de zone ne commence jamais par un tiret bas (« __proto__ »)
     DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -209,7 +217,15 @@
       ] : [];
     };
     const altn = pick('altn');
+    const rules = String(pick('rules') ?? '').trim().toUpperCase() === 'VFR' ? 'VFR' :
+      'IFR', // la règle de vol ; sans mot, IFR (espaces et voies partent : elles servent à calculer la route)
+      band = pick('band') === 'high' || pick('band') === 'low' ? pick('band') :
+      null; // levelBand() de frame/lib/current_flight.js, calculé par l'appelant : aucune coupure ici
     return {
+      rules,
+      band,
+      example: flight.example === true,
+      pelican: flight.pelican === true,
       codes: [...one('dep', pick('dep')), ...one('arr', pick('arr')), ...(Array.isArray(altn) ? altn.slice(0, MAX_ALTN) : [altn]).flatMap(
         v => one('altn', v))],
       raw: (Array.isArray(flight.route) ? flight.route : Array.isArray(r.points) ? r.points : Array.isArray(flight.points) ? flight
@@ -259,9 +275,25 @@
     return out;
   };
 
+  /** LA TABLE DE RÈGLES (pure, fermée, sans lanceur, sans devinette sur le pilote ; l'ergonome, 24 déc. 2026) : des faits du vol aux couches. Par PAYS du tracé : IFR (ou sans règle) = `spaces` et `airways` ; VFR = `spaces` et `ground_vfr` ;
+   *  le niveau ne change ni l'une ni l'autre. Par TERRAIN du vol (départ, arrivée, dégagements) : `procedures`. Pour le vol : `fra-rad` seulement en IFR avec la bande 'high' (la coupure est celle de `levelBand`, calculée par l'appelant ;
+   *  sans niveau, rien : fra-rad attend le niveau). `pelicandromes` : un départ d'un pélicandrome (`flight.pelican`, le fait de l'appelant) : la couche est dite, elle ne part jamais d'office (`manual`).
+   *  → { country: [couches de chaque pays], airport: [couches de chaque terrain], flight: [couches du vol] }. */
+  function layersOf(f) {
+    const vfr = f?.rules === 'VFR';
+    return {
+      country: vfr ? ['spaces', 'ground_vfr'] : ['spaces', 'airways'],
+      airport: ['procedures'],
+      flight: [...(!vfr && f?.band === 'high' ? ['fra-rad'] : []), ...(f?.pelican ? ['pelicandromes'] : [])]
+    };
+  }
   async function build(flight, ctx) {
     const f = parse(flight);
     if (!f) return none('bad-flight');
+    if (f.example) return {
+      ...none('example'),
+      ok: true
+    };
     const zonesOf = typeof ctx.zonesOfAerodromes === 'function' ? ctx.zonesOfAerodromes : async codes => ({
         zones: [],
         unknown: codes
@@ -335,6 +367,57 @@
           covered: covered ? covered.has(e.zone) : null
         };
       });
+    // ce que le vol demande par COUCHE : l'état de chaque couche de chaque pays est celui de base/scope (`ctx.scope[zone].layers[couche] = { state, gesture }`), sinon celui du pays (construit : à jour ; sinon : pas faite) ;
+    // une couche qui demande une prise (redo, not-done, fallback) devient une ligne de `needs`, sauf quand son geste est celui de l'utilisateur : la coche (`not-personal`) ou le dépôt d'un fichier (`manual`) → `skipped`
+    const table = layersOf(f),
+      scope = ctx.scope && typeof ctx.scope === 'object' ? ctx.scope : {},
+      needs = [],
+      skipped = [],
+      stateOf = (zone, layer, whole) => {
+        const s = Object.hasOwn(scope, zone) ? scope[zone]?.layers?.[layer] : null;
+        return s && typeof s.state === 'string' ? {
+          state: s.state,
+          gesture: typeof s.gesture === 'string' ? s.gesture : 'none'
+        } : {
+          state: whole === 'built' ? 'current' : 'not-done',
+          gesture: 'none'
+        };
+      };
+    for (const z of zones) {
+      const want = [...table.country, ...(z.idents.length ? table.airport : [])];
+      z.layers = want.map(layer => ({
+        layer,
+        ...stateOf(z.zone, layer, z.state)
+      }));
+      if (z.state === 'unbuildable' || z.state === 'building')
+        continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
+      for (const l of z.layers) {
+        if (!TAKE.includes(l.state)) continue;
+        if (l.gesture === 'tick-personal' || l.gesture === 'deposit-file') skipped.push({
+          zone: z.zone,
+          layer: l.layer,
+          why: SKIPPED[l.gesture === 'tick-personal' ? 1 : 0]
+        });
+        else if (l.layer === 'procedures') z.idents.forEach(icao => needs.push({
+          zone: z.zone,
+          layer: l.layer,
+          icao
+        }));
+        else needs.push({
+          zone: z.zone,
+          layer: l.layer
+        });
+      }
+    }
+    for (const layer of table.flight) {
+      if (layer === 'pelicandromes') skipped.push({
+        layer,
+        why: SKIPPED[0]
+      });
+      else if (ctx.radHeld !== true && ctx.can === true) needs.push({
+        layer
+      });
+    }
     // UNE demande à la fois : le premier pays à construire, sinon le premier à mettre à jour, dans l'ordre du vol ; aucune tant qu'un travail tourne
     const askable = [...zones.filter(z => z.state === 'missing'), ...zones.filter(z => z.state === 'stale')].map(z => z.zone);
     return {
@@ -342,6 +425,10 @@
       inForce,
       busy: !!job,
       zones,
+      rules: f.rules,
+      band: f.band,
+      needs,
+      skipped,
       ask: job ? null : askable[0] || null,
       later: job ? askable : askable.slice(1),
       open: zones.filter(z => z.state !== 'built').length,
@@ -356,6 +443,10 @@
     inForce: '',
     busy: false,
     zones: [],
+    rules: 'IFR',
+    band: null,
+    needs: [],
+    skipped: [],
     ask: null,
     later: [],
     open: 0,
@@ -411,6 +502,8 @@
   }
   window.AeroDBFlightNeed = {
     CODES: Object.freeze({
+      layers: LAYERS,
+      skipped: SKIPPED,
       why: WHY,
       state: STATE,
       unbuildable: UNBUILDABLE,
@@ -420,10 +513,32 @@
     STEP_NM,
     MIN_SAMPLES,
     zonesOfAerodromes,
+    layersOf,
     need,
     context,
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
-    of: async (api, launcher, flight) => need(flight, await context(api, launcher)),
+    of: async (api, launcher, flight) => {
+      const ctx = await context(api, launcher),
+        first = await need(flight, ctx),
+        ids = first.zones.map(z => z.zone).slice(0, MAX_ZONES);
+      if (!first.ok || !ids.length || !ctx.can) return first;
+      // `base/scope` (lecture seule, aucun réseau, 0,3 s pour une zone) : l'état de chaque couche de chaque pays du vol ; refait avec lui
+      const s = await call(() => launcher.job('regen/job', {
+          set: 'base',
+          verb: 'scope',
+          args: {
+            zones: ids
+          }
+        }, {
+          onProgress: () => {}
+        })),
+        zones = s?.state === 'done' && s.result?.scope?.zones && typeof s.result.scope.zones === 'object' ? s.result.scope.zones :
+        null;
+      return zones ? need(flight, {
+        ...ctx,
+        scope: zones
+      }) : first;
+    },
     rhumbAt,
     rhumbNm
   };
