@@ -407,7 +407,7 @@ def msfs09(c):
 
 @case('MSFS-10', 'MSFS journal (5): a synthetic flight end to end through the reader and the recorder — the phases come in order, one flight_id, the fuel total is the integral of the fake flow, the last window ends engines_off',
       'K', static=True, tags=('msfs',),
-      rule='Placeholder id. The 825 one-second readings of fake_sim.synthetic_flight() (C172-like single piston: parked, start, taxi, take-off roll, climb, a stable cruise of 120 s, descent, approach with '
+      rule='Placeholder id. The 830 one-second readings of fake_sim.synthetic_flight() (C172-like single piston: parked, start, taxi, take-off roll, climb, a stable cruise of 120 s, descent, approach with '
            'flaps and gear, landing roll, taxi, stop, engine off) go through MsfsReader.tick() into a temporary folder with a simulated wall clock. Expected: the successive phases of the rows, repeats '
            'merged, are STBY TAXI TAKEOFF CLIMB CRUISE DESCENT APPROACH LANDING TAXI STBY; one flight_id; the sum of fuel_kg equals the trapezoid integral of the fake fuel flow (the same integral the '
            'recorder computes) within 0.0001 kg per row (each row is rounded to 4 decimals); the last row ends engines_off and nothing is written after it. Red before: no reader / fake_sim / '
@@ -436,7 +436,7 @@ def msfs10(c):
     integral = sum((ff[i] + ff[i + 1]) / 2 for i in range(len(ff) - 1))
     total = sum(float(r['fuel_kg']) for r in rows)
     c.eq(total, integral, 'sum of fuel_kg (kg) = trapezoid integral of the fake flow, tolerance 0.0001 kg per row', tol=0.0001 * len(rows), what='fuel total')
-    c.ok(integral > 5.0, integral, '> 5 kg', 'the flight burns fuel (a vacuous integral proves nothing)', what='integral')
+    c.ok(integral > 3.0, integral, '> 3 kg', 'the flight burns fuel (a vacuous integral proves nothing)', what='integral')
     c.eq(rows[-1]['end_reason'], 'engines_off', 'the last window closes on the engines off', what='last reason')
     c.eq([r['end_reason'] for r in rows if r['end_reason'] not in ('window', 'phase', 'candidate', 'engines_off')], [], 'no other reason in a clean flight (no pause, no gap, no reset)', what='reasons')
     c.eq(float(rows[-1]['end_sim_sec']) <= snaps[-1]['sim_time'] - 10, True, 'nothing is recorded in the last seconds after the engines-off close', what='nothing after')

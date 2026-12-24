@@ -39,7 +39,7 @@ class FakeTransport(Transport):
 
 # Start second (index of the snapshot) of each part of synthetic_flight(); the flight has END snapshots (0 .. END - 1).
 TIMELINE = {'parked': 0, 'engine_start': 20, 'taxi': 40, 'takeoff_roll': 80, 'rotate': 100, 'climb': 100, 'cruise': 280, 'descent': 400, 'approach': 490,
-            'touchdown': 670, 'taxi_back': 700, 'stop': 760, 'engine_off': 775, 'end': 825}
+            'touchdown': 670, 'taxi_back': 700, 'stop': 760, 'engine_off': 778, 'end': 830}
 
 FIELD_FT = 500.0    # elevation of the fictional field (feet)
 _RAMPED = ('gs', 'ias', 'alt', 'agl', 'ff', 'rpm', 'throttle')
@@ -65,7 +65,7 @@ _KT_TO_DEG_PER_S = 0.514444 / 111195      # metres per second per knot, then deg
 def synthetic_flight():
     """A deterministic list of 1 s snapshots (SimVar units, keys of simvars.SIMVARS plus paused / replay) for a C172-like single piston: parked with the engine
     off (20 s), engine start and idle, taxi, take-off roll, climb to 3500 ft, a stable cruise (120 s), descent, approach with gear and flaps, landing roll, taxi,
-    stop, engine off (50 s). See TIMELINE for the start second of each part."""
+    stop, engine off (52 s: the 30 s of engine off close a window that the 15 s rhythm has not closed, so the last row ends `engines_off`). See TIMELINE for the start second of each part."""
     out = []
     cur = {k: 0.0 for k in _RAMPED}
     disc = {}
