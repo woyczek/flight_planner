@@ -19008,6 +19008,13 @@ def k2862(c):
     c.ok(trip is not None and 8 <= trip <= 22, k8_tiles(c), 'the trip is the example sheet\'s, about 14 kg at 25.9 kg/h (red before: about 32 kg, the pilot\'s 60 kg/h)')
     line = norm(c.text(f'{FUEL} [data-acline]') or '')
     c.ok('exemple' in line, line, '« exemple » is said under the aircraft')
+    # the example sheet read for the flight writes NOTHING (the ergonomist: nothing in data/): no aircraft document written or waiting, his sheet unchanged
+    pend = c.js("""async () => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });"""
+                """ const keys = await new Promise(res => { const q = db.transaction('pending').objectStore('pending').getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => res([]) });"""
+                """ db.close(); return keys.filter(k => String(k).startsWith('aircraft/')) }""")
+    c.eq(pend, [], 'no aircraft document waits to be written (the example sheet is read, never copied)', what='aircraft writes waiting')
+    c.eq(sorted(c.doc_paths('aircraft/')), ['aircraft/sheets/XT72.json'], 'the aircraft documents are the seeded ones: no C172-EXEMPLE written', what='aircraft documents')
+    c.eq(c.doc('aircraft/sheets/XT72.json'), _K2862_OWN, 'his own sheet is unchanged', what='his sheet')
     # the pilot chooses his aircraft again: his sheet, the ordinary rule
     c.page.locator(f'{FUEL} input[data-k="ac"]').click()
     c.page.fill(f'{FUEL} input[data-k="ac"]', '')     # the field shows the aircraft retained: emptied, then typed
