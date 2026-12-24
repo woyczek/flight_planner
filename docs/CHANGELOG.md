@@ -336,6 +336,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- Installation tutorial, steps 9, 10 and 16 in four languages: the preparation starts with « Prepare a flight », and the Fuel block says « Aeronautical base being built… » (K3006).
 - Fuel on a new workstation: the base block follows the build that the home airfield of the first-start tutorial starts (« Base aéronautique en construction… », « Arrêter »), instead of keeping « Indiquer mon terrain habituel » (K3006).
 - Map on a phone: the « no base » note steps aside when another note with an action is asked, so « Ouvrir » of a mission message is the one shown (N271).
 - Map, sheet expanded on a phone: the notes grow to 14 em only when they hold the « no base » block, so the touch under « Caler à la main » opens again (K2420).

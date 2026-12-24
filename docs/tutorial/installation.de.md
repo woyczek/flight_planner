@@ -166,7 +166,7 @@ Namen (`Rennes`), und **klicken Sie dann auf die Zeile**, die in der Liste dazu 
 **Sie sollten** unter dem Feld den Namen des gewählten Flugplatzes sehen, dann einen Satz, der sagt, was geschehen wird,
 bevor es geschieht: „Die Daten von … werden von … heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.“ Er
 sagt, wo die Suite die Daten dieses Landes (seine Flugplätze, seine Lufträume, seine Funkfeuer) holen wird: auf
-öffentlichen Websites, ohne Konto. Sie startet nicht von selbst: Sie starten sie, im nächsten Schritt. Geben Sie für
+öffentlichen Websites, ohne Konto. Die Vorbereitung beginnt, wenn Sie gleich danach auf „Einen Flug vorbereiten“ klicken: Sie müssen sonst nichts starten. Geben Sie für
 dieses Tutorial einen Flugplatz an: Er sagt, welches Land vorzubereiten ist.
 
 ![Die dritte Karte: der Flugplatz LFRN gewählt, mit dem Satz über die Daten seines Landes](img/install_09_card3.de.png)
@@ -179,16 +179,18 @@ kein Flugplatz der Liste: Klicken Sie auf eine der vorgeschlagenen Zeilen.
 > **Zwischenstand: Die Suite ist offen.** Wenn Sie hier aufhören, geht nichts verloren: Sie sind auf der Seite
 > „Kraftstoff und Flugfläche“, bereit, einen Flug aufzunehmen.
 
-## Schritt 10. Die Vorbereitung der Daten starten, dann Ihr Luftfahrzeug wählen
+## Schritt 10. Ihr Luftfahrzeug wählen
 
-Oben auf der Seite Kraftstoff sagt der Block der Luftfahrtbasis „Luftfahrtbasis auf diesem Rechner noch nicht
-aufgebaut.“ und bietet eine blaue Schaltfläche **Meine Basis aktualisieren** an; darunter sagt ein Satz, woher die Daten
-kommen und dass nichts gesendet wird. (Haben Sie die Karte 3 übersprungen, sagt die Schaltfläche „Meinen Heimatflugplatz
-angeben“: Klicken Sie darauf, wählen Sie Ihren Flugplatz und kehren Sie hierher zurück.) Klicken Sie auf **Meine Basis
-aktualisieren**. Der Block sagt dann „Luftfahrtbasis wird aufgebaut…“ mit einer Schaltfläche **Anhalten** (klicken Sie
-sie nicht an), dann „Luftfahrtbasis wird aufgebaut: … von … Ländern…“ (die erste Zahl ist die der Länder, die schon
-fertig sind). Die Suite bereitet die Daten Ihres Landes **im Hintergrund** vor: Sie müssen nicht darauf warten. Machen
-Sie weiter: Die Schritte 10 bis 15 brauchen sie nicht. Sagt der Block „Die Aktualisierung der Basis ist nicht
+Oben auf der Seite Kraftstoff sagt der Block der Luftfahrtbasis „Luftfahrtbasis wird aufgebaut…“, mit einer
+Schaltfläche **Anhalten**: Das ist die Vorbereitung, die Sie gerade gestartet haben; Sie müssen nichts tun, klicken Sie
+nicht auf **Anhalten**. Der Block sagt dann „Luftfahrtbasis wird aufgebaut: … von … Ländern…“ (die erste Zahl ist die
+der Länder, die schon fertig sind). Die Suite bereitet die Daten Ihres Landes **im Hintergrund** vor: Machen Sie weiter,
+die Schritte 10 bis 15 brauchen sie nicht.
+
+Haben Sie die Karte 3 übersprungen, sagt der Block „Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.“ und bietet
+**Meinen Heimatflugplatz angeben** an: Klicken Sie darauf, wählen Sie Ihren Flugplatz und kehren Sie hierher zurück. Ist
+Ihr Flugplatz angegeben, konnte die Vorbereitung aber nicht starten, bietet der Block **Meine Basis aktualisieren** an:
+Klicken Sie darauf. Sagt er „Die Basis wurde nicht aufgebaut: kein Netz.“ oder „Die Aktualisierung der Basis ist nicht
 abgeschlossen.“, fehlt oft die Internetverbindung: Klicken Sie auf **Erneut versuchen**, wenn sie wieder da ist; der
 Rest dieser Seite lässt sich ohne die Basis nachvollziehen.
 
@@ -260,13 +262,12 @@ Sie dann auf **Weiter · Abflug**.
 Der letzte Schritt gibt eine Zusammenfassung auf einer einzigen Karte. Klicken Sie auf **Flug starten**.
 
 **Sie sollten sehen, wie sich die Karte auf Ihrer direkten Route öffnet.** Was die Karte drumherum zeigt, hängt davon ab,
-ob der Aufbau der Daten Ihres Landes (Schritt 10) schon fertig ist:
+ob der Aufbau der Daten Ihres Landes (Schritt 9) schon fertig ist:
 
 - **Wenn er fertig ist** (der Block sagt „Luftfahrtbasis aktuell …“), zeigt die Karte die Lufträume, die Flugplätze und
   die Funkfeuer: Das ist Ihre erste Karte.
 - **Wenn er nicht fertig ist**, zeigt die Karte nur Ihre Route. Ihr Datenblock sagt „Luftfahrtbasis wird aufgebaut…“
-  (oder „Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.“, wenn Sie nicht auf **Meine Basis aktualisieren**
-  geklickt haben) und darunter: „Die Karte zeigt nur die Route.“ Warten Sie auf das Ende des Aufbaus; für Ihren Flug
+  (oder „Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.“, wenn Sie die Karte 3 übersprungen haben) und darunter: „Die Karte zeigt nur die Route.“ Warten Sie auf das Ende des Aufbaus; für Ihren Flug
   müssen Sie nichts neu machen.
 
 Der erste Teil ist beendet; der zweite, unten, fügt die Flugplatzkarten hinzu, und „Weiterführendes“ handelt von den

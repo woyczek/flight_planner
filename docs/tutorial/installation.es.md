@@ -159,7 +159,7 @@ del aeródromo del que sale con más frecuencia (cuatro letras, por ejemplo `LFR
 **Debe ver** bajo el campo el nombre del aeródromo que ha elegido y después una frase que dice lo que va a pasar antes de
 que pase: «Los datos de … se descargarán desde … y luego se prepararán en segundo plano, sin cuenta.» Dice dónde irá la
 suite a buscar los datos de ese país (sus aeródromos, sus espacios aéreos, sus radioayudas): en sitios públicos, sin
-cuenta. No arranca sola: la arranca usted, en el paso siguiente. Para este tutorial, dé un aeródromo: es el que dice
+cuenta. La preparación arranca cuando hace clic en «Preparar un vuelo», justo después: no tiene nada más que lanzar. Para este tutorial, dé un aeródromo: es el que dice
 qué país preparar.
 
 ![La tercera tarjeta: el aeródromo LFRN elegido, con la frase sobre los datos de su país](img/install_09_card3.es.png)
@@ -172,17 +172,18 @@ lista: haga clic en una de las líneas propuestas.
 > **Punto de etapa: la suite está abierta.** Si para aquí, no se pierde nada: está en la página «Combustible y nivel»,
 > lista para recibir un vuelo.
 
-## Paso 10. Lanzar la preparación de los datos y luego elegir su aeronave
+## Paso 10. Elegir su aeronave
 
-Arriba de la página Combustible, el bloque de la base aeronáutica dice «Base aeronáutica aún no construida en este
-equipo.» y ofrece un botón azul **Actualizar mi base**; debajo, una frase dice de dónde vienen los datos y que no se
-envía nada. (Si omitió la tarjeta 3, el botón dice «Indicar mi aeródromo habitual»: haga clic en él, elija su aeródromo
-y vuelva aquí.) Haga clic en **Actualizar mi base**. El bloque dice entonces «Base aeronáutica en construcción…» con un
-botón **Detener** (no haga clic en él), y después «Base aeronáutica en construcción: … de … países…» (el primer número
-es el de los países ya hechos). La suite prepara los datos de su país **en segundo plano**: no tiene que esperarla.
-Continúe: los pasos 10 a 15 no la necesitan. Si el bloque dice «La actualización de la base no se completó.», suele ser
-por falta de conexión a Internet: haga clic en **Reintentar** cuando vuelva; el resto de esta página se sigue sin la
-base.
+Arriba de la página Combustible, el bloque de la base aeronáutica dice «Base aeronáutica en construcción…», con un botón
+**Detener**: es la preparación que acaba de lanzar; no tiene nada que hacer, no haga clic en **Detener**. El bloque dice
+después «Base aeronáutica en construcción: … de … países…» (el primer número es el de los países ya hechos). La suite
+prepara los datos de su país **en segundo plano**: continúe, los pasos 10 a 15 no la necesitan.
+
+Si omitió la tarjeta 3, el bloque dice «Base aeronáutica aún no construida en este equipo.» y ofrece **Indicar mi
+aeródromo habitual**: haga clic en él, elija su aeródromo y vuelva aquí. Si su aeródromo está indicado pero la
+preparación no pudo arrancar, el bloque ofrece **Actualizar mi base**: haga clic en él. Si dice «La base no se
+construyó: no hay red.» o «La actualización de la base no se completó.», suele ser por falta de conexión a Internet:
+haga clic en **Reintentar** cuando vuelva; el resto de esta página se sigue sin la base.
 
 Bajo «Vuelo», la línea bajo el campo **Aeronave** dice «Ninguna aeronave: búsquela.» Haga clic en el campo (dice «Ficha,
 matrícula, indicativo o tipo»), escriba `C172` y haga clic en la línea «C172 — Cessna 172S Skyhawk SP · ejemplo». Es una
@@ -247,12 +248,12 @@ duración del vuelo y dónde empieza el descenso. Léala y haga clic en **Siguie
 El último paso da un resumen en una sola ficha. Haga clic en **Iniciar el vuelo**.
 
 **Debe ver cómo se abre el Mapa sobre su ruta directa.** Lo que el Mapa muestra alrededor depende de la construcción
-de los datos de su país (paso 10), que puede haber terminado o no:
+de los datos de su país (paso 9), que puede haber terminado o no:
 
 - **Si ha terminado** (el bloque dice «Base aeronáutica al día…»), el Mapa muestra los espacios aéreos, los aeródromos y
   las radioayudas: es su primer mapa.
 - **Si no ha terminado**, el Mapa solo muestra su ruta. Su bloque de datos dice «Base aeronáutica en construcción…» (o
-  «Base aeronáutica aún no construida en este equipo.» si no hizo clic en **Actualizar mi base**) y, debajo: «El mapa
+  «Base aeronáutica aún no construida en este equipo.» si omitió la tarjeta 3) y, debajo: «El mapa
   solo muestra la ruta.» Espere a que acabe la construcción; no tiene nada que rehacer para su vuelo.
 
 La primera parte ha terminado; la segunda, más abajo, añade las cartas de los aeródromos, y «Para ir más lejos» habla

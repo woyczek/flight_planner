@@ -159,7 +159,7 @@ that goes with it in the list.
 **You should see** under the field the name of the airfield you chose, then a sentence that says what is going to happen
 before it happens: “The data of … will be downloaded from … then prepared in the background, with no account.” It says
 where the suite will fetch the data of that country (its airfields, its airspaces, its beacons): from public sites, with
-no account. It does not start by itself: you start it, in the next step. For this tutorial, give an airfield: it is what
+no account. The preparation starts when you click “Prepare a flight”, just after: you have nothing else to start. For this tutorial, give an airfield: it is what
 says which country to prepare.
 
 ![The third card: the airfield LFRN chosen, with the sentence about the data of its country](img/install_09_card3.en.png)
@@ -172,16 +172,18 @@ list: click one of the lines offered.
 > **Milestone: the suite is open.** If you stop here, nothing is lost: you are on the page “Fuel and level”, ready to
 > receive a flight.
 
-## Step 10. Start the preparation of the data, then choose your aircraft
+## Step 10. Choose your aircraft
 
-At the top of the Fuel page, the block of the aeronautical base says “Aeronautical base not built yet on this computer.”
-and offers a blue button **Update my base**; under it, a sentence says where the data comes from and that nothing is sent.
-(If you skipped card 3, the button says “Set my home aerodrome”: click it, choose your airfield, then come back here.)
-Click **Update my base**. The block then says “Aeronautical base being built…” with a **Stop** button (do not click it),
-then “Aeronautical base being built: … of … countries…” (the first number is the number of countries already done).
-The suite prepares the data of your country **in the background**: you do not have to wait for it. Go on: steps 10 to
-15 do not need it. If the block says “The base update did not complete.”, it is often for lack of an Internet
-connection: click **Try again** when it is back; the rest of this page can be followed without the base.
+At the top of the Fuel page, the block of the aeronautical base says “Aeronautical base being built…”, with a **Stop**
+button: this is the preparation you have just started; you have nothing to do, do not click **Stop**. The block then
+says “Aeronautical base being built: … of … countries…” (the first number is the number of countries already done).
+The suite prepares the data of your country **in the background**: go on, steps 10 to 15 do not need it.
+
+If you skipped card 3, the block says “Aeronautical base not built yet on this computer.” and offers **Set my home
+aerodrome**: click it, choose your airfield, then come back here. If your airfield is given but the preparation could
+not start, the block offers **Update my base**: click it. If it says “The base was not built: no network.” or “The base
+update did not complete.”, it is often for lack of an Internet connection: click **Try again** when it is back; the
+rest of this page can be followed without the base.
 
 Under “Flight”, the line under the **Aircraft** field says “No aircraft: search for it.” Click in the field (it says
 “Sheet, registration, callsign or type”), type `C172`, and click the line “C172 — Cessna 172S Skyhawk SP · example”.
@@ -246,12 +248,12 @@ where the descent starts. Read it, then click **Next · Departure**.
 The last step gives a summary in one card. Click **Start the flight**.
 
 **You should see the Map open on your direct route.** What the Map shows around it depends on the building of the data
-of your country (step 10), which may or may not be finished:
+of your country (step 9), which may or may not be finished:
 
 - **If it is finished** (the block says “Aeronautical base up to date…”), the Map shows the airspaces, the airfields and
   the beacons: this is your first map.
 - **If it is not finished**, the Map shows only your route. Its data block says “Aeronautical base being built…” (or
-  “Aeronautical base not built yet on this computer.” if you did not click **Update my base**) and, under it: “The map
+  “Aeronautical base not built yet on this computer.” if you skipped card 3) and, under it: “The map
   shows the route only.” Wait for the building to end; you have nothing to redo for your flight.
 
 The first part is finished; the second part, below, adds the airfield charts, and “Going further” is about computed

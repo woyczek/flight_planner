@@ -165,7 +165,7 @@ de l'aérodrome d'où vous partez le plus souvent (quatre lettres, par exemple `
 **Vous devez voir** sous le champ le nom de l'aérodrome que vous avez choisi, puis une phrase qui dit ce qui va se passer
 avant que ça se passe : « Les données de … seront téléchargées depuis … puis préparées en fond, sans compte. » Elle dit
 où la suite ira chercher les données de ce pays (ses aérodromes, ses espaces aériens, ses balises) : sur des sites
-publics, sans compte. Elle ne part pas toute seule : c'est vous qui la lancez, à l'étape suivante. Pour ce tutoriel,
+publics, sans compte. La préparation démarre quand vous cliquez sur « Préparer un vol », juste après : vous n'avez rien d'autre à lancer. Pour ce tutoriel,
 donnez un terrain : c'est lui qui dit quel pays préparer.
 
 ![La troisième carte : le terrain LFRN choisi, avec la phrase sur les données de son pays](img/install_09_card3.fr.png)
@@ -178,17 +178,18 @@ aérodrome de la liste : cliquez sur une des lignes proposées.
 > **Point d'étape : la suite est ouverte.** Si vous vous arrêtez ici, rien n'est perdu : vous êtes sur la page
 > « Carburant et niveau », prête à recevoir un vol.
 
-## Étape 10. Lancer la préparation des données, puis choisir votre aéronef
+## Étape 10. Choisir votre aéronef
 
-En tête de la page Carburant, le bloc de la base aéronautique dit « Base aéronautique pas encore construite sur ce
-poste. » et propose un bouton bleu **Mettre à jour ma base** ; dessous, une phrase dit d'où viennent les données et que
-rien n'est envoyé. (Si vous avez passé la carte 3, le bouton dit « Indiquer mon terrain habituel » : cliquez dessus,
-choisissez votre terrain, puis revenez ici.) Cliquez sur **Mettre à jour ma base**. Le bloc dit alors « Base
-aéronautique en construction… » avec un bouton **Arrêter** (ne le cliquez pas), puis « Base aéronautique en construction : …
-pays sur … » (le premier nombre est celui des pays déjà faits). La suite prépare les données de votre pays **en fond** :
-vous n'avez pas à l'attendre. Continuez : les étapes 10 à 15 n'ont pas besoin d'elle. Si le bloc dit « La mise à jour de
-la base n’a pas abouti. », c'est souvent faute de connexion à Internet : cliquez sur **Réessayer** quand elle est
-revenue ; le reste de cette page se suit sans la base.
+En tête de la page Carburant, le bloc de la base aéronautique dit « Base aéronautique en construction… », avec un bouton
+**Arrêter** : c'est la préparation que vous venez de lancer ; vous n'avez rien à faire, ne cliquez pas sur **Arrêter**.
+Le bloc dit ensuite « Base aéronautique en construction : … pays sur … » (le premier nombre est celui des pays déjà
+faits). La suite prépare les données de votre pays **en fond** : continuez, les étapes 10 à 15 n'ont pas besoin d'elle.
+
+Si vous avez passé la carte 3, le bloc dit « Base aéronautique pas encore construite sur ce poste. » et propose
+**Indiquer mon terrain habituel** : cliquez dessus, choisissez votre terrain, puis revenez ici. Si votre terrain est donné
+mais que la préparation n'a pas pu partir, le bloc propose **Mettre à jour ma base** : cliquez dessus. S'il dit « La base
+n’a pas été construite : pas de réseau. » ou « La mise à jour de la base n’a pas abouti. », c'est souvent faute de
+connexion à Internet : cliquez sur **Réessayer** quand elle est revenue ; le reste de cette page se suit sans la base.
 
 Sous « Vol », la ligne sous le champ **Aéronef** dit « Aucun aéronef : cherchez-le. » Cliquez dans le champ (il dit
 « Fiche, immatriculation, indicatif ou type »), tapez `C172`, et cliquez sur la ligne « C172 — Cessna 172S Skyhawk SP ·
@@ -253,13 +254,12 @@ l'endroit où commence la descente. Lisez-la, puis cliquez sur **Suivant · Dép
 La dernière étape donne un résumé sur une seule fiche. Cliquez sur **Démarrer le vol**.
 
 **Vous devez voir la Carte s'ouvrir sur votre route directe.** Ce que la Carte montre autour dépend de la construction
-des données de votre pays (étape 10), qui a pu finir ou non :
+des données de votre pays (étape 9), qui a pu finir ou non :
 
 - **Si elle est finie** (le bloc dit « Base aéronautique à jour… »), la Carte montre les espaces aériens, les terrains et
   les balises : c'est votre première carte.
 - **Si elle n'est pas finie**, la Carte ne montre que votre route. Son bloc de données dit « Base aéronautique en
-  construction… » (ou « Base aéronautique pas encore construite sur ce poste. » si vous n'avez pas cliqué sur **Mettre
-  à jour ma base**) et, dessous : « La carte ne montre que la route. » Attendez la fin de la construction ; vous
+  construction… » (ou « Base aéronautique pas encore construite sur ce poste. » si vous avez passé la carte 3) et, dessous : « La carte ne montre que la route. » Attendez la fin de la construction ; vous
   n'avez rien à refaire pour votre vol.
 
 La première partie est finie ; la deuxième, plus bas, ajoute les cartes d'aérodromes, et « Pour aller plus loin » parle
