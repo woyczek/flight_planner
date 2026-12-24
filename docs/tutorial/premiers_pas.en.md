@@ -38,8 +38,7 @@ in ⚙ Settings › Identity.
 ![The third card: “toulouse” typed, the list suggests airfields](img/premiers_pas_03_terrain.en.png)
 
 **Type a name or a code.** In “Home airfield”, type the start of a city or airfield name, for example “toulouse”, or its
-four-letter code if you know it (LFBO). A list opens: tap your airfield…
-or tap “Skip”: you will set it later.
+four-letter code if you know it (LFBO). A list opens: tap your airfield, here “LFBO Toulouse-Blagnac Airport”. You can also tap “Skip”: you will set it later.
 
 **What it is for.** This is the airfield you leave from most often. It stays on your device. It tells the
 application which country to prepare aeronautical data for: it does this by itself, in the background, while you
@@ -54,11 +53,7 @@ carry on.
 **Five steps.** At the top, five numbered buttons: Flight, Route, Weather, Result, Departure. You are on step 1. You can
 follow them in order with the “Next” button, or tap a number.
 
-**The aeronautical base.** A block at the top of the screen talks about the “aeronautical base”: this is the data for
-your country (airspaces, airways, beacons). If you set a home airfield, the base for its country builds itself; a line at the top of the screen
-says so. Otherwise, the block “Aeronautical base not built yet on this computer” offers it: tap “Set my home
-aerodrome”, now or later — the quote works without it. Building needs an Internet connection, and the more you use
-the suite, the more complete the base gets.
+**The aeronautical base.** A block at the top of the screen talks about the “aeronautical base”: this is the data for your country (airspaces, airways, beacons). You have just set your home airfield: the block says “Aeronautical base being built…”, with a “Stop” button. The base for its country prepares itself, in the background: you have nothing to do and nothing to wait for, the quote works without it. If you skipped card 3, the block says “Aeronautical base not built yet on this computer.”: tap “Set my home aerodrome”, now or later. The preparation needs an Internet connection.
 
 **At the bottom of the screen**, on a phone, five entries: Prepare, Map, Weather, Report, Flights. On a
 computer, these are the lines in the left-hand column.
@@ -110,8 +105,7 @@ of them; tapping the curve picks another.
 ![The Map: the route and its profile](img/premiers_pas_10_carte.en.png)
 
 **Tap “Map”** in the bottom bar. Your flight is drawn there; below it, its profile shows the climb, the cruise,
-the descent and the terrain below. On the Map, a note reminds you that the base is not built yet and offers
-“Set my home aerodrome”; to do it later, close it with a tap on ✕. The base map and the aeronautical layers need an Internet connection.
+the descent and the terrain below. On the Map, a note says that the base is not built yet: close it with a tap on ✕. The base map and the aeronautical layers need an Internet connection.
 
 ![The Departure step](img/premiers_pas_09_depart.en.png)
 

@@ -38,8 +38,7 @@ plus tard dans ⚙ Réglages › Identité.
 ![La troisième carte : « toulouse » tapé, la liste propose les terrains](img/premiers_pas_03_terrain.fr.png)
 
 **Tapez un nom ou un code.** Dans « Terrain habituel », tapez le début du nom d’une ville ou d’un aérodrome, par
-exemple « toulouse », ou son code de quatre lettres s’il vous est familier (LFBO). Une liste s’ouvre : touchez votre
-terrain… ou touchez « Passer » : vous l’indiquerez plus tard.
+exemple « toulouse », ou son code de quatre lettres s’il vous est familier (LFBO). Une liste s’ouvre : touchez votre terrain, ici « LFBO Toulouse-Blagnac Airport ». Vous pouvez aussi toucher « Passer » : vous l’indiquerez plus tard.
 
 **À quoi il sert.** C’est le terrain d’où vous partez le plus souvent. Il reste sur votre appareil. Il dit à
 l’application de quel pays préparer les données aéronautiques : elle le fait seule, en fond, pendant que vous
@@ -54,11 +53,7 @@ continuez.
 **Cinq étapes.** En haut, cinq boutons numérotés : Vol, Route, Météo, Résultat, Départ. Vous êtes à l’étape 1. On peut
 les suivre dans l’ordre avec le bouton « Suivant », ou toucher un numéro.
 
-**La base aéronautique.** Un bloc en tête de l’écran parle de la « base aéronautique » : ce sont les données de votre
-pays (espaces aériens, voies, balises). Si vous avez indiqué un terrain habituel, la base de son pays se construit seule ; une ligne
-en haut de l’écran le dit. Sinon, le bloc « Base aéronautique pas encore construite sur ce poste » vous le propose :
-touchez « Indiquer mon terrain habituel », maintenant ou plus tard — le devis marche sans elle. La construction demande
-une connexion à Internet, et plus vous utilisez la suite, plus la base se complète.
+**La base aéronautique.** Un bloc en tête de l’écran parle de la « base aéronautique » : ce sont les données de votre pays (espaces aériens, voies, balises). Vous venez d’indiquer votre terrain habituel : le bloc dit « Base aéronautique en construction… », avec un bouton « Arrêter ». La base de son pays se prépare seule, en fond : vous n’avez rien à faire ni à attendre, le devis marche sans elle. Si vous avez passé la carte 3, le bloc dit « Base aéronautique pas encore construite sur ce poste. » : touchez « Indiquer mon terrain habituel », maintenant ou plus tard. La préparation demande une connexion à Internet.
 
 **En bas de l’écran**, sur un téléphone, cinq entrées : Préparer, Carte, Météo, CR (le compte rendu), Vols. Sur un
 ordinateur, ce sont les lignes de la colonne de gauche.
@@ -110,8 +105,7 @@ d’eux ; toucher la courbe en choisit un autre.
 ![La Carte : la route et sa coupe](img/premiers_pas_10_carte.fr.png)
 
 **Touchez « Carte »** dans la barre du bas. Votre vol y est tracé ; dessous, sa coupe montre la montée, la croisière,
-la descente et le relief survolé. Sur la Carte, une note rappelle que la base n’est pas encore construite et
-propose « Indiquer mon terrain habituel » ; pour le faire plus tard, fermez-la d’un toucher sur ✕. Le fond de carte et les couches aéronautiques demandent une connexion à Internet.
+la descente et le relief survolé. Sur la Carte, une note dit que la base n’est pas encore construite : fermez-la d’un toucher sur ✕. Le fond de carte et les couches aéronautiques demandent une connexion à Internet.
 
 ![L’étape Départ](img/premiers_pas_09_depart.fr.png)
 
