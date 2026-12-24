@@ -990,6 +990,15 @@ export async function mount(el, ctx) {
   // à chaque montage)
   el.removeEventListener('focusout', el.__svLeave);
   el.addEventListener('focusout', el.__svLeave = e => svLeave(s, e));
+  // la page cachée ou fermée en pleine frappe de « Mes notes » : le brouillon en attente est écrit tout de suite, sur l'appareil (la forme
+  // de frame/help/signaler.js ; Frame, 24 déc. : pas d'écrit commun du cadre), jamais mon suivi
+  s.svAbort = new AbortController();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && svFlush(s), {
+    signal: s.svAbort.signal
+  });
+  window.addEventListener('pagehide', () => svFlush(s), {
+    signal: s.svAbort.signal
+  });
   // § 10.38 : la liste suit la compagnie courante, et la relit quand elle change (Réglages › Compagnie)
   s.co = await airlineOf();
   s.cats = await categoriesOf(ctx, s.co.a);
@@ -1198,6 +1207,8 @@ export function unmount() {
   if (S?.onAirline) window.removeEventListener('frame-data-airline', S.onAirline);
   if (S?.onPop) window.removeEventListener('popstate', S.onPop);
   S?.unflight?.(); // SOG-0617 : le suivi du vol courant
+  if (S) svFlush(S); // « Mes notes » en pleine frappe : le brouillon écrit avant de partir
+  S?.svAbort?.abort();
   S?.reg?.unwire?.(); // SOG-0487 : les gestes du tri du registre et le suivi de sa largeur
   for (const u of S?.urls || []) URL.revokeObjectURL(u);
   DW.stop(); // SOG-0441 : les minuteurs et l'écoute de la section « Tiroirs »
@@ -1843,6 +1854,15 @@ function svNotesKeep(s, id, notes) {
   })).catch(() => {}); // un brouillon refusé n'est pas une erreur à dire : l'écrit part à la sortie du champ
 }
 
+/** Le brouillon en attente (la frappe, son repos pas encore écoulé) écrit maintenant : au repos, à la page cachée, au départ du module. */
+function svFlush(s) {
+  const p = s?.svPending;
+  clearTimeout(s?.svTimer);
+  if (!p) return;
+  s.svPending = null;
+  svNotesKeep(s, p.id, p.notes);
+}
+
 /** « Mes notes » quittées : mon suivi écrit, puis le brouillon effacé. */
 async function svNotesSave(s, id, notes) {
   s.svDraft?.delete(id);
@@ -1862,6 +1882,7 @@ function svLeave(s, e) {
   const id = s.open?.row?.id;
   if (e.target?.dataset?.k !== 'svnotes' || !id || s.ed || !s.svDraft?.has(id)) return;
   clearTimeout(s.svTimer);
+  s.svPending = null;
   void svNotesSave(s, id, e.target.value);
 }
 
@@ -1908,9 +1929,14 @@ function onInput(s, e) {
     const id = s.open.row.id,
       v = e.target.value;
     clearTimeout(s.svTimer);
+    s.svPending = null;
     if (e.type === 'change') return svNotesSave(s, id, v); // la sortie du champ : mon suivi écrit, « Enregistré · heure »
     // la frappe : rien d'écrit ni de montré ; le BROUILLON, sur cet appareil seul, une seconde après la dernière touche (frame/lib/typing.js)
-    s.svTimer = setTimeout(() => S === s && svNotesKeep(s, id, v), globalThis.FrameTyping.DRAFT_REST_MS);
+    s.svPending = {
+      id,
+      notes: v
+    };
+    s.svTimer = setTimeout(() => S === s && svFlush(s), globalThis.FrameTyping.DRAFT_REST_MS);
     return;
   }
   if (s.reg) {

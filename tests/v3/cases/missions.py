@@ -18829,7 +18829,7 @@ def n309(c):
 @case('N394', 'Missions › Suivi, « Mes notes » follow the rule of the keystroke (the user, 24 Dec; the ergonomist): a key writes nothing to my follow-up and leaves '
       '« Enregistré · heure » as it is; one second after the last key, the DRAFT is on the device (cache/missions/notes_<TRI>_<ID>.json); leaving the field writes my '
       'follow-up, says « Enregistré · heure » and erases the draft; reloaded in the middle of a typing, the text comes back from the draft and is written at the first '
-      'exit of the field', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      'exit of the field; the page hidden before the rest of one second writes the draft at once', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
       rule='the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. » and « Oui, c\'est une fonction légitime. Mais avec un délai '
       'd\'une seconde. » (the draft of a long text); the ergonomist, 24 Dec: the follow-up notes are no exception — the draft on the device at '
       'FrameTyping.DRAFT_REST_MS, the write and « Enregistré · heure » at the exit of the field, nothing lost; modules/missions/module.js `svNotesKeep`, '
@@ -18865,14 +18865,16 @@ def n394(c):
             break
         c.wait(100)
     c.eq(c.doc(draft), None, 'my follow-up written: the draft erased', what='draft erased')
-    # a typing interrupted by a reload: the text comes back from the draft, and is written at the first exit of the field
+    # the page hidden in the middle of a typing (before the rest of one second): the draft is written at once, never my follow-up
     c.page.locator(f).click()
     c.page.locator(f).press('End')
-    c.page.locator(f).press_sequentially(', piste 15', delay=80)
-    for _ in range(30):
-        if ((c.doc(draft) or {}).get('notes') or '') == 'Vent fort, piste 15':
-            break
-        c.wait(100)
+    c.page.locator(f).press_sequentially(', piste 15', delay=40)
+    c.js("() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }")
+    c.wait(300)  # less than the rest of one second
+    c.eq([(c.doc(draft) or {}).get('notes'), (c.doc(mine) or {}).get('notes')], ['Vent fort, piste 15', 'Vent fort'],
+         'the page hidden before the rest: the draft written at once, my follow-up untouched', what='hidden')
+    c.js("() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')) }")
+    # then a reload (the page closed): the text comes back from the draft, and is written at the first exit of the field
     c.page.reload()
     c.until(f"document.querySelector('{f}')?.value === 'Vent fort, piste 15'", timeout=15000, what='the text typed before the reload comes back')
     c.eq((c.doc(mine) or {}).get('notes'), 'Vent fort', 'reopened: my follow-up still holds what was left, the draft is shown', what='reopened')
