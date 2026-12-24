@@ -33,6 +33,7 @@
 //   mostUsed(models, cats, n)    → les identifiants des n catégories les plus employées dans ces semaines (par nombre de plages).
 import {
   own,
+  has,
   plain,
   clean
 } from '../../frame/lib/untrusted.js';
@@ -341,7 +342,9 @@ function boundedJson(v, depth = 0) {
 function keepOf(doc) {
   const keep = {},
     va = shortText(own(doc, 'va')),
-    app = own(doc, 'appareils'),
+    // « appareils » est le NOM D'UN CHAMP écrit par la V2 (« Mes appareils »), pas un mot d'écran : il ne se renomme pas. has() vérifie
+    // la clé PROPRE d'un objet simple, puis l'accès par point la lit — la forme de clé de données que I88 admet (SOG-0912).
+    app = has(doc, 'appareils') ? doc.appareils : undefined,
     sims = own(doc, 'simulateurs');
   if (va) keep.va = va;
   if (plain(app)) {
