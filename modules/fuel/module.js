@@ -3252,7 +3252,7 @@ let sigLast = null;
  *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. Règle de l'hôte (aviationweather.gov) : seulement avec un
  *  vol, sur un geste (« Lire la météo », la date du vol) ou à l'ouverture du brief, JAMAIS d'office : la lecture automatique de la météo des terrains
  *  ne demande que ce que le cadre a gardé (cacheOnly, aucune requête) ; au plus une lecture réussie par 30 min (sigLast, gardé entre deux
- *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (options { us },
+ *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (option families: ['isigmet', 'airsigmet'] ; sans elle le cadre ne lit que isigmet,
  *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient d'un geste ou du brief. */
 async function sigFetch(gesture = false) {
   const s = S,
@@ -3266,7 +3266,9 @@ async function sigFetch(gesture = false) {
   try {
     const r = await W.sigmet({
       cacheOnly: offline,
-      us
+      ...(us ? {
+        families: ['isigmet', 'airsigmet']
+      } : {}) // le défaut du cadre : isigmet seul
     });
     if (gone(s)) return;
     const missing = SR.missingOf(r?.missing);

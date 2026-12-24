@@ -18582,7 +18582,7 @@ def _sig_stub(c, mode='ok'):
     c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
       window.__sigmetStub = async o => {
-        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, us: !!o?.us });
+        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, air: !!o && 'families' in o && [].concat(o.families || []).includes('airsigmet'), fam: !!o && 'families' in o });
         // cacheOnly: nothing is kept on the bench — not a read (items [], at 0), and not counted as a request
         if (o?.cacheOnly) return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
         window.__sigCalls++;
@@ -18616,7 +18616,7 @@ def f464(c):
     c.eq(norm(got[3]), 'Sur votre route, à votre niveau et à votre heure.', 'the warning style with its sentence', what='sentence')
     c.ok(got[4], 'the raw text is folded', what='raw')
     c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
-    c.eq(c.js('window.__sigOpts.us'), False, 'LFXC → LFXD touches no American aerodrome: the American feed is not asked for (options { us: false })', what='us option')
+    c.eq(c.js("'families' in window.__sigOpts"), False, 'LFXC → LFXD touches no American aerodrome: no `families` option (the frame\'s default, isigmet alone)', what='families option')
     # the host rule: a read at most every 30 min, whatever the weather layer caches: the gesture « Lire la météo » again asks nothing more
     n0 = got[5]
     c.tap(f'{FUEL} [data-do="wx"]')
@@ -18679,7 +18679,7 @@ def f469(c):
 @case('F486', 'SIGMET are never read automatically: opening a flight LFXC → LFXD asks the kept copy only; the gesture « Lire la météo » makes the one request, and it '
       'never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, on a gesture or by the brief, never automatically — the '
-      'automatic weather read passes `cacheOnly: true`. `airsigmet` is asked for ({ us: true }) only when the flight touches the United States, by the one exported test '
+      'automatic weather read passes `cacheOnly: true`. `airsigmet` is asked for (`families: [\'isigmet\', \'airsigmet\']`; no `families` option otherwise) only when the flight touches the United States, by the one exported test '
       '`touchesUs` of sigmet_route.js. Red before: the automatic read made the request')
 def f486(c):
     _sig_stub(c, 'ok')
@@ -18693,8 +18693,8 @@ def f486(c):
     c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
     c.tap(f'{FUEL} [data-do="wx"]')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the gesture reads the SIGMET')
-    got = c.js("[window.__sigCalls, window.__sigAll.some(x => x.us), window.__sigAll.filter(x => !x.cacheOnly).length]")
-    c.eq(got, [1, False, 1], 'the gesture: one request, and LFXC → LFXD never asks for the American family', what='gesture')
+    got = c.js("[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, False, 1], 'the gesture: one request, and LFXC → LFXD never has \'airsigmet\' in the families asked for (no `families` option at all)', what='gesture')
     us = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0');
       return [R.touchesUs(['LFXC', 'LFXD', '']), R.touchesUs(['LFXC', 'KZZZ']), R.touchesUs(['pazz']), R.touchesUs(['PHZZ']), R.touchesUs(['TJZZ']), R.touchesUs(['EKZZ', 'PTZZ']), R.touchesUs(null)] }""")
     c.eq(us, [False, True, True, True, True, False, False], 'the one test « the flight touches the United States »: K, PA, PH, TJ at the head of an ident', what='touchesUs')

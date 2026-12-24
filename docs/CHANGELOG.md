@@ -9,7 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
-- Fuel: the SIGMET are no longer read with the automatic weather read — only on a gesture or when the brief opens (the automatic read shows the kept copy); `touchesUs` of `sigmet_route.js` is the one test for the American family (case F486).
+- Fuel: the SIGMET are no longer read with the automatic weather read — only on a gesture or when the brief opens (the automatic read shows the kept copy); `touchesUs` of `sigmet_route.js` is the one test for the American family, asked for by the frame's `families` option (case F486).
 - Fuel: case F469 for the frame's SIGMET contract in the page (a partial read shows the missing family and reads again at the next gesture; `at: 0` is « not read »).
 - Fuel: an empty list of crossed FIRs no longer hides every SIGMET without a drawn area (an empty answer is not « no FIR »: nothing is sorted); case F468 for the sorting by FIR.
 - Fuel's SIGMET card says the missing family of a partial read (« SIGMET des États-Unis non lus. ») instead of letting it pass for « no SIGMET », and exposes those words for the Map (case F467).
