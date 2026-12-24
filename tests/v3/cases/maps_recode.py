@@ -18096,7 +18096,9 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
     // the phrase a: three departures published on ONE chart (o.sids: the same address for each)
     more = o.sids ? ['BRAVO 1A', 'CHARLIE 1A'].map(n => ({ id: `LFXA.SID.${n.replace(/\W+/g, '')}.27`, kind: 'SID', name: n, runways: ['RW27'] })) : [],
     recs = [...apps, sid, ...more], geo = o.geo, ils = o.verified ? { ...geo, origin: 'native', method: 'native' } : geo;
-  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && p.kind === 'VAC' ? U + 'VAC.pdf' : o.sids && /\.SID\./.test(p.id || '') ? U + (o.sids === 'two' && /ALFA/.test(p.id) ? 'SID27A.pdf' : 'SID27.pdf') : p.id && recs.some(r => r.id === p.id) ? U + p.id + '.pdf' : null;
+  // o.direct: the direct rows without automatic calage (AUTO_KINDS of AeroDB leave ADC, APDC and GMC out): their page, read here, carries the cause no-auto (K1787)
+  const direct = o.direct || [];
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && direct.includes(p.kind) ? U + p.kind + '.pdf' : p.icao === 'LFXA' && p.kind === 'VAC' ? U + 'VAC.pdf' : o.sids && /\.SID\./.test(p.id || '') ? U + (o.sids === 'two' && /ALFA/.test(p.id) ? 'SID27A.pdf' : 'SID27.pdf') : p.id && recs.some(r => r.id === p.id) ? U + p.id + '.pdf' : null;
     return u && q?.detail === true ? { url: u, cycle: o.old ? '2026-10-30' : '2026-11-26', outdated: !!o.old } : u };
   const page = (sha, genres, title, g, more = {}) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, titleFrom: 'page', state: 'current', cycle: '2026-11-26', bytes: o.size, georef: g, ...more });
   const key = s => ({ sha256: s.repeat(64), page: 1, by: ['name'] });
@@ -18105,10 +18107,13 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
       page('d', ['IAC'], 'RNP RWY 27 — carte inventée', null, { why: o.why || 'few-graduations' }), page('e', ['IAC'], 'LOC RWY 27 — carte inventée', null, { why: 'contradicted' }),
       page('f', ['IAC'], 'NDB RWY 09 — feuille 1', geo), page('9', ['IAC'], 'NDB RWY 09 — feuille 2', geo),
       page('b', ['IAC'], 'RNAV RWY 09 — carte inventée', geo),
+      // a page read from its FILE (titleFrom « file », title = the stem of the file, the cycle of the row: filePages of the Map takes no other): the row is its chart
+      ...direct.map(k => page({ ADC: '7', APDC: '8', GMC: '6' }[k], [k], k, null, { titleFrom: 'file', cause: 'no-auto' })),
       // the phrase a: charts read on this workstation and linked to no record (a page titled by the file name), calibrated or not
       ...[...(o.readFile || []), ...(window.__k178xRead || [])].map((x, i) => page(String(i + 1), x.genres || ['IAC'], x.t, x.cal ? geo : null, { titleFrom: 'file',
-        // the closed cause AeroDB gives a page that nothing lays (b4b62cc3d9): no-auto for a SID or a STAR (none is calibrated automatically), a failed calage otherwise
-        ...(x.cal ? {} : { cause: x.cause || ((x.genres || []).some(g => g === 'SID' || g === 'STAR') ? 'no-auto' : 'few-graduations') }) }))],
+        // the closed cause AeroDB gives a page that nothing lays (b4b62cc3d9): a failed calage — since the reader of 16 Dec 2026 tries the SID and the STAR (AUTO_KINDS), no-auto is
+        // only for an ADC, an APDC or a GMC (o.direct)
+        ...(x.cal ? {} : { cause: x.cause || 'few-graduations' }) }))],
     procedures: { [apps[0].id]: { pages: [key('c')], overlay: { sha256: 'c'.repeat(64), page: 1 } }, [apps[1].id]: { pages: [key('d')], overlay: null },
       [apps[2].id]: { pages: [key('e')], overlay: null }, [apps[4].id]: { pages: [key('f'), key('9')], overlay: null } } };
   A.procedures = async icao => icao === 'LFXA' ? recs.filter(r => r.kind !== 'APP' || keep(r.name)).map(r => ({ ...r })) : [];
@@ -18837,16 +18842,20 @@ def k1786(c):
     c.check_errors()
 
 _K1787 = {   # [the sentence of one chart, the foot of two, the short cause, the gesture] — written by hand; the gesture « Caler à la main » follows the sentence (the ergonomist, 22 Dec 2026)
-    'fr': ('SID non superposable : pas de calage automatique pour ce genre de carte. Caler à la main',
-           'Cartes SID non superposables : pas de calage automatique pour ce genre de carte. Caler à la main', 'pas de calage automatique', 'Caler à la main'),
-    'en': ('SID chart cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand',
-           'SID charts cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand', 'no automatic georeferencing', 'Calibrate by hand'),
-    'de': ('SID-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
-           'SID-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
+    'fr': ('ADC non superposable : pas de calage automatique pour ce genre de carte. Caler à la main',
+           'Cartes ADC, APDC non superposables : pas de calage automatique pour ce genre de carte. Caler à la main', 'pas de calage automatique', 'Caler à la main'),
+    'en': ('ADC chart cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand',
+           'ADC, APDC charts cannot be overlaid: no automatic georeferencing for this kind of chart. Calibrate by hand', 'no automatic georeferencing', 'Calibrate by hand'),
+    'de': ('ADC-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
+           'ADC, APDC-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Von Hand kalibrieren',
            'keine automatische Georeferenzierung', 'Von Hand kalibrieren'),
-    'es': ('SID no superponible: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
-           'Cartas SID no superponibles: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
+    'es': ('ADC no superponible: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
+           'Cartas ADC, APDC no superponibles: sin georreferenciación automática para este tipo de carta. Calibrar a mano',
            'sin georreferenciación automática', 'Calibrar a mano')}
+# the direct rows of the card (ADC, APDC, GMC): [kind, its cause, its words, short or not, the links of the row]
+_K1787_DIRECT = r"""() => { const T = x => x.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return [...document.querySelectorAll('[data-ad-charts] .mp-fl-in > ul > li[data-chart-kind]')].filter(li => /^(ADC|APDC|GMC)$/.test(li.dataset.chartKind)).map(li => { const e = li.querySelector('[data-chart-why]');
+    return e ? [li.dataset.chartKind, e.dataset.chartWhy, T(e), e.classList.contains('mp-fl-short'), [...e.querySelectorAll('a')].map(a => a.getAttribute('href'))] : [li.dataset.chartKind, null] }) }"""
 # the rows of the fold of the departures of the card: [its cause, its words, short or not, the links of the row]
 _K1787_SID = r"""() => { const d = document.querySelector('[data-ad-charts] details[data-sub=sid]'); if (!d) return null; if (!d.open) d.querySelector('summary').click();
   const T = x => x.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -18879,35 +18888,43 @@ _K1788_ROW = r"""() => { const li = document.querySelector('[data-ad-charts] det
 _K1788_TAP = """() => { const a = document.querySelector('[data-ad-charts] details[data-sub=sid] .mp-fl-open'); a.click(); return !!window.__k178xOpened }"""
 
 
-@case('K1787', 'A departure chart (SID, STAR) read on this workstation and not calibrated: no automatic calage is attempted for this kind of chart (AeroDB) — its row says « SID non '
-      'superposable : pas de calage automatique pour ce genre de carte. Caler à la main » (the ergonomist, 22 Dec 2026: the gesture of kept_charts.js), on ITS page, never « son calage automatique a '
-      'échoué »; two of them: the short cause, the sentence once at the foot; an absent SID says nothing', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
+@case('K1787', 'A direct chart that AeroDB does not calibrate by itself (ADC, APDC, GMC) read on this workstation and not calibrated: its row says « ADC non superposable : pas de '
+      'calage automatique pour ce genre de carte. Caler à la main » (the ergonomist, 22 Dec 2026: the gesture of kept_charts.js), on ITS page, never « son calage automatique a échoué »; two of '
+      'them: the short cause, the sentence once at the foot; a SID read here and not calibrated says the cause of its page (its calage failed), never « pas de calage automatique »; an '
+      'absent SID says nothing', 'K', tags=('maps',), designs=('standard',), night=False, screens=True,
       langs4=True,
-      rule='The relay and the ergonomist, 15 Dec 2026: AeroDB counts 0 calibrated SID of 583 and 0 STAR of 176, the reader attempts none — the cause 3 would be false; the cause '
-           'apart from the gesture (TX.flNoAutoWhy), the words the page Cartes takes again')
+      rule='The relay and the ergonomist, 15 Dec 2026, then 24 Dec 2026: since the dcad890aac of AeroDB (16 Dec) the reader tries the SID and the STAR by their graduations (AUTO_KINDS = IAC, SID, '
+           'STAR, VAC, VACH) and serves no-auto only for the ADC, the APDC and the GMC — a SID served with no-auto is a state that no launcher produces; the cause apart from the gesture '
+           '(TX.flNoAutoWhy), the words the page Cartes takes again')
 def k1787(c):
     one, many, short, link = _K1787[c.lang]
+    gone = "() => document.querySelector('[data-ad-charts] .mp-fl-in > [data-cause-foot]')?.textContent ?? null"
     o = _k178x_open(c)
-    # one chart of three departures, read here, not calibrated
+    # one ADC, read here, not calibrated
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'direct': ['ADC']})
+    c.eq(c.js(_K1787_DIRECT), [['ADC', 'noauto', one, False, [_K1780_HREF + '&icao=LFXA&sha=' + '7' * 64 + '&hand=1']]],
+         'its cause, then « Caler à la main » on ITS page, opened by hand', what='one')
+    c.eq(c.js("() => document.querySelector('[data-ad-charts] .mp-fl-in > ul > li[data-chart-kind=ADC] [data-chart-why] a').textContent.trim()"), link,
+         'the words of the gesture (kept_charts.js, the common table)', what='link')
+    c.eq(c.js(gone), None, 'one chart alone: no line at the foot, the row says its own cause', what='one: no foot')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector('[data-ad-charts] .mp-fl-in > ul > li[data-chart-kind=ADC]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1787_standard_{c.width}_fr_adc_une.png')
+    # two direct charts without automatic calage, both read here, not calibrated: the short cause on each, the sentence once at the foot, naming both
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'direct': ['ADC', 'APDC']})
+    c.eq([r[:4] for r in c.js(_K1787_DIRECT)], [['ADC', 'noauto', short, True], ['APDC', 'noauto', short, True]], 'two of them: the short cause, grey, on each row', what='rows')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] .mp-fl-in > [data-cause-foot='noauto']"), [[many, [[_K1780_HREF + '&icao=LFXA', link]]]],
+         'the sentence once at the foot, in the plural, naming both, « Caler à la main » on the Cartes of LFXA', what='foot')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector(\"[data-ad-charts] .mp-fl-in > [data-cause-foot='noauto']\").scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1787_standard_{c.width}_fr_adc_apdc.png')
+    # a SID read here and not calibrated: AeroDB TRIES it, so the cause is that of its page — the calage failed — never « pas de calage automatique » (red before: a case served it no-auto)
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readFile': [{'t': 'SID27', 'genres': ['SID']}]})
-    c.eq(c.js(_K1787_SID), [['noauto', one, False, [_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64 + '&hand=1']]],
-         'its cause, then « Caler à la main » on ITS page, opened by hand (red before: « Calez-la à la main dans Maintenance › Cartes. »)', what='one')
-    c.eq(c.js("() => document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why] a').textContent.trim()"), link, 'the words of the gesture (kept_charts.js, the common table)', what='link')
-    c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under it: the row says its own cause (red before: both sentences, contradicting)', what='one: group line')
-    if c.lang == 'fr':
-        c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
-        c.wait(300)
-        c.shot(f'K1787_standard_{c.width}_fr_sid_une.png')
-    # two charts of departures, both read here, not calibrated: the short cause on each, the sentence once at the foot
-    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': 'two', 'readFile': [{'t': 'SID27', 'genres': ['SID']}, {'t': 'SID27A', 'genres': ['SID']}]})
-    c.eq([r[:3] for r in c.js(_K1787_SID)], [['noauto', short, True], ['noauto', short, True]], 'two of them: the short cause, grey, on each row', what='rows')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-cause-foot='noauto']"), [[many, [[_K1780_HREF + '&icao=LFXA', link]]]],
-         'the sentence once at the foot, in the plural, « Caler à la main » on the Cartes of LFXA', what='foot')
-    c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under the foot', what='two: group line')
-    if c.lang == 'fr':
-        c.js("() => { document.querySelector(\"[data-ad-charts] [data-cause-foot='noauto']\").scrollIntoView({ block: 'center' }); return true }")
-        c.wait(300)
-        c.shot(f'K1787_standard_{c.width}_fr_sid.png')
+    c.eq(c.js(_K1787_SID), [['failed', _K1780[c.lang][0].format(s='SID'), False, [_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64 + '&hand=1']]],
+         'a SID not calibrated says that its automatic calage failed, with « Caler à la main » on its page', what='sid')
+    c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under it: the row says its own cause', what='sid: group line')
     # an absent SID (not on this workstation): nothing to say
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True})
     c.eq([r[:2] for r in c.js(_K1787_SID)], [['absent', _K1788[c.lang]['absent'][0]]], 'an absent departure: its cause of absence, as an IAC (K1788)', what='absent')
@@ -18923,7 +18940,7 @@ def k1787(c):
 
 @case('K1788', 'A departure or arrival chart (SID, STAR) absent from this workstation says its cause of absence as an IAC, by the same mechanism (chartCause): « Carte SID '
       'pas encore sur ce poste : ouvrez-la, le lanceur la garde et la lit. », the gesture, « gardée sur ce poste, lecture en cours » (never « calage en cours »), then the TRUE '
-      'cause once read: « pas de calage automatique… »; never « Lire les cartes », even when an answer says old readers (AeroDB e7245973e0); two of '
+      'cause once read: « son calage automatique a échoué »; never « Lire les cartes », even when an answer says old readers (AeroDB e7245973e0); two of '
       'them: the short cause, the sentence at the foot; « Cartes de départ et d’arrivée : pas encore superposables. » said nowhere, its key gone', 'K', tags=('maps',),
       designs=('standard',), night=False, screens=True, langs4=True,
       rule='The relay and the ergonomist, 16 Dec 2026: « OUI à la cause d\'absence comme pour les IAC, par la MÊME fonction (un seul mécanisme pour tous les genres) » ; '
@@ -18931,7 +18948,7 @@ def k1787(c):
 def k1788(c):
     W = _K1788[c.lang]
     one, many, short = W['absent']
-    noauto = _K1787[c.lang][0]
+    failed = _K1780[c.lang][0].format(s='SID')   # a SID read and not calibrated: AeroDB tries it, its calage failed (the ADC alone is served no-auto)
     o = _k178x_open(c)
     # 1. absent: its cause, the gesture, « lecture en cours », then the true cause once read
     c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
@@ -18945,8 +18962,8 @@ def k1788(c):
     c.eq(c.js(_K1788_TAP), True, 'the gesture: the chart opened through the launcher', what='absent: opened')
     c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-kept=reading]')", timeout=5000, what='the row after the gesture')
     c.eq(c.js(_K1788_ROW), {'why': None, 'kept': W['reading'], 'lay': False}, 'right after: « lecture en cours », never « calage en cours »', what='absent: reading')
-    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=noauto]')", timeout=20000, what='the chart read')
-    c.eq(c.js(_K1788_ROW), {'why': noauto, 'kept': None, 'lay': False}, 'once read: the TRUE cause, « pas de calage automatique… » (K1787)', what='absent: read')
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=failed]')", timeout=20000, what='the chart read')
+    c.eq(c.js(_K1788_ROW), {'why': failed, 'kept': None, 'lay': False}, 'once read: the TRUE cause of its page, « son calage automatique a échoué » (K1787)', what='absent: read')
     # 2. an answer that still says old readers (gone with AeroDB e7245973e0): the cause of absence, never « Lire les cartes » (red before: « … puis lancez « Lire les cartes » »)
     # another workstation's state, not this session's click: the answer of the launcher to step 1 forgotten (a chart it keeps never says « pas encore », K2230)
     c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; window.__mp.S.chKept = new Map(); return true }")
