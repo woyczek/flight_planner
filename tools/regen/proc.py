@@ -784,7 +784,7 @@ def _country_note(data, zone, slices, given, res, auto, cancelled):
         for s, layers in SL.plan(cat[0](zone), cat[1], slices).items():
             if layers is None and s not in failed:
                 for t in SL.WHOLE[s][0]:
-                    if t not in slices:
+                    if t not in slices and (s, t) not in SL.PARTIAL:      # PARTIAL : le bloc ne donne pas toute la tranche (les zones P/R/D, pas les espaces contrôlés)
                         key = _slice_key(data, zone, t)
                         _AUTO[key] = {**{'held': False, 'fails': 0}, **(_AUTO.pop(key, None) or {}), 'held': True}
     while len(_AUTO) > AUTO_MEMORY:

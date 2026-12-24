@@ -5495,7 +5495,7 @@ def k3047(c):
     P = importlib.import_module('regen.proc')
     P._AUTO.clear()
     P._country_note('/nonexistent-k3047', 'fr', ['airways'], True, {'ok': True, 'fetched': {'ok': True, 'failed': []}}, True, False)
-    c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways', 'zone:fr:spaces'], 'the block of the SIA taken for the airways brought the spaces too: both are held (one take for a country, a slice and a cycle)', what='block held')
+    c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways'], 'the block of the SIA taken for the airways holds the airways ONLY: its spaces are the zones P, R and D, not the controlled airspaces (PARTIAL), the slice stays to take', what='block held')
     P._AUTO.clear()
     P._country_note('/nonexistent-k3047', 'fr', ['airways'], True, {'ok': False, 'fetched': {'ok': False, 'failed': [{'zone': 'fr', 'source': 'enr51', 'error': 'network'}]}}, True, False)
     c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways'], 'and a failed block holds nothing it did not give (the other slice is not told done)', what='block failed')
