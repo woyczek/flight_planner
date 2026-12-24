@@ -3257,15 +3257,28 @@ let sigLast = null;
  *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (option families: ['isigmet', 'airsigmet'] ; sans elle le cadre ne lit que isigmet,
  *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient du bouton ou du brief. */
 async function sigFetch(gesture = false) {
+  const s = S;
+  // pendant toute la lecture (l'attente des FIR puis la demande) la carte dit « lecture en cours », jamais un verdict
+  s.sigReading = (s.sigReading || 0) + 1;
+  sigRender();
+  try {
+    await sigRead(gesture);
+  } finally {
+    s.sigReading--;
+    if (!gone(s)) sigRender();
+  }
+}
+async function sigRead(gesture) {
   const s = S,
     W = s.ctx.weather,
     offline = s.ctx.net?.online?.() === false || !gesture;
   if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
   if (sigWindow() !== 'ok') return; // hors de l'horizon : aucune requête, ni par le bouton ni par le brief, pas même la copie gardée
-  const r0 = s.flight.route || {},
-    pts = sigPoints(),
-    // un survol compte : les FIR de la route quand la base les connaît (sinon les terrains seuls)
-    us = SR.touchesUs([r0.dep, r0.arr, r0.altn], pts.length > 1 ? sigFirs(pts, JSON.stringify(pts)) : null);
+  // UN chemin (ergonome, 24 déc. 2026) : la lecture attend que les FIR de la route soient connues, ou déclarées inconnues (pas de base, échec),
+  // puis décide de la famille américaine et fait UNE demande
+  const firs = await sigFirsReady();
+  if (gone(s) || sigWindow() !== 'ok') return;
+  const us = sigUs(firs);
   // lue il y a moins de 30 min : pas de nouvelle lecture (sauf si le vol touche maintenant les États-Unis et que la lecture n'avait pas le flux américain)
   if (!offline && sigLast && !SR.readDue(sigLast.readAt, Date.now()) && (sigLast.us || !us)) return void(s.sigmet = sigLast.read);
   try {
@@ -3282,6 +3295,7 @@ async function sigFetch(gesture = false) {
       items: Array.isArray(r?.items) ? r.items : [],
       at: +r.at,
       cached: !!r?.cacheOnly,
+      us, // la famille américaine était demandée (sigmetOf : une route qui touche ensuite les États-Unis la dit manquante)
       missing
     } : null;
     // une lecture partielle ne compte pas pour la garde de 30 min : le geste suivant relit, l'automatique attend une minute
@@ -3349,7 +3363,7 @@ function sigPoints() {
     };
   });
 }
-/** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'early' | 'past' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
+/** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'early' | 'past' | 'reading' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
  *  concernent le vol : items { s, cls, reason, fromNm, toNm, whenS }, undrawn), n, at (ms), cached } ; le classement est gardé tant que
  *  la lecture et les points n'ont pas changé. */
 function sigmetOf() {
@@ -3374,7 +3388,14 @@ function sigmetOf() {
   if (pts.length < 2) return {
     state: 'noroute'
   };
-  const firs = sigFirs(pts, key);
+  const firs = sigFirs(pts),
+    mine = S.sigFir?.key === sigFirKey(pts) ? S.sigFir : null;
+  // une lecture en cours, ou les FIR de la route pas encore connues : pas de verdict, pas de phrase verte
+  if (S.sigReading > 0 || mine && !mine.done) return {
+    state: 'reading'
+  };
+  // la route touche les États-Unis (terrain ou FIR) et la lecture n'avait pas leur famille (route changée depuis) : dite manquante, jamais tue
+  const missing = [...new Set([...(A.missing || []), ...(!A.us && sigUs(mine ? mine.seen : null) ? ['airsigmet'] : [])])];
   if (S.sigRes?.A !== A || S.sigRes.key !== key || S.sigRes.firs !== firs) S.sigRes = {
     A,
     key,
@@ -3389,7 +3410,7 @@ function sigmetOf() {
     n: A.items.length,
     at: A.at,
     cached: A.cached,
-    missing: A.missing || [],
+    missing,
     ...(S.sigFail ? {
       fail: S.sigFail
     } : {})
@@ -3398,23 +3419,49 @@ function sigmetOf() {
 /** Les codes des FIR que la route traverse (aerodb.firsAlong), pour ne garder des SIGMET sans zone tracée que ceux de ces FIR ; null tant
  *  que la base ne sait pas le dire, pendant la lecture, ou quand une partie de la route n'est dans aucune FIR connue (uncovered > 0 : la
  *  liste peut être incomplète, on ne trie alors pas). Demandée une fois par route ; sa réponse redessine la carte. */
-function sigFirs(pts, key) {
-  const fn = S.ctx.aerodb?.firsAlong;
+function sigFirs(pts) {
+  const fn = S.ctx.aerodb?.firsAlong,
+    key = sigFirKey(pts);
   if (typeof fn !== 'function') return null;
   if (S.sigFir?.key === key) return S.sigFir.codes;
-  S.sigFir = {
-    key,
-    codes: null
-  };
-  Promise.resolve().then(() => fn.call(S.ctx.aerodb, pts.slice(0, 500).map(p => ({
+  const s = S,
+    mine = s.sigFir = {
+      key,
+      codes: null, // pour le tri des SIGMET sans zone : null si la liste peut être incomplète
+      seen: null, // toutes les FIR vues, même si la liste est incomplète : une FIR américaine vue est traversée (sigUs)
+      done: false,
+      ready: null
+    };
+  mine.ready = Promise.resolve().then(() => fn.call(s.ctx.aerodb, pts.slice(0, 500).map(p => ({
     lat: p.lat,
     lon: p.lon
   })))).then(r => {
+    if (!r?.ok) return;
+    mine.seen = (r.firs || []).map(f => String(f.code || '').toUpperCase()).filter(Boolean);
     // des limites VATSIM dans la réponse : la page devrait citer leur licence ; tant qu'elle ne le fait pas, on ne trie pas avec elles
-    if (S.sigFir?.key !== key || !r?.ok || r.uncovered > 0 || r.vatsim) return;
-    S.sigFir.codes = (r.firs || []).map(f => String(f.code || '').toUpperCase()).filter(Boolean);
-    sigRender();
-  }).catch(() => {}); // une base qui ne répond pas : pas de tri par FIR, la carte reste celle d'avant
+    if (!(r.uncovered > 0) && !r.vatsim) mine.codes = mine.seen;
+  }).catch(() => {}).then(() => { // une base qui ne répond pas : FIR déclarées inconnues, la décision se prend sur les terrains seuls
+    mine.done = true;
+    if (!gone(s) && s.sigFir === mine) sigRender();
+    return mine.seen;
+  });
+  return null;
+}
+/** La clé des FIR d'une route : ses positions seules (les heures de passage changent à chaque seconde pour un vol sans date, pas les FIR). */
+const sigFirKey = pts => JSON.stringify(pts.map(p => [p.lat, p.lon]));
+/** Les FIR de la route du moment, attendues : les codes vus, ou null (pas de base, pas de route, échec). L'attente n'a pas de borne propre :
+ *  c'est celle d'aerodb.firsAlong. */
+async function sigFirsReady() {
+  const pts = sigPoints();
+  if (pts.length < 2) return null;
+  const key = sigFirKey(pts);
+  sigFirs(pts);
+  return S.sigFir?.key === key ? S.sigFir.done ? S.sigFir.seen : await S.sigFir.ready : null;
+}
+/** Le vol touche-t-il les États-Unis : SR.touchesUs (le seul test) sur ses terrains et sur les FIR données. */
+function sigUs(firs) {
+  const r = S.flight.route || {};
+  return SR.touchesUs([r.dep, r.arr, r.altn], firs);
 }
 /** La carte « SIGMET » de l'étape Météo. */
 function sigRender() {

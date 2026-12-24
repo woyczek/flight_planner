@@ -1070,6 +1070,12 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   throws like `ctx.weather.metar` when the source does not answer). It is awaited from the frame: where `ctx.weather.sigmet` is not a
   function **the card does not exist at all** (its container is hidden: no title, no sentence — the brief already says « Non lus pour ce vol : …
   SIGMET ») and nothing else happens; when the method exists the lot works without another change. Fuel calls no host.
+- **The read waits for the FIRs** (ergonomist, 24 Dec 2026; cases F490, F491): one path. A read (gesture or kept copy) first waits for `aerodb.firsAlong` on the
+  route's positions — known, or declared unknown (no base, a failure) — then decides the American family with `touchesUs(ids, firs)` and makes ONE request. During the
+  whole read, and as long as the FIRs of the route shown are not answered, the card says « SIGMET : lecture en cours… »: no verdict, no green sentence. The wait has no
+  bound of its own: it is `firsAlong`'s. A route changed after the read so that it now touches the United States, while the read did not ask for their family, shows
+  « SIGMET des États-Unis non lus. » (never silent); the next gesture reads them. A FIR seen is crossed even when the list may be incomplete (`uncovered > 0`): it counts
+  for this decision, not for the sorting of the SIGMET without a drawn area.
 - **Horizon** (ergonomist, 24 Dec 2026; cases F488, F489): the SIGMET are asked for only when the departure is within `SIGMET_HORIZON_H` = **12 hours** (`wx_hours.js`,
   `sigmetWindow(depS, arrS, nowS)`; the starting value and its reason: a SIGMET is valid 4 h, 6 h for volcanic ash and tropical cyclones, and may be issued a few hours
   before it starts — beyond 12 h almost nothing in force now will still hold). Beyond (`'early'`), or once the arrival has passed (`'past'`): **no request at all**, by

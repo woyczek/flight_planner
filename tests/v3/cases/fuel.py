@@ -18578,7 +18578,10 @@ def _sig_stub(c, mode='ok'):
     head = 'export async function mount(el, ctx) {'
     assert src.count(head) == 1
     patched = src.replace(head, head + "\n  if (window.__sigMode) ctx = Object.create(ctx, { weather: { value: Object.create(ctx.weather, { sigmet: { value: "
-                         "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });")
+                         "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });"
+                         # the FIRs of the route answered by the case (aerodb.firsAlong), the other methods of the base untouched and bound to it
+                         "\n  if (window.__firStub) ctx = Object.create(ctx, { aerodb: { value: new Proxy(ctx.aerodb, { get: (t, k) => k === 'firsAlong' ? window.__firStub : "
+                         "typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) } });")
     c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
       window.__sigmetStub = async o => {
@@ -18791,6 +18794,52 @@ def f489(c):
     c.tap(f'{FUEL} [data-do="wx"]')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='two hours away: the request and the sorting, as before')
     c.eq(c.js("[window.__sigCalls, document.querySelector('%s [data-sigmet] [data-sigitem]').dataset.cls]" % FUEL), [1, 'on'], 'one request, the SIGMET of the route « on »', what='soon')
+
+
+def _fir_stub(c, fail=False):
+    """aerodb.firsAlong answered by the case, AFTER `window.__firGo()` is called: the FIR KZZZ (invented, American by its head), or a failure."""
+    c.page.add_init_script("""window.__firAsked = 0;
+      window.__firStub = () => { window.__firAsked++; return new Promise((res, rej) => { window.__firGo = () => %s; }); };"""
+                           % ("rej(new Error('SECRET fir'))" if fail else "res({ ok: true, firs: [{ code: 'KZZZ', name: 'ZZZ ESSAI', origin: 'essai' }], uncovered: 0 })"))
+
+
+@case('F490', 'The FIRs of the route answered AFTER the gesture: the card stays « lecture en cours » without the green sentence, then ONE request carries the American '
+      'family — no second gesture; FIRs in failure: the verdict on the aerodromes alone, no American request', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the gesture is finished only when the FIRs of the route are known or declared unknown. While '
+      'aerodb.firsAlong has not answered the card says « SIGMET : lecture en cours… » (no verdict); when they come, the decision for airsigmet is taken in the SAME gesture: one '
+      'request `families: [isigmet, airsigmet]`. firsAlong failing: the aerodromes alone decide (LFXC → LFXD: no `families` option) and the verdict is shown. Red before: the '
+      'request left without waiting, on the aerodromes alone')
+def f490(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c)
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
+    c.wait(2500)
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim(), window.__firAsked >= 1] }})()""")
+    c.eq(got, [0, False, 'SIGMET\u202f: lecture en cours…', True], 'the FIRs not answered yet: no request, no verdict, no green sentence', what='waiting')
+    c.js('window.__firGo()')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs known: the read ends by itself, without a second gesture')
+    c.wait(1500)
+    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => x.air).length, window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, 1, 1], 'one request in all, and it asks for the American family (the FIR KZZZ is crossed)', what='one request')
+
+
+@case('F491', 'The FIRs of the route in FAILURE: the SIGMET verdict is given on the aerodromes alone — LFXC → LFXD asks for no American family — and nothing of the '
+      'error reaches the screen', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): aerodb.firsAlong failing (or absent) declares the FIRs unknown: the decision is taken on the aerodromes '
+      'alone, nothing is guessed, and the verdict is shown. Red before: none (the lot of the wait)')
+def f491(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c, fail=True)
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
+    c.js('window.__firGo()')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs unknown: the verdict is shown')
+    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), document.querySelector('{FUEL} [data-sigmet]').textContent.includes('SECRET')]")
+    c.eq(got, [1, False, False], 'one request, without the American family, and the error text never on screen', what='failure')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)

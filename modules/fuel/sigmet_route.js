@@ -26,7 +26,7 @@
 //     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
-//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
+//   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'reading' (lecture ou FIR en attente : aucun verdict) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
@@ -55,6 +55,7 @@ export const TX = {
   noRoute: [`SIGMET${NN}: route à donner (deux points au moins).`, 'SIGMET: route to be given (two points at least).',
     'SIGMET: Route erforderlich (mindestens zwei Punkte).', 'SIGMET: falta la ruta (dos puntos como mínimo).'
   ],
+  reading: [`SIGMET${NN}: lecture en cours…`, 'SIGMET: reading…', 'SIGMET: wird gelesen…', 'SIGMET: leyendo…'],
   unread: [`SIGMET${NN}: pas encore lus — « Lire la météo des terrains » les lit aussi.`, 'SIGMET: not read yet — “Read the aerodromes’ weather” reads them too.',
     'SIGMET: noch nicht gelesen — „Flugplatzwetter lesen“ liest sie mit.',
     'SIGMET: aún sin leer — «Leer la meteorología» también los lee.'
@@ -479,6 +480,7 @@ export function cardHtml(h, st) {
   if (st.state === 'noroute') return p('f-muted', tt(TX.noRoute), ' data-sigstate="noroute"');
   if (st.state === 'early') return `<p data-sigstate="early">${esc(tt(TX.early, { h: SIGMET_HORIZON_H }))}</p>`;
   if (st.state === 'past') return `<p data-sigstate="past">${esc(tt(TX.past))}</p>`;
+  if (st.state === 'reading') return p('f-muted', tt(TX.reading), ' data-sigstate="reading"');
   if (st.state === 'unread') return p('f-muted', tt(TX.unread), ' data-sigstate="unread"');
   if (st.state === 'failed') return p('f-muted', st.fail === true || !st.fail ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail
