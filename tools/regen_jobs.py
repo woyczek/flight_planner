@@ -750,8 +750,8 @@ class Jobs:
                 if _resume['origin']:      # une mise en file de fond (SOG-0929) n'a pas de travail d'origine : la page n'en suit aucun
                     job.data['resumedFrom'] = _resume['origin']
                     self._settle(_resume['origin'], queued=False, resumedAs=job.id)
-            elif resumable:
-                self._absorb(key, a, job.id)      # la même demande attendait en file : ce travail la remplit
+            else:
+                self._absorb(key, a, job.id)      # la même demande attendait en file (cédée à un geste) : ce travail, d'office ou geste, la remplit — jamais deux lectures pour une reprise
             self.activity = self.clock()
             if key == ('ground', 'fetch'):
                 job.net_was = (self.net_last.get(key), self.clock())      # le départ d'avant, rendu (_give_back_net) si ce travail n'a envoyé aucune demande

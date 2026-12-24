@@ -5265,6 +5265,90 @@ def k2153(c):
             _ended(jobs.cur, *jobs.reads.values())
 
 
+@case('K2988', "a gesture that starts the SAME read as an entry waiting in the queue (a ceded automatic read of the procedures of a terrain, `proc/eaip-fetch`, put back by the launcher) fills that entry: the entry leaves the queue, the page that followed it reads `resumedAs` the gesture, and the resume then starts NOTHING: ONE read of the SIA for one resume, never two (`Jobs.start` absorbs for a gesture as it did for a resumed start)",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, « le geste reprend l'office », piece 1): « jamais deux lectures du SIA pour une reprise, avec un cas dédié » ; the rule of 20 Dec: the launcher never refuses a gesture")
+def k2988(c):
+    import importlib
+    J, _ = _imports()
+    P = importlib.import_module('regen.proc')
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    ran = []
+    check = lambda a: {'icao': a['icao'].strip().upper()} if isinstance(a, dict) and set(a) == {'icao'} and isinstance(a['icao'], str) else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('proc', 'eaip-fetch'): (lambda job, a, ctx: ran.append(a['icao']) or {'ok': True}, check)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, resume_quiet_s={('proc', 'eaip-fetch'): 0.0})
+        try:
+            jobs.queue.append({'key': ('proc', 'eaip-fetch'), 'args': {'icao': 'LFZZ'}, 'author': 'TST', 'tries': 1, 'born': jobs.clock(), 'origin': 'JCEDED', 'why': '', 'screen': ''})
+            with jobs.lock:
+                jobs._settle('JCEDED', queued=True)
+            gest = jobs.start('proc', 'eaip-fetch', {'icao': 'lfzz'}, author='TST')      # the pilot's gesture: no `auto`, the same terrain
+            c.eq((gest.get('ok'), len(jobs.queue)), (True, 0), 'the gesture starts and the waiting entry of the same read is gone from the queue', what='absorbed')
+            c.eq((jobs.ceded.get('JCEDED', {}).get('queued'), jobs.ceded.get('JCEDED', {}).get('resumedAs') == gest.get('job')), (False, True), 'the page that followed the ceded read reads « resumedAs » the gesture: it follows it, nobody waits for a second read', what='followed')
+            jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
+            ticks = [jobs.resume_tick() for _ in range(3)]
+            jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
+            c.eq((ticks, ran), ([None, None, None], ['LFZZ']), 'the resume starts nothing: the terrain was read ONCE (the gesture), never a second time for the same resume', what='one read')
+        finally:
+            P._AUTO.clear()
+            P._AUTO_RUN[0] = None
+            _ended(jobs.cur, *jobs.reads.values())
+
+
+@case('K2989', "the absorption of a waiting entry by a gesture (K2988) takes ONLY the entry of the same verb AND the same arguments: an entry of another terrain or of another verb stays queued with its page still waiting; a gesture that is refused (« busy ») takes nothing; a gesture on a verb with no entry changes nothing in the queue",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, « le geste reprend l'office », piece 1): the entry of another read must not be lost by a gesture that is not its own")
+def k2989(c):
+    import importlib
+    J, _ = _imports()
+    P = importlib.import_module('regen.proc')
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    ran = []
+    gate = threading.Event()
+    check = lambda a: {'icao': a['icao'].strip().upper()} if isinstance(a, dict) and set(a) == {'icao'} and isinstance(a['icao'], str) else None
+
+    def slow(job, a, ctx):
+        end = time.monotonic() + 10
+        while not (gate.is_set() or job.cancelled()) and time.monotonic() < end:
+            time.sleep(0.01)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('proc', 'eaip-fetch'): (lambda job, a, ctx: ran.append(a['icao']) or {'ok': True}, check),
+                       ('hold', 'run'): (slow, lambda a: a if isinstance(a, dict) else None),
+                       ('other', 'run'): (lambda job, a, ctx: {'ok': True}, lambda a: a if isinstance(a, dict) else None)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, resume_quiet_s={('proc', 'eaip-fetch'): 0.0})
+        entry = lambda key, args, origin: {'key': key, 'args': args, 'author': 'TST', 'tries': 1, 'born': jobs.clock(), 'origin': origin, 'why': '', 'screen': ''}
+        try:
+            jobs.queue.append(entry(('proc', 'eaip-fetch'), {'icao': 'LFZY'}, 'JOTHER'))      # another terrain
+            jobs.queue.append(entry(('other', 'run'), {'icao': 'LFZZ'}, 'JVERB'))      # another verb, the same arguments
+            with jobs.lock:
+                jobs._settle('JOTHER', queued=True)
+                jobs._settle('JVERB', queued=True)
+            gest = jobs.start('proc', 'eaip-fetch', {'icao': 'LFZZ'}, author='TST')
+            jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
+            c.eq((gest.get('ok'), sorted(e['origin'] for e in jobs.queue), jobs.ceded['JOTHER'].get('queued'), jobs.ceded['JVERB'].get('queued')), (True, ['JOTHER', 'JVERB'], True, True), 'a gesture on LFZZ takes neither the entry of LFZY nor the entry of another verb: both stay queued, their pages still wait', what='only the same')
+            held = jobs.start('hold', 'run', {}, author='TST')
+            c.eq(held.get('ok'), True, 'a gesture on another verb holds the place', what='hold')
+            jobs.queue.append(entry(('proc', 'eaip-fetch'), {'icao': 'LFZZ'}, 'JSAME'))
+            with jobs.lock:
+                jobs._settle('JSAME', queued=True)
+            busy = jobs.start('proc', 'eaip-fetch', {'icao': 'LFZZ'}, author='TST', auto=True)      # refused (the place is taken): it fills nothing
+            c.eq((busy.get('status'), busy.get('reason'), 'JSAME' in [e['origin'] for e in jobs.queue], jobs.ceded['JSAME'].get('queued')), (409, 'busy', True, True), 'a start that is REFUSED (« busy ») takes nothing: the entry is still queued and its page still waits', what='refused takes nothing')
+            lone = jobs.start('other', 'run', {'x': 1}, author='TST')
+            c.eq(sorted(e['origin'] for e in jobs.queue), ['JOTHER', 'JSAME', 'JVERB'], 'a gesture on a verb that has no entry changes nothing in the queue', what='no entry')
+        finally:
+            gate.set()
+            P._AUTO.clear()
+            P._AUTO_RUN[0] = None
+            _ended(jobs.cur, *jobs.reads.values())
+
+
 @case('K2154', "the reads of ONE chart of the fast channel have their own places and are not counted against the QUESTIONS (MAX_READS = 6, tools/regen_jobs.py _start_read): two charts being read and four waiting (the sheet of an aerodrome asks for one), beside the background read of every chart, and the six questions of the opening (status, page, circuits, local…) all start; the seventh is told « busy », as before",
       'K', static=True, tags=('launcher', 'charts'),
       rule="Sécurisation (20 Dec 2026, on a565a6a4dd): « 2 places + 4 auto = 6 : à l'ouverture d'une fiche les questions partent en busy »")
