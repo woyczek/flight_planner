@@ -13562,3 +13562,73 @@ def k2431(c):
         RJ.commit_outputs = saved
         V.regen_jobs.commit_outputs = saved
         d.close()
+
+
+@case('K2979', 'The role of a route on the VAC, derived from what the reader already gives (SERA, the ergonomist, 24 Dec 2026: « tour de piste distinct de l\'arrivée, et point d\'entrée »): a track whose drawn fragments the reader\'s route legends (`routeLegendEvidence.rows`: role `arrival` or `departure`, the named '
+      'point) bind carries `route: { role, point }` in its meta — the child derives it, the author\'s reader is NOT touched; no legend, a fragment bound to two different legends, or a row out of its closed form: no `route`, nothing guessed; the launcher revalidates it; AeroDB serves it and a track that carries it is an '
+      'ITINERARY (`report_route`), never a `circuit`, even with a runway and a hand read; two pieces of one stroke join with their route, two different routes do not join', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (24 Dec 2026, SERA): fields of the reader for the role of the field; his circuit reader is not changed, the fields are derived from what it returns; invented aerodrome and legends')
+def k2979(c):
+    import shutil
+    import subprocess
+    L = _local()
+    import pdf_vac_child as C
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+
+    def feature(i, fragments):
+        return {'id': f'LFXC:VAC:auto-p1-C{i}', 'kind': 'automatic_track_candidate', 'geometryPartial': False, 'source': {'fragments': fragments},
+                'metadata': {'runways': ['27'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all'},
+                'segments': [{'id': 's0', 'vertices': [vertex(10, 20), vertex(30, 40)]}]}
+
+    def page(rows, fragments=(['C1:1'], ['C2:1'], ['C3:1'])):
+        return {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [feature(i + 1, f) for i, f in enumerate(fragments)],
+                **({} if rows is None else {'routeLegendEvidence': {'rows': rows}})}
+    row = lambda fragment, role='arrival', point='N', runways=('27',): {'fragment': fragment, 'role': role, 'family': 'unknown', 'runways': list(runways), 'point': point}  # noqa: E731
+    route = lambda p: [t[2].get('route') for t in json.loads(C.tracks_of(p))]  # noqa: E731
+    c.eq(route(page([row('C1:1'), row('C2:1', 'departure', 'ES4')])), [{'role': 'arrival', 'point': 'N'}, {'role': 'departure', 'point': 'ES4'}, None],
+         'a track bound to a route legend carries its role and its named point; a track the legends do not bind carries nothing', what='derived')
+    c.eq(route(page(None)), [None, None, None], 'a page with no route legends: no `route` anywhere (the answer is the one of before)', what='none')
+    c.eq(route(page([row('C1:1'), row('C1:1', 'departure', 'S')])), [None, None, None], 'a fragment bound to two different legends: nothing is guessed', what='conflict')
+    c.eq(route(page([row('C1:1')], fragments=(['C1:1', 'C9:1'], [], ['C3:1']))), [{'role': 'arrival', 'point': 'N'}, None, None], 'a track of several fragments, one of them bound: its route; no fragment, none', what='several')
+    bad = [row('C1:1', 'circuit'), row('C1:1', 'arrival', 'toolong'), row('C1:1', 'arrival', 'n'), row('C1:1', 'arrival', ''), row('C1:1', 'arrival', None), row(7), {'fragment': 'C1:1'}, 'x', None]
+    c.eq([route(page([b])) for b in bad], [[None, None, None]] * len(bad), 'a row out of its closed form binds nothing (role, point of 1 to 5 capitals and digits, fragment text)', what='closed')
+    c.eq(route({**page([row('C1:1')]), 'routeLegendEvidence': 'x'}), [None, None, None], 'legends that are not a record: nothing', what='shape')
+    base = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'verticalObservations': [], 'closed': True, 'altitudeFt': None, 'heightFt': None}
+    ok = {'role': 'arrival', 'point': 'N'}
+    rows = lambda meta: [['LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], meta]]  # noqa: E731
+    refused = [{**base, 'route': r} for r in ({'role': 'circuit', 'point': 'N'}, {'role': 'arrival', 'point': 'n'}, {'role': 'arrival', 'point': 'TOOLONG'}, {'role': 'arrival'}, {'role': 'arrival', 'point': 'N', 'x': 1}, None, 'N', [])]
+    c.eq((L.check_meta({**base, 'route': ok}), L.check_meta({**base, 'route': {'role': 'departure', 'point': 'ES4'}}), L.check_meta(base), [L.check_meta(m) for m in refused], L.check_tracks(rows({**base, 'route': ok}))),
+         (True, True, True, [False] * len(refused), True), 'the launcher keeps a route of its closed form and refuses every other, a meta without one is the one of before', what='check')
+    s1 = 'a' * 64
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    pages = [{'sha256': s1, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo}]
+    metas = {'arr': {**_MAPS16_META, 'route': ok}, 'dep': {**_MAPS16_META, 'route': {'role': 'departure', 'point': 'ES4'}}, 'circuit': _MAPS16_META, 'heli': {**_MAPS16_META, 'aircraftTypes': ['helicopter'], 'route': ok}}
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const METAS=" + json.dumps(metas) + ";"
+              "const mk=(id,m)=>({id,segments:[[[10,10],[50,50]]],meta:m});"
+              "const job=bad=>async b=>({ok:true,state:'ok',traces:Object.keys(METAS).map(k=>mk(k,METAS[k])).concat(bad?[mk('bad',Object.assign({},METAS.arr,{route:{role:'arrival',point:'N',x:1}}))]:[])});"
+              "const api={chartPages:async()=>({state:'ok',pages:PAGES})};(async()=>{const o={};o.ok=await C.found(job(false),api,'LFXC');o.bad=await C.found(job(true),api,'LFXC');"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    by = {t['id']: t for t in got['ok']['traces']}
+    c.eq({k: (by[k].get('route'), by[k]['nature']) for k in by}, {'arr': (ok, 'report_route'), 'dep': ({'role': 'departure', 'point': 'ES4'}, 'report_route'), 'circuit': (None, 'circuit'), 'heli': (ok, 'helicopter_route')},
+         'AeroDB serves the route; a track that carries one is an itinerary even with a runway and a hand read (a helicopter-only one is a helicopter route); the one without is the circuit it was', what='served')
+    c.eq(got['bad'], {'state': 'refused', 'reason': 'bad-shape'}, 'a route out of its closed form refuses the whole answer', what='bad')
+    # two pieces of one stroke (the pieces face each other, K2200): they join with their route; two different routes never join
+    join = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGE={origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,200,200],corners:[[1,48],[1.2,48],[1.2,48.2],[1,48.2]]};"
+            "const meta=o=>Object.assign({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',aircraftBasis:'none',verticalObservations:[],closed:false,altitudeFt:null,heightFt:null},o);"
+            "const run=async list=>{const job=async()=>({ok:true,state:'ok',trackWidthPt:1.5,traces:list.map(([id,s,m])=>({id,segments:s,meta:meta(m)}))});"
+            "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:PAGE}]})},'LFXC');"
+            "return (r.traces||[]).map(t=>[t.id,t.segments.length,t.route||null])};const L=(x0,x1,y)=>[[x0,y],[x1,y]];const A={route:{role:'arrival',point:'N'}},S={route:{role:'arrival',point:'S'}},D={route:{role:'departure',point:'N'}};"
+            "(async()=>{const o={};o.same=await run([['a',[L(10,40,100)],A],['b',[L(45,75,100)],A]]);o.one=await run([['a',[L(10,40,100)],A],['b',[L(45,75,100)],{}]]);o.later=await run([['a',[L(10,40,100)],{}],['b',[L(45,75,100)],A]]);"
+            "o.point=await run([['a',[L(10,40,100)],A],['b',[L(45,75,100)],S]]);o.role=await run([['a',[L(10,40,100)],A],['b',[L(45,75,100)],D]]);"
+            "process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run2 = subprocess.run([node, '-e', join, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run2.returncode, 0, run2.stderr[-600:], what='join runs')
+    j = json.loads(run2.stdout)
+    c.eq((j['same'], j['one'], j['later'], len(j['point']), len(j['role'])), ([['a', 2, ok]], [['a', 2, ok]], [['a', 2, ok]], 2, 2), 'two pieces of one stroke join with their route (one piece with the route and one without, whichever comes first: the route is kept); two pieces of two different routes (the point, or the role) stay two', what='join')

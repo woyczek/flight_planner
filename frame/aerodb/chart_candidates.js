@@ -36,8 +36,12 @@
         .sha256) &&
       Number.isInteger(r.source.page) && r.source.page >= 1 && r.source.page <= 2000 && Array.isArray(r.source.box) && r.source.box
       .length === 4 && r.source.box.every(n => Number.isFinite(n) && Math.abs(n) <= 10000)),
-    metaOk = m => plain(m) && legacyMetaOk(Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'verticalObservations'))) &&
-    (!Object.hasOwn(m, 'verticalObservations') || verticalOk(m.verticalObservations)),
+    // SERA (24 déc. 2026) : la route que la légende d'un tracé dit, `{ role, point }` (tools/aero_chart_local.py check_route : mêmes listes fermées) ; absente quand aucune légende ne lie le tracé
+    routeOk = r => keys(r, ['role', 'point']) && ['arrival', 'departure'].includes(r.role) && typeof r.point === 'string' &&
+    /^[A-Z][A-Z0-9]{0,4}$/.test(r.point),
+    metaOk = m => plain(m) && legacyMetaOk(Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'verticalObservations' && k !==
+      'route'))) &&
+    (!Object.hasOwn(m, 'verticalObservations') || verticalOk(m.verticalObservations)) && (!Object.hasOwn(m, 'route') || routeOk(m.route)),
     referenceOk = (v, sha) => keys(v, ['target', 'position', 'sources', 'datum', 'requiresReview']) && typeof v.target === 'string' &&
     /^[A-Z][A-Z0-9]{0,5}$/.test(v.target) &&
     point(v.position) && Math.abs(v.position[0]) <= 180 && Math.abs(v.position[1]) <= 90 && v.datum === null && v.requiresReview ===
@@ -57,7 +61,14 @@
       closed: m.closed,
       altitudeFt: m.altitudeFt,
       heightFt: m.heightFt,
-      verticalObservations: m.verticalObservations || []
+      verticalObservations: m.verticalObservations || [],
+      ...(m.route ? {
+        route: {
+          role: m.route.role,
+          point: m.route.point
+        }
+      } :
+      {}) // le rôle d'une route (arrivée ou départ) et son point nommé, tels que la légende les dit ; absent : aucune légende ne lie ce tracé
     });
 
   /** La réponse du lanceur revalidée : { state: 'ok', traces: [{ id, state: 'unreviewed', kind: 'other', segments, arrows: [] }] } (points de la page, en points PDF) | { state: 'none' }
@@ -238,7 +249,9 @@
         if (removed.has(j) || origin[i].plan || origin[j].plan || a.sha256 !== b.sha256 || a.page === b.page ||
           !Array.isArray(a.aircraftTypes) || !Array.isArray(b.aircraftTypes) || !sameSet(a.aircraftTypes, b.aircraftTypes) ||
           a.aircraftScope !== b.aircraftScope || a.aircraftBasis !== b.aircraftBasis || a.phase !== b.phase || a.nature !== b.nature ||
-          a.hand !== b.hand || !sameSet(a.runways || [], b.runways || []) || contradict(a, b) || referencesConflict(i, j)) continue;
+          a.hand !== b.hand || !sameSet(a.runways || [], b.runways || []) || contradict(a, b) || referencesConflict(i, j) || a.route
+          ?.role !== b.route?.role ||
+          a.route?.point !== b.route?.point) continue;
         const na = a.segments.reduce((n, s) => n + s.length, 0),
           nb = b.segments.reduce((n, s) => n + s.length, 0),
           cost = 2 * na * nb;
@@ -349,7 +362,10 @@
 
   // sv : ce que le lecteur a lu (`served`), null d'une réponse sans lecture. rows : la lecture des pistes du terrain, demandée
   // seulement quand la boucle est le seul signe qui reste possible.
+  // Une route dont la légende dit le rôle (arrivée ou départ, avec son point nommé : SERA, 24 déc. 2026) est un itinéraire, jamais un tour de piste, même avec une piste et une main lues.
   const natureOf = async (sv, segments, rows, sight) => {
+    if (sv?.route) return sv.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter' ? 'helicopter_route' : 'report_route';
+
     if (sv?.hand || sv?.runways.length || sv?.closed === true && around(segments, await rows())) return 'circuit';
 
     if (sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter') return 'helicopter_route';
@@ -411,6 +427,7 @@
     a.hands.length > 0 && b.hands.length > 0 && !sameSet(a.hands, b.hands) ||
     a.runways.length > 0 && b.runways.length > 0 && !a.runways.some(r => b.runways.includes(r)) ||
     a.phase !== 'unknown' && b.phase !== 'unknown' && a.phase !== b.phase ||
+    !!a.route && !!b.route && (a.route.role !== b.route.role || a.route.point !== b.route.point) ||
     Number.isInteger(a.altitudeFt) && Number.isInteger(b.altitudeFt) && a.altitudeFt !== b.altitudeFt ||
     Number.isInteger(a.heightFt) && Number.isInteger(b.heightFt) && a.heightFt !== b.heightFt);
 
@@ -429,7 +446,10 @@
     // différentes se contredisent : `conflict` ne les laisse pas se joindre) ; jamais une paire inventée ni une cote perdue parce que l'autre vient d'un autre morceau
     altitudeFt: a.altitudeFt ?? b.altitudeFt,
     heightFt: a.heightFt ?? b.heightFt,
-    verticalObservations: [...(a.verticalObservations || []), ...(b.verticalObservations || [])]
+    verticalObservations: [...(a.verticalObservations || []), ...(b.verticalObservations || [])],
+    ...(a.route || b.route ? {
+      route: a.route || b.route
+    } : {})
   };
 
   /** Les tracés d'une page, les morceaux qui se font face regroupés : { traces, joined (le nombre de tracés absorbés) }. Chaque extrémité sert une seule fois, les plus proches d'abord. */

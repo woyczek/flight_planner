@@ -42,7 +42,7 @@ ROOTS = ('eaip', 'vac')
 KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC', 'VACH')
 IAC_KINDS = ('IAC', 'SID', 'STAR')      # the charts of the procedures, read by ONE reader (`iac_graticule`, `iac_page`): the graticule printed on the frame of their plan view (the SID and STAR enter it on 16 Dec 2026: a plan with no graduated frame says `few-graduations`, as an IAC does)
 AUTO_KINDS = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the procedure charts (`iac_page`, IAC_KINDS) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
-NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # SID, STAR, ADC, APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
+NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # ADC, APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
 GRATICULE_KINDS = ('VAC', 'VACH')      # the charts of the VFR atlas, calibrated by their graticule; the circuits are read of a VAC alone (circuits)
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)
@@ -998,9 +998,18 @@ def check_vertical(rows):
     return True
 
 
+META_ROUTE_ROLES = ('arrival', 'departure')
+META_ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # pdf_vac_child.ROUTE_POINT: the named point of a route legend
+
+
+def check_route(r):
+    """The optional `route` of a track (SERA, 24 Dec 2026): exactly `{ role: 'arrival' | 'departure', point }`, the point one to five capitals or digits, the first a capital. True, or False for anything else."""
+    return isinstance(r, dict) and set(r) == {'role', 'point'} and r['role'] in META_ROUTE_ROLES and isinstance(r['point'], str) and META_ROUTE_POINT.fullmatch(r['point']) is not None
+
+
 def check_meta(m):
-    """What the reader read about ONE track (maps.16), exactly `META_KEYS`, every value in its closed list or bound: True, or False for anything else."""
-    if not isinstance(m, dict) or set(m)-{'verticalObservations'} not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}) or 'verticalObservations'in m and not check_vertical(m['verticalObservations']):
+    """What the reader read about ONE track (maps.16), exactly `META_KEYS` (and, when a route legend binds the track, its `route`), every value in its closed list or bound: True, or False for anything else."""
+    if not isinstance(m, dict) or set(m)-{'verticalObservations','route'} not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}) or 'verticalObservations'in m and not check_vertical(m['verticalObservations']) or 'route' in m and not check_route(m['route']):
         return False
     rows = m['runways']
     return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))

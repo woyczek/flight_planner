@@ -242,6 +242,39 @@ def meta_of(f):
             'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': altitude, 'heightFt': height}
 
 
+ROUTE_ROLES = ('arrival', 'departure')
+ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # a named point of the legend (« ARR POINT N RWY 27 »): one to five capitals or digits, the first a capital
+ROUTE_FRAGMENT = re.compile(r'[CL][0-9]{1,6}:[0-9]{1,4}')
+MAX_ROUTE_ROWS = 1536      # the reader's own bound (vac_route_legends MAX_PATHS)
+
+
+def route_legends_of(p):
+    """{ fragment: (role, point) } read from `routeLegendEvidence.rows` of the page the reader returned: the legends that the reader BOUND to a drawn path (role `arrival` or `departure`, the named point). A row out of its
+    closed form binds nothing; a fragment bound to two different legends is bound to none (nothing is guessed). The reader is not changed: this only reads what it already returns."""
+    rows = p.get('routeLegendEvidence', {}).get('rows') if isinstance(p.get('routeLegendEvidence'), dict) else None
+    if not isinstance(rows, list) or len(rows) > MAX_ROUTE_ROWS:
+        return {}
+    found, refused = {}, set()
+    for r in rows:
+        if not isinstance(r, dict) or not isinstance(r.get('fragment'), str) or not ROUTE_FRAGMENT.fullmatch(r['fragment']):
+            continue
+        role, point = r.get('role'), r.get('point')
+        if role not in ROUTE_ROLES or not isinstance(point, str) or not ROUTE_POINT.fullmatch(point):
+            continue
+        if found.setdefault(r['fragment'], (role, point)) != (role, point):
+            refused.add(r['fragment'])
+    return {k: v for k, v in found.items() if k not in refused}
+
+
+def route_of(f, legends):
+    """{ role, point } of the drawn track `f` when its fragments (`source.fragments`) are bound to ONE route legend, else None: no legend, fragments bound to two different legends, or none of them bound."""
+    fragments = f.get('source', {}).get('fragments') if isinstance(f.get('source'), dict) else None
+    if not legends or not isinstance(fragments, list) or len(fragments) > 256:
+        return None
+    bound = {legends[x] for x in fragments if isinstance(x, str) and x in legends}
+    return {'role': next(iter(bound))[0], 'point': next(iter(bound))[1]} if len(bound) == 1 else None
+
+
 def tracks_of(p):
     """The candidates of one page as compact JSON, [[id, [[[u, v], …], …], meta], …] in the reader's frame (`meta`: what the reader read about the track, `meta_of`); None when they are not kept (no calage, the reader gave up, a bound passed): never cut, never « none »."""
     if not isinstance(p, dict) or not isinstance(p.get('calibration'), dict) or not isinstance(p.get('features'), list):
@@ -249,13 +282,18 @@ def tracks_of(p):
     if len(p.get('vectors') or []) > MAX_DRAWN or len(p['features']) > MAX_TRACKS:
         return None
     out, points = [], 0
+    legends = route_legends_of(p)
     try:
         for f in p['features']:
             segments = [[[round(float(v['pdfXY'][0]), 2), round(float(v['pdfXY'][1]), 2)] for v in s['vertices']] for s in f['segments']]
             points += sum(len(s) for s in segments)
             if points > MAX_TRACK_POINTS:
                 return None
-            out.append([str(f['id'])[:96], segments, meta_of(f)])
+            meta = meta_of(f)
+            route = route_of(f, legends)
+            if route:
+                meta['route'] = route      # only when a legend binds the track: the meta of every other track is the one of before
+            out.append([str(f['id'])[:96], segments, meta])
         from chart_reference_facts import compact_link
         model=p.get('traceModel',{});references=model.get('pointReferences',[]) if isinstance(model,dict) else []
         if not isinstance(references,list) or len(references)>64:return None
