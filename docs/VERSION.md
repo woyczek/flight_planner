@@ -1,9 +1,45 @@
-# Notes de version — X-Plane Web Suite (DEFA Virtual)
+# Notes de version — X-Plane Web Suite (SOG Virtual)
 
 Une section par version publiée, la plus récente en tête, écrite à chaque release (avec la section du
 [CHANGELOG](CHANGELOG.md), qui détaille tout) : **synthèse** (ce qui change pour l'utilisateur), **actions à
 effectuer** (ce que chacun doit faire après la mise à jour), **notes** (limites connues, points d'attention, à venir).
 Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234`).
+
+## 6.0.0-alpha.7 — 24 December 2026
+
+Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is
+guided: three cards, the usual aerodrome, and the data of a flight prepared in the background; a demonstration runs
+without an account. The Map draws the procedures and the traffic circuit with its hands, and calibrates the charts by
+itself. This is still an alpha: the screen texts are written in French only, and some gaps are known (see Notes ›
+Known gaps).
+
+### Summary
+
+- **First start**: three cards, the usual aerodrome, and the preparation of the data that starts at « Préparer un
+  vol »; a step-by-step installation tutorial.
+- **Demonstration**: the suite can be tried without any account.
+- **Map**: the tracks of the procedures are drawn, and the traffic circuit with its hands.
+- **Charts**: the charts of an aerodrome are calibrated automatically.
+- **Fuel consumption recorder** for X-Plane (Fuel Phase Monitor), installed from Data.
+- **Presentation site** of the suite.
+
+### Actions to take
+
+1. **A new workstation**: nothing; follow the installation tutorial.
+2. **A workstation already on the alpha.6**: take the new archive (or pull `v3`), restart the launcher, then rebuild
+   the aeronautical base (an alpha keeps no backward compatibility).
+
+### Notes
+
+- **Known gaps**:
+- The procedures of an aerodrome are read on a gesture, not yet when its sheet opens.
+- The approach named in a flight plan is drawn only once the procedures have been read.
+- All the tracks of a traffic circuit are drawn.
+- A departure or arrival chart without a graduated frame is calibrated by hand.
+- « Synchroniser » does not yet hold back a base built with sources reserved for personal use: synchronise only to a
+  repository that is your own. Fixed in the next version.
+- The world weather is still taken by the launcher on its own, at most once every 6 hours; it will be taken only on
+  demand in the next version.
 
 ## 6.0.0-alpha.6 — 15 December 2026
 
