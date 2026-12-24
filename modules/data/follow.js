@@ -105,6 +105,8 @@ const viewIds = (set, v) => Object.keys(M.normView(set, v)?.zones || {});
  *  opération n'est que signalé. */
 export function onView(me, v, ctrl) {
   if (S !== me || !v) return;
+  if (v.state === 'waiting')
+    return; // le suivi d'un travail cédé à un geste le dit UNE fois (state 'waiting', yielded, sans step ni total : frame/lib/launcher.js) : ce n'est ni une opération ni la fin d'une autre — un état inconnu s'ignore ; sans cette garde viewOp(v) est nul et `S.other = v` écraserait l'« autre opération » connue
   if (S.busy && v.id === S.busy.running.id) S.busy.running = M.mergeRunning(S.busy.running, M.runningOf(
     v)); // la carte de l'opération en cours suit ses signes de vie
   if (M.isWorldView(v)) return worldView(me,

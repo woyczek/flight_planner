@@ -123,6 +123,8 @@ export function createWorldBuild({
         }
       }, {
         onProgress: p => {
+          if (p?.state === 'waiting')
+            return; // la construction est cédée à un geste et remise en file (une vue sans compte : n = 0, total = 0) : la jauge garde sa dernière valeur, elle n'est ni remise à zéro ni repeinte
           if (!alive() || S.phase !== 'building') return;
           const n = Number.isFinite(+p?.done) ? +p.done : 0,
             total = Number.isFinite(+p?.total) ? +p.total : 0;

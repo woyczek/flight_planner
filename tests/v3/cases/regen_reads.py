@@ -5670,6 +5670,66 @@ def k3044(c):
             _ended(jobs.cur, *jobs.reads.values())
 
 
+@case('K3040', "Données, the follow of a job (modules/data/follow.js, onView): the view that the frame emits ONCE when a job is ceded to a gesture (`{ state: 'waiting', yielded: true, job }`, no step, done or total; frame/lib/launcher.js) is IGNORED: it is neither an operation nor the end of another, so it does not replace « the other operation » that the screen knows (`S.other`), does not touch the card of the running operation and raises nothing; the rule of the contract: a state that the caller does not know is ignored",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, through the relay; Frame's piece a7797d6004): « avec un relevé 'waiting', viewOp(v) est nul, et S.other = v écraserait l'autre opération connue »")
+def k3040(c):
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const F = await import('./modules/data/follow.js');
+const running = { id: 'J1', mark: 1 };
+const me = { ctx: { level: 3, lang: () => 'fr', t: r => String(r), notify() {} }, other: { id: 'KNOWN' }, run: null, busy: { running }, xp: {}, pub: {} };
+ST.setState(me);
+let err = null;
+try { F.onView(me, { state: 'waiting', yielded: true, id: 'J1' }); } catch (e) { err = String(e).slice(0, 200); }
+console.log(JSON.stringify({ err, other: me.other, same: me.busy.running === running, mark: me.busy.running.mark, run: me.run }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the block runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(out, {'err': None, 'other': {'id': 'KNOWN'}, 'same': True, 'mark': 1, 'run': None}, 'a « waiting » view of a ceded job changes nothing on the screen: « the other operation » is kept, the card of the running operation is the same object, nothing is raised, no run is begun', what='ignored')
+
+
+@case('K3041', "Atmosphere, the world build line (modules/atmosphere/world_build.js): the view that the frame emits ONCE when the build is ceded to a gesture (`{ state: 'waiting', yielded: true }`, no count) is IGNORED: the gauge keeps its last value (3 of 25 stays 3 of 25: neither reset to 0 nor painted again), and the next real count still moves it; the rule of the contract: a state that the caller does not know is ignored",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, through the relay; Frame's piece a7797d6004): « un relevé 'waiting' arrive sans compte, avec n=0 et total=0 : la jauge serait remise à zéro et repeinte » ; « la jauge garde sa dernière valeur, avec un cas par appelant »")
+def k3041(c):
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+globalThis.document = { visibilityState: 'hidden', addEventListener() {}, removeEventListener() {} };      // the block asks the world weather once the screen is shown: hidden here, it only waits
+const W = await import('./modules/atmosphere/world_build.js');
+const box = { innerHTML: '', hidden: true, writes: 0, addEventListener() {} };
+let html = '';
+Object.defineProperty(box, 'innerHTML', { get: () => html, set: v => { html = v; box.writes++; } });
+const seen = [];
+let release = null;
+const launcher = { job: async (route, body, o) => {
+  o.onProgress({ done: 3, total: 25 });
+  seen.push([wb.state.n, wb.state.total, box.writes]);
+  o.onProgress({ state: 'waiting', yielded: true, id: 'J1' });
+  seen.push([wb.state.n, wb.state.total, box.writes]);
+  o.onProgress({ done: 4, total: 25 });
+  seen.push([wb.state.n, wb.state.total, box.writes]);
+  return { ok: true, state: 'done', result: { ok: true, built: Date.now() / 1000 } };
+} };
+const ctx = { weather: { world: async () => ({ built: Date.now() / 1000 }) }, launcher, notify() {} };
+const F = { T: (k, v) => k + (v ? JSON.stringify(v) : ''), fmtWhen: t => 'at' + Math.round(t) };
+const wb = W.createWorldBuild({ box, ctx, F, reload: async () => {} });
+await wb.build();
+console.log(JSON.stringify({ seen }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the block runs in node')
+    seen = json.loads(r.stdout.strip().splitlines()[-1])['seen']
+    c.eq([seen[0][:2], seen[1][:2], seen[2][:2]], [[3, 25], [3, 25], [4, 25]], 'a « waiting » view leaves the gauge at its last value (3 of 25), and the next real count (4 of 25) moves it', what='gauge')
+    c.eq(seen[1][2], seen[0][2], 'and nothing is painted again by the « waiting » view (the line is not rewritten)', what='no repaint')
+
+
 @case('K2154', "the reads of ONE chart of the fast channel have their own places and are not counted against the QUESTIONS (MAX_READS = 6, tools/regen_jobs.py _start_read): two charts being read and four waiting (the sheet of an aerodrome asks for one), beside the background read of every chart, and the six questions of the opening (status, page, circuits, local…) all start; the seventh is told « busy », as before",
       'K', static=True, tags=('launcher', 'charts'),
       rule="Sécurisation (20 Dec 2026, on a565a6a4dd): « 2 places + 4 auto = 6 : à l'ouverture d'une fiche les questions partent en busy »")
