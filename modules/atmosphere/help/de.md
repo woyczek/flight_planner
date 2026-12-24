@@ -67,4 +67,4 @@ die Legende, den Chip oder Escape schließt sie.
   die Karte übernimmt seinen Wetterschnitt. Die Aufrufe des Tages bei Open-Meteo werden im Statusblock der
   Einstellungen gezählt.
 
-<!-- fr: 730918eb6af9 -->
+<!-- fr: 12170c726203 -->

@@ -68,4 +68,4 @@ un toque en la leyenda, en la pastilla o Escape la cierra.
   Mapa y Meteo; el Mapa reutiliza su corte meteorológico. Las llamadas del día a Open-Meteo se cuentan en el bloque
   de estado de Ajustes.
 
-<!-- fr: 730918eb6af9 -->
+<!-- fr: 12170c726203 -->

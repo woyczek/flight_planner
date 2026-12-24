@@ -138,4 +138,4 @@ Wenn « Construire » endet oder ein Download (Verfahren, VAC, ein Flugplatz) mi
 - **Ohne Starter**: Der Bildschirm wird genauso gelesen; er zeigt, was veröffentlicht ist.
 - **Ein Lesevorgang schlägt fehl**: Der Abschnitt sagt es in einer Zeile, der Rest des Bildschirms wird gezeichnet.
 
-<!-- fr: 6351f32d99ca -->
+<!-- fr: 1b88bac46529 -->

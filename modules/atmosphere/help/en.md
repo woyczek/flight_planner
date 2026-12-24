@@ -65,4 +65,4 @@ the legend, the chip or Escape closes it.
 - What is loaded stays on the device and works offline, in the weather store shared by Fuel, the Map and Weather; the
   Map reuses its weather cross-section. The day’s calls to Open-Meteo are counted in the status block of Settings.
 
-<!-- fr: 730918eb6af9 -->
+<!-- fr: 12170c726203 -->

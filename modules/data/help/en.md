@@ -138,4 +138,4 @@ When « Construire » ends, or when a download (procedures, VAC, one aerodrome) 
 - **Without a launcher**: the screen reads the same way; it shows what is published.
 - **A read that fails**: the section says so in one line, the rest of the screen is drawn.
 
-<!-- fr: 6351f32d99ca -->
+<!-- fr: 1b88bac46529 -->

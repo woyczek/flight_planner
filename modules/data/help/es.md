@@ -138,4 +138,4 @@ Cuando termina « Construire », o cuando una descarga (procedimientos, VAC, un 
 - **Sin lanzador**: la pantalla se lee igual; muestra lo que está publicado.
 - **Una lectura que falla**: la sección lo dice en una línea y el resto de la pantalla se dibuja.
 
-<!-- fr: 6351f32d99ca -->
+<!-- fr: 1b88bac46529 -->
