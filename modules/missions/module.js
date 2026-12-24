@@ -12,6 +12,7 @@ import {
   fmtHm,
   fmtMoment
 } from '../../frame/lib/time.js'; // SOG-0468 (4) : les durées du cadre ; SOG-0486 : l'instant d'un brouillon, à l'heure de l'appareil
+import '../../frame/lib/typing.js'; // FrameTyping : le repos du brouillon d'un texte long, la valeur commune du cadre
 import * as DF from './draft.js'; // SOG-0486 : les brouillons de l'atelier gardés sur l'appareil (Création)
 import * as SL from '../../frame/lib/sortlist.js'; // SOG-0487 : le tableau triable du registre (le bloc commun de V3 Frame, SOG-0498)
 import * as ADD from './add.js'; // « Ajouter des missions » : la lecture des YAML avant toute écriture (SOG-0212 b)
@@ -1872,9 +1873,10 @@ function onInput(s, e) {
     if (e.type === 'change') return svSave(s, id, {
       notes: v
     });
+    // le brouillon d'un texte long (frame/lib/typing.js) : une seconde après la dernière touche, la valeur du cadre ; la sortie du champ écrit tout de suite
     s.svTimer = setTimeout(() => S === s && svSave(s, id, {
       notes: v
-    }), 800);
+    }), globalThis.FrameTyping.DRAFT_REST_MS);
     return;
   }
   if (s.reg) {

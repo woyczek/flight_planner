@@ -137,6 +137,7 @@
 import {
   createCallsignField
 } from '../../frame/lib/callsign_field.js'; // SOG-0488 : le champ d'indicatif de la suite (les Équipes)
+import '../../frame/lib/typing.js'; // FrameTyping : le repos du brouillon d'un texte long, la valeur commune du cadre
 import * as ADD from './add.js';
 import * as CAT from './catalog.js'; // le catalogue des briques et des modèles (lot « modèles de mission »)
 import * as DF from './draft.js'; // SOG-0486 : le brouillon de l'atelier, sur l'appareil
@@ -5432,7 +5433,6 @@ async function edLeave(s) {
 }
 
 // ---------------------------------------------------------------- le brouillon (SOG-0486 ; voir l'en-tête, « Le brouillon »)
-const DRAFT_MS = 1000; // au plus un écrit du brouillon par seconde
 // la clé de la note « Brouillon non gardé : … » (SOG-0607) : l'écrit confirmé la retire avant de dire « Brouillon gardé » (jamais les deux
 // à l'écran ensemble)
 const DRAFT_NOTE = 'missions:draftRefused';
@@ -5449,16 +5449,18 @@ function edSaveCadre(e) {
   };
 }
 
-/** Demande un écrit du brouillon (après un dessin, une frappe) : un seul en attente à la fois, fait une seconde plus tard. */
+/** Demande un écrit du brouillon (après un dessin, une frappe) : un seul en attente à la fois, fait au repos, une seconde après la DERNIÈRE
+ *  demande — chaque touche le repousse (la règle de l'utilisateur du 24 déc. : le brouillon d'un texte long, la seule écriture pendant la
+ *  saisie, part une seconde après la dernière touche ; la valeur est celle du cadre, FrameTyping.DRAFT_REST_MS, jamais une de Missions). */
 function edDraftSoon(s) {
   const e = s?.ed;
   if (!e) return;
   DRAFT_LIVE = s;
-  if (e.draftTimer) return;
+  clearTimeout(e.draftTimer);
   e.draftTimer = setTimeout(() => {
     e.draftTimer = 0;
     edDraftKeep(s, e);
-  }, DRAFT_MS);
+  }, globalThis.FrameTyping.DRAFT_REST_MS);
 }
 
 /** Écrit le brouillon de la séance `e` : seulement si l'atelier est « changé » (edDirty, le test de la question de sortie) et si son

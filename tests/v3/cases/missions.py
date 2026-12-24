@@ -12030,6 +12030,49 @@ _HOLD_PURE_JS = """async () => { const MS = await import('/frame/lib/mission.js'
   return out }"""
 
 
+@case('N393', 'Missions › the workshop, the draft of a long text is written ONE second after the LAST keystroke (the user, 24 Dec: the only exception to « nothing '
+      'while typing », by the common constant FrameTyping.DRAFT_REST_MS of the frame): in a new mission, the summary typed key by key, a key every 350 ms for about '
+      'four seconds, is not written to draft_new.json while the keys follow each other; one second after the last key the draft holds the whole summary', 'N',
+      tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the user, 24 Dec 2026: « Oui, c\'est une fonction légitime. Mais avec un délai d\'une seconde. » (the draft of a long text, saved while typing, one second '
+      'after the last key, on the device only); frame/lib/typing.js `FrameTyping.DRAFT_REST_MS`; modules/missions/editor_view.js `edDraftSoon`')
+def n393(c):
+    w = c.page.viewport_size['width'] if c.page.viewport_size else 1280
+    path, text = 'cache/missions/draft_new.json', 'Recherche de jour'
+    summ = f'{E} [data-k=edstory][data-f=summary]'
+    said = lambda: ((c.js(_DRAFT_READ, path) or {}).get('read') or {}).get('summary')  # noqa: E731
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-do="edcreate"]')
+    _skel_pass(c)
+    c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=10000, what='a new mission on its Cadre')
+    _tab(c, 'mission')
+    c.page.select_option(f'{E} select[data-k=edfam]', 'REG')
+    _tab(c, 'mission')
+    c.tap(f'{E} [data-steps] [data-step="story"]')
+    c.until(f"!!document.querySelector('{summ}')", what='the Récit unfolded')
+    c.wait(2000)  # the draft of the family chosen, written and done
+    c.page.locator(summ).click()
+    seen = []
+    last = 0.0
+    for ch in text:
+        c.page.locator(summ).press(ch)
+        last = time.monotonic()  # the moment of the last key
+        c.wait(350)
+        seen.append(said())
+    c.ok(all(x in (None, '') for x in seen), seen, f'{w} px: while the keys follow each other (350 ms apart), the summary is not written to the draft', what='while typing')
+    got = None
+    for _ in range(50):  # the draft read back every 100 ms, 5 s at most
+        got = said()
+        if got == text:
+            break
+        c.wait(100)
+    took = time.monotonic() - last
+    c.eq(got, text, f'{w} px: the whole summary in the draft after the last key', what='after the last key')
+    c.ok(took >= 0.9, round(took, 2), f'{w} px: written one second after the last key, not before', what='rest')
+    ed_leave(c)
+    c.js(_REG_CLEAR)
+
+
 @case('N151', 'Missions › the workshop WRITES the 1.1 conditions hover, landing and overflight (SOG-0500, pure, in the page): for each, a drawer keyed '
       'by `DR.keyed` and written by `withDrawerRows` is read back by `readMission` as `{ kind: condition, condition, rule }` with the numbers written '
       '(the reader\'s names: radius_m, duration_sec, max_gap_sec, speed_max_kt, speed_tolerance_kt, height_min_ft, height_max_ft, radius_nm, '
