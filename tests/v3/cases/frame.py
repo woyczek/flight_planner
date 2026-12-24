@@ -18566,6 +18566,8 @@ def a502(c):
     ready('line K')
     c.eq([c.js("document.querySelector('[data-card=\"sync\"] [data-act=sync]').disabled"), norm(c.text('[data-card="sync"] [data-sync-need]'))], [True, norm(c.js("() => SogFrame.t(FrameNeedWords.TRIGRAM)"))], 'without a trigram: the button is off and says why', what='K')
     c.eq(c.attr('[data-card="sync"] [data-sync-need] a', 'href'), '#settings?card=identity', 'the cause leads to the identity card', what='link K')
+    # 24 Dec 2026 (the ergonomist): the cause of the off button is an instruction, not an alarm — the ordinary ink of the card (never the amber `f-warn`)
+    c.eq(c.js("() => { const p = document.querySelector('[data-card=\"sync\"] [data-sync-need]'); return [p.classList.contains('f-warn'), getComputedStyle(p).color === getComputedStyle(p.parentElement).color] }"), [False, True], 'the line is in the ordinary ink of the card, not the amber of a warning', what='ink K')
     shot('bouton_eteint_sans_trigramme')
     # ---- L: an exchange that fails is told at once in the existing « last error » line, by its CAUSE in the words of the pilot (and the step where it stopped); the raw message of the launcher is neither kept nor shown (it can carry an identifier or a path of the workstation)
     CAUSES = norm(tx('frame/settings/sync_summary.js', 'exchFailed', lang))
