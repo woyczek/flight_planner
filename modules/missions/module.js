@@ -30,7 +30,8 @@ import {
   edScrollBack,
   edScrollKeep,
   edHtml,
-  edInput
+  edInput,
+  edDraftFlush
 } from './editor_view.js'; // l'éditeur de missions (SOG-0287) : son écran, sorti de ce fichier le 17 nov. 2026 (le calcul pur : editor.js)
 import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
 import *
@@ -990,13 +991,13 @@ export async function mount(el, ctx) {
   // à chaque montage)
   el.removeEventListener('focusout', el.__svLeave);
   el.addEventListener('focusout', el.__svLeave = e => svLeave(s, e));
-  // la page cachée ou fermée en pleine frappe de « Mes notes » : le brouillon en attente est écrit tout de suite, sur l'appareil (la forme
+  // la page cachée ou fermée en pleine frappe (« Mes notes », l'atelier) : le brouillon en attente est écrit tout de suite, sur l'appareil (la forme
   // de frame/help/signaler.js ; Frame, 24 déc. : pas d'écrit commun du cadre), jamais mon suivi
   s.svAbort = new AbortController();
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && svFlush(s), {
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && (svFlush(s), edDraftFlush()), {
     signal: s.svAbort.signal
   });
-  window.addEventListener('pagehide', () => svFlush(s), {
+  window.addEventListener('pagehide', () => (svFlush(s), edDraftFlush()), {
     signal: s.svAbort.signal
   });
   // § 10.38 : la liste suit la compagnie courante, et la relit quand elle change (Réglages › Compagnie)

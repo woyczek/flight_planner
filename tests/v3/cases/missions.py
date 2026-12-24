@@ -12032,7 +12032,8 @@ _HOLD_PURE_JS = """async () => { const MS = await import('/frame/lib/mission.js'
 
 @case('N393', 'Missions › the workshop, the draft of a long text is written ONE second after the LAST keystroke (the user, 24 Dec: the only exception to « nothing '
       'while typing », by the common constant FrameTyping.DRAFT_REST_MS of the frame): in a new mission, the summary typed key by key, a key every 350 ms for about '
-      'four seconds, is not written to draft_new.json while the keys follow each other; one second after the last key the draft holds the whole summary', 'N',
+      'four seconds, is not written to draft_new.json while the keys follow each other; one second after the last key the draft holds the whole summary; the page '
+      'hidden before the rest writes the draft at once', 'N',
       tags=('missions',), designs=('standard',), screens=False, langs4=False,
       rule='the user, 24 Dec 2026: « Oui, c\'est une fonction légitime. Mais avec un délai d\'une seconde. » (the draft of a long text, saved while typing, one second '
       'after the last key, on the device only); frame/lib/typing.js `FrameTyping.DRAFT_REST_MS`; modules/missions/editor_view.js `edDraftSoon`')
@@ -12069,6 +12070,12 @@ def n393(c):
     took = time.monotonic() - last
     c.eq(got, text, f'{w} px: the whole summary in the draft after the last key', what='after the last key')
     c.ok(took >= 0.9, round(took, 2), f'{w} px: written one second after the last key, not before', what='rest')
+    # the page hidden in the middle of a typing, before the rest: the draft is written at once (nothing typed is lost)
+    c.page.locator(summ).press_sequentially(' nord', delay=40)
+    c.js("() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }")
+    c.wait(300)  # less than the rest of one second
+    c.eq(said(), text + ' nord', f'{w} px: the page hidden before the rest: the draft holds what was just typed', what='hidden')
+    c.js("() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')) }")
     ed_leave(c)
     c.js(_REG_CLEAR)
 

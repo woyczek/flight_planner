@@ -5463,6 +5463,16 @@ function edDraftSoon(s) {
   }, globalThis.FrameTyping.DRAFT_REST_MS);
 }
 
+/** La page cachée ou fermée en pleine frappe (les écoutes de module.js) : le brouillon en attente est écrit tout de suite, sur l'appareil
+ *  seulement (la forme de frame/help/signaler.js ; Frame, 24 déc. : pas d'écrit commun du cadre). Le départ du module l'écrit déjà (edAfter). */
+export function edDraftFlush() {
+  const s = DRAFT_LIVE,
+    e = s?.ed;
+  if (!e?.draftTimer || state() !== s) return;
+  e.draftTimer = 0;
+  void edDraftKeep(s, e);
+}
+
 /** Écrit le brouillon de la séance `e` : seulement si l'atelier est « changé » (edDirty, le test de la question de sortie) et si son
  *  document n'est pas celui du dernier écrit ; rien pendant « Enregistrer ». `last` : la sortie de l'atelier (la séance n'est plus
  *  l'écran en cours). Un texte au-delà de la borne (draft.js) n'est pas écrit. */
