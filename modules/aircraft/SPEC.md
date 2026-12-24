@@ -170,7 +170,13 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   kept, published or sent; only the windows of the sheet's type (`aircraft_icao`); the level points of `modules/stats/phases.js`
   listed with their deviation from the sheet's curve of the same altitude (« fiche 40, écart -5 % ») or « ligne nouvelle », their
   seconds and flights; each ticked point goes into the draft (the row of the same altitude and rpm replaced, else added, in the
-  sheet's unit); nothing is written before « Enregistrer » and « Appliquer » (M27). **« Depuis le dossier Output »** (SOG-0052 step 2):
+  sheet's unit); nothing is written before « Enregistrer » and « Appliquer » (M27). **The windows set aside are said, never lost in silence**
+  (the ergonomist's condition; `measure_aside.js`, case K3000): counted by closed cause — no aircraft type (`aircraft_icao` empty or « UNKNOWN », any case: what
+  FuelPhaseMonitor writes when the aircraft gives no ICAO code) and another type (its codes, three at most, then « … ») — and, when nothing is proposed, ONE
+  sentence of a closed list says the true cause: no window read (« Aucune fenêtre lue dans ces fichiers. »), no window of the sheet's type with what was set
+  aside, or, only when windows of the type exist and none is usable, « Aucune fenêtre de palier exploitable de {icao} … » as before; points found with
+  windows set aside: one line says them (« …, laissée(s) de côté. », `info`). No gesture gives windows of no type to the sheet yet (the ergonomist's mock-up).
+  **« Depuis le dossier Output »** (SOG-0052 step 2):
   when the launcher has AeroDB's job `stats/output` and the workstation's folder is set and exists, a button lists its journals (name,
   size, date; the folder said by its two last names, never its whole path) to tick; « Lire les journaux cochés » has the launcher read
   them (`read`, the text in `_text`, never kept) and they go through the same computation as a chosen file; with the job but no folder,

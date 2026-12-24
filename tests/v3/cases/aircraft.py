@@ -2540,3 +2540,82 @@ def k2925(c):
     c.page.focus(f'{M} {SHEETS} input[data-rpm="0"][data-rk="rpm"]')
     c.eq(_row_faults(c, k), [[x, 'true', 'Au moins une des trois valeurs.'] for x in ('fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax')],
          'the row left without flow: its three flow fields marked, the help line as their sentence', what='row left')
+
+# K3000: the windows « Proposer depuis les mesures » sets aside are counted and said by their true cause (never a silent loss); invented journals, sheet XTST
+_K3000_HEAD = ['schema_version', 'aircraft_icao', 'aircraft_file', 'registration', 'flight_id', 'phase', 'duration_sec', 'mean_fuel_flow_kg_h',
+               'fuel_coverage_pct', 'engine_count', 'engine_fuel_flow_kg_h', 'mean_pressure_altitude_ft', 'mean_ias_kt', 'mean_tas_kt',
+               'mean_vertical_speed_fpm', 'mean_engine_rpm', 'quality_flags']
+
+
+def _k3000_rows(icao, n, flags=''):
+    """`n` level windows of `icao` at 4000 ft / 2300 rpm (38 kg/h, 15 s each: eight make a point), `flags` their quality flags."""
+    return [['0.4.1', icao, 'x.acf', 'F-GXXX', 'A', 'CRUISE', 15, 38, 100, 1, 38, 4000, 150, 170, 0, 2300, flags] for _ in range(n)]
+
+
+# the expected words, written here (the change IS the text): per case, per language
+_K3000_SAY = {
+    'unknown': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 3 fenêtres sans type d’appareil.',
+                'en': 'No window of XTST in these files: 3 windows without an aircraft type.',
+                'de': 'Kein Fenster von XTST in diesen Dateien: 3 Fenster ohne Flugzeugtyp.',
+                'es': 'Ninguna ventana de XTST en estos archivos: 3 ventanas sin tipo de aeronave.'},
+    'other': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 5 fenêtres d’un autre type (XAAA, XBBB, XCCC, …).',
+              'en': 'No window of XTST in these files: 5 windows of another type (XAAA, XBBB, XCCC, …).',
+              'de': 'Kein Fenster von XTST in diesen Dateien: 5 Fenster eines anderen Typs (XAAA, XBBB, XCCC, …).',
+              'es': 'Ninguna ventana de XTST en estos archivos: 5 ventanas de otro tipo (XAAA, XBBB, XCCC, …).'},
+    'empty': {'fr': 'Aucune fenêtre lue dans ces fichiers.', 'en': 'No window read in these files.', 'de': 'Kein Fenster in diesen Dateien gelesen.',
+              'es': 'Ninguna ventana leída en estos archivos.'},
+    'flagged': {'fr': 'Aucune fenêtre de palier exploitable de XTST dans ces fichiers.', 'en': 'No usable level window of XTST in these files.',
+                'de': 'Kein verwertbares Reiseflugfenster von XTST in diesen Dateien.', 'es': 'Ninguna ventana de crucero utilizable de XTST en estos archivos.'},
+    'aside': {'fr': '2 fenêtres sans type d’appareil, laissée(s) de côté.', 'en': '2 windows without an aircraft type, set aside.',
+              'de': '2 Fenster ohne Flugzeugtyp, beiseitegelassen.', 'es': '2 ventanas sin tipo de aeronave, dejada(s) de lado.'},
+}
+
+
+@case('K3000', 'Sheets, « Proposer depuis les mesures »: the windows set aside are counted by closed cause — no aircraft type (empty or UNKNOWN, as FuelPhaseMonitor '
+      'writes it), another type (its codes, three at most) — and the sentence says the true cause: no window read, no window of the type with what was set aside, or '
+      '« no usable level window » only when windows of the type exist; points found with windows set aside: one line says them', 'K', tags=('aircraft',),
+      designs=('standard',), night=False,
+      rule='The ergonomist\'s condition: never a silent loss — a journal marked UNKNOWN was dropped without a word and measNone gave a false cause. Invented '
+           'journals and codes (XTST, XAAA…)')
+def k3000(c):
+    import tempfile
+    sheet = dict(EC25, id='XTST', name='XTST', icao='XTST', unit='kg', cruise={'tasKt': 140, 'fuelFlowPerHour': 40, 'rpmNominal': 2400},
+                 rpmFuelCurve=[{'rpm': 2200, 'altFt': 4000, 'fuelFlowPerHour': 35}, {'rpm': 2400, 'altFt': 4000, 'fuelFlowPerHour': 45}])
+    sheet.pop('_fields', None)
+    docs = [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in (EC25, C30J, sheet)]
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document']] + docs + [TYPES, ['cache/aircraft/ui.json', {'view': 'sheets'}, 'cache']],
+           wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-id]')", timeout=15000, what='the Fiches list')
+    edit_sheet(c, 'XTST')
+
+    def feed(name, rows):
+        """One journal given to « Proposer depuis les mesures »: the notifications it adds."""
+        n = len(c.note_log())
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f'FuelPhaseMonitor_{name}.csv'
+            f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_K3000_HEAD] + rows), encoding='utf-8')
+            c.page.set_input_files(f'{M} {SHEETS} input[data-measfile]', str(f))
+            for _ in range(40):
+                if len(c.note_log()) > n:
+                    break
+                c.wait(100)
+        c.wait(300)
+        return [norm(x) for x in c.note_log()[n:]]
+
+    # (1) only windows with no aircraft type (UNKNOWN, unknown, empty): their count, never « palier exploitable »
+    got = feed('unknown', _k3000_rows('UNKNOWN', 1) + _k3000_rows('unknown', 1) + _k3000_rows('', 1))
+    c.eq(got, [norm(c.pick(_K3000_SAY['unknown']))], 'UNKNOWN windows only: the count without a type (red before: « palier exploitable de XTST », a false cause)',
+         what='unknown')
+    c.ok(not any('exploitable' in x or 'usable' in x for x in got), got, 'never « no usable level window » for windows of no type')
+    # (2) only other types: they are named, three at most
+    got = feed('other', _k3000_rows('XAAA', 2) + _k3000_rows('XBBB', 1) + _k3000_rows('XCCC', 1) + _k3000_rows('XDDD', 1))
+    c.eq(got, [norm(c.pick(_K3000_SAY['other']))], 'other types only: their count and codes, three at most then « … »', what='other')
+    # (3) a journal with no window at all
+    c.eq(feed('empty', []), [norm(c.pick(_K3000_SAY['empty']))], 'no window read: « Aucune fenêtre lue… »', what='empty')
+    # (4) windows of XTST, all flagged: today's sentence, the only true use of it
+    c.eq(feed('flagged', _k3000_rows('XTST', 8, 'gap')), [norm(c.pick(_K3000_SAY['flagged']))], 'XTST windows, none usable: « palier exploitable » kept',
+         what='flagged')
+    # (5) points of XTST and two windows with no type: the list drawn, and one line says what was set aside
+    got = feed('mixed', _k3000_rows('XTST', 8) + _k3000_rows('UNKNOWN', 2))
+    c.until(f"document.querySelectorAll('{M} {SHEETS} [data-measrow]').length === 1", what='the point of XTST listed')
+    c.eq(got, [norm(c.pick(_K3000_SAY['aside']))], 'points found: the windows set aside are said too (red before: nothing)', what='aside')

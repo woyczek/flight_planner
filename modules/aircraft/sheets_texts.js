@@ -175,6 +175,24 @@ export const TX = {
     'Kein verwertbares Reiseflugfenster von {icao} in diesen Dateien.',
     'Ninguna ventana de crucero utilizable de {icao} en estos archivos.'
   ],
+  // la vraie cause quand rien n'est proposé (la condition de l'ergonome : jamais une perte muette) : aucune fenêtre lue, ou aucune du type de la fiche et
+  // ce qui a été laissé de côté ({aside}) ; measNone ne reste que pour des fenêtres du type, toutes inexploitables
+  measNoWindow: ['Aucune fenêtre lue dans ces fichiers.', 'No window read in these files.', 'Kein Fenster in diesen Dateien gelesen.',
+    'Ninguna ventana leída en estos archivos.'
+  ],
+  measNoneOf: ['Aucune fenêtre de {icao} dans ces fichiers\u202f: {aside}.', 'No window of {icao} in these files: {aside}.',
+    'Kein Fenster von {icao} in diesen Dateien: {aside}.',
+    'Ninguna ventana de {icao} en estos archivos: {aside}.'
+  ],
+  // des points trouvés, et des fenêtres laissées de côté : une ligne le dit
+  measAside: ['{aside}, laissée(s) de côté.', '{aside}, set aside.', '{aside}, beiseitegelassen.', '{aside}, dejada(s) de lado.'],
+  // les morceaux de {aside}, joints par « , » : sans type d'appareil (vide ou UNKNOWN, l'écriture de FuelPhaseMonitor), d'un autre type (trois codes au plus)
+  measAsideUnknown: ['{n} fenêtre(s) sans type d’appareil', '{n} window(s) without an aircraft type', '{n} Fenster ohne Flugzeugtyp',
+    '{n} ventana(s) sin tipo de aeronave'
+  ],
+  measAsideOther: ['{n} fenêtre(s) d’un autre type ({types})', '{n} window(s) of another type ({types})', '{n} Fenster eines anderen Typs ({types})',
+    '{n} ventana(s) de otro tipo ({types})'
+  ],
   measBad: ['{f} : {e}', '{f}: {e}', '{f}: {e}', '{f}: {e}'],
   measNew: ['ligne nouvelle', 'new row', 'neue Zeile', 'fila nueva'],
   // SOG-0075 : un niveau de l'échelle sans mesure, interpolé en pression entre deux niveaux mesurés au même régime

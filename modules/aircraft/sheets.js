@@ -28,6 +28,7 @@ import {
 import * as FU from '../../frame/lib/fuel_units.js'; // les unités du carburant du cadre (SOG-0032 : jamais recodées ici)
 import * as PH from '../stats/phases.js'; // les fenêtres de palier des journaux Fuel Phase Monitor (SOG-0052), en calcul pur
 import * as J from '../stats/journals.js'; // la lecture des journaux (fichier choisi, dossier Output par le lanceur), partagée
+import * as MA from './measure_aside.js'; // les fenêtres laissées de côté par « Proposer depuis les mesures », et la vraie cause dite
 import {
   TX,
   FIELD_TX,
@@ -783,15 +784,16 @@ export function createSheetsView(host) {
     })));
   }
   /** Le calcul commun aux journaux choisis et à ceux du dossier Output : chaque { name, text() } lu, ses fenêtres du type de la fiche
-   *  gardées, puis les points comparés à la fiche et l'éditeur redessiné avec la liste à cocher (voir measureFiles). */
+   *  gardées, puis les points comparés à la fiche et l'éditeur redessiné avec la liste à cocher (voir measureFiles). Les fenêtres laissées
+   *  de côté sont comptées par cause (measure_aside.js) : rien de trouvé, la phrase dit la vraie cause ; des points, une ligne les dit. */
   async function measureTexts(list) {
     const p = st.edit,
       d = readEditor(p, true),
       code = String(d.icao || d.id || '').toUpperCase(),
-      rows = [];
+      all = [];
     for (const f of list) {
       try {
-        rows.push(...PH.parseWindows(await f.text()).rows.filter(r => String(r.aircraft_icao || '').toUpperCase() === code));
+        all.push(...PH.parseWindows(await f.text()).rows);
       } catch (err) {
         ctx.notify(tt(TX.measBad, {
           f: f.name,
@@ -800,19 +802,19 @@ export function createSheetsView(host) {
       }
     }
     if (gone() || st.edit?.id !== p.id) return;
-    const points = PH.compare(PH.levelCurves(rows), d, {
+    const sorted = MA.sortWindows(all, code); // celles du type de la fiche gardées, les autres comptées par cause
+    const points = PH.compare(PH.levelCurves(sorted.kept), d, {
       toKg: (v, s) => FU.toKg(v, storeUnit(s), densityOf(s))
     });
     // la montée et la descente mesurées (SOG-0052 suite, SOG-0061) : régime, débit, vario, vitesses, manette
-    const phases = ['CLIMB', 'DESCENT'].map(ph => PH.phaseSummary(rows, ph)).filter(Boolean);
+    const phases = ['CLIMB', 'DESCENT'].map(ph => PH.phaseSummary(sorted.kept, ph)).filter(Boolean);
     st.measured = {
       id: p.id,
       points,
       phases
     };
-    if (!points.length && !phases.length) ctx.notify(tt(TX.measNone, {
-      icao: code
-    }), 'warn');
+    const said = MA.measureSay(tt, sorted, code, points.length + phases.length > 0); // jamais une perte muette (l'ergonome)
+    if (said) ctx.notify(said.text, said.kind);
     return editor(p.id, d);
   }
   // ---------------------------------------------------------------- le dossier Output du poste (SOG-0052 étape 2)
