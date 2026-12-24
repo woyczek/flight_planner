@@ -40580,3 +40580,40 @@ const run = async (published, shipped, own, o = {}) => {
     c.eq(o['noBase'], [['no-launcher'], [], ['scoop/ono.json'], []], 'without the address of the module nothing is requested', what='no base')
     c.eq(o['hostile'], ['delivered', {'name': 'Ordre d’opérations national feux de forêt et d’espaces naturels', 'short': 'ONO FDF'}, ['counts', 'edition', 'ok', 'origin', 'readAt', 'rejected', 'sites', 'source'], False, True], 'the source is the one fixed in the code, no key nor document name, digest or address of the file comes out, the answer is frozen', what='hostile')
     c.eq(o['once'], 1, 'the delivered file is read once per address', what='once')
+
+
+@case('K3068', "The block of the base keeps the line « Vous rejoignez une compagnie ? Commencez ici » through its redraws (the ergonomist, 24 Dec 2026: « une information retirée se retrouve ailleurs, ou ne se retire pas » ; the line vanished from the block as soon as the build started, on Fuel and on the Map: every state is drawn by `box.innerHTML = …`, which took away the link the screen had laid once under the block): `AeroDBBaseAbsent.setHtml(box, html, keep)` writes the html and puts back the SAME node of the line (the link `[data-import]` laid directly under the box) after every redraw; it is not put back when `keep` is false (a stale base: the line has no place there), nor when the link is not a direct child of the box; the page that draws the block gives its line once through the option `join` of `paint` (a function answering a node), never under a stale base (the browser cases of the block, K2472, replay it)",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « Le lien RESTE sous le bloc dans l'état « en construction ». »")
+def k3068(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs');
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const S = window.AeroDBBaseAbsent.setHtml;
+const mk = () => ({ kids: [], html: '', writes: 0, set innerHTML(v) { this.html = v; this.writes++; this.kids.forEach(k => k.parentElement = null); this.kids = []; }, get innerHTML() { return this.html; }, append(n) { n.parentElement = this; this.kids.push(n); },
+  querySelector(s) { const k = this.kids.find(x => x.imp); return s === '[data-import]' && k ? { parentElement: k } : null; } });
+const R = {};
+const box = mk(), line = { imp: true, parentElement: null };
+box.append(line);
+S(box, '<p>en construction</p>'); const a = [box.html, box.kids.length, line.parentElement === box];
+S(box, '<p>fini</p>'); R.kept = [a, [box.html, box.kids.length, line.parentElement === box]];
+S(box, '<p>périmée</p>', false); R.stale = [box.html, box.kids.length, line.parentElement];
+const b2 = mk(); S(b2, '<p>x</p>'); R.none = [b2.html, b2.kids.length];
+const b3 = mk(), foreign = { imp: true, parentElement: {} }; b3.kids.push(foreign); S(b3, '<p>y</p>'); R.foreign = [b3.html, b3.kids.length];
+R.exported = typeof window.AeroDBBaseAbsent.setHtml;
+console.log(JSON.stringify(R));
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'base_absent.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'base_absent.js runs under node')
+    o = json.loads(r.stdout)
+    c.eq(o['kept'], [['<p>en construction</p>', 1, True], ['<p>fini</p>', 1, True]], 'the line is put back, the same node, after each redraw (« en construction… », then the end)', what='kept')
+    c.eq(o['stale'], ['<p>périmée</p>', 0, None], 'under a stale base the line is not put back', what='stale')
+    c.eq((o['none'], o['foreign']), (['<p>x</p>', 0], ['<p>y</p>', 0]), 'no line, or one that is not a direct child of the box: nothing is added', what='nothing to keep')
+    c.eq(o['exported'], 'function', 'the writer is the one of `paint` (exported for the case)', what='exported')

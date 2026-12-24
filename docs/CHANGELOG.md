@@ -554,6 +554,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- AeroDB, the block of the base keeps the line « Vous rejoignez une compagnie ? Commencez ici » through its redraws (building, progress, end) and `paint` takes the line from the screen through the option `join`.
 - AeroDB, `scoopZones()` reads a third source, the compiled list delivered with the application (`scoop_ono.json` next to `aerodb.js`), after the published list and the workstation file; the answer says its `origin`.
 - AeroDB, the mention « © BASULM » and the address of its exports come from the catalogue (entry `basulm`), never from the file: `hydrosurfaces()` answers neither `copyright` nor `url`, only the date of the export.
 - AeroDB, the pelican sites are delivered with the application: `AeroDB.pelicandromes` answers with the valid published file alone, otherwise with `pelicandromes_<country>.json` next to the module, never a mix, and says `source`.

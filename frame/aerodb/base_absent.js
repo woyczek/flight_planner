@@ -465,12 +465,22 @@
   window.AeroDBBaseAbsent.W = W;
   window.AeroDBBaseAbsent.heliList = heliList;
 
+  /** Écrit le HTML du bloc en gardant la ligne « Vous rejoignez une compagnie ? Commencez ici » (celle de l'aide : un lien `[data-import]` posé sous le bloc par `join` ou par l'écran qui l'héberge ; l'ergonome, 24 déc. 2026 :
+   *  une information retirée se retrouve ailleurs, ou ne se retire pas) : le nœud est repris tel quel après chaque redessin (« en construction… », avancement, fin), sauf sous une base périmée, où la ligne n'a pas sa place. */
+  const setHtml = (box, html, keepJoin = true) => {
+    const line = box.querySelector?.('[data-import]')?.parentElement,
+      own = keepJoin && line && line.parentElement === box;
+    box.innerHTML = html;
+    if (own) box.append(line);
+  };
+  window.AeroDBBaseAbsent.setHtml = setHtml;
   /** Dessine un état du bloc complet dans `box` ; le geste part du bouton (base/update), le bloc reste en place et dit l'état VRAI après. */
   window.AeroDBBaseAbsent.paint = (box, a, {
     tt,
     esc,
     api,
-    launcher
+    launcher,
+    join
   }) => {
     if (!a || typeof a !== 'object')
       return;
@@ -500,9 +510,7 @@
         return !shown.length && !r.rad ? '' : `<p data-rest>${esc(tt(W.rest))}</p>` + shown.map(extra).join('') + (more > 0 ? `<p class="f-muted" data-rest-more>${esc(tt(W.restMore(more)))}</p>` : '') +
           (r.rad ? `<div data-hand-block="eurocontrol_rad"><p data-hand="rad">${esc(tt(W.radNone))}</p>${gives(r.rad)}${link(r.rad)}${r.rad.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(r.rad.file)))}</p>` : ''}</div>` : '');
       },
-      draw = html => {
-        box.innerHTML = html;
-      },
+      draw = html => setHtml(box, html, a.state !== 'stale'),
       idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') +
         (
           a.extras || []).map(
@@ -703,6 +711,9 @@
     };
     idle();
     adopt();
+    // la ligne de l'aide « Vous rejoignez une compagnie ? Commencez ici » sous le bloc, posée UNE fois par l'écran qui le dessine (`join` : ctx.help.joinLink, une promesse d'un nœud) et gardée à chaque redessin (setHtml) ; jamais sous une base périmée
+    if (typeof join === 'function' && a.state !== 'stale') Promise.resolve().then(join).then(l => l && alive() && !box.querySelector(
+      '[data-import]') && box.append(l), () => {});
   };
 
   /** Les pays CONSTRUITS sur ce poste, par le lanceur : UN `base/status` sans zones (lecture seule ; le lanceur répond pour les dossiers qu'il tient), les zones que la suite connaît dont l'état n'est pas
