@@ -11,8 +11,8 @@
     UNBUILDABLE = Object.freeze(['no-launcher', 'not-covered']),
     UNKNOWN = Object.freeze(['no-zone']),
     ROUTE_REASONS = Object.freeze(['no-route', 'no-contours']),
-    // les COUCHES que le vol demande (l'ergonome, 24 déc. 2026 : les noms de LAYERS de tools/scope_rows.py, plus fra-rad et pelicandromes) ; la table de règles est `layersOf`
-    LAYERS = Object.freeze(['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes']),
+    // les COUCHES que le vol demande (l'ergonome, 24 déc. 2026 : les noms de LAYERS de tools/scope_rows.py, plus fra-rad ; les pélicandromes sont LIVRÉS avec l'appli (l'utilisateur, 24 déc. 2026) : jamais un besoin) ; la table de règles est `layersOf`
+    LAYERS = Object.freeze(['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad']),
     TAKE = Object.freeze(['redo', 'not-done',
       'fallback'
     ]), // les états de base/scope qui demandent une prise (current : rien ; none : aucun lecteur, rien à prendre)
@@ -230,7 +230,6 @@
       rules,
       band,
       example: flight.example === true,
-      pelican: flight.pelican === true,
       // le terrain habituel : une ENTRÉE au rôle `home` (le pays EN ENTIER, les sources sans compte : la règle du 21 déc. 2026), indépendante du vol ; le vol d'exemple ne garde que lui
       codes: [...one('home', pick('home')), ...(flight.example === true ? [] : [...one('dep', pick('dep')), ...one('arr', pick('arr')),
         ...(Array.isArray(altn) ? altn.slice(0, MAX_ALTN) : [altn]).flatMap(
@@ -286,7 +285,7 @@
 
   /** LA TABLE DE RÈGLES (pure, fermée, sans lanceur, sans devinette sur le pilote ; l'ergonome, 24 déc. 2026) : des faits du vol aux couches. Par PAYS du tracé : IFR (ou sans règle) = `spaces` et `airways` ; VFR = `spaces` et `ground_vfr` ; les deux parts (Y, Z : « mixed ») = les trois ;
    *  le niveau ne change ni l'une ni l'autre. Par TERRAIN du vol (départ, arrivée, dégagements) : `procedures`. Pour le vol : `fra-rad` seulement avec une part IFR dite (I, Y, Z) et la bande 'high', jamais sur une règle non dite (la coupure est celle de `levelBand`, calculée par l'appelant ;
-   *  sans niveau, rien : fra-rad attend le niveau). `pelicandromes` : un départ d'un pélicandrome (`flight.pelican`, le fait de l'appelant) : la couche est dite, elle ne part jamais d'office (`manual`).
+   *  sans niveau, rien : fra-rad attend le niveau).
    *  → { country: [couches de chaque pays], airport: [couches de chaque terrain], flight: [couches du vol] }. */
   function layersOf(f) {
     const r = rulesOf(f?.rules),
@@ -297,7 +296,7 @@
     return {
       country: ['spaces', ...(air ? ['airways'] : []), ...(vfr ? ['ground_vfr'] : [])],
       airport: ['procedures'],
-      flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : []), ...(f?.pelican ? ['pelicandromes'] : [])]
+      flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : [])]
     };
   }
   async function build(flight, ctx) {
@@ -446,11 +445,7 @@
       }
     }
     for (const layer of f.example ? [] : table.flight) {
-      if (layer === 'pelicandromes') skipped.push({
-        layer,
-        why: SKIPPED[0]
-      });
-      else if (ctx.radHeld !== true && ctx.can === true) needs.push({
+      if (ctx.radHeld !== true && ctx.can === true) needs.push({
         layer
       });
     }
