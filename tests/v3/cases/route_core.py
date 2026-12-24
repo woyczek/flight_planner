@@ -952,6 +952,7 @@ DATE_READS = [
     ('graph_build.py', 'dt.datetime.combine(self.date,dt.time(12))', OUTSIDE + ': with no instant given, noon of the day'),
     ('import_books.py', "strptime(m.group(1), '%d/%m/%Y').date()", 'a date WRITTEN in an imported book'),
     ('import_books.py', 'start = dt.date(int(m.group(3))', 'a date WRITTEN in an imported book'),
+    ('import_books.py', 'return dt.date.fromisoformat(text)', 'a date WRITTEN in a compiled book (the start and end of a book, checked when the book is read back)'),
     ('nat_layer.py', '`nat = { track, direction, from, to, stale, issued }`', 'a comment'),
     ('nat_layer.py', 'day = nav.date if isinstance(nav.date, dt.date)', 'a stale track: ' + DAY),
     ('nat_layer.py', 'day = dt.date.fromisoformat(str(nav.date)[:10])', DAY),
