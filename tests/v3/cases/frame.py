@@ -25528,3 +25528,34 @@ def k3057(c):
     c.eq([('JN_TIMER' in acc), ("addEventListener('input', paintRepo)" in acc), ('hintTimer' in lau), ("]')?.addEventListener('input', hint)" in lau)], [False, False, False, False],
          'no rest timer for the count of missions nor for the hint, and neither listens to `input`', what='no timers')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3058
+@case('K3058', 'The primitive `.f-scroll-hint` (frame/design/primitives.css): a box that scrolls says so with CSS alone — a shadow at the top only when there is content above, a shadow at the bottom only when there is content below, none when everything fits; `.f-snap-y` gives the lines a scroll-snap on their start',
+      'K', designs=('standard', 'cabinet'), screens=False, night=True, langs4=False, tags=('frame', 'design'),
+      rule="The ergonomist (24 Dec 2026), the sheet of the Map: « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable » — the notes box showed 65 px of 227 with no sign. The sign is a CSS primitive (no script, no timer): the shadows of scrolling (two covers of the background colour, `local`, over two shadows, `scroll`).")
+def k3058(c):
+    c.open('hello')
+    c.js("""() => { const s = document.createElement('div'); s.id = 'k3058'; s.style.cssText = 'position:fixed;left:20px;top:20px;width:260px;background:var(--sog-surface);padding:0;z-index:99999';
+      s.innerHTML = '<div id="hA" class="f-scroll-hint f-snap-y" style="height:70px"><div style="height:60px"></div><div style="height:60px"></div><div style="height:60px"></div></div>' +
+                    '<div style="height:20px"></div><div id="hB" class="f-scroll-hint" style="height:70px"><div style="height:30px"></div></div>';
+      document.body.append(s) }""")
+    box = lambda i: c.js(f"(() => {{ const r = document.querySelector('#{i}').getBoundingClientRect(); return [r.left + r.width / 2, r.top, r.bottom] }})()")
+    def read(i, st):
+        c.js(f"document.querySelector('#{i}').scrollTop = {st}")
+        c.wait(150)
+        x, top, bot = box(i)
+        pts = [(x, top + 1), (x, (top + bot) / 2), (x, bot - 2)]
+        a, m, b = c.pixels(pts)
+        d = lambda p: abs(sum(m) - sum(p))    # different from the bare background of the same box: a shadow (darker by day, lighter by night)
+        return [d(a) >= 12, d(b) >= 12]
+    top_, mid_, end_ = read('hA', 0), read('hA', 60), read('hA', 110)
+    c.eq([top_[0], top_[1]], [False, True], 'at the top of an overflowing box: no shadow above, a shadow below', what='top')
+    c.eq([mid_[0], mid_[1]], [True, True], 'in the middle: a shadow above and a shadow below', what='middle')
+    c.eq([end_[0], end_[1]], [True, False], 'at the end: a shadow above, none below', what='end')
+    fit = read('hB', 0)
+    c.eq([fit[0], fit[1]], [False, False], 'a box where everything fits has no shadow', what='fits')
+    c.eq(c.js("""() => { const a = document.querySelector('#hA'), cs = getComputedStyle(a), k = getComputedStyle(a.firstElementChild);
+      return [cs.scrollSnapType.replace(/\\s+/g, ' '), k.scrollSnapAlign, cs.overflowY] }"""), ['y', 'start', 'auto'], 'the lines snap on their start (proximity, the default strictness); the box scrolls', what='snap')
+    c.js("document.querySelector('#k3058').remove()")
+    c.check_errors()

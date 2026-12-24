@@ -364,7 +364,7 @@ RULES = [
     ('apps/aide/**', HELP, 'online help bundle'),
     ('modules/*/help/**', HELP, 'manuals of a module'),
     ('frame/lib/sheet.js', SHEET, 'sheet primitive: the two fixed modules'),
-    ('frame/design/primitives.css', SHEET, 'sheet and overlay primitives'),
+    ('frame/design/primitives.css', SHEET + ['K3058'], 'sheet and overlay primitives, the scroll hint'),
     ('frame/lib/test/weather_store.html', ['A25', 'K3050', 'I'], 'weather layer bench'),
     ('frame/lib/weather_store.js', ['A25', 'K3050', 'A8', 'D', 'E', 'F', 'I'], 'weather layer: its bench, the Status line, its readers, the map cut among them'),
     ('frame/lib/launcher_note.js', ['A132', 'A133', 'A428', 'K2075', 'I'], 'the launcher note and its waiting gestures (ctx.needLauncher, ctx.sayLauncher)'),

@@ -443,3 +443,9 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
     today by coming last. Moving it would change cupertino, metro and swiss. It stays in the modules.
   - Measured (a probe, not a case): the computed value of each new or reused token (`--sog-touch`, `--sog-size-s`,
     `--sog-size-xs` too) against the value by hand, on the page and on a block of another design, 8 designs × day / night.
+
+## 24 December 2026 — « A box that scrolls says so »: `.f-scroll-hint` and `.f-snap-y` (case K3058)
+
+- **Why.** The ergonomist's rule for the sheet of the Map: « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable » (the notes box shows 65 px of 227 with no sign). The sign is a primitive of the design system, not a rule of one module.
+- **What.** `.f-scroll-hint` = `overflow-y: auto` + the scroll shadows in CSS alone: two covers of the real background colour (`background-attachment: local`) over two shadows (`scroll`): the top shadow shows only when there is content above, the bottom one only when there is content below, none when everything fits. `--f-hint-bg` (default `--sog-surface`): the REAL background of the box, to set where the box does not sit on the surface colour; `--f-hint-ink`: the shadow (the foreground at 28 %: darker by day, lighter by night, read in both). `.f-snap-y`: `scroll-snap-type: y proximity` and `scroll-snap-align: start` on the children, so a box stops on a whole line when it is near, never in the middle of a button when it can be avoided.
+- **Not done here.** The use on `.mp-notes`, the sign button, the height of the expanded position and the reserved band of the cursor line belong to the Map module (Features); the gesture case of the sheet at the two heights is mine and comes next.

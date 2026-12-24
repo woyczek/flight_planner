@@ -1101,3 +1101,26 @@ details[open]>summary [data-summary] {
 .sog-opacity[hidden] {
   display: none
 }
+
+/* Une boîte qui défile dit qu'elle défile (l'ergonome, 24 déc. 2026, la feuille de la Carte : « un contenu qui ne s'atteint que par un glisser que rien n'annonce
+   n'est pas atteignable »). `.f-scroll-hint` : une ombre en haut quand il y a du contenu au-dessus, une en bas quand il y en a dessous ; rien quand tout tient.
+   CSS seul, sans script ni minuteur (le piège des ombres de défilement : deux « caches » `local` de la couleur du fond, par-dessus deux ombres `scroll`).
+   `--f-hint-bg` : la couleur de fond RÉELLE de la boîte (par défaut --sog-surface) ; `--f-hint-ink` : l'ombre. La hauteur est celle que donne l'écran. */
+.f-scroll-hint {
+  --f-hint-bg: var(--sog-surface);
+  --f-hint-ink: color-mix(in srgb, var(--sog-fg) 28%, transparent);
+  overflow-y: auto;
+  background:
+    linear-gradient(var(--f-hint-bg) 30%, transparent) 0 0 / 100% 26px no-repeat local,
+    linear-gradient(transparent, var(--f-hint-bg) 70%) 0 100% / 100% 26px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--f-hint-ink), transparent) 0 0 / 100% 9px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--f-hint-ink), transparent) 0 100% / 100% 9px no-repeat scroll
+}
+/* L'accroche par ligne : la boîte s'arrête sur un enfant entier quand c'est proche (« proximity »), jamais au milieu d'un bouton quand on peut l'éviter ;
+   à mettre avec `.f-scroll-hint` sur une boîte dont les enfants sont les lignes (une note, une ligne de liste). */
+.f-snap-y {
+  scroll-snap-type: y proximity
+}
+.f-snap-y>* {
+  scroll-snap-align: start
+}
