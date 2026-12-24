@@ -583,6 +583,7 @@ def _with_vac_index(fn):
 AUTO_FAILS = 2          # le premier essai et un seul de plus
 AUTO_RUN_TTL = 45 * 60      # une lecture d'office « en cours » qu'aucune fin n'a effacée est oubliée après ce temps : un peu plus que la durée d'un terrain (proc_sia.RECEIVE_SECONDS_MAX, 30 min)
 AUTO_MEMORY = 500       # terrains gardés en mémoire (le plus ancien s'en va)
+AUTO_CUTS = 2          # une tranche d'office INTERROMPUE deux fois par un geste dans la même session du lanceur ne repart plus d'office (`auto-refused`) : le pilote travaille, l'office se retire (l'ergonome, 24 déc. 2026)
 AUTO_LIMIT = 200        # départs de lectures d'office dans une session du lanceur (Sécurisation : un pilote touche quelques dizaines de terrains ; la mémoire de 500 terrains n'est pas une borne de demandes)
 _AUTO_STARTS = [0]      # les départs d'office de la session (une lecture cédée puis reprise compte chaque départ)
 _LOCK = threading.Lock()
@@ -718,7 +719,8 @@ def _country_todo(data, zone, slices, cycle=None):
     got = SL.takeable(ids, cat[1], slices)
     if not got:
         return [], 'not-personal' if 'not-personal' in SL.left(ids, cat[1], slices).values() else 'manual'
-    todo = [t for t in got if not (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('held') and (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('fails', 0) < AUTO_FAILS]
+    mem = {t: _AUTO.get(_slice_key(data, zone, t, cycle)) or {} for t in got}
+    todo = [t for t in got if not mem[t].get('held') and mem[t].get('fails', 0) < AUTO_FAILS and mem[t].get('cuts', 0) < AUTO_CUTS]
     return (todo, None) if todo else ([], 'auto-refused')
 
 
@@ -757,6 +759,11 @@ def _country_note(data, zone, slices, given, res, auto, cancelled):
     f = res.get('fetched') if isinstance(res, dict) else None
     after = (res.get('after') or {}).get(zone) if isinstance(res, dict) and isinstance(res.get('after'), dict) else None
     if cancelled or isinstance(res, dict) and res.get('reason') in ('cancelled', 'yielded', 'merge-pending'):
+        if auto and cancelled:      # une coupure par un geste : aucun échec, mais la tranche compte une interruption (deux, et l'office s'en retire)
+            for t in slices:
+                key = _slice_key(data, zone, t)
+                _AUTO[key] = {**{'held': False, 'fails': 0}, **(_AUTO.pop(key, None) or {})}
+                _AUTO[key]['cuts'] = _AUTO[key].get('cuts', 0) + 1
         return
     cat = _catalogue()
     failed = {x.get('source') for x in (f.get('failed') or []) if isinstance(x, dict) and x.get('zone') == zone} if isinstance(f, dict) else set()

@@ -523,8 +523,9 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
 
     def call(fn, *a, **k):
         try:
-            out, errs = fn(*a, **k)
-        except regen_jobs.Cancelled:
+            with aero_fetch.cancelling(getattr(job, 'cancelled', None)):      # la cession est demandée entre deux blocs de 64 Ko du téléchargement (aero_fetch._body), pas entre deux sources seulement
+                out, errs = fn(*a, **k)
+        except (regen_jobs.Cancelled, aero_fetch.Cancelled):
             out, errs = [], []
             stopped.append(1)
         except Exception as e:  # un fournisseur qui lève (réseau, forme inattendue) ne fait pas tomber le travail

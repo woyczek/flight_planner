@@ -5400,6 +5400,10 @@ def k3043(c):
         P._AUTO_RUN[0] = None
         P._country_note(data, 'ee', ['spaces'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
         c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a read ceded to a gesture or cancelled is no failure: the slice can be asked again', what='cession')
+        P._country_note(data, 'ee', ['airways'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
+        P._country_note(data, 'ee', ['airways'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
+        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['airways'], cy)), ((['spaces'], None), ([], 'auto-refused')), 'a slice cut TWICE by a gesture in one session no longer starts by itself; the other slice is untouched, and a cut is no failure', what='two cuts')
+        P._AUTO.pop(P._slice_key(data, 'ee', 'airways', cy), None)
         P._country_note(data, 'ee', ['spaces', 'airways'], True, fail('ee'), True, False)
         c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a first failure: replayed once', what='first failure')
         P._country_note(data, 'ee', ['spaces'], True, fail('ee'), True, False)
@@ -5496,6 +5500,83 @@ def k3047(c):
         aero_fetch.get = orig
     c.eq((len(seen), files), (1, []), 'the DFS fetch goes to its metadata once and, with no metadata, takes no set', what='dfs kinds')
     c.eq(aero_fetch.dfs.__code__.co_varnames[:2], ('data', 'kinds'), 'its `kinds` argument exists (the sets asked; without it, all)', what='dfs signature')
+
+
+@case('K3050', "the cession of a download is bounded by ONE BLOCK, not by the file: with the hook of the job (`aero_fetch.cancelling`), the body of a response is read by blocks of 64 Ko and the question « is the job cancelled? » is asked before each one; a cancelled job stops at the next block and writes nothing; outside the hook nothing changes; and in Jobs.start a download of the automatic update that is going on gives way to a gesture started one second later, which is never told « busy » (the update is cut at its next block and put back in the queue)",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the ergonomist (24 Dec 2026, decision 2): « un `cancel` testé entre les blocs du téléchargement ; un téléchargement d'office long, et un geste à +1 s : le geste passe sans « occupé ». Le délai est borné par un bloc, pas par le fichier »")
+def k3050(c):
+    import importlib
+    J, _ = _imports()
+    J.load_verbs()
+    import aero_fetch as AF
+    P = importlib.import_module('regen.proc')
+    B = importlib.import_module('regen.base_state')
+
+    class Slow:
+        """A response that gives 64 Ko every 20 ms, up to 12 Mo: a download that lasts four seconds."""
+        headers = {}
+
+        def __init__(self):
+            self.reads = 0
+
+        def read1(self, n):
+            self.reads += 1
+            time.sleep(0.02)
+            return b'x' * n if self.reads < 192 else b''
+        read = read1
+    r = Slow()
+    seen = []
+    with AF.cancelling(lambda: seen.append(1) or len(seen) > 3):
+        try:
+            AF._body(r)
+            out = 'returned'
+        except AF.Cancelled:
+            out = 'cancelled'
+    c.eq((out, r.reads), ('cancelled', 3), 'the hook is asked before each block of 64 Ko: the third block is the last one read, nothing is returned', what='bounded by a block')
+    r2 = Slow()
+    r2.reads = 190
+    c.eq(len(AF._body(r2)), AF.CHUNK, 'outside the hook the body is read as before, by blocks of CHUNK', what='no hook')
+    c.eq(getattr(AF._cut, 'fn', None), None, 'and the hook is gone after the block', what='hook released')
+    gate, started = threading.Event(), threading.Event()
+    P._AUTO.clear()
+    P._AUTO_REQ.clear()
+    P._AUTO_RUN[0] = None
+
+    def update(job, a, ctx):
+        started.set()
+        try:
+            with AF.cancelling(job.cancelled):
+                AF._body(Slow())
+        except AF.Cancelled:
+            return {'ok': False, 'reason': 'cancelled'}
+        return {'ok': True, 'fetched': {'ok': True, 'failed': []}}
+    check = lambda a: ({'zones': a['zones'], 'personal': a.get('personal', []), 'fetch': a.get('fetch', True), 'ead': False, **({'slices': a['slices']} if a.get('slices') else {})}
+                       if isinstance(a, dict) and isinstance(a.get('zones'), list) else None)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'update'): (B._country_noted(update), check), ('gesture', 'run'): (lambda job, a, ctx: {'ok': True}, lambda a: a if isinstance(a, dict) else None)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, resume_quiet_s={('base', 'update'): 0.0})
+        body = {'zones': ['ee'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces']}
+        try:
+            first = jobs.start('base', 'update', body, author='TST', page_auto=True)
+            c.eq(first.get('ok'), True, 'the long automatic download starts', what='starts')
+            c.ok(started.wait(3), '', 'and runs')
+            time.sleep(1.0)
+            t0 = time.monotonic()
+            gest = jobs.start('gesture', 'run', {}, author='TST')
+            took = time.monotonic() - t0
+            c.eq((gest.get('ok'), took < 2.0), (True, True), f'a gesture one second later passes at once, never « busy » (it waited {took:.2f} s, the download would have lasted four)', what='gesture passes')
+            view = jobs.view(first.get('job'))
+            c.eq((view.get('state'), view.get('yielded'), len(jobs.queue)), ('cancelled', True, 1), 'the update was cut at its next block and put back in the queue', what='cut')
+            c.eq(P._country_todo(data, 'ee', ['spaces'], None), (['spaces'], None), 'a cut is no failure and counts ONE interruption of the slice', what='one cut')
+        finally:
+            gate.set()
+            P._AUTO.clear()
+            P._AUTO_REQ.clear()
+            P._AUTO_RUN[0] = None
+            _ended(jobs.cur, *jobs.reads.values())
 
 
 @case('K3044', "the automatic update of ONE country gives way to the pilot's gesture and never stops it (Jobs.start, the cession that exists), and takes only what is left to take: an `auto` update of a country runs on the slices that are not yet taken (the verb sees the narrowed list), a gesture on another verb takes the place at once (the update is put back in the queue, ceded, not failed, its mark cleared and the memory untouched), a gesture update of the same country is never refused and fills the waiting entry, a slice taken is REFUSED to `auto` with `auto-refused`, a gesture on it is still never refused, an `auto` update of a country WITHOUT `slices` is refused (never turned into a gesture), a country of a package by hand gets `manual`",

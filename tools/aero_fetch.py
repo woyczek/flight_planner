@@ -125,6 +125,25 @@ class TooSlow(OSError):
     """Un corps qui n'arrive pas dans le délai MURAL demandé (un serveur qui le goutte à goutte tient la socket sans jamais dépasser TIMEOUT) : lecture arrêtée, rien n'est gardé."""
 
 
+class Cancelled(Exception):
+    """Le travail qui télécharge cède à un geste (ou est annulé) : levée ENTRE deux blocs du corps d'une réponse (jamais au milieu d'un octet), rien n'est écrit du fichier en cours ; ce qui était déjà écrit entier reste."""
+
+
+_cut = threading.local()
+
+
+@contextlib.contextmanager
+def cancelling(fn):
+    """Dans ce bloc, le téléchargement de CE fil demande `fn()` (le travail est-il annulé ?) avant chaque bloc de 64 Ko : vrai, et `Cancelled` est levée. Le délai d'une cession est ainsi borné par UN bloc, jamais par le fichier
+    (un fichier recommencé n'est PAS repris : le corps n'est écrit qu'entier, voir write ; sa requête est comptée de nouveau par le plafond de regen/slices.py)."""
+    before = getattr(_cut, 'fn', None)
+    _cut.fn = fn
+    try:
+        yield
+    finally:
+        _cut.fn = before
+
+
 def _body(r, limit=None, wall=None):
     """Le corps d'une réponse, lu par morceaux et arrêté au plafond (un serveur qui ne dit pas la taille, ou ment) : TooLarge. `limit` : un plafond plus bas (une page d'un eAIP : quelques Mo), jamais plus haut que MAX_BYTES. `wall` : un délai MURAL en secondes (SOG-0746, bloc d'un paquet) : le corps est alors lu par `read1` (une lecture de socket à la fois) par petits morceaux et l'échéance est contrôlée à chacun : TooSlow."""
     cap = min(limit or MAX_BYTES, MAX_BYTES)
@@ -133,9 +152,12 @@ def _body(r, limit=None, wall=None):
         raise TooLarge(f'réponse de {int(size) // 1048576} Mo, plus de {max(cap // 1048576, 1)} Mo : téléchargement arrêté')
     parts, n = [], 0
     start = time.monotonic()
-    read = (getattr(r, 'read1', None) or r.read) if wall else r.read
-    step = 65536 if wall else CHUNK
+    stop = getattr(_cut, 'fn', None)      # la cession : demandée avant chaque bloc, de 64 Ko (un seul bloc d'attente pour le geste)
+    read = (getattr(r, 'read1', None) or r.read) if wall or stop else r.read
+    step = 65536 if wall or stop else CHUNK
     while True:
+        if stop and stop():
+            raise Cancelled('téléchargement cédé')
         part = read(step)
         if not part:
             return b''.join(parts)
