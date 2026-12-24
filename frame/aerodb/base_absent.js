@@ -851,8 +851,8 @@
   }
 
   /** Le terrain habituel enregistré, son pays se construit sans bouton (l'utilisateur, 21 déc. 2026 : « la construction de ce pays se fait dès que c'est renseigné ») : la MÊME mise à jour que « Mettre à
-   *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' } : 'started' : le travail est
-   *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'launcher' :
+   *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'auto-limit' | 'auto-refused' | 'launcher' | 'error' } : 'started' : le travail est
+   *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'auto-limit' et 'auto-refused' : les deux mots que le lanceur refuse d'office, passés TELS QUELS (jamais « busy » : la page dirait qu'un autre travail est en cours d'une demande automatique arrêtée) ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
    *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-limit' | 'auto-refused', end } : `state` dit le travail
@@ -914,7 +914,7 @@
       };
       const r = await launch(api, launcher, reader, h.zone);
       return {
-        state: r.state === 'auto-limit' || r.state === 'auto-refused' ? 'busy' : r.state
+        state: r.state
       };
     } catch {
       return {

@@ -36086,6 +36086,9 @@ def k2297(c):
       o.already = await run(held, {}, 'LFXC');
       o.busy = await run({}, { cur: { id: 'j1', state: 'running' } }, 'LFXC');
       o.refused = await run({}, { reply: { ok: false, status: 409, running: { id: 'other' } } }, 'LFXC');
+      o.autoLimit = await run({}, { reply: { ok: false, status: 409, reason: 'auto-limit' } }, 'LFXC');
+      o.autoRefused = await run({}, { reply: { ok: false, status: 409, reason: 'auto-refused' } }, 'LFXC');
+      o.autoOther = await run({}, { reply: { ok: false, status: 409, reason: 'anything' } }, 'LFXC');
       o.failed = await run({}, { reply: { ok: false, message: 'no job started' } }, 'LFXC');
       o.threw = await run({}, { throws: true }, 'LFXC');
       o.noLauncher = await run({}, null, 'LFXC');
@@ -36114,6 +36117,7 @@ def k2297(c):
     for k, st in (('busy', 'busy'), ('refused', 'busy')):
         c.eq(r[k]['out'], {'state': st}, 'a job running (or a 409 of the launcher): `busy`', what=k)
     c.eq(r['busy']['calls'], [], 'a job running: no second request', what='busy calls')
+    c.eq((r['autoLimit']['out'], r['autoRefused']['out'], r['autoOther']['out']), ({'state': 'auto-limit'}, {'state': 'auto-refused'}, {'state': 'busy'}), 'the two words that the launcher refuses of its own accord pass AS THEY ARE up to the page (the ergonomist, 24 Dec 2026: turned into `busy` the page would say « another job is running… » of an automatic start that was stopped: a lie); any other reason of a 409 stays `busy`', what='auto words')
     c.eq((r['failed']['out'], r['threw']['out']), ({'state': 'error'}, {'state': 'error'}), 'a launcher that answers « no job started » or throws: `error`, never an exception', what='failed')
     for k in ('noLauncher', 'paired', 'noInfo', 'noVerb'):
         c.eq(r[k], {'out': {'state': 'launcher'}, 'calls': [], 'puts': []}, 'no launcher, a paired device, no answer of the launcher or no `base/update` verb: `launcher`, no call, nothing written', what=k)

@@ -2852,7 +2852,7 @@
         aerodromes: (icao, found) => refInit().then(r => r.ready().then(() => r.aerodromes(icao, found))).catch(() => found),
         search: (text, n, rows) => refInit().then(r => r.search(text, n, rows)).catch(() => rows),
         unreadable: () => ref ? ref.unreadable() : false,
-        /** Le terrain habituel enregistré : son pays se construit sans bouton (base_absent.js `start`) → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' }, jamais d'exception ; `sites(icao)` → [{ name }] (base/hosts, ead: false). */
+        /** Le terrain habituel enregistré : son pays se construit sans bouton (base_absent.js `start`) → { state: 'started' | 'already' | 'busy' | 'auto-limit' | 'auto-refused' | 'launcher' | 'error' }, jamais d'exception ; `sites(icao)` → [{ name }] (base/hosts, ead: false). */
         add: icao => homeOf('start', icao).then(r => r || ERROR),
         /** CE DONT UN VOL A BESOIN (l'ergonome, 24 déc. 2026 ; frame/aerodb/flight_need.js, K3064) : `await reference.need(flight)` DÉCIDE, ne lance rien, ne rejette jamais : `flight` = { dep, arr, altn, route: { points }, rules: 'IFR' | 'VFR', band: 'high' | 'low' | null, example? } (`band` : levelBand() de frame/lib/current_flight.js, calculé par l'appelant) → { ok, zones, needs: [{ zone?, layer, icao? }], skipped: [{ zone?, layer, why }], ask, later, … } ; `reference.take(needs)` EXÉCUTE. */
         need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight)).catch(() => ({

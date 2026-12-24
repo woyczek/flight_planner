@@ -554,6 +554,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- `AeroDB.reference.add` passes the two reasons that the launcher gives for a stopped automatic request (`auto-limit`, `auto-refused`) up to the page as they are, instead of `busy`, so that the home-field line can say that the preparation no longer restarts by itself (the ergonomist, 24 Dec 2026); any other 409 stays `busy`.
 - AeroDB, the block of the base keeps the line « Vous rejoignez une compagnie ? Commencez ici » through its redraws (building, progress, end) and `paint` takes the line from the screen through the option `join`.
 - AeroDB, `scoopZones()` reads a third source, the compiled list delivered with the application (`scoop_ono.json` next to `aerodb.js`), after the published list and the workstation file; the answer says its `origin`.
 - AeroDB, the mention « © BASULM » and the address of its exports come from the catalogue (entry `basulm`), never from the file: `hydrosurfaces()` answers neither `copyright` nor `url`, only the date of the export.
