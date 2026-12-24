@@ -33,5 +33,5 @@ The airline’s missions, in the Company application: those of the shared reposi
 - A flight being prepared is replaced only after a question; a started flight never is (cancel the start, or finish the flight, first).
 - The envelope, the page-by-page reader and the assignments will come later.
 
-<!-- fr: e786600425be -->
+<!-- fr: d4fa23b1043e -->
 - A closed drawer is not a secret: its content is in the mission file, which every pilot can read. It is a game’s seal. Without accounts, a pilot of the mission who writes a false finding in their record opens the drawer for the others: the screen always says by whom, when and how a drawer was opened.
