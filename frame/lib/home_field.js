@@ -225,6 +225,10 @@ export function mountHome(root, o) {
   const on = [
     ['input', ev => {
       F.onInput(ev);
+      // ENCORE à la frappe, en attendant le mot de l'ergonome (24 déc. 2026) : ce bloc dit « avant » ce qui va se passer (la phrase, le nom du terrain) ; la règle
+      // « jamais rien pendant la frappe » (K3055) veut cela à la sortie du champ, avec la construction du pays : la phrase d'avant et son départ se confondent
+      // alors. ad_field.js ne dessine plus la ligne à la frappe : ce bloc la demande lui-même, le temps de la décision.
+      F.paint();
       say();
       if (F.isPicking()) commit();
     }],

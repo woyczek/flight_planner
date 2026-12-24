@@ -415,12 +415,17 @@ export function createAdField(host) {
       }, RETRY_MS);
   }
 
-  /** Frappe dans un des champs : la ligne de nom se redessine (l'écran a déjà pris la valeur) et la liste suit. */
+  /** Un des champs : À LA FRAPPE (`input`) seule la liste des propositions suit — elle filtre ce qui est déjà sur l'appareil ; la lecture du
+   *  nom et la ligne de nom partent à la SORTIE du champ (`change`, ou le choix d'une proposition) : la règle de l'utilisateur du 24 déc.
+   *  2026, « jamais rien pendant la frappe » (K3055). L'écran a déjà pris la valeur. */
   function onInput(e) {
     const k = e.target?.dataset?.k;
     if (!KEYS.includes(k)) return;
+    if (e.type === 'input') {
+      if (!list.picking()) suggest(k, e.target.value); // un choix dans la liste est fermé par elle
+      return;
+    }
     paint();
-    if (e.type === 'input' && !list.picking()) suggest(k, e.target.value); // un choix dans la liste est fermé par elle
   }
 
   // la base change (zone chargée, fichier publié) : les noms gardés sont refaits
@@ -434,7 +439,12 @@ export function createAdField(host) {
     paint,
     onInput,
     onKey: list.onKey,
-    onFocusOut: list.onFocusOut,
+    /** La sortie d'un champ de terrain : la liste se ferme, et la ligne de nom est écrite (les écrans qui n'écoutent que `input` et `focusout`
+     *  la reçoivent ainsi sans autre câblage). */
+    onFocusOut: e => {
+      list.onFocusOut(e);
+      if (KEYS.includes(e.target?.dataset?.k)) paint();
+    },
     onPointerDown: list.onPointerDown,
     onClick: list.onClick,
     texts: TXT,

@@ -593,7 +593,7 @@ RULES = [
     ('frame/lib/weather_store.js', ['A25', 'A470'], 'only an answer of the provider is counted; the run time counts 1; dayShare gives the share of the daily quota'),
     ('frame/app.js', ['K3077'], 'the Status line says the share of the daily weather quota'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),
-    ('frame/lib/ad_field.js', ['K1713', 'A368', 'K3240', 'K3241', 'K3242'], 'The aerodrome field: « not checked » is not « unknown »'),
+    ('frame/lib/ad_field.js', ['K1713', 'A368', 'K3055', 'K3240', 'K3241', 'K3242'], 'The aerodrome field: « not checked » is not « unknown »'),
     ('frame/lib/aircraft_field.js', ['K2246', 'K2366', 'K2367', 'K2368', 'K2369', 'J1'], 'The common aircraft field (Fuel, « Nouvelle fiche »): fleet, sheets, types by code and name; no free code; « Aucun aéronef ne correspond. » and « Créer la fiche ZZZC », greyed at Discovery'),
     ('tools/report-vfr/vac_auto.py', ['K1712', 'K1543', 'K1574', 'K1583', 'I80'], "The suite's VAC reader (calage from the graduations, circuits), run in a bounded child"),
     ('tools/iac_graticule.py', ['K1730', 'K1731', 'K1727', 'K1583', 'I80', 'K2285'], 'SOG-0843: the calage of an approach chart by its graticule and the witness of the published points'),

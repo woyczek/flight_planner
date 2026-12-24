@@ -25394,14 +25394,14 @@ def k3242(c):
     line = "document.querySelector('[data-home] [data-adline]')"
     for code in ('EBXA', 'LFXX'):
         inp.fill(code)
+        inp.press('Tab')      # nothing is read while typing (K3055): the line is drawn at the exit of the field
         c.until(f"{line}.dataset.why === 'unbuilt'", timeout=15000, what=f'{code}: the base says the country is not built')
-        inp.press('Tab')
         c.until_doc('device/identity.json', lambda d, code=code: d and d.get('home') == code, what=f'{code} is kept with the identity', timeout=8000)
         c.eq(c.attr('[data-k="home"]', 'aria-invalid'), None, f'{code}: the field is not marked invalid', what=f'aria-invalid {code}')
         c.eq(norm(c.js(f"{line}.textContent")), sentence, f'{code}: the line says that the country is not on this station yet', what=f'line {code}')
     inp.fill('ZZZZ')
-    c.until(f"{line}.dataset.state === 'unknown'", timeout=15000, what='ZZZZ, a reserved indicator, is absent')
     inp.press('Tab')
+    c.until(f"{line}.dataset.state === 'unknown'", timeout=15000, what='ZZZZ, a reserved indicator, is absent')
     c.wait(500)
     c.eq(c.attr('[data-k="home"]', 'aria-invalid'), 'true', 'ZZZZ: the field is marked invalid', what='aria-invalid ZZZZ')
     c.eq(norm(c.js(f"{line}.textContent")), unknown, 'ZZZZ: the line says it is unknown, never in silence', what='line ZZZZ')
@@ -25453,4 +25453,35 @@ def k3077(c):
     c.ok(got and phrase('weather', p=0) in norm(got[1]), got, 'a ledger whose entries are all older than 24 h: « 0 % » (the same phrase, 0)')
     got = line([[now - 3600e3, cap * 3]], 'over')
     c.ok(got and phrase('weather', p=100) in norm(got[1]), got, 'beyond the limit: 100 %, never more')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3055
+@case('K3055', 'The field of aerodrome (frame/lib/ad_field.js): a KEY typed in a field reads nothing in the base for the NAME and writes no name line (only the local list of suggestions follows the typing: find / suggest on the device); the name is read and the line written at the EXIT of the field (the `change` event), once',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The user's rule (24 Dec 2026): a field never acts on a keystroke. The exception kept is the list of suggestions that filters what is already on the device (no network, no write, nothing else moved); the name line under the field and the read of the name (aerodb.lookup) are not a filter: they leave at the exit of the field.")
+def k3055(c):
+    c.open('hello')
+    r = c.js("""async () => {
+      const M = await import('/frame/lib/ad_field.js'), out = {}, calls = { lookup: 0, find: 0, suggest: 0 };
+      const root = document.createElement('div'); root.innerHTML = '<input data-k="dep"><p data-adline="dep"></p><div data-adsug></div>'; document.body.append(root);
+      const A = { coords: async () => null, lookup: async code => { calls.lookup++; return { state: 'found', place: { icao: code, name: 'Essai' } } }, find: async () => { calls.find++; return [] }, suggest: async () => { calls.suggest++; return [] }, on: () => () => {} };
+      const ad = M.createAdField({ ctx: { t: r => r[0], lang: () => 'fr', aerodb: A }, body: () => root, gone: () => false, keys: ['dep'] });
+      const el = root.querySelector('input'), line = root.querySelector('[data-adline]'), wait = () => new Promise(r => setTimeout(r, 60));
+      el.focus();
+      for (const v of ['L', 'LF', 'LFX', 'LFXC']) { el.value = v; await ad.onInput({ type: 'input', target: el }); await wait() }
+      out.typing = { lookup: calls.lookup, line: line.textContent, suggestions: calls.find > 0 };
+      await ad.onInput({ type: 'change', target: el }); await wait();
+      out.exit = { lookup: calls.lookup, line: line.textContent };
+      // les écrans qui n'écoutent que `input` et `focusout` : la sortie du champ suffit
+      line.textContent = ''; delete line.dataset.code; calls.lookup = 0;
+      const ad2 = M.createAdField({ ctx: { t: r => r[0], lang: () => 'fr', aerodb: { ...A, lookup: async code => { calls.lookup++; return { state: 'found', place: { icao: code, name: 'Essai' } } } } }, body: () => root, gone: () => false, keys: ['dep'] });
+      el.value = 'LFXD'; await ad2.onInput({ type: 'input', target: el }); await wait(); out.typing2 = [calls.lookup, line.textContent];
+      await ad2.onFocusOut({ type: 'focusout', target: el }); await wait(); out.focusout = [calls.lookup, line.textContent];
+      ad2.stop(); ad.stop(); root.remove(); return out }""")
+    c.eq([r['typing']['lookup'], r['typing']['line']], [0, ''], 'typing a code reads no name and writes no name line', what='typing')
+    c.eq(r['typing']['suggestions'], True, 'the local list of suggestions still follows the typing (the exception)', what='suggestions')
+    c.eq(r['exit']['lookup'], 1, 'the name is read once, at the exit of the field', what='exit read')
+    c.eq(bool(r['exit']['line'].startswith('LFXC')), True, 'the name line is written at the exit of the field', what='exit line')
+    c.eq([r['typing2'], [r['focusout'][0], r['focusout'][1].startswith('LFXD')]], [[0, ''], [1, True]], 'a screen that listens to `input` and `focusout` only: nothing while typing, the name line at the focus out', what='focusout')
     c.check_errors()
