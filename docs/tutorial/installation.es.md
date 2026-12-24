@@ -338,8 +338,8 @@ Si el botón **Superponer** no aparece, la línea dice el motivo con palabras: s
 - **Una ficha a mano para una aeronave**, con las cifras de su manual de vuelo: se crea en Mantenimiento › Fichas, en el
   nivel Habitual (⚙ Ajustes).
 - **Más tipos de aeronave**, para una aeronave que falta en la lista incluida: Mantenimiento › Datos, grupo «Aeronaves»,
-  en el nivel Completo (⚙ Ajustes); el lanzador ejecuta allí el script `AircraftDB/update_aircraft_db.py`. Este script
-  descarga la lista de tipos de aeronave desde estos sitios, y solo desde ellos: doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
+  en el nivel Completo (⚙ Ajustes). La suite descarga entonces su descripción desde estos sitios, y solo desde ellos:
+  doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
   Se presenta con su nombre real y solo envía el tipo de aeronave buscado.
 - **Las cartas en PDF** (cartas VAC y eAIP, planos de tierra, procedimientos), **adjuntar un repositorio**,
   **notificar un defecto**, **los sitios que contacta la suite** y **apagar la meteorología al arrancar**:

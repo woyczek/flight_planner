@@ -338,8 +338,8 @@ If the **Overlay** button does not come, the line says why in words: follow what
 - **A sheet by hand for an aircraft**, with the figures from your flight manual: it is created in Maintenance › Sheets,
   at the Everyday level (⚙ Settings).
 - **More aircraft types**, for an aircraft missing from the delivered list: Maintenance › Data, group “Aircraft”, at the
-  Full level (⚙ Settings); the launcher runs the script `AircraftDB/update_aircraft_db.py` there. This script downloads
-  the list of aircraft types from these sites, and only these: doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
+  Full level (⚙ Settings). The suite then downloads their description from these sites, and only these:
+  doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
   It introduces itself under its real name and sends only the aircraft type searched for.
 - **The charts in PDF** (VAC and eAIP charts, ground plans, procedures), **attaching a repository**, **reporting a
   defect**, **the sites the suite contacts** and **turning off the weather at startup**: section 9 of the file `INSTALL.md`, in the suite's folder.

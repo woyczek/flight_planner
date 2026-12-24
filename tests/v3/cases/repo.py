@@ -8228,10 +8228,12 @@ def k3009(c):
     host = re.compile(r'(?<![\w.-])(?:[a-z0-9-]+\.)+(?:int|org|com|net|fr|eu|io)(?![\w-])')
     for lang in ('fr', 'en', 'de', 'es'):
         md = (c.root / 'docs' / 'tutorial' / f'installation.{lang}.md').read_text(encoding='utf-8')
-        # the bullet that names the script: its first line and its indented continuation lines
+        # the bullet of « Pour aller plus loin » that names the sites (the ergonomist: « la suite », never the script): its first line and its indented lines
         lines = md.splitlines()
-        at = [i for i, l in enumerate(lines) if 'update_aircraft_db.py' in l]
-        c.ok(len(at) >= 1, lang, f'installation.{lang}.md names the script of the aircraft types', what=f'{lang} script')
+        title = {'fr': "- **Des types d'aéronefs de plus**", 'en': '- **More aircraft types**', 'de': '- **Weitere Luftfahrzeugmuster**',
+                 'es': '- **Más tipos de aeronave**'}[lang]
+        at = [i for i, l in enumerate(lines) if l.startswith(title)]
+        c.ok(len(at) == 1, lang, f'installation.{lang}.md has ONE bullet of the aircraft types', what=f'{lang} bullet')
         if not at:
             continue
         i = at[0]
