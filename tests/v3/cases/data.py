@@ -21120,3 +21120,20 @@ const rd = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, '');
         c.eq(g['known'], [names[lang]] * 4, f'{lang}: a zone with a name is said by its name', what=f'{lang} known')
         c.eq(g['outline'], outl[lang], f'{lang}: nameOf still prefers the name of the outline to the fall back', what=f'{lang} outline')
         c.eq(g['text'], f'{w} (zz)', f'{lang}: the text of TX.zoneUnnamed filled with a code', what=f'{lang} text')
+
+
+@case('K3049', "Données: the address #data?personal=1 (the link of the sentences « usage personnel non coché » of the procedures, the United Kingdom, Little Navmap and the need of the flight) opens the card of the tick of personal use and brings it into view, WITH no country ticked, at every level, and the tick stays NOT ticked: the pilot ticks, the link never does; without the address the card stays hidden while no ticked country carries a personal source",
+      'K', tags=('data',), langs4=False, designs=('standard',), screens=True, night=False,
+      rule="the ergonomist (24 Dec 2026): « une cause sans sortie est refusée » — the address opens the card like registry=1 opens its fold; it ticks NOTHING; with no personal source on the station it opens Données and invents nothing")
+def k3049(c):
+    cfg, _ = _fixture()
+    _launcher(c, [], personal={'certified': False, 'at': '2026-11-10T09:00:00Z'})
+    _open(c, cfg, target='data?personal=1')
+    c.until("!!document.querySelector('[data-personal-card]:not([hidden]) [data-certify]')", timeout=12000, what='the card of the tick is drawn')
+    c.until("document.activeElement && document.activeElement.matches('[data-certify]')", timeout=12000, what='the tick has the focus')
+    r = c.js("() => { const f = document.querySelector('[data-certify]').getBoundingClientRect(); return [f.top >= 0, f.bottom <= window.innerHeight] }")
+    c.eq(r, [True, True], 'the tick is in the window', what='in view')
+    c.eq(c.js("document.querySelector('[data-certify]').checked"), False, 'and it is NOT ticked: the link never ticks for the pilot', what='no tick')
+    if c.width == 390:
+        c.shot('K3049_390.png')
+    c.check_errors()

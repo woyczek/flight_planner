@@ -828,6 +828,12 @@ export async function mount(el, ctx) {
   ) { // « #data?registry=1 » (le lien de l'écran des aéronefs : « Le déposer dans Données ») : le pli du registre français s'ouvre et vient dans la vue
     S.cw.lc.reveal = 'registry';
   }
+  if (ctx.consume?.('personal')
+    .personal
+  ) { // « #data?personal=1 » (le lien des phrases « usage personnel non coché ») : la carte de la coche s'affiche et vient dans la vue, sans rien cocher
+    S.personalShown = true;
+    S.personalReveal = Date.now() + 15000;
+  }
   if (ctx.consume?.('xplane')
     .xplane
   ) S.xpReveal = Date.now() +

@@ -1177,7 +1177,8 @@ function oldViewerHtml() {
 /** La carte de la coche « Je certifie utiliser les données pour mon usage personnel » (SOG-0834) : les sources sous licence personnelle que les pays cochés proposent, UNE seule case dans toute la page, jamais repliée ; elle est au pied de la base, juste au-dessus de « Pays définis ». Sans source personnelle à proposer
  *  la carte est là, cachée (`hidden`) : elle se remplit au redessin d'un panneau quand un pays qui en porte est coché. */
 function personalInner(busy) {
-  const all = M.personalSources(buildZones().ticked),
+  // l'adresse #data?personal=1 (S.personalShown) : sans pays coché qui en porte, la carte propose celles du catalogue : le pilote arrive d'une phrase « usage personnel non coché » (procédures, Royaume-Uni, besoin du vol), il n'a rien coché ici
+  const all = M.personalSources(S.personalShown && !M.personalSources(buildZones().ticked).length ? buildZones().ids : buildZones().ticked),
     // SOG-0883 : déjà certifié, une source ajoutée depuis est redemandée SEULE, avec son nom ; les sources déjà certifiées ne sont jamais redemandées ni listées
     more = S.certified ? M.uncoveredSources(all, S.certSources) : [],
     pers = more.length ? more : all,
@@ -1200,7 +1201,22 @@ function personalInner(busy) {
 
 function personalCardHtml() {
   const inner = personalInner(frozen());
-  return chap('certify', `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`);
+  const html = `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`;
+  return S.personalShown ? html.replace('<section ', '<section data-chapter="certify" ') : chap('certify',
+    html); // arrivé par l'adresse, le pilote voit la carte à tout niveau : c'est sa sortie
+}
+/** L'adresse `#data?personal=1` : la carte de la coche d'usage personnel est amenée dans la vue, avec le focus sur la case (qui reste NON cochée : c'est le pilote qui coche). Rend vrai quand c'est fait (la case est dessinée) ;
+ *  rien n'est inventé : sans source personnelle sur ce poste la carte reste cachée et l'écran s'ouvre comme d'habitude (l'appelant abandonne après quinze secondes). */
+export function personalReveal() {
+  const f = S?.body?.querySelector('[data-personal-card]:not([hidden]) [data-certify]');
+  if (!f) return false;
+  f.scrollIntoView({
+    block: 'center'
+  });
+  f.focus({
+    preventScroll: true
+  });
+  return true;
 }
 /** La coche d'usage personnel est-elle offerte (la carte de la coche a de quoi demander) ? */
 const tickOffered = () => chapterShown(pageLevel(), 'certify') && M.personalSources(buildZones().ticked).length >
@@ -1308,6 +1324,8 @@ export function renderBuild() {
     (); // la ligne repliée de chaque jeu suit son travail (« en cours » pendant qu'il tourne, SOG-0929 e), sans attendre un dessin complet de l'écran
   watchHatch(); // la carte des pays peut être neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
   rectRedraw(); // la carte est neuve : la boîte du rectangle en cours et son nombre sont redessinés, la souris immobile
+  if (S.personalReveal && (Date.now() > S.personalReveal || personalReveal())) S.personalReveal =
+    0; // l'adresse #data?personal=1 : la carte de la coche, amenée dans la vue une fois dessinée
   if (S.xpReveal && (Date.now() > S.xpReveal || xplaneReveal())) S.xpReveal =
     0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
