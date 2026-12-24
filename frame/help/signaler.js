@@ -10,7 +10,8 @@
   const esc = s => window.FrameEsc(s);
   const STORE = 'device/signaler.json';
   const KINDS = ['bug', 'regression', 'ergonomics', 'performance', 'request'];
-  const SCREENS = ['aircraft', 'atmosphere', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'keepmap', 'maps', 'missions', 'report',
+  const SCREENS = ['aircraft', 'atmosphere', 'cpco', 'data', 'flightlog', 'fuel', 'hello', 'keepdemo', 'keepmap', 'maps', 'missions',
+    'report',
     'stats',
     'website',
     'help', 'roadmap', 'recette', 'settings', 'device', 'conflicts', 'sources',
