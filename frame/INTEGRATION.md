@@ -1470,7 +1470,8 @@ fuel's own request stay (dated debt, SPEC § 4).
 | `modelFor(lat, lon)` | the model of a region belongs to this layer (Fuel and Atmosphere import it from `frame/lib/weather_store.js`; Fuel's `winds.js` no longer relays it, 31 Oct 2026); `{ id, name, short }`: Météo-France (lat 38–55, lon −10…16), else ICON (lat 30–72, lon −30…45), else GFS |
 | `run(model)` | the model's last run (Unix seconds) or null; read from Open-Meteo's static metadata, kept 10 min, counted 1 when the provider answers (24 Dec 2026). A "seamless" model has no metadata of its own: the run is the one of the model that carries its pressure levels and gives its short name — `meteofrance_arpege_europe` for Météo-France ("ARPEGE"; not AROME HD, run every 3 h, surface only), `dwd_icon` for ICON, `ncep_gfs025` for GFS. The run shown with `aloft` is therefore the one of the winds and temperatures aloft |
 | `spentToday()` | the weighted calls of the UTC day on this device |
-| `share()` | the share of the daily quota used: `{ pct, kind }` (`dayShare(spent())`, see Quota) |
+| `share()` | the share of the 24-hour quota used: `{ pct, kind }` (`dayShare(spent())`, see Quota) |
+| `resumeAt(w)` | the exact instant (ms, no rounding) a request of weight `w` could leave: the first moment the ledger, its entries leaving at their time + 24 h, lets `spent + w ≤ the limit`; `null` when nothing is to wait for or never (`w` alone over the limit). The refusal `quota` carries it: `{ quota: true, spent, weight, resumeAt }`. The screen says it, it does not compute it |
 
 `opts` of `aloft` and `grid`: `model` (an Open-Meteo `models` id, to force one), `cacheOnly` (nothing is asked, not even the run time of the model: the one already known, else the blind 30 min validity; null when
 something is missing — draw at once from the device, then ask), `stale()` (true when the answer is no longer wanted: a
@@ -1509,7 +1510,7 @@ Errors carry a mark, for the module to say why in its own words: `offline`, `unr
   stops before 9,000 a day (Open-Meteo's 600 and 10,000 less a 10 % margin; error `quota`).
 - **What counts** (24 Dec 2026, BUGS' finding, the ergonomist's rule): ONLY a call the provider answered, even with a refusal (400, 429). A call the network refuses (offline, unreachable, the pause before departure) writes nothing: the call is admitted in memory, its weight enters the two limits while it flies, and the ledger is written when the answer comes (`done(true)`). A 400 retried without the refused variable counts once (the first call). The run time (`meta.json`) is a call of weight 1.
 - **`dayShare(spent)`** (exported by `weather_store.js`, read by the frame AND by Atmosphère; the screens never write 9,000 or 10,000): → `{ pct, kind }` over the 24 sliding hours that the limit tests; 100 % = the daily limit with its margin; `kind` is `zero`, `under` (below 1 %) or `part` (`pct` the rounded integer, 100 at most); no text.
-- The share is a line of the Status block: "Weather: {p} % of the daily quota used" (« moins de 1 % » under one percent, « 0 % » at zero; sub-line "Open-Meteo forecasts"), shown once the ledger holds an entry.
+- The share is a line of the Status block: "Weather: {p} % of the 24-hour quota used" (« moins de 1 % » under one percent, « 0 % » at zero; sub-line "Open-Meteo forecasts"), shown once the ledger holds an entry.
 
 ### 14.4 What does not change
 

@@ -864,14 +864,14 @@
         'Datos: error de sincronización{e}'
       ],
       position: ['Position : {s}', 'Position: {s}', 'Position: {s}', 'Posición: {s}'],
-      // couche météo (ctx.weather) : la PART du quota du jour utilisée sur cet appareil (l'ergonome, 24 déc. 2026 : jamais un nombre d'appels) ; 100 % = la limite du jour d'Open-Meteo, marge comprise (weather_store.js `dayShare`)
-      weather: ['Météo : {p}\u202f% du quota du jour utilisé', 'Weather: {p}% of the daily quota used',
-        'Wetter: {p}\u00a0% des Tageskontingents verbraucht',
-        'Meteorología: {p}\u00a0% de la cuota del día utilizada'
+      // couche météo (ctx.weather) : la PART du quota de 24 h utilisée sur cet appareil (l'ergonome, 24 déc. 2026 : jamais un nombre d'appels) ; 100 % = la limite du jour d'Open-Meteo, marge comprise (weather_store.js `dayShare`)
+      weather: ['Météo : {p}\u202f% du quota de 24 h utilisé', 'Weather: {p}% of the 24-hour quota used',
+        'Wetter: {p}\u00a0% des 24-Stunden-Kontingents verbraucht',
+        'Meteorología: {p}\u00a0% de la cuota de 24 h utilizada'
       ],
-      weatherUnder: ['Météo : moins de 1\u202f% du quota du jour utilisé', 'Weather: less than 1% of the daily quota used',
-        'Wetter: weniger als 1\u00a0% des Tageskontingents verbraucht',
-        'Meteorología: menos del 1\u00a0% de la cuota del día utilizada'
+      weatherUnder: ['Météo : moins de 1\u202f% du quota de 24 h utilisé', 'Weather: less than 1% of the 24-hour quota used',
+        'Wetter: weniger als 1\u00a0% des 24-Stunden-Kontingents verbraucht',
+        'Meteorología: menos del 1\u00a0% de la cuota de 24 h utilizada'
       ],
       // fin de cycle AIRAC de ce qui est publié (INTEGRATION § 15.3) : {s} la base ou les procédures, {c} cycle, {d} date,
       // {n} le cycle à construire ; « construire », jamais « publier » : rien n'est à envoyer tant que rien n'est construit ;
@@ -2573,13 +2573,14 @@
     world: weatherCall('world'),
     run: weatherCall('run'),
     spentToday: weatherCall('spentToday'),
+    share: weatherCall('share'),
+    resumeAt: weatherCall('resumeAt'),
     modelFor: weatherCall('modelFor')
   });
-  /** La part du quota du jour (ligne « Météo » du bloc d'état), au moment du dessin : les 24 h glissantes que la limite teste, lues par la fonction de weather_store.js (la même qu'Atmosphère) ; null tant que
+  /** La part du quota de 24 h (ligne « Météo » du bloc d'état), au moment du dessin : les 24 h glissantes que la limite teste, lues par la fonction de weather_store.js (la même qu'Atmosphère) ; null tant que
    *  le décompte est vide ou le module pas lu. */
   let weatherMod = null;
-  const weatherShare = () => weatherSpent.length && weatherMod ? weatherMod.dayShare(weatherSpent.filter(([t]) => Date.now() - t < 864e5)
-    .reduce((s, [, w]) => s + w, 0)) : null;
+  const weatherShare = () => weatherMod?.dayShare(weatherSpent.reduce((s, [t, w]) => s + (Date.now() - t < 864e5 ? w : 0), 0));
   async function readWeather() {
     const e = (await infoData.get(WEATHER_LEDGER).catch(() => null))?.entries,
       v = Array.isArray(e) ? e.filter(x => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) : [];
@@ -2802,7 +2803,7 @@
       }),
       go: 'card:access'
     });
-    const share = weatherShare();
+    const share = weatherSpent.length && weatherShare();
     if (share) items.push({
       k: 'weather',
       text: t(share.kind === 'under' ? T.info.weatherUnder : T.info.weather, {

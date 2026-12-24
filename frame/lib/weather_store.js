@@ -103,7 +103,7 @@ export function cellOf(lat, lon, size = 0.1) {
     lon: lo >= 180 ? +(lo - 360).toFixed(3) : lo
   };
 }
-/** La PART du quota du jour (24 déc. 2026, l'ergonome : les écrans disent la part, jamais un nombre d'appels) : `spent` est le poids dépensé sur 24 h glissantes (`spent()`, la quantité que la limite teste) ;
+/** La PART du quota de 24 h (24 déc. 2026, l'ergonome : les écrans disent la part, jamais un nombre d'appels) : `spent` est le poids dépensé sur 24 h glissantes (`spent()`, la quantité que la limite teste) ;
  *  100 % = DAY_CAP, la marge comprise. → { pct, kind } : `kind` 'zero' (rien dépensé), 'under' (de zéro, exclu, à 1 %, exclu : « moins de 1 % ») ou 'part' ; `pct` entier de 0 à 100 (0 pour 'zero' et 'under'). Aucun texte : chaque écran a ses phrases. */
 export function dayShare(spent) {
   const v = Number.isFinite(+spent) && +spent > 0 ? +spent : 0,
@@ -291,6 +291,18 @@ ${JSON.stringify(init?.headers || {})}`,
   async function spent(ms = 864e5) {
     return Math.round((await ledger()).filter(([t]) => now() - t < ms).reduce((s, [, w]) => s + w, 0) * 10) / 10;
   }
+  /** L'instant exact (ms, sans arrondi) où une demande de poids `w` pourrait partir : le premier moment où le registre, ses entrées sortant au fil de leurs 24 h, laisse `spent + w ≤ DAY_CAP` (la limite que `spend`
+   *  teste ; une demande à cet instant part, une entrée sort à t + 24 h exactement). null : rien à attendre (la demande passe déjà) ou jamais (w seul dépasse DAY_CAP). Les appels en vol (mémoire) ne comptent pas. */
+  async function resumeAt(w = 0) {
+    const es = (await ledger()).slice().sort((x, y) => x[0] - y[0]);
+    let left = es.reduce((s, [, x]) => s + x, 0);
+    if (w > DAY_CAP || Math.round(left * 10) / 10 + w <= DAY_CAP) return null;
+    for (const [t, x] of es) {
+      left -= x;
+      if (Math.round(left * 10) / 10 + w <= DAY_CAP) return t + 864e5;
+    }
+    return null;
+  }
   /** Appels pondérés du jour UTC. */
   async function spentToday() {
     const start = Date.parse(dayOf(now()));
@@ -307,7 +319,10 @@ ${JSON.stringify(init?.headers || {})}`,
     const flying = ms => [...held].filter(h => now() - h.t < ms);
     if ((await spent()) + flying(864e5).reduce((s, h) => s + h.w, 0) + w > DAY_CAP) throw fail('day quota', {
       quota: true,
-      spent: await spent()
+      spent: await spent(),
+      weight: w,
+      resumeAt: await resumeAt(
+        w) // l'instant où cette demande pourrait partir (null : jamais) : l'écran le dit, il ne le calcule pas
     });
     for (;;) {
       const minute = [...(await ledger()).filter(([t]) => now() - t < 6e4), ...flying(6e4).map(h => [h.t, h.w])].sort((x, y) => x[0] - y[
@@ -1092,6 +1107,7 @@ ${JSON.stringify(init?.headers || {})}`,
     spent,
     spentToday,
     share: async () => dayShare(await spent()),
+    resumeAt,
     prune,
     modelFor,
     cellOf: (lat, lon, model) => cellOf(lat, lon, cellSize(model)),

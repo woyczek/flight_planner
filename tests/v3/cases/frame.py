@@ -25427,7 +25427,7 @@ def k2960(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K3077
-@case('K3077', 'The Status block says the SHARE of the daily weather quota used, never a number of calls (the ergonomist, 24 Dec 2026): « Météo : {p} % du quota du jour utilisé » (rounded to the unit), « moins de 1 % » under one percent, « 0 % » at zero (a ledger whose entries are all older than 24 h), sub-line « Prévisions Open-Meteo » without any limit; 100 % is the limit of the day with its margin (`dayShare` of frame/lib/weather_store.js, read over 24 sliding hours); no line while the ledger is empty',
+@case('K3077', 'The Status block says the SHARE of the 24-hour weather quota used, never a number of calls (the ergonomist, 24 Dec 2026): « Météo : {p} % du quota de 24 h utilisé » (rounded to the unit), « moins de 1 % » under one percent, « 0 % » at zero (a ledger whose entries are all older than 24 h), sub-line « Prévisions Open-Meteo » without any limit; 100 % is the limit of the day with its margin (`dayShare` of frame/lib/weather_store.js, read over 24 sliding hours); no line while the ledger is empty',
       'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'weather'),
       rule="24 Dec 2026 (the ergonomist, after BUGS' count): the frame no longer writes 10 000 itself (`(10000)` of app.js is gone); one function of weather_store.js gives the share to the frame and to Atmosphère.")
 def k3077(c):
@@ -25445,7 +25445,7 @@ def k3077(c):
     sub = norm(tx('frame/app.js', 'weatherSub', c.lang, after='info: {'))
     c.eq(line(None, 'none'), None, 'no ledger on the device (the first thing read, before any entry): no line', what='no line')
     got = line([[now - 3600e3, cap * 0.376]], 'part')
-    c.ok(got and phrase('weather', p=38) in norm(got[1]) and sub in norm(got[1]), got, 'a third of the day: « {p} % du quota du jour utilisé » (38) and the sub-line « Prévisions Open-Meteo »')
+    c.ok(got and phrase('weather', p=38) in norm(got[1]) and sub in norm(got[1]), got, 'a third of the day: « {p} % du quota de 24 h utilisé » (38) and the sub-line « Prévisions Open-Meteo »')
     c.ok(got and not re.search(r'10\W?000|9\W?000', got[1]) and 'appel' not in got[1].lower() and 'call' not in got[1].lower(), got, 'no limit and no number of calls on the line')
     got = line([[now - 3600e3, cap * 0.004]], 'under')
     c.ok(got and phrase('weatherUnder') in norm(got[1]), got, 'under one percent: « moins de 1 % »')

@@ -1206,7 +1206,46 @@
         .stringify([await S.w.spent(), e1?.quota]));
     }
 
-    // ---------------------------------------------------------------- la part du quota du jour (dayShare)
+    // ---------------------------------------------------------------- l'heure où la demande refusée peut repartir (resumeAt)
+    {
+      const base = clock.t,
+        tA = base - 20 * 36e5 - 123,
+        tB = base - 3 * 36e5 - 456;
+      S = mk({
+        noMeta: true
+      });
+      await S.data.put('cache/weather/ledger.json', {
+        entries: [
+          [tB, 1900],
+          [tA, 7000],
+          [base - 600e3, 90]
+        ]
+      });
+      ck('resumeAt : le poids passe déjà → null (rien à attendre)', (await S.w.resumeAt(1)) === null && (await S.w.resumeAt(0)) === null,
+        await S.w.resumeAt(1));
+      ck('resumeAt : le poids seul dépasse la limite → null (jamais)', (await S.w.resumeAt(W.QUOTA.day)) === null);
+      ck('resumeAt : la première entrée à sortir libère assez → son instant + 24 h, à la milliseconde', (await S.w.resumeAt(500)) === tA +
+        864e5, [await S.w.resumeAt(500), tA + 864e5]);
+      ck('resumeAt : la première ne suffit pas → l\'instant de la deuxième entrée à sortir + 24 h', (await S.w.resumeAt(7500)) === tB +
+        864e5, [await S.w.resumeAt(7500), tB + 864e5]);
+      // la demande refusée porte son poids et l'heure ; une milliseconde avant elle est refusée, à l'heure dite elle part
+      let refused = null;
+      await S.w.aloft(route, when).catch(e => refused = e);
+      ck('resumeAt : la demande refusée porte son poids et l\'heure attendue (celle de la première entrée à sortir)', refused?.quota ===
+        true && refused.weight > 0 && refused.resumeAt === tA + 864e5, JSON.stringify([refused?.weight, refused?.resumeAt]));
+      const at = refused?.resumeAt;
+      clock.t = at - 1;
+      let early = null;
+      await S.w.aloft(route, when).catch(e => early = e);
+      ck('resumeAt : une milliseconde avant l\'heure, la demande est encore refusée', early?.quota === true, early?.message);
+      clock.t = at;
+      const before = S.net.forecasts().length;
+      await S.w.aloft(route, when);
+      ck('resumeAt : à l\'heure dite, la demande part', S.net.forecasts().length > before, S.net.forecasts().length);
+      clock.t = base;
+    }
+
+    // ---------------------------------------------------------------- la part du quota de 24 h (dayShare)
     {
       const cap = W.QUOTA.day * (1 - W.QUOTA.margin),
         d = v => JSON.stringify(W.dayShare(v));

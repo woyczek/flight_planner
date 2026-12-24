@@ -26,7 +26,7 @@ mes vols, passage au site de la compagnie. Elle marche sur un téléphone comme 
   le détail : le vol en cours (touchez pour aller à la Carte), les comptes rendus à écrire pour vos vols passés (touchez pour
   ouvrir le compte rendu prérempli), le trigramme manquant (touchez pour le régler), l’état des données (dernière
   synchronisation, écritures en attente, moyen d’échange utilisé), la base aéronautique tant qu’elle n’est pas prête, le
-  lanceur, « Hors ligne » quand il n’y a pas de réseau, la part du quota météo du jour utilisée (prévisions
+  lanceur, « Hors ligne » quand il n’y a pas de réseau, la part du quota météo de 24 h utilisée (prévisions
   Open-Meteo), la fin de cycle AIRAC quand la base aéronautique ou les procédures publiées sont
   en retard sur le cycle en vigueur, et, sur un téléphone, la source de la position pendant un vol. Sur
   un téléphone, l’en-tête se réduit au nom, au bouton ? et au bouton ⚙. Si le lanceur du poste disparaît pendant que la page est ouverte, une notification le dit une fois (« Lanceur injoignable »), puis « Le lanceur répond de nouveau. » à son retour.

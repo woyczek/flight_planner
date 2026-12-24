@@ -26,7 +26,7 @@ vuelos, paso al sitio de la aerolínea. Funciona en un teléfono como en un orde
   detalle: el vuelo en curso (toque para ir al Mapa), los informes por escribir de sus vuelos pasados (toque para abrir el
   informe ya rellenado), el trigrama que falta (toque para definirlo), el estado de los datos (última sincronización,
   escrituras pendientes, vía de intercambio usada), la base aeronáutica mientras no esté lista, el lanzador, «Sin conexión»
-  cuando no hay red, la parte de la cuota meteorológica del día utilizada (previsiones Open-Meteo), el fin
+  cuando no hay red, la parte de la cuota meteorológica de 24 h utilizada (previsiones Open-Meteo), el fin
   del ciclo AIRAC cuando la base aeronáutica o los procedimientos publicados van por detrás del ciclo en vigor y, en un teléfono, la fuente de la posición durante un vuelo. En un teléfono, la cabecera se reduce al
   nombre, el botón ? y el botón ⚙. Si el lanzador del puesto desaparece con la página abierta, una notificación lo dice una vez («Lanzador sin respuesta») y, a su vuelta, «El lanzador responde de nuevo.».
 - **Pantalla completa.** En el mapa (las herramientas de vista fija), un botón redondo al final de la columna de botones

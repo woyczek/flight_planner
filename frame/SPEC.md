@@ -474,7 +474,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     "on this device, nothing to synchronise", "synchronising…", "n conflict(s) to review", the error), under it "Transport:
     this device / launcher / GitHub" (touch → the Synchronisation card, else Usages; `#conflicts` when there are
     conflicts); **"Launcher: <host> · <state>"** on a launcher (touch → the Access card); **"Offline: working on this
-    device's copy"** when `ctx.net.online()` is false; **"Weather: {p} % of the daily quota used"** once the weather layer has called
+    device's copy"** when `ctx.net.online()` is false; **"Weather: {p} % of the 24-hour quota used"** once the weather layer has called
     Open-Meteo (the share of the 24 sliding hours that the daily limit tests, read from `cache/weather/ledger.json`, « moins de 1 % » under one percent;
     sub-line "Open-Meteo forecasts"; INTEGRATION § 14); **"Aeronautical database: cycle 2610 out of date, to rebuild for 2611"** (and the same for the
     procedures, or "cycle 2611 ends on 25/11, nothing built for 2612" in its last 3 days), amber, from
