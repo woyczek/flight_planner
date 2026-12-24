@@ -25559,3 +25559,47 @@ def k3058(c):
       return [cs.scrollSnapType.replace(/\\s+/g, ' '), k.scrollSnapAlign, cs.overflowY] }"""), ['y', 'start', 'auto'], 'the lines snap on their start (proximity, the default strictness); the box scrolls', what='snap')
     c.js("document.querySelector('#k3058').remove()")
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3052
+_FIELDS_STRIP = (
+    '<section class="f-card" id="plDis" style="margin:8px"><h3>fields</h3>'
+    '<label class="f-field">Active<input value="LFBO"></label>'
+    '<label class="f-field">Read only<input readonly value="8f3a-91c2-77de"></label>'
+    '<label class="f-field">Off<input disabled value="LFBO"></label>'
+    '<label class="f-field">Off list<select disabled><option>No series</option></select></label>'
+    '<label class="f-check"><input type="checkbox" checked disabled> Off, ticked</label></section>')
+_FIELDS_JS = """() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = c => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] };
+  const over = (f, b) => f[3] >= 1 ? f : [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3])).concat([1]);
+  const under = el => { let e = el.parentElement, acc = [255, 255, 255, 1]; const st = []; while (e) { st.push(getComputedStyle(e).backgroundColor); e = e.parentElement } for (const c of st.reverse()) acc = over(rgba(c), acc); return acc };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]) };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) };
+  const one = sel => { const el = document.querySelector('#plDis ' + sel), cs = getComputedStyle(el), op = +cs.opacity, par = under(el), bg = over(rgba(cs.backgroundColor), par), ink = over(rgba(cs.color), bg),
+    mix = c => [0, 1, 2].map(i => c[i] * op + par[i] * (1 - op)).concat([1]);
+    return { color: cs.color, fill: cs.webkitTextFillColor, op, font: [cs.fontFamily, cs.letterSpacing, cs.fontSize].join('|'), border: cs.borderStyle, label: el.closest('label') ? getComputedStyle(el.closest('label')).color : '', contrast: +ratio(mix(ink), mix(bg)).toFixed(2) } };
+  return { active: one('label:nth-of-type(1) input'), readonly: one('input[readonly]'), off: one('input:disabled:not([type=checkbox])'), list: one('select:disabled'), box: one('input[type=checkbox]:disabled') };
+}"""
+
+
+@case('K3052', 'A disabled field and a read-only field have ONE common rule (frame/design/primitives.css), whatever the design: the VALUE of a disabled field keeps the ordinary ink (a single attenuation, the .55 of a disabled button) and reads at 3:1 or more on its own background; a read-only field keeps its ink, its opacity and its font, and only flattens (dashed border); a disabled field\'s label is in muted ink',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'design'),
+      rule="The ergonomist (24 Dec 2026): « the value of a disabled field must stay readable: not two stacked attenuations, the ordinary ink and the .55 alone; 3:1 measured in standard day and night and in a second design; the rule touches neither font nor spacing ». Read on the computed styles of the real page, the strip inserted into a card of Settings.")
+def k3052(c):
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card]')", timeout=20000, what='a card of Settings')
+    c.js("() => { document.documentElement.classList.add('f-desk') }")
+    c.js("() => { (document.querySelector('[data-card]')?.parentElement || document.body).insertAdjacentHTML('afterbegin', %s) }" % json.dumps(_FIELDS_STRIP))
+    for design, tone in (('standard', 'day'), ('standard', 'night'), ('cabinet', 'day'), ('cabinet', 'night')):
+        c.js("() => { const h = document.documentElement; h.dataset.design = %s; h.dataset.tone = %s }" % (json.dumps(design), json.dumps(tone)))
+        c.wait(300)
+        r = c.js(_FIELDS_JS)
+        tag = f'{design} {tone}'
+        c.ok(r['off']['contrast'] >= 3 and r['list']['contrast'] >= 3, [r['off']['contrast'], r['list']['contrast']], f'{tag}: the value of a disabled field reads at 3:1 or more on its own background', what=tag)
+        c.eq([r['off']['color'] == r['active']['color'], r['off']['fill'] == r['active']['color'], r['list']['color'] == r['active']['color']], [True, True, True], f'{tag}: the disabled value is in the ordinary ink of the active field (one attenuation, not two)', what=tag)
+        c.eq([r['off']['op'], r['list']['op'], r['box']['op']], [.55, .55, .55], f'{tag}: a disabled field dims to .55, as a disabled button', what=tag)
+        c.ok(r['off']['label'] != r['off']['color'], r['off']['label'], f'{tag}: the label of a disabled field is in muted ink, its value is not', what=tag)
+        c.eq([r['readonly']['op'], r['readonly']['border'], r['readonly']['font'] == r['active']['font'], r['readonly']['color'] == r['active']['color']], [1, 'dashed', True, True], f'{tag}: a read-only field is flattened (dashed border) and keeps its ink, its opacity and its font', what=tag)
+        c.eq(r['active']['border'], 'solid', f'{tag}: an active field keeps its solid border', what=tag)
+    c.check_errors()

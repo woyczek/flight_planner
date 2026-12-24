@@ -85,6 +85,27 @@ input[type="radio"] {
   height: 20px;
   accent-color: var(--sog-accent)
 }
+/* ---- un champ éteint (disabled) et un champ en lecture seule (readonly), la règle commune (l'ergonome, 24 déc. 2026) : aucune couleur, aucun jeton de plus,
+   chaque design garde SON fond de champ.
+   disabled : on ne peut pas agir, comme un bouton éteint (le même .55) ; UNE seule atténuation, l'encre reste l'encre ordinaire (jamais le gris du navigateur en plus) ;
+   readonly : une valeur à lire et à copier : l'encre et le fond restent, le champ s'aplatit (filet en pointillés, une légère teinte d'encre sur son propre fond). */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: var(--sog-fg);
+  -webkit-text-fill-color: var(--sog-fg);
+  opacity: .55;
+  cursor: not-allowed
+}
+label:has(> :is(input, select, textarea):disabled) {
+  color: var(--sog-muted)
+}
+input[readonly]:not(:disabled),
+textarea[readonly]:not(:disabled) {
+  border-style: dashed;
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 6%, transparent);
+  cursor: default
+}
 .f-icon {
   width: 20px;
   height: 20px;
