@@ -28182,3 +28182,14 @@ def k2783(c):
     c.eq(got['none'], [None, None, None], 'no code, an unknown code, no warning: nothing is said', what='none')
     c.eq(got['w'][0], 'Site enregistré sur ce poste. Il partira avec le reste à la prochaine synchronisation.', 'the French sentence is the ergonomist\'s', what='french')
     c.ok(not any(re.search(r'data/|fusion|merge|Zusammenf|fusi', x, re.I) for x in got['w']), str(got['w']), 'no word on the merge nor on data/, in any language')
+# ------------------------------------------------------------------------------------------------------ K3383
+@case('K3383', 'The profile of the page is never `undefined` while the module of the long tasks loads: `SogFrame.profiler()` read at the very moment the frame publishes itself (before `frame/lib/long_tasks.js` is imported) answers a state (`idle`, no list), never `undefined`; a reader of `.state` does not throw (A284 waited for `running` with a predicate that read `.state` and ended « never true within 20000 ms » with `pageerror: Cannot read properties of undefined (reading \'state\')`)',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="A284 red in a group of four at 390 since 23 Dec 2026, green alone: the first reading of `profiler()` came before the module loaded and answered `undefined`; the state answers something at every moment.")
+def k3383(c):
+    c.page.add_init_script("""(() => { let v; Object.defineProperty(window, 'SogFrame', { configurable: true, get: () => v, set(x) { v = x; try { window.__first = { fn: typeof x.profiler, v: JSON.stringify(x.profiler()) } } catch (e) { window.__first = { err: String(e) } } } }) })()""")
+    c.open('hello', wait=False)
+    c.until("!!window.__first", timeout=20000, what='the frame published itself')
+    first = c.js("window.__first")
+    c.eq([first.get('err'), first.get('fn'), json.loads(first.get('v') or 'null')], [None, 'function', {'state': 'idle', 'everyMs': 0, 'list': []}], 'the first reading of the profile, before the module loads: a state, no list, no throw', what='first reading')
+    c.until("window.SogFrame.profiler().state !== 'idle' || window.SogFrame.profiler().everyMs > 0", timeout=20000, what='the module answers for itself once loaded')

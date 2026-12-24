@@ -639,6 +639,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K1713'], 'Three states of a position (found / absent / not read), the kept copy and the previous cycle served while the new one is read'),
     ('frame/lib/weather_store.js', ['A25', 'A470'], 'only an answer of the provider is counted; the run time counts 1; dayShare gives the share of the daily quota'),
     ('frame/app.js', ['K3077'], 'the Status line says the share of the daily weather quota'),
+    ('frame/app.js', ['K3383'], 'SogFrame.profiler() is never undefined while the module of the long tasks loads'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),
     ('frame/lib/ad_field.js', ['K1713', 'A368', 'K3055', 'K3240', 'K3241', 'K3242', 'F268', 'K2303', 'K3346', 'K3347', 'K3348', 'F45', 'F48', 'K3309'], 'The aerodrome field: « not checked » is not « unknown »'),
     ('frame/lib/typing.js', ['K3056', 'I'], 'the rest of the draft of a long text: one value for the frame'),
