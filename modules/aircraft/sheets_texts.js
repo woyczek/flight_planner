@@ -180,18 +180,32 @@ export const TX = {
   measNoWindow: ['Aucune fenêtre lue dans ces fichiers.', 'No window read in these files.', 'Kein Fenster in diesen Dateien gelesen.',
     'Ninguna ventana leída en estos archivos.'
   ],
-  measNoneOf: ['Aucune fenêtre de {icao} dans ces fichiers\u202f: {aside}.', 'No window of {icao} in these files: {aside}.',
-    'Kein Fenster von {icao} in diesen Dateien: {aside}.',
-    'Ninguna ventana de {icao} en estos archivos: {aside}.'
+  measNoneOf: ['Aucune fenêtre de {icao} dans ces fichiers. Hors de cette fiche\u202f: {aside}.',
+    'No window of {icao} in these files. Outside this sheet: {aside}.',
+    'Kein Fenster von {icao} in diesen Dateien. Außerhalb dieses Datenblatts: {aside}.',
+    'Ninguna ventana de {icao} en estos archivos. Fuera de esta ficha: {aside}.'
   ],
-  // des points trouvés, et des fenêtres laissées de côté : une ligne le dit
-  measAside: ['{aside}, laissée(s) de côté.', '{aside}, set aside.', '{aside}, beiseitegelassen.', '{aside}, dejada(s) de lado.'],
-  // les morceaux de {aside}, joints par « , » : sans type d'appareil (vide ou UNKNOWN, l'écriture de FuelPhaseMonitor), d'un autre type (trois codes au plus)
-  measAsideUnknown: ['{n} fenêtre(s) sans type d’appareil', '{n} window(s) without an aircraft type', '{n} Fenster ohne Flugzeugtyp',
-    '{n} ventana(s) sin tipo de aeronave'
+  // des points trouvés, et des fenêtres laissées de côté : une ligne le dit, la même phrase que measNoneOf
+  measAside: ['Hors de cette fiche\u202f: {aside}.', 'Outside this sheet: {aside}.', 'Außerhalb dieses Datenblatts: {aside}.',
+    'Fuera de esta ficha: {aside}.'
   ],
-  measAsideOther: ['{n} fenêtre(s) d’un autre type ({types})', '{n} window(s) of another type ({types})', '{n} Fenster eines anderen Typs ({types})',
-    '{n} ventana(s) de otro tipo ({types})'
+  // les morceaux de {aside}, joints par « , » (l'ergonome : deux formes par compte, jamais de pluriel entre parenthèses ; « aéronef », jamais « appareil »,
+  // qui est un téléphone ou un poste) : sans type d'aéronef (vide ou UNKNOWN, l'écriture de FuelPhaseMonitor), d'un autre type (un code), d'autres
+  // types (plusieurs codes, trois nommés au plus)
+  measAsideUnknown1: ['1 fenêtre sans type d’aéronef', '1 window without an aircraft type', '1 Fenster ohne Luftfahrzeugtyp',
+    '1 ventana sin tipo de aeronave'
+  ],
+  measAsideUnknown: ['{n} fenêtres sans type d’aéronef', '{n} windows without an aircraft type', '{n} Fenster ohne Luftfahrzeugtyp',
+    '{n} ventanas sin tipo de aeronave'
+  ],
+  measAsideOther1: ['1 fenêtre d’un autre type ({types})', '1 window of another type ({types})', '1 Fenster eines anderen Typs ({types})',
+    '1 ventana de otro tipo ({types})'
+  ],
+  measAsideOther: ['{n} fenêtres d’un autre type ({types})', '{n} windows of another type ({types})', '{n} Fenster eines anderen Typs ({types})',
+    '{n} ventanas de otro tipo ({types})'
+  ],
+  measAsideOthers: ['{n} fenêtres d’autres types ({types})', '{n} windows of other types ({types})', '{n} Fenster anderer Typen ({types})',
+    '{n} ventanas de otros tipos ({types})'
   ],
   measBad: ['{f} : {e}', '{f}: {e}', '{f}: {e}', '{f}: {e}'],
   measNew: ['ligne nouvelle', 'new row', 'neue Zeile', 'fila nueva'],

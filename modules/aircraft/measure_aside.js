@@ -31,15 +31,16 @@ export function sortWindows(rows, code) {
   };
 }
 
-/** Ce qui a été laissé de côté, en morceaux joints par « , » : « 3 fenêtres sans type d'appareil », « 2 fenêtres d'un autre type (XAAA, XBBB) » ; '' sans rien. */
+/** Ce qui a été laissé de côté, en morceaux joints par « , » : « 3 fenêtres sans type d'aéronef », « 2 fenêtres d'autres types (XAAA, XBBB) » ; '' sans
+ *  rien. Deux formes par compte (une fenêtre, plusieurs), et « d'autres types » dès deux codes distincts. */
 function asideText(tt, s) {
   const parts = [],
     types = [...s.other.keys()],
     n = [...s.other.values()].reduce((a, b) => a + b, 0);
-  if (s.unknown) parts.push(tt(TX.measAsideUnknown, {
+  if (s.unknown) parts.push(tt(s.unknown === 1 ? TX.measAsideUnknown1 : TX.measAsideUnknown, {
     n: s.unknown
   }));
-  if (n) parts.push(tt(TX.measAsideOther, {
+  if (n) parts.push(tt(types.length > 1 ? TX.measAsideOthers : n === 1 ? TX.measAsideOther1 : TX.measAsideOther, {
     n,
     types: types.slice(0, TYPES_SAID).join(', ') + (types.length > TYPES_SAID ? ', …' : '')
   }));
@@ -47,7 +48,7 @@ function asideText(tt, s) {
 }
 
 /** La phrase de la fin de la lecture, { text, kind } pour ctx.notify, ou null (rien à dire) — une liste fermée : des points ou des phases trouvés
- *  (`found`) et des fenêtres laissées de côté : measAside ('info') ; rien de trouvé : aucune fenêtre lue (measNoWindow), aucune du type de la fiche et ce
+ *  (`found`) et des fenêtres laissées de côté : measAside (« Hors de cette fiche : … », 'info') ; rien de trouvé : aucune fenêtre lue (measNoWindow), aucune du type de la fiche et ce
  *  qui a été laissé de côté (measNoneOf), ou des fenêtres du type, aucune exploitable (measNone, la phrase d'avant, seulement alors). */
 export function measureSay(tt, s, code, found) {
   const aside = asideText(tt, s);

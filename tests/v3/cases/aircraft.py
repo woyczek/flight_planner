@@ -2554,24 +2554,46 @@ def _k3000_rows(icao, n, flags=''):
 
 # the expected words, written here (the change IS the text): per case, per language
 _K3000_SAY = {
-    'unknown': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 3 fenêtres sans type d’appareil.',
-                'en': 'No window of XTST in these files: 3 windows without an aircraft type.',
-                'de': 'Kein Fenster von XTST in diesen Dateien: 3 Fenster ohne Flugzeugtyp.',
-                'es': 'Ninguna ventana de XTST en estos archivos: 3 ventanas sin tipo de aeronave.'},
-    'other': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 5 fenêtres d’un autre type (XAAA, XBBB, XCCC, …).',
-              'en': 'No window of XTST in these files: 5 windows of another type (XAAA, XBBB, XCCC, …).',
-              'de': 'Kein Fenster von XTST in diesen Dateien: 5 Fenster eines anderen Typs (XAAA, XBBB, XCCC, …).',
-              'es': 'Ninguna ventana de XTST en estos archivos: 5 ventanas de otro tipo (XAAA, XBBB, XCCC, …).'},
-    'markup': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 1 fenêtre d’un autre type (<B>X</B><IMG).',
-               'en': 'No window of XTST in these files: 1 window of another type (<B>X</B><IMG).',
-               'de': 'Kein Fenster von XTST in diesen Dateien: 1 Fenster eines anderen Typs (<B>X</B><IMG).',
-               'es': 'Ninguna ventana de XTST en estos archivos: 1 ventana de otro tipo (<B>X</B><IMG).'},
-    'empty': {'fr': 'Aucune fenêtre lue dans ces fichiers.', 'en': 'No window read in these files.', 'de': 'Kein Fenster in diesen Dateien gelesen.',
-              'es': 'Ninguna ventana leída en estos archivos.'},
-    'flagged': {'fr': 'Aucune fenêtre de palier exploitable de XTST dans ces fichiers.', 'en': 'No usable level window of XTST in these files.',
-                'de': 'Kein verwertbares Reiseflugfenster von XTST in diesen Dateien.', 'es': 'Ninguna ventana de crucero utilizable de XTST en estos archivos.'},
-    'aside': {'fr': '2 fenêtres sans type d’appareil, laissée(s) de côté.', 'en': '2 windows without an aircraft type, set aside.',
-              'de': '2 Fenster ohne Flugzeugtyp, beiseitegelassen.', 'es': '2 ventanas sin tipo de aeronave, dejada(s) de lado.'},
+    'markup': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 1 fenêtre d’un autre type (<B>X</B><IMG).',
+                'en': 'No window of XTST in these files. Outside this sheet: 1 window of another type (<B>X</B><IMG).',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 1 Fenster eines anderen Typs (<B>X</B><IMG).',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 1 ventana de otro tipo (<B>X</B><IMG).'},
+    'unknown': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 3 fenêtres sans type d’aéronef.',
+                'en': 'No window of XTST in these files. Outside this sheet: 3 windows without an aircraft type.',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 3 Fenster ohne Luftfahrzeugtyp.',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 3 ventanas sin tipo de aeronave.'},
+    'unknown1': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 1 fenêtre sans type d’aéronef.',
+                'en': 'No window of XTST in these files. Outside this sheet: 1 window without an aircraft type.',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 1 Fenster ohne Luftfahrzeugtyp.',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 1 ventana sin tipo de aeronave.'},
+    'other1': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 1 fenêtre d’un autre type (XAAA).',
+                'en': 'No window of XTST in these files. Outside this sheet: 1 window of another type (XAAA).',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 1 Fenster eines anderen Typs (XAAA).',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 1 ventana de otro tipo (XAAA).'},
+    'otherN': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 2 fenêtres d’un autre type (XAAA).',
+                'en': 'No window of XTST in these files. Outside this sheet: 2 windows of another type (XAAA).',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 2 Fenster eines anderen Typs (XAAA).',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 2 ventanas de otro tipo (XAAA).'},
+    'several': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 2 fenêtres d’autres types (XAAA, XBBB).',
+                'en': 'No window of XTST in these files. Outside this sheet: 2 windows of other types (XAAA, XBBB).',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 2 Fenster anderer Typen (XAAA, XBBB).',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 2 ventanas de otros tipos (XAAA, XBBB).'},
+    'other': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 5 fenêtres d’autres types (XAAA, XBBB, XCCC, …).',
+                'en': 'No window of XTST in these files. Outside this sheet: 5 windows of other types (XAAA, XBBB, XCCC, …).',
+                'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 5 Fenster anderer Typen (XAAA, XBBB, XCCC, …).',
+                'es': 'Ninguna ventana de XTST en estos archivos. Fuera de esta ficha: 5 ventanas de otros tipos (XAAA, XBBB, XCCC, …).'},
+    'empty': {'fr': 'Aucune fenêtre lue dans ces fichiers.',
+                'en': 'No window read in these files.',
+                'de': 'Kein Fenster in diesen Dateien gelesen.',
+                'es': 'Ninguna ventana leída en estos archivos.'},
+    'flagged': {'fr': 'Aucune fenêtre de palier exploitable de XTST dans ces fichiers.',
+                'en': 'No usable level window of XTST in these files.',
+                'de': 'Kein verwertbares Reiseflugfenster von XTST in diesen Dateien.',
+                'es': 'Ninguna ventana de crucero utilizable de XTST en estos archivos.'},
+    'aside': {'fr': 'Hors de cette fiche : 2 fenêtres sans type d’aéronef.',
+                'en': 'Outside this sheet: 2 windows without an aircraft type.',
+                'de': 'Außerhalb dieses Datenblatts: 2 Fenster ohne Luftfahrzeugtyp.',
+                'es': 'Fuera de esta ficha: 2 ventanas sin tipo de aeronave.'},
 }
 
 
@@ -2619,6 +2641,11 @@ def k3000(c):
     c.eq(got, [norm(c.pick(_K3000_SAY['unknown']))], 'UNKNOWN windows only: the count without a type (red before: « palier exploitable de XTST », a false cause)',
          what='unknown')
     c.ok(not any('exploitable' in x or 'usable' in x for x in got), got, 'never « no usable level window » for windows of no type')
+    # (1b) the singular and the plural, never a plural in brackets: one window of no type; one of one other type, two of one other type, two of two types
+    for key, rows in (('unknown1', _k3000_rows('UNKNOWN', 1)), ('other1', _k3000_rows('XAAA', 1)), ('otherN', _k3000_rows('XAAA', 2)),
+                      ('several', _k3000_rows('XAAA', 1) + _k3000_rows('XBBB', 1))):
+        got = feed(key, rows)
+        c.eq(got, [norm(c.pick(_K3000_SAY[key]))], f'{key}: its own form for the count (red before: « fenêtre(s) », « d’un autre type » for two types)', what=key)
     # (2) only other types: they are named, three at most
     got = feed('other', _k3000_rows('XAAA', 2) + _k3000_rows('XBBB', 1) + _k3000_rows('XCCC', 1) + _k3000_rows('XDDD', 1))
     c.eq(got, [norm(c.pick(_K3000_SAY['other']))], 'other types only: their count and codes, three at most then « … »', what='other')
@@ -2631,3 +2658,4 @@ def k3000(c):
     got = feed('mixed', _k3000_rows('XTST', 8) + _k3000_rows('UNKNOWN', 2))
     c.until(f"document.querySelectorAll('{M} {SHEETS} [data-measrow]').length === 1", what='the point of XTST listed')
     c.eq(got, [norm(c.pick(_K3000_SAY['aside']))], 'points found: the windows set aside are said too (red before: nothing)', what='aside')
+    c.ok(not any('(s)' in norm(x) or 'appareil' in norm(x) for x in c.note_log()), c.note_log(), 'no plural in brackets and never « appareil » for an aircraft')

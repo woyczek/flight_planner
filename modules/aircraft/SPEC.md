@@ -174,8 +174,10 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   (the ergonomist's condition; `measure_aside.js`, case K3000): counted by closed cause — no aircraft type (`aircraft_icao` empty or « UNKNOWN », any case: what
   FuelPhaseMonitor writes when the aircraft gives no ICAO code) and another type (its codes, three at most, then « … ») — and, when nothing is proposed, ONE
   sentence of a closed list says the true cause: no window read (« Aucune fenêtre lue dans ces fichiers. »), no window of the sheet's type with what was set
-  aside, or, only when windows of the type exist and none is usable, « Aucune fenêtre de palier exploitable de {icao} … » as before; points found with
-  windows set aside: one line says them (« …, laissée(s) de côté. », `info`). No gesture gives windows of no type to the sheet yet (the ergonomist's mock-up).
+  aside (« Aucune fenêtre de {icao} dans ces fichiers. Hors de cette fiche : {aside}. »), or, only when windows of the type exist and none is usable,
+  « Aucune fenêtre de palier exploitable de {icao} … » as before; points found with windows set aside: one line says them (« Hors de cette fiche : {aside}. »,
+  `info`). The pieces of {aside} have two forms per count, never a plural in brackets (the ergonomist): « 1 fenêtre sans type d'aéronef » / « {n} fenêtres
+  … », « 1 fenêtre d'un autre type (XAAA) » / « {n} fenêtres d'un autre type (XAAA) » for one code, « {n} fenêtres d'autres types (XAAA, XBBB) » for several. No gesture gives windows of no type to the sheet yet (the ergonomist's mock-up).
   **« Depuis le dossier Output »** (SOG-0052 step 2):
   when the launcher has AeroDB's job `stats/output` and the workstation's folder is set and exists, a button lists its journals (name,
   size, date; the folder said by its two last names, never its whole path) to tick; « Lire les journaux cochés » has the launcher read
