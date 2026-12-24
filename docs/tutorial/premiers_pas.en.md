@@ -17,7 +17,7 @@ Pilot is for flight simulation only: nothing here prepares a real flight.
 **What you see.** The first time you start, a card opens at the bottom of the screen. It is part of a short tutorial
 of three cards. The application is already there behind it.
 
-**The language.** The “Language” list is set to “Automatic”: it uses the language of your device. Choose
+**The language.** The “Language” list first takes the language of your device. Choose
 “English” if the screen is not in the right language.
 
 **Nothing is required.** “Next” goes to the next card. “Skip” closes the tutorial right away: you will find it again in
@@ -123,7 +123,7 @@ map on this flight, and the report will pick it up afterwards. Further down, the
 
 ![Settings](img/premiers_pas_11_reglages.en.png)
 
-**Settings** is the ⚙ button at the top right. The “Status” block tells you what is waiting for you. “Identity” holds the
+**Settings** is the ⚙ button at the top right. “Identity” holds the
 trigram and the home airfield from steps 2 and 3, and your IVAO, VATSIM and SimBrief identifiers if you have them.
 
 ![The “Level” setting](img/premiers_pas_12_niveau.en.png)

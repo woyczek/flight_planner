@@ -17,7 +17,7 @@ Pilote sert à la simulation de vol seulement : rien ici ne prépare un vol rée
 **Ce que vous voyez.** Au premier démarrage, une carte s’ouvre en bas de l’écran. Elle fait partie d’un petit tutoriel
 de trois cartes. Derrière elle, l’application est déjà là.
 
-**La langue.** La liste « Langue » est sur « Automatique » : elle prend la langue de votre appareil. Choisissez
+**La langue.** La liste « Langue » prend d’abord la langue de votre appareil. Choisissez
 « Français » si l’écran n’est pas dans la bonne langue.
 
 **Rien n’est obligatoire.** « Suivant » passe à la carte d’après. « Passer » ferme le tutoriel tout de suite : vous le
@@ -123,7 +123,7 @@ carte sur ce vol, et le compte rendu le reprendra ensuite. Plus bas, le plan de 
 
 ![Les Réglages](img/premiers_pas_11_reglages.fr.png)
 
-**Les Réglages** sont le bouton ⚙ en haut à droite. Le bloc « État » dit ce qui vous attend. « Identité » porte le
+**Les Réglages** sont le bouton ⚙ en haut à droite. « Identité » porte le
 trigramme et le terrain habituel des étapes 2 et 3, et vos identifiants IVAO, VATSIM et SimBrief si vous en avez.
 
 ![Le réglage « Niveau »](img/premiers_pas_12_niveau.fr.png)
