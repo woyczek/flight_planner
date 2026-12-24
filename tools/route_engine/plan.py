@@ -116,8 +116,8 @@ def request_instant(request):
 MAX_CONTEXTS = 2
 IDLE_S = 3600
 MAX_FILES = 200_000                    # fichiers comptés au plus dans l'empreinte (un dossier de données hors norme ne la fait pas durer)
-_CONTEXTS = collections.OrderedDict()   # (racine, données, RAD, FRA, date) → { sig, nav, rad, at }
-CONTEXT_STATS = {'built': 0, 'reused': 0}      # pour le diagnostic et les essais
+_CONTEXTS = collections.OrderedDict()   # (racine, données, RAD, FRA, date) → { nav_sig, rad_sig, nav, rad, at, horizon, rad_horizon }
+CONTEXT_STATS = {'built': 0, 'reused': 0, 'rad_only': 0}      # pour le diagnostic et les essais ; rad_only : le Nav gardé, le seul RAD relu (n° 8)
 
 
 def _walk(path, out, skip=()):
@@ -141,22 +141,38 @@ def _walk(path, out, skip=()):
                 continue
 
 
-def fingerprint():
-    """L'empreinte des fichiers que le contexte lit : sia/base, proc (sans le sol), sia/zones/nat, local/xplane, RAD et FRA ; une chaîne courte."""
+def _stat(f):
+    """(chemin, date de modification en ns, taille) d'un fichier ; (chemin, 0, -1) s'il manque."""
+    try:
+        st = os.stat(f)
+        return (str(f), st.st_mtime_ns, st.st_size)
+    except (OSError, TypeError, ValueError):
+        return (str(f), 0, -1)
+
+
+def _digest(items):
+    return hashlib.sha1(repr(sorted(items)).encode('utf-8', 'replace')).hexdigest()
+
+
+def fingerprints():
+    """Les deux empreintes du contexte : (celle du Nav, celle du RAD). Le Nav lit sia/base, proc (sans le sol), sia/zones/nat,
+    local/xplane, les jeux d'un NIL et le livre FRA (engine.Nav construit fra.Fra) ; le RAD ne lit que son livre (engine.Rad)."""
     items = []
     data = engine.DATA_DIR
     if data:
         for sub, skip in ((('sia', 'base'), ()), (('proc',), ('ground',)), (('sia', 'zones', 'nat'), ()), (('local', 'xplane'), ())):      # SOG-0474 suite : le réseau de repli X-Plane (data/local/xplane/) fait refaire le contexte quand il change
             _walk(os.path.join(str(data), *sub), items, skip)
         items += official.nil_files(data)      # SOG-0745 : les jeux dont dépend la preuve d'un NIL (le réseau officiel vide d'une zone)
-    for f in (engine.RAD_FILE, fra.FRA_FILE):
-        try:
-            if f:
-                st = os.stat(f)
-                items.append((str(f), st.st_mtime_ns, st.st_size))
-        except OSError:
-            items.append((str(f), 0, -1))
-    return hashlib.sha1(repr(sorted(items)).encode('utf-8', 'replace')).hexdigest()
+    if fra.FRA_FILE:
+        items.append(_stat(fra.FRA_FILE))
+    rad = [_stat(engine.RAD_FILE)] if engine.RAD_FILE else []
+    return _digest(items), _digest(rad)
+
+
+def fingerprint():
+    """L'empreinte de TOUT ce que le contexte lit (le Nav et le RAD) ; une chaîne courte. Le cache des résultats (results_cache) la garde : un RAD changé périme les résultats."""
+    nav, rad = fingerprints()
+    return hashlib.sha1((nav + rad).encode()).hexdigest()
 
 
 def drop_contexts():
@@ -172,19 +188,32 @@ def context(request, root):
     for k in [k for k, v in _CONTEXTS.items() if now - v['at'] > IDLE_S]:
         del _CONTEXTS[k]
     key = (str(root), str(engine.DATA_DIR), str(engine.RAD_FILE), str(fra.FRA_FILE), date)
-    sig = fingerprint()
+    nav_sig, rad_sig = fingerprints()
     hit = _CONTEXTS.get(key)
-    if hit and hit['sig'] == sig:
+    if hit and hit['nav_sig'] == nav_sig:
         hit['at'] = now
         _CONTEXTS.move_to_end(key)
-        CONTEXT_STATS['reused'] += 1
         clock.replay(hit.get('horizon'))      # ce que sa construction a appris du temps vaut pour ce calcul aussi
+        if hit['rad_sig'] == rad_sig:
+            CONTEXT_STATS['reused'] += 1
+            clock.replay(hit.get('rad_horizon'))
+            return hit['nav'], hit['rad']
+        # RAD automatique (n° 8) : seul le livre RAD a changé (un classeur importé) : le Nav, sa base de graphe et ses graphes sont GARDÉS.
+        # Sûr : le Nav ne lit pas le RAD ; la base de graphe n'en dépend pas (graph_build : base_key sans blocks ni _rad_avoid) ; le graphe
+        # de routage le porte dans sa clé (blocks) : un graphe d'avant le nouveau livre n'est jamais servi pour lui. Le RAD est relu seul.
+        hit['rad'] = None      # l'ancien livre part avant que le neuf soit lu : jamais deux livres pour la même clé en mémoire
+        with clock.record() as rad_horizon:
+            hit['rad'] = engine.Rad(date)
+        hit['rad_sig'], hit['rad_horizon'] = rad_sig, rad_horizon
+        CONTEXT_STATS['rad_only'] += 1
         return hit['nav'], hit['rad']
     _CONTEXTS.pop(key, None)          # l'ancien (empreinte changée) part avant que le neuf soit construit : jamais deux Nav pour la même clé en mémoire
     with clock.record() as horizon:
-        nav, rad = engine.Nav(root, date), engine.Rad(date)
+        nav = engine.Nav(root, date)
+    with clock.record() as rad_horizon:
+        rad = engine.Rad(date)
     CONTEXT_STATS['built'] += 1
-    _CONTEXTS[key] = {'sig': sig, 'nav': nav, 'rad': rad, 'at': now, 'horizon': horizon}
+    _CONTEXTS[key] = {'nav_sig': nav_sig, 'rad_sig': rad_sig, 'nav': nav, 'rad': rad, 'at': now, 'horizon': horizon, 'rad_horizon': rad_horizon}
     while len(_CONTEXTS) > MAX_CONTEXTS:
         _CONTEXTS.popitem(last=False)
     return nav, rad

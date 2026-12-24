@@ -811,13 +811,13 @@ def k2082(c):
     base = _horizon_of(lambda: graph_build.build(nav2, 'XDEP', 'XARR', 350, 30)[1:])
     c.eq((routing[0], routing[3], base[0], base[3]), (90.0, ('G', 'A', 'B'), 90.0, ('A', 'B')),
          'a routing graph served from its cache, and a base served from its cache, replay the bound their making noted', what='graph-caches')
-    saved = (plan.fingerprint, plan._CONTEXTS)
-    plan.fingerprint = lambda: 'S'
-    plan._CONTEXTS = Every({'sig': 'S', 'nav': 'N', 'rad': 'R', 'at': 0, 'horizon': kept})
+    saved = (plan.fingerprints, plan._CONTEXTS)
+    plan.fingerprints = lambda: ('S', 'T')
+    plan._CONTEXTS = Every({'nav_sig': 'S', 'rad_sig': 'T', 'nav': 'N', 'rad': 'R', 'at': 0, 'horizon': kept, 'rad_horizon': kept})
     try:
         ctx = _horizon_of(lambda: plan.context({}, 'root'))
     finally:
-        plan.fingerprint, plan._CONTEXTS = saved
+        plan.fingerprints, plan._CONTEXTS = saved
     c.eq((ctx[0], ctx[3]), (90.0, ('N', 'R')), 'a kept context replays what its making learned', what='context')
     import inspect
     from route_engine import fra_recovery, rust_core as R, sections

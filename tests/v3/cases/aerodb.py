@@ -11379,14 +11379,17 @@ def k238(c):
             rp = os.path.join(data, 'route', 'rad.json.gz')
             st = os.stat(rp)
             os.utime(rp, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
-            run()
-            c.eq(stats(), (s0[0] + 4, s0[1] + 1), 'the RAD book with another modification time: rebuilt', what='rad')
+            key = [k for k in P._CONTEXTS][-1]
+            nav_before, rad_before, only = P._CONTEXTS[key]['nav'], P._CONTEXTS[key]['rad'], P.CONTEXT_STATS.get('rad_only', 0)
+            r5, n5, ok5 = run()
+            c.eq((stats(), P.CONTEXT_STATS.get('rad_only', 0) - only, P._CONTEXTS[key]['nav'] is nav_before, P._CONTEXTS[key]['rad'] is rad_before, ok5 and r5 == r1),
+                 ((s0[0] + 3, s0[1] + 1), 1, True, False, True), 'the RAD book with another modification time: the Nav is KEPT, the RAD alone is read again (RAD automatique, n° 8)', what='rad')
             # a NAT message appears: rebuilt, and the layer is there
             os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
             with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
                 json.dump({'tracks': [{'id': 'A', 'route': ['SITET', '51/20', 'KEPAD'], 'east': ['350'], 'west': [], 'from': '2026-11-10T01:00:00Z', 'to': '2026-11-10T08:00:00Z'}]}, f)
             run()
-            c.eq(stats(), (s0[0] + 5, s0[1] + 1), 'a NAT file that appears: rebuilt', what='nat')
+            c.eq(stats(), (s0[0] + 4, s0[1] + 1), 'a NAT file that appears: rebuilt', what='nat')
             key = [k for k in P._CONTEXTS][-1]
             c.eq(P._CONTEXTS[key]['nav'].nat['tracks'], ['A'], 'and the new context carries its tracks', what='nat tracks')
             # the bound: two contexts at most, the oldest leaves
