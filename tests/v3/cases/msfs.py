@@ -1,14 +1,14 @@
 """Area K - Microsoft Flight Simulator prototype (`simulators/msfs/`): position and actual fuel burn, STATIC cases only.
 
-PLACEHOLDER ids `MSFS-01` ... `MSFS-10`: the relay gives the real numbers. Nothing here starts a browser, a launcher, a network connection or a real
+Ids `K3020` ... `K3029`: the range the relay gave on 24 Dec 2026. Nothing here starts a browser, a launcher, a network connection or a real
 simulator: the fake transport of `simulators/msfs/fake_sim.py` and raw samples written by hand. The journal is written by a port of the FlyWithLua
 script `simulators/xplane/flywithlua/FuelPhaseMonitor.lua` 0.4.0 (`simulators/msfs/fpm_recorder.py`).
 
 Rules covered
-  * MSFS-01 the header is the script's header, column for column; MSFS-02 number and CSV formatting; MSFS-03 the phase logic on hand-written vectors;
-    MSFS-04 the file (name, header once, refusal on a foreign header, the columns `modules/stats/phases.js` needs, the flags);
-    MSFS-05 the position contract; MSFS-06 the reader status (closed codes, no path); MSFS-07 no network and no real simulator;
-    MSFS-08 lot 0, Little Navmap linked to MSFS; MSFS-09 units and the type designator; MSFS-10 a synthetic flight end to end.
+  * K3020 the header is the script's header, column for column; K3021 number and CSV formatting; K3022 the phase logic on hand-written vectors;
+    K3023 the file (name, header once, refusal on a foreign header, the columns `modules/stats/phases.js` needs, the flags);
+    K3024 the position contract; K3025 the reader status (closed codes, no path); K3026 no network and no real simulator;
+    K3027 lot 0, Little Navmap linked to MSFS; K3028 units and the type designator; K3029 a synthetic flight end to end.
 
 NOTE for the relay: `tests/v3/lib.py` `CASE_FILES` does not name this file yet (the brief forbids editing existing files): add 'msfs' there when the cases are numbered.
 """
@@ -58,14 +58,14 @@ def _snap(**kw):
     """A complete hand-made reading in SimVar units: a single piston in the cruise."""
     s = {'lat': 47.5, 'lon': 1.25, 'alt_ft': 3500.0, 'agl_ft': 3000.0, 'on_ground': False, 'heading_true': 90.0, 'track_true': 92.0,
          'gs_kt': 100.0, 'ias_kt': 98.0, 'tas_kt': 102.0, 'pressure_alt_ft': 3600.0, 'vs_fpm': 0.0, 'sim_time': 500.0,
-         'engine_count': 1, 'engine_type': [0], 'ff_pph': [55.0], 'rpm': [2300.0], 'throttle_pct': [75.0], 'n1_pct': [0.0], 'n2_pct': [0.0],
+         'engine_count': 1, 'engine_type': 0, 'ff_pph': [55.0], 'rpm': [2300.0], 'throttle_pct': [75.0], 'n1_pct': [0.0], 'n2_pct': [0.0],
          'mixture_pct': [100.0], 'combustion': [True], 'gear_handle': False, 'flaps_pct': 0.0, 'fuel_total_lb': 220.462,
          'title': 'Cessna 172 Skyhawk', 'atc_id': 'F-TEST', 'atc_model': 'C172', 'paused': False, 'replay': False}
     s.update(kw)
     return s
 
 
-@case('MSFS-01', 'MSFS journal (1): the header of the port is the header of FuelPhaseMonitor.lua 0.4.0, column for column, in the same order; the script must be in the repository',
+@case('K3020', 'MSFS journal (1): the header of the port is the header of FuelPhaseMonitor.lua 0.4.0, column for column, in the same order; the script must be in the repository',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The journal of a MSFS flight is READ by modules/stats/phases.js by column NAME and shares its files and its reader with the X-Plane journal: a column added, '
            'dropped or moved in the port, or a script header changed without the port, silently breaks the reader or the comparison of the two simulators. The script header is BUILT in Lua '
@@ -88,7 +88,7 @@ def msfs01(c):
     c.eq(R.HEADER[-2:], ['quality_flags', 'end_reason'], 'the two last columns', what='last')
 
 
-@case('MSFS-02', 'MSFS journal (2): number formatting as string.format (%.Nf), integer counters printed 3 and not 3.0, CSV quoting of a comma, a quote and a line break — on a hand-made window',
+@case('K3021', 'MSFS journal (2): number formatting as string.format (%.Nf), integer counters printed 3 and not 3.0, CSV quoting of a comma, a quote and a line break — on a hand-made window',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The script formats with string.format("%.Nf") and prints its integer counters through tostring (3, never 3.0); a text field is quoted when it holds a comma, a '
            'quote or a line break, the quote doubled. A Python port that printed 3.0 for the window number, or that left a registration like F-"T,1" unquoted, would shift every column of '
@@ -113,7 +113,7 @@ def msfs02(c):
     c.eq(len(next(csv.reader(io.StringIO(line)))), len(R.HEADER), 'the row has as many cells as the header', what='cells')
 
 
-@case('MSFS-03', 'MSFS journal (3): the phase logic on the hand-written vectors of vectors/phases_basic.json (windows of 15 s, pause, engines off, take-off, taxi hold, cruise hold, gap)',
+@case('K3022', 'MSFS journal (3): the phase logic on the hand-written vectors of vectors/phases_basic.json (windows of 15 s, pause, engines off, take-off, taxi hold, cruise hold, gap)',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The port must cut, name and close windows exactly as the script does. The vectors are RAW samples in the units the script reads (kg/s, ratios, m, m/s, knots) and their expected '
            'facts were DERIVED BY HAND from process_interval / candidate / commit of the Lua (each expected value has its reasoning in a `why` field), not produced by running the port; the same '
@@ -137,7 +137,7 @@ def msfs03(c):
                 c.eq(rows[i][col], val, f'{vec["name"]}, row {i + 1}, column {col}: {want.get("why", "")}', what=f'{vec["name"]} row {i + 1} {col}')
 
 
-@case('MSFS-04', 'MSFS journal (4): the file — a name the stats reader accepts, the header written once, a foreign header refused (write-failed), the columns phases.js needs, and the quality flags the port sets on complete MSFS samples',
+@case('K3023', 'MSFS journal (4): the file — a name the stats reader accepts, the header written once, a foreign header refused (write-failed), the columns phases.js needs, and the quality flags the port sets on complete MSFS samples',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. (a) The file name FuelPhaseMonitor_v0.4_MSFS_YYYY-MM.csv must match the NAME rule of tools/regen/stats.py (the rule is read from that file, not copied); '
            '(b) the header is written once, on an empty file, and an existing file with another header is NEVER appended to (the script refuses; the status says error / write-failed and the file is '
@@ -189,10 +189,10 @@ def msfs04(c):
         c.eq(sorted({r['quality_flags'] for r in rows}), ['used_missing;used_partial'], 'complete MSFS samples: only the flags of the missing throttle_used_ratio (OPEN for the ergonomics session)', what='quality_flags')
 
 
-@case('MSFS-05', 'MSFS position (1): to_position gives the contract of tools/sim_position.py — the same keys as the X-Plane reading, source msfs, null for an unknown field, none for a 0/0 or out-of-globe position, true track only when moving',
+@case('K3024', 'MSFS position (1): to_position gives the contract of tools/sim_position.py — the same keys as the X-Plane reading, source msfs, null for an unknown field, none for a 0/0 or out-of-globe position, true track only when moving',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The position of MSFS must be the SAME contract as GET /__setup/sim/position (SOG-0447, SOG-0048, SOG-0622): an unknown field is null (never 0 nor « in flight »), a position '
-           'that is not a latitude and a longitude, or 0°/0° (the simulator menu), is none, the heading is the TRUE heading, the track the true track when moving (gs >= 2 kt, the 1 m/s of X-Plane) else the '
+           'that is not a latitude and a longitude, or 0°/0° (the simulator menu), is none, the heading is the TRUE heading, the track the true track when moving (gs >= 1.943844492 kt, the 1 m/s of X-Plane) else the '
            'true heading, the indicated speed never negative. The key set is compared with what sim_position.xplane() returns on a fake web API (as I59 does), so a key added there is noticed here. '
            'Red before: no simvars module (the import fails)')
 def msfs05(c):
@@ -206,7 +206,8 @@ def msfs05(c):
     c.ok(all(isinstance(got[k], int) and not isinstance(got[k], bool) for k in ('altFt', 'aglFt', 'headingDeg', 'trackDeg', 'gsKt', 'iasKt')), got, 'integers', 'rounded integers', what='integer types')
     still = P(_snap(gs_kt=1.0, heading_true=359.6, track_true=200.0, ias_kt=-3.0))
     c.eq((still['headingDeg'], still['trackDeg'], still['iasKt']), (0, 0, 0), 'at a stop the track is the true heading; 359.6 rounds to 360 and is 0; a negative indicated speed is 0', what='stopped')
-    c.eq(P(_snap(gs_kt=2.0, heading_true=10.0, track_true=200.0))['trackDeg'], 200, 'moving (>= 2 kt): the true track', what='moving')
+    c.eq(P(_snap(gs_kt=1.95, heading_true=10.0, track_true=200.0))['trackDeg'], 200, 'moving (from 1 m/s = 1.943844492 kt): the true track', what='moving')
+    c.eq(P(_snap(gs_kt=1.94, heading_true=10.0, track_true=200.0))['trackDeg'], 10, 'just under 1 m/s: the true heading', what='under 1 m/s')
     c.eq(P(_snap(gs_kt=None, heading_true=10.0, track_true=200.0))['trackDeg'], 10, 'unknown ground speed: the true heading', what='no gs')
     sparse = P({'lat': 47.5, 'lon': 1.25})
     c.eq({k: v for k, v in sparse.items() if k not in ('lat', 'lon')}, {'altFt': None, 'aglFt': None, 'onGround': None, 'headingDeg': None, 'trackDeg': None, 'gsKt': None, 'iasKt': None, 'source': 'msfs'},
@@ -234,7 +235,7 @@ def msfs05(c):
     c.eq(got['source'], 'msfs', 'source', what='source')
 
 
-@case('MSFS-06', 'MSFS reader (1): the status is {state, cause} from closed lists — every cause reachable with the fake transport — and never contains the output folder nor an error text',
+@case('K3025', 'MSFS reader (1): the status is {state, cause} from closed lists — every cause reachable with the fake transport — and never contains the output folder nor an error text',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. reader.status() is read by a screen that will print its own words from closed codes: state in transport.STATES, cause None or in transport.CAUSES. The case reaches, with '
            'the fake transport only, transport-missing (Unavailable), sim-absent, not-enabled (state off), paused, no-flight, recording and write-failed (a folder that cannot be written), and '
@@ -294,7 +295,7 @@ def msfs06(c):
     c.eq((ok_, rd.position()), (True, None), 'a position read 2.9 s ago is given, one read 3.1 s ago is not', what='3 s')
 
 
-@case('MSFS-07', 'MSFS prototype (5): no network and no real simulator — no import of socket, urllib, http, ctypes, subprocess or asyncio in simulators/msfs, and nothing outside it imports the prototype yet (the launcher is not wired)',
+@case('K3026', 'MSFS prototype (5): no network and no real simulator — no import of socket, urllib, http, ctypes, subprocess or asyncio in simulators/msfs, and nothing outside it imports the prototype yet (the launcher is not wired)',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The prototype has NO real transport: the protocol with the simulator is not known and the pilot has not consented to anything yet. A module of simulators/msfs/ that imports '
            'socket, urllib, http, ctypes, subprocess or asyncio (or calls __import__ / importlib) is a way to the network or to a DLL, and must be a decision, not an accident; and a file of the '
@@ -337,7 +338,7 @@ def msfs07(c):
     c.eq(wired, [], 'files outside the prototype that name it (the launcher is not wired)', what='wiring')
 
 
-@case('MSFS-08', 'MSFS position (2), lot 0: Little Navmap linked to MSFS already gives a position — source lnm, true heading and indicated speed unknown; an inactive link or the menu position 0/0 gives none',
+@case('K3027', 'MSFS position (2), lot 0: Little Navmap linked to MSFS already gives a position — source lnm, true heading and indicated speed unknown; an inactive link or the menu position 0/0 gives none',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. LOT 0 GUARD, GREEN FROM THE START (it guards existing behaviour of tools/sim_position.lnm(); it needs no module of the prototype). A pilot of MSFS who runs Little Navmap with its web '
            'server already gets a position through /api/sim/info: lat/lon, indicated_altitude, ground_speed, heading (magnetic: headingDeg stays None, trackDeg takes it as the module documents), '
@@ -373,7 +374,7 @@ def msfs08(c):
         S._get, S.CONF = saved, saved_conf
 
 
-@case('MSFS-09', 'MSFS reading (3): to_raw converts to the script\'s units — pounds per hour to kg/s, feet to metres, knots to m/s, percent to ratio, pounds to kg — keeps used None, and the ICAO rule (C172 kept, a localisation key is UNKNOWN)',
+@case('K3028', 'MSFS reading (3): to_raw converts to the script\'s units — pounds per hour to kg/s, feet to metres, knots to m/s, percent to ratio, pounds to kg — keeps used None, and the ICAO rule (C172 kept, a localisation key is UNKNOWN)',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The recorder eats the units the X-Plane datarefs give: fuel flow in kg/s, altitudes in metres, speeds in m/s (indicated speed in knots, as the script reads it), levers as ratios 0..1, '
            'the tank in kg, the engine type as the X-Plane code the script tests (piston 0). A wrong factor makes a plausible but false journal (the flow is the point of the whole prototype). MSFS has no '
@@ -398,14 +399,14 @@ def msfs09(c):
     c.eq((raw['profile'], raw['rpm_source'], raw['throttle_source']), ('MSFS', 'GENERAL ENG RPM', 'GENERAL ENG THROTTLE LEVER POSITION'), 'the free columns say the simulator', what='sources')
     c.eq(raw['etype'], [0], 'piston is the X-Plane code 0', what='etype piston')
     for other in (1, 2, 3, 5):
-        code = M.simvars.to_raw(_snap(engine_type=[other]), WALL0)['etype'][0]
+        code = M.simvars.to_raw(_snap(engine_type=other), WALL0)['etype'][0]
         c.ok(code not in (0, 1), code, 'a code that is neither 0 nor 1', f'MSFS engine type {other} is not a piston: no mixture is kept', what=f'etype {other}')
     c.eq((raw['icao'], raw['tail'], raw['file']), ('C172', 'F-TEST', 'Cessna 172 Skyhawk'), 'type, registration, title', what='aircraft')
     got = [M.simvars.to_raw(_snap(atc_model=m), WALL0)['icao'] for m in ('C172', 'TT:ATCCOM.AC_MODEL_C172.0.text', '', None, 'A320', 'b738', 'TOOLONG', 'C')]
     c.eq(got, ['C172', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'A320', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN'], 'a type designator is [A-Z][A-Z0-9]{1,3}, anything else is UNKNOWN', what='icao rule')
 
 
-@case('MSFS-10', 'MSFS journal (5): a synthetic flight end to end through the reader and the recorder — the phases come in order, one flight_id, the fuel total is the integral of the fake flow, the last window ends engines_off',
+@case('K3029', 'MSFS journal (5): a synthetic flight end to end through the reader and the recorder — the phases come in order, one flight_id, the fuel total is the integral of the fake flow, the last window ends engines_off',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The 830 one-second readings of fake_sim.synthetic_flight() (C172-like single piston: parked, start, taxi, take-off roll, climb, a stable cruise of 120 s, descent, approach with '
            'flaps and gear, landing roll, taxi, stop, engine off) go through MsfsReader.tick() into a temporary folder with a simulated wall clock. Expected: the successive phases of the rows, repeats '

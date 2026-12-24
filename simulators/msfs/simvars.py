@@ -1,8 +1,13 @@
 """The SimVars read from MSFS 2020 / 2024, and the two conversions: `to_position` (the contract of tools/sim_position.py) and `to_raw` (a RAW
 sample in the units the FlyWithLua script FuelPhaseMonitor.lua reads from X-Plane datarefs, which fpm_recorder eats).
 
-SIMVAR NAMES AND UNITS BELOW ARE FROM MEMORY, TO VERIFY in the MSFS 2020 and MSFS 2024 SDK documentation (SimVars, Engine Variables, units) before any
-real transport is written. Standard library only; Python 3.11 floor."""
+SimVar names and units READ on 24 Dec 2026 in the MSFS 2020 SDK documentation (docs.flightsimulator.com/html/Programming_Tools/SimVars/: Aircraft_Misc,
+Aircraft_Engine, Aircraft_Fuel, Aircraft_RadioNavigation, Aircraft_Control, Aircraft_Brake_Landing_Gear, Aircraft_System, Miscellaneous variables and
+Simulation_Variable_Units): the unit is asked per definition, so the default units of the documentation (radians for latitude, longitude, heading and
+track; feet per SECOND for VERTICAL SPEED; METRES for PRESSURE ALTITUDE; percent over 100 for the flaps and gear handles) are converted by the simulator.
+NOT verified: SIMULATION TIME (not found in the 2020 documentation), anything of MSFS 2024 (its documentation answered 404), what ATC MODEL holds for a
+given aircraft (the documentation says only « a string with a maximum number of 10 characters »; no variable gives the ICAO type designator in 2020).
+Standard library only; Python 3.11 floor."""
 import math
 import re
 
@@ -19,11 +24,11 @@ SIMVARS = (
     ('gs_kt', 'GROUND VELOCITY', 'knots', False),
     ('ias_kt', 'AIRSPEED INDICATED', 'knots', False),
     ('tas_kt', 'AIRSPEED TRUE', 'knots', False),
-    ('pressure_alt_ft', 'PRESSURE ALTITUDE', 'feet', False),
-    ('vs_fpm', 'VERTICAL SPEED', 'feet per minute', False),
-    ('sim_time', 'SIMULATION TIME', 'seconds', False),
+    ('pressure_alt_ft', 'PRESSURE ALTITUDE', 'feet', False),      # default metres (Aircraft_System_Variables)
+    ('vs_fpm', 'VERTICAL SPEED', 'feet/minute', False),          # default ft/s; « feet per minute » is not a unit name of the SDK, « feet/minute » is
+    ('sim_time', 'SIMULATION TIME', 'seconds', False),            # NOT FOUND in the 2020 documentation: to verify at the real trial
     ('engine_count', 'NUMBER OF ENGINES', 'number', False),
-    ('engine_type', 'ENGINE TYPE', 'enum', True),                 # 0 piston, 1 jet, 2 none, 3 helo turbine, 4 unsupported, 5 turboprop
+    ('engine_type', 'ENGINE TYPE', 'enum', False),                # NOT indexed (one type per aircraft): 0 piston, 1 jet, 2 none, 3 helo turbine, 4 unsupported, 5 turboprop
     ('ff_pph', 'ENG FUEL FLOW PPH', 'pounds per hour', True),
     ('rpm', 'GENERAL ENG RPM', 'rpm', True),
     ('throttle_pct', 'GENERAL ENG THROTTLE LEVER POSITION', 'percent', True),
@@ -31,7 +36,7 @@ SIMVARS = (
     ('n2_pct', 'TURB ENG N2', 'percent', True),
     ('mixture_pct', 'GENERAL ENG MIXTURE LEVER POSITION', 'percent', True),
     ('combustion', 'GENERAL ENG COMBUSTION', 'bool', True),
-    ('gear_handle', 'GEAR HANDLE POSITION', 'bool', False),
+    ('gear_handle', 'GEAR HANDLE POSITION', 'percent over 100', False),   # 0 retracted, 1 fully down
     ('flaps_pct', 'FLAPS HANDLE PERCENT', 'percent', False),
     ('fuel_total_lb', 'FUEL TOTAL QUANTITY WEIGHT', 'pounds', False),
     ('title', 'TITLE', 'string', False),
@@ -42,9 +47,9 @@ SIMVARS = (
 KG_PER_LB = 0.45359237          # exact
 FT_M = 0.3048                    # exact
 KT_PER_MPS = 1.943844492         # the script's constant (KT_PER_MPS)
-MOVING_KT = 2.0                  # tools/sim_position.py: a track means something above 1 m/s (1.94 kt); the brief rounds it to 2 kt
+MOVING_KT = 1.943844492          # tools/sim_position.py: a track means something from 1 m/s (gs >= 1 m/s there), i.e. 1.943844492 kt
 ICAO = re.compile(r'^[A-Z][A-Z0-9]{1,3}$')
-PISTON = 0                       # MSFS ENGINE TYPE piston (from memory)
+PISTON = 0                       # MSFS ENGINE TYPE piston (Aircraft_Engine_Variables, read 24 Dec)
 NOT_PISTON = 2                   # any other MSFS type becomes an X-Plane code that is neither 0 nor 1 (the script keeps the mixture of 0 and 1 only)
 
 
@@ -109,6 +114,7 @@ def to_raw(snap, wall):
     atc = snap.get('atc_model')
     title, tail = snap.get('title'), snap.get('atc_id')
     comb = snap.get('combustion')
+    etype = _num(snap.get('engine_type'))      # ENGINE TYPE: one value for the aircraft
     running = [None if i >= len(comb or ()) or comb[i] is None else (1 if _flag(comb[i]) else 0) for i in range(n)]
     on_ground, gear = _flag(snap.get('on_ground')), _flag(snap.get('gear_handle'))
     paused, replay = snap.get('paused'), snap.get('replay')
@@ -122,7 +128,7 @@ def to_raw(snap, wall):
         'n2': _per_engine(snap, 'n2_pct', n, lambda v: v),
         'mixture': _per_engine(snap, 'mixture_pct', n, lambda v: v / 100),
         'running': running,
-        'etype': _per_engine(snap, 'engine_type', n, lambda v: 0 if int(v) == PISTON else NOT_PISTON),
+        'etype': [None if etype is None else (0 if int(etype) == PISTON else NOT_PISTON)] * n,
         'lat': _num(snap.get('lat')), 'lon': _num(snap.get('lon')),
         'msl_m': _scaled(snap, 'alt_ft', FT_M), 'agl_m': _scaled(snap, 'agl_ft', FT_M),
         'pressure_ft': _num(snap.get('pressure_alt_ft')),

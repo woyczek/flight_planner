@@ -22,6 +22,10 @@ the Security session's review before any push.
   `simulators/msfs/transport.py`) where the X-Plane recorder's state is read today (the verb `stats/monitor` of `bugs-rb-2412`,
   `modules/data/monitor.js`), e.g. `stats/monitor { sim: 'msfs' }`. Codes only.
 
+- **Existing gap found by reading Little Navmap's API** (`github.com/albar965/littlenavmap/blob/master/web/webapi.yaml`, read 24 Dec):
+  `/api/sim/info` has no `on_ground` field (so `lnm()` `:148` never gives it), and only `indicated_altitude` (`:146`), not the MSL
+  altitude the contract says for `altFt`; its `heading` is not said magnetic or true. Worth a line in `frame/SPEC.md` and the help.
+
 ## 2. BUGS SOG — `tools/regen/stats.py`
 
 - `_folder` (`:65-67`) returns ONE folder. Proposal: the listing and `read` look in the X-Plane `Output` (today's rule) AND in
@@ -58,7 +62,8 @@ the Security session's review before any push.
   server running; the badge then says « Little Navmap »; no true heading and no indicated airspeed through it. The menu names of
   Little Navmap are FROM MEMORY and must be checked on www.littlenavmap.org first.
 
-## 6. Essais / relay — `tests/v3/lib.py`
+## 6. Essais — the harness
 
-- `CASE_FILES` (`lib.py:96`): add `'msfs'` so that `tests/v3/cases/msfs.py` is loaded; the placeholder ids `MSFS-01`…`MSFS-10`
-  are renamed to the relay's range first.
+- `tests/v3/cases/msfs.py` (ids K3020–K3029, the relay's range) is not loaded until Essais registers it in the harness (`CASE_FILES`,
+  `tests/v3/lib.py:96`, or `tests/v3/domains.py`): Essais' file, not touched here. K3020 fails until
+  `simulators/xplane/flywithlua/FuelPhaseMonitor.lua` is in the repository (intended).

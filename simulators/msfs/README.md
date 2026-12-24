@@ -30,16 +30,19 @@ files of other owners are PROPOSALS (`proposals/`), handed to the relay after th
 | `fake_sim.py` | The fake simulator of the cases: scripted snapshots in SimVar units, a synthetic flight. Never a real simulator. |
 | `__init__.py` | Makes `simulators.msfs` a package (the cases import it as such). |
 | `fpm_vectors.py` | Plays a vector (raw samples) through `fpm_recorder` into a folder and returns the rows read back (cases, probes). |
-| `fpm_lua_header.py` | Parses the header construction, the column tables, the version, the timings and the phases out of `FuelPhaseMonitor.lua` (case MSFS-01). |
+| `fpm_lua_header.py` | Parses the header construction, the column tables, the version, the timings and the phases out of `FuelPhaseMonitor.lua` (case K3020). |
 | `vectors/` | Common phase vectors (raw samples and hand-written expected rows) and `run_fpm.lua`, the harness that runs the REAL script on them when a Lua 5.1 interpreter is available. |
 | `proposals/` | Written proposals for the owners of the launcher, the frame, the help and the screens. |
 
-## Transport (decision after reading the documentation)
+## Transport
 
-The way aimed at for the pilot is the SimConnect protocol over the local named pipe, in standard-library Python, without DLL
-(way C, one gesture: the pilot's consent). The official `SimConnect.dll` through `ctypes` (way B) is our counter-test at the
-real trial and the fallback. Neither exists yet: nothing about the protocol is written from memory. `transport.Unavailable`
-answers `transport-missing` until then.
+Decided by the ergonomics session (24 Dec 2026): the way aimed at for the pilot is the SimConnect protocol over the local named pipe, in
+standard-library Python, without DLL (way C: the pilot has no SDK, so no official `SimConnect.dll`). The DLL through `ctypes` (way B) is a fallback only.
+Read on 24 Dec (the user's word, four sites): the pipe name is NOT in Microsoft's documentation; node-simconnect (LGPL-3.0: facts only, none of its code)
+uses `\\.\pipe\Microsoft Flight Simulator\SimConnect` for 2020 and 2024, a 16-byte little-endian header (size, protocol, `0xF0000000 | type`, send id),
+AddToDataDefinition 0x0C, RequestDataOnSimObject 0x0E, SubscribeToSystemEvent 0x17, period SECOND 4, the user object 0. The Open packet was NOT found
+(only behind GitHub's raw view, another host): no transport can be written before it is. `transport.Unavailable` answers `transport-missing` until then.
+Unverifiable without the user's real trial: the pipe of his Microsoft Store installs, the protocol version 2020 and 2024 accept, ATC MODEL's content.
 
 ## Status (closed codes, never a path, never a free text)
 
@@ -67,7 +70,7 @@ no RVD_S210 profile, and `status()` gives closed codes instead of paths and text
 
 ## Cases and vectors
 
-`tests/v3/cases/msfs.py` (placeholder ids MSFS-01 to MSFS-10, static): header against the Lua text, formatting, the phase vectors, the file, the position
+`tests/v3/cases/msfs.py` (ids K3020 to K3029, the relay's range; static): header against the Lua text, formatting, the phase vectors, the file, the position
 contract, the reader status, no network / no wiring, Little Navmap linked to MSFS (lot 0, green from the start), units, a synthetic flight end to end.
 `vectors/phases_basic.json`: raw sample sequences with hand-derived expected rows (the reasoning is in each `why`). `vectors/run_fpm.lua` plays the same
 file through the REAL script (needs a Lua 5.1 interpreter; never run here).
@@ -76,4 +79,4 @@ file through the REAL script (needs a Lua 5.1 interpreter; never run here).
 
 MSFS has no `throttle_used_ratio`: the port keeps `used` empty, so the script's own rule sets `used_missing` and `used_partial` on every window, and
 `modules/stats/phases.js` `eligibleFor` rejects any window with a quality flag. As ported, no MSFS window is eligible for the cruise statistics until the
-flag rule, the reader or the column is decided (MSFS-04 asserts what the port does today).
+flag rule, the reader or the column is decided (K3023 asserts what the port does today).

@@ -85,7 +85,7 @@ def synthetic_flight():
                 'lat': round(lat, 7), 'lon': 1.0, 'alt_ft': cur['alt'], 'agl_ft': cur['agl'], 'on_ground': disc['ground'],
                 'heading_true': 0.0, 'track_true': 0.0, 'gs_kt': cur['gs'], 'ias_kt': cur['ias'], 'tas_kt': cur['ias'] * (1 + cur['alt'] / 50000),
                 'pressure_alt_ft': cur['alt'] + 50, 'vs_fpm': float(disc['vs']), 'sim_time': SIM0 + t,
-                'engine_count': 1, 'engine_type': [0], 'ff_pph': [cur['ff']], 'rpm': [cur['rpm']], 'throttle_pct': [cur['throttle']],
+                'engine_count': 1, 'engine_type': 0, 'ff_pph': [cur['ff']], 'rpm': [cur['rpm']], 'throttle_pct': [cur['throttle']],
                 'n1_pct': [0.0], 'n2_pct': [0.0], 'mixture_pct': [100.0], 'combustion': [disc['comb']],
                 'gear_handle': disc['gear'], 'flaps_pct': float(disc['flaps']), 'fuel_total_lb': fuel,
                 'title': 'Cessna 172 Skyhawk (fictional)', 'atc_id': 'F-TEST', 'atc_model': 'C172', 'paused': False, 'replay': False})

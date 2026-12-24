@@ -1,4 +1,4 @@
-"""Reads, from the TEXT of FuelPhaseMonitor.lua, how the script builds its journal header (case MSFS-01): the fixed list, METRIC_COLUMNS with their 4th flag
+"""Reads, from the TEXT of FuelPhaseMonitor.lua, how the script builds its journal header (case K3020): the fixed list, METRIC_COLUMNS with their 4th flag
 (min_/max_/sd_ columns), the position names, ENGINE_COLUMNS and the two last names, plus the version, the timings and the phases. A small reader of that one
 construction, not a Lua parser: it raises ValueError when the script no longer has the shape it expects. Standard library only."""
 import re
