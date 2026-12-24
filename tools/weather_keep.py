@@ -31,8 +31,21 @@ def _int(v, lo=0, hi=4102444800):
     return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
 
 
+def _plain(path):
+    """Un dossier d'état absent ou un VRAI dossier : ni lien, ni jonction, ni point d'analyse (data/local est un dossier du poste : rien ne s'y lit ni ne s'y écrit à travers un lien, comme pour le dossier gardé de tools/regen/weather.py)."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return not os.path.islink(path) and not (hasattr(os.path, 'isjunction') and os.path.isjunction(path)) and not getattr(st, 'st_file_attributes', 0) & 0x400 and os.path.isdir(path)
+
+
 def load(data):
     """L'état gardé { last_start, fails, reason?, inflight? } ; un fichier absent, illisible ou d'une autre forme : l'état vide (rien n'est cru sans contrôle)."""
+    if not _plain(os.path.join(str(data), STATE[0])):
+        return {}
     try:
         with open(os.path.join(str(data), *STATE), encoding='utf-8') as f:
             r = json.load(f)
@@ -58,6 +71,8 @@ def load(data):
 def save(data, st):
     """Écrit l'état (d'un coup) ; jamais d'erreur : le gardien ne doit pas tomber pour un disque plein."""
     path = os.path.join(str(data), *STATE)
+    if not _plain(os.path.dirname(path)):
+        return
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + '.tmp'
