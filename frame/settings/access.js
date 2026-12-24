@@ -124,6 +124,22 @@
       ' (rol Developer, alcance api)'
     ],
     syncNow: ['Synchroniser maintenant', 'Synchronise now', 'Jetzt synchronisieren', 'Sincronizar ahora'],
+    // ce que la garde de publication tient sur ce poste, dit AVANT le geste (A1d) : un état, en encre ordinaire ; `{b}` est le libellé du bouton de la carte tel qu'il est à l'écran
+    heldOne: ['1 fichier de la base gardé sur ce poste : « {b} » l’envoie.',
+      '1 file of the database kept on this workstation: “{b}” sends it.',
+      '1 Datei der Datenbasis bleibt auf diesem Rechner: „{b}“ sendet sie.',
+      '1 archivo de la base guardado en este puesto: «{b}» lo envía.'
+    ],
+    heldMany: ['{n} fichiers de la base gardés sur ce poste : « {b} » les envoie.',
+      '{n} files of the database kept on this workstation: “{b}” sends them.',
+      '{n} Dateien der Datenbasis bleiben auf diesem Rechner: „{b}“ sendet sie.',
+      '{n} archivos de la base guardados en este puesto: «{b}» los envía.'
+    ],
+    guardedLine: ['{c} : gardé sur ce poste (sources réservées à l’usage personnel).',
+      '{c}: kept on this workstation (sources reserved for personal use).',
+      '{c}: auf diesem Rechner behalten (für den persönlichen Gebrauch reservierte Quellen).',
+      '{c}: guardado en este puesto (fuentes reservadas al uso personal).'
+    ],
     // l'adresse du dépôt saisie, lue avant toute écriture (SogConfig.normalizeRepo)
     repoIncomplete: [
       'Adresse incomplète : hôte/compte/dépôt (par exemple gitlab.com/groupe/projet ou github.com/compte/dépôt). Rien n’est enregistré.',
@@ -161,8 +177,51 @@
     } = env;
     // le statut en 3e argument : sans lui, la carte se dessinerait en forme « direct » avant le premier `paint` (I142)
     const lb = window.SogSyncSummary?.labels(env, st.late, st);
-    return `<div class="f-card" data-card="sync"${exchange || st.pending || st.late?.remote ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><p class="f-muted" data-sync-last></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted" data-sync-hint>${esc(t(lb ? lb.hint : T.syncHint))}</p>
+    return `<div class="f-card" data-card="sync"${exchange || st.pending || st.late?.remote ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><div data-sync-held></div><p class="f-muted" data-sync-last></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted" data-sync-hint>${esc(t(lb ? lb.hint : T.syncHint))}</p>
         <div class="f-row">${lb?.gesture === false ? '' : `<button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>`}${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p><div data-sync-stopped hidden><p class="f-warn" data-sync-stopped-line></p><div class="f-row"><button type="button" data-act="syncUnsent"></button></div></div></div>`;
+  }
+  /** Ce que la garde de publication tient sur ce poste (`s.guardedHeld`, le nombre de fichiers ; `s.guarded`, { zone : [sources] }, le pays par `AeroDB.zoneName`) : un état dit AVANT le geste, jamais une note ; rien d'écrit si le texte est le même (SOG-0359). Sans dépôt (forme sans dépôt, sans geste d'envoi) : aucune ligne. */
+  function paintHeld(env, s, lb) {
+    const box = env.view.querySelector('[data-sync-held]');
+    if (!box) return;
+    // sans dépôt (forme `nodeposit`) rien ne peut partir : aucune ligne, ni le compte ni les pays (la décision de l'ergonome, 24 déc. 2026)
+    if (lb?.gesture === false) {
+      if (box.__html) {
+        box.innerHTML = '';
+        box.__html = '';
+      }
+      return;
+    }
+    // l'envoi est ARRÊTÉ par la garde (`guardPass.code === 'guard-unpushed'`, l'état du cadre) : les fichiers de la zone sont déjà commités, « {bouton} les envoie » serait faux ; la ligne d'état et le geste de sortie du cadre
+    // (`[data-sync-stopped]`) le disent à ma place, les deux ne se disent jamais ensemble ; au passage suivant (`guard-held`) l'état change et la ligne revient
+    if (s?.guardPass?.code === 'guard-unpushed') {
+      if (box.__html) {
+        box.innerHTML = '';
+        box.__html = '';
+      }
+      return;
+    }
+    const {
+      t,
+      c
+    } = env,
+    n = Number.isFinite(s?.guardedHeld) ? s.guardedHeld : 0,
+      lang = t(['fr', 'en', 'de', 'es']), // la langue de l'écran (le même geste que airlineLive)
+      aero = c.aerodb?.(),
+      zones = Object.keys(s?.guarded || {}).filter(k => Array.isArray(s.guarded[k]) && s.guarded[k].length).sort(),
+      lines = [
+        ...(n > 0 ? [t(n === 1 ? T.heldOne : T.heldMany, {
+          n,
+          b: t(lb ? lb.btn : T.sendAll)
+        })] : []),
+        ...zones.map(z => t(T.guardedLine, {
+          c: aero?.zoneName?.(z, lang) || z.toUpperCase()
+        }))
+      ],
+      html = lines.map(l => `<p>${esc(l)}</p>`).join('');
+    if (box.__html === html) return;
+    box.innerHTML = html;
+    box.__html = html;
   }
   /** Synchronisation vivante : chiffres et écritures en attente, redessinés à chaque changement d'état. */
   function live(env) {
@@ -219,6 +278,7 @@
       }
       // la tête (un compte par sorte) et les listes repliées des éléments qui attendent : la synthèse (sync_summary.js)
       window.SogSyncSummary?.paint(env, s);
+      paintHeld(env, s, lb);
     };
     paintSync(st);
     const off = FD.onStatus(s => view.isConnected ? paintSync(s) : off?.());
