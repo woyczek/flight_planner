@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Six French-only screen texts of Data (the Belgian ENR 3.2 line, the Map note of the water areas, the procedures base and index notices) are now written in English, German and Spanish, and the nine debt lines of Data and Weather are settled (`debt.py --settle`).
 - Report a problem: the module Coordination (`cpco`) is a screen the verb `signalement/ajouter` knows (`SCREENS` of `tools/regen/signalement.py`, and the same closed list of the page, `frame/help/signaler.js`): a report written from it keeps its screen instead of `other`; case K262 was red since the module came in.
 - Help: the « See the demo » sentence of the Pilot manual now lives in its source (`frame/help/intro.<lang>.md`, four languages) instead of being written by hand into the built `pilot.<lang>.md`, which `build_help.py` rewrote (cases I4, A619).
 - Settings › Access: « Des données existent déjà sur ce poste… choisissez « Reprendre data/ dans ce dépôt » » (the card is redrawn so that the gesture is offered), « Git n’est pas installé… installez-le (git-scm.com), puis recommencez », and the success of the clone and of the take-up is a sentence of the screen (the message of the launcher, which carries the name of the remote branch, is no longer read; case K2878 plays a branch named with « < »).

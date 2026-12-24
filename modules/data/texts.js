@@ -196,7 +196,7 @@ export const TX = {
   // L'AIP de Belgique et du Luxembourg (SOG-0541) : le PDF de l'ENR 3.2 déposé à la main ; les phrases de la ligne de Données (jugées à la date du jour), ses refus, et les deux phrases de la carte (aucun lien, aucun nom de fichier ni de source)
   be: {
     name: ['AIM Belgique', 'AIM Belgium', 'AIM Belgien', 'AIM Bélgica'],
-    // SOG-0656 (décision de l'ergonome, 26 nov., français seul) : la forme à déposer est dite (le PDF de la partie ENR 3.2 SEUL, nom lu sur le site de l'AIP belge : eAIP_Main/pdf/EB_ENR_3_2_en.pdf) et le lien de la page officielle suit ; le refus dit sa cause (notEnr, noZip)
+    // SOG-0656 (décision de l'ergonome, 26 nov. ; dette SOG-0680 soldée le 24 déc. : les quatre langues) : la forme à déposer est dite (le PDF de la partie ENR 3.2 SEUL, nom lu sur le site de l'AIP belge : eAIP_Main/pdf/EB_ENR_3_2_en.pdf) et le lien de la page officielle suit ; le refus dit sa cause (notEnr, noZip)
     howto: [
       'Déposez ici le PDF de la partie ENR 3.2 de l’eAIP (« EB_ENR_3_2_en.pdf » ; il est aussi dans le zip de l’eAIP). À refaire à chaque cycle AIRAC.',
       'Download the PDF of part ENR 3.2 alone (“EB_ENR_3_2_en.pdf”), not the whole ENR, nor the amendment, nor the eAIP zip, then drop it here with “Choose the file…”. To redo at each AIRAC cycle.',
@@ -204,9 +204,19 @@ export const TX = {
       'Descargue el PDF de la parte ENR 3.2 sola («EB_ENR_3_2_en.pdf»), no el ENR entero, ni la enmienda, ni el zip del eAIP, y deposítelo aquí con «Elegir el archivo…». A repetir en cada ciclo AIRAC.'
     ],
     page: ['Ouvrir l’eAIP de la Belgique', 'Open the Belgian eAIP', 'Das belgische eAIP öffnen', 'Abrir el eAIP de Bélgica'],
-    pdf: ['Ouvrir l’ENR 3.2 de la Belgique (PDF)'],
-    notEnr: ['Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en.pdf ».'],
-    noZip: ['Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ».'],
+    pdf: ['Ouvrir l’ENR 3.2 de la Belgique (PDF)', 'Open the Belgian ENR 3.2 (PDF)', 'Das belgische ENR 3.2 öffnen (PDF)',
+      'Abrir el ENR 3.2 de Bélgica (PDF)'
+    ],
+    notEnr: ['Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en.pdf ».',
+      'This PDF is not part ENR 3.2. Drop “EB_ENR_3_2_en.pdf”.',
+      'Dieses PDF ist nicht der Teil ENR 3.2. Legen Sie „EB_ENR_3_2_en.pdf“ ab.',
+      'Este PDF no es la parte ENR 3.2. Deposite «EB_ENR_3_2_en.pdf».'
+    ],
+    noZip: ['Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ».',
+      'A zip is not read: take “EB_ENR_3_2_en.pdf” out of it.',
+      'Ein Zip wird nicht gelesen: Entnehmen Sie ihm „EB_ENR_3_2_en.pdf“.',
+      'Un zip no se lee: extraiga de él «EB_ENR_3_2_en.pdf».'
+    ],
     current: ['Pages déposées le {dep} (cycle {cycle}). Dernier amendement lu : {amd}.',
       'Pages dropped on {dep} (cycle {cycle}). Latest amendment read: {amd}.',
       'Seiten abgelegt am {dep} (Zyklus {cycle}). Letzte gelesene Änderung: {amd}.',
@@ -1961,8 +1971,10 @@ export const TX = {
     readK: [', {k} écartée(s) pour statut inconnu', ', {k} left out for an unknown status', ', {k} wegen unbekanntem Status ausgelassen',
       ', {k} descartada(s) por estado desconocido'
     ],
-    // SOG-0846 lot 2 pas livré (la Carte ne les affiche pas encore) : la ligne le dit, en français seul (dette SOG-0680) ; la phrase est retirée avec le lot 2
-    mapNot: ['La Carte ne les affiche pas encore.'],
+    // SOG-0846 lot 2 pas livré (la Carte ne les affiche pas encore) : la ligne le dit, dans les quatre langues (dette SOG-0680 soldée le 24 déc.) ; la phrase est retirée avec le lot 2
+    mapNot: ['La Carte ne les affiche pas encore.', 'The Map does not show them yet.', 'Die Karte zeigt sie noch nicht an.',
+      'El Mapa aún no las muestra.'
+    ],
     readZero: ['Lu le {date} : aucune hydrosurface', 'Read on {date}: no water area', 'Gelesen am {date}: keine Wasserfläche',
       'Leído el {date}: ninguna hidrosuperficie'
     ],
@@ -2442,12 +2454,18 @@ export const TX = {
   sumCancelled: ['Construction arrêtée ; zones déjà construites : {n}', 'Build stopped; zones already built: {n}',
     'Aufbau angehalten; bereits erstellte Zonen: {n}', 'Construcción detenida; zonas ya construidas: {n}'
   ],
-  // SOG-0864 (l’ergonome, 9 déc.) : une construction des procédures faite sans la base SIA de son cycle laisse des points en route à placer ; une notification à la fin de « Construire », en français seul (la phrase d’AeroDB ;
-  // dette SOG-0680 : en, de, es retombent sur le français)
-  procNoBase: ['Base du cycle {c} absente : {n} point(s) en route non placé(s). Construisez la base, puis les procédures.'],
-  // SOG-0866 (l'ergonome, 9 déc., français seul, dette SOG-0680) : à la fin de « Construire » pour Procédures, le résultat de proc/build dit `indexReset` (index illisible refait) et `kept` (terrains d'une autre source, non remplacés par l'eAIP)
+  // SOG-0864 (l’ergonome, 9 déc.) : une construction des procédures faite sans la base SIA de son cycle laisse des points en route à placer ; une notification à la fin de « Construire », la phrase d’AeroDB, dite dans les quatre langues (dette SOG-0680 soldée le 24 déc.)
+  procNoBase: ['Base du cycle {c} absente : {n} point(s) en route non placé(s). Construisez la base, puis les procédures.',
+    'Base of cycle {c} missing: {n} en-route point(s) not placed. Build the base, then the procedures.',
+    'Basis des Zyklus {c} fehlt: {n} Streckenpunkt(e) nicht platziert. Bauen Sie die Basis auf, dann die Verfahren.',
+    'Falta la base del ciclo {c}: {n} punto(s) en ruta sin ubicar. Construya la base y luego los procedimientos.'
+  ],
+  // SOG-0866 (l'ergonome, 9 déc. ; dette SOG-0680 soldée le 24 déc.) : à la fin de « Construire » pour Procédures, le résultat de proc/build dit `indexReset` (index illisible refait) et `kept` (terrains d'une autre source, non remplacés par l'eAIP)
   procIndexReset: [
-    'L’index des procédures du cycle {c} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.'
+    'L’index des procédures du cycle {c} était illisible : il est refait avec les États de cette construction seulement. Reconstruisez les autres États.',
+    'The procedures index of cycle {c} was unreadable: it is rebuilt with the States of this build only. Rebuild the other States.',
+    'Der Verfahrensindex des Zyklus {c} war nicht lesbar: Er wird nur mit den Staaten dieses Aufbaus neu erstellt. Bauen Sie die anderen Staaten neu auf.',
+    'El índice de procedimientos del ciclo {c} era ilegible: se rehace solo con los Estados de esta construcción. Reconstruya los demás Estados.'
   ],
   // Q-0357 / SOG-0866 (l’ergonome, 10 déc.) : `kept` et `replaced` du résultat de proc/build, dits en quatre langues ; l’allemand écrit le compte après un libellé (aucun pluriel de nom à accorder) ; « le Journal » est celui de l’écran (journal : Journal, Journal, Protokoll, Diario)
   procKept: ['{n} terrain(s) gardé(s) d’une autre source, non remplacé(s) par l’eAIP : voir le Journal.',

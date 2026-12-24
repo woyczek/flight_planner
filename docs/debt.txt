@@ -10,12 +10,6 @@ translation | frame/lib/busy.js | new | En attente : {label} | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé : {op}{since}. Votre demande partira dès | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé par une autre opération{since}. Votre de | SOG-0680
 translation | frame/lib/busy.js | new | depuis {t} | SOG-0680
-translation | modules/data/texts.js | new | Base du cycle {c} absente : {n} point(s) en route non placé( | SOG-0680
-translation | modules/data/texts.js | new | Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en. | SOG-0680
-translation | modules/data/texts.js | new | La Carte ne les affiche pas encore. | SOG-0680
-translation | modules/data/texts.js | new | L’index des procédures du cycle {c} était illisible : il est | SOG-0680
-translation | modules/data/texts.js | new | Ouvrir l’ENR 3.2 de la Belgique (PDF) | SOG-0680
-translation | modules/data/texts.js | new | Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ». | SOG-0680
 translation | modules/fuel/altn_nolen.js | new | Pas de fiche pour {type} : dégagements proposés sans vérifie | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Détail | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Impossible : {r}. | SOG-0680
@@ -170,7 +164,6 @@ documentation | docs/MANUEL_PLANIFICATEUR.md | changed | en, de, es: retranslate
 documentation | docs/MANUEL_ADMINISTRATEUR.md | changed | en, de, es: retranslate from the French changes since the last translation (python tools/doc_traductions.py) | SOG-0680
 tutorial | frame/help/tutorial/prepare-flight.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 tutorial | frame/help/tutorial/write-report.fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
-documentation | modules/atmosphere/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/flightlog/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 documentation | modules/missions/help/fr.md | changed | en, de, es: « Théâtre », the map of the mission in the Brief | SOG-0457
@@ -179,7 +172,6 @@ documentation | modules/website/help/fr.md | changed | en, de, es: not followed 
 tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
-documentation | modules/data/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 (the card of the busy launcher: the frame sentence and the jobs link) | SOG-0916
 
 documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | SOG-0754
 
@@ -244,7 +236,6 @@ documentation | tools/proc_rowspan_html.py | new | Explain native HTML coding sc
 documentation | tools/aip/readers/detached_package.py | changed | Explain shared physical-column variants, paired source dates, required datum originals and explicitly unread track and availability. | SOG-0754
 
 documentation | frame/aerodb/sources/albcontrol.json | new | Explain the whole-edition Albanian deposit and covered ENR parts; distinguish the unregistered joint SMATSA proposal and its unresolved acquisition from installed coverage. | SOG-0754
-documentation | modules/data/help/fr.md | new | Cartes, volet « Planches » : pas encore dans le manuel (l’écran n’est pas livré)
 
 documentation | tools/aip/paired_cover.py | changed | Explain explicit GEN amendment identity, source-date agreement and narrowly scoped datum typography without inferred coordinates or dates. | SOG-0754
 
