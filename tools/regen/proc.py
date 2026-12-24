@@ -682,6 +682,81 @@ def _noting(fn, cycle_of=None):
     return run
 
 
+# --- la mise à jour d'office d'UN pays (le pays dont le vol a besoin, 24 déc. 2026) : la MÊME mémoire des arrêts d'office que ci-dessus (_AUTO, _AUTO_RUN, _LOCK), la même « session » (un lancement du lanceur),
+# les mêmes mots fermés (`auto-refused`) ; la clé est (dossier de données, cycle AIRAC, 'zone:<pays>'). Un pays publié pour le cycle n'est jamais redemandé, un échec n'est rejoué qu'UNE fois, une mise à jour
+# d'office à la fois ; un geste du pilote n'est JAMAIS arrêté par cette mémoire (elle ne juge que `auto`, regen_auto.claim) et son succès la remplit.
+def _zone_key(data, zone, cycle=None):
+    import aero_cycles
+    return (os.path.realpath(data), cycle or str(aero_cycles.airac_start()), 'zone:' + zone)
+
+
+def country_reason(data, zone, cycle=None):
+    """None si la mise à jour d'office de ce pays peut partir ; sinon `auto-refused` : une mise à jour ou une lecture d'office tourne déjà, le pays est publié pour ce cycle, ou son échec a déjà été rejoué. Mémoire seule."""
+    try:
+        key = _zone_key(data, zone, cycle)
+    except (OSError, ValueError, TypeError):
+        return 'auto-refused'
+    run = _AUTO_RUN[0]
+    if run and _now() - run[1] < AUTO_RUN_TTL:
+        return 'auto-refused'
+    st = _AUTO.get(key) or {}
+    return 'auto-refused' if st.get('held') or st.get('fails', 0) >= AUTO_FAILS else None
+
+
+def country_claim(data, zone, cycle=None):
+    """Juge ET marque « en cours » en UNE étape, sous le verrou (comme auto_claim) : None si la mise à jour est prise, sinon le mot de refus de country_reason."""
+    with _LOCK:
+        why = country_reason(data, zone, cycle)
+        if why is None:
+            _AUTO_RUN[0] = (_zone_key(data, zone, cycle), _now())
+        return why
+
+
+def _country_note(key, zone, res, auto, cancelled):
+    """Ce que la fin d'une mise à jour dit du pays : à jour (publié : plus rien à demander), sinon, pour une mise à jour d'OFFICE seulement : cédée ou annulée (rien : elle peut reprendre) ; sans rien de plus à attendre (une source à la main, un fichier attendu : la réponse ne changera pas) ou échec réel (un de plus)."""
+    after = (res.get('after') or {}).get(zone) if isinstance(res, dict) and isinstance(res.get('after'), dict) else None
+    st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
+    if isinstance(after, dict) and after.get('state') == 'up-to-date':
+        st['held'] = True
+    elif not auto or cancelled or isinstance(res, dict) and res.get('reason') in ('cancelled', 'yielded', 'merge-pending'):
+        pass
+    elif isinstance(res, dict) and res.get('ok') is True:
+        st['fails'] = AUTO_FAILS
+    else:
+        st['fails'] += 1
+    _AUTO[key] = st
+    while len(_AUTO) > AUTO_MEMORY:
+        _AUTO.pop(next(iter(_AUTO)))
+
+
+def country_noting(fn):
+    """La mise à jour `fn` (job, args, ctx) de base/update, avec la mémoire des arrêts d'office : une mise à jour d'office d'UN pays (`job.auto`, regen_auto.country_form) est « en cours » le temps qu'elle tourne ; toute fin d'un pays seul (geste compris) note qu'il est à jour."""
+    def run(job, args, ctx):
+        import regen_auto
+        try:
+            zones = args['zones'] if isinstance(args, dict) and len(args['zones']) == 1 else None
+            key = _zone_key(ctx['data'], zones[0]) if zones else None
+        except (OSError, ValueError, TypeError, KeyError):
+            key = None
+        if key is None:
+            return fn(job, args, ctx)
+        auto = getattr(job, 'auto', False) is True and regen_auto.country_form(args)
+        if auto:
+            with _LOCK:
+                _AUTO_RUN[0] = (key, _now())
+        res = None
+        try:
+            res = fn(job, args, ctx)
+            return res
+        finally:
+            with _LOCK:      # l'état du pays est écrit AVANT que la marque « en cours » soit effacée, sous le même verrou
+                _country_note(key, zones[0], res, bool(auto), bool(getattr(job, 'cancelled', lambda: False)()))
+                if auto and _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
+                    _AUTO_RUN[0] = None
+    run.__name__ = getattr(fn, '__name__', 'update')
+    return run
+
+
 VERBS[('proc', 'eaip-fetch')] = (_noting(_with_vac_index(VERBS[('proc', 'eaip-fetch')][0])), VERBS[('proc', 'eaip-fetch')][1])
 
 

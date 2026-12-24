@@ -623,4 +623,13 @@ def explain(verb):
 
 
 EXPLAIN = {('base', v): explain(v) for v in ALLOWED}
-VERBS = {('base', 'status'): (status, check_status), ('base', 'update'): (update, check_update), ('base', 'hosts'): (hosts, check_hosts)}
+def _country_noted(fn):
+    """base/update avec la mémoire des arrêts d'office d'un pays (regen/proc.py country_noting) : chargée à l'appel, jamais à l'import."""
+    def run(job, args, ctx):
+        import importlib
+        return importlib.import_module('regen.proc').country_noting(fn)(job, args, ctx)
+    run.__name__ = fn.__name__
+    return run
+
+
+VERBS = {('base', 'status'): (status, check_status), ('base', 'update'): (_country_noted(update), check_update), ('base', 'hosts'): (hosts, check_hosts)}

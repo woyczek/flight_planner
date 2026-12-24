@@ -11,7 +11,11 @@ seul terrain à la fois, un échec rejoué une fois par session du lanceur, au p
 Un jugement qui REFUSE refuse le POST (409, le mot fermé `auto-refused` ou `auto-limit`) : une demande `auto` n'est JAMAIS rétrogradée en
 geste, car ce serait une lecture du réseau que le pilote n'a pas demandée.
 
+Le pays dont le vol a besoin (24 déc. 2026) : `base/update` d'UN pays (`country_form`) part `auto` de la même façon : il cède à tout geste (_yield_auto), est remis en file, et ses arrêts sont dits par la MÊME mémoire (regen/proc.py country_claim) avec les mêmes mots fermés.
+
 Hors de tools/regen_jobs.py, qui est à son plafond (cas I65)."""
+
+import re
 
 KEY = ('proc', 'eaip-fetch')
 CLOSED = ('auto-limit', 'auto-refused')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
@@ -22,10 +26,22 @@ def allowed(a):
     return isinstance(a, dict) and isinstance(a.get('icao'), str)
 
 
+def country_form(a):
+    """Vrai pour la forme EXACTE de la mise à jour d'office d'UN pays (base/update, arguments normalisés) : une zone de deux lettres minuscules (un pays : jamais `nat`, jamais une zone sans code de pays), sans source personnelle, avec téléchargement, SANS l'EAD (`ead: false` : aucun hôte à compte n'est contacté d'office). Tout autre forme est un travail ordinaire, jamais cédé."""
+    z = a.get('zones') if isinstance(a, dict) else None
+    return (isinstance(z, list) and len(z) == 1 and isinstance(z[0], str) and re.fullmatch(r'[a-z]{2}', z[0]) is not None and z[0] != 'nat'
+            and a == {'zones': z, 'personal': [], 'fetch': True, 'ead': False})
+
+
 def claim(jobs, key, a, page_auto, resume):
     """Sous le verrou de Jobs.start, juste avant le départ : None (rien à refuser : un autre verbe, ou la lecture est prise et marquée « en cours ») ou la réponse REFUSÉE de la demande `auto`."""
-    if key != KEY or not (page_auto is True or resume) or not allowed(a):
+    if not (page_auto is True or resume):
         return None
     import importlib
-    why = importlib.import_module('regen.proc').auto_claim(jobs.ctx.get('data'), a['icao'])
+    if key == ('base', 'update') and country_form(a):      # le pays dont le vol a besoin (24 déc. 2026) : la MÊME mémoire des arrêts d'office que les procédures (regen/proc.py), les mêmes mots fermés
+        why = importlib.import_module('regen.proc').country_claim(jobs.ctx.get('data'), a['zones'][0])
+    elif key == KEY and allowed(a):
+        why = importlib.import_module('regen.proc').auto_claim(jobs.ctx.get('data'), a['icao'])
+    else:
+        return None
     return None if why is None else {'ok': False, 'status': 409, 'reason': why, 'message': f'automatic read refused ({why})'}

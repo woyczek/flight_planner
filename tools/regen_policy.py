@@ -22,7 +22,7 @@ def auto_allowed(key, a):
     if key == ('ground', 'fetch'):
         return a.get('dry') is False
     if key == ('base', 'update'):
-        return a == AUTO_NAT
+        return a == AUTO_NAT or regen_auto.country_form(a)      # la zone nat seule, ou UN pays (24 déc. 2026, le pays dont le vol a besoin : sans EAD ni source personnelle ; ses limites sont jugées par regen_auto.claim)
     if key == ('vfr', 'build'):      # SOG-0953 : jamais la construction du cache ENTIER sans geste : seulement la forme { cycle, icaos } (des codes, 10 au plus), même si la page pose `auto: true`
         icaos = a.get('icaos')
         return isinstance(icaos, list) and 0 < len(icaos) <= ARRIVALS_MAX
@@ -43,7 +43,7 @@ RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0, ('base', '
 # SOG-0929 (lot 4, l'utilisateur : « il faut que ça tourne en tâche de fond, et on revient quand c'est fini ») : la lecture des cartes (base/charts-build, 654 cartes de France, plus d'une heure) n'est plus la fin de « Procédures · Construire » : la construction finit, dite finie ;
 # le lanceur met LUI-MÊME la lecture en file (FOLLOW_UP : le résultat de proc/build porte `chartsNext: true`), elle part seule quand la place est libre, CÈDE à tout geste du pilote et est reprise seule, comme les travaux de SOG-0841 (AUCUN second mécanisme).
 # Ses bornes de reprise sont les siennes : une lecture d'une heure cédée par une chaîne de travaux épuiserait RESUME_TRIES (5) et RESUME_TTL_S (15 min), faits pour ground/fetch. (cessions, durée en secondes, horloge monotone)
-RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600), ('proc', 'eaip-fetch'): (5, 1800)}
+RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600), ('proc', 'eaip-fetch'): (5, 1800), ('base', 'update'): (8, 3600)}      # base/update d'office : la zone nat (courte) et UN pays (téléchargement puis construction : des minutes, recommencés à chaque cession) : huit cessions, une heure
 # SOG-0941 (2) : un « Télécharger » qui pose une carte nouvelle met aussi la lecture en file (les verbes ne disent `chartsNext` que dans ce cas)
 DOWNLOADS = (('proc', 'fetch'), ('proc', 'eaip-fetch'), ('vfr', 'fetch'))
 FOLLOW_UP = {k: ('base', 'charts-build') for k in (('proc', 'build'), *DOWNLOADS)}      # le travail qui finit → le travail de fond mis en file après lui (liste FERMÉE ; seulement si son résultat porte `chartsNext: true`)
