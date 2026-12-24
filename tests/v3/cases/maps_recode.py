@@ -13363,6 +13363,54 @@ def k2885(c):
     c.check_errors()
 
 
+@case('K3010', 'A NEW workstation, the home airfield given in the tutorial and its country being built: the Map never says « Base aéronautique pas encore construite » with '
+      '« Indiquer mon terrain habituel » in a floating note while the block of its notes says « en construction… » and « Arrêter »', 'K',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist, through the relay (24 Dec 2026, after the tag): the same false sentence as K3006 in Fuel. modules/maps/screen.js baseNote asks the SHORT "
+           "answer, baseAbsent() without { home }, and says it at 390 while the block (baseAbsent({ home }), the drawing of AeroDB) follows the build. A fake launcher "
+           "(K3006's, an invented site); LFBO of the demo pair, because a new workstation knows only the DELIVERED list")
+def k3010(c):
+    from cases import fuel as F
+    st = F._k3006_launcher(c)
+    f = _nf_flight()   # LFXC → LFXD with their positions (invented aerodromes): the Map has a flight, so its notes
+    f['route']['points'] = [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}]
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False, docs=[[PATH, f, 'document']])   # the flight alone: no trigram, so the tutorial of a new device
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    # a card just arrived answers no tap for 300 ms (frame/help/tutorial_start.js SETTLE_MS, 7a07931286): the case taps as a pilot, after it
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.page.locator('[data-tuto-tri]').fill(TRI.lower())   # the trigram of the seeded flight
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home] input[data-k=\"home\"]')", timeout=15000, what='card 3: the home airfield block')
+    inp = c.page.locator('[data-home] input[data-k="home"]')
+    inp.fill('LFBO')
+    c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the delivered list knows LFBO')
+    inp.press('Tab')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the airfield is kept', timeout=8000)
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed')
+    c.until("!!document.querySelector('[data-module=fuel] [data-nobase] [data-state=\"building\"]')", timeout=10000, what='the build of the country is running')
+    c.go('maps')
+    c.ready('maps', sheet=True)
+    c.until("!!document.querySelector('[data-module=maps] [data-nobase]')", timeout=15000, what='the block of the base in the notes')
+    c.wait(1500)
+    upd = [p for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base' and not p.get('auto')]
+    c.eq(len(upd), 1, 'ONE build of the country, still running', what='build')
+    notes = norm(' '.join(c.notes()))
+    c.ok('pas encore construite' not in notes and 'Indiquer mon terrain habituel' not in notes, notes,
+         'no floating note says the base is not built or asks the airfield while it is being built (red before: the short answer of AeroDB)', what='floating note')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+    blk = '[data-module=maps] .mp-notes [data-nobase]'
+    text = norm(c.text(blk))
+    c.ok(c.count(f'{blk} [data-state="building"]') == 1 and c.count(f'{blk} [data-stop]') == 1 and 'Indiquer mon terrain habituel' not in text, text,
+         'the block of the notes says the build and « Arrêter », never « Indiquer mon terrain habituel »', what='block')
+    c.check_errors()
+
+
 @case('K2920', 'The Map, sheet expanded at 390, the base missing: the gesture of AeroDB\'s block is whole — its bottom is above the top of the tab bar and the notes do not cut it', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
       rule='The ergonomist (23 Dec 2026): the button of the block was half under the bottom bar. Measured: the sheet stops at the bar (not a frame defect); the notes box, 5.5 em high with a scroll, cut the block of the base (91 px)')
