@@ -12167,9 +12167,13 @@ def l179(c):
             src['intake'] = ['deposit-pdf']
     c.context.route(re.compile(r'frame/aerodb/sources/index\.json'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(idx)))
     BE = {k: v for k, v in _L179_BE[lang].items()}
-    BE['notEnr'] = 'Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en.pdf ».'      # SOG-0656: the two refusals are written in French only (the other languages fall back on it)
-    BE['pdf'] = 'Ouvrir l’ENR 3.2 de la Belgique (PDF)'      # SOG-0656, French only
-    BE['noZip'] = 'Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ».'
+    # SOG-0656: the link of the PDF and the two refusals are in the language of the screen (the French-only debt SOG-0680 settled on 24 Dec 2026); written out per language, never read from the texts of the screen
+    BE['notEnr'] = {'fr': 'Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en.pdf ».', 'en': 'This PDF is not part ENR 3.2. Drop “EB_ENR_3_2_en.pdf”.',
+                    'de': 'Dieses PDF ist nicht der Teil ENR 3.2. Legen Sie „EB_ENR_3_2_en.pdf“ ab.', 'es': 'Este PDF no es la parte ENR 3.2. Deposite «EB_ENR_3_2_en.pdf».'}[lang]
+    BE['pdf'] = {'fr': 'Ouvrir l’ENR 3.2 de la Belgique (PDF)', 'en': 'Open the Belgian ENR 3.2 (PDF)', 'de': 'Das belgische ENR 3.2 öffnen (PDF)',
+                 'es': 'Abrir el ENR 3.2 de Bélgica (PDF)'}[lang]
+    BE['noZip'] = {'fr': 'Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ».', 'en': 'A zip is not read: take “EB_ENR_3_2_en.pdf” out of it.',
+                   'de': 'Ein Zip wird nicht gelesen: Entnehmen Sie ihm „EB_ENR_3_2_en.pdf“.', 'es': 'Un zip no se lee: extraiga de él «EB_ENR_3_2_en.pdf».'}[lang]
     ZM = lambda key: _trow(key, lang, after='  zm: {')
     UP = lambda key: _trow(key, lang, after='  up: {')
     today, cur, prev, nxt = _cycles(_WORLD_DAY.date())   # a FIXED day, the one the page is pinned on (a real day changes of cycle every 28 days)
@@ -17054,7 +17058,9 @@ def l252(c):
     meta = c.text('[data-hydro-meta]')
     c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1].split(')')[-1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
     c.eq(len(_notes_with(c, meta)), 1, 'one notification says what was read', what='notified')
-    c.ok('La Carte ne les affiche pas encore.' in meta, meta, 'the line says the Map does not show them yet (lot 2 not delivered; the user: « sans effet » must be said)')
+    notyet = {'fr': 'La Carte ne les affiche pas encore.', 'en': 'The Map does not show them yet.', 'de': 'Die Karte zeigt sie noch nicht an.',
+              'es': 'El Mapa aún no las muestra.'}[lang]   # in the language of the screen (SOG-0680 settled on 24 Dec 2026)
+    c.ok(norm(notyet) in norm(meta), meta, 'the line says the Map does not show them yet (lot 2 not delivered; the user: « sans effet » must be said)')
     c.eq(c.js("window.__stub.calls.hydroFresh.slice(-1)[0]"), True, 'after the job the line is read FRESH: the launcher wrote the file outside the data layer (the user, 9 Dec: « sans effet à la relecture »)', what='fresh')
     # ---- a second read whose export has no unknown status (k = 0): the end of the sentence is not said. No reload: window.__stub is rebuilt from the
     # case's first config at each loading, so a reloaded page would read the absent file again
