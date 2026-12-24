@@ -18577,6 +18577,10 @@ def _sig_stub(c, mode='ok'):
     src = (ROOT / 'modules' / 'fuel' / 'module.js').read_text(encoding='utf-8')
     head = 'export async function mount(el, ctx) {'
     assert src.count(head) == 1
+    bound = 'SIG_FIR_WAIT_MS = 10e3,'
+    assert src.count(bound) == 1
+    # the bound of the wait for the FIRs: the real 10 s, unless the case holds the FIRs longer than the opening of the flight takes (window.__firWait)
+    src = src.replace(bound, 'SIG_FIR_WAIT_MS = window.__firWait || 10e3,')
     patched = src.replace(head, head + "\n  if (window.__sigMode) ctx = Object.create(ctx, { weather: { value: Object.create(ctx.weather, { sigmet: { value: "
                          "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });"
                          # the FIRs of the route answered by the case (aerodb.firsAlong), the other methods of the base untouched and bound to it
@@ -18810,8 +18814,10 @@ def f489(c):
     c.eq(br, [card, False, 1], 'the brief: the SAME sentence as the card, SIGMET out of « Non lus pour ce vol », and no new request', what='past brief')
 
 
-def _fir_stub(c, fail=False):
-    """aerodb.firsAlong answered by the case, AFTER `window.__firGo()` is called: the FIR KZZZ (invented, American by its head), or a failure."""
+def _fir_stub(c, fail=False, wait_ms=120000):
+    """aerodb.firsAlong answered by the case, AFTER `window.__firGo()` is called: the FIR KZZZ (invented, American by its head), or a failure. The wait is
+    asked once per route, from the opening of the flight: `wait_ms` moves the module's bound out of the way (None: the real 10 s, case F492)."""
+    c.page.add_init_script("window.__firWait = %s;" % json.dumps(wait_ms))
     c.page.add_init_script("""window.__firAsked = 0;
       window.__firStub = () => { window.__firAsked++; return new Promise((res, rej) => { window.__firGo = () => %s; }); };"""
                            % ("rej(new Error('SECRET fir'))" if fail else "res({ ok: true, firs: [{ code: 'KZZZ', name: 'ZZZ ESSAI', origin: 'essai' }], uncovered: 0 })"))
@@ -18854,6 +18860,51 @@ def f491(c):
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs unknown: the verdict is shown')
     got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), document.querySelector('{FUEL}').textContent.includes('SECRET')]")
     c.eq(got, [1, False, False], 'one request, without the American family, and the error text never on screen', what='failure')
+
+
+@case('F492', 'aerodb.firsAlong never answers: at 10 s the SIGMET read goes on the aerodromes alone — one request without the American family, the verdict shown, '
+      'the button given back', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the wait for the FIRs is bounded by `SIG_FIR_WAIT_MS` = 10 s (firsAlong reads the base of the device, not '
+      'the network); at its term it is treated exactly as a failure of firsAlong, with no new word. Red before: the card stayed « lecture en cours » and the button « Lecture… »')
+def f492(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c, wait_ms=None)   # never released: firsAlong does not answer; the real bound of 10 s, counted from the opening of the flight
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.ok(c.js('window.__firAsked') >= 1, str(c.js('window.__firAsked')), 'the FIRs were asked for, and never answered', what='asked')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=30000, what='at 10 s the verdict is shown')
+    c.until(f"!document.querySelector('{FUEL} [data-do=\"wx\"]').disabled", timeout=15000, what='the button « Lire la météo » given back')
+    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')]")
+    c.eq(got, [1, False, False], 'one request, without the American family, and the card left « lecture en cours »', what='bound')
+
+
+@case('F493', 'A flight that touches the United States without their SIGMET read never shows the green sentence: « SIGMET des États-Unis : pas encore lus pour cette '
+      'route. » replaces it, or is added to the SIGMET listed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `usUnread` (the route touches the United States, their family was not asked for: route changed, FIRs come '
+      'after the bound) — one line in ordinary ink, without notification; it REPLACES the sentence of absence when no SIGMET is listed and is ADDED when some are. Red '
+      'before: no `usUnread`, the green sentence')
+def f493(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js'), t = 1800000000;
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: n => Math.round(n) + ' NM', ageHtml: () => '' };
+      const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
+      const items = S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: t - 3600,
+        validTimeTo: t + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]);
+      const pts = [{ lat: 45, lon: 0, altFt: 0, when: t }, { lat: 45, lon: 2, altFt: 9000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 0, when: t + 3600 }];
+      const card = (list, usUnread) => { const d = document.createElement('div');
+        d.innerHTML = R.cardHtml(h, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [], usUnread });
+        const u = d.querySelector('[data-sigus]');
+        return { us: u ? [u.textContent, u.className] : null, none: !!d.querySelector('[data-signone]'), badge: !!d.querySelector('.f-badge'), items: d.querySelectorAll('[data-sigitem]').length }; };
+      return { plain: card([], false), alone: card([], true), added: card(items, true), words: R.TX.usUnread };
+    }""")
+    c.eq(got['plain'], {'us': None, 'none': True, 'badge': True, 'items': 0}, 'without the state: the green sentence, as before', what='plain')
+    c.eq(got['alone'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 0},
+         'no SIGMET listed: the line REPLACES the sentence of absence (no green, no muted sentence), in ordinary ink', what='replaces')
+    c.eq(got['added'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 1},
+         'a SIGMET listed: the line is ADDED', what='added')
+    c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
+         'the three other languages', what='languages')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)

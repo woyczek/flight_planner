@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: the wait for the FIRs before a SIGMET read is bounded to 10 s (then the aerodromes alone decide); a flight that touches the United States without their SIGMET read shows « SIGMET des États-Unis : pas encore lus pour cette route. » instead of the sentence of absence, in the card and in the brief (cases F492, F493).
 - Fuel: a SIGMET read waits for the FIRs of the route before deciding the American family — the card says « lecture en cours » meanwhile, one request per gesture, and a route that now touches the United States without their family read says so (cases F490, F491).
 - Fuel: the SIGMET are asked for only when the departure is within 12 hours (`SIGMET_HORIZON_H`, `sigmetWindow` of `wx_hours.js`); a flight further away, or already past, makes no request and shows a neutral state instead of the green sentence, and the brief gets its own line (cases F488, F489).
 - Fuel: an overflight of the United States counts for the American SIGMET family — `touchesUs(ids, firs)` also reads the FIRs crossed when AeroDB knows them; PG and TI added to the heads (starting value, not checked against the feed's documentation); case F487.

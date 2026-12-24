@@ -3058,6 +3058,9 @@ function wxMarkAsked() {
  *  relu (sept heures : un TAF s'émet toutes les six heures). */
 const WX_METAR_OLD_S = 3600,
   WX_TAF_OLD_S = 7 * 3600,
+  // l'attente des FIR de la route avant une lecture des SIGMET (ergonome, 24 déc. 2026) : firsAlong lit la base du poste, pas le réseau ; au-delà,
+  // c'est un échec de firsAlong (décision sur les terrains seuls). AeroDB peut contredire cette valeur par un fait.
+  SIG_FIR_WAIT_MS = 10e3,
   WX_RETRY_MS = 60e3; // après une lecture en ÉCHEC, l'automatique attend une minute (jamais en boucle) ; elle ne compte pas pour l'heure
 /** Le brief du vol (brief_ctl.js) : il lit ce que l'écran a déjà (devis, météo, procédures, plan de navigation), ne calcule ni ne demande rien. */
 const BRIEF = createBriefCtl({
@@ -3396,8 +3399,9 @@ function sigmetOf() {
   if (S.sigReading > 0 || mine && !mine.done) return {
     state: 'reading'
   };
-  // la route touche les États-Unis (terrain ou FIR) et la lecture n'avait pas leur famille (route changée depuis) : dite manquante, jamais tue
-  const missing = [...new Set([...(A.missing || []), ...(!A.us && sigUs(mine ? mine.seen : null) ? ['airsigmet'] : [])])];
+  // la route touche les États-Unis (terrain ou FIR) et la lecture n'avait pas demandé leur famille (route changée depuis, FIR arrivées après la
+  // borne) : la carte et le brief le disent, la phrase verte ne s'affiche jamais ; le bouton « Lire la météo » les lit
+  const usUnread = !A.us && sigUs(mine ? mine.seen : null);
   if (S.sigRes?.A !== A || S.sigRes.key !== key || S.sigRes.firs !== firs) S.sigRes = {
     A,
     key,
@@ -3412,7 +3416,8 @@ function sigmetOf() {
     n: A.items.length,
     at: A.at,
     cached: A.cached,
-    missing,
+    missing: A.missing || [],
+    usUnread,
     ...(S.sigFail ? {
       fail: S.sigFail
     } : {})
@@ -3434,25 +3439,31 @@ function sigFirs(pts) {
       done: false,
       ready: null
     };
-  mine.ready = Promise.resolve().then(() => fn.call(s.ctx.aerodb, pts.slice(0, 500).map(p => ({
-    lat: p.lat,
-    lon: p.lon
-  })))).then(r => {
-    if (!r?.ok) return;
-    mine.seen = (r.firs || []).map(f => String(f.code || '').toUpperCase()).filter(Boolean);
-    // des limites VATSIM dans la réponse : la page devrait citer leur licence ; tant qu'elle ne le fait pas, on ne trie pas avec elles
-    if (!(r.uncovered > 0) && !r.vatsim) mine.codes = mine.seen;
-  }).catch(() => {}).then(() => { // une base qui ne répond pas : FIR déclarées inconnues, la décision se prend sur les terrains seuls
+  const draw = () => !gone(s) && s.sigFir === mine && sigRender(),
+    ask = Promise.resolve().then(() => fn.call(s.ctx.aerodb, pts.slice(0, 500).map(p => ({
+      lat: p.lat,
+      lon: p.lon
+    })))).then(r => {
+      if (!r?.ok) return;
+      // « seen » sert à UNE décision : demander ou non un flux officiel de plus (airsigmet). Pour elle seule, l'ergonome (24 déc. 2026) admet les
+      // limites VATSIM et une liste incomplète (une FIR américaine vue compte ; sans FIR américaine, on décide sur ce qui est connu et sur les
+      // terrains, rien de deviné). Jamais pour le tri ni pour un affichage : « codes » reste null dans ces deux cas.
+      mine.seen = (r.firs || []).map(f => String(f.code || '').toUpperCase()).filter(Boolean);
+      if (!(r.uncovered > 0) && !r.vatsim) mine.codes = mine.seen;
+      if (mine.done) draw(); // arrivées après la borne : la carte dit les SIGMET des États-Unis pas encore lus si la route les touche
+    }).catch(() => {}); // une base qui ne répond pas : FIR déclarées inconnues, la décision se prend sur les terrains seuls
+  // la borne : à SIG_FIR_WAIT_MS, comme un échec de firsAlong (aucun mot neuf)
+  mine.ready = Promise.race([ask, new Promise(res => setTimeout(res, SIG_FIR_WAIT_MS))]).then(() => {
     mine.done = true;
-    if (!gone(s) && s.sigFir === mine) sigRender();
+    draw();
     return mine.seen;
   });
   return null;
 }
 /** La clé des FIR d'une route : ses positions seules (les heures de passage changent à chaque seconde pour un vol sans date, pas les FIR). */
 const sigFirKey = pts => JSON.stringify(pts.map(p => [p.lat, p.lon]));
-/** Les FIR de la route du moment, attendues : les codes vus, ou null (pas de base, pas de route, échec). L'attente n'a pas de borne propre :
- *  c'est celle d'aerodb.firsAlong. */
+/** Les FIR de la route du moment, attendues : les codes vus, ou null (pas de base, pas de route, échec, ou la borne
+ *  SIG_FIR_WAIT_MS passée : traitée comme un échec). */
 async function sigFirsReady() {
   const pts = sigPoints();
   if (pts.length < 2) return null;
@@ -3503,6 +3514,9 @@ setBriefSource('sigmet', () => {
   };
   return {
     read: true,
+    ...(st.usUnread ? {
+      later: tt(SR.TX.usUnread) // la même ligne que la carte, dans la liste propre du brief
+    } : {}),
     on: [...SR.missingLines(tt, st.missing).map(text => ({
       text,
       source: 'aviationweather.gov'

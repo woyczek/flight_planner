@@ -27,7 +27,8 @@
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'reading' (lecture ou FIR en attente : aucun verdict) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
-//     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
+//     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang,
+//     usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } ; h = { tt, esc, fold, distTxt, ageHtml }.
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
 import {
@@ -84,6 +85,11 @@ export const TX = {
       'Internationale SIGMET nicht gelesen: nur die der USA.', 'SIGMET internacionales no leídos: solo los de Estados Unidos.'
     ]
   },
+  // le vol touche les États-Unis et leur famille n'a pas été demandée (route changée, FIR arrivées après la borne) : encre ordinaire, sans
+  // notification ; s'ajoute aux SIGMET listés, REMPLACE la phrase verte quand il n'y en a pas ; la carte et le brief disent la même
+  usUnread: [`SIGMET des États-Unis${NN}: pas encore lus pour cette route.`, 'US SIGMETs: not read yet for this route.',
+    'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'
+  ],
   none: ['Aucun SIGMET sur la route à l’heure de passage ({n} lus, à {t}).',
     'No SIGMET on the route at the hour of passage ({n} read, at {t}).',
     'Kein SIGMET auf der Route zur Durchflugzeit ({n} gelesen, um {t}).',
@@ -500,7 +506,9 @@ export function cardHtml(h, st) {
   }), ' data-sigstate="failed"') : '') + top;
   html += miss.map(m => p('f-warn', m, ' data-sigmissing')).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
-  if (!res.items.length) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
+  if (st.usUnread) html += `<p data-sigus>${esc(tt(TX.usUnread))}</p>`;
+  // la phrase d'absence (verte ou atténuée) ne s'affiche JAMAIS tant que les SIGMET des États-Unis d'un vol qui les touche ne sont pas lus
+  if (!res.items.length && !st.usUnread) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
     n: st.n,
     t
   }))}</p>` : p('f-muted', tt(TX.noneOld, {

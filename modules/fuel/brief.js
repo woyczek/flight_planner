@@ -52,13 +52,15 @@ function sigmetOf(d) {
   };
   try {
     const r = fn(d);
+    const later = r && typeof r.later === 'string' && r.later ? r.later : null; // une ligne propre, en encre ordinaire : pas un manque
     return r && r.read === true ? {
       read: true,
-      on: Array.isArray(r.on) ? r.on.filter(x => x && x.text) : []
+      on: Array.isArray(r.on) ? r.on.filter(x => x && x.text) : [],
+      later
     } : {
       read: false,
       on: [],
-      later: r && typeof r.later === 'string' && r.later ? r.later : null // « à lire plus tard » : pas un manque, une ligne propre
+      later
     };
   } catch {
     return {
