@@ -10,8 +10,11 @@
 //
 //   homeHtml(t, esc, value)       le dessin du bloc (champ, liste, phrase) ; `t` : la traduction du cadre, `esc` : l'échappement
 //   mountHome(root, o)            → { stop } ; o = { t, aerodb, value, save(code) → Promise, canBuild?() }
-//                                 canBuild() : vrai quand un lanceur sert CET appareil (poste, pas un appareil appairé) : la phrase d'avant dit alors « téléchargées depuis … »,
+//                                 canBuild() : vrai quand un lanceur sert CET appareil (poste, pas un appareil appairé) : la phrase de sortie dit alors « se téléchargent depuis …, puis se préparent en fond »,
 //                                 sinon « se préparent sur un poste avec le lanceur, pas sur cet appareil » : jamais une promesse que l'appareil ne tient pas
+// UN geste, à la SORTIE du champ (24 déc. 2026, règle « jamais rien pendant la frappe », K3072) : à la frappe seule la liste locale suit ; à `change` (ou au choix dans la liste) commit() enregistre le terrain,
+// demande son pays (`reference.add`) et dit ce qui SE PASSE d'après la réponse : se téléchargent, déjà sur ce poste, se prépare sur un poste avec le lanceur, un travail tourne (rien de demandé : « Réessayer » dans le bloc), pas démarré (une note, « Réessayer »). À l'ouverture du
+// bloc, le terrain déjà enregistré ne dit qu'un FAIT (déjà sur ce poste, ou se prépare ailleurs) et ne lance rien.
 //                                 save(code) écrit le terrain ('' pour le vider) ; refusé tant que le texte n'a pas la forme d'un code
 import {
   createAdField
@@ -40,12 +43,26 @@ export const HOME_TX = {
   // le texte d'exemple du champ : un code OU un nom (on peut taper « Rennes »)
   example: ['Code OACI ou nom', 'ICAO code or name', 'ICAO-Code oder Name', 'Código OACI o nombre'],
   listLabel: ['Terrains proposés', 'Suggested airfields', 'Vorgeschlagene Flugplätze', 'Aeródromos propuestos'],
-  // la phrase « avant » : ce qui va se passer, dite avant de le faire (seulement pour un terrain vérifié)
-  // dit qu'on TÉLÉCHARGE (l'ergonome, 21 déc. 2026) ; {s} = « depuis {sites} » quand AeroDB les connaît, sinon rien
-  willBuild: ['Les données de {c} seront téléchargées{s} puis préparées en fond, sans compte.',
-    'The data of {c} will be downloaded{s} then prepared in the background, with no account.',
+  // la phrase de SORTIE du champ (l'ergonome, 24 déc. 2026) : elle dit ce qui SE PASSE, d'après la réponse de `reference.add`, jamais ce qui va se passer ; {s} = « depuis {sites} » quand AeroDB les connaît, sinon rien
+  building: ['Les données de {c} se téléchargent{s}, puis se préparent en fond, sans compte.',
+    'The data of {c} is downloading{s}, then gets prepared in the background, with no account.',
     'Die Daten von {c} werden{s} heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.',
-    'Los datos de {c} se descargarán{s} y luego se prepararán en segundo plano, sin cuenta.'
+    'Los datos de {c} se están descargando{s} y luego se preparan en segundo plano, sin cuenta.'
+  ],
+  // un travail tourne déjà sur ce poste (ou la demande automatique est limitée ou refusée : `auto-limit`, `auto-refused`) : un état NEUTRE dans le bloc, avec « Réessayer » (l'ergonome, 24 déc. 2026) ;
+  // `reference.add` ne garde rien : rien n'est demandé tant que le pilote ne réessaie pas
+  busy: ['Un autre travail est en cours sur ce poste. Les données de {c} ne sont pas encore demandées.',
+    'Another job is running on this workstation. The data of {c} has not been requested yet.',
+    'Auf diesem Rechner läuft ein anderer Auftrag. Die Daten von {c} sind noch nicht angefordert.',
+    'Hay otro trabajo en curso en este equipo. Los datos de {c} aún no se han solicitado.'
+  ],
+  retry: ['Réessayer', 'Retry', 'Wiederholen', 'Reintentar'],
+  // la demande n'est pas partie (erreur) : UNE note flottante avec « Réessayer », et dans le bloc la ligne neutre, sans cause, sans chemin, sans texte du lanceur
+  notStarted: ['La préparation des données de {c} n’a pas démarré.', 'The preparation of the data of {c} has not started.',
+    'Die Vorbereitung der Daten von {c} wurde nicht gestartet.', 'La preparación de los datos de {c} no se ha iniciado.'
+  ],
+  notYet: ['Les données de {c} ne sont pas encore sur ce poste.', 'The data of {c} is not yet on this workstation.',
+    'Die Daten von {c} sind noch nicht auf diesem Rechner.', 'Los datos de {c} aún no están en este equipo.'
   ],
   from: [' depuis {s}', ' from {s}', ' von {s}', ' desde {s}'],
   already: ['Les données de {c} sont déjà sur ce poste.', 'The data of {c} is already on this workstation.',
@@ -59,34 +76,27 @@ export const HOME_TX = {
   ]
 };
 
-/** Le dessin du bloc : le champ, sa liste (posée par-dessus la page), la phrase d'avant. */
+/** Le dessin du bloc : le champ, sa liste (posée par-dessus la page), la phrase de sortie. */
 export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
   <label class="f-field">${esc(t(HOME_TX.label))}<input data-k="home" value="${esc(value || '')}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t(HOME_TX.example))}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-adsug"><small data-adline="home"></small></label>
   <div class="f-home-sug" id="home-adsug" data-adsug role="listbox" aria-label="${esc(t(HOME_TX.listLabel))}" hidden></div>
   <p class="f-muted" data-home-hint>${esc(t(HOME_TX.hint))}</p>
   <p class="f-muted" data-home-says aria-live="polite"></p></div>`;
 
-/** La phrase « avant » d'un terrain connu, d'après AeroDB.reference.preview (synchrone ; null pour un terrain inconnu) ; '' quand AeroDB ne dit rien (le champ ne promet rien) :
- *  pas de nom de pays, ou un pays sans zone au catalogue (`can` faux). `build` : cet appareil peut construire (un lanceur le sert) ; sinon la phrase dit OÙ cela se fait, avant tout geste
- *  (l'ergonome, 21 déc. 2026 : on ne promet pas « téléchargées » pour se dédire après l'enregistrement). */
-function saysFor(t, ref, code, sites, build) {
+/** Ce que l'appareil SAIT d'un terrain connu, sans rien lancer (`reference.preview`, synchrone) : « déjà sur ce poste » ou « se prépare sur un poste avec le lanceur » ; '' sinon (AeroDB ne dit rien : pas de nom de pays,
+ *  ou un pays sans zone au catalogue — `can` faux). Dite à l'ouverture du bloc pour le terrain déjà enregistré : un fait, jamais une promesse. */
+function factFor(t, ref, code, build) {
   const p = typeof ref?.preview === 'function' ? ref.preview(code) : null;
 
   if (!p?.name || !p.can) return '';
 
-  const c = t(p.name),
-    from = sites?.length ? t(HOME_TX.from, {
-      s: sites.map(x => x.name).join(', ')
-    }) : '';
+  const c = t(p.name);
 
   return p.already ? t(HOME_TX.already, {
     c
   }) : build === false ? t(HOME_TX.elsewhere, {
     c
-  }) : t(HOME_TX.willBuild, {
-    c,
-    s: from
-  });
+  }) : '';
 }
 
 /** Le montage en cours de chaque nœud : une vue dessinée deux fois remonte le bloc sur le même nœud (les écoutes sont sur lui), le premier montage est défait avant. */
@@ -102,9 +112,12 @@ export function mountHome(root, o) {
     code = () => String(input()?.value || '').trim().toUpperCase();
   let last = String(o.value || '').toUpperCase(),
     gone = false,
-    off = false, // la liste est illisible et la base manque : le champ est éteint, la phrase d'avant n'écrit plus par-dessus la raison
-    said = '', // le terrain dont parle la phrase d'avant à l'écran ('' : aucune)
-    turn = 0; // le rang de la dernière demande de phrase : seule la dernière dessine (deux demandes en vol ne se croisent pas)
+    off = false; // la liste est illisible et la base manque : le champ est éteint, la phrase n'écrit plus par-dessus la raison
+  /** La phrase sous le champ, écrite seulement si elle change (jamais pendant la frappe : à la sortie du champ, ou à l'ouverture du bloc). */
+  const draw = text => {
+    const el = says();
+    if (el && !off && el.textContent !== text) el.textContent = text;
+  };
   const build = () => typeof o.canBuild !== 'function' || o.canBuild() !== false;
   /** Un terrain de la liste livrée est CONNU même sans base sur cet appareil (ou quand la base du poste ne l'a pas) : le champ en demande d'abord la liste (`reference.preview`), puis
    *  la base. Sans cela, un appareil neuf (aucune base) ne pourrait choisir aucun terrain : « non vérifié : base indisponible ». */
@@ -159,37 +172,6 @@ export function mountHome(root, o) {
     return !!l && l.dataset.code === code() && l.dataset.state === 'unavailable' && l.dataset.why === 'unbuilt';
   };
 
-  /** La phrase sous le champ : ce qui va se passer (terrain connu), ou « Terrain inconnu » pour un texte qui n'est pas encore un code entier (la ligne du champ dit les
-   *  autres cas) ; les sites (asynchrones) la complètent. Une fois la réponse de la base connue. */
-  async function say() {
-    const c0 = code(),
-      el = says(),
-      mine = ++turn;
-    const draw = (text, forCode) => {
-      if (forCode !== undefined) said = forCode;
-      if (!off && el.textContent !== text) el.textContent = text;
-    };
-    if (!el) return;
-    if (!isIcao(c0)) return draw('', '');
-    await F.known(c0);
-    if (gone || mine !== turn || code() !== c0) return;
-    const ls = lineState();
-
-    // la ligne du champ n'est pas encore dessinée pour ce code ('') : la phrase déjà dite pour lui reste (elle ne clignote pas) ; un état connu autre que « trouvé » l'efface
-    if (ls !== 'found') return ls === '' && said === c0 ? undefined : draw('', '');
-
-    const p = ref()?.preview?.(c0);
-
-    // déjà sur ce poste, ou un appareil que le lanceur ne sert pas : la phrase est complète tout de suite
-    if (p?.already || !build()) return void draw(saysFor(t, ref(), c0, null, build()), c0);
-    // un lanceur sert cet appareil : la phrase NOMME les sites (base/hosts) et n'est dessinée qu'UNE fois, quand ils sont connus ; sans réponse, la forme sans « depuis » (repli)
-    if (said !== c0) draw('', '');
-
-    const sites = typeof ref()?.sites === 'function' ? await Promise.resolve(ref().sites(c0)).catch(() => []) : [];
-
-    if (!gone && mine === turn && code() === c0) draw(saysFor(t, ref(), c0, sites, true), c0);
-  }
-
   /** Le geste du pilote : un terrain choisi dans la liste, ou le champ quitté ou validé. Seul un terrain CONNU s'enregistre ; le vider est permis (il ne retire aucun pays). */
   async function commit() {
     const el = input(),
@@ -208,28 +190,76 @@ export function mountHome(root, o) {
     el.removeAttribute('aria-invalid');
     last = v;
     await o.save(v);
-    // un terrain connu ajoute son pays aux pays du poste et le construit en fond, sans bouton ; sans lanceur sur cet appareil, la phrase dit où cela se fait
-    // un pays non construit n'est pas déduit du code (aucun pays par préfixe) : il se construit là où le vol le demande, pas ici
-    const r = v && !unbuilt() && typeof ref()?.add === 'function' ? await Promise.resolve(ref().add(v)).catch(() => null) : null,
-      p = r?.state === 'launcher' ? ref().preview?.(v) : null;
+    // UN seul geste, à la sortie du champ (ou au choix dans la liste ; l'ergonome, 24 déc. 2026, sur le mot de l'utilisateur « la construction de ce pays se fait dès que c'est renseigné ») :
+    // le terrain s'enregistre, son pays entre dans les pays du poste et se construit en fond, sans bouton, et la ligne dit ce qui SE PASSE d'après la réponse d'AeroDB
+    // un pays non construit n'est pas déduit du code (aucun pays par préfixe) : il se construit là où le vol le demande, pas ici ; la ligne du champ le dit
+    if (unbuilt()) return void(draw(''), paintRetry(false), window.SogFrame?.dismissNote?.('home-country-build'));
+    await ask(v);
+  }
 
-    if (p?.name && says() && code() === v) {
-      const text = t(HOME_TX.elsewhere, {
-        c: t(p.name)
-      });
-
-      if (says().textContent !== text) says().textContent = text;
+  /** « Réessayer » : un seul bouton dans le bloc, posé sous la ligne tant que le pays n'est pas demandé (un travail tourne), retiré dès que la réponse n'est plus « en attente » ; écrit seulement si cela change. */
+  function paintRetry(on) {
+    const el = says(),
+      now = root.querySelector('[data-home-retry]');
+    if (!on && now) now.remove();
+    if (on && !now && el) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.homeRetry = '';
+      b.textContent = t(HOME_TX.retry);
+      b.onclick = () => {
+        b.disabled = true;
+        ask(last).finally(() => {
+          b.disabled = false;
+        });
+      };
+      el.after(b);
     }
   }
 
+  /** La demande du pays du terrain `v` (`reference.add`) et ce que la ligne en dit : le même chemin pour la sortie du champ, « Réessayer » du bloc et « Réessayer » de la note. */
+  async function ask(v) {
+    const p = v && typeof ref()?.add === 'function' ? ref().preview?.(v) : null;
+    if (!p?.name || !p.can) return void(code() === v && (draw(''), paintRetry(false)));
+    const c = t(p.name),
+      sites = !p.already && build() && typeof ref().sites === 'function' ? await Promise.resolve(ref().sites(v)).catch(() => []) : [],
+      r = await Promise.resolve(ref().add(v)).catch(() => null);
+    if (gone || code() !== v) return;
+    const state = r?.state,
+      waits = ['busy', 'auto-limit', 'auto-refused'].includes(state),
+      known = ['launcher', 'already', 'started'].includes(state) || p.already;
+    draw(state === 'launcher' ? t(HOME_TX.elsewhere, {
+      c
+    }) : state === 'already' || ref().preview?.(v)?.already ? t(HOME_TX.already, {
+      c
+    }) : waits ? t(HOME_TX.busy, {
+      c
+    }) : state === 'started' ? t(HOME_TX.building, {
+      c,
+      s: sites?.length ? t(HOME_TX.from, {
+        s: sites.map(x => x.name).join(', ')
+      }) : ''
+    }) : t(HOME_TX.notYet, {
+      c
+    }));
+    paintRetry(waits);
+    // la demande n'est pas partie : UNE note flottante (la même clé la remplace), avec « Réessayer » qui rappelle la même demande
+    if (!waits && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
+      c
+    }), 'warn', {
+      key: 'home-country-build',
+      action: {
+        label: t(HOME_TX.retry),
+        run: () => void ask(v)
+      }
+    });
+    else window.SogFrame?.dismissNote?.('home-country-build');
+  }
+
   const on = [
+    // à la frappe, SEULE la liste locale suit (ad_field.js) ; l'enregistrement, la phrase et la construction du pays partent ensemble à la sortie du champ (`change`) ou au choix dans la liste
     ['input', ev => {
       F.onInput(ev);
-      // ENCORE à la frappe, en attendant le mot de l'ergonome (24 déc. 2026) : ce bloc dit « avant » ce qui va se passer (la phrase, le nom du terrain) ; la règle
-      // « jamais rien pendant la frappe » (K3055) veut cela à la sortie du champ, avec la construction du pays : la phrase d'avant et son départ se confondent
-      // alors. ad_field.js ne dessine plus la ligne à la frappe : ce bloc la demande lui-même, le temps de la décision.
-      F.paint();
-      say();
       if (F.isPicking()) commit();
     }],
     ['change', ev => ev.target === input() && commit()],
@@ -240,7 +270,9 @@ export function mountHome(root, o) {
   ];
   for (const [n, f] of on) root.addEventListener(n, f);
   F.paint();
-  say();
+  if (last) draw(factFor(t, ref(), last,
+    build()
+  )); // le terrain déjà enregistré : un fait (« déjà sur ce poste », « se prépare sur un poste avec le lanceur »), jamais une promesse
 
   // liste illisible ET pas de base (connu une fois la lecture d'AeroDB faite, `reference.ready()`) : le champ est éteint avec sa raison, une fois ; la carte se passe (le terrain
   // habituel est facultatif)

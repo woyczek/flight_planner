@@ -22891,7 +22891,7 @@ def k2303(c):
     c.eq(norm(c.text('[data-card="identity"] [data-home] label.f-field')), label, 'the word of the block', what='label')
     c.eq(c.count('[data-home]'), 1, 'one block, not a second form', what='one block')
     example = {'fr': 'Code OACI ou nom', 'en': 'ICAO code or name', 'de': 'ICAO-Code oder Name', 'es': 'Código OACI o nombre'}[c.lang]
-    downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
+    downloaded = {'fr': 'se téléchargent', 'en': 'is downloading', 'de': 'heruntergeladen', 'es': 'se están descargando'}[c.lang]
     c.eq(c.attr('[data-card="identity"] [data-k="home"]', 'placeholder'), example, 'the example says a code OR a name (not a code only)', what='placeholder')
     c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], place: async code => code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : null, add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
@@ -22899,12 +22899,12 @@ def k2303(c):
     line = "document.querySelector('[data-home] [data-adline]').textContent"
     # a KNOWN aerodrome: said before, kept with the identity, its country built in the background with no button
     inp.fill('LFRS')
-    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found' && !!" + says, timeout=8000, what='the base knows the aerodrome and the sentence says what will happen')
-    c.ok(any(w in c.js(says) for w in ('France', 'Frankreich', 'Francia')), c.js(says), 'the sentence names the country, before', what='before')
-    c.until("document.querySelector('[data-home-says]').textContent.includes('openAIP')", timeout=8000, what='the sentence names the sites once AeroDB knows them')
-    c.ok(downloaded in c.js(says), c.js(says), 'and says the data is DOWNLOADED, then prepared', what='downloaded')
+    c.wait(700)
+    c.eq([c.js(says), c.js("window.__added"), c.doc('device/identity.json').get('home')], ['', [], None], 'while the code is typed NOTHING is said, written or started (24 Dec 2026: the field acts at its exit)', what='nothing while typing')
     inp.press('Tab')
     c.until("window.__added.length === 1", timeout=8000, what='the country is added with no button')
+    c.until("document.querySelector('[data-home-says]').textContent.includes('openAIP')", timeout=8000, what='the sentence of the exit names the country and the sites')
+    c.ok(any(w in c.js(says) for w in ('France', 'Frankreich', 'Francia')) and downloaded in c.js(says), c.js(says), 'and says the data is BEING downloaded (what happens, not what will), then prepared', what='building')
     c.eq(c.js("window.__added"), ['LFRS'], 'the known aerodrome starts its country', what='added')
     c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'kept on the device with the identity', what='home kept')
     c.eq(c.doc('device/identity.json')['trigram'], 'ABC', 'the trigram is untouched', what='trigram kept')
@@ -22941,8 +22941,8 @@ def k2303(c):
     c.eq(c.js("window.__added"), [], 'emptying starts and removes no country', what='no country')
     # a terrain of the DELIVERED LIST that the station's base does not have (LFXC, invented): it is known all the same, kept, its country started (a new device has no base at all)
     inp.fill('LFXC')
-    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the list knows it, the base does not')
     inp.press('Tab')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the list knows it, the base does not')
     c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFXC', what='a terrain of the delivered list is kept', timeout=8000)
     c.until("window.__added.length === 1", timeout=8000, what='the country is started (after the write)')
     c.eq(c.js("window.__added"), ['LFXC'], 'and its country is started', what='added from the list')
@@ -22950,13 +22950,14 @@ def k2303(c):
     # ONE reading of the state, the answer of aerodb.lookup as it is (SOG-0983): « country not built » keeps the code, another « unavailable » keeps nothing, « absent » is refused
     c.js("() => { SogFrame.aerodb.reference.preview = () => null; SogFrame.aerodb.lookup = async code => code === 'LFZY' ? { state: 'unavailable', why: 'zone-not-built', retryIn: null } : code === 'LFZV' ? { state: 'unavailable', why: 'unread', retryIn: null } : { state: 'absent' } }")
     inp.fill('LFZV')
+    inp.press('Tab')
     c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unavailable'", timeout=8000, what='the base cannot say (unread): not checked')
     inp.press('Tab')
     c.wait(500)
     c.eq(c.doc('device/identity.json')['home'], 'LFXC', 'and nothing is kept for a code that could not be checked', what='nothing kept')
     inp.fill('LFZY')
+    inp.press('Tab')      # the line is drawn at the exit of the field (K3055)
     c.until("document.querySelector('[data-home] [data-adline]').dataset.why === 'unbuilt'", timeout=8000, what='the base says the country is not built')
-    inp.press('Tab')
     c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFZY', what='a code whose country is not built is kept', timeout=8000)
     c.eq(c.attr('[data-k="home"]', 'aria-invalid'), None, 'and the field is not marked invalid', what='no aria-invalid')
     c.eq(c.js("window.__added"), ['LFXC'], 'and no country is added for it (none is deduced from a code: only the one of LFXC stays)', what='no country added')
@@ -23122,6 +23123,7 @@ def k2324(c):
     _tnav(c, '[data-next]')
     c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3: the home airfield block')
     c.page.locator('[data-home] input[data-k="home"]').fill('LFRS')
+    c.page.locator('[data-home] input[data-k="home"]').press('Tab')   # the airfield acts at the exit of the field (24 Dec 2026)
     c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the airfield is known')
     _tnav(c, '[data-next]')
     c.wait(3000)
@@ -23262,18 +23264,18 @@ def _serve_launcher(c, on):
     c.context.route(re.compile(r'/__setup/'), route)
 
 
-def _home_stub(c, sites):
+def _home_stub(c, sites, state='launcher'):
     """AeroDB.reference as the field reads it (the country of LFRS has a zone, not yet published) and a log of EVERY text the sentence under the field takes. `sites`: 'slow' (openAIP after
-    400 ms), 'fail' (the call is refused), 'none' (no such function)."""
+    400 ms), 'fail' (the call is refused), 'none' (no such function). `state`: what `add` answers (the sentence of the exit says what HAPPENS: 'started', 'launcher', 'busy', 'error')."""
     s = {'slow': "sites: async () => { await new Promise(r => setTimeout(r, 400)); return [{ name: 'openAIP' }]; },",
          'fail': "sites: async () => { throw new Error('no answer'); },", 'none': ''}[sites]
     c.js("() => { window.__added = []; SogFrame.aerodb.reference = { ready: async () => ({ list: true }), unreadable: () => false, " + s +
          " preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: { name: 'Rennes', city: 'Rennes', lat: 48.07, lon: -1.73, kind: 'AD' } }),"
-         " add: async code => ({ state: 'launcher' }) };"
+         " add: async code => ({ state: '" + state + "' }) };"
          " window.__says = []; const el = document.querySelector('[data-home-says]'); new MutationObserver(() => window.__says.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); }")
 
 
-@case('K2311', 'Home airfield: the sentence BEFORE says what THIS device can do: no launcher serves it, the sentence says where the data is prepared (never « downloaded »); a launcher serves it, the sentence names the sites and is drawn ONCE, when they are known; sites that do not answer, the shorter form (Settings and the tutorial)', 'K',
+@case('K2311', 'Home airfield: the sentence of the EXIT of the field says what HAPPENS on THIS device (24 Dec 2026, nothing while typing): no launcher serves it, the sentence says where the data is prepared (never « downloaded »); a launcher serves it, the sentence names the sites and is drawn ONCE, when they are known; sites that do not answer, the shorter form (Settings and the tutorial)', 'K',
       designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
       rule="21 Dec 2026 (the ergonomist: « une promesse fausse » — the card promised « téléchargées » without a launcher, then said « se préparent sur un poste » AFTER the save): the sentence under the field knows if the device can build (a launcher serves it and it is not a paired device); without a launcher the sentence of `elsewhere` is the one said BEFORE; with one the sites (base/hosts) are always named and the sentence is drawn once.")
 def k2311(c):
@@ -23281,13 +23283,17 @@ def k2311(c):
                  'en': 'The data of France is prepared on a workstation with the launcher, not on this device.',
                  'de': 'Die Daten von Frankreich werden auf einem Rechner mit Starter vorbereitet, nicht auf diesem Gerät.',
                  'es': 'Los datos de Francia se preparan en un equipo con el lanzador, no en este dispositivo.'}[c.lang]
-    downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
+    downloaded = {'fr': 'se téléchargent', 'en': 'is downloading', 'de': 'heruntergeladen', 'es': 'se están descargando'}[c.lang]
     says = "document.querySelector('[data-home-says]').textContent"
     raw = []   # every text the sentence took, blanks included (for the message of a failure)
+    codes = iter(['LFRS', 'LFRN', 'LFRB', 'LFRK', 'LFRC', 'LFRD'])   # one airfield per run: the exit of the field now SAVES it, and a saved airfield is the one the next run would find again
 
     def pick(field):
-        """Type the airfield and read the sentence BEFORE any gesture (no Tab, no click); returns every text the sentence took."""
-        c.page.locator(field).fill('LFRS')
+        """Type the airfield: NOTHING is said while typing (24 Dec 2026), the sentence comes at the exit of the field and says what HAPPENS; returns every text the sentence took."""
+        c.page.locator(field).fill(next(codes))
+        c.wait(600)   # longer than the slow sites: a sentence drawn at the typing would show
+        c.eq(c.js("window.__says"), [], 'nothing is said, written or started while the airfield is typed', what='nothing while typing')
+        c.page.locator(field).press('Tab')
         c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the airfield is known')
         c.until("!!" + says, timeout=8000, what='the sentence is there')
         c.wait(900)   # longer than the slow sites: a second drawing would show
@@ -23299,7 +23305,7 @@ def k2311(c):
         c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']], launcher=None if launcher else 'none')
         c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
         c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
-        _home_stub(c, sites)
+        _home_stub(c, sites, 'started' if launcher else 'launcher')
         return pick('[data-card="identity"] [data-k="home"]')
 
     def tutorial(launcher, sites):
@@ -23314,7 +23320,7 @@ def k2311(c):
             _tnav(c, '[data-next]')
             c.wait(300)
         c.until("!!document.querySelector('[data-home] [data-k=\"home\"]')", timeout=10000, what='card 3')
-        _home_stub(c, sites)
+        _home_stub(c, sites, 'started' if launcher else 'launcher')
         return pick('.f-tuto-card [data-k="home"]')
 
     # the tutorial first: it needs a device that has never been used (a Settings scenario seeds a level and a finished tutorial)
@@ -23360,7 +23366,7 @@ def k2313(c):
       let n = 0;
       const place = { lat: 48.07, lon: -1.73, name: 'Rennes', city: 'Rennes', kind: 'AD' };
       const A = { coords: async code => ({ ...place, icao: code }), lookup: async code => ({ state: 'found', place: { ...place, icao: code } }),
-        reference: { ready: async () => ({ list: true }), unreadable: () => false, add: async () => ({ state: 'launcher' }),
+        reference: { ready: async () => ({ list: true }), unreadable: () => false, add: async () => ({ state: 'started' }),
           sites: async () => { n++; await new Promise(r => setTimeout(r, 100)); return [{ name: 'openAIP' }]; },
           preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: place }) } };
       const t = (row, v = {}) => (Array.isArray(row) ? row[0] : String(row)).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? '');
@@ -23372,6 +23378,7 @@ def k2313(c):
       const input = slot.querySelector('[data-k="home"]');
       input.value = 'LFRS';
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));   // the exit of the field: the sentence and the sites come now (24 Dec 2026), never at the typing
       await new Promise(r => setTimeout(r, 1200));
       slot.remove();
       return { n, log };
@@ -25602,4 +25609,73 @@ def k3052(c):
         c.ok(r['off']['label'] != r['off']['color'], r['off']['label'], f'{tag}: the label of a disabled field is in muted ink, its value is not', what=tag)
         c.eq([r['readonly']['op'], r['readonly']['border'], r['readonly']['font'] == r['active']['font'], r['readonly']['color'] == r['active']['color']], [1, 'dashed', True, True], f'{tag}: a read-only field is flattened (dashed border) and keeps its ink, its opacity and its font', what=tag)
         c.eq(r['active']['border'], 'solid', f'{tag}: an active field keeps its solid border', what=tag)
+    c.check_errors()
+
+
+@case('K3072', 'Home airfield: ONE gesture at the exit of the field saves the airfield, asks for its country and says what HAPPENS (24 Dec 2026): « se téléchargent » when the job started, « déjà sur ce poste », « se prépare sur un poste avec le lanceur »; a job already running (or a limited or refused automatic request) is a NEUTRAL state in the block with « Réessayer », which asks again and leaves as soon as the answer is not « waiting »; a request that did not start is ONE floating note with « Réessayer » and, in the block, the neutral line; never a promise (« sera »), nothing while typing; at the opening of the block only a FACT is said for the saved airfield',
+      'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
+      rule="The ergonomist, 24 Dec 2026, on the user's word of 21 Dec (« la construction de ce pays se fait dès que c'est renseigné », « sans passer par des gestes techniques complexes »): the field acts at its exit, ONE commit does the three things; the sentence follows what `reference.add` answers (started, already, launcher, busy / auto-limit / auto-refused, error); `reference.add` keeps nothing, so « Réessayer » asks again and the line says « pas encore demandées ».")
+def k3072(c):
+    c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    lang = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[c.lang]
+    got = c.js("""async (l) => {
+      const H = await import(new URL('frame/lib/home_field.js', window.SogSettingsKit.ROOT).href), out = {};
+      const place = { lat: 48.07, lon: -1.73, name: 'Rennes', city: 'Rennes', kind: 'AD' };
+      const t = (row, v = {}) => (Array.isArray(row) ? row[l] ?? row[0] : String(row)).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? '');
+      const country = t(['France', 'France', 'Frankreich', 'Francia']);
+      const notes = () => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.querySelector('span').textContent, n.querySelector('[data-act]')?.textContent || '', n.dataset.key, n.dataset.kind]);
+      const clear = () => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click());
+      const make = (state, already, value = '') => {
+        const log = { saved: [], added: [], sites: 0 }, me = { state };
+        const A = { coords: async code => ({ ...place, icao: code }), lookup: async code => ({ state: 'found', place: { ...place, icao: code } }),
+          reference: { ready: async () => ({ list: true }), unreadable: () => false,
+            add: async code => { log.added.push(code); if (me.state === 'throw') throw new Error('no'); return { state: me.state }; },
+            sites: async () => { log.sites++; return [{ name: 'openAIP' }]; },
+            preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already, known: true, can: true, airport: place }) } };
+        const slot = document.createElement('div'); document.body.append(slot);
+        slot.innerHTML = H.homeHtml(t, window.FrameEsc, value);
+        H.mountHome(slot, { t, aerodb: A, canBuild: () => me.state !== 'launcher', value, save: async code => { log.saved.push(code); } });
+        return { slot, log, me, says: () => slot.querySelector('[data-home-says]').textContent, retry: () => slot.querySelectorAll('[data-home-retry]').length };
+      };
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const exit = async (h, code) => { const i = h.slot.querySelector('[data-k="home"]'); i.value = code; i.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(300); const typing = [h.says(), h.log.saved.length, h.log.added.length, h.retry(), notes().length]; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(700); return typing };
+      for (const [name, state, already] of [['started', 'started', false], ['already', 'already', true], ['launcher', 'launcher', false], ['busy', 'busy', false], ['limit', 'auto-limit', false],
+        ['refused', 'auto-refused', false], ['error', 'error', false], ['throw', 'throw', false]]) {
+        clear(); const h = make(state, already), typing = await exit(h, 'LFRS');
+        out[name] = { typing, says: h.says(), saved: h.log.saved, added: h.log.added, sites: h.log.sites, retry: h.retry(), notes: notes() }; h.slot.remove();
+      }
+      // « Réessayer » of the block: it asks again; the answer is no longer « waiting »: the line is the sentence of the job started and the button is gone
+      clear(); { const h = make('busy', false); await exit(h, 'LFRS'); out.beforeRetry = [h.says(), h.retry()]; h.me.state = 'started'; h.slot.querySelector('[data-home-retry]').click(); await wait(500);
+        out.afterRetry = [h.says(), h.retry(), h.log.added.length]; h.slot.remove(); }
+      // « Réessayer » of the note (the request did not start): it asks again, the line says the job started and the note goes
+      clear(); { const h = make('error', false); await exit(h, 'LFRS');
+        const act = document.querySelector('#fNotes .f-note[data-key="home-country-build"] [data-act]'); h.me.state = 'started'; act && act.click(); await wait(500);
+        out.noteRetry = [!!act, h.says(), h.log.added.length, notes().length]; h.slot.remove(); }
+      // the opening of the block: a saved airfield says a FACT (already here / prepared elsewhere), never a promise, never anything for a build still to start
+      clear(); const f1 = make('started', true, 'LFRS'), f2 = make('launcher', false, 'LFRS'), f3 = make('started', false, 'LFRS'); await wait(300);
+      out.open = [f1.says(), f2.says(), f3.says(), f1.log.added.length + f2.log.added.length + f3.log.added.length]; for (const h of [f1, f2, f3]) h.slot.remove();
+      out.tx = { building: t(H.HOME_TX.building, { c: country, s: t(H.HOME_TX.from, { s: 'openAIP' }) }), already: t(H.HOME_TX.already, { c: country }), elsewhere: t(H.HOME_TX.elsewhere, { c: country }),
+        busy: t(H.HOME_TX.busy, { c: country }), notStarted: t(H.HOME_TX.notStarted, { c: country }), notYet: t(H.HOME_TX.notYet, { c: country }), retry: t(H.HOME_TX.retry), willBuild: H.HOME_TX.willBuild || null, failed: H.HOME_TX.failed || null };
+      return out }""", lang)
+    tx = got['tx']
+    c.ok(tx['willBuild'] is None and tx['failed'] is None, [tx['willBuild'], tx['failed']], 'the promise form (« seront téléchargées ») and the first « failed » sentence are gone', what='no promise')
+    for name in ('started', 'already', 'launcher', 'busy', 'limit', 'refused', 'error', 'throw'):
+        c.eq(got[name]['typing'], ['', 0, 0, 0, 0], 'while the code is typed nothing is said, saved, started or offered', what=f'{name}: typing')
+        c.eq([got[name]['saved'], got[name]['added']], [['LFRS'], ['LFRS']], 'the exit saves the airfield AND asks for the country, once each', what=f'{name}: one gesture')
+    c.eq(norm(got['started']['says']), norm(tx['building']), 'a job started: it says what happens, with the sites', what='started')
+    c.eq(got['started']['sites'], 1, 'the sites are asked once, at the exit', what='sites')
+    c.eq([got['started']['retry'], got['started']['notes']], [0, []], 'a job started: no button, no note', what='started: quiet')
+    c.eq(norm(got['already']['says']), norm(tx['already']), 'the data is already here: said', what='already')
+    c.eq(norm(got['launcher']['says']), norm(tx['elsewhere']), 'no launcher on this device: where it is prepared', what='launcher')
+    for name in ('busy', 'limit', 'refused'):
+        c.eq([norm(got[name]['says']), got[name]['retry'], got[name]['notes']], [norm(tx['busy']), 1, []], 'a job running, or a limited or refused automatic request: the neutral line « pas encore demandées » and ONE « Réessayer » in the block, no note', what=f'{name}: waiting')
+    c.eq([norm(got['beforeRetry'][0]), got['beforeRetry'][1]], [norm(tx['busy']), 1], 'before the retry: the neutral line and the button', what='before retry')
+    c.eq([norm(got['afterRetry'][0]), got['afterRetry'][1], got['afterRetry'][2]], [norm(tx['building']), 0, 2], '« Réessayer » asks again; the answer is no longer « waiting »: the sentence of the job started and the button is gone', what='after retry')
+    for name in ('error', 'throw'):
+        d = got[name]
+        c.eq([norm(d['says']), d['retry']], [norm(tx['notYet']), 0], 'a request that did not start: the neutral line, no cause, and no button in the block', what=f'{name}: line')
+        c.eq([[norm(n[0]), n[1], n[2], n[3]] for n in d['notes']], [[norm(tx['notStarted']), tx['retry'], 'home-country-build', 'warn']], 'and ONE floating note with « Réessayer »', what=f'{name}: note')
+    c.eq([got['noteRetry'][0], norm(got['noteRetry'][1]), got['noteRetry'][2], got['noteRetry'][3]], [True, norm(tx['building']), 2, 0], '« Réessayer » of the note asks again, the line says the job started and the note goes', what='note retry')
+    c.eq([norm(got['open'][0]), norm(got['open'][1]), got['open'][2], got['open'][3]], [norm(tx['already']), norm(tx['elsewhere']), '', 0], 'the opening of the block says only a FACT for the saved airfield and starts nothing', what='opening')
     c.check_errors()
