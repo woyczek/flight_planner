@@ -225,7 +225,7 @@ Schaltfläche **Weiter**: Füllen Sie sie von oben nach unten aus und übersprin
 
 **Sie sollten** den Schritt **Route** sehen: ein Feld mit dem Namen „Route (Punkte, Luftstraßen, Flugflächen: LFBO/32L
 TOU UN460 NTS/F280 LFRN/28)“, von der Suite schon mit `LFRN LFRS` ausgefüllt (sobald Abflug und Ankunft bekannt sind), und drei **ausgegraute**
-Schaltflächen: **Auto**, **A → B berechnen** und **Prüfen**. Sie bleiben aus, solange die Luftfahrt-Datenbasis nicht gebaut
+Schaltflächen: **Auto**, **A → B berechnen** und **Prüfen**. Sie bleiben aus, solange die Luftfahrtbasis nicht aufgebaut
 ist (der Block am Seitenanfang sagt es) und gehen danach von selbst an: Versuchen Sie nicht, sie anzuklicken. Eine berechnete
 Route kommt später (siehe „Weiterführendes“).
 

@@ -213,7 +213,7 @@ from top to bottom, and skip the clicks on “Next” of steps 12 to 15.
 
 **You should see** the **Route** step: a field named “Route (points, airways, levels: LFBO/32L TOU UN460 NTS/F280
 LFRN/28)”, already filled in by the suite with `LFRN LFRS` (as soon as the departure and the arrival are known), and three
-**greyed-out** buttons: **Auto**, **Compute A → B** and **Check**. They stay off until the aeronautical database is built (the
+**greyed-out** buttons: **Auto**, **Compute A → B** and **Check**. They stay off until the aeronautical base is built (the
 block at the top of the page says so) and light up by themselves afterwards: do not try to click them. A computed route comes
 later (see “Going further”).
 
