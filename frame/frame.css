@@ -742,7 +742,8 @@ html .f-head button.f-stale:focus-visible {
   justify-content: center
 }
 .f-tuto~.f-modal {
-  z-index: 41 /* une question posée depuis le tutoriel (« Voir la démo ») passe au-dessus de lui */
+  z-index: 41
+    /* une question posée depuis le tutoriel (« Voir la démo ») passe au-dessus de lui */
 }
 .f-tuto-card {
   width: min(480px, 100%);
