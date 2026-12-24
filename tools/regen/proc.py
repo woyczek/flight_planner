@@ -682,75 +682,138 @@ def _noting(fn, cycle_of=None):
     return run
 
 
-# --- la mise à jour d'office d'UN pays (le pays dont le vol a besoin, 24 déc. 2026) : la MÊME mémoire des arrêts d'office que ci-dessus (_AUTO, _AUTO_RUN, _LOCK), la même « session » (un lancement du lanceur),
-# les mêmes mots fermés (`auto-refused`) ; la clé est (dossier de données, cycle AIRAC, 'zone:<pays>'). Un pays publié pour le cycle n'est jamais redemandé, un échec n'est rejoué qu'UNE fois, une mise à jour
-# d'office à la fois ; un geste du pilote n'est JAMAIS arrêté par cette mémoire (elle ne juge que `auto`, regen_auto.claim) et son succès la remplit.
+# --- la mise à jour d'office d'UN pays, TRANCHE par tranche (le lot « ce dont le vol a besoin », 24 déc. 2026) : la MÊME mémoire des arrêts d'office que ci-dessus (_AUTO, _AUTO_RUN, _LOCK), la même « session » (un
+# lancement du lanceur), les mêmes mots fermés (`auto-refused`, `auto-limit`) et un de plus, `manual` ; la clé est (dossier de données, cycle AIRAC, 'zone:<pays>:<tranche>'). Une tranche publiée pour le cycle n'est jamais
+# redemandée, un échec n'est rejoué qu'UNE fois, une mise à jour d'office à la fois ; un geste du pilote n'est JAMAIS arrêté par cette mémoire (elle ne juge que `auto`, regen_auto.claim) et son succès la remplit.
+# Le PLAFOND de sécurité (Sécurisation P1) est en REQUÊTES PRÉVUES par (site, tranche) : regen/slices.py REQUEST_LIMIT, compté ici à chaque départ d'office, refus `auto-limit`.
+_AUTO_REQ = {}          # (site, tranche) -> requêtes prévues par les départs d'office de la session
+
+
 def _zone_key(data, zone, cycle=None):
     import aero_cycles
     return (os.path.realpath(data), cycle or str(aero_cycles.airac_start()), 'zone:' + zone)
 
 
-def country_reason(data, zone, cycle=None):
-    """None si la mise à jour d'office de ce pays peut partir ; sinon `auto-refused` : une mise à jour ou une lecture d'office tourne déjà, le pays est publié pour ce cycle, ou son échec a déjà été rejoué. Mémoire seule."""
-    try:
-        key = _zone_key(data, zone, cycle)
-    except (OSError, ValueError, TypeError):
-        return 'auto-refused'
-    run = _AUTO_RUN[0]
-    if run and _now() - run[1] < AUTO_RUN_TTL:
-        return 'auto-refused'
-    st = _AUTO.get(key) or {}
-    return 'auto-refused' if st.get('held') or st.get('fails', 0) >= AUTO_FAILS else None
+def _slice_key(data, zone, slice_, cycle=None):
+    return _zone_key(data, zone, cycle)[:2] + (f'zone:{zone}:{slice_}',)
 
 
-def country_claim(data, zone, cycle=None):
-    """Juge ET marque « en cours » en UNE étape, sous le verrou (comme auto_claim) : None si la mise à jour est prise, sinon le mot de refus de country_reason."""
+def _catalogue():
+    """(sources de la zone, catalogue) de base/fetch, ou None : lus dans l'espace du verbe enregistré, jamais une seconde copie du module."""
+    import regen_jobs as R
+    e = R.REGISTRY.get(('base', 'fetch'))
+    g = e[0].__globals__ if e else None
+    return (g['sources_of'], g['SOURCES']) if g and 'sources_of' in g and 'SOURCES' in g else None
+
+
+def _country_todo(data, zone, slices, cycle=None):
+    """(tranches à prendre, None) ou ([], mot fermé) pour une mise à jour d'office : `manual` (un paquet posé à la main, ou aucune source sans compte ne donne ces tranches : le pays reste proposé au geste), `auto-refused` (toutes les tranches
+    prenables sont publiées pour ce cycle ou ont déjà échoué deux fois). Mémoire seule."""
+    import importlib
+    SL = importlib.import_module('regen.slices')
+    cat = _catalogue()
+    if cat is None:
+        return [], 'auto-refused'
+    ids = cat[0](zone)
+    if SL.manual(ids, cat[1]):
+        return [], 'manual'
+    got = SL.takeable(ids, cat[1], slices)
+    if not got:
+        return [], 'manual'
+    todo = [t for t in got if not (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('held') and (_AUTO.get(_slice_key(data, zone, t, cycle)) or {}).get('fails', 0) < AUTO_FAILS]
+    return (todo, None) if todo else ([], 'auto-refused')
+
+
+def country_claim(data, zone, slices, cycle=None):
+    """Juge ET marque « en cours » en UNE étape, sous le verrou (comme auto_claim) : None si la mise à jour est prise, sinon le mot fermé du refus : `auto-refused` (une mise à jour ou une lecture d'office tourne déjà, ou rien
+    à prendre), `manual` (voir _country_todo), `auto-limit` (les requêtes prévues dépasseraient REQUEST_LIMIT pour un site et une tranche). Les requêtes ne sont comptées que pour une demande prise."""
+    import importlib
+    import net_hosts
+    SL = importlib.import_module('regen.slices')
     with _LOCK:
-        why = country_reason(data, zone, cycle)
-        if why is None:
-            _AUTO_RUN[0] = (_zone_key(data, zone, cycle), _now())
-        return why
+        try:
+            key = _zone_key(data, zone, cycle)
+        except (OSError, ValueError, TypeError):
+            return 'auto-refused'
+        run = _AUTO_RUN[0]
+        if run and _now() - run[1] < AUTO_RUN_TTL:
+            return 'auto-refused'
+        todo, why = _country_todo(data, zone, slices, cycle)
+        if why:
+            return why
+        cat = _catalogue()
+        want = SL.requests(cat[0](zone), cat[1], net_hosts.BASE_SOURCES, todo)
+        if any(_AUTO_REQ.get(k, 0) + n > SL.REQUEST_LIMIT for k, n in want.items()):
+            return 'auto-limit'
+        for k, n in want.items():
+            _AUTO_REQ[k] = _AUTO_REQ.get(k, 0) + n
+        _AUTO_RUN[0] = (key, _now())
+        return None
 
 
-def _country_note(key, zone, res, auto, cancelled):
-    """Ce que la fin d'une mise à jour dit du pays : à jour (publié : plus rien à demander), sinon, pour une mise à jour d'OFFICE seulement : cédée ou annulée (rien : elle peut reprendre) ; sans rien de plus à attendre (une source à la main, un fichier attendu : la réponse ne changera pas) ou échec réel (un de plus)."""
+def _country_note(data, zone, slices, given, res, auto, cancelled):
+    """Ce que la fin d'une mise à jour dit des tranches du pays (sous le verrou) : prise (publiée : plus rien à demander) ; pour une mise à jour d'OFFICE seulement, un échec en compte un ; cédée ou annulée (rien : elle
+    peut reprendre). `given` : la demande portait `slices` (sinon elle visait le pays entier : un pays à jour vaut toutes ses tranches). Un geste n'inscrit que ses réussites."""
+    import importlib
+    SL = importlib.import_module('regen.slices')
+    f = res.get('fetched') if isinstance(res, dict) else None
     after = (res.get('after') or {}).get(zone) if isinstance(res, dict) and isinstance(res.get('after'), dict) else None
-    st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
-    if isinstance(after, dict) and after.get('state') == 'up-to-date':
-        st['held'] = True
-    elif not auto or cancelled or isinstance(res, dict) and res.get('reason') in ('cancelled', 'yielded', 'merge-pending'):
-        pass
-    elif isinstance(res, dict) and res.get('ok') is True:
-        st['fails'] = AUTO_FAILS
-    else:
-        st['fails'] += 1
-    _AUTO[key] = st
+    if cancelled or isinstance(res, dict) and res.get('reason') in ('cancelled', 'yielded', 'merge-pending'):
+        return
+    cat = _catalogue()
+    failed = {x.get('source') for x in (f.get('failed') or []) if isinstance(x, dict) and x.get('zone') == zone} if isinstance(f, dict) else set()
+    for t in slices:
+        key = _slice_key(data, zone, t)
+        st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
+        mine = SL.sources_for(cat[0](zone), cat[1], t) if cat else set()
+        if given and isinstance(f, dict) and not (mine & failed) and mine:
+            st['held'] = True
+        elif not given and isinstance(after, dict) and after.get('state') == 'up-to-date':
+            st['held'] = True
+        elif auto and given and isinstance(f, dict) and mine & failed:
+            st['fails'] += 1
+        elif auto and not isinstance(f, dict):
+            st['fails'] += 1
+        _AUTO[key] = st
     while len(_AUTO) > AUTO_MEMORY:
         _AUTO.pop(next(iter(_AUTO)))
 
 
 def country_noting(fn):
-    """La mise à jour `fn` (job, args, ctx) de base/update, avec la mémoire des arrêts d'office : une mise à jour d'office d'UN pays (`job.auto`, regen_auto.country_form) est « en cours » le temps qu'elle tourne ; toute fin d'un pays seul (geste compris) note qu'il est à jour."""
+    """La mise à jour `fn` (job, args, ctx) de base/update, avec la mémoire des arrêts d'office : une mise à jour d'office d'UN pays (`job.auto`, regen_auto.country_form) est « en cours » le temps qu'elle tourne et ne prend que
+    les tranches encore à prendre ; toute fin d'un pays (geste ou office) inscrit ce qu'elle a pris, à son heure et sous le même verrou."""
     def run(job, args, ctx):
+        import importlib
         import regen_auto
+        SL = importlib.import_module('regen.slices')
+        data = ctx['data']
         try:
             zones = args['zones'] if isinstance(args, dict) and len(args['zones']) == 1 else None
-            key = _zone_key(ctx['data'], zones[0]) if zones else None
+            key = _zone_key(data, zones[0]) if zones else None
         except (OSError, ValueError, TypeError, KeyError):
             key = None
         if key is None:
             return fn(job, args, ctx)
+        given = bool(args.get('slices'))
         auto = getattr(job, 'auto', False) is True and regen_auto.country_form(args)
+        slices = list(args['slices']) if given else list(SL.TAKEN)
         if auto:
             with _LOCK:
+                todo, why = _country_todo(data, zones[0], slices)
                 _AUTO_RUN[0] = (key, _now())
+            if not todo:      # entre le départ et ici, un geste a pris ce que l'office devait prendre : rien à faire
+                with _LOCK:
+                    if _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
+                        _AUTO_RUN[0] = None
+                return {'ok': True, 'fetched': None, 'before': {}, 'built': [], 'failed': [], 'waiting': [], 'notBuildable': [], 'upToDate': [], 'after': {}, 'nothing': True}
+            slices, args = todo, {**args, 'slices': todo}
         res = None
         try:
             res = fn(job, args, ctx)
             return res
         finally:
             with _LOCK:      # l'état du pays est écrit AVANT que la marque « en cours » soit effacée, sous le même verrou
-                _country_note(key, zones[0], res, bool(auto), bool(getattr(job, 'cancelled', lambda: False)()))
+                _country_note(data, zones[0], slices, given, res, bool(auto), bool(getattr(job, 'cancelled', lambda: False)()))
                 if auto and _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
                     _AUTO_RUN[0] = None
     run.__name__ = getattr(fn, '__name__', 'update')

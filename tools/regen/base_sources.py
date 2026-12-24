@@ -59,6 +59,7 @@ import aero_cycles  # noqa: E402  (le cycle AIRAC que le poste détient pour cha
 import aero_fetch  # noqa: E402  (le téléchargement lui-même : jamais recopié ici)
 import data_sync  # noqa: E402  (data_path : la règle des chemins de data/, pour base/pickup)
 import regen_jobs  # noqa: E402  (le socle : inside, la règle commune des purges)
+from regen import slices as SL  # noqa: E402  (les tranches de prise : l'argument fermé `slices`, jamais une tranche venue d'une page)
 
 ZONES_GEO = 'shared/carto/aero_zones_geo.js'
 ZONE_ID = re.compile(r'^[a-z0-9_-]{2,12}$')
@@ -316,9 +317,12 @@ def _zones_arg(a):
 
 
 def check_fetch(a):
-    """Contrôle des arguments de base/fetch (→ 400 si None) : { zones: [identifiants], personal?: [identifiants de sources du catalogue] } et rien d'autre.
-    Aucun chemin, aucune adresse, aucune commande ne vient de la page."""
-    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal'}:
+    """Contrôle des arguments de base/fetch (→ 400 si None) : { zones: [identifiants], personal?: [identifiants de sources du catalogue], slices?: [tranches de la liste fermée, regen/slices.py TAKEN] } et rien d'autre.
+    Aucun chemin, aucune adresse, aucune commande ne vient de la page. `slices` borne la prise aux couches et aux sources qui donnent ces tranches ; absent, tout ce que le pays télécharge est pris, comme avant."""
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'slices'}:
+        return None
+    slc = SL.normalize(a['slices']) if 'slices' in a else None
+    if 'slices' in a and slc is None:
         return None
     zones = _zones_arg(a)
     personal = a.get('personal', [])
@@ -327,7 +331,7 @@ def check_fetch(a):
     personal = [p.strip().lower() if isinstance(p, str) else p for p in personal]
     if any(not isinstance(p, str) or p not in SOURCES for p in personal):
         return None
-    return {'zones': zones, 'personal': sorted(set(personal))}
+    return {'zones': zones, 'personal': sorted(set(personal)), **({'slices': slc} if slc else {})}
 
 
 WHAT = ('sources', 'caches')
@@ -508,9 +512,9 @@ def sia_rels(data):
     return out
 
 
-def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None):
+def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None, layers=None):
     """Télécharge UNE source d'UNE zone par les fonctions d'aero_fetch (couche par couche pour openaip et faa : l'annulation passe entre deux couches). Rend (entrée de la vue |
-    None si annulé avant le moindre résultat, fichiers rendus par aero_fetch, échecs [classify], chemins modifiés relatifs à data/, annulé)."""
+    None si annulé avant le moindre résultat, fichiers rendus par aero_fetch, échecs [classify], chemins modifiés relatifs à data/, annulé). `layers` : les couches à prendre (regen/slices.py), toutes si None."""
     s = SOURCES[source]
     p = s['provider']
     files, errors, removed, cancelled = [], [], [], False
@@ -533,7 +537,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         # aucun export, ou une zone sans code de pays (cyn, kas, sol…), donne la source « skipped », error 'absent'
         gone = []
         if re.fullmatch(r'[a-z]{2}', zone):
-            for layer in aero_fetch.OPENAIP_LAYERS:
+            for layer in (l for l in aero_fetch.OPENAIP_LAYERS if layers is None or l in layers):
                 if job.cancelled():
                     cancelled = True
                     break
@@ -543,7 +547,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         if not files and not errors and not cancelled:
             return {'state': 'skipped', 'error': 'absent'}, files, errors, [], False
     elif p == 'faa':
-        for layer in s['args']:
+        for layer in (l for l in s['args'] if layers is None or l in layers):
             if job.cancelled():
                 cancelled = True
                 break
@@ -616,7 +620,8 @@ def fetch(job, args, ctx):
     """Verbe base/fetch (voir l'en-tête du module pour la vue et le résultat)."""
     data = ctx['data']
     zones, personal = args['zones'], set(args['personal'])
-    plans, init = {}, {}
+    slc = args.get('slices')      # les tranches demandées (regen/slices.py) : la prise ne couvre que les sources et les couches qui les donnent
+    plans, init, layers_of = {}, {}, {}
     cycle = airac_start()
     known, absent = absent_load(ctx, cycle), []
     for z in zones:
@@ -631,6 +636,10 @@ def fetch(job, args, ctx):
         if only is not None:      # un pays à jour, il manque une pièce : seule sa source part (pas de relecture de ce qui est là)
             dl = [s for s in dl if s in only]
             manual = []
+        if slc:
+            pl = SL.plan(sources_of(z), SOURCES, slc)
+            dl = [s for s in dl if s in pl]
+            layers_of.update({(z, s): pl[s] for s in dl})
         plans[z] = (dl, skipped, manual)
         pre = {s: {'state': 'skipped', 'error': 'personal'} for s in skipped}
         pre.update({s: {'state': 'manual', 'error': 'manual'} for s in manual})
@@ -662,7 +671,7 @@ def fetch(job, args, ctx):
             if job.cancelled():
                 cancelled = True
                 break
-            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'))
+            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'), layers=layers_of.get((z, s)))
             cancelled = cancelled or c
             if entry is None:
                 break
@@ -727,7 +736,7 @@ def fetch(job, args, ctx):
     manual_list = [{'zone': z, 'source': s, **({'url': SOURCES[s]['link']} if SOURCES[s]['link'].startswith('https://') else {}), 'name': list(SOURCES[s]['label']),
                     **({'pickup': True, 'expected': PICKUP[s]['zip']} if s in PICKUP else {})} for z in zones for s in plans[z][2]]
     procedures = {}
-    if 'de' in zones and not cancelled:      # DFS lot 3 : les procédures officielles de l'Allemagne suivent le fetch de la zone de, dans la même chaîne que la page appelle (« Mettre à jour » : base/fetch puis base/build) ; un échec n'arrête rien
+    if 'de' in zones and not cancelled and not slc:      # DFS lot 3 (jamais sous `slices` : ses pages sont un autre site, une autre prise que les tranches) : les procédures officielles de l'Allemagne suivent le fetch de la zone de, dans la même chaîne que la page appelle (« Mettre à jour » : base/fetch puis base/build) ; un échec n'arrête rien
         procedures['de'] = _dfs_procedures(job, ctx)
     reason = ('cancelled' if cancelled else 'nothing-to-fetch' if not attempted else 'failed' if failed and not good else 'partial' if failed else None)
     res = {'ok': reason is None, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'unavailable': unavailable} if unavailable else {}), 'manual': manual_list, 'outside_sync': outside,
