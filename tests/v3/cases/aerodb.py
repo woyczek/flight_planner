@@ -40006,3 +40006,113 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('aa'), o.get('aaEnd')), ('busy', True), 'an automatic read while an automatic read runs stays `busy`', what='auto twice')
     ba = (ROOT / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')
     c.ok("if (st?.state === 'waiting') return;" in ba, 'the block of the absent base redraws nothing on a cession', 'the count already said stays (the state of the launcher, V3 Frame)', what='base_absent')
+
+
+@case('K3061', "The country that a FLIGHT needs starts by itself, once (the user's rule of 23 Dec 2026, « un pays se lit dès qu'un vol en a BESOIN : adep, adest, dégagement », the ergonomist's lot « le pays dont le vol a besoin », 24 Dec 2026): `AeroDB.reference.need(icaos)` takes the codes of the flight in the order departure, arrival, alternates and goes through the SAME path as the usual aerodrome (`reference.add`: the coverage of the station gets the country, then ONE `base/update` of that country alone, `fetch`, `ead: false`): "
+      "two aerodromes of the same country ask ONE update; the next country waits for the end of the job of the previous one (ONE job at a time, never two together) and is asked when it ends, even if the previous one failed; a country asked once is not asked again in the session, whether it succeeded or failed (a second flight in the same country asks nothing); "
+      "a country already published, an unknown code, a code without a country, no launcher / a paired device / no `base/update` verb, a job already running (not remembered: the next flight asks) ask nothing and are told with a closed word; a non-list, an empty list, a code that is not text: nothing, never an exception; the answer says `{ started, waiting, skipped }` and does not wait for the end of the jobs",
+      'K', tags=('aerodb', 'procedure-readers'), static=True,
+      rule="the user's rule of 23 Dec 2026 through the ergonomist (note « lot_pays_du_vol_24-12 »): one entry, one path of construction, one job at a time, a failure is not retried in the session; the pilot's gesture passes first is the launcher's (BUGS); invented aerodromes LFXC LFXD (France), EBXA (Belgium), ZZXA (no country)")
+def k3061(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+const vm = require('vm'), fs = require('fs'), path = require('path');
+const ROOT = process.argv[1];
+const ctx = { console, setTimeout, clearTimeout, setInterval, clearInterval, structuredClone, URL, AbortController, AbortSignal, queueMicrotask, Promise, JSON, Date };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+ctx.location = { href: 'http://localhost:8001/frame/aerodb/aerodb.js', origin: 'http://localhost:8001' };
+ctx.document = { currentScript: { src: 'http://localhost:8001/frame/aerodb/aerodb.js' }, createElement: () => ({}),
+  head: { append(sc) { const f = new URL(sc.src).pathname.split('/').pop();
+    setTimeout(() => { try { vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb', f), 'utf8'), ctx, { filename: f }); sc.onload && sc.onload(); } catch (e) { sc.onerror && sc.onerror(e); } }, 0); } },
+  addEventListener() {}, querySelector() { return null; } };
+ctx.navigator = {}; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {}; ctx.dispatchEvent = () => {}; ctx.CustomEvent = function (n) { this.type = n; };
+ctx.fetch = async () => { throw new Error('no network'); };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/aerodb.js'), 'utf8'), ctx, { filename: 'aerodb.js' });
+const tick = (n = 25) => new Promise(r => setTimeout(r, n));
+const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(10); };
+const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXD', 'Renneville Deux', 'Renneville', 'FR', 48.2, -1.8, 'AD', 'S'], ['EBXA', 'Bruxelles Essai', 'Bruxelles', 'BE', 50.9, 4.5, 'AD', 'M'], ['ZZXA', 'Nowhere Essai', 'Nowhere', 'ZZ', 10, 10, 'AD', 'S']];
+const raw = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
+const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+  : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+  : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, parts: {} } } } };
+const clone = v => JSON.parse(JSON.stringify(v));
+// a launcher of the case: every `base/update` asked is kept with the function that ends its job; the reader keeps what is written (the coverage of the station)
+const mk = (files0, o = {}) => {
+  const files = clone(files0), calls = [], puts = [];
+  const launcher = o.none ? null : {
+    info: () => 'info' in o ? o.info : { host: '127.0.0.1', lan: false },
+    request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: o.verbs || ['base/update', 'base/hosts'] } } : null,
+    current: async () => o.cur || null,
+    job: (route, body, opt = {}) => {
+      if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
+      return new Promise(res => { calls.push({ zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
+    } };
+  const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
+    put: async (p, v) => { files[p] = clone(v); puts.push(clone(v.zones)); return { rev: 'w' }; } };
+  const db = ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
+  return { db, calls, puts, view: () => calls.map(x => [x.zones, x.fetch, x.ead]) };
+};
+const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false, status: 500, message: 'boom' };
+const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
+const need = async (m, list) => { try { return await m.db.reference.need(list); } catch (e) { return { threw: String(e && e.message || e) }; } };
+const out = {};
+setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 8000);
+(async () => {
+  // 1. two aerodromes of one country: ONE update, the zone alone, the coverage written first
+  let m = mk({});
+  out.one = await need(m, ['LFXC', 'LFXD']); out.oneCalls = m.view(); out.onePuts = m.puts;
+  // 2. a second country waits for the end of the job of the first one; the order is departure, arrival
+  m = mk({});
+  out.two = await need(m, ['LFXC', 'EBXA']); await tick(80);
+  out.twoBefore = m.view();
+  fin(m, 0, ok); await until(() => m.calls.length > 1);
+  out.twoAfter = m.view(); out.twoPuts = m.puts;
+  // 3. a second flight in the same country, the session going on: nothing, told `tried`
+  fin(m, 1, ok); await tick(60);
+  out.again = await need(m, ['LFXD', 'LFXC']); out.againCalls = m.view().length;
+  // 4. the previous one FAILED: the next country is asked, the failed one is not asked again
+  m = mk({});
+  out.fail = await need(m, ['LFXC', 'EBXA']); await tick(40); fin(m, 0, bad); await until(() => m.calls.length > 1);
+  out.failCalls = m.view(); fin(m, 1, ok); await tick(40);
+  out.failAgain = await need(m, ['LFXC']); out.failAgainCalls = m.view().length;
+  // 5. nothing to ask, told with a closed word
+  out.already = await need(mk(held), ['LFXC']);
+  out.unknown = await need(mk({}), ['LFXZ', 'ZZXA', '', 5, null, { a: 1 }]);
+  out.mixed = await need(m = mk({}), ['LFXC', 'LFXZ']); out.mixedCalls = m.view();
+  for (const [k, o] of [['none', { none: true }], ['paired', { info: { host: 'x', lan: true } }], ['noInfo', { info: null }], ['noVerb', { verbs: ['base/hosts'] }]]) { m = mk({}, o); out[k] = [await need(m, ['LFXC']), m.view(), m.puts]; }
+  // 6. a job already running: nothing asked, NOT remembered
+  m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.busy = [await need(m, ['LFXC']), m.view()];
+  m = mk({}); out.busyThen = (await need(m, ['LFXC'])).started;
+  // 7. not a list: nothing, never an exception
+  m = mk({}); out.notList = [await need(m, 'LFXC'), await need(m, null), await need(m, []), await need(m, undefined), m.view()];
+  // 8. the order is the order of the flight
+  m = mk({}); out.order = await need(m, ['EBXA', 'LFXC']); out.orderCalls = m.view();
+  console.log(JSON.stringify(out)); process.exit(0);
+})().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
+"""
+    r = subprocess.run([node, '-e', script, str(ROOT.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{') and '"timeout":true' not in r.stdout, (r.stdout + r.stderr)[-900:], 'node runs', 'the page code runs under node with a fake launcher and an invented list of aerodromes', what='run')
+    o = json.loads(r.stdout)
+    fr, be = [['fr'], True, False], [['be'], True, False]
+    c.eq((o.get('one'), o.get('oneCalls'), o.get('onePuts')), ({'started': ['fr'], 'waiting': [], 'skipped': []}, [fr], [['fr']]), 'two aerodromes of one country: ONE `base/update` of that country alone (`fetch`, `ead: false`), the coverage of the station written first', what='one country')
+    c.eq((o.get('two'), o.get('twoBefore')), ({'started': ['fr'], 'waiting': ['be'], 'skipped': []}, [fr]), 'the second country WAITS: while the job of the first runs, only the first is asked', what='waits')
+    c.eq((o.get('twoAfter'), o.get('twoPuts')), ([fr, be], [['fr'], ['fr', 'be']]), 'the job of the first ended: the second is asked, the coverage only ADDED to', what='then')
+    c.eq((o.get('again'), o.get('againCalls')), ({'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXD', 'why': 'tried'}]}, 2), 'a second flight in a country already asked in the session: nothing, `tried`, ONE entry for the country', what='tried')
+    c.eq((o.get('failCalls'), o.get('failAgain'), o.get('failAgainCalls')), ([fr, be], {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'tried'}]}, 2), 'a failed country does not stop the next one and is not asked again in the session', what='failure')
+    c.eq(o.get('already'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'already'}]}, 'a country already published: nothing', what='already')
+    c.eq(o.get('unknown'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}, {'icao': 'ZZXA', 'why': 'unknown'}]}, 'an unknown code and a code without a country are told `unknown`; an empty or non-text entry is dropped', what='unknown')
+    c.eq((o.get('mixed'), o.get('mixedCalls')), ({'started': ['fr'], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}]}, [fr]), 'a good code and a bad one: the good one starts, the bad one is told', what='mixed')
+    for k in ('none', 'paired', 'noInfo', 'noVerb'):
+        c.eq(o.get(k), [{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'launcher'}]}, [], []], 'no launcher, a paired device, no answer or no `base/update` verb: nothing asked, nothing written, told `launcher`', what=k)
+    c.eq((o.get('busy'), o.get('busyThen')), ([{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'busy'}]}, []], ['fr']), 'a job already running: nothing asked and NOT remembered (the next flight asks)', what='busy')
+    c.eq(o.get('notList'), [{'started': [], 'waiting': [], 'skipped': []}] * 4 + [[]], 'not a list, an empty list, nothing: nothing, never an exception', what='not a list')
+    c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
