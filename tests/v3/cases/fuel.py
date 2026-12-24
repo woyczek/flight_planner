@@ -18541,6 +18541,34 @@ def f467(c):
          'the line in the four languages (the Map says the same)', what='languages')
 
 
+@case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
+      'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
+      'case of their code, still under the hours and the levels of the flight; the fold then says « dans les FIR de la route » and « toute la FIR est à considérer ». Without '
+      'the list, or with an empty one (a route is always in a FIR: an empty answer is not « no FIR »), all those valid during the flight stay. Red before: an empty list hid them all')
+def f468(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const t = 1800000000, pts = [{ lat: 45, lon: 0, altFt: 0, when: t }, { lat: 45, lon: 2, altFt: 9000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 0, when: t + 3600 }];
+      const u = (id, firId, o = {}) => ({ id, firId, fromS: t - 600, toS: t + 7200, baseFt: null, topFt: null, areas: [], ...o });
+      // a, c : la FIR de la route (c en minuscules) ; b : une autre FIR ; d : sans code ; e : hors des heures du vol ; f : au-dessus des niveaux du vol
+      const list = [u('a', 'ZZZF'), u('b', 'ZZZG'), u('c', 'zzzf'), u('d', null), u('e', 'ZZZF', { fromS: t + 90000, toS: t + 99000 }), u('f', 'ZZZF', { baseFt: 20000 })];
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '',
+        fold: o => o.attrs?.['data-sigundrawn'] ? '[' + o.title + '|' + o.body.match(/<p class="f-muted">(.*?)<\\/p>/)[1] + ']' : '' };
+      const of = opt => { const res = R.classify(list, pts, opt);
+        return { ids: res.undrawn.map(s => s.id).join(''), byFir: res.byFir,
+          fold: R.cardHtml(h, { state: 'ok', res, n: 6, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] }).match(/\\[.*?\\]/)?.[0] ?? null }; };
+      return { none: of(undefined), one: of({ firs: ['ZZZF'] }), other: of({ firs: ['ZZZH'] }), empty: of({ firs: [] }) };
+    }""")
+    c.eq(got['none'], {'ids': 'abcd', 'byFir': False, 'fold': '[4 SIGMET sans zone tracée, valables pendant le vol|Zone non tracée : la FIR n’est pas comparée à la route.]'},
+         'no list: every SIGMET valid during the flight at its levels stays, and the fold says the FIR is not compared', what='no list')
+    c.eq(got['one'], {'ids': 'ac', 'byFir': True, 'fold': '[2 SIGMET sans zone tracée dans les FIR de la route|Zone non tracée : toute la FIR est à considérer.]'},
+         'the route\'s FIR given: its SIGMET only (whatever the case of the code), never the one outside the hours or above the levels', what='one FIR')
+    c.eq(got['other'], {'ids': '', 'byFir': True, 'fold': None}, 'another FIR: none kept, no fold', what='other FIR')
+    c.eq(got['empty'], got['none'], 'an EMPTY list is not « no FIR »: nothing is sorted, the four stay', what='empty list')
+
+
 def _sig_stub(c, mode='ok'):
     """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
     frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;

@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: an empty list of crossed FIRs no longer hides every SIGMET without a drawn area (an empty answer is not « no FIR »: nothing is sorted); case F468 for the sorting by FIR.
 - Fuel's SIGMET card says the missing family of a partial read (« SIGMET des États-Unis non lus. ») instead of letting it pass for « no SIGMET », and exposes those words for the Map (case F467).
 - Fuel: `bandsOf` of `modules/fuel/sigmet_route.js` gives, for a vertical section of the route, one band per SIGMET crossed (entry and exit distance, base and top), for the flight's section and for the weather section at an instant; pure code, drawn by nothing yet.
 - Fuel's SIGMET card keeps, among the SIGMET without a drawn area, only those of the FIRs the route crosses once AeroDB provides `firsAlong` (detected; without it, all those valid during the flight as before).

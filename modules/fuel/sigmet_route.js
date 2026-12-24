@@ -261,6 +261,8 @@ export function classify(sigmets, points, {
   pieceNm = PIECE_NM,
   firs = null // les codes des FIR que la route traverse (aerodb.firsAlong), ou null : inconnues, aucun tri par FIR
 } = {}) {
+  // une liste vide n'est pas « aucune FIR » : une route est toujours dans une FIR ; sans code, on ne trie pas (rien ne disparaît en silence)
+  if (!firs?.length) firs = null;
   const R = routeOf(points),
     marginS = marginMin * 60,
     out = {
