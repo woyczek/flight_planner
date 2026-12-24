@@ -93,7 +93,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import bench_browser as BB  # noqa: E402  (the network wall of every Chromium of the bench)
 from reader_case_files import READER_CASE_FILES  # noqa: E402  (GENERATED: tools/build_reader_tables.py)
-CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'base_sources', 'aip_bhansa', 'aip_check_reader', 'aip_site_fetch', 'aip_source_flow', 'data', 'aircraft', 'missions', 'journeys', 'refusals', 'fra_routes', 'rad_diagnostics', 'route_core', 'rad_logic', 'airway_permissions', 'rad_geometry', 'ead_pdf', 'ead_update', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds', 'proc_pure_readers', 'regen_reads', 'vfr_drawn_readers', 'airnav_directions', 'proc_narrative_star', 'space_readers', 'proc_serial_inline', 'author_tests', 'proc_bounds', 'proc_done', 'gain_proofs', 'studio_profile', 'data_hatch', 'chart_pages', 'planches') + READER_CASE_FILES      # the case files of the readers are named in the DECLARATION of each reader (tools/build_reader_tables.py)
+CASE_FILES = ('frame', 'overlay', 'sheet', 'maps', 'maps_recode', 'atmosphere', 'fuel', 'flightlog', 'designs', 'repo', 'aerodb', 'base_sources', 'aip_bhansa', 'aip_check_reader', 'aip_site_fetch', 'aip_source_flow', 'data', 'aircraft', 'missions', 'journeys', 'refusals', 'essais_red', 'fra_routes', 'rad_diagnostics', 'route_core', 'rad_logic', 'airway_permissions', 'rad_geometry', 'ead_pdf', 'ead_update', 'aip_package_fetch', 'source_atlas', 'source_references', 'reader_progress', 'proc_kinds', 'proc_pure_readers', 'regen_reads', 'vfr_drawn_readers', 'airnav_directions', 'proc_narrative_star', 'space_readers', 'proc_serial_inline', 'author_tests', 'proc_bounds', 'proc_done', 'gain_proofs', 'studio_profile', 'data_hatch', 'chart_pages', 'planches') + READER_CASE_FILES      # the case files of the readers are named in the DECLARATION of each reader (tools/build_reader_tables.py)
 
 
 # ------------------------------------------------------------------------------------------------------ outcomes
@@ -305,10 +305,12 @@ def seed_identity(page, trigram='ABC', base=None):
     return _seed(page, base, [['device/identity.json', {'trigram': trigram}, 'cache']])
 
 
-def flight_docs(started=False, trigram='ABC', steps=False):
+def flight_docs(started=False, trigram='ABC', steps=False, reg=None):
     """The documents of a planned flight; `started=True` adds `started.at` = now (a flight under way); `steps=True` climbs
     to FL310 at NEPIX (a point with `alt_ft`: a level step)."""
     f = json.loads(json.dumps(FLIGHT))
+    if reg:
+        f['aircraft']['registration'] = reg        # a case of its own: an INVENTED registration (F-GXXX); the default fixture is left as it is
     if steps:
         f['route']['points'][2]['alt_ft'] = 31000
     now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -485,6 +487,19 @@ STUB_STYLE = json.dumps({'version': 8, 'name': 'test', 'sources': {'base': {
     'layers': [{'id': 'background', 'type': 'background', 'paint': {'background-color': '#e8eef3'}},
                {'id': 'none', 'type': 'fill', 'source': 'base', 'paint': {'fill-color': '#ccc'}}]})
 
+# The same stub for the NIGHT tone: the map asks the style `/styles/dark` at night (modules/maps/lib/map_base.js STYLE_NIGHT), and a stub left light made the signs and codes of the
+# night map unreadable on a capture (the ergonomist, 23 Dec 2026): a dark background, of the dark of the real night base, so that a night capture proves something.
+STUB_STYLE_NIGHT = json.dumps({'version': 8, 'name': 'test-night', 'sources': {'base': {
+    'type': 'geojson', 'data': {'type': 'FeatureCollection', 'features': []},
+    'attribution': '<a href="https://openfreemap.org">OpenFreeMap</a> © OpenMapTiles Data from OpenStreetMap'}},
+    'layers': [{'id': 'background', 'type': 'background', 'paint': {'background-color': '#0f1317'}},
+               {'id': 'none', 'type': 'fill', 'source': 'base', 'paint': {'fill-color': '#1b2229'}}]})
+
+
+def stub_style_for(url):
+    """The stub style that answers a request of a base map style: dark for `/styles/dark` (the night base), the light one for any other."""
+    return STUB_STYLE_NIGHT if '/styles/dark' in url else STUB_STYLE
+
 # Console errors that are not the page's fault: blocked network (tiles, CDN, the launcher's endpoints under /__).
 _NET_RE = re.compile(r'net::ERR_|ERR_BLOCKED|ERR_INTERNET|ERR_NAME|ERR_CONNECTION|ERR_FAILED|ERR_ABORTED|android\.clients\.google\.com'
                      r'|tile|openfreemap|versatiles|amazonaws|unpkg|jsdelivr|cdnjs|open-meteo', re.I)
@@ -592,7 +607,7 @@ class Ctx(Asserts):
     # -- navigation and seeding
     def open(self, target='fuel', flight=False, started=False, trigram='ABC', pending=0, wait=True, steps=False, aero=False,
              tone=None, airfields=False, flights=0, reports=0, forecast=False, docs=(), airspaces=(), airways=(), aero_extra=None, identity=None,
-             app=None, launcher=None, level=2, tutorial=True):
+             app=None, launcher=None, level=2, tutorial=True, reg=None):
         """Seeds the cache, then loads `frame/index.html#<target>` and waits for the screen.  `target` is the part after
         '#', e.g. 'maps', 'help?m=maps', 'settings'.  Always seeded: the design and tone of the run (device/design.json,
         which the frame applies over the localStorage mirror; `tone` overrides the run's) and a trigram (`trigram=''`: none,
@@ -614,7 +629,7 @@ class Ctx(Asserts):
         if trigram:
             docs.append(['device/identity.json', {'trigram': trigram, **(identity or {})}, 'cache'])
         if flight:
-            docs += flight_docs(started, trigram or 'ABC', steps)
+            docs += flight_docs(started, trigram or 'ABC', steps, reg)
         if aero or airfields or airspaces or airways or aero_extra:
             docs += aero_docs(airfields=airfields, airspaces_extra=airspaces, airways=airways, extra=aero_extra)
         if flights and trigram:
@@ -1298,7 +1313,7 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     BB.wall(ctx)
     # the base map style is answered with an empty one (a background only): MapLibre runs, as with tiles, with nothing to fetch
     ctx.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'),
-              lambda route: route.fulfill(status=200, content_type='application/json', body=STUB_STYLE))
+              lambda route: route.fulfill(status=200, content_type='application/json', body=stub_style_for(route.request.url)))
     # the client of the launcher polls a job EARLY (FIRST_POLLS_MS: 60, 120, 250, 500 ms, then every second): the fake launchers of the cases script their answers for the regular pace
     # of one second (a state read before the first view, between two, a failure read after the first job...), so the bench serves the client without the early polls; the early polls
     # have a case of their own (A623), which puts the real reads back into the array of the client

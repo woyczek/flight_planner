@@ -9,10 +9,11 @@ Three locks, kept TOGETHER (Sécurisation and the ergonomist, 23 Dec 2026):
     user name nor password (`http://localhost@evil.example/` has the host evil.example); and `service_workers='block'` in every context.
 The route is the FIRST line only: a `page.route` of a case that calls `continue_()` sends the request on WITHOUT asking this route (only `fallback()` does); the dead proxy and the
 resolver are then the whole wall.  A web socket is not seen by a route at all (and a route_web_socket that refuses blocks the sync API, measured 23 Dec 2026): proxy and resolver.
-The caller cannot undo the wall: an argument or an option that changes the proxy, the resolver, the WebRTC policy or the service workers raises ValueError.
+The caller cannot undo the wall: an argument or an option that changes the proxy, the resolver, the WebRTC policy or the service workers raises ValueError (`undoes`: by the name of the switch, any case, one or two dashes).
 A Chromium launched anywhere else is not covered (only a firewall of the workstation would be, the user's decision): the static case I121 looks for it in every .py, .cmd, .bat, .ps1,
 .sh and .command of the repository (`unwalled_launches`, by `ast`), and a worker of the bench REFUSES it at run time (`refuse_outside`: BrowserType.launch and the like, a process
-that is a Chrome, an Edge or a Chromium).
+that is a Chrome, an Edge or a Chromium).  What the hook and the refusal stop is the ACCIDENT, not a malicious case (a second `sync_playwright()` gets round them): the layer that holds is the ast of I121 over the whole repository,
+which also refuses the names of this module that open the door (`_Inside`, `_INSIDE`).
 
 Use from a script outside the bench:  `sys.path.insert(0, '<repo>/tests/v3'); import bench_browser as BB`, then
     browser = BB.launch(pw, executable_path=..., args=[...])          # contexts and pages made from it are walled
@@ -35,7 +36,15 @@ WALL_ARGS = ('--proxy-server=' + PROXY, '--proxy-bypass-list=localhost;127.0.0.1
              '--webrtc-ip-handling-policy=disable_non_proxied_udp')
 UNDOING_ARGS = ('--proxy-server', '--no-proxy-server', '--proxy-bypass-list', '--proxy-pac-url', '--proxy-auto-detect', '--host-resolver-rules', '--host-rules',
                 '--force-webrtc-ip-handling-policy', '--webrtc-ip-handling-policy')
+_UNDOING_NAMES = frozenset(a.lstrip('-') for a in UNDOING_ARGS)      # the names without their dashes: Chromium reads a switch WITHOUT regard to case and with one dash (measured 23 Dec 2026)
 _INSIDE = threading.local()
+
+
+def undoes(arg):
+    """True for a command-line argument that would change the proxy, the resolver or the WebRTC policy: judged on the NAME, without the leading dashes or slashes and without regard to case
+    (MEASURED, Chromium of the bench, 23 Dec 2026: `--proxy-server=`, `--Proxy-Server=` and `-proxy-server=` all send the page through that proxy, 7 connections each; `/proxy-server=` is
+    refused by Playwright itself, « Arguments can not specify page to be opened »).  A script that starts a Chrome by hand tests its own extra arguments with this function too."""
+    return str(arg).lstrip('-/').split('=', 1)[0].strip().lower() in _UNDOING_NAMES
 
 
 def allowed(url):
@@ -79,7 +88,7 @@ def _check_options(o):
 
 def _args(args):
     for a in args:
-        if any(str(a) == bad or str(a).startswith(bad + '=') for bad in UNDOING_ARGS):
+        if undoes(a):
             raise ValueError(f'bench_browser: the argument {a} would undo the network wall')
     return [*args, *WALL_ARGS]
 
@@ -186,7 +195,7 @@ SKIP_DIRS = ('_archives', 'data', 'node_modules')                       # the ar
 _BROWSER_WORDS = re.compile(r'chromium|msedge|chrome|headless_shell|webkit|firefox', re.I)
 _LAUNCH_ATTRS = ('launch', 'launch_persistent_context', 'connect_over_cdp', 'connect')
 _PROCESS_CALLS = ('Popen', 'run', 'call', 'check_call', 'check_output', 'system', 'startfile', 'spawn', 'spawnl', 'spawnv', 'execv', 'execl')
-_CHEAP = re.compile(r'chromium|firefox|webkit|msedge|chrome|headless_shell|browser_?type|--headless|--remote-debugging', re.I)
+_CHEAP = re.compile(r'chromium|firefox|webkit|msedge|chrome|headless_shell|browser_?type|--headless|--remote-debugging|_inside', re.I)
 _TEXT_LINE = re.compile(r'(?<![\w.-])(?:chromium|msedge|chrome|headless_shell)(?:\.exe)?(?![\w-])|--remote-debugging|--headless', re.I)
 
 
@@ -225,6 +234,8 @@ def _py_findings(text):
         if isinstance(node, ast.Attribute) and node.attr == 'executable_path':
             path_only.add(id(node.value))           # `p.chromium.executable_path`: reads where the browser is, starts nothing
     for node in ast.walk(tree):
+        if (isinstance(node, ast.Attribute) and node.attr in ('_Inside', '_INSIDE')) or (isinstance(node, ast.Name) and node.id in ('_Inside', '_INSIDE')):
+            lines.add(node.lineno)                  # the counter that opens the door of `refuse_outside`: only this module may use it
         if isinstance(node, ast.Attribute):
             if node.attr in _LAUNCH_ATTRS and re.search(r'chromium|firefox|webkit|browser_?type', ast.unparse(node.value), re.I):
                 lines.add(node.lineno)

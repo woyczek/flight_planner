@@ -226,6 +226,8 @@ def select_cases(args, registry):
             for t in toks:
                 if t == c.id.lower() or t == c.area.lower():
                     return True
+                if len(t) >= 2 and t[0].isalpha() and t[1:].isdigit():     # a word shaped like a case id (K2383) names THAT case only: a title that cites it must not run another (K2384 ran as a browser case, 23 Dec 2026)
+                    continue
                 if len(t) >= 3 and (t in c.title.lower() or t in ' '.join(c.tags).lower()):
                     return True
             return False

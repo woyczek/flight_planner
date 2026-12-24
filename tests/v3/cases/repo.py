@@ -2900,7 +2900,8 @@ def i121(c):
          'the route lets the local address through (to the routes registered before it) and aborts the others', what='route')
     # what the caller cannot undo (C3 of Securisation): arguments and options that change the proxy, the resolver, the WebRTC policy, the service workers
     bad_args = ['--no-proxy-server', '--host-resolver-rules=MAP * 1.2.3.4', '--proxy-pac-url=http://x/p.pac', '--proxy-auto-detect', '--proxy-server=http://evil:3128', '--proxy-bypass-list=*',
-                '--force-webrtc-ip-handling-policy=default', '--host-rules=MAP a b']
+                '--force-webrtc-ip-handling-policy=default', '--host-rules=MAP a b',
+                '--Proxy-Server=http://evil:3128', '-proxy-server=http://evil:3128', '--HOST-RESOLVER-RULES=MAP * 1.2.3.4', '-No-Proxy-Server', '--Webrtc-IP-Handling-Policy=default']   # R1: Chromium reads a switch without case and with one dash (measured 23 Dec 2026)
     refused_args = []
     for a in bad_args:
         try:
@@ -2937,6 +2938,7 @@ def i121(c):
             'f_start.cmd': "@echo off\nstart \"\" msedge.exe --headless http://x\n",
             'g_run.sh': "#!/bin/sh\n/usr/bin/chromium --remote-debugging-port=9222 about:blank\n",
             'h_firefox.py': "def f(pw):\n    return pw.firefox.launch()\n",
+            'i_inside.py': "import bench_browser as BB\nwith BB._Inside():\n    pass\n",
             'ok_comment.sh': "# chromium is started by bench_browser\necho done\n",
             'ok_path.py': "def f(p):\n    return p.chromium.executable_path\n",
             'ok_process.py': "import subprocess, sys\nsubprocess.run([sys.executable, 'probe.py', CHROME])\n",
@@ -2948,8 +2950,8 @@ def i121(c):
             (T / name).parent.mkdir(parents=True, exist_ok=True)
             (T / name).write_text(text, encoding='utf-8', newline='\n')
         found = sorted({x.split(':')[0] for x in BB.unwalled_launches(T)})
-        c.eq(found, ['a_multiline.py', 'b_alias.py', 'c_cdp.py', 'd_popen.py', 'e_getattr.py', 'f_start.cmd', 'g_run.sh', 'h_firefox.py', 'sub/bench_browser.py'],
-             'the scan finds a launch cut over two lines, an alias, connect_over_cdp, getattr, a Popen of a browser, a .cmd and a .sh, firefox; not a comment, a path, a process that is not a browser, the archives; the file of the same NAME in another folder is NOT exempt (full path only)', what='scan')
+        c.eq(found, ['a_multiline.py', 'b_alias.py', 'c_cdp.py', 'd_popen.py', 'e_getattr.py', 'f_start.cmd', 'g_run.sh', 'h_firefox.py', 'i_inside.py', 'sub/bench_browser.py'],
+             'the scan finds a launch cut over two lines, an alias, connect_over_cdp, getattr, a Popen of a browser, a .cmd and a .sh, firefox, the door counter `_Inside`; not a comment, a path, a process that is not a browser, the archives; the file of the same NAME in another folder is NOT exempt (full path only)', what='scan')
     # the refusal at run time, in the code: a worker that took refuse_outside cannot launch a browser except through this module
     import bench_browser_selftest as ST
     outcome, went = ST.refusal(BB)

@@ -6487,7 +6487,7 @@ else:
 print(json.dumps(out))
 """
     def play(mode):
-        r = subprocess.run([sys.executable, '-I', '-c', prog, str(c.root / 'tools'), mode], capture_output=True, text=True, timeout=120, cwd=str(c.root))
+        r = subprocess.run([sys.executable, '-I', '-c', prog, str(c.root / 'tools'), mode], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120, cwd=str(c.root))
         try:
             return json.loads(r.stdout.strip().splitlines()[-1])
         except (ValueError, IndexError):
