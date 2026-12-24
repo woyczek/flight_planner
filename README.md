@@ -48,10 +48,11 @@ every step is detailed, one at a time, with screenshots. In short:
 
    On a Mac, the first double-click may be refused (« cannot be opened because Apple cannot check it for malicious software »): a file that came from the Internet is held back by macOS. Open **System Settings › Privacy & Security**, scroll down to the message about `lancer.command`, click **Open Anyway**, and confirm; on an older macOS, right-click the file, choose **Open**, then **Open** again. Do this only if you took the archive from the company's official link, and only for this file. This is asked once. If the file does not open at all (the archive lost its « executable » mark), use `sh lancer.command` in a terminal.
 
-3. **In the browser**: the screen says "Aeronautical base not built yet on this computer." Click **Build a base**, choose a
-   country, click **Build this country** (public sources, no account), download and build your aircraft types in the
-   same screen, then **Plan a flight**. The [installation tutorial](docs/tutorial/installation.en.md) takes every one of
-   these gestures in turn.
+3. **In the browser**: a welcome card opens over the Fuel screen (language, trigram, home airfield, all optional).
+   There is nothing to build or download first: the airfields of the world, a list of aircraft and example sheets come
+   with the suite, and the fuel plan works at once; the aeronautical base of a country (airspaces, airways, beacons)
+   fills in as the suite is used, from public sources, without an account. The
+   [installation tutorial](docs/tutorial/installation.en.md) takes every gesture in turn.
 
 On subsequent launches, simply run `lancer.cmd` / `lancer.sh`, leave its window open while using the suite, and close it when you want to stop it.
 

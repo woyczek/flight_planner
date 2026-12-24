@@ -26,10 +26,11 @@ des échanges et des identifiants, prérequis ; [version HTML](tutorial/installa
      the official link, and only for this file; it is asked once. If the file does not open at all, type
      `sh lancer.command` in a terminal;
    - **Linux**: `sh lancer.sh` in a terminal (or `./lancer.sh`; also possible on macOS).
-3. The browser opens on the suite (`frame/`, Pilot › Fuel). The archive holds no data: the screen says "No aeronautical
-   base on this computer." and its button **Build a base** leads to **Data**, where a country is chosen and built from
-   public sources, without an account. Aircraft types are then downloaded and built in the same screen, and Fuel plans
-   the first flight (**Plan a flight**, then the five steps, then **Start the flight**).
+3. The browser opens on the suite (`frame/`, Pilot › Fuel). A welcome card asks for a language, a trigram and a home
+   airfield, all optional. Nothing has to be built first: the airfields of the world, a list of aircraft and example
+   sheets ship with the suite, and Fuel plans the first flight at once, on the straight line. The aeronautical base of a
+   country (airspaces, airways, beacons) fills in as the suite is used, from public sources, without an account; a
+   home airfield given on the welcome card starts the preparation of its country by itself, in the background.
 
 The first installation, one gesture per step, is the [installation tutorial](tutorial/installation.en.md) (Windows;
 [Mac and Linux](tutorial/installation.mac-linux.en.md), not yet confirmed by a tester). The assistant "Premier lancement"
