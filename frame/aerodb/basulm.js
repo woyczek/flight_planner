@@ -10,9 +10,7 @@
   const BASULM = Object.freeze({
     MAX_SITES: 500,
     TEXT: 120,
-    STATUS: Object.freeze(['HROO', 'HPOO', 'HOOO', 'HAOV', 'HCOF']), // the closed table of the ergonomist (8 Dec 2026)
-    COPYRIGHT: '© BASULM',
-    URL: 'https://basulm.ffplum.fr/fichiers-kml-gpx.html'
+    STATUS: Object.freeze(['HROO', 'HPOO', 'HOOO', 'HAOV', 'HCOF']) // the closed table of the ergonomist (8 Dec 2026)
   });
   const ownKey = (o, k) => o !== null && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] :
     undefined;
@@ -22,7 +20,7 @@
   const text = (v, n = BASULM.TEXT) => typeof v === 'string' ?
     v.replace(/[؜​‎‏‪-‮⁠-⁤⁦-⁯￹-￻﻿]/g, '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ')
     .trim().slice(0, n) : '';
-  /** The compiled file, cleaned: { ok: true, readAt, exportDate, count, unknown, copyright, url, sites: [{ code, name, lat, lon, ele, status }] }
+  /** The compiled file, cleaned (the mention « © BASULM » and the address are the CATALOGUE's, entry `basulm` of catalogue.js, never the file's: the answer carries neither): { ok: true, readAt, exportDate, count, unknown, rejected, sites: [{ code, name, lat, lon, ele, status }] }
    *  or { ok: false, reason: 'invalid' }. A site whose status is out of the table, or whose name or position is missing or out of bounds, is dropped
    *  and counted (`rejected`). `ele`: metres (an integer) or null. `count` is the number of sites kept here, never the file's word. */
   function clean(doc) {
@@ -60,8 +58,6 @@
       count: sites.length,
       unknown: count(ownKey(doc, 'unknown')),
       rejected: rejected + Math.max(0, doc.sites.length - BASULM.MAX_SITES),
-      copyright: BASULM.COPYRIGHT, // fixed here, never the file's text
-      url: BASULM.URL,
       sites: Object.freeze(sites)
     });
   }

@@ -2885,7 +2885,7 @@
           base: HERE
         }, q);
       },
-      /** Les hydrosurfaces de BASULM (SOG-0846, lot 1) : `await aerodb.hydrosurfaces()` → { ok: true, readAt, exportDate, count, unknown, copyright, url,
+      /** Les hydrosurfaces de BASULM (SOG-0846, lot 1) : `await aerodb.hydrosurfaces()` → { ok: true, readAt, exportDate, count, unknown, rejected,
        *  sites: [{ code, name, lat, lon, ele, status }] } ; `status` est une clé de la table close (HROO, HPOO, HOOO, HAOV, HCOF : ses mots sont ceux de
        *  l'écran, jamais le libellé de BASULM), `ele` en mètres ou null, `unknown` les hydrosurfaces écartées pour statut inconnu (k) ;
        *  { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. Lu de data/hydro/basulm.json (le travail basulm/import du lanceur l'écrit, « Publier »

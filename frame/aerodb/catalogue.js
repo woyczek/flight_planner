@@ -2557,6 +2557,39 @@
       'Conjuntos AIXM 5.1 de los Estados (Polonia 2018 sin tramos, Suiza 2013); descartada: condiciones desconocidas, muestras antiguas.'
     ],
     lic: ['Conditions inconnues', 'Unknown terms', 'Bedingungen unbekannt', 'Condiciones desconocidas']
+  }, {
+    id: 'basulm',
+    rhythm: 'none',
+    group: 'base',
+    zones: [],
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'python',
+      id: 'basulm'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Les plans d\'eau hydravions de BASULM', 'The seaplane water areas of BASULM',
+      'Die Wasserflächen für Wasserflugzeuge von BASULM',
+      'Las zonas de agua para hidroaviones de BASULM'
+    ],
+    url: 'https://basulm.ffplum.fr/fichiers-kml-gpx.html',
+    gives: ['Les plans d\'eau pour hydravions : leur symbole sur la Carte, avec leur statut. À vérifier avant le vol.',
+      'The water areas for seaplanes: their symbol on the Map, with their status. To be checked before the flight.',
+      'Die Wasserflächen für Wasserflugzeuge: ihr Symbol auf der Karte, mit ihrem Status. Vor dem Flug zu prüfen.',
+      'Las zonas de agua para hidroaviones: su símbolo en el Mapa, con su estado. A verificar antes del vuelo.'
+    ],
+    pub: 'BASULM (FFPLUM)',
+    credit: ['© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '© BASULM, French microlight federation (basulm.ffplum.fr)',
+      '© BASULM, Französischer UL-Verband (basulm.ffplum.fr)', '© BASULM, Federación francesa de ULM (basulm.ffplum.fr)'
+    ],
+    localOnly: false,
+    lic: ['© BASULM (FFPLUM) : utilisation libre, copyright mentionné.', '© BASULM (FFPLUM): free use, copyright stated.',
+      '© BASULM (FFPLUM): freie Nutzung, Urheberrecht genannt.', '© BASULM (FFPLUM): uso libre, con mención del copyright.'
+    ]
   }];
   /** Issue d'EAD Basic par État (EAD_BASIC.md § 8.1, relevé des 47 autorités du 28 octobre 2026) : 'read' (une disposition connue,
    *  `layout` ; `ocr` : des pages dessinées, lues par OCR), 'images' (cartes en image), 'labels' (étiquettes éparses), 'vfr' (VFR

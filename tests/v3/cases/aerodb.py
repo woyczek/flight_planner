@@ -40484,3 +40484,37 @@ const run = async (published, shipped, q = { country: 'fr' }, o = {}) => {
     c.eq(o['noBase'], [['absent'], [], rd], 'no base address of the module: no request is made', what='no base')
     c.eq(o['near'], ['delivered', ['Pelican LFXC'], True, True, 'near', None], 'the delivered file is cleaned, selected and frozen like the published one (`near`, `distanceNm`); a bad position is refused', what='select')
     c.eq(o['once'], 1, 'the delivered file is read once per address (a failure is not kept: the next question asks again)', what='once')
+
+
+@case('K3066', "The mention « © BASULM » and the address of the BASULM exports come from the CATALOGUE, never from the file (the ergonomist, 24 Dec 2026: a published or deposited file is not reliable, it must neither remove nor rewrite a legal mention nor give an address, and the mention must not disappear because an export left it out): the entry `basulm` of `AeroCatalogue` (frame/aerodb/catalogue.js) says, in four languages, the name of the screen (« Les plans d'eau hydravions de BASULM », not the publisher's word « hydrosurfaces »), what it gives, the credit « © BASULM, Fédération française d'ULM (basulm.ffplum.fr) » and the licence « © BASULM (FFPLUM) : utilisation libre, copyright mentionné. » (the words of 8 Dec 2026, those of the Données row), the publisher `BASULM (FFPLUM)` and the https address of the exports; `aerodb.hydrosurfaces()` (`AeroDBBasulm.clean`) answers NEITHER `copyright` NOR `url` whatever the file carries, and from the file keeps only the date of the export (bounded); the entry is no country source (`zones: []`) and has no take by the launcher (`fetch.how: 'none'`: the page of the exports asks for a sign-in)",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « copyright et url sortent de la réponse de hydrosurfaces(), l'écran les prend dans aerodb.sources(), et le fichier ne fournit plus que exportDate. »")
+def k3066(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+globalThis.window = globalThis; globalThis.self = globalThis;
+const fs = require('fs'), vm = require('vm'), dir = process.argv[1];
+for (const f of ['airac.js', 'catalogue.js', 'basulm.js']) vm.runInThisContext(fs.readFileSync(dir + '/' + f, 'utf8'), { filename: f });
+const e = AeroCatalogue.byId('basulm');
+const site = { code: 'LFXC', name: 'Lac Fictif', lat: 45, lon: 2, status: 'HROO' };
+const r = AeroDBBasulm.clean({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-08', exportDate: '2026-12-01', unknown: 1, copyright: 'autre mention', url: 'https://evil.example/x', source: { copyright: 'x', url: 'https://evil.example/y' }, sites: [site] });
+const r2 = AeroDBBasulm.clean({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-08', exportDate: 'x<script>', unknown: 0, sites: [site] });
+console.log(JSON.stringify({ e, keys: Object.keys(r).sort(), exportDate: r.exportDate, bad: r2.exportDate, hasCopyright: 'copyright' in r, hasUrl: 'url' in r, any: JSON.stringify(r).includes('evil') || JSON.stringify(r).includes('autre') }));
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'catalogue.js and basulm.js run under node')
+    o = json.loads(r.stdout)
+    e = o['e']
+    c.eq((e['id'], e['group'], e['status'], e['zones'], e['fetch'], e['pub'], e['url']), ('basulm', 'base', 'used', [], {'how': 'none'}, 'BASULM (FFPLUM)', 'https://basulm.ffplum.fr/fichiers-kml-gpx.html'), 'the entry: no country, nothing taken by the launcher, the publisher and the address of the exports (https, in the catalogue only)', what='entry')
+    c.eq(e['credit'], ['© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '© BASULM, French microlight federation (basulm.ffplum.fr)', '© BASULM, Französischer UL-Verband (basulm.ffplum.fr)', '© BASULM, Federación francesa de ULM (basulm.ffplum.fr)'], 'the credit is the words of 8 Dec 2026 (the same as the Données row), « © BASULM » and the federation, in the four languages, from the catalogue', what='credit')
+    c.eq(e['n'][0], "Les plans d'eau hydravions de BASULM", 'the name of the screen, the word of the Selon le vol box, not the publisher\'s « hydrosurfaces »', what='name')
+    c.eq([len(e[k]) for k in ('n', 'gives', 'lic', 'credit')], [4, 4, 4, 4], 'every text of the entry in four languages', what='four languages')
+    c.eq(e['lic'], ['© BASULM (FFPLUM) : utilisation libre, copyright mentionné.', '© BASULM (FFPLUM): free use, copyright stated.', '© BASULM (FFPLUM): freie Nutzung, Urheberrecht genannt.', '© BASULM (FFPLUM): uso libre, con mención del copyright.'], 'the licence is the sentence of 8 Dec 2026 (the same as the Données row), in the four languages', what='licence')
+    c.ok(all(t.strip() and len(t) < 200 for t in e['n'] + e['gives'] + e['lic'] + e['credit']), 'length', 'no empty text, none too long')
+    c.eq((o['hasCopyright'], o['hasUrl'], o['any']), (False, False, False), 'the answer of hydrosurfaces() carries neither `copyright` nor `url`, whatever the file says (a hostile value comes out nowhere)', what='answer')
+    c.eq((o['exportDate'], o['bad'], o['keys']), ('2026-12-01', None, ['count', 'exportDate', 'ok', 'readAt', 'rejected', 'sites', 'unknown']), 'from the file the screen takes the date of the export, bounded (a text that is not a date is nothing), and no key the file adds', what='export date')

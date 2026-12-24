@@ -17087,9 +17087,9 @@ def l252(c):
       const r = window.AeroDBBasulm.clean({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-08', exportDate: 'x', unknown: 3, copyright: 'autre', sites: [
         { code: 'LF9901', name: 'Lac <b>Fictif</b>', lat: 45.1, lon: 3.1, ele: 512, status: 'HROO' }, { code: 'LF9902', name: 'Étang', lat: 45.2, lon: 3.2, status: 'XXXX' },
         { code: 'LF9903', name: 'Haut', lat: 95, lon: 3.2, status: 'HPOO' }, { code: 'bad code!', name: 'Retenue', lat: 45.3, lon: 3.3, status: 'HCOF', extra: 1 }] });
-      return [r.count, r.rejected, r.unknown, r.exportDate, r.copyright, r.sites.map(s => [s.code, s.name, s.ele, s.status, Object.keys(s).length])] }""")
-    c.eq(got, [2, 2, 3, None, '© BASULM', [['LF9901', 'Lac b Fictif /b', 512, 'HROO', 6], ['', 'Retenue', None, 'HCOF', 6]]],
-         'a status out of the table and a position out of bounds are dropped; texts without < >; a bad code emptied; no key the file adds; the copyright is aerodb\'s, never the file\'s', what='clean')
+      return [r.count, r.rejected, r.unknown, r.exportDate, 'copyright' in r || 'url' in r, r.sites.map(s => [s.code, s.name, s.ele, s.status, Object.keys(s).length])] }""")
+    c.eq(got, [2, 2, 3, None, False, [['LF9901', 'Lac b Fictif /b', 512, 'HROO', 6], ['', 'Retenue', None, 'HCOF', 6]]],
+         'a status out of the table and a position out of bounds are dropped; texts without < >; a bad code emptied; no key the file adds; the copyright and the address are the catalogue\'s (entry basulm), the answer carries none', what='clean')
     # ---- a launcher that does not know basulm/import: no row
     st['verbs'] = list(_VERBS)
     c.page.reload()
