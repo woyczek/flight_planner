@@ -3401,7 +3401,7 @@ function sigmetOf() {
   };
   // la route touche les États-Unis (terrain ou FIR) et la lecture n'avait pas demandé leur famille (route changée depuis, FIR arrivées après la
   // borne) : la carte et le brief le disent, la phrase verte ne s'affiche jamais ; le bouton « Lire la météo » les lit
-  const usUnread = !A.us && !(A.missing || []).includes('airsigmet') && sigUs(mine ? mine.seen : null); // jamais avec l'avertissement « non lus »
+  const usUnread = !A.us && sigUs(mine ? mine.seen : null); // le fait brut ; les lignes à dire sont à SR.sigmetLines (la règle à un seul endroit)
   if (S.sigRes?.A !== A || S.sigRes.key !== key || S.sigRes.firs !== firs) S.sigRes = {
     A,
     key,
@@ -3512,13 +3512,16 @@ setBriefSource('sigmet', () => {
   if (st.state !== 'ok' || st.fail) return {
     read: false
   };
+  // les mêmes lignes que la carte (SR.sigmetLines) : l'avertissement devient un point d'attention, « pas encore lus » va dans la liste propre
+  const lines = SR.sigmetLines(tt, st),
+    later = lines.find(l => l.kind === 'usUnread');
   return {
     read: true,
-    ...(st.usUnread ? {
-      later: tt(SR.TX.usUnread) // la même ligne que la carte, dans la liste propre du brief
+    ...(later ? {
+      later: later.text
     } : {}),
-    on: [...SR.missingLines(tt, st.missing).map(text => ({
-      text,
+    on: [...lines.filter(l => l.kind === 'missing').map(l => ({
+      text: l.text,
       source: 'aviationweather.gov'
     })), ...(st.res?.items || []).filter(x => x.cls === 'on').map(x => ({
       text: `SIGMET : ${SR.headOf({ tt, distTxt }, x)}`,

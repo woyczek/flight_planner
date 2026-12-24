@@ -25,6 +25,7 @@
 //   bandsOf(sigmets, points, { atS?, marginMin?, pieceNm? }) → [{ s, fromNm, toNm, baseFt, topFt, cls }] : les bandes d'une coupe
 //     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
+//   sigmetLines(tt, st) → [{ kind, text }] les lignes d'état d'une lecture (la règle « jamais les deux lignes des États-Unis » est là, seule).
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'reading' (lecture ou FIR en attente : aucun verdict) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang,
@@ -403,6 +404,21 @@ export const missingOf = list => (Array.isArray(list) ? list : []).filter(k => O
 /** Les phrases d'une lecture partielle, une par famille manquante (la carte de Carburant et les coupes de la Carte disent les mêmes). */
 export const missingLines = (tt, list) => missingOf(list).map(k => tt(TX.missing[k]));
 
+/** Les lignes d'état d'une lecture, LA règle à un seul endroit (la carte, le brief et la coupe de la Carte la lisent) :
+ *  st = { missing (familles demandées sans réponse), usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } →
+ *  [{ kind: 'missing' (avertissement : à vérifier ailleurs) | 'usUnread' (encre ordinaire : le bouton les lit), text }]. Deux causes, deux
+ *  sorties, JAMAIS les deux lignes des États-Unis : demandés sans réponse, l'avertissement seul. */
+export function sigmetLines(tt, st) {
+  const miss = missingOf(st?.missing);
+  return [...miss.map(k => ({
+    kind: 'missing',
+    text: tt(TX.missing[k])
+  })), ...(st?.usUnread && !miss.includes('airsigmet') ? [{
+    kind: 'usUnread',
+    text: tt(TX.usUnread)
+  }] : [])];
+}
+
 /** Le mot de l'aléa (une classe fermée du lecteur) : [fr, en, de, es]. */
 export const hazardWord = cls => TX.hz[cls] || TX.hz.other;
 
@@ -496,19 +512,17 @@ export function cardHtml(h, st) {
       undrawn: []
     },
     t = hhmmZ(st.at / 1000),
-    miss = missingLines(tt, st.missing),
-    fresh = st.nowMs - st.at < FRESH_MIN * 60000 && !miss.length, // une lecture partielle n'est jamais dite « rien sur la route » en vert
+    lines = sigmetLines(tt, st),
+    usUnread = lines.some(l => l.kind === 'usUnread'),
+    fresh = st.nowMs - st.at < FRESH_MIN * 60000 && !lines.some(l => l.kind === 'missing'), // une lecture partielle n'est jamais dite « rien sur la route » en vert
     on = res.items.filter(x => x.cls === 'on'),
     near = res.items.filter(x => x.cls === 'near'),
     top = `<p class="f-muted" data-sigsource>${esc(tt(TX.source, { t, n: st.n }))}${h.ageHtml(st.at / 1000)}</p>`;
   let html = (st.fail ? p('f-muted', st.fail === true ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail
   }), ' data-sigstate="failed"') : '') + top;
-  html += miss.map(m => p('f-warn', m, ' data-sigmissing')).join('');
+  html += lines.map(l => l.kind === 'missing' ? p('f-warn', l.text, ' data-sigmissing') : `<p data-sigus>${esc(l.text)}</p>`).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
-  // deux causes, deux sorties, JAMAIS les deux lignes : demandés sans réponse (missing airsigmet) = l'avertissement seul ; pas demandés = cette ligne
-  const usUnread = !!st.usUnread && !missingOf(st.missing).includes('airsigmet');
-  if (usUnread) html += `<p data-sigus>${esc(tt(TX.usUnread))}</p>`;
   // la phrase d'absence (verte ou atténuée) ne s'affiche JAMAIS tant que les SIGMET des États-Unis d'un vol qui les touche ne sont pas lus
   if (!res.items.length && !usUnread) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
     n: st.n,

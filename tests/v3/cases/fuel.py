@@ -18897,7 +18897,9 @@ def f493(c):
         const u = d.querySelector('[data-sigus]');
         return { us: u ? [u.textContent, u.className] : null, none: !!d.querySelector('[data-signone]'), badge: !!d.querySelector('.f-badge'), items: d.querySelectorAll('[data-sigitem]').length,
           miss: [...d.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()) }; };
-      return { plain: card([], false), alone: card([], true), added: card(items, true), both: card(items, true, ['airsigmet']), words: R.TX.usUnread };
+      const kinds = st => R.sigmetLines(h.tt, st).map(l => l.kind);
+      return { plain: card([], false), alone: card([], true), added: card(items, true), both: card(items, true, ['airsigmet']), words: R.TX.usUnread,
+        lines: [kinds({}), kinds({ usUnread: true }), kinds({ usUnread: true, missing: ['airsigmet'] }), kinds({ usUnread: true, missing: ['isigmet'] }), kinds({ missing: ['zzz'] })] };
     }""")
     c.eq(got['plain'], {'us': None, 'none': True, 'badge': True, 'items': 0, 'miss': []}, 'without the state: the green sentence, as before', what='plain')
     c.eq(got['alone'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 0, 'miss': []},
@@ -18906,6 +18908,8 @@ def f493(c):
          'a SIGMET listed: the line is ADDED', what='added')
     c.eq(got['both'], {'us': None, 'none': False, 'badge': False, 'items': 1, 'miss': ['SIGMET des États-Unis non lus.']},
          'two causes, two ways out, NEVER both lines: the family asked for and not answered shows the warning alone', what='never both')
+    c.eq(got['lines'], [[], ['usUnread'], ['missing'], ['missing', 'usUnread'], []],
+         'the one rule, `sigmetLines`, read by the card and by the brief: never the two American lines; the international family missing does not hide « pas encore lus »', what='one rule')
     c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
          'the three other languages', what='languages')
 
