@@ -1,0 +1,103 @@
+# Reader notes logged by the author; not a release debt; kept verbatim from docs/debt.txt on 24 Dec 2026.
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer la borne de recherche des caps et le refus explicite a epuisement. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les deux branches natives et les indications de main encore a qualifier par piste. | SOG-0754
+documentation | tools/report-vfr/MODE-D-EMPLOI.md | changed | Separer le geste audit VFR de la compilation source et de la publication. | SOG-0754
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Reporter les familles reutilisables et les limites de couverture, sans promettre un nouveau pays branche. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les etiquettes VAC decodees depuis la police, leur provenance et leurs limites. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les lignes RWY QFU et pourquoi leur position ne localise pas un seuil sur la carte. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les axes de dessin, leurs noms et les virages natifs sans les confondre avec des seuils ni des circuits complets. | SOG-0754
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Tenir le bilan par terrain, les dependances de consommation et les familles encore non lues. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les corridors de legendes et de fleches qualifies par la seule source. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Distinguer le remplissage de piste du contour imprime en pointilles. | SOG-0754
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reporter les lectures VAC supplementaires, le controle des caps et les familles encore non lues. | SOG-0754
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Expliquer la famille serie onze colonnes, ses limites, les reglages declaratifs et le perimetre de tests partage derive. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les sens par pictogramme et type aeronef, les coupures conservees et les pistes ou mains non lues. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les branches en tirets conservees, les nouvelles mains lues et les familles encore non lues sans preference supposee. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes flechees internes, les recouvrements natifs conserves et la distinction style/preference (VAC-20261214-1315). | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes a tirets courts, les deux mains retrouvees et les retours lies aux caps sans piste inventee (VAC-20261214-COMPLETION). | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Expliquer les courbes a tirets courts, les deux mains retrouvees et les retours lies aux caps sans piste inventee. | SOG-0754
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | VAC source interruptions: Explain that automatic source geometry preserves gaps; reviewed stitching is separate. | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | VAC caption and map observations: Document indicated hands without connectors and three-ink/source-label evidence, with roles/geography still unqualified. | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | VAC source panels: Explain source strip association without geographic calibration and distinct inset scopes, with operational geometry/absence still unqualified. | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | VAC/VACH semantic source roles: Explain circuit/alternative/departure/category-specific roles, glider/towing symbols, VACH source separation and remaining category ambiguity; raw paint warnings are not semantic verdicts. | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain filled-only rounded glyphs and page-scope category evidence independent of geographic calage (reader epoch 25). | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain source-only raw hands, category-specific summaries and conditional preferences; never infer a global hand from mixed/unread families (reader epoch 26). | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain forward-pictogram attribution of an existing source hand, literal all-page conditions, remaining category gaps and required consumer review for epoch 28. | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain typed-only pictogram hand retention in family summaries and shared source limits, with no global operational verdict (reader epoch 29). | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain retained native caption overprints and the conservative retry of unnamed source axes (epoch 30). | SOG-0855
+documentation | tools/report-vfr/FORMAT-VAC.md | changed | Explain endpoint-turn/arrival distinctions, explicit route legends and declared representative drawing conventions with remaining source-role/category doubts (epoch 33). | SOG-0855
+documentation | tools/proc_rowspan_html.py | new | Explain native HTML coding scope, optional matching GEN datum and units, source identities and retained partial refusals before owner integration. | SOG-0754
+documentation | tools/aip/readers/detached_package.py | changed | Explain shared physical-column variants, paired source dates, required datum originals and explicitly unread track and availability. | SOG-0754
+documentation | tools/aip/paired_cover.py | changed | Explain explicit GEN amendment identity, source-date agreement and narrowly scoped datum typography without inferred coordinates or dates. | SOG-0754
+documentation | tools/aip/readers/annex_package.py | changed | Explain declared cover and slash-band variants, retained unread vertical notes, bounded input and the distinction between author reading and active country coverage. | SOG-0754
+documentation | docs/technique/EAIP_ARMATS_PROFILE_CANDIDATE.json | new | Explain the unregistered Armenian source candidate, retained original replay, counted malformed point and required ordinary publisher intake before any screen availability. | SOG-0754
+documentation | tools/proc_compact_departure_grid.py | new | Explain shared compact SID grids, explicit source/reference identity, unknown path and datum handling, and owner integration gates for the Albanian candidate. | SOG-0754
+documentation | tools/report-vfr/vac_trace_geometry.py | changed | Explain shared native stroke-width bounds, unchanged published dash patterns and why retained geometry does not by itself qualify aircraft use or a circuit hand. | SOG-0754
+documentation | tools/report-vfr/vac_auto.py | changed | Explain retained zero-area fill-flag lines, preserved native gaps, six reported source issues and the difference between source replay preservation and validated circuit interpretation. | SOG-0754
+documentation | tools/report-vfr/vac_auto.py | changed | Explain metadata-only entry signs, 15-point full/partial tracks, evidenced masked continuations, source aircraft/altitude scope and remaining calibration/category doubts. | SOG-0754
+documentation | tools/report-vfr/vac_reviewed.py | changed | Explain entry-subpath exclusion, one 15-position budget across reviewed sections, retained sourceSelection on refusal, source-mask continuation proof and the reviewed version/cache contract. | SOG-0754
+documentation | tools/report-vfr/vac_auto.py | changed | Explain spaced published reference labels, native upright graticule fallback, original source proof and finite refusal rules; preserve positive calages and keep LFSB as technical debt. | SOG-0754
+documentation | tools/report-vfr/vac_drawn_tracks.py | changed | Explain source-only entry indications per runway and aircraft, exact fresh native-turn binding, unresolved runway candidates, and separate ZIP/helper/epoch-38 integration gates. | SOG-0754
+documentation | tools/report-vfr/vac_auto.py | changed | Explain page-local reference refusal evidence, preserved physical PDF numbering and incomplete-page absence safeguards. | SOG-0754
+documentation | tools/report-vfr/vac_source_frames.py | changed | Explain independent per-map source/reviewed calibration, scope and budget refusals, unread inset debt and consumer-owned epoch-40/version-0.3.1 acceptance. | SOG-0754
+documentation | tools/aip/readers/annex_package.py | changed | Explique les cellules HTML à blocs séparés déclarées, la qualification fermée du datum de la source, les empreintes des modules partagés et les champs opérationnels inconnus. | SOG-0754
+documentation | tools/aip/readers/annex_package.py | changed | Explique la portée déclarée des colonnes conventionnelles et RNAV, les contraintes brutes conservées, les champs supplémentaires uniformes, la borne finie de la sortie et les refus d'adjacence des routes. | SOG-0754
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Étendre les réglages déclaratifs de la famille Annex sans copie de lecteur
+documentation | docs/technique/EAIP_OTHER_COUNTRY_REUSE.md | new | Rejeu kirghize, compatibilité de six sources et réserves acquisition/audit, autres pays non revendiqués
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Priorité AWY puis procédures, prochaine adaptation polonaise et dette LFSB conservée
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Kirghizstan 1 sur 4 côté auteur, aucun branchement ni complétude nationale déclarés
+documentation | docs/technique/VAC_LFRD_ENTRY_REPLAY.md | new | MG 35 retrouvée, état des douze AD et dette de qualification ULM 17R/35L
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Corriger le rattachement ULM source puis reprendre la mutualisation AWY, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | France VAC reste à 2 sur 4 malgré le gain LFRD, réserve ULM explicite
+documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4
+documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4
+documentation | docs/technique/EAIP_GEORGIA_REUSE.md | new | Gain source géorgien et conservation néerlandaise, audit non clos et prérequis de distribution explicites
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reprise de la couverture AWY à faible coût et garde de la dette LFSB
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Géorgie voies et points à 1-I, procédures et autres pays sans promotion non prouvée
+documentation | tools/aip/readers/annex_package.py | changed | Explain declared block-separated HTML cells, closed source datum qualification, shared-module fingerprints and unknown operational fields. | SOG-0754
+documentation | tools/aip/readers/annex_package.py | changed | Explain declared conventional/RNAV column scope, preserved raw constraints, uniform extra fields, finite output bound and route-adjacency refusals. | SOG-0754
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Étendre les réglages déclaratifs de la famille Annex sans copie de lecteur
+documentation | docs/technique/EAIP_OTHER_COUNTRY_REUSE.md | new | Rejeu kirghize, compatibilité de six sources et réserves acquisition/audit, autres pays non revendiqués
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Priorité AWY puis procédures, prochaine adaptation polonaise et dette LFSB conservée
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Kirghizstan 1 sur 4 côté auteur, aucun branchement ni complétude nationale déclarés
+documentation | docs/technique/VAC_LFRD_ENTRY_REPLAY.md | new | MG 35 retrouvée, état des douze AD et dette de qualification ULM 17R/35L
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Corriger le rattachement ULM source puis reprendre la mutualisation AWY, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | France VAC reste à 2 sur 4 malgré le gain LFRD, réserve ULM explicite
+documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4
+documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4
+documentation | docs/technique/EAIP_GEORGIA_REUSE.md | new | Gain source géorgien et conservation néerlandaise, audit non clos et prérequis de distribution explicites
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reprise de la couverture AWY à faible coût et garde de la dette LFSB
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Géorgie voies et points à 1-I, procédures et autres pays sans promotion non prouvée
+documentation | docs/technique/EAIP_ROMANIA_REUSE.md | new | Rejeu roumain, barrés séparés, conservation du lecteur partagé et prérequis de distribution et de recette
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Gain des points roumains et reprise AWY puis procédures sans nouvelle promesse VAC
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Points roumains à 1-I, voies et autres familles non promues, LFSB maintenu en dette
+documentation | docs/technique/EAIP_THAILAND_REUSE.md | new | Extension Annex partagée : déclaration thaïlandaise candidate, limites inconnues et contrôles avant intégration
+documentation | tools/report-vfr/vac_auto.py | changed | Renvois de points et symboles VAC, epoch 44 : distribuer les deux aides, revoir transport et affichage sans zigzag ; LFSB reste en dette (lecteurs eAIP)
+documentation | tools/chart_reference_facts.py | new | Détecteur de renvois commun aux plans IAC SID STAR et VAC VACH relues ; faits source non tracés, bornés et validés, epoch automatique 44 et lecteur relu 0.3.4 (lecteurs eAIP)
+documentation | tools/proc_pdf.py | changed | Titres de procédures superposés : preuve native et regroupement des quatre SID LFRN 28 ; cinq SID de la 10 préservées, estampille proc_sia 3 (lecteurs eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts (lecteurs eAIP)
+documentation | tools/proc_ocr.py | changed | Contrôle PDFium commun avant rendu et comptage manuels, sans borne dupliquée (lecteurs eAIP)
+documentation | tools/aip/readers/detached_package.py | changed | Tables Annex numérotées partagées, qualification Oman, UNL distinct et compteurs de non-lecture (lecteurs eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé (lecteurs eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé (lecteurs eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0410 : provenance trace, titre ou inconnue de la voilure, conservée jusqu’à la page (lecteurs eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0411 : paire altitude/hauteur incohérente conservée en doute, sans valeur corrigée ni consultation de base (lecteurs eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Déclaration candidate Sri Lanka, titres numérotés et noms espacés partagés ; limites, sources et non-lectures explicites (lecteurs eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées (eAIP)
+documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire (eAIP)
+documentation | tools/pdf_vac_child.py | changed | Renvois VAC/VACH jusqu’au peintre de Carte : ancre de la planche et point publié séparés, doute et sources conservés (eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Continuité des tracés sous triangles et pictogrammes : emprise peinte mesurée, terminaux et jonction documentés (eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Lecteur HTML commun : colonnes publiées, profils candidats France/Royaume-Uni, preuves et limites ; intégrer aux manuels avant publication (eAIP)
+documentation | tools/aip/package.py | changed | Transport des membres source : empreinte des octets et borne cumulée UTF-8 (eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées (eAIP)
+documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire (eAIP)
+documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
+documentation | docs/technique/EAIP_POLAND_HTML_REUSE.md | new | Readers: document shared subsection IndSub/Poland ENR sources and source-context metadata; first registration/acquisition remain owner gates; EPWA SID/STAR/RNP require a shared physical-column/coordinate-annex variant (EAIP_POLAND_HTML_REUSE.md). LFSB unchanged.
