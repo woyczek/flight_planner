@@ -2572,15 +2572,15 @@
     publish: true,
     no: null,
     status: 'used',
-    n: ['Les plans d\'eau hydravions de BASULM', 'The seaplane water areas of BASULM',
-      'Die Wasserflächen für Wasserflugzeuge von BASULM',
-      'Las zonas de agua para hidroaviones de BASULM'
+    n: ['Les plans d\'eau hydravions de BASULM', 'Seaplane water areas of BASULM',
+      'Wasserflächen für Wasserflugzeuge von BASULM',
+      'Superficies de agua para hidroaviones de BASULM'
     ],
     url: 'https://basulm.ffplum.fr/fichiers-kml-gpx.html',
     gives: ['Les plans d\'eau pour hydravions : leur symbole sur la Carte, avec leur statut. À vérifier avant le vol.',
-      'The water areas for seaplanes: their symbol on the Map, with their status. To be checked before the flight.',
-      'Die Wasserflächen für Wasserflugzeuge: ihr Symbol auf der Karte, mit ihrem Status. Vor dem Flug zu prüfen.',
-      'Las zonas de agua para hidroaviones: su símbolo en el Mapa, con su estado. A verificar antes del vuelo.'
+      'The water areas for seaplanes: their symbol on the Map, with their status. Check before the flight.',
+      'Die Wasserflächen für Wasserflugzeuge: ihr Symbol auf der Karte, mit ihrem Status. Vor dem Flug prüfen.',
+      'Las zonas de agua para hidroaviones: su símbolo en el Mapa, con su estado. Verifíquelos antes del vuelo.'
     ],
     pub: 'BASULM (FFPLUM)',
     credit: ['© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '© BASULM, French microlight federation (basulm.ffplum.fr)',
