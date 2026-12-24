@@ -119,7 +119,7 @@
       stats,
       opts,
       forecasts: () => calls.filter(u => u.includes('/v1/forecast')),
-      async fetch(url) {
+      async fetch(url, init) {
         const u = new URL(url);
         calls.push(u.href);
         if (opts.offline) return marked('x-sog-offline');
@@ -137,6 +137,8 @@
               } : {}
             });
           }
+          if (opts.hang && u.pathname.includes('/v1/forecast')) return new Promise((_, no) => init?.signal?.addEventListener('abort',
+            () => no(init.signal.reason))); // le réseau ne répond jamais : seul le délai du magasin rend la main
           if (opts.forecastDown && u.pathname.includes('/v1/forecast')) return marked(
             'x-sog-unreachable'); // le réseau refuse la prévision : aucune réponse du fournisseur
           stats.max = Math.max(stats.max, ++stats.inflight);
@@ -1243,6 +1245,93 @@
       await S.w.aloft(route, when);
       ck('resumeAt : à l\'heure dite, la demande part', S.net.forecasts().length > before, S.net.forecasts().length);
       clock.t = base;
+    }
+
+    // ---------------------------------------------------------------- Sécurisation F1 (jour dépassé en parallèle), F2 (registre tordu), F3 (délai)
+    {
+      const cap = W.QUOTA.day * (1 - W.QUOTA.margin),
+        gA = [{
+          lat: 41,
+          lon: 2
+        }, {
+          lat: 42,
+          lon: 3
+        }, {
+          lat: 43,
+          lon: 4
+        }, {
+          lat: 44,
+          lon: 5
+        }, {
+          lat: 45,
+          lon: 6
+        }];
+      S = mk({
+        noMeta: true
+      });
+      await S.data.put('cache/weather/ledger.json', {
+        entries: [
+          [clock.t - 36e5, cap - 7]
+        ]
+      });
+      // une lecture lente du registre (5 ms) : deux demandes simultanées la lisent avant que l'une soit admise ; deux lieux-groupes de deux endroits distincts (deux grilles en même temps, 5 appels chacune)
+      const slowGet = S.data.get;
+      S.data.get = async p => {
+        await new Promise(r => setTimeout(r, 5));
+        return slowGet(p);
+      };
+      const gB = gA.map(p => ({
+        lat: p.lat + 10,
+        lon: p.lon + 10
+      }));
+      await Promise.all([S.w.grid(gA, when, ['temperature_2m']).catch(() => null), S.w.grid(gB, when, ['temperature_2m']).catch(() =>
+        null)]);
+      S.data.get = slowGet;
+      ck('F1 : deux admissions parallèles à 8 993 (5 chacune) : la seconde est refusée, une seule prévision part, la limite tient', S.net
+        .forecasts().length === 1 && (await S.w.spent()) <= cap, JSON
+        .stringify([S.net.forecasts().length, await S.w.spent()]));
+      // F2bis : une entrée tordue est ignorée, jamais de NaN qui contourne la limite
+      S = mk({
+        noMeta: true
+      });
+      await S.data.put('cache/weather/ledger.json', {
+        entries: [
+          [clock.t - 36e5, cap - 3], 'x', null, [clock.t, 'a'],
+          [clock.t, NaN],
+          [clock.t, -5000],
+          [NaN, 5]
+        ]
+      });
+      let bad = null;
+      await S.w.grid(gA, when, ['temperature_2m']).catch(e => bad = e);
+      ck('F2bis : un registre tordu : les entrées tordues sont ignorées, la somme reste un nombre et la limite tient', bad?.quota ===
+        true && S.net.forecasts().length === 0 && (await S.w.spent()) === cap - 3, JSON
+        .stringify([bad?.message, S.net.forecasts().length, await S.w.spent()]));
+      // F2 : le registre ne s'écrit pas : la réponse reçue est rendue quand même, et l'appel reste compté en mémoire
+      S = mk({
+        noMeta: true
+      });
+      const put = S.data.put;
+      S.data.put = async (p, v) => {
+        if (p.endsWith('ledger.json')) throw new Error('disque plein'); // seul le registre ne s'écrit pas
+        return put(p, v);
+      };
+      let out = null;
+      await S.w.grid(gA, when, ['temperature_2m']).then(r => out = r, e => out = e);
+      ck('F2 : le registre ne s\'écrit pas : la réponse reçue est rendue quand même', out && !(out instanceof Error) && S.net.forecasts()
+        .length === 1, String(out?.message));
+      S.data.put = put;
+      // F3 : un appel qui ne répond jamais est abandonné au délai, rien n'est compté
+      S = mk({
+        noMeta: true,
+        hang: true
+      }, {
+        callTimeoutMs: 80
+      });
+      let slow = null;
+      await S.w.grid(gA, when, ['temperature_2m']).catch(e => slow = e);
+      ck('F3 : un appel sans réponse est abandonné au délai (rien n\'est compté, la file repart)', S.net.forecasts().length === 1 && (
+        await S.w.spent()) === 0, JSON.stringify([S.net.forecasts().length, await S.w.spent(), slow?.message]));
     }
 
     // ---------------------------------------------------------------- la part du quota de 24 h (dayShare)

@@ -177,7 +177,8 @@ export function weatherStore({
   net,
   root = '',
   now = () => Date.now(),
-  onSpend = () => {}
+  onSpend = () => {},
+  callTimeoutMs = 20e3
 }) {
   const runs = new Map(), // modèle → { at, run } (heure du run, relue toutes les 10 min)
     pending = new Map(); // fichier → lecture en cours qui l'écrira
@@ -226,7 +227,11 @@ ${JSON.stringify(init?.headers || {})}`,
   }
   /** Réponse d'un appel sortant ; hors ligne, injoignable ou refusé : erreur marquée. */
   async function callRun(url, init) {
-    const r = await net.fetch(url, init),
+    // sans lanceur, l'appel direct n'a aucun délai : à défaut de signal du demandeur, 20 s au plus (l'échec n'a pas de statut : rien n'est compté, la file suivante part)
+    const r = await net.fetch(url, init?.signal || typeof AbortSignal?.timeout !== 'function' ? init : {
+        ...init,
+        signal: AbortSignal.timeout(callTimeoutMs)
+      }),
       why = r.headers?.get?.('x-sog-reason') ||
       ''; // la raison du lanceur (busy, timeout, reset, refused, unreachable, http-<code>), rendue telle quelle
     if (r.headers?.get?.('x-sog-offline')) throw fail('offline', {
@@ -286,7 +291,12 @@ ${JSON.stringify(init?.headers || {})}`,
 
   // ---------------------------------------------------------------- décompte
   const LEDGER = `${PREFIX}ledger.json`;
-  const ledger = async () => ((await data.get(LEDGER).catch(() => null))?.entries || []).filter(([t]) => now() - t < 864e5);
+  // Le registre est PAR APPAREIL (la limite d'Open-Meteo est par adresse réseau : un téléphone et un ordinateur de la même maison cumulent) ; une entrée tordue (pas un couple de nombres finis, poids négatif) est ignorée : jamais de NaN dans la somme
+  const ledger = async () => {
+    const e = (await data.get(LEDGER).catch(() => null))?.entries;
+    return (Array.isArray(e) ? e : []).filter(x => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[1] >= 0 &&
+      now() - x[0] < 864e5);
+  };
   /** Appels pondérés dépensés sur cet appareil depuis ms (24 h par défaut). */
   async function spent(ms = 864e5) {
     return Math.round((await ledger()).filter(([t]) => now() - t < ms).reduce((s, [, w]) => s + w, 0) * 10) / 10;
@@ -312,20 +322,26 @@ ${JSON.stringify(init?.headers || {})}`,
    *  encore) comptent dans les deux limites, en mémoire seulement. Rend `done(answered)` : seule une RÉPONSE du fournisseur (même un refus : 400, 429…) écrit le poids au décompte ; un appel sans réponse (réseau refusé,
    *  hors ligne, injoignable, pause) ne laisse rien (24 déc. 2026, BUGS ; l'ergonome). `done` est appelé une fois, toujours (finally). */
   const held = new Set(); // les appels admis et sans réponse encore : { t, w }
+  let writing = Promise.resolve(); // les écritures du registre, une à la fois : deux réponses simultanées ne s'écrasent pas
   async function spend(w, {
     stale = () => false,
     onWait = () => {}
   } = {}) {
-    const flying = ms => [...held].filter(h => now() - h.t < ms);
-    if ((await spent()) + flying(864e5).reduce((s, h) => s + h.w, 0) + w > DAY_CAP) throw fail('day quota', {
-      quota: true,
-      spent: await spent(),
-      weight: w,
-      resumeAt: await resumeAt(
-        w) // l'instant où cette demande pourrait partir (null : jamais) : l'écran le dit, il ne le calcule pas
-    });
     for (;;) {
-      const minute = [...(await ledger()).filter(([t]) => now() - t < 6e4), ...flying(6e4).map(h => [h.t, h.w])].sort((x, y) => x[0] - y[
+      // UNE lecture du registre sert le jour, la minute ET l'admission (`held.add`) : aucun await entre la lecture et l'admission, donc deux demandes simultanées ne passent jamais la même lecture (SOG, Sécurisation F1)
+      const es = await ledger();
+      for (const x of held)
+        if (now() - x.t >= 864e5) held.delete(x);
+      const day = Math.round(es.reduce((s, [, x]) => s + x, 0) * 10) / 10 + [...held].reduce((s, x) => s + x.w, 0);
+      if (day + w > DAY_CAP) throw fail('day quota', {
+        quota: true,
+        spent: day,
+        weight: w,
+        resumeAt: await resumeAt(
+          w) // l'instant où cette demande pourrait partir (null : jamais) : l'écran le dit, il ne le calcule pas
+      });
+      const minute = [...es.filter(([t]) => now() - t < 6e4), ...[...held].filter(x => now() - x.t < 6e4).map(x => [x.t, x.w])].sort((x,
+          y) => x[0] - y[
           0]),
         used = minute.reduce((s, [, x]) => s + x, 0);
       if (used + w <= MINUTE_CAP || w > MINUTE_CAP || !minute.length) break;
@@ -344,15 +360,23 @@ ${JSON.stringify(init?.headers || {})}`,
     return async answered => {
       if (closed) return;
       closed = true;
-      held.delete(h);
-      if (!answered) return;
-      await data.put(LEDGER, {
-        entries: [...(await ledger()), [h.t, h.w]]
+      if (!answered) {
+        held.delete(h);
+        return;
+      }
+      // une réponse reçue est toujours rendue à l'appelant : si le registre ne s'écrit pas, l'appel reste compté en mémoire (`held`) au lieu d'échouer
+      const p = writing.then(async () => {
+        await data.put(LEDGER, {
+          entries: [...(await ledger()), [h.t, h.w]]
+        });
+        held.delete(h);
       });
+      writing = p.catch(() => {});
       try {
+        await p;
         onSpend(await spentToday());
       } catch {
-        /* lecteur du compteur en panne : le décompte, lui, est écrit */
+        /* registre ou lecteur du compteur en panne */
       }
     };
   }
