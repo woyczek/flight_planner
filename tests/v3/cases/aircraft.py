@@ -2562,6 +2562,10 @@ _K3000_SAY = {
               'en': 'No window of XTST in these files: 5 windows of another type (XAAA, XBBB, XCCC, …).',
               'de': 'Kein Fenster von XTST in diesen Dateien: 5 Fenster eines anderen Typs (XAAA, XBBB, XCCC, …).',
               'es': 'Ninguna ventana de XTST en estos archivos: 5 ventanas de otro tipo (XAAA, XBBB, XCCC, …).'},
+    'markup': {'fr': 'Aucune fenêtre de XTST dans ces fichiers : 1 fenêtre d’un autre type (<B>X</B><IMG).',
+               'en': 'No window of XTST in these files: 1 window of another type (<B>X</B><IMG).',
+               'de': 'Kein Fenster von XTST in diesen Dateien: 1 Fenster eines anderen Typs (<B>X</B><IMG).',
+               'es': 'Ninguna ventana de XTST en estos archivos: 1 ventana de otro tipo (<B>X</B><IMG).'},
     'empty': {'fr': 'Aucune fenêtre lue dans ces fichiers.', 'en': 'No window read in these files.', 'de': 'Kein Fenster in diesen Dateien gelesen.',
               'es': 'Ninguna ventana leída en estos archivos.'},
     'flagged': {'fr': 'Aucune fenêtre de palier exploitable de XTST dans ces fichiers.', 'en': 'No usable level window of XTST in these files.',
@@ -2602,6 +2606,14 @@ def k3000(c):
         c.wait(300)
         return [norm(x) for x in c.note_log()[n:]]
 
+    # (0) a code of another type written as markup (Sécurisation): named as plain TEXT — upper-cased, cut to 12 characters — never drawn as elements.
+    # First, so its note is the one on screen (a phone shows one note at a time); the expected words written here, never computed from the code
+    got = feed('markup', _k3000_rows('<b>x</b><img src=x onerror=1>', 1))
+    c.eq(got, [norm(c.pick(_K3000_SAY['markup']))], 'the code in the sentence as text, « <B>X</B><IMG »', what='markup said')
+    c.until("(w) => (document.querySelector('#fNotes')?.textContent || '').includes(w)", '<B>X</B><IMG', timeout=8000,
+            what='the note on screen holds the code as plain text')
+    c.eq(c.js("() => [!!document.querySelector('#fNotes b'), !!document.querySelector('#fNotes img')]"), [False, False],
+         'no <b> and no <img> element in the notes: the code is never markup', what='no element')
     # (1) only windows with no aircraft type (UNKNOWN, unknown, empty): their count, never « palier exploitable »
     got = feed('unknown', _k3000_rows('UNKNOWN', 1) + _k3000_rows('unknown', 1) + _k3000_rows('', 1))
     c.eq(got, [norm(c.pick(_K3000_SAY['unknown']))], 'UNKNOWN windows only: the count without a type (red before: « palier exploitable de XTST », a false cause)',
