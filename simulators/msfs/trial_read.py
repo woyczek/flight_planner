@@ -54,7 +54,7 @@ class _Tap(transport.Transport):
 
 def _parser():
     p = argparse.ArgumentParser(prog='trial_read.py', add_help=True)
-    p.add_argument('--minutes', type=float, default=15.0)
+    p.add_argument('--minutes', type=float, required=True)      # explicit: the pilot says how long the trial lasts
     p.add_argument('--out', required=True)
     return p
 

@@ -10,7 +10,7 @@ the Security session's review before any push.
 - **A third source, `msfs`**, after X-Plane and Little Navmap: `position()` (`sim_position.py:162-192`) takes
   `msfs_reader.position()` when X-Plane gives nothing (order: `xplane`, `msfs`, `lnm` — the direct reading before the relayed one).
   No new connection in `position()`: the MSFS reader keeps its last fix, read by its own loop.
-- **The loop**: one daemon thread started by the launcher, one pass a second (`MsfsReader.tick()`), ONLY when the pilot has
+- **The loop**: one daemon thread started by the launcher, one pass a second (`MsfsReader.tick()` over `pipe_transport.PipeTransport`), ONLY when the pilot has
   consented (a key `"msfs": true` in `tools/.sim.json`, local, never versioned — or the setting the ergonomics session chooses)
   and never with `--no-sim` (`sim_position.OFF`, SOG-0757). Without consent: no pipe opened, no DLL loaded, status `off` /
   `not-enabled`.
@@ -67,3 +67,14 @@ the Security session's review before any push.
 - `tests/v3/cases/msfs.py` (ids K3020–K3029, the relay's range) is not loaded until Essais registers it in the harness (`CASE_FILES`,
   `tests/v3/lib.py:96`, or `tests/v3/domains.py`): Essais' file, not touched here. K3020 fails until
   `simulators/xplane/flywithlua/FuelPhaseMonitor.lua` is in the repository (intended).
+
+## 7. Security session — what to review before any push
+
+- `simulators/msfs/pipe_transport.py`: opens ONE local named pipe, `\\.\pipe\Microsoft Flight Simulator\SimConnect`, with plain `open()`
+  (no ctypes, no socket); writes only the setup packets (Open, data definitions, one request a second, two event subscriptions) and
+  never a SetData nor an event towards the simulator; reads bounded frames (12 bytes to 1 MiB, a malformed frame closes the stream).
+  K3026 checks that no other file opens the pipe or imports socket, urllib, http, ctypes, subprocess, asyncio.
+- `simulators/msfs/trial_read.py`: run by the USER only, on his word (the relay, 24 Dec); prints closed codes and counts, never a path;
+  `--out` refused inside the repository or in a folder named `data`; read-only towards the simulator. To be reviewed BEFORE it is
+  handed to him.
+- Once wired (§ 1): the launcher's thread opens the pipe only with the pilot's consent and never with `--no-sim`.

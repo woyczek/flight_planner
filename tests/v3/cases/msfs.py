@@ -704,7 +704,8 @@ def msfs_b7(c):
         _result(M, t)
         c.ok(_poll(lambda: len(fake.packets) >= 10 and fake.setup_done), len(fake.packets), 'setup done', 'control', what='setup ' + kind)
         fake.malformed(kind)
-        c.ok(_poll(lambda: _result(M, t) == ('code', 'read-failed')), _result(M, t), 'read-failed', kind + ' frame', what=kind)
+        got = []
+        c.ok(_poll(lambda: got.append(_result(M, t)) or got[-1] == ('code', 'read-failed')), got[-1:], 'read-failed', kind + ' frame', what=kind)    # measured = the last poll's answer: one more snapshot() would connect again
         c.ok(_poll(lambda: fake.closed_by_client), fake.closed_by_client, True, 'the stream is closed by the client', what='closed ' + kind)
         t.close()
     fake, t = _session(M)
@@ -724,6 +725,7 @@ def msfs_b8(c):
     import threading
     M = _simconnect()
     snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    before = {th.ident for th in threading.enumerate() if th.name == 'msfs-pipe-reader'}    # a thread left by an earlier case is not this transport's
     fake, t = _session(M)
     _result(M, t)
     c.ok(_poll(lambda: 'read' in [o[0] for o in fake.order]), fake.order[:3], 'a read happened', 'the thread reads', what='first read')
@@ -735,7 +737,7 @@ def msfs_b8(c):
     first_read = kinds.index('read')
     c.eq([k for k in kinds[first_read:] if k == 'write'], [], 'no write after the first read', what='writes after read')
     c.eq(kinds[:first_read].count('write'), len(fake.packets), 'every packet was written before it', what='writes before read')
-    threads = [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader']
+    threads = [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader' and th.ident not in before]
     c.eq((len(threads), threads[0].daemon if threads else None), (1, True), 'one daemon reader thread', what='thread')
     t.close()
     c.ok(_poll(lambda: not [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader']), 'thread alive', 'thread gone', 'close() ends the reader thread', what='close')
