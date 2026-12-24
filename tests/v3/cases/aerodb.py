@@ -39997,7 +39997,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('revalidatedBefore'), 0, 'the automatic read revalidated nothing', what='no revalidate by the office')
     c.eq(o.get('gesture'), [True, 'LFXC'], 'the gesture ends as a read started here', what='gesture')
     c.eq(o.get('revalidated'), ['proc/manual/LFXC.json', 'proc/manual/index.json'], 'the files are revalidated ONCE, by the gesture', what='once')
-    c.eq(o.get('progress'), [['done,source,step,total', 'source,state'], ['done,source,step,total', 'source,state']], 'the automatic caller hears its progress then the waiting state ALONE, and nothing after it was taken; the gesture\'s too; an ordinary progress carries no `state`', what='progress')
+    c.eq(o.get('progress'), [['done,source,step,total', 'source,state'], ['done,source,step,total', 'source,state']], 'the automatic caller hears its progress then the waiting state ALONE, and nothing after it was taken; the gesture\'s too; an ordinary progress carries no `state`; a call with `state: \'running\'` (the launcher\'s own view) is read as a progress report, never as the waiting state (Frame\'s contract, § 15.1: only `waiting` means waiting)', what='progress')
     c.eq((o.get('ground'), o.get('adopt'), o.get('lnm')), ((['ground', ['done,step,total', 'state']]), ['done,source,step,total', 'source,state'], ['done,step,total', 'state']), 'the waiting state reaches the ground read, the adopted read and the Little Navmap read as the state alone (never step, done and total empty)', what='callers')
     c.eq((o.get('again'), o.get('againOk')), (3, True), 'both ended: the place is free, a new gesture starts', what='free')
     c.eq((o.get('g2'), o.get('o2'), o.get('rev2')), (True, 'taken', 2), 'the automatic job ending LATER, even with a refusal, is `taken`; only the gesture revalidated', what='late')
@@ -40008,7 +40008,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.ok("if (st?.state === 'waiting') return;" in ba, 'the block of the absent base redraws nothing on a cession', 'the count already said stays (the state of the launcher, V3 Frame)', what='base_absent')
 
 
-@case('K3061', "The country that a FLIGHT needs starts by itself, once (the user's rule of 23 Dec 2026, « un pays se lit dès qu'un vol en a BESOIN : adep, adest, dégagement », the ergonomist's lot « le pays dont le vol a besoin », 24 Dec 2026): `AeroDB.reference.need(icaos)` takes the codes of the flight in the order departure, arrival, alternates and goes through the SAME path as the usual aerodrome (`reference.add`: the coverage of the station gets the country, then ONE `base/update` of that country alone, `fetch`, `ead: false`): "
+@case('K3061', "The country that a FLIGHT needs starts by itself, once (the user's rule of 23 Dec 2026, « un pays se lit dès qu'un vol en a BESOIN : adep, adest, dégagement », the ergonomist's lot « le pays dont le vol a besoin », 24 Dec 2026): `AeroDB.reference.take(icaos)` takes the codes of the flight in the order departure, arrival, alternates and goes through the SAME path as the usual aerodrome (`reference.add`: the coverage of the station gets the country, then ONE `base/update` of that country alone, `fetch`, `ead: false`): "
       "two aerodromes of the same country ask ONE update; the next country waits for the end of the job of the previous one (ONE job at a time, never two together) and is asked when it ends, even if the previous one failed; a country asked once is not asked again in the session, whether it succeeded or failed (a second flight in the same country asks nothing); "
       "a country already published, an unknown code, a code without a country, no launcher / a paired device / no `base/update` verb, a job already running (not remembered: the next flight asks) ask nothing and are told with a closed word; a non-list, an empty list, a code that is not text: nothing, never an exception; the answer says `{ started, waiting, skipped }` and does not wait for the end of the jobs",
       'K', tags=('aerodb', 'procedure-readers'), static=True,
@@ -40064,7 +40064,7 @@ const mk = (files0, o = {}) => {
 };
 const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false, status: 500, message: 'boom' };
 const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
-const need = async (m, list) => { try { return await m.db.reference.need(list); } catch (e) { return { threw: String(e && e.message || e) }; } };
+const need = async (m, list) => { try { return await m.db.reference.take(list); } catch (e) { return { threw: String(e && e.message || e) }; } };
 const out = {};
 setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 8000);
 (async () => {

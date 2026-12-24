@@ -844,8 +844,8 @@
    *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
-   *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'limit' | 'refused', end } : `state` dit le travail
-   *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `limit` et `refused` sont les deux mots que le lanceur refuse d'office (`auto-limit`, `auto-refused`). */
+   *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-limit' | 'auto-refused', end } : `state` dit le travail
+   *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-limit` et `auto-refused` sont les deux mots que le lanceur refuse d'office (`auto-limit`, `auto-refused`). */
   async function launch(api, launcher, reader, zone, auto) {
     const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
     if (cur?.id) return {
@@ -855,7 +855,8 @@
     let told = false,
       over;
     const end = new Promise(r => over = r),
-      stateOf = e => e?.status === 409 ? e.reason === 'auto-limit' ? 'limit' : e.reason === 'auto-refused' ? 'refused' : 'busy' : e
+      stateOf = e => e?.status === 409 ? e.reason === 'auto-limit' ? 'auto-limit' : e.reason === 'auto-refused' ? 'auto-refused' :
+      'busy' : e
       ?.offline || e?.refused ? 'launcher' :
       e?.ok === false && !e.cancelled ? 'error' : 'started',
       state = await new Promise(res => {
@@ -899,7 +900,7 @@
       };
       const r = await launch(api, launcher, reader, h.zone);
       return {
-        state: r.state === 'limit' || r.state === 'refused' ? 'busy' : r.state
+        state: r.state === 'auto-limit' || r.state === 'auto-refused' ? 'busy' : r.state
       };
     } catch {
       return {
@@ -910,16 +911,16 @@
   /** Le pays dont un VOL a besoin (l'utilisateur, 23 déc. 2026, « un pays se lit dès qu'un vol en a besoin » ; le lot de l'ergonome du 24) : les codes du vol dans l'ordre (départ, arrivée, dégagements), le pays de chacun par le
    *  chemin du terrain habituel (`launch`), UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Un pays déjà demandé dans la session n'est pas redemandé, qu'il ait réussi ou échoué
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part pour un pays déjà publié, un code inconnu, sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
-   *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, limit, refused, failed ; jamais d'exception. */
-  const needMem = new WeakMap();
-  window.AeroDBBaseAbsent.need = async (api, launcher, reader, icaos) => {
+   *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
+  const takeMem = new WeakMap();
+  window.AeroDBBaseAbsent.take = async (api, launcher, reader, icaos) => {
     const out = {
       started: [],
       waiting: [],
       skipped: []
     };
     try {
-      const mem = needMem.get(api) || needMem.set(api, {
+      const mem = takeMem.get(api) || takeMem.set(api, {
           asked: new Set(),
           queue: [],
           running: false

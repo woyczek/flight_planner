@@ -2848,8 +2848,8 @@
         unreadable: () => ref ? ref.unreadable() : false,
         /** Le terrain habituel enregistré : son pays se construit sans bouton (base_absent.js `start`) → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' }, jamais d'exception ; `sites(icao)` → [{ name }] (base/hosts, ead: false). */
         add: icao => homeOf('start', icao).then(r => r || ERROR),
-        /** Le pays dont un VOL a besoin (base_absent.js `need`) : les codes du vol dans l'ordre, UN travail d'office à la fois → { started, waiting, skipped: [{ icao, why }] }, jamais d'exception. */
-        need: icaos => homeOf('need', icaos).then(r => r || {
+        /** L'EXÉCUTEUR de ce dont un vol a besoin (base_absent.js `take`, après la décision de `need`) : les codes du vol dans l'ordre, UN travail d'office à la fois → { started, waiting, skipped: [{ icao, why }] }, jamais d'exception. */
+        take: icaos => homeOf('take', icaos).then(r => r || {
           started: [],
           waiting: [],
           skipped: []
