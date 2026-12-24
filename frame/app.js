@@ -5668,6 +5668,13 @@
     lastWrite = null,
     liveLater = null; // écriture différée (position venue moins de 10 s après la précédente)
   const flightPathOf = () => `pilot/${identity.trigram || 'ANON'}/current_flight.json`;
+  // ce dont le vol a BESOIN (frame/lib/need_flight.js, K3071 ; la règle de l'utilisateur du 23 déc. : « un pays se lit dès qu'un vol en a besoin ») : chaque lecture du vol courant va à la veille, qui appelle UNE fois
+  // `aerodb.reference.need` puis `take` quand ce que le vol demande a CHANGÉ ; jamais à la touche, jamais pour l'exemple, rien sans les deux fonctions (le détail : need_flight.js, needFeeder)
+  let needF = null;
+  const needFeed = f => (needF ||= import(new URL('frame/lib/need_flight.js?v=0', ROOT).href).then(NF => NF.needFeeder({
+    aerodb: () => aerodb,
+    root: ROOT
+  }), () => null)).then(feed => feed?.(f, identity.home));
   /** Vol démarré (started non nul), il y a moins de 24 h. */
   const flying = f => !!f?.started?.at && Date.now() - Date.parse(f.started.at) < LIVE_MAX_AGE;
   /** Suit le vol courant du trigramme (rebranché quand l'identité change). */
@@ -5684,6 +5691,8 @@
     const cur = await liveData.get(flightPath).catch(() => null),
       on = flying(cur);
     lastFlight = cur;
+    // le terrain habituel entre dans la veille avec le vol : une lecture de l'identité (loadDevice → liveWatch) la relance aussi
+    needFeed(cur);
     paintStatus(); // la pastille du ⚙ et le bloc d'état suivent le vol courant
     // une position plus ancienne que le départ (vol précédent, laissée par un appareil qui n'a pas pu l'effacer) : remise à null, la carte ne la montre jamais au
     // nouveau départ comparée en instants (comme flying), jamais en texte : « …50Z » se range après « …50.400Z » et « 09:…+02:00 » après « 07:…Z » (SOG-0037)

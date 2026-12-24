@@ -49,12 +49,12 @@ export const HOME_TX = {
     'Die Daten von {c} werden{s} heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.',
     'Los datos de {c} se están descargando{s} y luego se preparan en segundo plano, sin cuenta.'
   ],
-  // un travail tourne déjà sur ce poste (ou la demande automatique est limitée ou refusée : `auto-limit`, `auto-refused`) : un état NEUTRE dans le bloc, avec « Réessayer » (l'ergonome, 24 déc. 2026) ;
-  // `reference.add` ne garde rien : rien n'est demandé tant que le pilote ne réessaie pas
-  busy: ['Un autre travail est en cours sur ce poste. Les données de {c} ne sont pas encore demandées.',
-    'Another job is running on this workstation. The data of {c} has not been requested yet.',
-    'Auf diesem Rechner läuft ein anderer Auftrag. Die Daten von {c} sind noch nicht angefordert.',
-    'Hay otro trabajo en curso en este equipo. Los datos de {c} aún no se han solicitado.'
+  // un travail tourne déjà sur ce poste (ou la demande automatique est limitée ou refusée : `auto-limit`, `auto-refused`) : le pays est en ATTENTE (l'ergonome, 24 déc. 2026) : le terrain habituel est une entrée de `need`
+  // (rôle `home`), la veille du cadre (need_flight.js) le redemande d'elle-même quand le poste est libre ; aucun bouton, rien à faire
+  waiting: ['Un autre travail est en cours sur ce poste. Les données de {c} se prépareront ensuite.',
+    'Another job is running on this workstation. The data of {c} will be prepared afterwards.',
+    'Auf diesem Rechner läuft ein anderer Auftrag. Die Daten von {c} werden danach vorbereitet.',
+    'Hay otro trabajo en curso en este equipo. Los datos de {c} se prepararán después.'
   ],
   retry: ['Réessayer', 'Retry', 'Wiederholen', 'Reintentar'],
   // la demande n'est pas partie (erreur) : UNE note flottante avec « Réessayer », et dans le bloc la ligne neutre, sans cause, sans chemin, sans texte du lanceur
@@ -81,7 +81,8 @@ export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
   <label class="f-field">${esc(t(HOME_TX.label))}<input data-k="home" value="${esc(value || '')}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t(HOME_TX.example))}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-adsug"><small data-adline="home"></small></label>
   <div class="f-home-sug" id="home-adsug" data-adsug role="listbox" aria-label="${esc(t(HOME_TX.listLabel))}" hidden></div>
   <p class="f-muted" data-home-hint>${esc(t(HOME_TX.hint))}</p>
-  <p class="f-muted" data-home-says aria-live="polite"></p></div>`;
+  <p class="f-muted" data-home-says aria-live="polite"></p>
+  <p data-home-personal hidden></p></div>`;
 
 /** Ce que l'appareil SAIT d'un terrain connu, sans rien lancer (`reference.preview`, synchrone) : « déjà sur ce poste » ou « se prépare sur un poste avec le lanceur » ; '' sinon (AeroDB ne dit rien : pas de nom de pays,
  *  ou un pays sans zone au catalogue — `can` faux). Dite à l'ouverture du bloc pour le terrain déjà enregistré : un fait, jamais une promesse. */
@@ -193,34 +194,32 @@ export function mountHome(root, o) {
     // UN seul geste, à la sortie du champ (ou au choix dans la liste ; l'ergonome, 24 déc. 2026, sur le mot de l'utilisateur « la construction de ce pays se fait dès que c'est renseigné ») :
     // le terrain s'enregistre, son pays entre dans les pays du poste et se construit en fond, sans bouton, et la ligne dit ce qui SE PASSE d'après la réponse d'AeroDB
     // un pays non construit n'est pas déduit du code (aucun pays par préfixe) : il se construit là où le vol le demande, pas ici ; la ligne du champ le dit
-    if (unbuilt()) return void(draw(''), paintRetry(false), window.SogFrame?.dismissNote?.('home-country-build'));
+    if (unbuilt()) return void(draw(''), drawPersonal(''), window.SogFrame?.dismissNote?.('home-country-build'));
     await ask(v);
   }
 
-  /** « Réessayer » : un seul bouton dans le bloc, posé sous la ligne tant que le pays n'est pas demandé (un travail tourne), retiré dès que la réponse n'est plus « en attente » ; écrit seulement si cela change. */
-  function paintRetry(on) {
-    const el = says(),
-      now = root.querySelector('[data-home-retry]');
-    if (!on && now) now.remove();
-    if (on && !now && el) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.homeRetry = '';
-      b.textContent = t(HOME_TX.retry);
-      b.onclick = () => {
-        b.disabled = true;
-        ask(last).finally(() => {
-          b.disabled = false;
-        });
-      };
-      el.after(b);
-    }
+  /** La phrase commune « {pays} : usage personnel non coché. » (`AeroDB.personalText()`, UNE constante d'AeroDB) sous la phrase du terrain, à l'encre ordinaire, quand une couche de son pays attend la coche
+   *  (`need({ home })` la dit dans `skipped`, motif `not-personal`) : jamais une erreur, jamais un blocage ; écrite seulement si elle change. */
+  const drawPersonal = text => {
+    const el = root.querySelector('[data-home-personal]');
+    if (el && !off && el.textContent !== text) el.textContent = text;
+    if (el && el.hidden === !!text) el.hidden = !text;
+  };
+  async function personal(v, p, c) {
+    const d = typeof ref()?.need === 'function' ? await Promise.resolve(ref().need({
+        home: v
+      })).catch(() => null) : null,
+      waits = Array.isArray(d?.skipped) && d.skipped.some(s => s?.zone === p.zone && s?.why === 'not-personal'),
+      PT = waits && typeof o.aerodb?.personalText === 'function' ? await Promise.resolve(o.aerodb.personalText()).catch(() => null) :
+      null;
+    if (gone || code() !== v) return;
+    drawPersonal(PT?.line?.([c], t(['fr', 'en', 'de', 'es'])) || '');
   }
 
-  /** La demande du pays du terrain `v` (`reference.add`) et ce que la ligne en dit : le même chemin pour la sortie du champ, « Réessayer » du bloc et « Réessayer » de la note. */
+  /** La demande du pays du terrain `v` (`reference.add`) et ce que la ligne en dit : le même chemin pour la sortie du champ, « Réessayer » de la note (le démarrage manqué). */
   async function ask(v) {
     const p = v && typeof ref()?.add === 'function' ? ref().preview?.(v) : null;
-    if (!p?.name || !p.can) return void(code() === v && (draw(''), paintRetry(false)));
+    if (!p?.name || !p.can) return void(code() === v && (draw(''), drawPersonal('')));
     const c = t(p.name),
       sites = !p.already && build() && typeof ref().sites === 'function' ? await Promise.resolve(ref().sites(v)).catch(() => []) : [],
       r = await Promise.resolve(ref().add(v)).catch(() => null);
@@ -232,7 +231,7 @@ export function mountHome(root, o) {
       c
     }) : state === 'already' || ref().preview?.(v)?.already ? t(HOME_TX.already, {
       c
-    }) : waits ? t(HOME_TX.busy, {
+    }) : waits ? t(HOME_TX.waiting, {
       c
     }) : state === 'started' ? t(HOME_TX.building, {
       c,
@@ -242,7 +241,7 @@ export function mountHome(root, o) {
     }) : t(HOME_TX.notYet, {
       c
     }));
-    paintRetry(waits);
+    await personal(v, p, c);
     // la demande n'est pas partie : UNE note flottante (la même clé la remplace), avec « Réessayer » qui rappelle la même demande
     if (!waits && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
       c
@@ -273,6 +272,10 @@ export function mountHome(root, o) {
   if (last) draw(factFor(t, ref(), last,
     build()
   )); // le terrain déjà enregistré : un fait (« déjà sur ce poste », « se prépare sur un poste avec le lanceur »), jamais une promesse
+  if (last) {
+    const p = ref()?.preview?.(last);
+    if (p?.name && p.can) personal(last, p, t(p.name)); // la phrase commune de la coche d'usage personnel : un fait aussi
+  }
 
   // liste illisible ET pas de base (connu une fois la lecture d'AeroDB faite, `reference.ready()`) : le champ est éteint avec sa raison, une fois ; la carte se passe (le terrain
   // habituel est facultatif)

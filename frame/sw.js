@@ -63,7 +63,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/fms.js', 'lib/time.js',
     'lib/geo.js', 'lib/mag_course.js', 'lib/launcher.js', 'lib/busy.js', 'lib/theme.js', 'lib/trail.js', 'lib/text.js', 'lib/fold.js',
     'lib/typed_lines.js',
-    'lib/live_cadence.js',
+    'lib/live_cadence.js', 'lib/need_watch.js', 'lib/need_flight.js',
     'help/tutorial_start.js',
     'help/help.js', 'help/roadmap.js', 'help/roadmap.json', 'help/recette.js', 'help/recette.json', 'help/signaler.js',
     // l'aide (manuel, tutoriels) : seulement dans la langue de l'appli, demandée par la page (message « precache ») ;

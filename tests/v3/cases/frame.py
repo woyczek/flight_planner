@@ -25612,9 +25612,9 @@ def k3052(c):
     c.check_errors()
 
 
-@case('K3072', 'Home airfield: ONE gesture at the exit of the field saves the airfield, asks for its country and says what HAPPENS (24 Dec 2026): « se téléchargent » when the job started, « déjà sur ce poste », « se prépare sur un poste avec le lanceur »; a job already running (or a limited or refused automatic request) is a NEUTRAL state in the block with « Réessayer », which asks again and leaves as soon as the answer is not « waiting »; a request that did not start is ONE floating note with « Réessayer » and, in the block, the neutral line; never a promise (« sera »), nothing while typing; at the opening of the block only a FACT is said for the saved airfield',
+@case('K3072', 'Home airfield: ONE gesture at the exit of the field saves the airfield, asks for its country and says what HAPPENS (24 Dec 2026): « se téléchargent » when the job started, « déjà sur ce poste », « se prépare sur un poste avec le lanceur »; a job already running (or a limited or refused automatic request) is a WAITING line in the block (« se prépareront ensuite »: the usual aerodrome is an entry of `need`, the watch asks again by itself, no button); a request that did not start is ONE floating note with « Réessayer » and, in the block, the neutral line; never a promise (« sera »), nothing while typing; at the opening of the block only a FACT is said for the saved airfield',
       'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
-      rule="The ergonomist, 24 Dec 2026, on the user's word of 21 Dec (« la construction de ce pays se fait dès que c'est renseigné », « sans passer par des gestes techniques complexes »): the field acts at its exit, ONE commit does the three things; the sentence follows what `reference.add` answers (started, already, launcher, busy / auto-limit / auto-refused, error); `reference.add` keeps nothing, so « Réessayer » asks again and the line says « pas encore demandées ».")
+      rule="The ergonomist, 24 Dec 2026, on the user's word of 21 Dec (« la construction de ce pays se fait dès que c'est renseigné », « sans passer par des gestes techniques complexes »): the field acts at its exit, ONE commit does the three things; the sentence follows what `reference.add` answers (started, already, launcher, busy / auto-limit / auto-refused, error); `reference.add` keeps nothing, so the watch of the frame (need role `home`) asks again when the station is free: the line says « se prépareront ensuite », no button; the common sentence « usage personnel non coché » shows in ordinary ink when `need` says a layer of the country waits for the tick.")
 def k3072(c):
     c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
     lang = {'fr': 0, 'en': 1, 'de': 2, 'es': 3}[c.lang]
@@ -25625,17 +25625,20 @@ def k3072(c):
       const country = t(['France', 'France', 'Frankreich', 'Francia']);
       const notes = () => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.querySelector('span').textContent, n.querySelector('[data-act]')?.textContent || '', n.dataset.key, n.dataset.kind]);
       const clear = () => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(x => x.click());
-      const make = (state, already, value = '') => {
-        const log = { saved: [], added: [], sites: 0 }, me = { state };
+      const make = (state, already, value = '', skip = false) => {
+        const log = { saved: [], added: [], sites: 0, needs: [] }, me = { state };
         const A = { coords: async code => ({ ...place, icao: code }), lookup: async code => ({ state: 'found', place: { ...place, icao: code } }),
           reference: { ready: async () => ({ list: true }), unreadable: () => false,
             add: async code => { log.added.push(code); if (me.state === 'throw') throw new Error('no'); return { state: me.state }; },
             sites: async () => { log.sites++; return [{ name: 'openAIP' }]; },
+            need: async v => { log.needs.push(v); return { ok: true, needs: [], skipped: skip ? [{ zone: 'fr', layer: 'spaces', why: 'not-personal' }, { zone: 'gb', layer: 'airways', why: 'not-personal' }] : [] }; },
             preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already, known: true, can: true, airport: place }) } };
+        A.personalText = async () => ({ line: (names, lang) => names.join(', ') + ' : usage personnel non coché. [' + lang + ']' });
         const slot = document.createElement('div'); document.body.append(slot);
         slot.innerHTML = H.homeHtml(t, window.FrameEsc, value);
         H.mountHome(slot, { t, aerodb: A, canBuild: () => me.state !== 'launcher', value, save: async code => { log.saved.push(code); } });
-        return { slot, log, me, says: () => slot.querySelector('[data-home-says]').textContent, retry: () => slot.querySelectorAll('[data-home-retry]').length };
+        return { slot, log, me, says: () => slot.querySelector('[data-home-says]').textContent, retry: () => slot.querySelectorAll('[data-home-retry]').length,
+          personal: () => { const p = slot.querySelector('[data-home-personal]'); return [p.textContent, p.hidden]; } };
       };
       const wait = ms => new Promise(r => setTimeout(r, ms));
       const exit = async (h, code) => { const i = h.slot.querySelector('[data-k="home"]'); i.value = code; i.dispatchEvent(new Event('input', { bubbles: true }));
@@ -25645,9 +25648,10 @@ def k3072(c):
         clear(); const h = make(state, already), typing = await exit(h, 'LFRS');
         out[name] = { typing, says: h.says(), saved: h.log.saved, added: h.log.added, sites: h.log.sites, retry: h.retry(), notes: notes() }; h.slot.remove();
       }
-      // « Réessayer » of the block: it asks again; the answer is no longer « waiting »: the line is the sentence of the job started and the button is gone
-      clear(); { const h = make('busy', false); await exit(h, 'LFRS'); out.beforeRetry = [h.says(), h.retry()]; h.me.state = 'started'; h.slot.querySelector('[data-home-retry]').click(); await wait(500);
-        out.afterRetry = [h.says(), h.retry(), h.log.added.length]; h.slot.remove(); }
+      // the personal-use sentence: shown (ordinary ink, the common constant) when `need` says a layer of the country waits for the tick, gone when not; at the exit and at the opening
+      clear(); { const h = make('started', false, '', true); await exit(h, 'LFRS'); out.personal = [h.personal(), h.log.needs]; h.slot.remove();
+        const g = make('already', true, '', false); await exit(g, 'LFRS'); out.noPersonal = g.personal(); g.slot.remove();
+        const o = make('already', true, 'LFRS', true); await wait(300); out.openPersonal = o.personal(); o.slot.remove(); }
       // « Réessayer » of the note (the request did not start): it asks again, the line says the job started and the note goes
       clear(); { const h = make('error', false); await exit(h, 'LFRS');
         const act = document.querySelector('#fNotes .f-note[data-key="home-country-build"] [data-act]'); h.me.state = 'started'; act && act.click(); await wait(500);
@@ -25656,7 +25660,7 @@ def k3072(c):
       clear(); const f1 = make('started', true, 'LFRS'), f2 = make('launcher', false, 'LFRS'), f3 = make('started', false, 'LFRS'); await wait(300);
       out.open = [f1.says(), f2.says(), f3.says(), f1.log.added.length + f2.log.added.length + f3.log.added.length]; for (const h of [f1, f2, f3]) h.slot.remove();
       out.tx = { building: t(H.HOME_TX.building, { c: country, s: t(H.HOME_TX.from, { s: 'openAIP' }) }), already: t(H.HOME_TX.already, { c: country }), elsewhere: t(H.HOME_TX.elsewhere, { c: country }),
-        busy: t(H.HOME_TX.busy, { c: country }), notStarted: t(H.HOME_TX.notStarted, { c: country }), notYet: t(H.HOME_TX.notYet, { c: country }), retry: t(H.HOME_TX.retry), willBuild: H.HOME_TX.willBuild || null, failed: H.HOME_TX.failed || null };
+        waiting: t(H.HOME_TX.waiting, { c: country }), busyGone: H.HOME_TX.busy === undefined, country, notStarted: t(H.HOME_TX.notStarted, { c: country }), notYet: t(H.HOME_TX.notYet, { c: country }), retry: t(H.HOME_TX.retry), willBuild: H.HOME_TX.willBuild || null, failed: H.HOME_TX.failed || null };
       return out }""", lang)
     tx = got['tx']
     c.ok(tx['willBuild'] is None and tx['failed'] is None, [tx['willBuild'], tx['failed']], 'the promise form (« seront téléchargées ») and the first « failed » sentence are gone', what='no promise')
@@ -25669,13 +25673,129 @@ def k3072(c):
     c.eq(norm(got['already']['says']), norm(tx['already']), 'the data is already here: said', what='already')
     c.eq(norm(got['launcher']['says']), norm(tx['elsewhere']), 'no launcher on this device: where it is prepared', what='launcher')
     for name in ('busy', 'limit', 'refused'):
-        c.eq([norm(got[name]['says']), got[name]['retry'], got[name]['notes']], [norm(tx['busy']), 1, []], 'a job running, or a limited or refused automatic request: the neutral line « pas encore demandées » and ONE « Réessayer » in the block, no note', what=f'{name}: waiting')
-    c.eq([norm(got['beforeRetry'][0]), got['beforeRetry'][1]], [norm(tx['busy']), 1], 'before the retry: the neutral line and the button', what='before retry')
-    c.eq([norm(got['afterRetry'][0]), got['afterRetry'][1], got['afterRetry'][2]], [norm(tx['building']), 0, 2], '« Réessayer » asks again; the answer is no longer « waiting »: the sentence of the job started and the button is gone', what='after retry')
+        c.eq([norm(got[name]['says']), got[name]['retry'], got[name]['notes']], [norm(tx['waiting']), 0, []], 'a job running, or a limited or refused automatic request: the line « se prépareront ensuite », NO button, no note (the watch asks again by itself)', what=f'{name}: waiting')
+    c.ok(tx['busyGone'], tx['busyGone'], 'the sentence « pas encore demandées » and its button are gone', what='no old busy')
+    c.eq([got['personal'][0][0].split(' [')[0], got['personal'][0][1], got['personal'][1]], [tx['country'] + ' : usage personnel non coché.', False, [{'home': 'LFRS'}]], 'a layer of the country waits for the tick (`need({ home })` says `not-personal`): the common sentence with the country, visible, asked once with the usual aerodrome only', what='personal')
+    c.eq([got['noPersonal'][0], got['noPersonal'][1]], ['', True], 'nothing waits for the tick: no sentence, the line is hidden', what='no personal')
+    c.eq([got['openPersonal'][0].split(' [')[0], got['openPersonal'][1]], [tx['country'] + ' : usage personnel non coché.', False], 'the opening of the block says it too, for the saved airfield (a fact)', what='personal at opening')
     for name in ('error', 'throw'):
         d = got[name]
         c.eq([norm(d['says']), d['retry']], [norm(tx['notYet']), 0], 'a request that did not start: the neutral line, no cause, and no button in the block', what=f'{name}: line')
         c.eq([[norm(n[0]), n[1], n[2], n[3]] for n in d['notes']], [[norm(tx['notStarted']), tx['retry'], 'home-country-build', 'warn']], 'and ONE floating note with « Réessayer »', what=f'{name}: note')
     c.eq([got['noteRetry'][0], norm(got['noteRetry'][1]), got['noteRetry'][2], got['noteRetry'][3]], [True, norm(tx['building']), 2, 0], '« Réessayer » of the note asks again, the line says the job started and the note goes', what='note retry')
     c.eq([norm(got['open'][0]), norm(got['open'][1]), got['open'][2], got['open'][3]], [norm(tx['already']), norm(tx['elsewhere']), '', 0], 'the opening of the block says only a FACT for the saved airfield and starts nothing', what='opening')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3053
+@case('K3053', 'The watch of what a flight needs (frame/lib/need_watch.js) has NO timer: `flightIcaos` gives [departure, arrival, alternate] in capitals, four letters, no duplicate; `run` is called once per CHANGE of the key, at the write of the flight (the writers write at the exit of a field); a write that does not change the key (a time, a level, a fuel, a GPS position) calls nothing; a key that comes back to the last called one calls nothing; the example flight (`example: true`) builds nothing and, once the mark is gone, is an ordinary flight; a failing `run` is swallowed and not repeated on the same key',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The user's rule (24 Dec 2026): « Jamais rien pendant la frappe ! En sortant du champ » — a rest delay is a way around it, not a conformity (the ergonomist took back the 5 s): the watch calls on the write, and it is the writers of the flight that are corrected. (a) the example flight NEVER calls; (c) called again only if the list changed. The GPS positions (written every 10 s) wake nothing.")
+def k3053(c):
+    c.open('hello')
+    r = c.js("""async () => {
+      const W = await import('/frame/lib/need_watch.js'), CF = await import('/frame/lib/current_flight.js'), out = {};
+      const mk = (fail = false) => { const calls = []; const w = W.createNeedWatch({ run: async f => { calls.push(CF.flightIcaos(f)); if (fail) throw new Error('boom') } });
+        return { w, calls, settle: () => new Promise(r => setTimeout(r, 20)) } };
+      const fl = (dep, arr, altn, more = {}) => ({ route: { dep, arr, ...(altn ? { altn } : {}) }, ...more });
+      out.icaos = [CF.flightIcaos(fl(' lfxc ', 'LFXD')), CF.flightIcaos(fl('LFXC', 'LFXD', 'EBXA')), CF.flightIcaos(fl('LFXC', 'LFXD', 'LFXC')), CF.flightIcaos(fl('LFX', '12AB', 'LFXD')), CF.flightIcaos(fl(7, null, {})), CF.flightIcaos(null), CF.flightIcaos({ route: 'x' })];
+      out.noTimer = !('quietMs' in W) && !('NEED_QUIET_MS' in W);
+      let m = mk(); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); out.first = m.calls.slice();
+      m.w.feed(fl('LFXC', 'LFXD', '', { level: { ft: 4000 }, quote: { fuel: 1 }, progress: { actual: { lat: 1, lon: 2 } } })); m.w.feed(fl('LFXC', 'LFXD', '', { progress: { actual: { lat: 1.1, lon: 2.1 } } })); await m.settle(); out.same = m.calls.length;
+      m.w.feed(fl('LFXC', 'LFXZ')); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); out.back = m.calls.slice();
+      m.w.feed(fl('LFXC', 'LFXD', 'EBXA')); await m.settle(); out.change = m.calls.slice();
+      m = mk(); m.w.feed(fl('LFBO', 'LFBD', '', { example: true })); await m.settle(); out.ex1 = m.calls.length;
+      m.w.feed(fl('LFBO', 'LFBD')); await m.settle(); out.ex2 = m.calls.slice();
+      m = mk(true); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); out.fail = m.calls.length;
+      const z = W.createNeedWatch({}); z.feed(fl('LFXC', 'LFXD')); out.none = true;
+      return out }""")
+    c.eq(r['icaos'], [['LFXC', 'LFXD'], ['LFXC', 'LFXD', 'EBXA'], ['LFXC', 'LFXD'], ['LFXD'], [], [], []], 'flightIcaos: capitals, trimmed, four letters, no duplicate, in the order departure, arrival, alternate', what='flightIcaos')
+    c.eq(r['noTimer'], True, 'the watch exports no delay (no timer: a rest delay is not a conformity)', what='no timer')
+    c.eq([r['first'], r['same']], [[['LFXC', 'LFXD']], 1], 'one call at the write of the flight; a time / level / fuel / GPS position write calls nothing', what='same key')
+    c.eq([r['back'], r['change']], [[['LFXC', 'LFXD'], ['LFXC', 'LFXZ'], ['LFXC', 'LFXD']], [['LFXC', 'LFXD'], ['LFXC', 'LFXZ'], ['LFXC', 'LFXD'], ['LFXC', 'LFXD', 'EBXA']]], 'every CHANGE of the key calls (a key that returns to the last called one is a change; writes at the exit of a field give one change each)', what='change')
+    c.eq([r['ex1'], r['ex2']], [0, [['LFBO', 'LFBD']]], 'the example flight builds nothing; without the mark it is an ordinary flight', what='example')
+    c.eq(r['fail'], 1, 'a failing run is swallowed and not repeated on the same key', what='failing run')
+    c.eq(r['none'], True, 'no run function: nothing happens', what='no run')
+    c.check_errors()
+
+
+@case('K3071', 'What a flight needs, wired (24 Dec 2026): the vol of `need` is composed from the usual aerodrome of the setting and the current flight (the LETTER of box 8 as it is, the band by levelBand of the level or of the ceiling of the sheet; the shipped pelican aerodromes are never asked), the usual aerodrome is valid ALONE without a flight, the key of the watch ignores the position, the time and the fuel and moves with the usual aerodrome, `need` decides then `take` executes ONCE per change, the example flight keeps only the usual aerodrome, nothing without both functions, and the frame feeds the watch at each read of the flight and of the identity with no timer',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist and the user (23-24 Dec 2026): « un pays se lit dès qu'un vol en a BESOIN », « jamais rien pendant la frappe », « on limite au maximum les impacts sur les serveurs upstream », « les pélicandromes : une source à moi, de base dans l'appli »; AeroDB (4f113552ed, 5ba4cb545f) decides and executes, the frame only gives the flight and the usual aerodrome and calls once per change; `route.rules` is the letter, translated by `layersOf` only.")
+def k3071(c):
+    c.open('settings')
+    r = c.js("""async () => {
+      const NF = await import('/frame/lib/need_flight.js'), W = await import('/frame/lib/need_watch.js'), out = {};
+      const levelBand = ft => typeof ft !== 'number' || !Number.isFinite(ft) || ft <= 0 ? null : ft >= 19500 ? 'high' : 'low';
+      const f = { route: { dep: 'lfrs', arr: 'LFML', altn: ['lfpg', 'LFBO'], rules: 'y', points: [{ id: 'LFRS', lat: 47.1, lon: -1.6 }, { id: 'X', lat: null, lon: 1 }, { lat: 46.5, lon: -1.2 }, 'junk'] }, level: { ft: 27000 }, profile: { ceilingFt: 9000 } };
+      out.vol = NF.needFlightOf(f, { band: NF.bandOfFlight(f, levelBand), home: 'lfxc' });
+      out.noPelican = ['pelicanOf', 'missionOfFlight'].map(k => k in NF).concat(Object.keys(out.vol).includes('pelican'));
+      out.rules = ['I', 'v', 'Z', 'IFR', '', null, 7].map(x => NF.needFlightOf({ route: { dep: 'LFRS', arr: 'LFML', rules: x } }).rules);
+      out.bands = [NF.bandOfFlight({ level: { ft: 27000 } }, levelBand), NF.bandOfFlight({ level: { ft: 9000 } }, levelBand), NF.bandOfFlight({ profile: { ceilingFt: 12000 } }, levelBand), NF.bandOfFlight({ level: { ft: 27000 }, profile: { ceilingFt: 9000 } }, levelBand),
+        NF.bandOfFlight({}, levelBand), NF.bandOfFlight(f, null)];
+      out.nullish = [NF.needFlightOf(null), NF.needFlightOf({}), NF.needFlightOf({ route: 'LFRS' }), NF.needFlightOf(null, { home: 'LFR' }), NF.needFlightOf(null, { home: 7 })];
+      // the usual aerodrome alone: a vol with no route, valid; a bad code is dropped, a good one is in capitals
+      out.homeAlone = NF.needFlightOf(null, { home: 'lfxc' });
+      out.homeOfFlight = NF.needFlightOf({ home: 'lfrs', route: { dep: 'LFML', arr: 'LFPG' } }).home;
+      out.homeBad = [NF.needFlightOf({ route: { dep: 'LFRS', arr: 'LFML' } }, { home: 'LFR' }).home, NF.needFlightOf({ route: { dep: 'LFRS', arr: 'LFML' } }, { home: 'LF RS' }).home];
+      out.altn = NF.needFlightOf({ route: { dep: 'LFRS', arr: 'LFML', altn: Array.from({ length: 12 }, (_, i) => 'LF' + String.fromCharCode(65 + i) + 'A') } }).altn.length;
+      // the key: what the flight ASKS, never the position, the time, the fuel; the usual aerodrome is in it
+      const k0 = NF.needKeyOf(f), same = [{ ...f, progress: { actual: { lat: 1, lon: 2 } } }, { ...f, planned_at: 'x' }, { ...f, quote: { fuel: 1 } }, { ...f, wind: { dirDeg: 1 } }, { ...f, mission: 'X-402A' }];
+      const diff = [{ ...f, route: { ...f.route, dep: 'LFRN' } }, { ...f, route: { ...f.route, arr: 'LFPO' } }, { ...f, route: { ...f.route, altn: ['LFPG'] } }, { ...f, route: { ...f.route, rules: 'I' } },
+        { ...f, route: { ...f.route, points: [{ id: 'LFRS', lat: 47.1, lon: -1.7 }] } }, { ...f, level: { ft: 9000 } }, { ...f, home: 'LFXC' }];
+      out.key = [same.map(x => NF.needKeyOf(x) === k0), diff.map(x => NF.needKeyOf(x) !== k0), NF.needKeyOf({ route: {} }), NF.needKeyOf(null), NF.needKeyOf({ home: 'LFXC' }) !== '', NF.needKeyOf({ home: 'LFXC' }) !== NF.needKeyOf({ home: 'LFXD' })];
+      // need then take, once
+      const wait = ms => new Promise(r => setTimeout(r, ms)), log = { need: [], take: [] };
+      const aerodb = (needs, take) => ({ reference: { need: async v => { log.need.push(v); if (needs === 'throw') throw new Error('x'); return { ok: true, needs }; }, take: take || (async n => { log.take.push(n); return { started: 1 }; }) } });
+      const needs = [{ zone: 'fr', layer: 'spaces' }];
+      const res = await NF.runNeed({ aerodb: aerodb(needs), flight: f, levelBand });
+      out.run = { res, need: log.need.length, take: log.take.slice(), flight: log.need[0] && { dep: log.need[0].dep, rules: log.need[0].rules, band: log.need[0].band, example: log.need[0].example, keys: Object.keys(log.need[0]).sort() } };
+      log.need.length = 0; log.take.length = 0;
+      const none = [await NF.runNeed({ aerodb: aerodb([]), flight: { route: { dep: 'LFRS', arr: 'LFML' } }, levelBand }),
+        await NF.runNeed({ aerodb: { reference: { need: async () => ({ needs }) } }, flight: f, levelBand }),
+        await NF.runNeed({ aerodb: {}, flight: f, levelBand }), await NF.runNeed({ aerodb: aerodb('throw'), flight: f, levelBand }), await NF.runNeed({})];
+      out.none = [none, log.take.length, log.need.length];
+      // the usual aerodrome alone, outside any flight: need({ home }) then take
+      log.need.length = 0; log.take.length = 0;
+      await NF.runNeed({ aerodb: aerodb(needs), flight: { home: 'LFXC' }, levelBand });
+      out.homeRun = [log.need.length, log.need[0], log.take.length];
+      // the watch with this key: ONE call per change, whatever the position does
+      const calls = []; const w = W.createNeedWatch({ keyOf: NF.needKeyOf, run: async v => { calls.push(v.route.rules ?? null); } });
+      w.feed(f); w.feed({ ...f, progress: { actual: { lat: 1, lon: 2 } } }); w.feed({ ...f, planned_at: 'y' }); await wait(30);
+      w.feed({ ...f, route: { ...f.route, rules: 'I' } }); await wait(30); w.feed({ ...f, example: true, route: { ...f.route, dep: 'LFRN' } }); await wait(30);
+      out.watch = calls;
+      // the feeder (the frame's wiring): the flight and the usual aerodrome; the example keeps only the usual aerodrome
+      log.need.length = 0; log.take.length = 0;
+      const feed = NF.needFeeder({ aerodb: () => aerodb(needs), root: location.origin + '/' });
+      feed(null, 'LFXC'); await wait(60); const afterHome = [log.need.length, log.need[0]?.home, log.need[0]?.dep];
+      feed(null, 'LFXC'); feed({ example: true, route: { dep: 'LFRN', arr: 'LFML' } }, 'LFXC'); await wait(60); const afterExample = log.need.length;
+      feed({ route: { dep: 'LFRS', arr: 'LFML' } }, 'LFXC'); await wait(60); const afterFlight = [log.need.length, log.need.at(-1)?.home, log.need.at(-1)?.dep];
+      feed({ route: { dep: 'LFRS', arr: 'LFML' } }, 'LFXD'); await wait(60); const afterOtherHome = [log.need.length, log.need.at(-1)?.home];
+      feed(null, ''); await wait(60); const afterNothing = log.need.length;
+      out.feeder = { afterHome, afterExample, afterFlight, afterOtherHome, afterNothing, takes: log.take.length };
+      return out }""")
+    v = r['vol']
+    c.eq([v['home'], v['dep'], v['arr'], v['altn'], v['rules'], v['band'], v['example'], v['route']['points']], ['LFXC', 'LFRS', 'LFML', ['LFPG', 'LFBO'], 'Y', 'high', False, [{'id': 'LFRS', 'lat': 47.1, 'lon': -1.6}, {'lat': 46.5, 'lon': -1.2}]],
+         'the vol of need: the usual aerodrome in capitals, the departure, the arrival, the alternates, the letter of box 8 as it is (capital), the band, only the placed points', what='needFlightOf')
+    c.eq(r['noPelican'], [False, False, False], 'the pelican aerodromes are shipped with the app: no `pelicanOf`, no mission read, no `pelican` field in the vol', what='no pelican')
+    c.eq(r['rules'], ['I', 'V', 'Z', 'IFR', None, None, None], 'the letter as it is, in capital; a word is passed as written, never translated here (`rulesOf` and `layersOf` of AeroDB do), nothing or a number: none', what='rules')
+    c.eq(r['bands'], ['high', 'low', 'low', 'high', None, None], 'the band: the level of the flight, else the ceiling of the sheet; none without either, nor without levelBand', what='bands')
+    c.eq(r['nullish'], [None, None, None, None, None], 'no flight, no route and no usual aerodrome (or a bad one): no vol', what='no vol')
+    c.eq([r['homeAlone']['home'], r['homeAlone']['dep'], r['homeAlone']['arr'], r['homeAlone']['route']['points'], r['homeAlone']['example']], ['LFXC', '', '', [], False], 'the usual aerodrome alone, outside any flight, is a valid vol', what='home alone')
+    c.eq([r['homeOfFlight'], r['homeBad']], ['LFRS', [None, None]], 'the code is four letters or digits starting with a letter, capitals; anything else is dropped', what='home shape')
+    c.eq(r['altn'], 8, 'eight alternates at most', what='altn max')
+    c.eq(r['key'], [[True] * 5, [True] * 7, '', '', True, True], 'the key ignores the position, the time, the fuel, the wind and the mission, and moves with the departure, the arrival, an alternate, a point, the letter, the level and the usual aerodrome (which alone is a key)', what='key')
+    run = r['run']
+    c.eq([run['need'], run['take'], run['res']], [1, [[{'zone': 'fr', 'layer': 'spaces'}]], {'started': 1}], 'need decides once and take executes the needs it gave, once', what='need then take')
+    c.eq(run['flight'], {'dep': 'LFRS', 'rules': 'Y', 'band': 'high', 'example': False, 'keys': ['altn', 'arr', 'band', 'dep', 'example', 'route', 'rules']}, 'the flight of need carries the route and the letter, and no `home` without the setting, no `pelican`', what='flight of need')
+    c.eq(r['none'], [[None] * 5, 0, 2], 'no need, no `take`, no aerodb, a throw, nothing at all: take is never called, nothing rejects', what='none')
+    c.eq([r['homeRun'][0], r['homeRun'][1]['home'], r['homeRun'][2]], [1, 'LFXC', 1], 'the usual aerodrome alone asks `need` and `take` (the country in full) with no flight', what='home run')
+    c.eq(r['watch'], ['y', 'I'], 'the watch calls once per CHANGE of the key: the position and the time do not, the letter does, the example never', what='watch')
+    fd = r['feeder']
+    c.eq([fd['afterHome'], fd['afterExample'], fd['afterFlight'], fd['afterOtherHome'], fd['afterNothing'], fd['takes']], [[1, 'LFXC', ''], 1, [2, 'LFXC', 'LFRS'], [3, 'LFXD'], 3, 3],
+         'the feeder: the usual aerodrome asks once with no flight; the example flight keeps only it (same key: no second call); a flight, then another usual aerodrome, each asks once; nothing to ask: no call', what='feeder')
+    src = c.js("fetch('/frame/app.js').then(r => r.text())")
+    i = src.index('const needFeed')
+    block = src[i: src.index('/** Vol démarré', i)] + c.js("fetch('/frame/lib/need_flight.js').then(r => r.text())")
+    c.ok(not re.search(r'setTimeout|setInterval|MutationObserver|requestAnimationFrame', block) and 'needFeed(cur)' in src and 'identity.home' in src[i: src.index('/** Vol démarré', i)], block[:200], 'the frame feeds the watch at each read of the flight, with the usual aerodrome of the identity, and the wiring has no timer, no observer', what='wiring')
     c.check_errors()

@@ -9,6 +9,7 @@
 //   FUEL_FIELDS : champs de premier niveau écrits par fuel ; FUEL_PROGRESS : clés de progress écrites par fuel.
 //   arrInfoOf(f) : les données d'arrivée gardées par Carburant (SOG-0325), relues bornées (le suivi du vol, le compte rendu).
 //   MISSION_AS, missionAsOf(f) : à quel titre le vol suit sa mission (SOG-0442), liste fermée ; écrit par Carburant seul.
+//   flightIcaos(f) : les terrains d'un vol, dans l'ordre [départ, arrivée, dégagement], en majuscules, sans doublon : la liste dont la veille du cadre (need_watch.js) demande le pays à aerodb ;
 //   routeBase(rec), changesOf(base, mine), applyChanges(stored, ch), setRoute(data, path, ch, { by }) : un seul écrivain de la route et
 //     du niveau (R-F4, voir plus bas) ; Carburant ne passe plus route ni level par merge.
 //   merge(stored, mine, { fields, progressKeys, by }) → l'enregistrement à écrire : stored (relu juste avant), avec les
@@ -191,4 +192,12 @@ export function arrInfoOf(f) {
     } : null,
     updated_at: iso(a.updated_at)
   };
+}
+
+/** Les terrains d'un vol : [route.dep, route.arr, route.altn], en majuscules, quatre lettres, sans doublon, dans cet ordre ; [] sans route. Une fonction pure : la reconnaissance
+ *  « ce terrain existe » est celle d'aerodb (reference.need), jamais d'ici. */
+export function flightIcaos(f) {
+  const r = f && typeof f === 'object' && f.route && typeof f.route === 'object' ? f.route : {};
+  return [...new Set([r.dep, r.arr, r.altn].map(x => typeof x === 'string' ? x.trim().toUpperCase() : '').filter(x => /^[A-Z]{4}$/.test(
+    x)))];
 }

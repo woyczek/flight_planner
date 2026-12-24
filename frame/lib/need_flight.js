@@ -1,0 +1,118 @@
+// V3 frame — le câblage de « ce dont le vol a besoin » (le lot « le pays dont le vol a besoin », 24 déc. 2026 ; la règle de l'utilisateur du 23 déc. : « un pays se lit dès qu'un vol en a BESOIN »)
+// Ce fichier compose le VOL que demande `aerodb.reference.need(vol)` (frame/aerodb/INTEGRATION.md « By layer », « The usual aerodrome ») et appelle `take(besoins)` : rien d'autre. Pur, sans écran, sans minuteur, sans écriture.
+//
+//   needFlightOf(f, { band, home }) → le vol de `need` : { home?, dep, arr, altn: [≤ 8], route: { points: [{ id?, lat, lon }] }, rules, band, example } ; null sans terrain habituel ET sans route
+//       rules   : la LETTRE de la case 8 (`route.rules`, I, V, Y, Z) TELLE QUELLE (majuscule) ou null ; seule la table d'AeroDB la traduit (`layersOf`) : ni le cadre, ni la Carte, ni Carburant ne la traduisent
+//       band    : 'high' | 'low' | null, par `bandOfFlight`
+//       home    : le terrain habituel du réglage (Réglages › Identité), un code OACI en majuscules, tel quel ; `need({ home })` vaut SEUL, sans vol : la veille l'appelle dès qu'un terrain habituel est enregistré (le pays
+//                 EN ENTIER, les sources sans compte : la règle du 21 déc. 2026) ; il n'est jamais un terrain DU vol
+//   needKeyOf(f)       → la clé de ce que le vol DEMANDE (terrain habituel, départ, arrivée, dégagements, points de la route, règle, niveau, plafond) ; '' sans terrain habituel ni départ ni arrivée. Ni la position, ni l'heure, ni le carburant
+//   bandOfFlight(f, levelBand) → levelBand(niveau du vol, sinon plafond de la fiche) : 'high' | 'low' | null (« règle absente + bas » ne vaut que si on dit 'low' quand le plafond est sous la coupure)
+//   runNeed({ aerodb, flight, levelBand }) → décide (`need`) puis exécute (`take`) ; n'appelle rien sans `need` ET `take` ; ne lève jamais.
+//   needFeeder({ aerodb: () => aerodb, root }) → feed(vol, home) : la veille câblée (need_watch.js + runNeed) ; le vol d'EXEMPLE ne garde que le terrain habituel (sa route ne construit rien) ; rien ne se charge avant le premier appel
+// Les pélicandromes sont LIVRÉS avec l'appli (l'utilisateur, 24 déc. 2026) : `need` ne les rend jamais, ce fichier ne lit aucune mission.
+// Qui appelle, et quand : la veille du vol (frame/lib/need_watch.js), une fois par CHANGEMENT de la clé, à chaque lecture du vol courant ET à chaque lecture de l'identité de l'appareil (app.js : loadDevice → liveWatch) ; ce sont les écrivains
+// du vol (Carburant, la Carte) et le bloc du terrain habituel qui n'écrivent qu'à la sortie du champ ou à la validation (jamais à la touche).
+
+import {
+  createNeedWatch
+} from './need_watch.js?v=0';
+
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const text = v => typeof v === 'string' ? v.trim().toUpperCase() : '';
+const POINTS_MAX = 200,
+  ALTN_MAX = 8;
+
+const pointsOf = r => (Array.isArray(r.points) ? r.points : []).slice(0, POINTS_MAX).filter(p => plain(p) && Number.isFinite(+p.lat) &&
+  Number.isFinite(+p.lon) && p.lat !== null && p.lon !== null).map(p => ({
+  ...(typeof p.id === 'string' && p.id ? {
+    id: p.id.slice(0, 40)
+  } : {}),
+  lat: +p.lat,
+  lon: +p.lon
+}));
+const altnOf = v => (Array.isArray(v) ? v : [v]).map(text).filter(Boolean).slice(0, ALTN_MAX);
+
+export function bandOfFlight(f, levelBand) {
+  if (typeof levelBand !== 'function' || !plain(f)) return null;
+  const level = Number(f.level?.ft),
+    ceiling = Number(f.profile?.ceilingFt);
+  return levelBand(Number.isFinite(level) && level > 0 ? level : Number.isFinite(ceiling) && ceiling > 0 ? ceiling : null) ?? null;
+}
+
+const CODE = /^[A-Z][A-Z0-9]{3}$/;
+const homeOf = v => CODE.test(text(v)) ? text(v) : '';
+
+export function needFlightOf(f, {
+  band = null,
+  home
+} = {}) {
+  const h = homeOf(home ?? f?.home),
+    r = plain(f) && plain(f.route) ? f.route : null;
+  if (!h && !r) return null;
+  return {
+    ...(h ? {
+      home: h
+    } : {}),
+    dep: text(r?.dep),
+    arr: text(r?.arr),
+    altn: altnOf(r?.altn),
+    route: {
+      points: r ? pointsOf(r) : []
+    },
+    rules: text(r?.rules) || null,
+    band: band === 'high' || band === 'low' ? band : null,
+    example: plain(f) && f.example === true
+  };
+}
+
+export function needKeyOf(f) {
+  const n = needFlightOf(f, {
+    band: null
+  });
+  if (!n || !n.home && !n.dep && !n.arr) return '';
+  const pts = n.route.points.map(p => `${p.id || ''}@${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(';');
+  // la bande est dans la clé par le NIVEAU et le plafond, pas par la fonction : la clé ne dépend pas de ce qui est chargé
+  const lv = Number(f.level?.ft) > 0 ? Number(f.level.ft) : '',
+    ceil = Number(f.profile?.ceilingFt) > 0 ? Number(f.profile.ceilingFt) : '';
+  return [n.home || '', n.dep, n.arr, n.altn.join(','), pts, n.rules || '', lv, ceil].join('|');
+}
+
+export async function runNeed({
+  aerodb,
+  flight,
+  levelBand
+} = {}) {
+  try {
+    const R = aerodb?.reference;
+    if (typeof R?.need !== 'function' || typeof R?.take !== 'function') return null;
+    const n = needFlightOf(flight, {
+      band: bandOfFlight(flight, levelBand)
+    });
+    if (!n) return null;
+    const d = await R.need(n);
+    return Array.isArray(d?.needs) && d.needs.length ? await R.take(d.needs) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function needFeeder({
+  aerodb,
+  root
+} = {}) {
+  const watch = createNeedWatch({
+    keyOf: needKeyOf,
+    // le niveau (la coupure haut / bas) ne se charge que pour un vol qui le demande : jamais au premier vol venu
+    run: async flight => runNeed({
+      aerodb: aerodb(),
+      flight,
+      levelBand: (await import(new URL('frame/lib/current_flight.js', root).href).catch(() => null))?.levelBand
+    })
+  });
+  // le vol d'exemple ne construit rien (sa route) : il ne garde que le terrain habituel, donc la même clé qu'aucun vol ; la clé revenue à la dernière ne rappelle rien
+  return (flight, home) => watch.feed({
+    ...(flight?.example === true ? {} : plain(flight) ? flight : {}),
+    home: homeOf(home)
+  });
+}
