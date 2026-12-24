@@ -186,7 +186,6 @@ documentation | modules/report/help/fr.md | changed | en, de, es: not followed s
 documentation | modules/website/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 | SOG-0920
 tutorial | docs/tutorial/first_report.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 tutorial | docs/tutorial/fuel_profile.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
-tutorial | docs/tutorial/installation.en.md | unchecked | not compared (en and fr) by anyone since v6.0.0-alpha.5: neither known late nor known up to date | SOG-0920
 documentation | modules/data/help/fr.md | changed | en, de, es: not followed since v6.0.0-alpha.5 (the card of the busy launcher: the frame sentence and the jobs link) | SOG-0916
 
 
@@ -300,6 +299,8 @@ documentation | frame/aerodb/SPEC.md | changed | Variante anglaise partagée des
 
 documentation | docs/tutorial/installation.fr.md | changed | Les hôtes que le script des types d'aéronefs contacte (table fermée de tools/net_hosts.py) et son client honnête, sans navigateur ; à écrire avant l'alpha (session dédiée)
 documentation | docs/tutorial/installation.en.md | changed | The hosts that the aircraft-types script contacts (closed table of tools/net_hosts.py) and its honest client, no browser disguise; to be written before the alpha (dedicated session)
+documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts (lecteurs eAIP)
+documentation | frame/aerodb/airports.js | new | Aide du Terrain habituel : d'où vient la liste d'aérodromes livrée (OurAirports, domaine public), un code inconnu n'est pas gardé et aucun pays n'est lu d'un préfixe
 
 documentation | tools/proc_ocr.py | changed | Contrôle PDFium commun avant rendu et comptage manuels, sans borne dupliquée (lecteurs eAIP)
 documentation | frame/aerodb/base_absent.js | changed | Aide de Carburant et manuel : le bloc « base absente / périmée » (indiquer le terrain habituel, mettre à jour ma base, arrêter, réessayer, fichier à la main), écrit et traduit par la session dédiée avant l'alpha

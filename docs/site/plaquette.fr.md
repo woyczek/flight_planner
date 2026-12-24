@@ -40,11 +40,11 @@ outils à mesure que vous en avez besoin. Vous changez de niveau quand vous voul
 ## Vos données restent chez vous
 
 - Seul, tout reste sur votre appareil et sur votre ordinateur. Il n’y a ni serveur de la suite, ni compte de la suite.
-- Dans une compagnie virtuelle, votre dossier de pilote est synchronisé avec le dépôt de cette compagnie, qu’elle héberge là où elle l’a choisi, et avec lui seul : vos comptes rendus (avec vos numéros IVAO et VATSIM si vous les avez réglés), vos carnets de mission, vos réglages de carburant, votre flotte personnelle, vos signalements, le journal de vos vols sur le site de la compagnie, vos modèles, vos notes de suivi et vos disponibilités, si vous en saisissez. Votre vol en cours n’y part que sur votre geste (« Envoyer ce vol à mes appareils », « Tout envoyer »).
+- Dans une compagnie virtuelle, votre dossier de pilote est synchronisé avec le dépôt de cette compagnie, qu’elle héberge là où elle l’a choisi, et avec lui seul : vos comptes rendus (avec vos numéros IVAO et VATSIM si vous les avez réglés), vos carnets de mission, vos réglages de carburant, votre flotte personnelle, vos signalements, le journal de vos vols sur le site de la compagnie, vos modèles, vos notes de suivi et vos disponibilités, si vous en saisissez. Votre vol en cours n’y part que sur votre geste (« Envoyer ce vol à mes appareils », « Tout envoyer », ou un toucher sur la pastille « Données » de l’en-tête).
 - Un signalement fait sans compagnie ouvre une page préremplie du projet sur GitHub : il n’est créé, et public, que si vous le validez ; n’y mettez ni mot de passe ni donnée personnelle.
-- Pour la météo, les cartes et les réseaux de vol, l’application lit des sites publics. Une clé que vous réglez pour l’un de ces services n’est envoyée qu’à lui ; dans une compagnie virtuelle, ces demandes peuvent passer par l’ordinateur de la compagnie, qui les exécute et peut les voir.
+- Pour la météo, les cartes et les réseaux de vol, l’application lit des sites publics, dont la NOAA (nomads.ncep.noaa.gov) pour la météo. Une clé que vous réglez pour l’un de ces services n’est envoyée qu’à lui ; dans une compagnie virtuelle, ces demandes peuvent passer par l’ordinateur de la compagnie, qui les exécute et peut les voir.
 - Les données aéronautiques viennent des sources officielles (les publications d’information aéronautique des pays,
-  par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo, NOAA — nomads.ncep.noaa.gov). L’application
+  par exemple le SIA en France) et de sources ouvertes (OpenStreetMap, openAIP, Open-Meteo). L’application
   télécharge elle-même les sources officielles, pour votre pays d’abord ; celles qui sont réservées à l’usage personnel, seulement après que vous l’avez certifié. Elle dit toujours d’où vient ce qu’elle montre.
 - Un compte chez un tiers (IVAO, VATSIM, SimBrief, le service d’un pays) ne se demande que pour ce qu’il apporte, au
   moment où vous en avez besoin.

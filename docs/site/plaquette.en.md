@@ -40,11 +40,11 @@ tools as you need them. You change level whenever you want, in Settings.
 ## Your data stays with you
 
 - On your own, everything stays on your device and on your computer. There is no server for the suite and no account for the suite.
-- In a virtual airline, your pilot folder is synchronised with that airline’s repository, which it hosts where it has chosen, and with it alone: your mission reports (with your IVAO and VATSIM numbers if you have set them), your mission logs, your fuel settings, your personal fleet, your problem reports, the log of your flights on the airline’s site, your templates, your follow-up notes and your availabilities, if you enter any. Your current flight goes there only on your gesture (“Send this flight to my devices”, “Send everything”).
+- In a virtual airline, your pilot folder is synchronised with that airline’s repository, which it hosts where it has chosen, and with it alone: your mission reports (with your IVAO and VATSIM numbers if you have set them), your mission logs, your fuel settings, your personal fleet, your problem reports, the log of your flights on the airline’s site, your templates, your follow-up notes and your availabilities, if you enter any. Your current flight goes there only on your gesture (“Send this flight to my devices”, “Send everything”, or a tap on the “Data” pill of the header).
 - A problem report made without an airline opens a pre-filled page of the project on GitHub: it is created, and public, only if you confirm it; put neither a password nor personal data in it.
-- For the weather, the charts and the flight networks, the application reads public sites. A key you set for one of these services is sent to that service only; in a virtual airline, these requests may go through the airline’s computer, which runs them and can see them.
+- For the weather, the charts and the flight networks, the application reads public sites, among them NOAA (nomads.ncep.noaa.gov) for the weather. A key you set for one of these services is sent to that service only; in a virtual airline, these requests may go through the airline’s computer, which runs them and can see them.
 - Aeronautical data comes from official sources (countries’ aeronautical information publications,
-  for example the SIA in France) and from open sources (OpenStreetMap, openAIP, Open-Meteo, NOAA — nomads.ncep.noaa.gov). The application
+  for example the SIA in France) and from open sources (OpenStreetMap, openAIP, Open-Meteo). The application
   downloads the official sources by itself, for your country first; those reserved for personal use, only after you have certified it. It always says where what it shows comes from.
 - An account with a third party (IVAO, VATSIM, SimBrief, a country’s service) is asked for only for what it brings, when
   you need it.
