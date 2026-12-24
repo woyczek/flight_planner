@@ -4214,8 +4214,8 @@ def i42(c):
     c.ok("id: 'primitives'" not in links, '', 'the Administration card no longer links the primitives page')
 
 
-@case('K231', 'The root of the published site sends to the V3 app (v3/frame/), and nothing else moves: a V2 deep address still answers, /v3/ is untouched, the workflow gains ONE step (SOG-0278, Q-0039)', 'K', static=True,
-      rule='SOG-0278 / Q-0039 (the user, 13 Nov: « La racine renvoie vers /v3/ ; la V3 garde son adresse ; les pages V2 gardent les leurs »; the ergonomist: the narrowest form, the root goes straight to v3/frame/ where the app is, /v3/ is not touched): `build_pages.py --root-only _site --start v3/frame/` writes ONLY _site/index.html — a redirect page (meta refresh, a visible fallback link, the page\'s own script that keeps the query and the anchor, no third-party script or resource, relative address so the site may be served under a prefix, the CSP meta) — and erases nothing; a start that is not in the built site, or not a plain relative folder, is refused; .github/workflows/pages.yml gains one step after the two builds and keeps its triggers, permissions and steps')
+@case('K231', 'The root-only mode of build_pages.py sends the root of the site to the V3 app (v3/frame/), and nothing else moves: a V2 deep address still answers, /v3/ is untouched, the workflow runs the mode ONCE after the two builds; the presentation switch replaces that root only when the site builds cleanly (SOG-0278, Q-0039)', 'K', static=True,
+      rule='SOG-0278 / Q-0039 (the user, 13 Nov: « La racine renvoie vers /v3/ ; la V3 garde son adresse ; les pages V2 gardent les leurs »; the ergonomist: the narrowest form, the root goes straight to v3/frame/ where the app is, /v3/ is not touched): `build_pages.py --root-only _site --start v3/frame/` writes ONLY _site/index.html — a redirect page (meta refresh, a visible fallback link, the page\'s own script that keeps the query and the anchor, no third-party script or resource, relative address so the site may be served under a prefix, the CSP meta) — and erases nothing; a start that is not in the built site, or not a plain relative folder, is refused; .github/workflows/pages.yml runs it once, after the two builds, and keeps its triggers (since the alpha 8, 24 Dec 2026, the workflow also holds the LFS cache, the presentation site under /site/ with its root switch and the pointer guard, and the pages and id-token permissions sit on the deploy job: this case judges the root-only step and its place, not the other steps)')
 def k231(c):
     import hashlib
     import tempfile
@@ -4250,7 +4250,7 @@ def k231(c):
             c.ok(r.returncode != 0 and digest() == after, (bad, r.returncode, (r.stderr or '')[-120:]), f'a start {bad!r} is refused and nothing is written')
         r = run('--root-only', str(site))
         c.ok(r.returncode != 0 and digest() == after, (r.stderr or '')[-120:], 'the root mode without --start is refused')
-    # the workflow: ONE step more, after the two builds; triggers, permissions and the other steps are as they were
+    # the workflow: the root-only step runs ONCE, after the two builds; the triggers and the permissions are still declared (the other steps are judged by their own cases)
     wf = (c.root / '.github' / 'workflows' / 'pages.yml').read_text(encoding='utf-8')
     steps = re.findall(r'^      - (?:name|uses|id): (.*)$', wf, re.M)
     c.eq(wf.count('--root-only'), 1, 'the workflow runs the root mode once', what='root-only count')
