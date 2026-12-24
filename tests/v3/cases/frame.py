@@ -28366,3 +28366,71 @@ def k3372(c):
     c.wait(1500)
     c.eq(c.js(f"{held}?.hidden ?? true"), True, 'without a launcher there is no button', what='no launcher')
     c.check_errors()
+
+
+@case('K2762', 'Settings › Synchronisation says, BEFORE the gesture, what the publication guard holds on this workstation: « n fichiers de la base gardés sur ce poste » (singular apart) and « pays : gardé sur ce poste » per country, in ordinary ink under the head, read from `status().guardedHeld` and `status().guarded` (never `held`)',
+      'K', langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings',),
+      rule='The ergonomist, 24 Dec 2026 (lot A1d of BUGS): the files kept on the workstation are shown at ONE place, the Synchronisation card, under the counts, against the gesture; a state, not a floating note (nothing failed); visible before the gesture; the words come from the screen, none from the launcher; no `held` (the held writes of the current flight are another count)')
+def k2762(c):
+    import re as _re
+    lang = c.lang
+    word = lambda k: tx('frame/settings/access.js', k, lang)
+    st = _late_status()
+    st['guarded'] = {'gb': ['nats', 'ukmil'], 'es': ['enaire']}
+    st['guardedHeld'] = 3
+    _sync_open(c, [], status=st, clean=True)
+    c.ok(c.js("async (n) => { for (let i = 0; i < 60; i++) { await window.FrameData.askState(); const s = await window.FrameData.status(); if (s.guardedHeld === n) return true; await new Promise(r => setTimeout(r, 300)) } return false }", 3), '', 'the state of the frame carries guardedHeld = 3 (the reading of sync-status is asked until it does, as K3370)')
+    c.until("(document.querySelector('[data-card=\"sync\"] [data-sync-held]')?.children.length || 0) > 0", timeout=20000, what='the lines of what is kept')
+    read = "() => { const h = document.querySelector('[data-card=\"sync\"] [data-sync-held]'), b = document.querySelector('[data-card=\"sync\"] button[data-act=\"sync\"]'), card = document.querySelector('[data-card=\"sync\"]'); return { lines: [...h.children].map(p => p.innerText.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()), btn: b ? b.innerText.trim() : null, shown: !card.hidden && card.offsetHeight > 0 } }"
+    r = c.js(read)
+    many = norm(word('heldMany').replace('{n}', '3').replace('{b}', r['btn'] or ''))
+    gone = _re.compile('^' + _re.escape(norm(word('guardedLine'))).replace(_re.escape('{c}'), '.+') + '$')
+    c.eq(r['lines'][:1], [many], 'the count of the files kept, with the label of the button as it is on the screen', what='count')
+    c.ok(len(r['lines']) == 3 and all(gone.match(x) for x in r['lines'][1:]), str(r['lines']), 'one line per country kept, « pays : gardé sur ce poste (sources réservées à l\u2019usage personnel) », no source named')
+    c.ok(r['shown'], str(r['shown']), 'the card is shown (a state seen BEFORE the gesture)')
+    st['guardedHeld'] = 1
+    c.ok(c.js("async (n) => { for (let i = 0; i < 60; i++) { await window.FrameData.askState(); const s = await window.FrameData.status(); if (s.guardedHeld === n) return true; await new Promise(r => setTimeout(r, 300)) } return false }", 1), '', 'the state of the frame carries guardedHeld = 1 (the reading of sync-status is asked until it does, as K3370)')
+    c.until("(document.querySelector('[data-card=\"sync\"] [data-sync-held] p')?.innerText || '').startsWith('1 ')", timeout=20000, what='the singular')
+    one = c.js(read)['lines'][0]
+    c.eq(norm(one), norm(word('heldOne').replace('{b}', r['btn'] or '')), 'one file kept: the singular form apart', what='singular')
+    st['guarded'] = {}
+    st['guardedHeld'] = 0
+    c.ok(c.js("async (n) => { for (let i = 0; i < 60; i++) { await window.FrameData.askState(); const s = await window.FrameData.status(); if (s.guardedHeld === n) return true; await new Promise(r => setTimeout(r, 300)) } return false }", 0), '', 'the state of the frame carries guardedHeld = 0 (the reading of sync-status is asked until it does, as K3370)')
+    c.until("(document.querySelector('[data-card=\"sync\"] [data-sync-held]')?.children.length || 0) === 0", timeout=20000, what='nothing kept')
+    c.eq(c.js(read)['lines'], [], 'nothing kept: no line', what='none')
+    # a device WITHOUT a deposit (no gesture of sending: nothing can leave) shows no line, neither the count nor the countries: the card reads `lb.gesture` of the summary, before anything else
+    acc = (ROOT / 'frame/settings/access.js').read_text(encoding='utf-8')
+    body = acc[acc.index('function paintHeld('):]
+    c.ok(body.index('lb?.gesture === false') < body.index('Object.keys(s?.guarded'), 'order', 'no deposit: the function leaves before it reads what is kept')
+    c.check_errors()
+
+@case('K3378', 'Settings › Synchronisation: the line of the files kept on this workstation yields to the status line of the frame when the send is STOPPED by the guard (`guard-unpushed`: the files are already committed, « Tout envoyer les envoie » would be false), and comes back when the next pass says `guard-held` — the two are never said together (A1d)', 'K',
+      tags=('settings',), designs=('standard',), screens=False, phone=True, night=False, langs4=True,
+      rule='A1d (the ergonomist, 29-30 Dec 2026; the frame, 30 Dec): `status().guardPass.code === \'guard-unpushed\'` hides the line of the files kept (the card) and shows `[data-sync-stopped]` (the frame); the pass that follows (`guard-held`) brings the line back')
+def k3378(c):
+    ID = [['device/identity.json', {'trigram': 'ABC'}, 'cache']]
+    st = _late_status()
+    st['guarded'] = {'gb': ['nats']}
+    st['guardedHeld'] = 2
+    guard = {'ok': False, 'pushed': False, 'code': 'guard-unpushed', 'zones': ['gb'], 'guarded': {'gb': ['nats']}, 'message': 'x'}
+    _sync_open(c, [], clean=True, extra=ID, status=st, sync=guard)
+    held = "document.querySelector('[data-card=\"sync\"] [data-sync-held]')"
+    stopped = "document.querySelector('[data-card=\"sync\"] [data-sync-stopped]')"
+    c.until(f"!!{stopped} && !{stopped}.hidden", timeout=20000, what='the status line of the frame: the send is stopped')
+    c.eq(c.js(f"{held}.children.length"), 0, 'the send is stopped: the line of the files kept is not said (they are already committed)', what='lines while stopped')
+    # the next pass leaves nothing committed (`guard-held`): the files are kept before the gesture, the line comes back and the line of the frame goes
+    guard.update({'ok': True, 'pushed': True, 'code': 'guard-held'})
+    c.until("!document.querySelector('[data-card=\"sync\"] button[data-act=\"sync\"]').disabled", timeout=15000, what='the button is on')
+    c.tap('[data-card="sync"] button[data-act="sync"]')
+    c.until(f"{held}.children.length > 0", timeout=20000, what='the line of the files kept is back')
+    c.ok(c.js(f"{stopped}.hidden"), '', 'the status line of the frame is gone')
+    # a removal that succeeded sends nothing: the frame forgets the pass and reads the state again, the line comes back AT ONCE, without a pass (the files kept stay kept)
+    guard.update({'ok': False, 'pushed': False, 'code': 'guard-unpushed'})
+    c.until("!document.querySelector('[data-card=\"sync\"] button[data-act=\"sync\"]').disabled", timeout=15000, what='the button is on again')
+    c.tap('[data-card="sync"] button[data-act="sync"]')
+    c.until(f"!!{stopped} && !{stopped}.hidden", timeout=20000, what='the send is stopped again')
+    c.eq(c.js(f"{held}.children.length"), 0, 'stopped again: the line of the files kept is not said', what='lines while stopped again')
+    c.js("async () => { window.FrameData.forgetGuardPass(); await window.FrameData.askState() }")
+    c.until(f"{held}.children.length > 0", timeout=20000, what='the line of the files kept is back after the removal, without a pass')
+    c.ok(c.js(f"{stopped}.hidden"), '', 'the status line of the frame is gone after the removal')
+    c.check_errors()
