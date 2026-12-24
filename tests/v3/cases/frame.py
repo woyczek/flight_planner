@@ -24613,7 +24613,8 @@ def k2745(c):
       rule="The ergonomist, 23 Dec 2026 (RAD taken automatically, framing D6 and the corridor n° 11 of the Frame): the launcher's new verb route/rad-take must read as a sentence in the panel of the jobs and in the pill, not as its raw name.")
 def k2340(c):
     c.open('hello', wait=False)
-    c.until('!!window.FrameJobsView && !!window.SogFrame', timeout=15000, what='the words of the jobs, loaded with the frame')
+    # SogFrame.aerodb stays null until the frame has created its AeroDB: asked before, zoneName says nothing and the name has no « (France) » (the case raced the frame, red under load)
+    c.until('!!window.FrameJobsView && !!window.SogFrame && !!window.SogFrame.aerodb', timeout=15000, what='the words of the jobs and the AeroDB of the frame, loaded with the frame')
     got = c.js("""async () => { const V = window.FrameJobsView, busy = await import('/frame/lib/busy.js'), o = { t: window.SogFrame.t, me: 'ABC' },
       l = V.view(V.accept({ ok: true, held: '', place: { id: 'k1', set: 'route', verb: 'rad-take', args: {}, age: 12, alive: 'alive', cancelling: false, author: 'ABC', screen: 'fuel', why: 'flight-plan',
         stop: 'forbidden', cause: 'rad-write', effect: '', also: '' }, side: null, reads: [], queue: [], locks: [] }), o).lines[0];
