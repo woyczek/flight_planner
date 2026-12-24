@@ -236,14 +236,27 @@ def judge(out):
             continue
         row = json.loads(f.read_text(encoding='utf-8'))
         texts = [l['text'].strip() for l in row['lines']]
-        squeezed = [t.replace(' ', '') for t in texts]
-        exact = [k for k in known if k['text'] in texts]
-        lost = [k for k in known if k['text'] not in texts and k['text'].replace(' ', '') in squeezed]
-        inside = [k for k in known if k['text'] not in texts and k not in lost and any(k['text'] in t for t in texts)]
-        missing = [k['text'] for k in known if k not in exact and k not in lost and k not in inside]
+        # a line that was read answers ONE cell: a table repeats its cells ('TF' three times), and two right ones must not hide a wrong third
+        left, exact, lost, inside, missing = list(texts), [], [], [], []
+        for k in known:
+            if k['text'] in left:
+                left.remove(k['text'])
+                exact.append(k)
+        for k in known:
+            if any(k is e for e in exact):
+                continue
+            same = [t for t in left if t.replace(' ', '') == k['text'].replace(' ', '')]
+            longer = [t for t in left if k['text'] in t]
+            if same:
+                left.remove(same[0])
+                lost.append(k)
+            elif longer:
+                inside.append(k)
+            else:
+                missing.append(k['text'])
         said = 'read' if row['exit'] == 0 else f"exit {row['exit']}"
         table.append(f"| {engine}: {row['name']} (Python {row['python']}) | {said}, {len(texts)} lines | **{len(exact)} / {len(known)}** | **{sum(k['spaces'] for k in exact)} / {len(spaced)}** | {len(lost)} | {len(inside)} | {row['ms']} ms |")
-        detail += [f"**{engine}** — spaces lost: {', '.join(repr(k['text']) for k in lost) or 'none'}; inside a longer line: {', '.join(repr(k['text']) for k in inside) or 'none'}; not found: {', '.join(repr(t) for t in missing) or 'none'}", '']
+        detail += [f"**{engine}** — spaces lost: {', '.join(repr(k['text']) for k in lost) or 'none'}; inside a longer line: {', '.join(repr(k['text']) for k in inside) or 'none'}; not found: {', '.join(repr(t) for t in missing) or 'none'}; read and answering no cell: {', '.join(repr(t) for t in left) or 'none'}", '']
         if engine == 'rust':
             detail += [f"sog-ocr: program {row.get('exe_bytes', 0) / 1e6:.1f} MB, three models {row.get('models_bytes', 0) / 1e6:.1f} MB; run with no network: {'yes' if row.get('no_network') else 'not proven here'}"
                        + (f"; {row['stderr']}" if row['exit'] else ''), '']
