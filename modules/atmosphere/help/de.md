@@ -10,7 +10,7 @@ sagt die Seite es und führt zu Kraftstoff; „Beispiel ansehen" zeigt einen Vor
 
 <a id="atmosphere-load"></a>**Die Vorhersage laden.** Die Ladeschaltfläche (der Pfeil nach unten, rechts auf der Karte) liest die Vorhersage entlang
 der Route und um sie herum. Beim Öffnen wird nichts abgefragt: die Seite zeigt, was das Gerät schon gespeichert hat, und die Schaltfläche sagt
-vorher, was das Laden kosten würde („Laden (≈ 120 Abrufe)“ oder „schon auf dem Gerät“).
+vorher, was das Laden kosten würde, als Anteil des 24-Stunden-Kontingents („Laden (≈ 5 % des 24-Stunden-Kontingents)“; unter 1 % nur „Laden“, oder „schon auf dem Gerät“).
 Außerhalb des Fluggebiets zeigt die Karte die mit der Anwendung veröffentlichte Weltsynoptik, ohne etwas abzufragen.
 
 <a id="atmosphere-map"></a>**Die Wetterkarte.** Isobaren, Isothermen, Wolken, Wind, Jetstream und Konvektion in der mit dem Höhenchip gewählten
@@ -64,7 +64,8 @@ die Legende, den Chip oder Escape schließt sie.
 - Die Vorhersage kommt von Open-Meteo (Météo-France AROME und ARPEGE über Frankreich, ICON in Europa, GFS anderswo);
   die Weltsynoptik kommt von GFS (NOAA), alle 3 Stunden bis 72 Stunden.
 - Das Geladene bleibt auf dem Gerät und dient offline, im Wetterspeicher, den Kraftstoff, Karte und Wetter teilen;
-  die Karte übernimmt seinen Wetterschnitt. Die Aufrufe des Tages bei Open-Meteo werden im Statusblock der
-  Einstellungen gezählt.
+  die Karte übernimmt seinen Wetterschnitt. Der auf diesem Gerät schon verbrauchte Anteil des 24-Stunden-Kontingents von Open-Meteo
+  steht in der Statuszeile von Wetter und im Statusblock der Einstellungen; ist es erreicht, nennt der Bildschirm die
+  Uhrzeit, ab der eine neue Anfrage möglich ist.
 
-<!-- fr: 12170c726203 -->
+<!-- fr: 914b8ea90c72 -->

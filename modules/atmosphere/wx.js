@@ -11,6 +11,9 @@ import {
 import {
   decodeMetars
 } from '../../frame/lib/metar.js';
+import {
+  dayShare
+} from '../../frame/lib/weather_store.js';
 
 /** Premier jour lu (ms) : aujourd'hui, ou le jour du départ d'un vol daté d'avant aujourd'hui (fromSec, s), 92 jours
  *  en arrière au plus — Open-Meteo sert les jours passés (utilisateur, 29 octobre : « pas de météo avant H+56 » sur un
@@ -136,7 +139,17 @@ export function createWx(ctx, T, demo) {
     http = e => /^http-(\d+)$/.exec(e?.reason || '')?.[1];
   // « hors ligne » seulement quand le lanceur le dit sans autre raison (X-SOG-Offline, raison unreachable ou aucune) : occupé, délai,
   // connexion coupée ou refusée, statut HTTP disent leur raison (SOG-0198)
-  const why = e => e?.quota ? T('quotaDay') : e?.status === 429 || /limit exceeded/i.test(e?.message || '') ? T('quotaIp') :
+  // le quota de 24 h : l'heure de la reprise (e.resumeAt, ms, que la couche calcule et dit sans arrondi) en heure locale de l'appareil, hh:mm comme la
+  // ligne de la lecture du monde ; sans heure (un appel en vol tient le quota quelques secondes), « réessayez dans un instant »
+  const clock = ms => {
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  // les deux refus qui se disent en phrase entière (le quota de 24 h, celui du fournisseur) : l'écran les montre SEULS, jamais derrière « Échec : »
+  const whole = e => !!(e?.quota || e?.status === 429 || /limit exceeded/i.test(e?.message || ''));
+  const why = e => e?.quota ? Number.isFinite(e.resumeAt) ? T('quotaDay', {
+      u: clock(e.resumeAt)
+    }) : T('quotaDayHeld') : e?.status === 429 || /limit exceeded/i.test(e?.message || '') ? T('quotaIp') :
     REASON[e?.reason] ? T(REASON[e.reason]) : http(e) ? T('whyHttp', {
       c: http(e)
     }) : e?.offline ? T('offline') : e?.unreachable ? T('notReachable') : e?.incomplete ? T('incomplete') :
@@ -150,7 +163,22 @@ export function createWx(ctx, T, demo) {
     why,
     /** Run du modèle (s) ou null ; rien en démonstration. */
     run: model => demo() ? Promise.resolve(null) : W.run(model).catch(() => null),
-    /** Appels pondérés du jour UTC sur cet appareil ; 0 en démonstration. */
-    spentToday: () => demo() ? Promise.resolve(0) : W.spentToday().catch(() => 0)
+    /** Part du quota de 24 h glissantes déjà utilisée sur cet appareil : { pct (0..100), kind ('zero' | 'under' | 'part') }, ce que rend la couche
+     *  (ctx.weather.share) ; rien d'utilisé en démonstration ; null si la couche ne la rend pas (la ligne s'efface, aucune part inventée). */
+    share: () => demo() ? Promise.resolve({
+      pct: 0,
+      kind: 'zero'
+    }) : Promise.resolve().then(() => W.share()).then(s => ['zero', 'under', 'part'].includes(s?.kind) && Number.isFinite(s.pct) ? s :
+      null, () => null),
+    /** La part du quota ENTIER qu'un poids consommerait ({ pct, kind } : la fonction de la couche, la même que celle de la part utilisée ; aucun registre lu). */
+    shareOf: w => dayShare(w),
+    /** L'échec d'une lecture dit à l'écran dans son enveloppe (`envelope` : la clé de phrase à {m}, « failed » par défaut) : LA règle, écrite ici et nulle
+     *  part ailleurs (l'ergonome, 24 déc.) — une cause de quota (le nôtre, celui du fournisseur) ne passe par aucune enveloppe d'échec, la phrase se dit SEULE ;
+     *  tout autre échec garde son enveloppe. */
+    said: (e, envelope = 'failed') => whole(e) ? why(e) : T(envelope, {
+      m: why(e)
+    }),
+    /** Le {p} des phrases pour une part : « moins de 1 » sous 1 %, sinon l'entier (la phrase ajoute « % »). */
+    shareWord: s => s.kind === 'under' ? T('shareUnder') : String(s.pct)
   };
 }

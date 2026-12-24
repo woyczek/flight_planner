@@ -535,7 +535,7 @@ dit et mène à Carburant ; « Voir l’exemple » montre un vol de démonstrati
 
 <a id="atmosphere-load"></a>**Charger la prévision.** Le bouton de chargement (la flèche vers le bas, à droite de la carte) lit la prévision le long
 de la route et autour d’elle. Rien n’est demandé à l’ouverture : la page montre ce que l’appareil a déjà gardé, et le bouton dit d’avance ce que
-coûterait le chargement (« Charger (≈ 120 appels) », ou « déjà sur l’appareil »). Hors de la
+coûterait le chargement, en part du quota de 24 h (« Charger (≈ 5 % du quota de 24 h) » ; « Charger » seul sous 1 %, ou « déjà sur l’appareil »). Hors de la
 zone du vol, la carte montre le synoptique mondial publié avec l’application, sans rien demander.
 
 <a id="atmosphere-map"></a>**La carte météo.** Isobares, isothermes, nuages, vent, courant-jet et convection, au niveau choisi par la pastille du
@@ -588,8 +588,9 @@ dessiné ; un toucher sur la légende, la pastille ou Échap la ferme.
 - La prévision vient d’Open-Meteo (Météo-France AROME et ARPEGE sur la France, ICON en Europe, GFS ailleurs) ; le
   synoptique mondial vient de GFS (NOAA), toutes les 3 heures jusqu’à 72 heures.
 - Ce qui est chargé reste sur l’appareil et sert hors ligne, dans la réserve météo partagée par Carburant, la Carte et
-  Météo ; la Carte en reprend la coupe météo. Les appels du jour à Open-Meteo sont comptés dans le bloc d’état des
-  Réglages.
+  Météo ; la Carte en reprend la coupe météo. La part du quota de 24 h d’Open-Meteo déjà utilisée sur cet appareil est dite dans la ligne
+  d’état de Météo et dans le bloc d’état des Réglages ; quand il est atteint, l’écran donne l’heure à laquelle une
+  nouvelle demande sera possible.
 
 <!-- chapter: report -->
 # Compte rendu

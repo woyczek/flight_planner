@@ -996,7 +996,7 @@ try { await fromText('LFRS', { aerodb: { coords: async () => ({}) } }, { err: 'D
 console.log(JSON.stringify({
   foreign: [new Error(dirty), new TypeError('x'), 'just a string', null, { message: dirty }].map(e => wx.why(e)),
   own: own.map(e => wx.why(e)),
-  known: [{ quota: true }, { status: 429 }, { reason: 'busy' }, { reason: 'http-503' }, { offline: true }, { unreachable: true }, { incomplete: true }].map(e => wx.why(e))
+  known: [{ quota: true, resumeAt: 1e12 }, { status: 429 }, { reason: 'busy' }, { reason: 'http-503' }, { offline: true }, { unreachable: true }, { incomplete: true }].map(e => wx.why(e))
 }));
 """
 
@@ -1111,3 +1111,89 @@ def k3087(c):
     c.eq([i for i in range(4) if '{id}' not in s[i]], [], 'each label carries the code of the airfield', what='token')
     c.eq([i for i in (2,) if not s[i].startswith(r[i])], [], 'the German label starts with the word of the object (roleAltn), never a cut of it', what='de')
 
+_K3088_NODE = r"""
+const { createWx } = await import('./modules/atmosphere/wx.js');
+const { TX } = await import('./modules/atmosphere/texts.js');
+const { weatherStore } = await import('./frame/lib/weather_store.js');
+const text = (k, p, l = 0) => TX[k][l].replace(/\{(\w+)\}/g, (m, x) => p && x in p ? p[x] : m);
+const T = (k, p) => text(k, p);
+const clock = { t: Date.parse('2026-12-24T09:00:00Z') };
+const m = new Map();
+const data = { get: async p => m.has(p) ? JSON.parse(m.get(p)) : null, put: async (p, v) => void m.set(p, JSON.stringify(v)), remove: async p => void m.delete(p), cached: async () => [] };
+const json = v => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
+const net = { calls: [], async fetch(url) {
+  const u = new URL(url); net.calls.push(u.pathname);
+  if (u.pathname.endsWith('/meta.json')) return json({ last_run_initialisation_time: Date.parse('2026-12-24T06:00:00Z') / 1000 });
+  const vars = u.searchParams.get('hourly').split(','), from = Date.parse(u.searchParams.get('start_date')), to = Date.parse(u.searchParams.get('end_date'));
+  const time = []; for (let t = from; t < to + 864e5; t += 36e5) time.push(t / 1000);
+  const hourly = { time }; for (const v of vars) hourly[v] = time.map(() => 1);
+  return json({ latitude: 48.75, longitude: 2.5, elevation: 90, hourly });
+} };
+const store = weatherStore({ data, net, root: 'https://example.test/v3/', now: () => clock.t });
+const tA = clock.t - 23 * 36e5 - 321;
+await data.put('cache/weather/ledger.json', { entries: [[tA, 8999.5]] });
+const ask = () => store.grid([{ lat: 48.7, lon: 2.4 }], Math.round(clock.t / 1000) + 3600, ['temperature_850hPa'], { model: 'meteofrance_seamless' });
+let refused = null; try { await ask(); } catch (e) { refused = e; }
+const wx = createWx({ weather: store }, T, () => false);
+const hhmm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const out = { refused: refused && { quota: refused.quota, resumeAt: refused.resumeAt, exact: refused.resumeAt === tA + 864e5 } };
+out.said = refused ? wx.why(refused) : null;
+out.hhmm = refused ? hhmm(refused.resumeAt) : null;
+out.shareFull = await wx.share();
+clock.t = refused.resumeAt - 1; let early = null; try { await ask(); } catch (e) { early = !!e.quota; }
+clock.t = refused.resumeAt; let later = null; try { later = !!(await ask()); } catch (e) { later = 'refused:' + e.message; }
+out.early = early; out.later = later;
+out.held = wx.why({ quota: true, resumeAt: null });
+const mkWx = W => createWx({ weather: W }, T, () => false);
+out.shares = [await createWx({}, T, () => true).share(), await mkWx({}).share(), await mkWx({ share: async () => { throw new Error('x'); } }).share(),
+  await mkWx({ share: async () => ({ kind: 'part', pct: 'abc' }) }).share(), await mkWx({ share: async () => ({ kind: 'under', pct: 1 }) }).share()];
+out.words = [{ kind: 'zero', pct: 0 }, { kind: 'under', pct: 1 }, { kind: 'part', pct: 37 }].map(s => wx.shareWord(s));
+out.failed = [{ quota: true, resumeAt: 1e12 }, { status: 429 }, { reason: 'busy' }, new Error('x')].map(e => wx.said(e));
+out.enveloped = ['mapFailed', 'mapUnreachable'].map(k => [{ quota: true, resumeAt: 1e12 }, { status: 429 }, { reason: 'busy' }].map(e => wx.said(e, k)));
+out.shareOf = [0, 80, 89.9, 90, 450, 99999].map(w => wx.shareOf(w));
+const { readFileSync } = await import('node:fs');
+const mod = readFileSync('./modules/atmosphere/module.js', 'utf8');
+const fnLoad = /function loadWord\(\) \{[\s\S]*?\r?\n  \}\r?\n/.exec(mod)[0];
+const loadWord = new Function('S', 'T', 'wx', fnLoad + '; return loadWord();');
+const L = (cost) => loadWord({ cost }, (k, p) => '<' + k + (p ? JSON.stringify(p) : '') + '>', wx);
+out.load = [null, 0, 1, 80, 90, 450].map(L);
+const spentExpr = /spentLine = ([\s\S]*?),\r?\n      ac =/.exec(mod)[1];
+const spentLine = (w) => new Function('wx', 'T', 'spentW', 'spentNow', 'const spentShare = wx.shareOf(spentW); return ' + spentExpr)(wx, (k, p) => '<' + k + (p ? JSON.stringify(p) : '') + '>', w, Math.round(w));
+out.spent = [0, 80, 450].map(spentLine);
+out.rows = {};
+for (const k of ['quotaDay', 'quotaDayHeld', 'quotaIp', 'stDay', 'notLoaded', 'notLoadedNoShare', 'shareUnder']) out.rows[k] = TX[k].length;
+out.figures = []; out.tokens = [];
+for (const k of ['quotaDay', 'quotaDayHeld', 'quotaIp', 'stDay', 'notLoaded', 'notLoadedNoShare', 'loadCost', 'stSpent'])
+  for (let l = 0; l < 4; l++) {
+    if (/\b(9|10)[\s\u00a0\u202f,.]?000\b|appels|calls|Aufrufe|llamadas/.test(TX[k][l])) out.figures.push(k + l);
+    const need = k === 'quotaDay' ? '{u}' : ['stDay', 'notLoaded', 'loadCost', 'stSpent'].includes(k) ? '{p}' : null;
+    if (need && !TX[k][l].includes(need)) out.tokens.push(k + l);
+  }
+console.log(JSON.stringify(out));
+"""
+
+
+@case('K3088', 'Atmosphere: the quota is told as a SHARE of the 24 h quota (never a count of calls, never a limit written by hand), and a refusal says the exact local time a new request can leave — full ledger at a known hour: the sentence says that hour and a request at that hour goes',
+      'K', tags=('atmosphere', 'i18n'), static=True,
+      rule="the ergonomist, 24 Dec 2026 (relayed): « Un nombre affiché doit être vrai et se comprendre » — the line said « 50 appels » for a weight, and « 9 000 » / « 10 000 » were written by hand while the layer's limit is its own (QUOTA.day, margin included); « quota de 24 h » (not « du jour »: the quota rolls); the stop sentence gives {u} = the hour the share falls under the threshold, from the layer's resumeAt (never recalculated by the screen); the provider's 429 phrase carries no figure. Frame: ctx.weather.share() / resumeAt(w), refusal { quota, spent, weight, resumeAt }.")
+def k3088(c):
+    import subprocess
+    r = subprocess.run(['node', '--input-type=module', '-e', _K3088_NODE], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(r.returncode, 0, 'the probe runs in node', what=r.stderr[-400:] or 'runs')
+    g = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(g['refused'], {'quota': True, 'resumeAt': g['refused']['resumeAt'], 'exact': True}, 'a ledger full at a known hour refuses with the instant the first entry leaves (+ 24 h, to the millisecond)', what='refused')
+    c.ok(re.fullmatch(r'\d\d:\d\d', g['hhmm'] or '') is not None and g['hhmm'] in g['said'] and '{u}' not in g['said'], g['said'], 'the stop sentence says the local hh:mm of resumeAt, no token left')
+    c.eq(g['shareFull'], {'pct': 100, 'kind': 'part'}, 'the share of a full ledger is 100 %', what='share full')
+    c.eq((g['early'], g['later']), (True, True), 'a request one millisecond early is still refused; at that very instant it goes', what='at the hour')
+    c.ok('{' not in g['held'] and g['held'].startswith('Quota de 24 h'), g['held'], 'no hour to give (a call in flight holds the quota): its own sentence, no empty token')
+    c.eq([g['shares'][0], g['shares'][1], g['shares'][2], g['shares'][3], g['shares'][4]], [{'pct': 0, 'kind': 'zero'}, None, None, None, {'pct': 1, 'kind': 'under'}], 'demo: nothing used; no share from the layer, a failure or a malformed answer: none (the line is not written); a share is passed as it is', what='shares')
+    c.eq(g['words'], ['0', '<shareUnder>'.replace('<shareUnder>', 'moins de 1'), '37'], 'the word of a share: the integer, « moins de 1 » under 1 %', what='words')
+    c.eq(g['rows'], {k: 4 for k in ('quotaDay', 'quotaDayHeld', 'quotaIp', 'stDay', 'notLoaded', 'notLoadedNoShare', 'shareUnder')}, 'four languages for each of these phrases', what='languages')
+    c.eq((g['figures'], g['tokens']), ([], []), 'no 9 000 / 10 000 and no « calls » in any language; {u} in the stop sentence, {p} in the share lines', what='words')
+    c.eq([x['kind'] for x in g['shareOf']], ['zero', 'under', 'under', 'part', 'part', 'part'], 'a weight is a share of the WHOLE 24 h quota with the layer\'s own threshold: nothing, under 1 %, from 1 %', what='shareOf')
+    c.eq(g['load'], ['<load>', '<loadCached>', '<load>', '<load>', '<loadCost{"p":1}>', '<loadCost{"p":5}>'], 'the Load button: unknown or under 1 %: « Charger » alone; nothing to read: « déjà sur l\'appareil »; from 1 %: the share', what='load button')
+    c.eq(g['spent'], ['<stCached>', '', '<stSpent{"p":5}>'], 'the status line: no call: « lu dans la réserve »; under 1 %: nothing at all; from 1 %: the share', what='status line')
+    c.ok(g['failed'][0].startswith('Quota de 24 h') and g['failed'][1].startswith('Quota gratuit') and g['failed'][2].startswith('Échec : ') and g['failed'][3].startswith('Échec : '), str(g['failed']), 'the 24 h stop sentence and the provider\'s refusal are said ALONE, any other failure stays behind « Échec : »')
+    c.ok(all(x[0].startswith('Quota de 24 h') and x[1].startswith('Quota gratuit') and '(' not in x[0][:20] and not x[2].startswith('Quota') for x in g['enveloped']) and g['enveloped'][0][2].startswith('carte : grille non lue (') and g['enveloped'][1][2].startswith('Carte : prévision de la grille injoignable ('), str(g['enveloped']), 'the map\'s two envelopes: a quota cause is said ALONE (no « grille non lue ( », no « injoignable ( »), a real failure keeps its envelope — one rule, wx.said')
+    src = (ROOT / 'modules/atmosphere/module.js').read_text(encoding='utf-8') + (ROOT / 'modules/atmosphere/wx.js').read_text(encoding='utf-8')
+    c.ok('spentToday' not in src and 'daySpent' not in src, '', 'the screen no longer reads the UTC day count')

@@ -11,7 +11,7 @@ asa.
 
 <a id="atmosphere-load"></a>**Cargar la previsión.** El botón de carga (la flecha hacia abajo, a la derecha del mapa) lee la previsión a lo largo de
 la ruta y alrededor de ella. No se pide nada al abrir: la página muestra lo que el aparato ya ha guardado, y el botón dice de antemano lo que
-costaría la carga («Cargar (≈ 120 llamadas)», o «ya en el dispositivo»). Fuera de la
+costaría la carga, como parte de la cuota de 24 h («Cargar (≈ 5 % de la cuota de 24 h)»; «Cargar» a secas por debajo del 1 %, o «ya en el dispositivo»). Fuera de la
 zona del vuelo, el mapa muestra el sinóptico mundial publicado con la aplicación, sin pedir nada.
 
 <a id="atmosphere-map"></a>**El mapa meteorológico.** Isobaras, isotermas, nubes, viento, corriente en chorro y convección, al nivel elegido con la
@@ -65,7 +65,8 @@ un toque en la leyenda, en la pastilla o Escape la cierra.
 - La previsión viene de Open-Meteo (Météo-France AROME y ARPEGE sobre Francia, ICON en Europa, GFS en otros lugares);
   el sinóptico mundial viene de GFS (NOAA), cada 3 horas hasta 72 horas.
 - Lo cargado se queda en el aparato y sirve sin conexión, en la reserva meteorológica que comparten Combustible, el
-  Mapa y Meteo; el Mapa reutiliza su corte meteorológico. Las llamadas del día a Open-Meteo se cuentan en el bloque
-  de estado de Ajustes.
+  Mapa y Meteo; el Mapa reutiliza su corte meteorológico. La parte de la cuota de 24 h de Open-Meteo ya utilizada en este dispositivo se
+  indica en la línea de estado de Meteo y en el bloque de estado de Ajustes; cuando se alcanza, la pantalla da la hora a
+  la que será posible una nueva solicitud.
 
-<!-- fr: 12170c726203 -->
+<!-- fr: 914b8ea90c72 -->

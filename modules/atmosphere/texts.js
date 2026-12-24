@@ -29,7 +29,9 @@ export const TX = {
   grid48: ['8 × 6', '8 × 6', '8 × 6', '8 × 6'],
   grid96: ['12 × 8 (lourd)', '12 × 8 (heavy)', '12 × 8 (schwer)', '12 × 8 (pesada)'],
   load: ['Charger', 'Load', 'Laden', 'Cargar'],
-  loadCost: ['Charger (≈ {n} appels)', 'Load (≈ {n} calls)', 'Laden (≈ {n} Abrufe)', 'Cargar (≈ {n} llamadas)'],
+  loadCost: ['Charger (≈ {p}\u202f% du quota de 24 h)', 'Load (≈ {p}% of the 24-hour quota)',
+    'Laden (≈ {p}\u00a0% des 24-Stunden-Kontingents)', 'Cargar (≈ {p}\u00a0% de la cuota de 24 h)'
+  ],
   loadCached: ['Charger (déjà sur l’appareil)', 'Load (already on the device)', 'Laden (schon auf dem Gerät)',
     'Cargar (ya en el dispositivo)'
   ],
@@ -266,23 +268,41 @@ export const TX = {
     'Límite por minuto de la capa meteorológica (540 / min): se reanuda en {s} s…'
   ],
   notLoaded: [
-    'Prévision non chargée : « Charger » lit ce qui manque à Open-Meteo ({m} ; {d} appels aujourd’hui depuis cet appareil, limite 9 000 par jour), ou choisissez « Démonstration hors ligne ».',
-    'Forecast not loaded: "Load" reads what is missing from Open-Meteo ({m}; {d} calls today from this device, limit 9,000 a day), or choose "Offline demonstration".',
-    'Vorhersage nicht geladen: „Laden“ liest das Fehlende bei Open-Meteo ({m}; {d} Aufrufe heute von diesem Gerät, Grenze 9 000 pro Tag), oder „Offline-Vorführung“ wählen.',
-    'Previsión no cargada: «Cargar» lee lo que falta en Open-Meteo ({m}; {d} llamadas hoy desde este dispositivo, límite 9 000 al día), o elija «Demostración sin conexión».'
+    'Prévision non chargée : « Charger » lit ce qui manque à Open-Meteo ({m} ; {p}\u202f% du quota de 24 h déjà utilisé sur cet appareil), ou choisissez « Démonstration hors ligne ».',
+    'Forecast not loaded: "Load" reads what is missing from Open-Meteo ({m}; {p}% of the 24-hour quota already used on this device), or choose "Offline demonstration".',
+    'Vorhersage nicht geladen: „Laden“ liest das Fehlende bei Open-Meteo ({m}; {p}\u00a0% des 24-Stunden-Kontingents auf diesem Gerät schon verbraucht), oder „Offline-Vorführung“ wählen.',
+    'Previsión no cargada: «Cargar» lee lo que falta en Open-Meteo ({m}; {p}\u00a0% de la cuota de 24 h ya utilizada en este dispositivo), o elija «Demostración sin conexión».'
+  ],
+  notLoadedNoShare: [
+    'Prévision non chargée : « Charger » lit ce qui manque à Open-Meteo ({m}), ou choisissez « Démonstration hors ligne ».',
+    'Forecast not loaded: "Load" reads what is missing from Open-Meteo ({m}), or choose "Offline demonstration".',
+    'Vorhersage nicht geladen: „Laden“ liest das Fehlende bei Open-Meteo ({m}), oder „Offline-Vorführung“ wählen.',
+    'Previsión no cargada: «Cargar» lee lo que falta en Open-Meteo ({m}), o elija «Demostración sin conexión».'
+  ],
+  shareUnder: [
+    'moins de 1',
+    'less than 1',
+    'weniger als 1',
+    'menos del 1'
   ],
   failed: ['Échec : {m}', 'Failed: {m}', 'Fehlgeschlagen: {m}', 'Error: {m}'],
   quotaDay: [
-    'limite du jour de la couche météo atteinte sur cet appareil (9 000 appels par jour) : réessayez demain, ou choisissez « Démonstration hors ligne »',
-    'the weather layer’s daily limit is reached on this device (9,000 calls a day): try again tomorrow, or choose "Offline demonstration"',
-    'Tagesgrenze der Wetterschicht auf diesem Gerät erreicht (9 000 Aufrufe pro Tag): morgen erneut versuchen oder „Offline-Vorführung“ wählen',
-    'límite diario de la capa meteorológica alcanzado en este dispositivo (9 000 llamadas al día): inténtelo mañana, o elija «Demostración sin conexión»'
+    'Quota de 24 h de la couche météo atteint sur cet appareil. Nouvelle demande possible à {u}, ou choisissez « Démonstration hors ligne ».',
+    'The weather layer’s 24-hour quota is reached on this device. A new request is possible at {u}, or choose "Offline demonstration".',
+    'Das 24-Stunden-Kontingent der Wetterschicht ist auf diesem Gerät erreicht. Eine neue Anfrage ist um {u} möglich, oder „Offline-Vorführung“ wählen.',
+    'Cuota de 24 h de la capa meteorológica alcanzada en este dispositivo. Nueva solicitud posible a las {u}, o elija «Demostración sin conexión».'
+  ],
+  quotaDayHeld: [
+    'Quota de 24 h de la couche météo atteint pour le moment sur cet appareil : réessayez dans un instant, ou choisissez « Démonstration hors ligne ».',
+    'The weather layer’s 24-hour quota is reached for now on this device: try again in a moment, or choose "Offline demonstration".',
+    'Das 24-Stunden-Kontingent der Wetterschicht ist auf diesem Gerät im Moment erreicht: gleich erneut versuchen oder „Offline-Vorführung“ wählen.',
+    'Cuota de 24 h de la capa meteorológica alcanzada por ahora en este dispositivo: inténtelo en un momento, o elija «Demostración sin conexión».'
   ],
   quotaIp: [
-    'quota gratuit d’Open-Meteo atteint pour cette adresse IP (10 000 appels / jour, 600 / min) : réessayez plus tard, ou choisissez « Démonstration hors ligne »',
-    'Open-Meteo free quota reached for this IP address (10,000 calls / day, 600 / min): try again later, or choose "Offline demonstration"',
-    'Kostenloses Open-Meteo-Kontingent für diese IP-Adresse erreicht (10 000 Aufrufe / Tag, 600 / min): später erneut versuchen oder „Offline-Vorführung“ wählen',
-    'Cuota gratuita de Open-Meteo alcanzada para esta dirección IP (10 000 llamadas / día, 600 / min): inténtelo más tarde, o elija «Demostración sin conexión»'
+    'Quota gratuit d’Open-Meteo atteint pour cette adresse IP : réessayez plus tard, ou choisissez « Démonstration hors ligne ».',
+    'Open-Meteo free quota reached for this IP address: try again later, or choose "Offline demonstration".',
+    'Kostenloses Open-Meteo-Kontingent für diese IP-Adresse erreicht: später erneut versuchen oder „Offline-Vorführung“ wählen.',
+    'Cuota gratuita de Open-Meteo alcanzada para esta dirección IP: inténtelo más tarde, o elija «Demostración sin conexión».'
   ],
   offline: ['prévision injoignable (hors ligne) : réessayez avec le réseau, ou choisissez « Démonstration hors ligne »',
     'forecast unreachable (offline): try again with the network, or choose "Offline demonstration"',
@@ -298,16 +318,17 @@ export const TX = {
   stPlaces: ['Open-Meteo : {r} lieux sur la route, {g} pour la carte', 'Open-Meteo: {r} places on the route, {g} for the map',
     'Open-Meteo: {r} Orte auf der Route, {g} für die Karte', 'Open-Meteo: {r} lugares en la ruta, {g} para el mapa'
   ],
-  stSpent: ['≈ {n} appels du décompte pour ce chargement', '≈ {n} counted calls for this load',
-    '≈ {n} gezählte Aufrufe für dieses Laden', '≈ {n} llamadas contadas para esta carga'
+  stSpent: ['≈ {p}\u202f% du quota de 24 h pour ce chargement', '≈ {p}% of the 24-hour quota for this load',
+    '≈ {p}\u00a0% des 24-Stunden-Kontingents für dieses Laden', '≈ {p}\u00a0% de la cuota de 24 h para esta carga'
   ],
   stCached: ['lu dans la réserve de l’appareil (aucun appel)', 'read from the device cache (no call)',
     'aus dem Gerätespeicher gelesen (kein Aufruf)', 'leído de la reserva del dispositivo (ninguna llamada)'
   ],
-  stDay: ['{n} appels aujourd’hui depuis cet appareil (limite 9 000 / jour, 540 / min)',
-    '{n} calls today from this device (limit 9,000 / day, 540 / min)',
-    '{n} Aufrufe heute von diesem Gerät (Grenze 9 000 / Tag, 540 / min)',
-    '{n} llamadas hoy desde este dispositivo (límite 9 000 / día, 540 / min)'
+  stDay: [
+    '{p}\u202f% du quota de 24 h utilisé sur cet appareil',
+    '{p}% of the 24-hour quota used on this device',
+    '{p}\u00a0% des 24-Stunden-Kontingents auf diesem Gerät verbraucht',
+    '{p}\u00a0% de la cuota de 24 h utilizada en este dispositivo'
   ],
   outOfRange: ['⚠ heure hors de la prévision : l’heure la plus proche est montrée',
     '⚠ time outside the forecast: the nearest hour is shown', '⚠ Zeit außerhalb der Vorhersage: die nächste Stunde wird gezeigt',

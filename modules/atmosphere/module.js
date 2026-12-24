@@ -128,7 +128,7 @@ export async function mount(el, ctx) {
     local: null, // tranche montrée : { kind: 'route', i, lat, lon } ou { kind: 'point', lat, lon, nm, t, offNm, col }
     wpoint: null, // point du monde touché hors de la grille du vol
     legend: false,
-    daySpent: 0,
+    dayShare: null, // part du quota de 24 h utilisée sur cet appareil ({ pct, kind }, wx.share) ; null : inconnue
     cost: null, // appels pondérés que « Charger » ferait (estimation de ctx.weather.cost) ; null : inconnu
     statusText: '',
     xsLayers: {
@@ -227,9 +227,7 @@ export async function mount(el, ctx) {
     notify: (msg, err = false) => ctx.notify(msg, err ? 'err' : 'warn'),
     statusText: () => S.statusText,
     /** Le libellé de « Charger », avec son coût estimé quand il est connu. */
-    loadText: () => S.cost == null ? T('load') : S.cost > 0 ? T('loadCost', {
-      n: S.cost
-    }) : T('loadCached'),
+    loadText: () => loadWord(),
     /** Variables horaires d'une lecture de colonne : celles de la coupe (route, point touché). */
     routeVars: () => sectionVars(S.levelFt, S.flight.points),
     show,
@@ -613,17 +611,27 @@ export async function mount(el, ctx) {
   function status() {
     const f = S.flight,
       r = S.route,
-      spentNow = Math.round((r?.weight || 0) + (S.grid?.weight || 0)),
+      spentW = (r?.weight || 0) + (S.grid?.weight || 0),
+      spentNow = Math.round(spentW),
+      // ce chargement en part du quota de 24 h : sous 1 % rien n'est dit (ni « appels », ni un nombre qui ne se comprend pas)
+      spentShare = wx.shareOf(spentW),
+      spentLine = !spentNow ? T('stCached') : spentShare.kind === 'part' ? T('stSpent', {
+        p: spentShare.pct
+      }) : '',
       ac = f.aircraft ? [f.aircraft.type, f.aircraft.registration].filter(Boolean).join(' ') : '';
     flightSum();
     S.statusText = T('stFlight', {
         from: f.from
       }) + (ac ? ` · ${ac}` : '') + ` · ${f.dep} → ${f.arr}` + (f.altn ? ` (${T('altnShort', { id: f.altn })})` : '') +
       (f.updated ? ` · ${T('written', { d: new Date(f.updated).toLocaleString(F.lang()) })}` : '') +
-      (r && S.data !== 'demo' ? ` · ${T('stPlaces', { r: r.samples.length, g: S.grid?.g.places.length || 0 })} · ` +
-        (spentNow ? T('stSpent', {
-          n: spentNow
-        }) : T('stCached')) + ` · ${T('stDay', { n: Math.round(S.daySpent) })}` : '') +
+      (r && S.data !== 'demo' ? [T('stPlaces', {
+          r: r.samples.length,
+          g: S.grid?.g.places.length || 0
+        }), spentLine,
+        S.dayShare ? T('stDay', {
+          p: wx.shareWord(S.dayShare)
+        }) : ''
+      ].filter(Boolean).map(s => ` · ${s}`).join('') : '') +
       (S.outOfRange ? ` · ${T('outOfRange')}` : '');
     lazyMods.flight?.mod?.refreshFlight(app);
     layersCard();
@@ -687,11 +695,18 @@ export async function mount(el, ctx) {
   }
   /** Libellé de « Charger » : son coût quand il est connu (« Charger (≈ 120 appels) », « Charger (déjà sur l'appareil) »),
    *  sur le bouton de la carte (infobulle, lecteurs d'écran) et sur celui de « Vol et réglages ». */
+  /** Le libellé de « Charger » : son coût en part du quota de 24 h à partir de 1 % (sous 1 %, « Charger » seul), « déjà sur l'appareil » sans rien à lire. */
+  function loadWord() {
+    if (S.cost == null) return T('load');
+    if (!(S.cost > 0)) return T('loadCached');
+    const sh = wx.shareOf(S.cost);
+    return sh.kind === 'part' ? T('loadCost', {
+      p: sh.pct
+    }) : T('load');
+  }
+
   function loadLabel() {
-    const n = S.cost,
-      s = n == null ? T('load') : n > 0 ? T('loadCost', {
-        n
-      }) : T('loadCached');
+    const s = loadWord();
     setAttr(btnLoad, 'title', s);
     setAttr(btnLoad, 'aria-label', s);
     lazyMods.flight?.mod?.refreshFlight(app);
@@ -806,12 +821,14 @@ export async function mount(el, ctx) {
       // par hôte (SOG-0198), la route et les terrains d'abord, la grille ensuite, sans les faire concurrence
       const [route, wxr] = await Promise.all([wx.forecast(smp, rVars, opt), wx.aerodromes(f, cacheOnly).catch(() => null)]);
       if (stale()) return;
-      S.daySpent = await wx.spentToday();
+      S.dayShare = await wx.share();
       if (!route) {
         // rien sur l'appareil pour ce vol : rien n'est demandé tant que l'utilisateur ne charge pas
-        setStatus(T('notLoaded', {
+        setStatus(S.dayShare ? T('notLoaded', {
           m: S.mdl.name,
-          d: Math.round(S.daySpent)
+          p: wx.shareWord(S.dayShare)
+        }) : T('notLoadedNoShare', {
+          m: S.mdl.name
         }));
         map.fitMap();
         return;
@@ -826,7 +843,7 @@ export async function mount(el, ctx) {
         run: route.run || S.run,
         grid: null,
         gridRun: null,
-        gridWhy: '',
+        gridSaid: '', // la note de la carte quand la grille n'a pas pu être lue (dite dans l'enveloppe qui convient, wx.said)
         wx: wxr,
         sel: 0,
         local: null
@@ -848,11 +865,9 @@ export async function mount(el, ctx) {
         if (!stale() && !e?.stale) {
           S.gridRun = 'failed';
           console.warn(e);
-          S.gridWhy = wx.why(e);
+          S.gridSaid = wx.said(e, 'mapFailed');
           layersCard();
-          app.notify(T('mapUnreachable', {
-            m: S.gridWhy
-          }), true);
+          app.notify(wx.said(e, 'mapUnreachable'), true);
         }
         return;
       }
@@ -866,7 +881,7 @@ export async function mount(el, ctx) {
         weight: grid.weight,
         model: S.mdl
       };
-      S.daySpent = await wx.spentToday();
+      S.dayShare = await wx.share();
       render();
       estimate(stale);
     } catch (e) {
@@ -891,9 +906,7 @@ export async function mount(el, ctx) {
         return;
       }
       console.error(e);
-      setStatus(T('failed', {
-        m: wx.why(e)
-      }));
+      setStatus(wx.said(e));
       app.notify(wx.why(e), true);
     }
   }

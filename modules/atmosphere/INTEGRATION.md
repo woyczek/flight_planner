@@ -80,7 +80,7 @@ it and nothing else (`wx.js`):
 - a point touched on the map (in the flight's grid): the same call for one place;
 - `metar(ids, { cacheOnly })`, `taf(ids, { cacheOnly })`: the aerodromes' messages (aviationweather.gov's JSON form,
   read by `station()` of `modules/fuel/weather.js`), their source said in the Details;
-- `run(model)` (the head names it), `spentToday()` (the status line);
+- `run(model)` (the head names it), `share()` (the share of the 24 h quota already used, `{ pct, kind }`: the status line and the "not loaded" message), `resumeAt(w)` (carried by the refusal as `e.resumeAt`: the stop sentence's hour);
 - the world synoptic: `world()` and `world(k, { alt })`, read by `lib/weather_map.js`.
 
 Errors carry the layer's marks (`quota`, `offline`, `unreachable`, `incomplete`, `status`, `stale`); `wx.why` words them.

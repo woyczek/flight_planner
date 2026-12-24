@@ -10,7 +10,7 @@ page says so and leads to Fuel; "See the example" shows a demonstration flight, 
 
 <a id="atmosphere-load"></a>**Loading the forecast.** The load button (the downward arrow, at the right of the map) reads the forecast along the
 route and around it. Nothing is asked at opening: the page shows what the device has already kept, and the button says beforehand what
-loading would cost ("Load (≈ 120 calls)", or "already on the device"). Outside the flight’s
+loading would cost, as a share of the 24-hour quota ("Load (≈ 5% of the 24-hour quota)"; "Load" alone under 1%, or "already on the device"). Outside the flight’s
 area, the map shows the world synoptic published with the application, asking for nothing.
 
 <a id="atmosphere-map"></a>**The weather map.** Isobars, isotherms, cloud, wind, jet stream and convection, at the level chosen with the level chip
@@ -63,6 +63,8 @@ the legend, the chip or Escape closes it.
 - The forecast comes from Open-Meteo (Météo-France AROME and ARPEGE over France, ICON in Europe, GFS elsewhere); the
   world synoptic comes from GFS (NOAA), every 3 hours up to 72 hours.
 - What is loaded stays on the device and works offline, in the weather store shared by Fuel, the Map and Weather; the
-  Map reuses its weather cross-section. The day’s calls to Open-Meteo are counted in the status block of Settings.
+  Map reuses its weather cross-section. The share of Open-Meteo’s 24-hour quota already used on this device is
+  told in the status line of Weather and in the status block of Settings; when it is reached, the screen gives the
+  time at which a new request will be possible.
 
-<!-- fr: 12170c726203 -->
+<!-- fr: 914b8ea90c72 -->
