@@ -33485,7 +33485,7 @@ def k1873(c):
         def cancelled(self):
             return False
 
-        def step(self, *a):
+        def step(self, *a, **k):
             pass
 
     def broke(*a, **kw):
