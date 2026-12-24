@@ -5515,10 +5515,10 @@ def k3047(c):
     c.eq(aero_fetch.dfs.__code__.co_varnames[:2], ('data', 'kinds'), 'its `kinds` argument exists (the sets asked; without it, all)', what='dfs signature')
 
 
-@case('K3070', "the cession of a download is bounded by ONE BLOCK, not by the file: with the hook of the job (`aero_fetch.cancelling`), the body of a response is read by blocks of 64 Ko and the question « is the job cancelled? » is asked before each one; a cancelled job stops at the next block and writes nothing; outside the hook nothing changes; and in Jobs.start a download of the automatic update that is going on gives way to a gesture started one second later, which is never told « busy » (the update is cut at its next block and put back in the queue)",
+@case('K3080', "the cession of a download is bounded by ONE BLOCK, not by the file: with the hook of the job (`aero_fetch.cancelling`), the body of a response is read by blocks of 64 Ko and the question « is the job cancelled? » is asked before each one; a cancelled job stops at the next block and writes nothing; outside the hook nothing changes; and in Jobs.start a download of the automatic update that is going on gives way to a gesture started one second later, which is never told « busy » (the update is cut at its next block and put back in the queue)",
       'K', static=True, tags=('launcher', 'procedure-readers'),
       rule="the ergonomist (24 Dec 2026, decision 2): « un `cancel` testé entre les blocs du téléchargement ; un téléchargement d'office long, et un geste à +1 s : le geste passe sans « occupé ». Le délai est borné par un bloc, pas par le fichier »")
-def k3070(c):
+def k3080(c):
     import importlib
     J, _ = _imports()
     J.load_verbs()
