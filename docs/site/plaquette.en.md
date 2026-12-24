@@ -26,11 +26,11 @@ application; example sheets let you try it at once.
 | | |
 | --- | --- |
 | **Prepare** | Block fuel, trip fuel, flight time, top of descent. A chart compares each flight level: the most economical, the fastest, your own. |
-| **Map** | Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways, read from the aeronautical base of your computer, which builds itself while you use the application. |
+| **Map** | Your route on an aeronautical map, with its profile: terrain, climb, cruise, descent. Airspaces, airfields, beacons and airways, read from the aeronautical base of your computer: the one of your country prepares itself, the others are added in one step when a flight needs them. |
 | **Weather** | The weather at the airfields on your trip and the forecast wind along the route, at your level. |
 | **Report** | The finished flight is told in a few fields, prefilled from your preparation and, if you fly online, from IVAO or VATSIM. |
 | **My flights** | Your log: every flight prepared, flown, reported. |
-| **Airline website** | For a virtual airline: missions, fleet, assignments. Many families of missions, from medical evacuation to air-to-air refuelling. |
+| **Company** | For a virtual airline: missions, fleet, assignments. Many families of missions, from medical evacuation to air-to-air refuelling. |
 
 ## Three levels, one screen
 
