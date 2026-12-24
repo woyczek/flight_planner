@@ -9,9 +9,9 @@
   'use strict';
   const VISIBLE = 3,
     T = {
-      more: ['{n} autres notifications en attente', '{n} more notifications waiting', '{n} weitere Meldungen warten',
-        '{n} notificaciones más en espera'
-      ]
+      // le nom lu de la pastille « +n » (aria-label, infobulle) : DEUX formes, jamais un pluriel entre parenthèses (l'ergonome, 24 déc. 2026)
+      one: ['1 autre note en attente', '1 more note waiting', '1 weitere Meldung wartet', '1 nota más en espera'],
+      more: ['{n} autres notes en attente', '{n} more notes waiting', '{n} weitere Meldungen warten', '{n} notas más en espera']
     };
 
   const land = () => document.documentElement.classList.contains('f-land'),
@@ -78,9 +78,12 @@
     }
   }
 
-  function paint(box, n, t) {
+  /** `live` (24 déc. 2026, N271) : une note À ACTION est autour (montrée ou en attente) — alors un téléphone debout montre aussi la pastille : sans elle, rien ne dit qu'une autre note attend et le
+   *  toucher va au bouton de la note déjà montrée. La pastille est au-dessus de la note, dans la pile ancrée en bas : elle ne déplace ni la note ni son bouton. Des informations seules : jamais de pastille
+   *  sur un téléphone debout (SOG-0131). */
+  function paint(box, n, t, live = false) {
     let chip = box.querySelector('[data-more]');
-    if (portrait() || n < 1) {
+    if (n < 1 || portrait() && !live) {
       chip?.remove();
       return void dodge(box);
     }
@@ -91,7 +94,7 @@
       chip.setAttribute('role', 'status');
       box.append(chip);
     }
-    const label = t(T.more).replace('{n}', n);
+    const label = n === 1 ? t(T.one) : t(T.more).replace('{n}', n);
     if (chip.dataset.n !== String(n)) {
       chip.dataset.n = n;
       chip.textContent = `+${n}`;
@@ -128,19 +131,42 @@
     for (let i = queue.length - 1; i >= 0; i--)
       if (queue[i].o.at === 'gesture') queue.splice(i, 1);
   }
-  /** La note montrée qui cède sa place à la nouvelle (kind, o), ou undefined. */
+  /** La note montrée qui cède sa place à la nouvelle (kind, o), ou undefined. Elle ne s'en va pas : elle retourne en tête de la file, comptée par « +n » (elle se relit). */
   const yields = (shown, kind, o) => shown.find(s => {
     if (o.at === 'gesture') return s.dataset.kind !== 'err'; // la réponse à un geste passe devant tout, sauf une erreur
     if (kind === 'err' && s.dataset.kind !== 'err') return true;
-    return s._note.o.action && !o.action && !s.dataset.at; // une note à action ne bloque pas ; celle d'un geste reste
+    // une information montrée cède devant une note à ACTION (l'ergonome, 24 déc. 2026 : l'action porte ce que le pilote doit faire, l'information s'efface seule) ; jamais l'inverse (une information
+    // ne prend pas la place d'une action), jamais une erreur ni la note d'un geste
+    return !!o.action && !s._note.o.action && s.dataset.kind !== 'err' && !s.dataset.at;
   });
+  /** Une note à action de la MÊME source (`o.source`, facultatif : « base », « mission »…) que la nouvelle : la plus ancienne cède (même geste, état périmé), montrée ou en attente. */
+  function replaceSource(box, queue, o) {
+    if (!o?.action || !o.source) return;
+    for (const old of box.querySelectorAll('.f-note'))
+      if (old._note?.o?.action && old._note.o.source === o.source) old.remove();
+    for (let i = queue.length - 1; i >= 0; i--)
+      if (queue[i].o.action && queue[i].o.source === o.source) queue.splice(i, 1);
+  }
+  /** Une note à action est-elle autour : montrée dans `box` ou en attente dans `queue` ? */
+  const actionAround = (box, queue) => queue.some(x => x.o.action) || [...box.querySelectorAll('.f-note')].some(n => n._note?.o?.action);
+  /** Ce qui se passe à l'ARRIVÉE d'une note (notify) : celle d'un geste prend la place de la dernière, une note à action chasse la plus ancienne de sa source. */
+  const arrive = (box, queue, o) => {
+    if (o?.at === 'gesture') replaceGesture(box, queue);
+    replaceSource(box, queue, o);
+  };
+  /** La pastille « +n » de la pile `box` pour la file `queue` (frame/app.js la repeint à chaque changement) ; sur un téléphone debout elle ne s'affiche que si une note à action est autour. */
+  const paintFor = (box, queue, t) => paint(box, queue.length, t, actionAround(box, queue));
   window.FrameNotesMore = Object.freeze({
+    arrive,
+    paintFor,
     paint,
     tap,
     cap,
     apart,
     stacked,
     replaceGesture,
+    replaceSource,
+    actionAround,
     yields
   });
 })();

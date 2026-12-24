@@ -25819,3 +25819,49 @@ def k3054(c):
     c.ok(r['wide'] >= 1.15 and r['inside'], r['wide'], 'the bubble, tail included, is wider than tall (>= 1.15: an upright sheet is 0.8) and inside the grid', what='silhouette')
     c.eq(r['twins'], [False, False, False], 'its drawing is not the one of an upright sheet', what='no twin')
     c.check_errors()
+
+
+@case('K3070', 'The notes of a phone (standing) with an ACTION note (N271, the ergonomist 24 Dec 2026): one note at a time stays; an information note yields to an action note and WAITS in the queue (counted, read again); an action note arriving while another action note is shown waits and is said by the chip « +n », which appears on a standing phone as soon as an action note is around and never moves the shown note nor its button; an older action note of the SAME source gives way to the new one; information notes alone: no chip (A504)',
+      'K', designs=('standard',), screens=False, night=False, langs4=True, phone=True, tags=('frame', 'notes'),
+      rule="N271 (Features): at 390 the cap is one note; an action note stays until the click or the cross, the next one (the mission) waits in the queue and NOTHING says so: the touch of the pilot lands on the button of the note already shown. The ergonomist's rules: order of arrival, the « +n » on a standing phone as soon as an action note waits, information notes yield to an action note (into the counted queue, not thrown), an older action note of the same source yields to the new one; the chip does not move what is shown.")
+def k3070(c):
+    c.open('fuel')
+    r = c.js("""async () => {
+      const N = window.SogFrame.notify, wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const shown = () => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.dataset.key);
+      const chip = () => { const e = document.querySelector('#fNotes [data-more]'); return e ? e.textContent : null };
+      const rect = k => { const n = document.querySelector('#fNotes .f-note[data-key="' + k + '"]'); if (!n) return null; const b = n.getBoundingClientRect(), a = n.querySelector('[data-act]')?.getBoundingClientRect(); return [b.top, b.bottom, a && a.top, a && a.bottom].map(Math.round) };
+      const clear = async () => { for (let i = 0; i < 12 && document.querySelector('#fNotes .f-note'); i++) { document.querySelector('#fNotes .f-note [data-x]').click(); await wait(30) } await wait(100) };
+      // 1. an information note alone, then an action note: the action is shown, the information WAITS (counted), nothing is thrown
+      await clear(); N('Info un', 'info', { key: 'i1', ms: 60000 }); await wait(500); N('Action un', 'info', { key: 'a1', action: { label: 'Faire', run() {} } }); await wait(500);
+      out.s1 = [shown(), chip()];
+      document.querySelector('#fNotes .f-note [data-x]').click(); await wait(300); out.s1b = [shown(), chip()];
+      // 2. an action shown, an information arrives: it waits behind (does not take the place), the chip says it
+      await clear(); N('Action deux', 'info', { key: 'a2', action: { label: 'Faire', run() {} } }); await wait(500); const r0 = rect('a2');
+      N('Info deux', 'info', { key: 'i2' }); await wait(700); out.s2 = [shown(), chip(), JSON.stringify(rect('a2')) === JSON.stringify(r0)];
+      // 3. an action shown, ANOTHER action (another source) arrives: it waits, the chip « +1 » appears and the shown note and its button do not move
+      await clear(); N('Action trois', 'info', { key: 'a3', source: 'base', action: { label: 'Faire', run() {} } }); await wait(500); const r3 = rect('a3');
+      N('Action mission', 'info', { key: 'm3', source: 'mission', action: { label: 'Ouvrir', run() {} } }); await wait(700); out.s3 = [shown(), chip(), JSON.stringify(rect('a3')) === JSON.stringify(r3)];
+      // 4. the same SOURCE: the older action note gives way to the new one, nothing waits, no chip
+      await clear(); N('Base une', 'info', { key: 'b1', source: 'base', action: { label: 'Faire', run() {} } }); await wait(500); N('Base deux', 'info', { key: 'b2', source: 'base', action: { label: 'Faire', run() {} } }); await wait(500);
+      out.s4 = [shown(), chip()];
+      // 4b. three action notes from three sources: the chip counts down at each cross (the chip itself takes no touch: the cross of the shown note makes the next appear)
+      await clear(); N('Un', 'info', { key: 'c1', source: 's1', action: { label: 'Faire', run() {} } }); await wait(400); N('Deux', 'info', { key: 'c2', source: 's2', action: { label: 'Faire', run() {} } }); await wait(300);
+      N('Trois', 'info', { key: 'c3', source: 's3', action: { label: 'Faire', run() {} } }); await wait(500);
+      const label = () => { const e = document.querySelector('#fNotes [data-more]'); return e ? [e.getAttribute('aria-label'), e.title, getComputedStyle(e).pointerEvents] : null };
+      const tap = [shown(), chip(), label()]; document.querySelector('#fNotes .f-note [data-x]').click(); await wait(500); const t2 = [shown(), chip(), label()];
+      document.querySelector('#fNotes .f-note [data-x]').click(); await wait(500); const t3 = [shown(), chip(), label()];
+      document.querySelector('#fNotes .f-note [data-x]').click(); await wait(500); out.s4b = [tap, t2, t3, [shown(), chip()]];
+      // 5. information notes alone: no chip on a standing phone (A504)
+      await clear(); for (let i = 1; i <= 4; i++) N('Info ' + i, 'info', { key: 'x' + i }); await wait(500); out.s5 = [shown().length, chip()];
+      await clear(); return out }""")
+    c.eq(r['s1'], [['a1'], '+1'], 'an information note yields to an action note: the action is shown, the information waits and the chip counts it', what='info yields')
+    c.eq(r['s1b'], [['i1'], None], 'the action closed, the information waiting comes back (it was not thrown)', what='info read again')
+    c.eq(r['s2'], [['a2'], '+1', True], 'an information note arriving behind an action note waits (counted by the chip) and the shown note does not move', what='info waits')
+    c.eq(r['s3'], [['a3'], '+1', True], 'a second action note waits and is said by the chip; the shown note and its button have not moved', what='action waits')
+    c.eq(r['s4'], [['b2'], None], 'an older action note of the same source gives way to the new one: nothing waits, no chip', what='same source')
+    one, many = {'fr': ('1 autre note en attente', '2 autres notes en attente'), 'en': ('1 more note waiting', '2 more notes waiting'), 'de': ('1 weitere Meldung wartet', '2 weitere Meldungen warten'), 'es': ('1 nota más en espera', '2 notas más en espera')}[c.lang]
+    c.eq(r['s4b'], [[['c1'], '+2', [many, many, 'none']], [['c2'], '+1', [one, one, 'none']], [['c3'], None, None], [[], None]],
+         'three action notes: « +2 », and its read name says « 2 autres notes » (the chip takes no touch: pointer-events none); the cross of the shown note makes the next one appear and the chip counts down (« +1 », « 1 autre note »), then leaves with the last', what='chip counts down')
+    c.eq(r['s5'], [1, None], 'information notes alone: one shown, no chip on a standing phone', what='info alone')
+    c.check_errors()

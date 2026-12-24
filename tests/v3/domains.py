@@ -426,6 +426,8 @@ RULES = [
     ('frame/store/transport_gitlab.js', ['K2335'], 'the api of a GitLab instance: a plain host, never an « @ »'),
     ('frame/store/transport_github.js', ['K2335'], 'the settings cleaner keeps the same closed host form for a GitLab api'),
     ('frame/app.js', ['K3073'], 'frame-identity: said once when the identity of the device changed'),
+    ('frame/lib/notes_more.js', ['K3070', 'A504'], 'the notes of a phone with an action note: the chip, the yields, the same source'),
+    ('frame/app.js', ['K3070', 'A504'], 'notify: o.source, the chip with an action note around'),
     ('frame/app.js', ['K2740', 'K2742', 'K2338', 'A41', 'A44'], 'the return of the IVAO sign-in follows a request made from this tab'),
     ('frame/store/frame_data.js', ['K2879', 'K2339', 'A422', 'A441', 'A472', 'A486', 'A487', 'A19', 'K2787', 'K2788'], 'a backup is taken only under the write prefixes declared here, whole file verified first'),
     ('frame/settings/actions.js', ['K2339', 'A472'], 'the import says what the file carried and was not taken'),

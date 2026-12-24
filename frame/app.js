@@ -1035,7 +1035,7 @@
       raf = 0;
       const box = $('fNotes'),
         h = innerHeight;
-      window.FrameNotesMore?.paint(box, noteQueue.length, t); // SOG-0886 : « +n » au bout d'une pile pleine
+      window.FrameNotesMore?.paintFor(box, noteQueue, t); // SOG-0886 : « +n » ; N271 : aussi avec une note à action
       let best = null,
         top = h;
       // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) : .f-bar, ou le pied qu'un écran déclare lui-même par data-f-foot (le pied de l'atelier des missions : SOG-0517)
@@ -1093,7 +1093,8 @@
     kindsTold = new Set();
   /** Notification flottante : effacée seule (6 s, erreur 12 s) ou par sa croix. kind : info, ok, warn, err. o.action
    *  { label, run } : un bouton d'action, et la notification reste jusqu'au clic. o.at 'gesture' : la note RÉPOND à un geste (« Annuler » d'un verdict) : à
-   *  l'ordinateur, en bas à droite, près du geste, hors de la pile du haut ; au téléphone, la pile du bas. Une seule à la fois, montrée tout de suite (jamais en file). */
+   *  l'ordinateur, en bas à droite, près du geste, hors de la pile du haut ; au téléphone, la pile du bas. Une seule à la fois, montrée tout de suite (jamais en file).
+   *  o.source (facultatif, N271) : d'où vient une note à action ; une plus ancienne de la même source cède à la nouvelle ; une information cède devant une note à action : elle attend en tête de la file, comptée par « +n ». */
   function notify(text, kind = 'info', o = {}) {
     if (!NOTE_KINDS.includes(kind)) {
       if (!kindsTold.has(kind)) {
@@ -1109,7 +1110,7 @@
     const q = noteQueue.findIndex(x => x.key === key);
     if (q >= 0) noteQueue.splice(q, 1);
     const gesture = o.at === 'gesture';
-    if (gesture) window.FrameNotesMore?.replaceGesture($('fNotes'), noteQueue); // « Annuler » répond au DERNIER geste
+    window.FrameNotesMore?.arrive($('fNotes'), noteQueue, o); // « Annuler » répond au DERNIER geste ; N271 : une même source
     const note = {
       text,
       kind,
