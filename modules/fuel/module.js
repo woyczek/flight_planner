@@ -6348,7 +6348,7 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
         };
       },
       clean = r => r?.ok && r.levels.some(x => x.valid && x.verdict !== 'violates' && x.semicircular !== 'warning'),
-      high = c => c.h >= 19500,
+      high = c => c.h >= CF.UPPER_BAND_FT,
       par = new Map();
   for (const hi of new Set(pool.map(high))) {
     const p = await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
@@ -6507,7 +6507,7 @@ function autoJudge(cands, blind, trackDeg) {
     cause = pick.h === L.blind.h ? null : !b || good(b) && b.semicircular === 'warning' ? 'parity' : b.verdict === 'violates' ?
     'violates' : 'noroute',
     // SOG-0908 b : `blind` jamais cherché parce que le moteur a DÉCIDÉ l'autre famille avant la recherche (sa route magnétique connue)
-    decided = L.par?.get?.(pick.h >= 19500),
+    decided = L.par?.get?.(pick.h >= CF.UPPER_BAND_FT),
     asked = !b && pick.h !== L.blind.h && decided?.ok && decided.parity !== 'undecided' && Number.isInteger(decided.trackMag) ? decided :
     null;
   return {

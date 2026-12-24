@@ -26570,3 +26570,51 @@ def k2767(c):
     c.until("!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is back')
     c.eq(norm(c.text('[data-card="stop"] [data-msg]')), '', 'no « stopping… » left, and no second voice: the frame\u2019s note speaks alone', what='message cleared')
     c.check_errors()
+
+
+# K3339: the FL195 cut, one value (frame/lib/current_flight.js UPPER_BAND_FT), so that AeroDB's flightNeeds decides its « fra-rad » share by the same cut.
+# The scripts that cannot import an ES module keep ONE copy each, proved equal here: the classic scripts modules/fuel/levels.js (window.FuelLevels) and
+# modules/maps/render.js (window.MapsRender, AW_FL195), the copy modules/maps/lib/vertical_profile.js (of shared/carto/, never edited there), the generated
+# modules/maps/lib/profiles.js (tools/build_maps_profiles.py, the studio's IFR bas / haut)
+_K3339_COPIES = {'modules/fuel/levels.js': r'near: h >= (\d+)', 'modules/maps/lib/vertical_profile.js': r'\bv <= (\d+)',
+                 'modules/maps/render.js': r'\bconst AW_FL195 = (\d+);', 'modules/maps/lib/profiles.js': r'"zone(?:Floor|Ceil)":"(\d+)"'}
+
+
+@case('K3339', 'The FL195 cut is ONE value: frame/lib/current_flight.js exports UPPER_BAND_FT and levelBand(ft) (\'high\' at or above it, \'low\' for a level read '
+      'below it, null without a level); no other 19500 in the scripts of Fuel and of the Map, the copies of the scripts that cannot import it equal to it', 'K',
+      static=True, rule='24 Dec 2026 (Features, for AeroDB\'s flightNeeds and its « fra-rad » share): one cut, never a second one written by hand')
+def k3339(c):
+    import shutil
+    import subprocess
+    src = (ROOT / 'frame' / 'lib' / 'current_flight.js').read_text(encoding='utf-8')
+    m = re.search(r'^export const UPPER_BAND_FT = (\d+);', src, re.M)
+    c.ok(m is not None, 'no export', 'current_flight.js exports UPPER_BAND_FT, a number literal (red before: absent)', what='export')
+    cut = int(m.group(1))
+    c.eq(cut, 19500, 'the cut is FL195, in feet', what='value')
+    lit = re.compile(r'(?<![\d.])19500(?![\d])')
+    stray = []
+    for top in ('fuel', 'maps'):
+        for p in sorted((ROOT / 'modules' / top).rglob('*.js')):
+            rel = p.relative_to(ROOT).as_posix()
+            text = p.read_text(encoding='utf-8', errors='replace')
+            hits = [text.count('\n', 0, x.start()) + 1 for x in lit.finditer(text)]
+            if rel in _K3339_COPIES:
+                found = [int(v) for v in re.findall(_K3339_COPIES[rel], text)]
+                c.ok(found and all(v == cut for v in found), f'{rel}: {found}', f'{rel}: its copy of the cut equals UPPER_BAND_FT', what=rel)
+                c.eq(len(hits), len(found), f'{rel}: no 19500 besides its copy (lines {hits})', what=f'{rel} alone')
+            elif hits:
+                stray.append(f'{rel}:{",".join(map(str, hits))}')
+    c.eq(stray, [], 'no other 19500 in modules/fuel and modules/maps: they read UPPER_BAND_FT or levelBand (red before: the copies by hand)', what='stray')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("import(process.argv[2]).then(m=>process.stdout.write(JSON.stringify([m.UPPER_BAND_FT,"
+              "[19500,19400,0,null,NaN,undefined,-100,45000,Infinity].map(m.levelBand)])))"
+              ".catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), (ROOT / 'frame' / 'lib' / 'current_flight.js').as_uri()], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'current_flight.js runs in node', what='node')
+    c.eq(json.loads(out.stdout), [19500, ['high', 'low', None, None, None, None, None, 'high', None]],
+         '19500 high, 19400 low; 0, null, NaN, absent, negative: no level; 45000 high; Infinity is no level', what='levelBand')

@@ -17,6 +17,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
 - Data (case K3218): the launcher started to read its `--help` carries `--no-sim` like every launcher the bench starts (I74 was red since the case entered).
+- Fuel and Map: the FL195 cut is one value, `UPPER_BAND_FT` and `levelBand` in frame/lib/current_flight.js, read by Fuel's level parity and the Map's airways (K3339).
 - Data (`texts.js`, K3223, manuals of Données and of Maintenance in four languages): the closed refusal `rename-file` of the pickup is said (« the file name contains an accent or a special character; rename it, then try again »), and the three phrases that ask to rename a zip no longer forbid the space, which the launcher accepts: « without accent or special character ».
 - Data (case of the DIRCAM line with no file seen): the nothing-seen state of DIRCAM now expects the pickup drawn off (the ways table gives it way 3) before « Choisir le fichier… », two buttons, no live `data-verb`.
 

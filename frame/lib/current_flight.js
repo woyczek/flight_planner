@@ -24,6 +24,8 @@
 //     (profile.path, sinon montée / croisière / descente), et les distances de la route ramenées sur ce chemin ;
 //   flightVertical(f, { cruiseFt, flown, total, depFt, arrFt }) : { path, marks, levelFt, distanceNm } du vol SANS profile.path (le calcul du devis,
 //     d'après tocNm / todNm du profil ; SOG-0927), null sans niveau ni distance : la Carte le lit, aucun second calcul.
+//   UPPER_BAND_FT, levelBand(ft) : la coupe du FL195 (pieds), une seule valeur pour Carburant, la Carte et flightNeeds d'AeroDB (sa part « fra-rad ») ;
+//     levelBand → 'high' au FL195 ou plus, 'low' pour un niveau lu dessous (un nombre fini > 0), null sans niveau. K3339 la vérifie.
 
 export const FUEL_FIELDS = ['aircraft', 'route', 'level', 'wind', 'windSource', 'isaDev', 'profile', 'quote', 'weather', 'ofp',
   'started', 'planned_at', 'mission', // mission : l'id de la mission d'où vient le vol (modules/missions SPEC § 4)
@@ -37,6 +39,12 @@ export const FUEL_FIELDS = ['aircraft', 'route', 'level', 'wind', 'windSource', 
   'example' // le vol d'exemple de « Voir la démo » (frame/lib/demo_flight.js) : vrai tant que le pilote ne l'a pas changé ; Carburant l'écrit à false (jamais un delete : merge garde ce que S.flight n'a pas) ; un vol exemple n'est jamais envoyé
 ];
 export const FUEL_PROGRESS = ['at', 'plannedPos', 'eta', 'fuelRemainingKg', 'remainingNm', 'phase'];
+
+/** La coupe du FL195, en pieds : voies basses et hautes, la parité de niveau de Carburant, la part « fra-rad » de flightNeeds (AeroDB). Les scripts
+ *  qui ne peuvent pas l'importer en gardent une copie, égale (K3339). */
+export const UPPER_BAND_FT = 19500;
+/** La bande d'un niveau (pieds) : 'high' au FL195 ou plus, 'low' pour un niveau lu dessous, null sans niveau (absent, 0, négatif, non fini). */
+export const levelBand = ft => typeof ft !== 'number' || !Number.isFinite(ft) || ft <= 0 ? null : ft >= UPPER_BAND_FT ? 'high' : 'low';
 
 /** Enregistrement à écrire (voir l'en-tête). */
 export function merge(stored, mine, {

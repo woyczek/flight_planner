@@ -20,6 +20,9 @@ import {
   svg
 } from '../../frame/lib/icons.js';
 import {
+  UPPER_BAND_FT
+} from '../../frame/lib/current_flight.js'; // la coupe du FL195, une seule valeur (K3339)
+import {
   TX
 } from './texts.js';
 import {
@@ -139,7 +142,7 @@ function modeProfile(mode = viewMode(), levelFt = S.route.levelFt) {
         navIls: false,
         graticule: true, // le cadre gradué en latitude et longitude (SOG-0300 T3 : « sur vfr topo, il faut les degrés »)
         vfrDensity: true,
-        zoneCeil: p.elements?.zoneCeil || '19500'
+        zoneCeil: p.elements?.zoneCeil || String(UPPER_BAND_FT)
       }
     };
   }

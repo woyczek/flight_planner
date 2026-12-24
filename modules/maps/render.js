@@ -405,7 +405,7 @@
    *  couloir de 10 NM, R / D / P / TRA / CTR / TMA / CTA, voies basses ou hautes selon le niveau) avec aérodromes,
    *  balises et MORA. */
   function routeProfile(levelFt = 0) {
-    const low = !(levelFt >= 19500);
+    const low = !(levelFt >= AW_FL195);
     return {
       id: 'v3-ifr-route',
       base: 'positron',
@@ -417,8 +417,8 @@
         ...DEFAULTS,
         airwaysLow: low,
         airwaysHigh: !low,
-        zoneFloor: low ? '' : '19500',
-        zoneCeil: low ? '19500' : '',
+        zoneFloor: low ? '' : String(AW_FL195),
+        zoneCeil: low ? String(AW_FL195) : '',
         aerodromes: true,
         navaids: true,
         // the ILS and its paired DME under FL195 only (the ergonomist, 20 Dec 2026, V2): Low IFR, Auto at a low level; High IFR without
@@ -831,6 +831,8 @@
    *  ou plancher lu au FL195 ou plus → oui ; plafond lu au FL195 ou dessous → non (un plafond AU FL195 n'est pas haut) ; sinon le nom.
    *  Un tronçon à cheval est dans les deux. Un niveau non lu n'est jamais lu comme 0 ni comme illimité : absent, non numérique ou 0
    *  (plancher comme plafond ; 66 000 ft et plus : UNL, lu et haut). */
+  // la coupe du FL195 : la copie de frame/lib/current_flight.js UPPER_BAND_FT (un script classique n'importe rien), égale (K3339) ; lue aussi par
+  // routeProfile, appelé après le chargement du script
   const AW_FL195 = 19500;
   const awLevel = v => v == null || v === '' || !Number.isFinite(+v) || +v <= 0 ? null : +v;
   /** SOG-0815 (l'ergonome) : le SEUL écrivain du niveau d'une voie (pieds), pour la bulle comme pour la coupe ; un niveau lu (awLevel)
