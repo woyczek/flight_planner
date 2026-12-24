@@ -293,7 +293,7 @@ export const TX = {
     'respuesta incompleta de Open-Meteo'
   ],
   stFlight: ['Vol : {from}', 'Flight: {from}', 'Flug: {from}', 'Vuelo: {from}'],
-  altnShort: ['dégagement {id}', 'alternate {id}', 'Ausweich {id}', 'alternativo {id}'],
+  altnShort: ['dégagement {id}', 'alternate {id}', 'Ausweichflugplatz {id}', 'alternativo {id}'],
   written: ['écrit le {d}', 'written {d}', 'geschrieben am {d}', 'escrito el {d}'],
   stPlaces: ['Open-Meteo : {r} lieux sur la route, {g} pour la carte', 'Open-Meteo: {r} places on the route, {g} for the map',
     'Open-Meteo: {r} Orte auf der Route, {g} für die Karte', 'Open-Meteo: {r} lugares en la ruta, {g} para el mapa'

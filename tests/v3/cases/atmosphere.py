@@ -1096,3 +1096,18 @@ def k3086(c):
     c.eq([g[k] for k in ('refused', 'launcher', 'busy', 'waiting', 'error', 'throws')], [[1, 0, 0]] * 6, 'refused, launcher, busy, waiting, error or a throw: asked once, no reload, no note', what='silent')
     c.eq(g['noApi'], [0, 0], 'without the API: nothing asked, nothing said', what='no api')
 
+
+@case('K3087', 'Atmosphere: the short label of the alternate says the word of the object in every language (« Ausweichflugplatz {id} », never the cut « Ausweich {id} »)',
+      'K', tags=('atmosphere', 'i18n'), static=True,
+      rule="the ergonomist, 24 Dec 2026 (BACKLOG « un mot par objet et par langue »): Features set « Ausweichflugplatz » everywhere (b024d1cc8b); an abbreviation of a word is not a label; if it overflows, the line wraps")
+def k3087(c):
+    src = (ROOT / T).read_text(encoding='utf-8')
+    short = re.search(r"^  altnShort: \[(.*)\],?$", src, re.M)
+    role = re.search(r"^  roleAltn: \[(.*)\],?$", src, re.M)
+    c.ok(bool(short and role), '', 'both rows are found in the texts of the module')
+    pick = lambda m: re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1))
+    s, r = pick(short), pick(role)
+    c.eq((len(s), len(r)), (4, 4), 'four languages each', what='languages')
+    c.eq([i for i in range(4) if '{id}' not in s[i]], [], 'each label carries the code of the airfield', what='token')
+    c.eq([i for i in (2,) if not s[i].startswith(r[i])], [], 'the German label starts with the word of the object (roleAltn), never a cut of it', what='de')
+
