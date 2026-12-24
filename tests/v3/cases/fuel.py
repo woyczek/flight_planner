@@ -19104,3 +19104,42 @@ def k3006(c):
     c.ok('Indiquer mon terrain habituel' not in text and 'Set my home' not in text, text, 'never « Indiquer mon terrain habituel » once the airfield is given', what='no stale gesture')
     c.shot(f'K3006_fuel_{c.width}.png')
     c.check_errors()
+
+
+@case('K3008', 'Fuel follows a CHANGED usual aerodrome while it stays on screen: the aerodrome given in Settings › Identity in another tab, the frame says '
+      '`frame-identity` and the block of the absent base leaves « Indiquer mon terrain habituel » for the build of its country', 'K', tags=('fuel', 'aerodb', 'frame'),
+      designs=('standard',), night=False, screens=False,
+      rule="The relay and the ergonomist, 24 Dec 2026 (the release train): the delivered path of 55c9043e97 (no_base.js listens to `frame-identity`) with Frame "
+           "7e484601bd (the event, said once when loadDevice reads another identity) — proven end to end. A new workstation knows only the delivered list: LFBO, the "
+           "demo pair (the ergonomist's exception). Another tab: the Fuel of this one is never remounted, so only the event can redraw it")
+def k3008(c):
+    _k3006_launcher(c)
+    c.open('fuel', flight=False, wait=False)
+    c.ready('fuel')
+    blk = f"{FUEL} [data-nobase]"
+    c.until(f"!!document.querySelector('{blk}')", timeout=15000, what='the block of the base')
+    c.settle(quiet=800)
+    c.ok('Indiquer mon terrain habituel' in norm(c.text(blk)), norm(c.text(blk)), 'no usual aerodrome yet: the block offers to give it', what='before')
+    c.js("window.__fm = document.querySelector('[data-module=fuel]')")
+    a = c.page
+    b = a.context.new_page()
+    try:
+        b.set_viewport_size(a.viewport_size)
+        b.goto(a.url.split('#')[0] + '#settings?card=identity&field=home')
+        b.wait_for_selector('[data-f="home"], input[data-k="home"]', timeout=20000)
+        home = b.locator('[data-f="home"], input[data-k="home"]').first
+        home.fill('LFBO')
+        home.press('Tab')
+        b.wait_for_timeout(1000)
+        if b.locator('[data-act="identity"]').count():
+            b.locator('[data-act="identity"]').first.click()
+        c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the usual aerodrome is written by the other tab', timeout=8000)
+    finally:
+        b.close()
+    a.bring_to_front()
+    c.until(f"!document.querySelector('{blk}')?.textContent.includes('Indiquer mon terrain habituel')", timeout=10000,
+            what='the block of THIS tab follows (red before Frame 7e484601bd: « Indiquer mon terrain habituel » stays)')
+    c.eq(c.js("window.__fm === document.querySelector('[data-module=fuel]')"), True, 'the same Fuel, never remounted', what='same mount')
+    c.ok(c.count(f'{blk} [data-update]') + c.count(f'{blk} [data-state="building"]') >= 1, norm(c.text(blk)),
+         'the block offers the update of the country of LFBO, or follows its build', what='after')
+    c.check_errors()
