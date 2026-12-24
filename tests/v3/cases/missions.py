@@ -18826,6 +18826,63 @@ def n309(c):
     c.check_errors()
 
 
+@case('N394', 'Missions › Suivi, « Mes notes » follow the rule of the keystroke (the user, 24 Dec; the ergonomist): a key writes nothing to my follow-up and leaves '
+      '« Enregistré · heure » as it is; one second after the last key, the DRAFT is on the device (cache/missions/notes_<TRI>_<ID>.json); leaving the field writes my '
+      'follow-up, says « Enregistré · heure » and erases the draft; reloaded in the middle of a typing, the text comes back from the draft and is written at the first '
+      'exit of the field', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. » and « Oui, c\'est une fonction légitime. Mais avec un délai '
+      'd\'une seconde. » (the draft of a long text); the ergonomist, 24 Dec: the follow-up notes are no exception — the draft on the device at '
+      'FrameTyping.DRAFT_REST_MS, the write and « Enregistré · heure » at the exit of the field, nothing lost; modules/missions/module.js `svNotesKeep`, '
+      '`svNotesSave`, `svLeave`; follow.js `notesPath`, `notesOf`')
+def n394(c):
+    mine, draft, f = 'pilot/ABC/suivi/X-002A.json', 'cache/missions/notes_ABC_X-002A.json', f'{SV} [data-k="svnotes"]'
+    said = lambda: norm(c.text(f'{SV} [data-svsaved]') or '')  # noqa: E731
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+    c.page.locator(f).click()
+    seen = []
+    for ch in 'Vent fort':
+        c.page.locator(f).press(ch)
+        c.wait(300)
+        seen.append([c.doc(mine), said()])
+    c.ok(all(x == [None, ''] for x in seen), seen, 'a key writes nothing to my follow-up and says nothing (« Enregistré » unchanged)', what='while typing')
+    d = None
+    for _ in range(30):
+        d = c.doc(draft)
+        if d:
+            break
+        c.wait(100)
+    c.eq([(d or {}).get('mission'), (d or {}).get('notes'), c.doc(mine), said()], ['X-002A', 'Vent fort', None, ''],
+         'one second after the last key: the draft on the device, still nothing in my follow-up, nothing said', what='the draft')
+    c.page.press(f, 'Tab')
+    got = sv_doc(c, mine, lambda d: d.get('notes') == 'Vent fort')
+    c.until(f"(document.querySelector('{SV} [data-svsaved]')?.textContent || '').length > 0", what='the save is said at the exit')
+    c.ok(got.get('notes') == 'Vent fort' and re.fullmatch(r'Enregistré · \d{2} h \d{2}', said()) is not None, [got, said()],
+         'the field left: my follow-up written, « Enregistré · heure »', what='at the exit')
+    for _ in range(20):
+        if c.doc(draft) is None:
+            break
+        c.wait(100)
+    c.eq(c.doc(draft), None, 'my follow-up written: the draft erased', what='draft erased')
+    # a typing interrupted by a reload: the text comes back from the draft, and is written at the first exit of the field
+    c.page.locator(f).click()
+    c.page.locator(f).press('End')
+    c.page.locator(f).press_sequentially(', piste 15', delay=80)
+    for _ in range(30):
+        if ((c.doc(draft) or {}).get('notes') or '') == 'Vent fort, piste 15':
+            break
+        c.wait(100)
+    c.page.reload()
+    c.until(f"document.querySelector('{f}')?.value === 'Vent fort, piste 15'", timeout=15000, what='the text typed before the reload comes back')
+    c.eq((c.doc(mine) or {}).get('notes'), 'Vent fort', 'reopened: my follow-up still holds what was left, the draft is shown', what='reopened')
+    c.page.locator(f).click()
+    c.page.press(f, 'Tab')
+    got = sv_doc(c, mine, lambda d: d.get('notes') == 'Vent fort, piste 15')
+    c.eq(got.get('notes'), 'Vent fort, piste 15', 'the first exit of the field writes the text of the draft', what='written at the exit')
+    c.check_errors()
+
+
 @case('N310', 'Missions › Suivi: « Abandonner cette mission », said on the sheet, the list and the Registry; the draw leaves it out and says so, « Voir » shows them; « Reprendre »',
       'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
       rule='SOG-0897 (Q3 of the ergonomist): a mission I dropped is left out of « Tirer au sort », never in silence (a note with « Voir »); '
@@ -20119,7 +20176,10 @@ def n341(c):
     c.eq([d.get('status'), d.get('flownAt')], ['flown', '2026-10-05'], '« Volée le » makes the status « volée », field by field', what='flown')
     c.eq(norm(c.text(f'{M} [data-svstate="own"]') or ''), norm(row(c, 'flownOn').replace('{d}', '05/10/2026')),
          '« Volée le » said on the sheet', what='sheet')
-    c.ok(c.js(_SET_FIELD, ['svnotes', 'zébrure à vérifier']), '', 'the notes field is there')
+    # typed, then the field is LEFT (the user, 24 Dec: nothing is written on a keystroke but the draft)
+    c.page.locator(f'{M} [data-k=svnotes]').click()
+    c.page.keyboard.type('zébrure à vérifier')
+    c.page.keyboard.press('Tab')
     sv_doc(c, 'pilot/ABC/suivi/X-001A.json', lambda d: d.get('notes') == 'zébrure à vérifier')
     sv_back(c)
     c.eq(c.js(f"document.querySelector('{M} [data-id=\"X-001A\"] [data-rstatus]')?.dataset.rstatus"), 'flown', 'the status pill of the list', what='pill')

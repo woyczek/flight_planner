@@ -14,6 +14,10 @@
 //   minePath(tri, id) → 'pilot/<TRI>/suivi/<ID>.json' | null.
 //   readMine(doc, id) → { notes, abandonedAt, status, flownAt, set } : mon suivi lu (set : le fichier existe et nomme cette mission).
 //   mineDoc(id, mine, now) → le document à écrire (rien d'autre que ses champs).
+//   notesPath(tri, id) → 'cache/missions/notes_<TRI>_<ID>.json' | null : le BROUILLON de « Mes notes », sur cet appareil seul (politique
+//     `cache` du cadre, jamais synchronisé) — écrit une seconde après la dernière touche, effacé quand mon suivi est écrit à la sortie du
+//     champ (la règle de l'utilisateur du 24 déc. : jamais rien pendant la frappe ; le brouillon d'un texte long, seule exception).
+//   notesDoc(id, notes, now) / readNotes(doc, id) → le brouillon écrit / relu (borné ; un fichier qui nomme une autre mission : null).
 //   readV2(src) → { status, flownAt, notes } | null : le suivi de la V2 lu (statut dans une liste fermée, date au format, notes bornées).
 //   stateOf({ id, mine, v2, flown }) → { abandoned, abandonedAt, fromV2, v2Status, v2FlownAt, ownFlownAt } : ce que l'écran dit.
 // Puis, sortis de module.js (I65, plafond de 3 000 lignes) : mineOf(s) lit MON suivi par s.ctx.data ; v2Of(doc, readRegistry) ; followOf(s, r) ;
@@ -260,6 +264,44 @@ export async function mineOf(s) {
   return out;
 }
 
+/** Le brouillon de « Mes notes » (voir l'en-tête) : son chemin, ce qui s'écrit, ce qui se relit. */
+export function notesPath(tri, id) {
+  return minePath(tri, id) ? `cache/missions/notes_${String(tri).toUpperCase()}_${String(id).toUpperCase()}.json` : null;
+}
+
+export function notesDoc(id, notes, now = new Date()) {
+  return {
+    schema: SCHEMA,
+    mission: String(id || '').toUpperCase(),
+    notes: text(notes, NOTES_MAX),
+    updated_at: now.toISOString()
+  };
+}
+
+export function readNotes(doc, id) {
+  const d = plain(doc);
+  return d && cut(own(d, 'mission'), 40).toUpperCase() === String(id || '').toUpperCase() && typeof own(d, 'notes') === 'string' ? text(own(
+    d,
+    'notes'), NOTES_MAX) : null;
+}
+
+/** Les brouillons de « Mes notes » de cet appareil, pour MON trigramme : Map id → texte (un fichier hors forme est écarté sans bruit). */
+export async function notesOf(s) {
+  const out = new Map(),
+    tri = String(s.ctx.identity?.trigram || '').toUpperCase(),
+    head = notesPath(tri, 'X-000')?.replace(/X-000\.json$/, '');
+  if (!head) return out;
+  for (const p of ((await Promise.resolve(s.ctx.data.list('cache/missions/')).catch(() => null)) || []).filter(x => x.startsWith(head) &&
+      x
+      .endsWith('.json')).slice(0, MINE_MAX)) {
+    const id = p.slice(head.length, -5);
+    if (notesPath(tri, id) !== p) continue;
+    const v = readNotes(await Promise.resolve(s.ctx.data.get(p)).catch(() => null), id);
+    if (v !== null) out.set(id, v);
+  }
+  return out;
+}
+
 /** SOG-0897 : le suivi de la V2 gardé dans la ligne du registre (shared/mission_registry.js le recopie de suivi.yaml) : Map id → readV2 ;
  *  suivi.yaml lui-même est lu à l'ouverture d'une mission (v2Read). Jamais réécrit. */
 export function v2Of(doc, readRegistry) {
@@ -313,7 +355,7 @@ export function suiviHtml(s, r, h) {
     lines = fo.lines.length ? `<ul class="ms-lines" data-crlines>${fo.lines.slice(0, 60).map(line).join('')}</ul>` : '',
     v2st = fo.v2Status && fo.v2Status !== 'cancelled' ? `<p class="f-muted" data-v2status>${esc(s.tt(TX.svV2Status, { s: s.tt(V2_STATUS_TX[fo.v2Status]) }))}</p>` : '',
     v2n = fo.v2?.notes ? `<div class="f-card ms-v2n" data-v2notes><p class="f-muted">${esc(s.tt(TX.svV2Notes))}</p><p data-v2text>${esc(fo.v2.notes)}</p>${canWrite ? `<button type="button" class="f-linkbtn" data-do="sv2take">${esc(s.tt(TX.svV2Take))}</button>` : ''}</div>` : '',
-    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${NOTES_MAX}" value="${esc(fo.mine?.notes || '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svwhere>${esc(s.tt(TX.svNotesWhere))}</p><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
+    notes = canWrite ? `<label class="f-field"><span>${esc(s.tt(TX.svNotes))}</span><input data-k="svnotes" maxlength="${NOTES_MAX}" value="${esc(s.svDraft?.get(r.id) ?? fo.mine?.notes ?? '')}" placeholder="${esc(s.tt(TX.svNotesHint))}"></label><p class="f-muted" data-svwhere>${esc(s.tt(TX.svNotesWhere))}</p><p class="f-muted" data-svsaved>${s.svSaved?.id === r.id ? esc(s.tt(TX.svSaved, { t: s.svSaved.t })) : ''}</p>` :
     `<p class="f-muted" data-svnotri>${esc(s.tt(TX.svNoTri))}</p>`,
     // l'abandon dit EN TÊTE du suivi, à la place de « Pas encore volée. » (la maquette ; l'ergonome, 11 déc.) ; le geste « Abandonner »
     // reste en bas

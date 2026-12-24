@@ -986,6 +986,10 @@ export async function mount(el, ctx) {
   el.oninput = e => onInput(s, e);
   el.onchange = e => onInput(s, e);
   RF.wire(el, s); // le repli « Filtres » ouvert ou fermé d'un dessin à l'autre
+  // « Mes notes » rouvertes sur un brouillon : écrites à la première sortie du champ (focusout n'a pas de propriété on… : un écouteur, remplacé
+  // à chaque montage)
+  el.removeEventListener('focusout', el.__svLeave);
+  el.addEventListener('focusout', el.__svLeave = e => svLeave(s, e));
   // § 10.38 : la liste suit la compagnie courante, et la relit quand elle change (Réglages › Compagnie)
   s.co = await airlineOf();
   s.cats = await categoriesOf(ctx, s.co.a);
@@ -1069,6 +1073,7 @@ export async function mount(el, ctx) {
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
   s.flown = await FL.flownOf(s); // les CR lus : follow.js (SOG-0897)
   s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
+  s.svDraft = await FL.notesOf(s); // les brouillons de « Mes notes » de cet appareil : la fiche les montre à la place de l'écrit
   // une fiche rouverte avant ces lectures (SOG-0503 : le retour du navigateur, un rechargement) se redessine avec son suivi, sauf pendant
   // une saisie de « Mes notes »
   if (S === s && s.open && !s.ed && !s.el.querySelector('[data-k="svnotes"]:focus')) draw(s);
@@ -1828,6 +1833,38 @@ function rfCsv(s) {
   }), 'ok');
 }
 
+/** Le brouillon de « Mes notes » (follow.js notesPath) : sur cet appareil seul, rien n'est montré. */
+function svNotesKeep(s, id, notes) {
+  const p = FL.notesPath(s.ctx.identity?.trigram, id);
+  if (!p) return;
+  (s.svDraft ||= new Map()).set(id, notes);
+  Promise.resolve().then(() => s.ctx.data.put(p, FL.notesDoc(id, notes), {
+    module: 'missions'
+  })).catch(() => {}); // un brouillon refusé n'est pas une erreur à dire : l'écrit part à la sortie du champ
+}
+
+/** « Mes notes » quittées : mon suivi écrit, puis le brouillon effacé. */
+async function svNotesSave(s, id, notes) {
+  s.svDraft?.delete(id);
+  const ok = await svSave(s, id, {
+      notes
+    }),
+    p = FL.notesPath(s.ctx.identity?.trigram, id);
+  if (!ok) return void(s.svDraft ||= new Map()).set(id,
+    notes); // refusé (dit par svSave) : le brouillon reste, la sortie suivante réessaie
+  if (p && !s.svDraft?.has(id)) await Promise.resolve().then(() => s.ctx.data.remove(p, {
+    module: 'missions'
+  })).catch(() => {});
+}
+
+/** La sortie de « Mes notes » sans retouche (aucun `change`) : un brouillon relu à la réouverture est écrit à ce moment-là. */
+function svLeave(s, e) {
+  const id = s.open?.row?.id;
+  if (e.target?.dataset?.k !== 'svnotes' || !id || s.ed || !s.svDraft?.has(id)) return;
+  clearTimeout(s.svTimer);
+  void svNotesSave(s, id, e.target.value);
+}
+
 /** SOG-0897 : écrit MON suivi d'une mission (pilot/<TRI>/suivi/<ID>.json, ses champs seulement) ; « Enregistré · heure » après. */
 async function svSave(s, id, patch, redraw = false) {
   const p = FL.minePath(s.ctx.identity?.trigram, id);
@@ -1850,9 +1887,9 @@ async function svSave(s, id, patch, redraw = false) {
     if (S === s) s.ctx.notify(s.tt(TX.svFailed, {
       e: String(e?.message || e).slice(0, 120)
     }), 'err');
-    return;
+    return false;
   }
-  if (S !== s) return;
+  if (S !== s) return true;
   s.svSaved = {
     id,
     t: window.FrameDayText?.time?.(new Date(), s.tt) || ''
@@ -1861,6 +1898,7 @@ async function svSave(s, id, patch, redraw = false) {
   if (el && s.open?.row?.id === id) el.textContent = s.tt(TX.svSaved, {
     t: s.svSaved.t
   });
+  return true;
 }
 
 /** Saisie : la recherche et la famille filtrent la liste. */
@@ -1870,13 +1908,9 @@ function onInput(s, e) {
     const id = s.open.row.id,
       v = e.target.value;
     clearTimeout(s.svTimer);
-    if (e.type === 'change') return svSave(s, id, {
-      notes: v
-    });
-    // le brouillon d'un texte long (frame/lib/typing.js) : une seconde après la dernière touche, la valeur du cadre ; la sortie du champ écrit tout de suite
-    s.svTimer = setTimeout(() => S === s && svSave(s, id, {
-      notes: v
-    }), globalThis.FrameTyping.DRAFT_REST_MS);
+    if (e.type === 'change') return svNotesSave(s, id, v); // la sortie du champ : mon suivi écrit, « Enregistré · heure »
+    // la frappe : rien d'écrit ni de montré ; le BROUILLON, sur cet appareil seul, une seconde après la dernière touche (frame/lib/typing.js)
+    s.svTimer = setTimeout(() => S === s && svNotesKeep(s, id, v), globalThis.FrameTyping.DRAFT_REST_MS);
     return;
   }
   if (s.reg) {
