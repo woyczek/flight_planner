@@ -354,6 +354,11 @@ Kommt die Schaltfläche **Überlagern** nicht, sagt die Zeile den Grund in Worte
   Zeile sagt, welche es sind und wie man sie holt. Ohne sie bleiben die vorigen Teile dieser Seite, wie sie sind.
 - **Ein Datenblatt von Hand für ein Luftfahrzeug**, mit den Zahlen aus Ihrem Flughandbuch: Es wird in Wartung ›
   Datenblätter angelegt, auf der Stufe Alltag (⚙ Einstellungen).
+- **Weitere Luftfahrzeugmuster**, für ein Luftfahrzeug, das in der mitgelieferten Liste fehlt: Wartung › Daten, Gruppe
+  „Luftfahrzeuge“, auf der Stufe Vollständig (⚙ Einstellungen); der Starter führt dort das Skript
+  `AircraftDB/update_aircraft_db.py` aus. Dieses Skript lädt die Liste der Luftfahrzeugmuster von diesen Websites herunter,
+  und nur von ihnen: doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
+  Es gibt sich unter seinem echten Namen zu erkennen und sendet nur das gesuchte Luftfahrzeugmuster.
 - **Die PDF-Karten** (VAC- und eAIP-Karten, Bodenpläne, Verfahren), **ein Repository anhängen**, **einen Fehler melden**,
   **die Seiten, die die Suite kontaktiert**, und **das Wetter beim Start abschalten**: Abschnitt 9 der Datei `INSTALL.md` im Ordner der
   Suite (auf Englisch).

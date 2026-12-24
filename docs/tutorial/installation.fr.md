@@ -346,6 +346,10 @@ Si le bouton **Superposer** ne vient pas, la ligne en dit la raison avec des mot
   telles quelles.
 - **Une fiche à la main pour un aéronef**, avec les chiffres de votre manuel de vol : elle se crée dans Maintenance ›
   Fiches, au niveau Courant (⚙ Réglages).
+- **Des types d'aéronefs de plus**, pour un aéronef absent de la liste livrée : Maintenance › Données, groupe « Aéronefs »,
+  au niveau Complet (⚙ Réglages) ; le lanceur y fait tourner le script `AircraftDB/update_aircraft_db.py`. Ce script
+  télécharge la liste des types d'aéronefs depuis ces sites, et eux seuls : doc8643.icao.int, cfapps.icao.int, learningzone.eurocontrol.int, www.wikidata.org, en.wikipedia.org, www.simbrief.com, airframedb.com, www.aviationfanatic.com.
+  Il se présente sous son vrai nom et n'envoie que le type d'aéronef cherché.
 - **Les cartes en PDF** (cartes VAC et eAIP, plans au sol, procédures), **rattacher un dépôt**, **signaler un défaut**,
   **les sites que la suite contacte** et **couper la météo au démarrage** : le § 9 du fichier `INSTALL.md`, dans le dossier de la suite (en anglais).
 - **Votre nom et votre langue** : la roue dentée en haut de la page (**Réglages**) contient votre trigramme et la langue
