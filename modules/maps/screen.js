@@ -320,7 +320,8 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
 }
 /** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
  *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
- *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées ou quand la base est prête. */
+ *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la base est prête ou devant
+ *  la note à action d'un autre (N271). */
 const BASE_KEY = 'maps-nobase';
 export async function baseNote() {
   const me = S;
@@ -342,6 +343,18 @@ export async function baseNote() {
       }
     } : {})
   });
+  // une note à action d'un autre (« Ouvrir » d'un message de la mission) passe devant : la note de la base se retire (un téléphone n'en montre qu'une,
+  // et la sienne attendrait derrière celle-ci) ; elle n'est pas redite dans ce montage, le bloc des notes la dit feuille agrandie. Un choix de la
+  // Carte (N271), que l'ergonome peut revoir
+  const yieldTo = e => {
+    const d = e.detail || {};
+    if (d.key === BASE_KEY || !d.label) return;
+    stop();
+    me.ctx.dismissNote?.(BASE_KEY);
+  };
+  const stop = () => removeEventListener('frame-note', yieldTo);
+  addEventListener('frame-note', yieldTo);
+  me.stops?.push(stop);
 }
 /** Notes de la feuille (SPEC § 7.6) : la progression du vol, puis les manques, puis l'information ; écrites seulement si elles
  *  changent. */
