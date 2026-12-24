@@ -13,10 +13,13 @@ Ce que la couche ajoute au graphe (`add(nav)`, appelée par Nav.__init__ après 
   · l'ENTRÉE et la SORTIE (premier et dernier repère placés) qui ne touchent aucun airway HAUT de la base sont raccordées par un DCT de simulation aux LINK_NODES nœuds du réseau haut les plus proches à moins de
     LINK_NM NM (entrée : du réseau vers la track ; sortie : de la track vers le réseau), arêtes `nat_link` : le contrôle les dit « revue » (aucune route lue)."""
 import datetime as dt
+import heapq
+import math
 import re
 
 import safe_json
 
+from .geo import R_NM      # le rayon de la formule du grand cercle (nearest : la borne LINK_NM en angle)
 from . import clock      # l'horloge du calcul : la validité horaire d'une track jugée y dit quand elle change
 
 MAX_BYTES = 2_000_000
@@ -26,6 +29,7 @@ PAST_NAME = 'nat_past.json'          # SOG-0394 : les routes qui sont sorties de
 MAX_PAST = 120
 LINK_NM = 900                         # un raccord DCT de simulation : jusqu'à 900 NM (la côte est loin du premier repère océanique, et le Canada n'a pas de points dans la base) ; le plus proche est le moins cher
 LINK_NODES = 3
+SLACK = 1e-9                         # nearest : la marge du produit scalaire (des milliers de fois l'écart d'arrondi entre lui et la formule du grand cercle, bien moins qu'un mètre)
 MIN_COMPONENT = 200                  # un réseau d'au moins 200 nœuds connexes : celui d'un pays, pas un îlot
 HIGH_FT = 24500                      # un airway « haut » : son plafond atteint au moins cette altitude
 NETWORK_FLOORS_MAX = 16                      # revue de Sécurisation (18 nov.) : au plus 16 planchers distincts pour les réseaux d'une track (les vrais : FL290 à FL410 par dizaines)
@@ -214,6 +218,38 @@ def main_network(nav, floor_ft=HIGH_FT):
     return {x for x in parent if size[find(x)] >= floor}
 
 
+def _unit(lat, lon):
+    """Le vecteur unitaire (x, y, z) d'un point en degrés : le produit scalaire de deux d'entre eux est le cosinus de leur angle au centre."""
+    la, lo = math.radians(lat), math.radians(lon)
+    return math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)
+
+
+def units_of(nav, high, cache):
+    """[(clé, lat, x, y, z)] des nœuds du réseau `high`, calculé une fois par réseau (le cache de l'appel d'add)."""
+    got = cache.get(id(high))
+    if got is None or got[0] is not high:
+        got = cache[id(high)] = (high, [(k, nav.nodes[k]['lat'], *_unit(nav.nodes[k]['lat'], nav.nodes[k]['lon'])) for k in high])
+    return got[1]
+
+
+def nearest(nav, node, pts, nm):
+    """Les LINK_NODES nœuds de `pts` (units_of) les plus proches de `node` à LINK_NM NM au plus : [(NM, clé)], dans l'ordre de sorted((nm, clé)) —
+    le MÊME résultat que le calcul de la distance de chaque nœud de la bande de latitude, mais la distance exacte (nm) n'est calculée que pour les
+    finalistes : le produit scalaire des vecteurs unitaires classe les nœuds dans l'ordre du grand cercle (l'angle croît quand il décroît) ; on garde
+    tout nœud dont le produit atteint, à SLACK près, celui du LINK_NODES-ième, puis l'ordre et la borne sont ceux d'avant (nm, clé)."""
+    a = nav.nodes[node]
+    px, py, pz = _unit(a['lat'], a['lon'])
+    band, lat = LINK_NM / 60 + .1, a['lat']
+    floor = math.cos(LINK_NM / R_NM) - SLACK      # au-delà de LINK_NM, jamais un finaliste (à SLACK près : la borne exacte est jugée par nm)
+    dots = [(x * px + y * py + z * pz, k) for k, la, x, y, z in pts if k != node and abs(la - lat) < band]
+    dots = [(d, k) for d, k in dots if d >= floor]
+    if len(dots) > LINK_NODES:
+        kth = heapq.nlargest(LINK_NODES, dots)[-1][0]
+        dots = [(d, k) for d, k in dots if d >= kth - SLACK]
+    near = sorted((nm(a, nav.nodes[k]), k) for _, k in dots)
+    return [(d, k) for d, k in near if d <= LINK_NM][:LINK_NODES]
+
+
 def add(nav, nm):
     """Ajoute les tracks du fichier au graphe `nav` (voir l'en-tête) ; rend `nav.nat` = { tracks: [id], issued: 'JJ/MM' | None, stale: bool, skipped: [raisons], links: n } (aussi posé sur nav)."""
     nav.nat = {'tracks': [], 'issued': None, 'stale': False, 'skipped': [], 'links': 0, 'directions': []}
@@ -234,7 +270,7 @@ def add(nav, nm):
             day = dt.date.fromisoformat(str(nav.date)[:10])
         except ValueError:
             day = None
-    networks = {}      # SOG-0412 : le réseau où une track se raccorde dépend de SON plus bas niveau (un raccord DCT n'est pris qu'à la bande de la track : depuis un nœud de voie plafonnée à FL255 le vol n'y est jamais)
+    networks, units = {}, {}      # units : par réseau, les vecteurs unitaires de ses nœuds (nearest) ; SOG-0412 : le réseau où une track se raccorde dépend de SON plus bas niveau (un raccord DCT n'est pris qu'à la bande de la track : depuis un nœud de voie plafonnée à FL255 le vol n'y est jamais)
 
     def network_for(lower_ft):
         floor_ft = max(HIGH_FT, lower_ft)
@@ -287,8 +323,7 @@ def add(nav, nm):
         for end, node, into in (('entry', keys[0], True), ('exit', keys[-1], False)):
             if node in high:
                 continue
-            near = sorted((nm(nav.nodes[node], nav.nodes[k]), k) for k in high if k != node and abs(nav.nodes[k]['lat'] - nav.nodes[node]['lat']) < LINK_NM / 60 + .1)
-            near = [(d, k) for d, k in near if d <= LINK_NM][:LINK_NODES]
+            near = nearest(nav, node, units_of(nav, high, units), nm)
             for d, k in near:
                 a, b = (k, node) if into else (node, k)
                 nav.edges.append(dict(a=a, b=b, route='DCT', lower=lower, upper=upper, dir='F', nm=d, zone='nat', source_cycle=meta['from'] and meta['from'][:10], nat_link=end, nat=meta))

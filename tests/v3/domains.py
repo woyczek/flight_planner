@@ -323,6 +323,7 @@ RULES = [
     ('tests/v3/cases/aip_bhansa.py', ['K1670', 'K1671', 'K1672', 'K1673', 'K1674', 'K1675', 'K1676', 'K1677'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
     ('tools/route_engine/level_rule.py', ['I', 'K1642'], 'SOG-0908 b: the series of levels of the direct track (parity), no search'),
     ('tools/route_engine/plan.py', ['I', 'K1642', 'K1993', 'K1997', 'K2029', 'K2091', 'K2092'], 'SOG-0908 b: route/compute action parity, the closed request'),
+    ('tools/route_engine/nat_layer.py', ['K2619'], "the NAT layer of the route engine: the tracks linked to the high network"),
     ('tools/route_engine/clock.py', ['K2082', 'K2083', 'K2084', 'K2085'], 'The clock of a route computation: the instant of the flight, and the window of its result told by every site and every cache'),
     ('tools/route_engine/results_cache.py', ['K266', 'K2083', 'K2085'], 'The results cache of the route computation: a result is served only inside its window, never across a base, a cycle or midnight'),
     ('tools/route_engine/', ['K2084'], 'Every read of the date or the hour in the route engine goes through its clock; every cache kept in memory is listed'),

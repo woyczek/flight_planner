@@ -1091,3 +1091,58 @@ def k2085(c):
         c.eq((meta or {}).get('until'), '2026-06-11T00:00:00Z', 'a request with no date is kept until the end of the day only', what='undated')
     static = {'fra_recovery drops the horizon with the graph': "_horizons(nav,'_fra_graph_horizons').pop(old,None)" in (ROOT / 'tools' / 'route_engine' / 'fra_recovery.py').read_text(encoding='utf-8')}
     c.eq([k for k, v in static.items() if not v], [], 'a graph taken out of a cache leaves with its horizon', what='static')
+
+
+# ------------------------------------------------------------------------------------------------------------------- K2619 : le raccord des routes NAT
+@case('K2619', 'The NAT tracks are linked to the high network with the SAME nodes as before, faster (tools/route_engine/nat_layer.nearest): the LINK_NODES nearest nodes '
+      'within LINK_NM, in the order of sorted((NM, key)), equal to the former computation of the distance of every node of the latitude band — on invented networks with '
+      'duplicated points, equal distances, nodes just inside and just outside LINK_NM, the poles and the antimeridian — and the exact distance is computed only for the finalists',
+      'K', static=True, tags=('route-core',),
+      rule='The ergonomist, 23 Dec 2026 (O5): « OUI au n° 2 maintenant (boîte englobante + plus proches sans tri complet, dans nat_layer.py, cas rouge, résultat identique prouvé) »')
+def k2619(c):
+    import random
+    _engine()
+    from route_engine import geo, nat_layer
+    rnd = random.Random(2619)
+
+    class Nav:
+        def __init__(self):
+            self.nodes = {}
+    calls = [0]
+
+    def counting(a, b):
+        calls[0] += 1
+        return geo.nm(a, b)
+
+    def reference(nav, node, high):      # the former expression of nat_layer.add, word for word
+        near = sorted((geo.nm(nav.nodes[node], nav.nodes[k]), k) for k in high if k != node and abs(nav.nodes[k]['lat'] - nav.nodes[node]['lat']) < nat_layer.LINK_NM / 60 + .1)
+        return [(d, k) for d, k in near if d <= nat_layer.LINK_NM][:nat_layer.LINK_NODES]
+    diffs, finals, band, ends = [], [], [], 0
+    for trial in range(30):
+        nav = Nav()
+        lat0, lon0 = rnd.choice([(52.0, -20.0), (60.0, -10.0), (88.5, 0.0), (10.0, 179.5), (45.0, -35.0)])
+        for i in range(400):
+            nav.nodes[f'N{trial}_{i:03d}'] = {'lat': rnd.uniform(max(-89.9, lat0 - 18), min(89.9, lat0 + 18)), 'lon': (lon0 + rnd.uniform(-40, 40) + 180) % 360 - 180}
+        keys = list(nav.nodes)
+        for i in range(40):      # duplicated points and twins at the same distance
+            src = nav.nodes[rnd.choice(keys)]
+            nav.nodes[f'D{trial}_{i:03d}'] = dict(src)
+        entry = f'E{trial}'
+        nav.nodes[entry] = {'lat': lat0, 'lon': lon0}
+        for i, nm_ in enumerate((nat_layer.LINK_NM - 1e-6, nat_layer.LINK_NM + 1e-6, 0.0, 1.0)):      # just inside, just outside, on the point, very near
+            lat = lat0 + nm_ / 60.0
+            nav.nodes[f'B{trial}_{i}'] = {'lat': lat if lat <= 90 else lat0 - nm_ / 60.0, 'lon': lon0}
+        high = set(nav.nodes) - {entry}
+        pts = nat_layer.units_of(nav, high, {})
+        for node in [entry] + rnd.sample(sorted(high), 5):
+            ends += 1
+            want = reference(nav, node, high)
+            calls[0] = 0
+            got = nat_layer.nearest(nav, node, pts, counting)
+            finals.append(calls[0])
+            band.append(sum(1 for k in high if k != node and abs(nav.nodes[k]['lat'] - nav.nodes[node]['lat']) < nat_layer.LINK_NM / 60 + .1))
+            if got != want:
+                diffs.append((node, got, want))
+    c.eq(diffs[:2], [], f'the same links as the former computation, for {ends} ends of tracks', what='identical')
+    c.ok(max(finals) <= 50 and sum(finals) * 20 < sum(band), (max(finals), sum(finals), sum(band)), 'the exact distance for the finalists only (at most 50 by end, less than a twentieth of the band)',
+         'distance computed for the finalists only', what='finalists')
