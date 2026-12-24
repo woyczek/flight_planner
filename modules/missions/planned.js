@@ -5,7 +5,7 @@
 //
 // Les constats sont ceux du juge (drawers_run.js constatsOf : tenu à, passé à, temps restant) ; le lecteur de la suite donne les heures
 // (MS.eventTimes : une liste [{ id, plannedAt, clock, imposed }] ; MS.plannedMin) et les tolérances (readEvents : tolEarlyMin, tolLateMin). Chaque appel est gardé : sans ce lecteur, ou
-// sans événement, il n'y a PAS de section « Prévu ». Les textes sont en français seulement (SOG-0680 : la traduction suit).
+// sans événement, il n'y a PAS de section « Prévu ». Les textes sont en quatre langues (PTX).
 //
 // API : plannedBlock(w, c, view, o) → { html, before } : `html` la section (ou '') ; `before` les événements constatés plus anciens que le
 //   dernier — { key, at, title, body } — que « Avant » reprend avec leur heure. w : la vue (w.tt) ; c : le contrôleur (drawers_run.js stateOf) ;
@@ -23,21 +23,23 @@ import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (Fra
 
 const esc = globalThis.FrameEsc;
 
-/** Les textes de « Prévu » : le français seulement ; les autres langues retombent sur lui (frame/app.js t). */
+/** Les textes de « Prévu », en quatre langues [fr, en, de, es]. */
 export const PTX = {
-  kick: ['Prévu'],
-  imposed: ['heure imposée'],
-  held: ['tenu à {t}'],
-  lateN: ['{n} min de retard'],
-  earlyN: ['{n} min d\'avance'],
-  inTol: ['dans la tolérance'],
-  outTol: ['hors tolérance'],
-  eta: ['sur site dans {n} min'],
-  etaLate: ['en retard de {m} min'],
-  soon: ['dans {n} min'],
-  after: ['{k} min après {r} tenu'],
-  more: ['{n} autre(s)'],
-  untitled: ['Événement sans titre']
+  kick: ['Prévu', 'Planned', 'Geplant', 'Previsto'],
+  imposed: ['heure imposée', 'imposed time', 'vorgegebene Zeit', 'hora impuesta'],
+  held: ['tenu à {t}', 'held at {t}', 'erfolgt um {t}', 'cumplido a las {t}'],
+  lateN: ['{n} min de retard', '{n} min late', '{n} Min. Verspätung', '{n} min de retraso'],
+  earlyN: ['{n} min d\'avance', '{n} min early', '{n} Min. zu früh', '{n} min de adelanto'],
+  inTol: ['dans la tolérance', 'within tolerance', 'innerhalb der Toleranz', 'dentro de la tolerancia'],
+  outTol: ['hors tolérance', 'outside tolerance', 'außerhalb der Toleranz', 'fuera de la tolerancia'],
+  eta: ['sur site dans {n} min', 'on site in {n} min', 'vor Ort in {n} Min.', 'en el lugar en {n} min'],
+  etaLate: ['en retard de {m} min', 'late by {m} min', 'um {m} Min. verspätet', 'con {m} min de retraso'],
+  soon: ['dans {n} min', 'in {n} min', 'in {n} Min.', 'en {n} min'],
+  after: ['{k} min après {r} tenu', '{k} min after {r} is held', '{k} Min. nachdem {r} erfolgt ist',
+    '{k} min después de que se cumpla {r}'
+  ],
+  more: ['{n} autre(s)', '{n} other(s)', '{n} weitere(s)', '{n} otro(s)'],
+  untitled: ['Événement sans titre', 'Event without a title', 'Ereignis ohne Titel', 'Evento sin título']
 };
 
 /** Une valeur d'un résultat qui est une Map ou un objet d'identifiants (le lecteur rend l'un ou l'autre) ; une clé PROPRE seulement. */

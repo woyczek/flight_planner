@@ -265,7 +265,9 @@ export function condMissing(row) {
   if (r.key === 'sequence') {
     const steps = Array.isArray(r.steps) ? r.steps : [];
     if (!steps.length) return ['steps'];
-    return steps.flatMap((st, n) => HOLDS.includes(st?.kind) ? ruleMissing(st.kind, st).map(f => `${n + 1}.${f}`) : [`${n + 1}.kind`]);
+    return steps.flatMap((st, n) => HOLDS.includes(st?.kind) ? ruleMissing(st.kind, st).map(f => `${n + 1}.${f}`) : [String(n + 1) +
+      '.kind'
+    ]); // un code de champ, pas un texte d'écran (tools/debt.py le lisait comme tel)
   }
   if (r.key === 'event') return MS.EVENT_ID.test(String(r.event ?? '').trim()) ? [] : ['event'];
   return [];

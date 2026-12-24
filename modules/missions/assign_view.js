@@ -62,9 +62,9 @@ import * as PS from './pilot_state.js'; // L4b : l'état d'un pilote (occupé, d
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
 export const TX = {
-  // SOG-0620 lot 3 (français seulement, SOG-0680) : l'équipe du pilote dans la mission, quand elle en a deux ou plus
-  team: ['Équipe'],
-  teamNone: ['aucune'],
+  // SOG-0620 lot 3 : l'équipe du pilote dans la mission, quand elle en a deux ou plus
+  team: ['Équipe', 'Team', 'Team', 'Equipo'],
+  teamNone: ['aucune', 'none', 'keines', 'ninguno'],
   open: ['Affecter…', 'Assign…', 'Zuweisen…', 'Asignar…'],
   head: ['Affecter cette mission', 'Assign this mission', 'Diese Mission zuweisen', 'Asignar esta misión'],
   listHead: ['Affectations de cette mission', 'Assignments of this mission', 'Zuweisungen dieser Mission', 'Asignaciones de esta misión'],

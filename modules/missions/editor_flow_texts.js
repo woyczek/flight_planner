@@ -12,9 +12,15 @@ export const FTX = {
     'Ein Ereignis ist im Briefing vorgesehen und wird an seinem Ort festgestellt; eine Schublade bleibt verborgen, bis ihr Schlüssel spielt. Nach Zeit sortiert: die geplante Zeit oder die Ersatzzeit einer Schublade.',
     'Un evento está previsto en el briefing y se constata en su lugar; un cajón permanece oculto hasta que juega su llave. Ordenados por hora: la hora prevista, o la hora de reserva de un cajón.'
   ],
-  // SOG-0620 : l'atelier voilé (le registre caché) ne dit jamais « tiroir » (N114) : la définition et la liste vide sans le mot (français seul, SOG-0680)
-  flDefVeil: ['Un événement est prévu au brief et se constate sur son lieu. Rangés par heure prévue.'],
-  flNoneVeil: ['Aucun événement : « ＋ Événement » en ajoute un.'],
+  // SOG-0620 : l'atelier voilé (le registre caché) ne dit jamais « tiroir » (N114) : la définition et la liste vide sans le mot
+  flDefVeil: ['Un événement est prévu au brief et se constate sur son lieu. Rangés par heure prévue.',
+    'An event is planned in the brief and is observed on its place. Sorted by planned time.',
+    'Ein Ereignis ist im Briefing vorgesehen und wird an seinem Ort festgestellt. Nach geplanter Zeit sortiert.',
+    'Un evento está previsto en el briefing y se constata en su lugar. Ordenados por hora prevista.'
+  ],
+  flNoneVeil: ['Aucun événement : « ＋ Événement » en ajoute un.', 'No event: “＋ Event” adds one.',
+    'Kein Ereignis: „＋ Ereignis“ fügt eines hinzu.', 'Ningún evento: «＋ Evento» añade uno.'
+  ],
   flEvent: ['Événement', 'Event', 'Ereignis', 'Evento'],
   flDrawer: ['Tiroir', 'Drawer', 'Schublade', 'Cajón'],
   flDrawerShort: ['T', 'D', 'S', 'C'],
@@ -104,17 +110,31 @@ export const FTX = {
     'La hora de recepción de la orden no está dada: se ajusta en el Marco.'
   ],
   fsOpenCadre: ['Ouvrir le Cadre', 'Open the Cadre', 'Rahmen öffnen', 'Abrir el Marco'],
-  // SOG-0620 lot 4 (français seulement, SOG-0680) : le choix « Annoncé au brief » ⇄ « Caché jusqu'à un stimulus »
-  fsShown: ['Annoncé au brief'],
-  fsHidden: ['Caché jusqu\'à un stimulus'],
-  fsDep1: ['1 événement en dépend : il sera caché avec lui.'],
-  fsDepN: ['{n} événements en dépendent : ils seront cachés avec lui.'],
-  fsLostBoth: ['Le briefing et la suite de route de ce tiroir ne seront pas gardés.'],
-  fsLostBrief: ['Le briefing de ce tiroir ne sera pas gardé.'],
-  fsLostRoute: ['La suite de route de ce tiroir ne sera pas gardée.'],
-  // SOG-0620 lot 5 (français seulement, SOG-0680) : les rendez-vous de la V2 deviennent des événements, un à la fois
-  flToGive: ['heure à donner'],
-  flRdvBtn: ['Créer les événements des rendez-vous'],
-  fsRdvTitle: ['Rendez-vous au point {name}'],
+  // SOG-0620 lot 4 : le choix « Annoncé au brief » ⇄ « Caché jusqu'à un stimulus »
+  fsShown: ['Annoncé au brief', 'Announced in the brief', 'Im Briefing angekündigt', 'Anunciado en el briefing'],
+  fsHidden: ['Caché jusqu\'à un stimulus', 'Hidden until a stimulus', 'Verborgen bis zu einem Stimulus', 'Oculto hasta un estímulo'],
+  fsDep1: ['1 événement en dépend : il sera caché avec lui.', '1 event depends on it: it will be hidden with it.',
+    '1 Ereignis hängt davon ab: es wird mit ihm verborgen.', '1 evento depende de él: se ocultará con él.'
+  ],
+  fsDepN: ['{n} événements en dépendent : ils seront cachés avec lui.', '{n} events depend on it: they will be hidden with it.',
+    '{n} Ereignisse hängen davon ab: sie werden mit ihm verborgen.', '{n} eventos dependen de él: se ocultarán con él.'
+  ],
+  fsLostBoth: ['Le briefing et la suite de route de ce tiroir ne seront pas gardés.',
+    'The briefing and the onward route of this drawer will not be kept.',
+    'Das Briefing und die weitere Route dieser Schublade werden nicht behalten.',
+    'El briefing y la continuación de la ruta de este cajón no se conservarán.'
+  ],
+  fsLostBrief: ['Le briefing de ce tiroir ne sera pas gardé.', 'The briefing of this drawer will not be kept.',
+    'Das Briefing dieser Schublade wird nicht behalten.', 'El briefing de este cajón no se conservará.'
+  ],
+  fsLostRoute: ['La suite de route de ce tiroir ne sera pas gardée.', 'The onward route of this drawer will not be kept.',
+    'Die weitere Route dieser Schublade wird nicht behalten.', 'La continuación de la ruta de este cajón no se conservará.'
+  ],
+  // SOG-0620 lot 5 : les rendez-vous de la V2 deviennent des événements, un à la fois
+  flToGive: ['heure à donner', 'time to be given', 'Zeit anzugeben', 'hora por indicar'],
+  flRdvBtn: ['Créer les événements des rendez-vous', 'Create the events of the rendezvous', 'Ereignisse der Treffpunkte erstellen',
+    'Crear los eventos de los encuentros'
+  ],
+  fsRdvTitle: ['Rendez-vous au point {name}', 'Rendezvous at point {name}', 'Treffpunkt am Punkt {name}', 'Encuentro en el punto {name}'],
   fsDel: ['Retirer cet événement', 'Remove this event', 'Dieses Ereignis entfernen', 'Quitar este evento'],
 };
