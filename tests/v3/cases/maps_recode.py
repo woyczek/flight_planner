@@ -356,7 +356,7 @@ def d35(c):
     c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=detail]'))", what='the Layers content')
     was = c.js("document.querySelector('input[data-layer=asTma]').checked")
     c.tap('input[data-layer="asTma"]')
-    c.js("() => { const r = document.querySelector('input[data-layer=detail]'); r.value = -2; r.dispatchEvent(new Event('input', { bubbles: true })) }")
+    c.js("() => { const r = document.querySelector('input[data-layer=detail]'); r.value = -2; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })) }")   # released (K3005: written on change)
     ui = c.until_doc('cache/maps/ui.json', lambda d: d and d.get('preset') == 'vfr' and (d.get('layers') or {}).get('vfr', {}).get('detail') == -2,
                      what='ui.json written')
     c.eq(ui['layers']['vfr'], {'asTma': not was, 'detail': -2}, 'only the differences from the defaults are kept', what='layers.vfr')

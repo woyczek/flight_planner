@@ -808,6 +808,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - **Fuel: the example flight of « Voir la démo » written while Fuel is already open is taken whole and computed** — Fuel no longer writes its empty route back over it (K2798).
 - **Fuel: the X-Plane position keeper (SOG-0375: xpStrip, xpRestore, xpBase, xpNoteAnswer, xpNoteProcs) moved out of module.js into modules/fuel/xp_keep.js**, unchanged (I65).
 - **Fuel: the flight date helpers (whenToIso, isoToWhen, whenField, syncPlanned) moved out of module.js into modules/fuel/flight_date.js**, unchanged (I65).
+- Map, Layers: the « Détail » slider moves the map at each notch but writes its value once, on release or on an arrow key, never on each notch (K3005).
 - Map, legend of the VFR tracks: the grey of the other runways is said like the other inks, a dot then « tour d’une autre piste », no colour named (K2996).
 - Map, legend of the VFR tracks: each ink is a dot followed by its word (« voilure fixe », « hélicoptères », « départ »), no colour named, since by night the fixed wing is white (K2996).
 - `AeroDB.demoFlight()` hands over the demo flight shipped with the suite (`frame/aerodb/demo_flight.json`, LFBO to LFBD on the example sheet of the C172, no registration, no level, no profile) for the « Voir la démo » gesture: `{ ok: true, flight }` after a closed check, or `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }`; both files are kept for offline use.

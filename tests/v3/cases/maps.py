@@ -1324,6 +1324,64 @@ def d14(c):
     c.eq(c.js("document.querySelector('input[data-layer=detail]').value"), '-2', 'the slider value is kept on the device', what='slider value after a reload')
 
 
+# K3005: the « Détail » slider of Layers acts on release, never on each notch (the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du
+# champ. »; the ergonomist: no write on an input event). The map follows the finger (the drawn value, the effective zoom); cache/maps/ui.json is written once,
+# on `change` (the release, or a key press of the keyboard, which is its own release)
+_K3005_SPY = """(() => { const W = window.__k3005 = { puts: [] }, P = /cache\\/maps\\/ui\\.json$/;
+  const det = v => { let d = null; JSON.stringify(v, (k, x) => { if (k === 'detail' && typeof x === 'number') d = x; return x }); return d };
+  let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => {
+    real = v && Object.assign(Object.create(Object.getPrototypeOf(v)), v, { adapter: (...a) => { const ad = v.adapter(...a);
+      if (!ad || typeof ad.put !== 'function') return ad;
+      const put = ad.put;
+      ad.put = (path, value, opts) => { if (P.test(String(path))) W.puts.push(det(value)); return put.call(ad, path, value, opts) };
+      return ad } }) } });
+  W.zero = () => { W.puts = []; return true } })()"""
+_K3005_SET = """([v, ev]) => { const r = document.querySelector('input[data-layer=detail]'); r.value = v;
+  for (const t of ev) r.dispatchEvent(new Event(t, { bubbles: true })); return true }"""
+_K3005_NOW = """() => { const m = document.querySelector('[data-module="maps"] .mp-map'), r = document.querySelector('input[data-layer=detail]');
+  return { eff: m && m.dataset.zoomEff ? +m.dataset.zoomEff : null, said: (document.querySelector('[data-detail-v]')?.textContent || '').trim(), v: r ? +r.value : null } }"""
+
+
+@case('K3005', 'The « Détail » slider of Layers writes on release, never on each notch: dragged through three values the map follows each one (the value said, the '
+      'effective zoom) and nothing is written; released, ONE write with the last value; each arrow key (its own release) one write', 'D', tags=('sheet', 'maps'),
+      designs=('standard',), night=False, screens=True,
+      rule='The user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. »; the ergonomist: a control never writes on an input event, '
+           'the effect on change (release) or Enter, a rest delay is not compliance. modules/maps/layers.js: setLayer wrote cache/maps/ui.json (saveUi) on every notch')
+def k3005(c):
+    c.page.add_init_script(_K3005_SPY)
+    c.open('maps?view=' + EUROPE, flight=True, aero=True)
+    c.tap(layers_btn(c))
+    c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=detail]'))", what='the Layers content shows the slider')
+    c.wait(800)
+    d0 = c.js(_K3005_NOW)
+    c.ok(d0['eff'] is not None and d0['v'] == 0, d0, 'the bench: the slider at 0 and the effective zoom published by the map', what='bench')
+    c.js("() => window.__k3005.zero()")
+    # (1) a drag: three notches, input events only (the finger still down)
+    for v in (-1, -2, -3):
+        c.js(_K3005_SET, [v, ['input']])
+        c.until(f"(() => {{ const n = ({_K3005_NOW})(); return n.eff !== null && Math.abs(n.eff - ({d0['eff']} + ({v}))) < 0.15 }})()", timeout=8000,
+                what=f'the map follows the notch {v} (effective zoom)')
+        now = c.js(_K3005_NOW)
+        c.ok(str(v) in now['said'].replace('−', '-'), now, f'the value {v} is said beside the slider', what=f'said {v}')
+    c.wait(1500)
+    c.eq(c.js("() => window.__k3005.puts"), [], 'dragged through three notches: nothing written (red before: one write per notch)', what='drag writes')
+    # (2) released: one write, the last value
+    c.js(_K3005_SET, [-3, ['change']])
+    c.wait(1500)
+    c.eq(c.js("() => window.__k3005.puts"), [-3], 'released: ONE write, with the last value', what='release write')
+    # (3) the keyboard: each arrow press is its own release — one write each, the map at each value
+    c.js("() => window.__k3005.zero()")
+    c.page.focus('input[data-layer=detail]')
+    for want in (-2, -1):
+        c.page.keyboard.press('ArrowRight')
+        c.until(f"(() => {{ const n = ({_K3005_NOW})(); return n.v === {want} && n.eff !== null && Math.abs(n.eff - ({d0['eff']} + ({want}))) < 0.15 }})()", timeout=8000,
+                what=f'the arrow key: the map at {want}')
+        c.wait(600)
+    c.eq(c.js("() => window.__k3005.puts"), [-2, -1], 'two arrow presses: one write each, each with its value', what='key writes')
+    c.shot(f'K3005_detail_{c.width}.png')
+    c.check_errors()
+
+
 # The two thresholds of the airline's file that D15 checks, copied from the file the administrator saved on 23 Oct (VFR: P from
 # 5 to 10, D from 7.75 to 10); the built-in VFR values are P 7.5 and D 6.5, the built-in IFR ones P 5.25 and D 4.75 (module.js
 # ZOOM_VFR, ZOOM_IFR).  A P and a D zone sit on the seeded route's middle (NEPIX).

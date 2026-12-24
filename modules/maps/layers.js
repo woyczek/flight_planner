@@ -437,6 +437,21 @@ export function reprofile() {
   schedule();
   buildProfile();
 }
+/** La valeur d'une couche posée pour le mode courant, en mémoire seulement : retirée si elle est celle de départ. */
+function poseLayer(key, value) {
+  const all = S.layers ||= {},
+    own = all[modeKey()] ||= {};
+  if (baseLayers()[key] === value) delete own[key];
+  else own[key] = value;
+  if (!Object.keys(own).length) delete all[modeKey()];
+}
+/** Un cran du curseur pendant le glisser : la carte suit (la valeur posée, le profil refait), RIEN n'est écrit — l'écriture vient au
+ *  relâcher (`change`, setLayer). L'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. » */
+function previewLayer(key, value) {
+  poseLayer(key, value);
+  reprofile();
+  got('tune')?.tuneVis();
+}
 /** Une couche changée (key null : toutes remises) : gardée par mode sur cet appareil, seulement si elle diffère de la valeur
  *  de départ ; keep : les choix sont déjà posés (page de réglage). */
 export function setLayer(key, value, keep = false) {
@@ -445,12 +460,7 @@ export function setLayer(key, value, keep = false) {
   else if (key == null) {
     delete all[modeKey()];
     altnSet(true); // « Tout remettre » : la couche proposée revient aussi
-  } else {
-    const own = all[modeKey()] ||= {};
-    if (baseLayers()[key] === value) delete own[key];
-    else own[key] = value;
-    if (!Object.keys(own).length) delete all[modeKey()];
-  }
+  } else poseLayer(key, value);
   if (key ===
     'altnProp'
   ) { // les terrains de dégagement que Carburant propose (SOG-0398) : masquée par le pilote jusqu'à la proposition suivante ; ni gardée sur l'appareil ni dans le profil d'affichage
@@ -716,21 +726,23 @@ export function toggleLayers(open = S.dpanel !== 'layers') {
     if (S.layersEl.parentNode !== el) el.replaceChildren(S.layersEl);
   }, name);
 }
-/** Gestes du contenu Couches : une case au changement, la Complexité à chaque cran (la carte suit le doigt), « Tout
- *  remettre ». */
+/** Gestes du contenu Couches : une case au changement ; le curseur du Détail : la carte suit chaque cran (previewLayer, rien
+ *  d'écrit), la valeur écrite UNE fois au relâcher (`change` : le doigt levé, ou une touche flèche) ; « Tout remettre ». */
 export function layersEvents() {
   S.layersEl.addEventListener('change', e => {
     const c = e.target.closest('input[data-layer]');
-    if (c && c.type !== 'range') {
-      if (c.dataset.layer === 'corridor') corridorSwitch(c.checked);
-      else setLayer(c.dataset.layer, c.checked);
-    }
+    if (!c) return;
+    if (c.type === 'range') {
+      setLayer(c.dataset.layer, Math.round(+c.value));
+      fillLayers();
+    } else if (c.dataset.layer === 'corridor') corridorSwitch(c.checked);
+    else setLayer(c.dataset.layer, c.checked);
   });
   S.layersEl.addEventListener('input', e => {
     const c = e.target.closest('input[type="range"][data-layer]');
     if (c) {
       S.cxBefore = null; // le curseur a été touché : son réglage gagne
-      setLayer(c.dataset.layer, Math.round(+c.value));
+      previewLayer(c.dataset.layer, Math.round(+c.value));
       fillLayers();
     }
   });
