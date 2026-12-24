@@ -2800,7 +2800,8 @@
       scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o, {
         read,
         sizeOf,
-        valueOf
+        valueOf,
+        base: HERE
       })),
       /** La météo du monde à la demande (world_demand.js ; INTEGRATION) : `demandWorld()` → { state } d'un mot fermé ('fresh', 'started', 'waiting', 'busy', 'refused', 'launcher', 'error'), jamais d'exception ; appelée par l'écran Météo AU PREMIER PLAN seulement. */
       demandWorld: () => loadOwn('world_demand.js', 'AeroDBWorldDemand').then(() => window.AeroDBWorldDemand.demand(launcher), () =>

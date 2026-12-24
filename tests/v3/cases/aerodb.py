@@ -40518,3 +40518,65 @@ console.log(JSON.stringify({ e, keys: Object.keys(r).sort(), exportDate: r.expor
     c.ok(all(t.strip() and len(t) < 200 for t in e['n'] + e['gives'] + e['lic'] + e['credit']), 'length', 'no empty text, none too long')
     c.eq((o['hasCopyright'], o['hasUrl'], o['any']), (False, False, False), 'the answer of hydrosurfaces() carries neither `copyright` nor `url`, whatever the file says (a hostile value comes out nowhere)', what='answer')
     c.eq((o['exportDate'], o['bad'], o['keys']), ('2026-12-01', None, ['count', 'exportDate', 'ok', 'readAt', 'rejected', 'sites', 'unknown']), 'from the file the screen takes the date of the export, bounded (a text that is not a date is nothing), and no key the file adds', what='export date')
+
+
+@case('K3067', "The scooping zones of the national order DELIVERED with the application (frame/aerodb/scoop.js `delivered`, the compiled list `scoop_ono.json` next to aerodb.js, read by the page like packs.json; the user, 24 Dec 2026: the content of the order is delivered, never the State document nor its name or digest): `zones()` answers from ONE source, never mixed: the PUBLISHED list when it is valid, else the file of the WORKSTATION (the pilot's import, through the launcher), else the DELIVERED list, `origin` saying which; none of the three: the reason of the published file when it is there and refused (too-large, invalid), else the one of the workstation (no-launcher, absent, invalid); a delivered file that is damaged, too big, of another schema or not JSON counts for nothing; without the address of the module nothing is requested; the delivered file is read once per address; it is cleaned like the others: the source is fixed in the code (the name « ONO FDF »), never the text of the file, and no key the file adds nor any name of a document, digest or address comes out",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « le contenu du pdf entre, pas le pdf avec l'entête ministérielle » ; same path as the pelicandromes: a file next to aerodb.js, the same published / delivered rule, `source` rendered.")
+def k3067(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs');
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const S = window.AeroDBScoop;
+const doc = (names, extra = {}) => ({ schema: 'scoop-ono', version: 1, edition: 2024, readAt: '2026-12-09', read: 3, sites: names.map((n, i) => ({ zone: 'EST', dept: '52', name: n, lat: 48 + i * 0.1, lon: 5, toTest: false })), ...extra });
+let seq = 0;
+const baseN = () => `http://localhost:${9100 + ++seq}/frame/aerodb/aerodb.js`;
+const run = async (published, shipped, own, o = {}) => {
+  const fetched = [], reads = [], jobs = [];
+  globalThis.fetch = async url => { fetched.push(url.split('/').pop()); const v = shipped; return v === undefined ? { ok: false } : { ok: true, text: async () => typeof v === 'string' ? v : JSON.stringify(v) }; };
+  const ctx = { read: async p => { reads.push(p); return published === undefined ? null : { value: published, rev: 'r', big: !!(published && published.__big) }; }, sizeOf: r => r.big ? 999999 : JSON.stringify(r.value).length, valueOf: r => r.value, ...('base' in o ? (o.base === null ? {} : { base: o.base }) : { base: baseN() }) };
+  const launcher = own === undefined ? null : { info: () => ({ lan: false }), job: async (route, body) => { jobs.push(body.verb); return { result: own }; } };
+  const a = await S.zones(launcher, { fresh: true }, ctx);
+  return [a.ok ? [a.origin, a.sites.map(s => s.name)] : [a.reason], fetched, reads, jobs];
+};
+(async () => {
+  const R = {};
+  const present = names => ({ ok: true, present: true, doc: doc(names) });
+  R.all = await run(doc(['LAC PUBLIE']), doc(['LAC LIVRE']), present(['LAC POSTE']));
+  R.ownOnly = await run(undefined, doc(['LAC LIVRE']), present(['LAC POSTE']));
+  R.delivered = await run(undefined, doc(['LAC LIVRE']), { ok: true, present: false });
+  R.noLauncher = await run(undefined, doc(['LAC LIVRE']), undefined);
+  R.invalidPub = await run({ schema: 'x' }, doc(['LAC LIVRE']), undefined);
+  R.bigPub = [await run({ ...doc(['LAC PUBLIE']), __big: true }, doc(['LAC LIVRE']), undefined), await run({ ...doc(['LAC PUBLIE']), __big: true }, undefined, undefined)];
+  R.neither = [await run(undefined, undefined, undefined), await run(undefined, undefined, { ok: true, present: false }), await run({ schema: 'x' }, undefined, { ok: true, present: false })];
+  R.bad = [await run(undefined, 'not json {', undefined), await run(undefined, 'x'.repeat(300000), undefined), await run(undefined, { schema: 'pelicandromes', version: 1, sites: [] }, undefined)];
+  R.noBase = await run(undefined, doc(['LAC LIVRE']), undefined, { base: null });
+  const evil = doc(['LAC LIVRE'], { source: { name: 'Autre document', short: 'XX' }, pdf: 'ordre.pdf', sha256: 'ab'.repeat(32), url: 'https://evil.example/x' });
+  const hostile = await S.zones(null, {}, (() => { globalThis.fetch = async () => ({ ok: true, text: async () => JSON.stringify(evil) }); return { read: async () => null, sizeOf: () => 1, valueOf: r => r, base: baseN() }; })());
+  R.hostile = [hostile.origin, hostile.source, Object.keys(hostile).sort(), JSON.stringify(hostile).includes('evil') || JSON.stringify(hostile).includes('ordre.pdf'), Object.isFrozen(hostile)];
+  let n = 0; globalThis.fetch = async () => { n++; return { ok: true, text: async () => JSON.stringify(doc(['LAC LIVRE'])) }; };
+  const c2 = { read: async () => null, sizeOf: () => 1, valueOf: r => r, base: baseN() };
+  await S.zones(null, {}, c2); await S.zones(null, {}, c2); R.once = n;
+  console.log(JSON.stringify(R));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'scoop.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'scoop.js runs under node')
+    o = json.loads(r.stdout)
+    fetched = ['scoop_ono.json']
+    c.eq(o['all'], [['published', ['LAC PUBLIE']], [], ['scoop/ono.json'], []], 'a valid published list answers ALONE: neither the launcher nor the delivered file is asked', what='published first')
+    c.eq(o['ownOnly'], [['workstation', ['LAC POSTE']], [], ['scoop/ono.json'], ['zones']], 'no published list: the file of the workstation, the delivered one is not requested', what='workstation second')
+    c.eq(o['delivered'], [['delivered', ['LAC LIVRE']], fetched, ['scoop/ono.json'], ['zones']], 'neither of the two: the delivered list, `origin` says so', what='delivered third')
+    c.eq((o['noLauncher'][0], o['invalidPub'][0]), (['delivered', ['LAC LIVRE']], ['delivered', ['LAC LIVRE']]), 'a device without launcher, or a damaged published list: the delivered one', what='no launcher / invalid')
+    c.eq((o['bigPub'][0][0], o['bigPub'][1][0], o['neither'][0][0], o['neither'][1][0], o['neither'][2][0]), (['delivered', ['LAC LIVRE']], ['too-large'], ['no-launcher'], ['absent'], ['invalid']), 'the reasons when nothing is left: the published refusal first, else the one of the workstation', what='reasons')
+    c.eq([b[0] for b in o['bad']], [['no-launcher']] * 3, 'a delivered file not JSON, too big or of another schema counts for nothing', what='bad delivered')
+    c.eq(o['noBase'], [['no-launcher'], [], ['scoop/ono.json'], []], 'without the address of the module nothing is requested', what='no base')
+    c.eq(o['hostile'], ['delivered', {'name': 'Ordre d’opérations national feux de forêt et d’espaces naturels', 'short': 'ONO FDF'}, ['counts', 'edition', 'ok', 'origin', 'readAt', 'rejected', 'sites', 'source'], False, True], 'the source is the one fixed in the code, no key nor document name, digest or address of the file comes out, the answer is frozen', what='hostile')
+    c.eq(o['once'], 1, 'the delivered file is read once per address', what='once')

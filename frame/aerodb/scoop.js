@@ -115,13 +115,42 @@
       reason: 'too-large'
     } : clean(ctx.valueOf(r));
   }
-  /** Les zones : la liste publiée ; sans elle (ou illisible), le fichier du poste. Ni l'une ni l'autre : la raison du fichier publié s'il
-   *  est là et refusé, sinon celle du poste ('no-launcher' : rien de publié et aucun lanceur à qui demander). */
+  const shipped = new Map(); // adresse du fichier livré → le fichier nettoyé (jamais un échec : la question suivante relit)
+  /** La liste LIVRÉE avec l'application (`scoop_ono.json` à côté d'aerodb.js : la liste compilée seule, sans le PDF d'origine ni son nom, ni son empreinte ; l'utilisateur, 24 déc. 2026), lue par la page comme packs.json, avec la MÊME borne et le
+   *  MÊME nettoyage que la copie publiée ; null quand elle n'y est pas, est trop grosse ou invalide. `ctx.base` : l'adresse du module d'aerodb. */
+  async function delivered(ctx) {
+    if (typeof ctx?.base !== 'string' || typeof fetch !== 'function') return null;
+    const url = new URL('scoop_ono.json', ctx.base).href;
+    if (shipped.has(url)) return shipped.get(url);
+    const text = await Promise.resolve().then(() => fetch(url, {
+      cache: 'no-cache'
+    })).then(r => r.ok ? r.text() : null).catch(() => null);
+    if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_BYTES) return null;
+    let doc;
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    const c = clean(doc);
+    if (!c.ok) return null;
+    shipped.set(url, c);
+    return c;
+  }
+  const from = (a, origin) => Object.freeze({
+    ...a,
+    origin
+  });
+  /** Les zones, d'UNE seule source, jamais mêlées : la liste PUBLIÉE (le dépôt des données) quand elle est valide ; sinon le fichier DU POSTE (l'import du pilote, par le lanceur) ; sinon la liste LIVRÉE avec l'application ; `origin` le dit
+   *  ('published' | 'workstation' | 'delivered'). Aucune des trois : la raison du fichier publié s'il est là et refusé, sinon celle du poste ('no-launcher' : rien de publié et aucun lanceur à qui demander). */
   async function zones(launcher, o, ctx) {
     const shared = await published(ctx);
-    if (shared.ok) return shared;
+    if (shared.ok) return from(shared, 'published');
     const own = await atWorkstation(launcher, o);
-    return own.ok || shared.reason === 'absent' ? own : shared;
+    if (own.ok) return from(own, 'workstation');
+    const given = await delivered(ctx);
+    if (given) return from(given, 'delivered');
+    return shared.reason === 'absent' ? own : shared;
   }
   window.AeroDBScoop = {
     clean,
