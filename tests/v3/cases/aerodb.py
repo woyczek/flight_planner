@@ -40104,6 +40104,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   fin(m, 0, ok); await until(() => m.calls.length > 1); out.lay2After = [m.view(), m.more()]; fin(m, 1, ok); await tick(40);
   out.layAgain = [await need(m, [L('fr', 'airways')]), await need(m, [L('fr', 'spaces')]), m.view().length];
   m = mk({}); out.layBad = [await need(m, [L('Fr', 'airways'), L('../x', 'spaces'), L('fr', 'zzz'), null, 7, L('fr', 'procedures', 'LFXC'), L('fr', 'procedures', 'LFXC')]), m.view()];
+  m = mk({}); out.layHome = [await need(m, [{ zone: 'fr', role: 'home', icao: 'LFXC' }, L('be', 'airways')]), m.view(), m.more()];
   m = mk({}, { none: true }); out.layNone = [await need(m, [L('fr', 'airways'), L('fr', 'spaces')]), m.view()];
   m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.layBusy = [await need(m, [L('fr', 'spaces')]), m.view()];
   console.log(JSON.stringify(out)); process.exit(0);
@@ -40130,6 +40131,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('lay2'), o.get('lay2Before'), o.get('lay2After')), ({'started': [{'zone': 'fr', 'layer': 'airways'}], 'waiting': [{'zone': 'be', 'layer': 'spaces'}], 'skipped': [], 'left': []}, [[fr], [[['airways'], False, True]]], [[fr, be], [[['airways'], False, True], [['spaces'], False, True]]]), 'two countries by layer: one job at a time, the second waits for the end of the first and is then asked with ITS layer only', what='layers wait')
     c.eq(o.get('layAgain'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 'left': []}, {'started': [{'zone': 'fr', 'layer': 'spaces'}], 'waiting': [], 'skipped': [], 'left': []}, 3], 'a layer asked in the session is not asked again (`tried`); ANOTHER layer of the same country is asked', what='layer memory')
     c.eq(o.get('layBad'), [{'started': [], 'waiting': [], 'skipped': [], 'left': [{'layer': 'airways'}, {'layer': 'spaces'}, {'zone': 'fr', 'layer': 'zzz'}, {'zone': 'fr', 'layer': 'procedures', 'icao': 'LFXC'}]}, []], 'a malformed zone (capital, path), a layer outside the lists, null, a number: handed back without a zone or ignored, NOTHING asked, never an exception; a repeated line once', what='malformed')
+    c.eq(o.get('layHome'), [{'started': ['fr'], 'waiting': [{'zone': 'be', 'layer': 'airways'}], 'skipped': [], 'left': []}, [fr], [[None, False, True]]], 'a line of `need` with the role `home` takes the WHOLE country of the usual aerodrome (no `slices`), first; the layer lines wait behind it', what='home line')
     c.eq(o.get('layNone'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}, {'zone': 'fr', 'layer': 'airways', 'why': 'launcher'}], 'left': []}, []], 'no launcher: each layer is told `launcher`, nothing asked', what='layers no launcher')
     c.eq(o.get('layBusy'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'busy'}], 'left': []}, []], 'a job running: the layer is told `busy` and is not remembered', what='layers busy')
     c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': [], 'left': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
@@ -40252,7 +40254,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'], 'skipped': ['manual', 'not-personal'], 'why': ['dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40377,6 +40379,9 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   R.letters = [['I', 'high'], ['V', 'high'], ['Y', 'high'], ['Z', 'high'], [null, 'high'], [null, 'low'], [null, null]].map(([r, band]) => [r, band, N.layersOf({ rules: r, band }).country, N.layersOf({ rules: r, band }).flight]);
   R.words = ['IFR', 'vfr', 'mixed', 'x', '', null, 7, 'i'].map(N.rulesOf);
   R.inRoute = [key(await N.need({ ...flight, rules: undefined, route: { ...flight.route, rules: 'Y' } }, ctx({ base: {}, scope: {} })))].map(k => [k.filter(x => x.startsWith('xa:')), k.includes('fra-rad')])[0];
+  const hm = async (fl, o = {}) => { const n = await N.need(fl, ctx({ scope: {}, ...o })); return [n.ok, n.needs.map(x => x.role ? [x.role, x.zone, x.icao].join(':') : [x.zone || '', x.layer, x.icao || ''].filter(Boolean).join(':')).filter(k => k.startsWith('home:') || k === 'fra-rad' || k.startsWith('xa:'))]; };
+  const noXa = { base: Object.fromEntries(['xb', 'xc', 'xd', 'xe'].map(z => [z, cyc(NOW)])), scope: allCurrent };
+  R.home = [await hm({ ...flight, home: 'LFXC' }, noXa), await hm({ ...flight, home: 'LFXC' }), await hm({ ...flight, home: 'LFXC', example: true }, noXa), await hm({ home: 'LFXC' }, noXa), await hm({ home: 'LFXC', example: true }), await hm({ ...flight, home: 'LFXD' }, { ...noXa, base: { ...noXa.base, xb: undefined } }), await hm({ ...flight, home: 'ZZXA' }, noXa), await hm({ ...flight, home: 'LFXC', example: true }, { scope: scopeWith('xa', { airways: L('not-done') }) })];
   R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
@@ -40402,5 +40407,14 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
     c.eq(out['words'], ['I', 'V', None, None, None, None, None, 'I'], 'the words IFR and VFR are read as their letter; anything else (mixed, x, empty, null, a number) is not said', what='rules words')
     c.eq(out['inRoute'], [['xa:spaces', 'xa:airways', 'xa:ground_vfr', 'xa:procedures:LFXC'], True], '`route.rules` is read as it is (Carburant writes it there): Y = the union, and fra-rad with the high band', what='route.rules')
+    c.eq(out['home'], [
+        [True, ['home:xa:LFXC', 'fra-rad']],
+        [True, ['fra-rad']],
+        [True, ['home:xa:LFXC']],
+        [True, ['home:xa:LFXC']],
+        [True, []],
+        [True, ['home:xb:LFXD', 'fra-rad']],
+        [True, ['fra-rad']],
+        [True, []]], 'the usual aerodrome is an ENTRY of `need`, role `home` (the user, 21 Dec 2026: the whole country, the sources without an account): while its country is not on the station ONE line `{ zone, role: \'home\', icao }` for the whole country (the layers of the flight are part of it, no other line for that zone); built: nothing; the flight of the example keeps only it; a home alone (no flight) is a valid entry; an unknown code is not a line; nothing is kept in memory (the state is computed again at each call)', what='home')
     c.eq(out['radHeld'], [True, False, None], 'the RAD held is read by `context` itself in `publication().route.rad` (the caller says nothing): files = held, an empty list = not held, nothing readable = neither', what='rad held')
     c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')

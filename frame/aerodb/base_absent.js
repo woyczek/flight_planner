@@ -939,7 +939,9 @@
           running: false
         }).get(api),
         list = Array.isArray(needs) ? needs : [],
-        codes = [...new Set(list.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().toUpperCase()))].slice(0, 12),
+        // le pays ENTIER d'un code de terrain (le terrain habituel : une ligne de `need` au rôle `home` { zone, role, icao } ; l'ancien transport : un code seul)
+        codes = [...new Set(list.map(x => typeof x === 'string' ? x : x?.role === 'home' ? x.icao : '').filter(x => typeof x ===
+          'string' && x.trim()).map(x => x.trim().toUpperCase()))].slice(0, 12),
         seen = new Set(),
         todo = [],
         // ce qui est dit d'une demande : une zone seule (un code de terrain), ou { zone, layer } par couche

@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   if (window.AeroDBFlightNeed) return;
-  const WHY = Object.freeze(['dep', 'arr', 'altn', 'route']), // la raison d'un pays, dans l'ordre de priorité
+  const WHY = Object.freeze(['home', 'dep', 'arr', 'altn', 'route']), // la raison d'un pays, dans l'ordre de priorité
     STATE = Object.freeze(['built', 'stale', 'missing', 'building', 'unbuildable']),
     UNBUILDABLE = Object.freeze(['no-launcher', 'not-covered']),
     UNKNOWN = Object.freeze(['no-zone']),
@@ -231,9 +231,13 @@
       band,
       example: flight.example === true,
       pelican: flight.pelican === true,
-      codes: [...one('dep', pick('dep')), ...one('arr', pick('arr')), ...(Array.isArray(altn) ? altn.slice(0, MAX_ALTN) : [altn]).flatMap(
-        v => one('altn', v))],
-      raw: (Array.isArray(flight.route) ? flight.route : Array.isArray(r.points) ? r.points : Array.isArray(flight.points) ? flight
+      // le terrain habituel : une ENTRÉE au rôle `home` (le pays EN ENTIER, les sources sans compte : la règle du 21 déc. 2026), indépendante du vol ; le vol d'exemple ne garde que lui
+      codes: [...one('home', pick('home')), ...(flight.example === true ? [] : [...one('dep', pick('dep')), ...one('arr', pick('arr')),
+        ...(Array.isArray(altn) ? altn.slice(0, MAX_ALTN) : [altn]).flatMap(
+          v => one('altn', v))
+      ])],
+      raw: flight.example === true ? [] : (Array.isArray(flight.route) ? flight.route : Array.isArray(r.points) ? r.points : Array
+        .isArray(flight.points) ? flight
         .points : []).slice(0, MAX_POINTS),
       bad
     };
@@ -299,7 +303,7 @@
   async function build(flight, ctx) {
     const f = parse(flight);
     if (!f) return none('bad-flight');
-    if (f.example) return {
+    if (f.example && !f.codes.length) return {
       ...none('example'),
       ok: true
     };
@@ -328,7 +332,10 @@
       if (!memo.has(code)) memo.set(code, await call(() => zonesOf([code])));
       const r = memo.get(code),
         zs = Array.isArray(r?.zones) ? r.zones.filter(z => typeof z === 'string' && ZONE.test(z) && !NOT_A_COUNTRY.has(z)) : [];
-      if (zs.length) zs.forEach(z => add(z, why, code));
+      if (zs.length) zs.forEach(z => {
+        add(z, why, why === 'home' ? '' : code); // le terrain habituel n'est pas un terrain DU vol : pas de procédures pour lui
+        if (why === 'home') entries.get(z).home = code;
+      });
       else if (!unknown.some(u => u.ident === code && u.why === why)) unknown.push({
         ident: code,
         why,
@@ -393,13 +400,23 @@
         };
       };
     for (const z of zones) {
-      const want = [...table.country, ...(z.idents.length ? table.airport : [])];
+      const home = z.home,
+        want = f.example ? [] : [...table.country, ...(z.idents.length ? table.airport : [])];
       z.layers = want.map(layer => ({
         layer,
         ...stateOf(z.zone, layer, z.state)
       }));
       if (z.state === 'unbuildable' || z.state === 'building')
         continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
+      // le terrain habituel : le pays n'est pas encore sur le poste (à construire ou à mettre à jour) → UNE ligne pour le pays entier (rôle `home`), les couches du vol en font partie
+      if (home && (z.state === 'missing' || z.state === 'stale')) {
+        needs.push({
+          zone: z.zone,
+          role: 'home',
+          icao: home
+        });
+        continue;
+      }
       for (const l of z.layers) {
         if (!TAKE.includes(l.state)) continue;
         if (l.gesture === 'tick-personal' || l.gesture === 'deposit-file') skipped.push({
@@ -418,7 +435,7 @@
         });
       }
     }
-    for (const layer of table.flight) {
+    for (const layer of f.example ? [] : table.flight) {
       if (layer === 'pelicandromes') skipped.push({
         layer,
         why: SKIPPED[0]
