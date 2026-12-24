@@ -80,3 +80,18 @@ file through the REAL script (needs a Lua 5.1 interpreter; never run here).
 MSFS has no `throttle_used_ratio`: the port keeps `used` empty, so the script's own rule sets `used_missing` and `used_partial` on every window, and
 `modules/stats/phases.js` `eligibleFor` rejects any window with a quality flag. As ported, no MSFS window is eligible for the cruise statistics until the
 flag rule, the reader or the column is decided (K3023 asserts what the port does today).
+
+## Second lot (24 Dec 2026): the pipe transport, the trial script, the throttle decision
+
+- `pipe_transport.py`: the SimConnect protocol over the local named pipe, own code, standard library only. `PipeTransport(open_stream=..., protocol=5)`:
+  all setup packets are written first, then ONE daemon thread only reads; `snapshot()` returns the latest assembled snapshot or raises a closed code
+  (no OPEN within 5 s: `transport-refused`; QUIT or end of stream or no pipe: `sim-absent`; malformed frame: `read-failed`; connected but nothing to give
+  (no data yet, data older than 3 s while not paused, no flight): `no-flight`). The core definition holds only the SimVars of the 2020 documentation
+  (engines 1..4); `SIMULATION TIME` has its own definition: if the simulator refuses it, `sim_time` is None and the rest goes on (the recorder then has no
+  clock and writes nothing: a fallback clock is the owner's decision).
+- `fake_simconnect.py`: a fake SimConnect server on an in-memory duplex stream (it parses the client's bytes and builds its answers from the definitions it received).
+- `trial_read.py`: the script the USER runs for the real trial (`python simulators\msfs\trial_read.py --minutes 15 --out <folder>`); read-only towards the
+  simulator; prints closed codes and counts only. Never run by us.
+- `used` (throttle_used_ratio) does not exist in MSFS: `to_raw` fills it from the throttle lever position (decision of the ergonomics session): the ONE departure
+  from the faithful port, the recorder itself does not change. `vectors/msfs_snapshots.json` holds the vectors of both cases (complete window: no flag; one throttle reading missing: the flags).
+- Cases K3030 to K3039.

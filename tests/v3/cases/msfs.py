@@ -19,6 +19,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -141,10 +142,10 @@ def msfs03(c):
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. (a) The file name FuelPhaseMonitor_v0.4_MSFS_YYYY-MM.csv must match the NAME rule of tools/regen/stats.py (the rule is read from that file, not copied); '
            '(b) the header is written once, on an empty file, and an existing file with another header is NEVER appended to (the script refuses; the status says error / write-failed and the file is '
-           'left as it was); (c) the columns phase, flight_id, mean_fuel_flow_kg_h, fuel_kg that modules/stats/phases.js requires are in the header. (d) QUALITY FLAGS — OPEN FOR THE ERGONOMICS SESSION: '
-           'MSFS has no throttle_used_ratio, so `used` is None and the script logic, faithfully ported, sets used_missing and used_partial on EVERY window; modules/stats/phases.js eligibleFor ends with '
-           '`return !r.quality_flags`, so with this port NO MSFS window is eligible for the cruise statistics. The case asserts exactly what the port does (the flags are used_missing;used_partial and '
-           'nothing else on complete samples) and does not decide whether the port, the reader or the simulator column must change. Red before: no fpm_recorder module (the import fails)')
+           'left as it was); (c) the columns phase, flight_id, mean_fuel_flow_kg_h, fuel_kg that modules/stats/phases.js requires are in the header. (d) QUALITY FLAGS — DECIDED by the ergonomics session (24 Dec 2026): '
+           'MSFS has no throttle_used_ratio, so simvars.to_raw fills `used` from the throttle lever; a COMPLETE MSFS window therefore has quality_flags EMPTY (modules/stats/phases.js eligibleFor ends with '
+           '`return !r.quality_flags`), and a window where the throttle was not read for one sample has throttle_missing;throttle_partial;used_missing;used_partial (see also K3039). '
+           'Red before: `used` was None, so every complete window carried used_missing;used_partial')
 def msfs04(c):
     M = _msfs()
     R = M.fpm_recorder
@@ -175,7 +176,7 @@ def msfs04(c):
         res3 = M.fpm_vectors.play(doc, vec, str(Path(d, 'third')))
         c.eq(Path(d, 'third', MONTH_FILE).read_text(encoding='utf-8'), foreign, 'the foreign file is left as it was', what='foreign file')
         c.eq(res3['recorder'].status(), {'state': 'error', 'cause': 'write-failed'}, 'a header mismatch is a write failure', what='status')
-        # flags on complete MSFS samples (used = None): exactly what the port does
+        # flags on complete MSFS samples (used filled from the throttle lever), then with one throttle reading missing
         snaps = M.fake_sim.synthetic_flight()
         t0 = M.fake_sim.TIMELINE['cruise'] + 30
         clock = {'t': 0}
@@ -186,7 +187,15 @@ def msfs04(c):
             rec.feed(M.simvars.to_raw(snaps[t0 + i], WALL0 + i))
         rows = _rows(Path(d, 'flags', MONTH_FILE).read_text(encoding='utf-8'))
         c.ok(len(rows) >= 2, len(rows), '>= 2 rows', 'the cruise gives windows', what='rows')
-        c.eq(sorted({r['quality_flags'] for r in rows}), ['used_missing;used_partial'], 'complete MSFS samples: only the flags of the missing throttle_used_ratio (OPEN for the ergonomics session)', what='quality_flags')
+        c.eq(sorted({r['quality_flags'] for r in rows}), [''], 'complete MSFS samples: no flag (used is the throttle ratio)', what='quality_flags')
+        Path(d, 'unread').mkdir()
+        rec = R.FpmRecorder(str(Path(d, 'unread')), now=lambda: WALL0 + clock['t'])
+        for i in range(20):
+            clock['t'] = i
+            snap = dict(snaps[t0 + i], throttle_pct=[None]) if i == 5 else snaps[t0 + i]
+            rec.feed(M.simvars.to_raw(snap, WALL0 + i))
+        rows = _rows(Path(d, 'unread', MONTH_FILE).read_text(encoding='utf-8'))
+        c.eq(rows[0]['quality_flags'], 'throttle_missing;throttle_partial;used_missing;used_partial', 'one throttle reading missing: the window carries the throttle and used flags', what='unread throttle')
 
 
 @case('K3024', 'MSFS position (1): to_position gives the contract of tools/sim_position.py — the same keys as the X-Plane reading, source msfs, null for an unknown field, none for a 0/0 or out-of-globe position, true track only when moving',
@@ -300,11 +309,12 @@ def msfs06(c):
       rule='Placeholder id. The prototype has NO real transport: the protocol with the simulator is not known and the pilot has not consented to anything yet. A module of simulators/msfs/ that imports '
            'socket, urllib, http, ctypes, subprocess or asyncio (or calls __import__ / importlib) is a way to the network or to a DLL, and must be a decision, not an accident; and a file of the '
            'repository outside simulators/msfs/ and tests/v3/cases/msfs.py that imports the prototype is the launcher wired before its owner agreed (the changes to other owners\' files are PROPOSALS). '
-           'Static scan (ast for the imports, regex for the wiring). Red before: no module to scan (the folder holds no .py file)')
+           'Static scan (ast for the imports, regex for the wiring). Second lot: the pipe transport exists, so the named pipe path may be named, and opened with open(), in pipe_transport.py ONLY '
+           '(and exactly one open() there, of PIPE_PATH); no other module names it or opens anything with `pipe` in its arguments. Red before: no module to scan (the folder holds no .py file)')
 def msfs07(c):
     banned = {'socket', 'urllib', 'http', 'ctypes', 'subprocess', 'asyncio', 'ssl', 'requests', 'importlib', 'multiprocessing', 'xmlrpc', 'ftplib', 'smtplib'}
     files = sorted(FOLDER.glob('*.py'))
-    c.ok(len(files) >= 7, [f.name for f in files], 'at least seven modules (transport, simvars, fpm_recorder, reader, fake_sim, fpm_vectors, fpm_lua_header)', 'the modules exist', what='modules')
+    c.ok(len(files) >= 10, [f.name for f in files], 'at least ten modules', 'the modules exist', what='modules')
     bad = []
     for f in files:
         src = f.read_text(encoding='utf-8')
@@ -320,7 +330,18 @@ def msfs07(c):
                     bad.append(f'{f.name}:{node.lineno} imports {mod}')
             if isinstance(node, ast.Name) and node.id == '__import__':
                 bad.append(f'{f.name}:{node.lineno} uses __import__')
-    c.eq(bad, [], 'forbidden imports in simulators/msfs', what='imports')
+    marks = (r'\\.\pipe', r'\\\\.\\pipe')
+    for f in files:
+        src = f.read_text(encoding='utf-8')
+        if f.name != 'pipe_transport.py' and any(mk in src for mk in marks):
+            bad.append(f'{f.name} names the pipe path')
+        for node in ast.walk(ast.parse(src)):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'open' and f.name != 'pipe_transport.py' and 'pipe' in ast.unparse(node).lower():
+                bad.append(f'{f.name}:{node.lineno} opens something named pipe')
+    c.eq(bad, [], 'forbidden imports or pipe use in simulators/msfs', what='imports')
+    pt = (FOLDER / 'pipe_transport.py').read_text(encoding='utf-8')
+    opens = [nd for nd in ast.walk(ast.parse(pt)) if isinstance(nd, ast.Call) and isinstance(nd.func, ast.Name) and nd.func.id == 'open']
+    c.ok(any(mk in pt for mk in marks) and len(opens) == 1 and 'PIPE_PATH' in ast.unparse(opens[0]), len(opens), 'the pipe path in pipe_transport.py and one open(PIPE_PATH ...)', 'the one place that opens the pipe', what='pipe open')
     code, out, err = c.git('ls-files', '*.py')
     c.eq(code, 0, 'git ls-files', what='git')
     wired = []
@@ -374,11 +395,11 @@ def msfs08(c):
         S._get, S.CONF = saved, saved_conf
 
 
-@case('K3028', 'MSFS reading (3): to_raw converts to the script\'s units — pounds per hour to kg/s, feet to metres, knots to m/s, percent to ratio, pounds to kg — keeps used None, and the ICAO rule (C172 kept, a localisation key is UNKNOWN)',
+@case('K3028', 'MSFS reading (3): to_raw converts to the script\'s units — pounds per hour to kg/s, feet to metres, knots to m/s, percent to ratio, pounds to kg — fills used from the throttle, and the ICAO rule (C172 kept, a localisation key is UNKNOWN)',
       'K', static=True, tags=('msfs',),
       rule='Placeholder id. The recorder eats the units the X-Plane datarefs give: fuel flow in kg/s, altitudes in metres, speeds in m/s (indicated speed in knots, as the script reads it), levers as ratios 0..1, '
            'the tank in kg, the engine type as the X-Plane code the script tests (piston 0). A wrong factor makes a plausible but false journal (the flow is the point of the whole prototype). MSFS has no '
-           'throttle_used_ratio: `used` stays None, never invented. MSFS 2020 often gives a localisation key in ATC MODEL: only a string that looks like an ICAO type designator is the type, else UNKNOWN. '
+           'throttle_used_ratio: since 24 Dec `used` is the throttle lever ratio (decision of the ergonomics session; K3039), never an invented value. MSFS 2020 often gives a localisation key in ATC MODEL: only a string that looks like an ICAO type designator is the type, else UNKNOWN. '
            'Red before: no simvars module (the import fails)')
 def msfs09(c):
     M = _msfs()
@@ -395,7 +416,7 @@ def msfs09(c):
     c.eq(raw['flaps'], 0.5, 'percent to ratio (flaps)', tol=1e-12, what='flaps')
     c.eq(raw['tank'], 220.462 * 0.45359237, 'pounds to kg', tol=1e-9, what='tank')
     c.eq((raw['on_ground'], raw['gear'], raw['clock'], raw['paused'], raw['replay'], raw['engine_count'], raw['running'], raw['rpm']), (1, 1, 42.5, 0, 0, 1, [1], [2400.0]), 'flags as 0/1, clock = simulation time', what='scalars')
-    c.eq(raw['used'], None, 'MSFS has no throttle_used_ratio: None, never invented', what='used')
+    c.eq(raw['used'], [0.75], 'MSFS has no throttle_used_ratio: `used` is the throttle lever ratio', tol=1e-12, what='used')
     c.eq((raw['profile'], raw['rpm_source'], raw['throttle_source']), ('MSFS', 'GENERAL ENG RPM', 'GENERAL ENG THROTTLE LEVER POSITION'), 'the free columns say the simulator', what='sources')
     c.eq(raw['etype'], [0], 'piston is the X-Plane code 0', what='etype piston')
     for other in (1, 2, 3, 5):
@@ -442,3 +463,365 @@ def msfs10(c):
     c.eq([r['end_reason'] for r in rows if r['end_reason'] not in ('window', 'phase', 'candidate', 'engines_off')], [], 'no other reason in a clean flight (no pause, no gap, no reset)', what='reasons')
     c.eq(float(rows[-1]['end_sim_sec']) <= snaps[-1]['sim_time'] - 10, True, 'nothing is recorded in the last seconds after the engines-off close', what='nothing after')
     c.eq(status['state'], 'waiting', 'after the flight the reader waits', what='final state')
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Second lot (24 Dec 2026): the SimConnect pipe transport (own code), its fake server, the trial script, the throttle decision. Ids K3030 ... K3039.
+# Nothing here opens a pipe: the transport is given a fake duplex stream (simulators/msfs/fake_simconnect.py).
+def _simconnect():
+    M = _msfs()
+    import importlib
+    for n in ('pipe_transport', 'fake_simconnect', 'trial_read'):
+        setattr(M, n, importlib.import_module('simulators.msfs.' + n))
+    return M
+
+
+def _poll(pred, timeout=3.0):
+    """True as soon as pred() is truthy (the reader thread of the transport runs on its own); False after `timeout` real seconds."""
+    import time
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(0.005)
+    return bool(pred())
+
+
+def _result(M, t):
+    """('ok', snapshot) or ('code', transport code)."""
+    try:
+        return ('ok', t.snapshot())
+    except M.transport.TransportError as e:
+        return ('code', e.code)
+
+
+def _session(M, **kw):
+    """A fake server, a transport on its client stream, and the first snapshot() that connects (nothing to read yet)."""
+    fake = M.fake_simconnect.FakeSimConnect(**{k: v for k, v in kw.items() if k in ('refuse', 'answer_open')})
+    t = M.pipe_transport.PipeTransport(open_stream=fake.client_stream, protocol=kw.get('protocol', 5), clock=kw.get('clock', None) or time.monotonic)
+    return fake, t
+
+
+@case('K3030', 'SimConnect pipe (1): the Open frame is exact, byte for byte, for the protocols 4, 5 and 6 — header, 256-byte name, alias, version numbers',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='The Open packet decides whether the simulator answers at all. Its bytes are written by hand here (little-endian: size 296 = 16 + 280, protocol, type 0xF0000001, send id, then the application name '
+           'zero-padded to 256, a uint32 0, a uint8 0, the alias on 3 bytes, major, minor, build major, build minor) from the facts given for the three protocols (FSX_SP2 4: 10, 0, 61259, 0, XSF; KittyHawk 5: '
+           '11, 0, 62651, 3, HK; SunRise 6: 12, 2, 282174, 999, RS), NOT produced by the encoder. CAVEAT: the field order of the Open payload comes from a model summary of a truncated page and is NOT proven '
+           'before the real trial; this case proves the encoder follows what was decided, nothing more. Red before: no pipe_transport module (the import fails)')
+def msfs_b1(c):
+    P = _simconnect().pipe_transport
+    head = lambda proto, sid: bytes([0x28, 0x01, 0, 0, proto, 0, 0, 0, 0x01, 0, 0, 0xF0, sid, 0, 0, 0])
+    name = b'SOG Suite' + bytes(256 - 9)
+    exp = {
+        4: head(4, 1) + name + bytes([0, 0, 0, 0, 0]) + b'XSF' + bytes([10, 0, 0, 0, 0, 0, 0, 0, 0x4B, 0xEF, 0, 0, 0, 0, 0, 0]),
+        5: head(5, 1) + name + bytes([0, 0, 0, 0, 0]) + b'HK\x00' + bytes([11, 0, 0, 0, 0, 0, 0, 0, 0xBB, 0xF4, 0, 0, 3, 0, 0, 0]),
+        6: head(6, 1) + name + bytes([0, 0, 0, 0, 0]) + b'RS\x00' + bytes([12, 0, 0, 0, 2, 0, 0, 0, 0x3E, 0x4E, 0x04, 0, 0xE7, 0x03, 0, 0]),
+    }
+    for proto, want in exp.items():
+        got = P.encode_open(proto, 1)
+        c.eq(len(got), 296, f'protocol {proto}: size', what=f'open size {proto}')
+        c.eq(got.hex(), want.hex(), f'protocol {proto}: the Open frame, byte for byte', what=f'open bytes {proto}')
+    c.eq(P.encode_open(5, 7)[12:16], bytes([7, 0, 0, 0]), 'the send id is the 4th header field', what='send id')
+    c.eq(sorted(P.PROTOCOLS), [4, 5, 6], 'the three protocols', what='protocols')
+    try:
+        P.encode_open(9, 1)
+        refused = False
+    except ValueError:
+        refused = True
+    c.ok(refused, 'protocol 9 was encoded', 'ValueError', 'an unknown protocol is refused', what='unknown protocol')
+
+
+@case('K3031', 'SimConnect pipe (2): the definition, request and subscription frames are exact, and a string is latin1, zero-padded to its width, and an over-long or non-latin1 one is refused',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='AddToDataDefinition 0x0C (define id, SimVar name 256, unit 256, data type, float32 epsilon 0, datum id 0xFFFFFFFF), RequestDataOnSimObject 0x0E (eight uint32: request, define, object 0, period 4 SECOND, '
+           'flags, origin, interval, limit all 0) and SubscribeToSystemEvent 0x17 (client event id, name 256) are compared with bytes written by hand. A string that does not fit its fixed width (256 including its '
+           'terminating zero: at most 255 characters) is REFUSED rather than allowed to overrun into the next field, and a character outside latin1 is refused rather than replaced. Red before: no pipe_transport module (the import fails)')
+def msfs_b2(c):
+    P = _simconnect().pipe_transport
+    pad = lambda s: s + bytes(256 - len(s))
+    add = P.encode_add_definition(5, 2, 1, 'PLANE LATITUDE', 'degrees', 4)
+    want = bytes([0x20, 0x02, 0, 0, 5, 0, 0, 0, 0x0C, 0, 0, 0xF0, 2, 0, 0, 0, 1, 0, 0, 0]) + pad(b'PLANE LATITUDE') + pad(b'degrees') + bytes([4, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF])
+    c.eq(add.hex(), want.hex(), 'AddToDataDefinition, FLOAT64', what='add definition')
+    add_s = P.encode_add_definition(5, 3, 2, 'TITLE', '', 9)
+    want_s = bytes([0x20, 0x02, 0, 0, 5, 0, 0, 0, 0x0C, 0, 0, 0xF0, 3, 0, 0, 0, 2, 0, 0, 0]) + pad(b'TITLE') + pad(b'') + bytes([9, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF])
+    c.eq(add_s.hex(), want_s.hex(), 'AddToDataDefinition, STRING256 with an empty unit', what='add string')
+    req = P.encode_request(5, 4, 1, 1)
+    want_r = bytes([0x30, 0, 0, 0, 5, 0, 0, 0, 0x0E, 0, 0, 0xF0, 4, 0, 0, 0]) + bytes([1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    c.eq(req.hex(), want_r.hex(), 'RequestDataOnSimObject: user object, period SECOND', what='request')
+    sub = P.encode_subscribe(5, 5, 1, 'Pause')
+    want_u = bytes([0x14, 0x01, 0, 0, 5, 0, 0, 0, 0x17, 0, 0, 0xF0, 5, 0, 0, 0, 1, 0, 0, 0]) + pad(b'Pause')
+    c.eq(sub.hex(), want_u.hex(), 'SubscribeToSystemEvent', what='subscribe')
+    c.eq(P.pack_string('abc', 8), b'abc\x00\x00\x00\x00\x00', 'zero padded to the width', what='padding')
+    c.eq(P.pack_string('\u00e9', 4), b'\xe9\x00\x00\x00', 'latin1, one byte for e-acute', what='latin1')
+    c.eq(len(P.pack_string('a' * 255, 256)), 256, '255 characters fit a 256-byte string (terminator kept)', what='fits')
+    for bad, what in (('a' * 256, 'over-long'), ('\u03a9', 'not latin1'), ('a' * 8, 'width 8')):
+        width = 8 if what == 'width 8' else 256
+        try:
+            P.pack_string(bad, width)
+            refused = False
+        except ValueError:
+            refused = True
+        c.ok(refused, f'{what} string was packed', 'ValueError', 'refused, never truncated nor replaced', what=what)
+    try:
+        P.encode_open(5, 1, app_name='x' * 300)
+        refused = False
+    except ValueError:
+        refused = True
+    c.ok(refused, 'a 300-character application name was packed', 'ValueError', 'the Open frame refuses an over-long name', what='open name')
+
+
+@case('K3032', 'SimConnect pipe (3): a full session against the fake server — open, one core definition (documented SimVars, engines 1..4) and one for SIMULATION TIME, a tick gives the snapshot in the units asked, Pause and Sim events',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='The encoder and the decoder are proven against each other through a fake SimConnect server that parses the client\'s bytes (sizes, types, protocol, send ids 1, 2, 3 ...), answers OPEN, records the '
+           'definitions it receives and builds SIMOBJECT_DATA from THEM. Expected: send ids consecutive from 1; one core definition holding every SimVar of simvars.SIMVARS except sim_time, the indexed ones '
+           'asked as NAME:1 .. NAME:4, strings as STRING256 with an empty unit, numbers as FLOAT64 in the unit of simvars; SIMULATION TIME alone in a second definition and request; Pause and Sim subscribed; the '
+           'snapshot after a tick equals the fake flight\'s snapshot (engines trimmed to NUMBER OF ENGINES, booleans as numbers), has exactly the README\'s snapshot keys, replay None; Pause 1 gives paused True; '
+           'Sim 0 (no flight) raises no-flight. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b3(c):
+    M = _simconnect()
+    P = M.pipe_transport
+    fake, t = _session(M)
+    c.eq(_result(M, t), ('code', 'no-flight'), 'connected, nothing read yet: waiting', what='first call')
+    n_core = sum(4 if idx else 1 for key, _n, _u, idx in M.simvars.SIMVARS if key != 'sim_time')
+    c.ok(_poll(lambda: len(fake.packets) >= n_core + 6), len(fake.packets), 'all setup packets received', 'the client writes its setup at once', what='setup')
+    c.eq([p['send_id'] for p in fake.packets], list(range(1, 1 + 1 + n_core + 1 + 1 + 1 + 2)), 'send ids 1, 2, 3 ... one per packet (Open, core, request, time, request, two events)', what='send ids')
+    c.eq(fake.packets[0]['type'], 0x01, 'the first packet is Open', what='first')
+    c.eq({p['protocol'] for p in fake.packets}, {5}, 'every packet carries the protocol asked', what='protocol')
+    c.eq(fake.errors, [], 'the fake found nothing malformed in the client\'s bytes', what='client errors')
+    core = fake.definitions[P.CORE_DEFINE_ID]
+    c.eq(len(core), n_core, 'the core definition holds every documented SimVar, indexed ones four times', what='core size')
+    names = [d['name'] for d in core]
+    c.ok('SIMULATION TIME' not in names and 'ENG FUEL FLOW PPH:1' in names and 'ENG FUEL FLOW PPH:4' in names and 'ENG FUEL FLOW PPH:5' not in names and 'ENGINE TYPE' in names, names[:6],
+         'no SIMULATION TIME, engines 1..4, ENGINE TYPE not indexed', 'the core definition', what='core names')
+    by = {d['name']: d for d in core}
+    c.eq((by['VERTICAL SPEED']['unit'], by['PLANE LATITUDE']['unit'], by['PLANE LATITUDE']['datatype'], by['TITLE']['unit'], by['TITLE']['datatype']), ('feet/minute', 'degrees', 4, '', 9), 'units and types as defined', what='units')
+    c.eq(fake.definitions[P.TIME_DEFINE_ID], [{'name': 'SIMULATION TIME', 'unit': 'seconds', 'datatype': 4}], 'SIMULATION TIME alone', what='time definition')
+    c.eq(fake.requests, {P.CORE_REQUEST_ID: P.CORE_DEFINE_ID, P.TIME_REQUEST_ID: P.TIME_DEFINE_ID}, 'one request per definition', what='requests')
+    c.eq(sorted(fake.events.values()), ['Pause', 'Sim'], 'the two system events', what='events')
+    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: t.time_alive is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'a tick gives a snapshot', what='snapshot')
+    got = _result(M, t)[1]
+    c.eq(set(got), {k for k, _n, _u, _i in M.simvars.SIMVARS} | {'paused', 'replay'}, 'the keys of the README', what='keys')
+    c.eq({k: got[k] for k in snap if k not in ('paused', 'replay')}, {k: v for k, v in snap.items() if k not in ('paused', 'replay')}, 'the values are those the fake flight had (numbers for booleans)', what='values')
+    c.eq((got['paused'], got['replay'], len(got['ff_pph'])), (False, None, 1), 'not paused, replay unknown, engines trimmed to the count', what='flags')
+    fake.event('Pause', 1)
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok' and _result(M, t)[1]['paused'] is True), _result(M, t), 'paused True', 'the Pause event sets paused', what='pause')
+    fake.event('Pause', 0)
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok' and _result(M, t)[1]['paused'] is False), _result(M, t), 'paused False', 'and unsets it', what='unpause')
+    fake.event('Sim', 0)
+    c.ok(_poll(lambda: _result(M, t) == ('code', 'no-flight')), _result(M, t), 'no-flight', 'Sim 0: no flight loaded', what='sim off')
+    fake.event('Sim', 1)
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot again', 'Sim 1: back', what='sim on')
+    t.close()
+
+
+@case('K3033', 'SimConnect pipe (4): SIMULATION TIME refused gives sim_time None and the core intact; an exception on a core packet is transport-refused',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='SIMULATION TIME is not in the 2020 documentation: it lives in its OWN definition and request. An EXCEPTION whose send id is one of THAT definition\'s packets marks it dead (sim_time None, time_alive False) '
+           'and touches nothing else: the position and the other readings go on. An EXCEPTION on a core packet (here: PLANE LATITUDE refused) is a refusal of the whole session: transport-refused. The send id '
+           'to packet map is the transport\'s: the fake answers with the send id of the offending packet. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b4(c):
+    M = _simconnect()
+    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    fake, t = _session(M, refuse=('SIMULATION TIME',))
+    _result(M, t)
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'the core still answers', what='core alive')
+    got = _result(M, t)[1]
+    c.eq((got['sim_time'], got['lat'], got['alt_ft'], t.time_alive), (None, snap['lat'], snap['alt_ft'], False), 'sim_time None, the rest intact, the time definition marked dead', what='time refused')
+    t.close()
+    fake, t = _session(M)
+    _result(M, t)
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: t.time_alive is True and _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'control', what='control')
+    c.eq((_result(M, t)[1]['sim_time'], t.time_alive), (snap['sim_time'], True), 'accepted: sim_time read, time_alive True', what='time accepted')
+    t.close()
+    fake, t = _session(M, refuse=('PLANE LATITUDE',))
+    _result(M, t)
+    c.ok(_poll(lambda: _result(M, t) == ('code', 'transport-refused')), _result(M, t), 'transport-refused', 'an exception on a core packet refuses the session', what='core refused')
+    t.close()
+
+
+@case('K3034', 'SimConnect pipe (5): no OPEN answer within 5 s is transport-refused (injected clock, no real wait); before that the transport is waiting',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='A simulator that accepts the pipe but never answers Open (a protocol it does not know) must end as transport-refused after 5 s, so that the trial can try the other protocol; before the deadline the '
+           'answer is the waiting code no-flight (no OPEN yet). The clock is injected: the case moves it by hand and waits for nothing. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b5(c):
+    M = _simconnect()
+    clk = [100.0]
+    fake = M.fake_simconnect.FakeSimConnect(answer_open=False)
+    t = M.pipe_transport.PipeTransport(open_stream=fake.client_stream, protocol=5, clock=lambda: clk[0], open_timeout=5.0)
+    c.eq(_result(M, t), ('code', 'no-flight'), 'just connected, no OPEN yet', what='t=0')
+    clk[0] = 104.9
+    c.eq(_result(M, t), ('code', 'no-flight'), '4.9 s: still waiting', what='t=4.9')
+    clk[0] = 105.1
+    c.eq(_result(M, t), ('code', 'transport-refused'), '5.1 s without OPEN: refused', what='t=5.1')
+    c.eq(_result(M, t), ('code', 'transport-refused'), 'and it stays refused (the owner chooses another protocol)', what='sticky')
+    t.close()
+    c.ok(fake.closed_by_client, fake.closed_by_client, True, 'the stream is closed on refusal', what='closed')
+
+
+@case('K3035', 'SimConnect pipe (6): QUIT and end of stream are sim-absent, an opener that fails (no pipe) is sim-absent, and the next call connects again',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='When the simulator quits (QUIT frame) or the pipe ends (end of stream), the transport says sim-absent; when the pipe cannot be opened (FileNotFoundError or any OSError) it says sim-absent too; and the '
+           'call after a sim-absent tries to connect again, so a pilot who starts MSFS after the trial script gets data without restarting anything. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b6(c):
+    M = _simconnect()
+    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    for how in ('quit', 'eof'):
+        fake, t = _session(M)
+        _result(M, t)
+        fake.tick(fake.values_from_snapshot(snap))
+        c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'control ' + how, what='control ' + how)
+        getattr(fake, how)()
+        c.ok(_poll(lambda: _result(M, t) == ('code', 'sim-absent')), _result(M, t), 'sim-absent', how + ' ends the session', what=how)
+        c.eq(_result(M, t), ('code', 'no-flight'), 'the next call connects again (waiting for data)', what='reconnect call ' + how)
+        c.eq(fake.sessions, 2, 'a second session was opened', what='reconnect ' + how)
+        t.close()
+
+    def missing():
+        raise FileNotFoundError('no pipe')
+
+    def denied():
+        raise PermissionError('denied')
+    for opener in (missing, denied):
+        t = M.pipe_transport.PipeTransport(open_stream=opener)
+        c.eq(_result(M, t), ('code', 'sim-absent'), 'an opener that fails: sim-absent', what=opener.__name__)
+        c.eq(_result(M, t), ('code', 'sim-absent'), 'and it tries again at the next call', what=opener.__name__ + ' again')
+
+
+@case('K3036', 'SimConnect pipe (7): a malformed frame (size under 12, size over 1 MiB, truncated data) is read-failed and the stream is closed; an unknown frame id is skipped by its size',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='Everything read from the pipe is bounded: a received size under 12 (its own header) or over 1 MiB is read-failed, WITHOUT reading the announced body (the oversize case sends only the header: a '
+           'transport that tried to read 2 MiB would hang and the case would fail); a SIMOBJECT_DATA whose length does not match its definition is read-failed; in each case the client closes the stream. A frame '
+           'with an id the transport does not know is skipped by its announced size and the session goes on. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b7(c):
+    M = _simconnect()
+    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    for kind in ('short', 'oversize', 'truncated_data'):
+        fake, t = _session(M)
+        _result(M, t)
+        c.ok(_poll(lambda: len(fake.packets) >= 10 and fake.setup_done), len(fake.packets), 'setup done', 'control', what='setup ' + kind)
+        fake.malformed(kind)
+        c.ok(_poll(lambda: _result(M, t) == ('code', 'read-failed')), _result(M, t), 'read-failed', kind + ' frame', what=kind)
+        c.ok(_poll(lambda: fake.closed_by_client), fake.closed_by_client, True, 'the stream is closed by the client', what='closed ' + kind)
+        t.close()
+    fake, t = _session(M)
+    _result(M, t)
+    fake.unknown_frame()
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'an unknown frame id is skipped and the data after it is read', what='unknown id')
+    t.close()
+
+
+@case('K3037', 'SimConnect pipe (8): every setup packet is written BEFORE the reader thread reads anything, nothing is written after, there is one daemon reader thread, and close() ends it',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='A synchronous Windows pipe handle serialises reads and writes: a write issued while a read is pending would wait for it. So all setup packets are written first, THEN one daemon thread only reads; '
+           'the transport never writes again. The fake stream records the order of the client\'s calls: no write after the first read, no write at all during later snapshot() calls; exactly one live thread '
+           'named msfs-pipe-reader, daemon; close() ends it. Red before: no pipe_transport / fake_simconnect module (the import fails)')
+def msfs_b8(c):
+    import threading
+    M = _simconnect()
+    snap = M.fake_sim.synthetic_flight()[M.fake_sim.TIMELINE['cruise'] + 10]
+    fake, t = _session(M)
+    _result(M, t)
+    c.ok(_poll(lambda: 'read' in [o[0] for o in fake.order]), fake.order[:3], 'a read happened', 'the thread reads', what='first read')
+    for _ in range(3):
+        fake.tick(fake.values_from_snapshot(snap))
+        _poll(lambda: _result(M, t)[0] == 'ok')
+        _result(M, t)
+    kinds = [o[0] for o in fake.order]
+    first_read = kinds.index('read')
+    c.eq([k for k in kinds[first_read:] if k == 'write'], [], 'no write after the first read', what='writes after read')
+    c.eq(kinds[:first_read].count('write'), len(fake.packets), 'every packet was written before it', what='writes before read')
+    threads = [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader']
+    c.eq((len(threads), threads[0].daemon if threads else None), (1, True), 'one daemon reader thread', what='thread')
+    t.close()
+    c.ok(_poll(lambda: not [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader']), 'thread alive', 'thread gone', 'close() ends the reader thread', what='close')
+
+
+@case('K3038', 'MSFS trial script: refuses an --out inside the repository or a data folder and bad minutes without touching a transport, imports only allowed modules, and prints a closed summary with no path',
+      'K', static=True, tags=('msfs', 'pipe'),
+      rule='simulators/msfs/trial_read.py is run BY THE USER for the real trial, never by us. It must refuse (exit 2, one closed message, no transport created) an --out inside the repository or in a folder named '
+           'data, and minutes that are not a number in (0, 600]; it imports nothing beyond argparse, os, sys, time, csv, io, pathlib, collections and the prototype\'s own modules (static scan); with a fake transport '
+           'it prints every 30 s one `progress` line and at the end ONE `summary` line of key=value tokens made of closed codes and counts (connected, protocol, positions, windows, phases, icao, sim_time, '
+           'none_fields, status), never a path, falls back to protocol 4 when 5 is refused, and exits 0 only if it connected and read a position (else 1). Red before: no trial_read module (the import fails)')
+def msfs_b9(c):
+    M = _simconnect()
+    T = M.trial_read
+    tree = ast.parse((FOLDER / 'trial_read.py').read_text(encoding='utf-8'))
+    allowed = {'argparse', 'os', 'sys', 'time', 'csv', 'io', 'pathlib', 'collections', 'simulators', '__future__'}
+    seen = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            seen |= {a.name.split('.')[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            seen.add((node.module or '').split('.')[0])
+    c.eq(sorted(seen - allowed), [], 'imports beyond the allowed ones', what='imports')
+
+    def boom(protocol):
+        raise AssertionError('a transport was created')
+    lines = []
+    with tempfile.TemporaryDirectory() as d:
+        for argv, code in ((['--minutes', '5', '--out', str(ROOT / 'data' / 'x')], 'out-in-data'), (['--minutes', '5', '--out', str(ROOT / 'tmp-trial')], 'out-in-repository'),
+                           (['--minutes', '5', '--out', str(ROOT)], 'out-in-repository'), (['--minutes', '5', '--out', str(Path(d) / 'data' / 'x')], 'out-in-data')):
+            lines.clear()
+            rc = T.main(argv, make_transport=boom, out=lines.append)
+            c.eq((rc, T.check_out(argv[3])), (2, code), f'{code}: exit 2 and the closed code', what=code)
+            c.ok(any(code in x for x in lines) and not any(str(ROOT) in x or d in x for x in lines), lines, 'the code, no path', 'the message is a closed code', what='message ' + code)
+        for argv in (['--out', d], ['--minutes', '0', '--out', d], ['--minutes', 'abc', '--out', d], ['--minutes', '9999', '--out', d], ['--minutes', '5']):
+            c.eq(T.main(argv, make_transport=boom, out=lambda s: None), 2, f'{argv}: refused', what='bad args')
+        c.eq(T.check_out(d), None, 'a folder outside the repository and not named data is accepted', what='accepted')
+        # a run: protocol 5 refused, protocol 4 gives the synthetic flight
+        n = {'t': 0}
+        made = []
+
+        def make(protocol):
+            made.append(protocol)
+            if protocol == 5:
+                return M.fake_sim.FakeTransport(['transport-refused'] * 50)
+            return M.fake_sim.FakeTransport(M.fake_sim.synthetic_flight())
+
+        def sleep(s):
+            n['t'] += 1
+        lines.clear()
+        rc = T.main(['--minutes', '14', '--out', d], make_transport=make, sleep=sleep, clock=lambda: float(n['t']), wall=lambda: WALL0 + n['t'], out=lines.append)
+        c.eq((rc, made), (0, [5, 4]), 'protocol 5 refused, then 4; exit 0', what='run')
+        c.ok(not any(d in x for x in lines), lines[-1], 'no path in any line', 'never a path', what='no path')
+        c.eq(sum(1 for x in lines if x.startswith('progress')), 28, 'one progress line per 30 s of 14 minutes', what='progress lines')
+        summary = [x for x in lines if x.startswith('summary')]
+        c.eq(len(summary), 1, 'one summary line', what='summary')
+        tok = dict(x.split('=', 1) for x in summary[0].split()[1:])
+        c.eq((tok['connected'], tok['protocol'], tok['icao'], tok['sim_time'], tok['none_fields']), ('yes', '4', 'C172', 'accepted', '-'), 'connected on 4, aircraft read, SIMULATION TIME accepted, no field None', what='tokens')
+        c.ok(int(tok['positions']) >= 800 and int(tok['windows']) >= 40 and tok['phases'].startswith('STBY>TAXI>TAKEOFF>CLIMB>CRUISE'), tok, 'positions >= 800, windows >= 40, phases in order', 'counts and phases', what='counts')
+        lines.clear()
+        n['t'] = 0
+        rc = T.main(['--minutes', '1', '--out', str(Path(d) / 'second')], make_transport=lambda p: M.fake_sim.FakeTransport(['sim-absent'] * 100), sleep=sleep, clock=lambda: float(n['t']), wall=lambda: WALL0 + n['t'], out=lines.append)
+        tok = dict(x.split('=', 1) for x in [x for x in lines if x.startswith('summary')][0].split()[1:])
+        c.eq((rc, tok['connected'], tok['windows']), (1, 'no', '0'), 'never connected: exit 1, connected=no', what='no sim')
+
+
+@case('K3039', 'MSFS throttle decision: `used` is filled from the throttle lever, so a complete MSFS window has no quality flag and a window where the throttle was not read for a sample has the throttle and used flags',
+      'K', static=True, tags=('msfs',),
+      rule='Decision of the ergonomics session (24 Dec 2026): MSFS has no throttle_used_ratio, so simvars.to_raw fills `used` from the throttle lever position (the same ratio as `throttle`), and throttle_source names '
+           'the SimVar. used_missing / used_partial are then raised only when the throttle reading is really missing in a window; this is the ONE departure from the faithful port (the recorder itself does not change). '
+           'The vectors of vectors/msfs_snapshots.json (MSFS readings in SimVar units, expected rows derived by hand) go through to_raw and the recorder: a complete window gives quality_flags EMPTY (so '
+           'modules/stats/phases.js eligibleFor can accept it); one unread throttle sample gives throttle_missing;throttle_partial;used_missing;used_partial. Red before: used was None and every window carried '
+           'used_missing;used_partial; and no play_snapshots / msfs_snapshots.json (the import fails)')
+def msfs_b10(c):
+    M = _msfs()
+    doc = M.fpm_vectors.load(M.fpm_vectors.SNAPSHOT_PATH)
+    for vec in doc['vectors']:
+        with tempfile.TemporaryDirectory() as d:
+            res = M.fpm_vectors.play_snapshots(doc, vec, d)
+        exp, rows = vec['expect'], res['rows']
+        c.eq(len(rows), exp['n_rows'], f'{vec["name"]}: rows', what=vec['name'] + ' rows')
+        for i, want in enumerate(exp['rows']):
+            for col, val in want.items():
+                if col != 'why':
+                    c.eq(rows[i][col], val, f'{vec["name"]}, row {i + 1}, {col}: {want.get("why", "")}', what=f'{vec["name"]} {col}')
+    raw = M.simvars.to_raw(_snap(throttle_pct=[60.0]), WALL0)
+    c.eq((raw['used'], raw['throttle']), ([0.6], [0.6]), '`used` is the throttle ratio, as a list of its own', tol=1e-12, what='used = throttle')
+    c.ok(raw['used'] is not raw['throttle'], 'same list object', 'two lists', 'no aliasing', what='copy')
+    c.eq(M.simvars.to_raw(_snap(throttle_pct=[None]), WALL0)['used'], [None], 'an unread throttle is an unread used', what='unread')

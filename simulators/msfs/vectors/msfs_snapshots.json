@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "about": "MSFS readings (snapshots, in SimVar units: the keys of simvars.SIMVARS plus paused / replay) played through simvars.to_raw and the recorder (fpm_vectors.play_snapshots). Expected rows DERIVED BY HAND from the Lua logic and from the conversions of to_raw (each has its reasoning in `why`), not produced by running the port. Decision of the ergonomics session (24 Dec 2026): MSFS has no throttle_used_ratio, so `used` is filled from the throttle lever reading (same ratio as `throttle`); used_missing / used_partial are then raised only when the throttle reading is really missing in a window. Sample k has sim_time = sim_time_start + k and wall = wall_start + k. A step is {\"n\": N, \"snap\": {overrides of base}}.",
+  "wall_start": 1798106400,
+  "sim_time_start": 100.0,
+  "base": {
+    "lat": 47.0, "lon": 1.0, "alt_ft": 3500.0, "agl_ft": 3000.0, "on_ground": false, "heading_true": 90.0, "track_true": 90.0,
+    "gs_kt": 100.0, "ias_kt": 98.0, "tas_kt": 102.0, "pressure_alt_ft": 3600.0, "vs_fpm": 0.0, "sim_time": 0.0,
+    "engine_count": 1, "engine_type": 0, "ff_pph": [100.0], "rpm": [2300.0], "throttle_pct": [75.0], "n1_pct": [0.0], "n2_pct": [0.0],
+    "mixture_pct": [100.0], "combustion": [true], "gear_handle": 0.0, "flaps_pct": 0.0, "fuel_total_lb": 220.0,
+    "title": "Cessna 172 Skyhawk", "atc_id": "F-TEST", "atc_model": "C172", "paused": false, "replay": null
+  },
+  "vectors": [
+    {
+      "name": "complete_window_has_no_flag",
+      "why": "16 complete cruise readings = 15 intervals = one 15 s window. Airborne, vs 0, gear 0, flaps 0: CRUISE. The throttle lever is read (75 %), so `used` (filled from it) is read too: no used_*, no throttle_* flag, quality_flags empty. Conversions: 100 lb/h * 0.45359237 = 45.359237 kg/h -> mean flow '45.4'; fuel_kg = 45.359237 * 15 / 3600 = 0.188997 -> '0.1890'; 75 % -> ratio 0.75 -> throttle 75.0 and used 75.0; 3500 ft -> 1066.8 m -> '3500' ft.",
+      "steps": [{"n": 16}],
+      "expect": {
+        "n_rows": 1,
+        "rows": [
+          {"why": "The first live sample is sample 1 (the first only becomes `previous`), so the flight id carries 10:00:01.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CRUISE", "aircraft_icao": "C172", "aircraft_file": "Cessna 172 Skyhawk", "registration": "F-TEST", "engine_profile": "MSFS",
+           "rpm_source": "GENERAL ENG RPM", "throttle_source": "GENERAL ENG THROTTLE LEVER POSITION", "start_sim_sec": "100.00", "end_sim_sec": "115.00", "duration_sec": "15.00", "sample_count": "15",
+           "fuel_kg": "0.1890", "fuel_coverage_pct": "100.0", "mean_fuel_flow_kg_h": "45.4", "mean_throttle_pct": "75.0", "mean_throttle_used_pct": "75.0", "engine_throttle_pct": "75.0",
+           "engine_throttle_used_pct": "75.0", "mean_altitude_msl_ft": "3500", "mean_groundspeed_kt": "100.0", "mean_ias_kt": "98.0", "engine_rpm": "2300", "engine_mixture_pct": "100.0",
+           "quality_flags": "", "end_reason": "window"}
+        ]
+      }
+    },
+    {
+      "name": "throttle_unread_one_sample",
+      "why": "Same flight, but the throttle lever is not read in sample 5 (the SimVar answered nothing: throttle_pct [null]). `used` is filled from the throttle, so it is missing too. In the Lua rules: sample 5 gets throttle_partial and used_partial (fewer engine values than engines); the two intervals that touch it (5 and 6) have a missing metric on one end, so commit raises throttle_missing and used_missing. The other metrics are complete. The statistic of the throttle only integrates the 13 intervals where both ends are read, still 75.0. Flags are sorted bytewise: throttle_missing;throttle_partial;used_missing;used_partial. The fuel is untouched: '0.1890'.",
+      "steps": [{"n": 5}, {"n": 1, "snap": {"throttle_pct": [null]}}, {"n": 10}],
+      "expect": {
+        "n_rows": 1,
+        "rows": [
+          {"why": "One window of 15 s (samples 0..15), flagged.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CRUISE", "duration_sec": "15.00", "sample_count": "15", "fuel_kg": "0.1890", "mean_throttle_pct": "75.0", "mean_throttle_used_pct": "75.0",
+           "quality_flags": "throttle_missing;throttle_partial;used_missing;used_partial", "end_reason": "window"}
+        ]
+      }
+    }
+  ]
+}
