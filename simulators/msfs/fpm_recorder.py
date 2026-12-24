@@ -8,6 +8,9 @@ and ONLY these (the report of the prototype lists them with their line numbers):
   (c) the output folder is given to the constructor; the file is `<prefix><YYYY>-<MM>.csv`, prefix `FuelPhaseMonitor_v0.4_MSFS_` by default;
   (d) no overlay (FPM_draw_overlay, FPM_toggle_overlay, show_overlay), no RVD_S210 profile (X-Plane specific), no dataref binding, no commands registration;
   (e) `status()` gives a closed { state, cause }, never a path nor an error text: the Lua `last_error` text stays out, `last_error_code` is exposed instead.
+
+NOTE (24 Dec 2026): the recorder is unchanged by the ONE departure of the MSFS prototype: simvars.to_raw fills `used` from the throttle lever (MSFS has no
+throttle_used_ratio), so `used` is a normal reading here and used_missing / used_partial only mean a missing throttle reading.
 Standard library only; Python 3.11 floor."""
 import math
 import os

@@ -7,6 +7,10 @@ Simulation_Variable_Units): the unit is asked per definition, so the default uni
 track; feet per SECOND for VERTICAL SPEED; METRES for PRESSURE ALTITUDE; percent over 100 for the flaps and gear handles) are converted by the simulator.
 NOT verified: SIMULATION TIME (not found in the 2020 documentation), anything of MSFS 2024 (its documentation answered 404), what ATC MODEL holds for a
 given aircraft (the documentation says only « a string with a maximum number of 10 characters »; no variable gives the ICAO type designator in 2020).
+
+ONE DEPARTURE from the faithful port of the script (decision of the ergonomics session, 24 Dec 2026): MSFS has no throttle_used_ratio, so `to_raw` fills `used`
+from the throttle lever position (the same ratio as `throttle`) and `throttle_source` names the SimVar. used_missing / used_partial are then raised only when the
+throttle reading is really missing in a window. The recorder itself does not change.
 Standard library only; Python 3.11 floor."""
 import math
 import re
@@ -108,7 +112,7 @@ def _scaled(snap, key, factor):
 
 def to_raw(snap, wall):
     """A RAW sample for fpm_recorder: the units the script reads from X-Plane datarefs. `wall` is the wall time (epoch seconds) of the reading.
-    `used` (throttle_used_ratio) does not exist in MSFS: it stays None, it is never invented."""
+    `used` (throttle_used_ratio) does not exist in MSFS: it is filled from the throttle lever (the ONE departure, see the head of this file), never invented."""
     n = _num(snap.get('engine_count'))
     n = 0 if n is None else max(0, int(n))
     atc = snap.get('atc_model')
@@ -118,12 +122,13 @@ def to_raw(snap, wall):
     running = [None if i >= len(comb or ()) or comb[i] is None else (1 if _flag(comb[i]) else 0) for i in range(n)]
     on_ground, gear = _flag(snap.get('on_ground')), _flag(snap.get('gear_handle'))
     paused, replay = snap.get('paused'), snap.get('replay')
+    throttle = _per_engine(snap, 'throttle_pct', n, lambda v: v / 100)
     return {
         'wall': wall,
         'ff': _per_engine(snap, 'ff_pph', n, lambda v: v * KG_PER_LB / 3600),
         'rpm': _per_engine(snap, 'rpm', n, lambda v: v),
-        'throttle': _per_engine(snap, 'throttle_pct', n, lambda v: v / 100),
-        'used': None,
+        'throttle': throttle,
+        'used': list(throttle),
         'n1': _per_engine(snap, 'n1_pct', n, lambda v: v),
         'n2': _per_engine(snap, 'n2_pct', n, lambda v: v),
         'mixture': _per_engine(snap, 'mixture_pct', n, lambda v: v / 100),

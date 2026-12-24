@@ -7,8 +7,12 @@ import json
 import os
 
 from .fpm_recorder import DEFAULT_PREFIX, FpmRecorder
+from .simvars import to_raw
 
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vectors', 'phases_basic.json')
+
+
+SNAPSHOT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vectors', 'msfs_snapshots.json')
 
 
 def load(path=None):
@@ -54,6 +58,34 @@ def play(doc, vector, folder, prefix=None):
             rec.set_phase(what.split(':', 1)[1])
         else:
             raise ValueError('unknown command: ' + what)
+    text = ''
+    for name in sorted(os.listdir(str(folder))):
+        if name.startswith(prefix or DEFAULT_PREFIX) and name.endswith('.csv'):
+            with open(os.path.join(str(folder), name), encoding='utf-8', newline='') as f:
+                text += f.read()
+    rows = list(stdcsv.DictReader(io.StringIO(text))) if text else []
+    return {'rows': rows, 'text': text, 'recorder': rec}
+
+
+def play_snapshots(doc, vector, folder, prefix=None):
+    """Plays a vector of MSFS readings (vectors/msfs_snapshots.json: SimVar units) through simvars.to_raw and the recorder, as play() does for raw samples.
+    Sample k has sim_time = sim_time_start + k and wall = wall_start + k."""
+    wall = {'now': doc['wall_start']}
+    rec = FpmRecorder(folder, now=lambda: wall['now'], prefix=prefix or DEFAULT_PREFIX)
+    idx = 0
+    for step in vector['steps']:
+        if 'command' in step:
+            wall['now'] = doc['wall_start'] + max(idx - 1, 0)
+            getattr(rec, step['command'])()
+            continue
+        for _ in range(step['n']):
+            snap = copy.deepcopy(doc['base'])
+            snap.update(copy.deepcopy(vector.get('base', {})))
+            snap.update(copy.deepcopy(step.get('snap', {})))
+            snap['sim_time'] = doc['sim_time_start'] + idx
+            wall['now'] = doc['wall_start'] + idx
+            rec.feed(to_raw(snap, wall['now']))
+            idx += 1
     text = ''
     for name in sorted(os.listdir(str(folder))):
         if name.startswith(prefix or DEFAULT_PREFIX) and name.endswith('.csv'):
