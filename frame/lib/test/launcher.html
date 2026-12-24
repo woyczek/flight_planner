@@ -442,18 +442,30 @@
     // ---------------------------------------------------------------- SOG-0841 (lot 2) : un travail cédé à un geste est suivi jusqu'au travail qui le reprend
     S = mk();
     const Mc = S.c.forModule(DECL),
-      seen = [];
+      seen = [],
+      raw = [];
     const cd1 = await Mc.job('regen/job', {
       set: 'ground',
       verb: 'cede-resume'
     }, {
-      onProgress: st => seen.push(`${st.id}:${st.state}`)
+      onProgress: st => {
+        raw.push(st);
+        seen.push(st.state === 'waiting' ? 'waiting' : `${st.id}:${st.state}`);
+      }
     });
     ck('job cédé : le suivi ne rend PAS « cancelled » : il passe au travail repris (resumedAs) et rend SON résultat', cd1.ok === true && cd1
       .state === 'done' && cd1.result?.files === 7 && cd1.job !== 'j1' && cd1.job.startsWith('r') && !cd1.cancelled,
       JSON.stringify(cd1));
-    ck('job cédé : l\'écran ne reçoit aucun état « cancelled » (ni échec ni arrêt à dire), seulement l\'avancement du travail repris', seen
-      .length === 3 && seen.every(s => s.startsWith('r') && s.endsWith(':running') || s.endsWith(':done')), seen.join());
+    ck('job cédé : l\'écran ne reçoit aucun état « cancelled » (ni échec ni arrêt à dire) : UN « waiting » à la cession, puis l\'avancement du travail repris',
+      seen
+      .length === 4 && seen[0] === 'waiting' && seen.slice(1).every(s => s.startsWith('r') && s.endsWith(':running') || s.endsWith(
+        ':done')) && !seen.some(
+        s => s.endsWith(':cancelled')), seen.join());
+    ck('job cédé : le relevé « waiting » ne porte que state, yielded et le dernier travail connu (jamais step, done, total, unit, log), une seule fois',
+      raw[0] &&
+      JSON.stringify(Object.keys(raw[0]).sort()) === '["job","state","yielded"]' && raw[0].job === 'j1' && raw[0].yielded === true && raw
+      .filter(x => x
+        .state === 'waiting').length === 1, JSON.stringify(raw[0]));
     S = mk();
     const cd2 = await S.c.forModule(DECL).job('regen/job', {
       set: 'ground',

@@ -13,6 +13,9 @@
 //     'done' | 'error' | 'cancelled'), step, done, total, unit, log, result } ; POST <route>/cancel { id } ; GET <route>
 //     sans id → le travail en cours ou le dernier ({ job: null } sans travail). Déclarer la route d'un travail (« regen/job »)
 //     déclare aussi son annulation (« regen/job/cancel ») : elle fait partie du protocole (29 oct. 2026).
+//   · un travail CÉDÉ à un geste du pilote (SOG-0841 lot 2 : `cancelled` + `yielded`) se dit à l'écran qui le suit, UNE fois, par `onProgress({ state: 'waiting', yielded: true, job })` : ce relevé-là ne porte QUE ces trois
+//     champs (jamais step, done, total, unit ni log : un nombre qu'on n'a pas, on ne le lit pas) ; quand le lanceur reprend le travail seul, les relevés suivants sont ceux du travail repris (`state: 'running'`, sa progression
+//     depuis le début). RÈGLE (24 déc. 2026) : tout appelant ignore un `state` qu'il ne connaît pas — pas de NaN, pas de barre remise à zéro, pas d'« autre opération » ; la vue d'un travail (GET regen/job?id=) ne porte jamais 'waiting' (c'est le client qui le dit ; la liste des travaux, elle, l'emploie pour ce qui attend une serrure : une autre lecture, celle de la pastille).
 //   · busy { text(refus), later(libellé, relance) } (SOG-0658, frame/lib/busy.js) : `text` dit « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » d'après le `running` d'un
 //     refus 409 ; `later` met LA demande de l'écran en attente (« En attente : … », « Annuler ») et la relance seule quand le poste est libre (une seule par écran ; le démontage l'abandonne).
 //   · state(res) → { kind, tone, text, named } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Reporté : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
@@ -394,12 +397,24 @@ export function launcherClient({
         if (st.state === 'cancelled' && st.yielded === true) {
           // cédé à un geste : ni échec ni arrêt à dire. Le lanceur le remet en file et le reprend seul sous un autre identifiant : on le suit (progression depuis le début) ; abandonné ou trop long : la réponse « occupé »
           // que les écrans lisent déjà comme « pas maintenant » (le sol : silence ; le NAT : { busy })
+          const entering = !ceded;
           ceded ||= Date.now();
           if (st.gaveUp === true || Date.now() - ceded > YIELD_FOLLOW_MAX_MS) return busy();
           if (typeof st.resumedAs === 'string' && JOB_ID_RX.test(st.resumedAs)) {
             id = st.resumedAs;
             also?.(id);
             ceded = 0;
+          } else if (entering) {
+            // l'attente se dit UNE fois par cession (le geste du pilote a la place) : état, `yielded` et le dernier travail connu, rien d'autre ; la reprise se lira dans les relevés du travail repris
+            try {
+              onProgress?.({
+                state: 'waiting',
+                yielded: true,
+                job: id
+              });
+            } catch {
+              /* écouteur du module en échec : le suivi continue */
+            }
           }
           continue;
         }
