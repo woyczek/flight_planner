@@ -780,6 +780,13 @@ def _country_note(data, zone, slices, given, res, auto, cancelled):
         elif auto and not isinstance(f, dict):
             st['fails'] += 1
         _AUTO[key] = st
+    if given and isinstance(f, dict) and cat:      # une source en bloc a apporté TOUT ce qu'elle porte (N2) : seulement ce que ses sources `download` ont réellement donné, jamais ce qu'un paquet manuel absent donnerait
+        for s, layers in SL.plan(cat[0](zone), cat[1], slices).items():
+            if layers is None and s not in failed:
+                for t in SL.WHOLE[s][0]:
+                    if t not in slices:
+                        key = _slice_key(data, zone, t)
+                        _AUTO[key] = {**{'held': False, 'fails': 0}, **(_AUTO.pop(key, None) or {}), 'held': True}
     while len(_AUTO) > AUTO_MEMORY:
         _AUTO.pop(next(iter(_AUTO)))
 

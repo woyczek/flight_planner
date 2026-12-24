@@ -5415,8 +5415,7 @@ def k3043(c):
         c.eq(P._country_todo(data, 'is', ['airways'], cy), ([], 'auto-refused'), 'a GESTURE that took the slice fills the memory too: no second read of it', what='gesture fills')
         P._country_note(data, 'pt', ['spaces', 'airways'], False, {'ok': True, 'after': {'pt': {'state': 'up-to-date'}}}, False, False)
         c.eq(P._country_todo(data, 'pt', ['spaces', 'airways'], cy), ([], 'auto-refused'), 'a gesture on the WHOLE country that leaves it up to date holds every slice', what='whole country')
-        c.eq(P._country_todo(data, 'nl', ['spaces'], cy), ([], 'manual'), 'a country whose package is put by hand (the NL one) never starts by itself: the closed word `manual`', what='manual')
-        c.eq(P.country_claim(data, 'nl', ['spaces'], cy), 'manual', 'and the claim says it', what='manual claim')
+        c.eq(P._country_todo(data, 'nl', ['spaces'], cy), (['spaces'], None), 'a country whose package is put by hand (the NL one) takes what a download without licence gives (openAIP): `manual` is told PER SLICE (regen/slices.py left), never keeps the country out', what='manual per slice')
         c.eq(sorted(k[2] for k in P._AUTO), ['zone:ee:airways', 'zone:ee:spaces', 'zone:is:airways', 'zone:lv:spaces', 'zone:pt:airways', 'zone:pt:spaces'],
              'the slices are in the table of the procedures, each under its own key (one memory)', what='one table')
         P._AUTO.clear()
@@ -5483,10 +5482,24 @@ def k3047(c):
     A = importlib.import_module('regen_auto')
     cat = B.SOURCES
     fr, nl, gb, no, es, de = (B.sources_of(z) for z in ('fr', 'nl', 'gb', 'no', 'es', 'de'))
-    c.eq((SL.plan(fr, cat, ['spaces', 'airways']), SL.plan(fr, cat, ['airways']), SL.plan(fr, cat, ['spaces'])), ({'enr51': None}, {}, {}), 'France: the block of the SIA only when both slices are wanted (the spaces of France are not served apart: openAIP is not taken in a country with a package by hand)', what='block')
-    c.eq((SL.left(fr, cat, ['airways']), SL.left(nl, cat, ['spaces', 'airways']), SL.left(gb, cat, ['spaces'])), ({'airways': 'manual'}, {'spaces': 'manual', 'airways': 'manual'}, {'spaces': 'manual'}), 'what is left is told by the closed word `manual` (UK Mil is in no table: nothing by itself)', what='manual left')
+    c.eq(SL.plan(fr, cat, ['airways']), {'enr51': None, 'openaip': ('nav',)}, 'France, airways: enr51 (download, no licence: the five pages of routes of the SIA) IS taken, the zip `sia` (a package put by hand) is NOT: `manual` keeps out the package, never the country', what='France airways')
+    c.eq(('sia' in SL.plan(fr, cat, ['airways', 'spaces']), 'sia' in B.sources_of('fr'), cat['sia']['kind']), (False, True, 'manual'), 'the package by hand is in the country and is never in a plan', what='sia kept out')
+    c.eq((SL.left(fr, cat, ['airways']), SL.left(fr, cat, ['spaces']), SL.left(nl, cat, ['spaces', 'airways']), SL.left(gb, cat, ['spaces'])), ({}, {'spaces': 'manual'}, {'spaces': 'manual', 'airways': 'manual'}, {'spaces': 'manual'}),
+         'what is left is told PER SLICE with the closed word `manual`: a slice whose only taker is the generic openAIP layer in a country with a package by hand is taken but not told done (the package is missing); enr51 gives France its airways; UK Mil is in no table', what='manual left')
     c.eq((SL.takeable(no, cat, ['spaces', 'airways']), SL.left(no, cat, ['spaces', 'airways']), SL.left(es, cat, ['spaces', 'airways'])), (['spaces', 'airways'], {'airways': 'not-personal'}, {'airways': 'not-personal'}), 'Norway, Spain: the beacons and the airspace of openAIP are taken, the routes (a source under licence) are left with the word `not-personal`', what='not personal')
     c.eq(SL.left(de, cat, ['spaces', 'airways']), {}, 'Germany needs no box: DFS is free and served by sets', what='dfs free')
+    c.eq(SL.SLICES, ('spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'), 'the closed list of the names is exact (the layers of Data and the two takes with a verb of their own): never a free slice', what='names')
+    c.eq(sorted(k for k in SL.PERSONAL if k not in cat or cat[k]['kind'] != 'download' or not cat[k]['personal']), [], 'every source named under licence is a source of the catalogue, downloaded, personal', what='personal in catalogue')
+    c.eq(sorted(s for s in {s for (s, _l) in SL.LAYERS} | set(SL.WHOLE) if s not in cat or cat[s]['kind'] != 'download' or cat[s]['personal']), [], 'and so is every source of the tables of what is taken: a download without licence of the catalogue', what='tables in catalogue')
+    J.load_verbs()
+    P = importlib.import_module('regen.proc')
+    P._AUTO.clear()
+    P._country_note('/nonexistent-k3047', 'fr', ['airways'], True, {'ok': True, 'fetched': {'ok': True, 'failed': []}}, True, False)
+    c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways', 'zone:fr:spaces'], 'the block of the SIA taken for the airways brought the spaces too: both are held (one take for a country, a slice and a cycle)', what='block held')
+    P._AUTO.clear()
+    P._country_note('/nonexistent-k3047', 'fr', ['airways'], True, {'ok': False, 'fetched': {'ok': False, 'failed': [{'zone': 'fr', 'source': 'enr51', 'error': 'network'}]}}, True, False)
+    c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways'], 'and a failed block holds nothing it did not give (the other slice is not told done)', what='block failed')
+    P._AUTO.clear()
     form = {'zones': ['no'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces', 'airways']}
     c.eq((A.country_form(form), A.country_form({**form, 'personal': ['avinor']}), J.auto_allowed(('base', 'update'), {**form, 'personal': ['avinor']})), (True, False, False), 'THE DOOR: `personal` is never part of the automatic form; opening it means changing this case, a review of Sécurisation and the word of the user', what='door')
     c.eq(sorted(set(A.CLOSED)), ['auto-limit', 'auto-refused', 'manual', 'not-personal'], 'the closed words of the refusal', what='closed words')
@@ -5502,10 +5515,10 @@ def k3047(c):
     c.eq(aero_fetch.dfs.__code__.co_varnames[:2], ('data', 'kinds'), 'its `kinds` argument exists (the sets asked; without it, all)', what='dfs signature')
 
 
-@case('K3050', "the cession of a download is bounded by ONE BLOCK, not by the file: with the hook of the job (`aero_fetch.cancelling`), the body of a response is read by blocks of 64 Ko and the question « is the job cancelled? » is asked before each one; a cancelled job stops at the next block and writes nothing; outside the hook nothing changes; and in Jobs.start a download of the automatic update that is going on gives way to a gesture started one second later, which is never told « busy » (the update is cut at its next block and put back in the queue)",
+@case('K3070', "the cession of a download is bounded by ONE BLOCK, not by the file: with the hook of the job (`aero_fetch.cancelling`), the body of a response is read by blocks of 64 Ko and the question « is the job cancelled? » is asked before each one; a cancelled job stops at the next block and writes nothing; outside the hook nothing changes; and in Jobs.start a download of the automatic update that is going on gives way to a gesture started one second later, which is never told « busy » (the update is cut at its next block and put back in the queue)",
       'K', static=True, tags=('launcher', 'procedure-readers'),
       rule="the ergonomist (24 Dec 2026, decision 2): « un `cancel` testé entre les blocs du téléchargement ; un téléchargement d'office long, et un geste à +1 s : le geste passe sans « occupé ». Le délai est borné par un bloc, pas par le fichier »")
-def k3050(c):
+def k3070(c):
     import importlib
     J, _ = _imports()
     J.load_verbs()
@@ -5635,8 +5648,6 @@ def k3044(c):
             jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
             whole = jobs.start('base', 'update', {k: v for k, v in body.items() if k != 'slices'}, author='TST', page_auto=True)
             c.eq((whole.get('ok'), whole.get('status'), whole.get('reason')), (False, 409, 'auto-refused'), 'an `auto` update WITHOUT `slices` (the whole country) is refused, never turned into a gesture', what='whole refused')
-            hand = jobs.start('base', 'update', {**body, 'zones': ['nl']}, author='TST', page_auto=True)
-            c.eq((hand.get('ok'), hand.get('status'), hand.get('reason')), (False, 409, 'manual'), 'a country whose package is put by hand is refused with `manual`', what='manual')
         finally:
             gate.set()
             P._AUTO.clear()
