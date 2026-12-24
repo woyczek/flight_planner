@@ -554,6 +554,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- AeroDB, the pelican sites are delivered with the application: `AeroDB.pelicandromes` answers with the valid published file alone, otherwise with `pelicandromes_<country>.json` next to the module, never a mix, and says `source`.
 - AeroDB, the pelican sites are shipped with the application: `need` never answers `pelicandromes` (the layer, `flight.pelican` and the `manual` reason for it are gone).
 - AeroDB, the usual aerodrome is an entry of `need` (role `home`: the whole country, the sources without an account, while it is not on the station); `take` reads that line like the code of an aerodrome; nothing is kept.
 - AeroDB, the flight rule is the LETTER of box 8 (I, V, Y, Z; absent = not said, never IFR by default) turned into layers by ONE function, and `AeroDB.reference.take` sends the closed argument `slices` (spaces, airways) of `base/update` for the layers that `need` asks, never `personal`; the RAD held is read by `need` itself.

@@ -647,6 +647,8 @@ Result: `{ ok, dry, file: { name, size, sha256 } | null, sites, categories: { <c
 
 ### The pelican sites: `pelicandromes()` (SOG-0521)
 
+**Delivered with the application (24 Dec 2026, case K3065).** The answer carries `source: 'published' | 'delivered'`: the valid PUBLISHED file of the country answers alone and whole, otherwise the file delivered next to `aerodb.js` (`pelicandromes_<country>.json`, same form, same bounds, read once per address, no launcher, no host) answers; never a mix. With neither: `too-large`, `invalid` (the reason of the published file) or `absent`. The shipped file must be in the SHELL of `sw.js` (Frame).
+
 **`await aerodb.pelicandromes({ country?, near?, limit? })`** is the one reader of `data/pelicandromes/<country>.json` (declared as a `reference` read: prefix `pelicandromes/`). A module, Création's workshop included, never reads the file itself.
 
 - **Query** (closed; any other key is ignored): `country` — two lower-case letters, default `fr` (else `reason: 'country'`, nothing read); `near` — `{ lat, lon, radius_nm? }`, `lat` ±90 and `lon` ±180 as finite numbers (a text is refused: `reason: 'near'`), `radius_nm` 0–5 000 (default 100); `limit` — an integer, 100 by default, 500 at most.

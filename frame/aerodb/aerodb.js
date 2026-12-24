@@ -2872,7 +2872,7 @@
       /** Les pélicandromes d'un pays (SOG-0521) : `await aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })` →
        *  { ok: true, country, datum, note, total, count, sites: [{ name, icao, category, lat, lon, cap, status, country, distanceNm? }] } ; `cap` : l'orientation de l'accostage, un entier de 0 à 359, `null` quand il est inconnu (facultatif, SOG-0521) ; lat / lon sont les
        *  POSITIONS DE CHARGEMENT vérifiées à la main (la `note` du fichier le dit : à montrer partout où elles le sont, jamais pour la navigation réelle) ;
-       *  { ok: false, reason: 'country' | 'near' | 'absent' | 'too-large' | 'invalid' }. Lu de data/pelicandromes/<pays>.json (sans écrire, sans le lanceur) : au
+       *  { ok: false, reason: 'country' | 'near' | 'absent' | 'too-large' | 'invalid' } ; `source: 'published' | 'delivered'` : le fichier PUBLIÉ valide répond SEUL et en entier, sinon le fichier LIVRÉ (frame/aerodb/pelicandromes_<pays>.json), jamais de mélange. Lu de data/pelicandromes/<pays>.json (sans écrire, sans le lanceur) : au
        *  plus 256 ko et 500 sites, champs connus seulement, nombres bornés, textes nettoyés ; le consommateur les pose avec `textContent`, jamais en HTML. Le
        *  résultat est gelé ; une réponse « absent » n'est pas gardée (la question suivante relit). */
       async pelicandromes(q) {
@@ -2881,7 +2881,8 @@
           read,
           sizeOf,
           valueOf,
-          distNm
+          distNm,
+          base: HERE
         }, q);
       },
       /** Les hydrosurfaces de BASULM (SOG-0846, lot 1) : `await aerodb.hydrosurfaces()` → { ok: true, readAt, exportDate, count, unknown, copyright, url,

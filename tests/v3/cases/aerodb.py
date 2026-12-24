@@ -20438,7 +20438,7 @@ def k398(c):
     c.eq(r['all']['icaos'], ['LFBB', '', 'LFJJ', 'LFMM', 'LFII', 'LFAA', 'LFCC'], 'a code that is not 2-4 letters or digits is emptied (« TOOLONG »), a lower-case one is upper-cased', what='icao')
     c.eq((r['gamma'], r['long'], r['all']['note'], r['all']['datum']), ('b Gamma /b', 200, 'positions de chargement verifiees a la main', 'WGS84'),
          'the text has no < > (replaced by a blank, blanks folded), no bidi mark, isolate (U+2066-2069), Arabic mark (U+061C) or zero-width sign (the class of frame/lib/untrusted.js: « Isolated » comes out of a name written with them); a name is cut at 200 signs; the note travels with the answer', what='text')
-    c.eq((r['all']['keys'], r['all']['keysOfAll'], r['all']['frozen'], r['sameDefault']), ('cap,category,country,icao,lat,lon,name,status', 'count,country,datum,note,ok,rejected,sites,total', True, True),
+    c.eq((r['all']['keys'], r['all']['keysOfAll'], r['all']['frozen'], r['sameDefault']), ('cap,category,country,icao,lat,lon,name,status', 'count,country,datum,note,ok,rejected,sites,source,total', True, True),
          'the known fields only (the unknown ones the file adds, `evil` and `extra`, and the `source` of the site do not come out), the answer is frozen, the default country is fr', what='shape')
     c.eq((r['near']['names'], r['near']['r'], r['near']['count'], r['near']['keys']), (['Delta', 'Beta'], 60, 2, 'cap,category,country,distanceNm,icao,lat,lon,name,status'),
          'near a position: only the sites within the radius (Delta 7 NM, Beta 56 NM from Paris; not Zeta or Alpha), the nearest first, the distance in NM on each', what='near')
@@ -40421,3 +40421,66 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['homeTick'], [[{'zone': 'xa', 'role': 'home', 'icao': 'LFXC'}], ['xa:spaces:manual', 'xa:airways:not-personal']], 'the usual aerodrome: the line for the whole country AND, from `base/scope` (the launcher), the layers that wait for the tick (`not-personal`) or a deposited file (`manual`), no source named, no `personal` list; the launcher widens to the licensed sources of the country and crosses them with the tick', what='home tick')
     c.eq(out['radHeld'], [True, False, None], 'the RAD held is read by `context` itself in `publication().route.rad` (the caller says nothing): files = held, an empty list = not held, nothing readable = neither', what='rad held')
     c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')
+
+
+@case('K3065', "The pelican sites are DELIVERED with the application (the user, 24 Dec 2026: a source of his own, read only, no download, no address, no host) and ONE rule says which file answers (the ergonomist's word, the same day): `AeroDB.pelicandromes` reads the PUBLISHED file of the country (`pelicandromes/<country>.json`, through the reader of the frame, the data repository) and, when it is valid, it answers ALONE and WHOLE (`source: 'published'`); when it is absent, too large or invalid the file DELIVERED next to aerodb.js (`pelicandromes_<country>.json`, read by the page like packs.json, the same bounds: 256 kB, 500 sites) answers (`source: 'delivered'`); never a mix, site by site; with neither, the reason of the published file (`too-large`, `invalid`) or `absent`; a delivered file that is not there, not JSON, too large or of another country counts as absent; it is read once per address; no base address, no request; a country that is not two lower-case letters is refused before any read; the cases use invented sites (LFXC, LFXD)",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 24 Dec 2026: « La règle : le fichier publié valide répond seul ; sinon, le livré. Jamais de fusion. Il faut un cas par branche, plus « publié invalide → livré ». »")
+def k3065(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs');
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const P = window.AeroDBPelican;
+const doc = (country, names) => ({ schema: 'pelicandromes', version: 1, country, datum: 'WGS84', note: 'invented', sites: names.map((n, i) => ({ name: n, icao: n === 'Pelican LFXC' ? 'LFXC' : n === 'Pelican LFXD' ? 'LFXD' : '', category: 'A', lat: 48 + i * 0.1, lon: 2 + i * 0.1, cap: 90, status: 'ok', country })) });
+let seq = 0; // une adresse par essai : le fichier livré est gardé par adresse
+const baseN = () => `http://localhost:${9000 + ++seq}/frame/aerodb/aerodb.js`;
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) * 60;
+const run = async (published, shipped, q = { country: 'fr' }, o = {}) => {
+  const fetched = [], reads = [];
+  globalThis.fetch = async url => { fetched.push(url); const v = shipped[url.split('/').pop()]; return v === undefined ? { ok: false } : { ok: true, text: async () => typeof v === 'string' ? v : JSON.stringify(v) }; };
+  const ctx = { read: async p => { reads.push(p); return p in published ? { value: published[p], rev: 'r', big: !!published[p].__big } : null; }, sizeOf: r => r.big ? 999999 : JSON.stringify(r.value).length, valueOf: r => r.value, distNm: dist, ...('base' in o ? (o.base === null ? {} : { base: o.base }) : { base: baseN() }) };
+  const a = await P.answer(ctx, q);
+  return [a.ok ? [a.source, a.sites.map(s => s.name)] : [a.reason], fetched.map(u => u.split('/').pop()), reads];
+};
+(async () => {
+  const R = {};
+  const pub = n => ({ 'pelicandromes/fr.json': doc('fr', n) }), del = n => ({ 'pelicandromes_fr.json': doc('fr', n) });
+  R.both = await run(pub(['Pelican LFXC']), del(['Pelican LFXD']));
+  R.onlyDelivered = await run({}, del(['Pelican LFXD', 'Pelican LFXC']));
+  R.invalid = await run({ 'pelicandromes/fr.json': { schema: 'x' } }, del(['Pelican LFXD']));
+  R.badCountry = await run({ 'pelicandromes/fr.json': doc('de', ['Pelican LFXC']) }, del(['Pelican LFXD']));
+  const bigDoc = { ...doc('fr', ['Pelican LFXC']), __big: true };
+  R.big = [await run({ 'pelicandromes/fr.json': bigDoc }, del(['Pelican LFXD'])), await run({ 'pelicandromes/fr.json': bigDoc }, {})];
+  R.neither = [await run({}, {}), await run({ 'pelicandromes/fr.json': { schema: 'x' } }, {}), await run({ 'pelicandromes/fr.json': { schema: 'x' } }, { 'pelicandromes_fr.json': { schema: 'x' } })];
+  R.deliveredBad = [await run({}, { 'pelicandromes_fr.json': 'not json {' }), await run({}, { 'pelicandromes_fr.json': 'x'.repeat(300000) }), await run({}, { 'pelicandromes_fr.json': doc('de', ['Pelican LFXD']) })];
+  R.others = [await run({}, del(['Pelican LFXD']), { country: 'xx' }), await run({}, del(['Pelican LFXD']), { country: '../fr' }), await run({}, del(['Pelican LFXD']), { country: 'FR' })];
+  R.noBase = await run({}, del(['Pelican LFXD']), { country: 'fr' }, { base: null });
+  R.near = await (async () => { const f = []; globalThis.fetch = async u => ({ ok: true, text: async () => JSON.stringify(doc('fr', ['Pelican LFXC', 'Pelican LFXD'])) }); const a = await P.answer({ read: async () => null, sizeOf: () => 1, valueOf: r => r, distNm: dist, base: baseN() }, { country: 'fr', near: { lat: 48, lon: 2, radius_nm: 3 } }); const b = await P.answer({ read: async () => null, sizeOf: () => 1, valueOf: r => r, distNm: dist, base: baseN() }, { country: 'fr', near: { lat: 91, lon: 2 } }); return [a.source, a.sites.map(s => s.name), a.sites[0].distanceNm !== undefined, Object.isFrozen(a), b.reason, b.source]; })();
+  // the delivered file is read ONCE per address
+  let n = 0; globalThis.fetch = async () => { n++; return { ok: true, text: async () => JSON.stringify(doc('es', ['Pelican LFXD'])) }; };
+  const c2 = { read: async () => null, sizeOf: () => 1, valueOf: r => r, distNm: dist, base: 'http://localhost:8002/frame/aerodb/aerodb.js' };
+  await P.answer(c2, { country: 'es' }); await P.answer(c2, { country: 'es' }); R.once = n;
+  console.log(JSON.stringify(R));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'pelican.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'pelican.js runs under node with a fake reader and a fake fetch')
+    o = json.loads(r.stdout)
+    rd, fr = ['pelicandromes/fr.json'], ['pelicandromes_fr.json']
+    c.eq(o['both'], [['published', ['Pelican LFXC']], [], rd], 'a valid published file answers ALONE and WHOLE: the delivered file is not even asked, no site of it is mixed in', what='published alone')
+    c.eq(o['onlyDelivered'], [['delivered', ['Pelican LFXC', 'Pelican LFXD']], fr, rd], 'no published file: the delivered one answers, ONE request next to the module', what='delivered')
+    c.eq((o['invalid'], o['badCountry']), ([['delivered', ['Pelican LFXD']], fr, rd], [['delivered', ['Pelican LFXD']], fr, rd]), 'a published file that is not valid (wrong schema, or the file of another country): the delivered one answers, nothing of the invalid one is kept', what='invalid published')
+    c.eq(o['big'], [[['delivered', ['Pelican LFXD']], fr, rd], [['too-large'], fr, rd]], 'a published file over the bound: the delivered one answers; with no delivered file the reason is `too-large`', what='too large')
+    c.eq(o['neither'], [[['absent'], fr, rd], [['invalid'], fr, rd], [['invalid'], fr, rd]], 'neither file: `absent`; an invalid published file with no delivered one: its reason `invalid`', what='neither')
+    c.eq(o['deliveredBad'], [[['absent'], fr, rd]] * 3, 'a delivered file that is not JSON, over the bound or of another country counts as absent', what='delivered bad')
+    c.eq(o['others'], [[['absent'], ['pelicandromes_xx.json'], ['pelicandromes/xx.json']], [['country'], [], []], [['country'], [], []]], 'another country has its own file names; a country that is not two lower-case letters is refused before ANY read or request', what='countries')
+    c.eq(o['noBase'], [['absent'], [], rd], 'no base address of the module: no request is made', what='no base')
+    c.eq(o['near'], ['delivered', ['Pelican LFXC'], True, True, 'near', None], 'the delivered file is cleaned, selected and frozen like the published one (`near`, `distanceNm`); a bad position is refused', what='select')
+    c.eq(o['once'], 1, 'the delivered file is read once per address (a failure is not kept: the next question asks again)', what='once')
