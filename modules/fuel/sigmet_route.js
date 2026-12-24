@@ -506,9 +506,11 @@ export function cardHtml(h, st) {
   }), ' data-sigstate="failed"') : '') + top;
   html += miss.map(m => p('f-warn', m, ' data-sigmissing')).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
-  if (st.usUnread) html += `<p data-sigus>${esc(tt(TX.usUnread))}</p>`;
+  // deux causes, deux sorties, JAMAIS les deux lignes : demandés sans réponse (missing airsigmet) = l'avertissement seul ; pas demandés = cette ligne
+  const usUnread = !!st.usUnread && !missingOf(st.missing).includes('airsigmet');
+  if (usUnread) html += `<p data-sigus>${esc(tt(TX.usUnread))}</p>`;
   // la phrase d'absence (verte ou atténuée) ne s'affiche JAMAIS tant que les SIGMET des États-Unis d'un vol qui les touche ne sont pas lus
-  if (!res.items.length && !st.usUnread) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
+  if (!res.items.length && !usUnread) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
     n: st.n,
     t
   }))}</p>` : p('f-muted', tt(TX.noneOld, {

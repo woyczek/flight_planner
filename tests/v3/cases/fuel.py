@@ -18892,17 +18892,20 @@ def f493(c):
       const items = S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: t - 3600,
         validTimeTo: t + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]);
       const pts = [{ lat: 45, lon: 0, altFt: 0, when: t }, { lat: 45, lon: 2, altFt: 9000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 0, when: t + 3600 }];
-      const card = (list, usUnread) => { const d = document.createElement('div');
-        d.innerHTML = R.cardHtml(h, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [], usUnread });
+      const card = (list, usUnread, missing = []) => { const d = document.createElement('div');
+        d.innerHTML = R.cardHtml(h, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing, usUnread });
         const u = d.querySelector('[data-sigus]');
-        return { us: u ? [u.textContent, u.className] : null, none: !!d.querySelector('[data-signone]'), badge: !!d.querySelector('.f-badge'), items: d.querySelectorAll('[data-sigitem]').length }; };
-      return { plain: card([], false), alone: card([], true), added: card(items, true), words: R.TX.usUnread };
+        return { us: u ? [u.textContent, u.className] : null, none: !!d.querySelector('[data-signone]'), badge: !!d.querySelector('.f-badge'), items: d.querySelectorAll('[data-sigitem]').length,
+          miss: [...d.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()) }; };
+      return { plain: card([], false), alone: card([], true), added: card(items, true), both: card(items, true, ['airsigmet']), words: R.TX.usUnread };
     }""")
-    c.eq(got['plain'], {'us': None, 'none': True, 'badge': True, 'items': 0}, 'without the state: the green sentence, as before', what='plain')
-    c.eq(got['alone'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 0},
+    c.eq(got['plain'], {'us': None, 'none': True, 'badge': True, 'items': 0, 'miss': []}, 'without the state: the green sentence, as before', what='plain')
+    c.eq(got['alone'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 0, 'miss': []},
          'no SIGMET listed: the line REPLACES the sentence of absence (no green, no muted sentence), in ordinary ink', what='replaces')
-    c.eq(got['added'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 1},
+    c.eq(got['added'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 1, 'miss': []},
          'a SIGMET listed: the line is ADDED', what='added')
+    c.eq(got['both'], {'us': None, 'none': False, 'badge': False, 'items': 1, 'miss': ['SIGMET des États-Unis non lus.']},
+         'two causes, two ways out, NEVER both lines: the family asked for and not answered shows the warning alone', what='never both')
     c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
          'the three other languages', what='languages')
 

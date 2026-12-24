@@ -3401,7 +3401,7 @@ function sigmetOf() {
   };
   // la route touche les États-Unis (terrain ou FIR) et la lecture n'avait pas demandé leur famille (route changée depuis, FIR arrivées après la
   // borne) : la carte et le brief le disent, la phrase verte ne s'affiche jamais ; le bouton « Lire la météo » les lit
-  const usUnread = !A.us && sigUs(mine ? mine.seen : null);
+  const usUnread = !A.us && !(A.missing || []).includes('airsigmet') && sigUs(mine ? mine.seen : null); // jamais avec l'avertissement « non lus »
   if (S.sigRes?.A !== A || S.sigRes.key !== key || S.sigRes.firs !== firs) S.sigRes = {
     A,
     key,
