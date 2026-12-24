@@ -125,6 +125,19 @@ pub fn detector_size(w: usize, h: usize, limit: usize, max: usize) -> (usize, us
     (round(w), round(h))
 }
 
+/// The rows of a page of `h` rows cut in `n` bands of ONE height (so the detector is prepared for one size), each
+/// reaching `overlap` rows into its neighbours: the height of a band, then for each band the first row given to the
+/// detector and the rows kept from its answer (first, last plus one). One band, or bands as tall as the page: the page.
+pub fn bands(h: usize, n: usize, overlap: usize) -> (usize, Vec<(usize, usize, usize)>) {
+    let core = (h.div_ceil(n.max(1)) + 31) / 32 * 32;
+    let height = core + 2 * overlap;
+    if n <= 1 || height >= h {
+        return (h, vec![(0, 0, h)]);
+    }
+    let cut = (0..n).map(|i| i * core).filter(|a| *a < h).map(|a| (a.saturating_sub(overlap).min(h - height), a, (a + core).min(h))).collect();
+    (height, cut)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,5 +188,25 @@ mod tests {
         assert_eq!(detector_size(400, 800, 736, 2000), (736, 1472));
         let (w, h) = detector_size(100, 100, 736, 2000);
         assert_eq!((w % 32, h % 32), (0, 0));
+    }
+
+    #[test]
+    fn bands_cover_the_page_once() {
+        assert_eq!(bands(1984, 1, 96), (1984, vec![(0, 0, 1984)]));
+        assert_eq!(bands(256, 4, 96), (256, vec![(0, 0, 256)]));
+        let (height, cut) = bands(1984, 4, 96);
+        assert_eq!(height, 704);
+        assert_eq!(cut, vec![(0, 0, 512), (416, 512, 1024), (928, 1024, 1536), (1280, 1536, 1984)]);
+        for (h, n) in [(1984, 2), (1984, 3), (1984, 4), (2000 / 32 * 32, 8), (1408, 3)] {
+            let (height, cut) = bands(h, n, 96);
+            assert_eq!(height % 32, 0);
+            let mut next = 0;
+            for (start, from, to) in cut {
+                assert!(start <= from && from < to && to <= start + height && start + height <= h);
+                assert_eq!(from, next);
+                next = to;
+            }
+            assert_eq!(next, h);
+        }
     }
 }

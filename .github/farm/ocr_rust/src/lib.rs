@@ -4,3 +4,4 @@
 pub mod ctc;
 pub mod detect;
 pub mod image;
+pub mod spread;

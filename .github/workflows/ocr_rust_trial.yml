@@ -126,10 +126,13 @@ jobs:
             # the same namespace the program gets: nothing answers in it
             code=0; sudo unshare -n -- sudo -u "$(id -un)" curl -sS -m 10 -o /dev/null https://pypi.org/ 2>/dev/null || code=$?
             case "$code" in 6|7|28) echo "no network in such a namespace (curl: $code)";; *) echo "curl ended with $code in such a namespace: the network is not proven closed"; exit 1;; esac
-            "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" --no-network
-          else
-            "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE"
+            closed=--no-network
           fi
+          "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" ${closed:-}
+          # the same page again, on every thread of the machine: the lines alone, then the detector in 2 and in 4 bands as well
+          "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" ${closed:-} --threads all
+          "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" ${closed:-} --threads all --bands 2
+          "$NEW" .github/farm/ocr_rust_trial.py read rust out --exe "$EXE" ${closed:-} --threads all --bands 4
       - name: What the compiled program imports from the system (nothing of the network)
         shell: bash
         run: |

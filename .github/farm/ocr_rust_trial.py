@@ -9,6 +9,9 @@
   python ocr_rust_trial.py read ENGINE OUT   ENGINE: old | new (the Python engine of this interpreter) or rust (--exe PATH [--no-network]); OUT/rows-ENGINE.json
                                              --no-network (Linux): the program alone is started in a network namespace of its own, with no interface,
                                              and as the user of the job, not as root
+                                             --threads N | all, --bands N: one more reading of the same page by the Rust program,
+                                             on several threads (all: as many as the machine has), the detector in N bands;
+                                             written beside the first as OUT/rows-rust-tNbN.json
   python ocr_rust_trial.py judge OUT         the three readings against the known cells, WITH their spaces; OUT/summary.md
 
 The page is invented: an aerodrome, fixes and values that do not exist. The same rendered pixels go to the three engines.
@@ -194,20 +197,26 @@ def read_python(pixels, width, height):
     return name, lines, int((time.perf_counter() - started) * 1000)
 
 
-def read(engine, out, exe=None, no_network=False):
+def read(engine, out, exe=None, no_network=False, threads=1, bands=1):
     size = json.loads((out / 'page.json').read_text(encoding='utf-8'))
     row = {'engine': engine, 'python': sys.version.split()[0]}
+    name = engine
     if engine == 'rust':
+        if not (1 <= threads <= 16 and 1 <= bands <= 8):
+            raise SystemExit('--threads is 1 to 16 (or all), --bands is 1 to 8')
+        if (threads, bands) != (1, 1):
+            name = f'rust-t{threads}b{bands}'      # one more reading of the same page, beside the one on a single thread
         m = json.loads((out / 'models.json').read_text(encoding='utf-8'))['models']
         cmd = [exe, '--size', f"{size['width']}x{size['height']}", '--rgb', str(out / 'page.rgb'), '--out', str(out / 'rust-out.json')]
         for kind in ('det', 'cls', 'rec'):
             cmd += [f'--{kind}', m[kind]['path'], f'--{kind}-sha256', m[kind]['sha256']]
+        cmd += ['--threads', str(threads), '--bands', str(bands)]
         if no_network:
             import getpass
             cmd = ['sudo', 'unshare', '-n', '--', 'sudo', '-u', getpass.getuser(), '--'] + cmd      # the program and nothing else, and not as root
         started = time.perf_counter()
         r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
-        row.update({'name': 'sog-ocr (tract)', 'no_network': no_network, 'exit': r.returncode, 'ms': int((time.perf_counter() - started) * 1000), 'stderr': r.stderr.strip()[-1500:],
+        row.update({'name': f"sog-ocr (tract), {threads} thread{'s' if threads > 1 else ''}" + (f', detector in {bands} bands' if bands > 1 else ''), 'no_network': no_network, 'exit': r.returncode, 'ms': int((time.perf_counter() - started) * 1000), 'stderr': r.stderr.strip()[-1500:],
                     'exe_bytes': os.path.getsize(exe), 'models_bytes': sum(v['bytes'] for v in m.values())})
         if r.returncode == 0:
             got = checked(json.loads((out / 'rust-out.json').read_text(encoding='utf-8')))
@@ -218,8 +227,8 @@ def read(engine, out, exe=None, no_network=False):
     else:
         name, lines, ms = read_python((out / 'page.rgb').read_bytes(), size['width'], size['height'])
         row.update({'name': name, 'exit': 0, 'ms': ms, 'lines': lines})
-    (out / f'rows-{engine}.json').write_text(json.dumps(row, indent=1) + '\n', encoding='utf-8')
-    print(f"{engine} ({row['name']}): {len(row['lines'])} line(s) in {row['ms']} ms")
+    (out / f'rows-{name}.json').write_text(json.dumps(row, indent=1) + '\n', encoding='utf-8')
+    print(f"{name} ({row['name']}): {len(row['lines'])} line(s) in {row['ms']} ms")
     for l in row['lines']:
         print(f"   {l['score']:.3f}  {l['text']!r}")
 
@@ -229,7 +238,7 @@ def judge(out):
     spaced = [k for k in known if k['spaces']]
     table = ['| Engine | Read | Cells given back exactly | ...of those with spaces | Right letters, spaces lost | Inside a longer line | Time |', '|---|---|---|---|---|---|---|']
     detail, rows = [], []
-    for engine in ('old', 'new', 'rust'):
+    for engine in ['old', 'new', 'rust'] + sorted(f.stem[5:] for f in out.glob('rows-rust-t*b*.json')):
         f = out / f'rows-{engine}.json'
         if not f.is_file():
             table.append(f'| {engine} | not run | | | | | |')
@@ -257,6 +266,10 @@ def judge(out):
         said = 'read' if row['exit'] == 0 else f"exit {row['exit']}"
         table.append(f"| {engine}: {row['name']} (Python {row['python']}) | {said}, {len(texts)} lines | **{len(exact)} / {len(known)}** | **{sum(k['spaces'] for k in exact)} / {len(spaced)}** | {len(lost)} | {len(inside)} | {row['ms']} ms |")
         detail += [f"**{engine}** — spaces lost: {', '.join(repr(k['text']) for k in lost) or 'none'}; inside a longer line: {', '.join(repr(k['text']) for k in inside) or 'none'}; not found: {', '.join(repr(t) for t in missing) or 'none'}; read and answering no cell: {', '.join(repr(t) for t in left) or 'none'}", '']
+        if row['engine'] == 'rust' and row['exit'] == 0:
+            ms = row['detail']['ms']
+            detail += [f"{engine}, where the time goes (ms): models loaded {ms['load']}; detector {ms['detect']}, of which prepared {ms.get('detect_prepare', '?')}; "
+                       f"lines cut and turned {ms.get('orient', '?')}; recogniser {ms['recognise']}, of which prepared {ms.get('recognise_prepare', '?')}", '']
         if engine == 'rust':
             detail += [f"sog-ocr: program {row.get('exe_bytes', 0) / 1e6:.1f} MB, three models {row.get('models_bytes', 0) / 1e6:.1f} MB; run with no network: {'yes' if row.get('no_network') else 'not proven here'}"
                        + (f"; {row['stderr']}" if row['exit'] else ''), '']
@@ -284,7 +297,11 @@ def main(argv):
     elif len(argv) >= 4 and argv[1] == 'imports':
         imports(Path(argv[2]), Path(argv[3]))
     elif len(argv) >= 4 and argv[1] == 'read' and argv[2] in ('old', 'new', 'rust'):
-        read(argv[2], Path(argv[3]), exe=argv[5] if len(argv) >= 6 and argv[4] == '--exe' else None, no_network='--no-network' in argv[6:])
+        rest = argv[4:]
+        given = lambda key, default: rest[rest.index(key) + 1] if key in rest[:-1] else default
+        threads = given('--threads', '1')
+        read(argv[2], Path(argv[3]), exe=given('--exe', None), no_network='--no-network' in rest,
+             threads=min(os.cpu_count() or 1, 16) if threads == 'all' else int(threads), bands=int(given('--bands', '1')))
     elif len(argv) >= 3 and argv[1] == 'judge':
         judge(Path(argv[2]))
     else:
