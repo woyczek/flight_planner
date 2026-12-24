@@ -1837,6 +1837,17 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             a = {}
         return self._json(site_allow(str(a.get('url') or '')) if path.endswith('allow') else site_remove(str(a.get('url') or '')))
 
+    @route('POST', '/__setup/weather/demand', public='lan')
+    def _post_weather_demand(self, path, body):
+        # la météo du monde (GFS) À LA DEMANDE (l'utilisateur, 24 déc. 2026 ; tools/weather_keep.py) : l'écran Météo au premier plan dit seulement « j'en ai besoin » ; le lanceur décide et borne SEUL (une copie de moins de 6 h sert, au plus
+        # une édition par 6 h, un plancher, une attente après échec). Aucun argument : un corps vide ou `{}`, tout autre corps est refusé ; la réponse est un mot fermé (fresh, started, waiting, busy, refused), jamais une adresse, un hôte ni un texte d'exception.
+        # Le poste et un appareil APPAIRÉ du réseau local ; jamais le relais (route sans `relay`, à redécider avec l'exposition du lanceur).
+        if not self._allowed():
+            return self._json({'error': 'refusé'}, 403)
+        if (body or b'').strip() not in (b'', b'{}'):      # aucun argument : ni corps, ni objet vide qui en porte un (le client du cadre envoie `{}` pour un POST)
+            return self._json({'ok': False, 'state': 'refused'}, 400)
+        return self._json(weather_keep.demand(lambda *x, **k: regen().start(*x, **k), DATA))
+
     @route('POST', '/__setup/regen/job', '/__setup/regen/job/cancel', '/__setup/regen/job/release', public='poste')
     def _post_regen_job(self, path, body):
         # travaux du module Données : jeu et verbe d'une liste fixe, arguments contrôlés (tools/regen_jobs.py)
@@ -4572,12 +4583,6 @@ def main():
     except Exception:
         pass
     atexit.register(lambda: tree_save(force=True))
-    if not a.data:
-        # SOG-0525 (3) : le lanceur tient lui-même le synoptique monde (GFS) à jour — un départ au démarrage s'il est ancien, un par nouveau run, UNE tentative à la fin d'une attente qui grandit après un échec, un plancher de 30 min gardé dans data/local ; jamais sur une copie d'essai (--data) ; SOG_NO_WEATHER_AUTO=1 l'arrête
-        try:
-            weather_keep.begin(DATA, lambda *x, **k: regen().start(*x, **k), lambda i=None: regen().view(i))
-        except Exception as e:
-            say(f'  Synoptique monde : mise à jour automatique non lancée ({str(e)[:100]}).')
     if not a.no_browser:
         threading.Thread(target=lambda: (time.sleep(0.8), webbrowser.open(url)), daemon=True).start()
     say('')

@@ -6924,7 +6924,7 @@ def k111(c):
         os.makedirs(data)
         script = os.path.join(td, 'fake_world.py')
         open(script, 'w', encoding='utf-8').write(fake)
-        ctx = {'data': data, 'script': script}
+        ctx = {'data': data, 'script': script, 'weather_clock': lambda: 1_803_456_000}      # a later day: the run of the fake publication is older than the edition expected (a build over a publication that is current asks nothing, 24 Dec 2026)
         dest = os.path.join(data, 'weather', 'world')
         jobs = []
         run = lambda mode='ok', **a: (open(os.path.join(td, 'mode.txt'), 'w').write(mode), jobs.append(RJ.Job('weather', 'world', {})), fn(jobs[-1], check(a), ctx))[2]
@@ -6959,7 +6959,7 @@ def k111(c):
         os.makedirs(os.path.dirname(legacy))
         os.replace(dest, legacy)
         r = run(action='status')
-        c.eq((r['exists'], r.get('migrated'), os.path.exists(legacy), os.path.isdir(os.path.join(data, 'local')), os.path.isfile(os.path.join(dest, 'index.json'))), (True, True, False, False, True),
+        c.eq((r['exists'], r.get('migrated'), os.path.exists(legacy), os.path.isdir(os.path.join(data, 'local', 'weather')), os.path.isfile(os.path.join(dest, 'index.json'))), (True, True, False, False, True),
              'an old publication of data/local/weather/world/ is moved once to data/weather/world/ (the empty folders left are removed): no rebuild, no 17 MB lost', what='migrated')
         # the data repository: `weather/` in data/.gitignore (and .git/info/exclude), put by the build, once; without a repository nothing is written
         r = run('ok')
@@ -9448,8 +9448,8 @@ def k164(c):
         c.eq((again.get('ok'), again.get('reason')), (False, 'too-soon'), 'and the ten minutes hold: no download chained by repeated presses', what='etapenone holds')
 
 
-@case('K407', 'The launcher keeps the world forecast up to date BY ITSELF (SOG-0525 (3)): one attempt at start and at each new GFS run, after a failure ONE attempt at the end of a growing wait (1 h, 2 h, 3 h at most), a floor kept across restarts, never a burst; a busy launcher is not an attempt; weather/world status says the next one', 'K', static=True,
-      rule='SOG-0525 (3) (the user: need to be sure it ends up updating, launcher first): the launcher never started a GFS read by itself, the page had to press the button, and a countdown with no reason came back. tools/weather_keep.py: decide(now, published_run, state) is pure (due when the published run is older than the run expected 4 h 30 after its hour, or nothing is published; own limit last_start stamped BEFORE the start, floor 30 min, doubled after each failure up to 3 h; a clock that jumped back is clamped); Keeper.tick() starts weather/world through the jobs, writes data/local/weather_auto.json (a restart keeps the wait and a download interrupted is a failure that does not lengthen it), counts a refusal busy as no attempt, opt-out SOG_NO_WEATHER_AUTO=1; weather/world status says auto { next, fails, last_start }. Red before: the module does not exist.')
+@case('K407', 'The launcher reads the world forecast ONLY ON DEMAND (the user, 24 Dec 2026: « Météo à la demande, au plus toutes les 6h »; SOG-0525 falls): a copy younger than 6 h serves with NO request, otherwise ONE attempt, after a failure ONE attempt at the end of a growing wait (30 min, 1 h, 2 h, 3 h at most), a floor kept across restarts, never a burst; a busy launcher is not an attempt; there is no thread and no timer', 'K', static=True,
+      rule='24 Dec 2026 (the user: « Le relais me dit encore météo toutes les 6h. Ce n\'est pas ce qu\'on a dit hier. Météo à la demande, au plus toutes les 6h »): tools/weather_keep.py has no keeper thread any more (Keeper, begin and the tick are gone, launch.py starts nothing); demand(start, data) is what the route POST /__setup/weather/demand answers: fresh (a copy under 6 h, no request), started (one build through Jobs.start auto), waiting (the bound: take_at / take_run, the floor, the wait after a failure: a local comparison, no request, no failure), busy (409), refused (SOG_NO_WEATHER_AUTO=1); decide(now, published_run, state) stays pure; note_start / note_end are what weather/world writes at its real start and end (the gesture counts, nothing resets the bound; a cut download is an interruption that does not lengthen the wait); weather/world status carries no `auto`.')
 def k407(c):
     # the bench cuts the network of its processes (net_guard.cut sets SOG_NO_WEATHER_AUTO=1, which stops the keeper): this case is about the keeper itself, whose starts are fakes, so it runs with the variable absent
     import os
@@ -9491,65 +9491,55 @@ def _k407(c):
     c.eq((f0['go'], f0['at'], f1['at'], f2['at'], f9['at']), (False, now + 1800, now + 3600, now + 7200, now + 3 * H), 'the floor after any attempt is 30 min, doubled after each failure, 3 h at most', what='backoff')
     fj = d(now, R0 - 6 * H, {'last_start': now + 50 * H, 'fails': 0})
     c.ok(fj['go'] is False and fj['at'] == now + 1800, str(fj), 'a clock that jumped back does not push the next attempt out of reach (the last start is clamped to now)')
-    # the keeper: a fake launcher and a fake clock, a failing read for two days: no burst
+    # the demand: a fake launcher and a fake clock, a screen that asks every minute for two days, the read always failing: no burst
+    def play(data, clock, starts, outcome, pub, built):
+        """A fake Jobs.start: what weather/world writes at its real start and at its end (an instant read), then the demand of the route."""
+        def start(set_, verb, args, author='', **kw):
+            starts.append(clock[0])
+            WK.note_start(data, clock[0])
+            if outcome.get('ok'):
+                pub[0], built[0] = WK.expected_run(clock[0]), clock[0]      # a read that succeeds publishes the run expected
+            WK.note_end(data, dict(outcome), clock[0], pub[0])
+            return {'ok': True, 'job': 'j%d' % len(starts)}
+        return lambda: WK.demand(start, data, now=clock[0], built=lambda: built[0], published=lambda: pub[0])['state']
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         os.makedirs(data)
-        clock = [R0 + 5 * H]
-        starts = []
-        outcome = {'ok': False, 'reason': 'no-run'}
-        pub = [None]
-
-        def start(set_, verb, args, author='', **kw):
-            starts.append(clock[0])
-            if outcome.get('ok'):
-                pub[0] = WK.expected_run(clock[0])      # a read that succeeds publishes the run expected
-            return {'ok': True, 'job': 'j%d' % len(starts)}
-
-        def view(id_=None):
-            return {'job': {'id': 'j%d' % len(starts), 'state': 'done', 'result': dict(outcome)}}
-        k = WK.Keeper(data, start, view, now=lambda: clock[0], published=lambda: pub[0])
+        clock, starts, outcome, pub, built = [R0 + 5 * H], [], {'ok': False, 'reason': 'no-run'}, [None], [None]
+        ask = play(data, clock, starts, outcome, pub, built)
         for _ in range(48 * 60):
-            k.tick()
+            ask()
             clock[0] += 60
         gaps = [b - a for a, b in zip(starts, starts[1:])]
         c.ok(8 <= len(starts) <= 20 and min(gaps) >= 1800 and gaps == sorted(gaps), str(len(starts)) + ' starts in 48 h, gaps ' + str(gaps[:8]), 'a read that always fails: a few attempts in two days, never closer than 30 min, the gaps never shrink (no burst)')
         st = json.load(open(os.path.join(data, 'local', 'weather_auto.json'), encoding='utf-8'))
         c.ok(st.get('fails', 0) >= 3 and isinstance(st.get('last_start'), int) and st.get('reason') == 'no-run', str(st), 'the state kept says the failures, the last start and the cause')
-        # a restart: the wait stays
+        # a restart: nothing is in memory, the wait stays on the disk
         n0 = len(starts)
-        for _ in range(4 * 60):      # until the next attempt has been made, then its end is counted
+        while len(starts) == n0:
             clock[0] += 60
-            k.tick()
-            if len(starts) > n0:
-                break
-        clock[0] += 60
-        k.tick()
-        n0 = len(starts)
+            ask()
         clock[0] += 10
-        k2 = WK.Keeper(data, start, view, now=lambda: clock[0], published=lambda: pub[0])
-        k2.tick()
-        c.eq(len(starts), n0, 'a restart right after an attempt does not start another one (the wait is kept in data/local, not in memory)', what='restart')
-        # the provider answers: the next due attempt succeeds, then nothing until the next run
+        c.eq((ask(), len(starts) - n0), ('waiting', 1), 'a restart right after an attempt does not start another one (the wait is kept in data/local, not in memory): the bound answers, no request', what='restart')
+        # the provider answers: the next due attempt succeeds, then nothing until the copy is 6 h old
         outcome.clear()
         outcome.update({'ok': True})
-        for _ in range(4 * 60):
+        n0 = len(starts)
+        while len(starts) == n0:
             clock[0] += 60
-            k2.tick()
-            if len(starts) > n0:
-                break
-        c.ok(len(starts) == n0 + 1, str(len(starts)) + ' / ' + str(n0), 'the next attempt at the end of the wait: one start')
+            ask()
+        c.eq(len(starts), n0 + 1, 'the next attempt at the end of the wait: one start', what='attempt')
         n1 = len(starts)
         for _ in range(60):
             clock[0] += 60
-            k2.tick()
-        c.eq(len(starts), n1, 'published run up to date: no more start', what='quiet')
+            ask()
+        c.eq((len(starts), ask()), (n1, 'fresh'), 'a copy under 6 h serves: no more start, no request', what='quiet')
         st = json.load(open(os.path.join(data, 'local', 'weather_auto.json'), encoding='utf-8'))
         c.eq(st.get('fails'), 0, 'a success clears the failures', what='cleared')
         for _ in range(7 * 60):
             clock[0] += 60
-            k2.tick()
-        c.eq(len(starts), n1 + 1, 'a new run is out (6 h later): one more attempt, not several', what='new-run')
+            ask()
+        c.eq(len(starts), n1 + 1, 'the copy is over 6 h old and a new run is out: one more attempt, not several', what='new-run')
     # a busy launcher is not an attempt; an interrupted download does not lengthen the wait; the opt-out
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
@@ -9560,57 +9550,36 @@ def _k407(c):
         def busy(set_, verb, args, author='', **kw):
             calls.append(clock[0])
             return {'ok': False, 'status': 409, 'reason': 'busy'}
-        k = WK.Keeper(data, busy, lambda i=None: {'job': None}, now=lambda: clock[0], published=lambda: None)
-        k.tick()
+        a1 = WK.demand(busy, data, now=clock[0], built=lambda: None, published=lambda: None)
         clock[0] += 60
-        k.tick()
+        a2 = WK.demand(busy, data, now=clock[0], built=lambda: None, published=lambda: None)
         st = {}
         try:
             st = json.load(open(os.path.join(data, 'local', 'weather_auto.json'), encoding='utf-8'))
         except (OSError, ValueError):
             pass
-        c.ok(len(calls) == 2 and not st.get('last_start') and not st.get('fails'), str(calls) + str(st), 'a launcher busy with another job: the keeper asks again a minute later, and it counted no attempt')
+        c.ok(len(calls) == 2 and a1 == a2 == {'ok': True, 'state': 'busy'} and not st.get('last_start') and not st.get('fails'), str(calls) + str(st) + str(a1), 'a launcher busy with another job: the answer is `busy`, the next demand asks again, and nothing was counted as an attempt')
+        a3 = WK.demand(lambda *a, **kw: {'ok': False, 'status': 429, 'wait': 120}, data, now=clock[0], built=lambda: None, published=lambda: None)
+        a4 = WK.demand(lambda *a, **kw: {'ok': False, 'status': 500, 'message': 'Traceback (most recent call last): ... https://x.example/y'}, data, now=clock[0], built=lambda: None, published=lambda: None)
+        c.eq((a3, a4), ({'ok': True, 'state': 'waiting', 'at': clock[0] + 120}, {'ok': True, 'state': 'refused'}), 'the delay of the launcher is a bound (waiting, its own hour); any other refusal says `refused` and nothing of what the launcher said (no address, no text of an exception)', what='closed words')
         os.makedirs(os.path.join(data, 'local'), exist_ok=True)
         json.dump({'last_start': clock[0] - 100, 'fails': 1, 'inflight': True}, open(os.path.join(data, 'local', 'weather_auto.json'), 'w'))
         seen = []
-        k3 = WK.Keeper(data, lambda *a, **kw: (seen.append(1), {'ok': True, 'job': 'x'})[1], lambda i=None: {'job': None}, now=lambda: clock[0], published=lambda: None)
-        k3.tick()
+        w = WK.demand(lambda *a, **kw: (seen.append(1), {'ok': True, 'job': 'x'})[1], data, now=clock[0], built=lambda: None, published=lambda: None)
+        WK.note_start(data, clock[0] + 4000)      # the next real start finds the cut one
         st = json.load(open(os.path.join(data, 'local', 'weather_auto.json'), encoding='utf-8'))
-        c.ok(not seen and st.get('fails') == 1 and st.get('inflight') is False and st.get('reason') == 'interrupted', str(st) + str(seen), 'a download cut by a restart: a failure that says so, the floor holds, the wait does not grow')
-    # the thread: the FIRST look is inside the guard too (a twisted JSON of data/ raised at the first look killed the thread for good, silently)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data = os.path.join(td, 'data')
-        os.makedirs(data)
-        calls, started = [], []
-
-        def twisted():
-            calls.append(1)
-            if len(calls) == 1:
-                raise RecursionError('twisted json')
-            return None
-        old_tick, old_pub = WK.TICK, WK.published_run
-        WK.TICK = 0.05
-        WK.published_run = lambda d: twisted()
-        try:
-            k = WK.begin(data, lambda *a, **kw: (started.append(1), {'ok': True, 'job': 'x'})[1], lambda i=None: {'job': None})      # the thread as the launcher starts it
-            end = time.time() + 5
-            while not started and time.time() < end:
-                time.sleep(0.05)
-            k.stop.set()
-            time.sleep(0.3)
-        finally:
-            WK.TICK, WK.published_run = old_tick, old_pub
-        c.ok(len(calls) >= 2 and started, str(len(calls)) + ' looks, ' + str(len(started)) + ' start', 'an exception at the FIRST look does not kill the thread: it looks again at the next tick (and the stop ends it)')
+        c.ok(not seen and w['state'] == 'waiting' and st.get('fails') == 1 and st.get('reason') == 'interrupted', str(st) + str(seen) + str(w), 'a download cut by a restart: the floor holds (waiting, no request), the next real start says `interrupted` and the wait does not grow')
+    # no thread, no timer: nothing of the keeper is left, and the launcher starts nothing of itself
     src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
-    c.ok('weather_keep.begin(DATA' in src and 'if not a.data:' in src.split('weather_keep.begin(DATA')[0][-400:], 'launch.py', 'the launcher starts the keeper on its own data, never on a trial copy (--data)')
-    c.ok(WK.enabled({'SOG_NO_WEATHER_AUTO': '1'}) is False and WK.enabled({}) is True, 'enabled', 'SOG_NO_WEATHER_AUTO=1 stops it (a metered line)')
-    # the status of weather/world says the next attempt
+    wk_src = (ROOT / 'tools' / 'weather_keep.py').read_text(encoding='utf-8')
+    c.ok('weather_keep.begin' not in src and not any(hasattr(WK, n) for n in ('Keeper', 'begin', 'TICK')) and 'threading' not in wk_src and 'Timer' not in wk_src, 'keeper left', 'no keeper thread, no timer: the launcher never reads the NOAA of itself')
+    c.ok(WK.enabled({'SOG_NO_WEATHER_AUTO': '1'}) is False and WK.enabled({}) is True, 'enabled', 'SOG_NO_WEATHER_AUTO=1 stops every read of it (a metered line)')
+    # the status of weather/world carries no `auto` (no « next reading »: there is none)
     RJ = _regen()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = os.path.join(td, 'data')
         os.makedirs(os.path.join(data, 'local'))
-        ls = int(time.time()) - 600
-        json.dump({'last_start': ls, 'fails': 2, 'reason': 'no-run'}, open(os.path.join(data, 'local', 'weather_auto.json'), 'w'))
+        json.dump({'last_start': int(time.time()) - 600, 'fails': 2, 'reason': 'no-run'}, open(os.path.join(data, 'local', 'weather_auto.json'), 'w'))
         jobs = RJ.Jobs(RJ.REGISTRY, {'data': data}, min_gap={})
         jobs.start('weather', 'world', {'action': 'status'})
         end = time.time() + 20
@@ -9618,8 +9587,7 @@ def _k407(c):
         while v['state'] == 'running' and time.time() < end:
             time.sleep(0.1)
             v = jobs.view()['job']
-        a = (v['result'] or {}).get('auto') or {}
-        c.ok(a.get('fails') == 2 and a.get('last_start') == ls and isinstance(a.get('next'), int) and a['next'] >= ls + 7200 and a.get('reason') == 'no-run', str(v['result'])[:300], 'the status says auto { next, fails, last_start, reason }')
+        c.ok(v['state'] == 'done' and 'auto' not in (v['result'] or {}), str(v['result'])[:300], 'the status says no `auto` { next }: there is no next reading')
 
 
 @case('K408', 'A read that the launcher starts BY ITSELF (the world forecast) never makes a pilot gesture wait or fail: the route calculation, the procedures, the ground layer, the statistics and a build all start at once and the automatic read stops (SOG-0525 (3), the relay: never a 409 because the launcher reads the NOAA)', 'K', static=True,
@@ -9665,16 +9633,14 @@ def k408(c):
         r = jobs.start('route', 'compute', {})
         c.ok(s.get('ok') and r.get('status') == 409 and r.get('reason') == 'busy', str(r), 'a read started by the user (the button) is not stopped: the usual 409')
         jobs.cancel(jobs.cur.id)
-        # the keeper: a stopped read is no failure (the wait does not grow)
+        # a stopped read is no failure (the wait does not grow)
         WK = importlib.import_module('weather_keep')
         data2 = os.path.join(td, 'data2')
         os.makedirs(data2)
-        k = WK.Keeper(data2, lambda *a, **kw: {'ok': True, 'job': 'x'}, lambda i=None: {'job': {'state': 'cancelled', 'result': {'ok': False, 'reason': 'cancelled'}}}, now=lambda: 1800000000, published=lambda: None)
-        k.tick()
-        k.tick()
+        WK.note_start(data2, 1800000000)
+        WK.note_end(data2, {'ok': False, 'reason': 'cancelled'}, 1800000100, None)
         st = WK.load(data2)
         c.ok(st.get('fails', 0) == 0 and st.get('reason') == 'cancelled' and st.get('inflight') is False, str(st), 'a read stopped by a gesture is no failure: the floor holds, the wait does not grow')
-
 
 @case('K167', 'proc/lnm: the SQLite URI of the Little Navmap base escapes `%` (a profile folder named « 100%41 » was opened as « 100A »: unreadable), `#` and `?` too (N1 of the security review)', 'K', static=True,
       rule='Security review of 10 Nov 2026, N1 (audit line 159): tools/regen/lnm.py built `file:` + path with only `?` and `#` escaped; a `%` in the path of the user profile (a folder named 100%41) was decoded by SQLite into another path, so the base was never found (unreadable) or, worse, another file was opened. The whole path is now quoted (`%` first); a base in a folder whose name holds `%`, a space or `#` is read as it is, still read-only')
@@ -38572,11 +38538,9 @@ def k2823(c):
     c.eq(r['noWrite'], ['aircraft/sheets/ZZQ1.json'], 'nothing is written', what='no write')
 
 
-@case('K2680', 'The world forecast is read BY ITSELF, at most ONE edition of GFS per period of 6 h (the user: « d’office, dans la limite de une fois toutes les 6h »): the keeper '
-      'of the launcher (tools/weather_keep.Keeper, its real tick, its state on the disk) runs 24 h with no flight and no page — at most four editions; over 6 h with three '
-      'restarts of the launcher, one edition; a restart during a build resumes THE SAME edition (never a second one); an edition held = no start at all',
+@case('K2680', 'The world forecast is read at most ONE edition of GFS per period of 6 h (the user: « au plus toutes les 6h », 23 and 24 Dec 2026), whoever asks and however often: a screen that asks every minute for 24 h gets at most four editions; over 6 h with three restarts of the launcher, one edition; a read cut by a restart resumes THE SAME edition (never a second one); a copy under 6 h: no request at all',
       'K', static=True, tags=('launcher',),
-      rule='The user, through the ergonomist, 23 Dec 2026: « d’office, dans la limite de une fois toutes les 6h » ; a take is an EDITION of the forecast; a resume after a failure asks only what is missing of the same edition (C13)')
+      rule='The user, through the ergonomist, 23 Dec 2026 then 24 Dec 2026: « d’office, dans la limite de une fois toutes les 6h », then « météo à la demande, au plus toutes les 6h » ; a take is an EDITION of the forecast; a resume after a failure asks only what is missing of the same edition (C13); the bound is on the disk (take_at, take_run), written at the real start, the gesture included')
 def k2680(c):
     import importlib
     import tempfile
@@ -38585,63 +38549,246 @@ def k2680(c):
     H = 3600
     T0 = 1798761600 + 5 * H      # a 00 Z run, 5 h later: its edition is published (AVAILABLE = 4 h 30)
 
-    def bench(data, clock, pub, log, build_s=600):
-        """A fake launcher on the disk state of `data`: start() opens a job that publishes, after build_s, the edition the NOAA has at that moment."""
-        jobs = {}
-
+    def bench(data, clock, pub, built, log, cut=False):
+        """A fake launcher on the disk state of `data`: start() is what weather/world does at its real start and, unless the read is cut, at its end (it publishes the edition the NOAA has at that moment)."""
         def start(s, v, a, auto=False):
-            jid = f'j{len(log)}'
             log.append((clock[0], W.expected_run(clock[0])))      # (when, the edition this start goes for)
-            jobs[jid] = {'state': 'running', 't': clock[0]}
-            return {'ok': True, 'job': jid}
+            W.note_start(data, clock[0])
+            if not cut:
+                pub[0], built[0] = W.expected_run(clock[0]), clock[0]
+                W.note_end(data, {'ok': True}, clock[0], pub[0])
+            return {'ok': True, 'job': f'j{len(log)}'}
+        return lambda: W.demand(start, data, now=clock[0], built=lambda: built[0], published=lambda: pub[0])['state']
 
-        def view(j):
-            v = jobs.get(j)
-            if v and v['state'] == 'running' and clock[0] - v['t'] >= build_s:
-                v.update(state='done', result={'ok': True})
-                pub[0] = W.expected_run(clock[0])
-            return v
-        return W.Keeper(data, start, view, now=lambda: clock[0], published=lambda: pub[0])
-
-    def walk(k, clock, seconds):
+    def walk(ask, clock, seconds):
         for _ in range(seconds // 60):
             clock[0] += 60
-            k.tick()
+            ask()
 
     def editions_per_6h(log):
         """The largest number of DISTINCT editions started in any window of 6 h."""
         return max((len({e for t, e in log if a <= t < a + 6 * H}) for a, _ in log), default=0)
     out = {}
-    with tempfile.TemporaryDirectory() as data:      # 24 h, no flight, no page: the keeper alone
-        clock, pub, log = [T0], [None], []
-        k = bench(data, clock, pub, log)
-        k.tick()
-        walk(k, clock, 24 * H)
+    with tempfile.TemporaryDirectory() as data:      # 24 h, a screen that asks every minute
+        clock, pub, built, log = [T0], [None], [None], []
+        ask = bench(data, clock, pub, built, log)
+        ask()
+        walk(ask, clock, 24 * H)
         out['24h'] = (len({e for _, e in log}) <= 4 + 1, editions_per_6h(log) <= 1, len(log) <= 5)
-    with tempfile.TemporaryDirectory() as data:      # 6 h, three restarts of the launcher between builds
-        clock, pub, log = [T0], [None], []
-        k = bench(data, clock, pub, log)
-        k.tick()
+    with tempfile.TemporaryDirectory() as data:      # 6 h, three restarts of the launcher between asks
+        clock, pub, built, log = [T0], [None], [None], []
+        ask = bench(data, clock, pub, built, log)
+        ask()
         for _ in range(3):
-            walk(k, clock, int(1.5 * H))
-            k = bench(data, clock, pub, log)      # a new launcher: its keeper reads the state from the disk
-            k.tick()
-        walk(k, clock, int(1.5 * H) - 60)
+            walk(ask, clock, int(1.5 * H))
+            ask = bench(data, clock, pub, built, log)      # a new launcher: it reads the state from the disk
+            ask()
+        walk(ask, clock, int(1.5 * H) - 60)
         out['restarts'] = (len(log), len({e for _, e in log}))
-    with tempfile.TemporaryDirectory() as data:      # a restart DURING the build: the same edition is resumed, never a second one
-        clock, pub, log = [T0], [None], []
-        k = bench(data, clock, pub, log, build_s=1200)
-        k.tick()
-        walk(k, clock, 300)
-        k = bench(data, clock, pub, log, build_s=1200)      # the build was cut: the new keeper sees `inflight`
-        k.tick()
-        walk(k, clock, int(5.5 * H))
+    with tempfile.TemporaryDirectory() as data:      # a restart DURING the read: the same edition is resumed, never a second one
+        clock, pub, built, log = [T0], [None], [None], []
+        ask = bench(data, clock, pub, built, log, cut=True)
+        ask()
+        walk(ask, clock, 300)
+        ask = bench(data, clock, pub, built, log)      # the read was cut: the new launcher sees `inflight`
+        walk(ask, clock, int(5.5 * H))
         out['cut'] = (len({e for _, e in log}), pub[0] == W.expected_run(T0), editions_per_6h(log))
-    with tempfile.TemporaryDirectory() as data:      # an edition already held: no start
-        clock, pub, log = [T0], [W.expected_run(T0)], []
-        k = bench(data, clock, pub, log)
-        k.tick()
-        walk(k, clock, 3 * H)
+    with tempfile.TemporaryDirectory() as data:      # a copy under 6 h: no request
+        clock, pub, built, log = [T0], [W.expected_run(T0)], [T0 - 3600], []
+        ask = bench(data, clock, pub, built, log)
+        ask()
+        walk(ask, clock, 3 * H)
         out['held'] = len(log)
     c.eq(out, {'24h': (True, True, True), 'restarts': (1, 1), 'cut': (1, True, 1), 'held': 0},
-         '24 h: at most one edition by 6 h; 6 h and three restarts: one start; a cut build resumes the same edition; an edition held: no start', what='editions')
+         '24 h: at most one edition by 6 h; 6 h and three restarts: one start; a cut read resumes the same edition; a copy under 6 h: no start', what='editions')
+
+
+@case('K3069', "The world forecast on DEMAND, through the real chain (the user, 24 Dec 2026: « Météo à la demande, au plus toutes les 6h »; the ergonomist's cases): the launcher starts, no consumer is open, the clock runs 24 h: ZERO request (nothing of the keeper is left); a consumer opens (POST /__setup/weather/demand, no argument, no body): ONE take; a second one, from another device, within 6 h: zero (`fresh`); a hidden tab or a layer that is off asks nothing (the page never calls); a gesture « Construire » goes only when an edition newer than the copy exists (else no request, `kept`), its real start COUNTS (a demand an hour later: zero) and it never resets the bound; a demand refused by the bound (a new edition within 6 h of a take that failed) makes no request, is no failure and does not double the wait; a body that is not empty is refused (400) and starts nothing; a device that is not allowed gets 403; the answer is a closed word (fresh, started, waiting, busy, refused) with no address, no host, no text of an exception; the route is for the station and a paired device of the local network, never the relay",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist through the relay, 24 Dec 2026 (P-a to P-e, V1 to V5): « aucun consommateur, horloge à +24 h : zéro requête ; un consommateur : une prise, puis un second dans les 6 h : zéro ; un geste, puis une demande d'office à +1 h : zéro ; par le relais : aucune requête »")
+def k3069(c):
+    import importlib
+    import json
+    import os
+    import tempfile
+    import time
+    RJ = _regen()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    W = importlib.import_module('weather_keep')
+    L = importlib.import_module('launch')
+    H = 3600
+    fake = (
+        'import json, os, sys\n'
+        'here = os.path.dirname(os.path.abspath(__file__))\n'
+        'open(os.path.join(here, "calls.txt"), "a").write("x\\n")\n'
+        'mode = open(os.path.join(here, "mode.txt")).read().strip()\n'
+        'now = int(open(os.path.join(here, "now.txt")).read())\n'
+        'out = sys.argv[1]\n'
+        'if mode == "fail":\n'
+        '    print("@etape 1/3", flush=True); sys.exit(3)\n'
+        'os.makedirs(out)\n'
+        'run = (now - 16200) // 21600 * 21600\n'
+        't = [run + 10800 * k for k in range(3)]\n'
+        'names = ["2027-01-15T%02d.json" % (8 + 3 * k) for k in range(3)]\n'
+        'for n in names + [x.replace(".json", "-alt.json") for x in names]:\n'
+        '    open(os.path.join(out, n), "w").write("{}")\n'
+        'idx = {"schema": 1, "model": "gfs", "run": run, "built": now, "step": 5, "times": t, "files": names, "altFiles": [x.replace(".json", "-alt.json") for x in names]}\n'
+        'json.dump(idx, open(os.path.join(out, "index.json"), "w"))\n'
+        'for k in range(3): print("@etape %d/3" % (k + 1), flush=True)\n')
+    T0 = 1798761600 + 5 * H      # a 00 Z run, 5 h later: its edition is published
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        script = os.path.join(td, 'fake_world.py')
+        open(script, 'w', encoding='utf-8').write(fake)
+        clock = [T0]
+        jobs = RJ.Jobs(RJ.REGISTRY, {'data': data, 'script': script, 'weather_clock': lambda: clock[0]}, min_gap={})
+
+        def calls():
+            try:
+                return len(open(os.path.join(td, 'calls.txt')).read().split())
+            except OSError:
+                return 0
+
+        def mode(m):
+            open(os.path.join(td, 'mode.txt'), 'w').write(m)
+            open(os.path.join(td, 'now.txt'), 'w').write(str(clock[0]))
+
+        def settle():
+            end = time.time() + 20
+            v = jobs.view()['job']
+            while v and v['state'] == 'running' and time.time() < end:
+                time.sleep(0.05)
+                v = jobs.view()['job']
+            time.sleep(0.1)
+            return v
+
+        def ask():
+            """The route of the launcher, on the real chain: demand → Jobs.start (auto) → weather/world."""
+            open(os.path.join(td, 'now.txt'), 'w').write(str(clock[0]))
+            r = W.demand(lambda *a, **k: jobs.start(*a, **k), data, now=clock[0])
+            if r['state'] == 'started':
+                settle()
+            return r['state']
+        mode('ok')
+        out = {}
+        clock[0] += 24 * H      # the launcher is up, no consumer is open, a day goes by
+        out['nobody'] = calls()
+        out['first'] = (ask(), calls())      # a consumer opens: one take
+        out['second'] = (ask(), calls())      # a second one (another device) in the same 6 h
+        clock[0] += 5 * H + 1800
+        out['inside'] = (ask(), calls())
+        clock[0] += 3600      # over 6 h since the take: the copy is old, a new edition is out
+        mode('ok')
+        out['later'] = (ask(), calls())
+        # a gesture: only when an edition newer than the copy exists
+        n = calls()
+        mode('ok')
+        r = jobs.start('weather', 'world', {})
+        v = settle()
+        out['gestureKept'] = (r.get('ok'), (v['result'] or {}).get('kept'), (v['result'] or {}).get('reached'), calls() - n)
+        clock[0] += 7 * H      # a newer edition exists: the gesture goes, and it counts
+        mode('ok')
+        n = calls()
+        r = jobs.start('weather', 'world', {})
+        v = settle()
+        out['gesture'] = (r.get('ok'), (v['result'] or {}).get('ok'), calls() - n)
+        clock[0] += 3600
+        out['afterGesture'] = (ask(), calls() - n)      # a demand an hour after a gesture: zero
+        st = W.load(data)
+        out['bound'] = (st.get('take_run') == W.expected_run(clock[0]), st.get('take_at') <= clock[0] - 3600 and st.get('take_at') >= clock[0] - 3600 - 5)
+    # a take that fails, then a new edition within 6 h: the bound answers, no request, no failure
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        script = os.path.join(td, 'fake_world.py')
+        open(script, 'w', encoding='utf-8').write(fake)
+        clock = [T0]
+        jobs = RJ.Jobs(RJ.REGISTRY, {'data': data, 'script': script, 'weather_clock': lambda: clock[0]}, min_gap={})
+        open(os.path.join(td, 'mode.txt'), 'w').write('fail')
+        open(os.path.join(td, 'now.txt'), 'w').write(str(clock[0]))
+
+        def count():
+            try:
+                return len(open(os.path.join(td, 'calls.txt')).read().split())
+            except OSError:
+                return 0
+        r = W.demand(lambda *a, **k: jobs.start(*a, **k), data, now=clock[0])
+        end = time.time() + 20
+        v = jobs.view()['job']
+        while v and v['state'] == 'running' and time.time() < end:
+            time.sleep(0.05)
+            v = jobs.view()['job']
+        time.sleep(0.1)
+        st0 = W.load(data)
+        clock[0] += 5 * H + 2400      # the next edition is out (4 h 30 after its hour), the take is under 6 h old
+        n = count()
+        r2 = W.demand(lambda *a, **k: jobs.start(*a, **k), data, now=clock[0])
+        st1 = W.load(data)
+        out['refused'] = (r['state'], st0.get('fails'), r2['state'], count() - n, st1.get('fails'), r2.get('at') == st0['take_at'] + 6 * H)
+    c.eq(out['nobody'], 0, 'the launcher is up, no consumer is open, the clock runs 24 h: ZERO request', what='nobody')
+    c.eq(out['first'], ('started', 1), 'a consumer opens: ONE take', what='first')
+    c.eq((out['second'], out['inside']), (('fresh', 1), ('fresh', 1)), 'a second consumer (another device) within 6 h: zero request, the copy serves', what='second')
+    c.eq(out['later'], ('started', 2), 'over 6 h later (the copy is old, a new edition is out): one more take', what='later')
+    c.eq(out['gestureKept'], (True, True, False, 0), 'the gesture asks nothing when no edition is newer than the copy: `kept`, the delay is not armed (reached false)', what='gesture kept')
+    c.eq(out['gesture'], (True, True, 1), 'the gesture goes when an edition newer than the copy exists', what='gesture')
+    c.eq(out['afterGesture'], ('fresh', 1), 'a gesture, then a demand an hour later: ZERO request (its real start counts)', what='after gesture')
+    c.eq(out['bound'], (True, True), 'the bound on the disk is the gesture\'s own: its edition, its hour, never put back to zero', what='bound')
+    c.eq(out['refused'], ('started', 1, 'waiting', 0, 1, True), 'a take that failed, then a new edition 5 h later: the bound answers `waiting` (its hour: 6 h after the take), no request, no new failure, no doubling of the wait', what='refused by the bound')
+    # the route: the station and a paired device of the local network, never the relay; no argument; closed words
+    key = ('POST', '/__setup/weather/demand')
+    c.eq((key in L.ROUTES, L.ROUTES.get(key, ('', '', None))[1:]), (True, ('lan', False)), 'the route is declared for the station and the paired devices of the local network (`lan`), not for the relay', what='route')
+    name = L.ROUTES[key][0]
+    cls = next(v for v in vars(L).values() if isinstance(v, type) and name in vars(v))
+    sent, started, allowed = [], [], [True]
+
+    class Me:
+        _allowed = lambda self: allowed[0]
+        _json = lambda self, obj, code=200: sent.append((code, obj))
+    old_data, old_regen = L.DATA, L.regen
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        L.DATA = td
+        L.regen = lambda: type('J', (), {'start': staticmethod(lambda *a, **k: (started.append((a, k)), {'ok': True, 'job': 'j1'})[1])})()
+        try:
+            fn = getattr(cls, name)
+            fn(Me(), key[1], b'')
+            fn(Me(), key[1], b'{"set":"weather","verb":"world"}')
+            fn(Me(), key[1], b'{}')
+            allowed[0] = False
+            fn(Me(), key[1], b'')
+        finally:
+            L.DATA, L.regen = old_data, old_regen
+    c.eq(sent, [(200, {'ok': True, 'state': 'started'}), (400, {'ok': False, 'state': 'refused'}), (200, {'ok': True, 'state': 'started'}), (403, {'error': 'refusé'})], 'an empty body: the closed word; a body that carries something: refused (400); `{}` (what the client of the frame sends for a POST) is no argument: it asks too; a device that is not allowed: 403', what='answers')
+    c.eq([(a[0], a[1], a[2], k) for a, k in started], [('weather', 'world', {'action': 'build'}, {'auto': True})] * 2, 'one start for each empty request (the third has `{}`), none for the others: the closed verb with no value from the page, started by the launcher itself (auto)', what='start')
+    c.ok(all(set(o) <= {'ok', 'state', 'at'} and (o.get('state') in ('fresh', 'started', 'waiting', 'busy', 'refused')) for _, o in sent[:2]), str(sent), 'the answer carries only closed words: no address, no host, no text')
+    # the page side (frame/aerodb/world_demand.js, what the Météo screen calls when it is in front): one request, a closed word, never an exception
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs');
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const D = window.AeroDBWorldDemand;
+const mk = (reply, o = {}) => { const calls = []; return { calls, info: () => ('info' in o ? o.info : { lan: !!o.lan }), call: async (route, body) => { calls.push([route, body]); if (reply instanceof Error) throw reply; return reply; } }; };
+(async () => {
+  const R = {};
+  for (const s of ['fresh', 'started', 'waiting', 'busy', 'refused']) { const l = mk({ ok: true, state: s, at: 1, url: 'https://x.example/y', host: 'h' }); R[s] = [await D.demand(l), l.calls]; }
+  R.word = await D.demand(mk({ ok: true, state: 'https://evil.example' }));
+  R.notOk = await D.demand(mk({ ok: false, status: 403, message: 'Traceback (most recent call last)' }));
+  R.throws = await D.demand(mk(new Error('boom')));
+  const none = mk({ ok: true, state: 'started' }, { info: null }); R.noLauncher = [await D.demand(none), none.calls.length, await D.demand(null), await D.demand({})];
+  const lan = mk({ ok: true, state: 'started' }, { lan: true }); R.paired = [await D.demand(lan), lan.calls.length];
+  const slow = mk({ ok: true, state: 'started' }); const [a, b] = await Promise.all([D.demand(slow), D.demand(slow)]); R.together = [a, b, slow.calls.length]; await D.demand(slow); R.then = slow.calls.length;
+  console.log(JSON.stringify(R));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'world_demand.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'world_demand.js runs under node')
+    o = json.loads(r.stdout)
+    c.eq({s: o[s] for s in ('fresh', 'started', 'waiting', 'busy', 'refused')}, {s: [{'state': s}, [['weather/demand', {}]]] for s in ('fresh', 'started', 'waiting', 'busy', 'refused')}, 'one request to weather/demand with no argument; the answer is the closed word and nothing else of the reply (no address, no host, no hour)', what='words')
+    c.eq((o['word'], o['notOk'], o['throws']), ({'state': 'launcher'}, {'state': 'launcher'}, {'state': 'launcher'}), 'a word out of the list, a refusal (the relay, a device not allowed, an older launcher) or a failure: `launcher`, the screen shows the kept copy with its age, no note, no error', what='refused')
+    c.eq((o['noLauncher'], o['paired']), ([{'state': 'launcher'}, 0, {'state': 'launcher'}, {'state': 'launcher'}], [{'state': 'started'}, 1]), 'no launcher: no request; a paired device of the local network asks like the station', what='launchers')
+    c.eq((o['together'], o['then']), ([{'state': 'started'}, {'state': 'started'}, 1], 2), 'two screens that ask together make ONE request; a later ask is a new one (the launcher answers fresh)', what='together')

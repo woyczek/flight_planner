@@ -79,6 +79,7 @@ USAGE = {
     **GROUND_FETCH,
     'www.aurora.nats.co.uk': 'Cartes et procédures',
     'api.open-meteo.com': 'Météo',
+    'nomads.ncep.noaa.gov': 'Météo',      # le synoptique monde (GFS), à la demande seulement (tools/weather_keep.py ; l'utilisateur, 24 déc. 2026)
     'aviationweather.gov': 'Météo',
     'metar.vatsim.net': 'Météo',
     'api.ivao.aero': 'Réseaux de vol (IVAO, VATSIM)',

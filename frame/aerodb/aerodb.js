@@ -2887,6 +2887,9 @@
         sizeOf,
         valueOf
       })),
+      /** La météo du monde à la demande (world_demand.js ; INTEGRATION) : `demandWorld()` → { state } d'un mot fermé ('fresh', 'started', 'waiting', 'busy', 'refused', 'launcher', 'error'), jamais d'exception ; appelée par l'écran Météo AU PREMIER PLAN seulement. */
+      demandWorld: () => loadOwn('world_demand.js', 'AeroDBWorldDemand').then(() => window.AeroDBWorldDemand.demand(launcher), () =>
+        ERROR),
       /** SOG-0882 : les corrections manuelles de la base des types (references/aircraft_overrides.json ; overrides.js ; INTEGRATION) : { read, setAlias, removeAlias, setRecord, removeRecord, check, lookup }. */
       overrides: () => loadOwn('overrides.js', 'AeroDBOverrides').then(() => window.AeroDBOverrides.create({
         read,
@@ -3975,7 +3978,7 @@
     // routes du lanceur appelées par aerodb (frame/INTEGRATION.md § 15.1) : le travail des lectures de procédures ; le cadre
     // en fait le travail donné à create({ launcher }) (les fiches .lnmperf passent par le client du cadre lui-même)
     launcher: {
-      routes: ['regen/job', 'regen/job/cancel']
+      routes: ['regen/job', 'regen/job/cancel', 'weather/demand']
     }
   });
 
