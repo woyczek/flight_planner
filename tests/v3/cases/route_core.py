@@ -1796,7 +1796,7 @@ def k2688(c):
         parts = {k: getattr(nav, k) for k in ('nodes', 'ids', 'ads', 'ad_zone', 'edges', 'cycles', 'vrp_keys', 'navaid_keys', 'fir_keys')}
         return hashlib.sha1(json.dumps(parts, sort_keys=True, default=lambda o: sorted(o) if isinstance(o, set) else repr(o)).encode()).hexdigest()
 
-    def build(workers=None, budget=None, fail=None):
+    def build(workers=None, budget=None, fail=None, grown=None):
         """(digest, {how a file was read: count}, zones still holding bytes) of a Nav built with these settings."""
         how, held = {'group': 0, 'plain': 0, 'group thread': 0}, []
         saved = (getattr(nav_data, 'PREFETCH_WORKERS', None), getattr(nav_data, 'PREFETCH_MAX', None), getattr(nav_data, '_bytes', None), nav_data.load, zones)
@@ -1805,11 +1805,13 @@ def k2688(c):
         if budget is not None:
             nav_data.PREFETCH_MAX = budget
 
-        def bytes_(path):
+        def bytes_(path, *size):
             if fail and path.name == fail:
                 raise OSError('refused for the case')
             how['group thread'] += threading.current_thread().name.startswith('nav-prefetch')
-            return saved[2](path)
+            if grown and path.name == grown and size:
+                size = (size[0] - 1,)          # the file is one byte longer than the size its listing gave (it grew in between)
+            return saved[2](path, *size)
 
         def load(path, raw=None):
             how['plain' if raw is None else 'group'] += 1
@@ -1854,16 +1856,21 @@ def k2688(c):
             ahead = build()
             past = build(budget=0)
             failed = build(fail='navaids.json')
+            grew = build(grown='navaids.json')
+            largest = max(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(os.path.join(data, 'sia', 'base')) for f in fs)
+            window = build(budget=largest)          # a window that holds one file at a time: it slides zone after zone
         finally:
             engine.DATA_DIR = keep
     got['fixture read'] = (plain[1]['plain'] > 0, plain[1]['group'], plain[2])
-    got['same Nav'] = [x[0] == plain[0] for x in (ahead, past, failed)]
+    got['same Nav'] = [x[0] == plain[0] for x in (ahead, past, failed, grew, window)]
+    got['window'] = (window[1]['group'] > 1, window[1]['group'] + window[1]['plain'] == plain[1]['plain'], window[2])
     got['ahead'] = (ahead[1]['plain'], ahead[1]['group'] == plain[1]['plain'], ahead[1]['group thread'] >= ahead[1]['group'], ahead[2])
     got['past the budget'] = (past[1]['group'], past[1]['plain'] == plain[1]['plain'])
     got['group failed'] = (failed[1]['plain'], failed[1]['group'] == plain[1]['plain'] - 2)
+    got['grew after the listing'] = (grew[1]['plain'], grew[1]['group'] == plain[1]['plain'] - 2)
     got['listed once'] = '.exists()' in inspect.getsource(nav_data.Zone.dataset)
     got['engine reads ahead'] = 'nav_data.zones(' in inspect.getsource(engine.Nav.__init__)
-    c.eq(got, {'fixture read': (True, 0, 0), 'same Nav': [True, True, True], 'ahead': (0, True, True, 0), 'past the budget': (0, True),
+    c.eq(got, {'fixture read': (True, 0, 0), 'same Nav': [True, True, True, True, True], 'grew after the listing': (2, True), 'window': (True, True, 0), 'ahead': (0, True, True, 0), 'past the budget': (0, True),
                'group failed': (2, True), 'listed once': False, 'engine reads ahead': True},
          'the read-ahead changes nothing the Nav holds; it reads every file the build uses, off the thread of the build; a failed or over-budget read is '
          'read in its turn; no bytes are held after a zone', what='read ahead')
