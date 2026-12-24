@@ -34,7 +34,8 @@ Known gaps).
 - **Known gaps**:
   - The procedures of an aerodrome are read on a gesture, not yet when its sheet opens.
   - The approach named in a flight plan is drawn only once the procedures have been read.
-  - All the tracks of a traffic circuit are drawn.
+  - All the traffic circuits of an aerodrome are drawn together, for every aircraft type (told apart by ink and sign);
+    the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
   - A departure or arrival chart without a graduated frame is calibrated by hand.
   - « Synchroniser » does not yet hold back a base built with sources reserved for personal use: synchronise only to a
     repository that is your own. Fixed in the next version.
