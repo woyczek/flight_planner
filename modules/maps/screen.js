@@ -320,18 +320,17 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
 }
 /** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
  *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
- *  par visite (la variable du module survit au remontage de la Carte) et se retire seule quand les notes sont affichées ou quand la base est prête. */
-let baseSaid = false;
+ *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées ou quand la base est prête. */
 const BASE_KEY = 'maps-nobase';
 export async function baseNote() {
   const me = S;
   if (!S?.ctx?.notify) return;
   const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded';
   if (!S.baseAb || shown) return S.ctx.dismissNote?.(BASE_KEY);
-  if (baseSaid) return;
+  if (S.baseSaid) return;
   const ab = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.()).catch(() => null);
-  if (S !== me || !ab?.text || baseSaid) return;
-  baseSaid = true;
+  if (S !== me || !ab?.text || S.baseSaid) return;
+  S.baseSaid = true;
   S.ctx.notify(tt(ab.text), 'warn', {
     key: BASE_KEY,
     ...(ab.action ? {
