@@ -3096,7 +3096,7 @@ const wxCause = e => e?.offline || e?.unreachable ? tt(TX.altnWhy.wxUnreachable)
  *  relayé par le lanceur, sinon metar.vatsim.net et avwx.rest avec la clé de l'appareil ; gardés 30 min par terrain) ;
  *  hors ligne, sa réserve. Les TAF des terrains avec METAR, du départ, de l'arrivée et du dégagement (SOG-0690 : un vol sans date part
  *  maintenant, ses TAF sont lus aussi). Fiche des terrains (axe de piste) par aerodb. loud : les refus sont dits. */
-async function wxFetch(loud = false) {
+async function wxFetch(loud = false, sig = false) {
   // lecture programmée (scheduleWx) partie après le démontage ; SOG-0493 : ou un montage dont le vol n'est pas encore lu (completeMount)
   if (!S?.flight) return;
   const s = S;
@@ -3158,7 +3158,9 @@ async function wxFetch(loud = false) {
     }).catch(() => null)) || [])[0] || null;
   if (gone(s)) return;
   await aloftFetch(loud);
-  await sigFetch(loud); // SPEC § 11 bis : les SIGMET lus au geste seulement ; la lecture automatique ne montre que ce que le cadre a gardé
+  // SPEC § 11 bis : les SIGMET ne sont lus que par le bouton « Lire la météo » (sig) et par le brief ; toute autre lecture de la météo des terrains
+  // (automatique, date saisie, vent réel) ne montre que ce que le cadre a gardé
+  await sigFetch(sig);
   if (gone(s) || !S.body) return;
   renderWx();
   altnChkDraw(S.C); // SOG-0398 : la météo lue : le critère météo du dégagement
@@ -3250,10 +3252,10 @@ async function aloftFetch(loud = false) {
 let sigLast = null;
 /** Lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet, attendue du cadre : sans elle, la carte n'existe pas et rien ne se passe) ;
  *  un échec dit sa cause de la liste close de wxCause, jamais le texte de l'exception. Règle de l'hôte (aviationweather.gov) : seulement avec un
- *  vol, sur un geste (« Lire la météo », la date du vol) ou à l'ouverture du brief, JAMAIS d'office : la lecture automatique de la météo des terrains
- *  ne demande que ce que le cadre a gardé (cacheOnly, aucune requête) ; au plus une lecture réussie par 30 min (sigLast, gardé entre deux
+ *  vol, par le bouton « Lire la météo » ou à l'ouverture du brief, JAMAIS d'office ni à la date saisie (corriger le vol n'est pas demander les
+ *  SIGMET) : toute autre lecture de la météo des terrains ne demande que ce que le cadre a gardé (cacheOnly, aucune requête) ; au plus une lecture réussie par 30 min (sigLast, gardé entre deux
  *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (option families: ['isigmet', 'airsigmet'] ; sans elle le cadre ne lit que isigmet,
- *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient d'un geste ou du brief. */
+ *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient du bouton ou du brief. */
 async function sigFetch(gesture = false) {
   const s = S,
     W = s.ctx.weather,
@@ -3643,7 +3645,7 @@ async function wxRead(btn) {
   btn.setAttribute('aria-busy', 'true');
   btn.textContent = tt(TX.wxReading);
   try {
-    await wxFetch(true);
+    await wxFetch(true, true);
   } finally {
     if (btn.isConnected) {
       btn.disabled = false;

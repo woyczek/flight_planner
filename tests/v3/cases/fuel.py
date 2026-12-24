@@ -18605,6 +18605,7 @@ def _sig_stub(c, mode='ok'):
 def f464(c):
     _sig_stub(c, 'ok')
     _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET of the stub in the card')
     got = c.js(f"""(() => {{ const i = document.querySelector('{FUEL} [data-sigmet] [data-sigitem]');
       return [i.dataset.cls, i.querySelector('b').textContent, i.querySelectorAll('p')[0].textContent, i.querySelector('.f-warn')?.textContent, !!i.querySelector('details pre'), window.__sigCalls] }})()""")
@@ -18644,6 +18645,7 @@ def f465(c):
 def f466(c):
     _sig_stub(c, 'down')
     _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
     c.until(f"/lecture impossible/.test(document.querySelector('{FUEL} [data-sigmet]')?.textContent || '')", timeout=25000, what='the failed read said in the card')
     txt = lambda: norm(c.js(f"document.querySelector('{FUEL} [data-sigmet]').textContent"))
     c.eq(txt(), 'SIGMET : lecture impossible (source météo injoignable).', 'a source that does not answer: the cause of the closed list', what='cause')
@@ -18662,6 +18664,7 @@ def f466(c):
 def f469(c):
     _sig_stub(c, 'partial')
     _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET read in the card')
     got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
       return [b.querySelectorAll('[data-sigitem]').length, [...b.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()), !!b.querySelector('[data-signone]')] }})()""")
@@ -18678,8 +18681,8 @@ def f469(c):
 
 @case('F486', 'SIGMET are never read automatically: opening a flight LFXC → LFXD asks the kept copy only; the gesture « Lire la météo » makes the one request, and it '
       'never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
-      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, on a gesture or by the brief, never automatically — the '
-      'automatic weather read passes `cacheOnly: true`. `airsigmet` is asked for (`families: [\'isigmet\', \'airsigmet\']`; no `families` option otherwise) only when the flight touches the United States, by the one exported test '
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, by the button « Lire la météo » or by the brief, never automatically nor when the date is typed — every '
+      'other weather read passes `cacheOnly: true`. `airsigmet` is asked for (`families: [\'isigmet\', \'airsigmet\']`; no `families` option otherwise) only when the flight touches the United States, by the one exported test '
       '`touchesUs` of sigmet_route.js. Red before: the automatic read made the request')
 def f486(c):
     _sig_stub(c, 'ok')
@@ -18691,6 +18694,12 @@ def f486(c):
     c.wait(1500)
     got = c.js(f"[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')]")
     c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
+    # typing the flight's date corrects the flight: the aerodromes' weather is read again, never the SIGMET
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    cf_doc(c, lambda d: bool(d.get('planned_at')), 'the date written')
+    c.wait(2500)
+    c.eq(c.js("[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly)]"), [0, True], 'the date typed: still no SIGMET request (the kept copy only)', what='date typed')
     c.tap(f'{FUEL} [data-do="wx"]')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the gesture reads the SIGMET')
     got = c.js("[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), window.__sigAll.filter(x => !x.cacheOnly).length]")

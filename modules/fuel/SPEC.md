@@ -1070,8 +1070,8 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   throws like `ctx.weather.metar` when the source does not answer). It is awaited from the frame: where `ctx.weather.sigmet` is not a
   function **the card does not exist at all** (its container is hidden: no title, no sentence — the brief already says « Non lus pour ce vol : …
   SIGMET ») and nothing else happens; when the method exists the lot works without another change. Fuel calls no host.
-- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **on a gesture** (« Lire la météo », the flight's date)
-  **or when the brief opens, never automatically** (24 Dec 2026: the automatic read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),
+- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
+  **or when the brief opens, never automatically nor when the date is typed** (24 Dec 2026: correcting the flight is not asking for the SIGMET; every other read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),
   the American family only on `{ families: ['isigmet', 'airsigmet'] }` (the frame's default is `['isigmet']`; no `families` option otherwise), decided by the ONE exported test `touchesUs` of `sigmet_route.js` (the Map's section imports it), and at most once per 30 min: `sigFetch` keeps the last successful online read (`sigLast`, kept between two
   mountings) and asks nothing while it is under 30 min old, whatever the frame caches (an offline read, a failure do not count; a flight that touches the United
   States after a read made without the American feed reads again). **Contract awaited from the frame**: `ctx.weather.sigmet({ cacheOnly, us })` — `us` is true when
