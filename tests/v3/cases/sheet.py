@@ -142,3 +142,58 @@ def c6(c):
         else:
             title = c.text('.f-sheet-head .f-sheet-title') or ''
             c.ok(title.startswith(profile_word(m, c.lang)), f'#{m} title after closing {title!r}', f'starts with "{profile_word(m, c.lang)}"')
+
+
+@case('K3059', 'The gestures of the sheet at the two heights it will have on the Map (the default and the expanded one, whatever the gap between them): a slow drag shorter than half the gap comes back, longer goes to the other; a flick goes one step whatever the distance; the grip toggles default <-> collapsed and never reaches the expanded one',
+      'C', tags=('sheet',), screens=False, rule="The ergonomist (24 Dec 2026), the sheet of the Map: expanded = default + the notes box (285 px instead of 365 on a phone, a gap of 66 px instead of 146): « ton cas de geste aux deux hauteurs (glisser, accroche à mi-chemin, coup de pouce) est une CONDITION de la pose » — the snap goes to the nearest of the three heights, the flick (0.8 px/ms) goes one step, a touch on the grip never expands. Written on the MEASURED heights, so it holds at 365 and at 285.")
+def k3059(c):
+    c.open('maps', flight=True)
+    root, grip = '[data-module="maps"]', '[data-module="maps"] .f-sheet-grip'
+    h = lambda: c.box('.f-sheet-panel')['h']
+    pos = lambda: c.attr(root, 'data-sheet')
+    c.drag(grip, -420)
+    c.settle()
+    top = h()
+    c.tap(grip)        # from the expanded one a touch goes back to the default one
+    c.settle()
+    dflt = h()
+    gap = top - dflt
+    c.eq(pos(), 'default', 'a touch on the grip of the expanded sheet brings it to the default one', what='toggle from expanded')
+    c.ge(gap, 40, 'the expanded height is above the default one by at least 40 px', what='gap')
+    # a slow drag (20 steps of 50 ms: far under 0.8 px/ms): the release goes to the NEAREST of the heights
+    c.drag(grip, -round(gap * .3))
+    c.settle()
+    c.eq([round(h()), pos()], [round(dflt), 'default'], 'a drag up shorter than half the gap comes back to the default height', tol=2, what='short up')
+    c.drag(grip, -round(gap * .7))
+    c.settle()
+    c.eq([round(h()), pos()], [round(top), 'expanded'], 'a drag up longer than half the gap goes to the expanded height', tol=2, what='long up')
+    c.drag(grip, round(gap * .3))
+    c.settle()
+    c.eq([round(h()), pos()], [round(top), 'expanded'], 'a drag down shorter than half the gap comes back to the expanded height', tol=2, what='short down')
+    c.drag(grip, round(gap * .7))
+    c.settle()
+    c.eq([round(h()), pos()], [round(dflt), 'default'], 'a drag down longer than half the gap goes to the default height (not below)', tol=2, what='long down')
+    # a flick: faster than 0.8 px/ms (40 px every 16 ms), LONG: one step whatever the distance — the distance alone would go further
+    fast = dict(steps=5, step_ms=16)
+    c.drag(grip, -200, **fast)
+    c.settle()
+    c.eq([round(h()), pos()], [round(top), 'expanded'], 'a flick up from the default height goes to the expanded one', tol=2, what='flick up')
+    c.drag(grip, 260, **fast)
+    c.settle()
+    c.eq([round(h()), pos()], [round(dflt), 'default'], 'a long flick down from the expanded height goes ONE step: the default height, not the collapsed one the distance would give', tol=2, what='flick down from expanded')
+    c.drag(grip, 260, **fast)
+    c.settle()
+    c.eq(pos(), 'collapsed', 'a flick down from the default height goes to the collapsed one', what='flick down from default')
+    c.drag(grip, -300, **fast)
+    c.settle()
+    c.eq([round(h()), pos()], [round(dflt), 'default'], 'a long flick up from the collapsed height goes ONE step: the default height, not the expanded one the distance would give', tol=2, what='flick up from collapsed')
+    c.tap(grip)
+    c.settle()
+    # the grip: collapsed <-> default, never the expanded one
+    c.tap(grip)
+    c.settle()
+    c.eq([round(h()), pos()], [round(dflt), 'default'], 'a touch on the grip of the collapsed sheet brings it to the default height', tol=2, what='touch up')
+    c.tap(grip)
+    c.settle()
+    c.eq(pos(), 'collapsed', 'a touch on the grip of the default sheet collapses it (never the expanded one)', what='touch down')
+    c.check_errors()

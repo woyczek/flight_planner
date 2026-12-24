@@ -363,7 +363,7 @@ RULES = [
     ('frame/lib/ask_body.js', ['K2746', 'K2747', 'I'], 'the buttons and the wiring of ctx.ask'),
     ('apps/aide/**', HELP, 'online help bundle'),
     ('modules/*/help/**', HELP, 'manuals of a module'),
-    ('frame/lib/sheet.js', SHEET, 'sheet primitive: the two fixed modules'),
+    ('frame/lib/sheet.js', SHEET + ['K3059'], 'sheet primitive: the two fixed modules, its gestures at two heights'),
     ('frame/design/primitives.css', SHEET + ['K3058'], 'sheet and overlay primitives, the scroll hint'),
     ('frame/lib/test/weather_store.html', ['A25', 'K3050', 'I'], 'weather layer bench'),
     ('frame/lib/weather_store.js', ['A25', 'K3050', 'A8', 'D', 'E', 'F', 'I'], 'weather layer: its bench, the Status line, its readers, the map cut among them'),
