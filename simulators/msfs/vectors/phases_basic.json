@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "about": "RAW sample sequences in the units the FlyWithLua script FuelPhaseMonitor.lua 0.4.0 reads from X-Plane datarefs (fuel flow kg/s, levers as ratios 0..1, altitudes in metres, speeds in m/s except the indicated speed in knots, vertical speed ft/min, tank kg). Played by simulators/msfs/fpm_vectors.py through the Python port and, in principle, by vectors/run_fpm.lua through the REAL script. The expected values were DERIVED BY HAND from process_interval / candidate / commit / append_window of the Lua (read, not run): each has its reasoning in `why`. Sample number k (k = 0, 1, 2, ...) has the simulation clock clock_start + k (+ the sum of the clock_jump of the steps so far) and the wall time wall_start + k (os.time of the frame). The first sample only becomes `previous`; interval j runs from sample j-1 to sample j. flight_id is os.date('!%Y%m%dT%H%M%SZ') at the frame of the first live interval (sample 1) followed by -1.",
+  "steps_format": "A step is {\"n\": N, \"raw\": {overrides of base}, \"clock_jump\": seconds added to the clock from this step on} (N samples), or {\"command\": \"flush\" | \"auto_phase\" | \"new_flight\" | \"set_phase:NAME\"} (FPM_flush, FPM_auto_phase, FPM_new_flight, FPM_set_phase). A vector may carry its own `base` overrides.",
+  "wall_start": 1798106400,
+  "clock_start": 100.0,
+  "base": {
+    "lat": 47.0, "lon": 1.0, "msl_m": 1500.0, "agl_m": 1000.0, "pressure_ft": 5000.0,
+    "gs_mps": 61.7333, "tas_mps": 63.0, "ias": 118.0, "vs": 0.0, "on_ground": 0, "paused": 0, "replay": 0,
+    "engine_count": 1, "gear": 0, "flaps": 0.0, "tank": 100.0,
+    "ff": [0.012], "rpm": [2300.0], "throttle": [0.6], "used": [0.6], "n1": [0.0], "n2": [0.0], "mixture": [1.0],
+    "running": [1], "etype": [0],
+    "icao": "C172", "tail": "F-TEST", "file": "Aircraft/Laminar Research/Cessna 172SP/Cessna_172SP.acf"
+  },
+  "vectors": [
+    {
+      "name": "cruise_31s",
+      "why": "32 steady cruise samples = 31 intervals of 1 s. Airborne (not on ground), vs 0, no gear, no flaps: candidate() gives CRUISE (nothing else matches). The first sample is only `previous`; a window closes as soon as its seconds reach WINDOW_SEC = 15 (commit: `if w.seconds >= WINDOW_SEC then flush('window')`), so intervals 1-15 and 16-30 are two 'window' rows and interval 31 stays open until the FPM_flush command ('manual_flush').",
+      "steps": [{"n": 32}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 3,
+        "rows": [
+          {"why": "Window 1 = intervals 1..15: first = sample 0 (clock 100), last = sample 15 (clock 115). Fuel flow 0.012 kg/s: stat mean = 0.012 * 3600 = 43.2 kg/h over w = 15 s, fuel_kg = mean * w / 3600 = 0.012 * 15 = 0.18 -> '0.1800'. Coverage: ff.w = seconds -> 100.0. The tank is constant: tank_delta 0.000. 1500 m * 3.280839895 = 4921.26 ft -> '4921'. Throttle 0.6 -> 60.0 %. Engine ff column = mean * 3600 = 43.2.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CRUISE", "phase_source": "AUTO", "aircraft_icao": "C172", "engine_count": "1", "engine_profile": "STANDARD",
+           "start_utc": "2026-12-24T10:00:00Z", "end_utc": "2026-12-24T10:00:15Z", "start_sim_sec": "100.00", "end_sim_sec": "115.00", "duration_sec": "15.00", "sample_count": "15",
+           "fuel_kg": "0.1800", "tank_delta_kg": "0.000", "fuel_coverage_pct": "100.0", "mean_fuel_flow_kg_h": "43.2", "mean_altitude_msl_ft": "4921", "mean_throttle_pct": "60.0",
+           "engine_rpm": "2300", "engine_fuel_flow_kg_h": "43.2", "engine_mixture_pct": "100.0", "start_lat": "47.000000", "quality_flags": "", "end_reason": "window"},
+          {"why": "Window 2 = intervals 16..30: the serial is 2 (window_serial), same flight, 15 s again.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:15Z", "end_utc": "2026-12-24T10:00:30Z", "start_sim_sec": "115.00", "end_sim_sec": "130.00",
+           "duration_sec": "15.00", "sample_count": "15", "fuel_kg": "0.1800", "quality_flags": "", "end_reason": "window"},
+          {"why": "Window 3 = interval 31 only, closed by FPM_flush: close_observations('manual_flush'). 1 s * 0.012 kg/s = 0.012 kg.",
+           "flight_id": "20261224T100001Z-1", "window": "3", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:30Z", "end_utc": "2026-12-24T10:00:31Z", "start_sim_sec": "130.00", "end_sim_sec": "131.00",
+           "duration_sec": "1.00", "sample_count": "1", "fuel_kg": "0.0120", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "pause_closes_window",
+      "why": "A paused frame (sim/time/paused = 1) makes FPM_sample call close_observations('pause') when there is a `previous`, then forget `previous` and the filtered vertical speed. The first sample after the pause only becomes `previous` again: the interval across the pause is never counted.",
+      "steps": [{"n": 9}, {"n": 1, "raw": {"paused": 1}}, {"n": 3}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Samples 0..8 give intervals 1..8 (8 s, below 15): the paused frame (sample 9) flushes the open window with the reason 'pause'. first = sample 0 (100), last = sample 8 (108); fuel 8 * 0.012 = 0.096.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:00Z", "end_utc": "2026-12-24T10:00:08Z", "start_sim_sec": "100.00", "end_sim_sec": "108.00",
+           "duration_sec": "8.00", "sample_count": "8", "fuel_kg": "0.0960", "quality_flags": "", "end_reason": "pause"},
+          {"why": "Sample 10 is the new `previous`; samples 11 and 12 give 2 intervals; same flight_id (the flight is not reset by a pause), window serial 2, no carried flag (carry_flags is only set by a gap, a reset or a write error). Closed by FPM_flush.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:10Z", "end_utc": "2026-12-24T10:00:12Z", "start_sim_sec": "110.00", "end_sim_sec": "112.00",
+           "duration_sec": "2.00", "sample_count": "2", "fuel_kg": "0.0240", "quality_flags": "", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "engines_off_after_30s",
+      "why": "On the ground with the engine running at idle (0.002 kg/s, gs 0): candidate() = STBY (gs < 1.5). After sample 5 the engine stops (ff 0, running 0). off_seconds counts the intervals with ground and not running and gs < 1.5: interval 6 (sample 6, the first one stopped) is 1, interval 35 is 30 -> close_observations('engines_off'), the flight is forgotten. The later samples (36..45) are not live (no flight_id, not running, on ground) and write nothing.",
+      "base": {"on_ground": 1, "agl_m": 0.0, "msl_m": 300.0, "gs_mps": 0.0, "tas_mps": 0.0, "ias": 0.0, "vs": 0.0, "ff": [0.002], "rpm": [800.0], "throttle": [0.1], "used": [0.1]},
+      "steps": [{"n": 6}, {"n": 40, "raw": {"ff": [0.0], "rpm": [0.0], "throttle": [0.0], "used": [0.0], "running": [0]}}],
+      "expect": {
+        "n_rows": 3,
+        "rows": [
+          {"why": "Intervals 1..15. Intervals 1..5 run at 0.002 kg/s = 7.2 kg/h on both ends (5 s * 0.002 = 0.010 kg); interval 6 goes from 7.2 to 0 kg/h: stat_add integrates the straight line, 3.6 kg*s/h = 0.5 s * 0.002 = 0.001 kg; intervals 7..15 are 0. fuel_kg = 0.011 -> '0.0110'; mean flow = 0.011 * 3600 / 15 = 2.64 -> '2.6'. A zero flow is a measured zero (bounded keeps 0), so the coverage stays 100.0 and no flag is set.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "STBY", "start_sim_sec": "100.00", "end_sim_sec": "115.00", "duration_sec": "15.00", "sample_count": "15", "fuel_kg": "0.0110",
+           "fuel_coverage_pct": "100.0", "mean_fuel_flow_kg_h": "2.6", "quality_flags": "", "end_reason": "window"},
+          {"why": "Intervals 16..30, engine off, flow 0.",
+           "window": "2", "phase": "STBY", "start_sim_sec": "115.00", "end_sim_sec": "130.00", "duration_sec": "15.00", "sample_count": "15", "fuel_kg": "0.0000", "mean_fuel_flow_kg_h": "0.0", "quality_flags": "", "end_reason": "window"},
+          {"why": "Intervals 31..35: the 30th second with the engine stopped is interval 35 (stopped from interval 6): the window is closed 'engines_off' after 5 s, from sample 30 (130) to sample 35 (135).",
+           "window": "3", "phase": "STBY", "start_sim_sec": "130.00", "end_sim_sec": "135.00", "duration_sec": "5.00", "sample_count": "5", "fuel_kg": "0.0000", "quality_flags": "", "end_reason": "engines_off"}
+        ]
+      }
+    },
+    {
+      "name": "takeoff_roll",
+      "why": "Four idle samples on the ground (STBY), then three samples with groundspeed 30.87 m/s (60.0 kt) and throttle 1.0 (100 %). candidate() on the ground: gs > 40 and throttle >= 65 -> TAKEOFF. A change of phase is held: the first interval of the new wish flushes the open window with 'candidate' and waits; TAKEOFF needs hold = 2 s of pending intervals, then the pending intervals are released into the new phase.",
+      "base": {"on_ground": 1, "agl_m": 0.0, "msl_m": 300.0, "gs_mps": 0.0, "tas_mps": 0.0, "ias": 0.0, "vs": 0.0, "ff": [0.002], "rpm": [800.0], "throttle": [0.1], "used": [0.1]},
+      "steps": [{"n": 4}, {"n": 3, "raw": {"gs_mps": 30.87, "throttle": [1.0], "used": [1.0], "rpm": [2500.0], "ff": [0.012]}}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Intervals 1..3 are STBY. Interval 4 (sample 3 -> 4, b is at 60 kt) wants TAKEOFF: pending_phase (nil) differs, so flush('candidate') closes the STBY window: first = sample 0 (100), last = sample 3 (103), 3 s.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "STBY", "start_sim_sec": "100.00", "end_sim_sec": "103.00", "duration_sec": "3.00", "sample_count": "3", "end_reason": "candidate"},
+          {"why": "Interval 4 is pending (1 s), interval 5 makes 2 s >= hold 2: flush('phase') (nothing open), phase = TAKEOFF, release_pending commits intervals 4 and 5 into a NEW window (serial 2) whose first sample is the `a` of interval 4 = sample 3 (103); interval 6 is committed directly. Window = intervals 4..6 = 3 s, closed by FPM_flush.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "TAKEOFF", "phase_source": "AUTO", "start_sim_sec": "103.00", "end_sim_sec": "106.00", "duration_sec": "3.00", "sample_count": "3", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "taxi_needs_8s",
+      "why": "A new phase other than TAKEOFF / LANDING / CRUISE must be wanted for 8 s of intervals before it is taken (hold = 8). Idle on the ground (STBY, gs 0), then 11 samples at 5.15 m/s (10.0 kt, above 1.5 kt) with the throttle at 20 %: candidate() = TAXI.",
+      "base": {"on_ground": 1, "agl_m": 0.0, "msl_m": 300.0, "gs_mps": 0.0, "tas_mps": 0.0, "ias": 0.0, "vs": 0.0, "ff": [0.002], "rpm": [800.0], "throttle": [0.1], "used": [0.1]},
+      "steps": [{"n": 3}, {"n": 11, "raw": {"gs_mps": 5.15, "throttle": [0.2], "used": [0.2], "rpm": [1100.0], "ff": [0.004]}}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Intervals 1..2 are STBY. Interval 3 (b at 10 kt) wants TAXI: flush('candidate') closes the 2 s STBY window (sample 0 -> sample 2: 100 -> 102).",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "STBY", "start_sim_sec": "100.00", "end_sim_sec": "102.00", "duration_sec": "2.00", "sample_count": "2", "end_reason": "candidate"},
+          {"why": "Intervals 3..10 are pending (8 s = hold): at interval 10 the phase becomes TAXI and the 8 pending intervals are committed to a new window whose first is the `a` of interval 3 = sample 2 (102); intervals 11..13 follow: 11 s in all, last = sample 13 (113). Closed by FPM_flush.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "TAXI", "start_sim_sec": "102.00", "end_sim_sec": "113.00", "duration_sec": "11.00", "sample_count": "11", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "taxi_blip_absorbed",
+      "why": "The hold rule seen from the other side: a taxi wish of only 5 s (< 8) is given back to the current phase. Idle (STBY) for 2 intervals, 5 samples at 10 kt, then idle again.",
+      "base": {"on_ground": 1, "agl_m": 0.0, "msl_m": 300.0, "gs_mps": 0.0, "tas_mps": 0.0, "ias": 0.0, "vs": 0.0, "ff": [0.002], "rpm": [800.0], "throttle": [0.1], "used": [0.1]},
+      "steps": [{"n": 3}, {"n": 5, "raw": {"gs_mps": 5.15, "throttle": [0.2], "used": [0.2], "rpm": [1100.0], "ff": [0.004]}}, {"n": 3}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Same first row as taxi_needs_8s: interval 3 wants TAXI and flush('candidate') closes the 2 s STBY window.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "STBY", "start_sim_sec": "100.00", "end_sim_sec": "102.00", "duration_sec": "2.00", "sample_count": "2", "end_reason": "candidate"},
+          {"why": "Intervals 3..7 stay pending (5 s < 8). Interval 8 (sample 8, gs 0) wants STBY = the current phase: release_pending(STBY) commits the 5 pending intervals as STBY, then interval 8 itself, then 9 and 10 (a new window, serial 2, first = sample 2): 8 s in all (102 -> 110). There is NO TAXI row.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "STBY", "start_sim_sec": "102.00", "end_sim_sec": "110.00", "duration_sec": "8.00", "sample_count": "8", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "climb_then_cruise_hold_12s",
+      "why": "Airborne, vs = 1000 ft/min for samples 0 and 1 then 0. The phase uses the FILTERED vertical speed: vs_filtered is first set from the `b` sample of interval 1 (sample 1: 1000), then each interval multiplies the remaining difference by exp(-1/4): interval j has 1000 * exp(-(j-1)/4). candidate(): v > 400 -> CLIMB while j <= 4 (v = 1000, 778.8, 606.5, 472.4 then 367.9 at j = 5); then 'phase == CLIMB and v > 150' keeps CLIMB through j = 8 (173.8); at j = 9 v = 135.3 -> CRUISE. A change to CRUISE is held 12 s (hold = 12).",
+      "steps": [{"n": 2, "raw": {"vs": 1000.0}}, {"n": 21, "raw": {"vs": 0.0}}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Intervals 1..8 are CLIMB (8 s): at interval 9 the wish becomes CRUISE and flush('candidate') closes the CLIMB window, first = sample 0 (100), last = sample 8 (108).",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CLIMB", "start_sim_sec": "100.00", "end_sim_sec": "108.00", "duration_sec": "8.00", "sample_count": "8", "end_reason": "candidate"},
+          {"why": "Intervals 9..20 are pending (12 s = hold, reached at interval 20); the 12 intervals are released as CRUISE into a new window starting at the `a` of interval 9 = sample 8 (108); intervals 21 and 22 follow: 14 s (< 15, so no 'window' flush), last = sample 22 (122). Closed by FPM_flush.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "CRUISE", "start_sim_sec": "108.00", "end_sim_sec": "122.00", "duration_sec": "14.00", "sample_count": "14", "end_reason": "manual_flush"}
+        ]
+      }
+    },
+    {
+      "name": "gap_closes_window_and_flags_next",
+      "why": "A jump of the simulation clock larger than MAX_GAP_SEC = 3 between two samples (here 5 s) closes the open window with 'gap', makes the sample the new `previous`, and flags the NEXT window with after_gap (carry_flags). The flight and the phase are kept (it is not a new context: same aircraft, no move, same engine count).",
+      "steps": [{"n": 5}, {"n": 4, "clock_jump": 4}, {"command": "flush"}],
+      "expect": {
+        "n_rows": 2,
+        "rows": [
+          {"why": "Samples 0..4 (clock 100..104): 4 intervals. Sample 5 has clock 109 (5 s later): close_observations('gap'): 4 s, fuel 4 * 0.012 = 0.048.",
+           "flight_id": "20261224T100001Z-1", "window": "1", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:00Z", "end_utc": "2026-12-24T10:00:04Z", "start_sim_sec": "100.00", "end_sim_sec": "104.00",
+           "duration_sec": "4.00", "sample_count": "4", "fuel_kg": "0.0480", "quality_flags": "", "end_reason": "gap"},
+          {"why": "Sample 5 (clock 109) is `previous`; samples 6, 7, 8 (clock 110..112) give 3 intervals. The window created takes carry_flags = {after_gap}. The wall time is not shifted by the clock jump (os.time moves 1 s per frame): 10:00:05 -> 10:00:08.",
+           "flight_id": "20261224T100001Z-1", "window": "2", "phase": "CRUISE", "start_utc": "2026-12-24T10:00:05Z", "end_utc": "2026-12-24T10:00:08Z", "start_sim_sec": "109.00", "end_sim_sec": "112.00",
+           "duration_sec": "3.00", "sample_count": "3", "fuel_kg": "0.0360", "quality_flags": "after_gap", "end_reason": "manual_flush"}
+        ]
+      }
+    }
+  ]
+}
