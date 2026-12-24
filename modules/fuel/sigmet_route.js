@@ -28,7 +28,7 @@
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang } ; h = { tt, esc, fold, distTxt, ageHtml }.
-//   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
+//   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
 import {
   crossings
@@ -407,10 +407,15 @@ export function phraseOf(tt, s) {
   ].filter(Boolean).join(' ');
 }
 
-/** Faut-il lire le flux américain : le départ, l'arrivée ou le dégagement commence par K (États-Unis), PA (Alaska), PH (Hawaï) ou TJ (Porto
- *  Rico). LE test « le vol touche les États-Unis » (ergonome, 24 déc. 2026) : le Carburant et la coupe de la Carte importent cette fonction,
- *  personne n'en écrit une seconde ; le cadre ne lit airsigmet que demandé (option families). ids : les identifiants OACI du vol. */
-export const touchesUs = ids => (ids || []).some(id => /^(K|PA|PH|TJ)/i.test(String(id || '').trim()));
+/** Les têtes des identifiants OACI américains (terrains et FIR) : K (États-Unis), PA (Alaska), PH (Hawaï), TJ (Porto Rico), PG (Guam,
+ *  Mariannes), TI (îles Vierges). Valeur de départ, NON vérifiée contre la documentation du flux. */
+export const US_HEADS = /^(K|PA|PH|TJ|PG|TI)/i;
+
+/** LE test « le vol touche les États-Unis » (ergonome, 24 déc. 2026) : vrai si un terrain du vol est américain (ids : départ, arrivée,
+ *  dégagements) OU si une FIR américaine est traversée (firs : les codes des FIR de la route, aerodb.firsAlong ; null ou vide : inconnues, la
+ *  décision se prend sur les terrains seuls, rien n'est deviné). Le Carburant et la coupe de la Carte importent cette fonction, personne n'en
+ *  écrit une seconde ; le cadre ne lit airsigmet que demandé (option families). */
+export const touchesUs = (ids, firs = null) => [...(ids || []), ...(Array.isArray(firs) ? firs : [])].some(id => US_HEADS.test(String(id || '').trim()));
 
 /** Une lecture de SIGMET est due quand la dernière lecture réussie (ms, null : aucune) a plus de FRESH_MIN minutes : l'hôte n'est jamais
  *  interrogé plus souvent, quelle que soit la réserve du cadre. */

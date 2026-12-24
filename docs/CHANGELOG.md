@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: an overflight of the United States counts for the American SIGMET family — `touchesUs(ids, firs)` also reads the FIRs crossed when AeroDB knows them; PG and TI added to the heads (starting value, not checked against the feed's documentation); case F487.
 - Fuel: the SIGMET are no longer read with the automatic weather read — only by the button « Lire la météo » or when the brief opens (the automatic read and a typed date show the kept copy); `touchesUs` of `sigmet_route.js` is the one test for the American family, asked for by the frame's `families` option (case F486).
 - Fuel: case F469 for the frame's SIGMET contract in the page (a partial read shows the missing family and reads again at the next gesture; `at: 0` is « not read »).
 - Fuel: an empty list of crossed FIRs no longer hides every SIGMET without a drawn area (an empty answer is not « no FIR »: nothing is sorted); case F468 for the sorting by FIR.

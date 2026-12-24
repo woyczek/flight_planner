@@ -18709,6 +18709,26 @@ def f486(c):
     c.eq(us, [False, True, True, True, True, False, False], 'the one test « the flight touches the United States »: K, PA, PH, TJ at the head of an ident', what='touchesUs')
 
 
+@case('F487', 'An OVERFLIGHT of the United States counts for the American SIGMET family: touchesUs(ids, firs) is true on an American aerodrome OR an American FIR crossed; '
+      'FIRs unknown: the aerodromes alone, nothing guessed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `touchesUs(ids, firs)` of sigmet_route.js is the one test. Heads K, PA, PH, TJ, PG, TI (a starting value, not '
+      'checked against the feed\'s documentation). A route between two non-American aerodromes with a FIR K… crossed asks for airsigmet; LFXC → LFXD never; a route without '
+      'known FIR and without American aerodrome never. Red before: one argument, the aerodromes only')
+def f487(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0'), t = R.touchesUs;
+      return { over: t(['CZZZ', 'MMZZ', ''], ['CZZY', 'KZZZ', 'MMZX']), xc: [t(['LFXC', 'LFXD', '']), t(['LFXC', 'LFXD'], ['ZZZF', 'ZZZG'])],
+        unknown: [t(['CZZZ', 'MMZZ'], null), t(['CZZZ', 'MMZZ'], []), t(['CZZZ', 'MMZZ'], undefined), t(['CZZZ', 'MMZZ'], 'KZZZ')],
+        ad: [t(['LFXC', 'KZZZ']), t(['pazz']), t(['PHZZ']), t(['TJZZ']), t(['PGZZ']), t(['TIZZ'])], fir: [t([], ['pazz']), t(['LFXC'], ['PGZU'])],
+        not: [t(['EKZZ', 'PTZZ', 'TKZZ']), t(null), t([], ['EKZZ'])] } }""")
+    c.eq(got['over'], True, 'two non-American aerodromes and a FIR K… crossed: the American family is asked for', what='overflight')
+    c.eq(got['xc'], [False, False], 'LFXC → LFXD: never, FIRs known or not', what='LFXC LFXD')
+    c.eq(got['unknown'], [False, False, False, False], 'FIRs unknown (null, empty, absent, not a list) and no American aerodrome: never — nothing is guessed', what='unknown FIRs')
+    c.eq(got['ad'], [True] * 6, 'an American aerodrome: K, PA, PH, TJ, PG, TI at the head of the ident, whatever the case', what='aerodromes')
+    c.eq(got['fir'], [True, True], 'an American FIR alone is enough', what='FIR')
+    c.eq(got['not'], [False, False, False], 'K, PA… elsewhere than at the head: not American', what='not American')
+
+
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
 # The pure rules are called in the page with an invented piston sheet (reserve flow 30 kg/h: 5 min of holding = 2.5 kg exactly) and an
 # invented jet sheet; every expectation is written here from the rule, never read from the texts file.

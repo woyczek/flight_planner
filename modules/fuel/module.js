@@ -3262,7 +3262,9 @@ async function sigFetch(gesture = false) {
     offline = s.ctx.net?.online?.() === false || !gesture;
   if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
   const r0 = s.flight.route || {},
-    us = SR.touchesUs([r0.dep, r0.arr, r0.altn]);
+    pts = sigPoints(),
+    // un survol compte : les FIR de la route quand la base les connaît (sinon les terrains seuls)
+    us = SR.touchesUs([r0.dep, r0.arr, r0.altn], pts.length > 1 ? sigFirs(pts, JSON.stringify(pts)) : null);
   // lue il y a moins de 30 min : pas de nouvelle lecture (sauf si le vol touche maintenant les États-Unis et que la lecture n'avait pas le flux américain)
   if (!offline && sigLast && !SR.readDue(sigLast.readAt, Date.now()) && (sigLast.us || !us)) return void(s.sigmet = sigLast.read);
   try {
