@@ -403,8 +403,8 @@ def a12(c):
     flat = c.js("[...document.querySelector('[data-card=\"identity\"]').parentElement.children].filter(k => k.dataset.card && k.dataset.card !== 'status').map(k => k.dataset.card)")
     c.eq(c.count('details.f-group'), 0, 'no groups at the Discovery level', what='groups at Discovery')
     c.ok(len([k for k in flat if not c.js("(k) => document.querySelector('[data-card=\"' + k + '\"]').hidden", k)]) <= 7, f'cards {flat}', 'seven visible cards at most at Discovery')
-    c.eq([k for k in flat if k in ('offline', 'wx', 'lan', 'lnmperf', 'admin')], [], 'offline data, weather key, computer access, Little Navmap start at Everyday (the backup is offered to everyone who holds the only copy: SOG-0880, A483)', what='cards above Discovery')
-    c.eq([k for k in flat if k in ('identity', 'access', 'usages', 'display', 'about')], ['identity', 'access', 'display', 'about'], 'the Discovery cards in the order of the path', what='Discovery order')
+    c.eq([k for k in flat if k in ('wx', 'lan', 'lnmperf', 'admin')], [], 'weather key, computer access, Little Navmap start at Everyday (the offline data card is drawn at every level, 23 Dec 2026: it is in the Discovery order below)', what='cards above Discovery')
+    c.eq([k for k in flat if k in ('identity', 'access', 'offline', 'usages', 'display', 'about')], ['identity', 'access', 'offline', 'display', 'about'], 'the Discovery cards in the order of the path (the offline data card after Access)', what='Discovery order')
     # rule 18 at the Full level: one card, one button per administrator page; the airline's thresholds file already holds a mode
     profiles = {'schema': 1, 'updated_at': '2026-10-23T18:00:00Z', 'by': 'maps', 'profiles': {'vfr': {'elements': {'zoom': {'vrp': [9.25, 24]}}}}}
     c.open('settings?card=admin', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/map_profiles.json', profiles, 'document']])   # Administration is a PAGE (SOG-0320)
