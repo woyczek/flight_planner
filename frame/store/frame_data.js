@@ -703,17 +703,41 @@
   // SOG-0911 : ce que le lanceur dit de l'envoi et de la réception en retard (frame/lib/sync_late.js), d'après chaque lecture de sync-status ; null tant qu'il n'a rien dit (ou sans lanceur)
   let late = null,
     said = false, // sync-status a dit « aucun dépôt rattaché »
-    exchangeError = null;
+    exchangeError = null,
+    pubGuard = {
+      guarded: {},
+      guardedHeld: 0
+    }; // A1d : ce que la garde de publication tient sur le poste, dit par sync-status AVANT le geste : { zone: [sources] } et le nombre de fichiers gardés (distinct de `held`, les écritures du vol retenues)
+  /** La garde de publication d'une lecture de sync-status (A1d), sans texte : { guarded: { code de zone: [identifiants de sources] }, guardedHeld: nombre } ; rien de plus. */
+  function cleanGuard(j) {
+    const g = {},
+      o = j?.guarded && typeof j.guarded === 'object' && !Array.isArray(j.guarded) ? j.guarded : {};
+    for (const [z, src] of Object.entries(o).slice(0, 80))
+      if (/^[a-z0-9][a-z0-9_-]{1,11}$/.test(z)) g[z] = (Array.isArray(src) ? src : []).filter(s => typeof s === 'string' &&
+        /^[a-z0-9_-]{1,24}$/i.test(s)).slice(0, 20);
+    return {
+      guarded: g,
+      guardedHeld: Math.min(1e6, Math.max(0, Math.floor(+j?.guardedHeld) || 0))
+    };
+  }
   /** Une lecture de GET /__setup/sync-status (le transport du lanceur, la carte Synchronisation) : l'état en tire `late` ; l'observateur n'est prévenu que si cela change. */
-  function noteSyncStatus(j) {
+  // l'heure de la lecture la plus récente prise en compte : une lecture plus ANCIENNE (la synthèse de la carte rejoue la sienne jusqu'à 5 s) ne réécrit jamais l'état d'une plus récente
+  let notedAt = 0;
+
+  function noteSyncStatus(j, at) {
+    const when = Number.isFinite(+at) && +at > 0 ? +at : Date.now();
+    if (when < notedAt) return;
+    notedAt = when;
     const next = window.FrameSyncLate?.of(j, Date.now(), {
         exchange: !!cfg.transport?.exchange
       }) || null,
       here = typeof j?.repo === 'boolean' && (j.repo === false || !(j.upstream || j
         .remote)); // le lanceur le DIT : data/ n'est pas un dépôt, ou n'a pas de distant
-    if (JSON.stringify(next) === JSON.stringify(late) && here === said) return;
+    const gd = cleanGuard(j);
+    if (JSON.stringify(next) === JSON.stringify(late) && here === said && JSON.stringify(gd) === JSON.stringify(pubGuard)) return;
     late = next;
     said = here;
+    pubGuard = gd;
     void emitStatus();
   }
   /** Aucun dépôt rattaché : le lanceur l'a dit à la détection (data/ sans git) ou dans sync-status (pas de dépôt, ou sans distant). Une écriture n'est alors jamais « à envoyer » : elle reste sur ce poste. */
@@ -730,6 +754,9 @@
       lastSync: s?.lastSync || '',
       lastError: lastError || s?.lastError || '',
       noRepo: noRepoNow(), // aucun dépôt rattaché : l'état se dit « sur cet appareil », rien n'est à envoyer
+      // A1d : { code de zone: [sources] } tenues par la garde de publication, dit avant le geste (sans texte), et le nombre de fichiers gardés ; distinct de `held` (les écritures du vol retenues, SOG-0279)
+      guarded: pubGuard.guarded,
+      guardedHeld: pubGuard.guardedHeld,
       late, // SOG-0911 : { waiting, behind, sendAt, pass, remote, exchange, off, stale, behindStale } ou null
       exchangeError, // un échange avec le dépôt qui a échoué au dernier passage qui en a fait un : { cause, step } (la carte Synchronisation, « Dernière erreur ») ; null sinon
       // SOG-0337 : le dépôt limite les requêtes et la couche attend : { who, until, secs } (la phrase « reprise dans n s »), null sinon

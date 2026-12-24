@@ -28208,3 +28208,30 @@ def k3383(c):
     first = c.js("window.__first")
     c.eq([first.get('err'), first.get('fn'), json.loads(first.get('v') or 'null')], [None, 'function', {'state': 'idle', 'everyMs': 0, 'list': []}], 'the first reading of the profile, before the module loads: a state, no list, no throw', what='first reading')
     c.until("window.SogFrame.profiler().state !== 'idle' || window.SogFrame.profiler().everyMs > 0", timeout=20000, what='the module answers for itself once loaded')
+# ------------------------------------------------------------------------------------------------------ K3370
+@case('K3370', 'The state of the synchronisation carries what the publication guard holds, BEFORE the gesture (A1d): `FrameData.status()` gives `guarded` ({ zone code: [source ids] }) and `guardedHeld` (a number), both read from `sync-status`, cleaned (no text, no path, a bad zone or source dropped, the number clamped), and distinct from `held` (the writes of the current flight held until its gesture); an answer without them gives {} and 0',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'sync'),
+      rule="A1d (BUGS, 24 Dec 2026): the launcher says `guarded` and `guardedHeld` in sync-status before the gesture; Settings shows them in the Synchronisation card from `FD.status`; `held` already exists for the flight writes, so the new count has its own name.")
+def k3370(c):
+    st = _late_status()
+    st['guarded'] = {'gb': ['nats', 'ukmil'], 'es': ['enaire'], 'BAD ZONE': ['x'], '__proto__': ['y'], 'fr': ['ok', 'a/b', 7, '../x']}
+    st['guardedHeld'] = 3
+    _sync_open(c, [], status=st, clean=True)
+    c.js("window.FrameData.askState()")
+    got = c.js("async () => { for (let i = 0; i < 60; i++) { await window.FrameData.askState(); const s = await window.FrameData.status(); if (s.guardedHeld === 3) return s; await new Promise(r => setTimeout(r, 300)) } return window.FrameData.status() }")
+    c.eq([got['guarded'], got['guardedHeld'], 'held' in got and isinstance(got['held'], int)], [{'gb': ['nats', 'ukmil'], 'es': ['enaire'], 'fr': ['ok']}, 3, True], 'guarded and guardedHeld come through, cleaned; `held` is the flight writes and stays a number of its own', what='guard in status')
+    st['guarded'] = {}
+    st['guardedHeld'] = 0
+    c.js("window.FrameData.askState()")
+    got = c.js("async () => { for (let i = 0; i < 60; i++) { await window.FrameData.askState(); const s = await window.FrameData.status(); if (s.guardedHeld === 0) return s; await new Promise(r => setTimeout(r, 300)) } return window.FrameData.status() }")
+    c.eq([got['guarded'], got['guardedHeld']], [{}, 0], 'nothing held any more: an empty object and 0', what='guard gone')
+    # a reading OLDER than the last one taken never writes the state over it (the card replays its own reading for 5 s)
+    r = c.js("""async (st) => { const FD = window.FrameData, a = { ...st, guardedHeld: 3 }, b = { ...st, guardedHeld: 1 }, out = [], keep = async () => out.push((await FD.status()).guardedHeld);
+      const t0 = Date.now() + 60000;
+      FD.noteSyncStatus(a, t0); await new Promise(r => setTimeout(r, 50)); await keep();
+      FD.noteSyncStatus(b, t0 + 1000); await new Promise(r => setTimeout(r, 50)); await keep();
+      FD.noteSyncStatus(a, t0); await new Promise(r => setTimeout(r, 50)); await keep();
+      FD.noteSyncStatus(a, t0 + 2000); await new Promise(r => setTimeout(r, 50)); await keep();
+      return out }""", {**st, 'guarded': {'gb': ['nats']}})
+    c.eq(r, [3, 1, 1, 3], 'a reading older than the last one taken is not written over it (3, then 1, the old 3 is ignored, a newer 3 is taken)', what='older reading')
+    c.check_errors()

@@ -547,6 +547,8 @@
     const token = (tokens.get(view) || 0) + 1;
     tokens.set(view, token);
     const status = await launcherStatus(env, s),
+      readAt = lastRead.get(view)
+      ?.at, // l'heure de CETTE lecture (la même pendant 5 s) : la couche de données ne reprend pas une lecture plus ancienne que la dernière qu'elle a prise
       [{
         items,
         unlisted
@@ -584,7 +586,7 @@
       late = window.FrameSyncLate?.of(status, Date.now(), {
         exchange
       });
-    FD.noteSyncStatus?.(status);
+    FD.noteSyncStatus?.(status, readAt);
     if (lastEl) {
       const flag = late?.stale || late?.behindStale ? 'yes' : 'no',
         link = window.FrameSyncLate.link(late, t);
