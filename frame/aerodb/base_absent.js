@@ -846,7 +846,7 @@
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
    *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-limit' | 'auto-refused', end } : `state` dit le travail
    *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-limit` et `auto-refused` sont les deux mots que le lanceur refuse d'office (`auto-limit`, `auto-refused`). */
-  async function launch(api, launcher, reader, zone, auto) {
+  async function launch(api, launcher, reader, zone, auto, slices) {
     const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
     if (cur?.id) return {
       state: 'busy'
@@ -867,7 +867,10 @@
           args: {
             zones: [zone],
             fetch: true,
-            ead: false
+            ead: false,
+            ...(Array.isArray(slices) && slices.length ? {
+              slices
+            } : {})
           },
           why: 'update-data',
           ...(auto === true ? {
@@ -912,12 +915,22 @@
    *  chemin du terrain habituel (`launch`), UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Un pays déjà demandé dans la session n'est pas redemandé, qu'il ait réussi ou échoué
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part pour un pays déjà publié, un code inconnu, sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
    *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
-  const takeMem = new WeakMap();
-  window.AeroDBBaseAbsent.take = async (api, launcher, reader, icaos) => {
+  const takeMem = new WeakMap(),
+    TAKEN = ['spaces',
+      'airways'
+    ], // les couches que `base/update` prend par `slices` (les noms de LAYERS de tools/scope_rows.py ; procedures, ground_vfr, fra-rad ont leurs verbes)
+    ZONE_ID = /^[a-z0-9][a-z0-9_-]{1,11}$/;
+  /** Ce que `need` a décidé, EXÉCUTÉ (l'ergonome, 24 déc. 2026) : `take(needs)`, `needs` = [{ zone, layer, icao? }] de `need` (ou des codes de terrains : l'ancien transport, le pays entier). Les couches `spaces` et `airways` d'une même
+   *  zone font UNE demande `base/update { zones: [zone], fetch, ead: false, slices }` (les couches dans l'ordre de TAKEN ; jamais `personal`) ; les autres couches (procedures, ground_vfr, fra-rad, pelicandromes) ont leurs verbes : elles sont rendues
+   *  dans `left`, rien n'est lancé pour elles ici. UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Une zone et ses couches déjà demandées dans la session ne sont pas redemandées
+   *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
+   *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why }], left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
+  window.AeroDBBaseAbsent.take = async (api, launcher, reader, needs) => {
     const out = {
       started: [],
       waiting: [],
-      skipped: []
+      skipped: [],
+      left: []
     };
     try {
       const mem = takeMem.get(api) || takeMem.set(api, {
@@ -925,10 +938,15 @@
           queue: [],
           running: false
         }).get(api),
-        codes = Array.isArray(icaos) ? [...new Set(icaos.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()
-          .toUpperCase()))].slice(0, 12) : [],
+        list = Array.isArray(needs) ? needs : [],
+        codes = [...new Set(list.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().toUpperCase()))].slice(0, 12),
         seen = new Set(),
-        todo = [];
+        todo = [],
+        // ce qui est dit d'une demande : une zone seule (un code de terrain), ou { zone, layer } par couche
+        said = x => x.slices ? x.slices.map(layer => ({
+          zone: x.zone,
+          layer
+        })) : [x.zone];
       for (const code of codes) {
         const h = await homeZone(api, launcher, code);
         if (h.state === 'error') out.skipped.push({
@@ -941,56 +959,101 @@
             icao: code,
             why: h.state === 'already' ? 'already' : 'launcher'
           });
-          else if (mem.asked.has(h.zone) || mem.queue.some(q => q.zone === h.zone)) out.skipped.push({
+          else if (mem.asked.has(h.zone) || mem.queue.some(q => q.key === h.zone)) out.skipped.push({
             icao: code,
             why: 'tried'
           });
           else todo.push({
             zone: h.zone,
-            icao: code
+            icao: code,
+            key: h.zone
+          });
+        }
+      }
+      // les couches de `need` : par zone, les couches prises par `slices` ensemble ; les autres sont rendues
+      const by = new Map();
+      for (const o of list.filter(x => x && typeof x === 'object').slice(0, 200)) {
+        const zone = typeof o.zone === 'string' && ZONE_ID.test(o.zone) ? o.zone : '';
+        if (zone && TAKEN.includes(o.layer)) by.set(zone, new Set([...(by.get(zone) || []), o.layer]));
+        else if (typeof o.layer === 'string' && o.layer.length <= 20 && !out.left.some(l => l.zone === (zone || undefined) && l
+            .layer === o.layer && l.icao === (typeof o.icao === 'string' ?
+              o.icao.slice(0, 8) : undefined))) out.left.push({
+          ...(zone ? {
+            zone
+          } : {}),
+          layer: o.layer,
+          ...(typeof o.icao === 'string' ? {
+            icao: o.icao.slice(0, 8)
+          } : {})
+        });
+      }
+      if (by.size) {
+        const info = launcher?.info?.(),
+          here = !!info && !info.lan && typeof launcher.job === 'function' && ((await Promise.resolve(launcher.request?.(
+            'regen/verbs')).catch(() => null))?.body?.verbs || []).includes('base/update');
+        for (const [zone, set] of by) {
+          const slices = TAKEN.filter(l => set.has(l)),
+            key = `${zone}|${slices.join()}`;
+          if (!here) out.skipped.push(...slices.map(layer => ({
+            zone,
+            layer,
+            why: 'launcher'
+          })));
+          else if (mem.asked.has(key) || mem.queue.some(q => q.key === key)) out.skipped.push(...slices.map(layer => ({
+            zone,
+            layer,
+            why: 'tried'
+          })));
+          else todo.push({
+            zone,
+            slices,
+            key
           });
         }
       }
       if (!todo.length) return out;
-      if (mem.running) { // le vol d'avant a encore des pays à la suite : ceux-ci se mettent derrière
+      if (mem.running) { // le vol d'avant a encore des demandes à la suite : celles-ci se mettent derrière
         mem.queue.push(...todo);
-        out.waiting.push(...todo.map(x => x.zone));
+        out.waiting.push(...todo.flatMap(said));
         return out;
       }
       const first = todo.shift();
       mem.running = true;
-      const r = await launch(api, launcher, reader, first.zone, true).catch(() => ({
+      const r = await launch(api, launcher, reader, first.zone, true, first.slices).catch(() => ({
         state: 'error'
       }));
       if (r.state === 'started' || r.state === 'error') mem.asked.add(first
-        .zone); // demandé : réussi ou échoué, jamais redemandé dans la session ; busy, launcher : jamais demandé
-      if (r.state === 'started') out.started.push(first.zone);
+        .key); // demandé : réussi ou échoué, jamais redemandé dans la session ; busy, launcher : jamais demandé
+      if (r.state === 'started') out.started.push(...said(first));
       else {
-        out.skipped.push({
-          icao: first.icao,
-          why: r.state === 'error' ? 'failed' : r.state
-        });
+        const why = r.state === 'error' ? 'failed' : r.state,
+          fail = x => x.slices ? x.slices.map(layer => ({
+            zone: x.zone,
+            layer,
+            why
+          })) : [{
+            icao: x.icao,
+            why
+          }];
+        out.skipped.push(...fail(first));
         if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
           mem.running = false;
-          out.skipped.push(...todo.map(x => ({
-            icao: x.icao,
-            why: r.state
-          })));
+          out.skipped.push(...todo.flatMap(fail));
           return out;
         }
       }
       mem.queue.push(...todo);
-      out.waiting.push(...todo.map(x => x.zone));
+      out.waiting.push(...todo.flatMap(said));
       // la suite, en fond : un travail à la fois, chacun après la fin du précédent ; un travail d'un autre, le plafond ou un refus arrêtent la suite (non redemandée : le vol suivant la redemande)
       (async () => {
         try {
           if (r.end) await r.end;
           while (mem.queue.length) {
             const x = mem.queue.shift(),
-              n = await launch(api, launcher, reader, x.zone, true).catch(() => ({
+              n = await launch(api, launcher, reader, x.zone, true, x.slices).catch(() => ({
                 state: 'error'
               }));
-            if (n.state === 'started' || n.state === 'error') mem.asked.add(x.zone);
+            if (n.state === 'started' || n.state === 'error') mem.asked.add(x.key);
             if (n.state !== 'started' && n.state !== 'error') {
               mem.queue.length = 0;
               break;

@@ -40055,12 +40055,12 @@ const mk = (files0, o = {}) => {
     current: async () => o.cur || null,
     job: (route, body, opt = {}) => {
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
-      return new Promise(res => { calls.push({ zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
+      return new Promise(res => { calls.push({ zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, slices: body.args && body.args.slices, personal: body.args && body.args.personal, auto: body.auto, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
     } };
   const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
     put: async (p, v) => { files[p] = clone(v); puts.push(clone(v.zones)); return { rev: 'w' }; } };
   const db = ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
-  return { db, calls, puts, view: () => calls.map(x => [x.zones, x.fetch, x.ead]) };
+  return { db, calls, puts, view: () => calls.map(x => [x.zones, x.fetch, x.ead]), more: () => calls.map(x => [x.slices || null, 'personal' in x && x.personal !== undefined, x.auto === true]) };
 };
 const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false, status: 500, message: 'boom' };
 const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
@@ -40097,6 +40097,15 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); out.notList = [await need(m, 'LFXC'), await need(m, null), await need(m, []), await need(m, undefined), m.view()];
   // 8. the order is the order of the flight
   m = mk({}); out.order = await need(m, ['EBXA', 'LFXC']); out.orderCalls = m.view();
+  // 9. BY LAYER (the ergonomist, 24 Dec 2026): the layers of one country that `base/update` takes go in ONE request with `slices`, in the order of the closed list, never `personal`; the others are handed back
+  const L = (zone, layer, icao) => ({ zone, layer, ...(icao ? { icao } : {}) });
+  m = mk({}); out.lay = await need(m, [L('fr', 'airways'), L('fr', 'spaces'), L('fr', 'procedures', 'LFXC'), { layer: 'fra-rad' }]); out.layCalls = [m.view(), m.more(), m.puts];
+  m = mk({}); out.lay2 = await need(m, [L('fr', 'airways'), L('be', 'spaces')]); await tick(60); out.lay2Before = [m.view(), m.more()];
+  fin(m, 0, ok); await until(() => m.calls.length > 1); out.lay2After = [m.view(), m.more()]; fin(m, 1, ok); await tick(40);
+  out.layAgain = [await need(m, [L('fr', 'airways')]), await need(m, [L('fr', 'spaces')]), m.view().length];
+  m = mk({}); out.layBad = [await need(m, [L('Fr', 'airways'), L('../x', 'spaces'), L('fr', 'zzz'), null, 7, L('fr', 'procedures', 'LFXC'), L('fr', 'procedures', 'LFXC')]), m.view()];
+  m = mk({}, { none: true }); out.layNone = [await need(m, [L('fr', 'airways'), L('fr', 'spaces')]), m.view()];
+  m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.layBusy = [await need(m, [L('fr', 'spaces')]), m.view()];
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40104,19 +40113,26 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.ok(r.returncode == 0 and r.stdout.strip().startswith('{') and '"timeout":true' not in r.stdout, (r.stdout + r.stderr)[-900:], 'node runs', 'the page code runs under node with a fake launcher and an invented list of aerodromes', what='run')
     o = json.loads(r.stdout)
     fr, be = [['fr'], True, False], [['be'], True, False]
-    c.eq((o.get('one'), o.get('oneCalls'), o.get('onePuts')), ({'started': ['fr'], 'waiting': [], 'skipped': []}, [fr], [['fr']]), 'two aerodromes of one country: ONE `base/update` of that country alone (`fetch`, `ead: false`), the coverage of the station written first', what='one country')
-    c.eq((o.get('two'), o.get('twoBefore')), ({'started': ['fr'], 'waiting': ['be'], 'skipped': []}, [fr]), 'the second country WAITS: while the job of the first runs, only the first is asked', what='waits')
+    c.eq((o.get('one'), o.get('oneCalls'), o.get('onePuts')), ({'started': ['fr'], 'waiting': [], 'skipped': [], 'left': []}, [fr], [['fr']]), 'two aerodromes of one country: ONE `base/update` of that country alone (`fetch`, `ead: false`), the coverage of the station written first', what='one country')
+    c.eq((o.get('two'), o.get('twoBefore')), ({'started': ['fr'], 'waiting': ['be'], 'skipped': [], 'left': []}, [fr]), 'the second country WAITS: while the job of the first runs, only the first is asked', what='waits')
     c.eq((o.get('twoAfter'), o.get('twoPuts')), ([fr, be], [['fr'], ['fr', 'be']]), 'the job of the first ended: the second is asked, the coverage only ADDED to', what='then')
-    c.eq((o.get('again'), o.get('againCalls')), ({'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXD', 'why': 'tried'}]}, 2), 'a second flight in a country already asked in the session: nothing, `tried`, ONE entry for the country', what='tried')
-    c.eq((o.get('failCalls'), o.get('failAgain'), o.get('failAgainCalls')), ([fr, be], {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'tried'}]}, 2), 'a failed country does not stop the next one and is not asked again in the session', what='failure')
-    c.eq(o.get('already'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'already'}]}, 'a country already published: nothing', what='already')
-    c.eq(o.get('unknown'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}, {'icao': 'ZZXA', 'why': 'unknown'}]}, 'an unknown code and a code without a country are told `unknown`; an empty or non-text entry is dropped', what='unknown')
-    c.eq((o.get('mixed'), o.get('mixedCalls')), ({'started': ['fr'], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}]}, [fr]), 'a good code and a bad one: the good one starts, the bad one is told', what='mixed')
+    c.eq((o.get('again'), o.get('againCalls')), ({'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXD', 'why': 'tried'}], 'left': []}, 2), 'a second flight in a country already asked in the session: nothing, `tried`, ONE entry for the country', what='tried')
+    c.eq((o.get('failCalls'), o.get('failAgain'), o.get('failAgainCalls')), ([fr, be], {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'tried'}], 'left': []}, 2), 'a failed country does not stop the next one and is not asked again in the session', what='failure')
+    c.eq(o.get('already'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'already'}], 'left': []}, 'a country already published: nothing', what='already')
+    c.eq(o.get('unknown'), {'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}, {'icao': 'ZZXA', 'why': 'unknown'}], 'left': []}, 'an unknown code and a code without a country are told `unknown`; an empty or non-text entry is dropped', what='unknown')
+    c.eq((o.get('mixed'), o.get('mixedCalls')), ({'started': ['fr'], 'waiting': [], 'skipped': [{'icao': 'LFXZ', 'why': 'unknown'}], 'left': []}, [fr]), 'a good code and a bad one: the good one starts, the bad one is told', what='mixed')
     for k in ('none', 'paired', 'noInfo', 'noVerb'):
-        c.eq(o.get(k), [{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'launcher'}]}, [], []], 'no launcher, a paired device, no answer or no `base/update` verb: nothing asked, nothing written, told `launcher`', what=k)
-    c.eq((o.get('busy'), o.get('busyThen')), ([{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'busy'}]}, []], ['fr']), 'a job already running: nothing asked and NOT remembered (the next flight asks)', what='busy')
-    c.eq(o.get('notList'), [{'started': [], 'waiting': [], 'skipped': []}] * 4 + [[]], 'not a list, an empty list, nothing: nothing, never an exception', what='not a list')
-    c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
+        c.eq(o.get(k), [{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'launcher'}], 'left': []}, [], []], 'no launcher, a paired device, no answer or no `base/update` verb: nothing asked, nothing written, told `launcher`', what=k)
+    c.eq((o.get('busy'), o.get('busyThen')), ([{'started': [], 'waiting': [], 'skipped': [{'icao': 'LFXC', 'why': 'busy'}], 'left': []}, []], ['fr']), 'a job already running: nothing asked and NOT remembered (the next flight asks)', what='busy')
+    c.eq(o.get('notList'), [{'started': [], 'waiting': [], 'skipped': [], 'left': []}] * 4 + [[]], 'not a list, an empty list, nothing: nothing, never an exception', what='not a list')
+    c.eq(o.get('lay'), {'started': [{'zone': 'fr', 'layer': 'spaces'}, {'zone': 'fr', 'layer': 'airways'}], 'waiting': [], 'skipped': [], 'left': [{'zone': 'fr', 'layer': 'procedures', 'icao': 'LFXC'}, {'layer': 'fra-rad'}]}, 'by layer: `airways` and `spaces` of one country make ONE request, said in the order of the closed list; the layers that have their own verbs (procedures, fra-rad) are handed back in `left`, nothing is launched for them here', what='layers')
+    c.eq(o.get('layCalls'), [[fr], [[['spaces', 'airways'], False, True]], [['fr']]], 'ONE `base/update` of the country alone with `slices` in the order of the closed list, never `personal`, asked as an automatic job (`auto`), the coverage written first', what='slices sent')
+    c.eq((o.get('lay2'), o.get('lay2Before'), o.get('lay2After')), ({'started': [{'zone': 'fr', 'layer': 'airways'}], 'waiting': [{'zone': 'be', 'layer': 'spaces'}], 'skipped': [], 'left': []}, [[fr], [[['airways'], False, True]]], [[fr, be], [[['airways'], False, True], [['spaces'], False, True]]]), 'two countries by layer: one job at a time, the second waits for the end of the first and is then asked with ITS layer only', what='layers wait')
+    c.eq(o.get('layAgain'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 'left': []}, {'started': [{'zone': 'fr', 'layer': 'spaces'}], 'waiting': [], 'skipped': [], 'left': []}, 3], 'a layer asked in the session is not asked again (`tried`); ANOTHER layer of the same country is asked', what='layer memory')
+    c.eq(o.get('layBad'), [{'started': [], 'waiting': [], 'skipped': [], 'left': [{'layer': 'airways'}, {'layer': 'spaces'}, {'zone': 'fr', 'layer': 'zzz'}, {'zone': 'fr', 'layer': 'procedures', 'icao': 'LFXC'}]}, []], 'a malformed zone (capital, path), a layer outside the lists, null, a number: handed back without a zone or ignored, NOTHING asked, never an exception; a repeated line once', what='malformed')
+    c.eq(o.get('layNone'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}, {'zone': 'fr', 'layer': 'airways', 'why': 'launcher'}], 'left': []}, []], 'no launcher: each layer is told `launcher`, nothing asked', what='layers no launcher')
+    c.eq(o.get('layBusy'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'busy'}], 'left': []}, []], 'a job running: the layer is told `busy` and is not remembered', what='layers busy')
+    c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': [], 'left': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
 
 
 def _node_json(c, script):
@@ -40357,6 +40373,11 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   R.noLauncher = [key(nl), nl.zones.map(z => z.state).filter((x, i, a) => a.indexOf(x) === i)];
   R.table = [N.layersOf({ rules: 'IFR', band: 'high' }), N.layersOf({ rules: 'VFR', band: 'high' }), N.layersOf({ rules: 'IFR', band: 'low' }), N.layersOf(null)];
   R.codes = [N.CODES.layers, N.CODES.skipped];
+  const cx = async rad => (await N.context({ publication: async () => ({ base: {}, route: rad === undefined ? {} : { rad } }), reference: { ready: async () => {} } }, null)).radHeld;
+  R.letters = [['I', 'high'], ['V', 'high'], ['Y', 'high'], ['Z', 'high'], [null, 'high'], [null, 'low'], [null, null]].map(([r, band]) => [r, band, N.layersOf({ rules: r, band }).country, N.layersOf({ rules: r, band }).flight]);
+  R.words = ['IFR', 'vfr', 'mixed', 'x', '', null, 7, 'i'].map(N.rulesOf);
+  R.inRoute = [key(await N.need({ ...flight, rules: undefined, route: { ...flight.route, rules: 'Y' } }, ctx({ base: {}, scope: {} })))].map(k => [k.filter(x => x.startsWith('xa:')), k.includes('fra-rad')])[0];
+  R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
 """)
@@ -40377,4 +40398,9 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
     c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': ['fra-rad']}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}], 'the table alone, with no ctx and no launcher', what='table')
     c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'], ['manual', 'not-personal']], 'the closed lists', what='codes')
+    sa, sg, sgv = ['spaces', 'airways'], ['spaces', 'ground_vfr'], ['spaces', 'airways', 'ground_vfr']
+    c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
+    c.eq(out['words'], ['I', 'V', None, None, None, None, None, 'I'], 'the words IFR and VFR are read as their letter; anything else (mixed, x, empty, null, a number) is not said', what='rules words')
+    c.eq(out['inRoute'], [['xa:spaces', 'xa:airways', 'xa:ground_vfr', 'xa:procedures:LFXC'], True], '`route.rules` is read as it is (Carburant writes it there): Y = the union, and fra-rad with the high band', what='route.rules')
+    c.eq(out['radHeld'], [True, False, None], 'the RAD held is read by `context` itself in `publication().route.rad` (the caller says nothing): files = held, an empty list = not held, nothing readable = neither', what='rad held')
     c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')

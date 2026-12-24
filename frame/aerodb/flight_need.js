@@ -202,6 +202,12 @@
     }));
   }
 
+  /** La règle de vol : la LETTRE de la case 8 OACI (`route.rules`, écrite par Carburant) passée telle quelle, ou son mot (IFR, VFR) : 'I' | 'V' | 'Y' | 'Z' ; absente ou autre → null (« non dit » : jamais IFR par défaut). */
+  const rulesOf = v => {
+    const s = typeof v === 'string' ? v.trim().toUpperCase() : '';
+    return s === 'IFR' ? 'I' : s === 'VFR' ? 'V' : ['I', 'V', 'Y', 'Z'].includes(s) ? s : null;
+  };
+
   // ---- le vol : la forme de `current_flight` (modules/fuel/INTEGRATION.md : route: { dep, arr, altn, points: [{ id, lat, lon }] }), à plat ou dans `route`, ou une route en liste de points ou d'identifiants
   function parse(flight) {
     if (!flight || typeof flight !== 'object' || Array.isArray(flight)) return null;
@@ -217,8 +223,7 @@
       ] : [];
     };
     const altn = pick('altn');
-    const rules = String(pick('rules') ?? '').trim().toUpperCase() === 'VFR' ? 'VFR' :
-      'IFR', // la règle de vol ; sans mot, IFR (espaces et voies partent : elles servent à calculer la route)
+    const rules = rulesOf(pick('rules')),
       band = pick('band') === 'high' || pick('band') === 'low' ? pick('band') :
       null; // levelBand() de frame/lib/current_flight.js, calculé par l'appelant : aucune coupure ici
     return {
@@ -275,16 +280,20 @@
     return out;
   };
 
-  /** LA TABLE DE RÈGLES (pure, fermée, sans lanceur, sans devinette sur le pilote ; l'ergonome, 24 déc. 2026) : des faits du vol aux couches. Par PAYS du tracé : IFR (ou sans règle) = `spaces` et `airways` ; VFR = `spaces` et `ground_vfr` ;
-   *  le niveau ne change ni l'une ni l'autre. Par TERRAIN du vol (départ, arrivée, dégagements) : `procedures`. Pour le vol : `fra-rad` seulement en IFR avec la bande 'high' (la coupure est celle de `levelBand`, calculée par l'appelant ;
+  /** LA TABLE DE RÈGLES (pure, fermée, sans lanceur, sans devinette sur le pilote ; l'ergonome, 24 déc. 2026) : des faits du vol aux couches. Par PAYS du tracé : IFR (ou sans règle) = `spaces` et `airways` ; VFR = `spaces` et `ground_vfr` ; les deux parts (Y, Z : « mixed ») = les trois ;
+   *  le niveau ne change ni l'une ni l'autre. Par TERRAIN du vol (départ, arrivée, dégagements) : `procedures`. Pour le vol : `fra-rad` seulement avec une part IFR dite (I, Y, Z) et la bande 'high', jamais sur une règle non dite (la coupure est celle de `levelBand`, calculée par l'appelant ;
    *  sans niveau, rien : fra-rad attend le niveau). `pelicandromes` : un départ d'un pélicandrome (`flight.pelican`, le fait de l'appelant) : la couche est dite, elle ne part jamais d'office (`manual`).
    *  → { country: [couches de chaque pays], airport: [couches de chaque terrain], flight: [couches du vol] }. */
   function layersOf(f) {
-    const vfr = f?.rules === 'VFR';
+    const r = rulesOf(f?.rules),
+      ifr = r === 'I' || r === 'Y' || r === 'Z',
+      // I : la part IFR ; V : la part VFR ; Y, Z : l'UNION des deux ; non dite : espaces et voies, plus ground_vfr quand le niveau ou le plafond de la fiche est sous la coupure (bande 'low' de l'appelant)
+      vfr = r === 'V' || r === 'Y' || r === 'Z' || (r === null && f?.band === 'low'),
+      air = r !== 'V';
     return {
-      country: vfr ? ['spaces', 'ground_vfr'] : ['spaces', 'airways'],
+      country: ['spaces', ...(air ? ['airways'] : []), ...(vfr ? ['ground_vfr'] : [])],
       airport: ['procedures'],
-      flight: [...(!vfr && f?.band === 'high' ? ['fra-rad'] : []), ...(f?.pelican ? ['pelicandromes'] : [])]
+      flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : []), ...(f?.pelican ? ['pelicandromes'] : [])]
     };
   }
   async function build(flight, ctx) {
@@ -443,7 +452,7 @@
     inForce: '',
     busy: false,
     zones: [],
-    rules: 'IFR',
+    rules: null,
     band: null,
     needs: [],
     skipped: [],
@@ -494,6 +503,8 @@
       place: c => api?.reference?.preview?.(c)?.airport,
       outlines,
       base: pub?.base || {},
+      // le RAD est-il tenu ? `publication().route.rad` (la liste des fichiers du RAD) ; illisible : on ne le dit pas tenu, on ne le dit pas absent non plus
+      radHeld: Array.isArray(pub?.route?.rad) ? pub.route.rad.length > 0 : undefined,
       inForce: window.AeroDB?.airacCycles?.(1)?.[0] || '',
       can: here && typeof launcher.job === 'function' && Array.isArray(verbs) && verbs.includes('base/update'),
       job: await jobOf(launcher),
@@ -514,6 +525,7 @@
     MIN_SAMPLES,
     zonesOfAerodromes,
     layersOf,
+    rulesOf,
     need,
     context,
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
