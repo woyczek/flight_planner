@@ -5,6 +5,44 @@ Une section par version publiée, la plus récente en tête, écrite à chaque r
 effectuer** (ce que chacun doit faire après la mise à jour), **notes** (limites connues, points d'attention, à venir).
 Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234`).
 
+## 6.0.0-alpha.8 — 25 December 2026
+
+Corrective alpha, the day after the alpha.7. It holds what the alpha.7 left out: the presentation site, three
+security fixes, the OpenStreetMap credit, the « Données hors ligne » card at every level, the version shown by the
+published app, the nature of the openAIP aerodromes, and a release page built by a workflow. Nothing else changes.
+The known gaps of the alpha.7 about its use still hold (see Notes › Known gaps).
+
+### Summary
+
+- **Presentation site**: published under `/site/`. The root of the site now opens the presentation on a first
+  visit, and the app once it is set up.
+- **Security**: three fixes for the IVAO sign-in and the mission report (see the alpha.7 › Known gaps).
+- **Map**: the © OpenStreetMap credit of the ground layer is entirely readable.
+- **Settings**: « Données hors ligne » is shown at every level.
+- **Version**: the published app shows its version, no longer the name of a tag.
+- **Aeronautical data**: the aerodromes read from openAIP now carry their nature (closed, glider, ultralight,
+  seaplane, strip, altiport) in newly built bases; no screen shows it yet.
+- **Release page**: built on GitHub by a workflow when the tag is pushed, with the suite archive, the module
+  package, their checksums, and the list of every entry with its checksum.
+
+### Actions to take
+
+1. **A workstation on the alpha.7**: take the new archive (or pull `v3`) and restart the launcher.
+2. **A new workstation**: nothing; follow the installation tutorial.
+
+### Notes
+
+- **Known gaps**:
+  - The procedures of an aerodrome are read on a gesture, not yet when its sheet opens.
+  - The approach named in a flight plan is drawn only once the procedures have been read.
+  - All the traffic circuits of an aerodrome are drawn together, for every aircraft type (told apart by ink and sign);
+    the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
+  - A departure or arrival chart without a graduated frame is calibrated by hand.
+  - Synchronisation (« Tout envoyer », or a touch on the « Données » pill) does not yet hold back a base built with
+    sources reserved for personal use: synchronise only to a repository that is your own. Fixed in the next version.
+  - On the Map, a note can still say that the aeronautical base is not built while it is being built: the block of the
+    Map tells the true state. Fixed in the next version.
+
 ## 6.0.0-alpha.7 — 24 December 2026
 
 Seventh alpha of the **Pilot** and **Company** applications (V3), after the alpha.6 of 15 December. The first start is
@@ -38,9 +76,15 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
     the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
   - A departure or arrival chart without a graduated frame is calibrated by hand.
   - Synchronisation (« Tout envoyer », or a touch on the « Données » pill) does not yet hold back a base built with
-    sources reserved for personal use: synchronise only to a repository that is your own. Fixed in the next version.
+    sources reserved for personal use: synchronise only to a repository that is your own. Fixed in a later version.
   - On the Map, a note can still say that the aeronautical base is not built while it is being built: the block of the
-    Map tells the true state. Fixed in the next version.
+    Map tells the true state. Fixed in a later version.
+  - IVAO sign-in: the check that every sign-in address belongs to IVAO is not done yet; fixed in the next version.
+  - Mission report: sending to a web service you set still accepts that service redirecting you to another address;
+    fixed in the next version.
+  - IVAO sign-in in strict private browsing: the return can fail and leave a temporary token in the address bar; fixed
+    in the next version.
+  - The presentation site was not published with this tag; it is published with the alpha.8.
 
 ## 6.0.0-alpha.6 — 15 December 2026
 

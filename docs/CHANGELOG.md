@@ -10,6 +10,14 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+
+## [6.0.0-alpha.8] — 2026-12-25
+
+Corrective alpha of the **Pilot** and **Company** applications (V3), after the alpha.7 of 24 December: the presentation
+site published, three security fixes, the OpenStreetMap credit, « Données hors ligne » at every level, the version shown by
+the published app, the nature of the openAIP aerodromes, and the release page built by a workflow. The known gaps of
+the alpha.7 about its use still hold.
+
 - Repository: pushing a version tag makes `.github/workflows/release.yml` build the delivery archive and the dispos module package of that tag, compare every entry of both zips with the file of the tag (SHA-256; no Git LFS pointer, no `data/`, `secrets/` or `.git/` path) and publish a GitHub release with them and a list of every entry with its size and SHA-256; it never creates a tag (SOG-0974).
 - Published site: version.json carries the same version as the launcher (release version + short SHA, from the same function), no longer a git tag name.
 - Pages workflow: the root of the published site becomes the switch page of the presentation site (the brochure on a first visit, the app afterwards; an address with an anchor or a query always goes to the app), copied only when the build has no fault; otherwise the root stays the redirect to the app.
