@@ -61,13 +61,13 @@ export const TX = {
     'SIGMET: aún sin leer — «Leer la meteorología» también los lee.'
   ],
   // hors de l'horizon (wx_hours.js sigmetWindow) : un état en encre ordinaire, ni vert ni avertissement ; {h} vient de SIGMET_HORIZON_H
-  early: [`SIGMET${NN}: trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ.`, 'SIGMET: too early for this flight. They are read within {h} hours before departure.',
+  early: [`SIGMET${NN}: trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ.`, 'SIGMET: too early for this flight. They are read in the {h} hours before departure.',
     'SIGMET: zu früh für diesen Flug. Sie werden in den {h} Stunden vor dem Abflug gelesen.', 'SIGMET: demasiado pronto para este vuelo. Se leen en las {h} horas anteriores a la salida.'
   ],
   past: [`SIGMET${NN}: non lus, l’heure du vol est passée.`, 'SIGMET: not read, the time of the flight has passed.',
     'SIGMET: nicht gelesen, die Flugzeit ist vorbei.', 'SIGMET: no leídos, la hora del vuelo ya pasó.'
   ],
-  briefEarly: [`SIGMET${NN}: à lire dans les {h} heures avant le départ.`, 'SIGMET: to be read within {h} hours before departure.',
+  briefEarly: [`SIGMET${NN}: à lire dans les {h} heures avant le départ.`, 'SIGMET: to be read in the {h} hours before departure.',
     'SIGMET: in den {h} Stunden vor dem Abflug zu lesen.', 'SIGMET: léalos en las {h} horas anteriores a la salida.'
   ],
   failed: [`SIGMET${NN}: lecture impossible ({why}).`, 'SIGMET: could not be read ({why}).', 'SIGMET: Lesen nicht möglich ({why}).',

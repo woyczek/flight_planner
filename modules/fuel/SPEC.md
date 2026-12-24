@@ -1081,7 +1081,7 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   before it starts — beyond 12 h almost nothing in force now will still hold). Beyond (`'early'`), or once the arrival has passed (`'past'`): **no request at all**, by
   the button or by the brief, and the kept copy is not shown as a verdict either. The card shows a neutral state in ordinary ink (no green, no notification): « SIGMET :
   trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » / « SIGMET : non lus, l'heure du vol est passée. »; the brief, for a flight too far, has its
-  own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol ». `{h}` always comes from the constant. A flight without a date leaves
+  own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol »; for a flight passed, the same own line carries the card's very sentence (one way to say it). `{h}` always comes from the constant. A flight without a date leaves
   now. Inside the horizon nothing changes.
 - **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
   **or when the brief opens, never automatically nor when the date is typed** (24 Dec 2026: correcting the flight is not asking for the SIGMET; every other read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),

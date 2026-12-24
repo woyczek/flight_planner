@@ -3493,6 +3493,11 @@ setBriefSource('sigmet', () => {
       h: WH.SIGMET_HORIZON_H
     })
   };
+  // vol passé : on ne part plus, donc pas « à vérifier ailleurs avant de partir » ; la même liste propre, la MÊME phrase que la carte
+  if (st.state === 'past') return {
+    read: false,
+    later: tt(SR.TX.past)
+  };
   if (st.state !== 'ok' || st.fail) return {
     read: false
   };

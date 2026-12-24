@@ -18794,6 +18794,20 @@ def f489(c):
     c.tap(f'{FUEL} [data-do="wx"]')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='two hours away: the request and the sorting, as before')
     c.eq(c.js("[window.__sigCalls, document.querySelector('%s [data-sigmet] [data-sigitem]').dataset.cls]" % FUEL), [1, 'on'], 'one request, the SIGMET of the route « on »', what='soon')
+    # the flight passed (two days ago): the card's sentence, and the brief says the SAME one in its own line — SIGMET out of « Non lus… avant de partir »
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", -48)
+    to_step(c, 0)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    to_step(c, 2)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]')", timeout=15000, what='the flight passed: the neutral state')
+    card = c.js(f"document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]').textContent.trim()")
+    c.eq(card, 'SIGMET\u202f: non lus, l’heure du vol est passée.', 'the card of a flight passed', what='past card')
+    to_step(c, 3)
+    c.tap(_BR_LINK)
+    c.until(f"!!document.querySelector('{FUEL} [data-brief] [data-brpart=\"later\"]')", timeout=15000, what='the brief\'s own line for a flight passed')
+    br = c.js(f"""(() => {{ const p = document.querySelector('{FUEL} [data-brief]');
+      return [p.querySelector('[data-brpart="later"]').textContent.trim(), p.querySelector('[data-brpart="unread"]').textContent.includes('SIGMET'), window.__sigCalls] }})()""")
+    c.eq(br, [card, False, 1], 'the brief: the SAME sentence as the card, SIGMET out of « Non lus pour ce vol », and no new request', what='past brief')
 
 
 def _fir_stub(c, fail=False):
