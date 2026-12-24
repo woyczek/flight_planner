@@ -28506,3 +28506,23 @@ def k3381(c):
     named = c.js("() => { const a = document.querySelector('#fApp'), n = document.querySelector('#fName'); return { shown: a.getClientRects().length > 0 && getComputedStyle(a).display !== 'none', text: n.textContent.trim(), width: Math.round(n.getBoundingClientRect().width) } }")
     c.ok(named['shown'] and bool(named['text']) and named['width'] > 20, str(named), 'a fixed view with the back arrow: the header carries a name (not the arrow alone)')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3382
+@case('K3382', 'The example flight does not make the trigram serve (the ergonomist, 24 Dec 2026): a blank device after « Voir la démo » (`pilot/ANON/current_flight.json` with `example: true`) has no « Trigramme non réglé » pill, no dot on the gear; the document read is its CONTENT (`example === true`), so a real flight (`example: false` or no marker) without a trigram brings the pill back, and so does any other document under pilot/ANON/ next to the example one',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'settings'),
+      rule="24 Dec 2026 (the ergonomist): « sans compte ni réglage » — the demo must not light the amber pill; Fuel writes `example: false` at the first gesture of the pilot, which wakes the question again (K1743 keeps the real flight).")
+def k3382(c):
+    flight = lambda ex: ['pilot/ANON/current_flight.json', dict({'schema': 1, 'dep': 'LFXC', 'arr': 'LFXD', 'updated_at': '2026-12-24T09:00:00Z'}, **({} if ex is None else {'example': ex})), 'document']
+    other = ['pilot/ANON/display.json', {'schema': 1, 'v': 1, 'updated_at': '2026-12-24T09:00:00Z'}, 'document']
+    on = "(() => { const w = document.getElementById('fWho'); return !!w && !w.hidden && getComputedStyle(w).display !== 'none' })()" if not c.phone else "document.getElementById('fDevice').hasAttribute('data-attn')"
+    def state(docs, what):
+        c.open('fuel', trigram='', docs=docs)
+        c.until("!!document.querySelector('#fView')", timeout=15000, what='the page is there')
+        c.wait(2500)
+        return c.js(on)
+    c.eq(state([flight(True)], 'example'), False, 'the example flight alone: no pill, no dot on the gear', what='example')
+    c.eq(state([flight(False)], 'real'), True, 'a flight the pilot changed (`example: false`): the question is back', what='example false')
+    c.eq(state([flight(None)], 'no marker'), True, 'a flight with no marker (a module that does not know the example): it serves', what='no marker')
+    c.eq(state([flight(True), other], 'other doc'), True, 'any other document under pilot/ANON/ serves, the example flight next to it or not', what='other document')
+    c.check_errors()

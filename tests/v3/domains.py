@@ -643,6 +643,7 @@ RULES = [
     ('frame/lib/guard_words.js', ['K3371', 'K3372', 'I'], 'what the publication guard stopped, said in the words of the screen: the stopped send (guard-unpushed), the button that removes the base from the pending changes and its box, the refusal of the shelf'),
     ('frame/settings/sync_unsent.js', ['K3372', 'I'], 'the gesture that removes the base from the pending changes when the guard stopped the send: plan, common box with the zones, confirmation with the fingerprint'),
     ('frame/store/frame_data.js', ['K3370', 'K3371', 'K3372'], 'status().guarded and guardedHeld: what the publication guard holds, read from sync-status before the gesture'),
+    ('frame/app.js', ['K3382'], 'trigramServes: the example flight under pilot/ANON/ does not make the trigram serve'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),
     ('frame/lib/ad_field.js', ['K1713', 'A368', 'K3055', 'K3240', 'K3241', 'K3242', 'F268', 'K2303', 'K3346', 'K3347', 'K3348', 'F45', 'F48', 'K3309'], 'The aerodrome field: « not checked » is not « unknown »'),
     ('frame/lib/typing.js', ['K3056', 'I'], 'the rest of the draft of a long text: one value for the frame'),

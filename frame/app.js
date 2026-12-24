@@ -1983,7 +1983,13 @@
   // Le trigramme n'est demandé que lorsqu'il SERT (15 déc. 2026, l'ergonome) : un dépôt distant réglé, des écritures qui attendent, ou un document rangé sous pilot/ANON/ ; sinon « non réglé » n'est qu'une ligne d'état calme (ni pastille, ni note, ni point). anon : des documents attendent sous pilot/ANON/.
   let anon = false;
   const trigramServes = () => !!FD.github.config?.() || anon || ((lastStatus?.pending || 0) > 0 && !lastStatus.noRepo);
-  const seen = () => FD.cached('pilot/ANON/').then(l => l.length > 0 !== anon && (anon = !anon, paintWho()), () => 0);
+  // le vol d'exemple (« Voir la démo », `example: true` dans le DOCUMENT du vol, que Carburant réécrit `false` au premier geste du pilote) ne fait PAS servir le trigramme (l'ergonome, 24 déc. 2026) :
+  // c'est le CONTENU de pilot/ANON/current_flight.json qui est lu, tout autre document sous ANON sert
+  const isExample = async d => d.path.endsWith('/current_flight.json') && (await anonData.get(d.path).catch(() => 0))?.example === true;
+  const seen = () => FD.cached('pilot/ANON/').then(async l => {
+    const serves = (await Promise.all(l.map(async d => !(await isExample(d))))).includes(true);
+    if (serves !== anon) anon = serves, paintWho();
+  }, () => 0);
   anonData.watch('pilot/ANON/', seen);
   /** Pastille « Trigramme ? » tant que l'identité n'en a pas ET que le trigramme sert : un état à dire, qui ne se cache à aucun niveau. Elle mène, comme la ligne « Trigramme non réglé »
    *  du bloc d'état, à la carte Identité, et dit la même phrase (celle de la ligne d'état fait foi). */
