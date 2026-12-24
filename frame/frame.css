@@ -3422,3 +3422,11 @@ html.f-limited .f-view {
   height: var(--sog-touch, 44px);
   transform: translateX(-50%)
 }
+
+/* « Rejoindre une compagnie » : la ligne du compte des missions se lit à la SORTIE du champ du code (K3057, jamais à la frappe) ; sur un téléphone elle change alors de hauteur (une à trois lignes)
+   au moment même où le doigt va sur « Rejoindre » : le bouton se déplacerait sous le doigt et le toucher le manquerait. La hauteur de trois lignes est donc gardée. */
+@media (max-width: 760px) {
+  [data-join] [data-jn-missions] {
+    min-height: 4.2em
+  }
+}

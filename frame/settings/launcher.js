@@ -1080,26 +1080,23 @@
     // indication « fenêtre Oui / Non sur ce poste » sous le bouton, selon l'adresse saisie
     // (le lanceur répond à POST /__setup/adopt { url, dry: true } sans rien faire : needsConfirm ; sans réponse, comparaison
     // locale ; adresse vide ou invalide : rien d'annoncé)
-    let hintTimer = 0;
-    /** Annonce sous le champ, après une pause de frappe, ce que le lanceur fera de l'adresse saisie. */
-    const hint = () => {
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(async () => {
-        const h = view.querySelector('[data-confirm-hint]'),
-          f = view.querySelector('[data-f="remote"], [data-f="gitUrl"]');
-        if (!h || !f) return;
-        const url = f.value.trim();
-        if (url && !(url in dryCache)) {
-          const r = await setup('adopt', {
-            url,
-            dry: true
-          });
-          dryCache[url] = typeof r?.needsConfirm === 'boolean' ? r.needsConfirm : r && !r.ok ? 'invalid' : null;
-        }
-        h.hidden = !url || dryCache[url] === 'invalid' || !needsConfirm(url, f.dataset.f === 'remote' ? 'remote' : 'adopt');
-      }, 250);
+    /** Annonce sous le champ, À LA SORTIE du champ (jamais à la frappe, pas même après une pause : la règle de l'utilisateur du 24 déc. 2026, K3057), ce que le lanceur fera de
+     *  l'adresse saisie. */
+    const hint = async () => {
+      const h = view.querySelector('[data-confirm-hint]'),
+        f = view.querySelector('[data-f="remote"], [data-f="gitUrl"]');
+      if (!h || !f) return;
+      const url = f.value.trim();
+      if (url && !(url in dryCache)) {
+        const r = await setup('adopt', {
+          url,
+          dry: true
+        });
+        dryCache[url] = typeof r?.needsConfirm === 'boolean' ? r.needsConfirm : r && !r.ok ? 'invalid' : null;
+      }
+      h.hidden = !url || dryCache[url] === 'invalid' || !needsConfirm(url, f.dataset.f === 'remote' ? 'remote' : 'adopt');
     };
-    view.querySelector('[data-f="remote"], [data-f="gitUrl"]')?.addEventListener('input', hint);
+    view.querySelector('[data-f="remote"], [data-f="gitUrl"]')?.addEventListener('change', hint);
     hint();
   }
   /** Un appareil appairé oublié (bouton [data-forget] de la carte) ; vrai si le clic était le sien. */

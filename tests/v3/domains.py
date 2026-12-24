@@ -439,7 +439,7 @@ RULES = [
     ('frame/lib/*.js', FRAME_ALL + ['L'], 'frame library (dom.js and time.js are used by the Données module)'),
     ('frame/design/**', ['A', 'H', 'I', 'B2', 'B9'], 'designs and chrome (button look)'),
     ('frame/settings/cards.js', ['K2780', 'A27', 'K2318', 'A8', 'A12', 'A19', 'A20', 'D5', 'K2309', 'K2311', 'I'], 'the cards of Settings: the offline card drawn at every level'),
-    ('frame/settings/**', ['K2878', 'K2318', 'K2317', 'A8', 'A12', 'A19', 'A20', 'D5', 'K2309', 'K2311', 'I'], 'settings screen, its Status block and the keys of the device; aerodb warning on maps'),
+    ('frame/settings/**', ['K3057', 'A61', 'A125', 'A128', 'K2878', 'K2318', 'K2317', 'A8', 'A12', 'A19', 'A20', 'D5', 'K2309', 'K2311', 'I'], 'settings screen, its Status block and the keys of the device; aerodb warning on maps'),
     ('frame/settings/actions.js', ['K2747', 'K2318', 'A8', 'A12', 'A19', 'A20', 'I'], 'the import / replace question of Settings'),
     ('frame/settings/jobs.js', ['K2747', 'K2318', 'A8', 'A12', 'A19', 'A20', 'I'], 'the cancel questions of the jobs'),
     ('frame/store/**', ['A12', 'A15', 'A19', 'A30', 'A33', 'I'], 'data layer: settings, access states, keys of the device'),

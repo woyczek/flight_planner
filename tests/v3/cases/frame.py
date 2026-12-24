@@ -2387,11 +2387,13 @@ def a61(c):
     # the line under the field says nothing of a readable address (the provider is in the lead sentence of the card, SOG-0926: no « Fournisseur : … » line), and why an address is refused
     line = '[data-card="access"] [data-repo-provider]'
     c.page.fill('[data-card="access"] [data-f="repo"]', 'framagit.org/asr/flight_planner')
+    c.page.press('[data-card="access"] [data-f="repo"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.eq([c.attr(line, 'data-state'), norm(c.text(line))], ['gitlab', ''], 'a readable address: the provider is known, nothing is written under the field', what='provider line')
     c.eq(c.js("document.querySelector('[data-card=access] [data-repo-warn]').hidden"), True, 'a public GitLab host: no warning', what='no warning')
     # refused: nothing written
     c.page.fill('[data-card="access"] [data-f="repo"]', 'framagit.org/asr')
-    c.eq(c.attr(line, 'data-state'), 'incomplete', 'an incomplete address is said at once', what='incomplete line')
+    c.page.press('[data-card="access"] [data-f="repo"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
+    c.eq(c.attr(line, 'data-state'), 'incomplete', 'an incomplete address is said at the exit of the field', what='incomplete line')
     c.page.fill('[data-card="access"] [data-f="token"]', 'test-token')
     c.tap('[data-card="access"] [data-act="access"]')
     c.until("!!document.querySelector('[data-card=access] [data-msg]')?.textContent", what='the refusal is said')
@@ -2421,6 +2423,7 @@ def a61(c):
     _edit_repo(c)
     c.eq([c.js("() => !!document.querySelector('[data-card=access] [data-repo-box][hidden]')"), c.js("() => !!document.querySelector('[data-card=access] [data-save-row][hidden]')")], [False, False], '« Change the repository » opens the fields and brings « Save »', what='opened')
     c.page.fill('[data-card="access"] [data-f="repo"]', 'git.example.test/grp/proj')
+    c.page.press('[data-card="access"] [data-f="repo"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.eq([c.attr(line, 'data-state'), c.js("document.querySelector('[data-card=access] [data-repo-warn]').hidden"),
           norm(c.text('[data-card="access"] [data-repo-warn]'))], ['gitlab', False, norm(tx(access_file, 'repoOtherGitlab', c.lang))],
          'another GitLab host: accepted as GitLab, with the warning that the page reaches only the providers it allows', what='self-hosted warned')
@@ -7314,6 +7317,7 @@ def a124(c):
     c.eq([norm(c.text(w('[data-kind-name=va]'))), norm(c.text(w('[data-kind-name=sog]')))], [norm(KN()['va'][['fr', 'en', 'de', 'es'].index(lang)]), norm(KN()['sog'][['fr', 'en', 'de', 'es'].index(lang)])], 'named by the one source of the kind words', what='kind names')
     # ---- the code is proposed from the name until it is touched
     c.page.fill('[data-wizard] [data-f="co-name"]', 'Rennes Motoculture')
+    c.page.press('[data-wizard] [data-f="co-name"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.eq(c.js("document.querySelector('[data-wizard] [data-f=co-code]').value"), 'rennes', 'the code is proposed from the first word of the name', what='proposed')
     c.page.fill('[data-wizard] [data-f="co-code"]', 'rmo')
     c.page.fill('[data-wizard] [data-f="co-name"]', 'Rennes Motoculture SA')
@@ -7558,11 +7562,14 @@ def a128(c):
     c.until(f"document.querySelector('[data-join] [data-jn-missions]').textContent.includes('2')", timeout=8000, what='the count of the missions at the proposed code')
     c.eq(ms(), norm(T('jnMissionsN').replace('{n}', '2').replace('(s)', 's' if lang in ('fr', 'en', 'es') else '').replace('(en)', 'en').replace('(es)', 'es')), 'two missions of the registry are already at the code « so » (the organisation, the personal one and the other airline’s are not)', what='count so')
     c.page.fill('[data-join] [data-f="jn-code"]', 'other')
+    c.page.press('[data-join] [data-f="jn-code"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.until("document.querySelector('[data-join] [data-jn-missions]').textContent.includes('1')", timeout=8000, what='one at another code')
     c.page.fill('[data-join] [data-f="jn-code"]', 'zzz')
+    c.page.press('[data-join] [data-f="jn-code"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.until(f"document.querySelector('[data-join] [data-jn-missions]').textContent.includes({json.dumps(norm(T('jnMissionsNone'))[:14])})", timeout=8000, what='none at an unused code')
     c.eq(ms(), norm(T('jnMissionsNone')), 'no mission of the registry at an unused code: said, with where to change a mission’s airline', what='count none')
     c.page.fill('[data-join] [data-f="jn-code"]', 'so')
+    c.page.press('[data-join] [data-f="jn-code"]', 'Tab')   # the exit of the field: nothing is read while typing (24 Dec 2026, K3057)
     c.until("document.querySelector('[data-join] [data-jn-missions]').textContent.includes('2')", timeout=8000, what='back to the proposed code')
     c.ok(c.count('[data-join] img') == 0 and c.js('window.__pwn === undefined'), None, 'a hostile line of the page is text: no element, nothing runs')
     c.eq(c.js('window.__puts.length'), 0, 'nothing is written while it is only shown', what='no put')
@@ -25497,4 +25504,27 @@ def k3056(c):
     c.eq([r['v'], r['frozen'], r['still'], r['keys']], [1000, True, 1000, ['DRAFT_REST_MS']], 'the frame page carries FrameTyping.DRAFT_REST_MS = 1000, frozen, and nothing else', what='constant')
     src = (ROOT / 'frame/help/signaler.js').read_text(encoding='utf-8')
     c.eq(['FrameTyping.DRAFT_REST_MS' in src, 'DRAFT_MS = 800' in src], [True, False], 'the report form takes the common rest (not its own 800 ms)', what='signaler')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3057
+@case('K3057', 'Settings, « nothing while typing »: the repository address of the Access card is read (the line of the provider, the warning) at the EXIT of the field (`change`), not on a keystroke; the confirm hint of the launcher panel and the count of missions of « Rejoindre » and the code proposed from the name of the wizard have NO rest timer and leave at `change` (source)',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The user's rule (24 Dec 2026): « Jamais rien pendant la frappe !!! En sortant du champ. » — a rest delay is not a conformity: the 250 ms of the hint and of the count are gone, and the line under the repository field is not rewritten at each key. The local filter of the type search in the wizard stays (the closed exception).")
+def k3057(c):
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    r = c.js("""async () => {
+      const f = document.querySelector('[data-card=access] [data-f=repo]'), line = document.querySelector('[data-card=access] [data-repo-provider]'), out = {};
+      f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); out.before = line.dataset.state || '';
+      f.value = 'framagit.org/asr/flight_planner'; f.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 100)); out.typing = line.dataset.state || '';
+      f.dispatchEvent(new Event('change', { bubbles: true })); out.exit = line.dataset.state || '';
+      return out }""")
+    c.eq([r['before'], r['typing'], r['exit']], ['', '', 'gitlab'], 'the line of the provider is not rewritten on a keystroke, only at the exit of the field', what='repo line')
+    acc = (ROOT / 'frame/settings/access.js').read_text(encoding='utf-8')
+    lau = (ROOT / 'frame/settings/launcher.js').read_text(encoding='utf-8')
+    c.eq([('JN_TIMER' in acc), ("addEventListener('input', paintRepo)" in acc), ('hintTimer' in lau), ("]')?.addEventListener('input', hint)" in lau)], [False, False, False, False],
+         'no rest timer for the count of missions nor for the hint, and neither listens to `input`', what='no timers')
     c.check_errors()

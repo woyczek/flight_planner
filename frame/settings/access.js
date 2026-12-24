@@ -192,7 +192,7 @@
         warn.textContent = other ? t(T.repoOtherGitlab) : '';
       }
     };
-    repoIn?.addEventListener('input', paintRepo);
+    repoIn?.addEventListener('change', paintRepo); // à la sortie du champ, jamais à la frappe (K3057)
     paintRepo();
     /** Redessine la carte de synchronisation d'après l'état du transport. */
     const paintSync = s => {
@@ -1364,18 +1364,20 @@
       });
       const f = e.target?.dataset?.f;
       if (f === 'co-code') e.target.dataset.touched = '1';
-      if (f === 'jn-code' && WZ_ENV.get(view)) { // le code de « Rejoindre » change : le compte des missions à ce code suit
-        clearTimeout(JN_TIMER.get(view));
-        JN_TIMER.set(view, setTimeout(() => joinMissionsPaint(WZ_ENV.get(view)), 250));
-      }
+      // À LA FRAPPE, seule la recherche d'un type (une liste qui filtre ce qui est déjà sur l'appareil) : la règle de l'utilisateur du 24 déc. 2026, « jamais rien pendant la frappe » (K3057) —
+      // le compte des missions d'un code et le code proposé d'après le nom partent à la SORTIE du champ (`change`)
       if (f === 'wz-sheet-q' && WZ_ENV.get(view)) wizardSheetSearch(WZ_ENV.get(view));
+    });
+    view.addEventListener('change', e => {
+      const f = e.target?.dataset?.f;
+      if (f === 'jn-code' && WZ_ENV.get(view)) joinMissionsPaint(WZ_ENV.get(
+        view)); // le code de « Rejoindre » est quitté : le compte des missions à ce code suit
       if (f !== 'co-name') return;
       const code = view.querySelector('[data-wizard] [data-f="co-code"]');
       if (code && !code.dataset.touched) code.value = proposeCode(e.target.value);
     });
   }
   // « Rejoindre une compagnie » (§ 10.38 bis) : la page de la flotte collée, lue sur cet appareil, montrée avant d'écrire
-  const JN_TIMER = new WeakMap(); // par vue : le délai du compte des missions
   const JN = new WeakMap(); // par vue : { aircraft (lus), html (la page collée en HTML), resume, code }
   const JN_MAX = 2000;
   /** L'assistant « Rejoindre » : un bloc construit une fois, deux pas (la page, ce qui en a été lu) et une fin. */
