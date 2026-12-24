@@ -680,6 +680,8 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K3060', 'K2160', 'K2161', 'K2162', 'K2163', 'K2481', 'F265', 'K382', 'K1366'], 'A gesture takes the place of the read of the procedures started without a gesture (`taken`), and the waiting state of a cession reaches every caller as the state alone.'),
     ('frame/aerodb/ground.js', ['K3060', 'K1484'], 'the waiting state of a cession reaches the ground read as the state alone.'),
     ('frame/aerodb/base_absent.js', ['K3060', 'K2297', 'K2289'], 'the block of the absent base redraws nothing on a cession (the count already said stays).'),
+    ('frame/aerodb/base_absent.js', ['K3061', 'K2297', 'K2482', 'K2486'], 'reference.need: what a flight needs starts by itself, one country at a time, through the path of the usual aerodrome (transport; the list of slices to come).'),
+    ('frame/aerodb/aerodb.js', ['K3061'], 'AeroDB.reference.need hands the codes of a flight to base_absent.js.'),
     ('frame/aerodb/demo_flight.js', ['K2821'], 'the closed reader of the shipped demo flight (4 KB, closed shape, an example sheet of the same type).'),
     ('frame/sw.js', ['K2821'], 'the demo flight and its reader are in the offline list (Frame granted the two lines).'),
     ('frame/aerodb/procedures.js', ['K357'], 'runwayTable moved here from aerodb.js (I65 ceiling): the table of the runways of an aerodrome from the files and the placed list, the same body.'),

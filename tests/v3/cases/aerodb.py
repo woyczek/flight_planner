@@ -40033,6 +40033,7 @@ ctx.document = { currentScript: { src: 'http://localhost:8001/frame/aerodb/aerod
 ctx.navigator = {}; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {}; ctx.dispatchEvent = () => {}; ctx.CustomEvent = function (n) { this.type = n; };
 ctx.fetch = async () => { throw new Error('no network'); };
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/zones.js'), 'utf8'), ctx, { filename: 'zones.js' }); // the catalogue of the zones (country → zone)
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/aerodb.js'), 'utf8'), ctx, { filename: 'aerodb.js' });
 const tick = (n = 25) => new Promise(r => setTimeout(r, n));
 const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(10); };

@@ -843,44 +843,166 @@
    *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' } : 'started' : le travail est
    *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
+  /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
+   *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'limit' | 'refused', end } : `state` dit le travail
+   *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `limit` et `refused` sont les deux mots que le lanceur refuse d'office (`auto-limit`, `auto-refused`). */
+  async function launch(api, launcher, reader, zone, auto) {
+    const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
+    if (cur?.id) return {
+      state: 'busy'
+    };
+    await cover(api, reader, zone);
+    let told = false,
+      over;
+    const end = new Promise(r => over = r),
+      stateOf = e => e?.status === 409 ? e.reason === 'auto-limit' ? 'limit' : e.reason === 'auto-refused' ? 'refused' : 'busy' : e
+      ?.offline || e?.refused ? 'launcher' :
+      e?.ok === false && !e.cancelled ? 'error' : 'started',
+      state = await new Promise(res => {
+        // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
+        Promise.resolve(launcher.job('regen/job', {
+          set: 'base',
+          verb: 'update',
+          args: {
+            zones: [zone],
+            fetch: true,
+            ead: false
+          },
+          why: 'update-data',
+          ...(auto === true ? {
+            auto: true
+          } : {})
+        }, {
+          onProgress: () => (told || (told = true, window.dispatchEvent?.(new CustomEvent('aerodb:building'))), res('started'))
+        })).then(e => {
+          res(stateOf(e));
+          over({
+            ok: stateOf(e) === 'started'
+          });
+        }, () => {
+          res('error');
+          over({
+            ok: false
+          });
+        });
+      });
+    return {
+      state,
+      end
+    };
+  }
   window.AeroDBBaseAbsent.start = async (api, launcher, reader, code) => {
     try {
       const h = await homeZone(api, launcher, code);
       if (h.state) return {
         state: h.state
       };
-      const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
-      if (cur?.id) return {
-        state: 'busy'
+      const r = await launch(api, launcher, reader, h.zone);
+      return {
+        state: r.state === 'limit' || r.state === 'refused' ? 'busy' : r.state
       };
-      await cover(api, reader, h.zone);
-      let told = false;
-      return await new Promise(res => {
-        // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
-        Promise.resolve(launcher.job('regen/job', {
-          set: 'base',
-          verb: 'update',
-          args: {
-            zones: [h.zone],
-            fetch: true,
-            ead: false
-          },
-          why: 'update-data'
-        }, {
-          onProgress: () => (told || (told = true, window.dispatchEvent?.(new CustomEvent('aerodb:building'))), res({
-            state: 'started'
-          }))
-        })).then(end => res({
-          state: end?.status === 409 ? 'busy' : end?.offline || end?.refused ? 'launcher' : end?.ok === false && !end
-            .cancelled ? 'error' : 'started'
-        }), () => res({
-          state: 'error'
-        }));
-      });
     } catch {
       return {
         state: 'error'
       };
+    }
+  };
+  /** Le pays dont un VOL a besoin (l'utilisateur, 23 déc. 2026, « un pays se lit dès qu'un vol en a besoin » ; le lot de l'ergonome du 24) : les codes du vol dans l'ordre (départ, arrivée, dégagements), le pays de chacun par le
+   *  chemin du terrain habituel (`launch`), UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Un pays déjà demandé dans la session n'est pas redemandé, qu'il ait réussi ou échoué
+   *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part pour un pays déjà publié, un code inconnu, sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
+   *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, limit, refused, failed ; jamais d'exception. */
+  const needMem = new WeakMap();
+  window.AeroDBBaseAbsent.need = async (api, launcher, reader, icaos) => {
+    const out = {
+      started: [],
+      waiting: [],
+      skipped: []
+    };
+    try {
+      const mem = needMem.get(api) || needMem.set(api, {
+          asked: new Set(),
+          queue: [],
+          running: false
+        }).get(api),
+        codes = Array.isArray(icaos) ? [...new Set(icaos.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()
+          .toUpperCase()))].slice(0, 12) : [],
+        seen = new Set(),
+        todo = [];
+      for (const code of codes) {
+        const h = await homeZone(api, launcher, code);
+        if (h.state === 'error') out.skipped.push({
+          icao: code,
+          why: 'unknown'
+        });
+        else if (!seen.has(h.zone)) {
+          seen.add(h.zone);
+          if (h.state) out.skipped.push({
+            icao: code,
+            why: h.state === 'already' ? 'already' : 'launcher'
+          });
+          else if (mem.asked.has(h.zone) || mem.queue.some(q => q.zone === h.zone)) out.skipped.push({
+            icao: code,
+            why: 'tried'
+          });
+          else todo.push({
+            zone: h.zone,
+            icao: code
+          });
+        }
+      }
+      if (!todo.length) return out;
+      if (mem.running) { // le vol d'avant a encore des pays à la suite : ceux-ci se mettent derrière
+        mem.queue.push(...todo);
+        out.waiting.push(...todo.map(x => x.zone));
+        return out;
+      }
+      const first = todo.shift();
+      mem.running = true;
+      const r = await launch(api, launcher, reader, first.zone, true).catch(() => ({
+        state: 'error'
+      }));
+      if (r.state === 'started' || r.state === 'error') mem.asked.add(first
+        .zone); // demandé : réussi ou échoué, jamais redemandé dans la session ; busy, launcher : jamais demandé
+      if (r.state === 'started') out.started.push(first.zone);
+      else {
+        out.skipped.push({
+          icao: first.icao,
+          why: r.state === 'error' ? 'failed' : r.state
+        });
+        if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
+          mem.running = false;
+          out.skipped.push(...todo.map(x => ({
+            icao: x.icao,
+            why: r.state
+          })));
+          return out;
+        }
+      }
+      mem.queue.push(...todo);
+      out.waiting.push(...todo.map(x => x.zone));
+      // la suite, en fond : un travail à la fois, chacun après la fin du précédent ; un travail d'un autre, le plafond ou un refus arrêtent la suite (non redemandée : le vol suivant la redemande)
+      (async () => {
+        try {
+          if (r.end) await r.end;
+          while (mem.queue.length) {
+            const x = mem.queue.shift(),
+              n = await launch(api, launcher, reader, x.zone, true).catch(() => ({
+                state: 'error'
+              }));
+            if (n.state === 'started' || n.state === 'error') mem.asked.add(x.zone);
+            if (n.state !== 'started' && n.state !== 'error') {
+              mem.queue.length = 0;
+              break;
+            }
+            if (n.end) await n.end;
+          }
+        } finally {
+          mem.running = false;
+        }
+      })();
+      return out;
+    } catch {
+      return out;
     }
   };
   /** Les sites qui servent le pays de ce terrain ([{ name }], `base/hosts` avec `ead: false`, rien d'écrit, aucun réseau) : [] sans pays, sans lanceur, quand la zone est déjà publiée ou sur toute réponse illisible. */
