@@ -2,6 +2,9 @@
 //! A model is prepared once per input size and kept.
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use tract_onnx::pb::tensor_shape_proto::dimension::Value as Dim;
+use tract_onnx::pb::type_proto::Value as Kind;
+use tract_onnx::pb::ValueInfoProto;
 use tract_onnx::prelude::*;
 
 pub enum Failure {
@@ -23,6 +26,23 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
+/// These models name their free dimensions `DynamicDimension.0`: tract reads the name of a dimension as an expression and
+/// stops at the dot. An input keeps its free dimensions under a name tract can read (its size is given at each run); an
+/// output or an inner value loses the shape it declares, which tract works out by itself from the input.
+fn settle(info: &mut ValueInfoProto, input: bool) {
+    if let Some(Kind::TensorType(tensor)) = info.r#type.as_mut().and_then(|t| t.value.as_mut()) {
+        if !input {
+            tensor.shape = None;
+        } else if let Some(shape) = tensor.shape.as_mut() {
+            for (i, dim) in shape.dim.iter_mut().enumerate() {
+                if matches!(dim.value, Some(Dim::DimParam(_))) {
+                    dim.value = Some(Dim::DimParam(format!("d{}", i)));
+                }
+            }
+        }
+    }
+}
+
 impl Model {
     /// `expected`: the SHA-256 the file must have, in hexadecimal. There is nowhere else to take a model from.
     pub fn load(path: &str, expected: &str) -> Result<Model, Failure> {
@@ -31,9 +51,14 @@ impl Model {
         if !sha256.eq_ignore_ascii_case(expected) {
             return Err(Failure::Model(format!("{}: SHA-256 {}, not the expected one", path, sha256)));
         }
-        let proto = tract_onnx::onnx()
+        let mut proto = tract_onnx::onnx()
             .proto_model_for_read(&mut std::io::Cursor::new(&data))
             .map_err(|e| Failure::Engine(format!("{}: {:#}", path, e)))?;
+        if let Some(graph) = proto.graph.as_mut() {
+            graph.input.iter_mut().for_each(|v| settle(v, true));
+            graph.output.iter_mut().for_each(|v| settle(v, false));
+            graph.value_info.iter_mut().for_each(|v| settle(v, false));
+        }
         let meta = proto.metadata_props.iter().map(|p| (p.key.clone(), p.value.clone())).collect();
         Ok(Model { proto, plans: HashMap::new(), meta, sha256, bytes: data.len() })
     }
