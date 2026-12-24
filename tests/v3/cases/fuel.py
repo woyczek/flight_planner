@@ -9303,7 +9303,9 @@ def f275(c):
     want = norm(tx(T, "aids-unread'", L, after='altnPropWhy'))
     # SOG-0702 (« ✕ » in words, the cause alone, once, in place of the words further on): the lines of the aerodromes not judged keep « moyens non vérifiés »; the « ✕ » line says its cause instead
     c.ok(all(want in norm(r[1]) for r in rows if r[0] != 'XQPE'), [r[1] for r in rows], 'each line not « ✕ » says « moyens non vérifiés »')
-    c.ok(any(r[0] == 'XQPE' and 'Impossible : météo prévue LIFR.' in norm(r[1]) for r in rows), [r[1] for r in rows], 'the « ✕ » line (XQPE, LIFR) says « Impossible : météo prévue LIFR. » (SOG-0702, SOG-0690 b point 2)')
+    lifr = {'fr': 'Impossible : météo prévue LIFR.', 'en': 'Not possible: forecast LIFR weather.', 'de': 'Nicht möglich: vorhergesagtes LIFR-Wetter.',
+            'es': 'Imposible: meteorología prevista LIFR.'}[c.lang]   # the language of the screen since a7b5bfeda6
+    c.ok(any(r[0] == 'XQPE' and norm(lifr) in norm(r[1]) for r in rows), [r[1] for r in rows], 'the « ✕ » line (XQPE, LIFR) says « Impossible : météo prévue LIFR. » (SOG-0702, SOG-0690 b point 2)')
     c.eq(c.count(f'{B} [data-altnprop][data-msg]'), 0, 'never « Aucun terrain … » (no message in place of the list)', what='none')
 
 
@@ -9853,10 +9855,11 @@ def f287(c):
              'the reason: the distance from the new arrival', what='dist')
         # the weather of the alternate is read again for the new arrival: the whole sentence, once it is read (the train 11: read before)
         want = {'fr': 'Dégagement XQAL :', 'en': 'Alternate XQAL:', 'de': 'Ausweichflugplatz XQAL:', 'es': 'Alternativo XQAL:'}[c.lang] + \
-            ' Impossible : trop loin de l’arrivée. Météo prévue : VFR.'
+            {'fr': ' Impossible : trop loin de l’arrivée. Météo prévue : VFR.', 'en': ' Not possible: too far from the arrival. Forecast weather: VFR.',
+             'de': ' Nicht möglich: zu weit vom Ziel. Vorhergesagtes Wetter: VFR.', 'es': ' Imposible: demasiado lejos del destino. Meteorología prevista: VFR.'}[c.lang]
         c.until("(w) => (document.querySelector('[data-module=fuel] [data-altnchk] [data-altnhead]')?.textContent || '')"
                 ".replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w", norm(want), timeout=10000,
-                what='the sentence names the distance in its short words, then the weather (SOG-0690 b, the verdict in French only; red '
+                what='the sentence names the distance in its short words, then the weather (SOG-0690 b, the verdict in the language of the screen since a7b5bfeda6; red '
                 'before: « Dégagement XQAL : ne convient pas (distance) »)')
         d = cf_doc(c, lambda d: ((d.get('route') or {}).get('arr') == 'XQNR'), 'the arrival written')
         c.eq((d.get('route') or {}).get('altn'), _ALT_ID, 'the alternate stays in the flight, marked, never removed', what='kept')
@@ -11001,7 +11004,8 @@ def f302(c):
     c.until(f"!!document.querySelector('{B} li[data-proposed][data-cand=XQPF]')", timeout=8000, what='« Proposé : XQPF »')
     row = norm(c.text(f'{B} li[data-proposed]') or '')
     # SOG-0690 (a): the sign said in words after the code, the cause of SOG-0559 (French only, SOG-0680), once
-    c.ok(norm('Non jugé : pas de TAF.') in row and norm(tx(T, "wx-unread'", L, after='altnPropWhy')) not in row, row,
+    notaf = {'fr': 'Non jugé : pas de TAF.', 'en': 'Not assessed: no TAF.', 'de': 'Nicht bewertet: kein TAF.', 'es': 'Sin evaluar: sin TAF.'}[c.lang]   # since a7b5bfeda6
+    c.ok(norm(notaf) in row and norm(tx(T, "wx-unread'", L, after='altnPropWhy')) not in row, row,
          'XQPF says « Non jugé : pas de TAF. », not « météo non lue »')
     c.eq(c.js(f"document.querySelector('{B} li[data-proposed]').dataset.state"), 'grey', 'its sign: not checked (?), never ✓', what='sign')
     for w in (390, 1280):
@@ -11013,7 +11017,9 @@ def f302(c):
     c.until(f"!!document.querySelector('{B} li[data-proposed][data-cand=LFMT]')", timeout=8000, what='« Proposé : LFMT »')
     at = by['LFMT']['wxv']['at']
     row = norm(c.text(f'{B} li[data-proposed]') or '')
-    c.ok(norm(f'l’arrivée ({at}) est hors de la validité du TAF') in row, row, 'LFMT says the arrival outside the validity, its hour (SOG-0690: '
+    outside = {'fr': 'l’arrivée ({at}) est hors de la validité du TAF', 'en': 'the arrival ({at}) is outside the TAF validity',
+               'de': 'die Ankunft ({at}) liegt außerhalb der TAF-Gültigkeit', 'es': 'la llegada ({at}) está fuera de la validez del TAF'}[c.lang].format(at=at)   # since a7b5bfeda6
+    c.ok(norm(outside) in row, row, 'LFMT says the arrival outside the validity, its hour (SOG-0690: '
          'the cause of SOG-0559)')
     c.check_errors()
 
@@ -12457,19 +12463,19 @@ def f327(c):
                 'Point non situé : LUGEN180040 (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.'],
          'en': ['Flight rules: Z — VFR up to LUGEN, IFR from LUGEN to NEPIX, then VFR.',
                 'Levels written at points: applied as steps.',
-                'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.',  # French only (SOG-0680)
+                'Not applied to the quote: the speeds and the cruise climb written in the route.',  # in the language of the screen since a7b5bfeda6 (it was French only, SOG-0680)
                 'Level at the head of the route (FL250) not applied: the quote keeps the flight level (FL270).',
                 'Not understood: ZZ*9.',
                 'Point not located: LUGEN180040 (bearing and distance): it is neither in the track nor in the quote.'],
          'de': ['Flugregeln: Z — VFR bis LUGEN, IFR von LUGEN bis NEPIX, danach VFR.',
                 'An Punkten geschriebene Flughöhen: als Stufen angewendet.',
-                'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.',  # French only (SOG-0680)
+                'Nicht in die Berechnung übernommen: die in der Route eingetragenen Geschwindigkeiten und der Steigflug im Reiseflug.',  # in the language of the screen since a7b5bfeda6
                 'Flughöhe am Anfang der Route (FL250) nicht übernommen: die Berechnung behält die Flughöhe des Flugs (FL270).',
                 'Nicht verstanden: ZZ*9.',
                 'Punkt nicht verortet: LUGEN180040 (Peilung und Entfernung): er ist weder im Streckenverlauf noch in der Berechnung.'],
          'es': ['Reglas de vuelo: Z — VFR hasta LUGEN, IFR de LUGEN a NEPIX, después VFR.',
                 'Niveles escritos en los puntos: aplicados como escalones.',
-                'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.',  # French only (SOG-0680)
+                'No aplicado al cálculo: las velocidades y el ascenso en crucero escritos en la ruta.',  # in the language of the screen since a7b5bfeda6
                 'Nivel al inicio de la ruta (FL250) no aplicado: el presupuesto mantiene el nivel del vuelo (FL270).',
                 'No comprendido: ZZ*9.',
                 'Punto no situado: LUGEN180040 (marcación y distancia): no está en el trazado ni en el presupuesto.']}[c.lang]
