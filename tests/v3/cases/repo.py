@@ -621,8 +621,9 @@ def i10(c):
                                 ('POST', '/__setup/devices/forget-me')]),
          'the routes open to the relay: status, changes, batch, sync, net, the IVAO sign-in and its return, + la route par laquelle un appareil appairé s\'oublie', what='relay routes')
     # the local network's own set (« lan » without the relay), pinned the same way: one more or less is justified here
-    c.eq(sorted(lan - relay), sorted([('GET', '/__setup/lnmperf'), ('GET', '/__setup/lnmperf-folder'), ('GET', '/__setup/sim/position')]),
-         'the routes open to a paired device of the local network only: Little Navmap sheets, the simulator’s position', what='lan-only routes')
+    c.eq(sorted(lan - relay), sorted([('GET', '/__setup/lnmperf'), ('GET', '/__setup/lnmperf-folder'), ('GET', '/__setup/sim/position'),
+                                      ('POST', '/__setup/weather/demand')]),
+         'the routes open to a paired device of the local network only: Little Navmap sheets, the simulator’s position, the on-demand world forecast (24 Dec 2026: no argument, no body, a closed word for an answer, Sécurisation OUI on 0c3f100127; never the relay)', what='lan-only routes')
     c.ok(all(p.startswith('/__setup/') or p == L.IVAO_CALLBACK for _, p in L.ROUTES), '', 'the table holds /__setup/ routes and IVAO\'s return only')
     c.eq(L.ROUTES[('GET', '/__setup/routes')][1:], ('poste', False), 'the table is published to the workstation only', what='GET routes')
     missing = [f'{m} {p} -> {v[0]}' for (m, p), v in L.ROUTES.items() if not callable(getattr(L.Setup, v[0], None))]

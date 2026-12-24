@@ -38538,10 +38538,60 @@ def k2823(c):
     c.eq(r['noWrite'], ['aircraft/sheets/ZZQ1.json'], 'nothing is written', what='no write')
 
 
+def _weather_auto_lifted(c, case):
+    """The bench cuts the network of its processes (net_guard.cut sets SOG_NO_WEATHER_AUTO=1) and weather_keep.demand() answers `refused` while it is set;
+    the on-demand cases are about the demand itself, so they run with the variable absent (as K407), put back in a `finally` even when the case fails.
+    The take is served by the bench's own FAKE (a start function, or fake_world.py in a temporary folder: no address, no request) and the case ASSERTS
+    that nothing went out meanwhile: every socket connection and name lookup that is not loopback is refused AND counted, the count must be zero (24 Dec 2026)."""
+    import os
+    import socket
+    loop = ('127.0.0.1', '::1', 'localhost')
+    seen = []
+    real = (socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo)
+
+    def host(a):
+        return a[0] if isinstance(a, (tuple, list)) and a else a
+
+    def refuse(what, h):
+        if h not in loop:
+            seen.append((what, str(h)[:60]))
+            raise OSError('the bench: no outgoing connection while the weather variable is lifted')
+
+    def connect(self, a):
+        refuse('connect', host(a))
+        return real[0](self, a)
+
+    def connect_ex(self, a):
+        refuse('connect_ex', host(a))
+        return real[1](self, a)
+
+    def create_connection(a, *x, **k):
+        refuse('create_connection', host(a))
+        return real[2](a, *x, **k)
+
+    def getaddrinfo(h, *x, **k):
+        refuse('getaddrinfo', h)
+        return real[3](h, *x, **k)
+
+    off = os.environ.pop('SOG_NO_WEATHER_AUTO', None)
+    socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo = connect, connect_ex, create_connection, getaddrinfo
+    try:
+        case(c)
+    finally:
+        socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo = real
+        if off is not None:
+            os.environ['SOG_NO_WEATHER_AUTO'] = off
+    c.eq(seen, [], 'no outgoing connection, no name lookup while the variable is lifted (the take is the bench\'s fake)', what='outgoing connections')
+
+
 @case('K2680', 'The world forecast is read at most ONE edition of GFS per period of 6 h (the user: « au plus toutes les 6h », 23 and 24 Dec 2026), whoever asks and however often: a screen that asks every minute for 24 h gets at most four editions; over 6 h with three restarts of the launcher, one edition; a read cut by a restart resumes THE SAME edition (never a second one); a copy under 6 h: no request at all',
       'K', static=True, tags=('launcher',),
       rule='The user, through the ergonomist, 23 Dec 2026 then 24 Dec 2026: « d’office, dans la limite de une fois toutes les 6h », then « météo à la demande, au plus toutes les 6h » ; a take is an EDITION of the forecast; a resume after a failure asks only what is missing of the same edition (C13); the bound is on the disk (take_at, take_run), written at the real start, the gesture included')
 def k2680(c):
+    _weather_auto_lifted(c, _k2680)
+
+
+def _k2680(c):
     import importlib
     import tempfile
     sys.path.insert(0, str(ROOT / 'tools'))
@@ -38607,6 +38657,10 @@ def k2680(c):
       'K', static=True, tags=('launcher',),
       rule="the ergonomist through the relay, 24 Dec 2026 (P-a to P-e, V1 to V5): « aucun consommateur, horloge à +24 h : zéro requête ; un consommateur : une prise, puis un second dans les 6 h : zéro ; un geste, puis une demande d'office à +1 h : zéro ; par le relais : aucune requête »")
 def k3069(c):
+    _weather_auto_lifted(c, _k3069)
+
+
+def _k3069(c):
     import importlib
     import json
     import os
@@ -38618,7 +38672,9 @@ def k3069(c):
     L = importlib.import_module('launch')
     H = 3600
     fake = (
-        'import json, os, sys\n'
+        'import json, os, socket, sys\n'
+        'def _no(*a, **k): raise OSError("no network in the bench")\n'
+        'socket.socket.connect = socket.getaddrinfo = _no\n'
         'here = os.path.dirname(os.path.abspath(__file__))\n'
         'open(os.path.join(here, "calls.txt"), "a").write("x\\n")\n'
         'mode = open(os.path.join(here, "mode.txt")).read().strip()\n'
