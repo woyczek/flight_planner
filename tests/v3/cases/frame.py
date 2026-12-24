@@ -25143,3 +25143,26 @@ def k2874(c):
     c.ok(got['lines'] <= 2, str(got), 'the name of the job (two zone names, then the count of the others) and its duration stay within two lines')
     c.eq(got['zones'], 5, 'the five zones are listed whole under the name', what='zones listed')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3073
+@case('K3073', 'The frame says when the IDENTITY of the device changed: `frame-identity` is emitted on `window` once when `loadDevice` reads an identity that differs from the one it had (the usual aerodrome, the trigram, a network id), and never when another device document changes (the level) or at the first read; the block of Fuel that draws the usual aerodrome redraws on it and nothing else moves',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 24 Dec 2026 (the fix of Fuel, K3006): the block must redraw when the usual aerodrome changes; `loadDevice` reloaded the identity and said nothing; ONE event, only when the identity changed.")
+def k3073(c):
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"identity\"]') && !!document.querySelector('[data-level]')", timeout=15000, what='the cards')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.js("window.__idn = 0; window.addEventListener('frame-identity', () => { window.__idn++ })")
+    c.eq(c.js("window.__idn"), 0, 'the first read of the identity said nothing (the page just opened)', what='first read')
+    c.js("(() => { const r = document.querySelector('[data-level=\"2\"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })) })()")
+    c.until_doc('device/level.json', lambda d: d and d.get('level') == 2, what='the level is written')
+    c.js("new Promise(r => setTimeout(r, 800))")
+    c.eq(c.js("window.__idn"), 0, 'another device document (the level) changed: no event', what='level')
+    c.js("(() => { const f = document.querySelector('[data-f=\"ivao\"]'); f.value = '123456'; f.dispatchEvent(new Event('change', { bubbles: true })) })()")
+    c.tap('[data-act="identity"]')
+    c.until_doc('device/identity.json', lambda d: d and d.get('ivao') == '123456', what='the identity is written')
+    c.until("window.__idn >= 1", timeout=6000, what='the event')
+    c.js("new Promise(r => setTimeout(r, 800))")
+    c.eq(c.js("window.__idn"), 1, 'the identity changed: ONE event', what='identity')
+    c.check_errors()

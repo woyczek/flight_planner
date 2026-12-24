@@ -1709,7 +1709,7 @@ A button that goes through the launcher must not test `ctx.launcher` and silentl
 - `ctx.launcherState()`: `'up'` (a launcher serves the page), `'down'` (it answered, it does not any more: stopped,
   restarted), `'none'` (none serves this page: a site, a file opened by hand, a launcher started after the page) or `'lan'`
   (a paired device: its routes are refused). The window event `frame-launcher` (`detail.state`) says it when it changes
-  (`down`, then `up` again; `none` → `up` when `Retry` finds one). The frame learns it from what it already does: a call of
+  (`down`, then `up` again; `none` → `up` when `Retry` finds one). The window event `frame-identity` (no detail; read `ctx.identity()`) says that the identity of the device changed (the usual aerodrome, the trigram, a network id): once per change, never at the first read nor when another device document changes; a block that draws part of the identity redraws on it (case K3073). The frame learns it from what it already does: a call of
   the launcher client that fails by the network, the data transport's last error, and its own look every minute and at the
   return to the foreground **when that request fails by the network** (SOG-0692, 4 Dec 2026, case A428: no request added, the
   minute not shortened; an answer, even a bad one, says the launcher is there); a launcher that is gone is looked for every

@@ -2055,11 +2055,16 @@
   async function loadDevice() {
     paintHost();
     await loadKeys();
-    identity = Object.freeze({
-      ...((await own.get('device/identity.json')) || {})
-    });
+    // le changement est jugé À L'AFFECTATION : deux lectures qui se croisent (l'écriture et son rechargement) ne le disent qu'une fois
+    const next = Object.freeze({
+        ...((await own.get('device/identity.json')) || {})
+      }),
+      changed = JSON.stringify(next) !== JSON.stringify(identity);
+    identity = next;
     window.FrameFirstStart.mirror(identity); // la marque « configuré » lue par la racine du site (lib/first_start.js)
     paintWho();
+    // seulement quand l'identité a CHANGÉ (le terrain habituel, le trigramme) : un bloc qui en dessine une partie se redessine
+    if (identityLoaded && changed) window.dispatchEvent(new CustomEvent('frame-identity'));
     usages = (await own.get('device/usages.json')) || {};
     // niveau choisi sur l'appareil (pour Pilote), jamais sous le plancher de l'application (Maintenance : Complet)
     deviceLevel = await window.FrameFirstStart.level(own, levelFrom); // neuf : Découverte, déjà passé : son niveau (lib/first_start.js)
