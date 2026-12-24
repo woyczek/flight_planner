@@ -137,11 +137,11 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
    no entry in the table). The project is a link when `web` is https; GitLab adds the "Pilots' tokens" link (`#pilot-tokens`) and a
    sentence; GitHub a sentence suggesting a GitLab project (the page only proposes, the change still goes through the launcher's window).
    When `data/` is not a git repository, a door rather than a warning (state from the launcher's `state`, `absent` |
-   `plain` | `repo`, else deduced): one sentence saying that `data/` is a folder ignored by the code repository that
-   becomes its own git repository (not a submodule); the address (the configuration's default), an optional username
+   `plain` | `repo`, else deduced): one sentence saying, in the words of the pilot (never the folder name), that the
+   data of this workstation is not part of the code repository and becomes its own git repository, linked to the data repository; the address (the configuration's default), an optional username
    and password or token (never kept by the page: the secret field is emptied before the call), "Remember these
    credentials in Git, on this computer"; then **"Fetch the data"** (`data/` absent: `POST /__setup/clone { url, user,
-   secret, remember }`) or **"Take data/ into this repository"** (`data/` without git: `POST /__setup/adopt`, same
+   secret, remember }`) or **"Take this workstation's data into this repository"** (`data/` without git: `POST /__setup/adopt`, same
    body). Progress and report in the card, buttons disabled meanwhile, never blocking; on success the frame detects the
    launcher again and plugs the transport, and the card is drawn again from the new state. A launcher that does not
    know the route is told to restart up to date.

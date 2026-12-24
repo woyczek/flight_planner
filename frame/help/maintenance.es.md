@@ -344,11 +344,9 @@ se señala.
 - **El proveedor** de una configuración se elige (github o gitlab), nunca se adivina; el panel solo lee la dirección del repositorio remoto (GitHub, gitlab.com, framagit.org, o un GitLab autoalojado que la configuración del dispositivo nombra con el mismo host; si no, «Proveedor no reconocido»). En la parte superior del panel, «Proveedor: GitLab · proyecto grupo/proyecto» (el proyecto es un enlace a su página); para GitLab, el enlace «Tokens de los pilotos» lleva a la creación de los tokens de acogida; para GitHub, el panel propone introducir la dirección de un proyecto GitLab, porque la acogida por token de proyecto lo requiere. La página solo propone: cambiar de repositorio pasa, como siempre, por la ventana Sí / No del lanzador. La configuración exportada lleva siempre el proveedor (github o gitlab; un repositorio desconocido se rechaza, nunca se exporta como «other»), y el lado del piloto se abre sobre él. Una configuración antigua sin proveedor solo se acepta para github.com. Sin lanzador, una configuración GitLab se aplica en el dispositivo como una de GitHub.
 - **Varios usuarios por git** necesitan este repositorio remoto: sin él, la casilla «Varios usuarios» no lleva a
   ninguna parte, y la tarjeta «Usos» lo recuerda.
-- **data/ ausente o sin git**: la tarjeta «Acceso a los datos» abre una vía, en todos los niveles. `data/` es una carpeta ignorada por el repositorio del código;
-  se convierte en su propio repositorio git, enlazado al repositorio de datos (no un submódulo). Escriba la dirección
+- **Datos de este puesto ausentes o sin git**: la tarjeta «Acceso a los datos» abre una vía, en todos los niveles. Los datos de este puesto no forman parte del repositorio del código; se convierten en su propio repositorio git, enlazado al repositorio de datos. Escriba la dirección
   del repositorio de datos y, si hace falta, un usuario y una contraseña o token (nunca guardados por la página;
-  «Recordar» los confía a Git en este equipo). Sin `data/`, «Recuperar los datos» lo clona; con un `data/` sin git
-  «Retomar data/ en este repositorio» lo enlaza al repositorio. La tarjeta sigue el trabajo
+  «Recordar» los confía a Git en este equipo). Sin datos en este puesto, «Recuperar los datos» los clona; con datos que no están en un repositorio git, «Retomar los datos de este puesto en este repositorio» los enlaza al repositorio. La tarjeta sigue el trabajo
   y vuelve a leer el estado al final; un fallo se explica, nada se pierde.
 - **Historial del repositorio reescrito** (por ejemplo para purgar archivos grandes): la sincronización de este equipo
   rechaza entonces toda fusión y lo dice; no se pierde nada. Aquí, «Retomar el nuevo historial» muestra primero lo que

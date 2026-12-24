@@ -79,18 +79,18 @@
     ],
     remoteChecking: ['Vérification…', 'Checking…', 'Prüfen…', 'Comprobando…'],
     gitWhy: [
-      'data/ est un dossier ignoré par le dépôt du code : il devient son propre dépôt git, relié au dépôt des données (pas un sous-module).',
-      'data/ is a folder ignored by the code repository: it becomes its own git repository, linked to the data repository (not a submodule).',
-      'data/ ist ein vom Code-Repository ignorierter Ordner: Er wird ein eigenes Git-Repository, verbunden mit dem Datenrepository (kein Submodul).',
-      'data/ es una carpeta ignorada por el repositorio del código: se convierte en su propio repositorio git, enlazado al repositorio de datos (no un submódulo).'
+      'Les données de ce poste ne font pas partie du dépôt du code : elles deviennent leur propre dépôt git, relié au dépôt des données.',
+      'This workstation’s data is not part of the code repository: it becomes its own git repository, linked to the data repository.',
+      'Die Daten dieses Rechners gehören nicht zum Code-Repository: Sie werden ein eigenes Git-Repository, verbunden mit dem Datenrepository.',
+      'Los datos de este puesto no forman parte del repositorio del código: se convierten en su propio repositorio git, enlazado al repositorio de datos.'
     ],
-    stateAbsent: ['Pas encore de données sur ce poste (data/ absent).', 'No data on this workstation yet (data/ missing).',
-      'Noch keine Daten auf diesem Rechner (data/ fehlt).', 'Aún no hay datos en este puesto (data/ ausente).'
+    stateAbsent: ['Pas encore de données sur ce poste.', 'No data on this workstation yet.',
+      'Noch keine Daten auf diesem Rechner.', 'Aún no hay datos en este puesto.'
     ],
-    statePlain: ['data/ est là, mais n’est pas un dépôt git : rien ne part ailleurs que ce poste.',
-      'data/ is here, but is not a git repository: nothing leaves this workstation.',
-      'data/ ist da, aber kein Git-Repository: nichts verlässt diesen Rechner.',
-      'data/ está aquí, pero no es un repositorio git: nada sale de este puesto.'
+    statePlain: ['Les données de ce poste ne sont pas dans un dépôt git : rien ne part ailleurs que ce poste.',
+      'This workstation’s data is not in a git repository: nothing leaves this workstation.',
+      'Die Daten dieses Rechners liegen nicht in einem Git-Repository: nichts verlässt diesen Rechner.',
+      'Los datos de este puesto no están en un repositorio git: nada sale de este puesto.'
     ],
     gitUser: ['Identifiant (facultatif)', 'Username (optional)', 'Benutzername (optional)', 'Usuario (opcional)'],
     gitSecret: ['Mot de passe ou jeton (facultatif, jamais gardé par la page)',
@@ -107,8 +107,9 @@
       'Sin usuario, se usan las que Git ya conoce en este equipo (clave SSH, credenciales guardadas).'
     ],
     clone: ['Récupérer les données', 'Fetch the data', 'Daten holen', 'Recuperar los datos'],
-    adopt: ['Reprendre data/ dans ce dépôt', 'Take data/ into this repository', 'data/ in dieses Repository übernehmen',
-      'Retomar data/ en este repositorio'
+    adopt: ['Reprendre les données de ce poste dans ce dépôt', 'Take this workstation’s data into this repository',
+      'Die Daten dieses Rechners in dieses Repository übernehmen',
+      'Retomar los datos de este puesto en este repositorio'
     ],
     launcherOld: ['Le lanceur de ce poste ne connaît pas encore cette opération : relancez-le à jour (lancer.cmd), puis réessayez.',
       'This workstation’s launcher does not know this operation yet: restart it up to date (lancer.cmd), then try again.',

@@ -336,11 +336,9 @@ only reported.
 - **The provider** of a configuration is chosen (github or gitlab), never guessed; the panel only reads the remote repository’s address (GitHub, gitlab.com, framagit.org, or a self-hosted GitLab that the device’s configuration names with the same host; otherwise “Provider not recognised”). At the top of the panel, “Provider: GitLab · project group/project” (the project is a link to its page); for GitLab, the “Pilots’ tokens” link leads to the creation of the welcome tokens; for GitHub, the panel suggests entering the address of a GitLab project, because welcoming by project token needs one. The page only suggests: changing the repository goes, as always, through the launcher’s Yes / No window. The exported configuration always carries the provider (github or gitlab; an unknown repository is refused, never exported as “other”), and the pilot’s side opens on it. An old configuration without a provider is accepted only for github.com. Without a launcher, a GitLab configuration is applied on the device like a GitHub one.
 - **Several users through git** need this remote repository: without it, the “Several users” box leads nowhere, and
   the “Usages” card says so.
-- **data/ missing or without git**: the “Data access” card opens a door, at every level. `data/` is a folder ignored by the code repository; it
-  becomes its own git repository, linked to the data repository (not a submodule). Type the address of the data
+- **This workstation’s data missing or without git**: the “Data access” card opens a door, at every level. This workstation’s data is not part of the code repository; it becomes its own git repository, linked to the data repository. Type the address of the data
   repository, and if needed a username and a password or token (never kept by the page; “Remember” hands them to Git on
-  this computer). Without `data/`, “Fetch the data” clones it; with a `data/` without git,
-  “Take data/ into this repository” links it to the repository. The card follows the work and reads the state again at
+  this computer). Without data on this workstation, “Fetch the data” clones it; with data that is not in a git repository, “Take this workstation’s data into this repository” links it to the repository. The card follows the work and reads the state again at
   the end; a failure is explained, nothing is lost.
 - **Rewritten repository history** (for instance to purge big files from it): this computer’s synchronisation then
   refuses any merge and says so; nothing is lost. Here, « Take up the new history » first shows what will leave (your
