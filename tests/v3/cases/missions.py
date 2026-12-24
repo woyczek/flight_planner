@@ -6858,7 +6858,7 @@ _EDMAP_VIEW = "(() => { const c = window.__edMap.getCenter(); return [+c.lat.toF
 
 @case('N93', 'Missions › the workshop, the map: the mission is drawn on the suite\'s map base in a frame of fixed size — the places, the '
       'zones, the objects, the route of the departure — in place of the sketch, which stays under it until the map is there (and when '
-      'there is none); a place touched leads to its row of the Lieux, open; the map follows the typing in place (no button is redrawn, '
+      'there is none); a place touched leads to its row of the Lieux, open; the map follows the field left (Tab), in place (no button is redrawn, '
       'the same canvas); « Recentrer » brings the view back; during a trial of the keys it shows the aircraft and its trail and a touch '
       'does nothing; on a phone it starts when unfolded; without tiles, a plain background; leaving the workshop removes the map',
       'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
@@ -6907,10 +6907,11 @@ def n93(c):
     c.eq(top, [True, True], 'the sheet scrolled to the row of the place: the map stays whole in view, under the header of the page (the left part is sticky)', what='the map in view')
     c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     c.shot('N93_1280_row.png')
-    # the map follows the typing, in place
+    # the map follows the field left, in place (the user's rule of 24 Dec: nothing while typing, N392)
     c.js(f"document.querySelectorAll('{E} button').forEach(b => b.__kept = true)")
     _tab(c, 'itin')
     c.page.fill(f'{E} [data-edplaces] [data-k=edplace][data-i="5"][data-f=lat]', '44.3')
+    c.page.press(f'{E} [data-edplaces] [data-k=edplace][data-i="5"][data-f=lat]', 'Tab')
     c.until(f"(({_EDMAP_IDS})([44.3, 1.6]) || []).includes('place:5')", timeout=8000, what='PT2 moved on the map')
     kept = c.js(f"[...document.querySelectorAll('{E} button')].map(b => !!b.__kept)")
     c.ok(len(kept) >= 10 and all(kept) and 'place:5' not in c.js(_EDMAP_IDS, [44.4, 1.6]), kept, 'PT2 follows its latitude on the map; no button was redrawn (SOG-0449)')
@@ -11175,6 +11176,7 @@ def n137(c):
     c.until(f"!!document.querySelector('{E} [data-edplaces] [data-k^=edpl][data-i=\"4\"][data-f=lat]')", what='the row of PT1 open')
     _tab(c, 'itin')
     c.page.fill(f'{E} [data-edplaces] [data-k^=edpl][data-i="4"][data-f=lat]', '45.6')
+    c.page.press(f'{E} [data-edplaces] [data-k^=edpl][data-i="4"][data-f=lat]', 'Tab')  # the user's rule of 24 Dec: the profile follows at the exit of the field (N392)
     c.until(f"document.querySelector('{_PROF} [data-atprofsay]').textContent.trim() !== {json.dumps(says)}", timeout=10000, what='the length of the route changed')
     c.until(f"(() => {{ const k = document.querySelector('{_PROF_CV}'); return k.toDataURL().length + ':' + k.toDataURL().slice(-60) }})() !== {json.dumps(sig)}",
             timeout=10000, what='the canvas redrawn')
@@ -11210,6 +11212,51 @@ def n137(c):
     c.ok(all(u in asked for u in seen if 's3.amazonaws.com' in u) and len(asked) >= 2, [len(asked), [u for u in seen if 's3.amazonaws.com' in u and u not in asked][:3]],
          'every request to the Terrarium host went through the fake loader of the case; nothing reached the network')
     c.context.unroute(re.compile(r'^https://s3\.amazonaws\.com/elevation-tiles-prod/'))
+    c.js(_REG_CLEAR)
+
+
+@case('N392', 'Missions › the workshop, a field never acts on a keystroke (the user, 24 Dec): in the sheet of a new turning point, the longitude typed key by key '
+      'redraws neither the route of the map nor the profile while the field is in hand; leaving the field (Tab) draws them once, through the position typed', 'N',
+      tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. C\'est une règle commune à absolument partout. » (the ergonomist: no effect on '
+      'a keystroke, the effect at the exit of the field or at the validation; the draft of a long text, one second, and the local suggestions are the only exceptions); '
+      'modules/missions/editor_view.js `edInput` and `edRefresh` (the drawings of the map and of the profile wait for the exit of the field)')
+def n392(c):
+    w = c.page.viewport_size['width'] if c.page.viewport_size else 1280
+    # the drawing that follows the place typed: the route of the map of the workshop ([lat, lon]…, _LK_ROUTE, defined below with N163) and the key of the last
+    # drawing of the profile (null: never drawn)
+    drawn = f"""() => [({_LK_ROUTE})(), document.querySelector('{E} [data-atprofcv]')?.__profKey ?? null]"""
+    at = [44.35, 1.65]  # away from every place of the trial mission (PT2 is at 44.4 N, 1.6 E)
+    through = lambda route: any(abs(p[0] - at[0]) < 0.001 and abs(p[1] - at[1]) < 0.001 for p in (route or []))  # noqa: E731
+    field = lambda f: f'{E} [data-plform] input[data-f={f}]'  # noqa: E731
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    _lk_open(c, w)
+    _plus_add(c, 'pt')
+    name = f'{E} [data-plform] input[data-k=edplname]'
+    c.until(f"!!document.querySelector('{name}')", what='the Name of the new turning point')
+    c.js(f"document.querySelector('{E} [data-plform]').scrollIntoView({{block: 'center'}})")
+    c.page.fill(name, 'Point libre')
+    c.page.locator(field('lat')).click()
+    c.page.locator(field('lat')).press_sequentially('44,35', delay=60)
+    c.key('Tab')  # the latitude left: written; the point has no longitude yet, so no route goes through it
+    c.settle()
+    c.until(f"document.activeElement === document.querySelector('{field('lon')}')", timeout=5000, what='the longitude in hand')
+    before = c.js(drawn)
+    seen = []
+    for ch in '1,65':
+        c.page.locator(field('lon')).press(ch)
+        c.wait(400)
+        seen.append(c.js(drawn))
+    c.ok(all(x == before for x in seen), {'before': before, 'while typing': seen}, f'{w} px: while the longitude is in hand, neither the route of the map nor the profile is '
+         'redrawn', what='while typing')
+    c.key('Tab')
+    c.until(f"(({_LK_ROUTE})() || []).some(p => Math.abs(p[0] - {at[0]}) < 0.001 && Math.abs(p[1] - {at[1]}) < 0.001)", timeout=8000,
+            what=f'{w} px: the field left, the route of the map through the position typed')
+    after = c.js(drawn)
+    c.ok(through(after[0]), after, f'{w} px: the field left: the route drawn once, through 44.35 N, 1.65 E', what='at the exit')
+    if w >= 1280:
+        c.until(f"(({drawn})())[1] !== {json.dumps(before[1])}", timeout=8000, what='the profile redrawn at the exit of the field')
+    ed_leave(c)
     c.js(_REG_CLEAR)
 
 
@@ -13086,6 +13133,7 @@ def n164(c):
     c.page.fill(f'{E} [data-plform] input[data-f=lat]', '44.2')
     _tab(c, 'itin')
     c.page.fill(f'{E} [data-plform] input[data-f=lon]', '1.4')
+    c.page.press(f'{E} [data-plform] input[data-f=lon]', 'Tab')  # the user's rule of 24 Dec: the map follows at the exit of the field (N392)
     c.until(f"document.querySelector('{_EDMAP}')?.dataset.map === 'tiles' && !!window.__edMap", timeout=15000, what='the map of the suite in the workshop')
     c.until(f"(({_LK_ROUTE})() || []).length > 1", timeout=8000, what='the route of the map')
     c.ok(starts(_LK_AT), c.js(_LK_ROUTE), 'the dashed route of the map starts at the departure, at the position of the base')

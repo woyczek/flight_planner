@@ -9,7 +9,7 @@
 // `flowSel` (la ligne dont la fiche est ouverte, -1 sinon). Le document de la séance les prend par EF.withFlow (edDoc). Une retouche
 // passe par les gestes de l'atelier — `h.draw` (le dessin, qui garde le brouillon), `h.refresh` (la frappe : sur place, le brouillon
 // suit), `h.remember` (l'instantané d'avant un choix, un ajout, un retrait : « Annuler le geste » le rend), `h.clear` (une saisie vide
-// l'historique, la règle de l'atelier) — que editor_view.js donne : h = { doc(e), shown(e, rows), drawers(e), draw(s), refresh(s), clear(e),
+// l'historique, la règle de l'atelier) — que editor_view.js donne : h = { doc(e), shown(e, rows), drawers(e), draw(s), refresh(s, ev), clear(e),
 // remember(e), said(s, row) } (said : la clé du tiroir dite en clair, `trigger`).
 //
 // Le choix « Annoncé au brief » ⇄ « Caché jusqu'à un stimulus » (SOG-0620, lot 4) : sur la fiche d'un événement et sur celle d'un tiroir né d'un événement
@@ -315,7 +315,7 @@ export function input(s, ev, h) {
       n = Number(v);
     e.orderMin = v === '' || !Number.isFinite(n) ? '' : Math.min(1440, Math.max(0, Math.round(n)));
     h.clear(e);
-    h.refresh(s);
+    h.refresh(s, ev);
     return showLive(s, h);
   }
   if (!row || !f) return;
@@ -364,7 +364,7 @@ export function input(s, ev, h) {
   } else return;
   if (soft) h.clear(e); // une saisie vide l'historique (la règle de l'atelier) ; un choix, lui, s'annule (h.remember, avant)
   if (!soft) return h.draw(s);
-  h.refresh(s);
+  h.refresh(s, ev); // la frappe : la carte de l'atelier attend la sortie du champ
   showLive(s, h);
 }
 

@@ -1237,7 +1237,7 @@ const GESTES = {
 
   // le dessin entier, ou la mise à jour sur place de ce qui suit la frappe
   draw: s => draw(s),
-  refresh: s => edRefresh(s),
+  refresh: (s, ev) => edRefresh(s, ev), // la frappe d'un champ du déroulé : la carte attend la sortie du champ
 
   // « Annuler le geste » : vidé par une retouche, ou nourri de l'état d'avant (edMapSnap) ; la clé dite en clair
   clear: e => edUndoClear(e),
@@ -4022,7 +4022,7 @@ function edDrawerInput(s, ev) {
   }
   if (['event', 'emit'].includes(f) && !list) {
     r[f] = String(t.value).slice(0, 80);
-    return edRefresh(s);
+    return edRefresh(s, ev);
   }
   if (['point', 'zone', 'object', 'arrPoint'].includes(f) && list) {
     r[f] = String(t.value).slice(0, 40);
@@ -4038,7 +4038,7 @@ function edDrawerInput(s, ev) {
     r[f] = t.value;
     if (f === 'delay') r.said = edSaid(s, r);
   }
-  return edRefresh(s);
+  return edRefresh(s, ev);
 }
 
 /** Un champ d'une règle saisi (SOG-0500) : son lieu (une liste : un point choisi vide l'objet, et l'inverse ; l'écran se redessine),
@@ -4246,7 +4246,7 @@ export function edInput(s, ev) {
     const row = e.risks?.[+ev.target.dataset.i],
       f = ev.target.dataset.f;
     if (row && ['hazard', 'consequence', 'mitigation'].includes(f)) row[f] = ev.target.value;
-    return edRefresh(s);
+    return edRefresh(s, ev);
   }
   if (k === 'edstory') { // le récit : le champ retouché en place ; le compte du résumé suit la frappe
     const f = ev.target.dataset.f;
@@ -4259,7 +4259,7 @@ export function edInput(s, ev) {
       }));
       putData(n, 'over', ev.target.value.length > ED.SUMMARY_MAX ? '1' : '');
     }
-    return edRefresh(s);
+    return edRefresh(s, ev);
   }
   if (k === 'edplace' || k ===
     'edplname') { // un lieu : le champ retouché en place, la ligne redessinée à « OK » (edplname : son Nom, champ commun)
@@ -4303,14 +4303,14 @@ export function edInput(s, ev) {
       pick: k === 'edplname' ? edAdPt(s).positionOf('edplname') : null,
       was: edNameWas(e, row)
     });
-    return edRefresh(s);
+    return edRefresh(s, ev);
   }
   if (k === 'edteam') { // une équipe : la ligne retouchée en place (le champ garde son curseur)
     const row = e.teams?.[+ev.target.dataset.i],
       f = ev.target.dataset.f;
     if (f === 'name') edAdCs(s).onInput(ev); // SOG-0488 : le champ d'indicatif prend la frappe d'abord (sa liste)
     if (row && ['name', 'service', 'type', 'role'].includes(f)) row[f] = ev.target.value;
-    return edRefresh(s);
+    return edRefresh(s, ev);
   }
   const key = {
     edfam: 'family',
@@ -4331,7 +4331,7 @@ export function edInput(s, ev) {
     const v = edAdValue(s, key, ev);
     if (v === null) return;
     edCadreSet(s, key, v);
-    if (ev.type === 'input') edRefresh(s);
+    edRefresh(s, ev); // la frappe : textes et marques ; la sortie du champ (change) : la carte et le profil aussi
     return;
   }
   const v = ev.target.value;
@@ -4348,8 +4348,7 @@ export function edInput(s, ev) {
     }
     return draw(s);
   }
-  if (ev.type !== 'input') return;
-  edRefresh(s);
+  edRefresh(s, ev); // la frappe : textes et marques ; la sortie du champ (change) : la carte et le profil aussi
 }
 /** SOG-0469 : la base aéronautique vient de dire qu'elle connaît un terrain — le départ et l'arrivée, que le Cadre montrait tels qu'écrits
  *  (« xtst »), se lisent maintenant avec leur code en majuscules (« XTST »). Seuls les textes que l'auteur n'a pas touchés changent : un
@@ -4435,7 +4434,18 @@ function edItinOk(s, doc) {
   return !lines.some(l => l.kind === 'place' && l.where !== 'out' && said.needs(rows[l.i]));
 }
 
-function edRefresh(s) {
+/** Vrai pendant la frappe dans un champ de l'atelier : un événement « input » qui n'est pas un choix dans la liste d'un champ de terrain
+ *  ou de point (le choix vaut validation). Une case, une liste déroulante et un curseur ne sont pas une frappe. */
+function edTyping(s, ev) {
+  const t = ev?.target,
+    k = t?.dataset?.k;
+  if (ev?.type !== 'input' || !t || t.tagName === 'SELECT' || ['checkbox', 'radio', 'range'].includes(t.type)) return false;
+  if (k === 'eddep' || k === 'edarr') return !edAd(s).isPicking?.();
+  if (k === 'edplname') return !edAdPt(s).isPicking?.();
+  return true;
+}
+
+function edRefresh(s, ev = null) {
   SV.noteCheck(s, GESTES); // SOG-0664 : la note du squelette part à la première retouche
   const e = s.ed,
     doc = edDoc(e),
@@ -4472,14 +4482,18 @@ function edRefresh(s) {
     todo = q('[data-edtodo]'),
     btn = q('[data-edtodobtn]'),
     run = edTrialRun(s, doc),
-    thumb = thumbHtml(s, doc, run) || `<p class="f-muted">${esc(s.tt(EDTX.atMapNone))}</p>`,
     list = edTodoHtml(s, doc),
     label = edTodoBtnHtml(s, doc);
-  if (map && e.lastThumb !== thumb) map.innerHTML = e.lastThumb = thumb;
-  e.mapFeats = edMapFeats(s, doc, run);
   edSrcPaint(s); // SOG-0506 : la fiche ouverte dit si son lieu est verrouillé par la base
-  edMapShow(s);
-  edProfile(s, doc); // SOG-0464 : le profil suit la route que la carte vient de recevoir (au plus un dessin par route : sa clé)
+  // la règle de l'utilisateur (24 déc.) : un champ n'agit jamais à la touche — le croquis, la carte et le profil se dessinent à la sortie
+  // du champ (change) ou au choix dans une liste, jamais pendant la frappe
+  if (!edTyping(s, ev)) {
+    const thumb = thumbHtml(s, doc, run) || `<p class="f-muted">${esc(s.tt(EDTX.atMapNone))}</p>`;
+    if (map && e.lastThumb !== thumb) map.innerHTML = e.lastThumb = thumb;
+    e.mapFeats = edMapFeats(s, doc, run);
+    edMapShow(s);
+    edProfile(s, doc); // SOG-0464 : le profil suit la route que la carte vient de recevoir (au plus un dessin par route : sa clé)
+  }
   if (run) {
     // l'essai : l'heure, le journal (des textes), l'état de chaque carte, le bouton « Ouvrir à la main » (le même élément)
     const log = q('[data-trlog]'),
