@@ -250,7 +250,7 @@ const TX = {
   route: ['Route', 'Route', 'Route', 'Ruta'],
   dep: ['Départ', 'Departure', 'Abflug', 'Salida'],
   arr: ['Arrivée', 'Arrival', 'Ankunft', 'Llegada'],
-  altn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
+  altn: ['Dégagement', 'Alternate', 'Ausweichziel', 'Alternativo'],
   routeText: ['Route (points, voies, niveaux : LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
     'Route (points, airways, levels: LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
     'Route (Punkte, Luftstraßen, Flugflächen: LFBO/32L TOU UN460 NTS/F280 LFRN/28)',
