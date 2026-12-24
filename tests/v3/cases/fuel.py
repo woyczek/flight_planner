@@ -18572,7 +18572,8 @@ def f468(c):
 def _sig_stub(c, mode='ok'):
     """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
     frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;
-    'boom': an error whose text must never reach the screen."""
+    'boom': an error whose text must never reach the screen; 'partial': the same SIGMET with the American family missing (the frame's `missing`);
+    'nocopy': nothing read and nothing kept (items [], at 0, both families missing), without throwing."""
     src = (ROOT / 'modules' / 'fuel' / 'module.js').read_text(encoding='utf-8')
     head = 'export async function mount(el, ctx) {'
     assert src.count(head) == 1
@@ -18584,10 +18585,12 @@ def _sig_stub(c, mode='ok'):
         window.__sigCalls++; window.__sigOpts = arguments[0];
         if (window.__sigMode === 'down') throw Object.assign(new Error('SECRET boom'), { unreachable: true });
         if (window.__sigMode === 'boom') throw new Error('SECRET boom');
+        if (window.__sigMode === 'nocopy') return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
         const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000);
         const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
         return { items: S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: now - 3600,
-          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false };
+          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false,
+          ...(window.__sigMode === 'partial' ? { missing: ['airsigmet'] } : {}) };
       };""" % json.dumps(mode))
 
 
@@ -18646,6 +18649,28 @@ def f466(c):
     c.until(f"document.querySelector('{FUEL} [data-sigmet]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === 'SIGMET : lecture impossible.'", timeout=25000,
             what='another error: the plain sentence')
     c.ok('SECRET' not in txt(), txt(), 'the text of the exception never reaches the screen', what='no exception text')
+
+
+@case('F469', 'In the page, a partial SIGMET read shows the SIGMET read AND the missing family, and the next gesture reads again; nothing read and nothing kept '
+      '(at 0) is « not read », never « no SIGMET » dated of now', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (the frame\'s contract, frame-sigmet): `missing` is kept with the read, so the card shows the international SIGMET read with the line '
+      '« SIGMET des États-Unis non lus. »; a partial read does not arm the 30 min guard (the next gesture reads again). `items: [], at: 0` with both families missing is '
+      'not a read: the card stays « unread », without [data-signone]. Red before: `missing` ignored and `at: 0` turned into now')
+def f469(c):
+    _sig_stub(c, 'partial')
+    _wx_hours_open(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET read in the card')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [b.querySelectorAll('[data-sigitem]').length, [...b.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()), !!b.querySelector('[data-signone]')] }})()""")
+    c.eq(got, [1, ['SIGMET des États-Unis non lus.'], False], 'the SIGMET read is shown with the missing family in the warning style', what='partial')
+    n0 = c.js('window.__sigCalls')
+    c.js("window.__sigMode = 'nocopy'")
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"window.__sigCalls > {n0}", timeout=25000, what='a partial read does not arm the 30 min guard: the gesture reads again')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')", timeout=25000, what='nothing read, nothing kept: the card says « not read »')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [b.querySelectorAll('[data-sigitem]').length, !!b.querySelector('[data-signone]')] }})()""")
+    c.eq(got, [0, False], 'at 0 is never « aucun SIGMET »: no item, no sentence of absence', what='at 0')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
