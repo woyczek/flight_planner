@@ -28694,3 +28694,37 @@ def _k3385(c, tone):
     c.eq([r['pos'], r['more']], ['expanded', cut(r)], 'the sheet expanded: the hint follows what remains below', what=f'expanded: {r}')
     c.shot(f'K3385_expanded_{c.width}_{tone}.png')
     c.check_errors()
+
+
+@case('K3384', 'adoptHead with a head the launcher has already moved past: the head kept with the tree is the head the tree was READ at (the launcher\'s own), never the older head asked for — the transport says it by treeHead(tree) (remark of Sécurisation on adoptHead)',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="Sécurisation (24 Dec 2026), on adoptHead: pull(T, h) kept `h` with the tree the launcher gave for ITS head; between the verb and the read the launcher can have committed again, so the kept head named a tree it does not hold. Red before: the kept head is the one asked for")
+def k3384(c):
+    import hashlib
+    path = 'airline/settings.json'
+    blob = lambda text: hashlib.sha1(b'blob %d\0' % len(text.encode()) + text.encode()).hexdigest()
+    state = {'head': 'a1b2c3d4e5f6', 'text': json.dumps({'name': 'DEFA', 'site': 'https://ancien.example.test'})}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        if u.path.endswith('/__setup/changes'):
+            since = urllib.parse.parse_qs(u.query).get('since', [''])[0]
+            body = {'head': state['head'], 'same': True} if since == state['head'] else {'head': state['head'], 'tree': {path: blob(state['text'])}}
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        if u.path.endswith('/data/' + path):
+            return route.fulfill(status=200, content_type='application/json', body=state['text'])
+        route.fulfill(status=200, content_type='application/json', body='{}')
+    c.context.route(re.compile(r'/__setup/|/data/airline/'), launcher)
+    c.open('hello')
+    c.until("!!window.FrameData && !!FrameData.launcher", timeout=20000, what='the data layer')
+    c.js("""() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'TST' } });
+      window.__reg = FrameData.adapter({ id: 'website', reads: ['airline/'], writes: [{ prefix: 'airline/', merge: 'record' }] }) }""")
+    c.js("async () => { await FrameData.sync({ reason: 'manual' }) }")
+    kept = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const q = r.result.transaction('meta').objectStore('meta').get('remote'); q.onsuccess = () => res(q.result ? q.result.head : null) } })"""
+    c.eq(c.js(kept), 'a1b2c3d4e5f6', 'after the first pass the kept head is the launcher\'s', what='first head')
+    # the verb committed (b2c3…) and the launcher has committed AGAIN (c3d4…) by the time the tree is read
+    state.update(head='c3d4e5f60718', text=json.dumps({'name': 'DEFA', 'site': 'https://encore-plus-nouveau.example.test'}))
+    c.eq(c.js("async () => await window.__reg.adoptHead('b2c3d4e5f607')"), True, 'the head is adopted', what='adopted')
+    c.eq(c.js("async () => (await window.__reg.get('airline/settings.json'))?.site"), 'https://encore-plus-nouveau.example.test', 'the copy is the tree that was read', what='copy')
+    c.eq(c.js(kept), 'c3d4e5f60718', 'the head kept with that tree is the head it was read at, not the older head the verb gave', what='kept head')
+    c.check_errors()

@@ -461,6 +461,7 @@ RULES = [
     ('frame/app.js', ['K3256', 'K2740', 'K2742', 'K2338', 'A41', 'A44'], 'the return of the IVAO sign-in follows a request made from this tab'),
     ('frame/store/frame_data.js', ['K2879', 'K2339', 'A422', 'A441', 'A472', 'A486', 'A487', 'A19', 'K2787', 'K2788'], 'a backup is taken only under the write prefixes declared here, whole file verified first'),
     ('frame/app.js', ['A94'], 'ctx.airline carries the folder of the airline (root)'),
+    ('frame/store/frame_data.js', ['K3384'], 'the head kept with the tree a pass read from the launcher is the head that tree was read at, not an older head a verb gave (adoptHead)'),
     ('frame/settings/actions.js', ['K2339', 'A472'], 'the import says what the file carried and was not taken'),
     ('frame/sw.js', ['K2336', 'K2742', 'K3253'], 'the precache keeps only addresses of its own origin and scope; every script of index.html is in the SHELL'),
     ('frame/lib/launcher.js', ['K2337'], 'a coded refusal never carries the launcher text to the screens; an uncoded one is bounded'),

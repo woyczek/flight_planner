@@ -2027,6 +2027,9 @@
       return out;
     }
     const tree = await T.tree(head, knownOf(remote)),
+      // la tête à laquelle CET arbre a été lu : le transport du lanceur lit l'arbre du moment, qui peut être plus récent que la tête demandée (adoptHead, une tête passée par un verbe) ;
+      // la tête gardée avec l'arbre est celle de l'arbre, jamais une tête plus ancienne (le passage suivant ne relirait pas à tort, ni ne croirait l'arbre plus ancien qu'il n'est)
+      treeAt = (typeof T.treeHead === 'function' && T.treeHead(tree)) || head,
       old = remote?.tree || {};
     for (const [path, rev] of Object.entries(tree)) {
       if (old[path] === rev && remote?.head) continue;
@@ -2094,7 +2097,7 @@
         out.paths.push(path);
       }
     await setMeta('remote', {
-      head,
+      head: treeAt,
       tree,
       at: Date.now()
     });

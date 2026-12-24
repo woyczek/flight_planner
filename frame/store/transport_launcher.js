@@ -138,7 +138,16 @@
           head: j.head,
           tree: j.tree
         };
+        // le lanceur a pu avancer entre la tête demandée et la lecture : la tête RÉELLE de cet arbre est celle qu'il dit (la prochaine lecture de la tête la prend aussi)
+        if (j.head && j.head !== head) shared.seen = {
+          head: j.head,
+          at: Date.now()
+        };
         return j.tree;
+      },
+      /** La tête à laquelle `tree` (rendu par tree()) a été lu ; '' si ce n'est plus le dernier arbre lu. */
+      treeHead(tree) {
+        return shared.last?.tree === tree && typeof shared.last.head === 'string' ? shared.last.head : '';
       },
       async read(path, sha, o = {}) {
         return new TextDecoder().decode(await FD.git.bounded(await fileOf(path), o
