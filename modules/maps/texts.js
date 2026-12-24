@@ -775,7 +775,8 @@ export const TX = {
     appTrans: ['Transition de l’approche', 'Approach transition', 'Anflugübergang', 'Transición de la aproximación']
   },
   // SOG-0654 (troisième version) : un toucher choisit ; français seul (dette de traduction SOG-0680 : chHint, chRwyBy, chDropped)
-  chHint: ['Touchez une procédure, sur la carte ou dans la liste : elle est choisie pour le vol. Une piste choisie ne laisse que les procédures qui la desservent. « Terminer » rend le choix à Carburant.',
+  chHint: [
+    'Touchez une procédure, sur la carte ou dans la liste : elle est choisie pour le vol. Une piste choisie ne laisse que les procédures qui la desservent. « Terminer » rend le choix à Carburant.',
     'Tap a procedure, on the map or in the list: it is chosen for the flight. A chosen runway leaves only the procedures that serve it. “Done” hands the choice back to Fuel.',
     'Tippen Sie auf ein Verfahren, auf der Karte oder in der Liste: es wird für den Flug gewählt. Eine gewählte Piste lässt nur die Verfahren übrig, die sie bedienen. „Fertig“ gibt die Wahl an Kraftstoff zurück.',
     'Toque un procedimiento, en el mapa o en la lista: se elige para el vuelo. Una pista elegida solo deja los procedimientos que la sirven. «Terminar» devuelve la elección a Combustible.'

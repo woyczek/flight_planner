@@ -124,7 +124,9 @@ export const TX = {
   ],
   // les quatre phrases de la copie (copy_said.js), « Plan de vol ouvert sur IVAO » à la place de « Route copiée »
   said: {
-    copied: ['Plan de vol ouvert sur IVAO.', 'Flight plan opened on IVAO.', 'Flugplan bei IVAO geöffnet.', 'Plan de vuelo abierto en IVAO.'], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
+    copied: ['Plan de vol ouvert sur IVAO.', 'Flight plan opened on IVAO.', 'Flugplan bei IVAO geöffnet.',
+      'Plan de vuelo abierto en IVAO.'
+    ], // SOG-0771 : la tête d'un verdict gardé redit daté (copy_said.js)
     copyChecked: ['Plan de vol ouvert sur IVAO. Le contrôle y trouve {n} écart(s) : voir l’étape {s}.',
       'Flight plan opened on IVAO. The check finds {n} deviation(s) there: see the {s} step.',
       'Flugplan bei IVAO geöffnet. Die Prüfung findet dort {n} Abweichung(en): siehe Schritt {s}.',

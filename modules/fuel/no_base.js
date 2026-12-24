@@ -66,8 +66,9 @@ export function watch(ctx, onState, repaint) {
   window.addEventListener('aerodb:basestate', h);
   window.addEventListener('aerodb:building', b);
   window.addEventListener('frame-identity', i);
-  return () => (window.removeEventListener('aerodb:basestate', h), window.removeEventListener('aerodb:building', b), window.removeEventListener(
-    'frame-identity', i), off());
+  return () => (window.removeEventListener('aerodb:basestate', h), window.removeEventListener('aerodb:building', b), window
+    .removeEventListener(
+      'frame-identity', i), off());
 }
 /** Le bloc de la base est UN seul : à l'étape Route d'un module étroit (une étape à la fois) il passe en tête de cette étape, sinon il reste en tête du Vol
  *  (le même nœud : ses gestes et son avancement le suivent). step : l'étape montrée. */

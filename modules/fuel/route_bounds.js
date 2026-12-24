@@ -23,7 +23,8 @@ export const TX = {
     '{g} auf FL{n} laut Datenblatt ({v} {u}) außerhalb dessen, was die Routenberechnung akzeptiert ({min} bis {max} {u}): Es wird mit {b} {u} gerechnet.',
     '{g} en el FL{n} según la ficha ({v} {u}) fuera de lo que acepta el cálculo de ruta ({min} a {max} {u}): se usa {b} {u}.'
   ],
-  boundApd: ['Vitesse terminale du type {t} d’après Eurocontrol ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.',
+  boundApd: [
+    'Vitesse terminale du type {t} d’après Eurocontrol ({v} {u}) hors de ce que le calcul de route accepte ({min} à {max} {u}) : il compte {b} {u}.',
     'Terminal speed of type {t} according to Eurocontrol ({v} {u}) outside what the route computation accepts ({min} to {max} {u}): it uses {b} {u}.',
     'Endgeschwindigkeit des Musters {t} laut Eurocontrol ({v} {u}) außerhalb dessen, was die Routenberechnung akzeptiert ({min} bis {max} {u}): Es wird mit {b} {u} gerechnet.',
     'Velocidad terminal del tipo {t} según Eurocontrol ({v} {u}) fuera de lo que acepta el cálculo de ruta ({min} a {max} {u}): se usa {b} {u}.'

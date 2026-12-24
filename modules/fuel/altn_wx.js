@@ -32,7 +32,9 @@ export const TX = {
   // SOG-0690 (l'ergonome, 27/11) : chaque signe a ses mots, juste après le code du terrain, une seule fois ; le pluriel en clair
   sayOk: ['Possible.', 'Possible.', 'Möglich.', 'Posible.'],
   sayWarn: ['Possible avec réserve : {r}.', 'Possible with a caveat: {r}.', 'Möglich mit Vorbehalt: {r}.', 'Posible con reserva: {r}.'],
-  sayWarns: ['Possible avec réserves : {r}.', 'Possible with caveats: {r}.', 'Möglich mit Vorbehalten: {r}.', 'Posible con reservas: {r}.'],
+  sayWarns: ['Possible avec réserves : {r}.', 'Possible with caveats: {r}.', 'Möglich mit Vorbehalten: {r}.',
+    'Posible con reservas: {r}.'
+  ],
   sayGrey: ['Non jugé : {r}.', 'Not assessed: {r}.', 'Nicht bewertet: {r}.', 'Sin evaluar: {r}.'],
   sayGrey0: ['Non jugé.', 'Not assessed.', 'Nicht bewertet.', 'Sin evaluar.'],
   // SOG-0702 (l'ergonome, 28/11) : « ✕ » par la même règle — sa cause seule, jamais une réserve d'un terrain possible
@@ -51,7 +53,9 @@ export const TX = {
   cDistNear: ['trop près de l’arrivée', 'too close to the arrival', 'zu nah am Ziel', 'demasiado cerca del destino'],
   // les causes de SOG-0559 (la ligne du dégagement choisi), sans le code du terrain
   cNoTaf: ['pas de TAF', 'no TAF', 'kein TAF', 'sin TAF'],
-  cNoTime: ['la durée du vol est inconnue', 'the flight time is unknown', 'die Flugdauer ist unbekannt', 'se desconoce la duración del vuelo'],
+  cNoTime: ['la durée du vol est inconnue', 'the flight time is unknown', 'die Flugdauer ist unbekannt',
+    'se desconoce la duración del vuelo'
+  ],
   cOutside: ['l’arrivée ({at}) est hors de la validité du TAF',
     'the arrival ({at}) is outside the TAF validity',
     'die Ankunft ({at}) liegt außerhalb der TAF-Gültigkeit',
