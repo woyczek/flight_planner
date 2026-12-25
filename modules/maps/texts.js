@@ -1234,7 +1234,9 @@ export const TX = {
   // « piste revêtue » et « plan d'eau ») : le rond sans barre ne dit que l'absence d'une piste revêtue connue ; sans crans, militaire ou privé
   adLayer: ['Terrains', 'Aerodromes', 'Flugplätze', 'Aeródromos'],
   adAlways: ['toujours affichés', 'always shown', 'immer angezeigt', 'siempre visibles'],
-  adLgNoPaved: ['sans piste revêtue connue', 'no known paved runway', 'keine bekannte befestigte Piste', 'sin pista pavimentada conocida'],
+  adLgNoPaved: ['sans piste revêtue connue', 'no known paved runway', 'keine bekannte befestigte Piste',
+    'sin pista pavimentada conocida'
+  ],
   adLgMilPriv: ['militaire ou privé', 'military or private', 'militärisch oder privat', 'militar o privado'],
   vfrSub: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
   // SOG-0946 (l'ergonome, 18/12) : la case « Points de report VFR » décochée, la fiche liste toujours les points et dit pourquoi la carte ne les dessine pas ;
