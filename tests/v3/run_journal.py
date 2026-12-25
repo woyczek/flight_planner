@@ -9,12 +9,22 @@ The file is `tests/v3/runs/<head, 12 characters>-<date>-<time>.jsonl` (the folde
 `--resume` takes the latest file of the SAME head, the SAME tracked changes, the SAME selection and the SAME plan; a run whose last line is PASS or SKIP is kept, the others
 (FAIL, ERROR, never played) are played again; the report at the end is made from the kept runs and the new ones. Nothing here mixes two heads: a refusal says why, in one sentence.
 A failed run is printed at once (`!! FAIL`), measured and expected cut to about 300 characters and with no path of the computer; every 200 runs a line of progress is printed and a
-PARTIAL report (report.json, report.md; `meta.partial`) is written."""
+PARTIAL report (report.json, report.md; `meta.partial`) is written.
+
+NO PROGRESS (the ergonomist, 25 Dec 2026, after the pass of 12:00 that froze for five hours at 13:20 and was seen at 18:40): a `Watch` thread of the pass writes its state to
+`sog-pass-state.json` in the temp folder (the place of sog-heavy.lock; SOG_PASS_STATE names another file) every STATE_EVERY seconds: how many runs are played, the last run and
+when, the runs in flight (the case, since when) and the process numbers of the pass and of its workers.  When no run ends for `stall_after` seconds (STALL_FACTOR times the
+longest run known from the last report, with a margin, at least STALL_MIN) the state says « stalled since HH:MM », the pass prints ONE line, and says it again every
+STALL_AGAIN seconds.  The Watch only SAYS: it kills nothing, it stops nothing (a pass is never killed by itself; whoever reads the state decides).  A pass that ends removes its file.
+`python tests/v3/run_journal.py --state` prints it, in one sentence."""
 import datetime
 import hashlib
 import json
+import os
 import re
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -25,6 +35,11 @@ EVERY = 200      # a line of progress and a partial report every EVERY runs
 CUT = 300        # the characters of measured / expected on the line of a red
 STACK_CUT = 420  # the characters of the first frames of a page error, added to the line of a red
 TRACE_CUT = 4000  # the trace kept in the file (a run that is an ERROR)
+STALL_MIN = 600      # seconds: the shortest silence that is called « no progress » (a run is a few seconds to three minutes)
+STALL_FACTOR = 3     # times the longest run of the last report ...
+STALL_MARGIN = 120   # ... plus this margin, in seconds
+STALL_AGAIN = 1800   # a pass that stays stalled says it again every half hour
+STATE_EVERY = 30     # seconds between two writes of the state
 _PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"<>|)\]]*")
 
 
@@ -128,6 +143,10 @@ class Journal:
         self.path = None
         self.started = time.time()
         self.on_partial = None                # called (played, planned) every EVERY runs: the caller writes a partial report
+        self.last = self.started              # when the last run ended (the Watch reads it)
+        self.last_run = None                  # the key of the last run that ended
+        self.flight = {}                      # the runs given out and not ended: { run key: when }
+        self.workers = lambda: []             # the process numbers of the workers of the pool (run.py sets it)
         self._broken = False
 
     def _write(self, row):
@@ -159,9 +178,20 @@ class Journal:
         self._write({'kind': 'head', 'v': 1, 'head': self.state[0], 'dirty': self.state[1], 'selection': self.header, 'plan': self.plan, 'planned': self.planned,
                      'jobs': self.jobs_n, 'at': stamp})
 
+    def begin(self, job):
+        """A run is given out (to a worker, or begun in this process): the state can say what is in flight."""
+        with self.lock:
+            self.flight[tuple(job)] = time.time()
+
     def add(self, r):
         """One run has ended: written, a red printed at once, the progress every EVERY runs."""
         with self.lock:
+            self.last = time.time()
+            try:
+                self.last_run = run_key(r)
+                self.flight.pop(self.last_run, None)
+            except KeyError:
+                pass
             row = dict(r)
             if row.get('trace'):
                 row['trace'] = str(row['trace'])[-TRACE_CUT:]
@@ -177,3 +207,120 @@ class Journal:
 
     def progress(self):
         return f'{self.played}/{self.planned} runs · {self.reds} FAIL · {round((time.time() - self.started) / 60)} min'
+
+
+def state_path():
+    return Path(os.environ.get('SOG_PASS_STATE') or Path(tempfile.gettempdir()) / 'sog-pass-state.json')
+
+
+def stall_after(prev_secs):
+    """Seconds without a run ended after which the pass is said to have no progress: from the longest run known (`prev_secs`: the seconds per run of the last report)."""
+    longest = max([float(v) for v in (prev_secs or {}).values()] or [0.0])
+    return max(STALL_MIN, int(STALL_FACTOR * longest + STALL_MARGIN))
+
+
+def _hm(t):
+    return time.strftime('%H:%M', time.localtime(t))
+
+
+class Watch:
+    """Says, never acts: the state of a pass in a file, and the sentence « no progress since … » when no run ends for `after` seconds.  `clock` and `path` can be given (a case
+    that proves it on a frozen pass); `out` is where the sentence is printed.  `step(now)` is one look; `start()` makes a thread that looks every few seconds."""
+
+    def __init__(self, journal, after, label='', path=None, clock=time.time, out=lambda text: print(text, flush=True), pid=None):
+        self.j, self.after, self.label = journal, after, label
+        self.path, self.clock, self.out = Path(path) if path else state_path(), clock, out
+        self.pid = pid if pid is not None else os.getpid()
+        self.stalled_since = None      # when the silence began (the last run ended, or the pass began)
+        self.said = None               # when it was said last
+        self.wrote = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def state(self, now):
+        j = self.j
+        with j.lock:
+            flight = [{'run': list(k), 'since': round(t)} for k, t in sorted(j.flight.items(), key=lambda kv: kv[1])]
+            last_run, last, played, planned, reds = j.last_run, j.last, j.played, j.planned, j.reds
+        idle = now - last
+        return {'v': 1, 'pid': self.pid, 'workers': list(j.workers() or []), 'label': self.label, 'cwd': str(Path.cwd()), 'journal': str(j.path or ''),
+                'played': played, 'planned': planned, 'reds': reds, 'last_run': list(last_run) if last_run else None, 'last_run_at': round(last),
+                'idle_seconds': round(idle), 'stall_after': self.after, 'stalled': idle > self.after, 'stalled_since': round(last) if idle > self.after else None,
+                'in_flight': flight, 'updated_at': round(now)}
+
+    def sentence(self, st):
+        runs = ', '.join('/'.join(str(x) for x in f['run'][:4]) for f in st['in_flight'][:6]) or 'none given out'
+        return (f"NO PROGRESS since {_hm(st['stalled_since'])} ({round(st['idle_seconds'] / 60)} min, the longest run known is under {round(st['stall_after'] / 60)} min): "
+                f"{st['played']}/{st['planned']} runs played; in flight: {runs}; pass pid {st['pid']}, workers {st['workers']}.  Nothing is killed: whoever reads this decides.")
+
+    def step(self, now=None):
+        """One look: the state is written; the sentence is printed the first time a silence is long enough, then every STALL_AGAIN seconds.  Returns the state."""
+        now = self.clock() if now is None else now
+        st = self.state(now)
+        if st['stalled']:
+            if self.said is None or now - self.said >= STALL_AGAIN:
+                st['say'] = self.sentence(st)
+                self.said = now
+                self.out(st['say'])
+            elif self.stalled_since == st['stalled_since']:
+                st['say'] = self.sentence(st)
+            self.stalled_since = st['stalled_since']
+        else:
+            self.stalled_since, self.said = None, None
+        self.write(st)
+        return st
+
+    def write(self, st):
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(self.path.name + f'.{self.pid}.tmp')
+            tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding='utf-8')
+            os.replace(tmp, self.path)
+            self.wrote = True
+        except OSError:
+            self.wrote = False      # a state that cannot be written must not stop a pass
+
+    def start(self):
+        def loop():
+            while not self._stop.wait(STATE_EVERY):
+                try:
+                    self.step()
+                except Exception:      # the watch never stops a pass
+                    pass
+        self.step()
+        self._thread = threading.Thread(target=loop, daemon=True, name='pass-watch')
+        self._thread.start()
+
+    def stop(self):
+        """The pass ends: the thread stops and the state of THIS pass is removed (another pass's file is never touched)."""
+        self._stop.set()
+        try:
+            cur = json.loads(self.path.read_text(encoding='utf-8'))
+            if cur.get('pid') == self.pid:
+                self.path.unlink()
+        except (OSError, ValueError):
+            pass
+
+
+def say_state(path=None, now=None):
+    """The state of the pass on this computer, in one sentence (or why there is none)."""
+    p = Path(path) if path else state_path()
+    try:
+        st = json.loads(p.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return 'no pass of tests/v3/run.py is running (no state file)'
+    now = time.time() if now is None else now
+    age = now - st.get('updated_at', 0)
+    if age > 3 * STATE_EVERY + 30:
+        return f"the state file is {round(age / 60)} min old (written {_hm(st.get('updated_at', 0))}): the pass pid {st.get('pid')} has ended or its watch is stopped"
+    if st.get('stalled'):
+        return Watch(Journal(('', ''), '', [], 1), st['stall_after']).sentence(st)
+    return (f"progressing: {st.get('played')}/{st.get('planned')} runs, last run ended {_hm(st.get('last_run_at', 0))} ({st.get('idle_seconds')} s ago), "
+            f"{len(st.get('in_flight', []))} in flight, pass pid {st.get('pid')}")
+
+
+if __name__ == '__main__':
+    if '--state' in sys.argv[1:]:
+        print(say_state())
+    else:
+        print('python tests/v3/run_journal.py --state   # says whether the pass on this computer progresses')

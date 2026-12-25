@@ -614,6 +614,7 @@ def main():
     journal = RJ.Journal(state, header, plan_jobs, args.jobs)
     journal.played = len(kept_runs)
     journal.start(resume_path, len(kept_runs))
+    watch = None
     try:  # seconds per run of each case in the last report: the slowest jobs are given out first
         PREV_SECS.update({c['id']: c.get('secs', 0) / max(1, c.get('runs', 1)) for c in json.loads(REPORT.read_text(encoding='utf-8'))['cases']})
     except (OSError, ValueError, KeyError, TypeError):
@@ -640,12 +641,16 @@ def main():
         part.sort(key=lambda r: list(registry).index(r['id']))
         write_reports(part, counts(part), header, args, time.time() - t0, touched, None, prev_date, partial={'played': played, 'planned': planned})
     journal.on_partial = partial
+    # the pass SAYS when no run ends for longer than its longest known run (run_journal.Watch, 25 Dec 2026): a state file beside the heavy lock and one sentence here; it kills nothing
+    watch = RJ.Watch(journal, RJ.stall_after(PREV_SECS), label=f'run.py {header}'[:120])
+    watch.start()
     try:
         static = [j for j in jobs if registry[j[0]].static]
         browser_jobs = [j for j in jobs if not registry[j[0]].static]
 
         def run_static():
             for j in static:                      # the repository rules need no browser: one after the other, in this process
+                journal.begin(j)
                 got(lib.run_one(None, base, *j))
         # the static cases (a sixth of the full pass, one after the other) run beside the browser workers, not before them
         st = threading.Thread(target=run_static, daemon=True)
@@ -658,9 +663,11 @@ def main():
             with mp.Pool(n_workers, initializer=lib.worker_init, initargs=(base, os.getpid())) as pool:
                 # the runs are given out one by one, at most `limit` at a time: after CRASH_LIMIT crashes the limit drops to LOW_JOBS
                 done, todo, limit, busy, crashes = queue.Queue(), list(browser_jobs), n_workers, 0, 0
+                journal.workers = lambda: [p.pid for p in getattr(pool, '_pool', [])]      # for the state of the pass: who works
                 while todo or busy:
                     while todo and busy < limit:
                         j = todo.pop(0)
+                        journal.begin(j)
                         pool.apply_async(lib.worker_run, (j,), callback=done.put,
                                          error_callback=lambda e, j=j: done.put({'id': j[0], 'width': j[1], 'design': j[2], 'lang': j[3], 'tone': j[4],
                                                                                  'status': 'ERROR', 'measured': f'worker failed: {type(e).__name__}: {str(e)[:160]}',
@@ -681,6 +688,7 @@ def main():
             lib.worker_init(base)
             try:
                 for j in browser_jobs:
+                    journal.begin(j)
                     got(lib.worker_run(j))
             finally:
                 lib.worker_close()
@@ -688,6 +696,8 @@ def main():
         partial(journal.played, journal.planned)
         raise
     finally:
+        if watch:
+            watch.stop()
         if not args.keep_server:
             stop_server(server)
 

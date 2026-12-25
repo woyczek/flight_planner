@@ -2378,6 +2378,81 @@ def i112(c):
         c.eq(RJ.read(files[0])[1][RJ.run_key(run(jobs[1], 'PASS'))]['status'], 'PASS', 'the last line of a run wins (a replayed red that passes is a pass), even after a line cut in the middle', what='last')
     return
 
+@case('I147', 'A pass that no longer progresses SAYS so by itself (tests/v3/run_journal.py `Watch`, wired in run.py; the ergonomist, 25 Dec 2026, after the pass of 12:00 that froze for five hours at 13:20 and was seen at 18:40): on a frozen pass '
+      '(a clock that is moved, no browser), the state file of the pass tells how many runs are played, the runs in flight and the process numbers; when no run ends for the delay (3 times the longest known run + 2 min, 10 min at least) it says « NO PROGRESS since HH:MM » ONCE, '
+      'with the run in flight and the pid, and again only after half an hour; a run that ends brings it back to « progressing »; the Watch kills nothing and stops nothing (its code holds no kill, terminate or signal); the end of a pass removes ITS file only', 'I', static=True,
+      rule="the ergonomist, 25 Dec 2026: « je veux que ta file le DISE toute seule » — a signal of stopped progress, written where the relay reads the state; nothing is killed by the queue itself (a pass is never killed, its results are kept: the decision stays with Essais)")
+def i147(c):
+    import importlib
+    import inspect
+    import json
+    import tempfile
+    import time as _time
+    from pathlib import Path as P
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    RJ = importlib.import_module('run_journal')
+    c.eq([RJ.stall_after({}), RJ.stall_after({'A1': 3.0, 'N83': 95.5}), RJ.stall_after({'X': 191}), RJ.stall_after({'X': 900})], [600, 600, 693, 2820],
+         'the delay: 10 minutes at least, else 3 times the longest run known + 2 minutes', what='delay')
+    with tempfile.TemporaryDirectory() as tmp:
+        state = P(tmp) / 'state.json'
+        said = []
+        job1, job2 = ('K1', 390, 'standard', 'fr', 'day'), ('K2', 1280, 'standard', 'fr', 'day')
+        j = RJ.Journal(('0' * 40, 'x'), 'frozen', [job1, job2, ('K3', 390, 'standard', 'fr', 'day')], 4, folder=P(tmp) / 'runs')
+        j.start()
+        j.workers = lambda: [4242, 4243]
+        j.begin(job1)
+        j.begin(job2)
+        off = [0.0]
+        w = RJ.Watch(j, 700, label='frozen pass', path=state, clock=lambda: _time.time() + off[0], out=said.append, pid=777)
+        st = w.step()
+        got = json.loads(state.read_text(encoding='utf-8'))
+        c.eq([got['pid'], got['workers'], got['played'], got['planned'], got['stalled'], len(got['in_flight']), said], [777, [4242, 4243], 0, 3, False, 2, []],
+             'a pass that has just begun: its state is written (pid, workers, runs played of the plan, two in flight) and it says nothing', what='state at the start')
+        off[0] = 699
+        w.step()
+        c.eq(said, [], 'just under the delay: nothing is said', what='before the delay')
+        off[0] = 701
+        w.step()
+        got = json.loads(state.read_text(encoding='utf-8'))
+        c.eq([len(said), got['stalled'], bool(got['stalled_since']), sorted(f['run'][0] for f in got['in_flight'])], [1, True, True, ['K1', 'K2']],
+             'past the delay: ONE sentence, the state says stalled, with the two runs in flight', what='stalled')
+        c.ok('NO PROGRESS since' in said[0] and 'K1/390/standard/fr' in said[0] and 'pass pid 777' in said[0] and '4242' in said[0] and 'Nothing is killed' in said[0], said[0], 'the sentence names the time, the run in flight, the pid of the pass and its workers')
+        c.eq(RJ.say_state(state, now=_time.time() + off[0]).startswith('NO PROGRESS since'), True, 'the command `run_journal.py --state` reads it back in the same words', what='--state')
+        off[0] = 760
+        w.step()
+        c.eq(len(said), 1, 'a minute later: not said again', what='no repetition')
+        off[0] = 701 + RJ.STALL_AGAIN
+        w.step()
+        c.eq(len(said), 2, 'half an hour later: said again', what='said again')
+        j.add({'id': 'K1', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS', 'secs': 1.0})
+        off[0] = 0
+        w.step()
+        got = json.loads(state.read_text(encoding='utf-8'))
+        c.eq([got['stalled'], got['played'], [f['run'][0] for f in got['in_flight']], got['last_run'][0], len(said)], [False, 1, ['K2'], 'K1', 2],
+             'a run ends: back to « progressing », one run played, only the other still in flight, nothing said', what='progressing again')
+        c.ok(RJ.say_state(state, now=_time.time()).startswith('progressing: 1/3 runs'), RJ.say_state(state, now=_time.time()), 'the command says « progressing »')
+        c.ok('state file is' in RJ.say_state(state, now=_time.time() + 3600), RJ.say_state(state, now=_time.time() + 3600), 'a state that has not been written for an hour says that the pass has ended or its watch is stopped')
+        # the end of a pass removes ITS file, never another one's
+        other = P(tmp) / 'other.json'
+        other.write_text(json.dumps({'pid': 1}), encoding='utf-8')
+        w2 = RJ.Watch(j, 700, path=other, pid=777)
+        w2.stop()
+        c.eq(other.exists(), True, 'the file of ANOTHER pass (another pid) is left alone', what='other file')
+        w.stop()
+        c.eq(state.exists(), False, 'the end of the pass removes its own file', what='removed')
+        # a state that cannot be written stops nothing
+        bad = RJ.Watch(j, 700, path=P(tmp) / 'state.json' / 'no' / 'where.json', clock=lambda: _time.time(), out=said.append, pid=777)
+        c.eq(bad.step()['pid'], 777, 'a state that cannot be written does not stop the pass', what='unwritable')
+    import ast
+    import textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(RJ.Watch)))      # the CODE, not the sentences that say it kills nothing
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.name for n in ast.walk(tree) if isinstance(n, ast.alias)}
+    c.eq(sorted(names & {'kill', 'terminate', 'killpg', 'Popen', 'run', 'call', 'signal', 'SIGTERM', 'SIGKILL', '_exit', 'exit', 'abort', 'system', 'subprocess', 'os'} - {'os'}), [], 'the Watch only says: no kill, terminate, signal, exit or process call in its code (a pass is never killed by itself)', what='nothing killed')
+    run_src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    c.eq([run_src.count('RJ.Watch('), run_src.count('journal.begin('), run_src.count('watch.stop()'), 'RJ.stall_after(PREV_SECS)' in run_src], [1, 3, 1, True],
+         'run.py: one Watch with the delay of the longest known run, the three places where a run is given out say so, and the end of the pass stops it', what='wiring')
+
+
 @case('I114', 'A red keeps the STACK of a page error (tests/v3/lib.py `stack_lines`, `Ctx._pageerror`; run.py, run_journal.py): the first frames (at most 4) of `error.stack`, each cut to 160 characters, the address of the suite dropped so that a frame names a path RELATIVE '
       'to the suite (`at f (/modules/maps/screen.js?v=ab12:381:20)`), every path of the computer replaced by `<path>`; the message stays in `errors` as before, the frames go under the same index; a FAIL or ERROR result carries `stacks` '
       '(the first 3 errors that had one), the report of the pass and the console print them, and the line of a red printed at once ends with « | stack: … » (no path of the computer, cut)', 'I', static=True,
