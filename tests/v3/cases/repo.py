@@ -2522,6 +2522,53 @@ def i148(c):
          'run.py: one Bound on the pool, each run given out is noted, the wait looks every second, the workers say which run they begin', what='wiring')
 
 
+@case('I149', 'A pass says under which Python it ran (tests/v3/run_journal.py `runtime`, `require_runtime`, `runtime_line`, wired in run.py; the ergonomist, 25 Dec 2026, for condition (c) of the Windows package): the EXACT version of Python '
+      '(platform.python_version(), e.g. 3.14.7), its interpreter, the playwright package and the Chromium of the bench go to the head and resume rows of the journal, to the state of the pass, to report.json (`meta.python`) and to one line of report.md and of the start of the pass; '
+      'a report without a Python version is REFUSED (ValueError: missing, empty, or not MAJOR.MINOR.PATCH)', 'I', static=True,
+      rule="the ergonomist, 25 Dec 2026, on BUGS's request: nothing recorded under which Python a wide pass ran, so the pass could not establish condition (c) of the Python 3.14 embedded in the Windows package — the report carries it, and a report without it is refused")
+def i149(c):
+    import ast
+    import importlib
+    import json
+    import platform
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    RJ = importlib.import_module('run_journal')
+    py = RJ.runtime('/x/chrome.exe')
+    c.eq([py['version'], py['executable'], py['chrome'], py['implementation']], [platform.python_version(), sys.executable, '/x/chrome.exe', platform.python_implementation()],
+         'the runtime is read from the interpreter that runs the pass', what='runtime')
+    c.ok(RJ.require_runtime(py) is py, str(py), 'a runtime with a version is accepted')
+    refused = []
+    for bad in (None, {}, {'version': ''}, {'version': 'three'}, {'version': '3.14'}, {'version': 3.14}, {'python': py}, 'python 3.14.7'):
+        try:
+            RJ.require_runtime(bad)
+            refused.append(False)
+        except ValueError:
+            refused.append(True)
+    c.eq(refused, [True] * 8, 'a report without a Python version (none, empty, not MAJOR.MINOR.PATCH, a wrong key, a string) is refused', what='refused')
+    line = RJ.runtime_line(dict(py, playwright='1.99.0'))
+    c.ok(f"python {platform.python_version()} (" in line and sys.executable in line and 'playwright 1.99.0' in line and 'chrome /x/chrome.exe' in line, line, 'the line names the version, the interpreter, playwright and the Chromium')
+    with tempfile.TemporaryDirectory() as tmp:
+        j = RJ.Journal(('a' * 40, ''), 'sel', [], 1, folder=tmp)
+        j.start()
+        rows = [json.loads(l) for l in open(j.path, encoding='utf-8')]
+        j2 = RJ.Journal(('a' * 40, ''), 'sel', [], 1, folder=tmp)
+        j2.start(j.path, 0)
+        rows2 = [json.loads(l) for l in open(j.path, encoding='utf-8')]
+        w = RJ.Watch(j, 600, path=Path(tmp) / 'state.json', clock=lambda: 0.0)
+        st = w.state(0.0)
+    c.eq([rows[0]['kind'], rows[0]['python']['version'], rows2[-1]['kind'], rows2[-1]['python']['version'], st['python']['version']],
+         ['head', platform.python_version(), 'resume', platform.python_version(), platform.python_version()], 'the head row, the resume row and the state of the pass carry the version', what='journal')
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    wr = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == 'write_reports')
+    calls = [n.func.attr for n in ast.walk(wr) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
+    c.ok('require_runtime' in calls and 'runtime_line' in calls and "meta['python']" in ast.unparse(wr), str(calls), 'write_reports refuses a runtime without version (require_runtime) and writes meta.python and the line of the report')
+    body = ast.unparse(wr)
+    c.ok(body.index("meta['python']") < body.index('report.json'), 'order', 'meta.python is set before report.json is written')
+    c.ok('journal.python = RJ.runtime(lib.CHROME)' in src and 'RJ.runtime_line(journal.python)' in src, 'wiring', 'the pass gives its Chromium and prints the runtime line at its start')
+
+
 @case('I114', 'A red keeps the STACK of a page error (tests/v3/lib.py `stack_lines`, `Ctx._pageerror`; run.py, run_journal.py): the first frames (at most 4) of `error.stack`, each cut to 160 characters, the address of the suite dropped so that a frame names a path RELATIVE '
       'to the suite (`at f (/modules/maps/screen.js?v=ab12:381:20)`), every path of the computer replaced by `<path>`; the message stays in `errors` as before, the frames go under the same index; a FAIL or ERROR result carries `stacks` '
       '(the first 3 errors that had one), the report of the pass and the console print them, and the line of a red printed at once ends with « | stack: … » (no path of the computer, cut)', 'I', static=True,

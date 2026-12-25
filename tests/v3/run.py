@@ -485,6 +485,7 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             # the data of the workstation: the mode of the guard and, in note mode, the cases that read or wrote there (kind, path relative to data/, never a content)
             'data_guard': {'mode': args.data_guard, 'roots_found': lib.data_roots_found(), 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')},
                            'import': sorted({tuple(t) for r in results for t in r.get('data_import', [])})}}
+    meta['python'] = RJ.require_runtime(RJ.runtime(lib.CHROME))      # a report that does not say its Python is refused (ValueError), never written without
     meta['no_answer'] = [{'id': r['id'], **x} for r in results for x in r.get('noresp', [])]      # the runs that got no answer of their worker: apart from the reds, to replay alone
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
@@ -495,6 +496,7 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
          f'# V3 non-regression report', '',
          f'- date: {stamp}   - commit: `{meta["commit"]}`   - duration: {round(dur)} s'
          + (f'   - **{args.lowered}**' if getattr(args, 'lowered', '') else ''),
+         f'- runtime: {RJ.runtime_line(meta["python"])}',
          f'- **pass {n["pass"]} - fail {n["fail"]} - known {n["known"]} - skip {n["skip"]}**' + (f' - error {n["error"]}' if n['error'] else '') + (f' - NO ANSWER {n["noresp"]}' if n['noresp'] else ''), '']
     for a in sorted({r['area'] for r in results}):
         L += [f'## {a}. {AREA_NAMES.get(a, a)}', '', '| Id | Case | Result | Measured vs expected | Screenshot |', '|---|---|---|---|---|']
@@ -652,6 +654,8 @@ def main():
         return 3
     t0 = time.time()
     journal = RJ.Journal(state, header, plan_jobs, args.jobs)
+    journal.python = RJ.runtime(lib.CHROME)      # the Python (and the Chromium) this pass runs under: in the journal, the state and the report
+    print(f'runtime: {RJ.runtime_line(journal.python)}', flush=True)
     journal.played = len(kept_runs)
     journal.start(resume_path, len(kept_runs))
     watch = None

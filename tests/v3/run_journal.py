@@ -29,6 +29,7 @@ import datetime
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -160,6 +161,7 @@ class Journal:
         self.flight = {}                      # the runs given out and not ended: { run key: when }
         self.workers = lambda: []             # the process numbers of the workers of the pool (run.py sets it)
         self.bound = None                     # the Bound of the pool (run.py sets it): the runs given up
+        self.python = runtime()               # what this pass runs under (run.py gives the Chromium too): written in the head row and in the resume row
         self._broken = False
 
     def _write(self, row):
@@ -184,12 +186,12 @@ class Journal:
                         f.write(b'\n')
             except OSError:
                 pass
-            self._write({'kind': 'resume', 'at': stamp, 'jobs': self.jobs_n, 'kept': skipped})
+            self._write({'kind': 'resume', 'at': stamp, 'jobs': self.jobs_n, 'kept': skipped, 'python': self.python})
             return
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path = self.folder / f'{self.state[0][:12]}-{stamp}.jsonl'
         self._write({'kind': 'head', 'v': 1, 'head': self.state[0], 'dirty': self.state[1], 'selection': self.header, 'plan': self.plan, 'planned': self.planned,
-                     'jobs': self.jobs_n, 'at': stamp})
+                     'jobs': self.jobs_n, 'at': stamp, 'python': self.python})
 
     def begin(self, job):
         """A run is given out (to a worker, or begun in this process): the state can say what is in flight."""
@@ -221,6 +223,33 @@ class Journal:
 
     def progress(self):
         return f'{self.played}/{self.planned} runs · {self.reds} FAIL · {round((time.time() - self.started) / 60)} min'
+
+
+def runtime(chrome=None):
+    """What the pass runs under, in one small dict: the exact version of Python (`platform.python_version()`, e.g. 3.14.7), its interpreter and the version of the playwright package,
+    and the Chromium the bench drives (`chrome`: its path, from lib.CHROME; the build is named by its folder).  Written in the journal, in the state, in report.json and in report.md:
+    a pass that does not say under which Python it ran proves nothing on the Python of a package (the ergonomist, 25 Dec 2026)."""
+    try:
+        from importlib import metadata
+        pw = metadata.version('playwright')
+    except Exception:
+        pw = ''
+    return {'version': platform.python_version(), 'implementation': platform.python_implementation(), 'executable': sys.executable, 'playwright': pw, 'chrome': str(chrome or '')}
+
+
+def require_runtime(py):
+    """The Python of a report: refused (ValueError) when it is missing, empty or not a version (MAJOR.MINOR.PATCH...)."""
+    v = (py or {}).get('version') if isinstance(py, dict) else None
+    if not isinstance(v, str) or not re.match(r'^\d+\.\d+\.\d+', v):
+        raise ValueError('a report of a pass must say under which Python it ran (meta.python.version: MAJOR.MINOR.PATCH)')
+    return py
+
+
+def runtime_line(py):
+    """The line of the report (and of the start of the pass): Python 3.14.7 (CPython, <path>), playwright 1.x, chrome <path>."""
+    py = require_runtime(py)
+    return (f"python {py['version']} ({py.get('implementation', '')}, {py.get('executable', '')})"
+            + (f", playwright {py['playwright']}" if py.get('playwright') else '') + (f", chrome {py['chrome']}" if py.get('chrome') else ''))
 
 
 def state_path():
@@ -260,7 +289,7 @@ class Watch:
         return {'v': 1, 'pid': self.pid, 'workers': list(j.workers() or []), 'label': self.label, 'cwd': str(Path.cwd()), 'journal': str(j.path or ''),
                 'played': played, 'planned': planned, 'reds': reds, 'last_run': list(last_run) if last_run else None, 'last_run_at': round(last),
                 'idle_seconds': round(idle), 'stall_after': self.after, 'stalled': idle > self.after, 'stalled_since': round(last) if idle > self.after else None,
-                'in_flight': flight, 'no_answer': j.bound.total if j.bound else 0, 'updated_at': round(now)}
+                'in_flight': flight, 'no_answer': j.bound.total if j.bound else 0, 'python': j.python, 'updated_at': round(now)}
 
     def sentence(self, st):
         runs = ', '.join('/'.join(str(x) for x in f['run'][:4]) for f in st['in_flight'][:6]) or 'none given out'
