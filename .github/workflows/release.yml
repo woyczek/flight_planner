@@ -18,6 +18,9 @@
 #   · une entrée TAMPONNÉE : même SHA-256 des deux côtés une fois chaque tampon « ?v=<8 hexadécimaux> » (et le
 #     « ?v=0 » du dépôt) ramené à « ?v=X » ; c'est la VALEUR du tampon qui est ignorée, elle change d'une construction
 #     à l'autre ; un fichier qui porte un octet nul n'est pas un texte : son normalisé est son brut ;
+#   · une entrée RETOUCHÉE (trois, nommées dans RETOUCH ci-dessous : les deux pages qui disent les écrans absents de
+#     l'archive, et le service worker qui ne les demande pas) : égale au fichier du tag une fois SA retouche appliquée,
+#     écrite ici en clair et non lue dans l'outil, aux tampons près ; un repère absent ou répété au tag est un refus ;
 #   · une entrée GÉNÉRÉE : elle est nommée dans GENERATED ci-dessous, liste fermée, et rien d'autre ; elle n'est pas
 #     comparée (version.json l'est à part : la version et le commit du tag). Une de plus se fait relire.
 # Pour CHAQUE entrée des deux zips, la ligne « SHA-256 brut, SHA-256 normalisé, taille, nom » est écrite au journal ET
@@ -99,9 +102,12 @@ jobs:
           out, version, ref = sys.argv[1:4]
           suite, module = f'{pd.PREFIX}-{version}', f'dispos-module-{version}'
           # les entrées que l'outil écrit lui-même : jamais comparées au tag, toujours nommées dans la liste jointe
-          GENERATED = {suite: {'apps/aide/docs_bundle.js', 'apps/settings/premier_lancement.html', 'config/repository_tree', 'frame/index.html',
-                               'frame/sw.js', 'shared/repository_nav.js', 'version.json'},
+          GENERATED = {suite: {'apps/aide/docs_bundle.js', 'config/repository_tree', 'shared/repository_nav.js', 'version.json'},
                        module: {'README.md', 'example.html'}}
+          # les entrées que l'outil retouche (Sécurisation, N2) : (repère présent UNE fois au tag, ce qui le remplace) ; rien d'autre n'y change
+          SAYS = [(b'<meta charset="utf-8">', b'<meta charset="utf-8"><meta name="sog-absent" content="roadmap recette jeu_essai">')]
+          RETOUCH = {'frame/index.html': SAYS, 'apps/settings/premier_lancement.html': SAYS,
+                     'frame/sw.js': [(f"'help/{f}', ".encode('ascii'), b'') for f in ('roadmap.js', 'roadmap.json', 'recette.js', 'recette.json')]}
           sha = lambda data: hashlib.sha256(data).hexdigest()
           # tampon : « ?v= » suivi de huit hexadécimaux (posé par l'outil) ou de « 0 » (le dépôt) ; jamais dans un fichier binaire
           unstamp = lambda data: data if b'\0' in data else re.sub(rb'\?v=(?:[0-9a-f]{8}|0)(?![0-9A-Za-z_-])', b'?v=X', data)
@@ -147,7 +153,7 @@ jobs:
                          or n.split('/')[-1] in NO_NAME or n.lower().endswith(NO_EXT)]
               if private:
                   refuse('private-folder', private)
-              status, changed, unknown = {}, [], []
+              status, changed, unknown, marks = {}, [], [], []
               for n, data in files.items():
                   if n in GENERATED[base]:
                       status[n] = 'generated'
@@ -155,17 +161,26 @@ jobs:
                       unknown.append(n)
                   else:
                       want = tagged(source[n])
-                      status[n] = None if want is None else 'tag' if sha(want) == sha(data) else 'stamps' if sha(unstamp(want)) == sha(unstamp(data)) else None
+                      if base == suite and n in RETOUCH and want is not None:
+                          for before, after in RETOUCH[n]:
+                              if want.count(before) != 1:
+                                  marks.append(n)
+                              want = want.replace(before, after)
+                          status[n] = 'retouched' if sha(unstamp(want)) == sha(unstamp(data)) else None
+                      else:
+                          status[n] = None if want is None else 'tag' if sha(want) == sha(data) else 'stamps' if sha(unstamp(want)) == sha(unstamp(data)) else None
                       if status[n] is None:
                           changed.append(n)
               if unknown:
                   refuse('not-in-tag-list', unknown)
+              if marks:
+                  refuse('retouch-mark-absent', set(marks))
               if changed:
                   refuse('content-differs-from-tag', changed)
               if files and (set(source) | GENERATED[base]) - set(files):
                   refuse('missing-from-archive', (set(source) | GENERATED[base]) - set(files))
-              count = {k: sum(1 for s in status.values() if s == k) for k in ('tag', 'stamps', 'generated')}
-              print(f'{base}.zip : {len(files)} entrées (tag {count["tag"]}, stamps {count["stamps"]}, generated {count["generated"]}), SHA-256 {digest}')
+              count = {k: sum(1 for s in status.values() if s == k) for k in ('tag', 'stamps', 'retouched', 'generated')}
+              print(f'{base}.zip : {len(files)} entrées (tag {count["tag"]}, stamps {count["stamps"]}, retouched {count["retouched"]}, generated {count["generated"]}), SHA-256 {digest}')
               rows = [f'{sha(files[n])}  {sha(unstamp(files[n]))}  {len(files[n]):>10}  {n}' for n in sorted(files)]
               print('\n'.join(rows))
               lines.extend([f'{digest}  {base}.zip', f'generated, not compared: {", ".join(sorted(GENERATED[base]))}', ''] + rows + [''])
@@ -221,7 +236,9 @@ jobs:
                       'Each zip: its SHA-256. Each entry: raw SHA-256, normalised SHA-256, size in bytes, path.',
                       'Normalised: every « ?v=<8 hex digits> » stamp (or « ?v=0 ») read as « ?v=X »; equal to the raw one for a binary file.',
                       'Every entry was compared with the file of the tag (or its Git LFS object): raw SHA-256 equal, or normalised',
-                      'SHA-256 equal. The entries named « generated » are written by tools/publish_dist.py and are not compared.', '']
+                      'SHA-256 equal; frame/index.html, apps/settings/premier_lancement.html and frame/sw.js after the one fixed edit that',
+                      'tells which screens the package leaves out. The entries named « generated » are written by tools/publish_dist.py',
+                      'and are not compared.', '']
               io.open(os.path.join(out, suite + '.contents.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(head + lines))
               notes = [page.replace('\r\n', '\n').strip('\n'), '', '## Integrity', '',
                        f'Delivery packages of v{version}, built from this tag by the repository workflow.', '',
