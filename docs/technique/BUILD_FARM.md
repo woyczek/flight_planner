@@ -448,6 +448,20 @@ Open, decided with the delivery and not here:
   container;
 - a signature, a pinned public key and a revocation list, before any signed delivery.
 
+**The trial of the release path: `release_trial.yml`** (asked by the security review, 25 December 2026). The release
+workflow builds the module in two jobs, then a third job downloads the artifacts **of its own run**
+(`gh run download "$GITHUB_RUN_ID"`, with `actions: read`) and checks them before anything is written. None of that
+can run without a tag, and a tag is not spent to find out. This second trial workflow, on the same branch, plays it
+and creates nothing (no page, no tag, artifacts of one day): its job "module" is the one of `release.yml`, its steps
+as written there less the two that only a tag gives; its job "control" runs the download step as written there, then
+the control script of `release.yml` **cut out of a copy of that file** (`.github/farm/release_trial/release.yml`,
+outside the workflows folder so that it is not a second tag workflow; its blob is checked against a SHA written in
+the workflow; `.github/farm/release_trial/extract.py` cuts the script, nothing is retyped), and last checks that a
+module changed by one byte is refused. What differs from a tag: the reference is a commit of the branch, the version
+is a name, no Git LFS image is fetched, the control of the suite's archive is not played, no page is created. It is
+the only workflow of the farm with a second permission (`actions: read`, on the one job that downloads). When
+`release.yml` changes, the copy, its SHA and the job "module" change in one reviewed commit.
+
 ## 12. The installed suite: Linux packages (`.deb`, `.rpm`)
 
 The third form of the suite, after the shells and the delivery archive: **the launcher, installed**. A package puts
