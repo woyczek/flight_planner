@@ -127,12 +127,18 @@ def clean(module):
     slash, whatever the case."""
     with open(module, 'rb') as f:
         body = f.read().lower()
-    bad = []
+    bad, shown = [], set()
     for label, text in needles().items():
         for form in {text, text.replace('\\', '/'), text.replace('/', '\\')}:
             for encoded in (form.lower().encode('utf-8'), form.lower().encode('utf-16-le')):
-                if encoded in body:
-                    bad.append(label)
+                at = body.find(encoded)
+                if at < 0:
+                    continue
+                bad.append(label)
+                if at // 256 not in shown:      # where it is, for whoever must find what wrote it (the log already names these folders)
+                    shown.add(at // 256)
+                    around = body[max(0, at - 48):at + len(encoded) + 160]
+                    print(f'route_core_artifact: at byte {at}: ' + ''.join(chr(b) if 32 <= b < 127 else '.' for b in around), file=sys.stderr)
     if bad:
         fail(f'{os.path.basename(module)} holds something of the build machine: ' + ', '.join(sorted(set(bad))))
     print(f'route_core_artifact: {os.path.basename(module)}: {len(body)} bytes, nothing of the build machine '
