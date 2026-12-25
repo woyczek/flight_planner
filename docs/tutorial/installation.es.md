@@ -21,8 +21,9 @@ ordenador y de su conexión a Internet, y nadie lo ha medido todavía.
 
 ## Paso 1. Descargar el archivo
 
-Abra la página de descarga del proyecto, la que le han dado. Busque el archivo cuyo nombre empieza por
-`xplane-web-suite-` y termina en `.zip`, por ejemplo `xplane-web-suite-6.0.0-alpha.7.zip`. Haga clic en él. Su navegador
+Abra [la página de descarga del proyecto](https://github.com/woyczek/flight_planner/releases): la versión más reciente está arriba de la
+página. Busque en ella el archivo cuyo nombre empieza por `xplane-web-suite-` y termina en `.zip` (entre los dos, el número
+de la versión). Haga clic en él. Su navegador
 lo guarda, casi siempre en la carpeta **Descargas** (una carpeta es un lugar donde los archivos se guardan juntos).
 
 Un archivo `.zip` es una carpeta aplastada en un solo archivo, como la ropa prensada en una bolsa.
@@ -39,7 +40,7 @@ de la pantalla), después **Descargas** en la columna de la izquierda.
 «Descomprimir» quiere decir sacar la carpeta de su bolsa. En **Descargas**, haga **clic con el botón derecho** en el
 archivo zip (un clic con el botón derecho del ratón), elija **Extraer todo…** y haga clic en **Extraer**.
 
-**Debe ver** cómo se abre sola una carpeta nueva llamada `xplane-web-suite-6.0.0-alpha.7`, con archivos y carpetas
+**Debe ver** cómo se abre sola una carpeta nueva llamada `xplane-web-suite-…`, con archivos y carpetas
 dentro. **Debe ver el archivo `lancer` en esta ventana.** Si solo ve una carpeta (del mismo nombre),
 ábrala: está dentro.
 

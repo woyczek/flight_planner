@@ -20,7 +20,7 @@ Si la ventana negra del lanzador está abierta, ciérrela (la **×** arriba a la
 
 ## Paso 2. Descargar el archivo nuevo
 
-Abra la página de descarga del proyecto, la que le dieron, y haga clic en el archivo cuyo nombre empieza por `xplane-web-suite-` y termina en `.zip`, como en el paso 1 de la instalación. Su nombre contiene la versión nueva, por ejemplo `xplane-web-suite-6.0.0-alpha.8.zip`. **Tome este archivo, no los dos llamados «Source code».**
+Abra [la página de descarga del proyecto](https://github.com/woyczek/flight_planner/releases): la versión más reciente está arriba de la página. Haga clic en el archivo cuyo nombre empieza por `xplane-web-suite-` y termina en `.zip`, como en el paso 1 de la instalación. Su nombre contiene el número de la versión nueva. **Tome este archivo, no los dos llamados «Source code».**
 
 **Debe ver** el archivo en la lista de descargas de su navegador, casi siempre en la carpeta **Descargas**.
 
@@ -28,7 +28,7 @@ Abra la página de descarga del proyecto, la que le dieron, y haga clic en el ar
 
 En **Descargas**, haga **clic con el botón derecho** en el archivo zip nuevo, elija **Extraer todo…** y haga clic en **Extraer**, como en el paso 2 de la instalación.
 
-**Debe ver** cómo se abre sola una carpeta nueva, con el nombre de la versión nueva (por ejemplo `xplane-web-suite-6.0.0-alpha.8`), con archivos y carpetas dentro (o una sola carpeta con el mismo nombre: es normal, el paso 4 dice qué hacer con ella). **Esta carpeta nueva solo sirve de paso.** No inicie la suite desde ella: empezaría desde una carpeta nueva, que es lo que prohíbe la regla de arriba.
+**Debe ver** cómo se abre sola una carpeta nueva, con el nombre de la versión nueva (`xplane-web-suite-` seguido de su número), con archivos y carpetas dentro (o una sola carpeta con el mismo nombre: es normal, el paso 4 dice qué hacer con ella). **Esta carpeta nueva solo sirve de paso.** No inicie la suite desde ella: empezaría desde una carpeta nueva, que es lo que prohíbe la regla de arriba.
 
 ## Paso 4. Copiar todo lo que contiene encima de la carpeta de su suite
 

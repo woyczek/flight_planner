@@ -22,12 +22,12 @@ Windows.
 
 ## Schritt 1. Die Datei herunterladen
 
-Wie Schritt 1 der [Windows-Seite](installation.de.md): Nehmen Sie die Datei `xplane-web-suite-….zip`, nicht die beiden,
+Wie Schritt 1 der [Windows-Seite](installation.de.md): Nehmen Sie auf [der Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases), wo die neueste Version oben steht, die Datei `xplane-web-suite-….zip`, nicht die beiden,
 die „Source code“ heißen.
 
 ## Schritt 2. Die Datei entpacken
 
-- **Mac**: Doppelklicken Sie auf die Zip-Datei in **Downloads**. Ein Ordner `xplane-web-suite-6.0.0-alpha.7` erscheint
+- **Mac**: Doppelklicken Sie auf die Zip-Datei in **Downloads**. Ein Ordner `xplane-web-suite-…` erscheint
   daneben.
 - **Linux**: Klicken Sie in Ihrem Dateimanager mit der rechten Maustaste auf die Zip-Datei und wählen Sie die Zeile, die
   sie entpackt („Hier entpacken“ in den meisten Dateimanagern).

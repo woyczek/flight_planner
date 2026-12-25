@@ -65,7 +65,7 @@ allemand et espagnol.
 
 ## Commencer
 
-1. **Installez** : [le tutoriel d’installation](../tutorial/installation.fr.md), pas à pas.
+1. **Installez** : [téléchargez la suite](https://github.com/woyczek/flight_planner/releases), puis suivez [le tutoriel d’installation](../tutorial/installation.fr.md), pas à pas. Sur la page qui s’ouvre, prenez le fichier dont le nom commence par `xplane-web-suite-` et finit par `.zip`.
 2. **Faites vos premiers pas** : [de l’écran de bienvenue au premier devis](../tutorial/premiers_pas.fr.md), dix minutes.
 3. **Allez plus loin** : le bouton « ? » de l’application ouvre les tutoriels « Préparer un vol », « Écrire un compte
    rendu » et « Rejoindre une compagnie ».

@@ -51,6 +51,7 @@
   .step { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px; }
   .step .n { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
   .step h3 { margin: 4px 0 6px; font-size: 19px; }
+  .step .btn { margin: 0 8px 8px 0; }
   .step p { margin: 0 0 14px; color: var(--soft); font-size: 15.5px; }
   .phone { max-width: 240px; margin: 0 auto; border: 1px solid var(--frame); border-radius: 4px; overflow: hidden; }   /* --frame : le filet des captures, visible sur le site sombre (captures de jour) */
   .phone img { display: block; width: 100%; height: auto; }
@@ -114,8 +115,8 @@
     <p class="lead">Pilot brings together in one application what you need for a virtual flight: fuel and level, the map, the weather, the report and the log of your flights.</p>
     <div class="cta">
       <a class="btn main" href="../../frame/">Try it in the browser</a>
+      <a class="btn" href="@download" target="_blank" rel="noopener noreferrer">Download</a>
       <a class="btn" href="../tutorial/installation.en.html">Install</a>
-      <a class="btn" href="../tutorial/premiers_pas.en.html">See the first steps</a>
     </div>
     <!-- Cette ligne suit la phrase de l'appli en ligne (TEXT.online de frame/aerodb/base_absent.js), « En ligne, » / « Online, » à la place de son en-tête, sans « ici » / « here » : si elle change là-bas, elle change ici. -->
     <p class="online">Online, the quote works, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.</p>
@@ -199,7 +200,7 @@
 <section id="commencer">
   <h2>Get started</h2>
   <div class="steps">
-    <div class="step"><div class="n">1</div><h3>Install</h3><p>Step by step, no command to type.</p><a class="btn main" href="../tutorial/installation.en.html">Installation tutorial</a></div>
+    <div class="step"><div class="n">1</div><h3>Install</h3><p>Step by step, no command to type. On the page that opens, take the file whose name starts with xplane-web-suite- and ends with .zip.</p><a class="btn main" href="@download" target="_blank" rel="noopener noreferrer">Download</a><a class="btn" href="../tutorial/installation.en.html">Installation tutorial</a></div>
     <div class="step"><div class="n">2</div><h3>First steps</h3><p>From the welcome screen to the first quote: ten minutes.</p><a class="btn" href="../tutorial/premiers_pas.en.html">Open the tutorial</a></div>
     <div class="step"><div class="n">3</div><h3>Go further</h3><p>The “?” button in the application opens “Prepare a flight”, “Write a report” and “Join an airline”.</p></div>
   </div>

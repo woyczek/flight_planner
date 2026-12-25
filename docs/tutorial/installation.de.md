@@ -21,8 +21,9 @@ hängt von Ihrem Computer und Ihrer Internetverbindung ab, und bisher hat sie ni
 
 ## Schritt 1. Die Datei herunterladen
 
-Öffnen Sie die Download-Seite des Projekts, die Sie bekommen haben. Suchen Sie die Datei, deren Name mit
-`xplane-web-suite-` beginnt und auf `.zip` endet, zum Beispiel `xplane-web-suite-6.0.0-alpha.7.zip`. Klicken Sie darauf.
+Öffnen Sie [die Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases): Die neueste Version steht oben auf der
+Seite. Suchen Sie dort die Datei, deren Name mit `xplane-web-suite-` beginnt und auf `.zip` endet (dazwischen steht die
+Versionsnummer). Klicken Sie darauf.
 Ihr Browser speichert sie, meistens im Ordner **Downloads** (ein Ordner ist ein Ort, an dem Dateien zusammen liegen).
 
 Eine `.zip`-Datei ist ein Ordner, der in eine einzige Datei gepresst ist, wie Kleidung in einem Vakuumbeutel.
@@ -39,7 +40,7 @@ unteren Bildschirmrand), dann **Downloads** in der linken Spalte.
 „Entpacken“ heißt, den Ordner aus seinem Beutel zu holen. Machen Sie in **Downloads** einen **Rechtsklick** auf die
 Zip-Datei (ein Klick mit der rechten Maustaste), wählen Sie **Alle extrahieren…** und klicken Sie auf **Extrahieren**.
 
-**Sie sollten** sehen, dass sich ein neuer Ordner namens `xplane-web-suite-6.0.0-alpha.7` von selbst öffnet, mit Dateien
+**Sie sollten** sehen, dass sich ein neuer Ordner namens `xplane-web-suite-…` von selbst öffnet, mit Dateien
 und Ordnern darin. **Sie sollten die Datei `lancer` in diesem Fenster sehen.** Sehen Sie nur einen einzigen Ordner
 (gleichen Namens), öffnen Sie ihn: Sie ist darin.
 

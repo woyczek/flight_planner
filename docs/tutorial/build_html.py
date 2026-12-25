@@ -55,7 +55,7 @@ def _link(m):
     if re.match(r'(installation(\.mac-linux)?|update)\.(fr|en|de|es)\.md$', url):
         url = url[:-3] + '.html'
     ext = url.startswith('http')
-    return f'<a href="{html.escape(url, True)}"{" rel=\"noopener\"" if ext else ""}>{text}</a>'
+    return f'<a href="{html.escape(url, True)}"{" target=\"_blank\" rel=\"noopener noreferrer\"" if ext else ""}>{text}</a>'
 
 
 LANG = 'fr'

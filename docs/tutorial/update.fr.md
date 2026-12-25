@@ -20,7 +20,7 @@ Si la fenêtre noire du lanceur est ouverte, fermez-la (la **×** en haut à dro
 
 ## Étape 2. Télécharger le nouveau fichier
 
-Ouvrez la page de téléchargement du projet, celle qu’on vous a donnée, et cliquez sur le fichier dont le nom commence par `xplane-web-suite-` et finit par `.zip`, comme à l’étape 1 de l’installation. Son nom contient la nouvelle version, par exemple `xplane-web-suite-6.0.0-alpha.8.zip`. **Prenez ce fichier, pas les deux appelés « Source code ».**
+Ouvrez [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases) : la version la plus récente est en haut de la page. Cliquez sur le fichier dont le nom commence par `xplane-web-suite-` et finit par `.zip`, comme à l’étape 1 de l’installation. Son nom contient le numéro de la nouvelle version. **Prenez ce fichier, pas les deux appelés « Source code ».**
 
 **Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier **Téléchargements**.
 
@@ -28,7 +28,7 @@ Ouvrez la page de téléchargement du projet, celle qu’on vous a donnée, et c
 
 Dans **Téléchargements**, faites un **clic droit** sur le nouveau fichier zip, choisissez **Extraire tout…**, puis cliquez sur **Extraire**, comme à l’étape 2 de l’installation.
 
-**Vous devez voir** un nouveau dossier, nommé d’après la nouvelle version (par exemple `xplane-web-suite-6.0.0-alpha.8`), s’ouvrir tout seul, avec des fichiers et des dossiers dedans (ou un seul dossier du même nom : c’est normal, l’étape 4 dit quoi en faire). **Ce nouveau dossier ne sert qu’au passage.** Ne lancez pas la suite depuis lui : vous repartiriez d’un nouveau dossier, ce que la règle ci-dessus interdit.
+**Vous devez voir** un nouveau dossier, nommé d’après la nouvelle version (`xplane-web-suite-` suivi de son numéro), s’ouvrir tout seul, avec des fichiers et des dossiers dedans (ou un seul dossier du même nom : c’est normal, l’étape 4 dit quoi en faire). **Ce nouveau dossier ne sert qu’au passage.** Ne lancez pas la suite depuis lui : vous repartiriez d’un nouveau dossier, ce que la règle ci-dessus interdit.
 
 ## Étape 4. Copier tout ce qu’il contient par-dessus votre dossier de la suite
 

@@ -20,7 +20,7 @@ Ist das schwarze Fenster des Starters offen, schließen Sie es (das **×** oben 
 
 ## Schritt 2. Die neue Datei herunterladen
 
-Öffnen Sie die Download-Seite des Projekts, die Sie bekommen haben, und klicken Sie auf die Datei, deren Name mit `xplane-web-suite-` beginnt und auf `.zip` endet, wie in Schritt 1 der Installation. Ihr Name enthält die neue Version, zum Beispiel `xplane-web-suite-6.0.0-alpha.8.zip`. **Nehmen Sie diese Datei, nicht die beiden, die „Source code“ heißen.**
+Öffnen Sie [die Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases): Die neueste Version steht oben auf der Seite. Klicken Sie auf die Datei, deren Name mit `xplane-web-suite-` beginnt und auf `.zip` endet, wie in Schritt 1 der Installation. Ihr Name enthält die Nummer der neuen Version. **Nehmen Sie diese Datei, nicht die beiden, die „Source code“ heißen.**
 
 **Sie sollten** die Datei in der Liste der Downloads Ihres Browsers sehen, meistens im Ordner **Downloads**.
 
@@ -28,7 +28,7 @@ Ist das schwarze Fenster des Starters offen, schließen Sie es (das **×** oben 
 
 Klicken Sie in **Downloads** mit der **rechten Maustaste** auf die neue Zip-Datei, wählen Sie **Alle extrahieren …** und klicken Sie auf **Extrahieren**, wie in Schritt 2 der Installation.
 
-**Sie sollten** sehen, dass sich ein neuer Ordner, benannt nach der neuen Version (zum Beispiel `xplane-web-suite-6.0.0-alpha.8`), von selbst öffnet, mit Dateien und Ordnern darin (oder einem einzigen Ordner gleichen Namens: das ist normal, Schritt 4 sagt, was damit zu tun ist). **Dieser neue Ordner dient nur zum Durchgang.** Starten Sie die Suite nicht aus ihm: Sie würden in einem neuen Ordner beginnen, was die Regel oben verbietet.
+**Sie sollten** sehen, dass sich ein neuer Ordner, benannt nach der neuen Version (`xplane-web-suite-`, gefolgt von ihrer Nummer), von selbst öffnet, mit Dateien und Ordnern darin (oder einem einzigen Ordner gleichen Namens: das ist normal, Schritt 4 sagt, was damit zu tun ist). **Dieser neue Ordner dient nur zum Durchgang.** Starten Sie die Suite nicht aus ihm: Sie würden in einem neuen Ordner beginnen, was die Regel oben verbietet.
 
 ## Schritt 4. Alles, was darin ist, über Ihren Suite-Ordner kopieren
 

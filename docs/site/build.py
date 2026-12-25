@@ -50,6 +50,11 @@ VALUE = '1'                               # sa valeur (CONFIGURED_VALUE), écrit
 KEY_SOURCE = os.path.join(os.path.dirname(DOCS), 'frame', 'lib', 'first_start.js')   # d'où elle est recopiée (contrôlé par key_faults)
 APP = '../v3/frame/'                       # l'appli publiée, vue depuis /site/
 REPO = 'https://framagit.org/asr/flight_planner/-/blob/v3/docs/'   # un document du dépôt qui n'est pas dans le site
+# La page où se prennent les paquets : la LISTE des versions (« /releases/latest » ne sert pas une préversion ; l'adresse d'un tag
+# périmerait à chaque version). Les pages d'accueil la reçoivent ici (href="@download") ; les tutoriels et la plaquette, lus aussi
+# tels quels sur la forge, l'écrivent en clair : download_faults refuse toute autre adresse de téléchargement.
+DOWNLOAD = 'https://github.com/woyczek/flight_planner/releases'
+DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update')   # les tutoriels qui envoient prendre le paquet
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
 PHONE_CSS = 'figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}'
@@ -259,6 +264,23 @@ def tutorial(stem, lang, tmp):
     return page.replace('<main>\n', f'<main>\n<p class="site-back"><a href="{home}">← {BACK[lang]}</a></p>\n', 1)
 
 
+def download_faults(pages):
+    """Le lien de téléchargement : une seule adresse (DOWNLOAD), ouverte dans un nouvel onglet sans référent, et présente sur chaque
+    page d'accueil et sur chaque tutoriel qui envoie prendre le paquet."""
+    faults = []
+    for name, page in sorted(pages.items()):
+        for tag in re.findall(r'<a [^>]*>', page):
+            url = (re.search(r'href="([^"]*)"', tag) or [None, ''])[1]
+            if url.startswith('@') or (re.match(r'https?://(www\.)?github\.com/', url) and '/releases' in url and url != DOWNLOAD):
+                faults.append(f'{name} : « {url} » n’est pas l’adresse de téléchargement (DOWNLOAD)')
+            elif url == DOWNLOAD and not ('target="_blank"' in tag and 'rel="noopener noreferrer"' in tag):
+                faults.append(f'{name} : le lien de téléchargement doit s’ouvrir dans un nouvel onglet, rel="noopener noreferrer"')
+        stem = name[len('tutorial/'):].rsplit('.', 2)[0] if name.startswith('tutorial/') else None
+        if (re.match(r'index\.[a-z]{2}\.html$', name) or stem in DOWNLOAD_STEMS) and f'href="{DOWNLOAD}"' not in page:
+            faults.append(f'{name} : pas de lien de téléchargement')
+    return faults
+
+
 def refs(page):
     """Les adresses relatives citées par une page (href et src), sans ancre ni adresse complète."""
     out = []
@@ -280,7 +302,7 @@ def build(out, root=None, pointers=False, key=False):
     for lang in langs:
         index = open(os.path.join(HERE, f'index.{lang}.html'), encoding='utf-8').read()
         others = ''.join(f'<a href="index.{c}.html" lang="{c}" hreflang="{c}">{NAMES[c]}</a>' for c in langs if c != lang)
-        pages[f'index.{lang}.html'] = (index.replace('../tutorial/', 'tutorial/').replace('../../frame/', APP)
+        pages[f'index.{lang}.html'] = (index.replace('../tutorial/', 'tutorial/').replace('../../frame/', APP).replace('href="@download"', f'href="{DOWNLOAD}"')
                                        .replace('<!--langues-->', others))
     pages['index.html'] = switch(False)
     with tempfile.TemporaryDirectory() as tmp:
@@ -289,6 +311,7 @@ def build(out, root=None, pointers=False, key=False):
                 page = tutorial(stem, lang, tmp)
                 if page:
                     pages[f'tutorial/{stem}.{lang}.html'] = page
+    faults += download_faults(pages)
     images = set()
     for name, page in pages.items():
         if re.search('[\x00-\x08\x0b\x0c\x0e-\x1f]', page):

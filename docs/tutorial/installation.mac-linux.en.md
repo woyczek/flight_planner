@@ -21,12 +21,12 @@ type one single line, written below. From the moment the browser opens, the rest
 
 ## Step 1. Download the file
 
-The same as step 1 of the [Windows page](installation.en.md): take the file `xplane-web-suite-….zip`, not the two
+The same as step 1 of the [Windows page](installation.en.md): on [the download page of the project](https://github.com/woyczek/flight_planner/releases), where the most recent version is at the top, take the file `xplane-web-suite-….zip`, not the two
 called "Source code".
 
 ## Step 2. Unzip the file
 
-- **Mac**: double-click the zip file in **Downloads**. A folder `xplane-web-suite-6.0.0-alpha.7` appears next to it.
+- **Mac**: double-click the zip file in **Downloads**. A folder `xplane-web-suite-…` appears next to it.
 - **Linux**: in your file manager, right-click the zip file and choose the line that extracts it ("Extract Here" in
   most file managers).
 

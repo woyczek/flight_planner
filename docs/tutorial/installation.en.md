@@ -21,8 +21,9 @@ computer and on your Internet connection, and nobody has measured it yet.
 
 ## Step 1. Download the file
 
-Open the download page of the project, the one you were given. Find the file whose name starts with
-`xplane-web-suite-` and ends with `.zip`, for example `xplane-web-suite-6.0.0-alpha.7.zip`. Click it. Your browser
+Open [the download page of the project](https://github.com/woyczek/flight_planner/releases): the most recent version is at the top of the
+page. Find there the file whose name starts with `xplane-web-suite-` and ends with `.zip` (the version number sits between
+the two). Click it. Your browser
 saves it, most often in the **Downloads** folder (a folder is a place where files are kept together).
 
 A `.zip` file is a folder squeezed into one single file, like clothes pressed into a bag.
@@ -39,7 +40,7 @@ it. If you cannot find it: open **File Explorer** (the folder icon in the bar at
 “Unzip” means taking the folder out of its bag. In **Downloads**, **right-click** the zip file (click with the right
 button of your mouse), choose **Extract All…**, then click **Extract**.
 
-**You should see** a new folder named `xplane-web-suite-6.0.0-alpha.7` open by itself, with files and folders inside.
+**You should see** a new folder named `xplane-web-suite-…` open by itself, with files and folders inside.
 **You should see the file `lancer` in this window.** If you see only one folder (of the same name), open it: it is
 inside.
 

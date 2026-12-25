@@ -65,7 +65,7 @@ German and Spanish.
 
 ## Get started
 
-1. **Install**: [the installation tutorial](../tutorial/installation.en.md), step by step.
+1. **Install**: [download the suite](https://github.com/woyczek/flight_planner/releases), then follow [the installation tutorial](../tutorial/installation.en.md), step by step. On the page that opens, take the file whose name starts with `xplane-web-suite-` and ends with `.zip`.
 2. **Take your first steps**: [from the welcome screen to the first quote](../tutorial/premiers_pas.en.md), ten minutes.
 3. **Go further**: the “?” button in the application opens the tutorials “Prepare a flight”, “Write a report”
    and “Join an airline”.

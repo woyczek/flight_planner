@@ -20,7 +20,7 @@ If the black window of the launcher is open, close it (the **×** at its top rig
 
 ## Step 2. Download the new file
 
-Open the download page of the project, the one you were given, and click the file whose name starts with `xplane-web-suite-` and ends with `.zip`, as in step 1 of the installation. Its name holds the new version, for example `xplane-web-suite-6.0.0-alpha.8.zip`. **Take this file, not the two called "Source code".**
+Open [the download page of the project](https://github.com/woyczek/flight_planner/releases): the most recent version is at the top of the page. Click the file whose name starts with `xplane-web-suite-` and ends with `.zip`, as in step 1 of the installation. Its name holds the number of the new version. **Take this file, not the two called "Source code".**
 
 **You should see** the file in your browser’s list of downloads, most often in the **Downloads** folder.
 
@@ -28,7 +28,7 @@ Open the download page of the project, the one you were given, and click the fil
 
 In **Downloads**, **right-click** the new zip file, choose **Extract All…**, then click **Extract**, as in step 2 of the installation.
 
-**You should see** a new folder named after the new version (for example `xplane-web-suite-6.0.0-alpha.8`) open by itself, with files and folders inside (or a single folder of the same name: that is normal, step 4 says what to do with it). **This new folder is only a place to pass through.** Do not start the suite from it: you would be starting from a new folder, which is exactly what the rule above forbids.
+**You should see** a new folder named after the new version (`xplane-web-suite-` followed by its number) open by itself, with files and folders inside (or a single folder of the same name: that is normal, step 4 says what to do with it). **This new folder is only a place to pass through.** Do not start the suite from it: you would be starting from a new folder, which is exactly what the rule above forbids.
 
 ## Step 4. Copy everything that is inside it over your suite folder
 

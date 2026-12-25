@@ -22,12 +22,12 @@ Windows.
 
 ## Étape 1. Télécharger le fichier
 
-Comme l’étape 1 de la [page Windows](installation.fr.md) : prenez le fichier `xplane-web-suite-….zip`, pas les deux qui
+Comme l’étape 1 de la [page Windows](installation.fr.md) : sur [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases), où la version la plus récente est en haut, prenez le fichier `xplane-web-suite-….zip`, pas les deux qui
 s’appellent « Source code ».
 
 ## Étape 2. Dézipper le fichier
 
-- **Mac** : double-cliquez sur le fichier zip dans **Téléchargements**. Un dossier `xplane-web-suite-6.0.0-alpha.7`
+- **Mac** : double-cliquez sur le fichier zip dans **Téléchargements**. Un dossier `xplane-web-suite-…`
   apparaît à côté.
 - **Linux** : dans votre gestionnaire de fichiers, faites un clic droit sur le fichier zip et choisissez la ligne qui
   l’extrait (« Extraire ici » dans la plupart des gestionnaires).

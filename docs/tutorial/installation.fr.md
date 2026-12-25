@@ -21,8 +21,9 @@ dépend de votre ordinateur et de votre connexion à Internet, et personne ne l'
 
 ## Étape 1. Télécharger le fichier
 
-Ouvrez la page de téléchargement du projet, celle qu'on vous a donnée. Repérez le fichier dont le nom commence par
-`xplane-web-suite-` et finit par `.zip`, par exemple `xplane-web-suite-6.0.0-alpha.7.zip`. Cliquez dessus. Votre
+Ouvrez [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases) : la version la plus récente est en haut de
+la page. Repérez-y le fichier dont le nom commence par `xplane-web-suite-` et finit par `.zip` (entre les deux, le numéro de
+la version). Cliquez dessus. Votre
 navigateur l'enregistre, le plus souvent dans le dossier **Téléchargements** (un dossier est un endroit où des fichiers
 sont rangés ensemble).
 
@@ -40,7 +41,7 @@ dans la barre en bas de l'écran), puis **Téléchargements** dans la colonne de
 « Dézipper » veut dire sortir le dossier de son sac. Dans **Téléchargements**, faites un **clic droit** sur le fichier
 zip (un clic avec le bouton droit de la souris), choisissez **Extraire tout…**, puis cliquez sur **Extraire**.
 
-**Vous devez voir** un nouveau dossier nommé `xplane-web-suite-6.0.0-alpha.7` s'ouvrir tout seul, avec des fichiers et
+**Vous devez voir** un nouveau dossier nommé `xplane-web-suite-…` s'ouvrir tout seul, avec des fichiers et
 des dossiers dedans. **Vous devez voir le fichier `lancer` dans cette fenêtre.** Si vous ne voyez qu'un seul dossier
 (du même nom), ouvrez-le : c'est dedans.
 
