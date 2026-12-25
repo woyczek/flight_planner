@@ -136,9 +136,12 @@ export function overlaysOf(read, kind, rec) {
   let pages = [];
   if (rec?.id || rec?.overlay) {
     // la clé d'une fiche (procedures[id].overlay), ou celle qu'AeroDB donne avec une approche publiée en carte seule (chartOnly), cherchée dans l'index
-    // la clé d'AeroDB nomme la PAGE entière, jamais son plan (chart_pages.js overlay) : le plan de la même page, rangé avant elle, ne prend pas sa place (K2752)
+    // la clé d'AeroDB nomme la PAGE entière, jamais son plan (chart_pages.js overlay) : le plan de la même page, rangé avant elle, ne prend pas sa place (K2752) ;
+    // la clé d'une feuille gardée par la vue (layAgain) dit sa feuille (drawing « plan ») : le plan revient en plan (K1967)
     const k = rec.id ? read.procedures?.[rec.id]?.overlay : rec.overlay,
-      one = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page && p.drawing !== 'plan') || null : null,
+      one = k ? read.pages.find(p => p?.sha256 === k.sha256 && p.page === k.page && (p.drawing === 'plan') === (k.drawing === 'plan')) ||
+      null :
+      null,
       // sans clé choisie par AeroDB, TOUTES les pages calées liées à la fiche : une ligne par page, chacune son geste (la règle du lot A ; l'ergonome, 14 déc. :
       // « plusieurs pages calées » n'est jamais une cause) ; une page liée (sha256, page) est chacune de ses feuilles, son plan compris (K2752 : il n'était jamais offert)
       linked = !k && rec.id ? (read.procedures?.[rec.id]?.pages || []).flatMap(l => read.pages.filter(p => p?.sha256 === l?.sha256 && p
@@ -277,7 +280,8 @@ export async function layAgain(key) {
     }, '', {
       overlay: {
         sha256: key.sha256,
-        page: key.page
+        page: key.page,
+        drawing: key.drawing
       }
     })[0];
   if (!one) return;
