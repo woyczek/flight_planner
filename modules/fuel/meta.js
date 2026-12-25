@@ -46,7 +46,8 @@ export const meta = {
     'levels.js', 'weather.js', 'winds.js', 'entry_check.js', 'fig_marks.js', 'progress.js', 'procedures.js',
     'proc_read.js', '../data/texts.js',
     '../data/meta.js', // SOG-0948 : la phrase de Données d'un avis de lecture (proc_read.js, import à la demande)
-    'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js', '../../frame/lib/home_field.js', 'routecomplete.js',
+    'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js',
+    '../../frame/lib/home_field.js', 'routecomplete.js',
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
     'route_reasons.js',
