@@ -25356,7 +25356,7 @@ def k3240(c):
     c.eq(text, norm('non vérifié : ce pays n’est pas encore sur ce poste'), 'the line under the field is the sentence of the ergonomist', what='line')
     c.ok(not re.search(r'télécharg', text, re.I), text, 'no promise of a download in the sentence')
     notes = ' | '.join(norm(n) for n in c.note_log())
-    c.ok('inconnu' not in notes.lower() and 'indisponible' not in notes.lower(), notes, 'no warning is raised for the kept code')
+    c.ok(not any(w in notes.lower() for w in ('terrain inconnu', 'base aéronautique', 'ce pays', 'ebxa')), notes, 'no warning is raised for the kept code (the map background, offline, may speak: it is not this field)')
     c.page.fill(dep, 'ZZZZ')
     c.until(f"document.querySelector('{dep}')?.getAttribute('aria-invalid') === 'true'", timeout=15000, what='ZZZZ, which no country carries, is refused')
     c.js(f"document.querySelector('{dep}').blur()")
