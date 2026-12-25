@@ -140,7 +140,8 @@ def stage(archive, work):
         for info in infos:
             rel = info.filename[len(top):]
             kind = (info.external_attr >> 16) & 0o170000
-            if info.is_dir() or not REL.fullmatch(rel) or kind not in (0, stat.S_IFREG) or f'{root}/{rel}' in listed:
+            dots = any(part in ('.', '..') for part in rel.split('/'))      # « a/./b » would be a second name of « a/b »
+            if info.is_dir() or not REL.fullmatch(rel) or dots or kind not in (0, stat.S_IFREG) or f'{root}/{rel}' in listed:
                 fail(f'entry refused (not a plain file with a plain name, or twice): {info.filename!r}')
             why = stage_web.forbidden(rel)
             if why:
@@ -201,8 +202,9 @@ def describe(lay, st):
     return [f'The suite as its delivery archive holds it (version {st["version"]}, commit {st["commit"]}), installed under',
             f'{lay["root"]}, with one menu entry per application: they open the same installed suite in the web browser.',
             '',
-            f'Needs Python 3.{st["floor"]} or later: on a system whose Python is older and that offers no newer one, the package manager',
-            'refuses this package instead of installing a suite that would not start.',
+            f'Needs Python 3.{st["floor"]} or later. Install it with the package manager of the system (apt install ./<file>, dnf install',
+            './<file>): on a system whose Python is older and that offers no newer one, it refuses the package before putting',
+            'any file. dpkg -i alone unpacks the files and leaves the package not configured.',
             '',
             'Built by the build farm of the project from the commit named above. NOT SIGNED: nothing proves where this file',
             'comes from but the place you took it from. It holds no data and runs no script at installation or removal;',
