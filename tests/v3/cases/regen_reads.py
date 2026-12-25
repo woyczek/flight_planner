@@ -8512,7 +8512,15 @@ def k2540(c):
     others = {k: v for k, v in where.items() if k != 'tools/data_root.py'}
     c.eq(others, {}, 'no file of the launcher side composes `<root>/data` itself: they ask tools/data_root.py (the lines that still do are listed)', what='files that compose the folder of the data')
     if mod.is_file():
-        c.ok(bool(_b7_composers(ast.parse(mod.read_text(encoding='utf-8')))), 'data_root', 'and the one place that composes it is tools/data_root.py')
+        # SOG-0978: the ONE composer is state_roots.data (`<keep or root>/data`), and data_root.default is its only caller on the launcher side
+        sr = ast.parse((ROOT / 'tools' / 'state_roots.py').read_text(encoding='utf-8'))
+        fns = [f.name for f in ast.walk(sr) if isinstance(f, ast.FunctionDef) and any(isinstance(k, ast.Constant) and k.value == 'data' for k in ast.walk(f))]
+        c.eq(fns, ['data'], 'tools/state_roots.py composes `data` in ONE function only, `data`', what='composer')
+        calls = sorted(rel for rel in _b7_files() + ['tools/data_root.py'] if 'state_roots.data(' in (ROOT / rel).read_text(encoding='utf-8'))
+        c.eq(calls, ['tools/data_root.py'], 'and tools/data_root.py is the only file of the launcher side that calls it', what='callers')
+        dr = ast.parse(mod.read_text(encoding='utf-8'))
+        fns = [f.name for f in ast.walk(dr) if isinstance(f, ast.FunctionDef) and _b7_composers(f)]
+        c.eq(fns, ['in_suite'], 'data_root composes `<root>/data` in `in_suite` only (the sandbox copy left in the suite); `default` asks state_roots', what='data_root')
     # the launcher: DATA is assigned twice, both by data_root.resolve(ROOT[, a.data]), the second one in main() ONLY (never in a handler: a page cannot move the folder)
     tree = ast.parse((ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'))
     spots = []

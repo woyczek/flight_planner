@@ -6,6 +6,8 @@ decides, the page does not. Every other module of the launcher side receives the
 or asks here; none composes `<suite>/data` itself (case K2570)."""
 import os
 
+import state_roots
+
 
 def in_suite(root):
     """`<root>/data`, the folder data/ inside the suite at `root` itself, whatever `default` says: a copy left there is served as a sandbox too
@@ -14,8 +16,8 @@ def in_suite(root):
 
 
 def default(root):
-    """`<root>/data`, the folder of the data of the suite at `root`."""
-    return in_suite(root)
+    """`<root>/data`, the folder of the data of the suite at `root`: beside the launcher in the ZIP form, in the folder of the user when installed (state_roots)."""
+    return state_roots.data(root)
 
 
 def resolve(root, override=None):

@@ -8512,3 +8512,43 @@ def k3201(c):
         c.ok(pd.forbidden(sr.MARKER) and sr.MARKER == 'installed.txt', sr.MARKER, 'the delivery archive never carries the marker (the zip form is the one without it)', what='archive')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
+      'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
+      'K', tags=('launcher',), static=True,
+      rule='SOG-0978; Optimisation: « the override --data passes before everything », the marker is an untrusted input. Red before: data_root composed `<root>/data` alone')
+def k3202(c):
+    import importlib
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    dr = importlib.import_module('data_root')
+    tmp = tempfile.mkdtemp(prefix='k3202_')
+    try:
+        root = os.path.join(tmp, 'suite')
+        os.makedirs(root)
+        env = {'LOCALAPPDATA': os.path.join(tmp, 'L'), 'HOME': os.path.join(tmp, 'H'), 'USERPROFILE': os.path.join(tmp, 'H')}
+        kept = {'win32': os.path.join(tmp, 'L', 'sog-suite'), 'darwin': os.path.join(tmp, 'H', 'Library', 'Application Support', 'sog-suite')}.get(
+            _sys.platform, os.path.join(tmp, 'H', '.local', 'share', 'sog-suite'))
+        with mock.patch.dict(os.environ, env), mock.patch.dict(os.environ, {'XDG_DATA_HOME': ''}):
+            c.eq(dr.default(root), os.path.join(root, 'data'), 'ZIP form: `<suite>/data`, as before', what='zip')
+            c.eq(dr.resolve(root), os.path.join(root, 'data'), 'resolve without override is the default', what='resolve zip')
+            open(os.path.join(root, 'installed.txt'), 'wb').write(b'deb\n')
+            c.eq(dr.default(root), os.path.join(kept, 'data'), 'installed form: `data` of the folder of the user', what='installed')
+            c.ok(dr.is_default(root, os.path.join(kept, 'data')), '', 'is_default is true for that folder', what='is_default')
+            c.ok(not dr.is_default(root, os.path.join(root, 'data')), '', 'and false for `<suite>/data`, which an installed suite no longer uses', what='not default')
+            c.eq(dr.resolve(root, os.path.join(tmp, 'copy')), os.path.abspath(os.path.join(tmp, 'copy')), 'the override --data goes before the marker', what='override')
+            open(os.path.join(root, 'installed.txt'), 'wb').write(b'nonsense')
+            c.eq(dr.resolve(root, os.path.join(tmp, 'copy')), os.path.abspath(os.path.join(tmp, 'copy')), 'with an override the marker is not even read (a bad marker changes nothing)', what='override bad marker')
+            try:
+                dr.default(root)
+                got = 'no refusal'
+            except Exception as x:
+                got = getattr(x, 'code', type(x).__name__)
+            c.eq(got, 'mark', 'without an override a bad marker is refused (closed), never the ZIP form', what='bad marker')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
