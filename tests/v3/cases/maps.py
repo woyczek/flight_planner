@@ -2060,7 +2060,7 @@ _D27_HOOK = """(() => {
 })()"""
 
 
-@case('D27', 'One line per VFR reporting point', 'D', tags=('maps',), screens=False, designs=('standard',), langs4=True,
+@case('D27', 'One line per VFR reporting point', 'D', tags=('maps',), screens=True, designs=('standard',), langs4=True,
       rule='user 25 Oct: "Bug LFQN. Points de report VFR doublonnés": a point is one line and one label, whatever the sources that name it (the SIA base lists it twice, the VAC file once or twice)')
 def d27(c):
     c.page.add_init_script(_D27_HOOK)
