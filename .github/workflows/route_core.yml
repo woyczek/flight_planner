@@ -185,3 +185,93 @@ jobs:
           path: out/
           retention-days: 7
           if-no-files-found: error
+  # Trial of the form the release workflow will take (asked by its owner, 25 December 2026): the same recipe with the
+  # two actions release.yml already pins, the Rust of the image as it is (nothing downloaded by rustup, a site less in
+  # the run of a tag), Windows and Linux only, loads under 3.12, 3.11 and 3.14. Nothing is uploaded.
+  release_form:
+    name: release form, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            file: route_core_native.dll
+          - os: linux
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            file: libroute_core_native.so
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      TARGET: ${{ matrix.target }}
+      MODULE_FILE: ${{ matrix.file }}
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.github/farm/
+      - name: The module's folder, as git's own bytes
+        run: |
+          git config core.autocrlf false
+          git config core.eol lf
+          printf '/tools/route_core/\n' | git sparse-checkout add --stdin
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: '3.12'
+      - name: The sources are the bytes of the commit
+        run: python .github/farm/route_core_artifact.py sources
+      - name: The Rust of the image as it is, and its target
+        run: |
+          rustc --version --verbose && cargo --version
+          rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"
+      - name: A copy of the module's folder outside the repository
+        run: |
+          TEMP_DIR="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -m "$RUNNER_TEMP")"; fi
+          mkdir -p "$TEMP_DIR/build/tools"
+          cp -R tools/route_core "$TEMP_DIR/build/tools/route_core"
+          echo "BUILD_DIR=$TEMP_DIR/build" >> "$GITHUB_ENV"
+      - name: The crates of the lock file (crates.io)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo fetch --locked
+      - name: Build without network, paths of the runner remapped
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
+          CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
+          REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
+          export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          cargo build --release --locked --offline --target "$TARGET"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "target/$TARGET/release/$MODULE_FILE" "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+      - name: Nothing of the runner in the module
+        run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
+      - name: Python 3.12 loads it
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - name: The three files a release would attach, and the provenance in the log
+        run: |
+          python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
+          python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" provenance.json --target "$TARGET"
+          python .github/farm/route_core_artifact.py manifest provenance.json out/manifest.json
+          cat provenance.json out/manifest.json
+          ls -l out
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Python 3.11 loads it (the floor of the suite)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14'
+      - name: Python 3.14 loads it
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
