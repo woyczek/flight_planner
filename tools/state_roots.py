@@ -210,6 +210,21 @@ def write_secret(path, data, replace=os.replace):
                 pass
 
 
+def write_secret_json(path, value, replace=os.replace):
+    """`write_secret` of a JSON value (UTF-8, indented); a refusal (a link or a folder in place of the file) comes out as OSError, which the callers of a write already say."""
+    import json
+    try:
+        write_secret(path, json.dumps(value, ensure_ascii=False, indent=1).encode('utf-8'), replace)
+    except StateRefused as refused:
+        raise OSError(f'écriture refusée ({refused.code})') from None
+
+
+def same_state(theirs, root, mine):
+    """Le serveur qui répond sert-il le MÊME dossier d'état que ce lanceur ? `theirs` : son en-tête X-SOG-State, `mine` : l'identité de ce lanceur. None (un serveur plus ancien, qui ne la publie pas) : accepté comme avant
+    en forme ZIP, étranger en forme installée (sur un poste à plusieurs comptes, la suite d'un autre compte n'est pas la sienne)."""
+    return form(root) is None if theirs is None else theirs.strip() == mine
+
+
 SAID = {
     'mark': 'Le fichier installed.txt de ce dossier est illisible ou n’est pas un des mots attendus : le lanceur ne démarre pas (réinstallez la suite).',
     'env': 'Le dossier de l’utilisateur n’est pas défini par le système (variable d’environnement absente ou vide) : le lanceur ne démarre pas.',

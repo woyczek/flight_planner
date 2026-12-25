@@ -403,11 +403,6 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         """Requête reçue par un serveur du réseau local (« Ouvrir aux appareils du réseau local »)."""
         return getattr(self.server, 'lan', False)
 
-    def _state_published(self):
-        """L'identité du dossier d'état n'est publiée que par le serveur de l'interface (127.0.0.1) : ni par celui du relais (public, derrière le proxy) ni par celui du réseau local, qui n'en ont pas besoin
-        (Sécurisation, 25 déc. : une empreinte stable d'un chemin qui porte un nom d'utilisateur permettrait de confirmer une supposition hors ligne)."""
-        return not self._relay() and not self._lan()
-
     def _relay(self):
         """Requête du relais de la compagnie (--relay <hôte>) : arrivée par le serveur du relais (Relay.start, 127.0.0.1,
         visé par le proxy inverse du NAS seulement), quels que soient Host et les en-têtes ; jamais déduite de Host : un proxy
@@ -878,12 +873,6 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/ — celui qu'on a choisi (--data) ou celui de la suite (une ancienne copie, où « /DATA/ » retombe sous Windows)
         return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)), (f, data_root.in_suite(ROOT)), (os.path.realpath(f), os.path.realpath(data_root.in_suite(ROOT))))) else ''
 
-    def _data_page(self):
-        """Le fichier de data/ que cette requête lit est-il d'un type que le navigateur rend avec ses propres règles (html, xhtml, svg, xml, xsl…, d'après mimetypes) ? Décidé sur le type, pas sur une liste de suffixes (Sécurisation, 25 déc. :
-        « .xht » sortait sans sandbox) ; un .js de data/ est un script de données, servi comme tel."""
-        f = self._data_file(('',))
-        return bool(f) and data_carry.page_path(f)
-
     def _data_script(self):
         """Chemin d'un .js du dossier de données, '' sinon."""
         f = self._data_file(('.js',))
@@ -911,7 +900,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             self.send_header('Clear-Site-Data', '"cache"')
             Setup.purge = False
         self.send_header('X-Content-Type-Options', 'nosniff')
-        if self._state_published():      # l'identité du dossier d'état servi, au serveur de l'INTERFACE seulement (ours() la compare : un autre compte de la machine n'est pas « la suite déjà lancée »)
+        if not self._relay() and not self._lan():      # l'identité du dossier d'état servi, au serveur de l'INTERFACE seulement, ni relais (public) ni réseau local (ours() la compare : un autre compte n'est pas « la suite déjà lancée » ; une empreinte stable d'un chemin ne sert à aucun client distant)
             self.send_header('X-SOG-State', STATE_ID)
         # page servie avec sa propre politique (appairage du relais) : jamais encadrée, jamais en cache ; une seule
         # requête (pop : la connexion gardée ouverte sert la suivante avec les en-têtes communs)
@@ -923,7 +912,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # requête illisible (TLS sur le port HTTP, version inconnue) : send_error passe par ici avant que path existe
         raw = getattr(self, 'path', '') or ''
         path = raw.split('?', 1)[0].lower()
-        sandbox = bool(self._data_file(SANDBOXED)) or self._data_page()  # le fichier lu, pas la chaîne reçue (audit 23/12, point 2) ; et par TYPE, pas seulement par suffixe (« .xht », « .svgz »…)
+        sandbox = bool(self._data_file(SANDBOXED)) or data_carry.page_path(self._data_file(('',)))  # le fichier lu, pas la chaîne reçue (audit 23/12, point 2) ; et par TYPE, pas seulement par suffixe (« .xht », « .svgz »…)
         self.send_header('Content-Security-Policy', framed or strict or ("sandbox; " if sandbox else '') + csp_policy(path if path in cspmod.PAGES else ''))
         # SOG-0430 (A2) : le profileur du navigateur (JS Self-Profiling, `Profiler`) n'existe que pour un document servi avec cet en-tête ; il ne décrit que le code de la MÊME origine (noms de fonctions et lignes,
         # jamais un argument ni une valeur) et n'ouvre aucune autre porte. Posé sur les SEULES pages HTML du cadre servies ici : jamais un script, un fichier de data/, un JSON, ni une page avec sa propre politique (strict).
@@ -2106,26 +2095,15 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # le geste « reprendre les données d'une ancienne installation » : où il en est (ce poste seulement, jamais un appareil relié)
         if not self._allowed() or self._lan() or self._relay():
             return self._json({'error': 'refusé'}, 403)
-        return self._json({'installed': state_roots.form(ROOT) is not None, 'trial': TRIAL_DATA, 'empty': data_carry._empty(DATA), **CARRY.status()})
+        return self._json({'installed': state_roots.form(ROOT) is not None, 'trial': TRIAL_DATA, 'empty': data_carry._empty(DATA), **data_carry.CARRY.status()})
 
     @route('POST', '/__setup/carry', public='poste', obj=True)
     def _post_carry(self, path, body):
         # { action } : find, plan, start, cancel, secrets-offer, secrets (tools/data_carry.answer) ; ce poste seulement, jamais un chemin dans la réponse, l'ancienne installation n'est jamais modifiée
         if not self._allowed() or self._lan() or self._relay():
             return self._json({'error': 'refusé'}, 403)
-        home = nosim_dirs.home()
-
-        def after(result):      # la copie finie : le repère et les index refaits
-            if result.get('ok'):
-                mark_instance()
-                with INDEX_LOCK:
-                    index_availability()
-                    index_users()
-        env = {'skip': (ROOT, DATA), 'data': DATA, 'secrets': SECRETS, 'trial': TRIAL_DATA, 'services': SECRET_FIELDS['app'], 'user_fields': SECRET_FIELDS['user'], 'write': state_roots.write_secret, 'after': after,
-               'homes': [os.path.join(home, d) for d in ('Documents', 'Desktop', 'Downloads', os.path.join('OneDrive', 'Documents'))] + [home] if home else [],
-               'path_ok': lambda f: not xplane_net.path_shape(os.path.expanduser(f)) and nosim_dirs.allowed(os.path.abspath(os.path.expanduser(f))),      # la forme d'abord (UNC, préfixe de périphérique), puis le faux profil d'un essai
-               'room': lambda d: shutil.disk_usage(os.path.dirname(os.path.abspath(d))).free if os.path.isdir(os.path.dirname(os.path.abspath(d))) else 0}
-        return self._json(data_carry.answer(CARRY, json.loads(body or b'{}'), env))
+        return self._json(data_carry.answer(data_carry.CARRY, json.loads(body or b'{}'), {'skip': (ROOT, DATA), 'data': DATA, 'secrets': SECRETS, 'trial': TRIAL_DATA, 'services': SECRET_FIELDS['app'],
+                                              'user_fields': SECRET_FIELDS['user'], 'write': state_roots.write_secret, 'after': _carry_done}))
 
     @route('POST', '/__setup/upload', public='poste')
     def _post_upload(self, path, body):
@@ -2643,21 +2621,13 @@ def lan_close():
     return lan_state()
 
 
-def same_state(theirs):
-    """Le serveur qui répond sert-il le MÊME dossier d'état que ce lanceur ? `theirs` : son en-tête X-SOG-State (None : un serveur plus ancien, qui ne le publie pas — accepté comme avant en forme
-    ZIP, étranger en forme installée : sur un poste à plusieurs comptes, la suite d'un autre compte n'est pas la sienne)."""
-    if theirs is None:
-        return state_roots.form(ROOT) is None
-    return theirs.strip() == STATE_ID
-
-
 def ours(port):
     """Vrai si LA suite de ce dossier d'état répond déjà sur ce port (lanceur relancé) ; la suite d'un autre dossier d'état (un autre compte) tient son port : le lanceur prend le suivant."""
     for path in ('config/repository_tree', 'repository_tree'):
         try:
             with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=1.5) as r:
                 if b'REPOSITORY_TREE' in r.read(4096):
-                    return same_state(r.headers.get('X-SOG-State'))
+                    return state_roots.same_state(r.headers.get('X-SOG-State'), ROOT, STATE_ID)
         except Exception:
             pass
     return False
@@ -2717,7 +2687,6 @@ SECRET_FIELDS = {'app': {'ivao': {'apiKey': True}, 'ead': {'user': True, 'passwo
 SECRET_BLIND = ('ead', 'gitlab', 'ivao_oauth')  # services dont la page ne reçoit que « réglé » et la date, jamais un caractère
 SECRETS = state_roots.secrets(ROOT)
 STATE_ID = state_roots.identity(ROOT)
-CARRY = data_carry.Gesture()      # le geste « reprendre les données d'une ancienne installation » : les dossiers proposés par identifiant, la copie en cours
 
 
 def _secret_file(scope, tri='', service=''):
@@ -2770,21 +2739,13 @@ def lnm_db_folder():
 FOLDER_IDS = ('suite', 'data', 'downloads', 'lnmdb', 'lnmperf', 'xplane')
 
 
-def folder_name(path):
-    """Le nom d'un dossier : son dernier élément (« Documents » pour C:\\Users\\x\\Documents), la racine d'un disque telle quelle (« C: »), '' pour un dossier inconnu."""
-    if not path:
-        return ''
-    path = os.path.normpath(path)
-    return os.path.basename(path) or os.path.splitdrive(path)[0] or os.sep
-
-
 def folders():
     """[{ id, name, path ('' : inconnu), exists, from }] des dossiers de ce poste, dans l'ordre de FOLDER_IDS. `name` : le NOM du dossier (son dernier élément), ce que l'écran montre (SOG-0981 : jamais un chemin
     sur l'écran, « Ouvrir » montre le dossier dans l'explorateur) ; `path` reste dans la réponse tant que l'écran de Réglages le lit."""
     dl = next((d for d in downloads_dirs() if os.path.normcase(d) != os.path.normcase(ROOT)), '')
     rows = {'suite': (ROOT, 'install'), 'data': (DATA, 'data-option'), 'downloads': (dl, 'system'), 'lnmdb': (lnm_db_folder(), 'lnm'),
             'lnmperf': (lnmperf_folder(), 'lnmperf-setting'), 'xplane': ('', 'unknown')}
-    return [{'id': k, 'name': folder_name(rows[k][0]), 'path': rows[k][0], 'exists': bool(rows[k][0]) and os.path.isdir(rows[k][0]), 'from': rows[k][1]} for k in FOLDER_IDS]
+    return [{'id': k, 'name': data_carry.folder_name(rows[k][0]), 'path': rows[k][0], 'exists': bool(rows[k][0]) and os.path.isdir(rows[k][0]), 'from': rows[k][1]} for k in FOLDER_IDS]
 
 
 def _open_folder(path):
@@ -2856,13 +2817,10 @@ def _write_json(path, value):
 
 
 def _write_secret(path, value):
-    """Écrit un fichier du dossier des secrets : le JSON passe par state_roots.write_secret (temporaire créé en 0600 dans le même dossier, écrit sur le disque, puis remplacé ; jamais d'instant à 0644),
-    un verrou par fichier, le remplacement réessayé s'il est occupé (SOG-0339) ; OSError si l'écriture échoue (les appelants la disent)."""
+    """Écrit un fichier du dossier des secrets (state_roots.write_secret_json : temporaire créé en 0600 dans le même dossier, écrit sur le disque, puis remplacé ; jamais d'instant à 0644), un verrou par fichier, le
+    remplacement réessayé s'il est occupé (SOG-0339) ; OSError si l'écriture échoue (les appelants la disent)."""
     with _file_lock(path):
-        try:
-            state_roots.write_secret(path, json.dumps(value, ensure_ascii=False, indent=1).encode('utf-8'), replace=lambda src, dst: _replace_retry(src, dst, keep_src=True))
-        except state_roots.StateRefused as refused:      # un lien ou un dossier à la place du fichier : refus, dit comme une écriture impossible
-            raise OSError(f'écriture refusée ({refused.code})') from None
+        state_roots.write_secret_json(path, value, lambda src, dst: _replace_retry(src, dst, keep_src=True))
 
 
 def _hint(v):
@@ -4576,6 +4534,15 @@ def ensure_lfs(root, key, label, skip=()):
             '    Copie sans dépôt git (pas de .git) : reprendre l’archive complète de la version, ou un clone fait avec Git LFS.')
     LFS[key] = {'missing': len(ptr), 'example': ptr[0] if ptr else '', 'tool': tool, 'repo': os.path.exists(os.path.join(root, '.git'))}
     return not ptr
+
+
+def _carry_done(result):
+    """La reprise des données finie (data_carry) : le repère et les index refaits."""
+    if result.get('ok'):
+        mark_instance()
+        with INDEX_LOCK:
+            index_availability()
+            index_users()
 
 
 def mark_instance():

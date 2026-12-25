@@ -21,7 +21,9 @@ import threading
 import time
 
 import data_guard
+import nosim_dirs
 import safe_json
+import xplane_net
 
 MIB = 1024 ** 2
 CAPS = {'file': 8 * 1024 * MIB, 'total': 64 * 1024 * MIB, 'files': 2_000_000, 'depth': 40, 'name': 255, 'listed': 200}
@@ -423,6 +425,32 @@ class Gesture:
         return {'busy': self.busy(), 'progress': dict(self.progress), 'result': self.result}
 
 
+def folder_name(path):
+    """Le nom d'un dossier : son dernier élément (« Documents » pour C:\\Users\\x\\Documents), la racine d'un disque telle quelle (« C: »), '' pour un dossier inconnu."""
+    if not path:
+        return ''
+    path = os.path.normpath(path)
+    return os.path.basename(path) or os.path.splitdrive(path)[0] or os.sep
+
+
+def _homes():
+    """Où chercher une ancienne installation : Documents, Bureau, Téléchargements, OneDrive\\Documents, puis l'accueil (vide sans profil, comme sous le faux profil d'un essai)."""
+    home = nosim_dirs.home()
+    return [os.path.join(home, d) for d in ('Documents', 'Desktop', 'Downloads', os.path.join('OneDrive', 'Documents'))] + [home] if home else []
+
+
+def _path_ok(folder):
+    """Un dossier tapé : la forme d'abord (UNC, préfixe de périphérique), puis le faux profil d'un essai."""
+    folder = os.path.expanduser(folder)
+    return not xplane_net.path_shape(folder) and nosim_dirs.allowed(os.path.abspath(folder))
+
+
+def _room(folder):
+    """La place libre là où se mettra le dossier de données."""
+    parent = os.path.dirname(os.path.abspath(folder))
+    return shutil.disk_usage(parent).free if os.path.isdir(parent) else 0
+
+
 def answer(gesture, a, env):
     """La réponse du lanceur à une demande de l'écran (corps JSON `a`) : { action } parmi find, plan, start, cancel, secrets-offer, secrets. `env` : { skip (dossiers jamais proposés), data, secrets, homes (liste, vide sans
     profil), path_ok(dossier tapé) -> bool, room(dossier) -> octets libres, trial (bool), services, user_fields, write, after(résultat) }. Une installation se désigne par `id` (proposée) ou `folder` (tapé) ; la réponse ne
@@ -431,13 +459,14 @@ def answer(gesture, a, env):
     if env['trial'] and action != 'find':
         return {'ok': False, 'code': 'trial'}      # un lanceur d'essai (--data) n'écrit jamais dans un dossier de données qui n'est pas le sien
     if action == 'find':
-        return {'ok': True, 'candidates': gesture.offer(env['homes'], env['skip']) if env['homes'] else []}
+        homes = env['homes'] if 'homes' in env else _homes()
+        return {'ok': True, 'candidates': gesture.offer(homes, env['skip']) if homes else []}
     if action == 'cancel':
         gesture.cancel.set()
         return {'ok': True}
     folder = str(a.get('folder') or '').strip()
     if folder:
-        folder = os.path.abspath(os.path.expanduser(folder)) if env['path_ok'](folder) else ''
+        folder = os.path.abspath(os.path.expanduser(folder)) if env.get('path_ok', _path_ok)(folder) else ''
     old, name = gesture.pick(str(a.get('id') or ''), folder, env['skip'])
     if not old:
         return {'ok': False, 'code': 'folder'}
@@ -445,7 +474,7 @@ def answer(gesture, a, env):
         p = plan(old)
         if not p['ok']:
             return p
-        return {'ok': True, 'name': name, 'files': len(p['files']), 'bytes': p['bytes'], 'free': env['room'](env['data']), 'need': p['bytes'] + MARGIN, 'skipped': p['skipped'], 'skippedN': p['skipped_n'],
+        return {'ok': True, 'name': name, 'files': len(p['files']), 'bytes': p['bytes'], 'free': env.get('room', _room)(env['data']), 'need': p['bytes'] + MARGIN, 'skipped': p['skipped'], 'skippedN': p['skipped_n'],
                 'skippedBy': p['skipped_by'], 'partial': p['partial'], 'empty': _empty(env['data'])}
     if action == 'start':
         if not gesture.start(old, env['data'], after=env['after']):
@@ -458,6 +487,9 @@ def answer(gesture, a, env):
         names, over = ([str(n) for n in v][:300] if isinstance(v, list) else [] for v in (names, over))
         return {'ok': True, **carry_secrets(old, env['secrets'], names, env['services'], env['user_fields'], env['write'], overwrite=over)}
     return {'ok': False, 'code': 'action'}
+
+
+CARRY = Gesture()      # le geste du lanceur : les dossiers proposés par identifiant, la copie en cours (un seul à la fois)
 
 
 # ---- secrets : un GESTE À PART (clés et jetons), jamais avec les données ----

@@ -8730,15 +8730,10 @@ def k3208(c):
             srv.shutdown()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    from types import SimpleNamespace
-    stub = object.__new__(L.Setup)
-    answers = {}
-    for kind, server in (('interface', SimpleNamespace()), ('relay', SimpleNamespace(relay=True)), ('lan', SimpleNamespace(lan=True))):
-        stub.server = server
-        answers[kind] = stub._state_published()
-    c.eq(answers, {'interface': True, 'relay': False, 'lan': False}, 'only the server of the interface (127.0.0.1) publishes the identity: not the relay (public) nor the local network', what='who publishes')
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
-    c.ok("if self._state_published():" in src and "self.send_header('X-SOG-State', STATE_ID)" in src, '', 'end_headers sets the identity, behind that test', what='header')
+    gate = "if not self._relay() and not self._lan():"
+    at = src.index("self.send_header('X-SOG-State', STATE_ID)")
+    c.ok(src.count("self.send_header('X-SOG-State', STATE_ID)") == 1 and src.rfind(gate, 0, at) != -1 and at - src.rfind(gate, 0, at) < 400, '', 'end_headers sets the identity only behind « not the relay and not the local network »: the server of the interface alone publishes it', what='header')
 
 
 @case('K3209', 'The card « Dossiers » gives the NAME of each folder (SOG-0981, the ergonomist 25 Dec 2026): `folders()` rows carry `name`, the last element of the folder (the root of a drive as it is, nothing for an unknown folder), never a separator, '
@@ -8751,14 +8746,15 @@ def k3209(c):
     import sys as _sys
     _sys.path.insert(0, str(c.root / 'tools'))
     L = importlib.import_module('launch')
-    c.eq((L.folder_name(''), L.folder_name(os.path.join('x', 'Documents')), L.folder_name(os.path.join('x', 'Documents') + os.sep), L.folder_name(os.path.join(os.sep, 'a', 'sog-suite', 'data'))),
+    dc = importlib.import_module('data_carry')
+    c.eq((dc.folder_name(''), dc.folder_name(os.path.join('x', 'Documents')), dc.folder_name(os.path.join('x', 'Documents') + os.sep), dc.folder_name(os.path.join(os.sep, 'a', 'sog-suite', 'data'))),
          ('', 'Documents', 'Documents', 'data'), 'the last element, with or without a trailing separator; nothing for an unknown folder', what='folder_name')
     if os.name == 'nt':
-        c.eq(L.folder_name('C:\\'), 'C:', 'the root of a drive is its letter', what='drive')
+        c.eq(dc.folder_name('C:\\'), 'C:', 'the root of a drive is its letter', what='drive')
     rows = L.folders()
     c.eq([r['id'] for r in rows], list(L.FOLDER_IDS), 'one row per known folder, in order', what='ids')
     c.ok(all(set(r) >= {'id', 'name', 'path', 'exists', 'from'} for r in rows), [sorted(r) for r in rows][:1], 'each row carries id, name, path, exists, from', what='keys')
-    c.ok(all(r['name'] == L.folder_name(r['path']) and '/' not in r['name'] and '\\' not in r['name'] for r in rows), [r['name'] for r in rows], 'the name is the last element of the path and carries no separator', what='names')
+    c.ok(all(r['name'] == dc.folder_name(r['path']) and '/' not in r['name'] and '\\' not in r['name'] for r in rows), [r['name'] for r in rows], 'the name is the last element of the path and carries no separator', what='names')
 
 
 @case('K3210', 'Taking over the data of an old installation, the disk route (tools/data_carry.py, SOG-0978): the old folder is never modified; what is copied is a plain data file (never a link, `.git`, a program, a page, a script off the data format, the mark of the launcher, '
@@ -9005,7 +9001,7 @@ def k3211(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-@case('K3212', 'A file of data/ of a type that a browser renders with its own rules is served sandboxed WHATEVER its suffix (tools/launch.py _data_page, by mimetypes): « .xht », « .svgz », « .xml », « .svg » come out with « sandbox »; a .json, a .csv, a data .js and a .png do not',
+@case('K3212', 'A file of data/ of a type that a browser renders with its own rules is served sandboxed WHATEVER its suffix (tools/launch.py end_headers, tools/data_carry.py page_path, by mimetypes): « .xht », « .svgz », « .xml », « .svg » come out with « sandbox »; a .json, a .csv, a data .js and a .png do not',
       'K', tags=('launcher',), static=True,
       rule='Sécurisation 25 Dec 2026 (finding while reading the carry): SANDBOXED was a list of suffixes; « .xht » (application/xhtml+xml) was served without the sandbox. Red before: no _data_page')
 def k3212(c):
@@ -9017,6 +9013,7 @@ def k3212(c):
     from unittest import mock
     _sys.path.insert(0, str(c.root / 'tools'))
     L = importlib.import_module('launch')
+    dc = importlib.import_module('data_carry')
     tmp = tempfile.mkdtemp(prefix='k3212_')
     try:
         data = os.path.join(tmp, 'data')
@@ -9028,9 +9025,9 @@ def k3212(c):
             stub.path = '/data/' + name
             stub.directory = tmp
             with mock.patch.object(L, 'DATA', data), mock.patch.object(L, 'ROOT', tmp):
-                got[name] = bool(stub._data_page())
+                got[name] = bool(dc.page_path(stub._data_file(('',))))
         c.eq({k: v for k, v in got.items() if v}, {k: True for k in ('x.xht', 'x.svgz', 'x.xml', 'x.svg', 'x.xhtml', 'x.html', 'x.XHT', 'x.xht.')}, 'the types a browser renders are sandboxed whatever the suffix; data files are not', what='sandbox by type')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
-    c.ok('or self._data_page()' in src, '', 'end_headers asks it', what='asked')
+    c.ok('or data_carry.page_path(self._data_file((\'\',)))' in src, '', 'end_headers asks it', what='asked')
