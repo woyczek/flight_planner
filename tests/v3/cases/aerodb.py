@@ -39023,7 +39023,7 @@ _UNBUILT_RULE = ("the ergonomist through the relay, 25 Dec 2026 (the user's rule
 
 
 @case('K3101', "`lookup` says « absent » only of a country the station holds: on a base that holds France alone, a foreign aerodrome that the shipped list does not hold is `unavailable` with why `zone-not-built`, the prefix and the zone to build (`{ state, why, retryIn: null, prefix, zone, name, zones }`); "
-      "a code of the held country that the base read does not carry (LFXX) and a code no country carries (ZZZZ) are `absent`; a list that cannot be read, a bare station and a name that is not a four-letter code are answered as before; the answer is the SAME whether the launcher's index narrows the zones or not (held.js)",
+      "a code of the held country that the base read does not carry (LFXX), a code no country carries (QQQQ) and the reserved indicators ZZZZ and AFIL are `absent`; a BARE station (nothing published) applies the same rule (ENXA and LFXX: zone-not-built, the country is not on the station yet); a list that cannot be read, a list of zones that cannot be read and a name that is not a four-letter code are answered as before; the answer is the SAME whether the launcher's index narrows the zones or not (held.js)",
       'K', tags=('aerodb',), static=True, rule=_UNBUILT_RULE)
 def k3101(c):
     import json
@@ -39037,8 +39037,8 @@ def k3101(c):
 const H = window.AeroDBHeld, fold = s => String(s).toUpperCase().trim();
 const NAMES = { cn: ['Chine', 'China', 'China', 'China'], no: ['Norvège', 'Norway', 'Norwegen', 'Noruega'], gb: ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'], fr: ['France', 'France', 'Frankreich', 'Francia'] };
 // ZZ: the real list has one row ZZHN (China) from its source, while ZZZZ is the ICAO « no location indicator »: no country
-const TABLE = { EN: ['NO'], EG: ['GB', 'JE'], LF: ['FR'], EB: ['BE'], ZZ: ['CN'] };
-const refOf = list => async () => ({ ready: async () => ({ list }), byPrefix: p => !list ? null : { prefix: p, countries: TABLE[p] || [], zones: (TABLE[p] || []).map(x => x.toLowerCase()).filter(z => NAMES[z]).map(id => ({ id, name: NAMES[id] })) } });
+const TABLE = { EN: ['NO', 'AQ'], EG: ['GB', 'JE'], LF: ['FR'], EB: ['BE'], ZZ: ['CN'] }, LEAD = { EN: 'NO', LF: 'FR', EB: 'BE', ZZ: 'CN' }; // the real list: ENxx has one Antarctic row; EG: a tie, no lead
+const refOf = list => async () => ({ ready: async () => ({ list }), byPrefix: p => !list ? null : { prefix: p, lead: LEAD[p] || null, countries: TABLE[p] || [], zones: (TABLE[p] || []).map(x => x.toLowerCase()).filter(z => NAMES[z]).map(id => ({ id, name: NAMES[id] })) } });
 const FR = { fr: { prefixes: ['LF'], cycles: ['2026-10-29'] } };
 const whole = () => new Map([['fr', { id: 'fr', cycle: '2026-10-29', split: false }]]);
 const nobody = async order => order.filter(() => false), cannot = async order => order;
@@ -39055,6 +39055,10 @@ const ask = (o, code) => H.lookup(mk(o), code).then(r => JSON.parse(JSON.stringi
   out.ambiguous = await ask({}, 'EGZZ');
   out.shipped = await ask({ coords: async () => ({ lat: 60.2, lon: 11.1, name: 'Oslo', kind: 'aerodrome', listed: true }) }, 'ENGM');
   out.bare = await ask({ pub: {}, loaded: new Map() }, 'ENXA');
+  out.bareLf = await ask({ pub: {}, loaded: new Map() }, 'LFXX');
+  out.bareNobody = await ask({ pub: {}, loaded: new Map() }, 'QQQQ');
+  out.afil = [await ask({}, 'AFIL'), await ask({ pub: {}, loaded: new Map() }, 'AFIL'), await ask({ list: false }, 'afil')];
+  out.noZones = await ask({ pub: null, loaded: new Map() }, 'ENXA');
   out.noList = await ask({ list: false }, 'ENXA');
   out.name = await ask({}, 'TOUCAN');
   out.failed = await ask({ coords: async () => { throw new Error('late'); } }, 'ENXA');
@@ -39080,8 +39084,11 @@ const ask = (o, code) => H.lookup(mk(o), code).then(r => JSON.parse(JSON.stringi
     c.eq(o.get('ambiguous'), {'state': 'unavailable', 'why': 'zone-not-built', 'retryIn': None, 'prefix': 'EG', 'zone': None, 'name': None, 'zones': ['gb']},
          'a prefix that two countries carry: the zone is not guessed (null), the candidates are listed', what='ambiguous')
     c.eq(o.get('shipped'), {'state': 'found', 'place': {'lat': 60.2, 'lon': 11.1, 'name': 'Oslo', 'kind': 'aerodrome', 'listed': True}}, 'an aerodrome that the position finds (the shipped list): found, nothing changed', what='shipped')
-    c.eq((o.get('bare', {}).get('state'), o.get('bare', {}).get('why'), o.get('noList', {}).get('state'), o.get('noList', {}).get('why')), ('unavailable', 'unread', 'unavailable', 'unread'),
-         'a bare station, a list that cannot be read: unavailable, unread (as before)', what='unread')
+    c.eq((o.get('bare'), o.get('bareLf', {}).get('zone'), o.get('bareLf', {}).get('why'), o.get('bareNobody')), (o.get('foreign'), 'fr', 'zone-not-built', {'state': 'absent'}),
+         'a BARE station applies the same rule: a code whose prefix a country of the list carries is « zone to build » (LFXX too: France is not on the station yet), a prefix no country carries is absent', what='bare')
+    c.eq(o.get('afil'), [{'state': 'absent'}] * 3, 'AFIL, the other reserved indicator of the flight plan, is absent everywhere (closed list: ZZZZ and AFIL), even with a list that cannot be read', what='afil')
+    c.eq((o.get('noList', {}).get('state'), o.get('noList', {}).get('why'), o.get('noZones', {}).get('state'), o.get('noZones', {}).get('why')), ('unavailable', 'unread', 'unavailable', 'unread'),
+         'a list of aerodromes that cannot be read, a list of ZONES that cannot be read: unavailable, unread (nothing is said about a country)', what='unread')
     c.eq(o.get('name'), {'state': 'absent'}, 'a name that is not a four-letter code is judged as before: the base read does not carry it, absent', what='name')
     c.eq((o.get('failed', {}).get('state'), o.get('failed', {}).get('why')), ('unavailable', 'unread'), 'a position that fails is never absent and never a zone to build', what='failed')
     c.eq(o.get('builtNoPrefix'), {'state': 'absent'}, 'the zone of the country IS published (its manifest announces no prefix): not « zone to build », the base read decides', what='built')
@@ -39103,7 +39110,7 @@ def k3102(c):
     script = "globalThis.window = {};\n" + src + r"""
 (async () => {
   const meta = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
-  const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['ENXA', 'Fjord Test Field', 'Fjord', 'NO', 60.1, 10.9, 'AD', 'M'], ['EGXX', 'Test Field', 'Town', 'GB', 51.4, -0.4, 'AD', 'M'], ['EGJX', 'Isle Test Field', 'Isle', 'JE', 49.2, -2.2, 'AD', 'S']];
+  const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['ENXA', 'Fjord Test Field', 'Fjord', 'NO', 60.1, 10.9, 'AD', 'M'], ['EGXX', 'Test Field', 'Town', 'GB', 51.4, -0.4, 'AD', 'M'], ['EGJX', 'Isle Test Field', 'Isle', 'JE', 49.2, -2.2, 'AD', 'S'], ['EKXA', 'A', 'A', 'DK', 55.1, 12.1, 'AD', 'S'], ['EKXB', 'B', 'B', 'FO', 62.1, -7.1, 'AD', 'S'], ['ENXB', 'Ice Test Field', 'Ice', 'AQ', -70.1, 20.1, 'AD', 'S'], ['ENXC', 'Fjord Two', 'Fjord', 'NO', 60.5, 10.5, 'AD', 'S'], ['EGXY', 'Test Field Two', 'Town', 'GB', 51.6, -0.5, 'AD', 'M']];
   const raw = { schema: 2, source: meta, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
   const zones = { fr: { n: ['France', 'France', 'Frankreich', 'Francia'] }, no: { n: ['Norvège', 'Norway', 'Norwegen', 'Noruega'] }, gb: { n: ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido'] } };
   const mk = r => window.AeroDBAirports.reference({ raw: r, zones, published: async () => ({ zones: {} }), rows: async () => [], num: v => +v });
@@ -39114,6 +39121,7 @@ def k3102(c):
   out.no = j(ref.byPrefix('en'));
   out.gb = j(ref.byPrefix('EG'));
   out.unknown = j(ref.byPrefix('ZZ'));
+  out.tie = j(ref.byPrefix('EK'));
   out.bad = [ref.byPrefix('ENG'), ref.byPrefix(''), ref.byPrefix(null), ref.byPrefix('E1')];
   await none.ready();
   out.noList = none.byPrefix('EN');
@@ -39128,14 +39136,17 @@ def k3102(c):
         o = {'error': (r.stderr or r.stdout)[:400]}
     why = str(o)[:500]
     c.eq((o.get('before'), o.get('noList'), o.get('bad')), (None, None, [None, None, None, None]), 'the list not read yet, or not readable, and a value that is not a two-letter prefix: null (' + why + ')', what='null')
-    c.eq(o.get('no'), {'prefix': 'EN', 'countries': ['NO'], 'zones': [{'id': 'no', 'name': ['Norvège', 'Norway', 'Norwegen', 'Noruega']}]}, 'a prefix of the list: its country and the zone of the catalogue, with its four names', what='no')
-    c.eq(o.get('gb'), {'prefix': 'EG', 'countries': ['GB', 'JE'], 'zones': [{'id': 'gb', 'name': ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido']}]}, 'two countries on one prefix: both are listed, only the one with a zone has one', what='gb')
-    c.eq(o.get('unknown'), {'prefix': 'ZZ', 'countries': [], 'zones': []}, 'a prefix that no row of the list carries: no country, no zone', what='unknown')
+    c.eq(o.get('no'), {'prefix': 'EN', 'countries': ['NO', 'AQ'], 'lead': 'NO', 'zones': [{'id': 'no', 'name': ['Norvège', 'Norway', 'Norwegen', 'Noruega']}]},
+         'a prefix of the list: its countries, the most rows first, the LEAD (the country with more than half of the rows: Norway, against one Antarctic row) and the zones of the catalogue with their four names', what='no')
+    c.eq(o.get('gb'), {'prefix': 'EG', 'countries': ['GB', 'JE'], 'lead': 'GB', 'zones': [{'id': 'gb', 'name': ['Royaume-Uni', 'United Kingdom', 'Vereinigtes Königreich', 'Reino Unido']}]},
+         'two countries on one prefix: both are listed, the one with the most rows leads when it has more than half, only the one with a zone has a zone', what='gb')
+    c.eq(o.get('tie'), {'prefix': 'EK', 'countries': ['DK', 'FO'], 'lead': None, 'zones': []}, 'a tie of rows: no lead (nothing is guessed), the countries by code', what='tie')
+    c.eq(o.get('unknown'), {'prefix': 'ZZ', 'countries': [], 'lead': None, 'zones': []}, 'a prefix that no row of the list carries: no country, no lead, no zone', what='unknown')
     c.ok(o.get('frozen') is True, why, 'the answer is frozen', what='frozen')
 
 
 @case('K3103', "`AeroDB.lookup` on a station whose base holds France alone, the wiring of K3101 on the real AeroDB (the browser, to replay): an aerodrome of the shipped list in another country (ENGM, EGLL) is `found` and `listed: true`; a small foreign aerodrome that the list does not hold (ENXA) is "
-      "`unavailable`, why `zone-not-built`, the zone `no` and its four names; LFXX (the held country) and ZZZZ (no country) are `absent`; the SAME five answers when the launcher's index narrows the zones (France not opened)",
+      "`unavailable`, why `zone-not-built`, the zone `no` and its four names; LFXX (the held country), ZZZZ and AFIL (reserved indicators) are `absent`; the SAME answers when the launcher's index narrows the zones (France not opened); on a BARE station the same rule (LFXX too is « zone to build »)",
       'K', tags=('aerodb',), phone=False, rule=_UNBUILT_RULE)
 def k3103(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
@@ -39149,25 +39160,28 @@ def k3103(c):
       const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
       // the launcher's index: it answers « where is this identifier » with no zone at all (nobody carries the code) and nothing else
       const launcher = { info: () => ({ data: true, lan: false }), request: async route => String(route).startsWith('aero/where') ? { status: 200, body: { ready: true, zones: [] } } : { status: 404, body: null }, job: async () => null };
-      const mk = withIndex => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+      const mk = (withIndex, own = files) => AeroDB.create({ reader: { read: async p => p in own ? { value: own[p], rev: 'r' } : null, list: async prefix => Object.keys(own).filter(p => p.startsWith(prefix)), watch: () => () => {} },
         lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, ...(withIndex ? { launcher } : {}) });
       const ask = async db => {
         const out = {};
-        for (const code of ['ENGM', 'EGLL', 'ENXA', 'LFXX', 'ZZZZ']) {
+        for (const code of ['ENGM', 'EGLL', 'ENXA', 'LFXX', 'ZZZZ', 'AFIL']) {
           const a = await db.lookup(code);
           out[code] = { state: a.state, why: a.why || null, zone: a.zone ?? null, names: a.name ? a.name.length : null, listed: a.place?.listed === true };
         }
         return out;
       };
-      return { plain: await ask(mk(false)), index: await ask(mk(true)) };
+      return { plain: await ask(mk(false)), index: await ask(mk(true)), bare: await ask(mk(false, {})), bareIndex: await ask(mk(true, {})) };
     }""")
     want = {'ENGM': {'state': 'found', 'why': None, 'zone': None, 'names': None, 'listed': True},
             'EGLL': {'state': 'found', 'why': None, 'zone': None, 'names': None, 'listed': True},
             'ENXA': {'state': 'unavailable', 'why': 'zone-not-built', 'zone': 'no', 'names': 4, 'listed': False},
             'LFXX': {'state': 'absent', 'why': None, 'zone': None, 'names': None, 'listed': False},
-            'ZZZZ': {'state': 'absent', 'why': None, 'zone': None, 'names': None, 'listed': False}}
+            'ZZZZ': {'state': 'absent', 'why': None, 'zone': None, 'names': None, 'listed': False},
+            'AFIL': {'state': 'absent', 'why': None, 'zone': None, 'names': None, 'listed': False}}
+    bare = {**want, 'ENXA': want['ENXA'], 'LFXX': {'state': 'unavailable', 'why': 'zone-not-built', 'zone': 'fr', 'names': 4, 'listed': False}}
     c.eq(r['plain'], want, 'a base of France alone: the aerodromes of the list are found (listed), the small foreign one is « zone to build » (never found, never absent), LFXX and ZZZZ are absent', what='plain')
-    c.eq(r['index'], want, 'with the launcher\'s index (France not opened): the SAME five answers', what='index')
+    c.eq(r['index'], want, 'with the launcher\'s index (France not opened): the SAME answers', what='index')
+    c.eq((r['bare'], r['bareIndex']), (bare, bare), 'a BARE station (nothing published, with and without the index): the same rule, ENXA and LFXX are « zone to build » (France is not on the station yet), the reserved indicators are absent, the list stays found', what='bare')
 
 
 @case('K3104', "the REAL shipped list (frame/aerodb/airports_extract.json) through the real airports.js and held.js, base of France alone: ZZZZ is `absent` although a row of the list (ZZHN, China) gives the prefix ZZ a country (ICAO: « no location indicator », the guard of K2598); "
@@ -39193,7 +39207,11 @@ const c = [async () => ({ zones: FR }), new Map([['fr', { id: 'fr', cycle: '2026
 (async () => {
   const out = {}, j = r => JSON.parse(JSON.stringify(r));
   out.rows = RAW.rows.filter(r => String(r[0]).startsWith('ZZ')).map(r => r[0] + ':' + r[3]);
-  for (const code of ['ZZZZ', 'LFXX', 'ENXA', 'EBXA', 'QQQQ']) { const a = j(await H.lookup(c, code)); out[code] = [a.state, a.why || null, a.prefix || null]; }
+  for (const code of ['ZZZZ', 'AFIL', 'LFXX', 'ENXA', 'EBXA', 'QQQQ']) { const a = j(await H.lookup(c, code)); out[code] = [a.state, a.why || null, a.prefix || null]; }
+  // a BARE station (nothing published): the same rule, the country is not on the station yet
+  const bare = [async () => ({ zones: {} }), new Map(), { readState: () => null }, () => {}, v => v, fold, new Map(), 200, { coords: async () => null }, async o => o, async () => ref];
+  out.bare = {};
+  for (const code of ['ZZZZ', 'AFIL', 'LFXX', 'ENXA', 'QQQQ']) { const a = j(await H.lookup(bare, code)); out.bare[code] = [a.state, a.why || null, a.zone || null]; }
   process.stdout.write(JSON.stringify(out));
 })().catch(e => process.stdout.write(JSON.stringify({ error: String(e && e.stack || e) })));
 """
@@ -39208,3 +39226,6 @@ const c = [async () => ({ zones: FR }), new Map([['fr', { id: 'fr', cycle: '2026
     c.eq(o.get('LFXX'), ['absent', None, None], 'a code of the held country that the base read does not carry: absent', what='held')
     c.eq((o.get('ENXA'), o.get('EBXA')), (['unavailable', 'zone-not-built', 'EN'], ['unavailable', 'zone-not-built', 'EB']), 'a foreign aerodrome the list does not hold, prefix carried by its rows: zone to build', what='foreign')
     c.eq(o.get('QQQQ'), ['absent', None, None], 'a prefix that no row of the list carries: the base read decides, absent', what='no country')
+    c.eq(o.get('AFIL'), ['absent', None, None], 'AFIL, the other reserved indicator: absent', what='afil')
+    c.eq(o.get('bare'), {'ZZZZ': ['absent', None, None], 'AFIL': ['absent', None, None], 'LFXX': ['unavailable', 'zone-not-built', 'fr'], 'ENXA': ['unavailable', 'zone-not-built', 'no'], 'QQQQ': ['absent', None, None]},
+         'a BARE station on the real list: the reserved indicators and a prefix no country carries are absent, LFXX and ENXA are « zone to build » (France is not on the station yet)', what='bare')

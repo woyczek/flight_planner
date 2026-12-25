@@ -302,7 +302,8 @@
           can: !!entry
         });
       },
-      /** The countries the shipped list gives to a two-letter ICAO prefix, and which of them have a zone of the catalogue: { prefix, countries: ['NO'], zones: [{ id: 'no', name: [fr, en, de, es] | null }] }, frozen;
+      /** The countries the shipped list gives to a two-letter ICAO prefix, and which of them have a zone of the catalogue: { prefix, countries: ['NO', 'AQ'] (the most rows first, then by code), lead: 'NO' | null (the country
+       *  that carries MORE THAN HALF of the rows of the prefix: ENxx has one Antarctic row; a tie, or no majority, has none), zones: [{ id: 'no', name: [fr, en, de, es] | null }] (the same order) }, frozen;
        *  `countries: []` for a prefix that no row of the list carries. null while the list is not read, or for something that is not two letters. It is what a lookup that found no aerodrome says of a code whose
        *  country the station does not hold (« zone to build »): never a position, never a country by guess: only the rows of the list. */
       byPrefix(prefix) {
@@ -312,11 +313,13 @@
           prefixes = new Map();
           for (const r of list.rows()) {
             const k = r.icao.slice(0, 2);
-            if (!prefixes.has(k)) prefixes.set(k, new Set());
-            prefixes.get(k).add(r.country);
+            if (!prefixes.has(k)) prefixes.set(k, new Map());
+            prefixes.get(k).set(r.country, (prefixes.get(k).get(r.country) || 0) + 1);
           }
         }
-        const countries = [...(prefixes.get(p) || [])].sort(),
+        const counted = [...(prefixes.get(p) || [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
+          total = counted.reduce((n, x) => n + x[1], 0),
+          countries = counted.map(x => x[0]),
           zones = countries.map(x => x.toLowerCase()).filter(z => Object.hasOwn(env.zones, z)).map(id => Object.freeze({
             id,
             name: env.zones[id].n ? Object.freeze([...env.zones[id].n]) : null
@@ -324,6 +327,7 @@
         return Object.freeze({
           prefix: p,
           countries: Object.freeze(countries),
+          lead: counted.length && counted[0][1] * 2 > total ? counted[0][0] : null,
           zones: Object.freeze(zones)
         });
       },

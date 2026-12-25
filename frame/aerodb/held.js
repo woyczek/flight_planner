@@ -48,22 +48,32 @@
     return false;
   };
 
-  /** Le code à quatre lettres dont le PAYS n'est pas tenu par le poste (aucune zone publiée n'annonce son préfixe) : `unavailable`, raison `zone-not-built`, avec le préfixe, la zone à construire (`zone` : celle du
-   *  seul pays que la liste livrée donne à ce préfixe et que le catalogue connaît, sinon null ; `name` : ses quatre noms) et les zones candidates (`zones`). null quand la règle ne s'applique pas (pas un code à quatre lettres,
-   *  rien de publié, un pays tenu, une zone du pays publiée sans préfixe annoncé, aucun pays que la liste donne à ce préfixe) : la lecture de la base décide alors, comme avant ; `unread` quand la liste ne se lit pas. */
+  /** La liste FERMÉE des indicatifs réservés du plan de vol (« pas d'indicateur d'emplacement », « vol AFIL ») : toujours `absent`, avant toute lecture. Un seul endroit. */
+  const RESERVED = new Set(['ZZZZ', 'AFIL']);
+
+  /** Le code à quatre lettres dont le PAYS n'est pas tenu par le poste (aucune zone publiée n'annonce son préfixe ; sur un poste sans rien de publié, aucun pays n'est tenu) : `unavailable`, raison `zone-not-built`, avec le préfixe, la zone à construire (`zone` : celle du
+   *  pays qui porte plus de la moitié des lignes de ce préfixe dans la liste livrée, si le catalogue la connaît, sinon null ; `name` : ses quatre noms) et les zones candidates (`zones`). null quand la règle ne s'applique pas (pas un code à quatre lettres,
+   *  la liste des zones illisible, un pays tenu, une zone du pays publiée sans préfixe annoncé) : la lecture de la base décide alors, comme avant ; `unread` quand la liste livrée ne se lit pas ; `absent` d'un préfixe qu'aucun
+   *  pays de la liste ne porte sur un poste sans rien de publié (avec des zones publiées, la lecture de la base décide). */
   const unbuilt = async (c, k) => {
     if (!/^[A-Z]{4}$/.test(k) || typeof c.refInit !== 'function') return null;
-    const pub = (await c.published()).zones || {},
+    const pub = (await c.published()).zones,
       p = k.slice(0, 2);
-    if (!Object.keys(pub).length || Object.values(pub).some(e => e.prefixes?.includes(p))) return null;
+    if (!pub || Object.values(pub).some(e => e.prefixes?.includes(p)))
+      return null; // la liste des zones ne se lit pas : rien n'est dit d'un pays
+    const bare = !Object.keys(pub).length; // rien de publié sur ce poste
     const r = await c.refInit().then(x => x.ready().then(() => x.byPrefix(p)));
     if (!r) return {
       state: 'unavailable',
       why: 'unread',
       retryIn: null
     };
-    if (!r.countries.length || r.zones.some(z => pub[z.id])) return null;
-    const one = r.countries.length === 1 && r.zones.length === 1 ? r.zones[0] : null;
+    if (!r.countries.length) return bare ? {
+      state: 'absent'
+    } : null;
+    if (r.zones.some(z => pub[z.id])) return null;
+    // la zone à construire : celle du pays qui porte plus de la moitié des lignes du préfixe (la liste livrée donne une ligne antarctique à ENxx, deux de Saint-Pierre-et-Miquelon à LFxx), si le catalogue la connaît
+    const one = (r.lead && r.zones.find(z => z.id === r.lead.toLowerCase())) || null;
     return {
       state: 'unavailable',
       why: 'zone-not-built',
@@ -95,8 +105,8 @@
       state: 'found',
       place
     };
-    // ZZZZ est en OACI « pas d'indicateur d'emplacement » : aucun terrain, quoi que dise la base ou la liste (la liste livrée porte une ligne ZZHN, d'une source, qui donnerait un pays au préfixe ZZ)
-    if (c.fold(ident) === 'ZZZZ') return {
+    // un indicatif RÉSERVÉ du plan de vol n'est pas un terrain : aucune position, quoi que portent la base ou la liste (la liste livrée a une ligne ZZHN, d'une source, qui donne un pays au préfixe ZZ)
+    if (RESERVED.has(c.fold(ident))) return {
       state: 'absent'
     };
     if (!failed) {
