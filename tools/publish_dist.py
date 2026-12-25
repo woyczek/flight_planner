@@ -360,7 +360,33 @@ def selection(every):
     return [(p, m, h) for p, m, h in every if listed(p, named) and not forbidden(p)]
 
 
-def build(version, tag, out_zip):
+# la clé `route_core` de version.json (Sécurisation, 25 déc. 2026, A1-A3) : { nom de système : sha256 du module compilé }, calculée par le job de version à partir des octets construits
+# DANS LE MÊME RUN, jamais recopiée d'un manifeste. Liste fermée ; macOS n'y entre pas tant que son module n'est pas construit, chargé et rejoué sur un vrai Mac (« Python jusque-là »).
+ROUTE_SYSTEMS = ('windows-x86_64', 'linux-x86_64')
+ROUTE_HEX = re.compile(r'[0-9a-f]{64}')
+
+
+def route_core_table(items):
+    """La table de la clé `route_core` : `items` est une liste de « système=sha256 » (l'option --route-core) ; vide : None (version.json reste celui d'avant, à l'octet). Un nom hors de
+    ROUTE_SYSTEMS, un nom répété, une empreinte qui n'est pas 64 hexadécimaux minuscules, une forme sans « = » : SystemExit, rien n'est écrit."""
+    table = {}
+    for item in items or ():
+        name, sep, digest = str(item).partition('=')
+        if not sep or name not in ROUTE_SYSTEMS or name in table or not ROUTE_HEX.fullmatch(digest):
+            raise SystemExit(f'--route-core : « système=sha256 » attendu, système parmi {", ".join(ROUTE_SYSTEMS)}, une fois chacun, 64 hexadécimaux minuscules')
+        table[name] = digest
+    return dict(sorted(table.items())) or None
+
+
+def version_json(version, sha, when, route_core=None):
+    """Les octets de version.json de l'archive : version et date ; la clé `route_core` seulement quand la table n'est pas vide."""
+    doc = {'version': f'{version}-g{sha}', 'date': '%04d-%02d-%02d' % tuple(when[:3])}
+    if route_core:
+        doc['route_core'] = dict(route_core)
+    return json.dumps(doc).encode('ascii') + b'\n'
+
+
+def build(version, tag, out_zip, route_core=None):
     """Écrit l'archive (liste blanche, puis check_package) et sa liste ; retourne (nombre de fichiers, objets LFS manquants). Rien n'est écrit s'il en
     manque, ni si le contrôle refuse (SystemExit)."""
     store = lfs_store()
@@ -401,7 +427,7 @@ def build(version, tag, out_zip):
             z.writestr(info, data)
         # sans git sur le poste, la suite ne saurait pas dire sa version : l'archive la porte, et la page la lit à la racine (comme le site sans lanceur)
         sha = git('rev-parse', '--short=10', tag + '^{commit}').strip()
-        packed['version.json'] = json.dumps({'version': f'{version}-g{sha}', 'date': '%04d-%02d-%02d' % when[:3]}).encode('ascii') + b'\n'
+        packed['version.json'] = version_json(version, sha, when, route_core)
         info = zipfile.ZipInfo(f'{PREFIX}-{version}/version.json', date_time=when)
         info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = 0o100644 << 16
@@ -509,10 +535,12 @@ def main():
     ap.add_argument('--dist', default=os.path.join(ROOT, 'dist'), help='dossier de sortie (défaut : dist/ du dépôt)')
     ap.add_argument('--sans-changelog', action='store_true', help='ne pas écrire la ligne dans docs/CHANGELOG.md')
     ap.add_argument('--force', action='store_true', help='refaire une archive existante')
+    ap.add_argument('--route-core', action='append', default=[], metavar='SYSTÈME=SHA256', help='la clé route_core de version.json : le sha256 du module compilé d’un système, construit dans le même run (windows-x86_64, linux-x86_64)')
     ap.add_argument('--sans-modules', action='store_true', help='sans les paquets de modules (MODULES)')
     ap.add_argument('--modules-seulement', action='store_true', help='les paquets de modules seuls, sans l’archive')
     ap.add_argument('--ref', help='essai sans étiquette : archive (et paquets de modules) lus à cette révision ; --dist hors du dépôt, ni CHANGELOG ni VERSION.md')
     o = ap.parse_args()
+    route_core = route_core_table(o.route_core)
     version = (o.version or released_version()).lstrip('v')
     tag = f'v{version}'
     dist = os.path.abspath(o.dist)
@@ -539,11 +567,11 @@ def main():
     out_zip = os.path.join(dist, name)
     if os.path.exists(out_zip) and not o.force:
         raise SystemExit(f'{out_zip} existe déjà (--force pour le refaire)')
-    n, missing = build(version, tag, out_zip)
+    n, missing = build(version, tag, out_zip, route_core)
     if missing:
         print(f'{len(missing)} objet(s) LFS absent(s) localement : git lfs fetch origin {tag}…')
         subprocess.run(['git', 'lfs', 'fetch', 'origin', tag], cwd=ROOT)
-        n, missing = build(version, tag, out_zip)
+        n, missing = build(version, tag, out_zip, route_core)
     if missing:
         raise SystemExit(f'archive non écrite : {len(missing)} objet(s) LFS introuvable(s), ex. {missing[0]}')
     digest = sha_file(out_zip)

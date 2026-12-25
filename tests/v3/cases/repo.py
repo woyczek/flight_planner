@@ -8366,3 +8366,36 @@ def k3203(c):
     c.eq(L.page_url(8000, 'apps/settings/premier_lancement.html', 1), 'http://127.0.0.1:8000/apps/settings/premier_lancement.html?t=1', 'a V2 page is as before', what='v2')
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.eq([src.count('page_url(p, a.page)'), src.count('page_url(port, a.page)'), src.count('{a.page}')], [1, 1, 0], 'both places that open the browser ask page_url, none builds the address by hand', what='sites')
+
+
+@case('K3204', 'The delivery archive can carry the `route_core` key of version.json (tools/publish_dist.py, option --route-core SYSTEM=SHA256, SOG-0976): without the option version.json is the same bytes as before; with it the key '
+      'holds exactly the systems given, sorted, 64 lowercase hexadecimals each; a system off the closed list (macOS is not in it yet), a repeated one, a short, upper-case or non-hexadecimal digest, or a form without « = » refuses everything',
+      'K', tags=('delivery',), static=True,
+      rule='Sécurisation 25 Dec 2026 (A1, A2): the key comes from the bytes built in the SAME run, never copied from a manifest; closed list of names; no key = no delivered module = Python. Red before: no such option')
+def k3204(c):
+    import importlib
+    import json
+    import sys as _sys
+    _sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    when = (2026, 12, 25, 10, 0, 0)
+    h = lambda ch: ch * 64
+    c.eq(pd.version_json('6.0.0', '0123456789', when), b'{"version": "6.0.0-g0123456789", "date": "2026-12-25"}\n', 'without the option version.json is the bytes of before', what='unchanged')
+    c.eq(pd.route_core_table([]), None, 'no option, no table', what='empty')
+    table = pd.route_core_table([f'linux-x86_64={h("b")}', f'windows-x86_64={h("a")}'])
+    c.eq(table, {'linux-x86_64': h('b'), 'windows-x86_64': h('a')}, 'the table keeps the systems given', what='table')
+    doc = json.loads(pd.version_json('6.0.0', '0123456789', when, table))
+    c.eq(list(doc), ['version', 'date', 'route_core'], 'the key comes after version and date', what='keys')
+    c.eq(list(doc['route_core']), ['linux-x86_64', 'windows-x86_64'], 'sorted by system name', what='sorted')
+    c.eq(pd.ROUTE_SYSTEMS, ('windows-x86_64', 'linux-x86_64'), 'the closed list: Windows and Linux; macOS is not delivered until it has been built, loaded and replayed on a real Mac', what='closed list')
+    for what, bad in (('macOS', [f'macos-universal2={h("a")}']), ('an unknown system', [f'freebsd-x86_64={h("a")}']), ('a repeated system', [f'linux-x86_64={h("a")}', f'linux-x86_64={h("b")}']),
+                      ('a short digest', ['linux-x86_64=' + 'a' * 63]), ('an upper-case digest', ['linux-x86_64=' + 'A' * 64]), ('a non-hexadecimal digest', ['linux-x86_64=' + 'g' * 64]),
+                      ('a form without « = »', ['linux-x86_64']), ('a long digest', ['linux-x86_64=' + 'a' * 65]), ('a digest with a line end', ['linux-x86_64=' + 'a' * 64 + '\n'])):
+        try:
+            pd.route_core_table(bad)
+            got = 'accepted'
+        except SystemExit:
+            got = 'refused'
+        c.eq(got, 'refused', f'{what}: refused, nothing written', what=what)
+    src = (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok("'--route-core'" in src and src.count('build(version, tag, out_zip, route_core)') == 2, '', 'the option is read once and given to both builds of the archive', what='option')
