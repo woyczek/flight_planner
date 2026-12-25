@@ -103,6 +103,13 @@ def _out(text, where=''):
 
 
 PAGE = 'frame/'  # l'appli Pilote (V3) ; la V2 reste servie à ses adresses (apps/…) et depuis Réglages › Administration
+
+
+def page_url(port, page, now=None):
+    """L'adresse d'ouverture : la page demandée (--page, avec ou sans « ? ») et une estampille neuve, jamais reprise du cache. Une page qui porte déjà « ? » (frame/?app=company) prend « & » : l'application demandée n'est pas perdue."""
+    return f'http://127.0.0.1:{port}/{page}{"&" if "?" in page else "?"}t={int(time.time() if now is None else now)}'
+
+
 try:
     sys.stdout.reconfigure(encoding='utf-8')
 except Exception:
@@ -4549,7 +4556,7 @@ def main():
     port = a.port
     for p in range(a.port, a.port + 20):
         if ours(p):
-            url = f'http://127.0.0.1:{p}/{a.page}?t={int(time.time())}'  # adresse neuve : page jamais reprise du cache
+            url = page_url(p, a.page)
             say(f'  La suite tourne déjà : {url}')
             if not a.no_browser:
                 webbrowser.open(url)
@@ -4576,7 +4583,7 @@ def main():
     except OSError:
         pass
     LAN.update(handler=handler, port=port)
-    url = f'http://127.0.0.1:{port}/{a.page}?t={int(time.time())}'  # adresse neuve : page jamais reprise du cache
+    url = page_url(port, a.page)
     say(f'  Suite servie sur http://127.0.0.1:{port}/')
     if a.lan:
         lan_open()

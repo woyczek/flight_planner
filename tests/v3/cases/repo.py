@@ -8349,3 +8349,20 @@ def k3200(c):
     shipped = {n: (c.root / n).read_bytes() for n in pd.LAUNCHERS}
     c.eq([x for x in named(pd.check_package({**base, **shipped}, set(base))) if 'route_core' in x], [],
          'the launchers of this tree name no script of tools/route_core', what='tree')
+
+
+@case('K3203', 'The address the launcher opens keeps the application asked for: `--page frame/?app=company` opens frame/?app=company&t=<stamp> (a second « ? » made « ?app=company?t= » and Pilote opened instead), a page without « ? » '
+      'gets « ?t= » as before, and both places that open the browser use the one function',
+      'K', tags=('launcher',), static=True,
+      rule='the farm, 25 Dec 2026: the menu entries Missions and Maintenance of the Linux packages pass --page frame/?app=company and --page frame/?app=maintenance. Red before: the address was `<page>?t=` whatever the page held')
+def k3203(c):
+    import importlib
+    import sys as _sys
+    _sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    c.eq(L.page_url(8000, 'frame/', 5), 'http://127.0.0.1:8000/frame/?t=5', 'a page without « ? »: « ?t= », as before', what='plain')
+    c.eq(L.page_url(8001, 'frame/?app=company', 7), 'http://127.0.0.1:8001/frame/?app=company&t=7', 'the Missions entry keeps its application', what='company')
+    c.eq(L.page_url(8000, 'frame/?app=maintenance', 9), 'http://127.0.0.1:8000/frame/?app=maintenance&t=9', 'the Maintenance entry keeps its application', what='maintenance')
+    c.eq(L.page_url(8000, 'apps/settings/premier_lancement.html', 1), 'http://127.0.0.1:8000/apps/settings/premier_lancement.html?t=1', 'a V2 page is as before', what='v2')
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.eq([src.count('page_url(p, a.page)'), src.count('page_url(port, a.page)'), src.count('{a.page}')], [1, 1, 0], 'both places that open the browser ask page_url, none builds the address by hand', what='sites')
