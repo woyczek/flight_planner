@@ -3,8 +3,9 @@
 #  - what the shell carries is the include list of desktop/stage_web.py, embedded in the executable, and nothing
 #    else: no data, no launcher; the page gets no native access (no capability, no plugin, no updater);
 #  - the bundles are UNSIGNED: no certificate, no notarisation, and no step that touches the macOS quarantine;
-#  - Git LFS: the objects of the carried files come from a cache; a download happens only when it is asked at a
-#    manual start, never on a push; a carried file left as a pointer fails the job;
+#  - Git LFS: the objects of the carried files come from a first job (farm_lfs.yml), which takes them from the cache
+#    the site workflow keeps and checks each against its pointer; a download happens only when it is asked at a
+#    manual start, never on a push; the build restores no cache; a carried file left as a pointer fails the job;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
 #    the Rust and npm dependencies are the locked ones (Cargo.lock, package-lock.json).
 # Runs on demand (Actions > Bureau (appli) > Run workflow) and on a push to the farm's own branch that touches the
@@ -14,13 +15,14 @@ on:
   workflow_dispatch:
     inputs:
       lfs_download:
-        description: 'Cold cache only: download the Git LFS objects of the carried files (counts against the LFS quota)'
+        description: 'Only when an image is in no cache: download the missing Git LFS objects (counts against the LFS quota)'
         type: boolean
         default: false
   push:
     branches: ['claude/ferme-builds-82648c']
     paths:
       - '.github/workflows/desktop.yml'
+      - '.github/workflows/farm_lfs.yml'
       - 'desktop/**'
 permissions:
   contents: read
@@ -31,7 +33,13 @@ defaults:
   run:
     shell: bash
 jobs:
+  # the images a shell carries, taken once for the run and checked (farm_lfs.yml); the build restores no cache
+  lfs:
+    uses: ./.github/workflows/farm_lfs.yml
+    with:
+      download: ${{ inputs.lfs_download == true }}
   bundle:
+    needs: lfs
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -76,52 +84,29 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      # Git LFS (docs/technique/BUILD_FARM.md, section 3). The objects of the carried files, and only those, come from a
-      # cache shared by the three systems; its key is a hash of their pointers. Warm cache: no download is possible.
-      # Cold cache: the job fails, unless the run was started by hand with « lfs_download » ticked.
-      - name: Key of the Git LFS objects a shell carries
-        id: carried
-        run: python desktop/stage_web.py lfs-key >> "$GITHUB_OUTPUT"
-      - name: Git LFS objects from the cache
-        id: lfs
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Git LFS (docs/technique/BUILD_FARM.md, section 3). The objects of the carried files come from the job « images »
+      # of this run, as an artifact: each is taken only if it is the object its pointer names, and nothing else of the
+      # artifact is. This job restores no cache and can download no object: Git LFS gets an address that answers nothing.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: .git/lfs/objects
-          key: ${{ steps.carried.outputs.key }}
-          enableCrossOsArchive: true
+          name: carried-lfs-objects
+          path: ${{ runner.temp }}/carried-lfs
+      - name: Git LFS objects of this run, each checked against its pointer
+        run: python desktop/stage_web.py lfs-adopt "$RUNNER_TEMP/carried-lfs" .git/lfs/objects > /dev/null
       # then exactly the files a shell carries (desktop/stage_web.py: its scope, filtered by the delivery white list),
       # same line endings on every system; the rest of the repository never reaches the runner
       - name: Check out what a shell carries, and only that
-        env:
-          CACHE_HIT: ${{ steps.lfs.outputs.cache-hit }}
-          LFS_DOWNLOAD: ${{ inputs.lfs_download }}
-          LFS_FILES: ${{ steps.carried.outputs.files }}
         run: |
           # .gitattributes says « text=auto »: without core.eol, a Windows checkout still writes CRLF
           git config core.autocrlf false
           git config core.eol lf
           git lfs install --local
-          if [ "$CACHE_HIT" = true ]; then
-            # Git LFS gets an address that answers nothing: an object the cache lacks fails the checkout, it is not fetched
-            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=lfs.url GIT_CONFIG_VALUE_0=http://127.0.0.1:9/no-lfs-download
-            echo "Git LFS: $LFS_FILES objects from the cache, no download."
-          elif [ "$LFS_DOWNLOAD" = true ]; then
-            echo "::notice::Git LFS: cold cache, downloading the objects of the $LFS_FILES carried files (asked at dispatch)."
-          else
-            echo "::error::Git LFS: the cache of the $LFS_FILES carried objects is cold and nothing is downloaded without being asked. Start ONE workflow by hand with « lfs_download » ticked (it counts against the LFS quota), then run the others."
-            exit 1
-          fi
+          # an object the store lacks fails the checkout, it is not fetched
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=lfs.url GIT_CONFIG_VALUE_0=http://127.0.0.1:9/no-lfs-download
           python desktop/stage_web.py sparse | git sparse-checkout add --stdin
           echo "files on the runner: $(find . -path ./.git -prune -o -type f -print | wc -l) of $(git ls-files | wc -l) tracked"
       - name: No Git LFS pointer among the carried files (a missing object fails here)
         run: python desktop/stage_web.py check-pointers
-      - name: Keep the Git LFS objects for the next runs
-        if: steps.lfs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .git/lfs/objects
-          key: ${{ steps.carried.outputs.key }}
-          enableCrossOsArchive: true
       - name: Stage the application (two lists, then the delivery control) and check it
         run: |
           python desktop/stage_web.py check-conf
