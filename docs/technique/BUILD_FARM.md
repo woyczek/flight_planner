@@ -391,11 +391,15 @@ nothing of it is left; and on Ubuntu 22.04, whose Python is under the floor, `dp
 not configured, with a reason that names Python, unless that machine already has a newer Python.
 
 **The `.rpm` and a container of Fedora.** No machine of the farm has `dnf`, so the job `rpm` takes an image of
-Fedora and runs `desktop/installed/rpm_trial.sh` in a container of it. **Today it installs nothing**
-(`FEDORA_INSTALL: 'false'` in the workflow): in a container **without network** it reads what the image carries (the
-system, the package manager, a Python or none, the addresses its package manager would ask) and what the package
-still asks of it (`rpm --test`, which puts no file). The installation is written and switched off, because it needs
-a site the owner has not allowed yet (below). When it is on, it has three parts:
+Fedora and runs `desktop/installed/rpm_trial.sh` in a container of it. **Two values in the workflow say how far the
+job goes**; each is changed by a commit of its own, read by the security review before it is pushed, and no input
+of a manual run changes either:
+
+| Value | The job |
+|---|---|
+| `FEDORA_DIGEST` empty | asks the registry the digest of the tag, says the value to write, and stops: nothing is downloaded, nothing started |
+| `FEDORA_DIGEST` written | asks first every address the pull will ask (below); pulls the image by its digest; reads it in a container **without network**: the system, the package manager, a Python or none, the addresses its package manager would ask, and what the package still asks of it (`rpm --test`, which puts no file) |
+| `FEDORA_INSTALL: 'true'` | installs for real, in three parts |
 
 1. **as root, network on**: `dnf install -y ./<file>.rpm`, the command of the tutorial, with nothing added (the
    package is not signed: what `dnf` says of it is in the log). Then the installed package is read: its marker says
@@ -409,31 +413,37 @@ a site the owner has not allowed yet (below). When it is on, it has three parts:
 3. **as root, network still cut**: `dnf remove -y sog-suite`. None of the package's paths may be left; the
    packages that came with it and stay, and every other path the system gained, are listed.
 
-The owner allowed the image on 25 December 2026, in these bounds: one image of Fedora, from
-`registry.fedoraproject.org`, on a machine of GitHub only; nothing on a workstation, no other registry. That
-registry is all the job contacts today. Two more sites are **not named by his word, asked to him, and not contacted
-before his answer**: the delivery host of the registry (`cdn.registry.fedoraproject.org`, written from memory: the
-container tool does not print it), from which the layers of an image come as soon as it is downloaded, so pinning
-the image waits for it; and **`dl.fedoraproject.org`**, Fedora's own server, for the dependencies of the
-installation. Pinning the image and switching the installation on are each a commit of their own, read by the
-security review. The
-repository files of the image, which would ask a list of mirrors and pick one anywhere, are put aside: the trial
-writes two fixed addresses on that server (the release and its updates), signatures checked with the key the image
-carries, and fails if the log of `dnf` names another address. That guard proves, at best, what `dnf` **asked**:
-never a redirection its server answered with, nor what the container tool does for the image; and when the log
-names no address at all, the run says « NOT CHECKED » in a warning and proves nothing on that point.
+**The sites, and the owner's words.** On 25 December 2026 the owner allowed, for this job and on a machine of
+GitHub only: one image of Fedora from `registry.fedoraproject.org`; then, asked with both names,
+`cdn.registry.fedoraproject.org`, the delivery host the layers of the image come from, and
+`dl.fedoraproject.org`, Fedora's own server, for the dependencies of the `.rpm`. Nothing on a workstation, no other
+registry, no list of mirrors, no token.
 
-The image is pinned by its digest (`FEDORA_DIGEST` in the workflow). While that value is empty, the run only asks
-the registry the digest of the tag, says the value to write, and stops: **no image is downloaded or started before
-it is pinned**. That question is one request to the registry itself, which follows no redirection (an answer that
-sends elsewhere is printed and fails the step): `registry.fedoraproject.org` is then the only site contacted. The trust is not changed by that: the digest is what the registry answers on the day it is read,
-and nobody cross-checks it; the pin makes every later run start the same image. The container gets no variable of
-the job, no token, no new privilege, and two read-only folders: the packages and `desktop/installed/`.
+- **The digest of the tag** is one request to the registry itself, which follows no redirection (an answer that
+  sends elsewhere is printed and fails the step): the registry is then the only site contacted. The digest is
+  what the registry answers on the day it is read, and nobody cross-checks it; the pin makes every later run start
+  the same image.
+- **The route of the image** (`desktop/installed/image_route.sh`): the name of the delivery host was written from
+  memory, and the owner's word does not cover a host he has not seen. So before the pull, the manifest of the
+  image, the manifest of the machine's platform and every blob they name are asked one request at a time, none
+  followed blindly (blobs by their headers only: nothing is downloaded). The registry must answer itself or send
+  to that one host, which must then answer itself; anything else stops the job and prints the host that was named,
+  and nothing is asked there. This proves the answers given to these requests a moment before the pull; the
+  container tool then asks the same addresses by itself, and nothing constrains it. A manifest is also checked
+  against its digest, byte for byte.
+- **The dependencies.** The repository files of the image, which would ask a list of mirrors and pick one anywhere,
+  are put aside: the trial writes two fixed addresses on Fedora's server (the release and its updates), signatures
+  checked with the key the image carries, and fails if the log of `dnf` names another address. That guard proves,
+  at best, what `dnf` **asked**: never a redirection its server answered with; and when the log names no address
+  at all, the run says « NOT CHECKED » in a warning and proves nothing on that point.
 
-**What it does not prove.** Today the `.rpm` is **not installed** anywhere. Once the installation is on, it is
-installed on **one** system, Fedora, by `dnf`: not on openSUSE (`zypper`), not on a Red Hat family system, whose
-images come from sites the farm does not contact; and a user of Fedora gets the dependencies from a mirror of the
-list, not from the server the trial names. A menu entry is never
+The container gets no variable of the job, no token, no new privilege, and two read-only folders: the packages and
+`desktop/installed/`.
+
+**What it does not prove.** While `FEDORA_INSTALL` is not `'true'`, the `.rpm` is **not installed** anywhere.
+Once it is, it is installed on **one** system, Fedora, by `dnf`: not on openSUSE (`zypper`), not on a Red Hat
+family system, whose images come from sites the farm does not contact; and a user of Fedora gets the dependencies
+from a mirror of the list, not from the server the trial names. A menu entry is never
 clicked: no job has a desktop, and no page is opened in a browser. The `.deb` is started as far as the help only.
 
 **Windows and macOS** are not here. Windows will run the recipe of the Windows package (`tools/pkg_build.py`, its
