@@ -39552,3 +39552,56 @@ global.window = {}; require(process.argv[1]); const P = window.AeroDBProcedures;
     o = json.loads(r.stdout)
     c.eq(o['type'], 'function', 'procedures.js exports runwayTable: aerodb.js calls it', what='export')
     c.eq(o['table'], [['09', True, None, None], ['16L', True, None, None], ['16R', True, None, None], ['27', True, 100, 45]], 'the table: the threshold of RW27 (approximate, with the elevation of the aerodrome) and the runways that the sheets name (approximate, without a position); never ALL', what='table')
+
+
+@case('K3100', "The NATS charts of the UK aerodromes live in frame/aerodb/nats_charts.js, MOVED out of aerodb.js (I65: a block, the body unchanged): `url` composes the address of a chart from the base of the file and a path THE FILE LISTS (a path it does not list, a base outside the NATS host, a SID read from another chart: null), `only` lists the charts of a kind and leaves out the charts a SID was read from; a failing lookup answers null and [], and aerodb.js keeps only the wrapper (a module that does not load answers null and [] too)",
+      'K', tags=('aerodb', 'charts'), static=True,
+      rule='the ergonomist through the relay, 25 Dec 2026: « sors un VRAI bloc entier, cohérent, du fichier qui touche le plafond » — the NATS charts (natsChartUrl, natsChartOnly) are one block; K380 (the page) stays the proof of the addresses, this one proves the module on its own, with an invented aerodrome (EGXX)')
+def k3100(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (ROOT / 'frame' / 'aerodb' / 'nats_charts.js').read_text(encoding='utf-8')
+    src = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('async function natsChartUrl' not in src and 'async function natsChartOnly' not in src and "loadOwn('nats_charts.js', 'AeroDBNatsCharts')" in src and '.catch(() => none)' in src,
+         '', 'aerodb.js no longer holds the two functions: a wrapper loads the module and answers null / [] when it does not load')
+    script = (
+        "globalThis.window = {};\n" + mod + "\n"
+        "const N = window.AeroDBNatsCharts;\n"
+        "const BASE = 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-10-29-AIRAC/', PATH = /^graphics\\/\\d{1,12}\\.pdf$/, LABEL = /^AD 2\\.EG[A-Z]{2}-\\d{1,2}-\\d{1,2}$/;\n"
+        "const natsBase = f => { const b = f?.charts?.base; return typeof b === 'string' && /^https:\\/\\/www\\.aurora\\.nats\\.co\\.uk\\/htmlAIP\\/Publications\\/\\d{4}-\\d{2}-\\d{2}-AIRAC\\/$/.test(b) && !b.includes('..') ? b : null; };\n"
+        "const natsItems = f => (Array.isArray(f?.charts?.items) ? f.charts.items.filter(i => i && PATH.test(i.path) && LABEL.test(i.label) && typeof i.kind === 'string').map(i => ({ path: i.path, kind: i.kind, label: i.label })) : []);\n"
+        "const items = [{ path: 'graphics/487994.pdf', kind: 'ADC', label: 'AD 2.EGXX-2-1' }, { path: 'graphics/475385.pdf', kind: 'SID', label: 'AD 2.EGXX-6-2' }, { path: 'graphics/461645.pdf', kind: 'STAR', label: 'AD 2.EGXX-7-1' }];\n"
+        "const sid = { id: 'EGXX.SID.MODMI1J.RW09R', icao: 'EGXX', kind: 'SID', source: { kind: 'ukpkg', cycle: '2026-10-29', chart: 'graphics/475385.pdf' } };\n"
+        "const file = { cycle: '2026-10-29', procedures: [sid], charts: { base: BASE, items } };\n"
+        "const evil = { ...file, charts: { base: 'https://evil.example.org/htmlAIP/Publications/2026-10-29-AIRAC/', items } };\n"
+        "const entry = f => async () => ({ files: { pub: f, manual: null }, lists: { pub: f ? f.procedures : [], manual: [] } });\n"
+        "const deps = (f, extra = {}) => ({ api: { procedures: async () => [sid] }, procEntry: entry(f), natsBase, natsItems, NATS_CHART_PATH: PATH, ...extra });\n"
+        "(async () => {\n"
+        "  const out = {};\n"
+        "  out.sid = await N.url(deps(file), 'EGXX', sid);\n"
+        "  out.rwy = await N.url(deps(file), 'EGXX', { icao: 'EGXX', kind: 'RWY', id: 'EGXX.RWY.09R' });\n"
+        "  out.unlisted = await N.url(deps(file), 'EGXX', { ...sid, source: { ...sid.source, chart: 'graphics/999.pdf' } });\n"
+        "  out.evil = await N.url(deps(evil), 'EGXX', sid);\n"
+        "  out.nofile = await N.url(deps(null), 'EGXX', sid);\n"
+        "  out.broken = await N.url({ ...deps(file), procEntry: async () => { throw new Error('x'); } }, 'EGXX', sid);\n"
+        "  out.star = await N.only(deps(file), 'EGXX', 'STAR');\n"
+        "  out.sids = await N.only(deps(file), 'EGXX', 'SID');\n"
+        "  out.evilOnly = await N.only(deps(evil), 'EGXX', 'STAR');\n"
+        "  out.brokenOnly = await N.only({ ...deps(file), procEntry: async () => { throw new Error('x'); } }, 'EGXX', 'STAR');\n"
+        "  process.stdout.write(JSON.stringify(out));\n"
+        "})();")
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = {'error': (r.stderr or r.stdout)[:400]}
+    base = 'https://www.aurora.nats.co.uk/htmlAIP/Publications/2026-10-29-AIRAC/'
+    c.eq((o.get('sid'), o.get('rwy')), (base + 'graphics/475385.pdf', base + 'graphics/487994.pdf'), str(o)[:300], 'a SID takes the chart it was read from, a runway the aerodrome chart, both under the base of the file', what='url')
+    c.eq((o.get('unlisted'), o.get('evil'), o.get('nofile'), o.get('broken')), (None, None, None, None), 'a chart the file does not list, a base outside the NATS host, no file, a failing lookup: null', what='refused')
+    c.eq(o.get('star'), [{'name': 'AD 2.EGXX-7-1', 'runway': '', 'url': base + 'graphics/461645.pdf'}], 'the STAR charts of the file, named by their label', what='only')
+    c.eq(o.get('sids'), [], 'the SID charts leave out the chart a SID was read from (it has its own sheet)', what='sids')
+    c.eq((o.get('evilOnly'), o.get('brokenOnly')), ([], []), 'a base outside the NATS host and a failing lookup: an empty list', what='only refused')

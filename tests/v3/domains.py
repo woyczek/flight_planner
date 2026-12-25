@@ -313,6 +313,7 @@ RULES = [
     ('frame/aerodb/catalogue.js', ['K2406'], 'The catalogue of enr51 says the routes and points of the eAIP in the four languages.'),
     ('frame/aerodb/aerodb.js', ['K2404'], 'AeroDB.chartsState / chartsOn: what the reads of the charts are doing, through the public API, valid before the reader is loaded.'),
     ('frame/aerodb/chart_find.js', ['K1541', 'K1551', 'K1565', 'K83'], 'chartFind moved out of aerodb.js (I65): the address and the cycle of the chart of a procedure, body unchanged.'),
+    ('frame/aerodb/nats_charts.js', ['K3100', 'K380', 'I26', 'I65'], 'the NATS charts of the UK aerodromes (chartUrl, chartOnly) moved out of aerodb.js (I65): the address of a chart listed by the file, the charts of a kind, the body unchanged.'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
     ('frame/aerodb/heli_block.js', ['K2397', 'K2398'], 'The block « code of a heliport » of the sheet (the sentence, the link of the publisher\'s page, « Prendre le fichier téléchargé » through the job helistations/import; four states; nothing drawn once there is a code).'),
     ('frame/aerodb/aerodb.js', ['K2397'], 'AeroDB.heliportBlock / heliportTake: the block of the sheet and the take of the list by the launcher.'),
