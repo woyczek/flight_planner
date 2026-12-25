@@ -23440,9 +23440,9 @@ def k2319(c):
     c.ok(got['cause'] and got['why'], got, 'the cause is still said in the closed table (no-auto)')
     c.check_errors()
 
-@case('K2320', 'The Map, a SID read on this workstation and not calibrated (no automatic calage): after its cause, « Caler à la main » — a link to THIS card opened by hand when Maintenance › Cartes is reachable, greyed with its reason (« Au niveau Courant (Réglages) ») at the level Découverte; the gesture of frame/lib/kept_charts.js, in the same sentence', 'K', tags=('maps', 'frame'),
+@case('K2320', 'The Map, a SID read on this workstation and not calibrated (its calage FAILED: AeroDB tries the SID since 16 Dec 2026, « no automatic calage » is only for an ADC, an APDC or a GMC, K1787): after its cause, « Caler à la main » — a link to THIS card opened by hand when Maintenance › Cartes is reachable, greyed with its reason (« Au niveau Courant (Réglages) ») at the level Découverte; the gesture of frame/lib/kept_charts.js, in the same sentence', 'K', tags=('maps', 'frame'),
       designs=('standard',), night=False, screens=True, langs4=True,
-      rule="The ergonomist, 22 Dec 2026 (alpha 7): wherever a screen says « pas de calage automatique pour ce genre de carte », « Caler à la main » follows the sentence; Features 7d1b5fcfc4 puts the call on the Map (flight_charts.js noAutoHtml), Frame 125e4ff7a9 gives the gesture (keptState)")
+      rule="The ergonomist, 22 Dec 2026 (alpha 7): wherever a screen says « pas de calage automatique pour ce genre de carte », « Caler à la main » follows the sentence; Features 7d1b5fcfc4 puts the call on the Map (flight_charts.js noAutoHtml), Frame 125e4ff7a9 gives the gesture (keptState). 24 Dec 2026: since the reader of 16 Dec (AUTO_KINDS) tries the SID, this SID says that its calage failed (few-graduations), no longer « no automatic calage » (that cause is the ADC's, K1787); the gesture does not depend on the cause (calibrateGesture), it follows either")
 def k2320(c):
     from cases.maps_recode import _d431_card, _k178x_open
     gest = {'fr': 'Caler à la main', 'en': 'Calibrate by hand', 'de': 'Von Hand kalibrieren', 'es': 'Calibrar a mano'}[c.lang]
@@ -23456,7 +23456,7 @@ def k2320(c):
     o = _k178x_open(c)
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readFile': [{'t': 'SID27', 'genres': ['SID']}]})
     on = c.js(row)
-    c.ok(on is not None, on, 'the SID of the invented LFXA says its cause')
+    c.ok(on is not None, on, 'the SID of the invented LFXA says its cause (its calage failed)')
     c.eq((on['tag'], on['text'], on['locked'], on['because']), ('A', gest, False, None), 'after the cause: « Caler à la main », a link, not greyed (red before: « Calez-la à la main dans Maintenance › Cartes. »)', what='on')
     c.ok((on['href'] or '').endswith('&icao=LFXA&sha=' + sha + '&hand=1'), on['href'], 'it opens THIS card of Maintenance › Cartes in « Caler à la main » (hand=1, the card by its sha)')
     c.ok(on['sentence'].endswith(gest), on['sentence'], 'the gesture ends the sentence of the cause: no line, no height of its own')
