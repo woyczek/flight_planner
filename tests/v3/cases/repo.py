@@ -8319,3 +8319,33 @@ def k2686(c):
         c.eq(calls, [], 'an overflow or a predicate keeps the value-by-value walk (the order of the refusals of always)', what='kept')
     finally:
         SJ._depth_only = fast
+
+
+@case('K3200', 'A launcher of the archive never names a script the archive does not carry (tools/publish_dist.py, check_package): « a remedy that is shown exists, or it is not shown » — the old '
+      'comment of lancer.cmd and lancer.sh sent a pilot to tools\\route_core\\compiler_coeur, which only the development repository holds',
+      'K', tags=('delivery',), static=True,
+      rule='SOG-0977, the ergonomist 25 Dec 2026: the archive carries no tools/route_core; the Rust core is built where the sources are. Red before: check_package said nothing about a launcher')
+def k3200(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    named = lambda out: [x for x in out if 'nomme' in x]
+    # the two comments as they were delivered in alpha 8, written out here (never read from the history)
+    old_cmd = (b'@echo off\r\nrem Moteur de route : Python par defaut. Pour le coeur Rust, plus rapide, le compiler une fois :\r\n'
+               b'rem tools\\route_core\\compiler_coeur.cmd, Rust installe sur le poste. Pour choisir ou revoir le moteur :\r\n'
+               b'rem tools\\route_core\\choisir_moteur.cmd python ou rust, sans argument : l\'etat.\r\n')
+    old_sh = (b'#!/usr/bin/env bash\n# sh tools/route_core/compiler_coeur.sh, Rust installe sur le poste. Pour choisir ou revoir le moteur :\n'
+              b'# sh tools/route_core/choisir_moteur.sh python ou rust, sans argument : l\'etat.\n')
+    base = {'tools/launch.py': b'', 'tools/install_libs.py': b'', 'tools/find_python.sh': b'', 'tools/python_floor.py': b''}
+    got = named(pd.check_package({**base, 'lancer.cmd': old_cmd}, set(base)))
+    c.eq(sorted(x.split(',')[0] for x in got), ['lancer.cmd nomme tools/route_core/choisir_moteur.cmd', 'lancer.cmd nomme tools/route_core/compiler_coeur.cmd'],
+         'the comment of alpha 8 (backslashes) is refused: both scripts it names are absent from the archive', what='cmd old')
+    got = named(pd.check_package({**base, 'lancer.sh': old_sh}, set(base)))
+    c.eq(sorted(x.split(',')[0] for x in got), ['lancer.sh nomme tools/route_core/choisir_moteur.sh', 'lancer.sh nomme tools/route_core/compiler_coeur.sh'],
+         'the same in lancer.sh (slashes)', what='sh old')
+    ok = {**base, 'lancer.cmd': b'rem tools\\launch.py, tools\\install_libs.py\r\n', 'lancer.sh': b'# tools/find_python.sh, tools/python_floor.py\n',
+          'lancer.command': b'# the executable bit comes from tools/publish_dist.py\n'}
+    c.eq(named(pd.check_package(ok, set(ok))), [], 'a launcher that names only scripts the archive carries passes, and publish_dist.py (named for the executable bit) is the one allowed mention', what='kept')
+    shipped = {n: (c.root / n).read_bytes() for n in pd.LAUNCHERS}
+    c.eq([x for x in named(pd.check_package({**base, **shipped}, set(base))) if 'route_core' in x], [],
+         'the launchers of this tree name no script of tools/route_core', what='tree')

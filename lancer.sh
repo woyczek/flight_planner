@@ -2,10 +2,8 @@
 # Lanceur de la suite DEFA (macOS / Linux) : dans un terminal, « sh lancer.sh » (ou ./lancer.sh).
 # Trouve Python (propose de l'installer au besoin), récupère les données (data/), démarre le serveur local et ouvre la
 # page des paramètres. Tout le reste est dans tools/launch.py.
-# Moteur de route : Python par defaut. Pour le coeur Rust, plus rapide, le compiler une fois :
-# sh tools/route_core/compiler_coeur.sh, Rust installe sur le poste. Pour choisir ou revoir le moteur :
-# sh tools/route_core/choisir_moteur.sh python ou rust, sans argument : l'etat.
-# Le choix vaut au prochain demarrage du lanceur.
+# Moteur de route : Python. Le coeur Rust, plus rapide, se compile dans le dépôt de développement (dossier tools/route_core, absent de
+# cette archive) : rien à faire ici, le moteur Python sert sans lui.
 # Python 3.11 à 3.14 (tools/python_floor.py ; la recherche est tools/find_python.sh) : python3.12 et python3.11 d'abord (SOG-0899 : l'OCR ne s'installe que sous ces deux versions ; une bibliothèque se pose dans le Python que le lanceur emploie, donc l'installateur
 # cherche dans le même ordre), puis python3.14 et python3.13 (Homebrew installe « python@3.14 » sous le nom python3.14, à côté
 # d'un python3 trop ancien ou trop récent : sous macOS, « python3 » de Homebrew est déjà la 3.15), puis python3 et python en 3.11 au moins ;

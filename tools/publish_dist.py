@@ -131,6 +131,13 @@ OWN_PATH = re.compile(rb'[A-Za-z]:(?:\\\\|\\|/)+Users(?:\\\\|\\|/)+(?!<|%|\.\.|x
 HARD_DRIVE = re.compile(rb'(?m)^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*r?[\x22\x27][A-Za-z]:[\\\\/]')
 
 
+# les lanceurs de l'archive : ce qu'un pilote lit ou lance en premier. Un script de tools/ qu'ils nomment (en commande ou en commentaire, comme remède) doit être dans l'archive :
+# « un remède affiché existe, ou il n'est pas affiché » (l'ergonome, 25/12). Seule exception : publish_dist.py, cité par lancer.command pour dire d'où vient le bit exécutable.
+LAUNCHERS = 'lancer.cmd lancer.sh lancer.command installer_bibliotheques.cmd installer_bibliotheques.sh installer_bibliotheques.command'.split()
+NAMED_TOOL = re.compile(r'tools[\\/][A-Za-z0-9_./\\-]*[A-Za-z0-9_]\.(?:cmd|sh|py)')
+NAMED_OK = {'tools/publish_dist.py'}
+
+
 def matches(path, pattern):
     a, b = path.split('/'), pattern.split('/')
     return len(a) == len(b) and all(fnmatch.fnmatchcase(x, y) for x, y in zip(a, b))
@@ -209,6 +216,10 @@ def check_package(files, tracked):
             out.append(f'secret probable : {p}')
         if OWN_PATH.search(data):
             out.append(f'chemin d’un poste : {p} ({OWN_PATH.search(data).group(0)[:60].decode("utf-8", "replace")})')
+    for launcher in LAUNCHERS:
+        for m in sorted({m.replace('\\', '/') for m in NAMED_TOOL.findall(files.get(launcher, b'').decode('utf-8', 'replace'))}):
+            if m not in files and m not in NAMED_OK:
+                out.append(f'{launcher} nomme {m}, que l’archive ne porte pas')
     # les verbes du lanceur sont chargés par dossier : tous, ou le paquet en perd un sans le dire
     out += [f'verbe du lanceur absent : {p}' for p in sorted(tracked) if re.fullmatch(r'tools/regen/[^/_][^/]*\.py', p) and p not in files]
     # les imports d'un module du paquet vers un module de tools/ du ref : présents
