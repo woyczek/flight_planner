@@ -26,7 +26,8 @@
 #        image is pulled by its digest and read in a container WITHOUT NETWORK: what it carries, what the
 #        package still asks of it;
 #      FEDORA_INSTALL 'true': « dnf install ./<file>.rpm », the dependencies from Fedora's own server (two fixed
-#        addresses, signatures checked with the key the image carries, not a mirror picked in a list), the suite
+#        addresses, signatures checked with the key the image carries, not a mirror picked in a list; the index
+#        of each is asked first, desktop/installed/repo_route.sh: the job stops if the server sends elsewhere), the suite
 #        started once by an ordinary account, the network of the container CUT first so the launcher reaches
 #        nothing, « dnf remove », and what is left.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
@@ -161,8 +162,9 @@ jobs:
       FEDORA_DIGEST: 'sha256:90e2fa9815ff49423117086992e7bd0dc0412239d26c27879047460ebe73de2c'
       # the one host the registry may send to for the image (the owner's word names it): any other stops the job
       FEDORA_DELIVERY: cdn.registry.fedoraproject.org
-      # 'true' makes the job contact dl.fedoraproject.org for the dependencies. No input of a manual run changes it
-      FEDORA_INSTALL: 'false'
+      # 'true' makes the job contact FEDORA_PACKAGES for the dependencies. No input of a manual run changes it
+      FEDORA_PACKAGES: dl.fedoraproject.org
+      FEDORA_INSTALL: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,6 +225,13 @@ jobs:
         id: install
         if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
         run: |
+          # the two addresses the trial takes the dependencies from, said by the script itself in a container
+          # without network, then asked here first: the server must answer the index of each repository itself,
+          # or the job stops and names what it was sent to
+          repos=$(docker run --rm --network none --security-opt no-new-privileges --pids-limit 512 \
+            --volume "$PWD/desktop/installed:/trial:ro" "$image" sh /trial/rpm_trial.sh repos)
+          # shellcheck disable=SC2086
+          bash desktop/installed/repo_route.sh "$FEDORA_PACKAGES" $repos
           # no variable of the job, no socket and no folder of the machine but the packages and the script, read-only
           docker run --detach --name trial --hostname trial --security-opt no-new-privileges --pids-limit 512 \
             --volume "$PWD/out:/pkg:ro" --volume "$PWD/desktop/installed:/trial:ro" "$image" sleep 3600
