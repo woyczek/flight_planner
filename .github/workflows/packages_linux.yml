@@ -14,20 +14,22 @@
 #    floor: « dpkg -i » unpacks the files there and must leave the package NOT CONFIGURED (no script, nothing
 #    runs), unless a newer Python is already on the machine; « apt » would refuse before putting a file, and is
 #    only simulated (it would read the archive of Ubuntu);
-#  - the .rpm meets a CONTAINER of Fedora on a machine of the run (the owner's word of 25 December 2026: one image,
-#    from registry.fedoraproject.org, on a machine of GitHub only). While FEDORA_DIGEST is empty the job only
-#    asks the registry the digest of the tag, in one request that follows no redirection: that host alone is
-#    contacted, nothing is downloaded, nothing started. Pinning the image makes the job DOWNLOAD it, layers
-#    included, which come from a delivery host of the registry (cdn.registry.fedoraproject.org, from memory): a
-#    site the owner's word does not name, so the pin itself waits for his answer. Once the image is pinned,
-#    the job reads the image and what the package still asks of it, in a container WITHOUT NETWORK, and installs
-#    nothing: FEDORA_INSTALL is 'false'.
-#    The installation (« dnf install ./<file>.rpm », the suite started once by an ordinary account, « dnf remove »,
-#    and what is left) takes the dependencies from Fedora's own server (dl.fedoraproject.org, two fixed addresses,
-#    signatures checked with the key the image carries, not a mirror picked in a list): a site the owner has not
-#    allowed yet, so that part is written, read by the security review, and OFF. When it runs, the network of
-#    the container is CUT before the suite starts, so the launcher reaches nothing. The container gets no secret,
-#    no token and nothing of the repository but the script of the trial.
+#  - the .rpm meets a CONTAINER of Fedora on a machine of the run. The owner's words of 25 December 2026 allow
+#    three sites, for this job, on a machine of GitHub only: registry.fedoraproject.org (the image),
+#    cdn.registry.fedoraproject.org (its layers) and dl.fedoraproject.org (the dependencies of the .rpm); no list
+#    of mirrors, no other registry. Two values of the job say how far it goes, each changed by a commit the
+#    security review has read:
+#      FEDORA_DIGEST empty: the job only asks the registry the digest of the tag, in one request that follows
+#        no redirection; nothing is downloaded, nothing started;
+#      FEDORA_DIGEST written: every address the pull will ask is asked first (desktop/installed/image_route.sh):
+#        if the registry sends anywhere but to the delivery host, the job stops and names the host. Then the
+#        image is pulled by its digest and read in a container WITHOUT NETWORK: what it carries, what the
+#        package still asks of it;
+#      FEDORA_INSTALL 'true': « dnf install ./<file>.rpm », the dependencies from Fedora's own server (two fixed
+#        addresses, signatures checked with the key the image carries, not a mirror picked in a list), the suite
+#        started once by an ordinary account, the network of the container CUT first so the launcher reaches
+#        nothing, « dnf remove », and what is left.
+#    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files. Never on v3, essai, develop or a tag.
 name: Paquets Linux (suite installée)
@@ -153,13 +155,13 @@ jobs:
       # the one image, of the one registry the owner allowed. FEDORA_DIGEST pins it: empty, the run asks the
       # registry the digest of the tag, says the value to write here, and stops: no image is downloaded or started
       # before it is pinned. Nobody cross-checks that digest: it is what the registry answers on that day.
-      # Writing a digest here makes the job download the image, layers included, from the delivery host of the
-      # registry: only with the owner's word for that host
+      # Writing a digest here makes the job download the image, layers included
       FEDORA_REPOSITORY: registry.fedoraproject.org/fedora
       FEDORA_TAG: '44'
       FEDORA_DIGEST: ''
-      # 'true' makes the job contact dl.fedoraproject.org for the dependencies: only with the owner's word for that
-      # site, in a commit the security review has read. No input of a manual run changes it
+      # the one host the registry may send to for the image (the owner's word names it): any other stops the job
+      FEDORA_DELIVERY: cdn.registry.fedoraproject.org
+      # 'true' makes the job contact dl.fedoraproject.org for the dependencies. No input of a manual run changes it
       FEDORA_INSTALL: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -202,6 +204,9 @@ jobs:
           fi
           echo "$FEDORA_DIGEST" | grep -qE '^sha256:[0-9a-f]{64}$'
           image="$FEDORA_REPOSITORY@$FEDORA_DIGEST"
+          # every address the pull will ask, asked first, one request at a time and none followed blindly: the
+          # registry answers itself or sends to the delivery host, or the job stops here and names the host
+          bash desktop/installed/image_route.sh "${FEDORA_REPOSITORY%%/*}" "${FEDORA_REPOSITORY#*/}" "$FEDORA_DIGEST" "$FEDORA_DELIVERY"
           docker pull "$image"
           docker image inspect --format 'id {{.Id}}, created {{.Created}}, {{.Os}}/{{.Architecture}}, {{.Size}} bytes' "$image"
           echo "image=$image" >> "$GITHUB_ENV"
@@ -212,7 +217,7 @@ jobs:
           docker run --rm --network none --security-opt no-new-privileges --pids-limit 512 \
             --volume "$PWD/out:/pkg:ro" --volume "$PWD/desktop/installed:/trial:ro" "$image" sh /trial/rpm_trial.sh look
           if [ "$FEDORA_INSTALL" != true ]; then
-            echo "The image was read in a container without network. NOTHING WAS INSTALLED: the installation waits for the owner's word on the server of the dependencies." >> "$GITHUB_STEP_SUMMARY"
+            echo "The image was read in a container without network. NOTHING WAS INSTALLED: the installation is off (FEDORA_INSTALL)." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: dnf install, as root in the container
         id: install
