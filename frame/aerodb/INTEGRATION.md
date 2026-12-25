@@ -886,6 +886,20 @@ if (!(await aerodb.coords(id)) && await aerodb.unread(id)) say('not checked'); e
 « Not checked » is said where the answer is missing; the screen reads it again on `aerodb.on('change')`, without the pilot typing anything. The aerodrome
 field (`frame/lib/ad_field.js`) does this itself: line state `unavailable`, `nameKnown(code)` undefined (never null), `known(code)` true.
 
+**When « absent » may be said** (the ergonomist's rule, 25 Dec 2026, contestable by the user): « absent » is said only of a code whose country the station HOLDS (its two-letter prefix is announced by a
+published zone on the station), or of a code that no known country can carry. A four-letter code whose country is not built is **never** `absent`, and never `found` by a guess from its prefix: it is not checked.
+The answer is the same with and without the launcher's index (an unopened zone that the index says does not carry the code counts as read).
+
+```js
+await aerodb.lookup('ENXA');   // France alone on the station, ENXA not in the shipped list:
+// { state: 'unavailable', why: 'zone-not-built', retryIn: null, prefix: 'EN', zone: 'no', name: [fr, en, de, es], zones: ['no'] }
+```
+
+- `why: 'zone-not-built'` is the exact reason a screen reads. `prefix`: the two letters. `zone`: the zone to build (the id of the catalogue), or `null` when the shipped list gives the prefix to several countries (`EG`: GB and JE)
+  or the catalogue has no zone for it; `name`: its four names (null with `zone`); `zones`: every candidate zone of the catalogue (maybe empty). `retryIn` is always `null` (a retry changes nothing: the flight, not the field, starts the download).
+- The countries come from the rows of the shipped list only (`reference.byPrefix`, airports.js); a prefix no row carries has none, and the code is judged by the base read as before (`absent`). A list that cannot be read gives `unavailable`, why `unread`.
+- An aerodrome the shipped list holds is `found` (`listed: true`) whatever its country, before any of this (K2293). Cases K3101 (the rule, node), K3102 (`byPrefix`), K3103 (the real AeroDB, with and without the index; the browser).
+
 ### Homonyms: `coords(ident, { near })` and `whereIs(ident, { near })` (SOG-0142, 10 Nov 2026)
 
 A name of a point is not unique in the world (PAM: Pamplona and Panama City; ALS: Alès and a Moroccan beacon). The route `ESSB DCT PT37 N850 PT38 DCT PT39 Z703 ALS N872 PAM …` went through the American PAM and the Moroccan ALS because `coords(ident)` took **the first place found**. With a neighbourhood it takes the nearest:

@@ -893,7 +893,7 @@
     }
     /** Les lectures en échec ou en attente (held.js) : position en trois états, cycle précédent tenu, état de la base. */
     const heldDo = fn => loadOwn('held.js', 'AeroDBHeld').then(() => fn(window.AeroDBHeld)),
-      lent = () => [published, loaded, reader, emit, valueOf, fold, slow, readWait, api],
+      lent = () => [published, loaded, reader, emit, valueOf, fold, slow, readWait, api, aeroNarrow, refInit],
       baseState = () => heldDo(H => H.baseState(listing, loading, slow, asked, listedP, access, launcher)),
       keptCycle = (id, e, wanted) => e ? heldDo(H => H.keptCycle(lent(), id, e, wanted)).catch(() => null) : null;
     /** Cycle à lire parmi ceux publiés : le plus récent déjà en vigueur, sinon le plus ancien (publié d'avance). */

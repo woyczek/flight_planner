@@ -9,7 +9,7 @@
     PUB_SPLIT = /^sia\/base\/([a-z0-9_-]+)\/(\d{4}-\d{2}-\d{2})\/([a-z_]+)\.json$/;
 
   /** Ce qu'aerodb.js prête, dans l'ordre de sa liste `lent`. */
-  const use = ([published, loaded, reader, emit, valueOf, fold, slow, readWait, api]) => ({
+  const use = ([published, loaded, reader, emit, valueOf, fold, slow, readWait, api, narrow, refInit]) => ({
     published,
     loaded,
     reader,
@@ -18,7 +18,9 @@
     fold,
     slow,
     readWait,
-    api
+    api,
+    narrow,
+    refInit
   });
 
   /** Après une recherche sans réponse : vrai si quelque chose qui POUVAIT porter l'identifiant n'a pas été lu (pas de liste des zones,
@@ -29,15 +31,48 @@
     if (!pub || !Object.keys(pub).length) return true;
     const ids = Object.keys(pub),
       pre = /^[A-Z]{4}$/i.test(k) ? ids.filter(id => pub[id].prefixes.includes(k.slice(0, 2).toUpperCase())) : [];
-    return (pre.length ? pre : ids).some(id => {
+    for (const id of pre.length ? pre : ids) {
       const z = c.loaded.get(id);
-      if (!z || z.behind) return true; // le précédent cycle ne dit rien de ce que l'en-vigueur porte
-      if (!z.split) return false; // format entier : tout est là
+      // une zone non ouverte : la base indexée par le lanceur dit-elle qu'elle ne porte pas k ? (la MÊME réponse avec et sans l'index : sans lui, coordsAll ouvre toutes les zones)
+      if (!z) {
+        if ((await Promise.resolve(c.narrow ? c.narrow([id], k) : [id]).catch(() => [id])).length) return true;
+        continue;
+      }
+      if (z.behind) return true; // le précédent cycle ne dit rien de ce que l'en-vigueur porte
+      if (!z.split) continue; // format entier : tout est là
       const listed = z.kinds || Object.keys(pub[id].kb?.[z.cycle] || {});
-      return ['aerodromes', 'navaids', 'points', 'vrp'].some(kind => (!listed.length || listed.includes(kind)) && !z.parts.has(
-        kind) && !(
-        kind === 'aerodromes' && z.parts.has('aeroindex:list')));
-    });
+      if (['aerodromes', 'navaids', 'points', 'vrp'].some(kind => (!listed.length || listed.includes(kind)) && !z.parts.has(
+          kind) && !(
+          kind === 'aerodromes' && z.parts.has('aeroindex:list')))) return true;
+    }
+    return false;
+  };
+
+  /** Le code à quatre lettres dont le PAYS n'est pas tenu par le poste (aucune zone publiée n'annonce son préfixe) : `unavailable`, raison `zone-not-built`, avec le préfixe, la zone à construire (`zone` : celle du
+   *  seul pays que la liste livrée donne à ce préfixe et que le catalogue connaît, sinon null ; `name` : ses quatre noms) et les zones candidates (`zones`). null quand la règle ne s'applique pas (pas un code à quatre lettres,
+   *  rien de publié, un pays tenu, une zone du pays publiée sans préfixe annoncé, aucun pays que la liste donne à ce préfixe) : la lecture de la base décide alors, comme avant ; `unread` quand la liste ne se lit pas. */
+  const unbuilt = async (c, k) => {
+    if (!/^[A-Z]{4}$/.test(k) || typeof c.refInit !== 'function') return null;
+    const pub = (await c.published()).zones || {},
+      p = k.slice(0, 2);
+    if (!Object.keys(pub).length || Object.values(pub).some(e => e.prefixes?.includes(p))) return null;
+    const r = await c.refInit().then(x => x.ready().then(() => x.byPrefix(p)));
+    if (!r) return {
+      state: 'unavailable',
+      why: 'unread',
+      retryIn: null
+    };
+    if (!r.countries.length || r.zones.some(z => pub[z.id])) return null;
+    const one = r.countries.length === 1 && r.zones.length === 1 ? r.zones[0] : null;
+    return {
+      state: 'unavailable',
+      why: 'zone-not-built',
+      retryIn: null,
+      prefix: p,
+      zone: one?.id || null,
+      name: one?.name ? [...one.name] : null,
+      zones: r.zones.map(z => z.id)
+    };
   };
 
   /** La position d'un identifiant, ou pourquoi il n'y en a pas, en TROIS états : { state: 'found', place } ; { state: 'absent' } : tout ce
@@ -60,9 +95,13 @@
       state: 'found',
       place
     };
-    if (!failed && !await notRead(c, c.fold(ident)).catch(() => true)) return {
-      state: 'absent'
-    };
+    if (!failed) {
+      const away = await unbuilt(c, c.fold(ident)).catch(() => null); // le pays du code n'est pas tenu ici : jamais « absent »
+      if (away) return away;
+      if (!await notRead(c, c.fold(ident)).catch(() => true)) return {
+        state: 'absent'
+      };
+    }
     const held = [...c.slow.values()].find(x => x.late);
     return {
       state: 'unavailable',

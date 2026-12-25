@@ -148,6 +148,7 @@
       baseP = null,
       list = null,
       base = null,
+      prefixes = null, // the two-letter prefixes of the list → the countries that carry them, built once from the list
       settled = false;
 
     /** The list, read once; a file absent or refused is asked again next time. */
@@ -299,6 +300,31 @@
           name: entry?.n ? Object.freeze([...entry.n]) : null,
           already: !!(zone && base?.zones.has(zone)),
           can: !!entry
+        });
+      },
+      /** The countries the shipped list gives to a two-letter ICAO prefix, and which of them have a zone of the catalogue: { prefix, countries: ['NO'], zones: [{ id: 'no', name: [fr, en, de, es] | null }] }, frozen;
+       *  `countries: []` for a prefix that no row of the list carries. null while the list is not read, or for something that is not two letters. It is what a lookup that found no aerodrome says of a code whose
+       *  country the station does not hold (« zone to build »): never a position, never a country by guess: only the rows of the list. */
+      byPrefix(prefix) {
+        const p = String(prefix ?? '').trim().toUpperCase();
+        if (!list || !/^[A-Z]{2}$/.test(p)) return null;
+        if (!prefixes) {
+          prefixes = new Map();
+          for (const r of list.rows()) {
+            const k = r.icao.slice(0, 2);
+            if (!prefixes.has(k)) prefixes.set(k, new Set());
+            prefixes.get(k).add(r.country);
+          }
+        }
+        const countries = [...(prefixes.get(p) || [])].sort(),
+          zones = countries.map(x => x.toLowerCase()).filter(z => Object.hasOwn(env.zones, z)).map(id => Object.freeze({
+            id,
+            name: env.zones[id].n ? Object.freeze([...env.zones[id].n]) : null
+          }));
+        return Object.freeze({
+          prefix: p,
+          countries: Object.freeze(countries),
+          zones: Object.freeze(zones)
         });
       },
       /** The list as parsed (see `parse`), read once, or null when it cannot be read: for the search (`suggest`), which indexes it. */
