@@ -18053,8 +18053,9 @@ def d434(c):
     c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
     c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li')", timeout=8000, what='the departure charts')
     c.eq(c.js(_D434_ROWS, 'dep')[:2], [['VAC', 'Approche à vue (VAC)', 'vac.pdf', 'Superposer'],
-                                       ['VACH', 'NANTES ATLANTIQUE — hélistation, carte inventée', 'AD-3.LFRS.pdf', 'Superposer']],
-         'the departure: the VACH right after the VAC, named by the published title of its page, its link from AeroDB, « Superposer » for its calibrated page '
+                                       ['VACH', 'NANTES ATLANTIQUE — hélistation, carte inventée · page 1', 'AD-3.LFRS.pdf', 'Superposer']],
+         'the departure: the VACH right after the VAC, named by the published title of its page, then its page (its only calibrated page of two map pages: K2715, the ergonomist, '
+         '23 Dec 2026), its link from AeroDB, « Superposer » for its calibrated page '
          '(the page without graticule offers nothing; red before: no VACH row)', what='departure')
     c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] [data-cause]')].map(e => e.dataset.cause)"), [],
          'a VACH with a calibrated page: no cause line', what='departure causes')
