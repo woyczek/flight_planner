@@ -22940,16 +22940,20 @@ def k2303(c):
     c.until("window.__added.length === 1", timeout=8000, what='the country is started (after the write)')
     c.eq(c.js("window.__added"), ['LFXC'], 'and its country is started', what='added from the list')
     c.shot('k2303_identity_home')
-    # no base answers on this device: the list, once read, says alone (a code it does not know does not exist); without a list read, « not checked », and nothing is kept
-    c.js("() => { SogFrame.aerodb.lookup = async () => ({ state: 'down' }); SogFrame.aerodb.reference.preview = () => null; SogFrame.aerodb.reference.ready = async () => ({ list: true }) }")
-    inp.fill('LFZY')
-    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unknown'", timeout=8000, what='the list was read and does not know it: unknown, even with no base')
-    c.js("() => { SogFrame.aerodb.reference.ready = async () => ({ list: false }) }")
+    # ONE reading of the state, the answer of aerodb.lookup as it is (SOG-0983): « country not built » keeps the code, another « unavailable » keeps nothing, « absent » is refused
+    c.js("() => { SogFrame.aerodb.reference.preview = () => null; SogFrame.aerodb.lookup = async code => code === 'LFZY' ? { state: 'unavailable', why: 'zone-not-built', retryIn: null } : code === 'LFZV' ? { state: 'unavailable', why: 'unread', retryIn: null } : { state: 'absent' } }")
     inp.fill('LFZV')
-    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unavailable'", timeout=8000, what='no list read and no base: not checked')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unavailable'", timeout=8000, what='the base cannot say (unread): not checked')
     inp.press('Tab')
     c.wait(500)
     c.eq(c.doc('device/identity.json')['home'], 'LFXC', 'and nothing is kept for a code that could not be checked', what='nothing kept')
+    inp.fill('LFZY')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.why === 'unbuilt'", timeout=8000, what='the base says the country is not built')
+    inp.press('Tab')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFZY', what='a code whose country is not built is kept', timeout=8000)
+    c.eq(c.attr('[data-k="home"]', 'aria-invalid'), None, 'and the field is not marked invalid', what='no aria-invalid')
+    c.eq(c.js("window.__added"), ['LFXC'], 'and no country is added for it (none is deduced from a code: only the one of LFXC stays)', what='no country added')
+    c.js("() => { SogFrame.aerodb.reference.ready = async () => ({ list: false }) }")
     # the list cannot be read and there is no base: the field is off with its reason; the card passes
     c.js("SogFrame.aerodb.reference.unreadable = () => true")
     c.js("document.querySelector('[data-card=\"identity\"] [data-act=\"identity\"]').click()")   # the card is drawn again
@@ -25362,4 +25366,33 @@ def k3240(c):
     c.js(f"document.querySelector('{dep}').blur()")
     c.wait(800)
     c.eq(FU.k8_flight(c)['route']['dep'], 'EBXA', 'ZZZZ is not written: the flight keeps EBXA', what='dep after ZZZZ')
+    c.check_errors()
+
+
+@case('K3242', 'Home airfield on a BARE station (no base at all, the real AeroDB and its shipped list; SOG-0983): a small foreign airfield the list does not hold (EBXA) is kept with the identity, nothing marked, the line says « non vérifié : ce pays n\'est pas encore sur ce poste » '
+      '(LFXX too: France is not on this station yet); a reserved indicator (ZZZZ) is refused, with « Terrain inconnu : choisissez-le dans la liste. » — one reading of the state, the answer of aerodb.lookup', 'K',
+      tags=('frame',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0983 (the ergonomist, 25 Dec 2026, decision 2): with no country on the device lookup applies the same rule as on a base of France alone (the list gives the prefix to a country: zone-not-built; ZZZZ and AFIL: absent); the home airfield no longer says « does not exist » by a rule of its own')
+def k3242(c):
+    sentence = norm('non vérifié : ce pays n’est pas encore sur ce poste')
+    unknown = norm('Terrain inconnu : choisissez-le dans la liste.')
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])        # no published base: nothing is built on this device
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    inp = c.page.locator('[data-card="identity"] [data-k="home"]')
+    line = "document.querySelector('[data-home] [data-adline]')"
+    for code in ('EBXA', 'LFXX'):
+        inp.fill(code)
+        c.until(f"{line}.dataset.why === 'unbuilt'", timeout=15000, what=f'{code}: the base says the country is not built')
+        inp.press('Tab')
+        c.until_doc('device/identity.json', lambda d, code=code: d and d.get('home') == code, what=f'{code} is kept with the identity', timeout=8000)
+        c.eq(c.attr('[data-k="home"]', 'aria-invalid'), None, f'{code}: the field is not marked invalid', what=f'aria-invalid {code}')
+        c.eq(norm(c.js(f"{line}.textContent")), sentence, f'{code}: the line says that the country is not on this station yet', what=f'line {code}')
+    inp.fill('ZZZZ')
+    c.until(f"{line}.dataset.state === 'unknown'", timeout=15000, what='ZZZZ, a reserved indicator, is absent')
+    inp.press('Tab')
+    c.wait(500)
+    c.eq(c.attr('[data-k="home"]', 'aria-invalid'), 'true', 'ZZZZ: the field is marked invalid', what='aria-invalid ZZZZ')
+    c.eq(norm(c.js(f"{line}.textContent")), unknown, 'ZZZZ: the line says it is unknown, never in silence', what='line ZZZZ')
+    c.eq(c.doc('device/identity.json')['home'], 'LFXX', 'ZZZZ is not written: the former airfield stays', what='former stays')
     c.check_errors()

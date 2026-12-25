@@ -5,7 +5,7 @@
 // choix dans la liste, ou un code entier tapé qui répond à UN terrain connu) ; son pays entre alors dans les pays du poste et se construit en fond
 // (AeroDB.reference.add), sans bouton. Un texte qui n'est pas un terrain connu n'est JAMAIS enregistré et jamais refusé en silence : il reste dans le champ,
 // et la ligne sous le champ dit « Terrain inconnu : choisissez-le dans la liste. » (la ligne `unknown` d'ad_field.js) ; le terrain enregistré avant reste,
-// sans aucun effet. Base illisible : la phrase existante d'ad_field.js, rien n'est enregistré. Liste illisible ET pas de base : le champ est éteint avec sa
+// sans aucun effet. Base illisible : la phrase existante d'ad_field.js, rien n'est enregistré. Pays non construit sur ce poste (SOG-0983 : aerodb.lookup dit « indisponible », raison zone-not-built, base nue comprise) : le code est enregistré, rien n'est marqué, la ligne du champ le dit ; le champ ne garde aucune lecture locale de l'état. Liste illisible ET pas de base : le champ est éteint avec sa
 // raison (le terrain habituel est facultatif). Aucun pays n'est déduit d'un préfixe. Le vider ne retire aucun pays. Sans AeroDB.reference, rien n'est promis.
 //
 //   homeHtml(t, esc, value)       le dessin du bloc (champ, liste, phrase) ; `t` : la traduction du cadre, `esc` : l'échappement
@@ -14,8 +14,7 @@
 //                                 sinon « se préparent sur un poste avec le lanceur, pas sur cet appareil » : jamais une promesse que l'appareil ne tient pas
 //                                 save(code) écrit le terrain ('' pour le vider) ; refusé tant que le texte n'a pas la forme d'un code
 import {
-  createAdField,
-  WHY_UNBUILT
+  createAdField
 } from './ad_field.js';
 import {
   isIcao
@@ -126,15 +125,9 @@ export function mountHome(root, o) {
         state: 'absent'
       })).catch(() => null);
 
-    if (r?.state === 'found' || r?.state === 'absent') return r;
-    // SOG-0983 : le pays du code n'est pas construit sur ce poste — la base le dit : le code est gardé (la liste livrée ne le dit pas inexistant)
-    if (r?.state === 'unavailable' && r.why === WHY_UNBUILT) return r;
-    // la base ne répond pas (aucune sur cet appareil) : la liste livrée, lue, dit seule — un code qu'elle ne connaît pas n'existe pas (aucun pays par préfixe) ; sans liste lue, « non vérifié »
-    const read = await Promise.resolve(ref()?.ready?.()).catch(() => null);
-
-    return read?.list ? {
-      state: 'absent'
-    } : r || {
+    // UNE seule lecture de l'état, celle du champ commun (SOG-0983, l'ergonome, 25 déc. 2026) : la réponse d'aerodb.lookup, telle quelle — trouvé, absent (un pays tenu ou un indicatif réservé),
+    // indisponible pour « pays non construit » (le code est gardé) ou pour une autre raison (« non vérifié », rien n'est enregistré). Sans base, lookup applique la même règle d'après la liste livrée.
+    return r || {
       state: 'down'
     };
   };
