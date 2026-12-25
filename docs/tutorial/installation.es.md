@@ -178,6 +178,10 @@ lista: haga clic en una de las líneas propuestas.
 
 ## Paso 10. Elegir su aeronave
 
+**No tiene nada que construir antes de preparar un vuelo.** Los aeródromos del mundo, una lista de aeronaves y fichas
+de ejemplo vienen con la suite, y el plan de combustible funciona enseguida. La **base aeronáutica** (espacios aéreos,
+aerovías y radioayudas) se completa después con sus vuelos: cuanto más usa la suite, más completa está.
+
 Arriba de la página Combustible, el bloque de la base aeronáutica dice «Base aeronáutica en construcción…», con un botón
 **Detener**: es la preparación que acaba de lanzar; no tiene nada que hacer, no haga clic en **Detener**. El bloque dice
 después «Base aeronáutica en construcción: … de … países…» (el primer número es el de los países ya hechos). La suite

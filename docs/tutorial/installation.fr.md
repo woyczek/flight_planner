@@ -184,6 +184,11 @@ aérodrome de la liste : cliquez sur une des lignes proposées.
 
 ## Étape 10. Choisir votre aéronef
 
+**Vous n'avez rien à construire avant de préparer un vol.** Les aérodromes du monde, une liste d'aéronefs et des fiches
+d'exemple sont livrés avec la suite, et le plan de carburant marche tout de suite. La **base aéronautique** (les espaces
+aériens, les voies et les balises) se complète ensuite au fil de vos vols : plus vous utilisez la suite, plus elle est
+complète.
+
 En tête de la page Carburant, le bloc de la base aéronautique dit « Base aéronautique en construction… », avec un bouton
 **Arrêter** : c'est la préparation que vous venez de lancer ; vous n'avez rien à faire, ne cliquez pas sur **Arrêter**.
 Le bloc dit ensuite « Base aéronautique en construction : … pays sur … » (le premier nombre est celui des pays déjà

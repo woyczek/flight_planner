@@ -185,6 +185,11 @@ kein Flugplatz der Liste: Klicken Sie auf eine der vorgeschlagenen Zeilen.
 
 ## Schritt 10. Ihr Luftfahrzeug wählen
 
+**Sie müssen nichts aufbauen, bevor Sie einen Flug vorbereiten.** Die Flugplätze der Welt, eine Liste von Luftfahrzeugen
+und Beispiel-Datenblätter werden mit der Suite geliefert, und der Kraftstoffplan funktioniert sofort. Die
+**Luftfahrtbasis** (Lufträume, Luftstraßen und Funkfeuer) füllt sich dann mit Ihren Flügen: Je mehr Sie die Suite
+nutzen, desto vollständiger wird sie.
+
 Oben auf der Seite Kraftstoff sagt der Block der Luftfahrtbasis „Luftfahrtbasis wird aufgebaut…“, mit einer
 Schaltfläche **Anhalten**: Das ist die Vorbereitung, die Sie gerade gestartet haben; Sie müssen nichts tun, klicken Sie
 nicht auf **Anhalten**. Der Block sagt dann „Luftfahrtbasis wird aufgebaut: … von … Ländern…“ (die erste Zahl ist die

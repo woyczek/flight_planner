@@ -178,6 +178,10 @@ list: click one of the lines offered.
 
 ## Step 10. Choose your aircraft
 
+**You have nothing to build before you prepare a flight.** The airfields of the world, a list of aircraft and example
+sheets come with the suite, and the fuel plan works at once. The **aeronautical base** (airspaces, airways and beacons)
+then fills in as you fly: the more you use the suite, the more complete it gets.
+
 At the top of the Fuel page, the block of the aeronautical base says “Aeronautical base being built…”, with a **Stop**
 button: this is the preparation you have just started; you have nothing to do, do not click **Stop**. The block then
 says “Aeronautical base being built: … of … countries…” (the first number is the number of countries already done).
