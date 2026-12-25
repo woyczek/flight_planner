@@ -36,6 +36,7 @@ if HERE not in sys.path:
 
 import net_hosts  # noqa: E402  (les hôtes dits dans `origins` : la table fermée PYTHON_LIBS)
 import optional_libs  # noqa: E402
+import state_roots  # noqa: E402  (where the launcher's own folder is: beside the suite, or the user's when installed)
 import pdf_guard  # noqa: E402
 import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
 
@@ -48,7 +49,7 @@ TITLES = {'pdf': ('lecture des PDF', 'reading PDFs', 'Lesen von PDF', 'lectura d
 YES = {'fr': ('o', 'oui'), 'en': ('y', 'yes'), 'de': ('j', 'ja'), 'es': ('s', 'si', 'sí')}
 YES_ONE = {'fr': 'o', 'en': 'y', 'de': 'j', 'es': 's'}      # la proposition du premier lancement (--propose) : SEULE cette lettre accepte, jamais « oui », « yes »…
 PROPOSE_WAIT = 120      # secondes : sans réponse, c'est un refus (la proposition ne retient jamais le démarrage du lanceur)
-STATE_FILE = os.path.join(os.path.dirname(HERE), '.launcher', 'libs_declined')      # le refus, écrit une fois : hors de data/, ignoré par git (.launcher/), jamais servi (un dossier « . ») ; lu comme simple présence
+STATE_FILE = os.path.join(state_roots.launcher(os.path.dirname(HERE)), 'libs_declined')      # le refus, écrit une fois : hors de data/, ignoré par git (.launcher/), jamais servi (un dossier « . ») ; lu comme simple présence
 _asked = {'timed_out': False}
 LANGS = ('fr', 'en', 'de', 'es')
 M = {      # [fr, en, de, es]

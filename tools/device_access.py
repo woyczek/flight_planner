@@ -24,8 +24,10 @@ Ce module tient l'état (codes, essais, appareils) et les adresses du réseau lo
 requête sont dans launch.py. Bibliothèque standard seulement."""
 import datetime, hashlib, hmac, ipaddress, json, os, re, secrets, socket, threading, time
 
+import state_roots
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILE = os.path.join(HERE, '.devices.json')
+FILE = state_roots.small_file(os.path.dirname(HERE), '.devices.json')
 OLD = {'lan': os.path.join(HERE, '.lan.json'), 'relay': os.path.join(HERE, '.relay.json')}  # repris une fois, puis retirés
 CHANNELS = ('lan', 'relay')
 RELAY_COOKIE = 'sog_relay'

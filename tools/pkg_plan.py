@@ -19,8 +19,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import pkg_lock  # noqa: E402
+import state_roots  # noqa: E402
 
-DIR = os.path.join(os.path.dirname(HERE), '.launcher')       # <suite>/.launcher/ : les données PROPRES au lanceur sur ce poste, hors de data/, ignoré par git, jamais publié
+DIR = state_roots.launcher(os.path.dirname(HERE))       # <suite>/.launcher/ : les données PROPRES au lanceur sur ce poste, hors de data/, ignoré par git, jamais publié
 NAME = 'package_consent'
 _FP = re.compile(r'[0-9a-f]{64}\n?')
 LANGS = ('fr', 'en', 'de', 'es')

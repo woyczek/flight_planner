@@ -2640,7 +2640,7 @@ def k1983(c):
     tree = ast.parse(src)
     top = {n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)}
     inner = {n.names[0].name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Import)}
-    c.eq((sorted(top), sorted(inner)), (['argparse', 'os', 'pkg_lock', 're', 'stat', 'sys'], ['install_libs']), 'the module imports no network, no process, no archive module; the language comes from install_libs, imported inside one function', what='imports')
+    c.eq((sorted(top), sorted(inner)), (['argparse', 'os', 'pkg_lock', 're', 'stat', 'state_roots', 'sys'], ['install_libs']), 'the module imports no network, no process, no archive module; the language comes from install_libs, imported inside one function', what='imports')
     c.ok('os.environ' not in src and 'getenv' not in src and 'environ[' not in src, '', 'no environment variable is read: nothing can skip the question', what='no environment')
     c.ok(set(re.findall(r'install_libs\.(\w+)', src)) == {'language'}, '', 'install_libs is used for its language function only (never its pip)', what='install_libs use')
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')

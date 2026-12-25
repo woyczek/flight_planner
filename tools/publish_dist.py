@@ -84,7 +84,7 @@ TOOLS = (
     'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_pdf_titles.py proc_point_table.py proc_reader_contract.py proc_readers.py '
     'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_rowspan_html.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
     'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py refusals.py regen_answer.py regen_auto.py regen_fast.py regen_policy.py regen_jobs.py registry_fr.py registry_models.py report_bridge.py '
-    'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py suite_update.py '
+    'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py state_roots.py suite_update.py '
     'tree_memo.py uk_package.py ukmil_aip.py ukmil_child.py ukmil_isolated.py upload_cleanup.py vac_index.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
     'vfr_import.py weather_keep.py xplane_net.py zip_guard.py zone_publish.py '
 ).split()
@@ -156,9 +156,12 @@ def listed(path, named):
     return path not in ABSENT_FILES and (path in named or any(matches(path, x) for x in ALLOW))
 
 
+INSTALLED_MARK = 'installed.txt'      # the marker an installer lays beside the launcher (tools/state_roots.py): the zip never carries it, the zip form is the one without it
+
+
 def forbidden(path):
     parts = path.split('/')
-    return (path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT) or trial_modules.is_trial(path)  # les modules d'essai : tools/trial_modules.py
+    return (path == INSTALLED_MARK or path.startswith(NEVER_TOP) or any(x in NEVER_DIR for x in parts[:-1]) or path.lower().endswith(NEVER_EXT) or trial_modules.is_trial(path)  # les modules d'essai : tools/trial_modules.py
             or parts[-1] in ('config.json', '.env') and not path.startswith('tools/data_template/'))
 
 

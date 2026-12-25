@@ -21,6 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import python_floor  # Python 3.11 à 3.14, contrôlé AVANT les modules de la suite et les options : la phrase n'est jamais cachée (I79)
 if __name__ == '__main__':
     python_floor.check()   # trop ancien : la phrase et la sortie 1 ; plus récent que 3.14 : l'avertissement (pas d'OCR), la suite démarre
+import state_roots  # où le lanceur garde son état : à côté de lui (zip) ou chez l'utilisateur (installé), SOG-0978
+if __name__ == '__main__':
+    state_roots.gate(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # installé : dossiers d'état faits (0700) AVANT les modules qui les lisent ; repère illisible : la phrase et la sortie 1
 import code_stamp  # SOG-0833 : l'empreinte du code chargé, prise AVANT le reste ; regen_jobs refuse un travail de construction ou de lecture si le disque a changé depuis
 import data_sync  # synchronisation git du pool de données (bouton « Synchroniser ») ; git durci (data_sync.git_cmd)
 import data_guard  # .js de data/ : servis seulement s'ils suivent le format des fichiers de données
@@ -2664,7 +2667,7 @@ SECRET_FIELDS = {'app': {'ivao': {'apiKey': True}, 'ead': {'user': True, 'passwo
                          'ivao_oauth': {'clientId': True, 'clientSecret': True}},
                  'user': {'ivao': {'clientId': False, 'clientSecret': True}}}
 SECRET_BLIND = ('ead', 'gitlab', 'ivao_oauth')  # services dont la page ne reçoit que « réglé » et la date, jamais un caractère
-SECRETS = os.path.join(ROOT, 'secrets')
+SECRETS = state_roots.secrets(ROOT)
 
 
 def _secret_file(scope, tri='', service=''):
@@ -2674,7 +2677,7 @@ def _secret_file(scope, tri='', service=''):
     return os.path.join(SECRETS, 'users', f'{tri}.json')
 
 
-LNMPERF_STATE = os.path.join(ROOT, 'tools', '.lnmperf.json')  # dossier des fiches .lnmperf de ce poste (jamais versionné)
+LNMPERF_STATE = state_roots.small_file(ROOT, '.lnmperf.json')  # dossier des fiches .lnmperf de ce poste (jamais versionné)
 LNMPERF_ROUTES = ('/__setup/lnmperf-folder', '/__setup/lnmperf')
 LNMPERF_NAME = re.compile(r'^(?!\.)[^\\/:*?"<>|\x00-\x1f]{1,120}\.lnmperf$', re.I)  # un nom de fichier seul
 
@@ -3883,7 +3886,7 @@ DEFA_SITE = {
     'flotte': ('https://flotte.defa-virtual.fr/flotte.php', ('AircraftDB', 'update_fleet.py'), 'aircraft_fleet.js'),
     'log': ('https://flotte.defa-virtual.fr/log_vols.php', ('tools', 'defa_reference.py'), 'defa_reference.js'),
 }
-DEFA_STATE = os.path.join(ROOT, 'tools', '.defa_site.json')
+DEFA_STATE = state_roots.small_file(ROOT, '.defa_site.json')
 DEFA_LOCK = threading.Lock()
 
 

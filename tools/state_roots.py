@@ -1,0 +1,197 @@
+"""Where the launcher keeps what it must not lose, and what may be evicted: ONE function per nature of state (SOG-0978, the ergonomist, 25 Dec 2026),
+standard library only.
+
+Two forms of the suite. The ZIP form (no marker file): everything stays next to the launcher, exactly as before: `<suite>/data`, `<suite>/secrets`,
+`<suite>/.launcher`, `<suite>/tools/.<name>.json`. The INSTALLED form (the installer lays a marker file `installed.txt` in the suite folder, one word
+of a closed list): the suite folder is read-only for the launcher, and every state goes to a folder of the user.
+
+  keep  (what is kept: one folder, so a backup is one copy)   data/  secrets/  launcher/ (consent, libraries, relock, small settings files)
+  cache (what may be evicted: the map cache)                  the cache folder of the system
+
+  Windows  keep %LOCALAPPDATA%\\sog-suite                   cache %LOCALAPPDATA%\\sog-suite\\Cache
+  macOS    keep ~/Library/Application Support/sog-suite     cache ~/Library/Caches/sog-suite
+  Linux    keep $XDG_DATA_HOME or ~/.local/share/sog-suite  cache $XDG_CACHE_HOME or ~/.cache/sog-suite
+
+The marker gives NO right and switches off no guard (hosts, tokens, relay): it only moves the roots. A marker that is present but unreadable, longer than 64
+bytes, not UTF-8 or off the list stops the launcher (`StateRefused('mark')`): it never falls back to the ZIP form, which would write into a shared or
+read-only installation folder. The folder of the user comes from the environment of the system; a missing, empty or relative variable is a refusal, never
+a temporary folder. Nothing is moved, copied or deleted on an existing computer: the installed form starts empty."""
+import os
+import stat
+import sys
+
+MARKER = 'installed.txt'
+FORMS = ('windows', 'deb', 'rpm', 'macos')
+NAME = 'sog-suite'
+MAX_MARK = 64
+
+
+class StateRefused(RuntimeError):
+    """The state cannot be placed. `.code` is closed: 'mark' (marker unreadable or off the list), 'env' (a variable of the system is missing or relative),
+    'link' (a link where a folder is expected), 'io' (the folder cannot be made). The text never carries a path."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def form(root):
+    """None for the ZIP form (no marker); else the word of the marker (one of FORMS). A marker that is not exactly one word of FORMS: StateRefused('mark')."""
+    path = os.path.join(root, MARKER)
+    if not os.path.lexists(path):
+        return None
+    try:
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise StateRefused('mark')
+        with open(path, 'rb') as f:
+            raw = f.read(MAX_MARK + 1)
+        word = raw.decode('utf-8').rstrip('\r\n')
+    except (OSError, UnicodeDecodeError):
+        raise StateRefused('mark') from None
+    if len(raw) > MAX_MARK or word not in FORMS:
+        raise StateRefused('mark')
+    return word
+
+
+def _absolute(value):
+    """The value of a variable when it is a non-empty absolute path, else None."""
+    return value if isinstance(value, str) and value and os.path.isabs(value) else None
+
+
+def _home(env, platform):
+    """The home folder from the environment (never `~`, which a test or a service may bend)."""
+    key = 'USERPROFILE' if platform == 'win32' else 'HOME'
+    return _absolute(env.get(key))
+
+
+def keep(root, env=None, platform=None):
+    """The folder of what is kept; None for the ZIP form. StateRefused('mark') or ('env') when it cannot be placed."""
+    if form(root) is None:
+        return None
+    env = os.environ if env is None else env
+    platform = sys.platform if platform is None else platform
+    if platform == 'win32':
+        base = _absolute(env.get('LOCALAPPDATA'))
+    elif platform == 'darwin':
+        home = _home(env, platform)
+        base = home and os.path.join(home, 'Library', 'Application Support')
+    else:
+        home = _home(env, platform)
+        base = _absolute(env.get('XDG_DATA_HOME')) or (home and os.path.join(home, '.local', 'share'))
+    if not base:
+        raise StateRefused('env')
+    return os.path.join(base, NAME)
+
+
+def cache(root, env=None, platform=None):
+    """The folder of what may be evicted. ZIP form: `<suite>/.launcher` (the map cache lives in its `chartcache`, as before)."""
+    kept = keep(root, env, platform)
+    if kept is None:
+        return os.path.join(root, '.launcher')
+    env = os.environ if env is None else env
+    platform = sys.platform if platform is None else platform
+    if platform == 'win32':
+        return os.path.join(kept, 'Cache')
+    home = _home(env, platform)
+    if platform == 'darwin':
+        base = home and os.path.join(home, 'Library', 'Caches')
+    else:
+        base = _absolute(env.get('XDG_CACHE_HOME')) or (home and os.path.join(home, '.cache'))
+    if not base:
+        raise StateRefused('env')
+    return os.path.join(base, NAME)
+
+
+def data(root, env=None, platform=None):
+    """The folder of the data by default: `<suite>/data` (ZIP form) or `<keep>/data`."""
+    return os.path.join(keep(root, env, platform) or root, 'data')
+
+
+def secrets(root, env=None, platform=None):
+    """The folder of the secrets: `<suite>/secrets` (ZIP form) or `<keep>/secrets`."""
+    return os.path.join(keep(root, env, platform) or root, 'secrets')
+
+
+def launcher(root, env=None, platform=None):
+    """The folder of the launcher's own data (consent, libraries, relock): `<suite>/.launcher` (ZIP form) or `<keep>/launcher`."""
+    kept = keep(root, env, platform)
+    return os.path.join(root, '.launcher') if kept is None else os.path.join(kept, 'launcher')
+
+
+def route_core(root, env=None, platform=None):
+    """Where a delivered module of the route engine lives: `<suite>/tools/route_core/shipped` (ZIP form), `<keep>/route_core` when installed (the
+    installation folder is read-only: a gesture of the user cannot write there)."""
+    kept = keep(root, env, platform)
+    return os.path.join(root, 'tools', 'route_core', 'shipped') if kept is None else os.path.join(kept, 'route_core')
+
+
+def small_file(root, name, env=None, platform=None):
+    """A small settings file of the launcher that sat in `<suite>/tools/` (`.devices.json`, `.sim.json`…): there in the ZIP form, in the launcher folder
+    of the keep folder when installed. `name` is a plain file name."""
+    if not name or name != os.path.basename(name) or name in ('.', '..'):
+        raise ValueError('a plain file name')
+    kept = keep(root, env, platform)
+    return os.path.join(root, 'tools', name) if kept is None else os.path.join(kept, 'launcher', name)
+
+
+def _chain(path):
+    """`path` and its parents up to the folder named `sog-suite` (included); only `path` itself when no parent has that name."""
+    out, here = [path], path
+    while os.path.basename(here) != NAME and os.path.dirname(here) != here:
+        here = os.path.dirname(here)
+        out.append(here)
+    return out if os.path.basename(here) == NAME else [path]
+
+
+def ensure(path, private=True):
+    """Make `path` (and its parents) when it is not there. Refused (StateRefused('link')): a link where a folder is expected, at the leaf or at any
+    folder from `sog-suite` down. The folders made are 0700 on POSIX (`private=False`: the usual rights, for the ZIP form's own tree)."""
+    path = os.path.abspath(path)
+    if any(os.path.islink(p) for p in _chain(path)):
+        raise StateRefused('link')
+    missing, here = [], path
+    while not os.path.lexists(here):
+        missing.append(here)
+        here = os.path.dirname(here)
+    for p in reversed(missing):
+        try:
+            os.mkdir(p, 0o700) if private else os.mkdir(p)
+        except FileExistsError:
+            pass
+        except OSError:
+            raise StateRefused('io') from None
+    if any(os.path.islink(p) for p in _chain(path)) or not os.path.isdir(path):
+        raise StateRefused('link' if any(os.path.islink(p) for p in _chain(path)) else 'io')
+    if private and os.name == 'posix':
+        try:
+            os.chmod(path, stat.S_IRWXU)
+        except OSError:
+            raise StateRefused('io') from None
+    return path
+
+
+SAID = {
+    'mark': 'Le fichier installed.txt de ce dossier est illisible ou n’est pas un des mots attendus : le lanceur ne démarre pas (réinstallez la suite).',
+    'env': 'Le dossier de l’utilisateur n’est pas défini par le système (variable d’environnement absente ou vide) : le lanceur ne démarre pas.',
+    'link': 'Un dossier d’état est un lien : le lanceur ne démarre pas (il n’écrit jamais à travers un lien).',
+    'io': 'Un dossier d’état ne peut pas être créé : le lanceur ne démarre pas.',
+}
+
+
+def prepare(root):
+    """The installed form: make the folders of the state (private) before any module reads them; the ZIP form: nothing is made, nothing changes.
+    StateRefused when a folder cannot be placed. Called once, first, by the launcher."""
+    if form(root) is None:
+        return None
+    for path in (keep(root), secrets(root), launcher(root), cache(root)):
+        ensure(path)
+    return keep(root)
+
+
+def gate(root):
+    """`prepare`, and when the state cannot be placed: the sentence (no path) on the error output and exit 1 (closed: never the ZIP form)."""
+    try:
+        return prepare(root)
+    except StateRefused as refused:
+        print(SAID.get(refused.code, SAID['io']), file=sys.stderr)
+        sys.exit(1)

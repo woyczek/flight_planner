@@ -22,9 +22,10 @@ import urllib.parse
 import urllib.request
 
 import outbound
+import state_roots
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, '.launcher', 'chartcache')
+FOLDER = os.path.join(state_roots.cache(ROOT), 'chartcache')      # beside the launcher in the ZIP form (<suite>/.launcher), in the cache folder of the system when installed
 MIB = 1 << 20
 LIMIT_DEFAULT, LIMIT_MIN, LIMIT_MAX = 2048, 64, 4096      # MiB (2 GiB since 17 Dec 2026: 500 was too small, the user's word)
 FILE_MAX = 32 * MIB

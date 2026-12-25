@@ -8415,3 +8415,100 @@ def k3206(c):
             first[n.func.id] = min(first.get(n.func.id, 10 ** 9), n.lineno)
     c.eq(sorted(first), ['ensure_data', 'ensure_lfs', 'ours'], 'main() calls the three', what='calls')
     c.ok(first['ours'] < first['ensure_data'] and first['ours'] < first['ensure_lfs'], first, 'the running suite is looked for before the update of the data and the LFS checks', what='order')
+
+
+@case('K3201', 'Where the launcher keeps its state (tools/state_roots.py): the ZIP form (no marker) is the paths of today, the INSTALLED form (marker installed.txt) puts the kept state of the user '
+      'under one folder « sog-suite » and the evictable cache in the cache folder of the system, per system; a marker that is present but off the list, too long, not UTF-8 or a link stops the launcher; a missing, '
+      'empty or relative variable of the system is a refusal, never a temporary folder; a link in place of a folder is refused',
+      'K', tags=('delivery', 'launcher'), static=True,
+      rule='SOG-0978, the ergonomist 25 Dec 2026 and Sécurisation: closed failure, one folder of the user, 0700, no migration, no absolute path on screen. Red before: the module did not exist')
+def k3201(c):
+    import importlib
+    import os
+    import shutil
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    tmp = tempfile.mkdtemp(prefix='k3201_')
+    try:
+        root = os.path.join(tmp, 'suite')
+        os.makedirs(root)
+        j = lambda *p: os.path.join(*p)
+        c.eq([sr.data(root), sr.secrets(root), sr.launcher(root), sr.cache(root), sr.small_file(root, '.devices.json'), sr.route_core(root)],
+             [j(root, 'data'), j(root, 'secrets'), j(root, '.launcher'), j(root, '.launcher'), j(root, 'tools', '.devices.json'), j(root, 'tools', 'route_core', 'shipped')],
+             'ZIP form (no marker): exactly the places of before, whatever the environment says', what='zip form')
+        c.eq(sr.form(root), None, 'no marker, no installed form', what='no marker')
+        mark = j(root, 'installed.txt')
+        env = {'win32': {'LOCALAPPDATA': j(tmp, 'L')}, 'darwin': {'HOME': j(tmp, 'H')}, 'linux': {'HOME': j(tmp, 'H')},
+               'linux2': {'HOME': j(tmp, 'H'), 'XDG_DATA_HOME': j(tmp, 'XD'), 'XDG_CACHE_HOME': j(tmp, 'XC')}}
+        expect = {
+            'win32': (j(tmp, 'L', 'sog-suite'), j(tmp, 'L', 'sog-suite', 'Cache')),
+            'darwin': (j(tmp, 'H', 'Library', 'Application Support', 'sog-suite'), j(tmp, 'H', 'Library', 'Caches', 'sog-suite')),
+            'linux': (j(tmp, 'H', '.local', 'share', 'sog-suite'), j(tmp, 'H', '.cache', 'sog-suite')),
+            'linux2': (j(tmp, 'XD', 'sog-suite'), j(tmp, 'XC', 'sog-suite'))}
+        for word in sr.FORMS:
+            open(mark, 'wb').write(word.encode() + b'\r\n')
+            c.eq(sr.form(root), word, f'marker « {word} » read, line end removed', what=word)
+        c.eq(sr.FORMS, ('windows', 'deb', 'rpm', 'macos'), 'the closed list is the four forms of the installers', what='forms')
+        for system, (kept, cached) in expect.items():
+            platform = 'linux' if system == 'linux2' else system
+            got = [sr.keep(root, env[system], platform), sr.data(root, env[system], platform), sr.secrets(root, env[system], platform),
+                   sr.launcher(root, env[system], platform), sr.cache(root, env[system], platform), sr.small_file(root, '.sim.json', env[system], platform), sr.route_core(root, env[system], platform)]
+            c.eq(got, [kept, j(kept, 'data'), j(kept, 'secrets'), j(kept, 'launcher'), cached, j(kept, 'launcher', '.sim.json'), j(kept, 'route_core')], f'{system}: the folders of the table', what=system)
+        for what, system, bad in (('Windows without LOCALAPPDATA', 'win32', {}), ('Windows, LOCALAPPDATA empty', 'win32', {'LOCALAPPDATA': ''}),
+                                  ('Windows, LOCALAPPDATA relative', 'win32', {'LOCALAPPDATA': 'x'}), ('macOS without HOME', 'darwin', {}),
+                                  ('Linux without HOME nor XDG_DATA_HOME', 'linux', {}), ('Linux, HOME relative', 'linux', {'HOME': 'h'})):
+            try:
+                sr.keep(root, bad, system)
+                got = 'no refusal'
+            except sr.StateRefused as x:
+                got = x.code
+            c.eq(got, 'env', f'{what}: refused with the closed code, never a temporary folder', what=what)
+        c.eq(sr.keep(root, {'HOME': j(tmp, 'H'), 'XDG_DATA_HOME': 'relative'}, 'linux'), j(tmp, 'H', '.local', 'share', 'sog-suite'),
+             'a relative XDG_DATA_HOME is ignored (as the XDG rule says), HOME gives the default', what='xdg relative')
+        for what, blob in (('a word off the list', b'portable'), ('two words', b'deb rpm'), ('empty', b''), ('too long', b'deb' + b' ' * 70),
+                           ('not UTF-8', b'\xff\xfe'), ('a word with a BOM', b'\xef\xbb\xbfdeb')):
+            open(mark, 'wb').write(blob)
+            try:
+                sr.keep(root, env['linux'], 'linux')
+                got = 'no refusal'
+            except sr.StateRefused as x:
+                got = x.code
+            c.eq(got, 'mark', f'marker {what}: the launcher does not start, it never falls back to the ZIP form', what=what)
+        os.remove(mark)
+        os.mkdir(mark)
+        try:
+            sr.form(root)
+            got = 'no refusal'
+        except sr.StateRefused as x:
+            got = x.code
+        c.eq(got, 'mark', 'a folder where the marker should be is refused', what='marker folder')
+        os.rmdir(mark)
+        for name in ('', '../x', 'a/b', '.', '..'):
+            try:
+                sr.small_file(root, name)
+                got = 'accepted'
+            except ValueError:
+                got = 'refused'
+            c.eq(got, 'refused', f'a small file is a plain name: « {name} » refused', what=f'name {name}')
+        base = j(tmp, 'sog-suite')
+        made = sr.ensure(j(base, 'secrets', 'users'))
+        c.ok(os.path.isdir(made), made, 'ensure makes the folder and its parents', what='ensure')
+        if os.name == 'posix':
+            c.eq(oct(os.stat(made).st_mode & 0o777), '0o700', 'the folders made are 0700', what='0700')
+        real = os.path.islink
+        try:
+            os.path.islink = lambda p: os.path.normcase(os.path.normpath(p)) == os.path.normcase(base)
+            try:
+                sr.ensure(j(base, 'data'))
+                got = 'no refusal'
+            except sr.StateRefused as x:
+                got = x.code
+            c.eq(got, 'link', 'a link in place of the sog-suite folder is refused, whatever the leaf', what='link')
+        finally:
+            os.path.islink = real
+        c.eq(sr.ensure(j(root, 'data'), private=False), j(root, 'data'), 'the ZIP form tree is made with the usual rights', what='private false')
+        pd = importlib.import_module('publish_dist')
+        c.ok(pd.forbidden(sr.MARKER) and sr.MARKER == 'installed.txt', sr.MARKER, 'the delivery archive never carries the marker (the zip form is the one without it)', what='archive')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

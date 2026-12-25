@@ -22,7 +22,9 @@ inconnue : None, jamais 0. Little Navmap : toujours None.
 Bibliothèque standard seulement."""
 import datetime, json, os, threading, time, urllib.error, urllib.parse, urllib.request
 
-CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.sim.json')
+import state_roots
+
+CONF = state_roots.small_file(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.sim.json')
 PORTS = {'xplane': 8086, 'lnm': 8965}
 HOSTS = ('127.0.0.1', '[::1]')  # boucle locale seulement : IPv4, puis IPv6 si le simulateur n'écoute que là
 TIMEOUT = 0.8
