@@ -19116,9 +19116,12 @@ def k3006(c):
     st = _k3006_launcher(c)
     c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    # a card just arrived answers no tap for 300 ms (frame/help/tutorial_start.js SETTLE_MS, 7a07931286: a double tap is one tap): the case taps as a pilot, after it
+    c.wait(400)
     c.page.locator('[data-next]').click()
     c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
     c.page.locator('[data-tuto-tri]').fill('tst')
+    c.wait(400)
     c.page.locator('[data-next]').click()
     c.until("!!document.querySelector('[data-home] input[data-k=\"home\"]')", timeout=15000, what='card 3: the home airfield block')
     inp = c.page.locator('[data-home] input[data-k="home"]')
@@ -19126,6 +19129,7 @@ def k3006(c):
     c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the delivered list knows LFBO')
     inp.press('Tab')
     c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the airfield is kept', timeout=8000)
+    c.wait(400)
     c.page.locator('[data-next]').click()
     c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed on Fuel')
     blk = f"{FUEL} [data-nobase]"
