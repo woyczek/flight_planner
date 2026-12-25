@@ -1,0 +1,48 @@
+{
+  "package": "sog-suite",
+  "summary": "SOG suite: flight preparation and mission tools for X-Plane virtual pilots",
+  "homepage": "https://github.com/woyczek/flight_planner",
+  "license": "MPL-2.0 AND CC-BY-SA-4.0 AND Apache-2.0",
+  "root": "/opt/sog-suite",
+  "command": "/usr/bin/sog-suite",
+  "marker": "installed.txt",
+  "icon": "assets/favicon-flight.svg",
+  "terminal": true,
+  "depends": ["git"],
+  "recommends": ["git-lfs", "xdg-utils"],
+  "entries": [
+    {
+      "id": "pilot",
+      "args": [],
+      "name": {"en": "SOG Pilot", "fr": "SOG Pilote", "de": "SOG Pilot", "es": "SOG Piloto"},
+      "comment": {
+        "en": "Prepare a flight: route, fuel, charts, mission report",
+        "fr": "Préparer un vol : route, carburant, cartes, compte rendu de mission",
+        "de": "Einen Flug vorbereiten: Route, Treibstoff, Karten, Einsatzbericht",
+        "es": "Preparar un vuelo: ruta, combustible, cartas, informe de misión"
+      }
+    },
+    {
+      "id": "missions",
+      "args": ["--page", "frame/?app=company"],
+      "name": {"en": "SOG Missions", "fr": "SOG Missions", "de": "SOG Missionen", "es": "SOG Misiones"},
+      "comment": {
+        "en": "The company's application: missions, flight orders, schedule",
+        "fr": "L’application de la compagnie : missions, ordres de vol, planning",
+        "de": "Die Anwendung der Gesellschaft: Missionen, Flugaufträge, Planung",
+        "es": "La aplicación de la compañía: misiones, órdenes de vuelo, planificación"
+      }
+    },
+    {
+      "id": "maintenance",
+      "args": ["--page", "frame/?app=maintenance"],
+      "name": {"en": "SOG Maintenance", "fr": "SOG Maintenance", "de": "SOG Wartung", "es": "SOG Mantenimiento"},
+      "comment": {
+        "en": "Data, databases and settings of the suite on this computer",
+        "fr": "Données, bases et réglages de la suite sur ce poste",
+        "de": "Daten, Datenbanken und Einstellungen der Suite auf diesem Rechner",
+        "es": "Datos, bases y ajustes de la suite en este equipo"
+      }
+    }
+  ]
+}
