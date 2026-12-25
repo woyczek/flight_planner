@@ -2,6 +2,7 @@
 # Build farm: the .rpm of the installed suite, really installed in a container of Fedora on a machine of the farm
 # (docs/technique/BUILD_FARM.md, section 12). Run by .github/workflows/packages_linux.yml, never on a workstation:
 #     sh /trial/rpm_trial.sh look      # as root, NO network: what the image carries and what the package still asks
+#     sh /trial/rpm_trial.sh repos     # as root, NO network: the two addresses « install » will take the dependencies from
 #     sh /trial/rpm_trial.sh install   # as root, network on: « dnf install ./<file>.rpm », as a pilot would type it
 #     sh /trial/rpm_trial.sh start     # as the user « pilot », NETWORK CUT by the job: the command of the menu entries
 #     sh /trial/rpm_trial.sh remove    # as root, network still cut: « dnf remove », and what is left
@@ -34,6 +35,13 @@ system() {
   if [ -e "$key" ]; then echo "the key of Fedora $VERSION_ID is in the image: $key"; else echo "the key of Fedora $VERSION_ID is not in the image: $key"; fi
 }
 
+# the release and its updates, on Fedora's own server: the job asks these two addresses before « install » uses them
+repos() {
+  . /etc/os-release
+  echo "https://$HOST/pub/fedora/linux/releases/$VERSION_ID/Everything/$(uname -m)/os/"
+  echo "https://$HOST/pub/fedora/linux/updates/$VERSION_ID/Everything/$(uname -m)/"
+}
+
 trial_look() {
   system
   say "The network of this container"
@@ -52,17 +60,20 @@ trial_install() {
   mkdir -p "$KEEP/stock-repos"
   mv /etc/yum.repos.d/*.repo "$KEEP/stock-repos/"
   test -e "$key"
-  # the release and its updates, signatures checked with the key the image carries
+  # the release and its updates, signatures checked with the key the image carries: the very addresses « repos » says
+  # shellcheck disable=SC2046
+  set -- $(repos)
+  test $# = 2
   cat > /etc/yum.repos.d/trial.repo << EOF
 [trial-fedora]
-name=Fedora \$releasever, release (the trial of the farm)
-baseurl=https://$HOST/pub/fedora/linux/releases/\$releasever/Everything/\$basearch/os/
+name=Fedora $VERSION_ID, release (the trial of the farm)
+baseurl=$1
 enabled=1
 gpgcheck=1
 gpgkey=file://$key
 [trial-updates]
-name=Fedora \$releasever, updates (the trial of the farm)
-baseurl=https://$HOST/pub/fedora/linux/updates/\$releasever/Everything/\$basearch/
+name=Fedora $VERSION_ID, updates (the trial of the farm)
+baseurl=$2
 enabled=1
 gpgcheck=1
 gpgkey=file://$key
@@ -206,8 +217,9 @@ trial_remove() {
 
 case "${1:-}" in
   look) trial_look ;;
+  repos) repos ;;
   install) trial_install ;;
   start) trial_start ;;
   remove) trial_remove ;;
-  *) echo "usage: rpm_trial.sh look | install | start | remove"; exit 2 ;;
+  *) echo "usage: rpm_trial.sh look | repos | install | start | remove"; exit 2 ;;
 esac
