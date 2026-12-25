@@ -2098,9 +2098,12 @@ def d27(c):
       return Object.keys(pts).filter(k => { const p = m.project(pts[k]), x = cv.left + p.x, y = cv.top + p.y;
         return bt.some(r => x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) }) }""",
                  {k: [lo, la] for k, (_, _, la, lo) in zip(('N', 'NA', 'W', 'WA'), LFQN_VRP)})
+    # the expected values written (the relay and the ergonomist, 25 Dec 2026): at 390 only N is under a button; on a wide screen none is
+    c.eq(under, ['N'] if c.width < 700 else [], 'the points under a floating button: N alone at 390 (under « Chercher »), none at 1280', what='points under a button')
     n = {k: last.count(k) for k in ('N', 'NA', 'W', 'WA', 'X')}
-    c.eq(n, {k: 0 if k in under else 1 for k in n}, f'one label per point on the chart (the base twice, the highlight and the layer both drew them before); '
-         f'none for a point under a floating button (K2699): {under}', what=f'labels in the last overlay frame {last}')
+    c.eq(n, {'N': 0, 'NA': 1, 'W': 1, 'WA': 1, 'X': 1} if c.width < 700 else {'N': 1, 'NA': 1, 'W': 1, 'WA': 1, 'X': 1},
+         'one label per point on the chart (the base twice, the highlight and the layer both drew them before); a point in the clear always has its code, '
+         'none under a floating button (K2699)', what=f'labels in the last overlay frame {last}')
 
 
 # ------------------------------------------------------------------------------------------------------ D28
