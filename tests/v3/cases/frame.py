@@ -25326,3 +25326,40 @@ def k2784(c):
     c.eq([r['kept'], r['first'], r['again'], r['second']], ['h1', 'conflict', 'h2', 'h3'], 'after the 409 the next read is the NEW head (not the one kept for 3 s) and the batch sent with it is taken', what='adopted')
     c.eq(state['posts'], ['h1', 'h2'], 'two sends only: the stale parent once, the new head once', what='posts')
     c.check_errors()
+
+
+@case('K3241', 'The aerodrome field and the home airfield, a country not built on this workstation (SOG-0983): the base says { state: \'unavailable\', why: WHY_UNBUILT } — the code is KEPT (known), the line under the field says « non vérifié : ce pays n\'est pas encore sur ce poste » in the four languages '
+      '(no promise of a download), the field is NOT marked (aria-invalid), no warning, no loop of questions to the base; an absent code (ZZZZ) stays unknown and refused, an unreadable base keeps its own sentence; the home airfield writes the code', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule='SOG-0983 (the ergonomist, 25 Dec 2026): on a station whose base holds France only, a small real foreign airfield absent from the shipped list was refused and could not enter the flight; one rule for frame/lib/ad_field.js and frame/lib/home_field.js')
+def k3241(c):
+    _bench(c, 'frame/lib/test/ad_unbuilt.html', '__adUnbuiltBench')
+
+
+@case('K3240', 'Fuel, step 1, a station whose base holds France alone: a small foreign airfield typed as the departure (EBXA: not in the shipped list, its country not built) is KEPT and written into the flight — the field has no aria-invalid, no warning is raised, '
+      'the line under it says « non vérifié : ce pays n\'est pas encore sur ce poste » (no promise of a download) — and ZZZZ, which no country can carry, stays refused (aria-invalid, not written)', 'K',
+      tags=('fuel', 'frame'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0983 (the ergonomist, 25 Dec 2026): since 5cd2effdd3 a small real foreign airfield absent from the shipped list answered « absent » on a base of France alone and Fuel refused it (« Terrain inconnu »); the user\'s rule: auto FPL calculation even on an empty base, the flight triggers the download of the country')
+def k3240(c):
+    from cases import fuel as FU
+    FU.k8_open(c)                                    # the published base holds the zone fr alone (prefix LF)
+    dep = '[data-module=fuel] input[data-k="dep"]'
+    line = '[data-module=fuel] [data-adline="dep"]'
+    c.eq(FU.k8_flight(c)['route']['dep'], 'LFXC', 'the flight opens on LFXC', what='dep before')
+    c.page.fill(dep, 'EBXA')
+    c.until(f"document.querySelector('{line}')?.dataset.why === 'unbuilt'", timeout=15000, what='the line says that the country is not built')
+    c.js(f"document.querySelector('{dep}').blur()")
+    c.until("true", what='settled') if False else c.wait(1000)
+    c.eq(FU.k8_flight(c)['route']['dep'], 'EBXA', 'the code is KEPT and written into the flight (red before: refused, the flight keeps LFXC)', what='dep')
+    c.eq(FU.k8_invalid(c, 'dep'), None, 'the field is not marked invalid', what='aria-invalid')
+    text = norm(c.js(f"document.querySelector('{line}').textContent"))
+    c.eq(text, norm('non vérifié : ce pays n’est pas encore sur ce poste'), 'the line under the field is the sentence of the ergonomist', what='line')
+    c.ok(not re.search(r'télécharg', text, re.I), text, 'no promise of a download in the sentence')
+    notes = ' | '.join(norm(n) for n in c.note_log())
+    c.ok('inconnu' not in notes.lower() and 'indisponible' not in notes.lower(), notes, 'no warning is raised for the kept code')
+    c.page.fill(dep, 'ZZZZ')
+    c.until(f"document.querySelector('{dep}')?.getAttribute('aria-invalid') === 'true'", timeout=15000, what='ZZZZ, which no country carries, is refused')
+    c.js(f"document.querySelector('{dep}').blur()")
+    c.wait(800)
+    c.eq(FU.k8_flight(c)['route']['dep'], 'EBXA', 'ZZZZ is not written: the flight keeps EBXA', what='dep after ZZZZ')
+    c.check_errors()

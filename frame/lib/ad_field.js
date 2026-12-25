@@ -50,6 +50,10 @@ const TX = {
     'nicht geprüft: Luftfahrtdatenbank nicht verfügbar',
     'sin verificar: base aeronáutica no disponible'
   ],
+  // SOG-0983 (25 déc. 2026, l'ergonome) : le pays du code n'est pas construit sur ce poste — le code est gardé, la phrase le dit, sans promesse de téléchargement
+  unbuilt: ['non vérifié : ce pays n’est pas encore sur ce poste', 'not checked: this country is not yet on this workstation',
+    'nicht geprüft: dieses Land ist noch nicht auf diesem Rechner', 'sin verificar: este país aún no está en este equipo'
+  ],
   listLabel: ['Terrains proposés', 'Suggested aerodromes', 'Vorgeschlagene Flugplätze', 'Aeródromos propuestos'],
   // SOG-0480 : le genre d'un point proposé
   navaid: ['balise', 'navaid', 'Funkfeuer', 'radioayuda'],
@@ -87,6 +91,11 @@ const RETRY_MS = 1000,
   RETRY_MAX = 60;
 /** Ce que nameOf rend quand la base n'a pas pu être lue. */
 const DOWN = Symbol('unavailable');
+/** Ce que nameOf rend quand la base répond « indisponible » parce que le pays du code n'est pas construit sur ce poste (SOG-0983) : le code est gardé,
+ *  le champ n'est pas marqué, aucune reprise (le pays qui arrive fait émettre « change » à la base). */
+const UNBUILT = Symbol('unbuilt');
+/** La raison que aerodb.lookup donne à { state: 'unavailable', why } quand le pays du code n'est pas construit (held.js, SOG-0983). */
+export const WHY_UNBUILT = 'zone-not-built';
 /** Longueur minimale du texte pour proposer. */
 const MIN_CHARS = 2;
 /** La forme d'un code de terrain (isCode, isIcao, isIcaoAlpha) : définie dans adnames.js (calcul pur, lu aussi sans écran), réexportée
@@ -121,6 +130,8 @@ export function createAdField(host) {
     TXT = mountTexts(host.texts), // les textes de CE montage : ceux du bloc, ou ceux que l'écran donne (host.texts)
     names = new Map(), // code → nom ('' si connu sans nom) ou null (ABSENT de la base) ; vidé à chaque changement de la base
     down = new Map(), // code → { at, wait } : base indisponible, jamais gardé comme « inconnu » ; redemandé passé `at`
+    unbuilt =
+    new Set(), // les codes dont le pays n'est pas construit sur ce poste (SOG-0983) : gardés, jamais redemandés avant un changement de la base
     asked = new Map(); // code → promesse en cours (une seule demande par code)
   let again = 0; // la reprise en attente d'un code dont la base était indisponible
   let retry = 0; // la reprise en attente d'une liste 'loading' (SOG-0853)
@@ -174,18 +185,22 @@ export function createAdField(host) {
   /** Nom d'un code déjà connu (chaîne, '' ou null : absent) ; DOWN : la base est indisponible ; undefined et demande lancée sinon (la ligne se redessine à la réponse). */
   function nameOf(code) {
     if (names.has(code)) return names.get(code);
+    if (unbuilt.has(code)) return UNBUILT;
     const wait = down.get(code);
     if (wait && Date.now() < wait.at) return DOWN;
     if (!asked.has(code) && ctx.aerodb?.coords) {
       const p = Promise.resolve().then(() => ask(code)).catch(() => null).then(r => r?.state === 'found' ? adLabel({
         ...r.place,
         icao: code
-      }) : r?.state === 'absent' ? null : DOWN);
+      }) : r?.state === 'absent' ? null : r?.state === 'unavailable' && r.why === WHY_UNBUILT ? UNBUILT : DOWN);
       asked.set(code, p);
       p.then(n => {
         asked.delete(code);
         if (host.gone()) return;
-        if (n === DOWN) {
+        if (n === UNBUILT) {
+          unbuilt.add(code);
+          down.delete(code);
+        } else if (n === DOWN) {
           const ms = Math.min(60000, (down.get(code)?.wait || 2500) * 2);
           down.set(code, {
             at: Date.now() + ms,
@@ -224,12 +239,17 @@ export function createAdField(host) {
         continue;
       }
       el.dataset.code = code;
-      const text = !code ? '' : n === DOWN ? tt(TXT.unavailable) : n === null ? tt(TXT.unknown) : adLine({
+      const text = !code ? '' : n === UNBUILT ? tt(TXT.unbuilt) : n === DOWN ? tt(TXT.unavailable) : n === null ? tt(TXT.unknown) : adLine({
         name: n
       }, code);
       if (el.textContent !== text) el.textContent = text;
       if (el.title !== text) el.title = text;
-      el.dataset.state = !code ? 'empty' : n === DOWN ? 'unavailable' : n === null ? 'unknown' : 'found';
+      const state = !code ? 'empty' : n === DOWN || n === UNBUILT ? 'unavailable' : n === null ? 'unknown' : 'found';
+      if (el.dataset.state !== state) el.dataset.state = state;
+      // la raison d'un « indisponible » : le pays n'est pas construit (le code est gardé) ; absente dans les autres états
+      if (n === UNBUILT) {
+        if (el.dataset.why !== 'unbuilt') el.dataset.why = 'unbuilt';
+      } else if (el.dataset.why !== undefined) delete el.dataset.why;
     }
     for (const el of b.querySelectorAll('[data-adtext]')) {
       const got = nameOf(String(el.dataset.code || '').toUpperCase()),
@@ -407,6 +427,7 @@ export function createAdField(host) {
   const off = ctx.aerodb?.on?.('change', () => {
     names.clear();
     down.clear();
+    unbuilt.clear();
     paint();
   });
   return {
@@ -446,7 +467,9 @@ export function createAdField(host) {
     /** Le nom gardé d'un code : chaîne ('' sans nom), null (inconnu d'aerodb), undefined (pas encore demandé ou en cours). */
     nameKnown: code => names.get(code),
     /** Vrai tant que la base n'a pas pu dire ce code (jamais « inconnu » pour l'écran). */
-    unavailable: code => down.has(code),
+    unavailable: code => down.has(code) || unbuilt.has(code),
+    /** SOG-0983 : vrai quand la base a dit que le pays de ce code n'est pas construit sur ce poste (le code est gardé, la ligne le dit). */
+    unbuiltCountry: code => unbuilt.has(code),
     /** Arrête l'abonnement à la base. */
     stop: () => {
       clearTimeout(retry);

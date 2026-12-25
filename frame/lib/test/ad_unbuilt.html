@@ -1,0 +1,206 @@
+<!doctype html>
+<!-- Banc de la règle « pays non construit » (SOG-0983, l'ergonome, 25 déc. 2026) du champ de terrain (frame/lib/ad_field.js) et du terrain habituel (frame/lib/home_field.js) :
+     quand aerodb.lookup répond { state: 'unavailable', why: WHY_UNBUILT } (le pays du code n'est pas construit sur ce poste), le code est GARDÉ (known() vrai, jamais « inconnu »), la ligne sous le champ dit
+     « non vérifié : ce pays n'est pas encore sur ce poste » dans les quatre langues (sans promesse de téléchargement), le champ n'est PAS marqué (aria-invalid), aucune notification ; un code « absent » reste
+     « inconnu » (ZZZZ), une base illisible garde sa phrase d'avant. Le terrain habituel suit la même règle : le code est enregistré, sans marque. Page nue, un aerodb inventé, aucun réseau.
+     window.__adUnbuiltBench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ad_field unbuilt — bench</title>
+</head>
+<body>
+<pre id="out"></pre>
+<div id="stage"></div>
+<script type="module">
+  import {
+    createAdField,
+    WHY_UNBUILT
+  } from '../ad_field.js?v=0';
+  import {
+    homeHtml,
+    mountHome
+  } from '../home_field.js?v=0';
+  const rows = [],
+    out = document.getElementById('out'),
+    stage = document.getElementById('stage');
+  window.__adUnbuiltBench = {
+    done: false,
+    pass: 0,
+    fail: 0,
+    rows
+  };
+  const ck = (name, ok, detail = '') => {
+    window.__adUnbuiltBench[ok ? 'pass' : 'fail']++;
+    rows.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' — ' + detail}`);
+    out.append(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + detail}\n`);
+  };
+  const J = v => JSON.stringify(v);
+  const eq = (name, got, want) => ck(name, J(got) === J(want), `got ${J(got)}, want ${J(want)}`);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const LANGS = ['fr', 'en', 'de', 'es'];
+  let LI = 0;
+  // un aerodb inventé : LFXA est connu ; EBXA (un petit terrain belge) : pays non construit ; ZZZZ : absent ; LFXU : base illisible
+  const SAID = {
+    LFXA: {
+      state: 'found',
+      place: {
+        name: 'BASE TEST',
+        lat: 45,
+        lon: 1
+      }
+    },
+    EBXA: {
+      state: 'unavailable',
+      why: WHY_UNBUILT,
+      retryIn: null
+    },
+    ZZZZ: {
+      state: 'absent'
+    },
+    LFXU: {
+      state: 'unavailable',
+      why: 'unread',
+      retryIn: 5000
+    }
+  };
+  const asked = [];
+  let onChange = () => {};
+  const aerodb = {
+    lookup: async code => (asked.push(code), SAID[code] || {
+      state: 'absent'
+    }),
+    coords: async code => SAID[code]?.place || null,
+    suggest: async () => [],
+    find: async () => [],
+    coordsAll: async () => [],
+    on: (ev, f) => {
+      if (ev === 'change') onChange = f;
+      return () => {};
+    }
+  };
+  const ctx = {
+    aerodb,
+    lang: () => LANGS[LI],
+    t: row => Array.isArray(row) ? row[LI] : String(row)
+  };
+  const SENTENCE = ['non vérifié : ce pays n’est pas encore sur ce poste', 'not checked: this country is not yet on this workstation',
+    'nicht geprüft: dieses Land ist noch nicht auf diesem Rechner', 'sin verificar: este país aún no está en este equipo'
+  ];
+  const HOW = /télécharg|download|herunterlad|descarg/i;
+
+  // ---- le champ commun ----------------------------------------------------------------------------------------
+  const host = document.createElement('div');
+  host.innerHTML = '<input data-k="dep" autocomplete="off"><div data-adline="dep"></div><div data-adsug hidden></div>';
+  stage.append(host);
+  const F = createAdField({
+    ctx,
+    body: () => host,
+    gone: () => false,
+    keys: ['dep']
+  });
+  const input = host.querySelector('[data-k=dep]'),
+    line = host.querySelector('[data-adline=dep]');
+  const type = async code => {
+    input.value = code;
+    F.onInput({
+      type: 'change',
+      target: input
+    });
+    await wait(60);
+    F.paint();
+  };
+  const seen = [];
+  await type('EBXA');
+  for (LI = 0; LI < 4; LI++) {
+    F.paint();
+    seen.push(line.textContent);
+  }
+  LI = 0;
+  F.paint();
+  eq('un pays non construit : la ligne dit la phrase de l\'ergonome, dans les quatre langues', seen, SENTENCE);
+  ck('la phrase ne promet aucun téléchargement', !seen.some(s => HOW.test(s)), J(seen));
+  eq('l\'état de la ligne : indisponible, raison « unbuilt »', [line.dataset.state, line.dataset.why], ['unavailable', 'unbuilt']);
+  eq('known() est vrai : le code est gardé, jamais refusé comme inconnu', await F.known('EBXA'), true);
+  eq('le champ n\'est pas marqué (aria-invalid)', input.getAttribute('aria-invalid'), null);
+  eq('nameKnown reste « pas de nom » (jamais null : le code n\'est pas inconnu)', F.nameKnown('EBXA'), undefined);
+  eq('unavailable() et unbuiltCountry() le disent', [F.unavailable('EBXA'), F.unbuiltCountry('EBXA')], [true, true]);
+  const before = asked.length;
+  await wait(1700);
+  eq('aucune reprise en boucle : la base n\'est pas redemandée', asked.length, before);
+
+  // ---- les autres états ne bougent pas ---------------------------------------------------------------------------
+  await type('ZZZZ');
+  eq('absent : « inconnu », sans raison', [line.textContent, line.dataset.state, line.dataset.why], ['inconnu', 'unknown', undefined]);
+  eq('absent : known() est faux (refusé)', await F.known('ZZZZ'), false);
+  await type('LFXU');
+  eq('base illisible : la phrase d\'avant, sans la raison « unbuilt »', [line.textContent, line.dataset.state, line.dataset.why], ['non vérifié : base aéronautique indisponible', 'unavailable', undefined]);
+  await type('LFXA');
+  eq('un terrain connu : son nom, sans raison', [/base test/i.test(line.textContent), line.dataset.state, line.dataset.why], [true, 'found', undefined]);
+  await type('EBXA');
+  eq('revenu au pays non construit : la phrase', [line.textContent, line.dataset.why], [SENTENCE[0], 'unbuilt']);
+
+  // ---- le pays arrive : la base émet « change », la ligne est refaite ---------------------------------------
+  SAID.EBXA = {
+    state: 'found',
+    place: {
+      name: 'PETIT TERRAIN',
+      lat: 50,
+      lon: 4
+    }
+  };
+  onChange({});
+  await wait(80);
+  F.paint();
+  eq('le pays construit : « change » refait la ligne, le nom paraît', [/petit terrain/i.test(line.textContent), line.dataset.state, line.dataset.why, F.unbuiltCountry('EBXA')], [true, 'found', undefined, false]);
+  SAID.EBXA = {
+    state: 'unavailable',
+    why: WHY_UNBUILT,
+    retryIn: null
+  };
+  F.stop();
+
+  // ---- le terrain habituel suit la même règle -----------------------------------------------------------------
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  } [c]));
+  const root = document.createElement('div');
+  root.innerHTML = homeHtml(ctx.t, esc, '');
+  stage.append(root);
+  const saved = [];
+  const M = mountHome(root, {
+    t: ctx.t,
+    aerodb,
+    value: '',
+    save: async v => void saved.push(v)
+  });
+  const hin = root.querySelector('[data-k=home]'),
+    hline = root.querySelector('[data-adline]');
+  const typeHome = async code => {
+    hin.value = code;
+    hin.dispatchEvent(new Event('input', {
+      bubbles: true
+    }));
+    hin.dispatchEvent(new Event('change', {
+      bubbles: true
+    }));
+    await wait(150);
+  };
+  await typeHome('EBXA');
+  eq('terrain habituel, pays non construit : le code est enregistré', saved, ['EBXA']);
+  eq('terrain habituel : pas d\'aria-invalid, la phrase de l\'ergonome sous le champ', [hin.getAttribute('aria-invalid'), hline.textContent], [null, SENTENCE[0]]);
+  await typeHome('ZZZZ');
+  eq('terrain habituel, ZZZZ : refusé (aria-invalid), rien d\'enregistré de plus', [hin.getAttribute('aria-invalid'), saved], ['true', ['EBXA']]);
+  await typeHome('LFXA');
+  eq('terrain habituel, un terrain connu : enregistré, sans marque', [hin.getAttribute('aria-invalid'), saved], [null, ['EBXA', 'LFXA']]);
+  M.stop();
+
+  window.__adUnbuiltBench.done = true;
+  out.append(`\n${window.__adUnbuiltBench.pass} passed, ${window.__adUnbuiltBench.fail} failed\n`);
+</script>
+</body>
+</html>

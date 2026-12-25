@@ -14,7 +14,8 @@
 //                                 sinon « se préparent sur un poste avec le lanceur, pas sur cet appareil » : jamais une promesse que l'appareil ne tient pas
 //                                 save(code) écrit le terrain ('' pour le vider) ; refusé tant que le texte n'a pas la forme d'un code
 import {
-  createAdField
+  createAdField,
+  WHY_UNBUILT
 } from './ad_field.js';
 import {
   isIcao
@@ -126,6 +127,8 @@ export function mountHome(root, o) {
       })).catch(() => null);
 
     if (r?.state === 'found' || r?.state === 'absent') return r;
+    // SOG-0983 : le pays du code n'est pas construit sur ce poste — la base le dit : le code est gardé (la liste livrée ne le dit pas inexistant)
+    if (r?.state === 'unavailable' && r.why === WHY_UNBUILT) return r;
     // la base ne répond pas (aucune sur cet appareil) : la liste livrée, lue, dit seule — un code qu'elle ne connaît pas n'existe pas (aucun pays par préfixe) ; sans liste lue, « non vérifié »
     const read = await Promise.resolve(ref()?.ready?.()).catch(() => null);
 
@@ -155,6 +158,12 @@ export function mountHome(root, o) {
   const lineState = () => {
     const l = root.querySelector('[data-adline]');
     return l && l.dataset.code === code() ? l.dataset.state || '' : '';
+  };
+
+  /** SOG-0983 : la ligne du champ dit « ce pays n'est pas encore sur ce poste » pour le code tapé : le code est gardé et enregistré, sans marque ni avertissement. */
+  const unbuilt = () => {
+    const l = root.querySelector('[data-adline]');
+    return !!l && l.dataset.code === code() && l.dataset.state === 'unavailable' && l.dataset.why === 'unbuilt';
   };
 
   /** La phrase sous le champ : ce qui va se passer (terrain connu), ou « Terrain inconnu » pour un texte qui n'est pas encore un code entier (la ligne du champ dit les
@@ -196,7 +205,7 @@ export function mountHome(root, o) {
     if (v) {
       if (isIcao(v)) await F.known(v);
       if (code() !== v) return;
-      if (lineState() !== 'found') {
+      if (lineState() !== 'found' && !unbuilt()) {
         // un texte qui n'est pas un terrain connu : jamais enregistré, jamais refusé en silence (aria-invalid, la phrase) ; l'ancien terrain reste
         el.setAttribute('aria-invalid', 'true');
         if (!isIcao(v) && says()) says().textContent = t(HOME_TX.unknown);
@@ -207,7 +216,8 @@ export function mountHome(root, o) {
     last = v;
     await o.save(v);
     // un terrain connu ajoute son pays aux pays du poste et le construit en fond, sans bouton ; sans lanceur sur cet appareil, la phrase dit où cela se fait
-    const r = v && typeof ref()?.add === 'function' ? await Promise.resolve(ref().add(v)).catch(() => null) : null,
+    // un pays non construit n'est pas déduit du code (aucun pays par préfixe) : il se construit là où le vol le demande, pas ici
+    const r = v && !unbuilt() && typeof ref()?.add === 'function' ? await Promise.resolve(ref().add(v)).catch(() => null) : null,
       p = r?.state === 'launcher' ? ref().preview?.(v) : null;
 
     if (p?.name && says() && code() === v) {
