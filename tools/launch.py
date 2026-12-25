@@ -4546,13 +4546,8 @@ def main():
     if a.data:
         say(f'Données : {DATA} (--data)')
     say('')
-    if not a.no_data:
-        ensure_data()
-    # fichiers Git LFS (textures, icônes, polices…) de la suite et des données : récupérés ou signalés
-    ensure_lfs(ROOT, 'suite', 'Suite', skip=('data',))
-    if os.path.isdir(DATA):
-        ensure_lfs(DATA, 'data', 'Données')
-    say('2. Serveur local')
+    # la suite déjà lancée est cherchée AVANT toute mise à jour : un second clic (une autre entrée de menu, Pilote puis Missions) ouvre la page demandée sur la suite qui
+    # tourne, sans refaire la synchronisation des données ni le contrôle LFS, et sans toucher au dépôt de données que le premier lanceur tient peut-être déjà
     port = a.port
     for p in range(a.port, a.port + 20):
         if ours(p):
@@ -4567,6 +4562,13 @@ def main():
     else:
         say('  Aucun port libre entre {} et {}.'.format(a.port, a.port + 19))
         return 1
+    if not a.no_data:
+        ensure_data()
+    # fichiers Git LFS (textures, icônes, polices…) de la suite et des données : récupérés ou signalés
+    ensure_lfs(ROOT, 'suite', 'Suite', skip=('data',))
+    if os.path.isdir(DATA):
+        ensure_lfs(DATA, 'data', 'Données')
+    say('2. Serveur local')
     Setup.port = port
     mark_instance()
     index_availability()

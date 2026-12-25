@@ -8399,3 +8399,19 @@ def k3204(c):
         c.eq(got, 'refused', f'{what}: refused, nothing written', what=what)
     src = (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
     c.ok("'--route-core'" in src and src.count('build(version, tag, out_zip, route_core)') == 2, '', 'the option is read once and given to both builds of the archive', what='option')
+
+
+@case('K3206', 'A second click finds the suite that is already running BEFORE it updates anything (tools/launch.py main): the search for a launcher already there comes before the update of the data and the LFS checks, so '
+      'switching from Pilote to Missions opens the page of the running suite at once and never touches the data repository the first launcher holds',
+      'K', tags=('launcher',), static=True,
+      rule='the farm and the ergonomist, 25 Dec 2026: the three menu entries of the Linux packages use the same port; the second one must open the running suite. Red before: ours(p) was asked after ensure_data and ensure_lfs')
+def k3206(c):
+    import ast
+    tree = ast.parse((c.root / 'tools' / 'launch.py').read_text(encoding='utf-8'))
+    main = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == 'main')
+    first = {}
+    for n in ast.walk(main):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ('ours', 'ensure_data', 'ensure_lfs'):
+            first[n.func.id] = min(first.get(n.func.id, 10 ** 9), n.lineno)
+    c.eq(sorted(first), ['ensure_data', 'ensure_lfs', 'ours'], 'main() calls the three', what='calls')
+    c.ok(first['ours'] < first['ensure_data'] and first['ours'] < first['ensure_lfs'], first, 'the running suite is looked for before the update of the data and the LFS checks', what='order')
