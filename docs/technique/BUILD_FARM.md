@@ -426,16 +426,20 @@ registry, no list of mirrors, no token.
 - **The route of the image** (`desktop/installed/image_route.sh`): the name of the delivery host was written from
   memory, and the owner's word does not cover a host he has not seen. So before the pull, the manifest of the
   image, the manifest of the machine's platform and every blob they name are asked one request at a time, none
-  followed blindly (blobs by their headers only: nothing is downloaded). The registry must answer itself or send
+  followed blindly (a blob as the pull asks it, by GET, for its first byte only: nothing is kept). The registry must answer itself or send
   to that one host, which must then answer itself; anything else stops the job and prints the host that was named,
   and nothing is asked there. This proves the answers given to these requests a moment before the pull; the
   container tool then asks the same addresses by itself, and nothing constrains it. A manifest is also checked
   against its digest, byte for byte.
 - **The dependencies.** The repository files of the image, which would ask a list of mirrors and pick one anywhere,
   are put aside: the trial writes two fixed addresses on Fedora's server (the release and its updates), signatures
-  checked with the key the image carries, and fails if the log of `dnf` names another address. That guard proves,
-  at best, what `dnf` **asked**: never a redirection its server answered with; and when the log names no address
-  at all, the run says « NOT CHECKED » in a warning and proves nothing on that point.
+  checked with the key the image carries. Before `dnf install`, the index of each of the two repositories
+  (`repodata/repomd.xml`) is asked by its headers, no redirection followed (`desktop/installed/repo_route.sh`, on
+  the addresses the trial itself says): the server must answer itself, or the job stops and prints what it was
+  sent to. That is **not** the proof of where each package then comes from: `dnf` asks for them by itself and
+  follows what it is answered. After the installation the trial fails if the log of `dnf` names another address;
+  that guard proves, at best, what `dnf` **asked**, never a redirection its server answered with, and when the log
+  names no address at all, the run says « NOT CHECKED » in a warning and proves nothing on that point.
 
 The container gets no variable of the job, no token, no new privilege, and two read-only folders: the packages and
 `desktop/installed/`.
