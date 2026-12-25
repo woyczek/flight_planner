@@ -9780,8 +9780,8 @@ _D386_PAGES = [{'sha256': 'e' * 64, 'page': 1, 'aerodrome': 'LFRS', 'genres': ['
                 'georef': {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
                            'corners': [[-2.60, 46.50], [-0.60, 46.50], [-0.60, 47.50], [-2.60, 47.50]]}}]
 _D386_ROWS = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold]')].map(d => [d.dataset.fold, d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(),
-  [...d.querySelectorAll('li')].map(li => [li.dataset.chartKind, li.querySelector('.mp-fl-t').textContent.trim(), li.querySelector('.mp-fl-open')?.getAttribute('href') || null,
-    li.querySelector('[data-lay]')?.getAttribute('aria-label') || null])])"""
+  [...d.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('.mp-fl-t').textContent.trim(), li.querySelector('.mp-fl-open')?.getAttribute('href') || null,
+    li.querySelector('[data-lay]')?.getAttribute('aria-label') || null])])"""  # the chart rows; the grouped line of the other pages of a VAC (K2716) is not one
 
 
 def _d38x_open(c):
