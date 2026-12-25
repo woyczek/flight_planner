@@ -375,3 +375,4 @@ documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : a
 documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire (eAIP)
 
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
+tutorial | docs/tutorial/installation.mac-linux.en.md | changed | Linux packages (.deb, .rpm) of the installed suite: installing, the three menu entries, removing; to write when a package is delivered (BUILD_FARM § 12) | Ferme
