@@ -12,7 +12,7 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 | Linux | `desktop.yml` | `ubuntu-22.04` | Tauri 2, WebKitGTK 4.1 | `sog-pilote-desktop-linux`: `.deb`, `.rpm`, `.AppImage` |
 | macOS | `desktop.yml` | `macos-15` | Tauri 2, WKWebView | `sog-pilote-desktop-macos`: `.dmg` and the zipped `.app`, universal (Intel and Apple Silicon) |
 
-A sixth workflow, `archive.yml`, builds the delivery archive (the zip a pilot starts with the launcher): section 10.
+The delivery archive (the zip a pilot starts with the launcher) is not built by the farm: section 10.
 
 Every artifact also holds `bundle_manifest.txt` (sha256, size and path of each file the shell carries) and
 `SHA256SUMS.txt` (the packages themselves).
@@ -277,35 +277,20 @@ again at each run). `pages.yml` publishes only from the branches it names. It gi
 on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
 branch. *Repository access* of the token should stay limited to this repository, and its expiry short.
 
-## 10. The delivery archive: `archive.yml`
+## 10. The delivery archive is not built here
 
 The five shells are one of the two forms of the suite. The other is the **delivery archive**,
 `xplane-web-suite-<version>.zip`: the pages, the launcher and its tools, which a pilot unzips and starts with
-`lancer.*` on a computer that has Python (`docs/INSTALL.md`). It is the only form that carries the launcher, and the
-one the release procedure delivers today, built on a workstation by `tools/publish_dist.py`.
+`lancer.*` on a computer that has Python (`docs/INSTALL.md`). It is the only form that carries the launcher.
 
-`archive.yml`, "Archive (zip autonome)", builds the same archive on a runner (`ubuntu-24.04`), from the commit, with
-the same script, unchanged, as a trial (`--ref HEAD --sans-modules`): no tag, no CHANGELOG line, nothing written in
-the repository. The artifact `sog-suite-archive` (kept 7 days) holds the archive, its checksum (`.zip.sha256`) and its
-list of files (`.zip.files.txt`).
+Since 24 December 2026 the archive of a version is built on GitHub by `.github/workflows/release.yml`, at the push
+of a tag, with `tools/publish_dist.py`: that workflow compares every entry of the archive with the file of the tag and
+creates the release page. It is not a workflow of the farm and the farm does not change it. The farm had a trial
+workflow, `archive.yml`, which built the same archive from a commit of its branch and left it as an artifact (run
+51372026696, 23 December 2026); it was removed on 25 December 2026, two workflows building one archive being one too
+many.
 
-- **What it holds** is decided by the script alone: its closed white list, and its own second reading of the finished
-  file, which writes nothing on a refusal. No data, as in the shells.
-- **Git LFS**: the images of the archive are the 503 files the shells carry, so the job reads the same cache
-  (section 3) and can download nothing: Git LFS gets an address that answers nothing, a cold cache fails the job, and
-  the script refuses to write an archive with a pointer in place of an image.
-- **Checked**: the archive is the one of its checksum, it opens, and the repository is as the checkout left it.
-- The module packages of the release (`<name>-module-<version>.zip`) are not built here.
-- **Unsigned and unattested** (security review of 23 December 2026): the archive is something pilots start, and it
-  has only the checksum it carries itself, which detects a damaged file and authenticates nothing. Before it is
-  presented as a delivery: an attestation of provenance made by the job (with the two write permissions it needs, in
-  that job only) or a signature of the `.sha256` with a key kept outside the repository — to decide. And as long as
-  this job restores a cache, no job that signs may restore it (section 7).
-
-What it is not: the archive of a **published version**. A release needs the tag, the documentation debt at zero
-(`tools/debt.py`), the CHANGELOG and `VERSION.md` lines, and somebody who publishes: `docs/MANUEL_EXPLOITATION.md`,
-section 6, which this workflow does not replace. For GitHub to build the packages of a release, three things are
-still to decide and to write: the workflows have to run for the commit of the tag (today they run for the farm's
-branch only, and a cache belongs to a branch: section 3); the packages have to leave the runner (an artifact lasts 7
-days and is not a release); and the installers are unsigned (section 7). The compiled module of the route engine is
-not in the archive yet either.
+What the farm's packages still lack before any of them can be attached to a release page: the workflows run for the
+farm's branch only, never for the commit of a tag; an artifact lasts 7 days and is not a release; the installers are
+unsigned (section 7). Attaching a package of the farm to the release page is a lot of its own, with the owner of
+`release.yml` and a security review.
