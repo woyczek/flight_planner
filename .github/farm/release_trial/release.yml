@@ -1,0 +1,560 @@
+# Page de version GitHub avec les paquets de livraison (SOG-0974). L'utilisateur, 24 déc. 2026 : « Github ne publie pas
+# via actions ? », puis « y compris les packages, sur github, qui devient temporairement site principal ».
+# Déclenchement : la POUSSÉE d'un tag v*, et rien d'autre. GitHub lit alors CE fichier dans le commit du tag : un tag
+# plus ancien, qui ne le porte pas, ne déclenche rien. Aucun tag n'est créé ici (`--verify-tag`) : pousser le tag reste
+# le geste de l'utilisateur. Le nom du tag est contrôlé (forme fermée) AVANT toute extraction.
+# Ce que fait une exécution : le tag est extrait avec ses images Git LFS (tout le LFS de l'arbre du tag, sur le quota du
+# mois : un refus arrête l'exécution, il n'y a aucun contournement, seulement « Re-run » plus tard) ;
+# `tools/publish_dist.py <version> --sans-changelog` écrit HORS de l'arbre l'archive de la suite, le paquet du module
+# dispos et leurs .sha256 ; puis un contrôle RELIT les deux zips, et chaque refus arrête AVANT la page :
+#   · l'empreinte du zip est celle de son .sha256 ; un seul dossier racine ; aucune entrée répétée ;
+#   · aucun pointeur Git LFS à la place d'un fichier ;
+#   · une liste de refus écrite ICI, qui ne doit rien à l'outil du tag : en tête de chemin data, .git, tests,
+#     organisation, captures, dist ; à toute profondeur secrets, .git ; les noms .env, ivao.json, id_rsa ; les
+#     extensions .pem, .key, .p12 ;
+#   · la liste des entrées de l'archive est ÉGALE à celle que la liste blanche de publish_dist tire du tag.
+# LA RÈGLE du contenu, entrée par entrée, en SHA-256, contre le fichier du tag (son blob, ou son objet Git LFS) :
+#   · une entrée ORDINAIRE : son SHA-256 brut est celui du fichier du tag ;
+#   · une entrée TAMPONNÉE : même SHA-256 des deux côtés une fois chaque tampon « ?v=<8 hexadécimaux> » (et le
+#     « ?v=0 » du dépôt) ramené à « ?v=X » ; c'est la VALEUR du tampon qui est ignorée, elle change d'une construction
+#     à l'autre ; un fichier qui porte un octet nul n'est pas un texte : son normalisé est son brut ;
+#   · une entrée RETOUCHÉE (trois, nommées dans RETOUCH ci-dessous : les deux pages qui disent les écrans absents de
+#     l'archive, et le service worker qui ne les demande pas) : égale au fichier du tag une fois SA retouche appliquée,
+#     écrite ici en clair et non lue dans l'outil, aux tampons près ; un repère absent ou répété au tag est un refus ;
+#   · une entrée GÉNÉRÉE : elle est nommée dans GENERATED ci-dessous, liste fermée, et rien d'autre ; elle n'est pas
+#     comparée (version.json l'est à part : la version et le commit du tag). Une de plus se fait relire.
+# Pour CHAQUE entrée des deux zips, la ligne « SHA-256 brut, SHA-256 normalisé, taille, nom » est écrite au journal ET
+# dans <archive>.contents.txt, jointe à la page avec l'empreinte de chaque zip.
+# MOTEUR RAPIDE (complément compilé du moteur de route, avis de Sécurisation du 25 déc. 2026, A1 et A2) : le job
+# « module » construit route_core_native pour chaque système de la liste fermée (windows-x86_64, linux-x86_64 ; macOS
+# n'y est pas : pas de job, pas de clé, pas de fichier), en lecture seule, sans secret, depuis les octets du tag, par
+# la recette de la ferme de builds (.github/farm/route_core_artifact.py) : caisses du verrou (cargo fetch --locked),
+# construction sans réseau (--locked --offline). Compilateur : une version NOMMÉE, installée par rustup (ni « stable »,
+# ni mise à jour, ni celui de l'image, qui change sans commit) ; la ligne de « rustc --version » et celle de
+# « cargo --version » doivent être EXACTEMENT les deux lignes écrites ici, dans le job « module » et dans le contrôle
+# du job « release » (le manifeste les porte) : changer de version, c'est un commit relu qui change les trois endroits.
+# Un seul réessai de l'installation du compilateur et du téléchargement des caisses. SITES d'une exécution, à nommer à
+# l'utilisateur avant tout tag qui porte le module (noms de mémoire) : index.crates.io et static.crates.io (les caisses
+# du verrou), static.rust-lang.org (le compilateur nommé). Tout ou rien : il n'y a pas de page sans moteur rapide.
+# Le job « release », seul à écrire et qui ne construit rien, RELIT les artefacts de CETTE exécution (par son numéro :
+# `gh run download "$GITHUB_RUN_ID"`, jamais ceux d'une autre ; la relance des seuls jobs échoués relit ceux d'une
+# tentative de la même exécution, même tag, même fichier ; les artefacts sont gardés UN jour : au-delà, relancer TOUS
+# les jobs). Deux artefacts exactement, aucun autre ; par système : trois
+# fichiers exactement, à plat, tailles plafonnées avant lecture ; deux systèmes n'ont jamais le même module ; le
+# manifeste est la ligne JSON de dix clés, il nomme le SHA-256 du module relu, le commit du tag, le triplet du système
+# et les deux lignes du compilateur. Ce SHA-256, calculé ICI sur les octets relus, est donné à publish_dist (--route-core), et
+# version.json de l'archive doit porter exactement version, date, route_core, route_core étant EXACTEMENT ces
+# empreintes. Le complément route-core-<version>-<système>.zip (les trois fichiers, 4 Mio au plus) et son .sha256 sont
+# écrits ici, relus, joints à la page. Il n'est pas signé : seule son empreinte est contrôlée. Un job « module » rouge :
+# aucune page, jamais de page sans ses compléments. Remède d'un rouge de poste ou de réseau : « Re-run », le tag ne se
+# refait pas. Recette : celle de la ferme à 877d028444 ; écarts voulus : compilateur nommé, ni macOS ni « rustup update ».
+# Page : créée EN BROUILLON avec ses neuf fichiers (archive + .sha256, paquet dispos + .sha256, la liste, les deux
+# compléments + .sha256), puis rendue
+# publique par la DERNIÈRE étape : personne ne voit une page à moitié faite, et un échec laisse un brouillon
+# invisible. Un tag -alpha.N, -beta.N ou -rc.N donne une pré-version ; jamais « latest ». Une page qui existe
+# déjà pour ce tag ARRÊTE l'exécution (ni `--clobber`, ni remplacement de fichier).
+# Texte de la page : docs/site/release_page.md, LU AU TAG (le texte du pilote : quel fichier prendre, où est le site),
+# ses trois marques remplacées, @version@ (la version), @site@ (le site publié du dépôt, comme pages.yml) et @repo@
+# (la page du dépôt) ; aucun nom de compte n'est écrit ici, les deux adresses viennent du nom du dépôt de l'exécution.
+# Le fichier absent, vide, trop long, illisible, ou une marque @mot@ restée : refus, et aucune page n'est créée. Sous
+# ce texte, le titre « Integrity » et les empreintes. Liens du texte, marques remplacées : chaque cible de lien ou
+# d'image, chaque « <…> », chaque adresse nue doit commencer par l'adresse du site ou par celle du dépôt ; toute autre
+# (un lien relatif, une balise HTML, une cible à « .. », un « @ » resté) est un refus : ce contrôle tient seul, sans le
+# build.py du tag. Le texte n'est jamais passé à un interpréteur : --notes-file.
+# Le zip n'est pas identique à l'octet d'une construction à l'autre : les empreintes publiées sont celles de CETTE
+# construction.
+# Journal : la sortie de l'outil est gardée dans un fichier ; sur un succès, les empreintes et les comptes ; sur un
+# échec, un code de refus, vingt noms au plus, ou les 80 dernières lignes de l'outil ; dans les deux cas la ligne de
+# chaque entrée (des noms de fichiers de ce dépôt public). Aucun secret n'est lu : le seul jeton est celui de l'exécution.
+# Droits : `contents: read` pour tout le workflow ; `contents: write` pour le seul job « release » (créer une page de
+# version l'exige), avec `actions: read` (relire les artefacts de l'exécution). Le jeton de l'extraction n'est pas gardé
+# dans la configuration git (`persist-credentials: false`) et n'est donné qu'aux trois étapes de `gh`.
+# Actions épinglées par SHA : les MÊMES que pages.yml (checkout v4.4.0, setup-python v5.6.0), lus chez l'éditeur par la
+# ferme de builds ; une seule autre action, upload-artifact v7.0.2 (job « module »), lue de même par la ferme le
+# 23 déc. 2026 (`git ls-remote` du tag chez l'éditeur) ; `gh` est celui du poste d'exécution. Un SHA non prouvé n'est
+# jamais écrit ici (Sécurisation).
+name: Page de version (paquets)
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  module:
+    name: Module compilé (${{ matrix.system }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - system: windows-x86_64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            file: route_core_native.dll
+          - system: linux-x86_64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            file: libroute_core_native.so
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+      MODULE_FILE: ${{ matrix.file }}
+      # le compilateur nommé et ses deux lignes exactes (les mêmes que COMPILER, dans le contrôle du job « release »)
+      RUST_VERSION: '1.101.0'
+      RUSTC_LINE: 'rustc 1.101.0 (4fe83d837 2026-12-22)'
+      CARGO_LINE: 'cargo 1.101.0 (6b5fa4792 2026-12-16)'
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Nom du tag (forme fermée, avant toute extraction)
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?$ ]]; then
+            echo "refus : bad-tag"
+            exit 1
+          fi
+      # d'abord le script de la ferme seul ; le dossier du module vient ensuite, une fois git réglé sans conversion
+      - name: Le tag, sans ses images (le script de la ferme)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.github/farm/
+      - name: Le dossier du module, tel que git le garde (LF)
+        run: |
+          set -euo pipefail
+          git config core.autocrlf false
+          git config core.eol lf
+          # par l'entrée standard : Git Bash sous Windows changerait un argument « /chemin » en chemin Windows
+          printf '/tools/route_core/\n' | git sparse-checkout add --stdin
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Les sources sont les octets du tag
+        run: python .github/farm/route_core_artifact.py sources
+      - name: Compilateur nommé (rustup), ses deux lignes exactes, la cible du système
+        run: |
+          set -euo pipefail
+          # un seul réessai, même site
+          named_rust() { rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update; }
+          named_rust || { sleep 20; named_rust; }
+          rustup default "$RUST_VERSION"
+          rustc --version --verbose
+          cargo --version
+          if [ "$(rustc --version | tr -d '\r')" != "$RUSTC_LINE" ] || [ "$(cargo --version | tr -d '\r')" != "$CARGO_LINE" ]; then
+            echo "refus : compiler-line"
+            exit 1
+          fi
+          if ! rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"; then
+            echo "refus : target-not-installed"
+            exit 1
+          fi
+      - name: Copie du dossier du module hors du dépôt
+        run: |
+          set -euo pipefail
+          TEMP_DIR="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -m "$RUNNER_TEMP")"; fi
+          mkdir -p "$TEMP_DIR/build/tools"
+          cp -R tools/route_core "$TEMP_DIR/build/tools/route_core"
+      # la seule étape de la construction qui parle au réseau : les caisses du verrou, depuis crates.io
+      - name: Les caisses du fichier de verrou (crates.io)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo fetch --locked || { sleep 20; cargo fetch --locked; }
+      - name: Construction sans réseau, chemins du poste réécrits
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
+          CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
+          REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
+          export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          cargo build --release --locked --offline --target "$TARGET"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "target/$TARGET/release/$MODULE_FILE" "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+      - name: Les caisses liées au module (pour le relecteur)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo tree --locked --offline --edges normal --target "$TARGET"
+      - name: Rien du poste dans le module
+        run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
+      - name: Python 3.12 le charge
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - name: Manifeste du chargeur et licences des caisses
+        run: |
+          set -euo pipefail
+          python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
+          python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" "$RUNNER_TEMP/provenance.json" --target "$TARGET"
+          python .github/farm/route_core_artifact.py manifest "$RUNNER_TEMP/provenance.json" out/manifest.json
+          cat "$RUNNER_TEMP/provenance.json" out/manifest.json
+          ls -l out
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Python 3.11 le charge (le plancher de la suite)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14'
+      - name: Python 3.14 le charge
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      # les trois fichiers du complément, et eux seuls ; relus et contrôlés par le job « release »
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: route-core-${{ matrix.system }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
+  release:
+    needs: module
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Nom du tag (forme fermée, avant toute extraction)
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?$ ]]; then
+            echo "refus : bad-tag"
+            exit 1
+          fi
+      - name: Le tag, avec ses images Git LFS
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Les modules compilés de CETTE exécution (ses artefacts, par son numéro)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # tous les artefacts de l'exécution, un dossier par nom : le contrôle refuse tout autre nom que les deux attendus
+          mkdir -p "$RUNNER_TEMP/core"
+          gh run download "$GITHUB_RUN_ID" --dir "$RUNNER_TEMP/art"
+      - name: Contrôle des modules relus, empreintes de la clé route_core, compléments écrits
+        run: |
+          set -euo pipefail
+          python -X utf8 - "$RUNNER_TEMP/art" "$RUNNER_TEMP/core" "${TAG#v}" "refs/tags/$TAG" <<'PY'
+          import hashlib, io, json, os, re, sys, zipfile
+          sys.path.insert(0, 'tools')
+          import publish_dist as pd
+          art, core, version, ref = sys.argv[1:5]
+          commit = pd.git('rev-parse', ref + '^{commit}').strip()
+          # liste fermée (Sécurisation, A2) : système → (le fichier que charge le lanceur, le triplet de son manifeste)
+          SYSTEMS = {'windows-x86_64': ('route_core_native.dll', 'x86_64-pc-windows-msvc'),
+                     'linux-x86_64': ('libroute_core_native.so', 'x86_64-unknown-linux-gnu')}
+          # le compilateur nommé (Sécurisation) : les lignes rustc et cargo du manifeste, les mêmes que dans le job « module »
+          COMPILER = ('rustc 1.101.0 (4fe83d837 2026-12-22)', 'cargo 1.101.0 (6b5fa4792 2026-12-16)')
+          PAPERS = ('manifest.json', 'THIRD_PARTY_LICENSES.txt')
+          CAP = {'manifest.json': 4096, 'THIRD_PARTY_LICENSES.txt': 1 << 20}     # le module et le zip : 4 Mio
+          KEYS = ['source', 'provenance', 'sha256', 'sources_sha256', 'sources_fnv1a64', 'commit', 'target', 'rustc', 'cargo', 'date']
+          # les formes que le chargeur exige, les mêmes que MANIFEST du script de la ferme : un écart se voit au tag, pas chez le pilote
+          SHAPES = {'provenance': r'ferme', 'sources_sha256': r'[0-9a-f]{64}', 'sources_fnv1a64': r'[0-9a-f]{16}',
+                    'date': r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'}
+          sha = lambda data: hashlib.sha256(data).hexdigest()
+          bad, keys, args = [], {}, []
+          def refuse(code, names=()):
+              bad.append(code)
+              print(f'refus : {code} ({len(names)})')
+              for n in sorted(names)[:20]:
+                  print('   ', n)
+          stray = sorted(os.listdir(art)) if os.path.isdir(art) else []
+          if stray != sorted('route-core-' + s for s in SYSTEMS):
+              refuse('core-artifacts', stray)
+          for system, (file, target) in ([] if bad else SYSTEMS.items()):
+              folder, want = os.path.join(art, 'route-core-' + system), [file, *PAPERS]
+              found = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+              if found != sorted(want) or any(os.path.islink(os.path.join(folder, n)) or not os.path.isfile(os.path.join(folder, n)) for n in found):
+                  refuse('core-files', [f'{system}/{n}' for n in found] or [system])
+                  continue
+              big = [f'{system}/{n}' for n in want if not 0 < os.path.getsize(os.path.join(folder, n)) <= CAP.get(n, 4 << 20)]
+              if big:
+                  refuse('core-size', big)
+                  continue
+              data = {n: open(os.path.join(folder, n), 'rb').read() for n in want}
+              digest = sha(data[file])
+              try:
+                  doc = json.loads(data['manifest.json'].decode('ascii'))
+              except ValueError:
+                  doc = None
+              # la ligne exacte qu'écrit la ferme : dix clés dans l'ordre, des chaînes ; ni clé répétée, ni espace, ni suite
+              if (not isinstance(doc, dict) or list(doc) != KEYS or not all(isinstance(v, str) and 0 < len(v) <= 200 for v in doc.values())
+                      or data['manifest.json'] != (json.dumps(doc, ensure_ascii=True, separators=(',', ':')) + '\n').encode('ascii')
+                      or doc['source'] != 'package' or doc['sha256'] != digest or doc['commit'] != commit or doc['target'] != target
+                      or not all(re.fullmatch(shape, doc[key]) for key, shape in SHAPES.items())):
+                  refuse('core-manifest', [system])
+                  continue
+              if (doc['rustc'], doc['cargo']) != COMPILER:
+                  refuse('core-compiler', [f'{system}: {doc["rustc"]!r}, {doc["cargo"]!r}'])
+                  continue
+              name, buf = f'route-core-{version}-{system}.zip', io.BytesIO()
+              with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+                  for n in want:
+                      info = zipfile.ZipInfo(n, date_time=(1980, 1, 1, 0, 0, 0))
+                      info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                      z.writestr(info, data[n])
+              packed = buf.getvalue()
+              with zipfile.ZipFile(io.BytesIO(packed)) as z:
+                  again = {n: z.read(n) for n in z.namelist()} if z.namelist() == want else {}
+              if again != data or len(packed) > 4 << 20:
+                  refuse('core-package', [name])
+                  continue
+              open(os.path.join(core, name), 'wb').write(packed)
+              io.open(os.path.join(core, name + '.sha256'), 'w', encoding='ascii', newline='\n').write(f'{sha(packed)}  {name}\n')
+              keys[system] = digest
+              args += ['--route-core', f'{system}={digest}']
+              print(f'{name} : {len(packed)} octets, SHA-256 {sha(packed)} ; {file} {len(data[file])} octets, SHA-256 {digest} ; {doc["rustc"]}')
+          if not bad and len(set(keys.values())) != len(SYSTEMS):
+              refuse('core-same-module', sorted(keys))
+          if not bad:
+              io.open(os.path.join(core, 'route_core.json'), 'w', encoding='ascii', newline='\n').write(json.dumps(keys, sort_keys=True) + '\n')
+              io.open(os.path.join(core, 'args.txt'), 'w', encoding='ascii', newline='\n').write('\n'.join(args) + '\n')
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Paquets de livraison (hors de l'arbre)
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dist"
+          mkdir -p "$out"
+          # deux lignes par système, écrites par le contrôle ci-dessus : « --route-core », puis « <système>=<SHA-256> »
+          mapfile -t core < "$RUNNER_TEMP/core/args.txt"
+          if ! python -X utf8 tools/publish_dist.py "${TAG#v}" --sans-changelog --dist "$out" "${core[@]}" > "$RUNNER_TEMP/publish_dist.log" 2>&1; then
+            echo "refus : archive-failed"
+            tail -n 80 "$RUNNER_TEMP/publish_dist.log"
+            exit 1
+          fi
+      - name: Contrôle des paquets écrits, entrée par entrée contre le tag, et liste jointe à la page
+        run: |
+          set -euo pipefail
+          python -X utf8 - "$RUNNER_TEMP/dist" "${TAG#v}" "refs/tags/$TAG" "$RUNNER_TEMP/core" <<'PY'
+          import hashlib, io, json, os, re, sys, zipfile
+          sys.path.insert(0, 'tools')
+          import publish_dist as pd
+          out, version, ref, core = sys.argv[1:5]
+          suite, module = f'{pd.PREFIX}-{version}', f'dispos-module-{version}'
+          # les entrées que l'outil écrit lui-même : jamais comparées au tag, toujours nommées dans la liste jointe
+          GENERATED = {suite: {'apps/aide/docs_bundle.js', 'config/repository_tree', 'shared/repository_nav.js', 'version.json'},
+                       module: {'README.md', 'example.html'}}
+          # les entrées que l'outil retouche (Sécurisation, N2) : (repère présent UNE fois au tag, ce qui le remplace) ; rien d'autre n'y change
+          SAYS = [(b'<meta charset="utf-8">', b'<meta charset="utf-8"><meta name="sog-absent" content="roadmap recette jeu_essai">')]
+          RETOUCH = {'frame/index.html': SAYS, 'apps/settings/premier_lancement.html': SAYS,
+                     'frame/sw.js': [(f"'help/{f}', ".encode('ascii'), b'') for f in ('roadmap.js', 'roadmap.json', 'recette.js', 'recette.json')]}
+          sha = lambda data: hashlib.sha256(data).hexdigest()
+          # tampon : « ?v= » suivi de huit hexadécimaux (posé par l'outil) ou de « 0 » (le dépôt) ; jamais dans un fichier binaire
+          unstamp = lambda data: data if b'\0' in data else re.sub(rb'\?v=(?:[0-9a-f]{8}|0)(?![0-9A-Za-z_-])', b'?v=X', data)
+          # refus indépendants de l'outil du tag (Sécurisation, A1)
+          NO_TOP, NO_DIR = {'data', '.git', 'tests', 'organisation', 'captures', 'dist'}, {'secrets', '.git'}
+          NO_NAME, NO_EXT = {'.env', 'ivao.json', 'id_rsa'}, ('.pem', '.key', '.p12')
+          store, bad, lines = pd.lfs_store(), [], []
+          def refuse(code, names=()):
+              names = sorted(names)
+              bad.append(code)
+              print(f'refus : {code} ({len(names)})')
+              for n in names[:20]:
+                  print('   ', n)
+          def tagged(blob):
+              """Les octets d'un fichier du tag : son blob, ou son objet Git LFS (None : objet absent)."""
+              data = pd.git('cat-file', 'blob', blob, binary=True)
+              return pd.lfs_object(data, store) if pd.is_lfs_pointer(data) else data
+          def read(base, source):
+              """Relit <base>.zip ; `source` : { chemin dans le paquet : sha du blob au tag }. Rend les chemins lus."""
+              path = os.path.join(out, base + '.zip')
+              for f in (path, path + '.sha256'):
+                  if not (os.path.isfile(f) and os.path.getsize(f)):
+                      refuse('missing-output', [os.path.basename(f)])
+                      return set()
+              digest = sha(open(path, 'rb').read())
+              if open(path + '.sha256', encoding='utf-8').read() != f'{digest}  {base}.zip\n':
+                  refuse('bad-digest', [base + '.zip'])
+              with zipfile.ZipFile(path) as z:
+                  names = z.namelist()
+                  if len(names) != len(set(names)):
+                      refuse('repeated-entry', [base + '.zip'])
+                  files = {n: z.read(n) for n in names}
+              outside = [n for n in files if not n.startswith(base + '/') or '..' in n.split('/') or n.endswith('/')]
+              if outside:
+                  refuse('outside-folder', outside)
+              files = {n[len(base) + 1:]: d for n, d in files.items() if n.startswith(base + '/')}
+              if not files:
+                  refuse('empty-package', [base + '.zip'])
+              pointers = [n for n, d in files.items() if d.startswith(pd.LFS_HEAD)]
+              if pointers:
+                  refuse('lfs-pointer', pointers)
+              private = [n for n in files if (n.split('/')[0] in NO_TOP and '/' in n) or NO_DIR & set(n.split('/')[:-1])
+                         or n.split('/')[-1] in NO_NAME or n.lower().endswith(NO_EXT)]
+              if private:
+                  refuse('private-folder', private)
+              status, changed, unknown, marks = {}, [], [], []
+              for n, data in files.items():
+                  if n in GENERATED[base]:
+                      status[n] = 'generated'
+                  elif n not in source:
+                      unknown.append(n)
+                  else:
+                      want = tagged(source[n])
+                      if base == suite and n in RETOUCH and want is not None:
+                          for before, after in RETOUCH[n]:
+                              if want.count(before) != 1:
+                                  marks.append(n)
+                              want = want.replace(before, after)
+                          status[n] = 'retouched' if sha(unstamp(want)) == sha(unstamp(data)) else None
+                      else:
+                          status[n] = None if want is None else 'tag' if sha(want) == sha(data) else 'stamps' if sha(unstamp(want)) == sha(unstamp(data)) else None
+                      if status[n] is None:
+                          changed.append(n)
+              if unknown:
+                  refuse('not-in-tag-list', unknown)
+              if marks:
+                  refuse('retouch-mark-absent', set(marks))
+              if changed:
+                  refuse('content-differs-from-tag', changed)
+              if files and (set(source) | GENERATED[base]) - set(files):
+                  refuse('missing-from-archive', (set(source) | GENERATED[base]) - set(files))
+              count = {k: sum(1 for s in status.values() if s == k) for k in ('tag', 'stamps', 'retouched', 'generated')}
+              print(f'{base}.zip : {len(files)} entrées (tag {count["tag"]}, stamps {count["stamps"]}, retouched {count["retouched"]}, generated {count["generated"]}), SHA-256 {digest}')
+              rows = [f'{sha(files[n])}  {sha(unstamp(files[n]))}  {len(files[n]):>10}  {n}' for n in sorted(files)]
+              print('\n'.join(rows))
+              lines.extend([f'{digest}  {base}.zip', f'generated, not compared: {", ".join(sorted(GENERATED[base]))}', ''] + rows + [''])
+              return set(files), digest
+          blobs = {p: h for p, _, h in pd.entries(ref)}
+          got = read(suite, {p: blobs[p] for p, _, _ in pd.selection(pd.entries(ref))})
+          mod = pd.MODULES['dispos']['files']
+          absent = [src for src in mod.values() if src not in blobs]
+          if absent:
+              refuse('module-source-absent', absent)
+          got_m = read(module, {p: blobs[src] for p, src in mod.items() if src in blobs and p not in GENERATED[module]})
+          # les compléments du moteur rapide, écrits par l'étape d'avant : relus ici, empreinte du module = clé route_core
+          try:
+              keys = json.load(io.open(os.path.join(core, 'route_core.json'), encoding='ascii'))
+          except (OSError, ValueError):
+              keys = None
+          if (not isinstance(keys, dict) or sorted(keys) != ['linux-x86_64', 'windows-x86_64']
+                  or not all(isinstance(v, str) and re.fullmatch(r'[0-9a-f]{64}', v) for v in keys.values())):
+              refuse('bad-route-core-keys')
+              keys = {}
+          extras = []
+          for system in sorted(keys):
+              name = f'route-core-{version}-{system}.zip'
+              path = os.path.join(core, name)
+              if not (os.path.isfile(path) and os.path.isfile(path + '.sha256')):
+                  refuse('missing-output', [name])
+                  continue
+              digest = sha(open(path, 'rb').read())
+              if open(path + '.sha256', encoding='utf-8').read() != f'{digest}  {name}\n':
+                  refuse('bad-digest', [name])
+              with zipfile.ZipFile(path) as z:
+                  inner = [(n, z.read(n)) for n in z.namelist()]
+              if len(inner) != 3 or any('/' in n or '\\' in n for n, _ in inner) or sum(1 for _, d in inner if sha(d) == keys[system]) != 1:
+                  refuse('core-package', [name])
+              extras.append((name, digest))
+              lines.extend([f'{digest}  {name}', ''] + [f'{sha(d)}  {sha(d)}  {len(d):>10}  {n}' for n, d in sorted(inner)] + [''])
+          if got and 'version.json' in got[0]:
+              with zipfile.ZipFile(os.path.join(out, suite + '.zip')) as z:
+                  doc = json.loads(z.read(f'{suite}/version.json'))
+              commit = pd.git('rev-parse', '--short=10', ref + '^{commit}').strip()
+              # liste fermée (Sécurisation, A2) : trois clés, et route_core est EXACTEMENT ce que cette exécution a calculé
+              if (not isinstance(doc, dict) or set(doc) != {'version', 'date', 'route_core'} or doc['version'] != f'{version}-g{commit}'
+                      or not isinstance(doc['date'], str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', doc['date'])
+                      or not keys or doc['route_core'] != keys):
+                  refuse('bad-version-file', ['version.json'])
+          # le texte du pilote, lu au tag ; ses marques sont remplacées ici, rien d'autre n'y est interprété
+          PAGE, page, repo = 'docs/site/release_page.md', '', os.environ.get('GITHUB_REPOSITORY', '')
+          if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}', repo):
+              refuse('bad-repository-name')
+          elif PAGE not in blobs:
+              refuse('release-page-absent', [PAGE])
+          else:
+              try:
+                  page = pd.git('cat-file', 'blob', blobs[PAGE], binary=True).decode('utf-8')
+              except UnicodeDecodeError:
+                  refuse('release-page-not-text', [PAGE])
+              owner, name = repo.split('/')
+              for mark, value in (('@version@', version), ('@site@', f'https://{owner}.github.io/{name}/'), ('@repo@', f'https://github.com/{repo}')):
+                  page = page.replace(mark, value)
+              left = set(re.findall(r'@[A-Za-z_]{1,30}@', page))
+              if left:
+                  refuse('release-page-mark-left', left)
+              # liens (Sécurisation, C1) : rien ne sort du site publié ni du dépôt ; une cible relative ou une balise HTML est refusée aussi
+              site, home = f'https://{owner}.github.io/{name}/', f'https://github.com/{repo}'
+              targets = (re.findall(r'\]\(\s*<?([^)\s>]*)', page) + re.findall(r'<([A-Za-z/!?][^>\n]*)', page)
+                         + re.findall(r'^[ \t]*\[[^\]\n]*\]:[ \t]*<?(\S*)', page, re.M)
+                         + re.findall(r'(?:[A-Za-z][A-Za-z0-9+.-]*:/|\bwww\.|\b(?:mailto|javascript|data|vbscript|file|tel):)[^\s<>)\]`]*', page, re.I))
+              foreign = {t for t in targets if not (t.startswith(site) or t == home or t.startswith(home + '/'))}
+              if foreign:
+                  refuse('release-page-foreign-link', foreign)
+              # C2 : une cible qui remonte (« .. », ses formes encodées, un antislash) mènerait ailleurs sous le même début
+              dotted = {t for t in targets if re.search(r'\.\.|%2e|%2f|%5c|\\', t, re.I)}
+              if dotted:
+                  refuse('release-page-dotted-link', dotted)
+              if '@' in page:      # ni mention d'un compte, ni adresse de courriel : les valeurs des marques n'en portent pas
+                  refuse('release-page-at-sign', [PAGE])
+              if not page.strip() or len(page) > 60000 or '\0' in page:
+                  refuse('release-page-size', [PAGE])
+          if not bad:
+              head = [f'Contents of the delivery packages of v{version}, written by .github/workflows/release.yml.',
+                      'Each zip: its SHA-256. Each entry: raw SHA-256, normalised SHA-256, size in bytes, path.',
+                      'Normalised: every « ?v=<8 hex digits> » stamp (or « ?v=0 ») read as « ?v=X »; equal to the raw one for a binary file.',
+                      'Every entry was compared with the file of the tag (or its Git LFS object): raw SHA-256 equal, or normalised',
+                      'SHA-256 equal; frame/index.html, apps/settings/premier_lancement.html and frame/sw.js after the one fixed edit that',
+                      'tells which screens the package leaves out. The entries named « generated » are written by tools/publish_dist.py',
+                      'and are not compared.',
+                      'route-core-*.zip: the optional compiled route engine, built from the tag by the same workflow run; one of',
+                      'its three entries is the module whose SHA-256 is the « route_core » value of version.json. Not signed.', '']
+              io.open(os.path.join(out, suite + '.contents.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(head + lines))
+              notes = [page.replace('\r\n', '\n').strip('\n'), '', '## Integrity', '',
+                       f'Delivery packages of v{version}, built from this tag by the repository workflow.', '',
+                       f'- `{suite}.zip` — SHA-256 `{got[1]}`', f'- `{module}.zip` — SHA-256 `{got_m[1]}`',
+                       *[f'- `{n}` — SHA-256 `{d}`' for n, d in extras], '',
+                       'The `route-core` files hold the optional compiled route engine, built from this tag by the same workflow run.',
+                       'They are not signed: only their SHA-256 is checked, against `version.json` of the suite. They are not meant',
+                       'to be downloaded by hand.', '',
+                       'Every file of both packages was compared with this tag before this page was created.',
+                       f'`{suite}.contents.txt` lists every entry of both packages with its size and SHA-256.']
+              io.open(os.path.join(out, 'notes.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(notes) + '\n')
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Page de version en brouillon, avec ses neuf fichiers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          suite="$RUNNER_TEMP/dist/xplane-web-suite-${TAG#v}"
+          module="$RUNNER_TEMP/dist/dispos-module-${TAG#v}.zip"
+          pre=()
+          case "$TAG" in *-*) pre=(--prerelease) ;; esac
+          core=()
+          for s in windows-x86_64 linux-x86_64; do
+            core+=("$RUNNER_TEMP/core/route-core-${TAG#v}-$s.zip" "$RUNNER_TEMP/core/route-core-${TAG#v}-$s.zip.sha256")
+          done
+          gh release create "$TAG" "$suite.zip" "$suite.zip.sha256" "$module" "$module.sha256" "$suite.contents.txt" "${core[@]}" \
+            --draft "${pre[@]}" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/dist/notes.md"
+      - name: La page complète est rendue publique (un échec plus haut laisse un brouillon invisible)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pre=()
+          case "$TAG" in *-*) pre=(--prerelease) ;; esac
+          gh release edit "$TAG" --draft=false "${pre[@]}" --latest=false
