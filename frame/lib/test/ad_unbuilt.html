@@ -134,9 +134,13 @@
   eq('absent : « inconnu », sans raison', [line.textContent, line.dataset.state, line.dataset.why], ['inconnu', 'unknown', undefined]);
   eq('absent : known() est faux (refusé)', await F.known('ZZZZ'), false);
   await type('LFXU');
-  eq('base illisible : la phrase d\'avant, sans la raison « unbuilt »', [line.textContent, line.dataset.state, line.dataset.why], ['non vérifié : base aéronautique indisponible', 'unavailable', undefined]);
+  eq('base illisible : la phrase d\'avant, sans la raison « unbuilt »', [line.textContent, line.dataset.state, line.dataset.why], [
+    'non vérifié : base aéronautique indisponible', 'unavailable', undefined
+  ]);
   await type('LFXA');
-  eq('un terrain connu : son nom, sans raison', [/base test/i.test(line.textContent), line.dataset.state, line.dataset.why], [true, 'found', undefined]);
+  eq('un terrain connu : son nom, sans raison', [/base test/i.test(line.textContent), line.dataset.state, line.dataset.why], [true, 'found',
+    undefined
+  ]);
   await type('EBXA');
   eq('revenu au pays non construit : la phrase', [line.textContent, line.dataset.why], [SENTENCE[0], 'unbuilt']);
 
@@ -152,7 +156,9 @@
   onChange({});
   await wait(80);
   F.paint();
-  eq('le pays construit : « change » refait la ligne, le nom paraît', [/petit terrain/i.test(line.textContent), line.dataset.state, line.dataset.why, F.unbuiltCountry('EBXA')], [true, 'found', undefined, false]);
+  eq('le pays construit : « change » refait la ligne, le nom paraît', [/petit terrain/i.test(line.textContent), line.dataset.state, line
+    .dataset.why, F.unbuiltCountry('EBXA')
+  ], [true, 'found', undefined, false]);
   SAID.EBXA = {
     state: 'unavailable',
     why: WHY_UNBUILT,
@@ -192,9 +198,13 @@
   };
   await typeHome('EBXA');
   eq('terrain habituel, pays non construit : le code est enregistré', saved, ['EBXA']);
-  eq('terrain habituel : pas d\'aria-invalid, la phrase de l\'ergonome sous le champ', [hin.getAttribute('aria-invalid'), hline.textContent], [null, SENTENCE[0]]);
+  eq('terrain habituel : pas d\'aria-invalid, la phrase de l\'ergonome sous le champ', [hin.getAttribute('aria-invalid'), hline
+    .textContent
+  ], [null, SENTENCE[0]]);
   await typeHome('ZZZZ');
-  eq('terrain habituel, ZZZZ : refusé (aria-invalid), rien d\'enregistré de plus', [hin.getAttribute('aria-invalid'), saved], ['true', ['EBXA']]);
+  eq('terrain habituel, ZZZZ : refusé (aria-invalid), rien d\'enregistré de plus', [hin.getAttribute('aria-invalid'), saved], ['true', [
+    'EBXA'
+  ]]);
   await typeHome('LFXA');
   eq('terrain habituel, un terrain connu : enregistré, sans marque', [hin.getAttribute('aria-invalid'), saved], [null, ['EBXA', 'LFXA']]);
   M.stop();
