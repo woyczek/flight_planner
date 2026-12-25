@@ -24472,8 +24472,8 @@ def k2475(c):
         c.tap(f'.mp-follow details[data-fold={fold}] li[data-chart-kind={kind}] [data-lay]')
         c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && (m.chip || [''])[0].startsWith('{icao} · {kind}') }}", timeout=20000, what=f'the {kind} laid')
         m = c.js(_D384_LAID)
-        c.eq([m['chip'], m['state'], m['n']], [[f'{icao} · {kind} {title}', 'calage automatique, à vérifier', '×'], 'on', 1],
-             f'the {kind} laid: the chip says it, then « calage automatique, à vérifier » (red with the mutant: no reserve), « × »; one chart drawn', what=f'{kind} chip')
+        c.eq([m['chip'], m['state'], m['n']], [[f'{icao} · {kind} · {title}', 'calage automatique, à vérifier', '×'], 'on', 1],
+             f'the {kind} laid: the chip says it (terrain · genre · name, K2753), then « calage automatique, à vérifier » (red with the mutant: no reserve), « × »; one chart drawn', what=f'{kind} chip')
         c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _K2475_CORNERS[icao])), f'the {kind} on the four corners of its index', what=f'{kind} corners')
         c.eq(c.js(_K2475_ROW, fold), [kind, 'Retirer', 'true'], f'its row says « Retirer »', what=f'{kind} row laid')
         c.js(f"() => {{ window.__mp.S.map.fitBounds([[{_K2475_CORNERS[icao][0][0] - 0.3}, {_K2475_CORNERS[icao][0][1] - 0.2}], "
