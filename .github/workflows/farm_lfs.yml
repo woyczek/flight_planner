@@ -1,0 +1,86 @@
+# Build farm, Git LFS (docs/technique/BUILD_FARM.md, section 3): the images a shell carries, taken ONCE for a run and
+# handed to its build jobs as an artifact of one day. Called by android.yml, ios.yml and desktop.yml; never started alone.
+#  - the objects come from the cache the site workflow keeps (pages.yml: every Git LFS object of v3, under the keys
+#    « lfs-v3-… », written on the default branch, which every branch may read, and refreshed at each of its runs). This
+#    job only READS that cache; it saves none. The farm has no cache of its own;
+#  - a cache is never trusted: it is restored FIRST, into an empty workspace, and moved out of it before the checkout;
+#    then an object is taken only if it is the object its pointer names (sha256 and size, read from git), and nothing
+#    else of the cache is read. The build jobs restore no cache: they receive the checked objects and check them again;
+#  - an image that the cache lacks (a branch ahead of v3 with a new image, or the site's cache gone) FAILS the job,
+#    unless the run was started by hand with « lfs_download » ticked: then the missing objects, and only those, are
+#    downloaded (they count against the Git LFS quota). A push never downloads;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
+name: Ferme (images Git LFS)
+on:
+  workflow_call:
+    inputs:
+      download:
+        description: 'Download the Git LFS objects the cache lacks (asked at a manual start of the calling workflow)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  objects:
+    name: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # the same action, at the same commit, as the workflow that wrote the cache (pages.yml): the same archive format.
+      # No cache has this exact key, and none is ever saved under it: the newest « lfs-v3-… » is the one restored.
+      - name: The Git LFS objects the site workflow keeps (read only)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: v3/.git/lfs
+          key: lfs-v3-read-by-the-farm
+          restore-keys: lfs-v3-
+      - name: Out of the workspace before the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/site-cache"
+          if [ -d v3/.git/lfs ]; then mv v3/.git/lfs "$RUNNER_TEMP/site-cache/lfs"; else mkdir "$RUNNER_TEMP/site-cache/lfs"; fi
+          rm -rf v3
+          echo "objects in the site's cache: $(find "$RUNNER_TEMP/site-cache/lfs" -type f | wc -l)"
+      # the shells and the scripts that build the site (the lists of what a shell carries), no Git LFS object
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /desktop/
+            /mobile/
+            /tools/build_pages.py
+            /tools/version_stamps.py
+            /tools/csp_policy.py
+            /tools/publish_dist.py
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: The objects of the carried files, each checked against its pointer
+        id: adopt
+        run: python desktop/stage_web.py lfs-adopt --partial "$RUNNER_TEMP/site-cache/lfs" .git/lfs/objects >> "$GITHUB_OUTPUT"
+      - name: An object the cache lacks is downloaded only when it was asked at a manual start
+        if: steps.adopt.outputs.missing != '0'
+        env:
+          DOWNLOAD: ${{ inputs.download }}
+          MISSING: ${{ steps.adopt.outputs.missing }}
+        run: |
+          if [ "$DOWNLOAD" != true ]; then
+            echo "::error::Git LFS: $MISSING object(s) of the carried files are not in the cache the site workflow keeps, and nothing is downloaded without being asked. If the image is new on this branch, start the workflow by hand with « lfs_download » ticked (the missing objects count against the LFS quota); if the site's cache is gone, a run of the site workflow brings it back."
+            exit 1
+          fi
+          echo "::notice::Git LFS: downloading the $MISSING object(s) the cache lacks (asked at dispatch)."
+          git lfs install --local
+          # the objects already in the store are not asked again: Git LFS fetches what it lacks
+          python desktop/stage_web.py sparse lfs | git sparse-checkout add --stdin
+      - name: What the build jobs receive (the carried objects, checked again, and nothing else)
+        run: python desktop/stage_web.py lfs-adopt .git/lfs/objects "$RUNNER_TEMP/carried-lfs" > /dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: carried-lfs-objects
+          path: ${{ runner.temp }}/carried-lfs
+          retention-days: 1
+          if-no-files-found: error

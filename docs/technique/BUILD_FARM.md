@@ -111,46 +111,55 @@ through git and cannot in a sparse checkout.)
 
 The runners never hold the whole repository. A job first checks out `desktop/`, `mobile/` and the four scripts that
 build the site; then `stage_web.py sparse | git sparse-checkout add --stdin` adds exactly the carried files, whose Git
-LFS objects come with them (and only those, from the cache: section 3), with the same line endings on every system. `stage` refuses a carried
+LFS objects come with them (and only those, handed over by the first job of the run: section 3), with the same line endings on every system. `stage` refuses a carried
 file that the checkout does not have. The `?v=` stamps of a shell can differ from those of the Pages site (a stamp
 covers files the runner does not hold); they only matter to an HTTP cache, which a shell does not have.
 
 The farm reads four files it does not own and never changes: `tools/build_pages.py`, `tools/version_stamps.py`,
 `tools/csp_policy.py` and `tools/publish_dist.py` (`listed`, `forbidden`, `trimmed`, `named_tools`, `check_package`).
 
-## 3. Git LFS: a cache, and a download only when it is asked
+## 3. Git LFS: the site's cache, read and checked, and a download only when it is asked
 
 The images of the suite are Git LFS files, and LFS downloads are metered (the monthly quota was exhausted on
-23 December 2026). A whole checkout with `lfs: true` is 902 files and 141 MB; a shell carries 503 of them, 33 MB
-(476 distinct objects, 31 MB: some images are the same file at two paths). So:
+23 December 2026). A shell carries 503 of them, 476 distinct objects, 31 MB. The farm keeps no cache of its own:
 
-- **No workflow downloads LFS objects by itself.** The checkout takes none (`lfs` is off). The job computes a key
-  (`stage_web.py lfs-key`: a hash of the pointers of the carried files, the same on the three systems) and restores
-  `.git/lfs/objects` from the Actions cache under that key.
-- **Warm cache**: the carried files are checked out from it, and Git LFS is given an address that answers nothing, so
-  not one byte can be downloaded; an object the cache lacks fails the checkout. Cost of a run: 0 MB of LFS.
-- **Cold cache** (first run, a carried image changed, or the cache was evicted after 7 days without use): the job
-  **fails** and says so, unless it was started by hand with the box `lfs_download` ticked. Then it downloads the objects
-  of the carried files only (33 MB today), checks them, and saves the cache for every later run of the three workflows
-  on that branch. A push never downloads. Start **one** job that way (Android is the cheapest), then the others.
+- **Where the objects come from.** The site workflow (`pages.yml`, not a workflow of the farm) keeps every Git LFS
+  object of `v3` in the Actions cache, under the keys `lfs-v3-…`, written on the default branch, which a run of any
+  branch may read, and used again at each of its runs (every push of `v3`, and four times a day), so it does not
+  expire. The first job of each workflow of the farm (`farm_lfs.yml`, called by the three) restores the newest of
+  these caches, **read only**: it saves none.
+- **A cache is never trusted.** It is restored first, into an empty workspace, and moved out of it before the checkout.
+  Then `stage_web.py lfs-adopt` takes an object only if it is the object its pointer names (sha256 and size, read
+  from git), and reads nothing else of the cache. The job hands the checked objects of the carried files, and nothing
+  else, to the build jobs as an artifact kept one day (`carried-lfs-objects`).
+- **The build jobs restore no cache and can download nothing.** Each takes the artifact with `lfs-adopt` again (an
+  artifact is not trusted either), gives Git LFS an address that answers nothing, and checks out the carried files:
+  an object that is missing fails the checkout. Cost of a run: 0 MB of LFS.
+- **An image the cache lacks** (a branch ahead of `v3` with a new image; the site's cache gone) **fails** the first
+  job, which says so, unless the workflow was started by hand with the box `lfs_download` ticked. Then the missing
+  objects, and only those, are downloaded. A push never downloads. Nothing remembers that download: the next run asks
+  again until the image is on `v3` and the site workflow has run.
 - **Never a package with pointers, never an object taken on trust.** `stage_web.py check-pointers` runs after the
-  checkout and fails if a carried file is still a pointer (cold cache, exhausted quota), or if a carried Git LFS file
-  is not the file its pointer names: each is hashed against the `oid sha256:` read from git, because Git LFS does not
-  hash an object it finds in its local store. The site builder, the delivery control, and the checks of the staged
-  folder, of the APK and of the iOS app refuse a pointer too.
-- **A cache belongs to a branch.** GitHub gives a run the caches of its own branch and of the default branch
-  (`develop`), no other: the cache warmed on the farm's branch is cold on `v3`. A branch that takes the workflows needs
-  its own first run with `lfs_download`, once — started **from that branch**: a cache is saved under the branch the
-  run was started from, and the three workflows read no other.
+  checkout and fails if a carried file is still a pointer, or if a carried Git LFS file is not the file its pointer
+  names: each is hashed against the `oid sha256:` read from git, because Git LFS does not hash an object it finds in
+  its local store. The site builder, the delivery control, and the checks of the staged folder, of the APK and of the
+  iOS app refuse a pointer too.
+- **What the farm depends on, in a file it does not own**: the key prefix `lfs-v3-` and the cached path `v3/.git/lfs`
+  of `pages.yml`, and the version of `actions/cache` that wrote the archive (the farm restores with the same commit
+  of the same action). If one of them changes, the first job finds no cache and fails, saying so; nothing is built
+  from a guess.
+- **What is left of the risk.** Restoring a cache unpacks an archive that decides where it writes, and whoever can
+  write a cache of the default branch can push to the repository. That archive is unpacked in the first job only, on
+  a machine that builds nothing: what leaves it is checked again, object by object, on the machines that build.
 
 ```sh
-gh workflow run android.yml --ref <branch> -f lfs_download=true    # once, when the cache is cold and the quota allows
+gh workflow run android.yml --ref <branch> -f lfs_download=true    # only when an image is in no cache, and the quota allows
 ```
 
-The cache of the farm's branch was first warmed on 23 December 2026 **without a download**, the quota being exhausted:
-a one-off job, since removed (commits `865d2c8c17` to `ec37f9d497`), took the objects from the iOS application built
-that morning by run 51352538462, and let a file into the cache only if its sha256 and its size were those of its
-pointer read from git. That is a recipe for a cold cache and an empty quota, not a part of the farm.
+Until 25 December 2026 the farm kept a cache of its own, one per branch, keyed by a hash of the pointers and paths of
+the carried files: any new image, or any new branch, made it cold, and warming it downloaded every carried object. It
+was first warmed on 23 December 2026 without a download, the quota being exhausted, by a one-off job since removed
+(commits `865d2c8c17` to `ec37f9d497`).
 
 ## 4. Running a build
 
@@ -164,7 +173,7 @@ gh run list --workflow desktop.yml --limit 3
 gh run download <run-id> --name sog-pilote-desktop-linux
 ```
 
-A run needs a warm Git LFS cache (section 3). The workflows also run on a push to the farm's own branch when the push
+A run takes its images from the cache of the site workflow (section 3). The workflows also run on a push to the farm's own branch when the push
 touches a shell; a commit message holding `[skip ci]` starts none. They never run on `v3`,
 `essai`, `develop` or a tag: an integration train does not start a macOS runner.
 
@@ -180,10 +189,12 @@ Windows minutes twice).
 ## 5. Rules the workflows keep
 
 - Triggers: `workflow_dispatch`, and `push` on the farm's branch with a path filter. No `pull_request_target`.
+  `farm_lfs.yml` is only called by the three others (`workflow_call`), from the same commit.
 - `permissions: contents: read`; the checkout does not keep its credentials (`persist-credentials: false`). No value
   a third party controls is expanded inside a `run` script.
 - No repository secret is referenced. No token, key, certificate or keystore is created, read or stored.
-- Only actions published by GitHub (`actions/checkout`, `setup-python`, `setup-node`, `cache`, `upload-artifact`), each
+- Only actions published by GitHub (`actions/checkout`, `setup-python`, `setup-node`, `cache/restore`, `upload-artifact`,
+  `download-artifact`), each
   pinned by commit SHA (read from the publisher with `git ls-remote`: lightweight tags, so the SHA is the commit). Rust comes from the runner's `rustup`, Java and the Android SDK from the runner image.
 - Locked dependencies: `mobile/package-lock.json` and `desktop/package-lock.json` (`npm ci`), `desktop/src-tauri/Cargo.lock`
   (`cargo --locked`). Everything comes from npmjs and crates.io.
@@ -213,9 +224,9 @@ Windows minutes twice).
   step, reviewed on its own.
 - **To close before any signing, certificate or publication** (accepted today for unsigned artifacts of 7 days, with
   no secret on the runner; security review of 23 December 2026):
-  - no `cache/restore` in a job that signs (build unsigned in one job, sign in another without cache), or a cache key
-    reserved to a protected branch: the archive of a cache decides where it writes, so a planted cache could write a
-    git hook; planting one needs write access to the repository;
+  - no `cache/restore` in a job that signs: the archive of a cache decides where it writes, so a planted cache could
+    write a git hook; planting one needs write access to the repository. Since 25 December 2026 no build job of the
+    farm restores a cache (section 3); a job that signs must stay so, and must not take an artifact on trust either;
   - the build chain is locked for npm and cargo only: `npm ci` runs install scripts (`sharp` fetches its binary from
     its GitHub releases, outside the lock file), `rustup update stable` floats, Gradle and CocoaPods resolve without
     dependency verification (`gradle/verification-metadata.xml`, a pinned Rust version, `npm ci --ignore-scripts`
@@ -272,8 +283,8 @@ again on the token's own page):
 
 What "Actions: Read and write" adds to every tool that uses the token: starting any workflow of the repository that
 has a manual trigger — `pages.yml` included, which publishes the site —, cancelling and re-running runs, deleting
-caches and artifacts (the warm Git LFS cache included: a cost, not a risk for what is built, every object being checked
-again at each run). `pages.yml` publishes only from the branches it names. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
+caches and artifacts (the Git LFS cache of the site workflow included: a cost, not a risk for what is built, every object
+being checked again at each run). `pages.yml` publishes only from the branches it names. It gives no secret and no setting. Whoever can push a branch over SSH can already run a workflow
 on that branch, so the right adds little; the one real addition is the manual start of the workflows of the default
 branch. *Repository access* of the token should stay limited to this repository, and its expiry short.
 

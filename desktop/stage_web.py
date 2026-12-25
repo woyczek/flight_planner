@@ -3,7 +3,7 @@
 Used by the build farm (.github/workflows/android.yml, ios.yml, desktop.yml; docs/technique/BUILD_FARM.md) and by a
 local build. Standard library only.
 
-    python desktop/stage_web.py lfs-key                    # key=... and files=...: the cache key of the carried Git LFS objects
+    python desktop/stage_web.py lfs-adopt <from> <store>   # the carried Git LFS objects found in <from>, each checked
     python desktop/stage_web.py sparse | git sparse-checkout add --stdin   # the runner checks out what a shell carries
     python desktop/stage_web.py check-pointers             # fails if a carried Git LFS file is not the file of its pointer
     python desktop/stage_web.py stage desktop/web          # or mobile/www
@@ -35,12 +35,14 @@ link to the V2 pages, which is why the scope is the whole web side.
 `sparse` prints, as sparse-checkout patterns, the tracked files a shell carries: a runner checks out those and the
 scripts that build the site, and nothing else of the repository (Git LFS files included: only the carried ones).
 
-Git LFS: `lfs-key` gives the key under which a runner caches the LFS objects of the carried files, and only those (a
-hash of their pointers: it changes when a carried image changes, not otherwise). A carried file left as a pointer (cold
-cache, exhausted quota) is refused by `check-pointers`, by `stage` and by every package check: a shell is never built
-with pointers in place of its images. `check-pointers` also hashes every carried Git LFS file against the `oid sha256:`
-of its pointer, read from git: Git LFS does not hash an object it finds in its local store, so an object swapped in the
-cache would otherwise pass.
+Git LFS: `lfs-adopt <from> <store>` copies into a Git LFS store (`.git/lfs/objects`, or a folder to hand over) the
+objects of the carried files that <from> holds (a cache written by another workflow, an artifact: never trusted),
+each only if it is the object its pointer names (sha256 and size, read from git); nothing else of <from> is taken.
+It prints objects=, taken= and missing=; a missing object fails it unless `--partial`. `sparse lfs` prints the
+carried Git LFS files alone. A carried file left as a pointer (object missing, exhausted quota) is refused by
+`check-pointers`, by `stage` and by every package check: a shell is never built with pointers in place of its
+images. `check-pointers` also hashes every carried Git LFS file against the `oid sha256:` of its pointer, read from
+git: Git LFS does not hash an object it finds in its local store, so an object swapped there would otherwise pass.
 
 The checks fail (exit code 1) on a FORBIDDEN path. They are a second lock, not the rule: the rule is the two lists.
 
@@ -181,12 +183,51 @@ def sha256_of(stream):
     return digest.hexdigest(), size
 
 
-def lfs_key():
-    """Prints key=<cache key> and files=<count> for the Git LFS objects of the carried files. The key is a hash of the
-    pointers (git blob ids, read from the index: no file content is needed), the same on every system."""
-    blobs = [f'{blob}\t{path}' for blob, path in lfs_blobs()]
-    digest = hashlib.sha256('\n'.join(blobs).encode('utf-8')).hexdigest()
-    sys.stdout.buffer.write(f'key=sog-shell-lfs-v1-{digest}\nfiles={len(blobs)}\n'.encode('ascii'))
+def lfs_adopt(source, store, partial):
+    """Copies into `store` (a Git LFS objects folder: <2 hex>/<2 hex>/<oid>) the objects of the carried files found in
+    `source` (a Git LFS folder or its objects folder), each only if it is the object its pointer names (sha256 and
+    size, read from git): `source` is never trusted, and nothing else of it is read. Prints objects=<distinct objects
+    of the carried files>, taken=<copied now> and missing=<absent from source and store>; the account goes to the
+    standard error. Fails on an object of `source` that is not the one of its pointer, and on a missing object unless
+    `partial`."""
+    wanted = {}
+    for path, (oid, size) in sorted(lfs_pointers(lfs_blobs()).items()):
+        wanted.setdefault(oid, (size, path))
+    taken, missing, wrong = 0, [], []
+    for oid, (size, path) in wanted.items():
+        rel = os.path.join(oid[:2], oid[2:4], oid)
+        target = os.path.join(store, rel)
+        if os.path.isfile(target):
+            with open(target, 'rb') as f:
+                if sha256_of(f) == (oid, size):
+                    continue
+            os.remove(target)      # in our own store, and not the object of its name
+        found = next((p for p in (os.path.join(source, 'objects', rel), os.path.join(source, rel)) if os.path.isfile(p)), None)
+        if found is None:
+            missing.append(path)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        digest, length = hashlib.sha256(), 0
+        with open(found, 'rb') as f, open(target + '.part', 'wb') as out:
+            for chunk in iter(lambda: f.read(1 << 20), b''):
+                digest.update(chunk)
+                length += len(chunk)
+                out.write(chunk)
+        if (digest.hexdigest(), length) != (oid, size):
+            os.remove(target + '.part')
+            wrong.append(path)
+            continue
+        os.replace(target + '.part', target)
+        taken += 1
+    sys.stdout.buffer.write(f'objects={len(wanted)}\ntaken={taken}\nmissing={len(missing)}\n'.encode('ascii'))
+    print(f'stage_web: {len(wanted)} Git LFS objects of the carried files: {taken} taken from {os.path.basename(os.path.normpath(source))}, '
+          f'{len(wanted) - taken - len(missing) - len(wrong)} already in the store, {len(missing)} missing, each checked against its '
+          'pointer (sha256, size)', file=sys.stderr)
+    if wrong:
+        fail(f'{len(wrong)} object(s) of {os.path.basename(os.path.normpath(source))} are not the object their pointer names (sha256), '
+             f'e.g. the one of {wrong[0]}: that source is not to be trusted')
+    if missing and not partial:
+        fail(f'{len(missing)} Git LFS object(s) of the carried files are missing, e.g. the one of {missing[0]}')
 
 
 def check_pointers():
@@ -203,7 +244,7 @@ def check_pointers():
     if absent:
         fail(f'{len(absent)} carried file(s) absent from this checkout, e.g. {absent[0]}')
     if left:
-        fail(f'{len(left)} carried file(s) are Git LFS pointers, not the files themselves (cold cache, or the Git LFS quota '
+        fail(f'{len(left)} carried file(s) are Git LFS pointers, not the files themselves (object missing, or the Git LFS quota '
              f'is exhausted), e.g. {left[0]}: nothing is built with a pointer in place of an image')
     pointers, other = lfs_pointers(lfs_blobs()), []
     for rel, (oid, size) in pointers.items():
@@ -212,14 +253,15 @@ def check_pointers():
                 other.append(rel)
     if other:
         fail(f'{len(other)} carried Git LFS file(s) are not the file their pointer names (sha256), e.g. {other[0]}: '
-             'the cache of Git LFS objects is not to be trusted, nothing is built from it')
+             'the store of Git LFS objects is not to be trusted, nothing is built from it')
     print(f'stage_web: {len(paths)} carried files in this checkout, no Git LFS pointer; '
           f'{len(pointers)} Git LFS files, each the file of its pointer (sha256)')
 
 
-def sparse():
-    """Sparse-checkout patterns (one « /path » per line, LF) of the carried files."""
-    sys.stdout.buffer.write(''.join(f'/{p}\n' for p in carried(tracked_files(), delivery())).encode('utf-8'))
+def sparse(lfs_only=False):
+    """Sparse-checkout patterns (one « /path » per line, LF) of the carried files, or of the Git LFS files among them."""
+    paths = [path for _blob, path in lfs_blobs()] if lfs_only else carried(tracked_files(), delivery())
+    sys.stdout.buffer.write(''.join(f'/{p}\n' for p in sorted(paths)).encode('utf-8'))
 
 
 def forbidden(rel, is_dir=False):
@@ -466,12 +508,13 @@ def options(args):
 
 def main(argv):
     if not argv:
-        fail('usage: lfs-key | sparse | check-pointers | stage <out> | check-dir <dir> | check-zip <file> | check-list | check-conf')
+        fail('usage: lfs-adopt [--partial] <from> <store> | sparse [lfs] | check-pointers | stage <out> | check-dir <dir> | check-zip <file> | '
+             'check-list | check-conf')
     cmd, (rest, web_root, manifest, allow, strip) = argv[0], options(argv[1:])
-    if cmd == 'sparse' and not rest:
-        sparse()
-    elif cmd == 'lfs-key' and not rest:
-        lfs_key()
+    if cmd == 'sparse' and rest in ([], ['lfs']):
+        sparse(lfs_only=bool(rest))
+    elif cmd == 'lfs-adopt' and len(rest) in (2, 3) and rest[:-2] in ([], ['--partial']):
+        lfs_adopt(rest[-2], rest[-1], partial=len(rest) == 3)
     elif cmd == 'check-pointers' and not rest:
         check_pointers()
     elif cmd == 'stage' and len(rest) == 1:
