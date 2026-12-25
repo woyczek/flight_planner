@@ -6,7 +6,8 @@ release, à son geste, dans un terminal : AUCUN agent ne le lance, même pour vo
   · DEUX questions o/N, NON par défaut, chacune AVANT le réseau qu'elle autorise : (1) AVANT toute requête, même de métadonnées (P4) : la liste exacte des petites requêtes (une lecture JSON par paquet sur pypi.org,
     la taille annoncée du Python sur python.org) ; (2) APRÈS ces lectures et AVANT le moindre fichier : le PLAN, chaque fichier avec son adresse exacte, sa version, sa taille annoncée, sa date de publication et le sha256
     annoncé par PyPI, le total ;
-  · la liste voulue est un fichier de CELUI QUI PRÉPARE (versions exactes, planchers, ce que chaque roue embarque), jamais une « dernière version » résolue par un outil ;
+  · la liste voulue est un fichier de CELUI QUI PRÉPARE : des noms et des versions exactes, jamais une « dernière version » résolue par un outil ; les planchers sont lus dans tools/requirements-optional.txt (jamais
+    recopiés) ; ce que chaque roue embarque est LU dans la roue (jeton annoncé par le texte lui-même), et ce qui ne s'y lit pas se dit dans une ligne « embeds » de la liste, qui ne peut jamais contredire la roue ;
   · pour chaque roue : le fichier est téléchargé, son sha256 est calculé ICI et comparé au digest du JSON de PyPI (deux sources) ; une version retirée (yanked) est refusée ; une version publiée depuis moins de 7 jours
     est refusée ; la roue est jugée comme au démarrage (pkg_wheel) ; ce qu'elle DÉCLARE (dépendances, licence) devient la ligne du verrou, puis le verrou est relu par l'analyseur strict et refait la preuve roue par roue ;
   · pour Python : sha256 calculé ici (python.org n'en annonce pas), Authenticode de python.exe, pythonw.exe et python3NN.dll, signataire Python Software Foundation (PowerShell, Windows seulement) ; la signature
@@ -29,6 +30,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import optional_libs  # noqa: E402     # le fichier des bornes (tools/requirements-optional.txt) : le SEUL endroit où la suite tient ses planchers
 import pkg_fetch  # noqa: E402
 import python_floor  # noqa: E402
 import pkg_lock  # noqa: E402
@@ -114,6 +116,13 @@ M = {      # [fr, en, de, es]
              'python.org sigstore / GPG signature: not verified (no verifier in this version). Check it by hand before accepting the first lock, and say so in the commit message.',
              'sigstore- / GPG-Signatur von python.org: nicht geprüft (kein Prüfer in dieser Version). Prüfen Sie sie von Hand, bevor Sie die erste Sperrdatei übernehmen, und vermerken Sie es in der Commit-Nachricht.',
              'Firma sigstore / GPG de python.org: no verificada (ningún verificador en esta versión). Compruébela a mano antes de aceptar el primer bloqueo y anótelo en el mensaje del commit.'),
+    'o_read': ('lue dans la roue', 'read from the wheel', 'im Wheel gelesen', 'leída en la rueda'),
+    'o_hand': ('écrite par vous', 'written by you', 'von Ihnen geschrieben', 'escrita por usted'),
+    'o_none': ('rien', 'nothing', 'nichts', 'nada'),
+    'lib': ('  {name} : licence {licence} (lue dans la roue) ; embarque {embeds} ({origin}).', '  {name}: licence {licence} (read from the wheel); bundles {embeds} ({origin}).',
+            '  {name}: Lizenz {licence} (im Wheel gelesen); enthält {embeds} ({origin}).', '  {name}: licencia {licence} (leída en la rueda); incluye {embeds} ({origin}).'),
+    'libpy': ('  python {version} : licence {licence} ({origin} : le zip de Python ne l’annonce pas).', '  python {version}: licence {licence} ({origin}: the Python zip does not announce it).',
+              '  python {version}: Lizenz {licence} ({origin}: das Python-Zip kündigt sie nicht an).', '  python {version}: licencia {licence} ({origin}: el zip de Python no la anuncia).'),
     'done': ('Terminé. Verrou candidat : {lock}\nDiff à lire : {diff}\nIl n’est pas dans le dépôt : lisez le diff, faites-le relire par la relecture de sécurité, puis copiez vous-même le verrou dans tools\\python_package.lock.',
              'Done. Candidate lock: {lock}\nDiff to read: {diff}\nIt is not in the repository: read the diff, have the security review read it, then copy the lock yourself to tools\\python_package.lock.',
              'Fertig. Kandidaten-Sperrdatei: {lock}\nZu lesende Diff: {diff}\nSie liegt nicht im Repository: Diff lesen, von der Sicherheitsprüfung lesen lassen, dann die Sperrdatei selbst nach tools\\python_package.lock kopieren.',
@@ -215,10 +224,18 @@ SUB = {      # (code, sous-code) → [fr, en, de, es] : la VRAIE cause de ces tr
                            'The dependencies declared by a wheel are badly written or outside the closed list, line {line} of the candidate lock ({detail}). Choose another version, or have the closed list read by the security review.',
                            'Die von einem Wheel deklarierten Abhängigkeiten sind falsch geschrieben oder außerhalb der geschlossenen Liste, Zeile {line} der Kandidaten-Sperrdatei ({detail}). Andere Version wählen oder die geschlossene Liste von der Sicherheitsprüfung lesen lassen.',
                            'Las dependencias declaradas por una rueda están mal escritas o fuera de la lista cerrada, línea {line} del bloqueo candidato ({detail}). Elija otra versión, o pida a la revisión de seguridad que lea la lista cerrada.'),
-    ('lock', 'floor'): ('Un plancher de la liste voulue est au-dessus de la version voulue ({detail}). Baissez le plancher (floor=) ou choisissez une version plus récente.',
-                        'A floor of the wanted list is above the wanted version ({detail}). Lower the floor (floor=) or choose a newer version.',
-                        'Eine Untergrenze der gewünschten Liste liegt über der gewünschten Version ({detail}). Untergrenze (floor=) senken oder eine neuere Version wählen.',
-                        'Un mínimo de la lista deseada está por encima de la versión deseada ({detail}). Baje el mínimo (floor=) o elija una versión más reciente.'),
+    ('lock', 'floor'): ('Le plancher de tools/requirements-optional.txt est au-dessus de la version voulue ({detail}). Choisissez une version plus récente, ou faites relire ce plancher par la relecture de sécurité.',
+                        'The floor in tools/requirements-optional.txt is above the wanted version ({detail}). Choose a newer version, or have that floor read by the security review.',
+                        'Die Untergrenze in tools/requirements-optional.txt liegt über der gewünschten Version ({detail}). Eine neuere Version wählen oder diese Untergrenze von der Sicherheitsprüfung lesen lassen.',
+                        'El mínimo de tools/requirements-optional.txt está por encima de la versión deseada ({detail}). Elija una versión más reciente, o pida a la revisión de seguridad que lea ese mínimo.'),
+    ('lock', 'nofloor'): ('Le paquet {name} n’a pas de plancher dans tools/requirements-optional.txt, le seul endroit où la suite les tient. Ajoutez-y sa ligne (avec la relecture de sécurité), puis relancez. Rien n’a été demandé au réseau.',
+                          'The package {name} has no floor in tools/requirements-optional.txt, the only place where the suite keeps them. Add its line there (with the security review), then run again. Nothing has been asked of the network.',
+                          'Das Paket {name} hat keine Untergrenze in tools/requirements-optional.txt, dem einzigen Ort, an dem die Suite sie hält. Dort seine Zeile ergänzen (mit der Sicherheitsprüfung) und neu starten. Dem Netz wurde nichts angefragt.',
+                          'El paquete {name} no tiene mínimo en tools/requirements-optional.txt, el único lugar donde la suite los guarda. Añada allí su línea (con la revisión de seguridad) y vuelva a ejecutar. No se ha pedido nada a la red.'),
+    ('lock', 'floorsfile'): ('Le fichier des bornes tools/requirements-optional.txt est illisible ou refusé ({detail}) : son en-tête dit la forme exacte. Corrigez-le puis relancez. Rien n’a été demandé au réseau.',
+                             'The bounds file tools/requirements-optional.txt is unreadable or refused ({detail}): its header gives the exact form. Fix it, then run again. Nothing has been asked of the network.',
+                             'Die Grenzdatei tools/requirements-optional.txt ist unlesbar oder abgelehnt ({detail}): ihr Kopf nennt die genaue Form. Korrigieren und neu starten. Dem Netz wurde nichts angefragt.',
+                             'El archivo de límites tools/requirements-optional.txt es ilegible o rechazado ({detail}): su encabezado da la forma exacta. Corríjalo y vuelva a ejecutar. No se ha pedido nada a la red.'),
     ('lock', 'total'): ('Le total des fichiers dépasse le plafond de 200 Mo du paquet ({detail}). Choisissez des versions plus petites, ou faites relire le plafond par la relecture de sécurité.',
                         'The total of the files is over the 200 MB ceiling of the package ({detail}). Choose smaller versions, or have the ceiling read by the security review.',
                         'Die Summe der Dateien übersteigt die Obergrenze von 200 MB des Pakets ({detail}). Kleinere Versionen wählen oder die Obergrenze von der Sicherheitsprüfung lesen lassen.',
@@ -255,6 +272,14 @@ SUB = {      # (code, sous-code) → [fr, en, de, es] : la VRAIE cause de ces tr
                             'The dependencies the wheel {name} {version} declares cannot be read, or do not fit in the lock ({detail}). Choose another version, or add what is missing to the wanted list.',
                             'Die vom Wheel {name} {version} deklarierten Abhängigkeiten sind nicht lesbar oder passen nicht in die Sperrdatei ({detail}). Andere Version wählen oder das Fehlende in die gewünschte Liste aufnehmen.',
                             'Las dependencias que declara la rueda {name} {version} no se pueden leer, o no caben en el bloqueo ({detail}). Elija otra versión, o añada lo que falta a la lista deseada.'),
+    ('wheel', 'embeds-unread'): ('La roue {name} {version} porte plusieurs textes de licence, dont certains ne disent pas laquelle : {files}. Jetons déjà annoncés par la roue elle-même : {read}. Lisez ces textes, puis ajoutez à la liste voulue la ligne « embeds name={name} licence=A+B » (jetons de la liste fermée : {allowed} ; joints par « + », au moins ceux déjà annoncés). Rien n’a été écrit.',
+                                 'The wheel {name} {version} carries several licence texts, some of which do not say which one: {files}. Tokens the wheel already announces itself: {read}. Read these texts, then add to the wanted list the line “embeds name={name} licence=A+B” (tokens of the closed list: {allowed}; joined by “+”, at least those already announced). Nothing was written.',
+                                 'Das Wheel {name} {version} enthält mehrere Lizenztexte, von denen einige nicht sagen, welche: {files}. Vom Wheel selbst bereits angekündigte Kürzel: {read}. Lesen Sie diese Texte und fügen Sie der gewünschten Liste die Zeile „embeds name={name} licence=A+B“ hinzu (Kürzel der geschlossenen Liste: {allowed}; mit „+“ verbunden, mindestens die bereits angekündigten). Nichts wurde geschrieben.',
+                                 'La rueda {name} {version} lleva varios textos de licencia, algunos de los cuales no dicen cuál: {files}. Códigos que la propia rueda ya anuncia: {read}. Lea esos textos y añada a la lista deseada la línea « embeds name={name} licence=A+B » (códigos de la lista cerrada: {allowed}; unidos por « + », al menos los ya anunciados). No se ha escrito nada.'),
+    ('wheel', 'embeds-contradicts'): ('La liste voulue dit « embeds={hand} » pour {name} {version}, mais la roue annonce : {read} (textes : {files}). Corrigez ou retirez la ligne « embeds » de cette bibliothèque : une valeur écrite à la main ne contredit jamais ce que la roue annonce. Rien n’a été écrit.',
+                                     'The wanted list says “embeds={hand}” for {name} {version}, but the wheel announces: {read} (texts: {files}). Fix or remove the “embeds” line of this library: a value written by hand never contradicts what the wheel announces. Nothing was written.',
+                                     'Die gewünschte Liste sagt „embeds={hand}“ für {name} {version}, das Wheel kündigt aber an: {read} (Texte: {files}). Zeile „embeds“ dieser Bibliothek korrigieren oder entfernen: ein von Hand geschriebener Wert widerspricht nie dem, was das Wheel ankündigt. Nichts wurde geschrieben.',
+                                     'La lista deseada dice « embeds={hand} » para {name} {version}, pero la rueda anuncia: {read} (textos: {files}). Corrija o quite la línea « embeds » de esta biblioteca: un valor escrito a mano nunca contradice lo que anuncia la rueda. No se ha escrito nada.'),
     ('wheel', 'licence'): ('La licence de la roue {name} {version} manque ou n’est pas acceptée ({detail}) : une déclaration de licence de la liste fermée et le texte de la licence dans la roue sont exigés (deux textes pour une roue qui embarque d’autres composants). Choisissez une autre version, ou faites relire la règle par la relecture de sécurité.',
                            'The licence of the wheel {name} {version} is missing or not accepted ({detail}): a licence declaration from the closed list and the licence text inside the wheel are required (two texts for a wheel that bundles other components). Choose another version, or have the rule read by the security review.',
                            'Die Lizenz des Wheels {name} {version} fehlt oder wird nicht akzeptiert ({detail}): eine Lizenzangabe aus der geschlossenen Liste und der Lizenztext im Wheel sind erforderlich (zwei Texte bei einem Wheel, das weitere Komponenten enthält). Andere Version wählen oder die Regel von der Sicherheitsprüfung lesen lassen.',
@@ -265,9 +290,10 @@ SUB = {      # (code, sous-code) → [fr, en, de, es] : la VRAIE cause de ces tr
 class RelockRefused(RuntimeError):
     """Un refus : un code FERMÉ (REASONS), le nom et la version (valeurs de la liste voulue) et un détail qui est lui-même un code fermé d'un autre module ; jamais un texte venu du réseau."""
 
-    def __init__(self, code, name='', version='', detail='', line=0, date=''):
+    def __init__(self, code, name='', version='', detail='', line=0, date='', info=None):
         self.code = code if code in REASONS else 'io'
         self.name, self.version, self.detail, self.line, self.date = name, version, detail, line, date
+        self.info = info or {}      # des valeurs DÉJÀ sûres (jetons de la liste fermée, noms de fichiers de forme simple) que la phrase montre
         RuntimeError.__init__(self, f'refaire le verrou refuse : {self.code}')
 
     def text(self, lang='fr'):
@@ -275,7 +301,7 @@ class RelockRefused(RuntimeError):
         sub = (self.detail or '').split(':')[0]
         row = SUB.get((self.code, sub)) or FAIL[self.code]
         line = self.line or (int(self.detail.split(':')[1]) if ':' in (self.detail or '') and self.detail.split(':')[1].isdigit() else 0)
-        return row[LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, line=line, days=MIN_AGE_DAYS, date=self.date, floor=python_floor.MIN_PYTHON[1])
+        return row[LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, line=line, days=MIN_AGE_DAYS, date=self.date, floor=python_floor.MIN_PYTHON[1], **{'files': '-', 'read': '-', 'hand': '-', 'allowed': ', '.join(pkg_lock.LICENCES), **self.info})
 
 
 def _fields(line, keys):
@@ -291,10 +317,12 @@ def _fields(line, keys):
 
 
 def read_wish(path):
-    """La liste voulue de celui qui prépare : un petit fichier ASCII STRICT ; { python: { version, licence }, packages: { nom: { version, floor, embeds } } } ou RelockRefused('wish', detail=code fermé).
+    """La liste voulue de celui qui prépare : un petit fichier ASCII STRICT ; { python: { version, licence }, packages: { nom: { version, embeds } } } ou RelockRefused('wish', detail=code fermé).
         wish format=1
         python version=3.X.N licence=A+B
-        pkg name=… version=… floor=… embeds=…          (triés par nom, les cinq que l'utilisateur lit y sont tous ; embeds=- si rien)"""
+        pkg name=… version=…                           (triés par nom, les cinq que l'utilisateur lit y sont tous)
+        embeds name=… licence=A+B                      (FACULTATIF, après les lignes pkg, triées par nom : ce qu'une roue embarque quand ses textes de licence ne le disent pas ; jamais « - »)
+    Le plancher n'y est pas : il est lu dans tools/requirements-optional.txt (read_floors)."""
     def refuse(code, line=0):
         raise RelockRefused('wish', detail=code, line=line)
     try:
@@ -320,25 +348,53 @@ def read_wish(path):
         refuse('licence', 2)
     if not licence:
         refuse('licence', 2)
-    packages, last = {}, ''
+    packages, last, hand, last_hand = {}, '', {}, ''
     for number, line in enumerate(lines[2:], 3):
-        f = _fields(line, ('name', 'version', 'floor', 'embeds')) if line.startswith('pkg ') else None
+        if line.startswith('embeds '):
+            f = _fields(line, ('name', 'licence'))
+            if not f:
+                refuse('format', number)
+            if f['name'] not in packages or f['name'] <= last_hand:
+                refuse('name', number)
+            try:
+                tokens = pkg_lock._licences(f['licence'], 0)
+            except pkg_lock.LockRefused:
+                refuse('licence', number)
+            if not tokens:
+                refuse('licence', number)
+            last_hand = f['name']
+            hand[f['name']] = tokens
+            continue
+        f = _fields(line, ('name', 'version')) if line.startswith('pkg ') and not hand else None
         if not f:
             refuse('format', number)
         if f['name'] not in pkg_lock.NAMES or f['name'] <= last:
             refuse('name', number)
-        if not pkg_lock._VERSION.fullmatch(f['version']) or not pkg_lock._VERSION.fullmatch(f['floor']):
+        if not pkg_lock._VERSION.fullmatch(f['version']):
             refuse('version', number)
-        try:
-            embeds = pkg_lock._licences(f['embeds'], 0)
-        except pkg_lock.LockRefused:
-            refuse('licence', number)
         last = f['name']
-        packages[f['name']] = {'version': f['version'], 'floor': f['floor'], 'embeds': embeds}
+        packages[f['name']] = {'version': f['version'], 'embeds': ()}
+    for name, tokens in hand.items():
+        packages[name]['embeds'] = tokens
     missing = [r for r in pkg_lock.ROOTS if r not in packages]
     if missing:
         raise RelockRefused('wish', detail='roots:' + missing[0], line=0)
     return {'python': {'version': py['version'], 'licence': licence}, 'packages': packages}
+
+
+def read_floors(wish, path=None):
+    """Le plancher de chaque paquet du verrou : pour les cinq que l'utilisateur lit, le minimum de tools/requirements-optional.txt (le SEUL endroit où la suite tient ses planchers : pdf_guard et le script d'installation le lisent aussi) ;
+    pour les autres (la fermeture), leur version voulue. RelockRefused('lock') AVANT tout réseau : fichier des bornes refusé, ou un des cinq qui n'y est pas (le refus nomme le paquet)."""
+    try:
+        minima = {pkg_lock.normalize(n): lo for n, lo, _hi in optional_libs.minima(optional_libs.load(path))}
+    except ValueError:
+        raise RelockRefused('lock', detail='floorsfile') from None
+    floors = {}
+    for name, p in wish['packages'].items():
+        if name in pkg_lock.ROOTS and name not in minima:
+            raise RelockRefused('lock', name, p['version'], 'nofloor')
+        floors[name] = minima[name] if name in pkg_lock.ROOTS else p['version']
+    return floors
 
 
 def json_url(name, version):
@@ -555,15 +611,15 @@ def _shown(path, target):
     return rel if not rel.startswith('..') and not os.path.isabs(rel) else os.path.join(os.path.basename(target), os.path.basename(path))
 
 
-def lock_text(date, wish, python_item, wheels):
+def lock_text(date, wish, python_item, wheels, floors):
     """Le verrou candidat, dans sa forme CANONIQUE (pkg_lock.canonical) : de ce que les roues DÉCLARENT et de la liste voulue ; { texte, verrou analysé } ou RelockRefused('lock')."""
     lock = {'date': date, 'python_version': wish['python']['version'],
             'python': {'version': wish['python']['version'], 'url': python_item['url'], 'size': python_item['size'], 'sha256': python_item['sha256'], 'licence': tuple(wish['python']['licence'])},
             'packages': {}, 'floors': {}}
     for name, w in wheels.items():
         lock['packages'][name] = {'version': w['version'], 'url': w['url'], 'size': w['size'], 'sha256': w['sha256'], 'licence': tuple(w['licence']),
-                                  'embeds': tuple(wish['packages'][name]['embeds']), 'requires': tuple(w['requires'])}
-        lock['floors'][name] = wish['packages'][name]['floor']
+                                  'embeds': tuple(w['embeds']), 'requires': tuple(w['requires'])}
+        lock['floors'][name] = floors[name]
     text = pkg_lock.canonical(lock)
     try:
         return text, pkg_lock.parse(text)
@@ -580,7 +636,7 @@ def diff_lines(old_text, new_text, report, lang='fr'):
     return out
 
 
-def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, clock=None, now=None, signer=powershell_signer, lang='fr', outdir=None, repo_lock=None, today=None):
+def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, clock=None, now=None, signer=powershell_signer, lang='fr', outdir=None, repo_lock=None, today=None, floors_path=None):
     """Tout le mode : { lock, diff, fingerprint } ; RelockRefused sinon. Rien n'est écrit tant que les deux oui et toutes les vérifications ne sont pas là ; seul le dossier `outdir` (par défaut .launcher/relock) reçoit
     le verrou candidat et le diff. `ask`, `interactive`, `opener`, `clock`, `now`, `signer` sont des paramètres : un cas ne touche jamais le réseau."""
     import time
@@ -594,6 +650,7 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
         out(M['noninteractive'][L])
         raise RelockRefused('noninteractive')
     wish = read_wish(wish_path)
+    floors = read_floors(wish, floors_path)      # avant tout réseau : un plancher qui manque se dit tout de suite
     names = sorted(wish['packages'])
     py_version = wish['python']['version']
     out(M['title'][L])
@@ -683,9 +740,15 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
                 r = pkg_wheel.inspect(w['path'], n, {'url': w['url'], 'version': w['version'], 'size': w['size']}, py_version, learn=True)
             except pkg_wheel.WheelRefused as exc:
                 raise RelockRefused('wheel', n, w['version'], exc.code) from None
-            wheels[n] = dict(w, requires=r['requires'], licence=r['licence'])
-            report.append(f"{w['file']}: uploaded {w['uploaded']} ({w['age']} d), not yanked, sha256 PyPI == computed here, requires {','.join(r['requires']) or '-'}, licence {'+'.join(r['licence'])}")
-        text, lock = lock_text((today() if today else datetime.date.today().isoformat()), wish, got['python'], wheels)
+            try:      # ce que la roue embarque : LU dans ses textes de licence ; une valeur de la liste ne peut que compléter ce qui ne s'y lit pas, jamais le contredire
+                embeds, how = pkg_wheel.judge_embeds(r['licence'], r['text_tokens'], tuple(wish['packages'][n]['embeds']))
+            except pkg_wheel.EmbedsRefused as exc:
+                raise RelockRefused('wheel', n, w['version'], 'embeds-' + exc.code, info={'files': ', '.join(exc.files) or '-', 'read': '+'.join(exc.read) or '-', 'hand': '+'.join(exc.hand) or '-',
+                                                                                         'allowed': ', '.join(pkg_lock.LICENCES)}) from None
+            wheels[n] = dict(w, requires=r['requires'], licence=r['licence'], embeds=embeds, how=how)
+            report.append(f"{w['file']}: uploaded {w['uploaded']} ({w['age']} d), not yanked, sha256 PyPI == computed here, requires {','.join(r['requires']) or '-'}, licence {'+'.join(r['licence'])} (read from the wheel), "
+                          f"embeds {'+'.join(embeds) or '-'} ({'read from the wheel' if how == 'read' else 'written by you in the wanted list'}), floor {floors[n]}")
+        text, lock = lock_text((today() if today else datetime.date.today().isoformat()), wish, got['python'], wheels, floors)
         results = {}
         for n in names:      # la preuve refaite avec le verrou ANALYSÉ : chaque roue contre sa ligne, puis la fermeture
             try:
@@ -714,6 +777,9 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
             raise RelockRefused('io') from None
         out(cover)
         out(M['sigs'][L])
+        out(M['libpy'][L].format(version=py_version, licence='+'.join(wish['python']['licence']), origin=M['o_hand'][L]))
+        for n in names:
+            out(M['lib'][L].format(name=n, licence='+'.join(wheels[n]['licence']), embeds='+'.join(wheels[n]['embeds']) or M['o_none'][L], origin=M['o_read'][L] if wheels[n]['how'] == 'read' else M['o_hand'][L]))
         out(M['done'][L].format(lock=_shown(lock_path, target), diff=_shown(diff_path, target)))
         return {'lock': lock_path, 'diff': diff_path, 'fingerprint': lock['fingerprint']}
     finally:

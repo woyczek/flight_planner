@@ -33,6 +33,9 @@ MAX_TOTAL = 400 * 1024 ** 2            # la somme décompressée d'une roue : 40
 MAX_RATIO = 200                        # une entrée de plus d'1 Mo qui se décompresse plus de 200 fois est une bombe
 MAX_NAME = 240
 MAX_META = 1024 ** 2                   # METADATA / WHEEL lus bornés
+MAX_TEXT_READ = 16 * 1024              # d'un texte de licence, le début seulement : de quoi lire une ligne « SPDX-License-Identifier »
+_SPDX = re.compile(r'SPDX-License-Identifier:[ \t]*([^\r\n]{1,200})')
+_SHOWN = re.compile(r'[A-Za-z0-9_.+-]{1,60}')      # un nom de fichier de roue n'est montré qu'en cette forme (une entrée non fiable : jamais un texte libre à l'écran)
 RESERVED = {'con', 'prn', 'aux', 'nul', 'conin$', 'conout$', *(f'com{k}' for k in '123456789\u00b9\u00b2\u00b3'), *(f'lpt{k}' for k in '123456789\u00b9\u00b2\u00b3')}      # les noms que Windows prend pour un PÉRIPHÉRIQUE, avec ou sans extension
 BADCHARS = set('<>"|?*')               # les caractères qu'un nom Windows ne porte pas
 REASONS = {
@@ -241,6 +244,76 @@ def check_entries(z):
     return infos, names
 
 
+class EmbedsRefused(RuntimeError):
+    """Ce que la roue porte comme texte de licence ne dit pas, ou ne confirme pas, ce que la liste dit qu'elle embarque. `code` : « unread » (des textes ne disent aucune licence : à lire à la main) ou « contradicts » (la valeur écrite à la main
+    contredit ce que la roue annonce) ; `files` les noms des textes (forme sûre), `read` les jetons que la roue annonce elle-même, `hand` ce que la liste dit."""
+
+    def __init__(self, code, files=(), read=(), hand=()):
+        self.code, self.files, self.read, self.hand = code, tuple(files), tuple(read), tuple(hand)
+        RuntimeError.__init__(self, f'embeds {code}')
+
+
+def shown(name):
+    """Le nom d'un fichier de la roue tel qu'on le dit à l'écran : son dernier élément s'il est de forme simple, « ? » sinon."""
+    base = name.rsplit('/', 1)[-1]
+    return base if _SHOWN.fullmatch(base) else '?'
+
+
+def text_tokens(z, names, want):
+    """{ nom du texte de licence (relatif au dist-info) : jetons que ce texte ANNONCE lui-même } pour chaque texte de licence du dist-info `want` : une ligne « SPDX-License-Identifier: … » dans ses premiers octets, ou son nom de fichier qui est
+    un jeton de la liste fermée (« BSD-3-Clause.txt », la convention REUSE) ; () quand il ne dit rien. Un jeton annoncé hors de la liste fermée (ou une exception « WITH ») refuse la roue : une licence embarquée est jugée comme la sienne (P13)."""
+    out = {}
+    for n in sorted(names):
+        if not n.startswith(want + '/') or n.endswith('/') or not re.search(r'(?:^|/)(?:licen[sc]e|copying|notice)[^/]*$', n, re.I) and not _is_token_name(n):
+            continue
+        found = set()
+        try:
+            with z.open(n) as f:
+                head = f.read(MAX_TEXT_READ).decode('utf-8', 'replace')
+        except (KeyError, OSError, RuntimeError):
+            raise WheelRefused('file') from None
+        for m in _SPDX.finditer(head):
+            words = [w for w in re.split(r'\s+|[()]', m.group(1).strip()) if w and w not in ('AND', 'OR')]
+            if not words or 'WITH' in words or any(w not in pkg_lock.LICENCES for w in words):
+                raise WheelRefused('licence')
+            found.update(words)
+        base = n.rsplit('/', 1)[-1]
+        for stem in (base, base.rsplit('.', 1)[0]):
+            if stem in pkg_lock.LICENCES:
+                found.add(stem)
+        out[n[len(want) + 1:]] = tuple(sorted(found))
+    return out
+
+
+def _is_token_name(n):
+    base = n.rsplit('/', 1)[-1]
+    return base in pkg_lock.LICENCES or base.rsplit('.', 1)[0] in pkg_lock.LICENCES
+
+
+def judge_embeds(declared, texts, hand=()):
+    """Ce que la roue embarque : (jetons, origine) ; EmbedsRefused sinon. `declared` : la licence que la roue déclare, `texts` : text_tokens, `hand` : ce que la liste (ou le verrou) dit, () si rien.
+      · la roue annonce tout elle-même (au plus UN texte muet, celui de sa propre licence, et au moins un jeton annoncé en plus de la sienne, ou un seul texte) : ce qu'elle annonce, origine « read » ; une valeur de la liste doit lui être ÉGALE ;
+      · sinon (un texte de plus qui ne dit rien) : une valeur de la liste est NÉCESSAIRE, jamais « - » quand la roue porte un second texte, et elle contient au moins ce que la roue annonce, origine « hand » ;
+      · un seul texte : rien d'embarqué, et une valeur de la liste est une contradiction."""
+    read = sorted({t for toks in texts.values() for t in toks} - set(declared))
+    silent = sorted(n for n, toks in texts.items() if not toks)
+    hand = tuple(sorted(hand))
+    files = [shown(n) for n in (silent if len(texts) > 1 else sorted(texts))]
+    if len(texts) <= 1:
+        if hand and hand != tuple(read):
+            raise EmbedsRefused('contradicts', files, read, hand)
+        return tuple(read), 'read'
+    if len(silent) <= 1 and read:
+        if hand and hand != tuple(read):
+            raise EmbedsRefused('contradicts', files, read, hand)
+        return tuple(read), 'read'
+    if not hand:
+        raise EmbedsRefused('unread', [shown(n) for n in sorted(texts)] if len(silent) < 1 else files, read)
+    if not set(read) <= set(hand):
+        raise EmbedsRefused('contradicts', files, read, hand)
+    return hand, 'hand'
+
+
 def inspect(path, name, entry, python_full='3.12.0', learn=False):
     """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused.
     `learn` (« Refaire le verrou », jamais le démarrage) : `entry` n'a que url, version et size ; ce que la roue DÉCLARE (dépendances, licence) est rendu au lieu d'être comparé, tout le reste est jugé pareil."""
@@ -291,9 +364,14 @@ def inspect(path, name, entry, python_full='3.12.0', learn=False):
         listed = meta.get('license-file', [])
         if not texts or any(f'{want}/{lf}' not in names and f'{want}/licenses/{lf}' not in names for lf in listed):
             raise WheelRefused('licence')
-        if not learn and entry['embeds'] and len(texts) < 2:
-            raise WheelRefused('licence')
-    return {'requires': sorted(need), 'licence': declared, 'specs': need, 'files': len(infos), 'texts': len(texts)}
+        tokens = text_tokens(z, names, want)
+        if not learn:
+            try:
+                if judge_embeds(declared, tokens, tuple(entry['embeds']))[0] != tuple(sorted(entry['embeds'])):
+                    raise WheelRefused('licence')
+            except EmbedsRefused:
+                raise WheelRefused('licence') from None
+    return {'requires': sorted(need), 'licence': declared, 'specs': need, 'files': len(infos), 'texts': len(texts), 'text_tokens': tokens}
 
 
 def check_closure(lock, results):

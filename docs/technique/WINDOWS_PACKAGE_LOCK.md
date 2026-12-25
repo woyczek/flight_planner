@@ -155,11 +155,20 @@ a non-interactive input is a refusal **before the first request**, no option (`-
 ```
 wish format=1
 python version=3.12.7 licence=PSF-2.0
-pkg name=pypdf version=6.21.4 floor=6.21.4 embeds=-
-pkg name=pillow version=13.0.0 floor=13.0.0 embeds=BSD-3-Clause+FTL+IJG+MIT
+pkg name=pillow version=13.0.0
+pkg name=pypdf version=6.21.4
+embeds name=pillow licence=FTL+IJG
 ```
 
-(sorted by name, names of the closed list, the five roots all present). It adds what only the maker knows: the floor of each package and what a wheel embeds.
+(`pkg` lines sorted by name, names of the closed list, the five roots all present: five names and five exact versions, plus the Python version). Nothing else is asked of the maker, because the tool reads the rest:
+
+* **The floor** of each package is not written: the five packages the user reads take the minimum of `tools/requirements-optional.txt` (the only place where the suite keeps its floors; `pdf_guard` and the installation script read the same file, through `optional_libs`),
+  the others (there only by closure) take their wanted version. A missing line, or a bounds file the reader refuses, is a refusal that names the package, before any question and any request (`lock` / `nofloor`, `floorsfile`).
+* **What a wheel bundles** (`embeds`) is read in the wheel: each licence text of its dist-info announces its licence itself (a `SPDX-License-Identifier:` line in its first 16 KiB, or a file named by its token, `FTL.txt`, the REUSE convention); a token outside the closed
+  list, or an exception (`WITH`), refuses the wheel as for its own licence. At most one text may stay silent (the wheel's own); a second text that says nothing is **never** accepted with `embeds=-`: the run is refused « to read by hand » (`wheel` / `embeds-unread`),
+  naming the library, the files, the tokens already announced and the exact line to add, `embeds name=… licence=A+B`, once the maker has read them. Such a line is the only way to write a value by hand: it completes what no text says and can never contradict what the wheel announces,
+  or declare something where the wheel carries one text only (`wheel` / `embeds-contradicts`, the sentence says both). The same rule judges the wheel at start-up against the line of the lock.
+* The end screen and the diff say, library by library, where each licence comes from: « read from the wheel » or « written by you » (the licence of Python, which the zip does not announce, is the maker's).
 
 **Two questions, NO by default, each BEFORE the network it allows** (P4: also for metadata):
 

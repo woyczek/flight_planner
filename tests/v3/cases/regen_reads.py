@@ -2648,11 +2648,13 @@ def k1983(c):
          'in the delivery list of tools/ and not wired: nothing at start-up asks this question', what='delivery')
 
 
-def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, requires=None, expression=None, texts=2, tag_in_wheel=None, record_edit=None):
+def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, requires=None, expression=None, texts=None, tag_in_wheel=None, record_edit=None):
     """Une roue SYNTHÉTIQUE (aucun fichier réel) pour la ligne `name` du verrou : { path, entry } ; `edit(entries)` change la liste des (nom, octets) avant l'écriture."""
     import os
     import zipfile
     entry = dict(lock['packages'][name])
+    if texts is None:
+        texts = 2 if entry['embeds'] else 1      # a wheel that bundles nothing carries one text, one that bundles carries a second that says nothing
     stem = entry['url'].rsplit('/', 1)[1][:-4]
     fname, ver = stem.split('-')[0], entry['version']
     tag = '-'.join(stem.split('-')[2:])
@@ -3302,10 +3304,11 @@ def k1987(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     PL = importlib.import_module('pkg_lock')
     PR = importlib.import_module('pkg_relock')
+    PW = importlib.import_module('pkg_wheel')
     NOW = datetime.datetime(2026, 12, 19, 12, 0, 0, tzinfo=datetime.timezone.utc)
     lock0 = PL.parse(_pkg_lock_text())
-    wish_text = ('wish format=1\npython version=3.12.7 licence=PSF-2.0\n' + ''.join(
-        f"pkg name={n} version={p['version']} floor={lock0['floors'][n]} embeds={'+'.join(p['embeds']) or '-'}\n" for n, p in sorted(lock0['packages'].items())))
+    wish_text = ('wish format=1\npython version=3.12.7 licence=PSF-2.0\n' + ''.join(f"pkg name={n} version={p['version']}\n" for n, p in sorted(lock0['packages'].items()))
+                 + ''.join(f"embeds name={n} licence={'+'.join(p['embeds'])}\n" for n, p in sorted(lock0['packages'].items()) if p['embeds']))      # the invented wheels bundle texts that say nothing: their embeds are written by hand
     nets = []
     real = (socket.socket, socket.create_connection, subprocess.Popen)
 
@@ -3360,6 +3363,9 @@ def k1987(c):
             wish_path = os.path.join(td, 'python_package.wish')
             with open(wish_path, 'w', newline='') as f:
                 f.write(wish_text)
+            bounds = os.path.join(td, 'requirements-optional.txt')      # invented bounds: the floors are READ here, never written in the wanted list
+            with open(bounds, 'w', newline='') as f:
+                f.write('# group: pdf\n' + ''.join(f"{ {'pdfminer-six': 'pdfminer.six', 'pillow': 'Pillow'}.get(n, n)}>={lock0['floors'][n]}\n" for n in PL.ROOTS))
             before = lambda: sorted(x for x in os.listdir(tmp.gettempdir()) if x.startswith('suite-relock-'))
             outputs = []
 
@@ -3367,7 +3373,7 @@ def k1987(c):
             MS = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, C=US'
             GOOD = lambda p: ('Valid', MS if os.path.basename(p) == '3.dll' else PSF)      # the 4th binary of the fake archive is vcruntime140.dll
 
-            def run(urls, answers=('y', 'y'), *, interactive=True, lang='en', signer=None, outdir=None, repo=None, wish=None, clock=None, on_second=None):
+            def run(urls, answers=('y', 'y'), *, interactive=True, lang='en', signer=None, outdir=None, repo=None, wish=None, clock=None, on_second=None, floors=None):
                 log.clear()
                 outputs.clear()
                 it, asked = iter(answers), []
@@ -3381,7 +3387,7 @@ def k1987(c):
                     return next(it)
                 try:
                     r = PR.relock(wish or wish_path, ask=answer, out=outputs.append, interactive=interactive, opener=opener_of(urls), clock=clock or (lambda: 0), now=lambda: NOW,
-                                  signer=signer or GOOD, lang=lang, outdir=od, repo_lock=repo, today=lambda: '2026-12-19')
+                                  signer=signer or GOOD, lang=lang, outdir=od, repo_lock=repo, today=lambda: '2026-12-19', floors_path=floors or bounds)
                     res = ('ok', r)
                 except PR.RelockRefused as exc:
                     res = (exc.code, exc)
@@ -3390,10 +3396,14 @@ def k1987(c):
             first = lambda t: t[0]
             # the wish file: strict
             w = {}
-            for label, text in (('crlf', wish_text.replace('\n', '\r\n')), ('no final newline', wish_text[:-1]), ('blank line', wish_text + '\n'), ('unknown name', wish_text + 'pkg name=requests version=1.0.0 floor=1.0.0 embeds=-\n'),
+            for label, text in (('crlf', wish_text.replace('\n', '\r\n')), ('no final newline', wish_text[:-1]), ('blank line', wish_text + '\n'), ('unknown name', wish_text.replace('embeds name=cryptography', 'pkg name=requests version=1.0.0\nembeds name=cryptography', 1)), ('floor kept', wish_text.replace('version=7.0.1', 'version=7.0.1 floor=7.0.1', 1)),
+                                ('embeds of an unknown package', wish_text + 'embeds name=requests licence=MIT\n'), ('embeds dash', wish_text + 'embeds name=zzz licence=-\n'), ('embeds of a package not listed', ''.join(l + '\n' for l in wish_text.split('\n')[:-1] if not l.startswith('pkg name=cryptography '))),
+                                ('embeds licence outside', wish_text.replace('embeds name=pillow licence=BSD-3-Clause+FTL+IJG+MIT', 'embeds name=pillow licence=GPL-3.0-only')), ('embeds dash for pillow', wish_text.replace('licence=BSD-3-Clause+FTL+IJG+MIT', 'licence=-')),
+                                ('embeds twice', wish_text + 'embeds name=pypdfium2 licence=MIT\n'), ('embeds unsorted', wish_text.replace('embeds name=cryptography licence=Apache-2.0\nembeds name=pillow licence=BSD-3-Clause+FTL+IJG+MIT\n', 'embeds name=pillow licence=BSD-3-Clause+FTL+IJG+MIT\nembeds name=cryptography licence=Apache-2.0\n')),
+                                ('pkg after embeds', wish_text + 'pkg name=pypdf version=6.21.4\n'),
                                 ('unsorted', '\n'.join([wish_text.split('\n')[0], wish_text.split('\n')[1]] + sorted(wish_text.split('\n')[2:-1], reverse=True)) + '\n'), ('range', wish_text.replace('version=7.0.1', 'version=>=7.0.1')),
                                 ('licence outside', wish_text.replace('licence=PSF-2.0', 'licence=GPL-3.0-only')), ('root missing', ''.join(l + '\n' for l in wish_text.split('\n')[:-1] if 'name=pypdf ' not in l)),
-                                ('python 3.10', wish_text.replace('3.12.7', '3.10.7')), ('non ASCII', wish_text.replace('wish', 'wi\u00e9h')), ('format 2', wish_text.replace('format=1', 'format=2')), ('extra key', wish_text.replace('embeds=-', 'embeds=- x=1', 1))):
+                                ('python 3.10', wish_text.replace('3.12.7', '3.10.7')), ('non ASCII', wish_text.replace('wish', 'wi\u00e9h')), ('format 2', wish_text.replace('format=1', 'format=2')), ('extra key', wish_text.replace('version=7.0.1', 'version=7.0.1 x=1', 1))):
                 p = os.path.join(td, 'bad.wish')
                 with open(p, 'wb') as f:
                     f.write(text.encode('utf-8'))
@@ -3463,6 +3473,84 @@ def k1987(c):
                     picked[label] = exc.code
             c.eq(picked, {'12 from a 12 wheel': ['cp312', 'cp312'], '14 from a 12 wheel': 'tag', '14 from both': ['cp314', 'cp314'], '12 from both': ['cp312', 'cp312'], '14 from 14 and abi3 of 11': ['cp314', 'cp314'], '14 from abi3 of 11 only': ['cp311', 'abi3']},
                  'the wheel picked is the one of the branch of the list (the wheel of another branch is refused, never taken), and abi3 only as a second choice', what='pick by branch')
+            # data.11 lot 3b reopened (the ergonomist, 25 Dec 2026): the FLOORS are read in tools/requirements-optional.txt (never written in the wanted list), what a wheel bundles is READ in the wheel
+            def wished(text, name):
+                p = os.path.join(td, name)
+                with open(p, 'w', newline='') as f:
+                    f.write(text)
+                return p
+            no_pillow = wish_text.replace('embeds name=pillow licence=BSD-3-Clause+FTL+IJG+MIT\n', '')
+            spdx = lambda line: (lambda e: e.__setitem__(slice(None), [(n, line if n.endswith('NOTICE.txt') else d) for n, d in e]))
+            lock_of = lambda r: open(os.path.join(r[3], 'python_package.lock'), encoding='ascii').read()
+            line_of = lambda txt, key: next(x for x in txt.split('\n') if x.startswith(key))
+            lines_b = open(bounds, encoding='utf-8').read().split('\n')
+            alt = wished_b = os.path.join(td, 'bounds_alt.txt')
+            with open(alt, 'w', newline='') as f:
+                f.write('\n'.join(x.replace('pypdf>=6.21.4', 'pypdf>=6.20.0') for x in lines_b))
+            r = run(urls, floors=alt)
+            txt = lock_of(r) if r[0] == 'ok' else ''
+            c.eq((r[0], 'floor name=pypdf min=6.20.0' in txt, 'floor name=pillow min=13.0.0' in txt, 'floor name=cffi min=7.0.1' in txt), ('ok', True, True, True),
+                 'the floor of a package the user reads comes from tools/requirements-optional.txt, that of a package only there by closure is its wanted version', what='floors read')
+            missing = os.path.join(td, 'bounds_missing.txt')
+            with open(missing, 'w', newline='') as f:
+                f.write('\n'.join(x for x in lines_b if not x.startswith('pypdf>=')))
+            r = run(urls, floors=missing)
+            texts_fr = [r[1].text(l) for l in PR.LANGS] if r[0] == 'lock' else []
+            c.eq((r[0], r[1].detail, r[1].name, log, r[2], all('pypdf' in t and 'requirements-optional.txt' in t for t in texts_fr), len(texts_fr)), ('lock', 'nofloor', 'pypdf', [], [], True, 4),
+                 'one of the five missing from the bounds file: a refusal that names the package, in the four languages, BEFORE any question and any request', what='floor missing')
+            junk = os.path.join(td, 'bounds_junk.txt')
+            with open(junk, 'w', newline='') as f:
+                f.write('# group: pdf\n-e evil\n')
+            r = run(urls, floors=junk)
+            c.eq((r[0], r[1].detail, log, r[2]), ('lock', 'floorsfile', [], []), 'a bounds file the reader refuses stops the run before any question and any request', what='floors file')
+            high = os.path.join(td, 'bounds_high.txt')
+            with open(high, 'w', newline='') as f:
+                f.write('\n'.join(x.replace('Pillow>=13.0.0', 'Pillow>=14.0.0') for x in lines_b))
+            r = run(urls, floors=high)
+            c.eq((r[0], str(r[1].detail).startswith('floor'), r[4]), ('lock', True, True), 'a floor above the wanted version is refused (nothing written, temporary files removed)', what='floor above')
+            # what a wheel bundles: read in the wheel
+            iA, uA = world(inputs={'wheel_kw': {'pillow': {'edit': spdx(b'SPDX-License-Identifier: FTL AND IJG AND MIT\n')}}})
+            r = run(uA, wish=wished(no_pillow, 'a.wish'))
+            txt = lock_of(r) if r[0] == 'ok' else ''
+            screen = '\n'.join(outputs)
+            diff = open(os.path.join(r[3], 'python_package.diff'), encoding='utf-8').read() if r[0] == 'ok' else ''
+            c.eq((r[0], 'embeds=FTL+IJG+MIT ' in line_of(txt, 'pkg name=pillow ') if txt else None, 'pillow: licence HPND (read from the wheel); bundles FTL+IJG+MIT (read from the wheel).' in screen,
+                  'cryptography: licence Apache-2.0+BSD-3-Clause (read from the wheel); bundles Apache-2.0 (written by you).' in screen, 'python 3.12.7: licence PSF-2.0 (written by you: the Python zip does not announce it).' in screen,
+                  'embeds FTL+IJG+MIT (read from the wheel), floor 13.0.0' in diff, 'embeds Apache-2.0 (written by you in the wanted list), floor 90.2.1' in diff or 'written by you in the wanted list' in diff),
+                 ('ok', True, True, True, True, True, True), 'a wheel whose text announces its licences needs no line from the user: the lock gets what the wheel says, and the screen and the diff say, library by library, what was read in the wheel and what was written by the user', what='read')
+            r = run(uA, wish=wish_path)
+            texts_c = [r[1].text(l) for l in PR.LANGS] if r[0] == 'wheel' else []
+            c.eq((r[0], r[1].detail, os.path.exists(r[3]), r[4], len(texts_c), all('BSD-3-Clause+FTL+IJG+MIT' in t and 'FTL+IJG+MIT' in t for t in texts_c)), ('wheel', 'embeds-contradicts', False, True, 4, True),
+                 'a value written by hand that contradicts what the wheel announces is refused, the sentence says both (four languages), nothing written, temporary files removed', what='contradiction')
+            r = run(urls, wish=wished(no_pillow, 'c.wish'))
+            texts_c = [r[1].text(l) for l in PR.LANGS] if r[0] == 'wheel' else []
+            c.eq((r[0], r[1].detail, os.path.exists(r[3]), r[4], len(r[2]), all('embeds name=pillow licence=A+B' in t and 'LICENSE.txt' in t and 'NOTICE.txt' in t for t in texts_c), len(texts_c)),
+                 ('wheel', 'embeds-unread', False, True, 2, True, 4), 'texts that say nothing and no line in the list: refused « to read by hand », the sentence names the library, the files and the line to add (four languages); never « - » accepted when the wheel carries a second text', what='unread')
+            r = run(urls, wish=wished(wish_text.replace('embeds name=pypdfium2', 'embeds name=pypdf licence=MIT\nembeds name=pypdfium2'), 'd.wish'))
+            c.eq((r[0], r[1].detail, r[1].name), ('wheel', 'embeds-contradicts', 'pypdf'), 'a line « embeds » for a wheel that carries one text only (it bundles nothing) is a contradiction', what='one text')
+            for label, line in (('outside', b'SPDX-License-Identifier: GPL-3.0-only\n'), ('exception', b'SPDX-License-Identifier: MIT WITH LLVM-exception\n'), ('mixed', b'SPDX-License-Identifier: MIT AND AGPL-3.0-only\n')):
+                iE, uE = world(inputs={'wheel_kw': {'pillow': {'edit': spdx(line)}}})
+                r = run(uE, wish=wish_path)
+                c.eq((label, r[0], r[1].detail), (label, 'wheel', 'licence'), 'a bundled text that announces a licence outside the closed list (or an exception) refuses the wheel, as for its own licence', what='outside ' + label)
+            iF, uF = world(inputs={'wheel_kw': {'pillow': {'edit': lambda e: e.__setitem__(slice(None), [x for x in e if not x[0].endswith('NOTICE.txt')] + [('pillow-13.0.0.dist-info/licenses/FTL.txt', b'licence text\n')])}}})
+            r = run(uF, wish=wished(no_pillow, 'f.wish'))
+            c.eq((r[0], 'embeds=FTL ' in line_of(lock_of(r), 'pkg name=pillow ') if r[0] == 'ok' else None), ('ok', True), 'a text named by its licence (FTL.txt, the REUSE convention) announces it', what='file name token')
+            judge = PW.judge_embeds
+            L1, N1, F1 = {'LICENSE': ()}, {'LICENSE': (), 'NOTICE': ()}, {'LICENSE': (), 'FTL.txt': ('FTL',)}
+            T = lambda declared, texts, hand=(): (lambda: judge(declared, texts, hand))
+            table = {'one text, nothing': (T(('MIT',), L1), ((), 'read')), 'one text, hand': (T(('MIT',), L1, ('MIT',)), 'contradicts'),
+                     'two silent': (T(('MIT',), N1), 'unread'), 'two silent, hand': (T(('MIT',), N1, ('MIT', 'Zlib')), (('MIT', 'Zlib'), 'hand')),
+                     'one silent, one announced': (T(('MIT',), F1), (('FTL',), 'read')), 'announced and the same by hand': (T(('MIT',), F1, ('FTL',)), (('FTL',), 'read')),
+                     'announced and more by hand': (T(('MIT',), F1, ('FTL', 'Zlib')), 'contradicts'), 'declared only': (T(('Apache-2.0',), {'LICENSE': (), 'Apache-2.0.txt': ('Apache-2.0',)}), 'unread'),
+                     'three, two silent, announced not in hand': (T(('MIT',), {'LICENSE': (), 'a': (), 'FTL.txt': ('FTL',)}, ('Zlib',)), 'contradicts'),
+                     'three, two silent, hand holds the announced': (T(('MIT',), {'LICENSE': (), 'a': (), 'FTL.txt': ('FTL',)}, ('FTL', 'Zlib')), (('FTL', 'Zlib'), 'hand'))}
+            got = {}
+            for label, (fn, want) in table.items():
+                try:
+                    got[label] = fn() == want
+                except PW.EmbedsRefused as exc:
+                    got[label] = exc.code == want
+            c.eq(got, {k: True for k in table}, 'the rule of what a wheel bundles: its texts announce it, a value by hand only completes what no text says and never contradicts one, a lone text bundles nothing, « - » is never accepted next to a second text', what='judge_embeds')
             # the whole run
             old_lock = PL.canonical(lock0).replace('version=6.21.4', 'version=6.21.3')
             stale = os.path.join(td, 'stale')
@@ -3600,7 +3688,7 @@ def k1987(c):
     src = (ROOT / 'tools' / 'pkg_relock.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     top = sorted({n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)})
-    c.eq(top, ['argparse', 'datetime', 'difflib', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'safe_json', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zip_guard', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
+    c.eq(top, ['argparse', 'datetime', 'difflib', 'optional_libs', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'safe_json', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zip_guard', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
     users = sorted(f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess' and n.attr in ('run', 'Popen', 'call', 'check_output'))
     c.eq(users, ['powershell_signer'], 'the only process is PowerShell for the Authenticode check, in ONE function, on a file made by this module', what='one process')
     c.ok('os.environ' not in src and 'getenv' not in src and '--yes' not in src.replace("Aucune autre option : jamais de --yes", '') and 'shell=True' not in src, '', 'no environment variable, no shell, no option that skips a question', what='no skip')
