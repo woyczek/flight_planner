@@ -1,0 +1,226 @@
+# Build farm, TRIAL of the release workflow's "compiled module" path (docs/technique/BUILD_FARM.md, section 11). Asked by
+# the security review, 25 December 2026, with the agreement of the owner of release.yml: that path (two build jobs,
+# then a job that downloads the artifacts of ITS OWN run with `gh run download "$GITHUB_RUN_ID"` and checks them) has
+# never run, and a tag is not spent to find out. This workflow plays it on the farm's branch and creates NOTHING: no
+# release page, no tag, no package; its artifacts live one day; it reads no secret.
+#  - job "module": the job "module" of release.yml at commit 00814896b3, its steps and commands as written there,
+#    less what only a tag gives (the TAG variable and the step that checks the tag's name);
+#  - job "control": the download step as written there, then the control script of release.yml, EXTRACTED from a copy
+#    of that file kept outside the workflows folder (.github/farm/release_trial/release.yml, whose blob is checked
+#    against the SHA written below: a copy inside .github/workflows would be a second tag workflow), never retyped.
+# What differs from a tag, and cannot be helped here:
+#  - the reference is a commit of this branch ($GITHUB_SHA), not refs/tags/<tag>; the version is a name, "0.0.0-essai";
+#  - the checkout of "control" carries no Git LFS image (the farm never downloads LFS; the control reads none);
+#  - the second control of release.yml (the suite's archive and its version.json) is not played: it needs the
+#    --route-core option of the delivery tool, which is not on this branch; no `gh release create`.
+# What a green run shows: `gh run download` works as written on that image with `actions: read`; the two artifact
+# folders have the two names and the three files the control expects; the control exits 0 on real modules and writes
+# the two complements; and it refuses a module changed by one byte.
+# When release.yml changes: the copy, its blob below and the job "module" change together, in one reviewed commit.
+name: Essai de la page de version (module compilé)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/ferme-route-core']
+    paths:
+      - '.github/workflows/release_trial.yml'
+      - '.github/farm/release_trial/**'
+      - '.github/farm/route_core_artifact.py'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  module:
+    name: Module compilé (${{ matrix.system }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - system: windows-x86_64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            file: route_core_native.dll
+          - system: linux-x86_64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            file: libroute_core_native.so
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      MODULE_FILE: ${{ matrix.file }}
+      # le compilateur nommé et ses deux lignes exactes (les mêmes que COMPILER, dans le contrôle du job « release »)
+      RUST_VERSION: '1.101.0'
+      RUSTC_LINE: 'rustc 1.101.0 (4fe83d837 2026-12-22)'
+      CARGO_LINE: 'cargo 1.101.0 (6b5fa4792 2026-12-16)'
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_TERM_COLOR: never
+    steps:
+      # d'abord le script de la ferme seul ; le dossier du module vient ensuite, une fois git réglé sans conversion
+      - name: Le tag, sans ses images (le script de la ferme)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.github/farm/
+      - name: Le dossier du module, tel que git le garde (LF)
+        run: |
+          set -euo pipefail
+          git config core.autocrlf false
+          git config core.eol lf
+          # par l'entrée standard : Git Bash sous Windows changerait un argument « /chemin » en chemin Windows
+          printf '/tools/route_core/\n' | git sparse-checkout add --stdin
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Les sources sont les octets du tag
+        run: python .github/farm/route_core_artifact.py sources
+      - name: Compilateur nommé (rustup), ses deux lignes exactes, la cible du système
+        run: |
+          set -euo pipefail
+          # un seul réessai, même site
+          named_rust() { rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update; }
+          named_rust || { sleep 20; named_rust; }
+          rustup default "$RUST_VERSION"
+          rustc --version --verbose
+          cargo --version
+          if [ "$(rustc --version | tr -d '\r')" != "$RUSTC_LINE" ] || [ "$(cargo --version | tr -d '\r')" != "$CARGO_LINE" ]; then
+            echo "refus : compiler-line"
+            exit 1
+          fi
+          if ! rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"; then
+            echo "refus : target-not-installed"
+            exit 1
+          fi
+      - name: Copie du dossier du module hors du dépôt
+        run: |
+          set -euo pipefail
+          TEMP_DIR="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -m "$RUNNER_TEMP")"; fi
+          mkdir -p "$TEMP_DIR/build/tools"
+          cp -R tools/route_core "$TEMP_DIR/build/tools/route_core"
+      # la seule étape de la construction qui parle au réseau : les caisses du verrou, depuis crates.io
+      - name: Les caisses du fichier de verrou (crates.io)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo fetch --locked || { sleep 20; cargo fetch --locked; }
+      - name: Construction sans réseau, chemins du poste réécrits
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
+          CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
+          REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
+          export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          cargo build --release --locked --offline --target "$TARGET"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "target/$TARGET/release/$MODULE_FILE" "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+      - name: Les caisses liées au module (pour le relecteur)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo tree --locked --offline --edges normal --target "$TARGET"
+      - name: Rien du poste dans le module
+        run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
+      - name: Python 3.12 le charge
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - name: Manifeste du chargeur et licences des caisses
+        run: |
+          set -euo pipefail
+          python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
+          python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" "$RUNNER_TEMP/provenance.json" --target "$TARGET"
+          python .github/farm/route_core_artifact.py manifest "$RUNNER_TEMP/provenance.json" out/manifest.json
+          cat "$RUNNER_TEMP/provenance.json" out/manifest.json
+          ls -l out
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: Python 3.11 le charge (le plancher de la suite)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.14'
+      - name: Python 3.14 le charge
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      # les trois fichiers du complément, et eux seuls ; relus et contrôlés par le job « release »
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: route-core-${{ matrix.system }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
+  control:
+    name: Contrôle de release.yml sur les artefacts de cette exécution
+    needs: module
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SOURCE: .github/farm/release_trial/release.yml
+      SOURCE_BLOB: 4a52ad9002a6a313059a7bab420a19d32160c827
+      STEP: Contrôle des modules relus, empreintes de la clé route_core, compléments écrits
+    steps:
+      - name: The commit of the run, without Git LFS images
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      # this step is the one of release.yml, as written there
+      - name: Les modules compilés de CETTE exécution (ses artefacts, par son numéro)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # tous les artefacts de l'exécution, un dossier par nom : le contrôle refuse tout autre nom que les deux attendus
+          mkdir -p "$RUNNER_TEMP/core"
+          gh run download "$GITHUB_RUN_ID" --dir "$RUNNER_TEMP/art"
+      - name: The control of release.yml, cut out of the copy whose blob is the one named above
+        run: |
+          set -euo pipefail
+          gh --version
+          test "$(git rev-parse "HEAD:$SOURCE")" = "$SOURCE_BLOB"
+          git cat-file blob "$SOURCE_BLOB" > "$RUNNER_TEMP/release.yml"
+          # the download command above is the one of that file, once
+          test "$(grep -cF 'gh run download "$GITHUB_RUN_ID" --dir "$RUNNER_TEMP/art"' "$RUNNER_TEMP/release.yml")" = 1
+          python .github/farm/release_trial/extract.py "$RUNNER_TEMP/release.yml" "$STEP" "$RUNNER_TEMP/control.py"
+      - name: What was downloaded
+        run: cd "$RUNNER_TEMP/art" && find . -type f | sort | xargs ls -l
+      - name: The control, called as release.yml calls it (a name for the version, the commit for the tag)
+        run: |
+          set -euo pipefail
+          python -X utf8 - "$RUNNER_TEMP/art" "$RUNNER_TEMP/core" "0.0.0-essai" "$GITHUB_SHA" < "$RUNNER_TEMP/control.py"
+      - name: What the control wrote
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/core"
+          ls -l
+          cat route_core.json args.txt
+          test "$(wc -l < args.txt)" = 4
+          sha256sum -c ./*.sha256
+          for z in ./*.zip; do python -m zipfile -l "$z"; done
+      - name: A module changed by one byte is refused
+        run: |
+          set -euo pipefail
+          cp -R "$RUNNER_TEMP/art" "$RUNNER_TEMP/art_changed"
+          mkdir "$RUNNER_TEMP/core_changed"
+          printf 'x' >> "$RUNNER_TEMP/art_changed/route-core-linux-x86_64/libroute_core_native.so"
+          code=0
+          python -X utf8 - "$RUNNER_TEMP/art_changed" "$RUNNER_TEMP/core_changed" "0.0.0-essai" "$GITHUB_SHA" < "$RUNNER_TEMP/control.py" > "$RUNNER_TEMP/changed.log" || code=$?
+          cat "$RUNNER_TEMP/changed.log"
+          test "$code" = 1
+          grep -q '^refus : core-manifest' "$RUNNER_TEMP/changed.log"
+          test ! -e "$RUNNER_TEMP/core_changed/args.txt"
