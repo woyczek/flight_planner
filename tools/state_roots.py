@@ -16,6 +16,7 @@ The marker gives NO right and switches off no guard (hosts, tokens, relay): it o
 bytes, not UTF-8 or off the list stops the launcher (`StateRefused('mark')`): it never falls back to the ZIP form, which would write into a shared or
 read-only installation folder. The folder of the user comes from the environment of the system; a missing, empty or relative variable is a refusal, never
 a temporary folder. Nothing is moved, copied or deleted on an existing computer: the installed form starts empty."""
+import hashlib
 import os
 import stat
 import sys
@@ -110,6 +111,14 @@ def data(root, env=None, platform=None):
 def secrets(root, env=None, platform=None):
     """The folder of the secrets: `<suite>/secrets` (ZIP form) or `<keep>/secrets`."""
     return os.path.join(keep(root, env, platform) or root, 'secrets')
+
+
+def identity(root, env=None, platform=None):
+    """A STABLE name of the folder of the state a launcher serves (Sécurisation, 25 Dec 2026): the first 16 hexadecimals of sha256("defa-etat:" + the real path of the
+    keep folder when installed, of the suite folder otherwise). Published by the server (header X-SOG-State), never the path itself. Two launchers with the same folder of state have
+    the same identity; two users of one computer (two keep folders) have two."""
+    base = os.path.realpath(keep(root, env, platform) or root)
+    return hashlib.sha256(('defa-etat:' + os.path.normcase(base)).encode('utf-8', 'surrogatepass')).hexdigest()[:16]
 
 
 def launcher(root, env=None, platform=None):

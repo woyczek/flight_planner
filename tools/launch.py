@@ -402,6 +402,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         """Requête reçue par un serveur du réseau local (« Ouvrir aux appareils du réseau local »)."""
         return getattr(self.server, 'lan', False)
 
+    def _state_published(self):
+        """L'identité du dossier d'état n'est publiée que par le serveur de l'interface (127.0.0.1) : ni par celui du relais (public, derrière le proxy) ni par celui du réseau local, qui n'en ont pas besoin
+        (Sécurisation, 25 déc. : une empreinte stable d'un chemin qui porte un nom d'utilisateur permettrait de confirmer une supposition hors ligne)."""
+        return not self._relay() and not self._lan()
+
     def _relay(self):
         """Requête du relais de la compagnie (--relay <hôte>) : arrivée par le serveur du relais (Relay.start, 127.0.0.1,
         visé par le proxy inverse du NAS seulement), quels que soient Host et les en-têtes ; jamais déduite de Host : un proxy
@@ -899,6 +904,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             self.send_header('Clear-Site-Data', '"cache"')
             Setup.purge = False
         self.send_header('X-Content-Type-Options', 'nosniff')
+        if self._state_published():      # l'identité du dossier d'état servi, au serveur de l'INTERFACE seulement (ours() la compare : un autre compte de la machine n'est pas « la suite déjà lancée »)
+            self.send_header('X-SOG-State', STATE_ID)
         # page servie avec sa propre politique (appairage du relais) : jamais encadrée, jamais en cache ; une seule
         # requête (pop : la connexion gardée ouverte sert la suivante avec les en-têtes communs)
         strict, framed = self.__dict__.pop('_strict_csp', ''), self.__dict__.pop('_framed_csp', '')  # framed : encadré par la suite, SA politique (satview_page)
@@ -2603,13 +2610,21 @@ def lan_close():
     return lan_state()
 
 
+def same_state(theirs):
+    """Le serveur qui répond sert-il le MÊME dossier d'état que ce lanceur ? `theirs` : son en-tête X-SOG-State (None : un serveur plus ancien, qui ne le publie pas — accepté comme avant en forme
+    ZIP, étranger en forme installée : sur un poste à plusieurs comptes, la suite d'un autre compte n'est pas la sienne)."""
+    if theirs is None:
+        return state_roots.form(ROOT) is None
+    return theirs.strip() == STATE_ID
+
+
 def ours(port):
-    """Vrai si la suite répond déjà sur ce port (lanceur relancé)."""
+    """Vrai si LA suite de ce dossier d'état répond déjà sur ce port (lanceur relancé) ; la suite d'un autre dossier d'état (un autre compte) tient son port : le lanceur prend le suivant."""
     for path in ('config/repository_tree', 'repository_tree'):
         try:
             with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=1.5) as r:
                 if b'REPOSITORY_TREE' in r.read(4096):
-                    return True
+                    return same_state(r.headers.get('X-SOG-State'))
         except Exception:
             pass
     return False
@@ -2668,6 +2683,7 @@ SECRET_FIELDS = {'app': {'ivao': {'apiKey': True}, 'ead': {'user': True, 'passwo
                  'user': {'ivao': {'clientId': False, 'clientSecret': True}}}
 SECRET_BLIND = ('ead', 'gitlab', 'ivao_oauth')  # services dont la page ne reçoit que « réglé » et la date, jamais un caractère
 SECRETS = state_roots.secrets(ROOT)
+STATE_ID = state_roots.identity(ROOT)
 
 
 def _secret_file(scope, tri='', service=''):

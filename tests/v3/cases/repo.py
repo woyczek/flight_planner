@@ -8666,3 +8666,76 @@ def k3207(c):
     others = [p.relative_to(c.root).as_posix() for p in sorted((c.root / 'tools').rglob('*.py')) if p.name not in ('launch.py', 'state_roots.py')
               and 'state_roots.secrets(' in p.read_text(encoding='utf-8', errors='replace')]
     c.eq(others, [], 'no other file composes the folder of the secrets', what='composers')
+
+
+@case('K3208', 'The suite already running is THE ONE of this folder of state (SOG-0979, Sécurisation 25 Dec 2026): the server publishes a stable identity of its folder of state (header X-SOG-State, 16 hexadecimals of a hash of the real path, never the path); '
+      'two users of one computer (two keep folders) have two identities and so two ports, the same folder the same one; ours() is true only for the same identity; a server that publishes none is accepted in the ZIP form and foreign in the installed one',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation 25 Dec 2026: a Linux package is installed for the machine and the state is per user, the port is common: the click of account B must not open the suite of account A. The token .defa_instance is drawn at each start, it cannot be compared. Red before: ours() asked only for REPOSITORY_TREE')
+def k3208(c):
+    import http.server
+    import importlib
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    import threading
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    L = importlib.import_module('launch')
+    tmp = tempfile.mkdtemp(prefix='k3208_')
+    try:
+        suite = os.path.join(tmp, 'suite')
+        os.makedirs(suite)
+        open(os.path.join(suite, 'installed.txt'), 'wb').write(b'deb\n')
+
+        def env_of(user):
+            home = os.path.join(tmp, user)
+            return {'LOCALAPPDATA': home, 'HOME': home, 'USERPROFILE': home, 'XDG_DATA_HOME': os.path.join(home, 'share')}
+        a, a2, b = (sr.identity(suite, env_of(u)) for u in ('alice', 'alice', 'bob'))
+        c.ok(a == a2 and a != b and len(a) == 16 and all(ch in '0123456789abcdef' for ch in a), (a, a2, b), 'the same folder of state, the same identity; two users, two; 16 lowercase hexadecimals', what='identity')
+        c.ok(tmp not in a and 'alice' not in a, a, 'the identity carries no path', what='no path')
+        zip_a = sr.identity(os.path.join(tmp, 'zip1'), env_of('alice'))
+        c.ok(zip_a != sr.identity(os.path.join(tmp, 'zip2'), env_of('alice')), zip_a, 'ZIP form: two suite folders, two identities', what='zip')
+
+        class Serve(http.server.BaseHTTPRequestHandler):
+            header = None
+
+            def do_GET(self):
+                self.send_response(200)
+                if Serve.header is not None:
+                    self.send_header('X-SOG-State', Serve.header)
+                self.end_headers()
+                self.wfile.write(b'REPOSITORY_TREE')
+
+            def log_message(self, *x):
+                pass
+        srv = http.server.HTTPServer(('127.0.0.1', 0), Serve)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        try:
+            with mock.patch.object(L, 'STATE_ID', 'aaaaaaaaaaaaaaaa'):
+                for form, header, want in (('installed', 'aaaaaaaaaaaaaaaa', True), ('installed', 'bbbbbbbbbbbbbbbb', False), ('installed', None, False)):
+                    Serve.header = header
+                    with mock.patch.object(L, 'ROOT', suite):
+                        c.eq(L.ours(port), want, f'{form}: a server that publishes {header} is {"ours" if want else "not ours"}', what=f'{form} {header}')
+                Serve.header = None
+                with mock.patch.object(L, 'ROOT', os.path.join(tmp, 'zip1')):
+                    c.eq(L.ours(port), True, 'ZIP form: a server of an older launcher, which publishes nothing, is accepted as before', what='zip older')
+                Serve.header = 'bbbbbbbbbbbbbbbb'
+                with mock.patch.object(L, 'ROOT', os.path.join(tmp, 'zip1')):
+                    c.eq(L.ours(port), False, 'ZIP form: another folder of state is not ours either', what='zip other')
+        finally:
+            srv.shutdown()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    from types import SimpleNamespace
+    stub = object.__new__(L.Setup)
+    answers = {}
+    for kind, server in (('interface', SimpleNamespace()), ('relay', SimpleNamespace(relay=True)), ('lan', SimpleNamespace(lan=True))):
+        stub.server = server
+        answers[kind] = stub._state_published()
+    c.eq(answers, {'interface': True, 'relay': False, 'lan': False}, 'only the server of the interface (127.0.0.1) publishes the identity: not the relay (public) nor the local network', what='who publishes')
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok("if self._state_published():" in src and "self.send_header('X-SOG-State', STATE_ID)" in src, '', 'end_headers sets the identity, behind that test', what='header')
