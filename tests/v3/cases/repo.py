@@ -8552,3 +8552,43 @@ def k3202(c):
             c.eq(got, 'mark', 'without an override a bad marker is refused (closed), never the ZIP form', what='bad marker')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3205', 'An INSTALLED suite serves its data: the server maps `/data/…` to the folder of the user when that folder is not the data/ inside the suite (tools/launch.py translate_path, data_root.is_in_suite), and does not map it '
+      'when it is (the ZIP form: the server finds it under the suite by itself); the mark of the installation is written in the folder of the user and never in the read-only suite',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation 25 Dec 2026 (reading of B): translate_path asked « DATA is not the default », false once the default is the folder of the user: no page would have read any data. Red before')
+def k3205(c):
+    import importlib
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    dr = importlib.import_module('data_root')
+    im = importlib.import_module('instance_mark')
+    tmp = tempfile.mkdtemp(prefix='k3205_')
+    try:
+        suite = os.path.join(tmp, 'suite')
+        env = {'LOCALAPPDATA': os.path.join(tmp, 'L'), 'HOME': os.path.join(tmp, 'H'), 'USERPROFILE': os.path.join(tmp, 'H'), 'XDG_DATA_HOME': ''}
+        kept = {'win32': os.path.join(tmp, 'L', 'sog-suite'), 'darwin': os.path.join(tmp, 'H', 'Library', 'Application Support', 'sog-suite')}.get(
+            _sys.platform, os.path.join(tmp, 'H', '.local', 'share', 'sog-suite'))
+        mine = os.path.join(kept, 'data')
+        os.makedirs(suite)
+        os.makedirs(mine)
+        open(os.path.join(suite, 'installed.txt'), 'wb').write(b'deb\n')      # the suite IS installed: the default folder of the data is the one of the user
+        stub = object.__new__(L.Setup)
+        stub.directory = suite
+        with mock.patch.dict(os.environ, env), mock.patch.object(L, 'ROOT', suite), mock.patch.object(L, 'DATA', mine):
+            c.ok(dr.is_default(suite, mine), mine, 'the folder of the user IS the default of an installed suite (the old test of translate_path was « not the default »)', what='default')
+            c.eq(L.Setup.translate_path(stub, '/data/sia/x.json?v=1'), os.path.join(mine, 'sia', 'x.json'), 'installed: /data/… is the folder of the user', what='installed')
+            c.eq(L.Setup.translate_path(stub, '/data/../../etc/x'), mine, 'a path that climbs out is brought back to the data folder', what='climb')
+        with mock.patch.object(L, 'ROOT', suite), mock.patch.object(L, 'DATA', os.path.join(suite, 'data')):
+            c.eq(L.Setup.translate_path(stub, '/data/sia/x.json'), os.path.join(suite, 'data', 'sia', 'x.json'), 'ZIP form: the server finds it under the suite, as before', what='zip')
+        c.ok(dr.is_in_suite(suite, os.path.join(suite, 'data')) and not dr.is_in_suite(suite, mine), '', 'is_in_suite: the literal data/ of the suite and nothing else', what='is_in_suite')
+        c.eq(im.dirs(suite, mine)[0], mine, 'installed: the mark goes to the folder of the user, never to the suite folder (read-only)', what='mark installed')
+        c.ok(suite in im.dirs(suite, os.path.join(suite, 'data')), im.dirs(suite, os.path.join(suite, 'data'))[:1], 'ZIP form: the suite folder still carries it', what='mark zip')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

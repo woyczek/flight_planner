@@ -880,7 +880,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         """/data/… : dossier de données choisi (--data), s'il n'est pas celui de la suite."""
         p = super().translate_path(path)
-        if data_root.is_default(ROOT, DATA):
+        if data_root.is_in_suite(ROOT, DATA):
             return p
         rel = urllib.parse.unquote(path.split('?', 1)[0].split('#', 1)[0])
         if rel == '/data' or rel.startswith('/data/'):

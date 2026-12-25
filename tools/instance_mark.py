@@ -15,7 +15,7 @@ def dirs(root, data):
     """Les dossiers qui portent le repère : la racine de la suite et son data/ ; sous --data, le dossier de données servi SEUL
     (jamais la racine ni son data/ : un lanceur d'essai n'écrit rien dans le dossier de données de l'utilisateur)."""
     here = [os.path.join(data, s) if s else data for s in SUBS]
-    return [root] + here if data_root.is_default(root, data) else here
+    return [root] + here if data_root.is_in_suite(root, data) else here
 
 
 def write(root, data, token):

@@ -25,6 +25,11 @@ def resolve(root, override=None):
     return os.path.abspath(override) if override else default(root)
 
 
+def is_in_suite(root, data):
+    """True when `data` is the data/ folder INSIDE the suite at `root` (what the server finds under `<suite>/data/` by itself); false for any other folder: an override, a copy, the folder of the user of an installed suite, which the server maps to `/data/` itself."""
+    return os.path.normcase(os.path.normpath(data)) == os.path.normcase(os.path.normpath(in_suite(root)))
+
+
 def is_default(root, data):
     """True when `data` is the folder of the data of the suite at `root` itself (not an override, a copy, another folder)."""
     return os.path.normcase(os.path.normpath(data)) == os.path.normcase(os.path.normpath(default(root)))
