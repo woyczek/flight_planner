@@ -13,8 +13,21 @@
 #    (installed, started as far as the launcher's help, removed) and on Ubuntu 22.04, whose Python is under the
 #    floor: « dpkg -i » unpacks the files there and must leave the package NOT CONFIGURED (no script, nothing
 #    runs), unless a newer Python is already on the machine; « apt » would refuse before putting a file, and is
-#    only simulated (it would read the archive of Ubuntu). The .rpm is built and read again, NOT installed: no
-#    machine of the farm has its package manager.
+#    only simulated (it would read the archive of Ubuntu);
+#  - the .rpm meets a CONTAINER of Fedora on a machine of the run (the owner's word of 25 December 2026: one image,
+#    from registry.fedoraproject.org, on a machine of GitHub only). While FEDORA_DIGEST is empty the job only
+#    asks the registry the digest of the tag, in one request that follows no redirection: that host alone is
+#    contacted, nothing is downloaded, nothing started. Pinning the image makes the job DOWNLOAD it, layers
+#    included, which come from a delivery host of the registry (cdn.registry.fedoraproject.org, from memory): a
+#    site the owner's word does not name, so the pin itself waits for his answer. Once the image is pinned,
+#    the job reads the image and what the package still asks of it, in a container WITHOUT NETWORK, and installs
+#    nothing: FEDORA_INSTALL is 'false'.
+#    The installation (« dnf install ./<file>.rpm », the suite started once by an ordinary account, « dnf remove »,
+#    and what is left) takes the dependencies from Fedora's own server (dl.fedoraproject.org, two fixed addresses,
+#    signatures checked with the key the image carries, not a mirror picked in a list): a site the owner has not
+#    allowed yet, so that part is written, read by the security review, and OFF. When it runs, the network of
+#    the container is CUT before the suite starts, so the launcher reaches nothing. The container gets no secret,
+#    no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files. Never on v3, essai, develop or a tag.
 name: Paquets Linux (suite installée)
@@ -122,7 +135,7 @@ jobs:
             echo '```'
             cat out/SHA256SUMS.txt
             echo '```'
-            echo "The .deb was installed, started as far as the launcher's help and removed on this machine. The .rpm was built and read again, not installed."
+            echo "The .deb was installed, started as far as the launcher's help and removed on this machine. The .rpm was built and read again; the job « rpm » says what it did with it."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -131,6 +144,98 @@ jobs:
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+  rpm:
+    name: rpm and a Fedora container
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # the one image, of the one registry the owner allowed. FEDORA_DIGEST pins it: empty, the run asks the
+      # registry the digest of the tag, says the value to write here, and stops: no image is downloaded or started
+      # before it is pinned. Nobody cross-checks that digest: it is what the registry answers on that day.
+      # Writing a digest here makes the job download the image, layers included, from the delivery host of the
+      # registry: only with the owner's word for that host
+      FEDORA_REPOSITORY: registry.fedoraproject.org/fedora
+      FEDORA_TAG: '44'
+      FEDORA_DIGEST: ''
+      # 'true' makes the job contact dl.fedoraproject.org for the dependencies: only with the owner's word for that
+      # site, in a commit the security review has read. No input of a manual run changes it
+      FEDORA_INSTALL: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /desktop/installed/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-linux-packages
+          path: out
+      - name: The image of Fedora, by its digest
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          test "$(ls out/*.rpm | wc -l)" = 1
+          docker --version
+          if [ -z "$FEDORA_DIGEST" ]; then
+            # ONE request, to the registry itself: the list of the tag. curl is not told to follow a redirection
+            # (no --location), so no other host can be contacted here: an answer that sends elsewhere is printed
+            # and the step fails. No image is pulled, no container is started, no container tool uses the network.
+            # « -q » first: a configuration file of curl on the machine is not read
+            url="https://${FEDORA_REPOSITORY%%/*}/v2/${FEDORA_REPOSITORY#*/}/manifests/$FEDORA_TAG"
+            code=$(curl -q --silent --show-error --proto '=https' --connect-timeout 20 --max-time 60 \
+              --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+              --dump-header tag-headers.txt --output tag.json --write-out '%{http_code}' "$url")
+            echo "$url: $code"
+            grep -iE '^(HTTP/|content-type:|content-length:|docker-content-digest:|location:|www-authenticate:)' tag-headers.txt | tr -d '\r' || true
+            test "$code" = 200
+            # the digest of an image is the SHA-256 of that answer, byte for byte; the registry's own header must agree
+            digest="sha256:$(sha256sum tag.json | cut -d' ' -f1)"
+            said=$(grep -i '^docker-content-digest:' tag-headers.txt | tr -d '\r' | cut -d' ' -f2 || true)
+            echo "computed here: $digest; said by the registry: ${said:-nothing}"
+            test -z "$said" || test "$said" = "$digest"
+            # values of the registry's answer are printed quoted: none can start a line of the log as a command would
+            python3 -c 'import json; d = json.load(open("tag.json")); print("media type", json.dumps(d.get("mediaType"))); [print("  platform", json.dumps([m.get("platform", {}).get("os"), m.get("platform", {}).get("architecture"), m.get("digest")])) for m in d.get("manifests", [])]'
+            echo "$digest" | grep -qE '^sha256:[0-9a-f]{64}$'
+            echo "::warning::The image is not pinned: NOTHING WAS DOWNLOADED OR STARTED. Write FEDORA_DIGEST: '$digest' in the workflow"
+            echo "### The .rpm and a container of Fedora: the image is not pinned, nothing was downloaded or started. The registry answers \`$digest\` for \`$FEDORA_REPOSITORY:$FEDORA_TAG\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$FEDORA_DIGEST" | grep -qE '^sha256:[0-9a-f]{64}$'
+          image="$FEDORA_REPOSITORY@$FEDORA_DIGEST"
+          docker pull "$image"
+          docker image inspect --format 'id {{.Id}}, created {{.Created}}, {{.Os}}/{{.Architecture}}, {{.Size}} bytes' "$image"
+          echo "image=$image" >> "$GITHUB_ENV"
+          echo "### The .rpm in a container of Fedora: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: What the image carries and what the package still asks (a container without network, nothing installed)
+        if: ${{ env.image != '' }}
+        run: |
+          docker run --rm --network none --security-opt no-new-privileges --pids-limit 512 \
+            --volume "$PWD/out:/pkg:ro" --volume "$PWD/desktop/installed:/trial:ro" "$image" sh /trial/rpm_trial.sh look
+          if [ "$FEDORA_INSTALL" != true ]; then
+            echo "The image was read in a container without network. NOTHING WAS INSTALLED: the installation waits for the owner's word on the server of the dependencies." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: dnf install, as root in the container
+        id: install
+        if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
+        run: |
+          # no variable of the job, no socket and no folder of the machine but the packages and the script, read-only
+          docker run --detach --name trial --hostname trial --security-opt no-new-privileges --pids-limit 512 \
+            --volume "$PWD/out:/pkg:ro" --volume "$PWD/desktop/installed:/trial:ro" "$image" sleep 3600
+          docker exec trial sh /trial/rpm_trial.sh install
+      - name: The suite started once by an ordinary account, the network of the container cut
+        if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
+        run: |
+          docker network disconnect bridge trial
+          docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start
+          echo "The launcher of the installed suite answered on 127.0.0.1, started by an ordinary account, the network cut." >> "$GITHUB_STEP_SUMMARY"
+      - name: dnf remove, and what is left
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          docker exec trial sh /trial/rpm_trial.sh remove
+          echo "The package was removed and none of its paths is left." >> "$GITHUB_STEP_SUMMARY"
+      - name: The container, thrown away
+        if: ${{ always() }}
+        run: docker rm --force trial || true
   floor:
     name: not configured under the Python floor
     needs: packages
