@@ -24,6 +24,8 @@ on:
       - '.github/workflows/desktop.yml'
       - '.github/workflows/farm_lfs.yml'
       - 'desktop/**'
+      # the Linux packages of the installed suite are another workflow's (packages_linux.yml): no shell is rebuilt for them
+      - '!desktop/installed/**'
 permissions:
   contents: read
 concurrency:
