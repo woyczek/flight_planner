@@ -4,7 +4,8 @@
 #     bash desktop/installed/image_route.sh <registry host> <repository> <digest of the image> <delivery host>
 # The registry may answer itself (200) or send to ONE host, the delivery host the owner allowed, which must then
 # answer itself. Any other answer stops the job and prints the host that was named: nothing is asked of a host that
-# was not allowed. Layers are asked by their headers only: nothing of them is downloaded here.
+# was not allowed. A blob (the configuration, a layer) is asked the way the pull asks it, by GET, for its FIRST BYTE
+# only (a server may answer a request for headers itself and send a GET elsewhere): nothing of it is kept.
 # What this proves: the answers given to these requests, a moment before the pull. The container tool then asks the
 # same addresses by itself; nothing here constrains it.
 set -euo pipefail
@@ -16,12 +17,25 @@ asked=0
 
 # ONE request (no --location: curl follows nothing); a body is kept only when a file is given
 one() {
-  local url=$1 body=$2
-  local args=(--head --output /dev/null)
-  if [ -n "$body" ]; then args=(--output "$body"); fi
-  code=$(curl -q --silent --show-error --proto '=https' --connect-timeout 20 --max-time 120 --header "$accept" \
-    "${args[@]}" --dump-header "$work/headers" --write-out '%{http_code}' "$url")
+  local url=$1 body=$2 ended=0
+  # a blob: GET of its first byte, nothing kept, never more than 1 MiB read and never longer than 30 s
+  local args=(--request GET --header 'Range: bytes=0-0' --max-filesize 1048576 --max-time 30 --output /dev/null)
+  # a kept body is a manifest: a few thousand bytes, never more than 4 MiB
+  if [ -n "$body" ]; then args=(--max-filesize 4194304 --max-time 120 --output "$body"); fi
+  code=$(curl -q --silent --show-error --proto '=https' --connect-timeout 20 --header "$accept" \
+    "${args[@]}" --dump-header "$work/headers" --write-out '%{http_code}' "$url") || ended=$?
+  # 63 for a blob: a server that ignores the range announced the whole body and curl refused to read it; the answer
+  # itself was read, and its code stands. Any other failure of curl stops the job
+  if [ "$ended" != 0 ] && { [ -n "$body" ] || [ "$ended" != 63 ]; }; then
+    echo "::error::the request ended with the code $ended of curl: nothing more was asked"
+    exit 1
+  fi
   asked=$((asked + 1))
+}
+
+# the answer of a server that answers itself: 200, or 206 for the first byte of a blob
+itself() {
+  [ "$code" = 200 ] || { [ -z "$1" ] && [ "$code" = 206 ]; }
 }
 
 # ask <manifests | blobs> <digest> <file for the body, or nothing>
@@ -29,9 +43,12 @@ ask() {
   local kind=$1 what=$2 body=${3:-} where host
   [[ $what =~ $digest ]] || { echo "::error::not a digest, nothing asked"; exit 1; }
   one "https://$registry/v2/$name/$kind/$what" "$body"
+  if itself "$body"; then
+    echo "  $kind/$what: $registry answers itself ($code)"
+    code=answered
+  fi
   case "$code" in
-    200)
-      echo "  $kind/$what: $registry answers itself" ;;
+    answered) ;;
     301 | 302 | 303 | 307 | 308)
       where=$(grep -i '^location:' "$work/headers" | head -1 | tr -d '\r' | cut -d' ' -f2- || true)
       host=$(printf '%s' "$where" | sed -n 's|^https://\([^/?#]*\)/.*$|\1|p')
@@ -42,12 +59,12 @@ ask() {
         exit 1
       fi
       one "$where" "$body"
-      if [ "$code" != 200 ]; then
-        echo "::error::$delivery answered $code, not 200: nothing more was asked"
+      if ! itself "$body"; then
+        echo "::error::$delivery answered $code, not by itself: nothing more was asked"
         echo "  $(grep -i '^location:' "$work/headers" | head -1 | tr -d '\r' | cut -c1-200 || true)"
         exit 1
       fi
-      echo "  $kind/$what: $registry sends to $delivery, which answers itself" ;;
+      echo "  $kind/$what: $registry sends to $delivery, which answers itself ($code)" ;;
     *)
       echo "::error::$registry answered $code for $kind"
       echo "  $(grep -iE '^(location|www-authenticate):' "$work/headers" | tr -d '\r' | cut -c1-200 || true)"
@@ -82,4 +99,4 @@ blobs=$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); print("\
 for blob in $blobs; do
   ask blobs "$blob"
 done
-echo "$asked requests, each answered by $registry or by $delivery; $(echo "$blobs" | wc -l) blobs of the image, none downloaded"
+echo "$asked requests, each answered by $registry or by $delivery; $(echo "$blobs" | wc -l) blobs of the image, asked by GET for one byte, none kept"
