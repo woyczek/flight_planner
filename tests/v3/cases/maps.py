@@ -2090,8 +2090,17 @@ def d27(c):
     # the chart: one label per point in the last frame the overlay drew
     c.wait(300)
     last = c.js('() => window.__ft.cur')
-    c.eq({k: last.count(k) for k in ('N', 'NA', 'W', 'WA', 'X')}, {'N': 1, 'NA': 1, 'W': 1, 'WA': 1, 'X': 1}, 'one label per point on the chart (the base twice, the highlight and the layer both drew them before)',
-         what=f'labels in the last overlay frame {last}')
+    # one label per point; since 13ccb332a2 (K2864, the ergonomist, 23 Dec 2026) the codes of the reporting points go through the one placement, which never
+    # writes under a floating button of the screen (K2699): a point whose place lies under a button is silent (its touch says it). At 390 N stands under the
+    # button « Chercher » (the probe of 25 Dec 2026: N at x 344, y 220 of the map, the point itself under the button), its two places with it; every other point keeps its label
+    under = c.js("""(pts) => { const m = window.__mlMap, cv = m.getCanvas().getBoundingClientRect(),
+      bt = [...document.querySelectorAll('.f-overlay:not([hidden]) .f-ov-btn, .maplibregl-ctrl')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+      return Object.keys(pts).filter(k => { const p = m.project(pts[k]), x = cv.left + p.x, y = cv.top + p.y;
+        return bt.some(r => x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) }) }""",
+                 {k: [lo, la] for k, (_, _, la, lo) in zip(('N', 'NA', 'W', 'WA'), LFQN_VRP)})
+    n = {k: last.count(k) for k in ('N', 'NA', 'W', 'WA', 'X')}
+    c.eq(n, {k: 0 if k in under else 1 for k in n}, f'one label per point on the chart (the base twice, the highlight and the layer both drew them before); '
+         f'none for a point under a floating button (K2699): {under}', what=f'labels in the last overlay frame {last}')
 
 
 # ------------------------------------------------------------------------------------------------------ D28
