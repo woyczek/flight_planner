@@ -31,6 +31,9 @@ Un fichier `.zip` est un dossier écrasé dans un seul fichier, comme des habits
 
 **Prenez ce fichier, pas les deux qui s'appellent « Source code ».** La page liste aussi « Source code (zip) » et
 « Source code (tar.gz) » : ce ne sont pas la suite et elles ne démarreront pas.
+Le bon fichier finit par `.zip`, sans rien après : les autres fichiers de la page (ceux qui finissent par `.sha256` ou
+par `.txt`, et celui dont le nom commence par `dispos-module-`) ne vous servent pas. Si la liste des fichiers est repliée,
+cliquez sur **Assets**.
 
 **Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur. Si votre navigateur demande s'il
 faut le conserver, conservez-le. Si vous ne le trouvez pas : ouvrez l'**Explorateur de fichiers** (l'icône de dossier

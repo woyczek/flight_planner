@@ -30,6 +30,9 @@ Eine `.zip`-Datei ist ein Ordner, der in eine einzige Datei gepresst ist, wie Kl
 
 **Nehmen Sie diese Datei, nicht die beiden, die „Source code“ heißen.** Die Seite listet auch „Source code (zip)“ und
 „Source code (tar.gz)“: Das ist nicht die Suite, und sie startet nicht.
+Die richtige Datei endet auf `.zip`, ohne etwas dahinter: Die anderen Dateien der Seite (die auf `.sha256` oder `.txt`
+enden, und die, deren Name mit `dispos-module-` beginnt) brauchen Sie nicht. Wenn die Liste der Dateien eingeklappt ist,
+klicken Sie auf **Assets**.
 
 **Sie sollten** die Datei in der Download-Liste Ihres Browsers sehen. Wenn Ihr Browser fragt, ob er die Datei behalten
 soll, behalten Sie sie. Wenn Sie sie nicht finden: Öffnen Sie den **Datei-Explorer** (das Ordner-Symbol in der Leiste am

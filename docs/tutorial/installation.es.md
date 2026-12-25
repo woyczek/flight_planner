@@ -30,6 +30,9 @@ Un archivo `.zip` es una carpeta aplastada en un solo archivo, como la ropa pren
 
 **Coja este archivo, no los dos que se llaman «Source code».** La página también lista «Source code (zip)» y «Source code
 (tar.gz)»: no son la suite y no arrancarán.
+El archivo correcto termina en `.zip`, sin nada detrás: los demás archivos de la página (los que terminan en `.sha256` o
+en `.txt`, y aquel cuyo nombre empieza por `dispos-module-`) no le sirven. Si la lista de archivos está plegada, haga
+clic en **Assets**.
 
 **Debe ver** el archivo en la lista de descargas de su navegador. Si su navegador pregunta si debe conservarlo,
 consérvelo. Si no lo encuentra: abra el **Explorador de archivos** (el icono de carpeta de la barra de la parte inferior

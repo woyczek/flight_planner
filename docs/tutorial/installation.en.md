@@ -30,6 +30,9 @@ A `.zip` file is a folder squeezed into one single file, like clothes pressed in
 
 **Take this file, not the two called “Source code”.** The page also lists “Source code (zip)” and “Source code
 (tar.gz)”: they are not the suite and will not start.
+The right file ends with `.zip`, with nothing after it: the other files of the page (those that end with `.sha256` or
+`.txt`, and the one whose name starts with `dispos-module-`) are of no use to you. If the list of files is folded, click
+**Assets**.
 
 **You should see** the file in your browser's list of downloads. If your browser asks whether to keep the file, keep
 it. If you cannot find it: open **File Explorer** (the folder icon in the bar at the bottom of your screen), then
