@@ -25223,3 +25223,39 @@ def k2780(c):
     c.ok(cards.index('offline') > cards.index('access'), cards, 'the card comes after Access in the order of the path')
     c.ok(c.js("() => !!document.querySelector('[data-card=\"offline\"] [data-offline] dt') && /./.test(document.querySelector('[data-card=\"offline\"] [data-offline]').textContent)"), 'gauge', 'the gauge of the storage and the zones line are written')
     c.check_errors()
+
+@case('K2341', 'The built pages of the tutorials (docs/tutorial/*.html) hold no control character: the builder wrote 0x01 in place of the narrow no-break space before « : ; ! ? » » in French (a replacement « \\1 » in an ordinary string)', 'K',
+      static=True, tags=('frame', 'docs'),
+      rule="Parcours, 23 Dec 2026: docs/tutorial/build_html.py line 67 put the character 0x01 where the French punctuation takes its narrow space, in installation.fr, installation.mac-linux.fr and update.fr (209, 30 and 21 times).")
+def k2341(c):
+    tut = ROOT / 'docs' / 'tutorial'
+    bad = {}
+    for f in sorted(tut.glob('*.html')):
+        n = sum(1 for ch in f.read_text(encoding='utf-8') if ord(ch) < 32 and ch not in '\n\r\t')
+        if n:
+            bad[f.name] = n
+    c.eq(bad, {}, 'no built page of the tutorials holds a control character (red before: 0x01 in the three French pages)', what='control characters')
+    spec = importlib.util.spec_from_file_location('build_html_k', tut / 'build_html.py')
+    bh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bh)
+    bh.LANG = 'fr'
+    c.eq(bh._fmt('Attention : oui ; non ! vrai ? « oui »'), 'Attention\u202f: oui\u202f; non\u202f! vrai\u202f? «\u202foui\u202f»', 'the French punctuation takes its narrow no-break space (U+202F), no control character', what='the builder')
+    c.eq([bh._link(re.match(r'\[([^\]]+)\]\(([^)]+)\)', f'[x]({u})')) for u in ('premiers_pas.fr.md', 'installation.en.md', 'https://example.org/a.md')],
+         ['<a href="premiers_pas.fr.html">x</a>', '<a href="installation.en.html">x</a>', '<a href="https://example.org/a.md" target="_blank" rel="noopener noreferrer">x</a>'], 'a link to a page of the tutorials (premiers_pas included) leads to its .html; an outside link keeps its address and opens in a new tab, noopener noreferrer', what='links')
+
+
+@case('K2342', 'Every link between the pages of the tutorials (docs/tutorial/*.html, and the Markdown beside them) has its target in the same folder', 'K',
+      static=True, tags=('frame', 'docs'),
+      rule="Parcours, 23 Dec 2026: update.de and update.es were said to quote installation.de and installation.es; a guard so that a page of one language never leads to a page that does not exist.")
+def k2342(c):
+    tut = ROOT / 'docs' / 'tutorial'
+    gone = []
+    for f in sorted(tut.glob('*.html')):
+        for h in re.findall(r'href="([^"#]+)', f.read_text(encoding='utf-8')):
+            if not h.startswith(('http://', 'https://', 'mailto:')) and not (tut / h).exists():
+                gone.append(f'{f.name} -> {h}')
+    for f in sorted(tut.glob('*.md')):
+        for h in re.findall(r'\]\(([^)#\s]+)', f.read_text(encoding='utf-8')):
+            if not h.startswith(('http://', 'https://', 'mailto:')) and not (tut / h).exists():
+                gone.append(f'{f.name} -> {h}')
+    c.eq(gone, [], 'no link of a tutorial page leads to a page or an image that does not exist', what='links')

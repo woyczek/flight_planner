@@ -30,6 +30,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - The workbook reader also bounds the memory of one open element and the depth of its nesting, and the compiled books get a tighter bound (K2616).
 - The compiled RAD and FRA books and the RAD and FRA workbooks are read within bounds, in a stream for the workbooks, and a file too large or malformed is refused with a closed code (K2610–K2614).
 
+- Tutorial pages: the builder of `docs/tutorial/*.html` wrote the control character 0x01 in place of the narrow no-break space before « : ; ! ? » » in the French pages, and now writes the space; the pages are rebuilt, and two guards (K2341, K2342) keep every built page free of control characters and every link on its target.
+
 ## [6.0.0-alpha.8] — 2026-12-25
 
 Corrective alpha of the **Pilot** and **Company** applications (V3), after the alpha.7 of 24 December: the presentation

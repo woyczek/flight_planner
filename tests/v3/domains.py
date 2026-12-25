@@ -391,6 +391,7 @@ RULES = [
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
     ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/entry_level.js', FRAME_ALL + ['K2301'], 'the level of a menu entry: the module that shows several views at several levels (Données: « » at 3, planches at 2) gives meta.levels.views'),
+    ('docs/tutorial/build_html.py', ['K2341', 'K2342', 'A619', 'A624'], 'the builder of the tutorial pages writes no control character, and every link of a page has its target'),
     ('docs/tutorial/installation.*', ['A619', 'K2322'], 'The Windows installation tutorial in four languages: the steps and the pictures, and every phrase it quotes is a text of the app, of the launcher or a named word of Windows'),
     ('frame/lib/device_reset_view.js', ['K2317', 'K2331', 'K2743'], 'Reset this device: the window (what leaves, what stays, the refusals, the start on Cancel, a real gesture only)'),
     ('frame/lib/device_reset.js', ['K2314', 'K2315', 'K2316', 'K2331'], 'Reset this device: the registry of what the suite writes (keys, databases, caches, service worker), the origin class and the order of the gesture'),

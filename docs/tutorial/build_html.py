@@ -52,7 +52,7 @@ def inline(s):
 
 def _link(m):
     text, url = m.group(1), m.group(2)
-    if re.match(r'(installation(\.mac-linux)?|update)\.(fr|en|de|es)\.md$', url):
+    if re.match(r'(installation(\.mac-linux)?|update|premiers_pas)\.(fr|en|de|es)\.md$', url):
         url = url[:-3] + '.html'
     ext = url.startswith('http')
     return f'<a href="{html.escape(url, True)}"{" target=\"_blank\" rel=\"noopener noreferrer\"" if ext else ""}>{text}</a>'
@@ -64,7 +64,7 @@ LANG_LABEL = {'fr': 'Langue', 'en': 'Language', 'de': 'Sprache', 'es': 'Idioma'}
 
 def _fmt(s):
     if LANG == 'fr':  # typographie française : espace fine insécable avant « : ; ! ? » » et après « « »
-        s = re.sub(r'[  ]([:;!?»])', ' \1', s).replace('« ', '« ')
+        s = re.sub(r'[ \xa0]([:;!?\u00bb])', lambda m: '\u202f' + m.group(1), s).replace('\u00ab ', '\u00ab\u202f')  # une fonction : « \1 » dans un texte ordinaire est le caractère 0x01
     s = html.escape(s, False)
     s = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', _link, s)
     s = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', s)
