@@ -54,6 +54,17 @@ REPO = 'https://framagit.org/asr/flight_planner/-/blob/v3/docs/'   # un document
 # périmerait à chaque version). Les pages d'accueil la reçoivent ici (href="@download") ; les tutoriels et la plaquette, lus aussi
 # tels quels sur la forge, l'écrivent en clair : download_faults refuse toute autre adresse de téléchargement.
 DOWNLOAD = 'https://github.com/woyczek/flight_planner/releases'
+# Le texte du pilote sur la page d'une version (release.yml le lit au tag et remplace les trois marques) : quel fichier prendre.
+RELEASE_PAGE = os.path.join(HERE, 'release_page.md')
+# la version du tag sans son « v » (6.0.0-alpha.8) ; l'adresse du site publié, AVEC sa barre finale ; la page du dépôt, SANS barre finale
+RELEASE_MARKS = ('@version@', '@site@', '@repo@')
+RELEASE_NOTES = '/blob/v@version@/docs/VERSION.md'   # sous @repo@ : les notes de version du tag
+RELEASE_TUTORIALS = '/blob/v@version@/docs/tutorial/'   # sous @repo@ : les tutoriels du tag, en Markdown, dans les quatre langues
+RELEASE_ROWS = {                          # le tableau de tête : un tutoriel par ligne, le mot de son lien dans l'ordre de LANGS
+    'installation': ('Installer', 'Install', 'Installieren', 'Instalar'),
+    'installation.mac-linux': ('Installer', 'Install', 'Installieren', 'Instalar'),
+    'update': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
+}
 DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update')   # les tutoriels qui envoient prendre le paquet
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
@@ -281,6 +292,71 @@ def download_faults(pages):
     return faults
 
 
+def release_faults(pages, text=None):
+    """Le texte de la page d'une version (release_page.md). Deux étages. Le nôtre : les trois marques y sont ; chaque lien « @site@… »
+    mène à une page du site construit (« @site@ » seul : la racine) ; « @repo@ » mène au dépôt lui-même, aux notes de version du
+    tag ou à un tutoriel du tag (docs/tutorial/*.md) ; le tableau de tête donne chaque tutoriel de RELEASE_ROWS sur une ligne, dans
+    les quatre langues, sous ses mots, et aucun de ces tutoriels ne cite de numéro de version (lu au tag, il vaut pour ce tag et
+    les suivants) ; aucune version en dur. Celui de release.yml, REPRIS À L'IDENTIQUE (mêmes motifs, même ordre : bloc « PAGE, page, repo = » du
+    workflow) pour qu'un défaut sorte ici avant de sortir au tag ; rien ne tient les deux contrôles ensemble sinon cette recopie : un
+    motif changé là-bas se change ici."""
+    name = os.path.basename(RELEASE_PAGE)
+    if text is None:
+        if not os.path.exists(RELEASE_PAGE):
+            return [f'{name} : fichier absent (release-page-absent)']
+        try:
+            text = open(RELEASE_PAGE, encoding='utf-8', newline='').read().replace('\r\n', '\n')   # comme l'objet du dépôt, lu au tag
+        except UnicodeDecodeError:
+            return [f'{name} : pas du texte UTF-8 (release-page-not-text)']
+    faults = [f'{name} : la marque « {mark} » manque' for mark in RELEASE_MARKS if mark not in text]
+    for url in sorted(set(re.findall(r'@site@([^\s)>"]*)', text))):
+        target = url.split('#')[0]
+        if target and not (target.startswith('site/') and target[len('site/'):] in pages):
+            faults.append(f'{name} : « @site@{url} » ne mène à aucune page du site')
+    for url in sorted(set(re.findall(r'@repo@([^\s)>"]*)', text))):
+        if url.startswith(RELEASE_TUTORIALS):
+            if not os.path.isfile(os.path.join(DOCS, 'tutorial', url[len(RELEASE_TUTORIALS):] or '.')) or '/' in url[len(RELEASE_TUTORIALS):]:
+                faults.append(f'{name} : « @repo@{url} » ne mène à aucun fichier de docs/tutorial/')
+        elif url not in ('', RELEASE_NOTES):
+            faults.append(f'{name} : « @repo@{url} » n’est ni le dépôt, ni ses notes de version du tag, ni un de ses tutoriels')
+    lines = [line for line in text.split('\n') if '@repo@' + RELEASE_TUTORIALS in line]
+    for stem, words in RELEASE_ROWS.items():
+        want = ' | '.join(f'[{word}](@repo@{RELEASE_TUTORIALS}{stem}.{lang}.md)' for word, lang in zip(words, LANGS))
+        if sum(want in line for line in lines) != 1:
+            faults.append(f'{name} : le tableau de tête ne donne pas « {stem} » sur une ligne, dans les quatre langues ({", ".join(LANGS)}), sous ses mots')
+        for lang in LANGS:
+            path = os.path.join(DOCS, 'tutorial', f'{stem}.{lang}.md')
+            if os.path.isfile(path) and re.search(r'xplane-web-suite-\d|\b(?:alpha|beta|rc)[. ]?\d|\d+\.\d+\.\d+-', open(path, encoding='utf-8').read(), re.I):
+                faults.append(f'tutorial/{stem}.{lang}.md : un numéro de version (la page de chaque version y mène : rien n’y date)')
+    if len(lines) != len(RELEASE_ROWS):
+        faults.append(f'{name} : {len(lines)} ligne(s) de liens vers les tutoriels, {len(RELEASE_ROWS)} attendue(s)')
+    if re.search(r'\d+\.\d+\.\d+', text):
+        faults.append(f'{name} : un numéro de version en dur (écrire @version@)')
+    # ---- l'étage de release.yml : les marques remplacées comme au tag (le dépôt est celui de DOWNLOAD, la version n'importe laquelle)
+    owner, repo_name = DOWNLOAD.split('/')[3:5]
+    site, home = f'https://{owner}.github.io/{repo_name}/', f'https://github.com/{owner}/{repo_name}'
+    page = text
+    for mark, value in (('@version@', '0.0.0'), ('@site@', site), ('@repo@', home)):
+        page = page.replace(mark, value)
+    left = set(re.findall(r'@[A-Za-z_]{1,30}@', page))
+    if left:
+        faults.append(f'{name} : marque inconnue {sorted(left)} (release-page-mark-left)')
+    targets = (re.findall(r'\]\(\s*<?([^)\s>]*)', page) + re.findall(r'<([A-Za-z/!?][^>\n]*)', page)
+               + re.findall(r'^[ \t]*\[[^\]\n]*\]:[ \t]*<?(\S*)', page, re.M)
+               + re.findall(r'(?:[A-Za-z][A-Za-z0-9+.-]*:/|\bwww\.|\b(?:mailto|javascript|data|vbscript|file|tel):)[^\s<>)\]`]*', page, re.I))
+    foreign = {t for t in targets if not (t.startswith(site) or t == home or t.startswith(home + '/'))}
+    if foreign:
+        faults.append(f'{name} : lien ou balise hors du site et du dépôt {sorted(foreign)} (release-page-foreign-link)')
+    dotted = {t for t in targets if re.search(r'\.\.|%2e|%2f|%5c|\\', t, re.I)}
+    if dotted:
+        faults.append(f'{name} : lien qui remonte ou s’écrit en codé {sorted(dotted)} (release-page-dotted-link)')
+    if '@' in page:
+        faults.append(f'{name} : un « @ » hors des trois marques (release-page-at-sign)')
+    if not page.strip() or len(page) > 60000 or '\0' in page:
+        faults.append(f'{name} : texte vide, trop long (60 000 signes) ou porteur d’un octet nul (release-page-size)')
+    return faults
+
+
 def refs(page):
     """Les adresses relatives citées par une page (href et src), sans ancre ni adresse complète."""
     out = []
@@ -312,6 +388,7 @@ def build(out, root=None, pointers=False, key=False):
                 if page:
                     pages[f'tutorial/{stem}.{lang}.html'] = page
     faults += download_faults(pages)
+    faults += release_faults(pages)
     images = set()
     for name, page in pages.items():
         if re.search('[\x00-\x08\x0b\x0c\x0e-\x1f]', page):
