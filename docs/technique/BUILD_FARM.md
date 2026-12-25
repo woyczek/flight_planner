@@ -289,7 +289,8 @@ commit it packages and checks the commit and the SHA-256. This workflow builds a
 | Linux | `ubuntu-22.04` (glibc 2.35) | `x86_64-unknown-linux-gnu` | `route-core-native-linux-x86_64` | `libroute_core_native.so` |
 | macOS | `macos-15` | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined by `lipo` | `route-core-native-macos-universal2` | `libroute_core_native.dylib` |
 
-Each artifact holds the module, `route_core_native.provenance.json`, `THIRD_PARTY_LICENSES.txt` and `SHA256SUMS.txt`.
+Each artifact holds the module, `manifest.json`, `route_core_native.provenance.json`, `THIRD_PARTY_LICENSES.txt` and
+`SHA256SUMS.txt`.
 One module per system serves every Python from 3.10 on (`abi3`); the job loads it with the Python that built it
 (3.12), with Python 3.10 and with Python 3.14.
 
@@ -307,7 +308,7 @@ changes nothing there):
    (`-undefined dynamic_lookup`, what the usual builders of Python extensions pass);
 4. refuses the module if its bytes hold a folder or the name of the runner, in UTF-8 or UTF-16 (`clean`), or if
    Python does not load it or it does not name the sources of the commit (`load`);
-5. writes the provenance and the notice.
+5. writes the provenance, the manifest cut from it, and the notice.
 
 The **provenance** file: the module (file, size, SHA-256, crate version, Python ABI), the target, `rustc --version
 --verbose` and `cargo --version`, the SHA-256 of `Cargo.lock`, the commit and its date, the sources (SHA-256 of each of
@@ -316,6 +317,16 @@ build, how it was built, the crates and their versions, the number of the run. N
 the runner. **These SHA-256 detect a corrupted file or a mix of versions; they authenticate nothing.** The module is
 not signed: a published package that carries it is an unsigned beta package, and an antivirus may hold a native module
 it does not know.
+
+**`manifest.json`** is what the launcher's loader reads of a shipped module, and the only file of the artifact it
+reads (form agreed with the owner of `tools/route_engine/rust_core.py`, 25 December 2026): one line of JSON, 4 KiB at
+most, ten keys and no other, each a string of 1 to 200 characters — `source` ("package"), `provenance` ("ferme"),
+`sha256` (the module), `sources_sha256`, `sources_fnv1a64`, `commit` (40 digits), `target` (the triple of the build;
+both triples, separated by a space, for the macOS universal module), `rustc` (first line of its version), `cargo`,
+`date` (UTC). Each value is checked against its shape before the file is written. A shipped module is judged on this
+manifest alone, no source file being read (the delivery archive carries none), and is tied to the suite by the
+commit: the one of the manifest must be the one of the suite's `version.json`. The loader's side of this is not on
+`v3` yet.
 
 The **notice** lists the fifteen crates of the lock file with the licence their authors declare and the licence files
 their packages ship (MIT or Apache-2.0 for all but two: `target-lexicon`, Apache-2.0 with the LLVM exception, and
@@ -333,7 +344,16 @@ Open, decided with the delivery and not here:
   lot: both sides will hash the text with every CRLF as LF. The farm's fingerprints are already computed that way
   (the same values, the commit having no CRLF); **a module built before that correction carries the old fingerprint:
   build again after it**;
-- **the fields a package manifest will read** are kept stable: `module.sha256`, `sources.sha256`, `target`, `commit`;
+- **the fields of `manifest.json`** are kept stable: its ten keys, and in the provenance `module.sha256`,
+  `sources.sha256`, `target`, `commit`;
+- **where a shipped module comes from and goes**: one package per system beside the delivery archive
+  (`route-core-<version>-<system>.zip`: the module, `manifest.json`, the notice), taken by the launcher at a gesture
+  of the pilot and put under `tools/route_core/shipped/`; the module cannot be inside the archive, whose every entry
+  is compared with the file of the tag. Nothing of this is built or delivered yet, and delivering a module compiled
+  here to a pilot needs the owner's word;
+- **what anchors the module's SHA-256** (the manifest in the same package detects a damaged file, no more): proposed,
+  a key of the suite's `version.json` written by the release run after the builds, a system absent from it having no
+  shipped module (Python serves) — to be decided by the security review;
 - **Linux**: built against the glibc of `ubuntu-22.04`; an older system would need an older base or a `manylinux`
   container;
 - a signature, a pinned public key and a revocation list, before any signed delivery.

@@ -8,10 +8,15 @@ tools/route_core/ and changes nothing there.
     python .github/farm/route_core_artifact.py load <module>           # the module loads and names the sources it was built from
     python .github/farm/route_core_artifact.py licenses <out.txt>      # the notice of the crates' licences
     python .github/farm/route_core_artifact.py provenance <module> <out.json> --target <triple>
+    python .github/farm/route_core_artifact.py manifest <provenance.json> <manifest.json>   # what the loader reads
 
 The provenance file says where a module comes from: compiler, target, lock file, commit, sources, date. It names no
 host and no account. Its SHA-256 values detect a corrupted file or a mix of versions; they authenticate nothing: the
 module is not signed.
+
+manifest.json is the short form the launcher's loader reads of a shipped module (tools/route_engine/rust_core.py, the
+form agreed with its owner on 25 December 2026): ten keys and no other, each a string of 1 to 200 characters, 4 KiB
+at most. It is cut from the provenance file and says nothing more.
 """
 import datetime
 import hashlib
@@ -35,6 +40,11 @@ MODULE = 'route_core_native'
 # the paths of the build machine are compiled as these (--remap-path-prefix in the workflow)
 REMAPPED = ('/src', '/cargo', '/home')
 LICENCE_FILES = re.compile(r'^(licen[cs]e|copying|notice|unlicense)([-._].*)?$', re.I)
+# the manifest of a shipped module, in the order it is written: what each key must look like
+MANIFEST = (('source', r'package'), ('provenance', r'ferme'), ('sha256', r'[0-9a-f]{64}'), ('sources_sha256', r'[0-9a-f]{64}'),
+            ('sources_fnv1a64', r'[0-9a-f]{16}'), ('commit', r'[0-9a-f]{40}'), ('target', r'[a-z0-9_]+(-[a-z0-9_]+){2,3}( [a-z0-9_]+(-[a-z0-9_]+){2,3})?'),
+            ('rustc', r'rustc [0-9][^\n]*'), ('cargo', r'cargo [0-9][^\n]*'), ('date', r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'))
+MANIFEST_MAX = 4096
 
 
 def fail(message):
@@ -209,6 +219,29 @@ def provenance(module, out, target):
           f'for {target}, commit {record["commit"][:10]}, sources {record["sources"]["sha256"][:16]}')
 
 
+def manifest(source, out):
+    """Writes the manifest of a shipped module from its provenance file: the ten keys of MANIFEST, each checked, in
+    one line of at most MANIFEST_MAX bytes."""
+    with open(source, encoding='utf-8') as f:
+        full = json.load(f)
+    record = {'source': 'package', 'provenance': 'ferme', 'sha256': full['module']['sha256'], 'sources_sha256': full['sources']['sha256'],
+              'sources_fnv1a64': full['sources']['fnv1a64'], 'commit': full['commit'], 'target': full['target'], 'rustc': full['rustc'][0],
+              'cargo': full['cargo'], 'date': full['built']}
+    for key, shape in MANIFEST:
+        value = record[key]
+        if not isinstance(value, str) or not 0 < len(value) <= 200 or not re.fullmatch(shape, value):
+            fail(f'manifest: {key} is not what the loader expects')
+    if list(record) != [key for key, _shape in MANIFEST]:
+        fail('manifest: not the ten keys, in their order')
+    text = json.dumps(record, ensure_ascii=True, separators=(',', ':')) + '\n'
+    if len(text.encode('ascii')) > MANIFEST_MAX:
+        fail(f'manifest: over {MANIFEST_MAX} bytes')
+    with open(out, 'w', encoding='ascii', newline='\n') as f:
+        f.write(text)
+    print(f'route_core_artifact: {os.path.basename(out)}: {len(text)} bytes, {len(record)} keys, module {record["sha256"][:16]}, '
+          f'target {record["target"]}, commit {record["commit"][:10]}')
+
+
 def main(argv):
     if argv[:1] == ['sources'] and len(argv) == 1:
         found = sources()
@@ -221,8 +254,11 @@ def main(argv):
         licenses(argv[1])
     elif argv[:1] == ['provenance'] and len(argv) == 5 and argv[3] == '--target':
         provenance(argv[1], argv[2], argv[4])
+    elif argv[:1] == ['manifest'] and len(argv) == 3:
+        manifest(argv[1], argv[2])
     else:
-        fail('usage: sources | clean <module> | load <module> | licenses <out.txt> | provenance <module> <out.json> --target <triple>')
+        fail('usage: sources | clean <module> | load <module> | licenses <out.txt> | provenance <module> <out.json> --target <triple> | '
+             'manifest <provenance.json> <manifest.json>')
 
 
 if __name__ == '__main__':
