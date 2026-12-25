@@ -14,6 +14,10 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 
 The delivery archive (the zip a pilot starts with the launcher) is not built by the farm: section 10.
 
+Since 25 December 2026 the farm also builds the **installed suite** for Linux (the launcher and the pages, put on the
+computer by a `.deb` or a `.rpm`, with menu entries): `packages_linux.yml`, « Paquets Linux (suite installée) »,
+artifact `sog-suite-linux-packages`. It is another thing than the Linux shell of the table: section 12.
+
 Every artifact also holds `bundle_manifest.txt` (sha256, size and path of each file the shell carries) and
 `SHA256SUMS.txt` (the packages themselves).
 
@@ -311,3 +315,83 @@ What the farm's packages still lack before any of them can be attached to a rele
 farm's branch only, never for the commit of a tag; an artifact lasts 7 days and is not a release; the installers are
 unsigned (section 7). Attaching a package of the farm to the release page is a lot of its own, with the owner of
 `release.yml` and a security review.
+
+## 11. The compiled module of the route engine
+
+Written on the branch of that lot (`claude/ferme-route-core`), which joins this document when both are rebased.
+
+## 12. The installed suite: Linux packages (`.deb`, `.rpm`)
+
+The third form of the suite, after the shells and the delivery archive: **the launcher, installed**. A package puts
+the delivery archive on the computer and adds menu entries; the pages open in the web browser, served by the
+launcher, exactly as with the archive. Ordered on 25 December 2026 (the owner: « deb ET rpm, j'insiste »), Linux
+first; milestone: beta 1. **Nothing is delivered: the packages are workflow artifacts of 7 days, unsigned.**
+
+`.github/workflows/packages_linux.yml` builds them with `desktop/installed/build_linux.py` (standard library), from
+the list `desktop/installed/layout.json`.
+
+**What a package holds.**
+
+| Where | What | From |
+|---|---|---|
+| `/opt/sog-suite/` | the delivery archive, entry for entry | `tools/publish_dist.py --ref HEAD`, run in the job; its closed white list decides, nothing is added to it |
+| `/opt/sog-suite/installed.txt` | the marker: one word, `deb` or `rpm` | written by the builder; never in the archive (the builder refuses an archive that holds it) |
+| `/usr/bin/sog-suite` | the command: one line, `exec /bin/sh /opt/sog-suite/lancer.sh "$@"` | `desktop/installed/sog-suite.sh` |
+| `/usr/share/applications/sog-suite-<id>.desktop` | one menu entry per line of `layout.json`, names and comments in four languages | the builder |
+| `/usr/share/icons/hicolor/scalable/apps/sog-suite.svg` | the icon | `assets/favicon-flight.svg` of the archive |
+| `/usr/share/doc/sog-suite/copyright` | the licence text | `LICENSE.md` of the archive |
+
+The archive is built in the job as an intermediate file, by the same script and the same list as a release; it is
+not left as an artifact (section 10: one workflow builds the archive of a version, and it is not this one).
+
+**What a package does not hold, and does not do.**
+
+- **No script of the package manager** (no `preinst`, `postinst`, `prerm`, `postrm`, no `%pre`, `%post`, trigger):
+  nothing of ours runs as root at installation or removal. Files are put, owned by root, and taken away. The menu
+  and the icon are picked up by the triggers of the desktop's own packages.
+- **No data, no secret, no Python.** The second lock of the shells (`stage_web.forbidden`) is applied to every
+  carried path, a Git LFS pointer in place of a file is refused, and so is anything that is not a plain file.
+- **No state.** Everything under `/opt/sog-suite` is read-only for the pilot. Data, settings, keys and caches go to
+  the home folder of each user (`sog-suite` under the data and cache folders of the desktop standard): that is a
+  change of the launcher, which reads the marker to know it runs from a package. **Until the launcher has it, an
+  installed suite cannot keep anything and must not be given to anyone**: the packages prove the packaging, no more.
+  Removing a package never removes what a user keeps.
+- **No signature.** Neither package is signed, and the farm has no key. A package manager will say so.
+
+**Python: refused by the package, not at the first start.** The floor and the ceiling are read in the archive's own
+`tools/python_floor.py` (`MIN_PYTHON`, `MAX_PYTHON`), never copied here. The `.deb` depends on
+`python3 (>= 3.11) | python3.11 | … | python3.14`, the `.rpm` on the same alternatives as one rich dependency
+(`python3 >= 3.11 or python3.11 or … or python311 …`, the last names being those of openSUSE, written from memory):
+a system whose `python3` is older but which offers a newer Python as a package gets it installed with the suite (the
+launcher looks for `python3.12`, `python3.11`, `python3.14`, `python3.13`, then `python3`); a system that offers
+none is refused by its package manager, whose message names Python. A sentence of our own at that moment would need
+a script run as root before installation, and would not even be reached by `apt` or `dnf`, which refuse first: there
+is none. Both packages also depend on `git` and recommend `git-lfs` and `xdg-utils`.
+
+**Three menu entries, one installed suite.** « SOG Pilote », « SOG Missions » (the company's application) and « SOG
+Maintenance » start the same command with a different page; the launcher answers « already running » to the second
+one and opens its page in the same suite. The entries are a list in `layout.json` (decision of the ergonomics
+session in the owner's absence, which his answer may change): adding, renaming or removing one changes no code.
+Two things are open:
+
+- the launcher builds its address as `<page>?t=…`, so a page that already has a query (`frame/?app=company`) loses
+  it and opens the Pilot application: the two entries that pass `--page` need a change of the launcher;
+- the entries open a **terminal** (`"terminal": true`), where the launcher writes what it does and where closing
+  the window stops it, as with the archive. Without a terminal the launcher would run unseen until the session
+  ends, with nothing on screen to stop it: that needs a way to stop the suite from the page first.
+
+**What a run proves.** The two packages are read again after they are built (`build_linux.py check`): the fields,
+the dependencies, that the control part holds no script, that every file and folder is a staged one, plain, owned by
+root, and that the `.rpm` names no machine (its build host is a fixed word). Then the `.deb` is installed on the
+machine of the job (Ubuntu 24.04), the command is run as far as the launcher's help, the package is removed and
+nothing of it is left; and on Ubuntu 22.04, whose Python is under the floor, `dpkg` must refuse it unless that
+machine already has a newer Python.
+
+**What it does not prove.** The `.rpm` is **not installed**: no machine of the farm has `dnf` or `zypper`, and a
+container of Fedora or of a Red Hat family system comes from a site the farm does not contact without the owner's
+word. A menu entry is never clicked: no job has a desktop. Nothing of the suite is started beyond the help.
+
+**Windows and macOS** are not here. Windows will run the recipe of the Windows package (`tools/pkg_build.py`, its
+lock file) on a machine of the farm once that lock file exists; the farm writes no second recipe. macOS has no
+installer while the source of its Python and the signature are not settled: a guide page, no more, and no installer
+ever removes the quarantine.

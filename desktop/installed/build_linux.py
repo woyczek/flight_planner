@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""Linux packages of the installed suite (docs/technique/BUILD_FARM.md, section 12): a .deb and a .rpm that put the
+delivery archive under /opt/sog-suite, with one command and the menu entries of layout.json.
+
+    python desktop/installed/build_linux.py stage <archive.zip> <work>   # the tree both packages carry
+    python desktop/installed/build_linux.py deb <work> <out>             # needs dpkg-deb
+    python desktop/installed/build_linux.py rpm <work> <out>             # needs rpmbuild
+    python desktop/installed/build_linux.py check <work> <package>       # reads a built package again
+
+What a package holds: the delivery archive as tools/publish_dist.py builds it, entry for entry (its closed white list
+decides, nothing is added to it here), and the few files written here: the command, one menu entry per line of
+layout.json, the icon, the licence text, and a marker that tells the launcher it runs from a package.
+
+What a package does not hold: any data, any secret, any Python (it depends on the system's, at the floor read in the
+archive's own tools/python_floor.py), and ANY SCRIPT run by the package manager: nothing runs as root at installation
+or removal, files are put and taken away, no more. It is not signed.
+
+Standard library only. The same second lock as the shells is applied to every carried path (stage_web.forbidden).
+"""
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import zipfile
+from calendar import timegm
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import stage_web    # noqa: E402  (the second lock, and the walk that refuses a link)
+
+ARCHIVE_TOP = re.compile(r'xplane-web-suite-[0-9A-Za-z.\-]{1,40}')
+VERSION = re.compile(r'([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:-(?:alpha|beta|rc)\.[0-9]{1,3})?)-g([0-9a-f]{10})')
+DATE = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})')
+REL = re.compile(r'[0-9A-Za-z._@+\-]{1,120}(/[0-9A-Za-z._@+\-]{1,120}){0,12}')
+PACKAGE = re.compile(r'[a-z][a-z0-9\-]{1,30}')
+ENTRY_ID = re.compile(r'[a-z]{2,20}')
+ARG = re.compile(r'[0-9A-Za-z._/?=&#\-]{1,80}')            # what a menu entry may pass to the launcher
+TEXT = re.compile(r'[^\x00-\x1f\x7f\\%]{1,160}')           # a name or a comment of a menu entry: one line, no escape
+LANGS = ('en', 'fr', 'de', 'es')
+LAYOUT_KEYS = ('package', 'summary', 'homepage', 'license', 'root', 'command', 'marker', 'icon', 'terminal', 'depends',
+               'recommends', 'entries')
+MARKERS = {'deb': 'deb\n', 'rpm': 'rpm\n'}                 # the closed list of what the marker says
+FLOOR = re.compile(r'^MIN_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
+CEILING = re.compile(r'^MAX_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
+MAINTAINER = 'SOG suite build farm <nobody@example.invalid>'
+BUILD_HOST = 'sog-farm'                                    # written in the .rpm in place of the name of the machine
+MAX_ENTRY = 64 * 1024 * 1024
+MAX_TOTAL = 512 * 1024 * 1024
+
+
+def fail(message):
+    print(f'build_linux: {message}', file=sys.stderr)
+    sys.exit(1)
+
+
+def layout():
+    with open(os.path.join(HERE, 'layout.json'), encoding='utf-8') as f:
+        lay = json.load(f)
+    if tuple(lay) != LAYOUT_KEYS:
+        fail('layout.json: not the expected keys, in their order')
+    if not PACKAGE.fullmatch(lay['package']):
+        fail('layout.json: package')
+    for key in ('root', 'command'):
+        if not re.fullmatch(r'(/[a-z][a-z0-9\-]{1,30}){2,3}', lay[key]):
+            fail(f'layout.json: {key}')
+    for key in ('marker', 'icon'):
+        if not REL.fullmatch(lay[key]) or stage_web.forbidden(lay[key]):
+            fail(f'layout.json: {key}')
+    for key in ('summary', 'homepage', 'license'):
+        if not isinstance(lay[key], str) or not TEXT.fullmatch(lay[key]):
+            fail(f'layout.json: {key}')
+    if lay['terminal'] not in (True, False):
+        fail('layout.json: terminal')
+    for key in ('depends', 'recommends'):
+        if not isinstance(lay[key], list) or not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in lay[key]):
+            fail(f'layout.json: {key}')
+    seen = set()
+    if not isinstance(lay['entries'], list) or not 1 <= len(lay['entries']) <= 6:
+        fail('layout.json: entries')
+    for entry in lay['entries']:
+        if tuple(entry) != ('id', 'args', 'name', 'comment') or not ENTRY_ID.fullmatch(entry['id']) or entry['id'] in seen:
+            fail('layout.json: an entry has not the keys id, args, name, comment, or its id is not a new short word')
+        seen.add(entry['id'])
+        if not isinstance(entry['args'], list) or len(entry['args']) > 4 or not all(isinstance(a, str) and ARG.fullmatch(a) for a in entry['args']):
+            fail(f'layout.json: arguments of the entry {entry["id"]}')
+        for key in ('name', 'comment'):
+            if tuple(entry[key]) != LANGS or not all(isinstance(v, str) and TEXT.fullmatch(v) for v in entry[key].values()):
+                fail(f'layout.json: {key} of the entry {entry["id"]} is not one line in each of {", ".join(LANGS)}')
+    return lay
+
+
+def desktop_entry(lay, entry):
+    """The menu entry (Desktop Entry Specification 1.0): every argument quoted, the name and the comment in four
+    languages, English being the one a system without the three others shows."""
+    lines = ['[Desktop Entry]', 'Type=Application', 'Version=1.0']
+    for key, field in (('name', 'Name'), ('comment', 'Comment')):
+        lines.append(f'{field}={entry[key]["en"]}')
+        lines += [f'{field}[{lang}]={entry[key][lang]}' for lang in LANGS if lang != 'en']
+    command = ' '.join([os.path.basename(lay['command'])] + [f'"{a}"' for a in entry['args']])
+    lines += [f'Exec={command}', f'Icon={lay["package"]}', f'Terminal={"true" if lay["terminal"] else "false"}', 'Categories=Utility;',
+              'StartupNotify=false']
+    return '\n'.join(lines) + '\n'
+
+
+def state(work):
+    with open(os.path.join(work, 'stage.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def put(tree, rel, data, mode, listed):
+    target = os.path.join(tree, *rel.split('/'))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, 'wb') as f:
+        f.write(data)
+    os.chmod(target, mode)
+    listed[rel] = mode
+
+
+def stage(archive, work):
+    """Unpacks the delivery archive under <work>/tree/<root> and adds the files of the package; refuses an entry that
+    is not a plain file under the one top folder of the archive, a path the second lock refuses, a Git LFS pointer."""
+    lay = layout()
+    if os.path.lexists(work) and (not os.path.isdir(work) or os.listdir(work)):
+        fail(f'{work} exists and is not an empty folder')
+    tree = os.path.join(work, 'tree')
+    root = lay['root'].strip('/')
+    listed, total = {}, 0
+    with zipfile.ZipFile(archive) as z:
+        infos = z.infolist()
+        tops = {i.filename.split('/', 1)[0] for i in infos}
+        if len(tops) != 1 or not ARCHIVE_TOP.fullmatch(next(iter(tops))):
+            fail('the archive has not one top folder named as a delivery archive')
+        top = next(iter(tops)) + '/'
+        for info in infos:
+            rel = info.filename[len(top):]
+            kind = (info.external_attr >> 16) & 0o170000
+            if info.is_dir() or not REL.fullmatch(rel) or kind not in (0, stat.S_IFREG) or f'{root}/{rel}' in listed:
+                fail(f'entry refused (not a plain file with a plain name, or twice): {info.filename!r}')
+            why = stage_web.forbidden(rel)
+            if why:
+                fail(f'entry refused by the second lock ({why}): {rel}')
+            total += info.file_size
+            if info.file_size > MAX_ENTRY or total > MAX_TOTAL:
+                fail(f'entry or archive larger than its ceiling: {rel}')
+            data = z.read(info)
+            if len(data) != info.file_size or data.startswith(stage_web.LFS_HEAD):
+                fail(f'entry refused (a Git LFS pointer in place of the file, or not the size it declares): {rel}')
+            put(tree, f'{root}/{rel}', data, 0o755 if (info.external_attr >> 16) & 0o111 else 0o644, listed)
+    carried = len(listed)
+    here = lambda rel: os.path.join(tree, *root.split('/'), *rel.split('/'))
+    with open(here('version.json'), encoding='ascii') as f:
+        version = json.load(f)
+    found, day = VERSION.fullmatch(str(version.get('version', ''))), DATE.fullmatch(str(version.get('date', '')))
+    if not found or not day:
+        fail('version.json of the archive: no version « x.y.z[-alpha.n]-g<commit> » or no date')
+    with open(here('tools/python_floor.py'), encoding='utf-8') as f:
+        text = f.read()
+    floor, ceiling = FLOOR.search(text), CEILING.search(text)
+    if not floor or not ceiling or not 8 <= int(floor.group(1)) <= int(ceiling.group(1)) <= 40:
+        fail('tools/python_floor.py of the archive: MIN_PYTHON or MAX_PYTHON not read')
+    for needed in ('lancer.sh', 'tools/launch.py', 'tools/find_python.sh', lay['icon'], 'LICENSE.md'):
+        if f'{root}/{needed}' not in listed:
+            fail(f'the archive has no {needed}')
+    if lay['marker'] in (rel[len(root) + 1:] for rel in listed):
+        fail(f'the archive already holds {lay["marker"]}: the marker of an installed suite is never in the archive')
+    with open(os.path.join(HERE, 'sog-suite.sh'), 'rb') as f:
+        command = f.read().replace(b'\r\n', b'\n')
+    if f'exec /bin/sh {lay["root"]}/lancer.sh "$@"\n'.encode() not in command:
+        fail('sog-suite.sh does not start the launcher of the root of layout.json')
+    put(tree, lay['command'].strip('/'), command, 0o755, listed)
+    for entry in lay['entries']:
+        put(tree, f'usr/share/applications/{lay["package"]}-{entry["id"]}.desktop', desktop_entry(lay, entry).encode('utf-8'), 0o644, listed)
+    with open(here(lay['icon']), 'rb') as f:
+        put(tree, f'usr/share/icons/hicolor/scalable/apps/{lay["package"]}.svg', f.read(), 0o644, listed)
+    with open(here('LICENSE.md'), 'rb') as f:
+        put(tree, f'usr/share/doc/{lay["package"]}/copyright', f.read(), 0o644, listed)
+    stage_web.walk(tree)        # refuses a symbolic link
+    epoch = timegm((int(day.group(1)), int(day.group(2)), int(day.group(3)), 0, 0, 0))
+    for base, dirs, files in os.walk(tree):
+        for name in dirs:
+            os.chmod(os.path.join(base, name), 0o755)
+        for name in dirs + files:
+            os.utime(os.path.join(base, name), (epoch, epoch))
+    record = {'version': found.group(1), 'package_version': found.group(1).replace('-', '~'), 'commit': found.group(2), 'date': version['date'],
+              'epoch': epoch, 'floor': int(floor.group(1)), 'ceiling': int(ceiling.group(1)), 'carried': carried, 'bytes': total,
+              'files': {rel: listed[rel] for rel in sorted(listed)}}
+    with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(record, f, indent=1)
+    print(f'build_linux: staged {carried} files of the archive ({total} bytes) and {len(listed) - carried} of the package, version '
+          f'{record["package_version"]}, commit {record["commit"]}, Python 3.{record["floor"]} to 3.{record["ceiling"]}')
+
+
+def describe(lay, st):
+    """The long description, the same in both packages: what it is, what it needs, what it is not."""
+    return [f'The suite as its delivery archive holds it (version {st["version"]}, commit {st["commit"]}), installed under',
+            f'{lay["root"]}, with one menu entry per application: they open the same installed suite in the web browser.',
+            '',
+            f'Needs Python 3.{st["floor"]} or later: on a system whose Python is older and that offers no newer one, the package manager',
+            'refuses this package instead of installing a suite that would not start.',
+            '',
+            'Built by the build farm of the project from the commit named above. NOT SIGNED: nothing proves where this file',
+            'comes from but the place you took it from. It holds no data and runs no script at installation or removal;',
+            'what the suite keeps (data, settings, keys) stays in the home folder of each user and is not removed with it.']
+
+
+def pythons(st):
+    return [f'3.{minor}' for minor in range(st['floor'], st['ceiling'] + 1)]
+
+
+def write_marker(tree, lay, kind):
+    target = os.path.join(tree, *lay['root'].strip('/').split('/'), lay['marker'])
+    with open(target, 'w', encoding='ascii', newline='\n') as f:
+        f.write(MARKERS[kind])
+    os.chmod(target, 0o644)
+    return target
+
+
+def run(args, env=None):
+    done = subprocess.run(args, env=env)
+    if done.returncode:
+        fail(f'{args[0]} ended with {done.returncode}')
+
+
+def build_env(st):
+    return dict(os.environ, SOURCE_DATE_EPOCH=str(st['epoch']), LC_ALL='C', TZ='UTC')
+
+
+def deb(work, out):
+    lay, st, tree = layout(), state(work), os.path.join(work, 'tree')
+    if not shutil.which('dpkg-deb'):
+        fail('dpkg-deb is not on this machine')
+    marker = write_marker(tree, lay, 'deb')
+    control = os.path.join(tree, 'DEBIAN')
+    os.mkdir(control, 0o755)
+    try:
+        sums, size = [], 0
+        for rel in stage_web.walk(tree):
+            with open(os.path.join(tree, *rel.split('/')), 'rb') as f:
+                data = f.read()
+            size += len(data)
+            sums.append(f'{hashlib.md5(data).hexdigest()}  {rel}\n')     # the format of the tool (dpkg --verify): detects a damaged file, no more
+        python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
+        fields = [f'Package: {lay["package"]}', f'Version: {st["package_version"]}', 'Architecture: all', f'Maintainer: {MAINTAINER}',
+                  f'Installed-Size: {(size + 1023) // 1024}', 'Depends: ' + ', '.join([python] + lay['depends'])]
+        if lay['recommends']:
+            fields.append('Recommends: ' + ', '.join(lay['recommends']))
+        fields += ['Section: misc', 'Priority: optional', f'Homepage: {lay["homepage"]}', f'Description: {lay["summary"]}']
+        fields += [f' {line}' if line else ' .' for line in describe(lay, st)]
+        for name, text in (('control', '\n'.join(fields) + '\n'), ('md5sums', ''.join(sums))):
+            with open(os.path.join(control, name), 'w', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+            os.chmod(os.path.join(control, name), 0o644)
+        os.makedirs(out, exist_ok=True)
+        target = os.path.join(out, f'{lay["package"]}_{st["package_version"]}_all.deb')
+        run(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', tree, target], build_env(st))
+    finally:
+        shutil.rmtree(control)
+        os.remove(marker)
+    print(f'build_linux: {os.path.basename(target)}: {os.path.getsize(target)} bytes')
+
+
+def spec(lay, st, tree):
+    rich = ' or '.join([f'python3 >= 3.{st["floor"]}'] + [f'python{v}' for v in pythons(st)] + [f'python{v.replace(".", "")}' for v in pythons(st)])
+    lines = [f'Name: {lay["package"]}', f'Version: {st["package_version"]}', 'Release: 1', f'Summary: {lay["summary"]}', f'License: {lay["license"]}',
+             f'URL: {lay["homepage"]}', 'BuildArch: noarch', 'AutoReqProv: no', f'Requires: ({rich})']
+    lines += [f'Requires: {name}' for name in lay['depends']] + [f'Recommends: {name}' for name in lay['recommends']]
+    # nothing of the build machine rewrites the carried files: no byte-compilation, no stripping, no debug package
+    lines += ['%global __os_install_post %{nil}', '%global debug_package %{nil}', '', '%description'] + describe(lay, st)
+    lines += ['', '%install', 'mkdir -p %{buildroot}', 'cp -a %{_sog_tree}/. %{buildroot}/', '', '%files', '%defattr(-,root,root,-)', lay['root'],
+              lay['command']]
+    lines += sorted('/' + rel for rel in st['files'] if rel.startswith('usr/share/applications/') or rel.startswith('usr/share/icons/'))
+    lines.append(f'/usr/share/doc/{lay["package"]}')
+    return '\n'.join(lines) + '\n'
+
+
+def rpm(work, out):
+    lay, st, tree = layout(), state(work), os.path.join(work, 'tree')
+    if not shutil.which('rpmbuild'):
+        fail('rpmbuild is not on this machine')
+    marker = write_marker(tree, lay, 'rpm')
+    top = os.path.join(work, 'rpm')
+    try:
+        os.makedirs(os.path.join(top, 'SPECS'))
+        path = os.path.join(top, 'SPECS', f'{lay["package"]}.spec')
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(spec(lay, st, tree))
+        os.makedirs(out, exist_ok=True)
+        defines = {'_topdir': os.path.abspath(top), '_sog_tree': os.path.abspath(tree), '_rpmdir': os.path.abspath(out),
+                   '_rpmfilename': '%%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm', '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
+                   '_binary_filedigest_algorithm': '8', 'use_source_date_epoch_as_buildtime': '1', 'clamp_mtime_to_source_date_epoch': '1',
+                   '_build_id_links': 'none'}
+        args = ['rpmbuild', '-bb', '--target', 'noarch']
+        for name, value in defines.items():
+            args += ['--define', f'{name} {value}']
+        run(args + [path], build_env(st))
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+        os.remove(marker)
+    target = os.path.join(out, f'{lay["package"]}-{st["package_version"]}-1.noarch.rpm')
+    if not os.path.isfile(target):
+        fail(f'rpmbuild wrote no {os.path.basename(target)}')
+    print(f'build_linux: {os.path.basename(target)}: {os.path.getsize(target)} bytes')
+
+
+def output(args):
+    done = subprocess.run(args, stdout=subprocess.PIPE, env=dict(os.environ, LC_ALL='C'))
+    if done.returncode:
+        fail(f'{args[0]} ended with {done.returncode}')
+    return done.stdout
+
+
+def expected(lay, st, kind):
+    """{path: mode} of the files and folders a package of this kind must list, and nothing else."""
+    files = dict(st['files'])
+    files[f'{lay["root"].strip("/")}/{lay["marker"]}'] = 0o644
+    owned = (lay['root'].strip('/'), f'usr/share/doc/{lay["package"]}')
+    folders = set()
+    for rel in files:
+        parts = rel.split('/')[:-1]
+        for n in range(1, len(parts) + 1):
+            folder = '/'.join(parts[:n])
+            if kind == 'deb' or any(folder == o or folder.startswith(o + '/') for o in owned):    # a .rpm owns its own folders only
+                folders.add(folder)
+    return files, folders
+
+
+def compare(lay, st, kind, files, folders, what):
+    want_files, want_folders = expected(lay, st, kind)
+    for name, got, want in (('files', files, want_files), ('folders', folders, {f: 0o755 for f in want_folders})):
+        if got != want:
+            odd = sorted(set(got) ^ set(want))[:5] or sorted(k for k in got if got[k] != want[k])[:5]
+            fail(f'{what}: its {name} are not the staged ones ({len(got)} for {len(want)}), e.g. {odd}')
+    root = lay['root'].strip('/') + '/'
+    for rel in files:
+        if rel.startswith(root) and stage_web.forbidden(rel[len(root):]):
+            fail(f'{what}: {rel} is refused by the second lock')
+
+
+def check_deb(lay, st, package):
+    fields = {}
+    for line in output(['dpkg-deb', '--field', package]).decode('utf-8').splitlines():
+        if line[:1] not in (' ', '') and ':' in line:
+            key, value = line.split(':', 1)
+            fields[key] = value.strip()
+    python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
+    want = {'Package': lay['package'], 'Version': st['package_version'], 'Architecture': 'all', 'Maintainer': MAINTAINER,
+            'Depends': ', '.join([python] + lay['depends'])}
+    for key, value in want.items():
+        if fields.get(key) != value:
+            fail(f'{package}: field {key} is {fields.get(key)!r}')
+    if set(fields) - set(want) - {'Installed-Size', 'Recommends', 'Section', 'Priority', 'Homepage', 'Description'}:
+        fail(f'{package}: a field that was not written here: {sorted(set(fields) - set(want))}')
+    with tarfile.open(fileobj=io.BytesIO(output(['dpkg-deb', '--ctrl-tarfile', package]))) as tar:
+        names = sorted(m.name.lstrip('./') for m in tar.getmembers() if m.name.strip('./'))
+    if names != ['control', 'md5sums']:
+        fail(f'{package}: its control part holds {names}: a script of the package manager, or a file that is not ours')
+    files, folders = {}, {}
+    with tarfile.open(fileobj=io.BytesIO(output(['dpkg-deb', '--fsys-tarfile', package]))) as tar:
+        for m in tar.getmembers():
+            rel = m.name.lstrip('./')
+            if not rel:
+                continue
+            if not (m.isreg() or m.isdir()) or m.uid or m.gid or m.uname != 'root' or m.gname != 'root':
+                fail(f'{package}: {rel} is not a plain file or folder owned by root')
+            (folders if m.isdir() else files)[rel] = m.mode & 0o7777
+        marker = tar.extractfile(f'./{lay["root"].strip("/")}/{lay["marker"]}').read().decode('ascii')
+    if marker != MARKERS['deb']:
+        fail(f'{package}: the marker does not say deb')
+    compare(lay, st, 'deb', files, folders, package)
+    return fields['Depends'], len(files)
+
+
+def check_rpm(lay, st, package):
+    query = lambda *args: output(['rpm', '-qp', '--nosignature', *args, package]).decode('utf-8')
+    head = query('--qf', '%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n%{ARCH}\\n%{BUILDHOST}\\n%{PACKAGER}\\n%{VENDOR}\\n').splitlines()
+    if head != [lay['package'], st['package_version'], '1', 'noarch', BUILD_HOST, '(none)', '(none)']:
+        fail(f'{package}: its header says {head}')
+    for what in ('--scripts', '--triggers', '--filetriggers'):
+        if query(what).strip():
+            fail(f'{package}: it carries a script of the package manager ({what})')
+    rich = ' or '.join([f'python3 >= 3.{st["floor"]}'] + [f'python{v}' for v in pythons(st)] + [f'python{v.replace(".", "")}' for v in pythons(st)])
+    requires = sorted(line.strip() for line in query('--requires').splitlines() if line.strip() and not line.startswith('rpmlib('))
+    if requires != sorted([f'({rich})'] + lay['depends']):
+        fail(f'{package}: it requires {requires}')
+    files, folders = {}, {}
+    for line in query('--qf', '[%{FILENAMES}\\t%{FILEMODES:octal}\\t%{FILEUSERNAME}\\t%{FILEGROUPNAME}\\t%{FILELINKTOS}\\n]').splitlines():
+        name, mode, user, group, link = line.split('\t')
+        kind = int(mode, 8) & 0o170000
+        if kind not in (stat.S_IFREG, stat.S_IFDIR) or user != 'root' or group != 'root' or link:
+            fail(f'{package}: {name} is not a plain file or folder owned by root')
+        (folders if kind == stat.S_IFDIR else files)[name.lstrip('/')] = int(mode, 8) & 0o7777
+    compare(lay, st, 'rpm', files, folders, package)
+    return f'({rich})', len(files)
+
+
+def check(work, package):
+    lay, st = layout(), state(work)
+    if package.endswith('.deb'):
+        needs, count = check_deb(lay, st, package)
+    elif package.endswith('.rpm'):
+        needs, count = check_rpm(lay, st, package)
+    else:
+        fail('check: a .deb or a .rpm')
+    print(f'build_linux: {os.path.basename(package)}: {count} files, the staged ones and the marker; owned by root, no script of the package '
+          f'manager; Python by « {needs} »')
+
+
+def main(argv):
+    if argv[:1] == ['stage'] and len(argv) == 3:
+        stage(argv[1], argv[2])
+    elif argv[:1] == ['deb'] and len(argv) == 3:
+        deb(argv[1], argv[2])
+    elif argv[:1] == ['rpm'] and len(argv) == 3:
+        rpm(argv[1], argv[2])
+    elif argv[:1] == ['check'] and len(argv) == 3:
+        check(argv[1], argv[2])
+    else:
+        fail('usage: stage <archive.zip> <work> | deb <work> <out> | rpm <work> <out> | check <work> <package>')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
