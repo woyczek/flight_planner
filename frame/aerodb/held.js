@@ -95,6 +95,10 @@
       state: 'found',
       place
     };
+    // ZZZZ est en OACI « pas d'indicateur d'emplacement » : aucun terrain, quoi que dise la base ou la liste (la liste livrée porte une ligne ZZHN, d'une source, qui donnerait un pays au préfixe ZZ)
+    if (c.fold(ident) === 'ZZZZ') return {
+      state: 'absent'
+    };
     if (!failed) {
       const away = await unbuilt(c, c.fold(ident)).catch(() => null); // le pays du code n'est pas tenu ici : jamais « absent »
       if (away) return away;

@@ -583,7 +583,7 @@ RULES = [
     ('modules/fuel/proc_read.js', ['K2481', 'K2485'], 'a reading refused by the site (4xx): the sentence with its code in place of the button, no retry, never the text of the site'),
     ('modules/fuel/procedures_texts.js', ['K2481', 'K2485'], 'the row site-refused of procReasons, in four languages'),
     ('frame/aerodb/proc_source.js', ['K2481', 'K22', 'K23', 'K89', 'K382', 'K1366', 'K110', 'K2162', 'K2163'], 'The source of a read of the procedures on request (the SIA eAIP, the UK package, EAD Basic or nothing) and the body of its request, moved out of aerodb.js'),
-    ('frame/aerodb/held.js', ['K3101', 'K3103'], 'lookup says absent only of a country the station holds; an unbuilt country is unavailable, zone-not-built; the same with and without the launcher index'),
+    ('frame/aerodb/held.js', ['K3101', 'K3103', 'K3104'], 'lookup says absent only of a country the station holds; an unbuilt country is unavailable, zone-not-built; the same with and without the launcher index'),
     ('frame/aerodb/airports.js', ['K3102'], 'reference.byPrefix: the countries the shipped list gives to a two-letter prefix, and their zones'),
     ('frame/aerodb/held.js', ['K1713', 'K2430'], 'Positions in three states, the previous cycle held on the device, the state of the base'),
     ('modules/fuel/unread.js', ['K1713', 'F'], 'Route names without a position: unknown zone or base not read'),

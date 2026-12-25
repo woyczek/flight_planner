@@ -898,6 +898,7 @@ await aerodb.lookup('ENXA');   // France alone on the station, ENXA not in the s
 - `why: 'zone-not-built'` is the exact reason a screen reads. `prefix`: the two letters. `zone`: the zone to build (the id of the catalogue), or `null` when the shipped list gives the prefix to several countries (`EG`: GB and JE)
   or the catalogue has no zone for it; `name`: its four names (null with `zone`); `zones`: every candidate zone of the catalogue (maybe empty). `retryIn` is always `null` (a retry changes nothing: the flight, not the field, starts the download).
 - The countries come from the rows of the shipped list only (`reference.byPrefix`, airports.js); a prefix no row carries has none, and the code is judged by the base read as before (`absent`). A list that cannot be read gives `unavailable`, why `unread`.
+- `ZZZZ` is `absent` everywhere (a bare station, an unreadable list, a failing read): in ICAO it is « no location indicator », no aerodrome, whatever a row of the shipped list says about the prefix `ZZ` (the real list has one, ZZHN, of its source).
 - An aerodrome the shipped list holds is `found` (`listed: true`) whatever its country, before any of this (K2293). Cases K3101 (the rule, node), K3102 (`byPrefix`), K3103 (the real AeroDB, with and without the index; the browser).
 
 ### Homonyms: `coords(ident, { near })` and `whereIs(ident, { near })` (SOG-0142, 10 Nov 2026)
