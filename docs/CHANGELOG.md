@@ -12,6 +12,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 - Launcher: the VATSIM bookings read goes through the bounded JSON reader of the repository (`safe_json.loads`) instead of its own guard against `RecursionError`, so K469 (no new guard of its own around a `json.load`) is green again; the answer is the same (an unreadable body is `invalid`).
 - Fuel, the ATIS of the flight's networks: read through the frame's one feed reader (ctx.feeds.read), never fetched by Fuel itself; a second read within the publisher's period asks nothing (K2693).
+- Release workflow: the text of the release page now comes from `docs/site/release_page.md` read at the tag (which file to take, where the site is), with the checksums under an "Integrity" heading; the page is not created when that file is missing or keeps an unreplaced mark.
 
 - Published site and tutorials: the download link was missing. The overview (fr, en) has a "Download" button at the top and in step 1 of "Start", and the installation, Mac and Linux and update tutorials (fr, en, de, es) link the download page instead of "the one you were given": the list of versions on GitHub, the most recent at the top. One address, `DOWNLOAD` in `docs/site/build.py`, whose check refuses any other download address; the file name examples no longer carry a version number.
 

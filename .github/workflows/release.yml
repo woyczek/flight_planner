@@ -26,6 +26,14 @@
 # publique par la DERNIÈRE étape : personne ne voit une page à moitié faite, et un échec laisse un brouillon
 # invisible. Un tag -alpha.N, -beta.N ou -rc.N donne une pré-version ; jamais « latest ». Une page qui existe
 # déjà pour ce tag ARRÊTE l'exécution (ni `--clobber`, ni remplacement de fichier).
+# Texte de la page : docs/site/release_page.md, LU AU TAG (le texte du pilote : quel fichier prendre, où est le site),
+# ses trois marques remplacées, @version@ (la version), @site@ (le site publié du dépôt, comme pages.yml) et @repo@
+# (la page du dépôt) ; aucun nom de compte n'est écrit ici, les deux adresses viennent du nom du dépôt de l'exécution.
+# Le fichier absent, vide, trop long, illisible, ou une marque @mot@ restée : refus, et aucune page n'est créée. Sous
+# ce texte, le titre « Integrity » et les empreintes. Liens du texte, marques remplacées : chaque cible de lien ou
+# d'image, chaque « <…> », chaque adresse nue doit commencer par l'adresse du site ou par celle du dépôt ; toute autre
+# (un lien relatif, une balise HTML, une cible à « .. », un « @ » resté) est un refus : ce contrôle tient seul, sans le
+# build.py du tag. Le texte n'est jamais passé à un interpréteur : --notes-file.
 # Le zip n'est pas identique à l'octet d'une construction à l'autre : les empreintes publiées sont celles de CETTE
 # construction.
 # Journal : la sortie de l'outil est gardée dans un fichier ; sur un succès, les empreintes et les comptes ; sur un
@@ -175,6 +183,39 @@ jobs:
               commit = pd.git('rev-parse', '--short=10', ref + '^{commit}').strip()
               if set(doc) != {'version', 'date'} or doc['version'] != f'{version}-g{commit}':
                   refuse('bad-version-file', ['version.json'])
+          # le texte du pilote, lu au tag ; ses marques sont remplacées ici, rien d'autre n'y est interprété
+          PAGE, page, repo = 'docs/site/release_page.md', '', os.environ.get('GITHUB_REPOSITORY', '')
+          if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}', repo):
+              refuse('bad-repository-name')
+          elif PAGE not in blobs:
+              refuse('release-page-absent', [PAGE])
+          else:
+              try:
+                  page = pd.git('cat-file', 'blob', blobs[PAGE], binary=True).decode('utf-8')
+              except UnicodeDecodeError:
+                  refuse('release-page-not-text', [PAGE])
+              owner, name = repo.split('/')
+              for mark, value in (('@version@', version), ('@site@', f'https://{owner}.github.io/{name}/'), ('@repo@', f'https://github.com/{repo}')):
+                  page = page.replace(mark, value)
+              left = set(re.findall(r'@[A-Za-z_]{1,30}@', page))
+              if left:
+                  refuse('release-page-mark-left', left)
+              # liens (Sécurisation, C1) : rien ne sort du site publié ni du dépôt ; une cible relative ou une balise HTML est refusée aussi
+              site, home = f'https://{owner}.github.io/{name}/', f'https://github.com/{repo}'
+              targets = (re.findall(r'\]\(\s*<?([^)\s>]*)', page) + re.findall(r'<([A-Za-z/!?][^>\n]*)', page)
+                         + re.findall(r'^[ \t]*\[[^\]\n]*\]:[ \t]*<?(\S*)', page, re.M)
+                         + re.findall(r'(?:[A-Za-z][A-Za-z0-9+.-]*:/|\bwww\.|\b(?:mailto|javascript|data|vbscript|file|tel):)[^\s<>)\]`]*', page, re.I))
+              foreign = {t for t in targets if not (t.startswith(site) or t == home or t.startswith(home + '/'))}
+              if foreign:
+                  refuse('release-page-foreign-link', foreign)
+              # C2 : une cible qui remonte (« .. », ses formes encodées, un antislash) mènerait ailleurs sous le même début
+              dotted = {t for t in targets if re.search(r'\.\.|%2e|%2f|%5c|\\', t, re.I)}
+              if dotted:
+                  refuse('release-page-dotted-link', dotted)
+              if '@' in page:      # ni mention d'un compte, ni adresse de courriel : les valeurs des marques n'en portent pas
+                  refuse('release-page-at-sign', [PAGE])
+              if not page.strip() or len(page) > 60000 or '\0' in page:
+                  refuse('release-page-size', [PAGE])
           if not bad:
               head = [f'Contents of the delivery packages of v{version}, written by .github/workflows/release.yml.',
                       'Each zip: its SHA-256. Each entry: raw SHA-256, normalised SHA-256, size in bytes, path.',
@@ -182,7 +223,8 @@ jobs:
                       'Every entry was compared with the file of the tag (or its Git LFS object): raw SHA-256 equal, or normalised',
                       'SHA-256 equal. The entries named « generated » are written by tools/publish_dist.py and are not compared.', '']
               io.open(os.path.join(out, suite + '.contents.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(head + lines))
-              notes = [f'Delivery packages of v{version}, built from this tag by the repository workflow.', '',
+              notes = [page.replace('\r\n', '\n').strip('\n'), '', '## Integrity', '',
+                       f'Delivery packages of v{version}, built from this tag by the repository workflow.', '',
                        f'- `{suite}.zip` — SHA-256 `{got[1]}`', f'- `{module}.zip` — SHA-256 `{got_m[1]}`', '',
                        'Every file of both packages was compared with this tag before this page was created.',
                        f'`{suite}.contents.txt` lists every entry of both packages with its size and SHA-256.']
