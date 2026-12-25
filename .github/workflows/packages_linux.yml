@@ -158,7 +158,7 @@ jobs:
       # Writing a digest here makes the job download the image, layers included
       FEDORA_REPOSITORY: registry.fedoraproject.org/fedora
       FEDORA_TAG: '44'
-      FEDORA_DIGEST: ''
+      FEDORA_DIGEST: 'sha256:90e2fa9815ff49423117086992e7bd0dc0412239d26c27879047460ebe73de2c'
       # the one host the registry may send to for the image (the owner's word names it): any other stops the job
       FEDORA_DELIVERY: cdn.registry.fedoraproject.org
       # 'true' makes the job contact dl.fedoraproject.org for the dependencies. No input of a manual run changes it
