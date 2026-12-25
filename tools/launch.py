@@ -2736,12 +2736,21 @@ def lnm_db_folder():
 FOLDER_IDS = ('suite', 'data', 'downloads', 'lnmdb', 'lnmperf', 'xplane')
 
 
+def folder_name(path):
+    """Le nom d'un dossier : son dernier élément (« Documents » pour C:\\Users\\x\\Documents), la racine d'un disque telle quelle (« C: »), '' pour un dossier inconnu."""
+    if not path:
+        return ''
+    path = os.path.normpath(path)
+    return os.path.basename(path) or os.path.splitdrive(path)[0] or os.sep
+
+
 def folders():
-    """[{ id, path ('' : inconnu), exists, from }] des dossiers de ce poste, dans l'ordre de FOLDER_IDS."""
+    """[{ id, name, path ('' : inconnu), exists, from }] des dossiers de ce poste, dans l'ordre de FOLDER_IDS. `name` : le NOM du dossier (son dernier élément), ce que l'écran montre (SOG-0981 : jamais un chemin
+    sur l'écran, « Ouvrir » montre le dossier dans l'explorateur) ; `path` reste dans la réponse tant que l'écran de Réglages le lit."""
     dl = next((d for d in downloads_dirs() if os.path.normcase(d) != os.path.normcase(ROOT)), '')
     rows = {'suite': (ROOT, 'install'), 'data': (DATA, 'data-option'), 'downloads': (dl, 'system'), 'lnmdb': (lnm_db_folder(), 'lnm'),
             'lnmperf': (lnmperf_folder(), 'lnmperf-setting'), 'xplane': ('', 'unknown')}
-    return [{'id': k, 'path': rows[k][0], 'exists': bool(rows[k][0]) and os.path.isdir(rows[k][0]), 'from': rows[k][1]} for k in FOLDER_IDS]
+    return [{'id': k, 'name': folder_name(rows[k][0]), 'path': rows[k][0], 'exists': bool(rows[k][0]) and os.path.isdir(rows[k][0]), 'from': rows[k][1]} for k in FOLDER_IDS]
 
 
 def _open_folder(path):

@@ -8739,3 +8739,23 @@ def k3208(c):
     c.eq(answers, {'interface': True, 'relay': False, 'lan': False}, 'only the server of the interface (127.0.0.1) publishes the identity: not the relay (public) nor the local network', what='who publishes')
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.ok("if self._state_published():" in src and "self.send_header('X-SOG-State', STATE_ID)" in src, '', 'end_headers sets the identity, behind that test', what='header')
+
+
+@case('K3209', 'The card « Dossiers » gives the NAME of each folder (SOG-0981, the ergonomist 25 Dec 2026): `folders()` rows carry `name`, the last element of the folder (the root of a drive as it is, nothing for an unknown folder), never a separator, '
+      'so the screen shows a name and « Ouvrir » shows the folder in the explorer; `id` and `exists` are unchanged and `path` stays in the answer until the settings screen stops reading it',
+      'K', tags=('launcher',), static=True,
+      rule='the ergonomist 25 Dec 2026 (b): one rule for the ZIP and the installed form, the name and « Ouvrir », never a path on the screen. Red before: no `name` in the rows')
+def k3209(c):
+    import importlib
+    import os
+    import sys as _sys
+    _sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    c.eq((L.folder_name(''), L.folder_name(os.path.join('x', 'Documents')), L.folder_name(os.path.join('x', 'Documents') + os.sep), L.folder_name(os.path.join(os.sep, 'a', 'sog-suite', 'data'))),
+         ('', 'Documents', 'Documents', 'data'), 'the last element, with or without a trailing separator; nothing for an unknown folder', what='folder_name')
+    if os.name == 'nt':
+        c.eq(L.folder_name('C:\\'), 'C:', 'the root of a drive is its letter', what='drive')
+    rows = L.folders()
+    c.eq([r['id'] for r in rows], list(L.FOLDER_IDS), 'one row per known folder, in order', what='ids')
+    c.ok(all(set(r) >= {'id', 'name', 'path', 'exists', 'from'} for r in rows), [sorted(r) for r in rows][:1], 'each row carries id, name, path, exists, from', what='keys')
+    c.ok(all(r['name'] == L.folder_name(r['path']) and '/' not in r['name'] and '\\' not in r['name'] for r in rows), [r['name'] for r in rows], 'the name is the last element of the path and carries no separator', what='names')
