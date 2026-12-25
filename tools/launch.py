@@ -34,6 +34,7 @@ import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Main
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
 import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
+import data_carry  # reprendre les données d'une ancienne installation (copie depuis le disque, SOG-0978) : le geste, ses plafonds, ses secrets à part
 import data_root  # où est le dossier des données : UNE fonction (B7), --data est la seule surcharge
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
 import device_forget  # « cet appareil s'oublie » : la route forget-me (sortie du lanceur pour son plafond)
@@ -2094,6 +2095,32 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         sync_status_reset()
         return self._json(data_sync.with_reason({**r, 'needsConfirm': need}))
 
+    @route('GET', '/__setup/carry', public='poste')
+    def _get_carry(self, path):
+        # le geste « reprendre les données d'une ancienne installation » : où il en est (ce poste seulement, jamais un appareil relié)
+        if not self._allowed() or self._lan() or self._relay():
+            return self._json({'error': 'refusé'}, 403)
+        return self._json({'installed': state_roots.form(ROOT) is not None, 'trial': TRIAL_DATA, 'empty': data_carry._empty(DATA), **CARRY.status()})
+
+    @route('POST', '/__setup/carry', public='poste', obj=True)
+    def _post_carry(self, path, body):
+        # { action } : find, plan, start, cancel, secrets-offer, secrets (tools/data_carry.answer) ; ce poste seulement, jamais un chemin dans la réponse, l'ancienne installation n'est jamais modifiée
+        if not self._allowed() or self._lan() or self._relay():
+            return self._json({'error': 'refusé'}, 403)
+        home = nosim_dirs.home()
+
+        def after(result):      # la copie finie : le repère et les index refaits
+            if result.get('ok'):
+                mark_instance()
+                with INDEX_LOCK:
+                    index_availability()
+                    index_users()
+        env = {'skip': (ROOT, DATA), 'data': DATA, 'secrets': SECRETS, 'trial': TRIAL_DATA, 'services': SECRET_FIELDS['app'], 'user_fields': SECRET_FIELDS['user'], 'write': state_roots.write_secret, 'after': after,
+               'homes': [os.path.join(home, d) for d in ('Documents', 'Desktop', 'Downloads', os.path.join('OneDrive', 'Documents'))] + [home] if home else [],
+               'path_ok': lambda f: not xplane_net.path_shape(os.path.expanduser(f)) and nosim_dirs.allowed(os.path.abspath(os.path.expanduser(f))),      # la forme d'abord (UNC, préfixe de périphérique), puis le faux profil d'un essai
+               'room': lambda d: shutil.disk_usage(os.path.dirname(os.path.abspath(d))).free if os.path.isdir(os.path.dirname(os.path.abspath(d))) else 0}
+        return self._json(data_carry.answer(CARRY, json.loads(body or b'{}'), env))
+
     @route('POST', '/__setup/upload', public='poste')
     def _post_upload(self, path, body):
         kind = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('kind', [''])[0]
@@ -2684,6 +2711,7 @@ SECRET_FIELDS = {'app': {'ivao': {'apiKey': True}, 'ead': {'user': True, 'passwo
 SECRET_BLIND = ('ead', 'gitlab', 'ivao_oauth')  # services dont la page ne reçoit que « réglé » et la date, jamais un caractère
 SECRETS = state_roots.secrets(ROOT)
 STATE_ID = state_roots.identity(ROOT)
+CARRY = data_carry.Gesture()      # le geste « reprendre les données d'une ancienne installation » : les dossiers proposés par identifiant, la copie en cours
 
 
 def _secret_file(scope, tri='', service=''):

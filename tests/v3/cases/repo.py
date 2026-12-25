@@ -8759,3 +8759,247 @@ def k3209(c):
     c.eq([r['id'] for r in rows], list(L.FOLDER_IDS), 'one row per known folder, in order', what='ids')
     c.ok(all(set(r) >= {'id', 'name', 'path', 'exists', 'from'} for r in rows), [sorted(r) for r in rows][:1], 'each row carries id, name, path, exists, from', what='keys')
     c.ok(all(r['name'] == L.folder_name(r['path']) and '/' not in r['name'] and '\\' not in r['name'] for r in rows), [r['name'] for r in rows], 'the name is the last element of the path and carries no separator', what='names')
+
+
+@case('K3210', 'Taking over the data of an old installation, the disk route (tools/data_carry.py, SOG-0978): the old folder is never modified; what is copied is a plain data file (never a link, `.git`, a program, a page, a script off the data format, the mark of the launcher, '
+      'a name the destination refuses); a ceiling reached or a file left aside is SAID by code and name, never a path; the free space is checked before the first file; a failure, a cancel or a lack of room leaves the destination as it was and no temporary folder; '
+      'a file already there is never replaced; the secrets are a gesture of their own, by name, in the known shape only',
+      'K', tags=('launcher',), static=True,
+      rule='the ergonomist 25 Dec 2026: « source locale avant téléchargement », caps sized so that a real data/ passes whole, no silent cut, nothing half-done, the old installation never modified, secrets in a separate gesture. Red before: no such module')
+def k3210(c):
+    import hashlib
+    import importlib
+    import json
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    dc = importlib.import_module('data_carry')
+    tmp = tempfile.mkdtemp(prefix='k3210_')
+
+    def put(base, rel, data=b'x'):
+        path = os.path.join(base, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'wb').write(data if isinstance(data, bytes) else data.encode('utf-8'))
+        return path
+
+    def tree(base):
+        out = {}
+        for folder, dirs, names in os.walk(base):
+            for n in names + dirs:
+                p = os.path.join(folder, n)
+                out[os.path.relpath(p, base)] = hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.isfile(p) else 'dir'
+        return out
+    try:
+        old = os.path.join(tmp, 'old')
+        put(old, 'tools/launch.py', b'# the old launcher')
+        put(old, 'data/sia/base.json', b'{"a": 1}')
+        put(old, 'data/compiled/aero.bin.gz', b'\x1f\x8bcompiled' * 50)
+        put(old, 'data/data_tree.js', 'window.DATA_TREE = {};\n')
+        put(old, 'data/evil.js', 'alert(1)\n')
+        put(old, 'data/.git/config', b'[core]')
+        put(old, 'data/run.exe', b'MZ')
+        put(old, 'data/blob.dat', b'MZ\x90\x00')
+        put(old, 'data/hook', b'#!/bin/sh\n')
+        put(old, 'data/page.html', b'<script>1</script>')
+        put(old, 'data/drawing.svg', b'<svg/>')
+        put(old, 'data/page.xht', b'<html/>')
+        put(old, 'data/mod.mjs', b'export {}')
+        put(old, 'data/m.wasm', b'\x00asm')
+        put(old, 'data/.defa_instance', b'token\n')
+        put(old, 'data/NUL.txt', b'x') if os.name != 'nt' else None
+        put(old, 'data/big.json', b'0' * 5000)
+        linked = False
+        try:
+            os.symlink(os.path.join(old, 'tools', 'launch.py'), os.path.join(old, 'data', 'link.json'))
+            linked = True
+        except (OSError, NotImplementedError):
+            pass
+        before = tree(old)
+        c.ok(dc.looks_like_suite(old) and not dc.looks_like_suite(os.path.join(old, 'data')), '', 'an installation is a folder with tools/launch.py and data/', what='looks like')
+        p = dc.plan(old, {'file': 4000})
+        names = sorted(f[0] for f in p['files'])
+        c.eq(names, ['compiled/aero.bin.gz', 'data_tree.js', 'sia/base.json'], 'a plain data file is taken: data, compiled bases, a script of the data format', what='files')
+        why = {s['name']: s['why'] for s in p['skipped']}
+        want = {'.git': 'git', 'run.exe': 'program', 'blob.dat': 'program', 'hook': 'type', 'page.html': 'page', 'drawing.svg': 'page', 'page.xht': 'page', 'mod.mjs': 'page', 'm.wasm': 'page', 'evil.js': 'script', 'big.json': 'size'}
+        if os.name != 'nt':
+            want['NUL.txt'] = 'name'
+        if linked:
+            want['link.json'] = 'link'
+        c.eq(why, want, 'what is left aside is said by name and by closed code: nothing is cut in silence', what='skipped')
+        c.ok('.defa_instance' not in why and p['partial'] and p['skipped_n'] == len(want), (p['partial'], p['skipped_n']), 'the mark of the launcher is not data (not said); a ceiling reached is « partial »', what='partial')
+        c.ok(all(os.sep not in s['name'] and '/' not in s['name'] for s in p['skipped']), '', 'a name, never a path', what='no path')
+        c.eq(dc.plan(os.path.join(old, 'data')), {'ok': False, 'code': 'folder'}, 'a folder that is not an installation is refused', what='not a suite')
+        # the copy
+        dest = os.path.join(tmp, 'new', 'data')
+        progress = {}
+        r = dc.carry(old, dest, {'file': 4000}, progress=progress, clock=lambda f: 'T')
+        c.ok(r['ok'] and r['copied'] == 3 and r['partial'] and r['present'] == 0, {k: r[k] for k in ('ok', 'copied', 'partial', 'present')}, 'the copy is made and says it is partial', what='carried')
+        c.eq(sorted(tree(dest)), sorted(['sia', os.path.join('sia', 'base.json'), 'compiled', os.path.join('compiled', 'aero.bin.gz'), 'data_tree.js']), 'the destination holds what the plan said', what='dest')
+        c.eq(tree(old), before, 'the old installation is not modified (every file, every folder, byte for byte)', what='old untouched')
+        c.eq(sorted(os.listdir(os.path.join(tmp, 'new'))), ['data'], 'no temporary folder is left', what='no stage')
+        c.eq((progress['state'], progress['files_done'], progress['files_total']), ('done', 3, 3), 'the progress says what was done', what='progress')
+        c.eq(int(os.stat(os.path.join(dest, 'sia', 'base.json')).st_mtime), int(os.stat(os.path.join(old, 'data', 'sia', 'base.json')).st_mtime), 'a copied file keeps its date', what='mtime')
+        if os.name == 'posix':
+            c.eq(os.stat(os.path.join(dest, 'sia', 'base.json')).st_mode & 0o111, 0, 'a copied file has no execution right', what='no exec')
+        # C1: a file that is not the one the plan saw is never copied
+        real_plan = dc.plan
+        victim = os.path.join(old, 'data', 'sia', 'base.json')
+
+        def swapped(o, caps=None):
+            result = real_plan(o, caps)
+            open(victim, 'ab').write(b' ')      # grew between the plan and the copy
+            return result
+        trap = os.path.join(tmp, 'c1', 'data')
+        with mock.patch.object(dc, 'plan', swapped):
+            c.eq(dc.carry(old, trap, {'file': 4000})['code'], 'io', 'C1: a file that changed size between the plan and the copy fails the copy', what='c1 size')
+        open(victim, 'wb').write(b'{"a": 1}')      # back to what it was
+        c.ok(not os.path.exists(trap) and os.listdir(os.path.join(tmp, 'c1')) == [], '', 'C1: nothing is left', what='c1 clean')
+        try:
+            dc._copy_one(victim, os.path.join(tmp, 'c1', 'x'), 8, (1, 10 ** 9), os.path.join(old, 'data'), dc.CAPS, {}, lambda: False)
+            got = 'copied'
+        except OSError:
+            got = 'refused'
+        c.eq(got, 'refused' if os.stat(victim).st_ino else 'copied', 'C1: another identity (device, inode) than the plan saw is refused where the system gives one', what='c1 identity')
+        # C1b (Sécurisation): the plan itself carries the REAL identity (scandir gives (0, 0) on Windows), and a file replaced by ANOTHER of the SAME size between the plan and the copy is refused, on the real file system
+        c.ok(all(ident[1] for rel, size, ident in dc.plan(old)['files']) if os.stat(victim).st_ino else True, '', 'C1b: every file of the plan carries its real inode where the system gives one', what='c1b plan')
+        other = os.path.join(old, 'data', 'sia', 'other.tmp')
+
+        def replaced(o, caps=None):
+            result = real_plan(o, caps)
+            with open(other, 'wb') as f:
+                f.write(b'{"a": 2}')      # same size as the victim, another file
+            os.replace(other, victim)
+            return result
+        trap2 = os.path.join(tmp, 'c1b', 'data')
+        os.makedirs(os.path.dirname(trap2))
+        with mock.patch.object(dc, 'plan', replaced):
+            out = dc.carry(old, trap2, {'file': 4000})
+        c.ok(out.get('code') == 'io' and not os.path.exists(trap2) and os.listdir(os.path.dirname(trap2)) == [], out.get('code'), 'C1b: a file replaced by another of the same size between the plan and the copy is refused (io), nothing is left', what='c1b replaced')
+        open(victim, 'wb').write(b'{"a": 1}')
+        # C2: no type that a browser runs is ever copied (the whole table of mimetypes), and an unknown type is not data
+        import mimetypes
+        runs = sorted(ext for ext, kind in mimetypes.types_map.items() if any(t in kind.lower() for t in ('html', 'xhtml', 'svg', '/xml', '+xml', 'xsl', 'javascript', 'ecmascript', 'wasm')) and ext != '.js')
+        leaks = [ext for ext in runs if ext in dc.DATA_EXT]
+        c.eq(leaks, [], 'C2: every suffix of the table of types that a browser runs is refused by the copy (.js only through the control of the data format)', what='c2 mimetypes')
+        c.ok(all(e not in dc.DATA_EXT for e in ('.xht', '.mjs', '.cjs', '.wasm', '.hta', '.html', '.svg', '.xml', '.exe')) and '.json' in dc.DATA_EXT, '', 'C2: the list of what is data is closed and holds no page, script or program', what='c2 list')
+        # C3: nothing is deleted when the destination is not empty any more
+        racy = os.path.join(tmp, 'c3', 'data')
+        os.makedirs(racy)
+        put(racy, 'mine.json', b'{"mine": true}')
+        with mock.patch.object(dc, '_empty', lambda folder: True):      # the test said « empty », then the launcher wrote
+            r4 = dc.carry(old, racy, {'file': 4000}, clock=lambda f: 'T')
+        c.ok(r4['ok'] and json.load(open(os.path.join(racy, 'mine.json'))) == {'mine': True} and os.path.isfile(os.path.join(racy, 'sia', 'base.json')), r4['code'], 'C3: a file written between the test and the placing is kept, the rest is merged, nothing is deleted', what='c3')
+        # a destination that already has files: none replaced
+        put(os.path.join(tmp, 'new'), 'data/sia/base.json', b'{"mine": true}')
+        r2 = dc.carry(old, dest, {'file': 4000}, clock=lambda f: 'T')
+        c.ok(r2['ok'] and r2['present'] == 3 and r2['copied'] == 0 and json.load(open(os.path.join(dest, 'sia', 'base.json'))) == {'mine': True}, {k: r2[k] for k in ('ok', 'copied', 'present')}, 'a file already there is never replaced, and counted', what='merge')
+        shutil.rmtree(os.path.join(dest, 'compiled'))
+        r3 = dc.carry(old, dest, {'file': 4000}, clock=lambda f: 'T')
+        c.ok(r3['ok'] and r3['copied'] == 1 and r3['present'] == 2 and os.path.isfile(os.path.join(dest, 'compiled', 'aero.bin.gz')) and json.load(open(os.path.join(dest, 'sia', 'base.json'))) == {'mine': True},
+             {k: r3[k] for k in ('ok', 'copied', 'present')}, 'a file that is missing is added next to the ones already there', what='merge adds')
+        # failures leave the destination as it was
+        fresh = os.path.join(tmp, 'f1', 'data')
+        c.eq(dc.carry(old, fresh, {'file': 4000}, free=lambda p: 10)['code'], 'space', 'no room: refused before the first file', what='space')
+        c.ok(not os.path.exists(fresh) and os.listdir(os.path.join(tmp, 'f1')) == [], '', 'and nothing is made', what='space clean')
+        seen = []
+        c.eq(dc.carry(old, fresh, {'file': 4000}, cancelled=lambda: len(seen.append(1) or seen) > 2)['code'], 'cancelled', 'a cancel stops the copy', what='cancel')
+        c.ok(not os.path.exists(fresh) and os.listdir(os.path.join(tmp, 'f1')) == [], os.listdir(os.path.join(tmp, 'f1')), 'and leaves neither destination nor temporary folder', what='cancel clean')
+        with mock.patch.object(dc, '_copy_one', side_effect=OSError('disk full')):
+            c.eq(dc.carry(old, fresh, {'file': 4000})['code'], 'io', 'a write that fails ends in « io »', what='io')
+        c.ok(not os.path.exists(fresh) and os.listdir(os.path.join(tmp, 'f1')) == [], '', 'and leaves nothing', what='io clean')
+        c.eq(dc.carry(old, os.path.join(old, 'data'), {'file': 4000})['code'], 'same', 'the old data folder as destination is refused', what='same')
+        c.eq(dc.carry(old, os.path.join(old, 'data', 'inner'), {'file': 4000})['code'], 'same', 'a destination inside the old installation is refused', what='inside')
+        # the ceilings are said
+        small = dc.plan(old, {'file': 4000, 'total': 100})
+        c.ok(small['partial'] and any(s['why'] == 'total' for s in small['skipped']), small['skipped_by'], 'a total ceiling reached says which files were left', what='total')
+        # candidates
+        home = os.path.join(tmp, 'home')
+        shutil.copytree(old, os.path.join(home, 'Downloads', 'suite-5.4'), symlinks=True)
+        put(home, 'Documents/notes/readme.txt')
+        found = dc.candidates([home], skip=[os.path.join(tmp, 'nothing')])
+        c.eq([f['name'] for f in found], ['suite-5.4'], 'the old installations found by NAME, two levels below the user folders', what='candidates')
+        c.eq(dc.candidates([home], skip=[os.path.join(home, 'Downloads', 'suite-5.4')]), [], 'the running suite is never offered', what='skip')
+        # the secrets: a gesture of their own
+        services = {'ead': {'user': True, 'password': True}, 'ivao': {'apiKey': True}}
+        users = {'ivao': {'clientId': False, 'clientSecret': True}}
+        put(old, 'secrets/ead.json', json.dumps({'user': 'u', 'password': 'p', 'evil': 'x', 'savedAt': {'user': '2026-01-01T00:00:00Z', 'other': 'x'}}))
+        put(old, 'secrets/sites.json', json.dumps({'sites': ['https://x.example']}))
+        put(old, 'secrets/users/ABC.json', json.dumps({'ivao': {'clientId': 'i', 'clientSecret': 's', 'extra': 'x'}, 'other': {}}))
+        put(old, 'secrets/ivao.json', b'not json')
+        put(old, 'secrets/users/bad name.json', b'{}')
+        c.eq(dc.offered_secrets(old, services), ['ead.json', 'users/ABC.json'], 'the secrets offered by NAME: the known services and the users, readable only; not the sites, not a file that does not read', what='offered')
+        sdest, written = os.path.join(tmp, 'newsecrets'), {}
+        got = dc.carry_secrets(old, sdest, ['ead.json', 'users/ABC.json', 'sites.json', '../x'], services, users, lambda path, data: written.update({os.path.relpath(path, sdest).replace(os.sep, '/'): json.loads(data)}))
+        c.eq(got['copied'], ['ead.json', 'users/ABC.json'], 'the named secrets are copied', what='copied')
+        c.eq(sorted((s['name'], s['why']) for s in got['skipped']), [('../x', 'unknown'), ('sites.json', 'unknown')], 'a name that was not offered is refused', what='unknown')
+        c.eq(written, {'ead.json': {'user': 'u', 'password': 'p', 'savedAt': {'user': '2026-01-01T00:00:00Z'}}, 'users/ABC.json': {'ivao': {'clientId': 'i', 'clientSecret': 's'}}}, 'only the known fields are written', what='shape')
+        put(sdest, 'ead.json', b'{"user": "keep"}')
+        again = dc.carry_secrets(old, sdest, ['ead.json'], services, users, lambda path, data: written.update({'again': 1}))
+        c.eq((again['copied'], again['skipped'], 'again' in written), ([], [{'name': 'ead.json', 'why': 'exists'}], False), 'a secret already there is not replaced without a confirmation', what='exists')
+        c.eq(dc.carry_secrets(old, sdest, ['ead.json'], services, users, lambda path, data: written.update({'again': 1}), overwrite=['ead.json'])['copied'], ['ead.json'], 'with the confirmation of that name it is', what='overwrite')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3211', 'The launcher answers the gesture « take over the data of an old installation » (POST /__setup/carry, GET /__setup/carry; tools/data_carry.answer): this workstation only, never a device that is paired or the relay; find lists the old installations by NAME and an '
+      'identifier, plan says what would be copied without writing, start copies in one thread at a time and reports its progress, cancel stops it; a folder is designated by an identifier or typed, a trial launcher (--data) writes nothing; no answer ever carries a path',
+      'K', tags=('launcher',), static=True,
+      rule='the ergonomist 25 Dec 2026: « le débutant sans dépôt n\'a QUE cette voie », one screen two sources, never a path on the screen, progress visible, a ceiling reached is said. Red before: no route')
+def k3211(c):
+    import importlib
+    import json
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    import time
+    _sys.path.insert(0, str(c.root / 'tools'))
+    dc = importlib.import_module('data_carry')
+    L = importlib.import_module('launch')
+    c.eq((L.ROUTES.get(('GET', '/__setup/carry')), L.ROUTES.get(('POST', '/__setup/carry'))), (('_get_carry', 'poste', False), ('_post_carry', 'poste', False)), 'two routes, this workstation only, none for the relay or the local network', what='routes')
+    tmp = tempfile.mkdtemp(prefix='k3211_')
+    try:
+        old = os.path.join(tmp, 'home', 'Downloads', 'old-suite')
+        os.makedirs(os.path.join(old, 'tools'))
+        os.makedirs(os.path.join(old, 'data', 'sia'))
+        open(os.path.join(old, 'tools', 'launch.py'), 'w').write('#')
+        open(os.path.join(old, 'data', 'sia', 'base.json'), 'w').write('{}')
+        dest = os.path.join(tmp, 'new', 'data')
+        done = []
+        env = {'skip': (os.path.join(tmp, 'suite'), dest), 'data': dest, 'secrets': os.path.join(tmp, 'new', 'secrets'), 'trial': False, 'services': {'ead': {'user': True}}, 'user_fields': {}, 'write': lambda p, d: None,
+               'after': done.append, 'homes': [os.path.join(tmp, 'home', 'Downloads'), os.path.join(tmp, 'home')], 'path_ok': lambda f: True, 'room': lambda d: 10 ** 12}
+        g = dc.Gesture()
+        r = dc.answer(g, {'action': 'find'}, env)
+        c.eq([(x['name'], len(x['id'])) for x in r['candidates']], [('old-suite', 12)], 'find: the old installation by NAME and an identifier', what='find')
+        ident = r['candidates'][0]['id']
+        plan = dc.answer(g, {'action': 'plan', 'id': ident}, env)
+        c.ok(plan['ok'] and plan['files'] == 1 and plan['name'] == 'old-suite' and plan['free'] == 10 ** 12 and plan['need'] > plan['bytes'] and not plan['partial'] and plan['empty'], {k: plan[k] for k in ('files', 'name', 'partial', 'empty')}, 'plan: what would be copied, the room, nothing written', what='plan')
+        c.ok(not os.path.exists(dest), '', 'and nothing was written', what='plan writes nothing')
+        c.eq(dc.answer(g, {'action': 'plan', 'id': 'nothing'}, env), {'ok': False, 'code': 'folder'}, 'an identifier that was not offered: refused', what='bad id')
+        c.eq(dc.answer(g, {'action': 'plan', 'folder': os.path.join(tmp, 'home')}, env), {'ok': False, 'code': 'folder'}, 'a typed folder that is not an installation: refused', what='typed not suite')
+        typed = dc.answer(g, {'action': 'plan', 'folder': old}, env)
+        c.ok(typed['ok'] and typed['name'] == 'old-suite', typed.get('code'), 'a typed folder that is an installation is taken', what='typed')
+        c.eq(dc.answer(g, {'action': 'plan', 'folder': old}, {**env, 'path_ok': lambda f: False}), {'ok': False, 'code': 'folder'}, 'a typed form the launcher refuses (UNC, device prefix, trial profile): refused', what='typed refused')
+        c.eq(dc.answer(g, {'action': 'plan', 'folder': old}, {**env, 'skip': (old,)}), {'ok': False, 'code': 'folder'}, 'the running suite is never taken as the old one', what='skip')
+        c.eq(dc.answer(g, {'action': 'start', 'id': ident}, {**env, 'trial': True}), {'ok': False, 'code': 'trial'}, 'a trial launcher writes nothing', what='trial')
+        started = dc.answer(g, {'action': 'start', 'id': ident}, env)
+        c.ok(started == {'ok': True, 'name': 'old-suite'}, started, 'start: the copy begins in a thread', what='start')
+        for _ in range(100):
+            if not g.busy():
+                break
+            time.sleep(0.05)
+        st = g.status()
+        c.ok(not st['busy'] and st['result']['ok'] and st['result']['copied'] == 1 and st['progress']['state'] == 'done' and os.path.isfile(os.path.join(dest, 'sia', 'base.json')) and len(done) == 1,
+             {k: st[k] for k in ('busy', 'progress')}, 'the copy is done, the progress says it, the launcher is told (indexes)', what='done')
+        g.thread = type('Alive', (), {'is_alive': lambda self: True})()
+        c.eq(dc.answer(g, {'action': 'start', 'id': ident}, env), {'ok': False, 'code': 'busy'}, 'a second copy while one runs: busy', what='busy')
+        g.thread = None
+        c.eq(dc.answer(g, {'action': 'cancel'}, env), {'ok': True}, 'cancel is accepted', what='cancel')
+        c.eq(dc.answer(g, {'action': 'nothing', 'id': ident}, env), {'ok': False, 'code': 'action'}, 'an unknown action is refused', what='action')
+        text = json.dumps([r, plan, typed, st], default=str)
+        c.ok(tmp not in text and os.path.dirname(old) not in text, '', 'no answer carries a path', what='no path')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
