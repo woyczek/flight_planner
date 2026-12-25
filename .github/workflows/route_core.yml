@@ -146,8 +146,10 @@ jobs:
             echo "--- linked in the module ($t)"
             cargo tree --locked --offline --edges normal --target "$t"
           done
-          echo "--- build dependencies (run on the build machine, not linked)"
-          cargo tree --locked --offline --edges build
+          # the whole tree, where a crate that only builds another one is under « [build-dependencies] »
+          set -- $TARGETS
+          echo "--- every crate of the lock file, with what only builds ($1)"
+          cargo tree --locked --offline --target "$1"
       - name: Nothing of the runner in the module
         run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
       - name: Python loads it (the version that built it)
@@ -158,6 +160,7 @@ jobs:
           python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" out/route_core_native.provenance.json --target "$TARGETS"
           # what the launcher's loader reads of a shipped module: ten keys cut from the provenance, nothing more
           python .github/farm/route_core_artifact.py manifest out/route_core_native.provenance.json out/manifest.json
+          cat out/manifest.json
           if command -v sha256sum >/dev/null; then SUM=sha256sum; else SUM='shasum -a 256'; fi
           (cd out && $SUM -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
           {
