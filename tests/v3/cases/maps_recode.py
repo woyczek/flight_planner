@@ -21792,7 +21792,7 @@ _K2752_PIN = "async () => { const V = await import('/modules/maps/vfr.js'); V.un
            'a sheet of the same page (AeroDB SPEC § 5 octies, key (sha256, page, drawing)), was never offered, and a plan listed first took the place of its page. AeroDB '
            'never makes the plan the key of a record (chart_pages.js overlay). Invented LFXC, invented pages')
 def k2752(c):
-    import hashlib
+    import base64, hashlib
     v = hashlib.sha256(b'k2752').hexdigest()
     f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
     c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
