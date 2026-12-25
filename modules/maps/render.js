@@ -1548,7 +1548,8 @@
     hideVrp = null, // identifiants de VRP que l'écran dessine lui-même (terrain survolé ou épinglé) : pas deux fois
     lines = null, // suites de points que la route trace (null : toute la route), voir drawRoute
     directs = null, // les directs du vol (SOG-0326) : [{ lost, from, to }], voir drawDirects
-    strokes = null, // the other lines the screen draws (the alternate, the VFR lines): [{ a, b }] in the canvas's pixels, kept off by a minor code (offLines)
+    strokes =
+    null, // the other lines the screen draws (the alternate, the VFR lines): [{ a, b }] in the canvas's pixels, kept off by a minor code (offLines)
     cov = null, // couche « Procédures » : cov(icao) → niveau de couverture ('green' | 'orange' | 'red') ou rien, voir coverPins
     runwayZoom =
     11, // zoom à partir duquel les symboles de terrains ont leur pleine taille (le seuil des pistes de la compagnie, S.runwayZoom)
@@ -1694,7 +1695,8 @@
         return out;
       },
       ll = q => q && Number.isFinite(+q.lat) && Number.isFinite(+q.lon) ? toC(+q.lat, +q.lon) : null,
-      segs = [...seg(rp, []), ...seg(gc || [], []), ...(directs || []).flatMap(t => [...seg((t.lost || []).map(ll), []), ...seg([ll(t.from), ll(t.to)], [])]),
+      segs = [...seg(rp, []), ...seg(gc || [], []), ...(directs || []).flatMap(t => [...seg((t.lost || []).map(ll), []), ...seg([ll(t
+          .from), ll(t.to)], [])]),
         ...(strokes || [])
       ].filter(s => s.a && s.b),
       lined = r => segs.some(s => cuts(s.a, s.b, r)),

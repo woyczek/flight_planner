@@ -1244,7 +1244,8 @@
             };
           })
         } : {}),
-        paint: r => haloText(ctx, label, (r.x0 + r.x1) / 2, r.y0, +labelFont, main, 'center', 'top') // the middle of its place: below, above or beside
+        paint: r => haloText(ctx, label, (r.x0 + r.x1) / 2, r.y0, +labelFont, main, 'center',
+          'top') // the middle of its place: below, above or beside
       });
     }
   }
