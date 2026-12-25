@@ -148,9 +148,15 @@ The images of the suite are Git LFS files, and LFS downloads are metered (the mo
   of `pages.yml`, and the version of `actions/cache` that wrote the archive (the farm restores with the same commit
   of the same action). If one of them changes, the first job finds no cache and fails, saying so; nothing is built
   from a guess.
-- **What is left of the risk.** Restoring a cache unpacks an archive that decides where it writes, and whoever can
-  write a cache of the default branch can push to the repository. That archive is unpacked in the first job only, on
-  a machine that builds nothing: what leaves it is checked again, object by object, on the machines that build.
+- **The first job is expendable, and must stay so.** Restoring a cache unpacks an archive that decides where it
+  writes: the action unpacks it, and it is to be taken as honouring the absolute paths of the archive (said from
+  memory by the security review of 25 December 2026, not read in the action). So everything on the machine of the
+  first job is held as possibly rewritten by the cache. That is acceptable because that job can only read the
+  repository (`contents: read`, `persist-credentials: false`), holds no secret and builds nothing, and because the
+  machines that build check every object again and ignore the rest of the artifact. **Never add to `farm_lfs.yml` a
+  secret, a write permission, a call to another workflow or a `secrets: inherit` without a new security review.**
+- **What is left of the risk.** Whoever can write a cache of the default branch can push to the repository; so can
+  any pinned action that runs on the default branch (`pages.yml` runs there). That is the accepted residue.
 
 ```sh
 gh workflow run android.yml --ref <branch> -f lfs_download=true    # only when an image is in no cache, and the quota allows
