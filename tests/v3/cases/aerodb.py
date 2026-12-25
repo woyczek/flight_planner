@@ -6839,11 +6839,16 @@ def k110(c):
       const mk = (files, launcher) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, launcher, now: () => day });
       const ground = cycle => ({ icao: 'LFPO', cycle, source: 'osm', attribution: 'x', items: [{ id: 'w1', kind: 'twy', name: 'A', line: [[2.36, 48.73], [2.37, 48.74]] }] });
       let release = null, procAnswer = { status: 200, result: { ok: true, warnings: [], commit: 'p1', stats: {} } }, groundAnswer = { status: 200, result: { ok: true, icao: 'LFPO', items: { twy: 1, park: 0, hold: 0 }, bytes: 9, warnings: [], commit: 'g1' } };
-      const fake = () => ({ info: () => ({ data: true, lan: false }), request: async () => null, job: async (route, body) => {
+      // the page asks the launcher's read-only verb ground/state { icaos } first (f512a356f3: the launcher's rule alone says « held » = the cycle in force, none before it, none after it);
+      // the fake answers it with that rule on the files of the case (is_current: a day from 29 Oct 2026 included to 26 Nov 2026 excluded)
+      const held = (files, k) => { const d = files?.['proc/ground/' + k + '.json']?.cycle; return typeof d === 'string' && d >= '2026-10-29' && d < '2026-11-26'; };
+      const fake = files => ({ info: () => ({ data: true, lan: false }), request: async () => null, job: async (route, body) => {
         calls.push(body.set + '/' + body.verb);
+        if (body.set === 'ground' && body.verb === 'state') return { status: 200, result: { ok: true, held: Object.fromEntries(body.args.icaos.map(k => [k, held(files, k)])) } };
         if (body.set === 'ground') { await new Promise(r => { release = r; }); return groundAnswer; }
         return procAnswer;
       } });
+      const withFile = cycle => { const files = { 'proc/ground/LFPO.json': ground(cycle) }; return mk(files, fake(files)); };
       const settle = () => new Promise(r => setTimeout(r, 30));
       const out = {};
       // missing file: the procedures answer comes back while the ground read is still going on
@@ -6857,12 +6862,12 @@ def k110(c):
       out.missing.changes = changes.slice();
       // a file of the cycle in force (read on 5 Nov, the cycle starts on 29 Oct): not read again
       calls.length = 0;
-      db = mk({ 'proc/ground/LFPO.json': ground('2026-11-05') }, fake());
+      db = withFile('2026-11-05');
       await db.fetchProcedures('LFPO'); await settle();
       out.fresh = calls.slice();
       // a file of the cycle before: read again
       calls.length = 0;
-      db = mk({ 'proc/ground/LFPO.json': ground('2026-10-01') }, fake());
+      db = withFile('2026-10-01');
       await db.fetchProcedures('LFPO'); await settle();
       out.old = calls.slice(); release?.(); release = null; await settle();
       // the procedures failed: no ground; the option ground:false: no ground
@@ -6880,11 +6885,11 @@ def k110(c):
       out.nodata = { ok: res.ok, source: res.source, commit: res.commit, calls: calls.slice() };
       return out;
     }""")
-    c.eq((r['missing']['ok'], r['missing']['calls'], r['missing']['groundPending'], r['missing']['changes']), (True, ['proc/eaip-fetch', 'ground/fetch'], True, ['LFPO']),
+    c.eq((r['missing']['ok'], r['missing']['calls'], r['missing']['groundPending'], r['missing']['changes']), (True, ['proc/eaip-fetch', 'ground/state', 'ground/fetch'], True, ['LFPO']),
          'no ground file: the ground is read right after the procedures, while its job still runs the procedures answer is already there; the change is announced when it ends', what='missing')
-    c.eq((r['fresh'], r['old']), (['proc/eaip-fetch'], ['proc/eaip-fetch', 'ground/fetch']), 'a ground file of the cycle in force is not read again; one of the cycle before is', what='fresh old')
+    c.eq((r['fresh'], r['old']), (['proc/eaip-fetch', 'ground/state'], ['proc/eaip-fetch', 'ground/state', 'ground/fetch']), 'a ground file of the cycle in force is not read again (the launcher says « held » to ground/state); one of the cycle before is', what='fresh old')
     c.eq((r['none']['calls'], r['none']['failed'], r['none']['off']), (['proc/eaip-fetch', 'proc/eaip-fetch'], False, True), 'the procedures failed: no ground read; the option ground: false: none either', what='none')
-    c.eq((r['nodata']['ok'], r['nodata']['source'], r['nodata']['commit'], r['nodata']['calls']), (True, 'eaip', 'p2', ['proc/eaip-fetch', 'ground/fetch']), 'a ground read that finds nothing changes nothing to the procedures answer', what='nodata')
+    c.eq((r['nodata']['ok'], r['nodata']['source'], r['nodata']['commit'], r['nodata']['calls']), (True, 'eaip', 'p2', ['proc/eaip-fetch', 'ground/state', 'ground/fetch']), 'a ground read that finds nothing changes nothing to the procedures answer', what='nodata')
 
 
 @case('K111', 'Job weather/world (SOG-0138): the world forecast tool is run by the launcher, its output checked, put in place at once in data/weather/world/ (git-ignored, served by the launcher), the old one kept when it fails; status without network', 'K', static=True,

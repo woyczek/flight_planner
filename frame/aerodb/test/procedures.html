@@ -598,6 +598,16 @@
           }),
           request: async () => null,
           job: async (route, body, opts) => {
+            // the ground layer is read by the page itself after a good reading (SOG-0135: ground/state asks the launcher first, since f512a356f3): its jobs are not
+            // procedure jobs, are not counted here and answer « no data » at once; K110 plays that reading
+            if (body?.set === 'ground') return {
+              ok: true,
+              state: 'done',
+              result: {
+                ok: false,
+                reason: 'no-data'
+              }
+            };
             calls.push({
               route,
               body,
