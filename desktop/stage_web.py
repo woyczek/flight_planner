@@ -188,8 +188,8 @@ def lfs_adopt(source, store, partial):
     `source` (a Git LFS folder or its objects folder), each only if it is the object its pointer names (sha256 and
     size, read from git): `source` is never trusted, and nothing else of it is read. Prints objects=<distinct objects
     of the carried files>, taken=<copied now> and missing=<absent from source and store>; the account goes to the
-    standard error. Fails on an object of `source` that is not the one of its pointer, and on a missing object unless
-    `partial`."""
+    standard error. Fails on an object of `source` that is not the one of its pointer (its size is read before anything
+    is copied), and on a missing object unless `partial`."""
     wanted = {}
     for path, (oid, size) in sorted(lfs_pointers(lfs_blobs()).items()):
         wanted.setdefault(oid, (size, path))
@@ -205,6 +205,9 @@ def lfs_adopt(source, store, partial):
         found = next((p for p in (os.path.join(source, 'objects', rel), os.path.join(source, rel)) if os.path.isfile(p)), None)
         if found is None:
             missing.append(path)
+            continue
+        if os.path.getsize(found) != size:      # refused before a byte is copied: a giant file planted in a cache fills no disk
+            wrong.append(path)
             continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
         digest, length = hashlib.sha256(), 0
