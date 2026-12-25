@@ -2630,8 +2630,10 @@ def vatsim_bookings():
             raw = r.read(VATSIM_MAX + 1)
         if len(raw) > VATSIM_MAX:
             raise ValueError('réponse au-delà du plafond')
-        data = json.loads(raw)
-    except (OSError, ValueError, RecursionError) as e:  # RecursionError : un corps de « [ » imbriqués sous le plafond, que le lecteur JSON ne sait pas lire
+        data, why = safe_json.loads(raw)      # le lecteur borné du dépôt (K469) : un corps de « [ » imbriqués (RecursionError), NaN ou autre refus est « illisible », jamais une exception
+        if why:
+            raise ValueError('réponse illisible')
+    except (OSError, ValueError) as e:
         fault = _fault(e, 'vatsim_bookings')
         return {'error': fault['message'], 'code': fault['code']}
     _vatsim.update(at=time.time(), data={'bookings': data if isinstance(data, list) else []})
