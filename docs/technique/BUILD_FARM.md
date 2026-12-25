@@ -364,7 +364,10 @@ not left as an artifact (section 10: one workflow builds the archive of a versio
 (`python3 >= 3.11 or python3.11 or … or python311 …`, the last names being those of openSUSE, written from memory):
 a system whose `python3` is older but which offers a newer Python as a package gets it installed with the suite (the
 launcher looks for `python3.12`, `python3.11`, `python3.14`, `python3.13`, then `python3`); a system that offers
-none is refused by its package manager, whose message names Python. A sentence of our own at that moment would need
+none is refused by its package manager, whose message names Python. The way to install is therefore the package
+manager (`apt install ./<file>.deb`, `dnf install ./<file>.rpm`), which refuses before putting any file; `dpkg -i`
+alone unpacks the files first and leaves the package **not configured** (nothing runs: there is no script), to be
+removed with `dpkg --purge`. The tutorial must give the `apt` and `dnf` commands. A sentence of our own at that moment would need
 a script run as root before installation, and would not even be reached by `apt` or `dnf`, which refuse first: there
 is none. Both packages also depend on `git` and recommend `git-lfs` and `xdg-utils`.
 
@@ -384,8 +387,8 @@ Two things are open:
 the dependencies, that the control part holds no script, that every file and folder is a staged one, plain, owned by
 root, and that the `.rpm` names no machine (its build host is a fixed word). Then the `.deb` is installed on the
 machine of the job (Ubuntu 24.04), the command is run as far as the launcher's help, the package is removed and
-nothing of it is left; and on Ubuntu 22.04, whose Python is under the floor, `dpkg` must refuse it unless that
-machine already has a newer Python.
+nothing of it is left; and on Ubuntu 22.04, whose Python is under the floor, `dpkg -i` must leave it unpacked and
+not configured, with a reason that names Python, unless that machine already has a newer Python.
 
 **What it does not prove.** The `.rpm` is **not installed**: no machine of the farm has `dnf` or `zypper`, and a
 container of Fedora or of a Red Hat family system comes from a site the farm does not contact without the owner's

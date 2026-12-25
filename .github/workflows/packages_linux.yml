@@ -11,8 +11,10 @@
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
 #  - the only installations are made on the machines of the run, thrown away with them: the .deb on Ubuntu 24.04
 #    (installed, started as far as the launcher's help, removed) and on Ubuntu 22.04, whose Python is under the
-#    floor (the package must be refused there unless a newer Python is already on the machine). The .rpm is built
-#    and read again, NOT installed: no machine of the farm has its package manager.
+#    floor: « dpkg -i » unpacks the files there and must leave the package NOT CONFIGURED (no script, nothing
+#    runs), unless a newer Python is already on the machine; « apt » would refuse before putting a file, and is
+#    only simulated (it would read the archive of Ubuntu). The .rpm is built and read again, NOT installed: no
+#    machine of the farm has its package manager.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files. Never on v3, essai, develop or a tag.
 name: Paquets Linux (suite installée)
@@ -130,7 +132,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
   floor:
-    name: refused under the Python floor
+    name: not configured under the Python floor
     needs: packages
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -157,11 +159,13 @@ jobs:
           status=$(dpkg-query -W -f='${Status}' sog-suite 2> /dev/null || true)
           echo "dpkg ended with $code; state of the package: $status; a Python at the floor on this machine: ${newer:-none}"
           if [ -z "$newer" ]; then
-            # no Python at the floor: the package must NOT be installed, and the reason must name Python
+            # no Python at the floor: dpkg has unpacked the files and must NOT have configured the package, and the
+            # reason must name Python (apt, the documented way, refuses before unpacking anything)
             test "$code" -ne 0
             test "$status" != "install ok installed"
             grep -q 'python3' dpkg.log
-            echo "### Refused under the Python floor: yes (Ubuntu 22.04, $(/usr/bin/python3 --version))" >> "$GITHUB_STEP_SUMMARY"
+            test "$status" = "install ok unpacked"
+            echo "### Under the Python floor (Ubuntu 22.04, $(/usr/bin/python3 --version)): dpkg unpacked the package and did not configure it; the reason names Python" >> "$GITHUB_STEP_SUMMARY"
           else
             test "$code" -eq 0
             echo "### Not refused: this machine already has $newer, which satisfies the package" >> "$GITHUB_STEP_SUMMARY"
