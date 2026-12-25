@@ -186,8 +186,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   # Trial of the form the release workflow will take (asked by its owner, 25 December 2026): the same recipe with the
-  # two actions release.yml already pins, the Rust of the image as it is (nothing downloaded by rustup, a site less in
-  # the run of a tag), Windows and Linux only, loads under 3.12, 3.11 and 3.14. Nothing is uploaded.
+  # two actions release.yml already pins, a NAMED Rust toolchain installed by rustup and checked against the two lines
+  # written below (security review: the Rust of the image moves without a commit, and a version announced must not
+  # fail because an image moved), Windows and Linux only, loads under 3.12, 3.11 and 3.14. Nothing is uploaded.
+  # Changing the version is a commit: the three values below, together, reviewed.
   release_form:
     name: release form, ${{ matrix.os }}
     strategy:
@@ -209,6 +211,9 @@ jobs:
       MODULE_FILE: ${{ matrix.file }}
       CARGO_PROFILE_RELEASE_STRIP: symbols
       CARGO_TERM_COLOR: never
+      RUST_VERSION: '1.101.0'
+      RUSTC_LINE: 'rustc 1.101.0 (4fe83d837 2026-12-22)'
+      CARGO_LINE: 'cargo 1.101.0 (6b5fa4792 2026-12-16)'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -228,9 +233,13 @@ jobs:
           python-version: '3.12'
       - name: The sources are the bytes of the commit
         run: python .github/farm/route_core_artifact.py sources
-      - name: The Rust of the image as it is, and its target
+      - name: The named Rust toolchain, checked against its two lines, and its target
         run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
           rustc --version --verbose && cargo --version
+          test "$(rustc --version | tr -d '\r')" = "$RUSTC_LINE"
+          test "$(cargo --version | tr -d '\r')" = "$CARGO_LINE"
           rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"
       - name: A copy of the module's folder outside the repository
         run: |
