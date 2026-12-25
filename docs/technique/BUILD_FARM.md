@@ -279,9 +279,10 @@ branch. *Repository access* of the token should stay limited to this repository,
 
 Status: **second step, started on 23 December 2026 on its own branch, for after the tag.** The route engine has a
 compiled module (`tools/route_core/py`, PyO3: `route_core_native`), loaded by `tools/route_engine/rust_core.py` when
-it is there and matches the sources, Python doing the work otherwise. The module of a **published package** is built
-here, from the commit, never on a workstation; the delivery (`tools/publish_dist.py`) takes the artifact of the
-commit it packages and checks the commit and the SHA-256. This workflow builds and attests; it delivers nothing.
+it is there and matches the sources, Python doing the work otherwise. This workflow is the **trial** of that build,
+on its own branch: it builds, checks and describes a module from a commit, and **delivers nothing**. The module of a
+published version is not an artifact of this workflow: it is built by the same recipe **inside the run of the
+release** (decision of 25 December 2026, security review). An artifact of another run is never a root of trust.
 
 | System | Runner | Target | Artifact (kept 7 days) | Module |
 | --- | --- | --- | --- | --- |
@@ -335,10 +336,19 @@ their packages ship (MIT or Apache-2.0 for all but two: `target-lexicon`, Apache
 
 Open, decided with the delivery and not here:
 
-- **which pushes start the workflow** beside this lot's branch: the artifact must exist for the commit a package is
-  cut from, and the workstation's token cannot start a run by hand (section 9), so the branch or the tags of the
-  delivery have to be among the triggers;
-- **how long the artifact is kept** (7 days today) against the time between a tag and its package;
+- **the build of a version happens in the release run** (`release.yml`, whose owner writes it from this recipe): the
+  jobs that build read the repository and nothing else; the job that creates the release page is the only one that
+  writes, and it hashes again the bytes it received in that run, requires the manifest's commit to be the commit of
+  the tag, its target to be one of the three, its ten keys, and writes the key `route_core` of `version.json`. The
+  artifacts of this workflow (7 days) are for trials only;
+- **the toolchain is not pinned**: the jobs take the `stable` Rust of the day and write its version in the manifest.
+  Two runs of different commits gave the same bytes for Linux and for macOS (25 December 2026), which is a hint, not
+  a guarantee. Before a module goes to a pilot the toolchain is pinned to an exact version, a change of version being
+  a reviewed commit;
+- **the sites the jobs contact**, to be named to the owner when his word is asked: the download site of `rustup`
+  for the toolchain and the targets, and the registry of crates.io for the fifteen crates (`static.rust-lang.org`,
+  `index.crates.io` and `static.crates.io`: the default addresses of the two tools, written from memory, the log of
+  a job names none of them); `github.com` for the checkout and the Python of the actions;
 - **line endings**: the module's own fingerprint (FNV-1a over the bytes of the three sources) is today the one of the
   bytes it was built from. A checkout that converts line endings (Windows) has other bytes, and `rust_core.py`, which
   hashes the files it finds, refuses there a module built from the commit. The owner of the module corrects it in his
@@ -349,12 +359,19 @@ Open, decided with the delivery and not here:
   `sources.sha256`, `target`, `commit`;
 - **where a shipped module comes from and goes**: one package per system beside the delivery archive
   (`route-core-<version>-<system>.zip`: the module, `manifest.json`, the notice), taken by the launcher at a gesture
-  of the pilot and put under `tools/route_core/shipped/`; the module cannot be inside the archive, whose every entry
-  is compared with the file of the tag. Nothing of this is built or delivered yet, and delivering a module compiled
-  here to a pilot needs the owner's word;
-- **what anchors the module's SHA-256** (the manifest in the same package detects a damaged file, no more): proposed,
-  a key of the suite's `version.json` written by the release run after the builds, a system absent from it having no
-  shipped module (Python serves) — to be decided by the security review;
+  of the pilot. It is put under `tools/route_core/shipped/` of a suite started from the archive, and in the folder
+  of the user (`route_core` under the state folder, section 12 on the farm's branch) of a suite installed by a
+  package, whose own folder is read-only. The module cannot be inside the archive, whose every entry is compared
+  with the file of the tag. Nothing of this is built or delivered yet, and delivering a compiled module to a pilot
+  needs the owner's word;
+- **what anchors the module's SHA-256** (the manifest in the same package detects a damaged file, no more): the key
+  `route_core` of the suite's `version.json`, written by the release run from the bytes built in that run (decided,
+  25 December 2026). Its keys are system names — `windows-x86_64`, `linux-x86_64`, `macos-universal2` — the same as
+  in the file names; the loader holds the closed table from a system name to the manifest's `target` and requires
+  the line of the system it runs on. A system absent from the key has no shipped module (Python serves);
+- **macOS** is built green here (run 51827675617) and loaded on a GitHub machine with an Apple processor only: its
+  Intel half was never loaded and is not signed, its Apple half holds the ad hoc signature of the linker. It stays
+  out of `version.json` until it has been built and loaded on a real Mac;
 - **Linux**: built against the glibc of `ubuntu-22.04`; an older system would need an older base or a `manylinux`
   container;
 - a signature, a pinned public key and a revocation list, before any signed delivery.
