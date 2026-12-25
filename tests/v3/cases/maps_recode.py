@@ -15940,7 +15940,10 @@ _D377_ROWS = r"""() => [...document.querySelectorAll('.mp-layers label')].filter
     t = [...l.childNodes].filter(n => n.nodeType === 3 || n.tagName === 'SPAN').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(),
     tops = [...l.childNodes].filter(n => (n.nodeType === 3 && n.textContent.trim()) || n.tagName === 'SPAN').flatMap(n => { const rg = document.createRange(); rg.selectNodeContents(n); return [...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 4)) }), lines = new Set(tops).size;
     return { k: l.querySelector('input').dataset.layer || t.slice(0, 18), box: [Math.round(i.width * 10) / 10, Math.round(i.height * 10) / 10], h: Math.round(r.height * 10) / 10,
-      top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: !!l.closest('.mp-layer-mission') } })"""
+      top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: !!l.closest('.mp-layer-mission'),
+      // the lines that a row carries under it, across the panel (the legend of « Tours de piste VFR », the line of a layer the zoom hides, 139b24193c): not rows of boxes
+      gap: (() => { let n = l.nextElementSibling, h = 0; for (; n && n.tagName !== 'LABEL'; n = n.nextElementSibling) if (n.matches('.mp-l-under, .mp-circ-lg') && n.offsetParent) {
+        const cs = getComputedStyle(n); h += n.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) } return Math.round(h) })() } })"""
 
 
 @case('D377', 'Layers of the Map on a phone: a row every 36 px, a box of 18 px, the whole row (box and words) is the target, and words on two lines do not shift their row', 'D',
@@ -15961,8 +15964,9 @@ def d377(c):
     c.ok(any(x['lines'] == 2 for x in g), str([(x['k'], x['lines']) for x in g]), 'at least one label runs on two lines (the case looks at it)')
     # within a block of boxes (the grid, then the group « Selon le vol » under its title): its title is not a row of boxes
     tops = {k: sorted({x['top'] for x in g if x['grp'] == k}) for k in (False, True)}
-    steps = sorted({b - a for t in tops.values() for a, b in zip(t, t[1:])})
-    c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included — tops {tops}', what='row steps')
+    gaps = {t: max(x['gap'] for x in g if x['top'] == t) for t in {x['top'] for x in g}}   # a line under a row (legend, « masquées à ce zoom ») is not a row of boxes
+    steps = sorted({b - a - gaps[a] for t in tops.values() for a, b in zip(t, t[1:])})
+    c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included, a line under a row left out — tops {tops}, lines under {gaps}', what='row steps')
     cells = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
       .map(l => { const r = l.getBoundingClientRect(), g = l.closest('.mp-layers').getBoundingClientRect(), cols = getComputedStyle(l.closest('.mp-layers')).gridTemplateColumns.split(' ').length;
         return [Math.round(r.width), l.matches('.mp-circ-row') ? Math.round(g.width) : Math.round((g.width - (cols - 1) * 16) / cols)] })""")
