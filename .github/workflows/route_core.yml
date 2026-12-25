@@ -115,8 +115,10 @@ jobs:
           # macOS: a Python extension leaves the symbols of Python to the interpreter that loads it (what maturin
           # and setuptools-rust pass for the crate; its own build script does not, and it is not changed here)
           if [ "$RUNNER_OS" = macOS ]; then
-            RUSTFLAGS="$RUSTFLAGS -C link-arg=-undefined -C link-arg=dynamic_lookup"
-            echo "LINK_ARGS=-undefined dynamic_lookup" >> "$GITHUB_ENV"
+            # the name the library gives itself is, by default, the full path it was linked at: a fixed one instead
+            # (a module Python loads by its path never reads it)
+            RUSTFLAGS="$RUSTFLAGS -C link-arg=-undefined -C link-arg=dynamic_lookup -C link-arg=-Wl,-install_name,@rpath/$MODULE_FILE"
+            echo "LINK_ARGS=-undefined dynamic_lookup -install_name @rpath/$MODULE_FILE" >> "$GITHUB_ENV"
           fi
           for t in $TARGETS; do cargo build --release --locked --offline --target "$t"; done
           mkdir -p "$GITHUB_WORKSPACE/out"
@@ -127,6 +129,7 @@ jobs:
             # one library for both Mac processors
             lipo -create "target/$1/release/$MODULE_FILE" "target/$2/release/$MODULE_FILE" -output "$GITHUB_WORKSPACE/out/$MODULE_FILE"
             lipo -info "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+            otool -D "$GITHUB_WORKSPACE/out/$MODULE_FILE"
             # on Apple Silicon a native file must at least hold the ad hoc signature the linker writes; printed for each
             # half after lipo, not judged here: the judge is the load below, on this machine's own processor
             for a in arm64 x86_64; do
