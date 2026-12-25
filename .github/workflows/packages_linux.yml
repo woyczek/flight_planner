@@ -164,7 +164,7 @@ jobs:
       FEDORA_DELIVERY: cdn.registry.fedoraproject.org
       # 'true' makes the job contact FEDORA_PACKAGES for the dependencies. No input of a manual run changes it
       FEDORA_PACKAGES: dl.fedoraproject.org
-      FEDORA_INSTALL: 'true'
+      FEDORA_INSTALL: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
