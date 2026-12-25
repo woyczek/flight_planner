@@ -321,8 +321,9 @@ it does not know.
 **`manifest.json`** is what the launcher's loader reads of a shipped module, and the only file of the artifact it
 reads (form agreed with the owner of `tools/route_engine/rust_core.py`, 25 December 2026): one line of JSON, 4 KiB at
 most, ten keys and no other, each a string of 1 to 200 characters — `source` ("package"), `provenance` ("ferme"),
-`sha256` (the module), `sources_sha256`, `sources_fnv1a64`, `commit` (40 digits), `target` (the triple of the build;
-both triples, separated by a space, for the macOS universal module), `rustc` (first line of its version), `cargo`,
+`sha256` (the module), `sources_sha256`, `sources_fnv1a64`, `commit` (40 digits), `target` (one of three words, the
+one the loader compares on a station: `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`, `universal2-apple-darwin`;
+the provenance keeps the two real triples of the macOS module), `rustc` (first line of its version), `cargo`,
 `date` (UTC). Each value is checked against its shape before the file is written. A shipped module is judged on this
 manifest alone, no source file being read (the delivery archive carries none), and is tied to the suite by the
 commit: the one of the manifest must be the one of the suite's `version.json`. The loader's side of this is not on

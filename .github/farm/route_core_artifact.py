@@ -42,9 +42,12 @@ REMAPPED = ('/src', '/cargo', '/home')
 LICENCE_FILES = re.compile(r'^(licen[cs]e|copying|notice|unlicense)([-._].*)?$', re.I)
 # the manifest of a shipped module, in the order it is written: what each key must look like
 MANIFEST = (('source', r'package'), ('provenance', r'ferme'), ('sha256', r'[0-9a-f]{64}'), ('sources_sha256', r'[0-9a-f]{64}'),
-            ('sources_fnv1a64', r'[0-9a-f]{16}'), ('commit', r'[0-9a-f]{40}'), ('target', r'[a-z0-9_]+(-[a-z0-9_]+){2,3}( [a-z0-9_]+(-[a-z0-9_]+){2,3})?'),
+            ('sources_fnv1a64', r'[0-9a-f]{16}'), ('commit', r'[0-9a-f]{40}'), ('target', r'x86_64-pc-windows-msvc|x86_64-unknown-linux-gnu|universal2-apple-darwin'),
             ('rustc', r'rustc [0-9][^\n]*'), ('cargo', r'cargo [0-9][^\n]*'), ('date', r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'))
 MANIFEST_MAX = 4096
+# the one word the loader compares on a station, for what the build was made for; the provenance keeps the real triples
+MANIFEST_TARGET = {'x86_64-pc-windows-msvc': 'x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu': 'x86_64-unknown-linux-gnu',
+                   'aarch64-apple-darwin x86_64-apple-darwin': 'universal2-apple-darwin'}
 
 
 def fail(message):
@@ -224,8 +227,10 @@ def manifest(source, out):
     one line of at most MANIFEST_MAX bytes."""
     with open(source, encoding='utf-8') as f:
         full = json.load(f)
+    if full['target'] not in MANIFEST_TARGET:
+        fail(f'manifest: no shipped module is defined for a build of {full["target"]!r}')
     record = {'source': 'package', 'provenance': 'ferme', 'sha256': full['module']['sha256'], 'sources_sha256': full['sources']['sha256'],
-              'sources_fnv1a64': full['sources']['fnv1a64'], 'commit': full['commit'], 'target': full['target'], 'rustc': full['rustc'][0],
+              'sources_fnv1a64': full['sources']['fnv1a64'], 'commit': full['commit'], 'target': MANIFEST_TARGET[full['target']], 'rustc': full['rustc'][0],
               'cargo': full['cargo'], 'date': full['built']}
     for key, shape in MANIFEST:
         value = record[key]

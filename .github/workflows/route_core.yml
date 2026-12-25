@@ -127,7 +127,24 @@ jobs:
             # one library for both Mac processors
             lipo -create "target/$1/release/$MODULE_FILE" "target/$2/release/$MODULE_FILE" -output "$GITHUB_WORKSPACE/out/$MODULE_FILE"
             lipo -info "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+            # on Apple Silicon a native file must at least hold the ad hoc signature the linker writes; printed for each
+            # half after lipo, not judged here: the judge is the load below, on this machine's own processor
+            for a in arm64 x86_64; do
+              echo "--- signature of the $a half"
+              codesign --display --verbose=2 --arch "$a" "$GITHUB_WORKSPACE/out/$MODULE_FILE" 2>&1 || echo "no signature read for $a"
+            done
+            uname -m
           fi
+      # cargo's own reading of the lock file, printed for the reviewer: what is linked in the module, what only builds it
+      - name: The crates linked in the module, and the crates that only build it
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: |
+          for t in $TARGETS; do
+            echo "--- linked in the module ($t)"
+            cargo tree --locked --offline --edges normal --target "$t"
+          done
+          echo "--- build dependencies (run on the build machine, not linked)"
+          cargo tree --locked --offline --edges build
       - name: Nothing of the runner in the module
         run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
       - name: Python loads it (the version that built it)
