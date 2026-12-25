@@ -69,3 +69,4 @@
 
 
 
+tutorial | docs/tutorial/installation.mac-linux.en.md | changed | Linux packages (.deb, .rpm) of the installed suite: installing, the three menu entries, removing; to write when a package is delivered (BUILD_FARM § 12) | Ferme
