@@ -132,10 +132,12 @@ jobs:
         run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
       - name: Python loads it (the version that built it)
         run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
-      - name: Provenance, licences of the crates, checksums
+      - name: Provenance, the loader's manifest, licences of the crates, checksums
         run: |
           python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
           python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" out/route_core_native.provenance.json --target "$TARGETS"
+          # what the launcher's loader reads of a shipped module: ten keys cut from the provenance, nothing more
+          python .github/farm/route_core_artifact.py manifest out/route_core_native.provenance.json out/manifest.json
           if command -v sha256sum >/dev/null; then SUM=sha256sum; else SUM='shasum -a 256'; fi
           (cd out && $SUM -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
           {
