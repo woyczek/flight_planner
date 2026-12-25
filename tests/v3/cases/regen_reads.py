@@ -2799,6 +2799,24 @@ def k1984(c):
         hostile('no dist-info', 'metadata', edit=lambda e: e.__setitem__(slice(None), [x for x in e if 'dist-info' not in x[0]]))
         hostile('two dist-info', 'metadata', extra=[('other-1.0.dist-info/METADATA', b'Name: other\n')])
         c.eq(bad, {}, 'every hostile or false wheel is refused by its closed code, and the message says nothing of the entry', what='refusals')
+        # a lying local header or a cut stream in a licence text (or in METADATA) is a refusal « file », never a crash of the tool
+        import zlib
+        from unittest import mock
+        path, entry = _pkg_wheel(td, lock, 'pillow')
+        real_open = zipfile.ZipFile.open
+        broken = {}
+        for label, exc, member in (('zlib', zlib.error('bad stream'), 'NOTICE.txt'), ('bad zip', zipfile.BadZipFile('bad header'), 'NOTICE.txt'), ('eof', EOFError('cut'), 'NOTICE.txt'), ('metadata zlib', zlib.error('bad stream'), 'METADATA')):
+            def bad_open(self, name, *a, _exc=exc, _member=member, **k):
+                if str(getattr(name, 'filename', name)).endswith(_member):
+                    raise _exc
+                return real_open(self, name, *a, **k)
+            with mock.patch.object(zipfile.ZipFile, 'open', bad_open):
+                try:
+                    PW.inspect(path, 'pillow', entry)
+                    broken[label] = 'accepted'
+                except PW.WheelRefused as e:
+                    broken[label] = e.code
+        c.eq(broken, {'zlib': 'file', 'bad zip': 'file', 'eof': 'file', 'metadata zlib': 'file'}, 'a corrupt member read (lying header, cut or invalid stream) refuses the wheel with « file » instead of crashing the tool', what='corrupt member')
         path, entry = _pkg_wheel(td, lock, 'pdfplumber')
         wrong = dict(entry, size=entry['size'] + 1)
         notzip = os.path.join(td, 'x.whl')
@@ -2841,7 +2859,7 @@ def k1984(c):
     src = (ROOT / 'tools' / 'pkg_wheel.py').read_text(encoding='utf-8')
     import ast
     mods = {n.names[0].name.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import)}
-    c.eq(sorted(mods), ['os', 'pkg_lock', 're', 'stat', 'sys', 'zip_guard', 'zipfile'], 'the module reads an archive and nothing else: no network, no process, no extraction (no extract call)', what='imports')
+    c.eq(sorted(mods), ['os', 'pkg_lock', 're', 'stat', 'sys', 'zip_guard', 'zipfile', 'zlib'], 'the module reads an archive and nothing else: no network, no process, no extraction (no extract call)', what='imports')
     c.ok('.extract' not in src and 'extractall' not in src, '', 'nothing is extracted here (lot 4 does it, with the same bounds)', what='no extraction')
 
 
@@ -3507,7 +3525,19 @@ def k1987(c):
             with open(high, 'w', newline='') as f:
                 f.write('\n'.join(x.replace('Pillow>=13.0.0', 'Pillow>=14.0.0') for x in lines_b))
             r = run(urls, floors=high)
-            c.eq((r[0], str(r[1].detail).startswith('floor'), r[4]), ('lock', True, True), 'a floor above the wanted version is refused (nothing written, temporary files removed)', what='floor above')
+            t4 = [r[1].text(l) for l in PR.LANGS] if r[0] == 'lock' else []
+            c.eq((r[0], r[1].detail, r[1].name, log, r[2], all('pillow' in t and '13.0.0' in t and '>=14.0.0' in t for t in t4)), ('lock', 'outofbounds', 'pillow', [], [], True),
+                 'a wanted version under the minimum of the bounds file is refused BEFORE any question and request, the sentence names the package, the version and the bound (four languages)', what='below the bounds')
+            under = os.path.join(td, 'bounds_under.txt')
+            with open(under, 'w', newline='') as f:
+                f.write('\n'.join(x.replace('Pillow>=13.0.0', 'Pillow>=1.0.0,<13') for x in lines_b))
+            r = run(urls, floors=under)
+            c.eq((r[0], r[1].detail, [r[1].text(l).count('>=1.0.0,<13') for l in PR.LANGS]), ('lock', 'outofbounds', [1, 1, 1, 1]), 'a wanted version at the maximum (excluded) of the bounds file is refused too: the launcher would call it too recent', what='above the bounds')
+            fine = os.path.join(td, 'bounds_fine.txt')
+            with open(fine, 'w', newline='') as f:
+                f.write('\n'.join(x.replace('Pillow>=13.0.0', 'Pillow>=13.0.0,<14') for x in lines_b))
+            r = run(urls, floors=fine)
+            c.eq(r[0], 'ok', 'a version inside [minimum, maximum) goes through', what='inside the bounds')
             # what a wheel bundles: read in the wheel
             iA, uA = world(inputs={'wheel_kw': {'pillow': {'edit': spdx(b'SPDX-License-Identifier: FTL AND IJG AND MIT\n')}}})
             r = run(uA, wish=wished(no_pillow, 'a.wish'))
@@ -3518,6 +3548,8 @@ def k1987(c):
                   'cryptography: licence Apache-2.0+BSD-3-Clause (read from the wheel); bundles Apache-2.0 (written by you).' in screen, 'python 3.12.7: licence PSF-2.0 (written by you: the Python zip does not announce it).' in screen,
                   'embeds FTL+IJG+MIT (read from the wheel), floor 13.0.0' in diff, 'embeds Apache-2.0 (written by you in the wanted list), floor 90.2.1' in diff or 'written by you in the wanted list' in diff),
                  ('ok', True, True, True, True, True, True), 'a wheel whose text announces its licences needs no line from the user: the lock gets what the wheel says, and the screen and the diff say, library by library, what was read in the wheel and what was written by the user', what='read')
+            c.ok('licence texts read: 2 (LICENSE.txt, NOTICE.txt)' in screen and 'Only the licence texts of the dist-info are read: a text kept elsewhere in the wheel is not seen.' in screen
+                 and 'licence texts read 2: LICENSE.txt, NOTICE.txt' in diff and 'only the licence texts of the dist-info are read' in diff, '', 'the screen and the diff say, library by library, how many licence texts were read and their names, and that a text kept elsewhere in the wheel is not seen', what='texts read')
             r = run(uA, wish=wish_path)
             texts_c = [r[1].text(l) for l in PR.LANGS] if r[0] == 'wheel' else []
             c.eq((r[0], r[1].detail, os.path.exists(r[3]), r[4], len(texts_c), all('BSD-3-Clause+FTL+IJG+MIT' in t and 'FTL+IJG+MIT' in t for t in texts_c)), ('wheel', 'embeds-contradicts', False, True, 4, True),
@@ -3550,7 +3582,14 @@ def k1987(c):
                     got[label] = fn() == want
                 except PW.EmbedsRefused as exc:
                     got[label] = exc.code == want
-            c.eq(got, {k: True for k in table}, 'the rule of what a wheel bundles: its texts announce it, a value by hand only completes what no text says and never contradicts one, a lone text bundles nothing, « - » is never accepted next to a second text', what='judge_embeds')
+            own = {'LICENSE': ('BSD-3-Clause',), 'LICENSES/MIT.txt': ('MIT',), 'THIRD_PARTY/LICENSE-zlib': ()}
+            try:
+                judge(('BSD-3-Clause',), own)
+                got['silent third-party text next to an identified own text'] = False
+            except PW.EmbedsRefused as exc:
+                got['silent third-party text next to an identified own text'] = (exc.code, exc.files) == ('unread', ('LICENSE-zlib',))
+            got['same without the silent text'] = judge(('BSD-3-Clause',), {k: v for k, v in own.items() if v}) == (('MIT',), 'read')
+            c.eq(got, {k: True for k in list(table) + ['silent third-party text next to an identified own text', 'same without the silent text']}, 'the rule of what a wheel bundles: its texts announce it, a value by hand only completes what no text says and never contradicts one, a lone text bundles nothing, « - » is never accepted next to a second text', what='judge_embeds')
             # the whole run
             old_lock = PL.canonical(lock0).replace('version=6.21.4', 'version=6.21.3')
             stale = os.path.join(td, 'stale')
@@ -3656,6 +3695,9 @@ def k1987(c):
                 f.write(''.join(l + '\n' for l in wish_text.split('\n')[:-1] if 'name=pycparser ' not in l))
             r = run(urls, wish=bad_wish)
             c.eq((r[0], r[1].detail.split(':')[0] if r[0] == 'lock' else None, r[4]), ('lock', 'closure', True), 'a dependency that is not in the wanted list is refused by the analyser (the lock must be closed), with its cause', what='closure')
+            t4 = [r[1].text(l) for l in PR.LANGS] if r[0] == 'lock' else []
+            c.eq((r[1].name, r[1].info.get('by'), all('pycparser' in t and 'cffi' in t for t in t4), len(t4)), ('pycparser', 'cffi', True, 4),
+                 'the refusal names the missing package, the wheel that needs it and the bound that wheel asks (four languages): the tool chooses nothing for the maker, the sentence says where the bound is', what='closure names')
             # every refusal says its cause AND what to do, in four languages
             texts = {}
             for code in PR.REASONS:

@@ -20,6 +20,7 @@ import re
 import stat
 import sys
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -270,7 +271,7 @@ def text_tokens(z, names, want):
         try:
             with z.open(n) as f:
                 head = f.read(MAX_TEXT_READ).decode('utf-8', 'replace')
-        except (KeyError, OSError, RuntimeError):
+        except (KeyError, OSError, RuntimeError, EOFError, zlib.error, zipfile.BadZipFile):      # un en-tête local faux ou un flux tronqué : un refus, jamais un plantage
             raise WheelRefused('file') from None
         for m in _SPDX.finditer(head):
             words = [w for w in re.split(r'\s+|[()]', m.group(1).strip()) if w and w not in ('AND', 'OR')]
@@ -292,7 +293,8 @@ def _is_token_name(n):
 
 def judge_embeds(declared, texts, hand=()):
     """Ce que la roue embarque : (jetons, origine) ; EmbedsRefused sinon. `declared` : la licence que la roue déclare, `texts` : text_tokens, `hand` : ce que la liste (ou le verrou) dit, () si rien.
-      · la roue annonce tout elle-même (au plus UN texte muet, celui de sa propre licence, et au moins un jeton annoncé en plus de la sienne, ou un seul texte) : ce qu'elle annonce, origine « read » ; une valeur de la liste doit lui être ÉGALE ;
+      · la roue annonce tout elle-même (aucun texte muet, ou UN seul qui est alors le propre parce qu'AUCUN autre texte n'annonce déjà la licence de la roue, et au moins un jeton annoncé en plus de la sienne ; ou un seul texte) : ce qu'elle annonce,
+        origine « read » ; une valeur de la liste doit lui être ÉGALE (l'annonce est celle de l'auteur de la roue, jamais vérifiée contre le contenu du texte) ;
       · sinon (un texte de plus qui ne dit rien) : une valeur de la liste est NÉCESSAIRE, jamais « - » quand la roue porte un second texte, et elle contient au moins ce que la roue annonce, origine « hand » ;
       · un seul texte : rien d'embarqué, et une valeur de la liste est une contradiction."""
     read = sorted({t for toks in texts.values() for t in toks} - set(declared))
@@ -303,7 +305,8 @@ def judge_embeds(declared, texts, hand=()):
         if hand and hand != tuple(read):
             raise EmbedsRefused('contradicts', files, read, hand)
         return tuple(read), 'read'
-    if len(silent) <= 1 and read:
+    own_known = any(set(toks) & set(declared) for toks in texts.values())      # le texte propre est déjà identifié : un texte muet de plus n'est PAS le propre, c'est un composant embarqué
+    if (not silent or (len(silent) == 1 and not own_known)) and read:
         if hand and hand != tuple(read):
             raise EmbedsRefused('contradicts', files, read, hand)
         return tuple(read), 'read'
@@ -342,6 +345,8 @@ def inspect(path, name, entry, python_full='3.12.0', learn=False):
                     raw = f.read(MAX_META + 1)
             except KeyError:
                 raise WheelRefused('metadata') from None
+            except (OSError, RuntimeError, EOFError, zlib.error, zipfile.BadZipFile):
+                raise WheelRefused('file') from None
             if len(raw) > MAX_META:
                 raise WheelRefused('bounds')
             return raw
