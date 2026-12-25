@@ -21,6 +21,7 @@ import {
 import * as XL from '../../frame/lib/external_links.js';
 import * as WX from './weather.js';
 import * as FPL from './fpl.js'; // SOG-0402 : le message de plan de vol OACI pour la validation d'Eurocontrol
+import * as STS from './fpl_sts.js'; // SOG-0483 : le motif de traitement spécial (STS/), un champ du vol sous l'identifiant
 import * as AC from './altn_check.js'; // SOG-0398 : la vérification du terrain de dégagement (piste, moyens, météo)
 import *
 as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (Auto, devis), le champ nommé et « Compléter la fiche »
@@ -3078,6 +3079,11 @@ function onPlanInput(e) {
       S.fplId = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
       fplDraw(S.C, true);
       return;
+    case 'sts': // SOG-0483 : le motif STS/ du vol, choisi par le pilote (jamais prérempli), gardé avec le vol ; le texte du message suit
+      STS.set(f, v, e.target, tt);
+      saveFlight();
+      fplDraw(S.C, true);
+      return;
     case 'pcon': { // un niveau imposé sur un point de procédure (SOG-0003), posé à la sortie du champ
       if (e.type !== 'change') return;
       return setConstraint(e.target);
@@ -3390,6 +3396,7 @@ async function newFlight() {
     missionCategory: '',
     theme: '',
     series: '',
+    fpl: null, // SOG-0483 : le motif STS/ du vol précédent ne passe jamais au suivant
     example: false // K2794 : un vol à soi (jamais un delete : merge garde un champ absent)
   };
   S.ofp = null;
@@ -5311,7 +5318,7 @@ function fplDraw(C, textOnly = false) {
     box.innerHTML = `<p class="f-muted" data-fplstale>${esc(tt(TX.fplStaleCopy))}</p>`;
     return;
   }
-  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-err" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><div data-fplbody>${inner}</div>` })}`;
+  box.innerHTML = `${dl ? `<p class="f-warn" data-fpldirect>${esc(dl)}</p>` : ''}${vio ? `<p class="f-err" data-fplviolations>${esc(tt(TX.fplViolations, { n: vio }))}</p>` : ''}<div class="f-row"><button type="button" data-do="fplcopy"${bad ? ' aria-disabled="true"' : ''}>${esc(tt(TX.fplCopy))}</button></div>${fold({ cls: 'fu-fpl', attrs: { 'data-fplfold': true }, open, title: tt(TX.fplFold), sumCls: 'f-muted', body: `<label class="f-field">${esc(tt(TX.fplId))}<input data-k="fplid" class="fu-code" value="${esc(S.fplId || FPL.NEUTRAL_ID)}" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>${STS.fieldHtml(S.flight, tt, esc)}<div data-fplbody>${inner}</div>` })}`;
 }
 /** SOG-0752 (l'ergonome et l'utilisateur, 07/12) : IVAO et VATSIM à l'étape Départ ; la route périmée envoyée et dite, l'absent et le
  *  mal formé omis et dits (fpl_ivao.js linkOf) ; VATSIM éteint sans plan ou par un champ mal formé (fpl_vatsim.js departHtml). */
