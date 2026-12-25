@@ -125,6 +125,12 @@ def _kind(path, name, size, caps):
     return None
 
 
+def page_path(path):
+    """Ce fichier (son chemin) est-il d'un type que le navigateur rend avec ses propres règles ? Un `.js` n'en est pas un ici : c'est un script de données, servi comme tel."""
+    ext = os.path.splitext(path.lower().rstrip('. '))[1]
+    return ext != '.js' and runs_in_browser(ext)
+
+
 def plan(old, caps=None):
     """Ce que `carry` copierait de `<old>/data` : { ok, files: [(chemin relatif, taille)], bytes, skipped: [{ name, why }] (au plus caps['listed'] noms), skipped_n, skipped_by: { code: n },
     partial }. Rien n'est écrit. `ok` faux : { code } parmi 'folder' (ce n'est pas une installation de la suite), 'empty'."""

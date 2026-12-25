@@ -878,6 +878,12 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # le chemin lu, et celui où il mène (lien) : l'un ou l'autre sous data/ — celui qu'on a choisi (--data) ou celui de la suite (une ancienne copie, où « /DATA/ » retombe sous Windows)
         return f if any(os.path.normcase(x).startswith(os.path.normcase(y) + os.sep) for x, y in ((f, DATA), (os.path.realpath(f), os.path.realpath(DATA)), (f, data_root.in_suite(ROOT)), (os.path.realpath(f), os.path.realpath(data_root.in_suite(ROOT))))) else ''
 
+    def _data_page(self):
+        """Le fichier de data/ que cette requête lit est-il d'un type que le navigateur rend avec ses propres règles (html, xhtml, svg, xml, xsl…, d'après mimetypes) ? Décidé sur le type, pas sur une liste de suffixes (Sécurisation, 25 déc. :
+        « .xht » sortait sans sandbox) ; un .js de data/ est un script de données, servi comme tel."""
+        f = self._data_file(('',))
+        return bool(f) and data_carry.page_path(f)
+
     def _data_script(self):
         """Chemin d'un .js du dossier de données, '' sinon."""
         f = self._data_file(('.js',))
@@ -917,7 +923,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # requête illisible (TLS sur le port HTTP, version inconnue) : send_error passe par ici avant que path existe
         raw = getattr(self, 'path', '') or ''
         path = raw.split('?', 1)[0].lower()
-        sandbox = bool(self._data_file(SANDBOXED))  # le fichier lu, pas la chaîne reçue (audit 23/12, point 2)
+        sandbox = bool(self._data_file(SANDBOXED)) or self._data_page()  # le fichier lu, pas la chaîne reçue (audit 23/12, point 2) ; et par TYPE, pas seulement par suffixe (« .xht », « .svgz »…)
         self.send_header('Content-Security-Policy', framed or strict or ("sandbox; " if sandbox else '') + csp_policy(path if path in cspmod.PAGES else ''))
         # SOG-0430 (A2) : le profileur du navigateur (JS Self-Profiling, `Profiler`) n'existe que pour un document servi avec cet en-tête ; il ne décrit que le code de la MÊME origine (noms de fonctions et lignes,
         # jamais un argument ni une valeur) et n'ouvre aucune autre porte. Posé sur les SEULES pages HTML du cadre servies ici : jamais un script, un fichier de data/, un JSON, ni une page avec sa propre politique (strict).

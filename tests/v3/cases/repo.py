@@ -9003,3 +9003,34 @@ def k3211(c):
         c.ok(tmp not in text and os.path.dirname(old) not in text, '', 'no answer carries a path', what='no path')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3212', 'A file of data/ of a type that a browser renders with its own rules is served sandboxed WHATEVER its suffix (tools/launch.py _data_page, by mimetypes): « .xht », « .svgz », « .xml », « .svg » come out with « sandbox »; a .json, a .csv, a data .js and a .png do not',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation 25 Dec 2026 (finding while reading the carry): SANDBOXED was a list of suffixes; « .xht » (application/xhtml+xml) was served without the sandbox. Red before: no _data_page')
+def k3212(c):
+    import importlib
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    tmp = tempfile.mkdtemp(prefix='k3212_')
+    try:
+        data = os.path.join(tmp, 'data')
+        os.makedirs(data)
+        got = {}
+        for name in ('x.xht', 'x.svgz', 'x.xml', 'x.svg', 'x.xhtml', 'x.html', 'x.json', 'x.csv', 'x.js', 'x.png', 'x.XHT', 'x.xht.'):
+            open(os.path.join(data, name.rstrip('.')), 'wb').write(b'x')
+            stub = object.__new__(L.Setup)
+            stub.path = '/data/' + name
+            stub.directory = tmp
+            with mock.patch.object(L, 'DATA', data), mock.patch.object(L, 'ROOT', tmp):
+                got[name] = bool(stub._data_page())
+        c.eq({k: v for k, v in got.items() if v}, {k: True for k in ('x.xht', 'x.svgz', 'x.xml', 'x.svg', 'x.xhtml', 'x.html', 'x.XHT', 'x.xht.')}, 'the types a browser renders are sandboxed whatever the suffix; data files are not', what='sandbox by type')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok('or self._data_page()' in src, '', 'end_headers asks it', what='asked')
