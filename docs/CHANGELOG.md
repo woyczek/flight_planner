@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Secrets: the files of the secrets folder (keys, tokens, authorised sites) are written by ONE function, `state_roots.write_secret`: a temporary file created with the rights 0600 in the same folder, flushed, then put in place, so there is no instant at 0644 and the old content survives a failure; a link or a folder in place of the file is refused (case K3207).
 - Launcher: in an installed suite the server maps `/data/…` to the folder of the user (it only mapped it when that folder was not the default, which the installed form made false: no page would have read any data); the mark of the installation goes to the folder of the user, never to the read-only suite (case K3205).
 - Launcher: the default folder of the data now goes through the same function as the rest of the state (`tools/data_root.py` asks `tools/state_roots.py`): beside the launcher in the zip, exactly as before, and in the folder of the user when an installer has laid its marker file; `--data` still goes first (cases K3202, K2570).
 - B7: ONE function says where the folder of the data is (`tools/data_root.py`): the launcher, the mark of the installation, `aero_fetch` and `convert_dispos` take it from there, and `--data` is the only override. K2570, K2571.

@@ -170,6 +170,37 @@ def ensure(path, private=True):
     return path
 
 
+def write_secret(path, data, replace=os.replace):
+    """THE writer of the folder of the secrets (Sécurisation, 25 Dec 2026): `data` (bytes) written to `path` through a temporary file made in the SAME folder with the rights 0600 FROM
+    THE START (os.open with O_CREAT | O_EXCL, never written then chmod-ed: no instant at 0644), flushed to the disk, then put in place by `replace` (os.replace; the launcher gives its
+    retry for a busy file). The old content is never lost before the new one is complete; the temporary file is removed when anything fails. A link at `path`, or a folder, is refused
+    (StateRefused('link' or 'io')); the folder is made 0700 when it does not exist. Windows has no mode: the profile of the user decides. No content, no path in any message."""
+    path = os.path.abspath(path)
+    if os.path.islink(path) or os.path.isdir(path):
+        raise StateRefused('link' if os.path.islink(path) else 'io')
+    ensure(os.path.dirname(path))
+    tmp = f'{path}.{os.getpid()}.tmp'
+    fd = -1
+    try:
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+        with os.fdopen(fd, 'wb') as f:
+            fd = -1
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        replace(tmp, path)
+    except OSError:
+        raise
+    finally:
+        if fd != -1:
+            os.close(fd)
+        if os.path.lexists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
 SAID = {
     'mark': 'Le fichier installed.txt de ce dossier est illisible ou n’est pas un des mots attendus : le lanceur ne démarre pas (réinstallez la suite).',
     'env': 'Le dossier de l’utilisateur n’est pas défini par le système (variable d’environnement absente ou vide) : le lanceur ne démarre pas.',

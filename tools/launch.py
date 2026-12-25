@@ -2796,6 +2796,16 @@ def _write_json(path, value):
         _replace_retry(tmp, path)
 
 
+def _write_secret(path, value):
+    """Écrit un fichier du dossier des secrets : le JSON passe par state_roots.write_secret (temporaire créé en 0600 dans le même dossier, écrit sur le disque, puis remplacé ; jamais d'instant à 0644),
+    un verrou par fichier, le remplacement réessayé s'il est occupé (SOG-0339) ; OSError si l'écriture échoue (les appelants la disent)."""
+    with _file_lock(path):
+        try:
+            state_roots.write_secret(path, json.dumps(value, ensure_ascii=False, indent=1).encode('utf-8'), replace=lambda src, dst: _replace_retry(src, dst, keep_src=True))
+        except state_roots.StateRefused as refused:      # un lien ou un dossier à la place du fichier : refus, dit comme une écriture impossible
+            raise OSError(f'écriture refusée ({refused.code})') from None
+
+
 def _hint(v):
     """Indicateur d'un secret pour la page : réglé ou non, ses 4 derniers caractères s'il en a au moins 8 (jamais la
     valeur)."""
@@ -3231,7 +3241,7 @@ def secrets_save(a):
         cur.pop(service, None)
     try:
         if cur:
-            _write_json(path, cur)
+            _write_secret(path, cur)
         elif os.path.exists(path):
             os.remove(path)
     except OSError as e:
@@ -3841,7 +3851,7 @@ def site_allow(url):
     cur = _read_json(SITES_FILE)
     cur['sites'] = sorted({*user_sites(), o})
     try:
-        _write_json(SITES_FILE, cur)
+        _write_secret(SITES_FILE, cur)
     except OSError as e:
         return {'ok': False, 'origin': o, **_fault(e, 'site_allow')}
     return {'ok': True, 'origin': o, 'message': f'{o} : autorisé.'}
@@ -3853,7 +3863,7 @@ def site_remove(url):
     cur = _read_json(SITES_FILE)
     cur['sites'] = [x for x in user_sites() if x != o]
     try:
-        _write_json(SITES_FILE, cur)
+        _write_secret(SITES_FILE, cur)
     except OSError as e:
         return {'ok': False, **_fault(e, 'site_remove')}
     return {'ok': True, 'origin': o}

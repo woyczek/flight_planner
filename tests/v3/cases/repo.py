@@ -8592,3 +8592,77 @@ def k3205(c):
         c.ok(suite in im.dirs(suite, os.path.join(suite, 'data')), im.dirs(suite, os.path.join(suite, 'data'))[:1], 'ZIP form: the suite folder still carries it', what='mark zip')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3207', 'ONE writer of the secrets (tools/state_roots.py write_secret, SOG-0978): the file is made through a temporary one in the same folder with the rights 0600 from the start, flushed, then put in place; the old content survives a failure and no '
+      'temporary file is left; a link or a folder in place of the file is refused; and every write under the folder of the secrets in tools/launch.py goes through it (a write of its own is refused, as K2570 does for the data)',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation 25 Dec 2026: no instant at 0644 (never write then chmod), the old content is never lost before the new one is complete, a case lists ALL the writers of SECRETS. Red before: no such function, _write_json made the file with the default rights')
+def k3207(c):
+    import ast
+    import importlib
+    import os
+    import shutil
+    import stat
+    import sys as _sys
+    import tempfile
+    _sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    tmp = tempfile.mkdtemp(prefix='k3207_')
+    try:
+        folder = os.path.join(tmp, 'secrets')
+        target = os.path.join(folder, 'ead.json')
+        sr.write_secret(target, b'{"a": 1}')
+        c.eq(open(target, 'rb').read(), b'{"a": 1}', 'the content is written (the folder is made)', what='content')
+        c.eq(sorted(os.listdir(folder)), ['ead.json'], 'no temporary file is left', what='no temp')
+        if os.name == 'posix':
+            c.eq(stat.S_IMODE(os.stat(target).st_mode), 0o600, 'the file is 0600', what='file mode')
+            c.eq(stat.S_IMODE(os.stat(folder).st_mode), 0o700, 'the folder made is 0700', what='folder mode')
+        seen = []
+
+        def spy(src, dst):
+            seen.append((os.path.dirname(src) == os.path.dirname(dst), os.path.basename(src) != os.path.basename(dst), open(src, 'rb').read(), os.stat(src).st_mode & 0o077 if os.name == 'posix' else 0))
+            os.replace(src, dst)
+        sr.write_secret(target, b'{"a": 2}', replace=spy)
+        c.eq(seen, [(True, True, b'{"a": 2}', 0)], 'the temporary file is in the same folder, complete, and private BEFORE it replaces the old one', what='temp before replace')
+
+        def broken(src, dst):
+            raise PermissionError('busy')
+        try:
+            sr.write_secret(target, b'{"a": 3}', replace=broken)
+            got = 'written'
+        except OSError:
+            got = 'OSError'
+        c.eq((got, open(target, 'rb').read(), sorted(os.listdir(folder))), ('OSError', b'{"a": 2}', ['ead.json']), 'a failed replacement keeps the old content and leaves no temporary file', what='failure')
+        os.mkdir(os.path.join(folder, 'as_folder.json'))
+        try:
+            sr.write_secret(os.path.join(folder, 'as_folder.json'), b'{}')
+            got = 'written'
+        except sr.StateRefused as refused:
+            got = refused.code
+        c.eq(got, 'io', 'a folder in place of the file is refused', what='folder')
+        try:
+            os.symlink(target, os.path.join(folder, 'link.json'))
+            linked = True
+        except (OSError, NotImplementedError):
+            linked = False       # no link right here (Windows without the privilege): stubbed below
+        if linked:
+            try:
+                sr.write_secret(os.path.join(folder, 'link.json'), b'{}')
+                got = 'written'
+            except sr.StateRefused as refused:
+                got = refused.code
+            c.eq((got, open(target, 'rb').read()), ('link', b'{"a": 2}'), 'a link in place of the file is refused and its target is untouched', what='link')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # every writer of the secrets in launch.py goes through it
+    tree = ast.parse((c.root / 'tools' / 'launch.py').read_text(encoding='utf-8'))
+    plain, secret = [], []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ('_write_json', '_write_secret') and n.args:
+            (plain if n.func.id == '_write_json' else secret).append(ast.unparse(n.args[0]))
+    c.eq(plain, ['nosim_dirs.state(LNMPERF_STATE)'], 'the only plain JSON write left is the setting of the folder of the .lnmperf sheets (not a secret): nothing under SECRETS is written by _write_json', what='plain writers')
+    c.eq(sorted(secret), ['SITES_FILE', 'SITES_FILE', 'path'], 'the writers of the secrets folder: the secrets themselves and the sites file', what='secret writers')
+    others = [p.relative_to(c.root).as_posix() for p in sorted((c.root / 'tools').rglob('*.py')) if p.name not in ('launch.py', 'state_roots.py')
+              and 'state_roots.secrets(' in p.read_text(encoding='utf-8', errors='replace')]
+    c.eq(others, [], 'no other file composes the folder of the secrets', what='composers')
