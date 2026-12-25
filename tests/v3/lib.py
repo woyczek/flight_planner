@@ -1384,15 +1384,17 @@ class StaticCtx(Asserts):
 _W = {}
 
 
-def worker_init(base, parent=None):
+def worker_init(base, parent=None, hello=None):
     """Starts a Playwright browser in a worker process (one browser per worker, one fresh context per run).  `parent`: the pass that owns this worker;
-    when that process is gone (killed the hard way) the worker closes its browser and exits (parent_watch.py), it never lives on alone."""
+    when that process is gone (killed the hard way) the worker closes its browser and exits (parent_watch.py), it never lives on alone.  `hello`: a queue on which each run says
+    which worker begins it (run_journal.Bound counts the wait for an answer from there)."""
     from playwright.sync_api import sync_playwright
     net_guard()                                   # before anything else of this worker: the environment is inherited, the patch of Python is not
     data_guard()                                  # and the data of the workstation is watched (the hook of Python is per process; the mode comes from the pass through the environment)
     load_cases()
     pw = sync_playwright().start()
     BB.refuse_outside(pw)                         # from here, a browser that does not come from bench_browser.launch is REFUSED in this worker (the code refuses, not a brief)
+    _W['hello'] = hello
     _W.update(pw=pw, base=base, browser=BB.launch(pw, executable_path=CHROME, args=['--no-sandbox', '--force_low_power_gpu']))
     if parent:
         import parent_watch
@@ -1430,6 +1432,11 @@ def _run_or_crash(job):
 
 def worker_run(job):
     case_id, width, design, lang, tone = job
+    if _W.get('hello') is not None:               # the pass learns which worker has this run, and since when
+        try:
+            _W['hello'].put((tuple(job), os.getpid(), time.time()))
+        except Exception:
+            pass
     res, crash = _run_or_crash(job)
     if res and res.get('browser_lost'):          # the context did not close and its browser was killed (close_context): the next run starts on a fresh one
         _relaunch()

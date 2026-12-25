@@ -2453,6 +2453,75 @@ def i147(c):
          'run.py: one Watch with the delay of the longest known run, the three places where a run is given out say so, and the end of the pass stops it', what='wiring')
 
 
+@case('I148', 'A worker that no longer answers does not freeze the pass (tests/v3/run_journal.py `Bound`, wired in run.py and lib.py; the ergonomist, 25 Dec 2026): after the bound (5 times the longest run known + 5 min, 15 min at least) the run gets the verdict '
+      'NORESP « sans réponse » — neither FAIL nor PASS, counted and listed apart — and ONLY its worker is replaced (a real pool: the hung worker is ended, the pool starts another that answers); a late answer of a run given up is ignored; a run never begun by any '
+      'worker is given up too; a pid that is not a worker of the pool is never touched; three in a row are SAID once, not one line each; a red of the product wins over a missing answer in the same case; the pass is never killed', 'I', static=True,
+      rule="the ergonomist, 25 Dec 2026 (decision contestable by the user): « un navigateur disparu fige une passe sans fin » — the bound hands the hand back to ONE worker on ONE run, with a verdict of its own, replayed alone before any verdict of a train (green alone: it does not hold v3)")
+def i148(c):
+    import importlib
+    import multiprocessing
+    import types
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    RJ = importlib.import_module('run_journal')
+    c.eq([RJ.noresp_bound({}), RJ.noresp_bound({'a': 95}, 114.2), RJ.noresp_bound({'a': 400})], [900, 900, 2300], 'the bound: 15 minutes at least (the longest run read was 114 s), else 5 times the longest known + 5 minutes', what='bound')
+    now, killed = [0.0], []
+    b = RJ.Bound(900, pool_pids=lambda: [11, 12], replace=killed.append, clock=lambda: now[0])
+    j = lambda n: (n, 390, 'standard', 'fr', 'day')
+    for n in ('K1', 'K2', 'K3'):
+        b.dispatch(j(n))
+    b.hello(j('K1'), 11, 0)
+    b.hello(j('K2'), 12, 5)
+    now[0] = 100
+    c.eq(b.accept({'id': 'K1', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS'}), True, 'a run that answers in time is accepted', what='accepted')
+    now[0] = 905
+    got = b.expire()
+    c.eq([v['id'] for v in got], ['K3'], 'at 905 s: only K3 (given out at 0 s, never begun by a worker, 905 s) is given up; K2 began at 5 s and has waited 900 s, not more', what='first expiry')
+    c.ok('never begun by a worker' in got[0]['measured'] and got[0]['worker'] is None and killed == [], got[0]['measured'], 'a run no worker ever began is given up, with no worker to replace')
+    now[0] = 906
+    got = b.expire()
+    c.eq([[v['id'], v['status'], v['worker'], v['bound'], v['secs'], v.get('noresp')] for v in got], [['K2', 'NORESP', 12, 900, 901.0, True]], 'at 906 s: K2 is given up, verdict NORESP, with its worker and the seconds', what='verdict')
+    c.eq(killed, [12], 'and ONLY its worker (pid 12, a worker of the pool) is replaced', what='replaced')
+    c.eq(b.accept({'id': 'K2', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS'}), False, 'a late answer of a run given up is ignored (never mixed with the verdict)', what='late')
+    b.dispatch(j('K4'))
+    b.hello(j('K4'), 999, 906)
+    now[0] = 1900
+    got = b.expire()
+    c.ok(killed == [12] and 'could not be replaced' in got[0]['measured'], got[0]['measured'], 'a pid that is not a worker of this pool is never touched: the run is given up, the worker not replaced')
+    c.eq([b.streak, bool(b.sentence()), b.sentence(), b.total], [3, True, '', 3], 'three runs in a row without answer: said ONCE (a second look says nothing)', what='streak')
+    b.dispatch(j('K5'))
+    c.eq(b.accept({'id': 'K5', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS'}), True, 'an answer', what='answer')
+    c.eq(b.streak, 0, 'an answer ends the streak', what='streak ended')
+    # the verdict in the results of a case: apart from the reds, and a red of the product wins in the same case
+    run = importlib.import_module('run')
+    case = types.SimpleNamespace(id='K9', title='t', area='K', tags=(), rule='r')
+    ok = {'id': 'K9', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS', 'secs': 1}
+    silent = {'id': 'K9', 'width': 1280, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'NORESP', 'noresp': True, 'worker': 12, 'bound': 900, 'secs': 901.0, 'measured': 'no answer', 'expected': 'an answer'}
+    red = dict(ok, width=1280, status='FAIL', measured='m', expected='e')
+    a1, a2 = run.aggregate(case, [ok, silent], {}), run.aggregate(case, [ok, red, silent], {})
+    c.eq([a1['status'], a1['noresp'][0]['worker'], a1['noresp'][0]['secs'], a2['status']], ['NORESP', 12, 901.0, 'FAIL'], 'a case with a run without answer is NORESP (the worker and the seconds are kept); a red of the product in the same case stays a FAIL', what='aggregate')
+    c.eq([run.counts([a1])['noresp'], run.counts([a1])['fail'], [f['status'] for f in run.failures_of([a1])]], [1, 0, ['NORESP']], 'it is counted apart from the fails, and a replay of the failures plays it again', what='counts')
+    # a REAL pool: a worker that never answers is ended, the pool starts another that answers
+    mp = multiprocessing.get_context('spawn')
+    pool = mp.Pool(1)
+    try:
+        pool.apply_async(RJ._probe_hang)
+        old = pool._pool[0].pid
+        real = RJ.Bound(1, pool_pids=lambda: [p.pid for p in pool._pool], replace=lambda pid: next(p for p in pool._pool if p.pid == pid).terminate())
+        import time
+        real.dispatch(j('H1'))
+        real.hello(j('H1'), old, time.time())
+        time.sleep(2.2)
+        v = real.expire()
+        c.eq([x['status'] for x in v], ['NORESP'], 'a REAL worker that never answers: given up after the bound', what='real verdict')
+        new = pool.apply_async(RJ._probe_pid).get(timeout=60)
+        c.ok(new != old, f'old {old} new {new}', 'the pool started another worker, which answers the next run (a fresh process, so a fresh browser)')
+    finally:
+        pool.terminate()
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    c.eq([src.count('RJ.Bound('), src.count('bound.dispatch('), src.count('wait_result_bounded('), 'initargs=(base, os.getpid(), hello)' in src, src.count('hello.get()')], [1, 1, 2, True, 1],
+         'run.py: one Bound on the pool, each run given out is noted, the wait looks every second, the workers say which run they begin', what='wiring')
+
+
 @case('I114', 'A red keeps the STACK of a page error (tests/v3/lib.py `stack_lines`, `Ctx._pageerror`; run.py, run_journal.py): the first frames (at most 4) of `error.stack`, each cut to 160 characters, the address of the suite dropped so that a frame names a path RELATIVE '
       'to the suite (`at f (/modules/maps/screen.js?v=ab12:381:20)`), every path of the computer replaced by `<path>`; the message stays in `errors` as before, the frames go under the same index; a FAIL or ERROR result carries `stacks` '
       '(the first 3 errors that had one), the report of the pass and the console print them, and the line of a red printed at once ends with « | stack: … » (no path of the computer, cut)', 'I', static=True,

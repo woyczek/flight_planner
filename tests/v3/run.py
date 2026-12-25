@@ -139,6 +139,35 @@ def install_exit_handlers():
                 pass                                # not the main thread, or a signal this system does not give
 
 
+def replace_worker(pid):
+    """Ends ONE worker of the pool (and the browser and the driver under it): the pool starts another, with a fresh browser.  Only a pid that Bound saw in the pool is given here."""
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], capture_output=True, timeout=60)
+    else:
+        os.kill(pid, signal.SIGKILL)
+
+
+def wait_result_bounded(q, hello, bound):
+    """The next result of the pool, like wait_result, and every second: the workers that say which run they begin are noted; a run without answer for the bound gets its verdict
+    (its worker is replaced); a result of a run already given up is ignored (None)."""
+    while True:
+        try:
+            while not hello.empty():
+                job, pid, when = hello.get()
+                bound.hello(job, pid, when)
+        except (OSError, EOFError, ValueError):
+            pass
+        for v in bound.expire():
+            q.put(v)
+        try:
+            r = q.get(timeout=1)
+        except queue.Empty:
+            continue
+        if r.get('noresp'):
+            return r
+        return r if bound.accept(r) else None
+
+
 def wait_result(q):
     """The next result of the pool.  A wait without end is not woken by a stop request on Windows (the signal handler runs only when the main thread is in Python code again),
     so the pass waits one second at a time: SIGTERM / Ctrl-Break end it within a second, by SystemExit, and its `finally` blocks run."""
@@ -271,9 +300,9 @@ def parse_label(label):
 
 
 def failures_of(results):
-    """The failures of a run: [{id, status, known, runs}] (FAIL and ERROR; `known`: the mark of cases/known_failures.py or None)."""
+    """The failures of a run: [{id, status, known, runs}] (FAIL, ERROR and NORESP; `known`: the mark of cases/known_failures.py or None)."""
     return [{'id': r['id'], 'status': r['status'], 'known': r.get('known'), 'runs': list(r.get('failing', []))}
-            for r in results if r['status'] in ('FAIL', 'ERROR')]
+            for r in results if r['status'] in ('FAIL', 'ERROR', 'NORESP')]
 
 
 def previous_report():
@@ -359,6 +388,7 @@ def aggregate(case, runs, known):
     runs = sorted(runs, key=lambda r: (r['width'] == 0, -r['width'], lib.DESIGNS.index(r['design']) if r['design'] in lib.DESIGNS else 9,
                                        r['lang'], r['tone']))
     bad = [r for r in runs if r['status'] in ('FAIL', 'ERROR')]
+    silent = [r for r in runs if r['status'] == 'NORESP']      # no answer of the worker: a verdict of its own, never a red of the product
     out = {'id': case.id, 'title': case.title, 'area': case.area, 'tags': list(case.tags), 'rule': case.rule,
            'runs': len(runs), 'secs': round(sum(r.get('secs', 0) for r in runs), 1), 'known': None}
     if bad:
@@ -373,6 +403,10 @@ def aggregate(case, runs, known):
             out['stacks'] = stacked
         if case.id in known and out['status'] == 'FAIL':
             out['known'] = known[case.id]
+    elif silent:
+        first = silent[0]
+        out.update(status='NORESP', measured=first.get('measured', ''), expected=first.get('expected', ''), rule=case.rule, where=run_label(first),
+                   failing=[run_label(r) for r in silent], shot='', noresp=[{'run': run_label(r), 'worker': r.get('worker'), 'secs': r.get('secs'), 'bound': r.get('bound')} for r in silent])
     elif any(r['status'] == 'PASS' for r in runs):
         out.update(status='PASS', skipped_runs=[run_label(r) for r in runs if r['status'] == 'SKIP'])
         steps = sorted({x for r in runs if r['status'] == 'PASS' for x in r.get('skipped_steps', [])})
@@ -406,7 +440,7 @@ def status_text(r):
 
 
 def counts(results):
-    n = {'pass': 0, 'fail': 0, 'known': 0, 'skip': 0, 'error': 0}
+    n = {'pass': 0, 'fail': 0, 'known': 0, 'skip': 0, 'error': 0, 'noresp': 0}
     for r in results:
         if r['status'] == 'PASS':
             n['pass'] += 1
@@ -414,6 +448,8 @@ def counts(results):
             n['skip'] += 1
         elif r['status'] == 'ERROR':
             n['error'] += 1
+        elif r['status'] == 'NORESP':
+            n['noresp'] += 1
         elif r['known']:
             n['known'] += 1
         else:
@@ -449,6 +485,7 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             # the data of the workstation: the mode of the guard and, in note mode, the cases that read or wrote there (kind, path relative to data/, never a content)
             'data_guard': {'mode': args.data_guard, 'roots_found': lib.data_roots_found(), 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')},
                            'import': sorted({tuple(t) for r in results for t in r.get('data_import', [])})}}
+    meta['no_answer'] = [{'id': r['id'], **x} for r in results for x in r.get('noresp', [])]      # the runs that got no answer of their worker: apart from the reds, to replay alone
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
@@ -458,12 +495,12 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
          f'# V3 non-regression report', '',
          f'- date: {stamp}   - commit: `{meta["commit"]}`   - duration: {round(dur)} s'
          + (f'   - **{args.lowered}**' if getattr(args, 'lowered', '') else ''),
-         f'- **pass {n["pass"]} - fail {n["fail"]} - known {n["known"]} - skip {n["skip"]}**' + (f' - error {n["error"]}' if n['error'] else ''), '']
+         f'- **pass {n["pass"]} - fail {n["fail"]} - known {n["known"]} - skip {n["skip"]}**' + (f' - error {n["error"]}' if n['error'] else '') + (f' - NO ANSWER {n["noresp"]}' if n['noresp'] else ''), '']
     for a in sorted({r['area'] for r in results}):
         L += [f'## {a}. {AREA_NAMES.get(a, a)}', '', '| Id | Case | Result | Measured vs expected | Screenshot |', '|---|---|---|---|---|']
         for r in [x for x in results if x['area'] == a]:
             detail = ''
-            if r['status'] in ('FAIL', 'ERROR'):
+            if r['status'] in ('FAIL', 'ERROR', 'NORESP'):
                 detail = f"[{r['where']}] measured: {r['measured']} - expected: {r['expected']}"
                 if r.get('rule'):
                     detail += f" - rule: {r['rule']}"
@@ -481,6 +518,9 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
                 detail = (detail + ' - ' if detail else '') + ', '.join(r['retried'][:4])
             L.append(f"| {r['id']} | {md_cell(r['title'])} | {md_cell(status_text(r))} | {md_cell(detail)} | {r.get('shot', '')} |")
         L.append('')
+    if meta['no_answer']:
+        L += ['## No answer of the worker (replay each ALONE before any verdict)', '', '| Id | Run | Worker pid | Seconds | Bound |', '|---|---|---|---|---|']
+        L += [f"| {x['id']} | {x['run']} | {x['worker']} | {x['secs']} | {x['bound']} |" for x in meta['no_answer']] + ['']
     L += [f'## The {len(slow)} slowest cases', '', f'Seconds of the case summed over its runs ({args.jobs} workers, wall time {round(dur)} s, '
           f'{meta["case_seconds"]} s of cases). Their fixed waits go first: wait for a condition, never for a delay.', '',
           '| Id | Case | Runs | Seconds | Per run |', '|---|---|---|---|---|']
@@ -629,10 +669,10 @@ def main():
     for r in kept_runs:
         all_runs.setdefault(r['id'], []).append(r)
 
-    def got(r):      # a run has ended: kept for the report, written to the journal, a red printed at once
+    def got(r, quiet=False):      # a run has ended: kept for the report, written to the journal, a red printed at once (`quiet`: after a streak without answer, no line for each)
         with journal.lock:
             all_runs.setdefault(r['id'], []).append(r)
-            journal.add(r)
+            journal.add(r, quiet=quiet)
 
     def partial(played, planned):      # the report of what is played so far (every RJ.EVERY runs, and when the pass is cut)
         with journal.lock:
@@ -660,29 +700,41 @@ def main():
             mp = multiprocessing.get_context('spawn')
             # the longest jobs first (last report's seconds per run): a slow case never starts last, alone
             browser_jobs.sort(key=lambda j: -PREV_SECS.get(j[0], 0))
-            with mp.Pool(n_workers, initializer=lib.worker_init, initargs=(base, os.getpid())) as pool:
+            hello = mp.SimpleQueue()      # each worker says which run it begins: the bound of the wait for an answer counts from there (run_journal.Bound)
+            with mp.Pool(n_workers, initializer=lib.worker_init, initargs=(base, os.getpid(), hello)) as pool:
                 # the runs are given out one by one, at most `limit` at a time: after CRASH_LIMIT crashes the limit drops to LOW_JOBS
                 done, todo, limit, busy, crashes = queue.Queue(), list(browser_jobs), n_workers, 0, 0
                 journal.workers = lambda: [p.pid for p in getattr(pool, '_pool', [])]      # for the state of the pass: who works
+                bound = RJ.Bound(RJ.noresp_bound(PREV_SECS), pool_pids=journal.workers, replace=replace_worker)
+                journal.bound = bound
                 while todo or busy:
                     while todo and busy < limit:
                         j = todo.pop(0)
                         journal.begin(j)
+                        bound.dispatch(j)
                         pool.apply_async(lib.worker_run, (j,), callback=done.put,
                                          error_callback=lambda e, j=j: done.put({'id': j[0], 'width': j[1], 'design': j[2], 'lang': j[3], 'tone': j[4],
                                                                                  'status': 'ERROR', 'measured': f'worker failed: {type(e).__name__}: {str(e)[:160]}',
                                                                                  'expected': 'no crash', 'rule': '', 'secs': 0}))
                         busy += 1
-                    r = wait_result(done)
+                    r = wait_result_bounded(done, hello, bound)
+                    if r is None:      # the answer of a run already given up: ignored
+                        continue
                     busy -= 1
-                    got(r)
+                    got(r, quiet=bound.said)
+                    say = bound.sentence()
+                    if say:
+                        print(say, flush=True)
                     crashes += 1 if r.get('crashed') else 0
                     if crashes > CRASH_LIMIT and limit > LOW_JOBS:
                         limit = LOW_JOBS
                         args.lowered = f'{crashes} browser crashes: {LOW_JOBS} runs at a time for the last {len(todo) + busy} runs'
                         print(f'  {args.lowered}', flush=True)
-                pool.close()
-                pool.join()
+                if bound.total:      # a worker was replaced and its run given up for ever: the pool would wait for it, so it is ended (all the runs are accounted)
+                    pool.terminate()
+                else:
+                    pool.close()
+                    pool.join()
         st.join()
         if browser_jobs and args.jobs <= 1:  # one worker: in this process, after the static cases (Playwright's sync API)
             lib.worker_init(base)
@@ -712,7 +764,7 @@ def main():
             print(f'      skipped step: {st}')
         for rt in r.get('retried', []):
             print(f'      {rt}')
-        if r['status'] in ('FAIL', 'ERROR'):
+        if r['status'] in ('FAIL', 'ERROR', 'NORESP'):
             print(f"      [{r['where']}] measured: {r['measured']}\n      expected: {r['expected']}" + (f"\n      rule: {r['rule']}" if r.get('rule') else '')
                   + (f"\n      failing runs: {', '.join(r['failing'][:6])}" + (' ...' if len(r['failing']) > 6 else '') if len(r['failing']) > 1 else '')
                   + (f"\n      screenshot: {r['shot']}" if r.get('shot') else ''))
@@ -726,13 +778,16 @@ def main():
     write_reports(results, n, header, args, dur, touched, tracked, prev_date)
     HL.note(cases=len(results))      # the counter of the heavy jobs (heavy_lock.py): how many cases this pass played
     print(f"\n{len(results)} case(s): pass {n['pass']}, fail {n['fail']}, known {n['known']}, skip {n['skip']}" + (f", error {n['error']}" if n['error'] else '')
-          + f" in {round(dur)} s  (tests/v3/report.md, report.json)")
+          + (f", NO ANSWER {n['noresp']}" if n['noresp'] else '') + f" in {round(dur)} s  (tests/v3/report.md, report.json)")
+    if n['noresp']:
+        print('NO ANSWER of a worker (neither FAIL nor PASS): replay each ALONE before any verdict; green alone it does not hold the train, red or without answer again it does: '
+              'python tests/v3/run.py --grep ' + ','.join(r['id'] for r in results if r['status'] == 'NORESP') + ' --jobs 1')
     seen = sorted(r['id'] for r in results if r.get('data_touched'))
     imp = sorted({tuple(t) for r in results for t in r.get('data_import', [])})
     if seen or imp:      # the guard sees THIS process only (not the subprocesses, not stat/exists): « at least », never « the cases that read data/ »; the paths are in report.json, meta.data_guard
         print(f"data guard ({args.data_guard}, {lib.data_roots_found()} folder(s) watched): AT LEAST {len(seen)} case(s) went into the data of the workstation" + (f": {', '.join(seen[:30])}" + (f' (+{len(seen) - 30})' if len(seen) > 30 else '') if seen else '')
               + (f"; {len(imp)} access(es) while the case modules were imported" if imp else '') + ' (this process only; a pass without this line does not say that no case reads data/)')
-    return 1 if (n['fail'] or n['error']) else 0
+    return 1 if (n['fail'] or n['error'] or n['noresp']) else 0
 
 
 if __name__ == '__main__':

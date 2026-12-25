@@ -16,7 +16,15 @@ NO PROGRESS (the ergonomist, 25 Dec 2026, after the pass of 12:00 that froze for
 when, the runs in flight (the case, since when) and the process numbers of the pass and of its workers.  When no run ends for `stall_after` seconds (STALL_FACTOR times the
 longest run known from the last report, with a margin, at least STALL_MIN) the state says « stalled since HH:MM », the pass prints ONE line, and says it again every
 STALL_AGAIN seconds.  The Watch only SAYS: it kills nothing, it stops nothing (a pass is never killed by itself; whoever reads the state decides).  A pass that ends removes its file.
-`python tests/v3/run_journal.py --state` prints it, in one sentence."""
+`python tests/v3/run_journal.py --state` prints it, in one sentence.
+
+NO ANSWER (the ergonomist, 25 Dec 2026, the decision of the evening): a run that gets no answer from its worker for `noresp_bound` seconds is not waited for any longer.  The pass is NEVER
+killed: the worker that holds the run is replaced (its process, and the browser and the driver under it, end; the pool starts a new worker with a fresh browser from bench_browser.launch,
+behind the wall of the network), and the run gets a verdict of its own, `NORESP` (« sans réponse »): neither FAIL nor PASS, counted and listed apart in the report with the case, the
+worker and the seconds, never mixed with a red of the product.  A run without answer is replayed ALONE before any verdict of a train: green alone, it does not hold the train back
+(a red of load); red alone, or without answer again, it holds it like a red.  The bound comes from the durations read (NORESP_FACTOR times the longest run known + NORESP_MARGIN, at least
+NORESP_MIN: 900 s on 25 Dec 2026, when the longest of 5 914 runs read was 114 s under four workers).  `NORESP_STREAK` runs in a row without answer: the pass SAYS it once (the browsers
+no longer start again) and stops writing a line for each; Essais then decides.  The class `Bound` is the whole logic (a clock and a function that replaces a worker are given to it)."""
 import datetime
 import hashlib
 import json
@@ -40,6 +48,10 @@ STALL_FACTOR = 3     # times the longest run of the last report ...
 STALL_MARGIN = 120   # ... plus this margin, in seconds
 STALL_AGAIN = 1800   # a pass that stays stalled says it again every half hour
 STATE_EVERY = 30     # seconds between two writes of the state
+NORESP_MIN = 900     # seconds: the shortest wait for an answer of a worker (the longest run read: 114 s, under four workers, 25 Dec 2026)
+NORESP_FACTOR = 5    # times the longest run of the last report ...
+NORESP_MARGIN = 300  # ... plus this margin, in seconds
+NORESP_STREAK = 3    # runs in a row without answer: the pass says it, once, and stops writing one line for each
 _PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"<>|)\]]*")
 
 
@@ -147,6 +159,7 @@ class Journal:
         self.last_run = None                  # the key of the last run that ended
         self.flight = {}                      # the runs given out and not ended: { run key: when }
         self.workers = lambda: []             # the process numbers of the workers of the pool (run.py sets it)
+        self.bound = None                     # the Bound of the pool (run.py sets it): the runs given up
         self._broken = False
 
     def _write(self, row):
@@ -183,8 +196,8 @@ class Journal:
         with self.lock:
             self.flight[tuple(job)] = time.time()
 
-    def add(self, r):
-        """One run has ended: written, a red printed at once, the progress every EVERY runs."""
+    def add(self, r, quiet=False):
+        """One run has ended: written, a red printed at once (`quiet`: not, after a streak of runs without answer), the progress every EVERY runs."""
         with self.lock:
             self.last = time.time()
             try:
@@ -197,9 +210,10 @@ class Journal:
                 row['trace'] = str(row['trace'])[-TRACE_CUT:]
             self._write({'kind': 'run', 't': round(time.time(), 1), 'r': row})
             self.played += 1
-            if r['status'] in ('FAIL', 'ERROR'):
+            if r['status'] in ('FAIL', 'ERROR', 'NORESP'):
                 self.reds += 1
-                print(red_line(r), flush=True)
+                if not quiet:
+                    print(red_line(r), flush=True)
             if self.played % EVERY == 0:
                 print(self.progress(), flush=True)
                 if self.on_partial:
@@ -246,7 +260,7 @@ class Watch:
         return {'v': 1, 'pid': self.pid, 'workers': list(j.workers() or []), 'label': self.label, 'cwd': str(Path.cwd()), 'journal': str(j.path or ''),
                 'played': played, 'planned': planned, 'reds': reds, 'last_run': list(last_run) if last_run else None, 'last_run_at': round(last),
                 'idle_seconds': round(idle), 'stall_after': self.after, 'stalled': idle > self.after, 'stalled_since': round(last) if idle > self.after else None,
-                'in_flight': flight, 'updated_at': round(now)}
+                'in_flight': flight, 'no_answer': j.bound.total if j.bound else 0, 'updated_at': round(now)}
 
     def sentence(self, st):
         runs = ', '.join('/'.join(str(x) for x in f['run'][:4]) for f in st['in_flight'][:6]) or 'none given out'
@@ -317,6 +331,87 @@ def say_state(path=None, now=None):
         return Watch(Journal(('', ''), '', [], 1), st['stall_after']).sentence(st)
     return (f"progressing: {st.get('played')}/{st.get('planned')} runs, last run ended {_hm(st.get('last_run_at', 0))} ({st.get('idle_seconds')} s ago), "
             f"{len(st.get('in_flight', []))} in flight, pass pid {st.get('pid')}")
+
+
+
+
+def noresp_bound(prev_secs, longest_read=0.0):
+    """Seconds a worker may take for ONE run before the run is given up: from the longest run known (`prev_secs`: seconds per run of the last report; `longest_read`: the longest run read in a journal)."""
+    longest = max([float(v) for v in (prev_secs or {}).values()] + [float(longest_read or 0)] or [0.0])
+    return max(NORESP_MIN, int(NORESP_FACTOR * longest + NORESP_MARGIN))
+
+
+class Bound:
+    """The runs given to the workers of a pool, and the wait for each: a run that has no answer for `bound` seconds gets the verdict NORESP and its worker is replaced (never the pass).
+    `pool_pids()` says which processes are workers of THIS pool; `replace(pid)` ends one of them (the pool starts another); `clock` is time.time or a frozen one."""
+
+    def __init__(self, bound, pool_pids=lambda: [], replace=lambda pid: None, clock=time.time):
+        self.bound, self.pool_pids, self.replace, self.clock = bound, pool_pids, replace, clock
+        self.sent, self.started, self.declared = {}, {}, {}      # job -> when given out; job -> (worker pid, when it began); job -> the verdict
+        self.streak, self.said, self.total = 0, False, 0
+
+    def dispatch(self, job):
+        self.sent[tuple(job)] = self.clock()
+
+    def hello(self, job, pid, when=None):
+        """The worker says it begins this run (its process number): the bound counts from here."""
+        if tuple(job) in self.sent:
+            self.started[tuple(job)] = (pid, when if when is not None else self.clock())
+
+    def accept(self, r):
+        """True when the result `r` of a worker is to be used; False for a run already given up (its worker answered late: ignored, never mixed)."""
+        key = run_key(r)
+        if key in self.declared:
+            return False
+        self.sent.pop(key, None)
+        self.started.pop(key, None)
+        self.streak = 0
+        return True
+
+    def expire(self, now=None):
+        """The runs without answer for longer than the bound, as verdicts (the worker of each is replaced, once, and only if it is a worker of this pool)."""
+        now = self.clock() if now is None else now
+        out = []
+        for job, given in list(self.sent.items()):
+            pid, since = self.started.get(job, (None, given))
+            waited = now - since
+            if waited <= self.bound:
+                continue
+            gone = False
+            if pid is not None and pid in set(self.pool_pids()):
+                try:
+                    self.replace(pid)
+                    gone = True
+                except Exception:      # a worker that cannot be ended leaves the run given up all the same
+                    gone = False
+            v = {'id': job[0], 'width': job[1], 'design': job[2], 'lang': job[3], 'tone': job[4], 'status': 'NORESP', 'noresp': True, 'worker': pid, 'bound': self.bound,
+                 'secs': round(waited, 1), 'rule': '', 'expected': f'an answer of the worker within {self.bound} s',
+                 'measured': f"no answer of the worker (pid {pid}) for {round(waited)} s" + (': the worker is replaced by a new one, with a fresh browser' if gone else ': the worker could not be replaced')
+                 if pid is not None else f'the run was never begun by a worker in {round(waited)} s'}
+            self.sent.pop(job, None)
+            self.started.pop(job, None)
+            self.declared[job] = v
+            self.streak += 1
+            self.total += 1
+            out.append(v)
+        return out
+
+    def sentence(self):
+        """Once, when NORESP_STREAK runs in a row have no answer: the browsers no longer start again; the pass goes on, silent on each one."""
+        if self.streak >= NORESP_STREAK and not self.said:
+            self.said = True
+            return (f'NO ANSWER of {self.streak} runs in a row (each waited {self.bound} s): the workers no longer answer, a new browser does not start again; '
+                    'the pass goes on and writes no line for each of the next ones.  Nothing is killed: Essais decides.')
+        return ''
+
+
+def _probe_hang():
+    """A worker that never answers (the proof of Bound with a REAL pool, tests/v3/cases/repo.py I148)."""
+    time.sleep(3600)
+
+
+def _probe_pid():
+    return os.getpid()
 
 
 if __name__ == '__main__':
