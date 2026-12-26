@@ -74,6 +74,8 @@ export function station(metar, taf, t = null) {
           c = ceiling(g.clouds, g.vertVis);
         return {
           change: g.fcstChange || (g.probability ? `PROB${g.probability}` : ''),
+          prob: Number.isFinite(+g.probability) && +g.probability > 0 ? +g.probability :
+          null, // la probabilité du groupe, en %, quand le TAF la donne
           wdir: g.wdir,
           wspd: g.wspd,
           wgst: g.wgst,

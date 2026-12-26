@@ -201,6 +201,8 @@ fuel. It follows the clock, minute by minute, until the report or the cancellati
 The flight prepared here — aircraft, route, level, climb and descent profile — is shared: Map and Report already have
 it.
 
+<a id="fuel-brief"></a>**The flight brief.** On the Departure step, the “Brief” button opens a page to read before leaving; the Result step also leads to it, by the line “See the flight brief”. Both exist only once a quote is computed. The brief computes and reads nothing new: it gathers what the screen already knows. At the top, “Not read for this flight” names what it does not read (NOTAM, SIGMET, real activity of the zones), to check elsewhere before leaving. Then come the “Points of attention”, red before amber, each with its source; then the quote, the masses, the weather of each aerodrome at its own hour with the raw METAR and TAF, the route, the times and the navigation plan. A PROB group of a TAF says its figure (“probability 30%”). “Print” prints the brief alone, on A4; Escape or “Close the brief” closes it.
+
 ## Performance sheets <a id="fuel-sheets"></a>
 
 The "Sheets" tab starts with the same aircraft search as the Flight step (the field "Sheet, registration, callsign or type": a result tapped becomes the flight’s aircraft). It then lists the company’s sheets (those of the types of the current airline’s fleet first, the others in "Other sheets", folded; the search also gives its registrations first), shared with all its devices, **read-only**: they are edited in
@@ -247,4 +249,4 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
   instead. The weather card says where the messages come from. With no network at all, it shows the last weather kept,
   with its time.
 
-<!-- fr: 2047ddc30c29 -->
+<!-- fr: 69c3924f3d61 -->

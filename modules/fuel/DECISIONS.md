@@ -3382,3 +3382,24 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
   minutes × flow (V2 stored them and read none).
 - « Repères » read cautiously on a wind range: take-off at the high end, landing at the low end.
 - Each navigation row carries `fuel` and `remaining`; the rows add up to the trip. Their display belongs to the Map's view.
+
+## 23 December 2026 — The flight brief (cases F480 to F485; mock-up `maquette/brief.html`, validated by the user)
+
+- The brief GATHERS: every figure is the quote's, the weather card's, the procedures card's or the navigation plan's. It cannot disagree
+  with the Result step and costs no request. A mock-up line without a source is left out, not invented: icing (Atmosphere publishes
+  nothing to the other modules), endurance (`autonomy.js` has no duration), per-aerodrome chart links (no such route to the Map).
+- What is not read comes first, a closed list: NOTAM, SIGMET, the zones' real activity. SIGMET leaves it only when its source, plugged
+  into the brief's registry (`setBriefSource`), says it has read; a SIGMET on the route is then a point of attention, in the card's words.
+- The points of attention are a closed, ordered list of pure rules, red before amber, each with its source and a word (« À corriger »,
+  « À surveiller »): never colour alone.
+- The user did not see the METAR in the mock-up: the raw METAR and TAF are in ink and monospace, one line each.
+- The button is on the Departure step only (no measured room in the result bar at 390); the panel takes the Plan's place in the module's
+  column, so the Map is never covered; no hash for it.
+- Known gap: the navigation rows are the flight record's and may be one quote late while procedures or a load slider are being changed.
+
+## 23 December 2026 — The ergonomist's corrections on the brief
+
+- A TAF PROB group says its figure (« probabilité 30 % »), not « probable ».
+- The Result step is where the pilot concludes: a line there leads to the brief (« Voir le brief du vol », link style).
+- The brief is posed before the SIGMET lot: no source named « sigmet » is registered, so SIGMET stays in « Non lus pour ce vol »
+  until that lot lands (26 Dec 2026).

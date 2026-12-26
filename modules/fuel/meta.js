@@ -57,6 +57,7 @@ export const meta = {
     'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
     'copy_said.js', 'route_texts.js', 'weather_texts.js', 'wx_hours.js', 'mass.js', 'mass_view.js', 'load.js', 'load_view.js',
     'load_ctl.js', // les masses et le chargement du devis (SPEC § 3.1)
+    'brief.js', 'brief_view.js', 'brief_ctl.js',
     'route_timing.js', 'auto_words.js', 'mission_names.js',
     'quote_calc.js', 'policy.js', 'policy_view.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',
     'no_base.js', 'isa_calc.js', 'stale_line.js', '../data/zone_stale.js', 'route_limits.js',

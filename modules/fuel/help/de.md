@@ -212,6 +212,8 @@ zurückgelegte und die verbleibende Entfernung und den geplanten Restkraftstoff.
 bis zum Bericht oder zum Abbruch, und geht mit dem Flug an die Karte. Der hier vorbereitete Flug — Luftfahrzeug, Route,
 Flugfläche, Steig- und Sinkprofil — wird geteilt: Karte und Bericht haben ihn schon.
 
+<a id="fuel-brief"></a>**Das Flugbriefing.** Im Schritt Abflug öffnet die Schaltfläche „Briefing“ eine Seite, die man vor dem Abflug liest; der Schritt Ergebnis führt ebenfalls dorthin, über die Zeile „Flugbriefing ansehen“. Beide gibt es nur, wenn eine Berechnung vorliegt. Das Briefing berechnet und liest nichts Neues: Es fasst zusammen, was der Bildschirm bereits weiß. Oben nennt „Für diesen Flug nicht gelesen“, was es nicht liest (NOTAM, SIGMET, tatsächliche Aktivität der Zonen) und was vor dem Abflug anderswo zu prüfen ist. Dann folgen die „Hinweise“, Rot vor Orange, jeder mit seiner Quelle; danach die Berechnung, die Massen, das Wetter jedes Flugplatzes zu seiner Zeit mit METAR und TAF im Rohtext, die Route, die Zeiten und der Navigationsplan. Eine PROB-Gruppe eines TAF nennt ihre Zahl („Wahrscheinlichkeit 30 %“). „Drucken“ druckt das Briefing allein, auf A4; Escape oder „Briefing schließen“ schließt es.
+
 ## Leistungsdatenblätter <a id="fuel-sheets"></a>
 
 Der Reiter „Datenblätter“ beginnt mit derselben Luftfahrzeugsuche wie der Schritt Flug (das Feld „Datenblatt, Kennzeichen, Rufzeichen oder Typ“: ein angetipptes Ergebnis wird das Luftfahrzeug des Flugs). Danach listet er die Datenblätter der Gesellschaft (zuerst die der Typen der Flotte der aktuellen Gesellschaft, die übrigen eingeklappt unter „Weitere Datenblätter“; auch die Suche nennt ihre Kennzeichen zuerst), geteilt mit allen ihren Geräten, **nur lesbar**: Sie
@@ -262,4 +264,4 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
   Schlüssel sagt es die Karte, und das METAR antwortet stattdessen. Die Wetterkarte sagt, woher die Meldungen stammen.
   Ganz ohne Netz zeigt sie das zuletzt gespeicherte Wetter mit seiner Uhrzeit.
 
-<!-- fr: 2047ddc30c29 -->
+<!-- fr: 69c3924f3d61 -->

@@ -266,6 +266,8 @@ restante previsto. Sigue la hora, minuto a minuto, hasta el informe o la anulaci
 vuelo preparado aquí — aeronave, ruta, nivel, perfil de ascenso y de descenso — se comparte: Mapa e Informe ya lo
 tienen.
 
+<a id="fuel-brief"></a>**El brief del vuelo.** En el paso Salida, el botón «Brief» abre una página para leer antes de salir; el paso Resultado también lleva a ella, por la línea «Ver el brief del vuelo». Ambos solo existen cuando hay un cálculo. El brief no calcula ni lee nada nuevo: reúne lo que la pantalla ya sabe. Arriba, «No leído para este vuelo» nombra lo que no lee (NOTAM, SIGMET, actividad real de las zonas), que debe verificarse en otro sitio antes de salir. Después vienen los «Puntos de atención», el rojo antes que el naranja, cada uno con su fuente; luego el cálculo, las masas, la meteorología de cada aeródromo a su hora con el METAR y el TAF en bruto, la ruta, las horas y el plan de navegación. Un grupo PROB de un TAF dice su cifra («probabilidad 30 %»). «Imprimir» imprime el brief solo, en A4; Escape o «Cerrar el brief» lo cierra.
+
 ## Fichas de rendimiento <a id="fuel-sheets"></a>
 
 La pestaña «Fichas» empieza con la misma búsqueda de aeronave que el paso Vuelo (el campo «Ficha, matrícula, indicativo o tipo»: un resultado tocado pasa a ser la aeronave del vuelo). Luego lista las fichas de la compañía (primero las de los tipos de la flota de la compañía actual, las demás plegadas en «Otras fichas»; la búsqueda también da primero sus matrículas), compartidas con todos sus dispositivos, **en solo lectura**: se
@@ -312,7 +314,7 @@ altitudes y las distancias en pantalla; los niveles siguen siendo niveles de vue
   tarjeta lo dice y responde el METAR en su lugar. La tarjeta meteorológica indica de dónde vienen los mensajes. Sin red
   alguna, muestra la última meteorología guardada, con su hora.
 
-<!-- fr: 2047ddc30c29 -->
+<!-- fr: 69c3924f3d61 -->
 
 <!-- chapter: maps -->
 # Mapa

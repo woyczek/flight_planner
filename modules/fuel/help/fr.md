@@ -201,6 +201,8 @@ prévu. Elle suit l’heure, minute par minute, jusqu’au compte rendu ou à l�
 vol. Le vol préparé ici — aéronef, route, niveau, profil de montée et de
 descente — est partagé : Carte et Compte rendu l’ont déjà.
 
+<a id="fuel-brief"></a>**Le brief du vol.** À l’étape Départ, le bouton « Brief » ouvre une page à lire avant de partir ; l’étape Résultat y mène aussi, par la ligne « Voir le brief du vol ». Les deux n’existent que lorsqu’un devis est calculé. Le brief ne calcule ni ne lit rien de neuf : il rassemble ce que l’écran sait déjà. En tête, « Non lus pour ce vol » nomme ce qu’il ne lit pas (NOTAM, SIGMET, activité réelle des zones), à vérifier ailleurs avant de partir. Viennent ensuite les « Points d’attention », le rouge avant l’orange, chacun avec sa source ; puis le devis, les masses, la météo de chaque terrain à son heure avec le METAR et le TAF bruts, la route, les heures et le plan de navigation. Un groupe PROB d’un TAF dit son chiffre (« probabilité 30 % »). « Imprimer » sort le brief seul, en A4 ; Échap ou « Fermer le brief » le referme.
+
 ## Les fiches de performances <a id="fuel-sheets"></a>
 
 L’onglet « Fiches » commence par la même recherche d’aéronef que l’étape Vol (le champ « Fiche, immatriculation, indicatif ou type » : un résultat touché devient l’aéronef du vol). Il liste ensuite les fiches de la compagnie (celles des types de la flotte de la compagnie courante d’abord, les autres dans « Autres fiches », repliées ; la recherche donne aussi ses immatriculations d’abord), partagées avec tous ses aéronefs, **en lecture seule** : elles se
