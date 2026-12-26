@@ -738,7 +738,7 @@
     loopForeign: ['pas du cadre (navigation « {type} »)', 'not the frame ({type} navigation)', 'nicht vom Rahmen (Navigation „{type}“)',
       'no del marco (navegación «{type}»)'
     ],
-    // ctx.needLauncher : la raison, dite pareil dans tous les modules (SOG-0208)
+    // ctx.needLauncher : la raison, dite pareil dans tous les modules (SOG-0208) ; « lan » n'est pas ici : sa phrase est celle de busy.js (stLan)
     need: {
       none: [
         'Cette fonction passe par le lanceur du poste, et aucun lanceur ne sert cette page : ouvrez la suite par le lanceur de votre ordinateur.',
@@ -750,11 +750,6 @@
         'The workstation’s launcher is not answering: start it again, then retry.',
         'Der Starter des Arbeitsplatzes antwortet nicht: Starten Sie ihn neu und versuchen Sie es erneut.',
         'El lanzador del puesto no responde: vuelva a iniciarlo y reintente.'
-      ],
-      lan: ['Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.',
-        'This function is offered only on the computer that runs the launcher, not on a paired device.',
-        'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.',
-        'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'
       ],
       undeclared: ['Ce module n’a pas déclaré les routes du lanceur dont il a besoin (meta.launcher).',
         'This module has not declared the launcher routes it needs (meta.launcher).',
@@ -5039,7 +5034,8 @@
     .create({ // les gestes en attente et « Réessayer » : frame/lib/launcher_note.js
       notify,
       dismissNote,
-      text: k => t(T.need[k], {
+      // « lan » : la phrase du lanceur, écrite une fois (frame/lib/busy.js, stLan)
+      text: k => t(k === 'lan' ? LC?.BUSY_WORDS.stLan : T.need[k], {
         quoi: relaunchWhat()
       }),
       recheck: recheckLauncher,

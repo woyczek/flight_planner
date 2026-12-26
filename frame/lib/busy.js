@@ -85,7 +85,7 @@ const TX = {
   jobs: ['Travaux du lanceur ({n})', 'Launcher jobs ({n})', 'Starter-Aufgaben ({n})', 'Trabajos del lanzador ({n})'],
   jobsNone: ['Travaux du lanceur', 'Launcher jobs', 'Starter-Aufgaben', 'Trabajos del lanzador'],
   // 15 déc. 2026 (BUGS l'a mesuré, l'ergonome a écrit les mots) : « le lanceur ne répond pas » ne se dit QUE de l'injoignable — un lanceur qui répond « pas de dépôt », qui travaille ou dont la réponse est illisible
-  // ne répond pas moins. Une clé par état, quatre langues ; les phrases déjà écrites par la suite sont reprises telles quelles (unreachable : texts.js de Données ; refused : idem ; lan : T.need.lan du cadre).
+  // ne répond pas moins. Une clé par état, quatre langues ; les phrases déjà écrites par la suite sont reprises telles quelles (unreachable : texts.js de Données ; refused : idem ; lan : stLan, que le cadre lit ici pour sa raison « lan », LC.BUSY_WORDS).
   stDown: ['Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'The launcher does not answer: check that it is running.',
     'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'El lanzador no responde: compruebe que está en marcha.'
   ],

@@ -29,6 +29,8 @@ import {
   waiter,
   WORDS
 } from './busy.js';
+// les mots du lanceur, lus par le cadre pour sa raison « lan » (T.need, frame/app.js) : une seule source
+export const BUSY_WORDS = WORDS;
 const ROUTE_RX = /^[a-z0-9][a-z0-9/_-]*$/i;
 // SOG-0841 (lot 2) : un travail que le lanceur a CÉDÉ à un geste du pilote (état `cancelled` + `yielded`, jamais un échec) est repris seul ; le suivi attend sa reprise au plus ce temps (ms), puis rend « occupé »
 export const YIELD_FOLLOW_MAX_MS = 10 * 60 * 1000;
