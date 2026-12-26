@@ -425,7 +425,7 @@ RULES = [
     ('frame/app.js', ['K2740', 'K2742', 'K2338', 'A41', 'A44'], 'the return of the IVAO sign-in follows a request made from this tab'),
     ('frame/store/frame_data.js', ['K2879', 'K2339', 'A422', 'A441', 'A472', 'A486', 'A487', 'A19', 'K2787', 'K2788'], 'a backup is taken only under the write prefixes declared here, whole file verified first'),
     ('frame/settings/actions.js', ['K2339', 'A472'], 'the import says what the file carried and was not taken'),
-    ('frame/sw.js', ['K2336', 'K2742'], 'the precache keeps only addresses of its own origin and scope'),
+    ('frame/sw.js', ['K2336', 'K2742', 'K3253'], 'the precache keeps only addresses of its own origin and scope; every script of index.html is in the SHELL'),
     ('frame/lib/launcher.js', ['K2337'], 'a coded refusal never carries the launcher text to the screens; an uncoded one is bounded'),
     ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321', 'K2742', 'K2743'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL + ['K2742'], 'the frame reaches every screen; K2742: the list of the designs'),

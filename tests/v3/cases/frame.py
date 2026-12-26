@@ -24605,6 +24605,17 @@ def k2744(c):
     c.check_errors()
 
 
+@case('K3253', 'Every script that frame/index.html loads is in the SHELL of frame/sw.js (found by Security on the move of publish_files.js): a script the page needs and the service worker does not keep offline stops the whole frame at the first offline start after an update', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule='Security (26 Dec 2026, C1): app.js calls its scripts at load; without the file in the SHELL, the first offline start after the update does not start the frame')
+def k3253(c):
+    html = (ROOT / 'frame' / 'index.html').read_text(encoding='utf-8')
+    sw = (ROOT / 'frame' / 'sw.js').read_text(encoding='utf-8')
+    scripts = [m for m in re.findall(r'<script[^>]*\ssrc="([^"?]+)', html) if not m.startswith(('http', '/', '../'))]
+    c.ok(len(scripts) > 20, len(scripts), 'the scripts of index.html are found')
+    c.eq([s for s in scripts if f"'{s}'" not in sw], [], 'every script of index.html is kept offline by the SHELL of sw.js', what='missing from the shell')
+
+
 @case('K2745', 'The constant of the link « Présentation de Pilote » is ONE file (frame/lib/presentation_link.js), has no absolute address, is loaded by index.html and kept offline by the SHELL of sw.js, and the help menu reads it', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame', 'help'),
       rule="The ergonomist, 23 Dec 2026: « Ne l'écris PAS en dur » (the address would carry the owner's account; the publisher is the ASR association).")
