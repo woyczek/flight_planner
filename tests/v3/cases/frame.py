@@ -24591,6 +24591,16 @@ def k3256(c):
     c.eq(c.count('[data-bootfail] [data-reload]'), 1, '« Reload the page » is there', what='reload')
     c.eq(c.count('[data-bootfail] button'), 2, 'and « Copy the diagnostic »', what='buttons')
     c.errors[:] = []
+    # SOG-0986 C1 (Securisation): the diagnostic keeps the route of the address, never what follows « ? » (the return of IVAO carries its tokens there until boot() has taken them)
+    c.context.route(re.compile(r'/frame/store/frame_data\.js'),
+                    lambda r: r.fulfill(status=200, content_type='text/javascript', body="throw new Error('SOG-0986 token')"))
+    c.open('ivao-return?access_token=SECRETA&refresh_token=SECRETB', wait=False)
+    c.until("!!document.querySelector('[data-bootfail]')", timeout=20000, what='the card, on the return address of IVAO')
+    c.js("document.querySelector('[data-bootfail] [data-copy], [data-bootfail] button:last-of-type')?.click()")
+    shown = c.js("[...document.querySelectorAll('[data-bootfail] pre, [data-bootfail] textarea, [data-bootfail] > p')].map(e => e.textContent + '|' + (e.value || '')).join('\\n')")
+    c.ok('SECRETA' not in shown and 'SECRETB' not in shown and 'ivao-return?' not in shown, shown[:200], 'neither token nor « ivao-return? » is in the sentence, Details or the copy field')
+    c.ok('page: ' in shown and '#ivao-return' in shown, shown[:200], 'the route alone stays: « #ivao-return »')
+    c.errors[:] = []
     # a start (boot) that is rejected: the same card, from the frame itself
     c.context.unroute(re.compile(r'/frame/store/frame_data\.js'))
     c.open('fuel')
@@ -24600,6 +24610,7 @@ def k3256(c):
     c.ok('boot rejected' in c.js("document.querySelector('[data-bootfail] pre').textContent"), '', 'the exception is in Details')
     c.ok('boot rejected' not in norm(c.text('[data-bootfail] > p:first-child')), '', 'and not in the sentence')
     src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok("page: `${location.origin}${location.pathname}${at.split('?')[0]}`" in src, 'page: …${at.split(\'?\')[0]}', 'frame/app.js (loadFailed) cuts the address at « ? » too')
     c.ok(re.search(r'boot\(\)\.then\([^\n]*window\.sogBootFailed', src) is not None, 'boot().then(…, e => window.sogBootFailed?.(e))', 'frame/app.js hands a rejected start to the card')
     c.errors[:] = []
 

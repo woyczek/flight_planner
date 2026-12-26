@@ -139,7 +139,7 @@ window.sogBootFailed = err => {
   const i = Math.max(0, L.indexOf(L.includes(l) ? l : L.find(x => (navigator.language || '').toLowerCase().startsWith(x)))),
     mk = (tag, o = {}) => Object.assign(document.createElement(tag), o),
     diag = [`screen: ${document.title.split(' — ')[0]}`, lost.length ? `files: ${lost.join(', ')}` : '', err ? `error: ${err.message || err}` : '',
-      `page: ${location.origin}${location.pathname}${location.hash}`, `online: ${navigator.onLine}`, `at: ${new Date().toISOString()}`
+      `page: ${location.origin}${location.pathname}${location.hash.split('?')[0]}`, `online: ${navigator.onLine}`, `at: ${new Date().toISOString()}`
     ].filter(Boolean).join('\n'),
     card = mk('div', {
       className: 'f-card'

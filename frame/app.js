@@ -3887,7 +3887,7 @@
           files: bl.diag
         } : {}),
         launcher: launcherState(),
-        page: `${location.origin}${location.pathname}${at}`,
+        page: `${location.origin}${location.pathname}${at.split('?')[0]}`, // la route seule : ce qui suit « ? » peut porter les jetons du retour d'IVAO (SOG-0986 C1)
         online: navigator.onLine,
         at: new Date().toISOString()
       }).map(([k, v]) => `${k}: ${v}`).join('\n');
