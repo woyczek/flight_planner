@@ -241,6 +241,9 @@
       <p class="f-muted">${esc(t(T.edgeHint))}</p><p class="f-msg" data-msg></p>` : x.panel === 'runway' ? `<label>${esc(t(T.runwayZoom))} <select data-runway-zoom>
       ${Array.from({ length: RUNWAY_MAX - RUNWAY_MIN + 1 }, (_, i) => RUNWAY_MIN + i).map(z => `<option value="${z}"${z === panels.runway ? ' selected' : ''}>${z}${z === RUNWAY_DEFAULT ? ` (${esc(t(T.byDefault))})` : ''}</option>`).join('')}</select></label>
       <p class="f-muted">${esc(t(T.runwayHint))}</p><p class="f-msg" data-msg></p>` : panels[x.panel] || ''}</div>`;
+    /** La route de la ligne est du poste seulement et cet appareil est appairé (`lan`) : la ligne est dessinée, éteinte, sa raison contre elle, même si son volet n'a rien à dire (SOG-0984 ; le dépôt distant se lit par une route du poste : sur un
+     *  appareil appairé il n'est pas connu, et la ligne n'en reste pas absente). */
+    const isOff = x => !!(x.poste && L?.lan && panels.postWhy);
     /** Ligne de la liste d'administration : titre, lien, bouton de copie et panneau éventuel. */
     const row = x => {
       // une entrée d'une page de l'application `app` (« #maps?tune=1 » : la Carte est dans Pilote), ouverte depuis une autre application du cadre : l'adresse « # » nommerait un module que celle-ci n'a pas
@@ -252,9 +255,7 @@
           hash: x.href
         }).href : '',
         label = esc(t(x.title)),
-        off = !!(x.poste && L?.lan && panels
-          .postWhy
-        ), // la route est du poste seulement et cet appareil est appairé : la ligne reste dessinée, éteinte, sa raison contre elle (SOG-0984)
+        off = isOff(x), // la ligne est éteinte : sa raison est écrite contre elle (SOG-0984)
         out = !cross && x.href && !x.href.startsWith('#'),
         cls = `f-btn${x.primary ? ' primary' : ''}`;
       const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="false">${label}</button>` : x.act ?
@@ -268,7 +269,7 @@
       return `<li data-admin="${esc(x.id)}">${btn}<span class="f-muted">${esc(t(x.text))}${x.where === 'bench' ? ` — ${esc(t(T.launcherOnly))}` : ''}</span>${under}${off ? `<p class="f-msg" data-kind="warn" data-poste-why>${esc(t(panels.postWhy))}</p>` : x.panel ? panel(x) : ''}</li>`;
     };
     const shown = links.filter(x => (!['v2', 'launcher'].includes(x.where) || L) && (!x.panel || x.panel === 'edge' || x.panel ===
-      'runway' || panels[x.panel]));
+      'runway' || panels[x.panel] || isOff(x)));
     return `<div class="f-card" data-card="admin"><h2>${esc(t(T.admin))}</h2><p class="f-muted">${esc(t(T.adminHint))}</p>
       <ul class="f-admin">${shown.map(row).join('')}</ul></div>`;
   }
