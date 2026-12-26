@@ -2864,11 +2864,11 @@ _suite_version = {'at': 0.0, 'v': None}
 def suite_version():
     """La version de la suite extraite, écrite une fois ici (la page la lit dans le statut) : { version (celle de
     config/repository_tree + le SHA court : « 6.0.0-alpha.6+8e5d2fd », jamais un nom d'étiquette), date (du commit,
-    AAAA-MM-JJ) } ; None sans git (suite installée par une archive). Relue au plus une fois par minute (une mise à jour de
+    AAAA-MM-JJ) } ; sans git (suite installée) : celle de config/repository_tree seule, sans SHA ni heure. Relue au plus une fois par minute (une mise à jour de
     la suite la change). Le site sans lanceur la lit dans version.json (tools/build_pages.py, 1er nov. 2026)."""
     if time.monotonic() - _suite_version['at'] < 60 and _suite_version['at']:
         return _suite_version['v']
-    v = None
+    v = outbound.release_stamp(ROOT, suite_web())
     if data_sync.git_exe() and os.path.exists(os.path.join(ROOT, '.git')):
         desc = suite_update.current(ROOT).get('version') or ''
         try:
@@ -4542,7 +4542,7 @@ def mark_instance():
 
 def main():
     """Point d'entrée : options, données, serveur local (port libre suivant si besoin), navigateur."""
-    ap = argparse.ArgumentParser(description='Lanceur de la suite DEFA (données, serveur local, navigateur).')
+    ap = argparse.ArgumentParser(description='Lanceur de la suite SOG (données, serveur local, navigateur).')
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--page', default=PAGE)
     ap.add_argument('--no-browser', action='store_true')

@@ -10025,3 +10025,55 @@ def k3216(c):
         c.ok('**state_roots.status_fields(ROOT, device=self._lan() or self._relay())' in src[i:i + 2500], '', 'the status route adds the two closed fields', what='route')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3217', 'A suite without git (installed by a package or an archive) says its version in the status (`version`): the release block of config/repository_tree, version and date, without SHA or commit time; a missing or unreadable block still says null',
+      'K', tags=('launcher',), static=True,
+      rule='Ergonomist reading of the installed-form runs through the relay, 26 Dec 2026: « version de /__setup/status vaut null dans les deux formes installées, car il n\'y a pas de git; lis-la dans le bloc release de config/repository_tree ». Red before: launch.suite_version() was None on any folder without .git, so an installed suite could not say which version it was (K2588 said so)')
+def k3217(c):
+    import importlib
+    import os
+    import shutil
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    O, L = importlib.import_module('outbound'), importlib.import_module('launch')
+    tmp = tempfile.mkdtemp(prefix='sog-relstamp-')
+    saved = (L.ROOT, dict(L._suite_version))
+    try:
+        def tree(name, text):
+            d = os.path.join(tmp, name)
+            os.makedirs(os.path.join(d, 'config'))
+            with open(os.path.join(d, 'config', 'repository_tree'), 'w', encoding='utf-8', newline='') as f:
+                f.write(text)
+            return d
+        rel = 'window.REPOSITORY_TREE = {\n  release:{date:"2026-01-01",version:"9.9.9-test",id:"XPS-9.9.9-test",repository:{web:"https://example.org/p"}},\n};\n'
+        a = tree('a', rel)
+        c.eq(O.release_stamp(a), {'version': '9.9.9-test', 'date': '2026-01-01', 'time': '', 'web': None}, 'the release block gives version and date, no time', what='stamp')
+        c.eq(O.release_stamp(a, 'https://example.org/p')['web'], 'https://example.org/p', 'the web address given is carried', what='web')
+        c.eq(O.release_stamp(tree('b', 'window.REPOSITORY_TREE = { release:{version:"1.2.3"} };'))['date'], '', 'no date in the block: the date is empty, the version still said', what='no date')
+        c.eq(O.release_stamp(tree('c', 'window.REPOSITORY_TREE = { nothing:1 };')), None, 'no release block: None', what='no block')
+        c.eq(O.release_stamp(os.path.join(tmp, 'absent')), None, 'no file: None', what='no file')
+        L.ROOT = a
+        L._suite_version.update(at=0.0, v=None)
+        v = L.suite_version()
+        c.eq((v or {}).get('version'), '9.9.9-test', 'the launcher status of a folder without .git says the release version, without a SHA', what='status')
+        c.eq((v or {}).get('web'), 'https://example.org/p', 'and the public address of the code repository, as with git', what='status web')
+        c.ok('+' not in (v or {}).get('version', '+'), '', 'no « + » SHA suffix without git', what='no sha')
+    finally:
+        L.ROOT = saved[0]
+        L._suite_version.update(saved[1])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3218', 'The help of the launcher (`--help`) does not call the suite « DEFA »: the user said « defa virtual disparaît partout »',
+      'K', tags=('launcher',), static=True,
+      rule='The user, 26 Dec 2026 (through the relay): « defa virtual disparaît partout ». The description of the argument parser said « Lanceur de la suite DEFA ». Red before: the help text contained « DEFA »')
+def k3218(c):
+    r = subprocess.run([sys.executable, '-I', str(c.root / 'tools' / 'launch.py'), '--help'], capture_output=True, timeout=60,
+                       env={k: v for k, v in os.environ.items() if k != 'SOG_TEST_PROFILE'})
+    out = r.stdout.decode('utf-8', 'replace')
+    c.ok(r.returncode == 0 and 'usage' in out.lower(), out[:200] + r.stderr.decode('utf-8', 'replace')[:200], 'the help prints and exits 0', what='help runs')
+    c.ok('DEFA' not in out.upper(), '', 'the help says no « DEFA »', what='no DEFA')
+    c.ok('SOG' in out, '', 'it names the suite SOG', what='names SOG')

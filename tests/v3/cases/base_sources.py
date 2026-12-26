@@ -6573,9 +6573,9 @@ def k2587(c):
     c.ok(not any(_VER_TAG in v[0] or '+' in v[0] for v in got.values()), str(got), 'no tag name, no « + » without a release version')
 
 
-@case('K2588', 'BUGS (23 Dec 2026): without git (the suite installed by an archive) the status has no version, as before (None)',
+@case('K2588', 'BUGS (23 Dec 2026): without git (the suite installed by an archive) the status says the release version alone (K3217), no SHA',
       'K', static=True, tags=('launcher',),
-      rule='BUGS 23 Dec 2026: launch.suite_version() is None on a folder that is not a git checkout')
+      rule='BUGS 23 Dec 2026, changed 26 Dec 2026 (K3217): launch.suite_version() on a folder that is not a git checkout is the release stamp (version without SHA), no more None')
 def k2588(c):
     SU, L, D = _ver_tools(c)
     saved = (L.ROOT, dict(L._suite_version))
@@ -6589,7 +6589,7 @@ def k2588(c):
         finally:
             L.ROOT = saved[0]
             L._suite_version.update(saved[1])
-    c.eq(v, None, 'no .git: no version', what='no git')
+    c.eq(v, {'version': '9.9.9-test', 'date': '2026-01-01', 'time': '', 'web': None}, 'no .git: the release version alone, no SHA', what='no git')
 
 
 @case('K2589', 'BUGS (23 Dec 2026): the screen of the suite updates reads the same value — plan()[\'current\'][\'version\'] (apply() builds its sentence from the same current()) carries « 9.9.9-test+<sha7> », never a tag name',

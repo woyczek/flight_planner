@@ -32,6 +32,26 @@ def release_version(root=ROOT):
     return ''
 
 
+def release_stamp(root=ROOT, web=None):
+    """{ version, date, time, web } de la suite d'après son seul bloc « release » (config/repository_tree) : la forme que le
+    statut du lanceur sert à une suite sans git (installée par un paquet ou une archive), qui ne sait pas dire son SHA ni l'heure
+    d'un commit ; None si la version est illisible. La date est celle de la version (AAAA-MM-JJ), '' si elle manque."""
+    version = release_version(root)
+    if not version:
+        return None
+    date = ''
+    for p in (os.path.join(root, 'config', 'repository_tree'), os.path.join(root, 'repository_tree')):
+        try:
+            with open(p, encoding='utf-8') as f:
+                m = re.search(r'release\s*:\s*\{[^}]*?date\s*:\s*"(\d{4}-\d{2}-\d{2})"', f.read())
+        except OSError:
+            continue
+        if m:
+            date = m.group(1)
+            break
+    return {'version': version[:80], 'date': date, 'time': '', 'web': web}
+
+
 def _version():
     """La version de la suite (release_version) ; « 0 » si elle est illisible."""
     return release_version() or '0'
